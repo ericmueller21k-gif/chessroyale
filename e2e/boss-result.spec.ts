@@ -165,6 +165,19 @@ test("a boss battle won: Victory!, no trophy or skull, no record text, the boss'
     expect(small, "360 × 740: the row in its column, no sideways scroll").toEqual({ sideways: 0, past: 0 });
     const gap = (await duoSamples(page)).at(-1)!.gap!;
     expect(gap, "360 × 740: 16 px between the boss and your pawn").toBeGreaterThanOrEqual(16);
+    // An upright tablet, 1024 × 1366 (this touch screen turned tablet-sized; Dec 2, Eric: "why aren't you doing it based on the available
+    // height"): one column, nothing scrolls, and the move by move's board as big as the room under the result lets it be: the window's
+    // width less the gutters, or down to the window's bottom with its lines (the text under it ends at the screen's padding).
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await page.waitForTimeout(400);
+    const t = await page.evaluate(() => {
+      const board = document.querySelector(".results-review .bm-board-wrap")!.getBoundingClientRect();
+      const text = document.querySelector(".results-review .bm-text")!.getBoundingClientRect();
+      return { scroll: document.documentElement.scrollHeight - innerHeight, w: board.width, wide: innerWidth - 28 - board.width, low: innerHeight - text.bottom };
+    });
+    expect(t.scroll, "1024 × 1366: nothing scrolls").toBeLessThanOrEqual(0);
+    expect(Math.min(t.wide, t.low - 14), `1024 × 1366: the board (${t.w} px) fills the width or the height`).toBeLessThanOrEqual(2);
+    expect(t.w, "1024 × 1366: the board bigger than the phone's column (380)").toBeGreaterThan(450);
   }
 });
 

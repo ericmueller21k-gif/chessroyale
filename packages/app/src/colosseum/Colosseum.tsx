@@ -36,6 +36,7 @@ import { FLOOR, FloorMatch, clockText, evalText, resultText, thinkMs, viewersTex
 import still from "./still.jpg";
 import "./colosseum.css";
 import { chunk } from "../stale.ts";
+import { media } from "../media";
 
 /** Ambient crowd noise (ambient.ts: Eric's arena ambience, streamed): Normal, Low or Off, remembered on this device; Normal by default. */
 const AMBIENT_KEY = "colosseum-ambient";
@@ -162,7 +163,7 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
       setPortraits(art.portraits);
     });
     // Its size, and on a computer (the overlay over the arena) the lens's shift: the board in the middle of what the overlay leaves.
-    const wide = matchMedia(WIDE);
+    const wide = matchMedia(media(WIDE));
     const side = el.parentElement!.querySelector<HTMLElement>(".col-side");
     const top = el.parentElement!.querySelector<HTMLElement>(".col-top");
     const fit = () => {

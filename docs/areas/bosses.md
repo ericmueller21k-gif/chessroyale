@@ -27,7 +27,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   centered (`es-no-review`); his words over his head on every screen, with room kept for two lines (end-screen.css).
   Dec 2: on a computer the review's board is as big as its column and the window's height allow (no 680 px cap; 880 px at 1920 × 1080),
   its caption two lines high so a step never moves the page, and the result's column centered beside it:
-  [2026-12-02-results-board-bigger.md](../decisions/2026-12-02-results-board-bigger.md); check in `e2e/boss-review.spec.ts`.
+  [2026-12-02-results-board-bigger.md](../decisions/2026-12-02-results-board-bigger.md); check in `e2e/boss-review.spec.ts`. Its height is
+  the app's (`--app-h`), so a bar over the page (the queue's) never pushes the caption out (the layout sweep, Dec 2).
 
 - **Music** (Eric, Nov 11; [2026-11-11-boss-music.md](../decisions/2026-11-11-boss-music.md); `packages/app/src/music.ts`): a boss with a
   theme in `packages/app/public/music/themes.json` (Grex, `grex`, so far) has it played from the battle's start (the intro's end,
@@ -44,8 +45,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   its end (a room left, a result, a splash gone) is cut to that as a new copy starts (`cutEnding`; Nov 14). MP3 only, **stereo at a constant 128 kbps**
   (Nov 16, Eric: "128 is fine for the game"; 192 kbps Nov 14-16, main at b3bd995, [decision](../decisions/2026-11-14-music-full-quality.md);
   mono 64 kbps Nov 12-14; about 2 MB a theme, 45 MB in all: [decision](../decisions/2026-11-16-music-128k.md)). **Fetched as you
-  challenge him** (Eric, Nov 29, [decision](../decisions/2026-11-29-music-on-challenge.md): his splash, his door or his battle picked from
-  the boss menu; the town fetches only its own music, `preloadMusic`; every boss theme was fetched after the town's first frame Nov 12-29,
+  challenge him** (Eric, Nov 29, [decision](../decisions/2026-11-29-music-on-challenge.md): his splash, his door, his Challenge card in his room (Don
+  Dough's, Dec 2, [decision](../decisions/2026-12-02-don-theme-on-challenge-tap.md)) or his battle picked from the boss menu; the town fetches only its own music, `preloadMusic`; every boss theme was fetched after the town's first frame Nov 12-29,
   about 44 MB; kept by the service worker in `brc-music`, a cache every version
   shares, each piece answered only while its contents' hash is the build's: a deploy fetches again only the songs it changed:
   [decision](../decisions/2026-11-14-town-load-fast.md)), never at app start, not precached; **decoded** when
@@ -65,7 +66,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   boss's splash starts (`splashMusic` in Town.tsx `stormIn`; a room's theme already playing, Don's, carries straight through), the
   splash's covering frame held until it's started, `MUSIC.splashHoldMs` (2 s) at most, then the music joins when ready; the battle
   takes it over (`bossMusic`) with no restart at "START!" (decoded only after the battle has started, on a slow device: the battle takes it
-  over as it starts, logged `music:carry` the same; Nov 24, [decision](../decisions/2026-11-24-splash-music-late-carry.md)). From the boss menu: started after the intro, as before. Same player, gain,
+  over as it starts, logged `music:carry` the same; Nov 24, [decision](../decisions/2026-11-24-splash-music-late-carry.md); decoded after the splash is
+  gone, his battle on: carried on from then, Dec 2). From the boss menu: started after the intro, as before. Same player, gain,
   switches and fades throughout. Tests: `music.test.ts` ("a boss's room"), `e2e/zebra-home.spec.ts` (Don's theme carried through).
   docs/decisions/2026-11-11-area-banner-room-music.md.
   **The town's own theme (Nov 15):** a boss's room theme, splash or battle takes over from it, and leaving the room hands back to it

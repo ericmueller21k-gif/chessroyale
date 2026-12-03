@@ -1792,6 +1792,11 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
   await page.getByRole("tab", { name: "Locker", exact: true }).click();
   await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride"]);
   await expect(page.getByRole("tab", { name: "God King", exact: true })).toHaveCount(0);
+  // The six on one row, also on the small phone (the layout sweep, Dec 2: at 360 px "Ride" wrapped to a row of its own).
+  const size = page.viewportSize()!;
+  if (size.width < 900) await page.setViewportSize({ width: 360, height: 740 });
+  await expect.poll(() => page.locator(".locker-tabs [role=tab]").evaluateAll((tabs) => new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top))).size)).toBe(1);
+  await page.setViewportSize(size);
   // One pawn, white by default, in a box 252 px tall.
   await expect(page.locator(".locker-preview .avatar")).toHaveCount(1);
   await expect(page.locator(".locker-preview piece.pawn.white")).toHaveCount(1);

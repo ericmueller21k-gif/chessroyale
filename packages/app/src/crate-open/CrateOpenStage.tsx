@@ -25,6 +25,7 @@ import { lightMasks } from "../components/recluse-light.ts";
 import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
+import { media, UPRIGHT_TOUCH } from "../media";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -58,6 +59,8 @@ if (typeof document !== "undefined") {
 const STAGE_W = 430;
 const STAGE_H = 540;
 const DESK_MAX = 1.5;
+/** On an upright tablet (the phone's layout, Dec 2), how far the stage is scaled up at most: about three quarters of a 1024 px window. */
+const TABLET_MAX = 1.8;
 /**
  * The stage's middle line, in its own px: the strip's middle (crate-open.css `.cox-reel`, top 150, 132 tall), and within a few px the
  * card's. The layer puts this line on its own middle, not the stage's box (whose middle is 54 px lower, the light under the box), as far
@@ -82,7 +85,7 @@ export function OpenLayer({ label, children }: { label: string; children: Compon
       const el = root.current;
       if (!el) return;
       const frame = anchor.current?.closest<HTMLElement>(".fd-root.framed");
-      const wide = typeof matchMedia === "function" && matchMedia("(min-width: 1024px)").matches;
+      const wide = typeof matchMedia === "function" && matchMedia(media("(min-width: 1024px)")).matches;
       const cs = frame && wide ? getComputedStyle(frame) : null;
       const side = (v: string | undefined) => (v && v.trim() ? v.trim() : "0px");
       el.style.left = cs ? side(cs.getPropertyValue("--fd-menu")) : "0px";
@@ -97,7 +100,11 @@ export function OpenLayer({ label, children }: { label: string; children: Compon
       const pad = parseFloat(ps.paddingTop) + parseFloat(ps.paddingBottom);
       const room = el.clientHeight - pad - (head?.offsetHeight ?? 0) - 8;
       const across = el.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
-      const fit = cs ? Math.max(0.4, Math.min(DESK_MAX, room / STAGE_H, across / STAGE_W)) : Math.min(1, Math.max(0.4, room / STAGE_H));
+      // (An upright tablet, Dec 2, the layout sweep: the phone's stage scaled up whole to the window as a computer's is, up to TABLET_MAX; it
+      // was the phone's 430 px strip in the middle of the big blue room.)
+      const tablet = !cs && typeof matchMedia === "function" && matchMedia(`${UPRIGHT_TOUCH} and (min-width: 700px)`).matches;
+      const most = cs ? DESK_MAX : tablet ? TABLET_MAX : 0;
+      const fit = most ? Math.max(0.4, Math.min(most, room / STAGE_H, across / STAGE_W)) : Math.min(1, Math.max(0.4, room / STAGE_H));
       el.style.setProperty("--cox-fit", String(fit));
       // The strip's window on a computer: the column's width in the stage's px, capped. Set once, before the strip is built (it reads
       // the window's width for where it stops: CrateStage), so a resize mid-spin never moves the stop off the winning tile.
