@@ -47,6 +47,8 @@ export interface XpRewards {
   crate: string;
   /** The daily reward's crates (0: not today's first counted game of 15 moves). */
   daily: number;
+  /** The daily reward's crate keys (Dec 3: a new account's first daily reward has XP.firstDailyKeys). Absent: none. */
+  dailyKeys?: number;
   /** Crates and keys from levels, and boss crates to pick. */
   crates: number;
   keys: number;
@@ -151,7 +153,8 @@ export function rewardLines(r: XpRewards, crateName: string): { daily: string | 
   const boost = done.reduce((n, q) => n + (q.boost ?? 0), 0);
   const bonus = done.reduce((n, q) => n + (q.crateBonus ?? 0), 0);
   return {
-    daily: r.daily ? `+${crateCount(r.daily, crateName)}` : null,
+    // (A new account's first daily has its key too, Dec 3: "+1 Winter Crate · +1 crate key".)
+    daily: r.daily ? things(r.daily, r.dailyKeys ?? 0).join(" · ") : null,
     level: level || null,
     pick: r.bossPicks ? (r.bossPicks === 1 ? "Choose your boss crate" : `Choose your ${r.bossPicks} boss crates`) : null,
     // (Phase 3: "Quest done: Boss Hunter +300 XP · +1 Winter Crate"; "+300 XP" never split over two lines.)
@@ -203,6 +206,7 @@ export function readRewards(x: unknown): XpRewards | undefined {
     : [];
   if (quests.length) r.quests = quests;
   if (n("doubled")) r.doubled = n("doubled");
+  if (n("dailyKeys")) r.dailyKeys = n("dailyKeys");
   // (Levels whose rewards wait, Dec 3: kept only when there are some.)
   const w = (o.wait ?? null) as Record<string, unknown> | null;
   const waiting = w && typeof w === "object" && Array.isArray(w.levels) ? w.levels.filter((l): l is number => typeof l === "number" && Number.isInteger(l) && l > 1) : [];

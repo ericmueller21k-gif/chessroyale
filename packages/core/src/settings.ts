@@ -4497,12 +4497,16 @@ export const MYTHIC_CRATE_ODDS = {
 } as const;
 
 /**
- * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). Look only for now: no purchase is
- * wired (a tapped price says "Buying opens soon"); Stripe and coin purchases come next.
+ * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
+ * since Dec 3 (core's keyPrice; docs/decisions/2026-12-03-keys-for-coins.md); every other price tapped still says "Buying opens soon".
  */
 export const SHOP = {
-  /** The beta discount on everything in the shop (0.5 = 50% off; 0 = none: no ribbons, no struck prices). */
-  discount: 0.5,
+  /**
+   * A discount on everything in the shop (0.5 = 50% off; 0 = none: no ribbons, no struck prices). 0 since Dec 3 (was the beta's 0.5;
+   * docs/decisions/2026-12-03-keys-for-coins.md): a price struck through that was never charged is a deceptive former-price comparison
+   * once the key sells for coins (FTC, 16 CFR 233.1). A real sale sets it for its time, against the prices players were charged.
+   */
+  discount: 0,
   /**
    * Full prices in coins (Eric, Nov 18: 100 coins = $1, a key 100 = $1, crates 50-75 "as long as it's something we can easily tweak
    * later"; the payments design, section 8: docs/decisions/2026-11-17-payments-design.md). The page shows them struck through, the
@@ -4514,8 +4518,12 @@ export const SHOP = {
    * payments design's table 8; each old price p is now p / 2 + 100: 400 → 300, 500 → 350, 600 → 400).
    */
   godKing: { "king-storm": 300, "king-hellfire": 400, "king-void": 400, "king-emerald": 350 } as Readonly<Record<string, number>>,
-  /** The limited, rotating items: a gold clock on their card. */
-  limited: ["gift", "beta"] as readonly string[],
+  /**
+   * The limited, rotating items: a gold clock on their card. None since Dec 3 (was the Gift and Beta crates;
+   * docs/decisions/2026-12-03-keys-for-coins.md): nothing in the shop rotates or leaves on a timer yet, so the clock said something
+   * untrue. An item goes here only while it really leaves the shop when its time is up.
+   */
+  limited: [] as readonly string[],
   /** The bundle's 3 random crates: each this likely to be a Mythic Crate (a Fischer Random pull: Legendary or Mythic). Wired with purchases. */
   bundleMythicChance: 0.05,
 };
@@ -5582,6 +5590,12 @@ export const XP = {
   dailyMinMoves: 15,
   dailySoloMinMinutes: 3,
   dailyCrates: 1,
+  /**
+   * A new account's first daily reward also gives this many crate keys, so its first crate opens (Dec 3, the economy review, section
+   * 2: "The first reward should open"; docs/decisions/2026-12-03-keys-for-coins.md). Once per account, ever, with its first daily crate;
+   * an account that had a daily reward before Dec 3 gets none. 0: none.
+   */
+  firstDailyKeys: 1,
   /** 1 since Nov 18 (was 2; Eric: "One crate per level seems fine"; the payments design, section 6). */
   levelCrates: 1,
   levelKeys: 1,

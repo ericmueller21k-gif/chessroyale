@@ -116,6 +116,7 @@ import {
   emblemId,
   votedControl,
   zoneControl,
+  keyPrice,
 } from "@chessroyale/core";
 import { clockLabel, defaultClock, minutesName } from "@chessroyale/chess/squads";
 import { anchorsOf, parse, plainText, type Block } from "../src/handbook/markdown.ts";
@@ -1253,7 +1254,7 @@ function crates(src: FaqSources): FaqSection {
     body: `
 **Everything here is cosmetic.** Nothing you own changes how a match is played or scored. Items dress your pawn (head, face, skin and weapon) on the vote board, the cut screen and your profile.
 
-**Crates and keys.** Each crate in the Crates tab opens with **one crate key**: you need the crate and a key. You earn crates from [leveling up and the daily reward](#xp) (${n(src.xp.levelCrates, "crate")} and ${n(src.xp.levelKeys, "key")} ${everyLevel(src.xp.levelRewardEvery)}, and a crate for the day's first game), and from Squads placements. Crates come often; keys are scarcer, so you'll usually have a few crates waiting. A crate with a padlock is one you can't open yet: you have none, or no key. Crates and keys are never sold for now.
+**Crates and keys.** Each crate in the Crates tab opens with **one crate key**: you need the crate and a key. You earn crates from [leveling up and the daily reward](#xp) (${n(src.xp.levelCrates, "crate")} and ${n(src.xp.levelKeys, "key")} ${everyLevel(src.xp.levelRewardEvery)}, and a crate for the day's first game), and from Squads placements. Crates come often; keys are scarcer, so you'll usually have a few crates waiting. A crate with a padlock is one you can't open yet: you have none, or no key. The Shop's Crate Key card sells a key for ${n(keyPrice(), "coin")} (earned coins first, then bought ones); crates aren't sold for coins yet.
 
 Every item from a crate rolls three things, each on its own:
 
@@ -1328,7 +1329,7 @@ export function xpAndLevels(src: FaqSources): FaqSection {
 - **Wins that pay less often:** in a lobby you make with friends, the win's XP comes once a day for each opponent: beat someone and wins against them pay nothing more that day (the game's own XP always counts). In games on your device, ${X.soloWinsPerDay} wins a day, and a very quick win pays no win bonus.
 - **Games on your device** earn XP up to a daily limit (${(X.soloMinutesPerDay * X.perMinute).toLocaleString("en-US")} XP a day before win bonuses); past that the box says "Daily solo limit". Online games have no daily limit, except one that only one device checked (one device scoring a round alone, a boss move no second device played): it pays as a solo game, and its results say so. A day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC (midnight Pacific), the same for everyone.
 
-**The daily reward:** your first game of the day that counts and has at least ${X.dailyMinMoves} of your own moves gives you **+${X.dailyBonus} XP** ("Daily reward +${X.dailyBonus}") and **${n(X.dailyCrates, "crate")}**, once a day. In a game on your device it must also last a little while (our server times it). The day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC.
+**The daily reward:** your first game of the day that counts and has at least ${X.dailyMinMoves} of your own moves gives you **+${X.dailyBonus} XP** ("Daily reward +${X.dailyBonus}") and **${n(X.dailyCrates, "crate")}**, once a day. A new account's very first daily reward also gives **${n(X.firstDailyKeys, "crate key")}**, so its first crate opens (an account whose daily rewards began before December 3 gets none). In a game on your device it must also last a little while (our server times it). The day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC.
 
 **Level-up rewards:** ${everyLevel(X.levelRewardEvery)} you reach${X.levelRewardEvery > 1 ? ` (${X.levelRewardEvery}, ${2 * X.levelRewardEvery}, ${3 * X.levelRewardEvery}, …)` : ""} gives you **${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "crate key")}**, and every ${nth(X.bossCrateEvery)} level (${X.bossCrateEvery}, ${2 * X.bossCrateEvery}, ${3 * X.bossCrateEvery}, …) also **a boss crate you choose**: pick whose in the Crates tab ("Choose your boss crate"). It opens like any boss crate you hold, with nothing more to pay. Each level pays once, at the end of the game that reached it. A level reached in a game that earns no coins (on your device, a Boss Battle party of only friends, a boss raid nobody else joins), or some other way, waits for your games that count: each pays the levels it reaches and up to ${SOLO_PAY.waitingPerGame} of those that waited, the lowest first, and the waiting level's card says within how many games that earn coins it comes. The crates are from the newest series.
 
