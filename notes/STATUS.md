@@ -1,4 +1,9 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 06:55: MERGED #1185 (73db51bb), #1189 (allow-run-cancel), #1183 (timeout move + limit; main 02758e7d). #1188 conflicted
+  (bosses.md Dash row, boss-side.spec words check): merged main in (793f4982), CI rerunning. Main into #1186 (c2e294ed) and #1179
+  (2d4078ee). #1190 opened (AntiCheat slow total, full-e2e), review session_01JuCWRvSjqCurNQ4VxHMZJ4. #1187 e2e fixes:
+  session_01JuCWRvvs1KA3FudWaNZRxw (Events menu item). Fable AntiCheat helper holds sims until I say runners are clear; it's on the
+  #1157 anchor follow-up (body to notes/pr-body-anchor-followup.md). Crowd audit (Fable 3) can start once #1186 is on main.
 - Dec 3 06:30: accounts audit (Fable 2) done (review/fable-accounts): fix helper session_01JuCWRvgtNtfBoBg8tZ34KW (Opus xhigh,
   claude/accounts-audit-fixes, brief notes/briefs/accounts-audit-fixes.md; PR body notes/pr-body-accounts-audit.md, full-e2e). Fable audit 4
   (online) started: session_01JuCWRvmzhvvXgjX25CbBnF -> review/fable-online. #1187 body has Review fixes; delta review
