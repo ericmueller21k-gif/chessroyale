@@ -252,7 +252,10 @@ const n = (x: number, word: string, plural = `${word}s`) => `${num(x)} ${x === 1
  * The move played when your time runs out, in every mode (TIMEOUT_MOVE; Eric, Dec 2): one phrase, so every section says the same.
  */
 const timeoutWords = (t = TIMEOUT_MOVE) =>
-  `a safe move that's never one of the engine's top ${num(t.skipTop)}: it leaves nothing to be taken and is at most ${n(t.lossCap, "point")} worse than the best move (if no move outside the top ${num(t.skipTop)} is that safe, the weakest safe one of them)`;
+  `a safe move outside the engine's top ${num(t.skipTop)} (it leaves nothing to be taken, allows no mate in one and keeps the game about level)`;
+/** How the timeout move is chosen, said once (50 v 50's section). */
+const timeoutDetail = (t = TIMEOUT_MOVE) =>
+  `It's one at random of those within ${n(t.lossCap, "point")} of the best move; if none is that close, the least-bad one that keeps the game about level, so a piece the other side just hung may be left but a recapture you need is made; if none does, the weakest of the top ${num(t.skipTop)} that does. The same rule plays a move whenever time runs out, in every mode.`;
 /** A small count in words ("three"), else digits. */
 const countWords = (x: number) => ["no", "one", "two", "three", "four", "five"][x] ?? num(x);
 /** "a to b" for a range. */
@@ -321,7 +324,7 @@ function modes(src: FaqSources): FaqSection {
   - **Strong:** of your team's ${n(P.strongTop, "most-picked move")}, the engine's best is played. If another of them is close to it (within ${pct(P.strongClose, 0)} of its chances of winning, about a third of a pawn), one of the close ones is drawn, each equally likely.
   - **Majority:** your team's top pick, sometimes the 2nd or 3rd: one of the ${n(C.crowdPlayedFromTop, "most-picked move")} is drawn by how many picked each, so if 30 pick one move, 15 another and 5 a third, they're played 60%, 30% and 10% of the time.${sure < 1 ? ` **A big majority always wins:** a move ${pct(sure, 0)} or more of the team picked is always played, even a blunder.` : ""}
   - **Chaos:** any move someone on your team picked, each equally likely, however many picked it.
-  - ${C.crowdMisses ? `Pick nothing and a move is picked for you, but it never counts in the pick ([a missed move](#crowd-scoring)). ` : ""}If nobody on your team picked, the team plays ${timeoutWords()}.
+  - ${C.crowdMisses ? `Pick nothing and a move is picked for you, but it never counts in the pick ([a missed move](#crowd-scoring)). ` : ""}If nobody on your team picked, the team plays ${timeoutWords()}. ${timeoutDetail()}
 - Every pick is scored (see [How your moves are scored](#scoring)), against the rest of your own team. **The cuts:** after moves ${andList(cuts.map((c) => String(c.after)))}, the lowest scorers on each side go out, the same number from each, leaving ${andList(cuts.slice(0, -1).map((c) => String(c.keep)))} a side${longest ? ` (the ${vs(longest.keep)} plays the longest, moves ${longest.from}-${longest.to})` : ""}. The moves are the board's own, whatever the start. At each cut, everyone who goes through keeps **${carryWords} their score** and builds on it from there.
 - **The 1 v 1:** from move ${(lastCut?.after ?? 0) + 1}, each side's last player picks alone, and their pick is played, to the end of the game.
 - **A tie at the cut line goes through:** everyone tied exactly with the last player through stays in, and the cuts still to come take the extra, a little at each. So does anyone within ${n(src.crowdScoring.cutGrace, "point")} of that player ([the bubble](#crowd-scoring)). Only the last cut, into the 1 v 1, breaks a tie: fewer points given away before the [opening allowance](#opening-allowance) goes through, then less thinking time, then a coin.
