@@ -203,6 +203,9 @@ export function runPool(lib: PoolLib): void {
     { name: "Returning 400 stronger than their rating", honest: true, share: 0.06, level: (b) => b + 400, base: normalLevel(1400, 250, 900, 1900), start: "settled", rated: (b) => b, pick: "skill" },
     { name: "Engine-checked opening preparation (1900 to 2300)", honest: true, share: 0.03, level: steady, base: () => 1900 + 400 * rng(), start: "settled", rated: (b) => b, pick: "skill", prep: 8 },
     { name: "Past Maia's range (2400 to 2700)", honest: true, share: 0.02, level: steady, base: () => 2400 + 300 * rng(), start: "settled", rated: (b) => b, pick: "skill" },
+    // (The steep kind, the 1 v 1 sim's costliest honest one since a review reads an anchored game at the top of their rating: the #1157
+    // review's S4. Last in the list, so the kinds above keep their players.)
+    { name: "Improving steeply (500 points over 50 games)", honest: true, share: 0.03, level: (b, n) => b + 10 * Math.min(n, 50), base: normalLevel(1300, 250, 900, 1800), start: "settled", rated: (b) => b, pick: "skill" },
   ];
   const at1500 = normalLevel(1500, 250, 1000, 2000);
   const cheatKinds: Kind[] = [
@@ -872,7 +875,7 @@ function report(results: Results, players: number, days: number, draws: number[]
   L.push("## How it's simulated");
   L.push("");
   L.push(
-    `- **The population** (each draw): honest players are held-out people (Stockfish's limited strength), the model the 1 v 1 bars are set on: steady settled players (55%, around 1550), steady new accounts (15%), improvers gaining 300 points over 60 games (10%), returning players 400 stronger than their rating (6%), players with engine-checked opening preparation at 1900 to 2300 (3%) and players past Maia's range at 2400 to 2700 (2%). Engine users copy the bank's strong engine as the 1 v 1 sim's do: on every move, on 30% or 40% of moves, at critical moments, in 1 game of 3, or past Maia's range. Once pooled, each of those cheats harder, carries on the same or switches the engine off (a third each). Four more kinds game the release (below).`,
+    `- **The population** (each draw): honest players are held-out people (Stockfish's limited strength), the model the 1 v 1 bars are set on: steady settled players (55%, around 1550), steady new accounts (15%), improvers gaining 300 points over 60 games (10%), returning players 400 stronger than their rating (6%), players with engine-checked opening preparation at 1900 to 2300 (3%), players past Maia's range at 2400 to 2700 (2%) and steep improvers gaining 500 points over 50 games (3%, added for the #1157 review: the 1 v 1 sim's costliest honest kind). Engine users copy the bank's strong engine as the 1 v 1 sim's do: on every move, on 30% or 40% of moves, at critical moments, in 1 game of 3, or past Maia's range. Once pooled, each of those cheats harder, carries on the same or switches the engine off (a third each). Four more kinds game the release (below).`,
   );
   L.push(
     `- **Play:** each player plays about 2 games a day on average (from 0.3 to 10, log-normal). Every two hours the players online are paired by rating (within ${NORMAL_GAP}); a pooled player meets another pooled player within ${POOL_GAP} of their rating, or else a resident at their rating that plays as strong as that rating. Results come from Elo's expected score between the two players' strengths that game (an engine user on every move plays at ${ENGINE}); ratings move by Glicko-1 as ranked's do.`,
