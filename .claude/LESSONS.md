@@ -559,3 +559,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Compare layout boxes with `expectSameBoxes` (e2e/helpers.ts), never exactly** (Dec 3: xp.spec and profile.spec failed with nothing
   moved, 341.1 against 341.09999999999997): a box, a difference of boxes or a list of them is "the same" to 0.1 px; exact `toBe`/`toEqual`
   fails on float noise once a layout is fractional (a centered column, `zoom`). In an `expect.poll`, `toBeCloseTo(v, 1)`.
+- **A measure inside a scroller reads the scroll** (Dec 3, the 50 v 50's standings jumping back on every update): a box's on-screen top
+  (`getBoundingClientRect`) inside a scrolled element is moved by the scroll. A size or padding worked out from it, and written back into
+  that scroller, chases the player's scroll at every render. Measure the laid-out place (add `scrollTop`), or put the scroll inside the box
+  you measure; check any measured layout scrolled, not only at rest.

@@ -358,6 +358,29 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
     expect(pod.podLeft, at).toBeGreaterThanOrEqual(0);
     expect(pod.podRight, at).toBeLessThanOrEqual(w);
   }
+  // "Your game, move by move" (Eric, Dec 2: on a 2000 px window the 640 px panel let the end screen's boards show cut off either side of
+  // it): the panel covers the whole window, its column in the middle; every point of the window is the panel's.
+  for (const [w, h] of [[2000, 1100], [390, 844]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.getByRole("button", { name: /^(Your game, move by move|Why you went out)$/ }).click();
+    const panel = page.getByRole("dialog", { name: "Your game, move by move" });
+    await expect(panel).toBeVisible();
+    const leaks = await page.evaluate(() => {
+      const out: string[] = [];
+      for (let i = 0; i <= 10; i++)
+        for (let j = 0; j <= 10; j++) {
+          const x = Math.min(innerWidth - 1, (innerWidth * i) / 10);
+          const y = Math.min(innerHeight - 1, (innerHeight * j) / 10);
+          const el = document.elementFromPoint(x, y);
+          if (!el?.closest(".breakdown")) out.push(`${Math.round(x)},${Math.round(y)}: ${el?.tagName}.${el?.className}`);
+        }
+      return out.slice(0, 5);
+    });
+    expect(leaks, `${w} px: nothing of the end screen beside the panel`).toEqual([]);
+    const col = await panel.locator(".breakdown-head").boundingBox();
+    expect(col!.width, `${w} px: the panel's column`).toBeLessThanOrEqual(608.5);
+    await panel.getByRole("button", { name: "Close" }).click();
+  }
 });
 
 test("50 v 50's vote box is a standing skeleton (Eric, Nov 25): its cap's rows wait gray, the reveal fills them in place, nothing moves", async ({ page }) => {

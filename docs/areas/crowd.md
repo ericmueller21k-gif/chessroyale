@@ -26,7 +26,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   label (Hud.tsx `Stat`, `pickCount`; game.ts `nextCutValue`), right on the board and clear of its clock pill; no line over the board. The
   column: the power-ups row (the phone's `powerInBox`, in every phase: Play, `WatchScreen`, the reveal's `LockedPowerRow`) with the gear at
   its right end, the vote box's skeleton, the status box (always: `SlotIdle`'s gray "Waiting…" on your own pick), one 250 px slot; then the
-  chat to the board's foot. The scoreboard's table and the chat end on the board's lines (`board-foot.ts`). The opening vote is the same
+  chat to the board's foot. The scoreboard's table and the chat end on the board's lines (`board-foot.ts`). The scoreboard's rows scroll inside its table, never the column, and only when the player scrolls them; your row is pinned under its header, over row 1, with your real place, and stays in its place in the list too (Dec 3, [2026-12-03-crowd-standings-scroll.md](../decisions/2026-12-03-crowd-standings-scroll.md): RaceTower `pin`). The opening vote is the same
   frame (`cf-vote`: Vote.tsx `frame`, the match): its title the top row; its line that says what to do on the column's first line beside
   the gear (one line, from the column's left edge: every line it can say fits 236 px, the 280 column's); the cards filling the slot; then
   the game's chat (`UnderBoard`, the same component and place; chat is open from the lobby on), so the board, the scoreboard and the chat
@@ -268,6 +268,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   docs/decisions/2026-11-01-crowd-steady-box.md); "Black" starts in line with "POS".
   It shows as many rows as fit (`pickRows`, most important first; a row that doesn't fit is skipped, not the end of the list:
   Nov 26, docs/decisions/2026-11-26-scoreboard-rows-skip.md), four at least at 390 × 750.
+  Its full list (the sheet a tap opens) pins your row over row 1 when you're in it, as a computer's does (Dec 3).
   Guards: `e2e/crowd.spec.ts`, "the scoreboard never moves" and "the scoreboard box is built once"; `e2e/panel.spec.ts`,
   "a phone's 50 v 50 box".
 - **On screen:** every pick appears live on the board as a ghost with a name pill (one name per square, "+N"), live
@@ -334,7 +335,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   before (unit `packages/app/test/solo-cut-out.test.ts`). The results (`components/Podium.tsx`, mockup `crowd-podium`): the
   mode line, how the game ended (`endWords`), the podium (2nd, 1st tallest, 3rd; each player's own dressed pawn, name, points a move;
   "Winner" and "Best player" tags), a fixed best-player line, your row (place, out at move, points a move, RP's spot greyed until
-  C5) and the chart of all 100 in a 330 px box that scrolls inside, your row pinned at its foot. Solo the rows' `outAtMove` / `perMove`
+  C5) and the chart of all 100 in a 330 px box that scrolls inside, your row pinned at its foot. "Your game, move by move" covers the whole window, its column in the middle (Dec 3). Solo the rows' `outAtMove` / `perMove`
   come from `runner.crowdResults()` (`SoloMatch.crowdRows`), online from the results message; the phase carries `podium`. 50 v 50 has no flag fall (an empty
   bank still gets its increment; a side's last seat always goes to a bot). Test switches: `?limit=N` (the move limit), and `?format=`
   only skips the votes.
