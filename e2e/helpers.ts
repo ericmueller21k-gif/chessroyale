@@ -646,10 +646,18 @@ export async function switchesOff(page: Page) {
   });
 }
 
+/**
+ * A request that reads your profile: a GET of /api/me, or the app's load, which posts to /api/me when it settles a solo game left (since
+ * Dec 3: never a write on a GET; server api.ts). A test that answers the profile for the server answers these and lets the rest through
+ * (a PATCH, /api/me/delete).
+ */
+export const readsProfile = (r: { method(): string; url(): string }) =>
+  r.method() === "GET" || (r.method() === "POST" && new URL(r.url()).pathname === "/api/me");
+
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 export async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     try {
       const res = await route.fetch();
       const body = await res.json().catch(() => null);

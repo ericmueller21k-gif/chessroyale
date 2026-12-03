@@ -7,9 +7,8 @@
  * item ledger's backfill (POST /api/admin/ledger/backfill: ledgerBackfill below).
  */
 import { ACTIVITY_LINES, FRIEND_BOTS, OPS } from "@chessroyale/core";
-import { d1Sql, ensureSchema, userFromToken, type Sql } from "./accounts.ts";
-import { SESSION_COOKIE, readCookie } from "./api.ts";
-import { adminPage, esc, isAdmin, when, type AdminEnv } from "./admin.ts";
+import { d1Sql, ensureSchema, type Sql } from "./accounts.ts";
+import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from "./admin.ts";
 import { cleanOrder } from "./purchases.ts";
 import { refundOrder } from "./payments-admin.ts";
 import { REPORT_KINDS, latestReports, reportById, topErrors, type ErrorRow, type ProblemsEnv, type ReportKind, type ReportRow } from "./problems.ts";
@@ -55,15 +54,19 @@ export async function handleOpsAdmin(request: Request, env: OpsEnv): Promise<Res
     const access = await viaAccess(request, env, now);
     if (!access) {
       await ensureSchema(sql, env.DB);
-      if (!isAdmin(env, await userFromToken(sql, readCookie(request, SESSION_COOKIE), now))) return notFound();
+      const session = await adminSession(sql, env, request, now);
+      if (!session) return notFound();
+      if ("stale" in session) return staleAdmin(request);
     }
     await ensureSchema(sql, env.DB).catch(() => undefined);
     const [h, alerts] = await Promise.all([health(env, sql, now), alertsView(env, sql)]);
     return new Response(JSON.stringify({ ...h, alerts }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
   await ensureSchema(sql, env.DB);
-  const user = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
-  if (!isAdmin(env, user)) return notFound();
+  const session = await adminSession(sql, env, request, now);
+  if (!session) return notFound();
+  if ("stale" in session) return staleAdmin(request);
+  const user = session.user;
   const id = (url.searchParams.get("report") ?? "").trim().toUpperCase();
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
   const kind = REPORT_KINDS.find((k) => k === url.searchParams.get("kind")) ?? "";
@@ -89,11 +92,13 @@ async function alertsView(env: AlertEnv, sql: Sql): Promise<AlertsView> {
  * wrote, and {disagree}: the accounts the daily check still finds (none, unless a balance changed outside the ledger meanwhile).
  */
 async function ledgerBackfill(request: Request, env: OpsEnv): Promise<Response> {
-  if (!env.DB || request.method !== "POST" || request.headers.get("origin") !== new URL(request.url).origin) return notFound();
+  if (!env.DB || request.method !== "POST") return notFound();
   const sql = d1Sql(env.DB);
   const now = Date.now();
   await ensureSchema(sql, env.DB);
-  if (!isAdmin(env, await userFromToken(sql, readCookie(request, SESSION_COOKIE), now))) return notFound();
+  const session = await adminSession(sql, env, request, now);
+  if (!session) return notFound();
+  if ("stale" in session) return staleAdmin(request);
   const legs = await backfillLedger(sql, now);
   const disagree = (await ledgerCheck(sql, OPS.ledgerCheck.accounts)).length;
   return new Response(JSON.stringify({ legs, disagree }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -106,12 +111,14 @@ async function ledgerBackfill(request: Request, env: OpsEnv): Promise<Response> 
  * not. The Payments tab (PR 10) has the same as a button on each purchase.
  */
 async function supportRefund(request: Request, env: OpsEnv): Promise<Response> {
-  if (!env.DB || request.method !== "POST" || request.headers.get("origin") !== new URL(request.url).origin) return notFound();
+  if (!env.DB || request.method !== "POST") return notFound();
   const sql = d1Sql(env.DB);
   const now = Date.now();
   await ensureSchema(sql, env.DB);
-  const admin = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
-  if (!isAdmin(env, admin)) return notFound();
+  const session = await adminSession(sql, env, request, now);
+  if (!session) return notFound();
+  if ("stale" in session) return staleAdmin(request);
+  const admin = session.user;
   const { order } = (await request.json().catch(() => ({}))) as { order?: unknown };
   const by = `admin:${admin!.email!.toLowerCase()}`;
   const r = typeof order === "string" ? await refundOrder(sql, by, order, now) : { ok: false as const, message: "Type the order number." };

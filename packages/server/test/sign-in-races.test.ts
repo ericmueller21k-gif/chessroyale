@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { shopItem } from "@chessroyale/core";
+import { SIGN_IN, shopItem } from "@chessroyale/core";
 import { buyItem, createGuest, ensureSchema, grantReward, shopState, signInWithIdentity, startEmailCode, stmt, verifyEmailCode, type Sql } from "../src/accounts.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -112,51 +112,54 @@ describe("a guest signing in to an existing account", () => {
 describe("email codes", () => {
   it("one code, two checks at once: exactly one gets in", async () => {
     const { sql } = await setup();
-    const s = await startEmailCode(sql, "a@b.co", 0);
+    const s = await startEmailCode(sql, "a@b.co", 0, "re_test");
     if (!s.ok) throw new Error(s.message);
-    const checks = await Promise.all([1, 2].map(() => verifyEmailCode(sql, "a@b.co", s.code, 1000)));
+    const checks = await Promise.all([1, 2].map(() => verifyEmailCode(sql, "a@b.co", s.code!, 1000, "re_test")));
     expect(checks.filter(Boolean)).toHaveLength(1);
-    expect(await verifyEmailCode(sql, "a@b.co", s.code, 2000)).toBe(false);
+    expect(await verifyEmailCode(sql, "a@b.co", s.code!, 2000, "re_test")).toBe(false);
   });
 
-  it("tries at once count against the five: ten wrong guesses together check five, then the right code is refused", async () => {
+  it("guesses at once count against the address's day: fifteen wrong guesses together check SIGN_IN.wrongPerDay, the last ends the code, and the right one is refused", async () => {
+    // (Since the review of #1193, Dec 3: a 6-digit code has no tries of its own; the address's wrong codes for the day are its limit, and
+    // the last of them ends it. docs/decisions/2026-12-03-long-codes.md.)
     const { sql, db } = await setup();
-    const s = await startEmailCode(sql, "a@b.co", 0);
+    const s = await startEmailCode(sql, "a@b.co", 0, "re_test");
     if (!s.ok) throw new Error(s.message);
     const wrong = s.code === "000000" ? "111111" : "000000";
-    const checks = await Promise.all(Array.from({ length: 10 }, () => verifyEmailCode(sql, "a@b.co", wrong, 1000)));
+    const checks = await Promise.all(Array.from({ length: 15 }, () => verifyEmailCode(sql, "a@b.co", wrong, 1000, "re_test")));
     expect(checks.some(Boolean)).toBe(false);
-    expect(db.prepare("SELECT attempts FROM email_codes WHERE email = ?").get("a@b.co")).toEqual({ attempts: 5 });
-    expect(await verifyEmailCode(sql, "a@b.co", s.code, 2000)).toBe(false);
+    expect(db.prepare("SELECT attempts, wrong_n FROM email_codes WHERE email = ?").get("a@b.co")).toEqual({ attempts: SIGN_IN.wrongPerDay, wrong_n: SIGN_IN.wrongPerDay });
+    expect(await verifyEmailCode(sql, "a@b.co", s.code!, 2000, "re_test")).toBe(false);
   });
 
   it("the right code after a wrong one still gets in, once", async () => {
     const { sql } = await setup();
-    const s = await startEmailCode(sql, "a@b.co", 0);
+    const s = await startEmailCode(sql, "a@b.co", 0, "re_test");
     if (!s.ok) throw new Error(s.message);
-    expect(await verifyEmailCode(sql, "a@b.co", s.code === "000000" ? "111111" : "000000", 1000)).toBe(false);
-    expect(await verifyEmailCode(sql, "a@b.co", ` ${s.code} `, 2000)).toBe(true);
-    expect(await verifyEmailCode(sql, "a@b.co", s.code, 3000)).toBe(false);
+    expect(await verifyEmailCode(sql, "a@b.co", s.code === "000000" ? "111111" : "000000", 1000, "re_test")).toBe(false);
+    expect(await verifyEmailCode(sql, "a@b.co", ` ${s.code} `, 2000, "re_test")).toBe(true);
+    expect(await verifyEmailCode(sql, "a@b.co", s.code!, 3000, "re_test")).toBe(false);
   });
 
   it("starts at once send one code (docs/decisions/2026-10-16-integrity-followups.md): the rest wait, and the hour counts one", async () => {
     const { sql, db } = await setup();
     const WAIT = "A code was just sent. Wait a few seconds and try again.";
-    const HOUR = "Too many codes for this address. Try again in an hour.";
-    const outcome = (s: Awaited<ReturnType<typeof startEmailCode>>) => (s.ok ? "sent" : s.message);
-    const starts = await Promise.all(Array.from({ length: 10 }, () => startEmailCode(sql, "a@b.co", 0)));
+    // (Dec 3: the hour's last code keeps working until the hour is up, so a start past the hour's five emails nothing and asks for it.)
+    const KEEP = "keep";
+    const outcome = (s: Awaited<ReturnType<typeof startEmailCode>>) => (s.ok ? (s.code ? "sent" : KEEP) : s.message);
+    const starts = await Promise.all(Array.from({ length: 10 }, () => startEmailCode(sql, "a@b.co", 0, "re_test")));
     expect(starts.map(outcome).sort()).toEqual(["sent", ...Array<string>(9).fill(WAIT)].sort());
     expect(db.prepare("SELECT sends_this_hour FROM email_codes WHERE email = ?").get("a@b.co")).toEqual({ sends_this_hour: 1 });
     // The code that went out is the one that works.
     const sent = starts.find((s) => s.ok);
-    expect(sent?.ok && (await verifyEmailCode(sql, "a@b.co", sent.code, 1000))).toBe(true);
+    expect(sent?.ok && (await verifyEmailCode(sql, "a@b.co", sent.code!, 1000, "re_test"))).toBe(true);
     // Four more, 30 s apart (five in the hour), each with others at once: one goes each time; then none until the hour is up.
     for (let i = 1; i <= 5; i++) {
-      const at = await Promise.all(Array.from({ length: 4 }, () => startEmailCode(sql, "a@b.co", i * 30_000)));
-      expect(at.filter((s) => s.ok)).toHaveLength(i < 5 ? 1 : 0);
-      if (i === 5) expect(at.map(outcome)).toEqual(Array<string>(4).fill(HOUR));
+      const at = await Promise.all(Array.from({ length: 4 }, () => startEmailCode(sql, "a@b.co", i * 30_000, "re_test")));
+      expect(at.filter((s) => s.ok && s.code)).toHaveLength(i < 5 ? 1 : 0);
+      if (i === 5) expect(at.map(outcome)).toEqual(Array<string>(4).fill(KEEP));
     }
     expect(db.prepare("SELECT sends_this_hour FROM email_codes WHERE email = ?").get("a@b.co")).toEqual({ sends_this_hour: 5 });
-    expect(await startEmailCode(sql, "a@b.co", 120_000 + 3_600_001)).toMatchObject({ ok: true });
+    expect(await startEmailCode(sql, "a@b.co", 120_000 + 3_600_001, "re_test")).toMatchObject({ ok: true });
   });
 });

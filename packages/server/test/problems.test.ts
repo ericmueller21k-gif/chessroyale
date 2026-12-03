@@ -634,7 +634,8 @@ describe("/admin/ops", () => {
     expect((await get("/admin/ops")).status).toBe(404);
     expect((await get("/admin/ops", guest.token)).status).toBe(404);
     expect(await handleOpsAdmin(new Request("https://hunchess.com/admin/fairplay"), env)).toBeNull();
-    const token = await createSession(sql, admin.id, T0);
+    // (Signed in just now: the admin pages take a session from the last ADMIN.sessionHours only, since Dec 3.)
+    const token = await createSession(sql, admin.id, Date.now());
     const page = await (await get("/admin/ops?report=cdefgh", token)).text();
     expect(page).toContain("Report CDEFGH");
     expect(page).toContain("stuck on the vote");

@@ -459,6 +459,19 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           ) : (
             <p class="fd-note">You're a guest on this device.</p>
           )}
+          {/* (Sign out everywhere, Dec 3, the accounts audit: every session of the account ends, this device's too, as after a sign-in on a
+              shared computer. Nothing hidden: a guest sees it greyed and can't tap it, as a guest has no other device to sign out.) */}
+          <button
+            type="button"
+            class={`fd-row-link settings-everywhere${u.signedIn ? "" : " guest-locked"}`}
+            disabled={!u.signedIn || busy}
+            onClick={() => {
+              setBusy(true);
+              void signOut(true).finally(() => setBusy(false));
+            }}
+          >
+            Sign out everywhere: every device signed in to this account ›
+          </button>
           {/* (A guest where sign-in is set up: greyed, and a tap opens the sign-up prompt. Review m1.) */}
           <button type="button" class={`fd-row-link settings-purchases${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setPurchases(true)}>
             Purchases: what you've bought and each order number ›

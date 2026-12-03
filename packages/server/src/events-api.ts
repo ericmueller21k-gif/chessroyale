@@ -1,7 +1,7 @@
 import { PLAYER_COUNTS, WEEKLY_CUP, WEEKLY_CUP_TEXT, cupStart, type CupFeatured, type CupPage } from "@chessroyale/core";
 import { d1Sql, ensureSchema, type Sql, type User } from "./accounts.ts";
 import { accountOf, countryOf, isSignedIn, type WaitUntil } from "./api.ts";
-import { ADMIN_TABS, adminPage, esc, isAdmin, when } from "./admin.ts";
+import { ADMIN_TABS, adminPage, adminSession, esc, isAdmin, staleAdmin, when } from "./admin.ts";
 import {
   checkIn,
   comeBack,
@@ -61,8 +61,14 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   const now = Date.now();
+  if (admin) {
+    // (An admin's session from the last ADMIN.sessionHours only, as every admin page: admin.ts adminSession. The review of #1193, M2.)
+    const session = await adminSession(sql, env, request, now);
+    if (!session) return new Response("Not found", { status: 404 });
+    if ("stale" in session) return staleAdmin(request);
+    return adminRoute(request, env, url, sql, session.user, now);
+  }
   const me = await accountOf(request, env, waitUntil).catch(() => null);
-  if (admin) return adminRoute(request, env, url, sql, me, now);
   const paused = isPaused(env, "events");
   const path = url.pathname.replace(/\/+$/, "");
   if (path === "/api/events" && request.method === "GET") {
@@ -185,9 +191,8 @@ async function wakeEvent(env: Env, id: string) {
  * Disqualify) and the last five weeks' paid ones (Disqualify), each linking to the player's fair-play case. Every action that changed
  * something is logged (event_log).
  */
-async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: User | null, now: number): Promise<Response> {
-  if (!isAdmin(env, me)) return new Response("Not found", { status: 404 });
-  const by = `admin:${me!.email}`;
+async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: User, now: number): Promise<Response> {
+  const by = `admin:${me.email}`;
   const m = url.pathname.match(/^\/admin\/events\/(wc-\d{4}-\d{2}-\d{2})\/(cancel|move|prizes|pause|resume|end|pay|hold|disqualify)$/);
   if (m && request.method === "POST") {
     const id = m[1]!;

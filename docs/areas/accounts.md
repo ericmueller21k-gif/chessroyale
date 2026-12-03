@@ -14,13 +14,33 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   once the age is answered, the question a sign-in waits on), sent with the code's check or Google's start, the first ticked only in the
   US (`/api/auth/config`'s `updatesTicked`); kept in `users.email_updates`, `email_offers` (NULL reads as no); Settings changes them for a
   signed-in account. Tests: `server/test/guest-limits.test.ts`, `e2e/landing.spec.ts`.
-- **Two ways to sign in:** Google, and a 6-digit code sent by email (Resend). No passwords. A code works for 10 minutes
-  and once, allows 5 tries, needs 30 s between resends and 5 sends an hour per address. One statement counts a try and
-  uses a right code up, so checks at once can't share a code or get extra tries. Likewise one statement checks the
-  resend gap and the hour's count and records the send, so starts at once send one email
-  ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)). Codes and session tokens are stored
-  hashed (SHA-256). Google's ID token comes straight from Google's token endpoint over TLS; `aud` is checked and the
-  email used only when Google marks it verified.
+- **Every sign-in gets a new session** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-new-session-at-sign-in.md)): the
+  browser's old session ends at every sign-in, whatever account it lands on, so a cookie copied before someone signs in is worth nothing.
+  **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
+  browser's too (it becomes a new guest); a guest sees it greyed.
+- **Two ways to sign in:** Google, and a code sent by email (Resend). No passwords. A code works for 10 minutes and once, needs 30 s
+  between resends and 5 sends an hour per address (`SIGN_IN`). One statement checks a code and uses a right one up, so checks at once
+  can't share a code or get extra guesses. Likewise one statement checks the resend gap and the hour's count and records the send, so
+  starts at once send one email ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)).
+  **Since Dec 3** (the accounts audit, [note](../decisions/2026-12-03-signin-codes.md); its review,
+  [note](../decisions/2026-12-03-long-codes.md)): while a code is live a request emails the same code again, never a new one, and the
+  hour's fifth send keeps it working until the hour is up (asked again, the answer is `{ok, sent: false, message}`: no email, the app asks
+  for the code). A code has no tries of its own: **10 wrong codes an address a day** are all a 6-digit code may be tried with, and the
+  10th ends the live one. For the rest of that day every code emailed is **long** (10 of Crockford's 32 letters, emailed as `ABCDE-FGHJK`,
+  `code_long`; the start answers `long: true` and the app's field takes it, pasted or typed), and a wrong code never ends a long one (it
+  isn't even written). The 6-digit code the 10th ended is replaced at the next request whatever the hour's count. So nothing a stranger
+  does locks the owner out. A guess at a 6-digit code is about 1 in 100,000 a day per address; a long code's guesses are bounded only by
+  the request rate (about 1 in 1.1×10^15 each), and each refused one is counted for ops (`signin.longWrong`, a log line per 1,000:
+  `longCodeRefused`). The code field takes either form (a letter, or more than 6 characters, reads as long), a refused check answers
+  `long: true` while the live code is long, and the code view has "Send a new code" (greyed for `resendSeconds` after a send). 5 requests a minute per caller's address at the
+  edge (`SIGNIN_LIMIT`, never stored; staging has no sign-in, so none there); Turnstile on the start once `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY` are set (off until then; DEPLOY.md), its token solved on this site (siteverify's `hostname`); `PAUSE_SIGNIN`
+  rests every way in. Codes are stored as an HMAC under `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only
+  with the key); session tokens as SHA-256 (random 32 bytes: nothing to guess). Google's ID token comes straight from Google's token
+  endpoint over TLS; `aud` is checked and the email used only when Google marks it verified. **A Google account added** to an account
+  that signs in by email emails its owner (`GOOGLE_ADDED`); Sign out everywhere doesn't remove it (removing a way in from Settings is
+  still to come). **A guest signing up in place** loses its session in the batch that gives it the email or Google id, so a copied guest
+  token is never the account's.
 - **The age gate** (Oct 16; [docs/decisions/2026-10-16-age-gate-and-real-money.md](../decisions/2026-10-16-age-gate-and-real-money.md);
   since Nov 12, [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md)): 13 or older for an account
   (Eric). The sign-in box has **Sign in** first, with no question, and **Sign up** below it, which asks "when were you born?"
@@ -78,10 +98,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   beat 1), set where the result is made (lobby.ts `formsBeaten`; solo `soloFormsBeaten`, called by App.tsx `soloResult`), held by
   `recordResult` to what the row can be (won: 3; else at most 2); NULL on every other row and his older ones (an abandoned or forfeited
   solo fight too). Tests: `accounts.test.ts`, `recluse-online.test.ts`, `app/test/solo-forms.test.ts`.
-- **A solo game left after `SOLO_ABANDON.minMoves` (10) of your own moves is a loss** (Nov 22; [2026-11-22-solo-abandon.md](../decisions/2026-11-22-solo-abandon.md)): the app says so once at that move (`POST /api/xp/solo/real`; never a tower floor or a test game); a real `solo_games` row with no result is written as a loss (last place, `abandoned`, no XP or rewards: `xp.ts abandonStatements`) at the next solo start (a second tab's, a tower floor's too: one open solo game per account; an email sign-in in a second tab too), the app's load (`GET /api/me?settle=1`, unless another tab played it in the last `liveMinutes`) or any profile read `staleHours` after it began. A guest joining an account has its real game recorded first (accounts.ts `signIn`).
+- **A solo game left after `SOLO_ABANDON.minMoves` (10) of your own moves is a loss** (Nov 22; [2026-11-22-solo-abandon.md](../decisions/2026-11-22-solo-abandon.md)): the app says so once at that move (`POST /api/xp/solo/real`; never a tower floor or a test game); a real `solo_games` row with no result is written as a loss (last place, `abandoned`, no XP or rewards: `xp.ts abandonStatements`) at the next solo start (a second tab's, a tower floor's too: one open solo game per account; an email sign-in in a second tab too), the app's load (`POST /api/me?settle=1` since Dec 3: never a GET, which a link from another site can send; unless another tab played it in the last `liveMinutes`) or any profile read `staleHours` after it began. A guest joining an account has its real game recorded first (accounts.ts `signIn`).
   Once per game (`results.solo_game` guards the loss and a late result); the mark is sent again at each turn until answered. A finished game's result is kept on the device (`brc.soloUnsent`) from the moment it's decided (`SoloMatch.decided`, worked out at every update once the runner has placed everyone, or you in Classic once you're out: before any end moment, a boss's fall, the final's last move, phase 2's end; the page going once a boss battle or a 50 v 50 is over but not yet ended (a deciding move's reveal, a strike due after it, his last move shown) ends it first: `endOnHide`), posted (`keepalive`) at the result screen and kept until a 2xx or a 4xx other than 429; sent again (`resent`: no time XP) at the next start, load, sign-in or sign-out, or before another game's result takes its place, and named to every read and start (`unsent`) so none records it as left.
   Its `at` marks a post maybe on its way (none once one fails): the load and a start don't send it again under `resendAfterMs` (15 s). A start waits for the last result's post. Tests: `server/test/solo-abandon.test.ts`, `app/test/{solo-abandon,solo-decided,solo-cut-out,account-load}.test.ts`, `e2e/xp.spec.ts`.
-- **Resume or Forfeit** (Nov 22, step 2; [2026-11-22-solo-resume.md](../decisions/2026-11-22-solo-resume.md)): a solo boss battle (Boss alone, a Solo raid; not the Hidden Boss or a test game) is kept on the device as a tower floor is (`solo-kept.ts`, `brc.soloKept`: the snapshot, your moves, your turn's time, the account, the game and battle ids) from your first move to its decision, with your move as it's accepted (in a Solo raid with the bots' picks planned by then, `pending.picks`: a rejoin plays the crowd already on screen), a power-up as it's used and a timed moment's time and your inputs (the Dodge, the Rush, Lights out: `KeptGame.moment`): kept before they show, at every update and each beat a moment shows by the clock (keep before show, `SoloMatch.show`: the third review of #885). The load names it (`GET /api/me?settle=1&resume=<id>`: never settled unless stale; `soloOpen` says if it's still open), and the card (`GameInProgress.tsx`, on the load and as Boss Battle opens) offers **Resume** (the same game id, checked again) or **Forfeit** (`POST /api/xp/solo/forfeit`, a loss past 10 moves; under it, dropped). A start with one kept asks "Forfeit your game in progress?" (a tower floor's at the clerk). Two tabs: the kept game names the tab playing it (`tab`); a Resume claims it at the tap (`takeKeptSolo`: the game as kept then), a tab that lost it stops ("Played in another tab.") at its next keep, before it shows anything new (a resign keeps first), and Resume and Forfeit are refused once its result waits unsent (never for another tab's live note: a page killed without `pagehide` leaves one behind); a card on screen follows other tabs' `storage` events. A battle decided any way (`noteEnded`) drops its kept game. A Resume tap starts the game or says why: a load that fails says "Couldn't load the game.", a second tap meanwhile is the same Resume, and a reload `stale.ts` makes for a missing file goes on in the page it loads (`noteResuming`, this tab's `brc.resuming`, taken once within a minute: never the card again; [2026-11-23-resume-race.md](../decisions/2026-11-23-resume-race.md)). Tests: `app/test/solo-resume.test.ts`, `app/test/stale.test.ts`, the server's `solo-abandon.test.ts`, `e2e/xp.spec.ts`.
+- **Resume or Forfeit** (Nov 22, step 2; [2026-11-22-solo-resume.md](../decisions/2026-11-22-solo-resume.md)): a solo boss battle (Boss alone, a Solo raid; not the Hidden Boss or a test game) is kept on the device as a tower floor is (`solo-kept.ts`, `brc.soloKept`: the snapshot, your moves, your turn's time, the account, the game and battle ids) from your first move to its decision, with your move as it's accepted (in a Solo raid with the bots' picks planned by then, `pending.picks`: a rejoin plays the crowd already on screen), a power-up as it's used and a timed moment's time and your inputs (the Dodge, the Rush, Lights out: `KeptGame.moment`): kept before they show, at every update and each beat a moment shows by the clock (keep before show, `SoloMatch.show`: the third review of #885). The load names it (`POST /api/me?settle=1&resume=<id>`: never settled unless stale; `soloOpen` says if it's still open), and the card (`GameInProgress.tsx`, on the load and as Boss Battle opens) offers **Resume** (the same game id, checked again) or **Forfeit** (`POST /api/xp/solo/forfeit`, a loss past 10 moves; under it, dropped). A start with one kept asks "Forfeit your game in progress?" (a tower floor's at the clerk). Two tabs: the kept game names the tab playing it (`tab`); a Resume claims it at the tap (`takeKeptSolo`: the game as kept then), a tab that lost it stops ("Played in another tab.") at its next keep, before it shows anything new (a resign keeps first), and Resume and Forfeit are refused once its result waits unsent (never for another tab's live note: a page killed without `pagehide` leaves one behind); a card on screen follows other tabs' `storage` events. A battle decided any way (`noteEnded`) drops its kept game. A Resume tap starts the game or says why: a load that fails says "Couldn't load the game.", a second tap meanwhile is the same Resume, and a reload `stale.ts` makes for a missing file goes on in the page it loads (`noteResuming`, this tab's `brc.resuming`, taken once within a minute: never the card again; [2026-11-23-resume-race.md](../decisions/2026-11-23-resume-race.md)). Tests: `app/test/solo-resume.test.ts`, `app/test/stale.test.ts`, the server's `solo-abandon.test.ts`, `e2e/xp.spec.ts`.
 - **XP and levels** (Nov 9; [2026-11-09-xp-rules.md](../decisions/2026-11-09-xp-rules.md), [storage](../decisions/2026-11-09-xp-storage.md),
   [the box](../decisions/2026-11-09-xp-box.md)): every counted game's XP is decided on the server (`server/xp.ts` `grantXp`, the rules in
   core's `xp.ts`, the numbers `XP` in settings.ts) and granted through the ledger (asset kind `xp`, the wallet's `xp` column), once per game
@@ -173,7 +193,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   account's session counts for nothing anywhere: `userFromToken` and presence's `cachedUserId` (the town chat's reader, friends online,
   the online count, a bug report's tag) read only an open account's (`closed_at IS NULL` in each one's read), so a sign-in that passed
   the check just before the closing batch, an admin's test account or a resident never gets past it. (A Worker instance that read a
-  session before the closing keeps it for presence until its 10-minute cache ends, as after a sign-out; those are reads, never coins.) It can't reach
+  session before the closing keeps it for presence until its one-minute cache ends (`CAPACITY.presence.sessionCacheMs`; 10 minutes until Dec 3), as after a sign-out; those are reads, never coins.) It can't reach
   Settings, so the privacy page says it emails support for its data; an admin's **Download data** and **Erase** (the Payments tab and fair
   play's case page, for a closed or banned account; Dec 2) give support the file "Download my data" gives, or erase it as Delete account
   does. Others see a closed account as a deleted one (no profile, in nobody's friends lists or search, off the ladders, "Deleted account"
@@ -229,7 +249,12 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     `NO_ACCOUNT_DATA`. `account-data.test.ts` fails on a table in neither, from the schema or any `CREATE TABLE` in
     the server. It also pins every table's columns (`SCHEMA_COLUMNS`), so any schema change means checking the two
     lists first.
-- **Sign-in code records** go an hour after their code was sent (the Worker's 15-minute schedule, `purgeEmailCodes`). A new account is called "Player" until its owner picks
+- **Sign-in code records** go an hour after their code was sent, or a day after the address's first wrong code (the Worker's 15-minute
+  schedule, `purgeEmailCodes`). **Expired sessions** go there too (`purgeSessions`, at most `SIGN_IN.sessionPurgePerRun` a run), and so
+  do **idle guests** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-purges.md)): a guest (no email, no Google; not a test account
+  or a resident) unused `GUEST.idleDays` (90) days is erased as Delete account erases an account (`purgeIdleGuests`: its sessions and device
+  links go, its results stay under `deleted`, a fair-play file only if banned or in review), at most `GUEST.purgePerRun` (100) a run, each
+  batch refused by its guard if the guest came back meanwhile. A new account is called "Player" until its owner picks
   a name (never a Google name or the start of an email).
 - **The privacy policy, terms and copyright page** (`/privacy`, `/terms`, `/copyright`, `screens/Legal.tsx`) are drafts
   written from the code, with the decisions still to make at the top. They list every kind of personal data the game keeps, why and for how long:
@@ -301,7 +326,8 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 ## Settings
 
 Worker variables and secrets (see `DEPLOY.md`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`,
-`EMAIL_FROM`, `ADMIN_EMAILS`, `PAUSE_FRIENDS`; the D1 binding `DB`. Rate limits on the API: `CAPACITY.rateLimits` (its
+`EMAIL_FROM`, `ADMIN_EMAILS`, `PAUSE_FRIENDS`, `PAUSE_SIGNIN`, `SIGNIN_KEY` (optional), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`
+(both, or Turnstile stays off); the D1 binding `DB`; the rate limit binding `SIGNIN_LIMIT`. Sign-in codes: `SIGN_IN`. Rate limits on the API: `CAPACITY.rateLimits` (its
 `friends` burst limit); friends' caps and expiries: `FRIENDS`. The age gate: `AGE_GATE` (the minimum age, the years
 offered, how long each answer lasts).
 

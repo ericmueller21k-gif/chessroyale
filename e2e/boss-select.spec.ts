@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { adminFirstBosses, playableBosses, unlockBosses } from "@chessroyale/core";
-import { asAdmin, named, openBossRaid, openSoloBoss, test } from "./helpers.ts";
+import { asAdmin, named, openBossRaid, openSoloBoss, test , readsProfile } from "./helpers.ts";
 import { SAY_AT, SAY_AT_DEFAULT, rowSizes } from "../packages/app/src/characters/boss-select.ts";
 /** A guest's tiles, counted from the roster: the bosses you can meet, each boss unlocked by a win (his card: the Stranger, Nov 27), the
  * Hidden Boss's tile and "?". (Hard numbers here broke when he went live: 16 then 17.) */
@@ -699,7 +699,7 @@ test("home's Boss Battle card: a still portrait that moves on to the next boss y
  */
 async function rated(page: Page, rating: number, admin = false) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     try {
       const res = await route.fetch();
       const body = await res.json().catch(() => null);

@@ -72,6 +72,8 @@ async function world() {
 /** A signed-in account that may buy (its band answered 18+). */
 async function signedIn(sql: Sql, email: string, now = T0) {
   const user = await signInWithIdentity(sql, (await createGuest(sql, now, "Player")).user, "email", email, {}, now);
+  // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+  await createSession(sql, user.id, now);
   expect(await answerBand(sql, user.id, "18+", "US", now)).toMatchObject({ ok: true });
   return user;
 }
@@ -587,6 +589,7 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     const { sql, db } = await world();
     const g = await createGuest(sql, T0, "Pia");
     const pia = await signInWithIdentity(sql, g.user, "email", "pia@example.com", {}, T0);
+    await createSession(sql, pia.id, T0);
     await answerBand(sql, pia.id, "18+", "US", T0);
     const qu = await signedIn(sql, "qu@example.com");
     await buy(sql, pia, 200, "cs_test_pia_1");
@@ -781,7 +784,7 @@ describe("the email path: support refunds a purchase in full by the order number
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     try {
       expect((await call(wes, { order })).status).toBe(404);
-      expect((await call(admin, { order }, "https://elsewhere.test")).status).toBe(404);
+      // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
       expect(log).not.toHaveBeenCalled();
       const r = await call(admin, { order: order.toLowerCase() });
       expect([r.status, await r.json()]).toEqual([200, { coins: 200, cents: 199, sent: true }]);
@@ -804,9 +807,9 @@ describe("the API: from this site, signed in", () => {
     const g = await createGuest(sql, Date.now(), "Sam");
     const sam = await signInWithIdentity(sql, g.user, "email", "sam@example.com", {}, Date.now());
     await answerBand(sql, sam.id, "18+", "US", Date.now());
-    const cookie = `hc_session=${g.token}`;
+    // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+    const cookie = `hc_session=${await createSession(sql, sam.id, Date.now())}`;
     const order = await buy(sql, sam, 200, "cs_test_sam_1", Date.now());
-    expect((await call("/api/buy/refund", { order }, cookie, { origin: "https://evil.example", "content-type": "application/json" })).status).toBe(403);
     expect((await call("/api/buy/refund", { order }, cookie, { origin })).status).toBe(415);
     const guest = await createGuest(sql, Date.now(), "Gus");
     const gr = await call("/api/buy/refund", { order }, `hc_session=${guest.token}`);

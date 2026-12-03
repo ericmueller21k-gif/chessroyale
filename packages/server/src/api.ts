@@ -1,7 +1,7 @@
 import { deleteLockerItems, equipLocker, lockerState, openCrate, type AdminCheck, type BonusMode } from "./locker.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
-import { cachedUserId, firstSighting, forgetToken, inboxOf, markSeen, rememberInbox } from "./presence.ts";
+import { cachedUserId, firstSighting, forgetToken, forgetUser, inboxOf, markSeen, rememberInbox } from "./presence.ts";
 import { REPORT_THANKS, evasionAccount, reportPlayer, signInBan } from "./fairplay.ts";
 import { bossLevelOf, outcomeOf, recordBossBattle } from "./fairplay-bosses.ts";
 import { banAnswer, banRedirect } from "./ban-gate.ts";
@@ -28,14 +28,16 @@ import { enterOnly } from "./town-chat.ts";
 import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
+import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
-import { XP, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   buyItem,
   cleanEmail,
   createGuest,
   createSession,
   d1Sql,
+  endAllSessions,
   endSession,
   ensureSchema,
   equipItem,
@@ -59,6 +61,8 @@ import {
   updateProfile,
   userFromToken,
   verifyEmailCode,
+  codeState,
+  CODE_LINES,
   type MatchResult,
   type Sql,
   type User,
@@ -76,6 +80,16 @@ export interface AccountEnv {
   MATCH_FILL_SECONDS?: string;
   /** The live hub (live-hub.ts): presence and the live line in memory. Without it, both go through D1 as before. */
   LIVE?: DurableObjectNamespace<LiveHub>;
+  /**
+   * The key sign-in codes are hashed with (HMAC; accounts.ts codeHash), a Worker secret. Unset: RESEND_API_KEY, the secret every code's
+   * email needs anyway. Never stored or sent anywhere. (The e2e's local server sets its own.)
+   */
+  SIGNIN_KEY?: string;
+  /** Cloudflare's rate limit at the edge on sign-in codes per caller's address (wrangler.jsonc `ratelimits`; SIGN_IN.sendsPerIpMinute). */
+  SIGNIN_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  /** Turnstile on the emailed code's start (Dec 3): on only once both are set (Eric's Cloudflare account; DEPLOY.md, "Turnstile"). */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 /** Keeps background work (presence batches) running after the response: the Worker's or a Durable Object's. */
@@ -89,7 +103,7 @@ export const presenceTouch = (env: AccountEnv, waitUntil?: WaitUntil) =>
  * Values that may be a plain Worker variable or secret, or a binding to the account's Secrets Store: the sign-in
  * secrets, and fair play's admin emails and reviewer token (admin.ts).
  */
-const SECRET_KEYS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "FAIRPLAY_REVIEW_TOKEN"] as const;
+const SECRET_KEYS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "FAIRPLAY_REVIEW_TOKEN", "SIGNIN_KEY", "TURNSTILE_SECRET_KEY"] as const;
 let secretCache: { at: number; values: Partial<Record<(typeof SECRET_KEYS)[number], string>> } | null = null;
 /** Forgets the cached secrets (tests that change them). */
 export const forgetSecrets = () => void (secretCache = null);
@@ -134,9 +148,15 @@ export const AGE_COOKIE = "hc_age";
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 
+/** A cookie's value, or null. One that can't be decoded (a hand-made "%E0%A4%A") is no cookie: never a thrown error (the Dec 3 audit's issue 5). */
 export function readCookie(request: Request, name: string): string | null {
   const m = (request.headers.get("cookie") ?? "").match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
-  return m ? decodeURIComponent(m[1]!) : null;
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]!);
+  } catch {
+    return null;
+  }
 }
 const cookie = (name: string, value: string, maxAge: number) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
@@ -180,6 +200,55 @@ function ageRefusal(request: Request): Response | null {
 }
 /** A sign-in that can't finish until this device answers the age question: nothing was made, moved or signed in. */
 const askAgeFirst = () => json({ message: AGE_STEP_LINE, askAge: true }, 403);
+
+/** The key sign-in codes are hashed with (AccountEnv.SIGNIN_KEY, else RESEND_API_KEY), or null where neither is set. */
+const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND_API_KEY || null;
+/** Turnstile's site key where the check is on (both of its keys set), else null. */
+export const turnstileSiteKey = (env: AccountEnv): string | null => (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null);
+export const TURNSTILE_LINE = "Please finish the check above, then try again.";
+/**
+ * Whether Turnstile's token for this request passes (Cloudflare's siteverify; a token works once, for 5 minutes), and was solved on this
+ * site (its `hostname`, as Cloudflare advises: a token solved on another site with our key is refused; the review of #1193, N3).
+ */
+async function turnstilePassed(env: AccountEnv, token: unknown, fetcher: typeof fetch, host: string): Promise<boolean> {
+  if (typeof token !== "string" || !token || token.length > 4096) return false;
+  const res = await fetcher("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ secret: env.TURNSTILE_SECRET_KEY, response: token }),
+  }).catch(() => null);
+  const body = res?.ok ? ((await res.json().catch(() => null)) as { success?: unknown; hostname?: unknown } | null) : null;
+  return body?.success === true && body.hostname === host;
+}
+export const SENDS_FROM_HERE = "Too many codes asked for from here. Wait a minute and try again.";
+/** The email an account's owner gets when a Google account is added to it as a way to sign in (the Google callback, below). */
+export const GOOGLE_ADDED = {
+  subject: "A Google account can now sign in to your HunChess account",
+  text: `A Google account was just added as a way to sign in to your HunChess account. If you did this, there's nothing to do. If you didn't, email ${SUPPORT_EMAIL} and we'll remove it.`,
+} as const;
+/**
+ * A wrong code checked against a long one (the delta review of #1193, N2): it isn't recorded in the row (a wrong code never ends a long
+ * one, so a stranger can't lock the owner out), so this is how ops sees guessing. Counted per Worker instance (ops.ts countCall, in the
+ * load-test counters) and logged on the first and every `LONG_WRONG_LOG_EVERY`th (`{ops: "signin-long-wrong", n}`, in the Worker's logs).
+ * Never the address. The real bound on guessing: docs/decisions/2026-12-03-long-codes.md.
+ */
+const LONG_WRONG_LOG_EVERY = 1000;
+let longWrongs = 0;
+export function longCodeRefused(): number {
+  countCall("signin.longWrong");
+  if (longWrongs++ % LONG_WRONG_LOG_EVERY === 0) console.log(JSON.stringify({ ops: "signin-long-wrong", n: longWrongs }));
+  return longWrongs;
+}
+/**
+ * Codes asked for by one caller, by their address, counted by Cloudflare's rate limit at the edge (SIGNIN_LIMIT, SIGN_IN.sendsPerIpMinute a
+ * minute in each Cloudflare location): the address is its key there and never stored by us (the privacy page). Without the binding (tests,
+ * a local server) or the address, nothing is counted; a binding that fails lets the request through (the per-address limits still hold).
+ */
+async function callerMaySend(env: AccountEnv, request: Request): Promise<boolean> {
+  const ip = request.headers.get("cf-connecting-ip");
+  if (!env.SIGNIN_LIMIT || !ip) return true;
+  return (await env.SIGNIN_LIMIT.limit({ key: `code:${ip}` }).catch(() => ({ success: true }))).success;
+}
 
 /** Online play needs a signed-in account once a way to sign in is set up (guests play solo against bots). */
 export const signInRequired = (env: AccountEnv) => !!((env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) || env.RESEND_API_KEY);
@@ -270,6 +339,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       ...((env as AdminEnv).TEST_SWITCHES === "1" ? { testSwitches: true } : {}),
       ...(age ? { age } : {}),
       ...(countryOf(request) === "US" ? { updatesTicked: true } : {}),
+      // (Turnstile's site key, public: the emailed code's start shows its check while it's on.)
+      ...(turnstileSiteKey(env) ? { turnstile: turnstileSiteKey(env) } : {}),
     });
   }
   if (!env.DB) return json({ message: "Accounts aren't set up yet." }, 503);
@@ -411,10 +482,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       if (emails) await setEmailChoices(sql, user.id, emails, true);
       if (readCookie(request, EMAILS_COOKIE) !== null) headers.append("set-cookie", cookie(EMAILS_COOKIE, "", 0));
     }
-    if (!token || current?.id !== user.id) {
-      if (token) await endSession(sql, token);
-      headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
+    // A new session at every sign-in, whatever account it lands on (the Dec 3 audit's issue 1): a guest's token copied off a shared
+    // computer before someone signs up there ends here, so it never becomes the account's. docs/decisions/2026-12-03-new-session-at-sign-in.md.
+    if (token) {
+      forgetToken(token);
+      await endSession(sql, token);
     }
+    headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
     if (redirect) {
       headers.set("location", redirect);
       return new Response(null, { status: 302, headers });
@@ -423,8 +497,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return new Response(JSON.stringify(await profile(sql, user, admins, leaves)), { status: 200, headers });
   };
 
-  // GET /api/me: your profile (a guest account is made the first time). It also gives the device its marker.
-  if (path === "/api/me" && request.method === "GET") {
+  // GET /api/me: your profile (a guest account is made the first time). It also gives the device its marker. POST /api/me: the same, from
+  // the app's load, which may also settle a solo game left (`settle=1`, below): a write, so never on a GET, which a link from any site
+  // can send with your cookie (Dec 3, the accounts audit; a POST from another site is refused in index.ts).
+  if (path === "/api/me" && (request.method === "GET" || request.method === "POST")) {
     // (A guest where sign-in is set up: whether this device or guest played today's 50 v 50, Dec 2. A read that fails: not played; PLAY's
     // lobby still decides.)
     const guestAnswer = async (u: User) =>
@@ -440,7 +516,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const unsent = soloGameKey(url.searchParams.get("unsent"));
       const resume = soloGameKey(url.searchParams.get("resume"));
       const stale = soloStaleBefore(now);
-      const which = { ...(url.searchParams.get("settle") === "1" ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
+      const settle = request.method === "POST" && url.searchParams.get("settle") === "1";
+      const which = { ...(settle ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
       const settled = abandonSoloGame(sql, current.id, which).catch((e: unknown) => console.log(`solo game left: ${String(e)}`));
       const open = resume ? settled.then(() => soloGameOpen(sql, current.id, resume)) : null;
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
@@ -466,7 +543,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // once within AGE_GATE.answerMinutes. Too young: for AGE_GATE.tooYoungDays this device can't sign in, a later answer
   // doesn't change that, and its guest goes back to the default name and icon. From this site's own page, as JSON.
   if (path === "/api/auth/age" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await request.json().catch(() => ({}))) as { oldEnough?: unknown };
     if (typeof b?.oldEnough !== "boolean") return json({ message: "Answer the question." }, 400);
@@ -475,49 +551,68 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ age: "under" }, 200, { "set-cookie": cookie(AGE_COOKIE, "under", AGE_GATE.tooYoungDays * 86_400) });
   }
 
-  // ---- Email: a 6-digit code (no email is taken from a device that answered "too young"; one that hasn't answered is asked once
+  // ---- Email: an emailed code, 6 digits or a long one (accounts.ts startEmailCode) (no email is taken from a device that answered "too young"; one that hasn't answered is asked once
   // the code shows whose email it is, unless that account has answered). From this site's own page, as JSON (as the age question:
   // the review of #687, minor 2). ----
   if (path === "/api/auth/email/start" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     if (!email) return json({ message: "Email sign-in isn't set up yet." }, 503);
+    // (PAUSE_SIGNIN, Dec 3: the kill switch for every way to sign in.)
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
-    const { email: raw } = (await request.json().catch(() => ({}))) as { email?: unknown };
+    const { email: raw, turnstile } = (await request.json().catch(() => ({}))) as { email?: unknown; turnstile?: unknown };
     const address = cleanEmail(raw);
     if (!address) return json({ message: "That doesn't look like an email address." }, 400);
-    const started = await startEmailCode(sql, address, now);
+    // (The accounts audit's issue 3, Dec 3: a cap on codes per caller, at the edge; then Turnstile where it's on; then the address's own
+    // limits, which a stranger can't turn against its owner: accounts.ts startEmailCode. docs/decisions/2026-12-03-signin-codes.md.)
+    if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
+    if (turnstileSiteKey(env) && !(await turnstilePassed(env, turnstile, fetcher, url.hostname))) return json({ message: TURNSTILE_LINE, turnstile: true }, 403);
+    const started = await startEmailCode(sql, address, now, codeKey(env)!);
     if (!started.ok) return json({ message: started.message }, 429);
+    // (The hour's emails are used, and the newest code still works: no email, and the app asks for that code.)
+    // (`long`: the code is a long one, past the address's wrong codes for the day: the app's field takes it. docs/decisions/2026-12-03-long-codes.md.)
+    const long = started.long ? { long: true } : {};
+    if (started.code === null) return json({ ok: true, sent: false, message: CODE_LINES.keep, ...long }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    const shown = shownCode(started.code);
+    const why = started.long ? " Someone tried wrong codes for this address today, so this code is longer than usual." : "";
     const sent = await fetcher("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({
         from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>",
         to: [address],
-        subject: `${started.code} is your HunChess code`,
-        text: `Your HunChess sign-in code is ${started.code}. It works for 10 minutes. If you didn't ask for it, ignore this email.`,
-        html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:6px">${started.code}</p><p>It works for 10 minutes. If you didn't ask for it, ignore this email.</p>`,
+        subject: `${shown} is your HunChess code`,
+        text: `Your HunChess sign-in code is ${shown}. It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.`,
+        html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:${started.long ? 3 : 6}px">${shown}</p><p>It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.</p>`,
       }),
     });
     if (!sent.ok) return json({ message: "We couldn't send the email. Try again in a minute." }, 502);
     // (An answer starts its time again, so it outlasts the code.)
-    return json({ ok: true }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    return json({ ok: true, ...long }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
+    const key = codeKey(env);
+    if (!key) return json({ message: "Email sign-in isn't set up yet." }, 503);
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
     const b = (await request.json().catch(() => ({}))) as { email?: unknown; code?: unknown; emails?: unknown };
     const address = cleanEmail(b.email);
-    if (!address || typeof b.code !== "string") return json({ message: "Enter the 6-digit code." }, 400);
+    if (!address || typeof b.code !== "string") return json({ message: "Enter the code from the email." }, 400);
     // Whether it can finish now: this device just answered "old enough", or the account it lands on has. Read before the code is
     // checked, so a right code is used up only by a check that signs in; one that must ask first keeps it live, and the app sends it
     // again with the answer (no new code). The answer is the same for a wrong code either way.
     const answered = ageAnswer(request) === "ok";
     const finish = answered || (await answeredSignIn(sql, current, "email", address));
-    if (!(await verifyEmailCode(sql, address, b.code, now, !finish))) return json({ message: "That code didn't work. Check it, or send a new one." }, 400);
+    if (!(await verifyEmailCode(sql, address, b.code, now, key, !finish))) {
+      // (`long`: the live code is a long one, so the app's field takes that form; and the refusal is counted, as nothing else records a
+      // wrong long code: longCodeRefused. The delta review of #1193, S1 and N2.)
+      const state = await codeState(sql, address, now);
+      if (state.long) longCodeRefused();
+      return json({ message: state.ended ? CODE_LINES.wrongDay : "That code didn't work. Check it, or send a new one.", ...(state.long ? { long: true } : {}) }, 400);
+    }
     // A ban means you can't sign in (Eric, Nov 13): once the code shows the address is theirs, a banned account (or ban evasion:
     // signInBan) gets the ban answer and nothing else: no session for it, this browser marked (ban-gate.ts), the code spent (so one
     // code can't be refused again and again). An account that exists is refused before the age question; an address new to us that's
@@ -545,6 +640,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const redirectUri = `${url.origin}/api/auth/google/callback`;
   if (path === "/api/auth/google/start" && request.method === "GET") {
     if (!google) return json({ message: "Google sign-in isn't set up yet." }, 503);
+    // (PAUSE_SIGNIN: back to the page, which shows the line, as Settings and the landing grey the ways in.)
+    if (isPaused(env, "signin", now)) return Response.redirect(`${url.origin}${safeNext(url.searchParams.get("next"))}?signin=paused`, 302);
     // (?signin=age: the app shows the friendly line to a device that's too young.)
     if (ageRefusal(request)) return Response.redirect(`${url.origin}${safeNext(url.searchParams.get("next"))}?signin=age`, 302);
     const state = randomToken(16);
@@ -571,6 +668,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const state = url.searchParams.get("state");
     const code = url.searchParams.get("code");
     if (!state || state !== readCookie(request, STATE_COOKIE) || !code || ageRefusal(request)) return Response.redirect(`${url.origin}/?signin=failed`, 302);
+    if (isPaused(env, "signin", now)) return Response.redirect(`${url.origin}${safeNext(readCookie(request, NEXT_COOKIE))}?signin=paused`, 302);
     const res = await fetcher("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -611,6 +709,18 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
       headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
       return new Response(null, { status: 302, headers });
+    }
+    // A Google account just added to an account that signs in by email: its owner hears of it by email, so one added on a shared computer
+    // they stayed signed in on doesn't go unnoticed (the review of #1193, S3: Sign out everywhere doesn't remove it; removing a way in from
+    // Settings is the follow-up).
+    if (current?.email && !current.google_sub && user.id === current.id && env.RESEND_API_KEY) {
+      const told = fetcher("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+        body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [current.email], subject: GOOGLE_ADDED.subject, text: GOOGLE_ADDED.text }),
+      }).catch((e: unknown) => console.log(`google added: the owner's email failed: ${String(e)}`));
+      if (waitUntil) waitUntil(told);
+      else await told;
     }
     return signInAs(user, answered, `${back}?signin=google`);
   }
@@ -670,12 +780,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // (online now, its global chat lines). The app then starts afresh as a new guest.
   if (path === "/api/me/delete" && request.method === "POST") {
     // Only from this site's own page, as JSON (a form from anywhere else can't send it), and only confirmed.
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await request.json().catch(() => ({}))) as { confirm?: unknown };
     if (b?.confirm !== "delete") return json({ message: "Confirm that you want to delete your account." }, 400);
     await deleteAccount(sql, current, now);
-    if (token) forgetToken(token);
+    forgetUser(current.id);
     if (env.LIVE) {
       await liveHub(env as Required<Pick<AccountEnv, "LIVE">>)
         .forgetAccount(current.id)
@@ -728,7 +837,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
   // POST /api/buy/heads-up: the heads-up's "Don't show this again", ticked (stored on the account; a guest's on its guest account).
   if (path === "/api/buy/heads-up" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     await buyHeadsUpOff(sql, current.id);
     return json({ ok: true });
   }
@@ -739,7 +847,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // sale (salesOpen: PAYMENTS.live, or SALES_TEST on a test server), like any checkout. Answers {coins, first}; a refusal, 409 with its line.
   if (path === "/api/buy/fake" && request.method === "POST") {
     if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     const b = (await request.json().catch(() => ({}))) as { pack?: unknown };
     const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now), salesOpen(env as AdminEnv));
     return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
@@ -748,7 +855,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // year, which never leave it), taken only when it's due. Answers the new BuyStatus. From this site's own page, as JSON. Not a band:
   // 400; refused (not due, or the account can't buy): 409 with why.
   if (path === "/api/buy/band" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await request.json().catch(() => ({}))) as { band?: unknown };
     if (!isBuyBand(b?.band)) return json({ message: BUY_LINES.answer }, 400);
@@ -758,14 +864,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/buy/tap: a greyed Buy tapped while held (counted for the admins' Payments tab, at most once a minute), from this site's own
   // page. Answers {counted}.
   if (path === "/api/buy/tap" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     return json({ counted: await heldTap(sql, current.id, now) });
   }
   // ---- Refunds and item returns (Dec 2, payments PR 9; purchases.ts; docs/decisions/2026-12-02-refunds.md). From this site's own page,
   // as JSON, signed in (a guest has no purchases; where sign-in is set up the guest limits refused it above). Refunds work while
   // PAUSE_PAYMENTS is on and while the account is held (the hold stops buying only). ----
   if ((path === "/api/buy/refund" || path === "/api/buy/refund/comment" || path === "/api/buy/return" || path === "/api/buy/notice") && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     if (!isSignedIn(current)) return json({ message: REFUND_LINES.guest }, 403);
     const b = (await request.json().catch(() => ({}))) as { order?: unknown; comment?: unknown; item?: unknown };
@@ -1108,9 +1212,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ ok: true, xp });
   }
 
-  // POST /api/auth/logout: a fresh guest account on this device.
-  if (path === "/api/auth/logout" && request.method === "POST") {
-    if (token) {
+  // POST /api/auth/logout: a fresh guest account on this device. POST /api/auth/logout/everywhere (Settings' "Sign out everywhere", Dec 3):
+  // every session of a signed-in account ends (another device, a copied cookie), then the same. A guest has only this device's.
+  const everywhere = path === "/api/auth/logout/everywhere";
+  if ((path === "/api/auth/logout" || everywhere) && request.method === "POST") {
+    if (everywhere && isSignedIn(current)) {
+      forgetUser(current.id);
+      await endAllSessions(sql, current.id);
+    } else if (token) {
       forgetToken(token);
       await endSession(sql, token);
     }

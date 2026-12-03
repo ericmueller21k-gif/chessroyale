@@ -28,7 +28,8 @@ test("a player's test switches are ignored: no menu skipped, no match on window,
   expect(await page.evaluate(() => (window as any).match?.phase?.kind ?? null)).toBeNull();
   // ?fischer=1: no "Testing:" boxes on a crate's page (and the server ignores a forced roll from a player). The shop
   // shows before your account is known: wait for it.
-  const me = page.waitForResponse((r) => r.url().includes("/api/me") && r.request().method() === "GET");
+  // (The load's /api/me: a POST when it settles a solo game left, since Dec 3; a GET otherwise.)
+  const me = page.waitForResponse((r) => r.url().includes("/api/me") && ["GET", "POST"].includes(r.request().method()));
   await page.goto("/shop?crates&fischer=1");
   await me;
   await page.locator('.crate-row[data-crate="beta-001"]').click();

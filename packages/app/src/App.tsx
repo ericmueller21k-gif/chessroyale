@@ -622,6 +622,8 @@ export function App() {
     if (signinParam === "age-google") askAgeForGoogle(location.pathname);
     // (A closed account's Google sign-in, refused: payments PR 9, the 2nd chargeback. Its emailed code answers the same line.)
     if (signinParam === "closed") setSquadsNote(BUY_LINES.closed);
+    // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
+    if (signinParam === "paused") setSquadsNote(pausedLine("signin"));
     const q = new URLSearchParams(location.search);
     q.delete("signin");
     history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
