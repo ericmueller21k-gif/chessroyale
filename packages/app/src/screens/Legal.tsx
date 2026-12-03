@@ -509,7 +509,7 @@ export function Terms() {
         <li>
           Please ask us for a refund before going to your bank. It's quicker, and every chargeback costs us a fee. We never contest a
           chargeback. Its coins come off your balance, even ones you've spent, so your balance can go below zero, and the coins you earn
-          pay that back before you can spend again. After a first chargeback, the game shows you a message. A second closes the account.
+          pay that back before you can spend or buy coins again. After a first chargeback, the game shows you a message. A second closes the account.
         </li>
         <li>
           If you charged back because we didn't deliver your coins or didn't refund what we owed you, it doesn't count against you.

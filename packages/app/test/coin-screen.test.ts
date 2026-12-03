@@ -12,6 +12,7 @@ const facts = (f: Partial<BuyFacts>): BuyFacts => ({
   closed: false,
   barred: false,
   holdUntil: null,
+  coins: 0,
   country: "US",
   band: "18+",
   bandAt: NOW - 1000,
@@ -32,6 +33,7 @@ describe("each pack's tap follows the server's answer", () => {
       [{ country: "FR" }, BUY_LINES.country],
       [{ band: "under-16" as const }, BUY_LINES.young],
       [{ closed: true }, BUY_LINES.closed],
+      [{ coins: -1 }, BUY_LINES.belowZero],
     ] as const)
       expect(packTap(buyAnswer(facts(f), NOW), id)).toEqual({ kind: "line", line, held: false });
     // Held: the line, and the tap is counted.

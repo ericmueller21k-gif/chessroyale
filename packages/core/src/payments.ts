@@ -162,6 +162,11 @@ export const BUY_LINES = {
   paused: pausedLine("payments"),
   young: `Buying coins is for players ${PAYMENTS.buyers.minAge} and older.`,
   country: "Coin packs aren't sold in your country yet. You can still earn coins by playing.",
+  /**
+   * The wallet below zero (Dec 3, the money review's issue 3: a chargeback took back coins already spent): a pack bought now would
+   * first pay that back, so Buy is greyed until coins earned by playing have.
+   */
+  belowZero: "Your coin balance is below zero. The coins you earn pay that back, and then you can buy again.",
   /** A hold's: no reason, no date (the design's section 3). */
   held: "Purchasing isn't available on this account.",
   /** The design's line for a closed account's sign-in (section 4); until PR 9 refuses that sign-in, its Buy says it too. */
@@ -203,6 +208,8 @@ export interface BuyFacts {
   barred: boolean;
   /** `users.hold_until`: held while now is before it. */
   holdUntil: number | null;
+  /** The wallet's coins: below zero after a chargeback took back coins already spent (Dec 3: no Buy until they're paid back). */
+  coins: number;
   /** The request's country (`request.cf.country`, two capital letters), or null: unknown, so not sold. */
   country: string | null;
   /** The band answered (`users.buy_band`; null: never, or not a band) and when (`buy_band_at`). */
@@ -244,8 +251,9 @@ export interface BuyStatus {
 export const heldAt = (holdUntil: number | null, now: number): boolean => holdUntil !== null && now < holdUntil;
 
 /**
- * The rule, pure. Its order: not on sale, a guest, buying paused, who the account is (closed, held), where the request is from, then the
- * band (asked only when nothing before refuses: no age is asked of someone who couldn't buy anyway), then the 16-17 cap per pack.
+ * The rule, pure. Its order: not on sale, a guest, buying paused, who the account is (closed, held), where the request is from, the
+ * balance below zero, then the band (asked only when nothing before refuses: no age is asked of someone who couldn't buy anyway), then
+ * the 16-17 cap per pack.
  */
 export function buyAnswer(f: BuyFacts, now: number): BuyStatus {
   const account = !f.onSale
@@ -260,7 +268,9 @@ export function buyAnswer(f: BuyFacts, now: number): BuyStatus {
             ? BUY_LINES.held
             : !f.country || !PAYMENTS.buyers.countries.includes(f.country)
               ? BUY_LINES.country
-              : null;
+              : f.coins < 0
+                ? BUY_LINES.belowZero
+                : null;
   const askBand = !account && bandDue(f.band, f.bandAt, now);
   const line = account ?? (!askBand && f.band === "under-16" ? BUY_LINES.young : null);
   const leftCents = !line && !askBand && f.band === "16-17" ? Math.max(0, PAYMENTS.buyers.minorCapCents - f.spentCents) : null;
@@ -306,6 +316,11 @@ export type RefundOffer = { coins: number; cents: number; line: null } | { coins
 export const REFUND_LINES = {
   old: `Coins can be refunded for ${PAYMENTS.refundDays} days after you buy them. For anything else, email support@hunchess.com.`,
   spent: "You've spent the coins from this purchase.",
+  /**
+   * Its coins unspent, but the wallet holds none of them (Dec 3, the money review's issue 3: a chargeback or support's refund of another
+   * purchase took back coins already spent): never "spent", which isn't true. Support's email path still refunds it.
+   */
+  lowBalance: "Your coin balance is too low to refund these coins. Email support@hunchess.com.",
   /** Its unspent coins are worth less than a cent (one coin of a pack). */
   tooLittle: "Too little is left of this purchase to refund.",
   refunded: "This purchase has been refunded.",
@@ -345,7 +360,7 @@ export function refundOffer(p: RefundFacts, coins: number, now: number): RefundO
   if (p.holdUntil != null && now < p.holdUntil) return no(REFUND_LINES.held);
   if (!inRefundWindow(p.paidAt, now)) return no(REFUND_LINES.old);
   const n = Math.min(p.remaining, Math.max(0, coins));
-  if (n <= 0) return no(REFUND_LINES.spent);
+  if (n <= 0) return no(p.remaining > 0 ? REFUND_LINES.lowBalance : REFUND_LINES.spent);
   const cents = Math.floor((p.cents * n) / p.coins);
   return cents > 0 ? { coins: n, cents, line: null } : no(REFUND_LINES.tooLittle);
 }

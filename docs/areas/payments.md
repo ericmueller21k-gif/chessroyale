@@ -27,7 +27,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 - **Refunds** (PR 9, Dec 2; [2026-12-02-refunds.md](../decisions/2026-12-02-refunds.md); purchases.ts `refundCoins`, core's `refundOffer`):
   each purchase in Purchases has its Refund all the time: "Refund $4.99 (520 coins)" while it applies, else greyed "Refund" with the
   server's reason under it (`REFUND_LINES`: past 14 days, spent, refunded, charged back, held; three lines' room, the longest reason's at
-  320 px, so every row is one height at every width). A tap asks first, then **`POST /api/buy/refund`** {order} (the order number: the server finds the account's own purchase by it, never
+  320 px, so every row is one height at every width; a purchase whose coins are unspent but the wallet holds none of them, after a
+  chargeback or support's refund of another, says `REFUND_LINES.lowBalance`, never "spent": Dec 3). A tap asks first, then **`POST /api/buy/refund`** {order} (the order number: the server finds the account's own purchase by it, never
   another's): its unspent coins (no more than the wallet holds) and the price × those coins ÷ the pack's coins (before tax, rounded down;
   the tax paid goes back in the same proportion). **Coins first, money second:** one op `refund:<ref>` takes the coins and the
   purchase's unspent coins to 0 (ledger.ts `takeBackLegs`), marks it `refunded` (the whole pack) or `part_refunded` with
@@ -170,6 +171,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
      reason, no date; a barred account's taps aren't counted);
   5. outside the US and Canada (`request.cf.country`; unknown: not sold): "Coin packs aren't sold in your country yet. You can still
      earn coins by playing.";
+  5b. the wallet below zero (Dec 3, the money review's issue 3; [2026-12-03-below-zero.md](../decisions/2026-12-03-below-zero.md)):
+     "Your coin balance is below zero. The coins you earn pay that back, and then you can buy again." (`BUY_LINES.belowZero`; the
+     checkout's statement holds it too). A pack bought there would first pay the debt, so its card's 520 coins wouldn't be what it gave;
   6. the band question due (never answered, or an under-18 band 6 months after its answer): no line, `askBand`;
   7. under 16: "Buying coins is for players 16 and older.";
   8. 16-17, per pack: "Monthly limit for players under 18: $N left." on each pack whose price is more than what's left ($50, $45.01).

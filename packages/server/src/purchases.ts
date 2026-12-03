@@ -197,6 +197,9 @@ const openSince = (now: number) => now - PAYMENTS.buyers.checkoutMinutes * 60_00
 const SPENT = `COALESCE((SELECT SUM(MAX(cents - refunded_cents, 0)) FROM purchases WHERE user_id = ?1 AND created_at >= ?2 AND status NOT IN ('expired', 'unclaimed')
   AND NOT (status = 'pending' AND created_at > ?3)), 0)`;
 
+/** The wallet's coins of account ?1, in SQL (none yet: 0). */
+const WALLET = "COALESCE((SELECT coins FROM wallets WHERE user_id = ?1), 0)";
+
 /** Rows of closed_identities still kept at `now` are written after this (PAYMENTS.closed.barYears years of 365 days). */
 export const barCutoff = (now: number) => now - PAYMENTS.closed.barYears * 365 * DAY_MS;
 
@@ -296,12 +299,14 @@ interface BuyRow {
   buy_band: string | null;
   buy_band_at: number | null;
   spent: number;
+  /** The wallet's coins (below zero after a chargeback: no Buy, Dec 3). */
+  coins: number;
   /** Its email or Google id was a closed account's (closedBefore). */
   barred: boolean;
 }
 async function readBuyRow(sql: Sql, userId: string, now: number): Promise<BuyRow | null> {
   const row = await sql.first<Omit<BuyRow, "barred">>(
-    `SELECT email, google_sub, closed_at, hold_until, buy_band, buy_band_at, ${SPENT} AS spent FROM users WHERE id = ?1`,
+    `SELECT email, google_sub, closed_at, hold_until, buy_band, buy_band_at, ${SPENT} AS spent, ${WALLET} AS coins FROM users WHERE id = ?1`,
     userId,
     buyMonthStart(now),
     openSince(now),
@@ -328,6 +333,7 @@ const factsOf = (row: BuyRow | null, country: string | null, paused: boolean, on
   closed: row?.closed_at != null,
   barred: !!row?.barred,
   holdUntil: row?.hold_until ?? null,
+  coins: row?.coins ?? 0,
   country,
   band: isBuyBand(row?.buy_band) ? row.buy_band : null,
   bandAt: isBuyBand(row?.buy_band) ? (row.buy_band_at ?? null) : null,
@@ -491,7 +497,7 @@ export async function recordCheckout(
   const no = await refusal(sql, user.id, pack, country, now, paused, onSale);
   if (no) return { ok: false, message: no };
   // (The account as it is now: signed in, open, not held, a band that may buy and, for 16-17, the month's spend with this price under
-  // the cap; and no checkout of its open. ?1 the account, ?2 the month's start, ?3 the open checkouts' start (both SPENT's too), ?4-?9
+  // the cap, its coins not below zero (Dec 3); and no checkout of its open. ?1 the account, ?2 the month's start, ?3 the open checkouts' start (both SPENT's too), ?4-?9
   // the row, ?10 the cap, ?11 on the bar (barSql: not a closed account's email or Google id, as this view has them; the stored ones
   // were read just before, and an email is only ever added). The band's time to ask again, the country, the pause and the sale
   // switch were checked just before: time only moves on, and the request's country and the switches it read are the same.)
@@ -501,7 +507,7 @@ export async function recordCheckout(
      SELECT ?4, ?5, ?1, ?6, ?7, ?8, ?9
      WHERE EXISTS (
        SELECT 1 FROM users WHERE id = ?1 AND (${SIGNED_IN}) AND closed_at IS NULL AND (hold_until IS NULL OR hold_until <= ?9)
-         AND (buy_band = '18+' OR (buy_band = '16-17' AND ${SPENT} + ?8 <= ?10))
+         AND (buy_band = '18+' OR (buy_band = '16-17' AND ${SPENT} + ?8 <= ?10)) AND ${WALLET} >= 0
      )
      AND NOT EXISTS (SELECT 1 FROM purchases WHERE user_id = ?1 AND status = 'pending' AND created_at > ?3)
      AND NOT ${bar.sql}
