@@ -1,0 +1,24 @@
+| Mutation | Result | Failing tests (first three) |
+| --- | --- | --- |
+| M1 off: useAlone never fails closed | killed | × the delta review of #1194: an unchecked job fails closed for its judges alone > M1: the day's checks spent, one account lies and its partner stays silent: the |
+| M1 marks the answerer only | killed | × the delta review of #1194: an unchecked job fails closed for its judges alone > M1: the day's checks spent, one account lies and its partner stays silent: the |
+| M1 marks the silent partner only | killed | × the delta review of #1194: an unchecked job fails closed for its judges alone > M1: the day's checks spent, one account lies and its partner stays silent: the |
+| M1 on auto alone (no server set up) | killed | × the delta review of #1194: an unchecked job fails closed for its judges alone > M1: the day's checks spent, one account lies and its partner stays silent: the |
+| a majority's missed audit marks one judge (t.judges) | SURVIVED |  |
+| an audit's null marks nobody (audited) | killed | × the audit: two accounts that agree in a public 50 v 50 (the outside review of Dec 3, issue 2) > an honest pair audited: the server's numbers, nobody struck; t; × the audit: two accounts that agree in a public 50 v 50 (the outside review of Dec 3, issue 2) > the day's checks spent (a refusal): the audit fails closed, no; × the audit: two accounts that agree in a public 50 v 50 (the outside review of Dec 3, issue 2) > a hung engine server costs one wait, then rests: no audits or  |
+| unaudit overwrites the first reason | SURVIVED |  |
+| unauditedFor: by seat only (no other seat of the account) | killed | × a match's end: saved once, a few players a wake, a failure kept and retried (Nov 10, finding 9) > a judge whose job went unchecked (unaudited) is paid as a so |
+| ranked() whole match again | SURVIVED |  |
+| rankedFor ignores unaudited | killed | × the delta review of #1194: an unchecked job fails closed for its judges alone > S1: one failed lone check rests the engine server; the audit due inside the re |
+| results message: no unaudited branch | killed | × the delta review of #1194: an unchecked job fails closed for its judges alone > S1: one failed lone check rests the engine server; the audit due inside the re |
+| pay: cap ignores unaudited | killed | × a match's end: saved once, a few players a wake, a failure kept and retried (Nov 10, finding 9) > a judge whose job went unchecked (unaudited) is paid as a so |
+| rank write ignores unaudited | killed | × writing a result with its rank > a judge whose job went unchecked (unaudited): no rank for them, the result as ever; everyone else's rank moves (the delta rev |
+| counter counts everyone once anyone is marked | killed | × a match's end: saved once, a few players a wake, a failure kept and retried (Nov 10, finding 9) > a judge whose job went unchecked (unaudited) is paid as a so |
+| dispute during a rest: no verdict (round 2) | killed | × the delta review of #1194: an unchecked job fails closed for its judges alone > S1: a dispute while the engine server rests, with no third device, still asks  |
+| dispute: verdict during a rest even with a referee | SURVIVED |  |
+| N2: a D1 error is a refusal again (catch) | killed | × the judges' word for a spent budget (the delta review of #1194, S3 and N2) > `refused` is called when the day's checks are spent, and only then: counting that; × the judges' checks through the lobby's Durable Object (the delta review of #1194, S3 and N2) > a D1 error while counting is a failure, never a spent budget: t |
+| N2: null signalled as a refusal (serverScoreAt) | killed | × the judges' word for a spent budget (the delta review of #1194, S3 and N2) > `refused` is called when the day's checks are spent, and only then: counting that; × the judges' checks through the lobby's Durable Object (the delta review of #1194, S3 and N2) > a D1 error while counting is a failure, never a spent budget: t |
+| N3: useAlone records no late partner | killed | × the delta review of #1194: an unchecked job fails closed for its judges alone > N3: a partner past its window, still here, is compared when its answer comes:  |
+| N3: gone partners recorded as pending | SURVIVED |  |
+| N1: noLone never set | killed | × the delta review of #1194: an unchecked job fails closed for its judges alone > N1: the engine server's answer to a lone check that no verdict can be built fr |
+exit 0
