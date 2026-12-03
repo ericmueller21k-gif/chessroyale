@@ -2052,6 +2052,44 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await page.unroute("**/api/shop/key");
   await pop.getByRole("button", { name: "Done" }).click();
   await expect(pop).toHaveCount(0);
+  // Closed while the buy is out (Escape), both answers lost and the coins' re-read lost too (the delta review of #1218, D1): the pop-up
+  // closes as the answer fails; reopened, its Buy asks about the same buy (buyCrateKey keeps the id, not the pop-up), so the server
+  // answers it without a second key or charge. (Coins for two keys, so the reopened pop-up asks whichever count it shows.)
+  await setCoins(page, price * 3);
+  await page.reload();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
+  await expect(coins).toHaveAttribute("aria-label", `${price * 3} coins. Get coins`);
+  sent.length = 0;
+  lose = 2;
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/api/shop/key", async (route) => {
+    sent.push((route.request().postDataJSON() as { request: string }).request);
+    const answer = await route.fetch();
+    if (lose === 2) await held;
+    await (lose-- > 0 ? route.abort("failed") : route.fulfill({ response: answer }));
+  });
+  await page.route("**/api/me**", (route) => route.abort("failed"));
+  await keyPill.click();
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  await page.keyboard.press("Escape");
+  release();
+  await expect(pop).toHaveCount(0);
+  expect(sent).toHaveLength(2);
+  expect(await keysHeld()).toBe(3);
+  await keyPill.click();
+  await expect(pop).toContainText(`Buy a Crate Key for ${price} coins?`);
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText("You bought a Crate Key. You have 3 crate keys.");
+  await expect(coins).toHaveAttribute("aria-label", `${price * 2} coins. Get coins`);
+  expect(await keysHeld()).toBe(3);
+  expect(sent).toHaveLength(3);
+  expect(new Set(sent).size).toBe(1);
+  await page.unroute("**/api/me**");
+  await page.unroute("**/api/shop/key");
+  await pop.getByRole("button", { name: "Done" }).click();
+  await expect(pop).toHaveCount(0);
   // The stills, at deviceScaleFactor 2, in a context of their own (the same account), from the computer's run.
   const shots = process.env.SHOP_PAGE_SHOTS;
   if (shots && computer) {

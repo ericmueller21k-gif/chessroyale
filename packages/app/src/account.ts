@@ -761,25 +761,38 @@ export async function playClawOnServer(boss: string, request: string, seed?: num
 }
 
 /**
- * Buys one crate key for coins (Dec 3, the Shop's Crate Key card; server accounts.ts buyKey), once per `request` (postOnce: a retry after
- * a failure on the way sends the same id, and the server buys it once). `request`: the pop-up's id for this buy (KeyPop), kept after an
- * answer that never came, so the next tap asks about the same buy and the server answers it without buying another (PR #1218's review,
- * M1). Your coins and keys come back with it. Throws the server's line: short of coins (status 402, "You need 100 coins. You have 40.",
- * and your coins are read again so the count matches it), the shop resting, or "That didn't go through. Try again.". An answer that never
- * came (no answer, the site's gate, or the server's own error; it may have bought the key) throws with `lost` and reads your coins again;
- * with no answer at all its line is KEY_LOST_LINE, in place of the browser's own words ("Load failed").
+ * A key buy whose answer never came (the delta review of #1218, D1): its request id, kept here rather than in the pop-up, so the next buy
+ * asks about the same one after a close, a reopen or leaving the Shop, and the server answers it without buying another. Cleared once the
+ * server answers, bought or refused. The op is `key:<ledger id>:<request>`, so a kept id can't touch another account after a sign-out.
  */
-export async function buyCrateKey(request: string): Promise<void> {
+let keyAsked: string | undefined;
+
+/**
+ * Buys one crate key for coins (Dec 3, the Shop's Crate Key card; server accounts.ts buyKey), once per request id (postOnce: a retry after
+ * a failure on the way sends the same id, and the server buys it once). The id is `keyAsked`: a buy whose answer never came is asked
+ * about again by the next buy, wherever it's tapped (PR #1218's reviews, M1 and D1). Your coins and keys come back with it. Throws the
+ * server's line: short of coins (status 402, "You need 100 coins. You have 40.", and your coins are read again so the count matches
+ * it), the shop resting, or "That didn't go through. Try again.". An answer that never came (no answer, the site's gate, the server's own
+ * error, or an answer cut off on the way; it may have bought the key) throws with `lost` and reads your coins again; its line is
+ * KEY_LOST_LINE, in place of the browser's or a bare error's words, except the gate's and the resting shop's own (the review's N1).
+ */
+export async function buyCrateKey(): Promise<void> {
+  const request = (keyAsked ??= newRequestId());
   try {
     const r = await postOnce<{ shop: ShopState; locker: Locker }>("/api/shop/key", {}, request);
+    keyAsked = undefined;
     if (state.profile) set({ profile: { ...state.profile, shop: r.shop, locker: r.locker } });
   } catch (e) {
     const status = (e as { status?: number }).status;
-    // (Only a refusal from our server, a 4xx, says the key wasn't bought: nothing is recorded under its id.)
+    // (Only a refusal from our server, a 4xx, says the key wasn't bought: nothing is recorded under its id, so the next buy is a new id.
+    // The shop resting (503, pausedLine) counts as lost, so its id is kept: nothing is recorded under it either, and the next tap buys
+    // once. Keep it that way: a new id there gains nothing.)
     const lost = status === undefined || status < 400 || status >= 500;
+    if (!lost) keyAsked = undefined;
     if (lost || status === 402) void refreshProfile().catch(() => undefined);
     if (!lost) throw e;
-    throw Object.assign(status === undefined ? new Error(KEY_LOST_LINE) : (e as Error), { lost: true });
+    const own = status === 0 || status === 503;
+    throw Object.assign(own ? (e as Error) : new Error(KEY_LOST_LINE), { lost: true, ...(status !== undefined ? { status } : {}) });
   }
 }
 /** The key pop-up's line when a buy's answer never came: tapping Buy again is safe, as it asks about the same buy. */

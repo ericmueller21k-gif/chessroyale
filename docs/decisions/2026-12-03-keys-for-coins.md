@@ -4,7 +4,7 @@ The economy review: "Put one working card in the Shop: Crate Key, 100 coins, ear
 
 - One price, core's `keyPrice()`; `SHOP_FREE` stays for the hidden catalog and never applies to keys.
 - `SHOP.discount` 0: a struck price never charged is deceptive (FTC, 16 CFR 233.1). `SHOP.limited` []: nothing rotates.
-- One buy per request id; a double tap lands on Go to Crates. The pop-up keeps its id after a lost answer, so the next tap is the same buy (the review of #1218, M1).
+- One buy per request id; a double tap lands on Go to Crates. `buyCrateKey` keeps its id after a lost answer, so the next buy is the same one, even from a reopened pop-up (#1218's reviews, M1 and D1).
 - Bought coins pay for keys too once packs sell (Eric's payments design: earned first, then bought). "Earned coins only" holds only while `PAYMENTS.live` is off.
 - A new account's first daily crate gets a key; older accounts don't.
 - The solo farm buys no keys: since #1204 (SOLO_PAY), games on one device's word earn no coins.
