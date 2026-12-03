@@ -74,6 +74,7 @@ import sys
 
 import numpy as np
 
+import ours
 import sampled
 from song_r import beats, notes
 from synth import SR, Mix, n, write_wav
@@ -582,9 +583,11 @@ def render(voice: str = "both", parts: dict | None = None) -> np.ndarray:
     return out + sum(got.values())
 
 
-def main(out: str, voice: str = "both") -> None:
+def main(out: str, voice: str = "both", made: bool = False) -> None:
+    if made:  # every part made in code (ours.py), the same notes, times and levels: no sound bank
+        sampled.stem = ours.stem
     write_wav(out, render(voice))
 
 
-if __name__ == "__main__":  # song_ap.py <out.wav> [vox|choir]
-    main(sys.argv[1], next((v for v in ("vox", "choir") if v in sys.argv[2:]), "both"))
+if __name__ == "__main__":  # song_ap.py <out.wav> [vox|choir] [ours]
+    main(sys.argv[1], next((v for v in ("vox", "choir") if v in sys.argv[2:]), "both"), "ours" in sys.argv[2:])
