@@ -348,21 +348,27 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
       return echo(rate, out, [[0.12, 0.35], [0.26, 0.2]]);
     },
   },
-  // The boss battle's START! banner (it was a synthesized whoosh into an 8-bit punch and explosion): air rising for 0.28 s, then a punch
-  // (a thump falling from 160 Hz to 50) and an explosion's rumble whose clock falls from 1.5 kHz to 300 Hz, dying away over 0.7 s.
+  // The boss battle's START! banner (it was a synthesized whoosh into an 8-bit punch and explosion): air rising for 0.28 s and kept
+  // under the hit, then the punch (Eric, Dec 3, of a first try with a low thump: "We need it way closer to what the original sounds
+  // like"): a triangle wave diving from 840 Hz to 45 in a tenth of a second, as the old one's did, inside an explosion's burst of noise
+  // (its clock falling from 6.5 kHz to 1.5) that dies away over 0.6 s, with a low swell under the first tenth (75 Hz falling to 40).
   start: {
-    drive: 8,
+    drive: 6,
     length: 1.009,
     make: (rate, len) => {
       const air = whoosh(rate, 1800, 5000, 0.28, 101);
-      const boom = held(rate, (t) => 3500 * (600 / 3500) ** Math.min(1, Math.max(0, t - 0.28) / 0.4), 102);
-      const thump = osc(rate, (t) => 50 + 110 * Math.exp(-Math.max(0, t - 0.28) / 0.04), sine);
+      const boom = held(rate, (t) => 6500 * (1500 / 6500) ** Math.min(1, Math.max(0, t - 0.285) / 0.35), 102);
+      const dive = glide([[0.285, 840], [0.3, 350], [0.33, 300], [0.345, 160], [0.365, 90], [0.385, 50], [0.45, 45]]);
+      const punch = osc(rate, dive, (p) => 1 - 4 * Math.abs(p - 0.5));
+      const sub = osc(rate, glide([[0.285, 75], [0.4, 40]]), sine);
+      const subLevel = env([[0.283, -40], [0.288, -18], [0.33, -18], [0.4, -26], [0.5, -40]]);
       const fizz = whoosh(rate, 3500, 4500, 1, 103);
-      const airLevel = env([[0, -30], [0.04, -20], [0.08, -15], [0.12, -11], [0.16, -7], [0.2, -5], [0.24, -3], [0.28, -2], [0.3, -30]]);
-      const boomLevel = env([[0.275, -40], [0.285, -12], [0.36, -11], [0.4, -13], [0.48, -16], [0.56, -23], [0.64, -31], [0.76, -39], [0.88, -50], [0.96, -64], [len, -76]]);
-      const thumpLevel = env([[0.275, -40], [0.285, -10], [0.4, -20], [0.55, -45]]);
+      const airLevel = env([[0, -36], [0.04, -27], [0.08, -23], [0.12, -20], [0.16, -17.5], [0.2, -16], [0.24, -14], [0.28, -13], [0.29, -40]]);
+      const boomLevel = env([[0.283, -40], [0.287, -10], [0.3, -9.5], [0.32, -9.7], [0.34, -11.6], [0.36, -12.9], [0.38, -10.7], [0.4, -15], [0.42, -14],
+        [0.44, -17.4], [0.46, -18], [0.5, -19.8], [0.52, -20.6], [0.54, -23], [0.56, -25], [0.6, -29.8], [0.64, -33], [0.72, -39], [0.8, -41], [0.88, -49], [0.96, -62], [len, -75]]);
+      const punchLevel = env([[0.283, -40], [0.287, -8], [0.32, -9], [0.35, -12], [0.39, -18], [0.45, -28], [0.5, -40]]);
       const fizzLevel = env([[0.5, -60], [0.62, -36], [0.8, -42], [0.95, -55], [len, -70]]);
-      return render(rate, len, highpass(rate, 35, steep(rate, TOP, (t) => airLevel(t) * air(t) + boomLevel(t) * boom(t) + thumpLevel(t) * thump(t) + fizzLevel(t) * fizz(t))));
+      return render(rate, len, highpass(rate, 35, steep(rate, TOP, (t) => airLevel(t) * air(t) + boomLevel(t) * boom(t) + punchLevel(t) * punch(t) + subLevel(t) * sub(t) + fizzLevel(t) * fizz(t))));
     },
   },
 };
@@ -383,7 +389,7 @@ const PEAK: Record<MadeSound, number> = {
   lastGrunt1: 0.429,
   lastGrunt2: 0.374,
   lastGroan: 0.678,
-  start: 0.927,
+  start: 0.876,
 };
 
 /**
