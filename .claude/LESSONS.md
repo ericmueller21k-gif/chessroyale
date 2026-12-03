@@ -450,6 +450,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     from its own module (sound.ts's MAKE): a name alone can hide another pack's sound.
   - `packages/app/test/boss-sounds-own.test.ts` checks every boss's kit, select sound, intro cues and board art; a new boss adds
     its line to its `PACKS` (and its effects file to `FX_FILES`).
+- **Don Dough's music that never started** (Dec 2, [story](../docs/history/lessons.md#don-doughs-music-that-never-started-dec-2-2026)):
+  - A rule about *when* something happens ("his theme downloads the moment you challenge him") is put at every way in to it: list the
+    ways (the street's door, a room's Challenge card, the boss menu) and give each one a test that checks the moment, not only the end.
+  - A late async result is kept whenever what it was for is still on (the battle), not only while the step that asked for it is: a
+    token bumped by a step's end drops a result the next step needed.
+
 - **An options panel that disappeared** (Oct 25, [story](../docs/history/lessons.md#an-options-panel-that-disappeared-oct-25-2026)):
   - Eric's standing rules are in [`docs/rules/eric.md`](../docs/rules/eric.md). A change that breaks one, or edits a test that
     guards one, needs his OK first. Above all, the default for every change: nothing hidden behind another tap (greyed

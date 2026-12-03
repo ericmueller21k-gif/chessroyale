@@ -89,6 +89,8 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
   // The demo loop is there and plays.
   const video = page.locator("video.demo-video");
+  // The sign-in box first, the reel under the guest button (Eric, Dec 2, the layout sweep's Q3).
+  expect((await video.boundingBox())!.y, "the reel under the sign-in and the guest button").toBeGreaterThan((await page.getByRole("button", { name: /as a guest$/ }).boundingBox())!.y);
   await expect(video).toBeVisible();
   expect((await page.request.get("/media/hunchess-reel.mp4")).status()).toBe(200);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.2);
@@ -115,6 +117,17 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
     expect(await boxes(page), `${size.width}: back to Sign in`).toEqual(before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${size.width}`).toBeLessThanOrEqual(0);
   }
+  // An upright tablet, 1024 × 1366 (Dec 2, Eric: the phone's page "the same as mobile", just bigger, "not edge to edge"): the phone's column
+  // zoomed to about three quarters of the width, centered, nothing sideways (every front-door page and short end screen takes the same zoom).
+  await page.setViewportSize({ width: 1024, height: 1366 });
+  const col = await page.locator(".screen.landing").evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return { share: r.width / innerWidth, off: Math.abs(r.left + r.width / 2 - innerWidth / 2), across: document.documentElement.scrollWidth - innerWidth };
+  });
+  expect(col.share, "tablet: the column's share of the width").toBeGreaterThan(0.7);
+  expect(col.share, "tablet: not edge to edge").toBeLessThan(0.8);
+  expect(col.off, "tablet: centered").toBeLessThanOrEqual(2);
+  expect(col.across, "tablet: nothing sideways").toBeLessThanOrEqual(0);
   await page.setViewportSize(vp);
   // FAQ answers open.
   await page.getByText("Why do I need an account to play online?").click();
