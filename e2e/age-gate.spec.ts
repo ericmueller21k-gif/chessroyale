@@ -121,7 +121,7 @@ test("under 13: a neutral question, a friendly line, guest play, and no sign-in 
   await expect.poll(async () => (await api(page, "/api/auth/config")).body?.age).toBe("under");
 
   // Guest play: solo against bots, under the default name, nothing to type to anyone.
-  await page.getByRole("button", { name: "Play vs 99 bots as a guest" }).click();
+  await page.getByRole("button", { name: "Play now as a guest" }).click();
   await pickMode(page);
   await expect(page.locator(".fd-hint")).toContainText("Solo vs 99 bots");
   await page.goto("/profile");

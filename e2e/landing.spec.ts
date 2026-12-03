@@ -1,20 +1,22 @@
 import { expect, type Page } from "@playwright/test";
 import { test, readsProfile } from "./helpers.ts";
 import { asSignedIn, openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
-import { AGE_STEP_LINE, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
+import { AGE_STEP_LINE, FRONT_DOOR, GUEST_LINES, RANK_PROTECTION_TEXT, SIGN_IN, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
+import { CHESS_FIRST } from "../packages/app/src/handbook/chess-first.ts";
+import { LANDING_SLIDES } from "../packages/app/src/landing-slides.ts";
 
 // The landing page shows only where sign-in is set up; locally there are no Google or Resend secrets, so the config is faked.
 const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn: true };
 
 /**
- * The sign-in box's size and where the guest button sits below it (from the box's top, so a tap that scrolls the page doesn't
- * count), read a few painted frames apart once they hold still.
+ * The sign-in box's size and where the guest note at its foot sits (from the box's top, so a tap that scrolls the page doesn't count),
+ * read a few painted frames apart once they hold still.
  */
 async function boxes(page: Page) {
   const read = () =>
     page.evaluate(() => {
       const box = document.querySelector(".landing-signin")!.getBoundingClientRect();
-      const guest = document.querySelector(".landing-actions > .btn-wide")!.getBoundingClientRect();
+      const guest = document.querySelector(".landing-signin .landing-note")!.getBoundingClientRect();
       const r = Math.round;
       return JSON.stringify({ box: [r(box.width), r(box.height)], guest: [r(guest.x - box.x), r(guest.y - box.y), r(guest.width), r(guest.height)] });
     });
@@ -28,7 +30,19 @@ async function boxes(page: Page) {
   throw new Error(`boxes kept moving: ${last}`);
 }
 
-test("landing on a computer: two panes filling the window, the 16:9 reel big on the left and still, the sign-in and questions scrolling on the right", async ({ page }) => {
+/** The carousel's slide on show (its dot's index) and the box of each part that must hold still. */
+async function carousel(page: Page) {
+  return page.evaluate(() => {
+    const r = (s: string) => {
+      const b = document.querySelector(s)!.getBoundingClientRect();
+      return [Math.round(b.x), Math.round(b.y + scrollY), Math.round(b.width), Math.round(b.height)];
+    };
+    const dots = [...document.querySelectorAll(".lp-dot")];
+    return { at: dots.findIndex((d) => d.getAttribute("aria-selected") === "true"), slides: r(".lp-slides"), blurbs: r(".lp-blurbs"), signin: r(".landing-signin") };
+  });
+}
+
+test("landing on a computer (Dec 3): everything in the window with no page scroll; the square carousel on the left, the sign-in box and the promises beside it", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's layout");
   await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
   for (const [w, h] of [
@@ -38,27 +52,31 @@ test("landing on a computer: two panes filling the window, the 16:9 reel big on 
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/");
-    const video = page.locator("video.demo-video");
-    await expect(video).toBeVisible();
-    // Only the computer's reel loads (Eric, Nov 11: "a wide rectangle on the computer… like a cinema").
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc)).toMatch(/\/media\/hunchess-reel-wide\.(mp4|webm)$/);
-    // The page fills the window and never scrolls, either way (Eric, Nov 11: "the left, the large part where the video plays, is not").
-    const doc = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
-    expect(doc, `${w}x${h}`).toEqual([w, h]);
-    // The reel: 16:9, at least 60% of the window's width (measured: 1280 816, 1440 976, 1920 1456), in the left pane, wholly on screen.
-    const box = (await video.boundingBox())!;
-    expect(Math.abs(box.width / box.height - 16 / 9), `${w}x${h}`).toBeLessThan(0.01);
-    expect(box.width, `${w}x${h}`).toBeGreaterThanOrEqual(0.6 * w);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height).toBeLessThanOrEqual(h);
-    const side = page.locator(".landing-side");
-    const col = (await side.boundingBox())!;
-    expect(box.x + box.width, `${w}x${h}`).toBeLessThan(col.x);
-    // The sign-in (Sign in first, then Sign up) and the guest button are on screen, at the top of the right column.
-    for (const b of [page.getByRole("button", { name: "Continue with Google" }), page.getByRole("button", { name: "Sign up", exact: true }), page.getByRole("button", { name: /Play vs \d+ bots as a guest/ })]) {
+    await expect(page.locator(".lp-carousel")).toBeVisible();
+    // The page fills the window and never scrolls (Eric, Dec 3: "I think desktop can maybe fit it all?").
+    expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), `${w}x${h}`).toEqual([w, h]);
+    // The slide: square (Dec 3, the director's call), at least 450 px, wholly on screen, left of the sign-in box.
+    const slide = (await page.locator(".lp-slides").boundingBox())!;
+    expect(Math.abs(slide.width - slide.height), `${w}x${h}`).toBeLessThanOrEqual(1);
+    expect(slide.width, `${w}x${h}`).toBeGreaterThanOrEqual(450);
+    expect(slide.y + slide.height + 44, `${w}x${h}: the slide and its dots`).toBeLessThanOrEqual(h);
+    const box = (await page.locator(".landing-signin").boundingBox())!;
+    expect(slide.x + slide.width, `${w}x${h}`).toBeLessThan(box.x);
+    // The ways in are on screen: Play now and Sign in at the top, Google in the box.
+    for (const b of [page.getByRole("button", { name: "Play now as a guest" }), page.getByRole("button", { name: "Sign in or sign up" }), page.getByRole("button", { name: "Continue with Google" })]) {
       const r = (await b.boundingBox())!;
-      expect(r.x, `${w}x${h}`).toBeGreaterThanOrEqual(col.x);
       expect(r.y + r.height, `${w}x${h}`).toBeLessThanOrEqual(h);
+    }
+    // From 1360 px, three columns and nothing scrolls, Chess first and AntiCheat whole on screen; narrower, the right column scrolls on
+    // its own and the carousel stays where it was.
+    if (w >= 1360) {
+      expect(await page.locator(".lp-promises").evaluate((e) => e.scrollHeight - e.clientHeight), `${w}x${h}`).toBeLessThanOrEqual(0);
+      for (const c of [".lp-chess", ".lp-anticheat", ".lp-rank"]) expect((await page.locator(c).boundingBox())!.y + (await page.locator(c).boundingBox())!.height, `${w}x${h} ${c}`).toBeLessThanOrEqual(h);
+    } else {
+      const side = page.locator(".lp-side");
+      await side.evaluate((e) => (e.scrollTop = e.scrollHeight));
+      await expect.poll(() => side.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+      expect(await page.locator(".lp-slides").boundingBox()).toEqual(slide);
     }
     // Sign up and back move nothing (Nov 12).
     const before = await boxes(page);
@@ -67,18 +85,12 @@ test("landing on a computer: two panes filling the window, the 16:9 reel big on 
     expect(await boxes(page), `${w}x${h}: Sign up`).toEqual(before);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     expect(await boxes(page), `${w}x${h}: back`).toEqual(before);
-    // With every answer open the questions run long: the right column scrolls on its own, and the reel stays where it was.
-    for (const d of await page.locator(".faq details").all()) await d.evaluate((e: HTMLDetailsElement) => (e.open = true));
-    expect(await side.evaluate((e) => e.scrollHeight > e.clientHeight), `${w}x${h}`).toBe(true);
-    await side.evaluate((e) => (e.scrollTop = e.scrollHeight));
-    await expect.poll(() => side.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
-    expect(await video.boundingBox()).toEqual(box);
-    expect(await page.evaluate(() => [window.scrollX, window.scrollY, document.documentElement.scrollHeight])).toEqual([0, 0, h]);
   }
 });
 
-test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, invite links", async ({ page }) => {
+test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a tap, a swipe, nothing shifting), the promises from their sources, sign-in, guests, legal pages, invite links", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough");
+  test.setTimeout(90_000);
   await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
   let googleStart = "";
   await page.route("**/api/auth/google/start**", (r) => {
@@ -87,20 +99,74 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
   });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
-  // The demo loop is there and plays.
-  const video = page.locator("video.demo-video");
-  // The sign-in box first, the reel under the guest button (Eric, Dec 2, the layout sweep's Q3).
-  expect((await video.boundingBox())!.y, "the reel under the sign-in and the guest button").toBeGreaterThan((await page.getByRole("button", { name: /as a guest$/ }).boundingBox())!.y);
-  await expect(video).toBeVisible();
-  expect((await page.request.get("/media/hunchess-reel.mp4")).status()).toBe(200);
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.2);
-  // It's big (Eric, Nov 11): the phone's whole width, edge to edge, and no sideways scroll.
+  // Top to bottom (Eric, Dec 3): the wordmark, Play now and Sign in, the carousel, the sign-in box, Chess first, AntiCheat, Rank Protection,
+  // the links.
+  const tops = await page.evaluate(() =>
+    [".lp-logo", ".lp-ways", ".lp-carousel", ".landing-signin", ".lp-chess", ".lp-anticheat", ".lp-rank", ".lp-foot"].map((s) => document.querySelector(s)!.getBoundingClientRect().top),
+  );
+  expect(tops, "in order").toEqual([...tops].sort((a, b) => a - b));
   const vp = page.viewportSize()!;
-  const reel = (await video.boundingBox())!;
-  expect([Math.round(reel.x), Math.round(reel.width)]).toEqual([0, vp.width]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vp.width);
+  // The carousel: five slides in Eric's order, 50 v 50 first; a square box; the slide's dots and blurb on the first screen.
+  const dots = page.getByRole("tab");
+  await expect(dots).toHaveCount(LANDING_SLIDES.length);
+  expect(await dots.evaluateAll((d) => d.map((x) => x.getAttribute("aria-label")))).toEqual(LANDING_SLIDES.map((s) => s.title));
+  const start = await carousel(page);
+  expect(start.at).toBe(0);
+  expect(Math.abs(start.slides[2]! - start.slides[3]!)).toBeLessThanOrEqual(1);
+  expect(start.blurbs[1]! + start.blurbs[3]!, "the blurb on the first screen").toBeLessThanOrEqual(vp.height);
+  // Only the slide on show plays, its clip in the page's theme; the others are stills.
+  const video = page.locator(".lp-slides video");
+  await expect(video).toHaveCount(1);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc)).toMatch(/\/media\/landing\/crowd-(dark|light)\.(mp4|webm)$/);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.2);
+  // It moves on by itself (FRONT_DOOR.landingSlideMs), and nothing around it moves.
+  await expect.poll(async () => (await carousel(page)).at, { timeout: FRONT_DOOR.landingSlideMs + 3000 }).toBe(1);
+  expect({ ...(await carousel(page)), at: 0 }).toEqual(start);
+  // A tap on a dot shows its slide and stops it moving on.
+  await dots.nth(3).click();
+  expect((await carousel(page)).at).toBe(3);
+  await page.waitForTimeout(FRONT_DOOR.landingSlideMs + 1000);
+  expect((await carousel(page)).at, "stopped after a tap").toBe(3);
+  // A swipe left shows the next slide, one right the one before; a drag up or down doesn't change it.
+  const box = (await page.locator(".lp-slides").boundingBox())!;
+  const drag = async (dx: number, dy: number) => {
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 });
+    await page.mouse.move(x + dx, y + dy, { steps: 3 });
+    await page.mouse.up();
+  };
+  await drag(-120, 10);
+  expect((await carousel(page)).at, "swipe left").toBe(4);
+  await drag(120, -10);
+  expect((await carousel(page)).at, "swipe right").toBe(3);
+  await drag(10, -100);
+  expect((await carousel(page)).at, "a drag up").toBe(3);
+  // Every slide's blurb in the same box (the tallest's): no slide moves anything below.
+  for (let i = 0; i < LANDING_SLIDES.length; i++) {
+    await dots.nth(i).click();
+    await expect(page.locator(".lp-blurb.on")).toContainText(LANDING_SLIDES[i]!.blurb);
+    expect({ ...(await carousel(page)), at: 0 }, LANDING_SLIDES[i]!.title).toEqual(start);
+  }
+  // 1 v 1's blurb says it's full, true chess (Eric, Dec 3).
+  expect(LANDING_SLIDES[1]!.blurb).toContain("full, true chess");
+  // The promises, from their sources (one source: the Handbook's Chess first, RANK_PROTECTION_TEXT).
+  const said = (s: string) => page.locator(s).evaluate((e) => e.textContent!.replace(/\s+/g, " "));
+  const chess = await said(".lp-chess");
+  for (const p of [...CHESS_FIRST.points, CHESS_FIRST.last]) expect(chess).toContain(`${p.lead} ${p.text}`);
+  const ac = await said(".lp-anticheat");
+  expect(ac).toContain("HunChess AntiCheat");
+  for (const p of [...CHESS_FIRST.fairPlay.points, ...CHESS_FIRST.fairPlay.landing.extra]) expect(ac).toContain(p);
+  expect(ac.toLowerCase(), "never \"proprietary model\" (Maia-3 is open source)").not.toContain("proprietary");
+  const rank = await said(".lp-rank");
+  for (const p of [RANK_PROTECTION_TEXT.promise, RANK_PROTECTION_TEXT.cheaters, RANK_PROTECTION_TEXT.newPairs]) expect(rank).toContain(p);
+  // Sign in at the top takes you to the box.
+  await page.getByRole("button", { name: "Sign in or sign up" }).click();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeInViewport();
   // Sign in first, with no question (Eric, Nov 12): Google and the email code at once; Sign up below them.
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Birth month")).toHaveCount(0);
   const signUp = page.getByRole("button", { name: "Sign up", exact: true });
@@ -129,10 +195,8 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
   expect(col.off, "tablet: centered").toBeLessThanOrEqual(2);
   expect(col.across, "tablet: nothing sideways").toBeLessThanOrEqual(0);
   await page.setViewportSize(vp);
-  // FAQ answers open.
-  await page.getByText("Why do I need an account to play online?").click();
-  await expect(page.getByText(/ban sticks/i)).toBeVisible();
-  // Legal pages: the Handbook's privacy policy (Dec 1).
+  // The links at the foot: the Handbook, then the legal pages: its privacy policy (Dec 1).
+  await expect(page.locator(".lp-foot").getByRole("link", { name: "Handbook" })).toHaveAttribute("href", "/handbook");
   await page.getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Privacy policy" })).toBeInViewport();
   await expect(page.locator(".legal-draft").first()).toContainText("Draft");
@@ -140,7 +204,7 @@ test("landing: demo loop, sign-in, guests play bots only, FAQ and legal pages, i
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
   // A guest gets bots, a few bosses and one 50 v 50 a day (Dec 2); the rest asks you to sign up. No mode is picked until you tap one
   // (Eric, Oct 18).
-  await page.getByRole("button", { name: "Play vs 99 bots as a guest" }).click();
+  await page.getByRole("button", { name: "Play now as a guest" }).click();
   await expect(page.getByRole("radiogroup", { name: "RANKED" }).locator('[aria-checked="true"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeDisabled();
   await pickMode(page, "50 v 50");
@@ -195,7 +259,7 @@ async function guestHome(page: Page, path = "/", me?: (body: Record<string, unkn
       }
     });
   await page.goto(path);
-  await page.getByRole("button", { name: "Play vs 99 bots as a guest" }).click();
+  await page.getByRole("button", { name: "Play now as a guest" }).click();
   await pickMode(page);
 }
 
@@ -274,7 +338,7 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile
   await prompt(page).getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
   // Back as a guest, on the Boss Battle screen as it was: the locked boss on the stage, START greyed with its line (the prompt closed first).
-  await page.getByRole("button", { name: "Play vs 99 bots as a guest" }).click();
+  await page.getByRole("button", { name: "Play now as a guest" }).click();
   await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
   await page.locator(`.bs-tile[data-boss="${beyond.id}"]`).click();
   await promptShown(page, "the locked boss again");

@@ -4,64 +4,13 @@ import { SignIn } from "../components/SignIn.tsx";
 import { Logo } from "../components/FrontDoor.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
-import { CROWD_SETTINGS, DEFAULT_SETTINGS, FRONT_DOOR, SQUADS } from "@chessroyale/core";
+import { useTheme, type Theme } from "../theme.ts";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, FRONT_DOOR } from "@chessroyale/core";
 import { CHESS_FIRST, type PledgePoint } from "../handbook/chess-first.ts";
+import { LANDING_SLIDES, type LandingSlide } from "../landing-slides.ts";
 
 /** The 50 v 50's numbers, from its settings. */
 const CROWD = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS };
-
-/**
- * The mode carousel's slides (Eric, Dec 3: "50v50 first, shows a normal move being played, then 1v1, then squads, a few more"), each a
- * short muted loop of the real game (`/media/landing/<id>.mp4|webm`, its first frame `<id>.jpg`; scripts/encode-landing.sh) and a blurb
- * under it. Every blurb is written to fit the same box (the tallest sets it), so changing slides moves nothing.
- */
-export interface LandingSlide {
-  id: string;
-  title: string;
-  blurb: string;
-  /** What the clip shows, for a screen reader. */
-  alt: string;
-  /** False while the slide has only its still (no clip yet). */
-  clip: boolean;
-}
-
-export const LANDING_SLIDES: LandingSlide[] = [
-  {
-    id: "crowd",
-    title: `${CROWD.lobbySize / 2} v ${CROWD.lobbySize / 2}`,
-    blurb: `${CROWD.lobbySize} players share one board, ${CROWD.lobbySize / 2} on each side. On your team's turn everyone picks a move, the team plays one of the picks, and you score for picking well.`,
-    alt: "A 50 v 50 game: the team's picks gather on the board, then the move is played",
-    clip: true,
-  },
-  {
-    id: "duel",
-    title: "1 v 1",
-    blurb: "Ranked 1 v 1 is full, true chess. You play one opponent near your level on a real clock for a real rating, with no power-ups, bosses or boosts.",
-    alt: "A ranked 1 v 1 game on a real clock",
-    clip: true,
-  },
-  {
-    id: "squads",
-    title: "Squads",
-    blurb: `${SQUADS.squadCount} squads of ${SQUADS.squadSize} play a knockout. You take turns on a relay, pick moves with a partner, and the whole squad votes in the final.`,
-    alt: "A Squads match: two partners pick a move together",
-    clip: false,
-  },
-  {
-    id: "boss",
-    title: "Boss Battle",
-    blurb: "Take on a boss alone or with friends. Every boss bends the rules with powers of its own, and good chess still wins.",
-    alt: "A boss battle: the boss arrives on the board",
-    clip: true,
-  },
-  {
-    id: "town",
-    title: "Chess Town",
-    blurb: "Walk around town, meet other players and sit down for a game. The bosses live here too, each in a home of its own.",
-    alt: "Chess Town: players walking around the town square",
-    clip: true,
-  },
-];
 
 /**
  * The mode carousel (Eric, Dec 3): one slide at a time, dots under it, a swipe or a dot to change slides, and on its own every
@@ -74,6 +23,7 @@ function ModeCarousel() {
   const still = useMedia("(prefers-reduced-motion: reduce)");
   // (Reduced motion: which slide's clip the visitor started with a tap.)
   const [started, setStarted] = useState<string | null>(null);
+  const { theme } = useTheme();
   const n = LANDING_SLIDES.length;
   const go = (i: number) => {
     setAuto(false);
@@ -112,12 +62,12 @@ function ModeCarousel() {
         <div class="lp-track" style={{ transform: `translateX(${-100 * at}%)` }}>
           {LANDING_SLIDES.map((s, i) => (
             <div key={s.id} class="lp-slide" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}: ${s.title}`} aria-hidden={i !== at}>
-              {i === at && s.clip && (!still || started === s.id) ? (
-                <SlideClip slide={s} />
+              {i === at && (!still || started === s.id) ? (
+                <SlideClip slide={s} theme={theme} />
               ) : (
-                <img class="lp-media" src={`/media/landing/${s.id}.jpg`} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} draggable={false} />
+                <img class="lp-media" src={`/media/landing/${s.id}-${theme}.jpg`} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} draggable={false} />
               )}
-              {i === at && s.clip && still && started !== s.id && (
+              {i === at && still && started !== s.id && (
                 <button type="button" class="lp-play" onClick={() => setStarted(s.id)} aria-label={`Play the ${s.title} clip`}>
                   <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
                     <path d="M8 5v14l11-7z" fill="currentColor" />
@@ -152,7 +102,7 @@ function ModeCarousel() {
 }
 
 /** The slide on show's clip: muted (set on the element too, as phones only autoplay muted video), inline, looping, its still first. */
-function SlideClip({ slide }: { slide: LandingSlide }) {
+function SlideClip({ slide, theme }: { slide: LandingSlide; theme: Theme }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
@@ -160,11 +110,12 @@ function SlideClip({ slide }: { slide: LandingSlide }) {
     v.muted = true;
     v.setAttribute("muted", "");
     void v.play().catch(() => undefined);
-  }, [slide.id]);
+  }, [slide.id, theme]);
+  const name = `/media/landing/${slide.id}-${theme}`;
   return (
-    <video key={slide.id} ref={ref} class="lp-media" poster={`/media/landing/${slide.id}.jpg`} autoplay muted loop playsInline preload="auto" aria-label={slide.alt}>
-      <source src={`/media/landing/${slide.id}.mp4`} type="video/mp4" />
-      <source src={`/media/landing/${slide.id}.webm`} type="video/webm" />
+    <video key={name} ref={ref} class="lp-media" poster={`${name}.jpg`} autoplay muted loop playsInline preload="auto" aria-label={slide.alt}>
+      <source src={`${name}.mp4`} type="video/mp4" />
+      <source src={`${name}.webm`} type="video/webm" />
     </video>
   );
 }
@@ -286,11 +237,11 @@ export function LandingScreen({
           </p>
         )}
         <div class="lp-ways">
-          <button type="button" class="lp-btn lp-btn-gold" onClick={onGuest}>
+          <button type="button" class="lp-btn lp-btn-gold" onClick={onGuest} aria-label="Play now as a guest">
             Play now
             <small>as a guest</small>
           </button>
-          <button type="button" class="lp-btn lp-btn-line" onClick={toSignIn} aria-disabled={young || undefined}>
+          <button type="button" class="lp-btn lp-btn-line" onClick={toSignIn} aria-disabled={young || undefined} aria-label="Sign in or sign up">
             Sign in
             <small>or sign up</small>
           </button>

@@ -1,36 +1,319 @@
 /**
- * The landing page's mode slides and its stills (Eric, Dec 3; screens/Landing.tsx), under the e2e's local server:
- *   squads: a Squads test lobby's Pairs, its top square on a phone (reports/landing/squads.png; scripts/encode-landing.sh makes the slide).
- *   stills: the landing on a phone (390 × 844: the top, then each section) and a computer (1440 × 900), dark and light, to reports/landing/stills/.
- *   npx playwright test -c scripts/reel/landing.config.ts [-g squads|stills]
+ * The landing page's mode slides and its stills (Eric, Dec 3; screens/Landing.tsx), under the e2e's local server, in each theme (the
+ * `dark` and `light` projects: the game's screens follow the device's):
+ *   crowd, duel, squads, boss, town: a scene of the real game on a phone (390 × 844 at 2x), its top 390 × 700 recorded frame by frame to
+ *     reports/landing/<scene>-<theme>/ (frames/, frames.txt, marks.json, board.json); scripts/encode-landing.sh cuts each slide's square
+ *     loop from it.
+ *   stills: the landing on a phone (the top, then each section) and on computers, dark and light, to reports/landing/stills/ (the dark
+ *     project only: it takes both themes itself).
+ *   npx playwright test -c scripts/reel/landing.config.ts [-g crowd|duel|squads|boss|town|stills] [--project dark|light]
  */
-import { mkdirSync } from "node:fs";
-import { expect, type Page } from "@playwright/test";
-import { named, test } from "../../e2e/helpers.ts";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { BOARD_SEL, asAdmin, named, test } from "../../e2e/helpers.ts";
+import { chooseMove } from "../../e2e/boss-battle.ts";
 
 const OUT = "reports/landing";
 const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn: true };
+const theme = () => test.info().project.name as "dark" | "light";
+/** A phone, in this project's theme. */
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } as const;
+
+/** Frames of `page`'s top 390 × 700 from now until `stop()`, as JPEGs with their times; `mark(name)` notes a moment (as record-reel.ts). */
+async function recorder(page: Page, scene: string) {
+  const dir = `${OUT}/${scene}-${theme()}`;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(`${dir}/frames`, { recursive: true });
+  const cdp = await page.context().newCDPSession(page);
+  const frames: { file: string; t: number }[] = [];
+  const marks: Record<string, number> = {};
+  let on = true;
+  const loop = (async () => {
+    while (on) {
+      const t = Date.now() / 1000;
+      const shot = await cdp
+        .send("Page.captureScreenshot", { format: "jpeg", quality: 92, optimizeForSpeed: true, clip: { x: 0, y: 0, width: 390, height: 700, scale: 2 } })
+        .catch(() => null);
+      if (!shot) continue;
+      const file = `f${String(frames.length).padStart(5, "0")}.jpg`;
+      writeFileSync(`${dir}/frames/${file}`, Buffer.from(shot.data, "base64"));
+      frames.push({ file, t });
+    }
+  })();
+  const t0 = Date.now() / 1000;
+  return {
+    mark(name: string) {
+      marks[name] = Date.now() / 1000 - t0;
+      console.log(`${scene}-${theme()}: ${name} at ${marks[name]!.toFixed(2)} s`);
+    },
+    async stop() {
+      await page.waitForTimeout(300);
+      on = false;
+      await loop;
+      const first = frames[0]?.t ?? t0;
+      for (const k of Object.keys(marks)) marks[k] = Math.max(0, marks[k]! - (first - t0));
+      const lines = ["ffconcat version 1.0"];
+      frames.forEach((f, i) => lines.push(`file frames/${f.file}`, `duration ${((frames[i + 1]?.t ?? f.t + 0.04) - f.t).toFixed(4)}`));
+      writeFileSync(`${dir}/frames.txt`, lines.join("\n") + "\n");
+      writeFileSync(`${dir}/marks.json`, JSON.stringify(marks, null, 2));
+      console.log(`${scene}-${theme()}: ${frames.length} frames over ${((frames.at(-1)?.t ?? first) - first).toFixed(1)} s`);
+    },
+  };
+}
+
+/** A phone page in this project's theme, its name set and sound off. */
+async function phone(browser: Browser, name: string) {
+  const ctx = await browser.newContext({ ...PHONE, colorScheme: theme() });
+  const page = await ctx.newPage();
+  await named(page, name);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("brc.sound", "0");
+    } catch {
+      // No storage.
+    }
+  });
+  return page;
+}
+
+/** Where a square's middle is on `page`'s big board, either way up. */
+async function squareAt(page: Page, sq: string) {
+  const box = (await page.locator(`.board-area ${BOARD_SEL.squares}`).first().boundingBox())!;
+  const black = await page
+    .locator(`.board-area ${BOARD_SEL.wrap}`)
+    .first()
+    .evaluate((el) => el.classList.contains("orientation-black"));
+  const f = sq.charCodeAt(0) - 97;
+  const r = Number(sq[1]) - 1;
+  const x = black ? 7 - f : f;
+  const y = black ? r : 7 - r;
+  return { x: box.x + ((x + 0.5) * box.width) / 8, y: box.y + ((y + 0.5) * box.height) / 8 };
+}
+/** A move the way a player makes it: tap the piece, tap its square. */
+async function tapMove(page: Page, uci: string) {
+  const a = await squareAt(page, uci.slice(0, 2));
+  await page.mouse.click(a.x, a.y);
+  await page.waitForTimeout(140);
+  const b = await squareAt(page, uci.slice(2, 4));
+  await page.mouse.click(b.x, b.y);
+}
+
+/** Where the board sits in the recorded frames (CSS px of the 390 × 700 top), for choosing the slide's square. */
+async function noteBoard(page: Page, scene: string) {
+  const b = await page
+    .locator(`.board-area ${BOARD_SEL.wrap}`)
+    .first()
+    .boundingBox()
+    .catch(() => null);
+  if (b) writeFileSync(`${OUT}/${scene}-${theme()}/board.json`, JSON.stringify({ x: b.x, y: b.y, w: b.width, h: b.height }));
+}
+
+const kind = (page: Page) => page.evaluate(() => (window as any).match?.phase?.kind ?? null).catch(() => null);
+
+test("crowd", async ({ browser }) => {
+  test.setTimeout(180_000);
+  // A solo 50 v 50 against bots (as the reel's scene 1): you pick the engine's move after a moment, like a person; the team's picks
+  // gather, then the move is played.
+  const page = await phone(browser, "Hunter");
+  await page.goto("/?debug&mode=crowd&augments=0&clock=10&nolanding");
+  await page.getByRole("radiogroup", { name: "RANKED" }).getByRole("radio", { name: /^50 v 50/ }).click();
+  await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Bots/ }).click();
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  const box = page.getByRole("dialog", { name: "Bot level" });
+  const ok = box.getByRole("button", { name: "OK", exact: true });
+  if (await ok.isDisabled()) await box.getByRole("radio", { name: /^Medium/ }).click();
+  await ok.click();
+  await expect.poll(() => kind(page), { timeout: 60_000 }).toBe("play");
+  const rec = await recorder(page, "crowd");
+  const stopAt = Date.now() + 45_000;
+  let last = "";
+  while (Date.now() < stopAt) {
+    const s = await page.evaluate(() => {
+      const m = (window as any).match;
+      return m ? { kind: m.phase.kind, key: m.phase.board ? `${m.phase.board.ply}` : "" } : { kind: "none", key: "" };
+    });
+    if (s.kind === "results") break;
+    if (s.kind === "play" && s.key !== last) {
+      last = s.key;
+      rec.mark(`ply${s.key}`);
+      await page.waitForTimeout(2200 + Math.random() * 800);
+      await page.evaluate(async () => {
+        const m = (window as any).match;
+        if (m.phase.kind !== "play") return;
+        const top = await Promise.race([m.runner.topMovesFor(m.phase.board.fen), new Promise((r) => setTimeout(() => r(null), 4000))]);
+        const fallback = [...(m.runner.planned?.values() ?? [])][0];
+        if (m.phase.kind === "play") m.submit(top ? ((top as any)[0]?.move ?? fallback) : fallback);
+      });
+      rec.mark(`picked${s.key}`);
+    }
+    await page.waitForTimeout(150);
+  }
+  await noteBoard(page, "crowd");
+  await rec.stop();
+});
+
+test("duel", async ({ browser }) => {
+  test.setTimeout(180_000);
+  // A ranked 1 v 1 between two players who meet in their own pool (as the reel's scene 3), recorded from White's side: the clocks and
+  // an opening played with taps.
+  const player = async (name: string) => {
+    const p = await phone(browser, name);
+    await asAdmin(p);
+    return p;
+  };
+  const a = await player("Hunter");
+  const b = await player("Knightowl");
+  const pool = `lp${Math.random().toString(36).slice(2, 8)}`;
+  await a.goto(`/1v1?nolanding&debug&pool=${pool}&rank=gold-2`);
+  await b.goto(`/1v1?nolanding&debug&pool=${pool}&rank=gold-3`);
+  for (const p of [a, b]) await expect(p.locator(".dv-vote")).toBeVisible({ timeout: 45_000 });
+  for (const p of [a, b]) {
+    await p.locator(".vote-me").click();
+    await p.getByRole("button", { name: "Pick Blitz 3+2" }).click();
+  }
+  for (const p of [a, b]) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 20_000 });
+  const side = async (p: Page) => (await p.locator(".dv-strip.dv-you").getAttribute("data-side")) as "w" | "b";
+  const white = (await side(a)) === "w" ? a : b;
+  const black = white === a ? b : a;
+  const rec = await recorder(white, "duel");
+  const line = ["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "a7a6", "c1e3", "e7e5", "d4b3", "c8e6"];
+  for (const [i, uci] of line.entries()) {
+    const p = i % 2 === 0 ? white : black;
+    await p.waitForTimeout(700 + Math.random() * 900);
+    await tapMove(p, uci);
+    rec.mark(`move${i + 1}`);
+  }
+  await white.waitForTimeout(1500);
+  await noteBoard(white, "duel");
+  await rec.stop();
+});
 
 test("squads", async ({ browser }) => {
-  mkdirSync(OUT, { recursive: true });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: "light" });
-  const page = await ctx.newPage();
-  await named(page, "Tess");
+  test.setTimeout(240_000);
+  // A Squads test lobby at Pairs: your partner's pick shows, you pick the same and lock in, and the move is played.
+  const page = await phone(browser, "Tess");
   await page.goto("/squads/test/pairs?nolanding&debug&clock=90,0,3,0");
   await expect(page.getByRole("button", { name: "Skip votes" })).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Skip votes" }).click();
-  // Pairs: your pick with a partner; wait for the partner's pick to show.
-  await expect(page.locator(".sq-status")).toContainText(/^Pick with /, { timeout: 90_000 });
-  await expect(page.locator(".sq-choice.partner strong")).not.toHaveText("thinking…", { timeout: 30_000 });
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: `${OUT}/squads.png`, clip: { x: 0, y: 0, width: 390, height: 390 } });
-  await ctx.close();
+  const rec = await recorder(page, "squads");
+  const stopAt = Date.now() + 70_000;
+  let picks = 0;
+  let lastKey = "";
+  while (Date.now() < stopAt && picks < 3) {
+    const s = await page.evaluate(() => {
+      const q = (window as any).squads;
+      const m = q?.lobby && [...q.matches.values()].find((x: any) => x.state !== "over" && x.sides.some((sd: any) => sd.seats.includes(q.myId)));
+      const d = m?.state === "half" ? m.current?.duties.find((x: any) => x.players.includes(q.myId)) : null;
+      const partner = d?.players.length === 2 ? d.players.find((x: string) => x !== q.myId) : null;
+      return d ? { key: `${m.key}/${m.current.seq}`, fen: m.boards[d.board].fen as string, partner: partner ? ((m.visible[partner] ?? null) as string | null) : null } : null;
+    });
+    if (s && s.key !== lastKey && s.partner) {
+      lastKey = s.key;
+      rec.mark(`partner${picks}`);
+      await page.waitForTimeout(1200);
+      // (Your pick: the partner's own, so the clip shows the two of you agreeing; a legal move else.)
+      const mv = /^[a-h][1-8][a-h][1-8]/.test(s.partner) ? s.partner : chooseMove(s.fen, {});
+      if (mv) await tapMove(page, mv);
+      await page.waitForTimeout(600);
+      const lock = page.getByRole("button", { name: /^Lock in/ });
+      if (await lock.isVisible().catch(() => false)) await lock.click().catch(() => undefined);
+      rec.mark(`picked${picks}`);
+      picks++;
+    }
+    await page.waitForTimeout(200);
+  }
+  await page.waitForTimeout(2500);
+  await noteBoard(page, "squads");
+  await rec.stop();
+});
+
+test("boss", async ({ browser }) => {
+  test.setTimeout(180_000);
+  // Ginger (a guest's first boss), alone: a few moves of yours, her Freeze, then her Blizzard (the admins' trigger).
+  const page = await phone(browser, "Hunter");
+  await asAdmin(page);
+  await page.goto("/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=gingerbread&power=freeze");
+  await page.getByRole("main").getByRole("button", { name: /^Boss Battle/ }).click();
+  await page.getByRole("main").getByRole("button", { name: "START" }).click();
+  await expect.poll(() => kind(page), { timeout: 60_000 }).toBe("play");
+  const rec = await recorder(page, "boss");
+  const done = new Set<string>();
+  let pressed = false;
+  const stopAt = Date.now() + 45_000;
+  while (Date.now() < stopAt) {
+    const s = await page.evaluate(() => {
+      const m = (window as any).match;
+      return m?.phase?.kind === "play" && Date.now() >= m.phase.startsAt + 300 ? { fen: m.phase.board.fen as string, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null } : null;
+    });
+    if (s && !done.has(s.fen)) {
+      done.add(s.fen);
+      await page.waitForTimeout(900);
+      if (done.size >= 3 && !pressed) {
+        const t = page.locator(".ult-test");
+        if (await t.isEnabled().catch(() => false)) {
+          await t.click();
+          pressed = true;
+          rec.mark("ult");
+        }
+      }
+      const mv = chooseMove(s.fen, { allowed: s.allowed, prefer: () => true });
+      if (mv) await tapMove(page, mv).catch(() => undefined);
+      rec.mark(`move${done.size}`);
+    }
+    if ((await kind(page)) === "results") break;
+    await page.waitForTimeout(200);
+  }
+  await noteBoard(page, "boss");
+  await rec.stop();
+});
+
+test("town", async ({ browser }) => {
+  test.setTimeout(240_000);
+  // Chess Town by day: you walk round the park past other players (as the reel's scene 2).
+  const page = await phone(browser, "Hunter");
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      const s = document.createElement("style");
+      s.textContent = ".town-chat,.town-chat *{pointer-events:none!important}";
+      document.head.append(s);
+    });
+  });
+  // A slow clock (as the reel's town scene: the page's performance.now and its animation frames at a fifth of the speed), so the
+  // screenshots, slow on the town's canvas, catch five times the frames; scripts/encode-landing.sh plays it back five times as fast.
+  await page.addInitScript(() => {
+    const real = performance.now.bind(performance);
+    const base = real();
+    const map = (t: number) => base + (t - base) * 0.2;
+    performance.now = () => map(real());
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf((ts) => cb(map(ts)));
+  });
+  await page.goto("/town?debug&nolanding&sky=day");
+  await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await page.waitForTimeout(4000);
+  const you = () => page.evaluate(() => (window as any).__townYou?.() ?? null);
+  const rec = await recorder(page, "town");
+  rec.mark("start");
+  for (const sq of [
+    [17, 17],
+    [28, 17],
+    [28, 12],
+    [18, 12],
+    [18, 16],
+  ] as const) {
+    await page.evaluate((x) => (window as any).__townWalk?.(x), sq);
+    await page.waitForTimeout(150);
+    await expect.poll(async () => (await you())?.moving, { timeout: 60_000, intervals: [100] }).toBe(false);
+    rec.mark(`at${sq.join(",")}`);
+  }
+  await rec.stop();
 });
 
 /** Waits until nothing on the page is still moving (two frames apart). */
 const settle = (page: Page) => page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(f, 400)))));
 
 test("stills", async ({ browser }) => {
+  test.skip(theme() !== "dark", "takes both themes itself");
   mkdirSync(`${OUT}/stills`, { recursive: true });
   const notes: string[] = [];
   for (const theme of ["dark", "light"] as const) {

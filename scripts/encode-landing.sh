@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Cuts the landing page's mode slides (Eric, Dec 3; packages/app/src/landing-slides.ts) out of the scenes
+# scripts/reel/landing-slides.ts recorded (reports/landing/<scene>-<theme>/: frames of a phone's top 390 × 700 at 2x) and encodes each,
+# in each theme: a square loop (720 × 720, H.264 MP4 and VP9 WebM, muted) and its still, the loop's first frame
+# (packages/app/public/media/landing/<slide>-<theme>.{mp4,webm,jpg}). The loop's last FADE seconds dissolve into its first frame, so it
+# loops without a jump.
+#   scripts/encode-landing.sh [slide...]      (every slide when none is given)
+set -euo pipefail
+cd "$(dirname "$0")/../reports/landing"
+OUT=../../packages/app/public/media/landing
+mkdir -p "$OUT"
+SIZE=720
+FADE=0.5
+
+# A mark's time in a scene's marks.json (seconds from its first frame).
+mark() { node -e 'const m = require(process.argv[1]); const v = m[process.argv[2]]; if (v === undefined) { console.error(`no mark ${process.argv[2]} in ${process.argv[1]}`); process.exit(1); } console.log(v);' "$PWD/$1/marks.json" "$2"; }
+
+# slide <slide> <theme> <mark> <offset> <length> <top> [<speed>]: the loop from <mark> + <offset> seconds of the recording, <length> seconds
+# long as played, the square's top <top> CSS px down the phone's screen (its side is the screen's width, 390); <speed>: a scene recorded on
+# a slowed clock plays that many times as fast (the town's 5).
+slide() {
+  local id=$1 theme=$2 dir="$1-$2" start len=$5 top=$6 speed=${7:-1}
+  start=$(echo "$(mark "$dir" "$3") + $4" | bc -l)
+  local crop="crop=780:780:0:$((top * 2)),scale=$SIZE:$SIZE:flags=lanczos,fps=30,format=yuv420p"
+  # (The cut plus FADE: its body, then its head laid over the body's end.)
+  local loop="[0:v]trim=start=$start:duration=$(echo "($len + $FADE) * $speed" | bc -l),setpts=(PTS-STARTPTS)/$speed,$crop,split[a][b];[a]trim=start=$FADE,setpts=PTS-STARTPTS[body];[b]trim=duration=$FADE,setpts=PTS-STARTPTS[head];[body][head]xfade=transition=fade:duration=$FADE:offset=$(echo "$len - $FADE" | bc -l)[o]"
+  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libx264 -preset slow -crf 27 -profile:v high -movflags +faststart -an "$OUT/$id-$theme.mp4"
+  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libvpx-vp9 -b:v 0 -crf 40 -row-mt 1 -an "$OUT/$id-$theme.webm"
+  ffmpeg -y -v error -i "$OUT/$id-$theme.mp4" -frames:v 1 -q:v 4 "$OUT/$id-$theme.jpg"
+  echo "$id-$theme: $(du -k "$OUT/$id-$theme.mp4" | cut -f1) KB mp4, $(du -k "$OUT/$id-$theme.webm" | cut -f1) KB webm"
+}
+
+want() { [ ${#SLIDES[@]} -eq 0 ] || [[ " ${SLIDES[*]} " == *" $1 "* ]]; }
+SLIDES=("$@")
+
+# Each slide's cut, per theme (retune after a new recording: its marks.json says when each moment happened).
+for t in dark light; do
+  want crowd && slide crowd $t ply3 0.15 6.5 42
+  want duel && slide duel $t move1 -0.4 6.5 62
+  want squads && slide squads $t partner0 -0.5 6.5 143
+  want boss && slide boss $t ult 2.4 6.5 125
+  want town && slide town $t start 0 6.5 140 5
+done
