@@ -3709,6 +3709,7 @@ export interface JudgeConfig {
   strikes: number;
   auditShare: number;
   pairAudits: number;
+  uncheckedJobs: number;
   serverRestMs: number;
   graceMs: number;
   graceFactor: number;
@@ -3763,9 +3764,10 @@ export const JUDGES: JudgeConfig = {
    * numbers score the job; the judges' agreed numbers soloBlame or more off it on any move is a failed audit, a strike on each. A
    * 50 v 50 of about 80 rounds makes about 16 audits, about half a cent at the engine server's 0.03 cents a 2M-node search, and the
    * audits share at most ENGINE_SERVER.auditShare of the day's searches (docs/decisions/2026-12-03-judges-audit.md has the math).
-   * An audit the engine server can't make (the day's checks spent, failing, or resting: serverRestMs) fails closed for its pair: their
-   * results pay as a solo game's and aren't ranked, and everyone else's stand (LobbyRecord.unaudited; the review of #1194, S3, and its
-   * delta review, S1).
+   * An audit the engine server can't make for the day's checks being spent fails closed for its pair: their results pay as a solo game's
+   * and aren't ranked, and everyone else's stand (LobbyRecord.unaudited; the review of #1194, S3, and its delta review, S1). One it
+   * can't make as it fails or rests (serverRestMs) is owed, made after the rest for blame only, and fails closed only if it's still
+   * unmade when the match ends (JudgesRecord.owed; the delta review 2 of #1194, S1).
    */
   auditShare: 0.2,
   /**
@@ -3774,11 +3776,21 @@ export const JUDGES: JudgeConfig = {
    * 2: only a pair's first job together can go unaudited (auditShare), so a pair's lie stands at most once a match, 80% of the time.
    * Honest pairs repeat too, more in a small lobby or one with few computers: the audits a match rise from about 16 to up to one a
    * round there (docs/decisions/2026-12-03-judges-review-fixes.md has the counts). Counted by pair, never by account: a ring of k
-   * accounts gets about 0.8 × k(k−1)/2 such first jobs a match (3 to 5 for a ring of 5), but counting each account's second job would
-   * audit 70 to 75 of 80 rounds in a big public lobby (14 to 36 by pair), each waiting on the one engine server (the delta review of
-   * #1194, S2: packages/sim/scripts/judge-audits.ts; docs/decisions/2026-12-03-judges-delta-fixes.md).
+   * accounts gets about 0.8 × k(k−1)/2 such first jobs a match (3 to 5.3 for a ring of 5, the most among 25 phones), but counting
+   * each account's second job would audit 70 to 75 of 80 rounds in a big public lobby (14 to 36 by pair), each waiting on the one
+   * engine server (the delta review of #1194, S2: packages/sim/scripts/judge-audits.ts; docs/decisions/2026-12-03-judges-delta-fixes.md).
    */
   pairAudits: 2,
+  /**
+   * In a public match, a device whose account has this many jobs unchecked at once is given no more jobs until some are checked: failed
+   * closed (LobbyRecord.unaudited, for the rest of the match) or owed from a rest (until made). Else a pair once unchecked kept judging,
+   * and while the checks were off each later job scored on its numbers alone, others' results standing on them (the delta review 2 of
+   * #1194, M1). 2: a colluding pair is together job after job, so it's out at its second; an honest device in a big lobby judges 2 to 5
+   * jobs a match and seldom has two unchecked. With fewer than two devices left, the host scores and the match is unvouched. The
+   * players a day of spent checks marks: 23.5 of 30 phones, 23 of 60 (20 and 21 with no limit; 30 and 32 benching at the first);
+   * docs/decisions/2026-12-03-judges-delta2-fixes.md.
+   */
+  uncheckedJobs: 2,
   /**
    * The engine server gave no answer in time, or an error (not a refusal for the day's budget): the lobby asks it nothing more for this
    * long, as with no server, so a hung engine container costs one wait (SERVER_WAIT_MS, 14 s) in this long, not one every audited round

@@ -675,6 +675,17 @@ export interface JudgesRecord {
   restUntil?: number;
   /** The day's checks are spent (a refusal for the budget): no more audits or lone checks this match. */
   checksSpent?: true;
+  /**
+   * Each account's jobs this match the engine server hasn't checked where audits are due: failed closed (unaudit) or owed. At
+   * JUDGES.uncheckedJobs it's given no more jobs; an owed audit made takes it off again (the delta review 2 of #1194, M1).
+   */
+  unchecked?: Record<string, number>;
+  /**
+   * Audits owed, by job id: drawn while the engine server rested after a failure, or the one that failed. Each is made once it can be asked
+   * again (`at`: asked then), for blame only, as the job's numbers have already scored. One still unmade at the match's end fails closed
+   * for its pair (the delta review 2 of #1194, S1: a blip the server recovers from costs nobody).
+   */
+  owed?: Record<string, { job: JudgeJob; pair: string[]; board: JudgedBoard; moves: string[]; at?: number }>;
   /** Jobs settled on one answer while another judge was still searching: its answer is compared when it comes. */
   late?: Record<string, { job: JudgeJob; judge: string; board: JudgedBoard; pending: string[]; at: number }>;
   stats: JudgeStats;
@@ -1807,6 +1818,7 @@ export class LobbyCore {
     // (Anyone still in the match has been gone too long: they leave it first.)
     for (const h of [...this.r.humans]) if (this.runner!.player(h.id)?.alive || recluseLobby.onBoard(this.r, h.id)) this.leaveMatch(h, "away");
     const runner = this.runner!;
+    this.owedAtEnd();
     this.phase2Result();
     for (const p of runner.state.players) if (p.placement !== null) this.r.placements[p.id] = p.placement;
     this.r.phase = "results";
@@ -3551,6 +3563,8 @@ export class LobbyCore {
     }
     this.r.scoreRequest = { key: this.r.round.key, jobs };
     for (const h of this.r.humans) this.io.send(h.id, { t: "locked", key: this.r.round.key });
+    // (Audits owed from a rest, once the engine server can be asked again: their answers can let their pairs judge again.)
+    this.payOwed();
     // Many judges: two devices score each board, and the lobby compares their answers.
     if (this.judging()) return this.startJudging();
     const host = this.hostNow();
@@ -3839,14 +3853,15 @@ export class LobbyCore {
   }
 
   /**
-   * Devices that can judge now: connected, a speed check reported (an up-to-date app), not benched. Each drawn by the speed the lobby
-   * measured from its answers (measuredNps), never the one it reported.
+   * Devices that can judge now: connected, a speed check reported (an up-to-date app), not benched, and not at JUDGES.uncheckedJobs jobs
+   * unchecked this match (JudgesRecord.unchecked). Each drawn by the speed the lobby measured from its answers (measuredNps), never the one
+   * it reported.
    */
   private judgeDevices(): JudgeCandidate[] {
     const devices = this.r.judges?.devices ?? {};
     // (`owner`: the account, so no two judges of a job are one person's; one seat per account makes it so already.)
     return this.r.humans
-      .filter((h) => h.connected && devices[h.id] && !this.benched(h.id))
+      .filter((h) => h.connected && devices[h.id] && !this.benched(h.id) && (this.r.judges?.unchecked?.[this.r.accounts?.[h.id] ?? h.id] ?? 0) < this.jcfg.uncheckedJobs)
       .map((h) => ({ id: h.id, nps: measuredNps(devices[h.id], this.jcfg), owner: this.r.accounts?.[h.id] ?? h.id, kind: h.device }));
   }
 
@@ -4241,7 +4256,9 @@ export class LobbyCore {
           this.askServer(t.server.id, t.job.fen, verdictMoves(t.job, pair.map((j) => t.reports[j] ?? null), pair.map((j) => t.boards[j] ?? null)), true);
           return;
         }
-        this.unaudit(pair, this.r.judges?.checksSpent ? "the day's checks on the engine server are spent" : "the engine server isn't answering");
+        // (Resting after a failure: owed, made after the rest. The day's checks spent: it fails closed now.)
+        if (this.r.judges?.checksSpent) this.unaudit(pair, "the day's checks on the engine server are spent");
+        else this.owe(t, pair, board);
       }
     }
     this.settleBoard(t, board, how);
@@ -4266,13 +4283,67 @@ export class LobbyCore {
    * else's: one blip, or the day's checks drained on purpose, costs those few players, never the whole match (the delta review of #1194,
    * S1).
    */
-  private unaudit(judges: readonly string[], why: string) {
+  private unaudit(judges: readonly string[], why: string, owed = false) {
     this.jr.stats.auditMissed++;
     if (!this.runner) return;
+    if (!owed) this.uncheck(judges, 1);
     const marks = (this.r.unaudited ??= {});
     const fresh = judges.filter((j) => marks[j] === undefined);
     for (const j of fresh) marks[j] = why;
     if (fresh.length) console.log(`lobby ${this.r.code}: a job of ${fresh.join(", ")} couldn't be checked (${why}): their results pay as a solo game's, not ranked`);
+  }
+
+  /** A job of these judges' accounts unchecked (1), or an owed audit made (-1): JudgesRecord.unchecked. */
+  private uncheck(judges: readonly string[], by: 1 | -1) {
+    const counts = (this.jr.unchecked ??= {});
+    for (const account of new Set(judges.map((j) => this.r.accounts?.[j] ?? j))) counts[account] = (counts[account] ?? 0) + by;
+  }
+
+  /** An audit the engine server can't make while it rests after a failure: owed (JudgesRecord.owed), till then unchecked. */
+  private owe(t: JudgeTask, pair: readonly string[], board: JudgedBoard) {
+    const moves = verdictMoves(t.job, pair.map((j) => t.reports[j] ?? null), pair.map((j) => t.boards[j] ?? null));
+    (this.jr.owed ??= {})[t.job.id] = { job: t.job, pair: [...pair], board, moves };
+    this.uncheck(pair, 1);
+  }
+
+  /** The audits owed, one at a time, once the engine server can be asked again (one asked over a minute ago is taken as lost). */
+  private payOwed() {
+    const now = this.io.now();
+    const owed = Object.entries(this.r.judges?.owed ?? {});
+    if (!this.checksOn || owed.some(([, o]) => o.at !== undefined && now - o.at < 60_000)) return;
+    const [id, o] = owed[0] ?? [];
+    if (!id || !o) return;
+    o.at = now;
+    this.jr.stats.serverAudit++;
+    this.askServer(`owed:${id}`, o.job.fen, o.moves, true);
+  }
+
+  /**
+   * An owed audit's answer: blame only, as audited's (a strike on each of the pair JUDGES.soloBlame or more off), and the job is checked.
+   * No answer: owed still, after the next rest. Refused, or no verdict from it: it fails closed.
+   */
+  private owedScored(id: string, moves: MoveScore[] | null, refused: boolean) {
+    const o = this.jr.owed![id]!;
+    if (!moves && !refused) return void (o.at = undefined);
+    delete this.jr.owed![id];
+    const verdict = moves ? verdictBoard(o.job, moves, o.board) : null;
+    if (!verdict) this.unaudit(o.pair, refused ? "the day's checks on the engine server are spent" : "the engine server didn't answer an audit", true);
+    else {
+      this.uncheck(o.pair, -1);
+      const off = distanceFrom(verdict, o.board);
+      console.log(`judges: owed audit of ${id} in ${this.r.code}: the agreed numbers ${off.toFixed(1)} points off the engine server's`);
+      if (off >= this.jcfg.soloBlame) {
+        this.jr.stats.auditFailed++;
+        for (const j of o.pair) this.strike(j, `failed audit on ${id} (made after a rest): the agreed numbers ${off.toFixed(1)} points off the engine server's`);
+      }
+    }
+    this.payOwed();
+  }
+
+  /** The match is over: an audit still owed fails closed for its pair. */
+  private owedAtEnd() {
+    for (const o of Object.values(this.r.judges?.owed ?? {})) this.unaudit(o.pair, "the engine server couldn't audit their job before the match ended", true);
+    if (this.r.judges?.owed) this.r.judges.owed = undefined;
   }
 
   /**
@@ -4432,7 +4503,10 @@ export class LobbyCore {
     this.askServer(t.server.id, t.job.fen, verdictMoves(t.job, [t.reports[a]!, t.reports[b]!], [t.boards[a]!, t.boards[b]!]));
   }
 
-  /** A dispute with no verdict: the judge with fewer strikes stands (then the faster device), as the host's did. */
+  /**
+   * A dispute with no verdict: the judge with fewer strikes stands (then the faster device), as the host's did. Where audits are due it
+   * fails closed for the job's devices (unaudit); else the match is unvouched.
+   */
   private fallback(t: JudgeTask, why: string) {
     const devices = this.jr.devices;
     const valid = t.judges.filter((j) => t.boards[j]);
@@ -4442,7 +4516,10 @@ export class LobbyCore {
     t.server = undefined;
     // (Sawyer's Saw Swap: its look only if the other judge looked exactly alike; else those moves as they stand: lookTrusted.)
     t.done = { board: lookTrusted(t.boards[pick]!, valid.filter((j) => j !== pick).map((j) => t.boards[j])), how: "fallback" };
-    this.unvouch("two judges disagreed with no verdict");
+    // (Where audits are due, it fails closed for the job's devices, the referee too, as an answer used alone does (useAlone): a silent
+    // referee during a rest cost every player their pay (the delta review 2 of #1194, S2). A friends' lobby, or none set up: unvouched.)
+    if (this.auditsDue) this.unaudit([...new Set([...t.judges, ...(t.refereeBy ? [t.refereeBy] : [])])], "two judges disagreed with no verdict");
+    else this.unvouch("two judges disagreed with no verdict");
   }
 
   /** The engine server gave the judges no answer: nothing more asked of it for JUDGES.serverRestMs (judgeServerOn). */
@@ -4470,8 +4547,9 @@ export class LobbyCore {
     if (this.r.bossCheck?.server === id && this.r.phase === "boss") return this.bossServerScored(moves);
     if (!moves && this.r.judges) {
       if (!refused) this.rest(id);
-      else if (/^(audit|lone):/.test(id)) this.r.judges.checksSpent = true;
+      else if (/^(audit|lone|owed):/.test(id)) this.r.judges.checksSpent = true;
     }
+    if (id.startsWith("owed:") && this.r.judges?.owed?.[id.slice(5)]) return this.owedScored(id.slice(5), moves, refused);
     const spot = this.r.judges?.spots?.[id];
     if (spot) {
       delete this.r.judges!.spots![id];
@@ -4566,9 +4644,11 @@ export class LobbyCore {
     const pair = how === "majority" ? (t.majorityPair ?? t.judges) : t.judges;
     const verdict = moves ? verdictBoard(t.job, moves, agreed) : null;
     if (!verdict) {
-      // (It fails closed for the pair: the agreed numbers score the round, and their results pay as a solo game's, unranked: unaudit.)
+      // (The agreed numbers score the round. No answer (the server now rests): the audit is owed, made after the rest (owe). Refused, or an
+      // answer no verdict can be built from: it fails closed for the pair, their results paying as a solo game's, unranked: unaudit.)
       console.log(`judges: no audit of ${t.job.id} in ${this.r.code} (the engine server didn't answer): the agreed numbers stand`);
-      this.unaudit(pair, this.r.judges?.checksSpent ? "the day's checks on the engine server are spent" : "the engine server didn't answer an audit");
+      if (!moves && !this.r.judges?.checksSpent) this.owe(t, pair, agreed);
+      else this.unaudit(pair, this.r.judges?.checksSpent ? "the day's checks on the engine server are spent" : "the engine server didn't answer an audit");
       if (waited) t.done = { board: agreed, how };
       else this.settleBoard(t, agreed, how);
       return;
@@ -5044,6 +5124,7 @@ export class LobbyCore {
 
   private finishMatch() {
     const runner = this.runner!;
+    this.owedAtEnd();
     this.phase2Result();
     const p2 = this.r.recluse2;
     for (const p of runner.state.players) this.r.placements[p.id] = p.placement!;

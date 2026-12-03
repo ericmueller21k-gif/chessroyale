@@ -164,6 +164,9 @@ describe("the judges' checks through the lobby's Durable Object (the delta revie
     expect(j.checksSpent).toBeUndefined();
     expect(j.restUntil).toBeGreaterThan(Date.now());
     expect(searched.n).toBe(0);
-    expect(Object.values(L.rec().unaudited ?? {})).toEqual([expect.stringMatching(/didn't answer an audit/), expect.stringMatching(/didn't answer an audit/)]);
+    // (No answer, so the audit is owed: made after the rest, its pair's results failing closed only if it's still unmade at the match's
+    // end. The delta review 2 of #1194, S1.)
+    expect(L.rec().unaudited).toBeUndefined();
+    expect(Object.values(j.owed ?? {}).map((o) => [...o.pair].sort())).toEqual([L.ids().sort()]);
   });
 });
