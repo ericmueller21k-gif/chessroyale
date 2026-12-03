@@ -163,8 +163,9 @@ export function Privacy() {
             Each match's mode and result, your placement, scores and stats, and the date. Your ratings, your 1 v 1, 50 v 50 and Squads
             ranks and records, and hidden ratings that match you with players near your strength. The moves of each ranked 1 v 1 game, and
             each time you left a ranked game early. When an opponent is banned for cheating and we give you back the rank points you lost
-            to them, we keep when it happened, the mode and how many points (never who it was). Games against a bot, and games called
-            off before the first moves, aren't kept.
+            to them, we keep when it happened, the mode and how many points (never who it was). For the Weekly Cup, we keep when you
+            signed up and checked in, your games, points and place, and any prize. Games against a bot, and games called off before the
+            first moves, aren't kept.
           </p>
         }
         why="your profile, ratings and ranks, fair matchmaking, the cost of leaving early, giving back points lost to cheaters, and balancing the game."
@@ -287,7 +288,8 @@ export function Privacy() {
         Your profile shows your name, icon, the items you wear, when you joined, when you were last online (unless you hide it in
         Settings), your ratings, ranks, stats and recent matches, and whether you're banned. Your hidden ratings are never shown. Your
         friends also see whether you're online or in a match, unless you hide it. Nobody sees your email, how you sign in or whom
-        you've blocked. In matches and chat, players see your name, icon, look, rating and picks.
+        you've blocked. In matches and chat, players see your name, icon, look, rating and picks. In a Weekly Cup, anyone can see who
+        entered, the standings, the games and who won the prizes.
       </p>
 
       <h3>Why we're allowed to</h3>

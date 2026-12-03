@@ -1,5 +1,5 @@
 import { hearsTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedSeats } from "./typed-chat.ts";
-import { LEAVES, QUICK_CHAT, RANKED_1V1, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
+import { LEAVES, QUICK_CHAT, RANKED_1V1, WEEKLY_CUP, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
 import { START_FEN, type ChatBlock, type ChatRefusal, type NetChatLine } from "@chessroyale/chess";
 import {
   DUEL_PROTOCOL,
@@ -113,6 +113,13 @@ export interface DuelRecord {
   /** Each side has connected at least once (it saw the game). */
   seen?: Partial<Record<Color, true>>;
   /**
+   * A Weekly Cup game (Dec 3; docs/areas/events.md): its event, round and board. It starts as it's made (no waiting for the players, no
+   * vote: Blitz 3+2), a first move that doesn't come loses it, nothing of ranked's leave rules applies, and it's recorded unrated and
+   * reported to its event (duel-do.ts). `eventTold`: its event has its result.
+   */
+  event?: { id: string; round: number; rounds: number | null; board: number };
+  eventTold?: true;
+  /**
    * Since when each side has had no socket (cleared as it connects): a side counts as gone for who left only once this is
    * LEAVES.goneGraceMs old. One whose close the room never heard (a deploy) is counted from when the room noticed.
    */
@@ -122,9 +129,15 @@ export interface DuelRecord {
   chat: DuelChat;
 }
 
-export function newDuelRecord(code: string, now: number, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null; town?: boolean } = {}): DuelRecord {
+export function newDuelRecord(
+  code: string,
+  now: number,
+  players: Record<Color, DuelPlayerView>,
+  opts: { testSeconds?: number | null; town?: boolean; event?: DuelRecord["event"] } = {},
+): DuelRecord {
   return {
     ...(opts.town ? { town: true as const } : {}),
+    ...(opts.event ? { event: opts.event } : {}),
     code,
     id: `${code}-${now.toString(36)}`,
     createdAt: now,
@@ -196,7 +209,8 @@ export class DuelCore {
       canOffer: { w: !!g && canOfferDraw(g, "w"), b: !!g && canOfferDraw(g, "b") },
       connected: { w: this.io.connected("w"), b: this.io.connected("b") },
       end: this.end,
-      ...(this.end && this.r.conduct ? { left: this.r.conduct } : {}),
+      ...(this.end && this.r.conduct && !r.event ? { left: this.r.conduct } : {}),
+      ...(r.event ? { event: { id: r.event.id, name: WEEKLY_CUP.name, round: r.event.round, rounds: r.event.rounds, board: r.event.board } } : {}),
     };
   }
 
@@ -241,6 +255,17 @@ export class DuelCore {
   /** Someone watching (the town's spectator view, Nov 27): the game as it is now; nothing of the chat. */
   welcomeWatcher(): DuelOutgoing {
     return { t: "welcome", you: "w", watch: true, game: this.view(), v: DUEL_PROTOCOL };
+  }
+
+  /**
+   * A Weekly Cup game starts as it's made (duel-do.ts create): the versus moment, then Blitz 3+2 with no vote, whoever is here yet. The
+   * clock is the event's: White's first move window opens after the overlay, and a first move that doesn't come loses the game.
+   */
+  startEvent() {
+    if (!this.r.event || this.r.game) return;
+    const now = this.io.now();
+    this.r.versusAt = now;
+    this.r.game = newDuel(now + RANKED_1V1.versusMs, { fixed: WEEKLY_CUP.control, event: { drawFrom: WEEKLY_CUP.drawFromMove, firstMoveMs: WEEKLY_CUP.firstMoveSeconds * 1000 } });
   }
 
   /** Both here, in time: the versus moment, then the vote. */
@@ -300,6 +325,8 @@ export class DuelCore {
   private ended() {
     const end = this.end;
     if (end && this.r.closeAt === null) this.r.closeAt = this.io.now() + RANKED_1V1.resultsKeepMinutes * 60_000;
+    // (A Weekly Cup game: none of ranked's leave rules; its forfeits are its event's.)
+    if (end && !this.r.conduct && this.r.event) this.r.conduct = {};
     if (end && !this.r.conduct) {
       const present = { w: !this.away("w", end.at), b: !this.away("b", end.at) };
       const knew = { w: !!(this.r.delivered?.w || this.r.seen?.w), b: !!(this.r.delivered?.b || this.r.seen?.b) };
@@ -356,7 +383,7 @@ export class DuelCore {
   /** A finished game that's recorded: not aborted, or aborted by a dodge (ranked's leave rules). */
   private recordable(): boolean {
     const end = this.end;
-    return !!end && (end.result !== "aborted" || this.dodged());
+    return !!end && (end.result !== "aborted" || this.dodged() || !!this.r.event);
   }
 
   /** Whether a recording try is due now (takeFinished would hand the game over). */
@@ -392,6 +419,7 @@ export class DuelCore {
       endedAt: end.at,
       testSeconds: r.testSeconds,
       conduct: r.conduct ?? {},
+      ...(r.event ? { event: r.event, seen: { w: !!r.seen?.w, b: !!r.seen?.b } } : {}),
     };
   }
 

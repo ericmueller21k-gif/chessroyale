@@ -6,7 +6,7 @@ import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/ch
 import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
 import { caseDetail, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
-import { acceptJudging, checkDuelGames, duelDigestLine, duelFlagList, duelRelevel, duelRun, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
+import { acceptJudging, checkDuelGames, duelDigestLine, eventDeepCheck, duelFlagList, duelRelevel, duelRun, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
 import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -553,6 +553,15 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
       expect(await side(s.sql, id, "w")).toMatchObject({ f: k, fl: T0 + k * MIN });
     }
     expect((await side(s.sql, id, "w")).want).toBeUndefined();
+  });
+
+  it("the Weekly Cup's prize hold: a side the deep check gave up on counts as unread, never as read (the Weekly Cup review's S1)", async () => {
+    const s = await setup();
+    const id = await agreed(s, line(121), T0);
+    await checkDuelGames(s.sql, s.ann.id);
+    const level = (await side(s.sql, id, "w")).L;
+    for (let k = 1; k <= FAIRPLAY.duel.deep.failTries; k++) await residentDeep(s.sql, { game: id, side: "w", level, failed: true }, T0 + k * MIN);
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id, true)).toEqual({ unread: 1 });
   });
 
   it("the case page's press sends the player's games at tier 0, reported first in the list", async () => {
