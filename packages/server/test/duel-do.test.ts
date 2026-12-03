@@ -141,8 +141,17 @@ describe("the 1 v 1 game object", () => {
     expect(b.sent.length).toBe(toBob);
     // A new socket of the same player (a reload) says hello as ever: its reads again.
     const again = rt.socket("w", rt.ann.id);
+    const [beforeAgain, putsAgain] = [rt.slow.prepared, rt.writes.put];
     await game.webSocketMessage(again as never, hello);
     expect(rt.slow.prepared).toBeGreaterThan(reads);
+    const one = { reads: rt.slow.prepared - beforeAgain, puts: rt.writes.put - putsAgain };
+    // A burst on a fresh socket (hellos sent together, all arriving before the first one's reads are back): one hello's reads, the rest
+    // answered from the room (#1195's review, S4: the flag was set after the reads, so every one of them read and wrote).
+    const burst = rt.socket("w", rt.ann.id);
+    const [before, putsBefore] = [rt.slow.prepared, rt.writes.put];
+    await Promise.all(Array.from({ length: 20 }, () => game.webSocketMessage(burst as never, hello)));
+    expect({ reads: rt.slow.prepared - before, puts: rt.writes.put - putsBefore }).toEqual(one);
+    expect(burst.sent.filter((m) => m.t === "welcome")).toHaveLength(20);
   });
 
   it("a game to checkmate over its sockets: recorded once, each player told, then closed and forgotten", async () => {

@@ -408,8 +408,9 @@ export class DuelGame extends DurableObject<Env> {
       }
       // A hello again on a socket that said one (a flood, or an app's double send): the game as it is, from the room alone; nothing read
       // and nothing stored unless it changed, so a flood costs the other player's clock nothing to speak of (Dec 3, the ranked audit's
-      // issue 5; each socket's rate and size: SOCKET_LIMITS).
-      if (attached.hello) {
+      // issue 5; each socket's rate and size: SOCKET_LIMITS, with #1194).
+      // (The flag read again here, with no await between this check and the write below: #1195's review, S4.)
+      if ((ws.deserializeAttachment() as Attached | null)?.hello) {
         if (!this.record) return;
         const core = this.core();
         let welcome: object = {};
@@ -420,6 +421,13 @@ export class DuelGame extends DurableObject<Env> {
           // Already gone.
         }
         return;
+      }
+      // (The socket's hello flag first, before any await (#1195's review, S4): D1's reads don't hold the object's input gate, so hellos sent
+      // together all arrived before a flag set after them, each taking this path's reads, write and presence message.)
+      try {
+        ws.serializeAttachment({ ...attached, hello: true } satisfies Attached);
+      } catch {
+        // Already gone.
       }
       // Their chat packs (shop items) and any chat ban, read as they connect: never per move. Each fails on its own.
       const [owned, block, chatOn] = sql
@@ -439,11 +447,6 @@ export class DuelGame extends DurableObject<Env> {
       }
       core.connect(color);
       await this.persist(core);
-      try {
-        ws.serializeAttachment({ ...attached, hello: true } satisfies Attached);
-      } catch {
-        // Already gone.
-      }
       return;
     }
     // Chat turned on during the game (its opt-in): may they type now? The account's switch, read again.

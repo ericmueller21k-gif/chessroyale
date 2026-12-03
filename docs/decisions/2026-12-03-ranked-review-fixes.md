@@ -8,3 +8,5 @@
   The narrow fix, as the review advised: a home player with a second account in that town and a client that stops asking could still
   cancel for free, which needs a modified client and a second account.
 - **S3:** a `townSeated` call that throws frees the table, as one that answers no already did.
+- **S4:** a socket's hello flag is set before the first await and read again just before the check, so a burst of hellos costs one hello's
+  reads and write. The per-socket rate and size limits arrive with #1194, which merges first; the area page and the hello decision say so.

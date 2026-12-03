@@ -140,9 +140,11 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   - **over:** recorded (below), each player told what it did for them (`outcome`), the results up
     `resultsKeepMinutes` (10), then the object deletes everything it stored and its code is free again.
 - **Sockets** (Dec 3, the ranked audit's issue 5; [decision](../decisions/2026-12-03-duel-socket-hello.md)): each socket's rate and size
-  are the shared `SOCKET_LIMITS` (the online audit's PR, `socket-limits.ts`, dropped unread past them). A player's first hello on a socket
-  reads their chat packs and standing and stores the room; a hello again on the same socket is answered from the room alone (`rewelcome`):
-  that socket only, nothing read or stored, so a flood reaches nobody and the other player's clock doesn't pay for it.
+  limits arrive with the online audit's PR #1194 (`socket-limits.ts`, `SOCKET_LIMITS`, messages past them dropped unread), which merges
+  first; until then a game's socket has none. A player's first hello on a socket sets the socket's flag before anything is read (#1195's
+  review, S4: a burst all took the full path), reads their chat packs and standing and stores the room; a hello again on the same socket is
+  answered from the room alone (`rewelcome`): that socket only, nothing read or stored, so a flood reaches nobody and the other player's
+  clock doesn't pay for it.
 - **Timing** is the rules' own: `tick` moves the game on (the vote's close, the start, a first move that never came, a
   flag at the moment the clock reached zero), and the object's alarm is the next deadline. A move after the flag is
   never played. Moves carry their ply, so a move resent after a reconnect is never played twice; a refused move
