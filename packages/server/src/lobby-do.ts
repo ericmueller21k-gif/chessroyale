@@ -151,6 +151,8 @@ export class Lobby extends DurableObject<Env> {
     const core = new LobbyCore(this.record, {
       now: () => Date.now(),
       serverEngine: this.engineUp,
+      // (Set up here, whether or not it answered as the match began: a public match's audits are due, and one it can't make fails closed.)
+      serverSetUp: !!this.env.ENGINE && this.env.ENGINE_OFF !== "1",
       icon: (playerId) => this.icons.get(playerId),
       serverScore: (req) => void this.serverQueue.push(req),
       // (Only where the engine server is set up (engine.ts engineOn, as squads-do.ts checks it): with none (local runs, the e2e suite,
@@ -363,11 +365,16 @@ export class Lobby extends DurableObject<Env> {
   private async serve(req: ServerScoreRequest) {
     const nodes = Math.max(400_000, Math.round(SERVER_RECHECK_NODES / Math.max(1, req.boards)));
     const t = Date.now();
-    const moves = await serverScoreAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match").catch(() => null);
-    console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
+    let refused = false;
+    const moves = await serverScoreAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match", () => void (refused = true)).catch(() => null);
+    console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : refused ? "refused (the day's budget spent)" : "no answer"} in ${Date.now() - t} ms`);
+    // (The ops page: a check refused for the day's budget, where an audit then fails closed; the review of #1194, S3.)
+    if (refused && req.audit) countCall("judges.auditRefused");
     if (!this.record) return;
     const core = this.core(this.record.code);
-    core.serverScored(req.id, moves);
+    const was = !!this.record.unaudited;
+    core.serverScored(req.id, moves, refused);
+    if (!was && this.record.unaudited) countCall("lobby.unaudited");
     await this.persist(core);
   }
 
@@ -934,9 +941,10 @@ export function lobbyXpGame(
       test: forced === null && (!!o.tested || practice),
     },
     // (One device's word stood alone somewhere in the match (LobbyRecord.unvouched): it pays as a solo game does, under solo's
-    // daily caps on wins and minutes; the outside review of Nov 10, finding 5. Or a move of the Hidden Boss's in a phase 2 they
+    // daily caps on wins and minutes; the outside review of Nov 10, finding 5. Or an audit the engine server couldn't make
+    // (LobbyRecord.unaudited: it fails closed; the review of #1194, S3). Or a move of the Hidden Boss's in a phase 2 they
     // played a board of: phase2Unvouched, theirs alone; the review of #677, M2.)
-    cap: rec.unvouched || phase2Unvouched(rec, r.playerId) ? "solo" : vs,
+    cap: rec.unvouched || rec.unaudited || phase2Unvouched(rec, r.playerId) ? "solo" : vs,
     signedInOnly,
     now,
     // (Quests, phase 3: a raid is "boss", Crowd "crowd" (50 v 50), the rest "classic". A Battle Tower party's floor "tower": never the
@@ -1041,7 +1049,7 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   const row = { ...p.result, mode: c.mode, online: true, lobby: rec.code, held, playMs: p.span.ms, moves: p.span.moves, xp };
   // The 50 v 50 rank (PR 3; mode-ranks.ts): in a public 50 v 50 whose people's records were read as they took their seats, the rank
   // moves in the result row's own batch, from their own row read fresh; not for a match resting on one device's word (unvouched).
-  const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
+  const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && !rec.unaudited && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
   const me = entrants?.find((e) => e.id === p.playerId);
   // (A rank that still can't be written once the result is lenient (failing past MATCH_SAVE.strictMinutes): logged and counted, and the
   // result row goes in alone, rp null, so the player keeps their result. No double count: a landed rank write put its result row in

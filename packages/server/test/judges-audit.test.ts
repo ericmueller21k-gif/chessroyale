@@ -41,14 +41,14 @@ const quiet = (own: string) => (r: JudgeReport): JudgeReport => {
 type Msg = ServerMessage;
 
 /** Two people (the pair) and 98 bots in a 50 v 50, both on White, their match under way; `auto`: a public (matchmade) one. */
-function pairMatch(judges: Partial<JudgeConfig> = {}, auto = true) {
+function pairMatch(judges: Partial<JudgeConfig> = {}, auto = true, judgeSeed = 3) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const serverAsks: ServerScoreRequest[] = [];
   const make = (seed: number) =>
     new LobbyCore(
       newLobbyRecord("JUDGE", now),
-      { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]), judges: { ...JUDGES, ...judges }, judgeRng: mulberry32(3), serverEngine: true, serverScore: (req) => void serverAsks.push(req) },
+      { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]), judges: { ...JUDGES, ...judges }, judgeRng: mulberry32(judgeSeed), serverEngine: true, serverScore: (req) => void serverAsks.push(req) },
       library,
       mulberry32(seed),
       { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }), stageRounds: [], roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0 },
@@ -95,7 +95,27 @@ function pairMatch(judges: Partial<JudgeConfig> = {}, auto = true) {
   const serve = () => {
     for (const req of serverAsks.splice(0)) core.serverScored(req.id, req.moves.map((move) => ({ move, expected: truth(req.fen, move) })));
   };
-  return { get core() { return core; }, last, round, serve, serverAsks };
+  const advance = (ms: number) => {
+    now += ms;
+    while (core.nextAlarm && core.nextAlarm <= now) core.alarm();
+  };
+  /** On to the next round's job (a bot's move or the pair's: the pair judge every one), both answering it honestly at once. */
+  const judgeNext = async () => {
+    const seen = new Set(((last("p1", "judge")?.jobs ?? []) as JudgeJob[]).map((j) => j.id));
+    for (let i = 0; i < 400; i++) {
+      const m = last("p1", "judge");
+      if (core.record.phase === "scoring" && m && (m.jobs as JudgeJob[]).some((j) => !seen.has(j.id))) {
+        for (const id of ["p1", "p2"]) {
+          const mine = last(id, "judge")!;
+          for (const job of mine.jobs as JudgeJob[]) core.message(id, { t: "judged", key: mine.key, id: job.id, report: await runJudgeJob(honest, job) });
+        }
+        return;
+      }
+      advance(500);
+    }
+    throw new Error("no next job");
+  };
+  return { get core() { return core; }, last, round, serve, serverAsks, advance, judgeNext };
 }
 
 describe("the audit: two accounts that agree in a public 50 v 50 (the outside review of Dec 3, issue 2)", () => {
@@ -125,19 +145,85 @@ describe("the audit: two accounts that agree in a public 50 v 50 (the outside re
     expect(L.core.record.judges!.stats).toMatchObject({ serverAudit: 1, auditFailed: 0, strikes: 0 });
   });
 
-  it("an honest pair audited: the server's numbers, nobody struck; the server down: the agreed numbers stand", async () => {
+  it("an honest pair audited: the server's numbers, nobody struck; the server down: the agreed numbers stand, and the match fails closed", async () => {
     const L = pairMatch({ auditShare: 1 });
     await L.round();
     L.serve();
     expect(L.core.record.phase).toBe("reveal");
     expect(L.core.record.judges!.stats).toMatchObject({ serverAudit: 1, auditFailed: 0, strikes: 0 });
+    expect(L.core.record.unaudited).toBeUndefined();
     const M = pairMatch({ auditShare: 1 });
     await M.round();
     for (const req of M.serverAsks.splice(0)) M.core.serverScored(req.id, null);
-    // (Then any re-check of its close calls, as any agreed job's.)
-    for (const req of M.serverAsks.splice(0)) M.core.serverScored(req.id, null);
+    // (The engine server rests after a failure (JUDGES.serverRestMs): no re-check of close calls is asked of it.)
+    expect(M.serverAsks).toEqual([]);
     expect(M.core.record.phase).toBe("reveal");
-    expect(M.core.record.judges!.stats).toMatchObject({ serverAudit: 1, serverFailed: 2, strikes: 0 });
+    expect(M.core.record.judges!.stats).toMatchObject({ serverAudit: 1, serverFailed: 1, strikes: 0, auditMissed: 1 });
+    // (It fails closed (the review of #1194, S3): the match pays as a solo game and isn't ranked; its fair-play evidence is kept.)
+    expect(M.core.record.unaudited).toMatch(/didn't answer an audit/);
+    expect(M.core.record.unvouched).toBeUndefined();
+  });
+
+  it("the day's checks spent (a refusal): the audit fails closed, no more checks are asked, and verdicts still are (the review of #1194, S3)", async () => {
+    const L = pairMatch({ auditShare: 1 });
+    await L.round();
+    expect(L.serverAsks.map((r) => r.id.split(":")[0])).toEqual(["audit"]);
+    for (const req of L.serverAsks.splice(0)) L.core.serverScored(req.id, null, true);
+    expect(L.core.record.unaudited).toMatch(/checks on the engine server are spent/);
+    expect(L.core.record.judges!.checksSpent).toBe(true);
+    // (A refusal isn't a failure: the server isn't resting, so the agreed job's close calls still go to it as a re-check, if it has any.)
+    expect(L.core.record.judges!.restUntil).toBeUndefined();
+    expect(L.serverAsks.every((r) => r.id.startsWith("recheck:") && !r.audit)).toBe(true);
+  });
+
+  it("a hung engine server costs one wait, then rests: no audits or lone checks asked until JUDGES.serverRestMs passes (the review of #1194, S3)", async () => {
+    const L = pairMatch({ auditShare: 1 });
+    await L.round();
+    expect(L.serverAsks.map((r) => r.id.split(":")[0])).toEqual(["audit"]);
+    L.serverAsks.splice(0);
+    // (Never answered: the lobby's own wait, SERVER_WAIT_MS, 14 s, ends it.)
+    L.advance(14_000);
+    expect(L.core.record.judges!.stats).toMatchObject({ serverFailed: 1 });
+    expect(L.core.record.judges!.restUntil).toBeGreaterThan(0);
+    expect(L.core.record.unaudited).toMatch(/didn't answer an audit/);
+    // The next round's job, inside the rest: the pair's second job together is due an audit (JUDGES.pairAudits), but nothing goes to
+    // the engine server, and the round takes no wait.
+    await L.judgeNext();
+    expect(L.serverAsks).toEqual([]);
+    expect(L.core.record.phase).not.toBe("scoring");
+    expect(L.core.record.judges!.stats).toMatchObject({ serverAudit: 1, auditMissed: 2 });
+    // Once the rest is over, the server is asked again.
+    L.advance(JUDGES.serverRestMs);
+    L.serverAsks.splice(0);
+    await L.judgeNext();
+    expect(L.serverAsks.map((r) => r.id.split(":")[0])).toEqual(["audit"]);
+  });
+
+  it("a pair already judged together is audited every time after (JUDGES.pairAudits): its quiet lie can stand on its first job only (the review of #1194, S1)", async () => {
+    // The review's probe: the pair are the only devices of a public 50 v 50 bots filled, and lift their own worst pick to the best's score
+    // (a lie under soloBlame, so no audit strikes them). Shipped settings, 30 matches (30 draws of the judges' random source).
+    let stood = 0;
+    let later = 0;
+    let laterAudited = 0;
+    for (let s = 0; s < 30; s++) {
+      const L = pairMatch({}, true, 100 + s);
+      const { trueLoss } = await L.round(quiet);
+      L.serve();
+      const mine = L.last("p1", "reveal")!.picks.find((p) => p.playerId === "p1")!;
+      if ((mine.loss ?? 0) < trueLoss - 1.5) stood++;
+      // Their next jobs together (the bots' moves on Black's turns, and theirs): every one audited, so no lie of theirs scores again.
+      for (let k = 0; k < 3; k++) {
+        await L.judgeNext();
+        later++;
+        if (L.serverAsks.some((r) => r.id.startsWith("audit:") && r.audit)) laterAudited++;
+        L.serve();
+      }
+      expect(L.core.record.judges!.pairs).toEqual({ "p1|p2": 4 });
+    }
+    expect(laterAudited).toBe(later);
+    // (The first job together: audited JUDGES.auditShare of the time, so the lie stands on the rest, at most once a match.)
+    expect(stood).toBeGreaterThan(15);
+    expect(stood).toBeLessThan(30);
   });
 
   it("a friends' lobby (not matchmade) is never audited; a public one about JUDGES.auditShare of agreed jobs", async () => {

@@ -23,6 +23,8 @@ import { TowerResult, useTowerEnd } from "./TowerResult.tsx";
 
 /** An online match where one device's word stood alone (LobbyRecord.unvouched: nobody could check a host's scores or the boss's move). */
 export const UNVOUCHED_LINE = "Only one device checked this match: it pays as a solo game.";
+/** An online match one of whose audits our engine server couldn't make (LobbyRecord.unaudited: its day's checks spent, or it was down). */
+export const UNAUDITED_LINE = "Our server couldn't check this match, so it pays as a solo game.";
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
 export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't change.";
 
@@ -222,8 +224,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {/* Whether it counted for your ranking, in words (the rule: RANKING in settings.ts). */}
         {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays.) */}
         {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
-        {match.unvouched && noResult !== "board" && <p class="results-unranked">{UNVOUCHED_LINE}</p>}
-        {match.ranked === false && !match.unvouched && noResult !== "board" && (match.serverPaced || !bossResult) && (
+        {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{match.unvouched ? UNVOUCHED_LINE : UNAUDITED_LINE}</p>}
+        {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && (
           <p class="results-unranked">
             {match.partied
               ? PARTIED_LINE

@@ -1246,6 +1246,8 @@ export type ServerMessage = { now: number } & (
       ranked?: boolean;
       /** Something in it stood on one device's word alone (LobbyRecord.unvouched): it pays as a solo game, and the results say so. */
       unvouched?: true;
+      /** An audit the engine server couldn't make (LobbyRecord.unaudited): it pays as a solo game, and the results say why. */
+      unaudited?: true;
       /** You played in a 50 v 50 party of 2 or more friends: yours isn't ranked (CROWD_PARTY.ranked), and the results say why. */
       partied?: true;
       /** The Hidden Boss's phase 2 decided it: how many of its boards were won (all of them beat him). */

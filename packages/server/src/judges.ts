@@ -91,6 +91,8 @@ export interface JudgeStats {
   serverRecheck: number;
   serverAudit: number;
   auditFailed: number;
+  /** Audits drawn that the engine server couldn't make (refused, failing or resting): each fails closed (LobbyRecord.unaudited). */
+  auditMissed: number;
   serverLone: number;
   serverFailed: number;
   /** Disputes settled by two of three devices (no engine server). */
@@ -123,6 +125,7 @@ export const emptyStats = (): JudgeStats => ({
   serverRecheck: 0,
   serverAudit: 0,
   auditFailed: 0,
+  auditMissed: 0,
   serverLone: 0,
   serverFailed: 0,
   majority: 0,

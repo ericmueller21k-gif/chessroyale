@@ -195,10 +195,17 @@ export async function engineHealth(
   };
 }
 
-/** One restricted search on the engine server; null if there's no server, no budget left, or no answer in time. `pool`: whose. */
-export async function serverScoreAt(env: EngineEnv, fen: string, moves: readonly string[], nodes = SERVER_RECHECK_NODES, pool: EnginePool = "match"): Promise<MoveScore[] | null> {
+/**
+ * One restricted search on the engine server; null if there's no server, no budget left, or no answer in time. `pool`: whose. `refused`:
+ * called when the day's budget for `pool` is spent (the search never went), so the judges can tell a spent budget from a failing server
+ * (the review of #1194, S3).
+ */
+export async function serverScoreAt(env: EngineEnv, fen: string, moves: readonly string[], nodes = SERVER_RECHECK_NODES, pool: EnginePool = "match", refused?: () => void): Promise<MoveScore[] | null> {
   if (!engineOn(env) || !moves.length) return null;
-  if (!(await takeBudget(env, pool))) return null;
+  if (!(await takeBudget(env, pool))) {
+    refused?.();
+    return null;
+  }
   return containerScore(env, "engine-1", fen, moves, nodes, TIMEOUT_MS);
 }
 

@@ -3708,6 +3708,8 @@ export interface JudgeConfig {
   soloBlame: number;
   strikes: number;
   auditShare: number;
+  pairAudits: number;
+  serverRestMs: number;
   graceMs: number;
   graceFactor: number;
   speedWeight: number;
@@ -3761,13 +3763,30 @@ export const JUDGES: JudgeConfig = {
    * numbers score the job; the judges' agreed numbers soloBlame or more off it on any move is a failed audit, a strike on each. A
    * 50 v 50 of about 80 rounds makes about 16 audits, about half a cent at the engine server's 0.03 cents a 2M-node search, and the
    * audits share at most ENGINE_SERVER.auditShare of the day's searches (docs/decisions/2026-12-03-judges-audit.md has the math).
+   * An audit the engine server can't make (the day's checks spent, failing, or resting: serverRestMs) fails closed: the match pays as a
+   * solo game and isn't ranked (LobbyRecord.unaudited; the review of #1194, S3).
    */
   auditShare: 0.2,
   /**
+   * From a pair of accounts' this-many-th job settled together in a public match on, every one is audited (the review of #1194, S1: two
+   * accounts that always agree, the lobby's only devices or drawn together often, had 80% of their quiet lies under soloBlame stand).
+   * 2: only a pair's first job together can go unaudited (auditShare), so a pair's lie stands at most once a match, 80% of the time.
+   * Honest pairs repeat too, more in a small lobby or one with few computers: the audits a match rise from about 16 to up to one a
+   * round there (docs/decisions/2026-12-03-judges-review-fixes.md has the counts).
+   */
+  pairAudits: 2,
+  /**
+   * The engine server gave no answer in time, or an error (not a refusal for the day's budget): the lobby asks it nothing more for this
+   * long, as with no server, so a hung engine container costs one wait (SERVER_WAIT_MS, 14 s) in this long, not one every audited round
+   * (the review of #1194, S3). Then it asks again.
+   */
+  serverRestMs: 300_000,
+  /**
    * After the first judge answers, how long the lobby waits for the second (ms), at least, or this fraction of the
    * time the first took, whichever is longer. Then the first answer goes to the engine server, and the late answer can
-   * still settle it first by matching it (one device's word never stands on its own: the outside review of Dec 3, issue 3);
-   * with no engine server it's used alone and the match pays as a solo game (`unvouched`). 1 s and 2 (were 150 ms and 0.25, when
+   * still settle it first by matching it (one device's word never stands on its own: the outside review of Dec 3, issue 3).
+   * With no engine server to check it (none, or it can't this time) there's no grace: the second keeps its whole window to match, and
+   * only an answer it never matches is used alone, that board's round building no fair-play case (the review of #1194, M1). 1 s and 2 (were 150 ms and 0.25, when
    * the first answer stood alone): the late answer, a phone's beside a computer's, usually comes within it, so the engine server is
    * asked only for a partner really late or gone (the sim, honest devices: 46 lone checks a match at 150 ms, the round no faster).
    */
