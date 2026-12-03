@@ -3570,7 +3570,8 @@ export class LobbyCore {
     console.log(`lobby ${this.r.code}: one device's word alone (${why}): results pay as a solo game's`);
   }
 
-  private applyScores(boards: BoardScore[], judged = false) {
+  /** `alone`: boards scored on one judge's answer alone this round (no fair-play evidence from them: noteFair). */
+  private applyScores(boards: BoardScore[], judged = false, alone: ReadonlySet<number> = new Set()) {
     const runner = this.runner!;
     const round = this.r.round!;
     runner.kingCallers = new Set(Object.keys(round.kingCalls ?? {}));
@@ -3613,7 +3614,7 @@ export class LobbyCore {
     for (const h of this.roundHumans()) think[h.id] ??= round.darkOut?.[h.id] ?? this.thinkTime(round, round.deadlines?.[h.id] ?? round.deadline);
     const report = runner.finishRound(results, think, new Set(Object.keys(round.powerUps ?? {})), this.r.party ? (round.teamMs ?? 0) : undefined);
     this.noteFeats(report);
-    this.noteFair(report, lastMoves);
+    this.noteFair(report, lastMoves, alone);
     this.r.scoreRequest = null;
     // Crowd 50 v 50: a miss past CrowdMisses.allowed (the 4th in the game) is removed for being away, as leaving the match
     // ("afk": a loss, out in the last place still open, a bot in the seat where one takes it). Nobody left: it ends now.
@@ -3775,6 +3776,11 @@ export class LobbyCore {
   /** The engine server can be asked now: it's there, and the lobby isn't residents alone (residentsOnly). */
   private get serverOn(): boolean {
     return !!this.io.serverEngine && !!this.io.serverScore && !residentsOnly(this.r);
+  }
+
+  /** The judges may ask the engine server now: it's on (serverOn). */
+  private get judgeServerOn(): boolean {
+    return this.serverOn;
   }
 
   /**
@@ -3973,7 +3979,7 @@ export class LobbyCore {
     for (const t of Object.values(tasks)) {
       if (!t.job.picks.length) continue;
       const deep = cfg.deepOnDevices && t.judges.length >= 2 && t.judges.every((j) => this.capable(j));
-      if (!deep && this.serverOn) continue;
+      if (!deep && this.judgeServerOn) continue;
       const nodes = deep ? this.deepNodesFor(t.judges, boards, Math.max(...t.judges.map((j) => load.get(j) ?? 1))) : this.settings.recheckNodes;
       t.job.recheck = { recheckLoss: this.settings.recheckLoss, recheckMax: this.settings.recheckMax, recheckNodes: nodes, recheckCutLoss: this.settings.recheckCutLoss, recheckCutMax: this.settings.recheckCutMax };
       if (deep) {
@@ -4016,7 +4022,8 @@ export class LobbyCore {
     const tasks = this.r.judges?.tasks;
     if (this.r.phase !== "scoring" || !tasks) return;
     for (const t of Object.values(tasks)) {
-      if (t.done || t.server || !t.judges.includes(playerId) || t.reports[playerId]) continue;
+      // (While the engine server checks the other's answer alone, a gone judge is off the job too: it can't settle it.)
+      if (t.done || (t.server && t.server.kind !== "lone") || !t.judges.includes(playerId) || t.reports[playerId]) continue;
       t.judges = t.judges.filter((j) => j !== playerId);
       console.log(`judge gone: ${this.r.code} ${playerId} dropped job ${t.job.id}`);
       // Nobody has answered yet: a replacement. (Someone has: theirs stands, as when a judge is late.)
@@ -4112,27 +4119,33 @@ export class LobbyCore {
     // (A device with a strike is never trusted alone while its partner is still searching: the job waits for both,
     // up to the usual deadline.)
     const trusted = valid.length === 1 && !(this.jr.devices[valid[0]!]?.strikes ?? 0);
-    if (valid.length === 1 && (!pending.length || (trusted && t.waitUntil !== undefined && now >= t.waitUntil))) {
+    // (Can the engine server check one answer alone now? Not with none, nor once it couldn't for this job (noLone): the partner then keeps
+    // its whole window, SCORE_TIMEOUT_MS, as a struck judge's does, and an honest answer a second late still settles the job by matching.)
+    const lone = t.want >= 2 && this.judgeServerOn && !t.noLone;
+    if (valid.length === 1 && (!pending.length || (lone && trusted && t.waitUntil !== undefined && now >= t.waitUntil))) {
       const [a] = valid as [string];
       // One judge's answer, its partner late or gone, never stands on its own (the outside review of Dec 3, issue 3: a modified app
       // answering at once, unsearched, had its numbers used every time its partner took longer than the grace): the engine server scores
-      // the job from it, while the late answer can still settle it first by matching (settleTask). With no engine server it's used
-      // alone, below, and the match pays as a solo game.
-      if (t.want >= 2 && this.serverOn) {
+      // the job from it, while the late answer can still settle it first by matching (settleTask).
+      if (lone) {
         if (pending.length) console.log(`judge late: ${this.r.code} job ${t.job.id}: ${pending.join(", ")} (${a}'s answer to the engine server)`);
         t.server = { kind: "lone", id: `lone:${t.job.id}`, at: now };
         this.jr.stats.serverLone++;
-        this.askServer(t.server.id, t.job.fen, verdictMoves(t.job, [t.reports[a]!], [t.boards[a]!]));
+        this.askServer(t.server.id, t.job.fen, verdictMoves(t.job, [t.reports[a]!], [t.boards[a]!]), true);
         return;
       }
-      this.useAlone(t, a, pending);
+      // Its partner gone, or never answering in its window, and no engine server to check it: used alone (that board's round is one
+      // device's word: useAlone).
+      this.useAlone(t, a);
       // (Sawyer's Saw Swap: with no engine server nothing checks a lone judge's numbers at all, the look's no less than the rest, and its
       // own re-check is of the board with the look: it stands: the review of #863, finding 1.)
-      return this.accept(t, this.serverOn ? plainOf(t.boards[a]!) : t.boards[a]!, "single");
+      return this.accept(t, this.judgeServerOn ? plainOf(t.boards[a]!) : t.boards[a]!, "single");
     }
     if (valid.length === 1) {
-      // The first answer is in: the second has a little longer (graceMs, or graceFactor of the first's time).
-      if (t.waitUntil === undefined && trusted) {
+      // The first answer is in: the second has a little longer (graceMs, or graceFactor of the first's time), then the engine server
+      // checks the first alone. (No lone check: no grace, the second's whole window.)
+      if (!lone) t.waitUntil = undefined;
+      else if (t.waitUntil === undefined && trusted) {
         const took = now - (t.sent[valid[0]!] ?? t.sentAt);
         t.waitUntil = now + Math.max(this.jcfg.graceMs, this.jcfg.graceFactor * took);
       }
@@ -4162,7 +4175,7 @@ export class LobbyCore {
     t.waitUntil = undefined;
     // The audit (the outside review of Dec 3, issue 2): in a public match, a share of the jobs two devices settled together goes to the
     // engine server too, and its numbers score the job (two accounts on one modified app always agree). The round waits for it.
-    if ((how === "agreed" || how === "majority") && this.r.auto && this.serverOn && this.jrng() < this.jcfg.auditShare) {
+    if ((how === "agreed" || how === "majority") && this.r.auto && this.judgeServerOn && this.jrng() < this.jcfg.auditShare) {
       t.done = { board, how };
       t.server = { kind: "audit", id: `audit:${t.job.id}`, at: this.io.now() };
       this.jr.stats.serverAudit++;
@@ -4173,22 +4186,22 @@ export class LobbyCore {
     this.settleBoard(t, board, how);
   }
 
-  /** One judge's answer used alone (no engine server, or it couldn't answer): the match rests on one device's word (unvouched). */
-  private useAlone(t: JudgeTask, a: string, pending: string[]) {
-    if (pending.length) {
-      console.log(`judge late: ${this.r.code} job ${t.job.id}: ${pending.join(", ")} (using ${a}'s answer)`);
-      // Its answer still counts for blame: compared with the one used when it comes.
-      (this.jr.late ??= {})[t.job.id] = { job: t.job, judge: a, board: t.boards[a]!, pending, at: this.io.now() };
-    }
+  /**
+   * One judge's answer used alone: its partner gone or never answering in its window, and no engine server to check it (none, or it
+   * couldn't). That board's round rests on one device's word, so it builds no fair-play case (afterJudging, noteFair); the rest of the
+   * match is as vouched as before (the review of #1194, M1: unvouching the whole match let one late answer cost every player their pay
+   * and everyone, a cheater too, their fair-play evidence).
+   */
+  private useAlone(t: JudgeTask, a: string) {
     t.judges = [a];
     this.jr.stats.single++;
-    if (t.want >= 2) this.unvouch("a judge's answer stood alone, with no engine server to check it");
+    if (t.want >= 2) console.log(`judges: ${a}'s answer alone on ${t.job.id} in ${this.r.code}, with no engine server to check it: no fair-play evidence from that board this round`);
   }
 
   /** A job's board is settled (agreed, two of three, one judge alone): its close calls re-checked, as below. */
   private settleBoard(t: JudgeTask, board: JudgedBoard, how: JudgeHow) {
     const recheck = t.job.recheck;
-    if (recheck && t.job.picks.length && (how === "agreed" || how === "majority" || (how === "single" && !this.serverOn))) {
+    if (recheck && t.job.picks.length && (how === "agreed" || how === "majority" || (how === "single" && !this.judgeServerOn))) {
       const flagged = recheckTargets(board, [...t.job.picks, ...board.botPicks], recheck, t.job.priority ?? [], board.swapped);
       t.done = { board, how };
       if (!flagged.length) return;
@@ -4196,7 +4209,7 @@ export class LobbyCore {
       t.awaitDeep = { from, until: this.io.now() + this.jcfg.deepWaitMs };
       return this.tryDeep(t);
     }
-    if (this.serverOn && t.job.picks.length) {
+    if (this.judgeServerOn && t.job.picks.length) {
       const sj = this.r.scoreRequest?.jobs.find((j) => j.boardId === t.boardId);
       // (Sawyer's Saw Swap: on the final numbers; its moves never go to the engine server: recheckView.)
       const flagged = recheckTargets(board, [...t.job.picks, ...board.botPicks], this.settings, sj?.priority ?? [], board.swapped);
@@ -4259,7 +4272,7 @@ export class LobbyCore {
     t.awaitDeep = undefined;
     if (!t.done) return;
     const board = t.done.board;
-    if (this.serverOn) {
+    if (this.judgeServerOn) {
       const flagged = recheckTargets(board, [...t.job.picks, ...board.botPicks], this.settings, t.job.priority ?? [], board.swapped);
       if (!flagged.length) return;
       console.log(`judges: ${why} on ${t.job.id} in ${this.r.code}; the engine server re-checks`);
@@ -4303,7 +4316,7 @@ export class LobbyCore {
       (this.jr.referees ??= {})[id] = { job: { ...t.job, id }, by: ref, boards: { [a]: t.boards[a]!, [b]: t.boards[b]! }, at: this.io.now() };
       this.io.send(ref, { t: "judge", key: this.r.round?.key ?? "", jobs: [{ ...t.job, id }] });
     }
-    if (this.serverOn) return this.askVerdict(t);
+    if (this.judgeServerOn) return this.askVerdict(t);
     if (ref) {
       t.server = { kind: "referee", id: `${t.job.id}~ref`, at: this.io.now() };
       return;
@@ -4466,9 +4479,11 @@ export class LobbyCore {
     const lone = lookTrusted(t.boards[a]!, []);
     const verdict = moves ? verdictBoard(t.job, moves, lone) : null;
     if (!verdict) {
-      this.useAlone(t, a, pending);
-      t.done = { board: lone, how: "single" };
-      return;
+      // (The server couldn't (the day's checks spent, failing, timed out): the partner keeps the rest of its window to answer and match;
+      // only if it never does is the answer used alone. The review of #1194, M1.)
+      t.noLone = true;
+      t.waitUntil = undefined;
+      return this.settleTask(t);
     }
     if (pending.length) (this.jr.late ??= {})[t.job.id] = { job: t.job, judge: a, board: t.boards[a]!, pending, at: this.io.now() };
     t.judges = [a];
@@ -4504,7 +4519,7 @@ export class LobbyCore {
       this.io.send(ref, { t: "judge", key: this.r.round?.key ?? "", jobs: [{ ...late.job, id: rid }] });
     }
     // (A third device's exact second opinion settles the blame; the engine server only when there's none.)
-    if (this.serverOn && !ref) {
+    if (this.judgeServerOn && !ref) {
       const sid = `late:${id}`;
       (this.jr.spots ??= {})[sid] = { job: late.job, boards: { [late.judge]: late.board, [playerId]: mine }, ...(ref ? { refereed: true } : {}) };
       this.jr.stats.serverSpot++;
@@ -4617,9 +4632,11 @@ export class LobbyCore {
       if (!ways.some(follows)) this.strike(plan.by, `bot picks it planned for ${round.key} don't follow from the position`);
     }
     this.io.settled?.(Object.values(tasks).map((t) => ({ id: t.job.id, boardId: t.boardId, how: t.done!.how, judges: [...t.judges], board: t.done!.board })));
+    // (A board scored on one judge's answer alone (useAlone) builds no fair-play case this round: its numbers are one device's.)
+    const alone = new Set(Object.values(tasks).filter((t) => t.done!.how === "single" && t.want >= 2).map((t) => t.boardId));
     this.jr.tasks = undefined;
     this.r.timer = null;
-    this.applyScores(boards, true);
+    this.applyScores(boards, true, alone);
   }
 
   // ---------------- Results ----------------
@@ -4648,7 +4665,7 @@ export class LobbyCore {
    * who used a power-up counts in anyone's crowd. On a counted turn where a boss's judge changed the numbers (Chub &
    * Chirp's race), the engine's own numbers instead (the runner's `fairScored`).
    */
-  private noteFair(report: RoundReport, lastMoves: Map<number, string | null>) {
+  private noteFair(report: RoundReport, lastMoves: Map<number, string | null>, alone: ReadonlySet<number> = new Set()) {
     const round = this.r.round;
     // (A Boss Battle party sees its teammates' picks live, so copying a strong one would read as an engine's accuracy:
     // no fair-play signals from a party's battle.)
@@ -4659,7 +4676,8 @@ export class LobbyCore {
     const residents = new Set(this.r.humans.filter((h) => h.resident).map((h) => h.id));
     // (HunChess AntiCheat's crowd adapter builds each person's pick, Dec 2: @chessroyale/anticheat crowdPicks. A board's legal moves only
     // where a person picked, as before the adapter: a board nobody picked can't fail the round. The #1139 review's n2.)
-    const boards: CrowdBoard[] = report.boards.map((b) => ({
+    // (A board scored on one judge's answer alone: none of its picks are recorded, as a match resting on one device's word records none.)
+    const boards: CrowdBoard[] = report.boards.filter((b) => !alone.has(b.boardId)).map((b) => ({
       fenBefore: b.fenBefore,
       legal: b.result.players.some((p) => people.has(p.playerId) && p.move) ? legalMoves(b.fenBefore).length : 0,
       scored: b.scored,

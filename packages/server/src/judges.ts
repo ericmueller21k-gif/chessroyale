@@ -41,8 +41,13 @@ export interface JudgeTask {
   reports: Record<string, JudgeReport>;
   /** Each report as worked out (null: it didn't hold together). */
   boards: Record<string, JudgedBoard | null>;
-  /** After the first answer: how long the second has (then the first is used alone). */
+  /** After the first answer: how long the second has (then the engine server checks the first alone). */
   waitUntil?: number;
+  /**
+   * The engine server can't check one judge's answer alone this time (there's none, it refused for the day's budget, it failed, or it's
+   * resting after a failure): the other judge keeps its whole window to answer and match (the review of #1194, M1).
+   */
+  noLone?: true;
   /**
    * Waiting on the engine server (a verdict on a disagreement, a re-check of close calls, an audit of an agreed job, or one judge's
    * answer alone), or with no server, on a third device's second opinion (two of three decide); since when. While it checks one judge's

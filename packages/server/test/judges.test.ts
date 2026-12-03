@@ -320,17 +320,57 @@ describe("many judges: the lobby", () => {
     expect(L.core.record.unvouched).toBeUndefined();
   });
 
-  it("a late judge with no engine server: the first answer is used alone, and the match pays as a solo game (engine.md's promise)", async () => {
+  it("a late judge with no engine server: it keeps its whole window to match, and an answer never matched counts only for its own round (the review of #1194, M1)", async () => {
     const L = setup({ server: false, judges: { graceMs: 300, graceFactor: 0.5 } });
     L.begin(3);
     L.pickAll(3);
-    const [first] = L.judgesOf() as [string, string];
+    const [first, late] = L.judgesOf() as [string, string];
     L.advance(1000);
     await L.answer(first);
-    L.advance(600);
+    // Far past the grace: with nothing to check the first answer alone, the job waits for its partner.
+    L.advance(6000);
+    expect(L.core.record.phase).toBe("scoring");
+    expect(await L.answer(late)).toBe(1);
     expect(L.core.record.phase).toBe("reveal");
-    expect(L.core.record.judges!.stats).toMatchObject({ single: 1, serverLone: 0 });
-    expect(L.core.record.unvouched).toMatch(/alone/);
+    expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, single: 0, serverLone: 0 });
+    expect(L.core.record.unvouched).toBeUndefined();
+    const picks = () => Object.values(L.core.record.fair ?? {}).reduce((n, list) => n + list.length, 0);
+    const recorded = picks();
+    expect(recorded).toBeGreaterThan(0);
+    // The people's next turn: a judge never answers. Only once its window is over is the other's answer used alone; that board's
+    // picks build no fair-play case this round, and the match is as vouched as before.
+    await L.nextTurn();
+    const before = picks();
+    L.pickAll(3);
+    const [f2] = L.judgesOf() as [string, string];
+    L.advance(1000);
+    await L.answer(f2);
+    L.advance(12_000);
+    expect(L.core.record.phase).toBe("scoring");
+    L.advance(3000);
+    expect(L.core.record.phase).toBe("reveal");
+    expect(L.core.record.judges!.stats).toMatchObject({ single: 1 });
+    expect(L.core.record.unvouched).toBeUndefined();
+    expect(picks()).toBe(before);
+  });
+
+  it("the engine server refusing a lone check at once (the day's checks spent): the partner's answer a moment late still settles the job (the review of #1194, M1)", async () => {
+    const L = setup({ server: true });
+    L.begin(3);
+    L.pickAll(3);
+    const [first, late] = L.judgesOf() as [string, string];
+    await L.answer(first);
+    L.advance(JUDGES.graceMs + 50);
+    // (On the audits' slice of the day's searches, as an audit: engine.ts checksCap.)
+    expect(L.serverAsks.map((r) => [r.id.split(":")[0], r.audit])).toEqual([["lone", true]]);
+    L.serve(true);
+    L.advance(300);
+    expect(L.core.record.phase).toBe("scoring");
+    await L.answer(late);
+    L.serve();
+    expect(L.core.record.phase).toBe("reveal");
+    expect(L.core.record.judges!.stats).toMatchObject({ serverLone: 1, agreed: 1, single: 0, serverFailed: 1 });
+    expect(L.core.record.unvouched).toBeUndefined();
   });
 
   it("a cheater whose honest partner was late: its lie never scores the job (the outside review's issue 3), and it's caught when the late answer comes", async () => {
