@@ -1,4 +1,8 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 15:40: Fable chat audit DONE (review/fable-chat; session archived): typed chat outside the town can't be reported or removed;
+  filter passes "kys", contact handles; names unfiltered and dodge bans; staff impersonation; bans shed by a new account; block not on
+  the server. Director: typed chat stays on pre-launch (Eric only), shared moderation path = LAUNCH BLOCKER; 5 PRs in
+  notes/briefs/chat-audit-fixes.md (safer defaults told to Eric). Next Fable: app (session_01JuCWRugBgejL9ptJJz1uc6 -> review/fable-app).
 - Dec 3 15:25: Fable ops audit review pushed (review/fable-ops; session still finishing): 1,000 probably holds; 10,000 doesn't. Worst:
   D1's 10 GB fills in ~5 days at 10k (picks + results never deleted); 33 D1 round trips per player per match end; one Stockfish with an
   unbounded line (rounds stall from ~750 players; budget resets 7 pm Eastern); the live hub does 8 jobs. Brief ops-audit-fixes.md (5 PRs,
