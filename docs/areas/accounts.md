@@ -208,7 +208,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   [chat.md](chat.md), "Moderation"; one check, `accounts.ts` `checkName`): a profile can't take such a name, and a lobby or Squads
   seat asked for with one is "Player N". A moderator can reset a name and icon from the player's page on fair play's review page,
   and the reset holds (`users.name_held`, Dec 3): the player can't change either until a moderator lets them. A lobby seat takes its
-  account's name as the player joins.
+  account's name as the player joins. A held guest signing in to an account holds the account, its name and icon reset (`chatModMoves`).
   **"HunChess" and staff's words in a name are staff's only** (Eric, Nov 27 and Dec 3; `isReservedName`, read as the filter reads
   names: Moderator, Admin, Mod, Staff, Support, System): a non-admin's profile change to one is refused, a new guest under one is
   "Player", a non-admin's lobby seat under one is "Player N". Admins keep them.

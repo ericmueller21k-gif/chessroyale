@@ -181,7 +181,7 @@ The preset lines are all friendly, so what can offend is a player's name and dra
 - **The name filter** (`server/src/text-filter.ts`): the free text players see is names (and, since Oct 28, typed chat:
   `chatRefusal`, above). Since Dec 3 names get chat's list (`text-filter-list.ts`, offensive kinds ROT13-encoded) but the
   mixed-alphabet rule and the scam phrases; the decision file lists the real names it blocks by design (Dick, Heil, Kunt…), and
-  `test/data/common-names.txt` the 8,298 it never may. Staff's words are an admin's only (`isReservedName`: HunChess, Moderator,
+  `test/data/common-names.txt` the 8,332 it never may. Staff's words are an admin's only (`isReservedName`: HunChess, Moderator,
   Admin, Mod, Staff, Support, System; "That name is kept for HunChess staff. Pick another one."), and a name with an invisible
   character, a direction override or a filler is refused ("That name has an invisible character in it. Please type it again.").
   The Oct 16 list and the words left off on purpose are in that day's decision file. It reads at most 64 characters, word by word: case, accents, look-alike letters, invisible
@@ -189,7 +189,9 @@ The preset lines are all friendly, so what can offend is a player's name and dra
   each) joins into one; digits at a word's end are read as letters and as a number left out. Long terms match inside a
   word (with q for g and l for i; the n-word's also across the words, from the start of a word; a long one across a short word and
   the next, "re tard"), short ones only as the exact whole word (or its plural), phrases as words in a row; a second reading splits
-  words written together ("KysLoser", "Staff_Bob"). A
+  words written together ("KysLoser", "Staff_Bob"; in a name also at any mark: "[Mod]Joe", "Mod|Joe"). Look-alike capitals read by
+  their shape (Greek Μ is "m"; Lisu, Coptic and Cherokee too), and l is i in staff's words ("ADMlN"). A name reads only links no
+  name has ("://", "www.", ".com/.net/.org", a path), so "P.de Jong" passes. A
   profile can't take such a name ("That name isn't allowed. Pick another one."); a guest asking for one with its first
   visit gets "Player"; a lobby or Squads seat asked for with one is "Player N"; the global chat shows an old one as
   "Player". Lobby and Squads seats take the account's name as a player joins, so a reset holds.

@@ -9,4 +9,4 @@ unless it's one line." (`notes/briefs/chat-audit-fixes.md`, PR 2; the review: `r
 - Calls: "Official" isn't a staff word ("StevenOfficial" is an honest handle). "on youtube", "my email", "password" and "login code"
   alone pass (honest chat). "porn" and "penis" are whole words (Pornchai, Pennisi). Blocked by design: Dick, Cock, Heil, Kunt, Anal,
   Fuk. The cooldown is dropped. A number sent a few digits a message goes with PR 1's per-player state.
-- Guard: `test/data/common-names.txt`, 8,298 common names never refused.
+- Guard: `test/data/common-names.txt`, 8,332 common names never refused. The review's fixes: `2026-12-03-chat-names-review-fixes.md`.
