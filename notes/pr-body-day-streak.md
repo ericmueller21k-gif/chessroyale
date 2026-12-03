@@ -1,6 +1,6 @@
 # Day streak on home: a key on day 3, a boss crate pick on day 7 (Eric's pick A)
 
-**Lane: full** (coins, crates and the ledger: add `full-e2e`). Branch `claude/day-streak`, main merged in (#1204, #1210). Stills: `stills/day-streak`, `build/` and `review-fix/` (6).
+**Lane: full** (coins, crates and the ledger: add `full-e2e`). Branch `claude/day-streak`, main merged in (#1204, #1210, #1218, #1216). Stills: `stills/day-streak`, `build/` and `review-fix/` (6).
 
 ## What players see
 - Home's card: a flame and "4-day streak", 7 days greyed until played (day 3 a key, day 7 a boss crate), and a line: "Play a game today: +200 XP" with its prizes, "Tomorrow: +200 XP",
@@ -8,7 +8,7 @@
   A tap opens "Your day streak": the rule (15 of your own moves; a game against bots or a boss on your own must also last a little while), the prizes, the forgiven day, the new day's hour.
 - Short phone cards (under 200 px: 375 × 667, 360 × 740/780) keep every part, smaller: words, ⓘ, line, the days' names and a pawn of 30 to 72 px. **For Eric:** under 90 px
   (360 × 640's 73) one row keeps the words and the 7 days; the line, names, ⓘ and pawn need about 95 px. On the 95 px card a name too long for one line ends in "…".
-- Day 3 of each week of the streak pays a crate key, day 7 a boss crate pick; the card says "Day 3 of your streak: +1 crate key". Profiles: "Longest streak: 12 days". Handbook: two points.
+- Day 3 of each week of the streak pays a crate key, day 7 a boss crate pick; the card says "Day 3 of your streak: +1 crate key". Profiles end the level line with "· 🔥 12" ("Longest streak: 12 days" read aloud), so the mockup's sizes hold. Handbook: two points.
 
 ## With #1204 (solo pays little): the call
 - **A device game, a Boss Battle party or a raid of one counts for the streak, but its key or pick waits**, as #1204's levels do: games that earn coins pay the owed ones, oldest first,
@@ -20,6 +20,7 @@
 - The XP days in a row (08:00 UTC) with a `daily:` op; one miss in any 7 forgiven, two in a row end it. Core `streak.ts`, `STREAK`. No table, no migration.
 - Prize op `streak:<day>:<ledger id>`, paid right after the game that paid that day's daily reward (`payStreak`, one read, beside `payLevels`), with any owed; once per day.
   A day written late (its daily row after a later day's: rowid order) keeps the streak but pays no prize (the review's S1: two "day 7" picks before).
+- #1218's first daily key and the day-3 key are one key balance, both "+1 crate key". Home's Quests pop-up keeps #1216's BackStep.
 - `/api/me` adds `streak` (round trips still 5 or fewer), public profiles `bestStreak`, results `streak` (its days). Day counts reuse one set: 0.04 ms for a year of days.
 
 ## Tests
@@ -29,7 +30,8 @@
   - `home-layout` "the day streak": + 375 × 667, 360 × 740 and 360 × 640 (every part inside the card, one box per state); the line "Play one full game:" → "Play a game today:".
   - "phone: home fits": pawn ≥ 48 on cards ≥ 200 px → also ≥ 30 on 90 to 199 px. "your tag sits above your pawn's head": short card ≤ 189 → ≤ 300 (computer ≤ 460).
   - `home-ranked` "test rank and level": parts neither page shows are skipped. `core/test/xp.test.ts`: `streak: { day }` → `{ days: [] }`, plus the waiting and paid-days lines.
-- Local: typecheck; core, server, app units (6,094); `home-layout`, `home-ranked` on phone (29); the streak checks on desktop (2).
+- Local: typecheck; core, server, app units (6,212); `home-layout` on phone (18); `public-profile`, `home-ranked` on phone and desktop (58). The full run's
+  install.spec:58 fails on main alone (3218f3cb), not this branch.
 - Follow-ups (the review): S3 (paused rewards end streaks), S4 (bestStreak's cost: fixed here), S5 (an e2e through the real server), N1 to N7.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
