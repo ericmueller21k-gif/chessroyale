@@ -22,15 +22,25 @@ export const E2E_STATE = resolve(process.env.E2E_STATE_DIR || ".wrangler/state")
  */
 const TUTORIAL_SEEN_KEY = "hunchess.tutorial.dismissed";
 
+/**
+ * A first 50 v 50's coach lines (packages/app/src/crowd-coach.ts, COACHED_KEY; Dec 3) take the status box's "Waiting…" in a player's first
+ * matches; contexts that skip the walkthrough start past them too. A test of the coach sets the key to "0" in its page.
+ */
+const CROWD_COACHED_KEY = "hunchess.crowdCoached";
+
 /** Sets the walkthrough's "don't show again" flag in every page the context opens, once (a reload keeps what the page saved). */
 async function markSeen(context: import("@playwright/test").BrowserContext) {
-  await context.addInitScript((k: string) => {
-    try {
-      if (!localStorage.getItem(k)) localStorage.setItem(k, "1");
-    } catch {
-      /* no storage: the walkthrough would show over the screen */
-    }
-  }, TUTORIAL_SEEN_KEY);
+  await context.addInitScript(
+    ([k, coached]: string[]) => {
+      try {
+        if (!localStorage.getItem(k!)) localStorage.setItem(k!, "1");
+        if (localStorage.getItem(coached!) === null) localStorage.setItem(coached!, "99");
+      } catch {
+        /* no storage: the walkthrough would show over the screen */
+      }
+    },
+    [TUTORIAL_SEEN_KEY, CROWD_COACHED_KEY],
+  );
 }
 
 /** Whether contexts made now start with the walkthrough seen (set per test from the `tutorialSeen` option, below). */

@@ -1163,6 +1163,13 @@ export const CROWD_REWORK: Partial<Settings> = {
 export const CROWD_BEST = { cutsShare: 0.5 } as const;
 
 /**
+ * A player's first 50 v 50s coach them (Dec 3, the first-hour review; docs/decisions/2026-12-03-first-50v50.md): in their first
+ * `matches` on this device, the status line that says "Waiting…" on their own pick says how to pick, what the reveal's score means and
+ * when the first cut comes, one line at a time (packages/app/src/crowd-coach.ts).
+ */
+export const CROWD_COACH = { matches: 2 } as const;
+
+/**
  * Crowd mode: 100 players, 50 v 50, on one board from the starting position; each team picks its side's moves. Since the
  * rework (Nov 16, CROWD_REWORK, spread in last): the move by the pick vote (Strong when nobody votes), equal cuts from each
  * side (CROWD_CUTS) down to a 1 v 1, half of each survivor's score carried at a cut, one game played to its end or the move

@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { SQUADS, type Rng, type SquadsSettings } from "@chessroyale/core";
 import { applyMove960, isChess960Fen } from "../chess960.ts";
-import { plainFen, type GameEnd } from "../rules.ts";
+import { internals, movesOf, plainFen, uciOf, type GameEnd } from "../rules.ts";
 
 /**
  * A Squads board: a game from its start (the starting position or an opening's last position), its moves in this
@@ -69,34 +69,9 @@ export function sideOf(board: Pick<SquadsBoard, "white">, colour: Colour): Side 
 }
 
 /*
- * Legal moves, fast. chess.js's public `moves()` builds each move's SAN and two FENs, and the SAN generates every
- * legal move again, so a position costs a couple of milliseconds; a lobby asks tens of thousands of times. chess.js's
- * own Move class calls its internal generator (`_moves`, `_makeMove`, `_undoMove`), and so do these helpers, with the
- * public API as the fallback. The same moves in the same order as `legalMoves` (rules.ts): a unit test holds them to
- * it on random positions, so a chess.js update that changed its internals fails loudly.
+ * Legal moves, fast: chess.js's internal generator, as `legalMoves` (rules.ts, which says why). A lobby asks tens of
+ * thousands of times, so a position's moves are kept too.
  */
-interface InternalMove {
-  from: number;
-  to: number;
-  promotion?: string;
-}
-interface Internals {
-  _moves(o: { legal: boolean }): InternalMove[];
-  _makeMove(m: InternalMove): void;
-  _undoMove(): unknown;
-}
-const internals = (c: Chess): Internals | null => {
-  const x = c as unknown as Partial<Internals>;
-  return typeof x._moves === "function" && typeof x._makeMove === "function" && typeof x._undoMove === "function" ? (x as Internals) : null;
-};
-/** A 0x88 square index (chess.js's) as a square name. */
-const square = (i: number) => "abcdefgh"[i & 15]! + String(8 - (i >> 4));
-const uciOf = (m: InternalMove) => square(m.from) + square(m.to) + (m.promotion ?? "");
-
-function movesOf(chess: Chess): string[] {
-  const x = internals(chess);
-  return x ? x._moves({ legal: true }).map(uciOf) : chess.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
-}
 
 const known = new Map<string, readonly string[]>();
 /** Every legal move in a position (UCI), as `legalMoves` gives them (a shared list: don't change it). */
