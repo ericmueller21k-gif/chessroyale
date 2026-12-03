@@ -443,7 +443,9 @@ test("a boss's card: 'Challenge alone', then 'Leave the town square?'; Stay keep
   await expect(tiles).toBeVisible();
   await expect(tiles.getByRole("radio", { name: "Sawyer", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".bs-name")).toHaveText("Sawyer");
-  expect(new URL(page.url()).pathname).toBe("/");
+  // (Boss Battle's own address since Dec 3, #1216, with Eric's OK: docs/decisions/2026-12-03-history-steps.md; his guard in town-leave.spec
+  // expects it too.)
+  expect(new URL(page.url()).pathname).toBe("/boss");
   await expect(page.getByRole("heading", { name: "Town square" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
