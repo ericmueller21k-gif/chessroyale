@@ -728,9 +728,11 @@ export async function asSignedIn(page: Page, label = "player", opts: { welcomeNo
  * answer comes (App.tsx renders the town ahead of the account's splash), so a test can get here first: `page.request` would
  * then go without the session cookie and make a second guest, and the page's own answer, landing after, would put its cookie
  * back. The email went on the other guest and the reload was a guest's (main 356dc03, town-chat.spec.ts "two signed-in
- * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks.
+ * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks. A spec reads a
+ * page's account id with this, never a `/api/me` of its own right after a `goto`: fairplay.spec.ts's did, and on #1204's CI run the
+ * app's answer landed last, so the judge took the test's games as another account's and answered "Not found" (Dec 3).
  */
-async function pageAccountId(page: Page): Promise<string> {
+export async function pageAccountId(page: Page): Promise<string> {
   // (A page that hasn't opened the app yet has no request of its own in flight: its /api/me here makes its account.)
   if (page.url() !== "about:blank")
     await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { message: "the page's own account (its session cookie)", timeout: 20_000 }).toBe(true);
@@ -819,6 +821,20 @@ export async function hadDailyBefore(page: Page) {
       `INSERT INTO ledger (op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce) ` +
       `SELECT 'daily:0:' || account, 0, account, 'series_crate', 'winter-1', 1, 'daily', 'e2e:before', 0, 'e2e' FROM ledger_accounts WHERE user_id = '${user}'`,
   );
+}
+
+/**
+ * The coin strip's own checks (its look, count and sounds) on a game played on the device, which pays no coins since Dec 3 (SOLO_PAY,
+ * Eric's option 2): the server's real answer to the result, with `play` play coins put in its grant for the screen to show. The
+ * account's coins stay the server's (none).
+ */
+export async function showSoloCoins(page: Page, play: number) {
+  await page.route("**/api/results", async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { xp?: { coins?: unknown } | null };
+    if (body.xp) body.xp.coins = { play, bonus: 0, parts: [], step: null, today: { play, bonus: 0 } };
+    await route.fulfill({ response: res, json: body });
+  });
 }
 
 /**

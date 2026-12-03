@@ -5535,6 +5535,24 @@ export const PLAY_COINS = {
 } as const;
 
 /**
+ * Games whose pay rests on one device's word (Eric, Dec 3, the money review's option 2: "the pure challenge a boss from the main menu or
+ * inside their house in the town can get this new change"; docs/decisions/2026-12-03-solo-pays-little.md). Two kinds:
+ *   - **Results the device reports** (POST /api/results, /api/boss/solo/*): Solo against bots, a Solo raid, Boss alone, a boss challenged
+ *     in his home, and a Battle Tower floor played alone (until the tower's floors are played in a room).
+ *   - **Two kinds of room with nobody to check the boss** (the director's call 1): a Boss Battle party (only friends) and a boss raid with
+ *     one person in it (bots beside them). Other rooms that ended on one device's word (a checker lost to a blip) keep XP's "solo" cap.
+ * They keep XP (its solo caps), the daily reward, quests and the Welcome Crate's count, and pay `coinsPerDay` play coins and
+ * `tokensPerDay` boss tokens at most a day (no coin boost minutes spent on them); the level rewards they reach wait for the games a
+ * room records that aren't one of them (`levelsWait`): each such game pays the levels it reached itself and at most `waitingPerGame`
+ * levels owed from before it, lowest first (server rewards.ts payLevels; the review of #1204, S2: uncapped, 12 device days then one room
+ * game paid 20 crates, 20 keys and 2 boss crate picks at once). 2 is about what a day of device games reaches at XP's solo caps (1.65),
+ * so an honest player who plays one online game a day never falls behind, while cashing in takes a room game per two paying levels.
+ * Only 0 is built for the two numbers: a positive one needs the day's device coins and tokens guarded first, as XP's solo minutes are
+ * (server xp.ts and boss-tokens.ts check the type, so changing one fails the typecheck there until that guard is written).
+ */
+export const SOLO_PAY = { coinsPerDay: 0, tokensPerDay: 0, levelsWait: true, waitingPerGame: 2 } as const;
+
+/**
  * The coin boost (Eric, Nov 18: "2.5 times coin boost for your next certain hours of play", from a crate that "occasionally drops from
  * a daily quest"; "Forget the experience. I want experience to be genuine"; the payments design, section 7 and call 3;
  * docs/decisions/2026-11-26-coin-boost.md; core's coin-boost.ts, server coin-boost.ts). Never sold, for money or coins.

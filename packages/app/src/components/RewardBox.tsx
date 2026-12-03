@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BOOST_CRATE_NAME, CRATE_BONUS_NAME, LEVEL_CRATE_BONUS, crateDef, hasRewards, rewardDrops, rewardLines, type CrateLook, type XpGrant, type XpRewards } from "@chessroyale/core";
+import { BOOST_CRATE_NAME, CRATE_BONUS_NAME, LEVEL_CRATE_BONUS, crateDef, hasRewards, rewardDrops, rewardLines, waitLine, type CrateLook, type XpGrant, type XpRewards } from "@chessroyale/core";
 import { refreshProfile } from "../account.ts";
 import { play } from "../sound.ts";
 import { BetaCrateArt, HunchessCrateArt, KeyArt, MythicCrateArt, WinterCrateArt } from "./Items.tsx";
@@ -19,6 +19,10 @@ import { InventoryLayer } from "./PageLayer.tsx";
  *
  * A daily quest's drop (Nov 26; docs/decisions/2026-11-26-coin-boost.md) is the card's title ("Coin Boost Crate!", "Crate Bonus!"), its
  * picture beside the crates and keys, and its line; a level's crates the Crate Bonus doubled say so ("+2 Winter Crates (Crate bonus)").
+ *
+ * A level reached in a game whose pay rests on one device's word (SOLO_PAY, Dec 3; core's XpRewards.wait) is the card's title too, with
+ * the line that its crate and key come with your next game that earns coins (or within your next N games, when more wait than a game
+ * pays: the review of #1204, N1); "Already in your inventory." only when something is.
  */
 
 /** The grants whose toast has shown: the same game's next screen (Squads' card, then its results) doesn't show it again. */
@@ -35,7 +39,7 @@ function forEndScreen(r: XpRewards): XpRewards | null {
   const quests = (r.quests ?? []).filter((q) => q.crates > 0 || q.keys > 0 || !!q.boost || !!q.crateBonus);
   const out: XpRewards = { ...r, quests: quests.length ? quests : undefined };
   if (!out.quests) delete out.quests;
-  return out.daily > 0 || out.crates > 0 || out.keys > 0 || out.bossPicks > 0 || !!out.quests ? out : null;
+  return out.daily > 0 || out.crates > 0 || out.keys > 0 || out.bossPicks > 0 || !!out.quests || !!out.wait ? out : null;
 }
 
 export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: boolean }) {
@@ -77,7 +81,12 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   const drops = rewardDrops(r);
   const bonuses = drops.bonus ? Math.max(1, Math.round(drops.bonus / LEVEL_CRATE_BONUS.levels)) : 0;
   // (The level reached, as the XP box pops it: since levels of 500 (Nov 20) only every other level pays, so the last paid may be one below.)
-  const level = r.levels.length ? Math.max(xp.levelAfter, r.levels.at(-1)!) : undefined;
+  // (A level whose rewards wait, Dec 3: the same title.)
+  const reached = [...r.levels, ...(r.wait?.levels ?? [])];
+  const level = reached.length ? Math.max(xp.levelAfter, ...reached) : undefined;
+  const waiting = waitLine(r.wait);
+  // (Something went into your inventory: the daily's crate, a level's, a quest's or its drop.)
+  const kept = r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || done.length > 0;
   const title = drops.boost
     ? `${BOOST_CRATE_NAME}!`
     : drops.bonus
@@ -147,7 +156,12 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
             </span>
           ))}
           {lines.pick && <span class="reward-line reward-pick">{lines.pick} in Crates.</span>}
-          <span class="reward-line reward-kept">Already in your inventory.</span>
+          {waiting && (
+            <span class="reward-line reward-wait" data-testid="reward-wait">
+              {waiting}
+            </span>
+          )}
+          {kept && <span class="reward-line reward-kept">Already in your inventory.</span>}
         </span>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={close}>

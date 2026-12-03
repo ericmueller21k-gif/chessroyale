@@ -7,4 +7,4 @@ The economy review: "Put one working card in the Shop: Crate Key, 100 coins, ear
 - One buy per request id; a double tap lands on Go to Crates. The pop-up keeps its id after a lost answer, so the next tap is the same buy (the review of #1218, M1).
 - Bought coins pay for keys too once packs sell (Eric's payments design: earned first, then bought). "Earned coins only" holds only while `PAYMENTS.live` is off.
 - A new account's first daily crate gets a key; older accounts don't.
-- The solo farm can now buy about 2 more keys a day; it waits for the same fix.
+- The solo farm buys no keys: since #1204 (SOLO_PAY), games on one device's word earn no coins.

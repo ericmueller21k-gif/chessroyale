@@ -1,6 +1,6 @@
 import { keyPrice, xpDayStart } from "@chessroyale/core";
 import { expect, type Page } from "@playwright/test";
-import { asServerAdmin, bossAloneFromHome, giveCrates, hadDailyBefore, submitMove, test } from "./helpers.ts";
+import { asServerAdmin, bossAloneFromHome, giveCrates, hadDailyBefore, localSql, submitMove, test } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests check the Crates tab's unowned rows (the Beta Crate's padlock, the boss crate choice with
 // none to choose), which show only with the box ticked.)
@@ -82,22 +82,24 @@ test("the daily reward: the day's first counted game of 15 moves says \"Daily re
   expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 1 });
 });
 
-test("a level-up: its card (\"Level 2!\", a Winter Crate and a key, beside the daily's crate); Go to inventory opens the Crates tab over the end screen, which shows them, opens one with the key, then the other is locked and refused; Back returns to the end screen", async ({ page }, testInfo) => {
+test("a level-up in a game on your device (Dec 3, SOLO_PAY: its rewards wait): its card (\"Level 2!\", the daily's crate, the line that the crate and key come with your next game that earns coins); Go to inventory opens the Crates tab over the end screen, the daily's crate there and locked with no key, refused by the server too; Back returns to the end screen", async ({ page }, testInfo) => {
   test.setTimeout(4 * 60_000);
-  // 490 XP, then +170 and the daily's +200: Level 2 (levels of 500 since Nov 20). (20 moves, so the daily reward's crate comes too: a
-  // level pays 1 crate since Nov 18, and the crate left after the open is the daily's.) An account whose daily rewards began before
-  // Dec 3, so this daily crate comes without the first daily's key.
+  // 490 XP, then +170 and the daily's +200: Level 2 (levels of 500 since Nov 20). (20 moves, so the daily reward's crate comes too.) A
+  // game on your device: the level's crate and key wait for the next game that earns coins (until Dec 3 they came here). An account
+  // whose daily rewards began before Dec 3, so this daily crate comes without the first daily's key (XP.firstDailyKeys).
   await hadDailyBefore(page);
   await wonGame(page, 490, 20);
   const toast = page.getByTestId("reward-box");
   await expect(toast).toContainText("Level 2!");
-  await expect(toast).toContainText("+1 Winter Crate · +1 crate key");
-  await expect(toast.locator('[data-thing="crates"]')).toHaveText("×2");
-  await expect(toast.locator('[data-thing="keys"]')).toHaveText("×1");
+  await expect(toast).toContainText("Daily reward: +1 Winter Crate");
+  await expect(toast.getByTestId("reward-wait")).toHaveText("The crate and key from leveling up come with your next game that earns coins.");
+  await expect(toast).toContainText("Already in your inventory.");
+  await expect(toast.locator('[data-thing="crates"]')).toHaveText("×1");
+  await expect(toast.locator('[data-thing="keys"]')).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/levelup-toast-${testInfo.project.name}.png` });
-  expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 2 }, keys: 1, bossPicks: 0 });
-  // Go to inventory (Nov 22): the Crates tab as a layer over the end screen, the page not navigated. The key, the two Winter Crates; the
-  // Beta Crate (none held) has a padlock.
+  expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 0, bossPicks: 0 });
+  // Go to inventory (Nov 22): the Crates tab as a layer over the end screen, the page not navigated. No key, the daily's Winter Crate
+  // with a padlock; the Beta Crate (none held) has one too.
   const at = page.url();
   await toast.getByRole("button", { name: "▶ Go to inventory" }).click();
   const layer = page.getByTestId("inventory-layer");
@@ -106,26 +108,20 @@ test("a level-up: its card (\"Level 2!\", a Winter Crate and a key, beside the d
   const crates = layer.locator(".crates");
   await expect(crates).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/levelup-inventory-layer-${testInfo.project.name}.png` });
-  await expect(crates.getByText("Keys × 1")).toBeVisible();
-  await expect(crates.getByText("Crates × 2")).toBeVisible();
+  await expect(crates.getByText("Keys × 0")).toBeVisible();
+  await expect(crates.getByText("Crates × 1")).toBeVisible();
   const winter = crates.locator('.series-crate-row[data-crate="winter-1"]');
   const beta = crates.locator('.series-crate-row[data-crate="beta-001"]');
-  await expect(winter).toContainText("You have 2");
-  await expect(winter.locator(".crate-lock")).toHaveCount(0);
+  await expect(winter).toContainText("You have 1");
+  await expect(winter.locator(".crate-lock")).toBeVisible();
   await expect(beta).toContainText("You have none");
   await expect(beta.locator(".crate-lock")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/crates-keys-${testInfo.project.name}.png`, fullPage: true });
-  // Open one with the key: the usual strip and reveal; then one crate left and no key.
+  // Its page: Open greyed, with why.
   await winter.click();
-  await page.getByRole("button", { name: /Open · 1 key/ }).click();
-  await expect(page.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
-  expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 0 });
-  await page.getByRole("button", { name: "▶ Done" }).click();
   await expect(page.locator(".crate-open-why")).toHaveText(`You need a crate key to open one. Every other level gives you one, and the Shop sells them for ${keyPrice()} coins.`);
   await expect(page.getByRole("button", { name: /Open · 1 key/ })).toBeDisabled();
   await page.getByRole("button", { name: "‹ Crates" }).click();
-  await expect(winter.locator(".crate-lock")).toBeVisible();
   // Refused without a key by the server too (an older app, or a tap that got through), nothing spent.
   const refused = await page.request.post("/api/locker/open", { data: { crate: "winter-1" } });
   expect([refused.status(), ((await refused.json()) as { message: string }).message]).toEqual([400, "You need a Winter Crate and a crate key to open it."]);
@@ -137,15 +133,20 @@ test("a level-up: its card (\"Level 2!\", a Winter Crate and a key, beside the d
   await expect(toast).toHaveCount(0);
 });
 
-test("every 20th level: a boss crate to choose; its card says so, the Crates tab's choice picks Babur's crate, which is then yours to open", async ({ page }, testInfo) => {
+test("every 20th level: reached in a game on your device, its card says its crate, key and boss crate come within your next 5 games that earn coins (Dec 3: 10 levels wait, 2 paid a game); a boss crate to choose is picked in the Crates tab (Babur's), which is then yours to open", async ({ page }, testInfo) => {
   test.setTimeout(4 * 60_000);
-  // 9,400 XP (the levels below never paid: a test switch's jump), then +170: Level 20, every other level from 2 paid at once.
+  // 9,400 XP (a test switch's jump), then +170: Level 20. A game on your device: its rewards wait (until Dec 3, every other level from 2
+  // was paid here at once), and with levels 2 to 18 waiting too, a game that earns coins pays 2 of the 10 (the review of #1204, S2 and N1).
   await wonGame(page, 9_400);
   const toast = page.getByTestId("reward-box");
   await expect(toast).toContainText("Level 20!");
-  await expect(toast).toContainText("+10 Winter Crates · +10 crate keys");
-  await expect(toast).toContainText("Choose your boss crate in Crates.");
-  expect((await locker(page)).bossPicks).toBe(1);
+  await expect(toast.getByTestId("reward-wait")).toHaveText("The crate, key and boss crate from leveling up come within your next 5 games that earn coins.");
+  await expect(toast).not.toContainText("Already in your inventory.");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/level20-wait-${testInfo.project.name}.png` });
+  expect(await locker(page)).toMatchObject({ bossPicks: 0, keys: 0 });
+  // The pick, as a game that earns coins pays it (the local database: unit tests have that game, rewards.test.ts).
+  const user = ((await (await page.request.get("/api/me")).json()) as { user: { id: string } }).user.id;
+  await localSql(page, `INSERT INTO wallets (user_id, boss_picks) VALUES ('${user}', 1) ON CONFLICT (user_id) DO UPDATE SET boss_picks = boss_picks + 1`);
   await page.goto("/shop?crates");
   const row = page.locator(".boss-pick-row");
   await expect(row).toHaveAttribute("data-picks", "1");

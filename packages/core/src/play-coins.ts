@@ -1,4 +1,4 @@
-import { PLAY_COINS, XP } from "./settings.ts";
+import { PLAY_COINS, SOLO_PAY, XP } from "./settings.ts";
 import { isXpNone, XP_NONE_LINES, type GameXp, type XpGrant, type XpNone } from "./xp.ts";
 import { boostTimes, type BoostPaid } from "./coin-boost.ts";
 
@@ -8,8 +8,19 @@ import { boostTimes, type BoostPaid } from "./coin-boost.ts";
  * (server/xp.ts grantXp), from its own facts and the day's totals in the ledger; `scripts/coin-report.ts` runs them over a day's play.
  */
 
-/** Why a game paid no coins: XP's reasons for no XP minutes, or fair play holding the player (in review or banned). */
-export type CoinNone = XpNone | "held";
+/**
+ * A game whose pay rests on one device's word (SOLO_PAY, Dec 3): a result the device reported (`device`), a Boss Battle party's room
+ * (`party`: only friends, nobody to check the boss) or a boss raid's room with one person in it (`alone`). No coins, no boss token, and
+ * the levels it reaches pay at the next game a room records.
+ */
+export type SoloPay = "device" | "party" | "alone";
+export const isSoloPay = (x: unknown): x is SoloPay => x === "device" || x === "party" || x === "alone";
+// (Only SOLO_PAY.coinsPerDay 0 is built: gameCoins pays such a game nothing. An allowance needs the day's device coins guarded on the
+// server first, as XP's solo minutes are; until then a positive number fails the typecheck here.)
+SOLO_PAY.coinsPerDay satisfies 0;
+
+/** Why a game paid no coins: XP's reasons for no XP minutes, SOLO_PAY's kinds, or fair play holding the player (in review or banned). */
+export type CoinNone = XpNone | SoloPay | "held";
 
 /** The result facts the server already has, for the bonus (each the server's own: the match room's, the duel's, the bracket's). */
 export interface CoinResult {
@@ -37,6 +48,8 @@ export interface CoinGame {
   /** Fair play is holding the player (in review, or banned): no coins (XP still decides its own). */
   held?: boolean;
   result?: CoinResult;
+  /** Its pay rests on one device's word (SOLO_PAY): no coins (SOLO_PAY.coinsPerDay is 0), and this says why. */
+  soloPay?: SoloPay;
 }
 
 /** The XP day's coins so far: play coins, and the bonus paid (after the steps). */
@@ -151,8 +164,8 @@ export function coinParts(r: CoinResult | undefined, solo = false, s = PLAY_COIN
  */
 export function gameCoins(g: CoinGame, day: CoinDay, s = PLAY_COINS): PlayCoins {
   const today = { play: Math.max(0, day.play), bonus: Math.max(0, day.bonus) };
-  // (XP's reason first, else fair play's hold: one check, which also tells the type the game has minutes past it.)
-  if (g.xp.none !== undefined || g.held) return { play: 0, bonus: 0, parts: [], step: null, today, none: g.xp.none ?? "held" };
+  // (XP's reason first, else SOLO_PAY's kind, else fair play's hold: one check, which also tells the type the game has minutes past it.)
+  if (g.xp.none !== undefined || g.soloPay || g.held) return { play: 0, bonus: 0, parts: [], step: null, today, none: g.xp.none ?? g.soloPay ?? "held" };
   const minutes = Math.max(0, Math.min(g.xp.minutes, g.paidMinutes ?? g.xp.minutes));
   const solo = !!g.solo;
   const play = Math.max(0, Math.min(playCoinsFor(minutes, solo, s), s.perDay - today.play));
@@ -195,7 +208,7 @@ export function readPlayCoins(x: unknown): PlayCoins | undefined {
     step: typeof o.step === "number" && Number.isInteger(o.step) && o.step >= 0 ? o.step : null,
     today: { play: whole(t.play), bonus: whole(t.bonus) },
   };
-  if (isXpNone(o.none) || o.none === "held") out.none = o.none;
+  if (isXpNone(o.none) || isSoloPay(o.none) || o.none === "held") out.none = o.none;
   // (The boost's part, Nov 26: kept only when it paid.)
   const b = (o.boost ?? null) as Record<string, unknown> | null;
   if (b && typeof b === "object" && whole(b.coins) > 0) out.boost = { coins: whole(b.coins), minutes: whole(b.minutes), left: whole(b.left) };
@@ -216,6 +229,10 @@ export const COIN_NONE_LINES: Readonly<Record<CoinNone, string>> = {
   paused: "Rewards are paused for a moment.",
   held: "No coins while your account is in review.",
   unchecked: "No coins: we couldn't check this game.",
+  // (SOLO_PAY, Dec 3.)
+  device: "Games on your device don't earn coins.",
+  party: "Boss battles with friends don't earn coins.",
+  alone: "Boss raids on your own don't earn coins.",
 };
 
 /** What the coin strip shows for a game's grant: the total and its parts (in the order they're counted), the day's play, or why none. */
