@@ -38,16 +38,17 @@ let tableReady = false;
  * (ENGINE_SERVER.soloDailySearches, the row "<day>:solo") and the day's budget, so however busy solo is, matches always keep the
  * rest of the day (the outside review of Nov 10, finding 4). His are never refused (they're bounded by the fights, and a refusal
  * would end a fight with no result: the review of #683, M2): each position is counted on his own row alone ("<day>:recluse", the
- * health view), never the day's budget, so the judges can't starve him and he can't starve them. The judges' audits ("audit": a share of
- * agreed jobs in public matches) are counted as solo's are, on their own row ("<day>:audit", ENGINE_SERVER.auditDailySearches and
- * auditShare) and the day's (the outside review of Dec 3).
+ * health view), never the day's budget, so the judges can't starve him and he can't starve them. The judges' checks ("audit": the audits
+ * of agreed jobs in public matches, and one judge's answer checked alone) have their own slice of the day's budget, on their own row
+ * ("<day>:audit", checksCap) and never the day's: the rest of the day can't starve them, however busy solo and the matches' other searches
+ * are, and they can't starve those (the review of #1194, M1).
  */
 export type EnginePool = "match" | "solo" | "recluse" | "audit";
 
 /** Solo's share of a day's `cap`: ENGINE_SERVER.soloDailySearches, and never more than `soloShare` of it (a lowered cap, staging). */
 export const soloCap = (cap: number): number => Math.min(ENGINE_SERVER.soloDailySearches, Math.floor(cap * ENGINE_SERVER.soloShare));
-/** The judges' audits' share of a day's `cap`, as solo's: ENGINE_SERVER.auditDailySearches, never more than `auditShare` of it. */
-export const auditCap = (cap: number): number => Math.min(ENGINE_SERVER.auditDailySearches, Math.floor(cap * ENGINE_SERVER.auditShare));
+/** The judges' checks' slice of a day's `cap` (ENGINE_SERVER.auditShare): theirs alone; the rest of the day's searches get the rest. */
+export const checksCap = (cap: number): number => Math.floor(cap * ENGINE_SERVER.auditShare);
 
 /** Today's day (UTC), the key of the day's rows in engine_usage. */
 const today = () => new Date().toISOString().slice(0, 10);
@@ -67,7 +68,8 @@ async function bump(env: EngineEnv, key: string): Promise<number | null> {
 
 /**
  * Counts one search against today's budget (and solo's share); false once it's spent (or if counting fails). His ("recluse"): on
- * his own row only, and always true (never refused, even if counting fails).
+ * his own row only, and always true (never refused, even if counting fails). The judges' checks ("audit"): on their own row only, within
+ * checksCap; every other search within the rest of the day's budget.
  */
 async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<boolean> {
   if (!env.DB) return true;
@@ -78,9 +80,9 @@ async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<b
       return true;
     }
     const cap = Number(env.ENGINE_DAILY_SEARCHES ?? 3000);
+    if (pool === "audit") return ((await bump(env, `${day}:audit`)) ?? Infinity) <= checksCap(cap);
     if (pool === "solo" && ((await bump(env, `${day}:solo`)) ?? Infinity) > soloCap(cap)) return false;
-    if (pool === "audit" && ((await bump(env, `${day}:audit`)) ?? Infinity) > auditCap(cap)) return false;
-    return ((await bump(env, day)) ?? 0) <= cap;
+    return ((await bump(env, day)) ?? 0) <= cap - checksCap(cap);
   } catch {
     return pool === "recluse";
   }
@@ -171,7 +173,7 @@ export async function engineHealth(
   const day = new Date(now).toISOString().slice(0, 10);
   const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
   const read = async <T>(sql: string, ...params: unknown[]) => (env.DB ? await env.DB.prepare(sql).bind(...params).first<T>().catch(() => null) : null);
-  const used = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", day);
+  const used = await read<{ searches: number }>("SELECT SUM(searches) AS searches FROM engine_usage WHERE day IN (?, ?)", day, `${day}:audit`);
   const his = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${day}:recluse`);
   const none = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${day}:recluse-none`);
   const noneBefore = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${yesterday}:recluse-none`);

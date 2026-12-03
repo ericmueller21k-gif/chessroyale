@@ -148,7 +148,7 @@ export interface ServerScoreRequest {
   fen: string;
   moves: string[];
   boards: number;
-  /** An audit of an agreed job: on the audits' own share of the day's searches (engine.ts, ENGINE_SERVER.auditShare). */
+  /** A judges' check (an audit of an agreed job, or one judge's answer alone): on the checks' own slice of the day's searches (engine.ts checksCap). */
   audit?: true;
 }
 

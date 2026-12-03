@@ -358,7 +358,7 @@ export class Lobby extends DurableObject<Env> {
 
   /**
    * One deep search for the judges (a verdict, a re-check, an audit, a check after the fact); its answer goes back to the lobby. An audit
-   * on the audits' own share of the day's searches (engine.ts auditCap).
+   * on the judges' checks' own slice of the day's searches (engine.ts checksCap).
    */
   private async serve(req: ServerScoreRequest) {
     const nodes = Math.max(400_000, Math.round(SERVER_RECHECK_NODES / Math.max(1, req.boards)));

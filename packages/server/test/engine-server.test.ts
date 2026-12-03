@@ -32,7 +32,7 @@ import worker, { type Env } from "../src/index.ts";
 import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { SESSION_COOKIE } from "../src/api.ts";
 import { memoryDb } from "./memory-db.ts";
-import { countRecluseNoResult, engineHealth, serverAllMovesAt, serverScoreAt, soloCap } from "../src/engine.ts";
+import { checksCap, countRecluseNoResult, engineHealth, serverAllMovesAt, serverScoreAt, soloCap } from "../src/engine.ts";
 import { containerSearch } from "../src/fairplay-engine.ts";
 
 /** Positions Stockfish refuses, one of each kind the game could be handed (stockfishRefuses). */
@@ -269,6 +269,30 @@ describe("the engine server's open routes need an account and stop at a cap (Nov
     expect((await score(env, legal, guest)).status).toBe(503);
     expect(sent).toHaveLength(1);
     expect(usage(day)).toBe(soloCap(600));
+  });
+});
+
+describe("the judges' checks' own slice of the day (the review of #1194, M1)", () => {
+  it("solo and the matches' other searches spend theirs: the audits and lone checks still search, within their own slice, and never starve verdicts", async () => {
+    const { d1, db, usage } = await accountsDb();
+    const env = { ENGINE: {} as never, DB: d1 };
+    const day = new Date().toISOString().slice(0, 10);
+    const rest = 3000 - checksCap(3000);
+    expect(checksCap(3000)).toBe(1000);
+    // Everything but the checks spent (solo's share in it): a verdict is refused, a check isn't.
+    db.prepare("INSERT INTO engine_usage (day, searches) VALUES (?, ?), (?, ?)").run(day, rest, `${day}:solo`, ENGINE_SERVER.soloDailySearches);
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"])).toBeNull();
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit")).toEqual([{ move: "e2e4", expected: 0.5 }]);
+    expect(usage(`${day}:audit`)).toBe(1);
+    // (The day's row: never a check's.)
+    expect(usage(day)).toBe(rest + 1);
+    // The checks' slice spent: refused, and the day's row still untouched by them.
+    db.prepare("UPDATE engine_usage SET searches = ? WHERE day = ?").run(checksCap(3000), `${day}:audit`);
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit")).toBeNull();
+    expect(usage(day)).toBe(rest + 1);
+    expect(sent).toHaveLength(1);
+    // The health view counts both against the day's budget.
+    expect((await engineHealth(env, Date.now())).searches).toBe(rest + 1 + checksCap(3000) + 1);
   });
 });
 

@@ -4901,11 +4901,11 @@ export const ENGINE_SERVER = {
   soloDailySearches: 1000,
   soloShare: 1 / 3,
   /**
-   * The judges' audits (JUDGES.auditShare; the outside review of Dec 3): at most this many a day, never more than `auditShare` of the day's
-   * ENGINE_DAILY_SEARCHES, so verdicts and re-checks always keep the rest (about 30 cents a day at most). Past it, the day's audits stop
-   * and the agreed numbers stand, as before the audit.
+   * The judges' checks (the audits of agreed jobs, JUDGES.auditShare, and one judge's answer checked alone; the outside review of Dec 3):
+   * this share of the day's ENGINE_DAILY_SEARCHES is theirs alone (engine.ts checksCap, the row "<day>:audit"), and every other search
+   * (solo, verdicts, re-checks) shares the rest, so neither starves the other (the review of #1194, M1). Past it, an audit fails closed
+   * (the match pays as a solo game: LobbyCore.unaudit) and a lone answer waits for its partner. 3,000 a day: 1,000 checks.
    */
-  auditDailySearches: 1000,
   auditShare: 1 / 3,
   /**
    * A search group's second try (a container still waking, serverAllMovesAt) goes only with at least this much of the try's time
