@@ -1,4 +1,4 @@
-import { OPS, crateDef, type BonusRoll, type CrateRoll, type SpendPlan } from "@chessroyale/core";
+import { OPS, crateDef, xpDayStart, type BonusRoll, type CrateRoll, type SpendPlan } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 
 /**
@@ -650,6 +650,42 @@ export async function backfillLedger(sql: Sql, now: number): Promise<number> {
     ),
   ]);
   return (await count()) - before;
+}
+
+/** A day's coins, from the ledger (coinsDay): coins made, and coins taken away, by reason, and their totals. */
+export interface CoinsDay {
+  /** The XP day (core's xpDayStart) it covers, as its UTC date ("2026-12-02"), from its start to the next day's. */
+  day: string;
+  minted: Record<string, number>;
+  spent: Record<string, number>;
+  mintedTotal: number;
+  spentTotal: number;
+}
+
+/**
+ * The XP day before the one holding `now`: every coin leg in the ledger in it, summed by reason, what came in (`minted`: play, rewards,
+ * quests, a purchase, an item's return...) apart from what went out (`spent`: the coin shop, a refund's or chargeback's take-back, an
+ * erase...). For the daily log line (Dec 3, the money review's section 3: a farm like its issue 1 shows there within a day; the Worker's
+ * schedule logs it with the daily ledger check). A guest's merge shows on both sides. One read; it scans the day's legs by time, which the
+ * ledger has no index for, as the daily check reads the whole ledger too.
+ */
+export async function coinsDay(sql: Sql, now: number): Promise<CoinsDay> {
+  const to = xpDayStart(now);
+  const from = to - 86_400_000;
+  const rows = await sql.all<{ reason: string; minted: number | null; spent: number | null }>(
+    `SELECT reason, SUM(CASE WHEN delta > 0 THEN delta END) AS minted, SUM(CASE WHEN delta < 0 THEN -delta END) AS spent
+     FROM ledger WHERE asset_kind = 'coins' AND created_at >= ? AND created_at < ? GROUP BY reason ORDER BY reason`,
+    from,
+    to,
+  );
+  const minted: Record<string, number> = {};
+  const spent: Record<string, number> = {};
+  for (const r of rows) {
+    if (r.minted) minted[r.reason] = r.minted;
+    if (r.spent) spent[r.reason] = r.spent;
+  }
+  const total = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+  return { day: new Date(from).toISOString().slice(0, 10), minted, spent, mintedTotal: total(minted), spentTotal: total(spent) };
 }
 
 /** The schedule's run at `t` (every 15 minutes) is the daily check's: the first in OPS.ledgerCheck.hourUtc. */

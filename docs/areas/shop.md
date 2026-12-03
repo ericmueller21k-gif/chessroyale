@@ -42,6 +42,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   `applySpend` (purchases.ts), which takes earned coins and then the oldest bought coins in the same batch, guarded on what it read and
   planned again once if something changed meanwhile ("That didn't go through. Try again." if it changes twice). Coins bought with money
   (none yet: Stripe is PR 8) are a balance of their own in the ledger, beside the wallet's coins.
+- **The day's coins** (Dec 3, the money review's section 3; [2026-12-03-coins-day.md](../decisions/2026-12-03-coins-day.md); ledger.ts
+  `coinsDay`): with the daily ledger check, one line in the Workers logs, `"ops":"coins"`: the XP day just ended, its coins made by reason
+  (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, refunds' and chargebacks' take-backs, erases).
+  A guest's merge shows on both sides. A farm shows there within a day.
 - **The daily ledger check** (`ledgerCheck`, the 15-minute cron at 09:00 UTC, [ops.md](ops.md)): each account whose balances and ledger
   disagree, in full in the Workers logs (`"ops":"ledger"`: user, ledger id, each asset's difference), one error on /admin/ops and, since Nov 28,
   a line under ops:report's "Needs attention" ([2026-11-28-ledger-check-unseen.md](../decisions/2026-11-28-ledger-check-unseen.md)). Without the

@@ -2,11 +2,11 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { OPS, SHOP_ITEMS, WELCOME_OPEN_XP, bossCrateOf, crateDef, itemDef, mulberry32, rollCrate, tokenBosses, type CrateDef } from "@chessroyale/core";
+import { OPS, SHOP_ITEMS, WELCOME_OPEN_XP, bossCrateOf, crateDef, itemDef, mulberry32, rollCrate, tokenBosses, xpDayStart, type CrateDef } from "@chessroyale/core";
 import { buyItem, createGuest, createSession, ensureSchema, grantReward, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { buyBossCrate, countBossBattle, grantTestItems, openBossCrate } from "../src/boss-tokens.ts";
-import { applyOp, backfillLedger, clawOp, cond, leg, ledgerAccount, ledgerCheck, ledgerCheckDue, ledgerMismatches, opKeys, requestId, spendLegs } from "../src/ledger.ts";
+import { applyOp, backfillLedger, clawOp, coinsDay, cond, leg, ledgerAccount, ledgerCheck, ledgerCheckDue, ledgerMismatches, opKeys, requestId, spendLegs } from "../src/ledger.ts";
 import { deleteLockerItems, lockerState, openCrate } from "../src/locker.ts";
 import { pickBossCrate } from "../src/rewards.ts";
 import { grantXp, setTestXp } from "../src/xp.ts";
@@ -633,6 +633,24 @@ const MOVED: Record<string, string> = {
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "../src");
 const sources = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? sources(join(dir, f)) : f.endsWith(".ts") ? [join(dir, f)] : []));
+
+describe("the day's coins, one log line (Dec 3, the money review's section 3: coinsDay)", () => {
+  it("every coin leg of the XP day before, made by reason and taken away by reason, with the totals; nothing from another day or kind", async () => {
+    const { sql } = await world();
+    const day = xpDayStart(T0);
+    const ann = await signedIn(sql, "ann@example.com", day + MIN);
+    // In the day: 500 made by a test op and 120 by a reward; 300 spent in the coin shop. A key and the day after: left out.
+    await giveCoins(sql, ann.id, 500, day + 2 * MIN);
+    await grantReward(sql, ann.id, 120, 1, undefined, day + 3 * MIN);
+    expect(await buyItem(sql, ann.id, "king-storm", day + 4 * MIN)).toMatchObject({ ok: true });
+    await giveCoins(sql, ann.id, 7, day + DAY + MIN);
+    await giveCoins(sql, ann.id, 9, day - MIN);
+    const d = await coinsDay(sql, day + DAY + 60 * MIN);
+    expect(d).toEqual({ day: new Date(day).toISOString().slice(0, 10), minted: { reward: 120, test: 500 }, spent: { shop: STORM }, mintedTotal: 620, spentTotal: STORM });
+    // (A day with nothing: empty, never an error.)
+    expect(await coinsDay(sql, day - 5 * DAY)).toMatchObject({ minted: {}, spent: {}, mintedTotal: 0, spentTotal: 0 });
+  });
+});
 
 describe("the static guard", () => {
   it("no write to a balance table outside ledger.ts (the claw's included); none to the ledger but INSERT, anywhere", () => {
