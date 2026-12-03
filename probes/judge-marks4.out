@@ -1,0 +1,7 @@
+| Devices | honest: players marked; matches unvouched; host-scored rounds; requests over 8 moves | capped: players marked; matches unvouched; host-scored rounds; requests over 8 moves |
+| --- | --- | --- |
+| 6 phones | 0.0 of 6; 0 of 2; 0.0; audit 6/136 | 6.0 of 6; 2 of 2; 67.5; audit 2/2 |
+| 10 phones | 0.0 of 10; 0 of 2; 0.0; audit 6/94 | 9.5 of 10; 2 of 2; 57.5; audit 2/2 |
+| 30 phones | 0.0 of 30; 0 of 2; 0.0; audit 3/39 | 23.5 of 30; 0 of 2; 0.0; audit 2/3, owed 4/4 |
+| 60 phones | 0.0 of 60; 0 of 2; 0.0; audit 3/29 | 22.5 of 60; 0 of 2; 0.0; audit 2/3, owed 4/4 |
+| 5 computers, 35 phones | 0.0 of 40; 0 of 2; 0.0; audit 4/81 | 25.0 of 40; 0 of 2; 0.0; audit 2/4, owed 4/4 |
