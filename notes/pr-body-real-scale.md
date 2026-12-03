@@ -5,8 +5,8 @@ bullet numbers went back to blitz's after the review (rule 4 is unread, below). 
 here, were pushed before any number was read (`docs/decisions/2026-12-02-anticheat-real-scale.md`); its "What came of it" says what the
 rules gave. The full numbers: `reports/anticheat-real.md`, "At scale (Dec 3)".
 
-**Before merging:** please squash this branch's own commits (the review's M3). Its first wording of the report named exact climbs,
-ratings and game numbers of real clean players our check reviews; the squash keeps that wording out of main's history.
+**Squashed (the review's M3):** this PR is one commit on main, the final tree of `claude/anticheat-real-scale` (#1198, closed, at
+`73de141a`). That branch's first wording named exact climbs, ratings and game numbers of real clean players; the squash keeps it out of main's history.
 
 ### What changed
 
@@ -72,7 +72,7 @@ knowing the rule set beforehand says yes.
 - **M3 (pushed first, `5b44bcc`).** Reviewed or watched clean players are described only by kind: speed, a 300-wide band, "a new
   account who climbed several hundred". No exact climb, rating or game number in the report, area page, notes or settings comments. The
   decision note says the sample's hash is public (no salt; Lichess's file and API are public) and why the report keeps to kinds. No salt
-  added in code. The live PR body never held those figures. History not rewritten: the squash above is the director's.
+  added in code. The live PR body never held those figures. The director squashed the branch into this PR.
 - **M1.** The rule 2 record (report and note) now says: two clean players already reach today's bars, so read word for word condition
   1 fails every lowering; read as meant (newly reviewed), the run alone at 12 meets rule 2; the joint-steps call made after the numbers
   is what kept it out, with the review's three reasons. "Fails all three" is now "fails the first two" (6, 9, 10). Every lowering is now
@@ -103,6 +103,8 @@ knowing the rule set beforehand says yes.
 **Needs a keyed read of the sealed data (left as is):** rule 4's all-seven count (and with it bullet's numbers); the 2+1 timing read;
 the held-out timing comparison; which of 85,012 and the band counts is miscopied; `tables` reproducing 0.76 and 0.91. One
 `npx tsx packages/sim/scripts/anticheat-real/scale.ts tables main` on the box with the cache prints all of them.
+That read won't happen: the run's private key was on the scale helper's box, which is gone, so these stay unread for good. Rule 4
+would need a new keyed run before bullet gets numbers of its own.
 
 ### Privacy (the brief's rules)
 
