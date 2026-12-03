@@ -1,4 +1,9 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 16:01: #1202 OPENED (Weekly Cup audit fixes, full-e2e, subscribed); its review: session_01JuCWRtt7WQtwEQWGEaj8EU -> review/events-audit-fixes.
+  Solo-pay design DONE (notes/design-solo-pay-server-bosses.md, 7 PRs); PR 1 (solo pays little; Boss Battle parties + one-person raids
+  under SOLO_PAY too: director's call) started: session_01JuCWRsvYaQEE6ZNXPHr26q. ERIC: boss host container spend (~$45-72/mo at 1,000
+  daily players), ladder values. Mode ranks mockups DONE (notes/mockups/mode-ranks-pr5/), 6 stills sent; ERIC: home A/B, RP twice, 1st places.
+  Archived: mockups, Cup fixes, solo design helpers. Check-in re-armed: trig_01VLbRQZQpHMbNguL1RRu9jD (17:01).
 - Dec 3 15:50: #1201 (Chandy +0.5 s) MERGED at 0a3ca68d; main's full run watched (br01396px; covers 7d441301 too).
 - Dec 3 15:45: #1194 round 4 DONE and green (42e0dea5; M1 rule (b) out at 2nd unchecked job; rest audits owed; S2 fails closed for
   its devices); body updated; helper archived. Delta review 3 started: session_01JuCWRsb5nuDhhGMUtG7DJZ -> review/online-audit-fixes-delta3
