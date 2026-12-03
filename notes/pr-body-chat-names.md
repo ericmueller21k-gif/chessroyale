@@ -15,8 +15,7 @@ Briefs: `notes/briefs/chat-audit-fixes.md` (PR 2), then `chat-names-fixes.md` fo
   mark between two characters ("[MOD]Joe", "Mod|Joe", "[KKK]Bob"); chat doesn't ("she's hit"). S1 an age right after a letter, 10 to 19
   ("Lily13f", "im13f"; "B9F", "#b2ac9f" pass). S2 a held guest signing in holds the account, its name and icon reset (`chatModMoves`). S3 a name
   reads only unambiguous links ("P.de Jong", "Jo.Ly" pass); "xxx" off the list ("xXx_Joe_xXx"); Hentall, Molestina allowed. S5 a joiner between
-  letters (Sinhala "Sri", Marathi). S6 CI traces `text-filter*.ts` (in `full` too): a filter change runs every spec, as names reach `lobby.ts`.
-  N4 the 16-character cut never leaves a lone joiner.
+  letters (Sinhala "Sri", Marathi). S6 CI traces `text-filter*.ts` (in `full` too): a filter change runs every spec, as names reach `lobby.ts`. N4: a cut name never ends in a joiner.
 - **Skipped:** S4 (count live names now refused): before launch those are Eric's and test accounts. N2, N3, N5-N7: trade-offs or optional copy;
   N1 is listed as blocked by design. Not here: l for I outside staff words ("SHlT"); chat parted at marks; digits across messages (PR 1); the
   entrance line, Terms and Handbook (PR 5); a hold surviving Delete account (PR 3). Rename cooldown dropped.
