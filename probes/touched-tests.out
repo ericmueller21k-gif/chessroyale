@@ -1,0 +1,8 @@
+T1: owed answered at 4.05 s, the round's audit at 8.1 s (asked at 1 s); searches end [1.35,2.7,4.05,5.4,6.75,8.1]
+T2: answered at 4.05 and 8.1 s
+P1: phantom g1h3; strikes liar 0, honest partner 0; done agreed
+P1 (with a real lie): phantom g1h3; strikes liar 1, honest partner 0; done verdict
+P2: spot check none (the late answer matched); strikes liar 0, honest late partner 0
+P2 (with a real lie): spot check of 10 moves; strikes liar 1, honest late partner 0
+P6: verdict of 16 moves in groups [6,6,6] at [1000000,1000000,1000000] nodes, 4050 ms; strikes {"p1":0,"p2":0}; bots the verdict's own
+T1 (lobby): 2 owed, 2 answered mid-round; asked while a round was scored: ["audit"]; longest 3950 ms

@@ -1,0 +1,58 @@
+ RUN  v2.1.9 /tmp/claude-0/-home-user-chessroyale/711c816d-76af-5e46-8ad9-52d5696906e4/scratchpad/pr
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R1 (P1): a padded liar as the first judge, no third device: the honest partner is never struck, and the phantom is on no board
+R1: phantom g1h3; server done; strikes liar 0, partner 0; done agreed
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R2 (P2): a late answer after a padded lone judge: the honest late partner is never struck
+judge late: JUDGE job 0-0-4/0: p1 (p2's answer to the engine server)
+R2: spot check none (the late answer matched the dropped board); strikes liar 0, late partner 0
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R3 (P3): a ring padding the same phantom at 1.00: the scored board is the engine server's and carries no phantom
+judges: audit of 0-0-4/0 in JUDGE: the agreed numbers 0.0 points off the engine server's
+R3: phantom g1h3; done audit, the phantom absent
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R6 (P6): honest numbers on a different top 8: nobody struck, the bots not the liar's, the verdict within 1.5 searches and half of 12 s
+judges disagree: JUDGE job 0-0-4/0 (p2 v p1), worst difference 100.0 points
+judges: verdict for 0-0-4/0 in JUDGE: p2 0.0 and p1 0.0 points off
+R6: groups [6,6,6] at [1000000,1000000,1000000] nodes, 4050 ms; bots equal to the honest judge's
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: what round 6 leaves open > O1 (m1's other half): a ring listing honest numbers on a top 8 of its choosing (the true best left out) passes its audit, and its bots pick from its list
+judges: audit of 0-0-4/0 in JUDGE: the agreed numbers 0.0 points off the engine server's
+O1: picks ["b1c3","b1c3","b1c3"]; the audit asked 9 moves, the true best a2a4 NOT among them; done audit, best g2g4 (honest a2a4); auditFailed 0; bots the ring's list's
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: what round 6 leaves open > A1 (n3, carried): a verdict's anchor is a move both boards carry, never one only the first judge's board names
+judges disagree: JUDGE job 0-0-4/0 (p2 v p1), worst difference 100.0 points
+A1: anchor g1h3 (the liar's "best"; on the honest board: false)
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: O1's lone-check shape > O2: one fast modified app, honest numbers on a top 8 that leaves out the 3 best, its partner late: the lone check's board best and bots are its list's; the late spot check strikes it only past blameMargin
+judge late: JUDGE job 0-0-4/0: p1 (p2's answer to the engine server)
+judges disagree (late): JUDGE job 0-0-4/0 (p2 v p1); the scores used stand
+judge strike: JUDGE p2 (P2) 1/2: late answer's dispute on 0-0-4/0: 10.9 points off the engine server
+O2: true best a2a4 (picks ["b1c3","b1c3","b1c3"]); the lone check's board best g2g4, the gap left out 10.9 points; spot check asked; strikes liar 1 (late answer's dispute on 0-0-4/0: 10.9 points off the engine server), partner 0
+ ❯ packages/server/test/probe-delta5.test.ts (7 tests | 3 failed) 260ms
+   × delta review 5 of #1194: what round 6 leaves open > O1 (m1's other half): a ring listing honest numbers on a top 8 of its choosing (the true best left out) passes its audit, and its bots pick from its list 42ms
+     → expected 'g2g4' to be 'a2a4' // Object.is equality
+   × delta review 5 of #1194: what round 6 leaves open > A1 (n3, carried): a verdict's anchor is a move both boards carry, never one only the first judge's board names 26ms
+     → expected undefined to be defined
+   × delta review 5 of #1194: O1's lone-check shape > O2: one fast modified app, honest numbers on a top 8 that leaves out the 3 best, its partner late: the lone check's board best and bots are its list's; the late spot check strikes it only past blameMargin 28ms
+     → expected 'g2g4' to be 'a2a4' // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: what round 6 leaves open > O1 (m1's other half): a ring listing honest numbers on a top 8 of its choosing (the true best left out) passes its audit, and its bots pick from its list
+AssertionError: expected 'g2g4' to be 'a2a4' // Object.is equality
+Expected: "a2a4"
+Received: "g2g4"
+ ❯ packages/server/test/probe-delta5.test.ts:141:28
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+ FAIL  packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: what round 6 leaves open > A1 (n3, carried): a verdict's anchor is a move both boards carry, never one only the first judge's board names
+AssertionError: expected undefined to be defined
+ ❯ packages/server/test/probe-delta5.test.ts:172:77
+    170|     const partner = job!.judges.find((j) => j !== liar)!;
+    171|     console.log(`A1: anchor ${anchor} (the liar's "best"; on the hones…
+    172|     for (const j of job!.judges) expect(t.boards[j]!.expectedAfter[anc…
+       |                                                                             ^
+    173|   });
+    174| });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+ FAIL  packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: O1's lone-check shape > O2: one fast modified app, honest numbers on a top 8 that leaves out the 3 best, its partner late: the lone check's board best and bots are its list's; the late spot check strikes it only past blameMargin
+AssertionError: expected 'g2g4' to be 'a2a4' // Object.is equality
+Expected: "a2a4"
+Received: "g2g4"
+ ❯ packages/server/test/probe-delta5.test.ts:210:28
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+ Test Files  1 failed (1)
+      Tests  3 failed | 4 passed (7)
+   Start at  19:27:02
+   Duration  2.36s (transform 1.46s, setup 0ms, collect 1.86s, tests 260ms, environment 0ms, prepare 59ms)

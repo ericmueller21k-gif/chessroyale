@@ -1,0 +1,27 @@
+Players marked (of the devices); matches unvouched (of 1); rounds the host scored. 1 seeds, 80 jobs a match, the shared fake engine server.
+
+| Devices | honest | blip | spent | down |
+| --- | --- | --- | --- | --- |
+| 6 phones | 0.0 of 6; 0; 0.0 | 0.0 of 6; 1; 27.0 | 6.0 of 6; 1; 67.0 | 6.0 of 6; 1; 67.0 |
+| 10 phones | 0.0 of 10; 0; 0.0 | 0.0 of 10; 1; 12.0 | 10.0 of 10; 1; 56.0 | 10.0 of 10; 1; 56.0 |
+| 30 phones | 0.0 of 30; 0; 0.0 | 0.0 of 30; 0; 0.0 | 22.0 of 30; 0; 0.0 | 22.0 of 30; 0; 0.0 |
+| 60 phones | 0.0 of 60; 0; 0.0 | 0.0 of 60; 0; 0.0 | 22.0 of 60; 0; 0.0 | 22.0 of 60; 0; 0.0 |
+| 5 computers, 35 phones | 0.0 of 40; 0; 0.0 | 0.0 of 40; 0; 0.0 | 24.0 of 40; 0; 0.0 | 24.0 of 40; 0; 0.0 |
+
+Short rounds, honest: 207 requests, 11 over 8 moves ({"audit":11}).
+
+The judges' requests in timed rounds (honest server; 1 seeds, 80 jobs a match): each needs 1 search, or groups (judgeGroups) sharing 1.5 searches' nodes. Time: on the container's queue from when it's sent, the lobby's own requests ahead of it included (no other lobby's); over 12 s it's no answer.
+
+| Devices | People pick | Requests | Over 8 moves | 2 groups | 3 groups | 4+ groups | Most moves | Average time | Longest | Over 12 s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 6 phones | random | 76 | 20 (26%) | 20 | 0 | 0 | 13 | 2.96 s | 3.95 s | 0 |
+| 6 phones | best | 76 | 13 (17%) | 13 | 0 | 0 | 10 | 2.83 s | 3.95 s | 0 |
+| 10 phones | random | 65 | 13 (20%) | 13 | 0 | 0 | 11 | 2.87 s | 3.95 s | 0 |
+| 10 phones | best | 39 | 4 (10%) | 4 | 0 | 0 | 10 | 2.74 s | 3.95 s | 0 |
+| 30 phones | random | 43 | 10 (23%) | 10 | 0 | 0 | 14 | 2.91 s | 3.95 s | 0 |
+| 30 phones | best | 45 | 0 (0%) | 0 | 0 | 0 | 8 | 2.60 s | 2.60 s | 0 |
+| 60 phones | random | 42 | 9 (21%) | 7 | 2 | 0 | 16 | 2.89 s | 4.05 s | 0 |
+| 60 phones | best | 37 | 3 (8%) | 3 | 0 | 0 | 10 | 2.71 s | 3.95 s | 0 |
+| 5 computers, 35 phones | random | 62 | 24 (39%) | 22 | 2 | 0 | 17 | 3.13 s | 4.05 s | 0 |
+| 5 computers, 35 phones | best | 60 | 2 (3%) | 2 | 0 | 0 | 10 | 2.65 s | 3.95 s | 0 |
+exit 0

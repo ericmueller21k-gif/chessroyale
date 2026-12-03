@@ -1,0 +1,94 @@
+ RUN  v2.1.9 /tmp/claude-0/-home-user-chessroyale/711c816d-76af-5e46-8ad9-52d5696906e4/scratchpad/pr
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R1 (P1): a padded liar as the first judge, no third device: the honest partner is never struck, and the phantom is on no board
+judges disagree: JUDGE job 0-0-4/0 (p2 v p1), worst difference 100.0 points
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R2 (P2): a late answer after a padded lone judge: the honest late partner is never struck
+judge late: JUDGE job 0-0-4/0: p1 (p2's answer to the engine server)
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R3 (P3): a ring padding the same phantom at 1.00: the scored board is the engine server's and carries no phantom
+judges: audit of 0-0-4/0 in JUDGE: the agreed numbers 33.5 points off the engine server's
+R3: phantom g1h3; done audit, the phantom 0.3747553853318095
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R6 (P6): honest numbers on a different top 8: nobody struck, the bots not the liar's, the verdict within 1.5 searches and half of 12 s
+judges disagree: JUDGE job 0-0-4/0 (p2 v p1), worst difference 100.0 points
+judges: verdict for 0-0-4/0 in JUDGE: p2 0.0 and p1 0.0 points off
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: what round 6 leaves open > O1 (m1's other half): a ring listing honest numbers on a top 8 of its choosing (the true best left out) passes its audit, and its bots pick from its list
+judges: audit of 0-0-4/0 in JUDGE: the agreed numbers 0.0 points off the engine server's
+O1: picks ["b1c3","b1c3","b1c3"]; the audit asked 9 moves, the true best a2a4 NOT among them; done audit, best g2g4 (honest a2a4); auditFailed 0; bots the ring's list's
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: what round 6 leaves open > A1 (n3, carried): a verdict's anchor is a move both boards carry, never one only the first judge's board names
+judges disagree: JUDGE job 0-0-4/0 (p2 v p1), worst difference 100.0 points
+A1: anchor a2a3 (the liar's "best"; on the honest board: true)
+stdout | packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: O1's lone-check shape > O2: one fast modified app, honest numbers on a top 8 that leaves out the 3 best, its partner late: the lone check's board best and bots are its list's; the late spot check strikes it only past blameMargin
+judge late: JUDGE job 0-0-4/0: p1 (p2's answer to the engine server)
+judges disagree (late): JUDGE job 0-0-4/0 (p2 v p1); the scores used stand
+judge strike: JUDGE p2 (P2) 1/2: late answer's dispute on 0-0-4/0: 10.9 points off the engine server
+O2: true best a2a4 (picks ["b1c3","b1c3","b1c3"]); the lone check's board best g2g4, the gap left out 10.9 points; spot check asked; strikes liar 1 (late answer's dispute on 0-0-4/0: 10.9 points off the engine server), partner 0
+ ❯ packages/server/test/probe-delta5.test.ts (7 tests | 6 failed) 193ms
+   × delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R1 (P1): a padded liar as the first judge, no third device: the honest partner is never struck, and the phantom is on no board 51ms
+     → expected 0.99 to be undefined
+   × delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R2 (P2): a late answer after a padded lone judge: the honest late partner is never struck 19ms
+     → expected [ Array(11) ] to not include 'g1h3'
+   × delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R3 (P3): a ring padding the same phantom at 1.00: the scored board is the engine server's and carries no phantom 29ms
+     → expected 0.3747553853318095 to be undefined
+   × delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R6 (P6): honest numbers on a different top 8: nobody struck, the bots not the liar's, the verdict within 1.5 searches and half of 12 s 22ms
+     → Cannot read properties of undefined (reading 'at')
+   × delta review 5 of #1194: what round 6 leaves open > O1 (m1's other half): a ring listing honest numbers on a top 8 of its choosing (the true best left out) passes its audit, and its bots pick from its list 32ms
+     → expected 'g2g4' to be 'a2a4' // Object.is equality
+   × delta review 5 of #1194: O1's lone-check shape > O2: one fast modified app, honest numbers on a top 8 that leaves out the 3 best, its partner late: the lone check's board best and bots are its list's; the late spot check strikes it only past blameMargin 23ms
+     → expected 'g2g4' to be 'a2a4' // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R1 (P1): a padded liar as the first judge, no third device: the honest partner is never struck, and the phantom is on no board
+AssertionError: expected 0.99 to be undefined
+- Expected: 
+undefined
++ Received: 
+0.99
+ ❯ packages/server/test/probe-delta5.test.ts:37:80
+     35|     const t = L.core.record.judges!.tasks![job!.id]!;
+     36|     const partner = job!.judges.find((j) => j !== liar)!;
+     37|     for (const j of job!.judges) expect(t.boards[j]!.expectedAfter[got…
+       |                                                                                ^
+     38|     for (const q of L.serverAsks) expect(q.moves).not.toContain(got.mo…
+     39|     L.serve();
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+ FAIL  packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R2 (P2): a late answer after a padded lone judge: the honest late partner is never struck
+AssertionError: expected [ Array(11) ] to not include 'g1h3'
+ ❯ packages/server/test/probe-delta5.test.ts:61:40
+     59|     for (let i = 0; i < 40 && !L.serverAsks.length; i++) L.advance(500…
+     60|     expect(L.serverAsks[0]?.id).toMatch(/^lone:/);
+     61|     expect(L.serverAsks[0]!.moves).not.toContain(got.move!);
+       |                                        ^
+     62|     L.serve();
+     63|     expect(t.done!.board.expectedAfter[got.move!]).toBeUndefined();
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+ FAIL  packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R3 (P3): a ring padding the same phantom at 1.00: the scored board is the engine server's and carries no phantom
+AssertionError: expected 0.3747553853318095 to be undefined
+- Expected: 
+undefined
++ Received: 
+0.3747553853318095
+ ❯ packages/server/test/probe-delta5.test.ts:80:52
+     78|     L.serve();
+     79|     console.log(`R3: phantom ${got.move}; done ${t.done!.how}, the pha…
+     80|     expect(t.done!.board.expectedAfter[got.move!]).toBeUndefined();
+       |                                                    ^
+     81|     for (const [m, e] of Object.entries(t.done!.board.expectedAfter)) …
+     82|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+ FAIL  packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: delta review 4's probes, their scenarios on round 6's head > R6 (P6): honest numbers on a different top 8: nobody struck, the bots not the liar's, the verdict within 1.5 searches and half of 12 s
+TypeError: Cannot read properties of undefined (reading 'at')
+ ❯ packages/server/test/probe-delta5.test.ts:105:25
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+ FAIL  packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: what round 6 leaves open > O1 (m1's other half): a ring listing honest numbers on a top 8 of its choosing (the true best left out) passes its audit, and its bots pick from its list
+AssertionError: expected 'g2g4' to be 'a2a4' // Object.is equality
+Expected: "a2a4"
+Received: "g2g4"
+ ❯ packages/server/test/probe-delta5.test.ts:141:28
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+ FAIL  packages/server/test/probe-delta5.test.ts > delta review 5 of #1194: O1's lone-check shape > O2: one fast modified app, honest numbers on a top 8 that leaves out the 3 best, its partner late: the lone check's board best and bots are its list's; the late spot check strikes it only past blameMargin
+AssertionError: expected 'g2g4' to be 'a2a4' // Object.is equality
+Expected: "a2a4"
+Received: "g2g4"
+ ❯ packages/server/test/probe-delta5.test.ts:210:28
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+   Start at  19:28:16
+   Duration  2.27s (transform 1.41s, setup 0ms, collect 1.84s, tests 193ms, environment 0ms, prepare 52ms)
