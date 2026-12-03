@@ -95,7 +95,8 @@ those players only by kind (their speed, a rating band 300 wide, or "a new accou
 highest rise only as over 1,000. No one can read the exact figures from the run now: they were only in its cache, on the scale helper's
 box, which is gone. No salt is added in code here: the runs are done, and the wording is what keeps the players out of reach. The first
 wording held some of those figures. It was squashed out before merging, so it never reached main, but it still sits on #1198's closed
-PR and on branches the director is deleting, and Eric has asked for GitHub to purge #1198's commits.
+PR and on branches being deleted. GitHub keeps a closed PR's commits, so they stay reachable from #1198 until the repository goes
+private at version 1 (Eric, Dec 3: no purge asked; the repository has no forks).
 
 The proposals are in the report. First among them: honest improvers miss the definition of done (5.5 per 1,000 reviewed, rapid ones 11)
 on main's rules from #1157 and #1190, and #1190's "real clean players paid nothing in 320" doesn't hold at this scale (the slow total adds
