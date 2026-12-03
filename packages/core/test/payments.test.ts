@@ -244,7 +244,7 @@ describe("who may buy: the month, the lines, the rule", () => {
   });
 
   const now = Date.UTC(2026, 10, 26, 12);
-  const adult: BuyFacts = { signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, country: "US", band: "18+", bandAt: now - DAY, spentCents: 0 };
+  const adult: BuyFacts = { onSale: true, signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, coins: 0, country: "US", band: "18+", bandAt: now - DAY, spentCents: 0 };
   const lines = (s: BuyStatus) => s.packs.map((p) => p.line);
   const all = (line: string | null) => PAYMENTS.packs.map(() => line);
 
@@ -253,6 +253,27 @@ describe("who may buy: the month, the lines, the rule", () => {
     expect(s).toEqual({ line: null, askBand: false, held: false, leftCents: null, packs: PAYMENTS.packs.map((p) => ({ ...p, line: null })) });
     expect(buyAnswer({ ...adult, country: "CA" }, now).line).toBeNull();
     expect(PAYMENTS.buyers.countries).toEqual(["US", "CA"]);
+  });
+
+  it("not on sale (PAYMENTS.live off, the server's switch, Dec 3) comes first: every pack greyed with its line, no band asked, not held", () => {
+    for (const f of [adult, { ...adult, band: null, bandAt: null }, { ...adult, signedIn: false }, { ...adult, paused: true, holdUntil: now + DAY }, { ...adult, band: "16-17" as const }]) {
+      const s = buyAnswer({ ...f, onSale: false }, now);
+      expect(s).toMatchObject({ line: BUY_LINES.notOnSale, askBand: false, held: false, leftCents: null });
+      expect(lines(s)).toEqual(all(BUY_LINES.notOnSale));
+    }
+    expect(BUY_LINES.notOnSale).toBe("Coin packs aren't on sale yet. You can earn coins by playing.");
+  });
+
+  it("a balance below zero (Dec 3, the money review's issue 3): every pack greyed with its line, after the country's, before the band is asked", () => {
+    for (const f of [{ ...adult, coins: -1 }, { ...adult, coins: -1, band: null, bandAt: null }, { ...adult, coins: -1, band: "16-17" as const }]) {
+      const s = buyAnswer(f, now);
+      expect(s).toMatchObject({ line: BUY_LINES.belowZero, askBand: false, held: false, leftCents: null });
+      expect(lines(s)).toEqual(all(BUY_LINES.belowZero));
+    }
+    expect(buyAnswer({ ...adult, coins: -1, country: "FR" }, now).line).toBe(BUY_LINES.country);
+    expect(buyAnswer({ ...adult, coins: -1, holdUntil: now + DAY }, now).line).toBe(BUY_LINES.held);
+    expect(buyAnswer({ ...adult, coins: 0 }, now).line).toBeNull();
+    expect(BUY_LINES.belowZero).toBe("Your coin balance is below zero. The coins you earn pay that back, and then you can buy again.");
   });
 
   it("refuses in order: a guest, paused, closed, held, the country, then under 16; the band is asked only when nothing before refuses", () => {
@@ -331,8 +352,11 @@ describe("refunds (payments PR 9): refundOffer, the comment, the returns' line",
   });
   it("never more than the wallet holds (after a chargeback took coins back); nothing worth a cent: refused", () => {
     expect(refundOffer(p(), 100, T)).toEqual({ coins: 100, cents: 95, line: null });
-    expect(refundOffer(p(), 0, T)).toMatchObject({ line: REFUND_LINES.spent });
-    expect(refundOffer(p(), -50, T)).toMatchObject({ line: REFUND_LINES.spent });
+    // (Its coins unspent but none in the wallet: never "spent", which isn't true (Dec 3, the money review's issue 3). Spent: spent.)
+    expect(refundOffer(p(), 0, T)).toMatchObject({ line: REFUND_LINES.lowBalance });
+    expect(refundOffer(p(), -50, T)).toMatchObject({ line: REFUND_LINES.lowBalance });
+    expect(refundOffer(p({ remaining: 0 }), 100, T)).toMatchObject({ line: REFUND_LINES.spent });
+    expect(refundOffer(p({ remaining: 0 }), -50, T)).toMatchObject({ line: REFUND_LINES.spent });
     expect(refundOffer(p({ coins: 200, cents: 199, remaining: 1 }), 1, T)).toMatchObject({ coins: 0, line: REFUND_LINES.tooLittle });
   });
   it("its window: 14 days of 24 hours from the payment; refunded or charged back first", () => {

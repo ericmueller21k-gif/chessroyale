@@ -513,6 +513,16 @@ function insufficient(pos: Pos): boolean {
   return pieces.length === bishops.length + 2 && bishops.length > 0 && new Set(bishops.map((p) => p.shade)).size === 1;
 }
 
+/**
+ * One position as gameEnd960 judges it: its identity for repetition (`key`) and whether too little material or the fifty-move rule
+ * end the game there (`drawn`). For a check that replays a game itself and must end it where gameEnd960 does (the solo check,
+ * solo-check.ts: a mate or a stalemate leave no legal move, so its next move fails). Throws on a position it can't read.
+ */
+export function position960(fen: string): { key: string; drawn: boolean } {
+  const pos = readFen(fen);
+  return { key: positionKey(pos), drawn: insufficient(pos) || pos.half >= 100 };
+}
+
 /** The last game replayed for gameEnd960, so a game a move or two on carries on from it. */
 let replayed: { start: string; moves: string[]; pos: Pos; seen: Map<string, number> } | null = null;
 const endings = new Map<string, GameEnd>();

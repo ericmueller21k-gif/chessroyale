@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SUPPORT_EMAIL, dollars } from "@chessroyale/core";
+import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SUPPORT_EMAIL, XP, dollars } from "@chessroyale/core";
 import { countryNames } from "../handbook/content.ts";
 
 /**
@@ -13,10 +13,10 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 2, 2026";
+export const UPDATED = "December 3, 2026";
 
-/** How long a sale's record is kept after its account is deleted, in years (tax records; the decision of Dec 2, payments PR 11). */
-export const SALES_KEEP_YEARS = 7;
+/** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
+export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
 
 /** The report sheet's reason for a name or icon. */
 const OFFENSIVE = FAIRPLAY.reports.reasons.find((r) => r.startsWith("Offensive")) ?? "Offensive name or icon";
@@ -201,12 +201,15 @@ export function Privacy() {
         why="to sell you coins and refund them, keep to the monthly limit for players under 18, stop refunds and chargebacks from being abused, and keep the sales records tax law asks for."
         kept={
           <>
-            with your account. If you delete it, your purchases and refunds stay as sales records for {SALES_KEEP_YEARS} years, under
+            with your account. If you delete it, your purchases and refunds stay as sales records for {SALES_KEEP_YEARS} years from each sale, under
             one shared "deleted" account, with only the day and without your note, and with Stripe's reference so a late refund or
             chargeback can still be handled. If your account is closed after a second chargeback, everything is kept for{" "}
             {PAYMENTS.closed.keepDays} days in case it was a mistake, then deleted the way Delete account deletes it. From the closing
             until {PAYMENTS.closed.barYears} years after that deletion, we keep a hash of its email address and Google account id. A hash can't be turned back into the
-            address, and we use it only to stop a new account made with either from buying coins after those chargebacks.
+            address, and we use it only to stop a new account made with either from buying coins after those chargebacks. If you delete
+            an account that has had refunds or chargebacks, or where buying is paused, we keep those counts and when the pause ends for{" "}
+            {PAYMENTS.closed.barYears} years under the same kind of hash, so a new account made with that email address or Google account
+            carries them on.
           </>
         }
       />
@@ -484,7 +487,8 @@ export function Terms() {
         <li>You get a license to use them in the game, not ownership. They go when your account is deleted.</li>
         <li>Every crate's odds are in <a href="#hb-crates">Crates and items</a>, above, and our server opens every crate.</li>
         <li>
-          Only coins can be bought with real money, as <a href="#hb-buying">Buying coins</a> below says. Everything else costs coins.
+          Only coins can be bought with real money, as <a href="#hb-buying">Buying coins</a> below says. Everything else is earned by
+          playing or bought with coins. Crate keys and crates aren't on sale yet.
         </li>
         <li>We may change or retire items, and items, coins and stats from the testing period may be reset at launch.</li>
       </ul>
@@ -500,7 +504,7 @@ export function Terms() {
         <li>
           To buy coins, you must be signed in, {PAYMENTS.buyers.minAge} or older, and in {countryNames(PAYMENTS.buyers.countries)}. If
           you're {PAYMENTS.buyers.minAge} or {PAYMENTS.buyers.adultAge - 1}, you can spend up to {dollars(PAYMENTS.buyers.minorCapCents)}{" "}
-          before tax in each calendar month. The first time you buy, we ask your birth month and year and keep only which of these
+          before tax in each month, which starts at {XP.dayStartUtcHour}:00 UTC on the 1st. The first time you buy, we ask your birth month and year and keep only which of these
           groups you're in, and we ask again every {PAYMENTS.buyers.askAgainMonths} months until you're {PAYMENTS.buyers.adultAge}.
         </li>
         <li>You can have one checkout open at a time. Stripe takes the payment, and we never see your card number.</li>
@@ -508,12 +512,13 @@ export function Terms() {
         <li>
           Please ask us for a refund before going to your bank. It's quicker, and every chargeback costs us a fee. We never contest a
           chargeback. Its coins come off your balance, even ones you've spent, so your balance can go below zero, and the coins you earn
-          pay that back before you can spend again. After a first chargeback, the game shows you a message. A second closes the account.
+          pay that back before you can spend or buy coins again. After a first chargeback, the game shows you a message. A second closes the account.
         </li>
         <li>
           If you charged back because we didn't deliver your coins or didn't refund what we owed you, it doesn't count against you.
           Email <Mail /> and we'll reopen the account or lift the pause.
         </li>
+        <li>Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over.</li>
         <li>
           A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for{" "}
           {PAYMENTS.closed.keepDays} days in case the closing was a mistake, then delete it the way Delete account does. From the
