@@ -1,11 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { CODE_LINES, codeHash, createGuest, createSession, ensureSchema, purgeEmailCodes, purgeSessions, recordResult, sha256, startEmailCode, userFromToken, verifyEmailCode } from "../src/accounts.ts";
 import { purgeIdleGuests } from "../src/account-data.ts";
-import { SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi } from "../src/api.ts";
+import { SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi, readCookie } from "../src/api.ts";
 import { GUEST, SIGN_IN, pausedLine } from "@chessroyale/core";
 import { memoryDb } from "./memory-db.ts";
+
+// (The Worker itself, for the routes in front of the account API: its containers stubbed, as the other Worker tests do.)
+vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => ({ fetch: async () => new Response("{}") }) }));
+const { default: worker } = await import("../src/index.ts");
 
 /**
  * The accounts and security audit of Dec 3, 2026 (review/fable-accounts, review.md; its probes in probes/accounts-probes.test.ts): each
@@ -313,5 +317,22 @@ describe("issue 4: what was never erased", () => {
     expect(await userFromToken(s.sql, g.token, later)).not.toBeNull();
     expect((s.db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(g.user.id) as { n: number }).n).toBe(1);
     expect(s.db.prepare("SELECT * FROM meta WHERE key = 'idle-guest-guard'").get()).toBeUndefined();
+  });
+});
+
+describe("issue 5: a malformed cookie", () => {
+  it("probe 6: is ignored, never a thrown error", () => {
+    const bad = new Request(`${origin}/api/status`, { headers: { cookie: "hc_session=%E0%A4%A" } });
+    expect(() => readCookie(bad, "hc_session")).not.toThrow();
+    expect(readCookie(bad, "hc_session")).toBeNull();
+    expect(readCookie(new Request(origin, { headers: { cookie: "a=1; hc_session=ok%20yes" } }), "hc_session")).toBe("ok yes");
+  });
+
+  it("through the Worker: a route answers as for no cookie (a guest made), never a 500", async () => {
+    const { d1 } = memoryDb();
+    const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext;
+    const res = await worker.fetch(new Request(`${origin}/api/me`, { headers: { cookie: "hc_session=%E0%A4%A; hc_device=%ZZ", "cf-connecting-ip": "10.9.0.1" } }), { DB: d1 } as never, ctx);
+    expect(res.status).toBe(200);
+    expect(sessionOf(res)).toBeTruthy();
   });
 });
