@@ -189,7 +189,7 @@ Positive means you beat your group (early in a game, every loss here is after th
 The opening allowance
 ---------------------
 
-Through move 10, the first 8 points a move gives away don't count (less each move after that, and none from move 14), so a sound move off the engine's line costs nothing early on: the reveal shows it as "1.2 forgiven · opening". A move that gives up a pawn or more by a simple exchange check, by leaving something to be taken or by missing a capture, gets no allowance, so all of it counts ("no allowance · gave up material", "no allowance · missed a capture").
+Through move 10, the first 8 points a move gives away don't count (less each move after that, and none from move 14), so a sound move off the engine's line costs nothing early on: the reveal shows it as "1.2 not counted · opening". A move that gives up a pawn or more by a simple exchange check, by leaving something to be taken or by missing a capture, gets no allowance, so all of it counts ("counted in full · gave up material", "counted in full · missed a capture").
 
 Scoring in 50 v 50
 ------------------
