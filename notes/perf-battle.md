@@ -67,8 +67,24 @@ No long task (> 50 ms) in any window. The cost is steady, every frame, for as lo
 
 The 1 v 1 in play is quiet (8%, no per-frame work at rest), as is the God King's sprite (it sleeps between frames).
 
+## What the first two fixes taught (Dec 3, later)
+
+- **2, the boss's sprite loop, measured:** on fix 1's build, holding only that loop to 10 Hz takes a resting Gingerbread battle from 61
+  to 22 style recalcs a second and its style time from 50 to 24 ms a second (CPU 4x). Worth doing, but it is the characters' file and
+  every boss's frame timing runs through it (figure runs, in-place runs, Moo's rest, Hollow's lights, the suit, cues and haptics), so it
+  needs a wake-up on each of those besides the sleep. Next after the director's word on lanes (`sprite-loop-cost.cjs`).
+- **3b, the vote's glides:** with the per-frame render gone (fix 2), a vote is still saturated while pawns glide in. Each glide is a 700 ms
+  `left`/`top` transition (`styles.css`, `.vote-layer.animate .vote-pawn`), so a hundred pawns lay out and repaint a 9,000-node page
+  every frame (paint and layerize are about 70% of it; script is about 10 ms a second). The fix is the glide as a transform (same path
+  and easing, on the compositor). It changes how every pawn moves, so stills frame by frame first.
+- **The queue itself is light** (232 nodes, nothing running while you wait for people). The 84% "queue" in the table is the bots' seats
+  filling in at once (99 avatars in a few seconds) and the vote that follows.
+- **50 v 50's ":has()" storm** was mostly the clock's bar: fix 1 takes it from about 42 to 5 a second. What is left at rest is
+  `LiveGhosts` rendering every frame and calling `match.standings()` (the whole leaderboard) each time (`ghostPicks`), cause 4.
+
 ## Fixes (one branch each, quality unchanged)
 
 | # | Branch | Cause | Before → after (rest, CPU 4x) |
 |---|---|---|---|
 | 1 | `claude/perf-battle-1` (`f27c366e`) | the clock's bar (1) | boss alone: layouts 65 → 1/s, paints 106 → 3/s, script 94 → 32 ms/s, busy 36% → 23%; tower 36% → 20%; 50 v 50 65% → 55% (`notes/pr-body-perf-battle-1.md`) |
+| 2 | `claude/perf-battle-2` (`57250051`) | the vote screen's per-frame render (3) | after the pawns land: 89% → 40% busy (on top of fix 1), 90% → 17% (on main); same landing timing to the frame (`notes/pr-body-perf-battle-2.md`) |
