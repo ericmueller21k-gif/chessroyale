@@ -15,6 +15,7 @@
  * - **Never name the Hidden Boss.**
  */
 import {
+  WEEKLY_CUP,
   BOSS_CLOCK,
   BOSS_CRATE_PRICE,
   BOSS_DIFFICULTY,
@@ -250,6 +251,32 @@ function squads(src: HandbookSources): HandbookSection {
   };
 }
 
+/**
+ * The Weekly Cup (Dec 3; docs/areas/events.md): when, the format, who may enter, the prizes and the secret chest, fair play before payouts,
+ * and the official rules' essentials (free, no cash value; docs/decisions/2026-12-03-weekly-cup-legal.md). Every number from WEEKLY_CUP.
+ */
+function weeklyCup(): HandbookSection {
+  const C = WEEKLY_CUP;
+  const place = (i: number) => `${i}${i % 10 === 1 && i % 100 !== 11 ? "st" : i % 10 === 2 && i % 100 !== 12 ? "nd" : i % 10 === 3 && i % 100 !== 13 ? "rd" : "th"}`;
+  const prizes = C.prizes.map((c, i) => `${place(i + 1)} ${num(c)}`).join(", ");
+  return {
+    id: "weekly-cup",
+    title: C.name,
+    body: `
+**The ${C.name} is a free tournament every Saturday at 2:00 PM New York time.** The Events card on home shows it in your own time.
+
+- **It's ${n(C.rounds, "round")} of Blitz 3+2.** Each round pairs you with someone on the same score, and a win is 1 point and a draw ½. More players add a round or two.
+- **Sign up any time in the week before.** Check in during the last ${n(C.checkInMinutes, "minute")}, or join late until round ${num(C.lateJoinThrough)} begins.
+- **If you don't move in your first ${n(C.firstMoveSeconds, "second")}, you lose that game** and sit out until you tap I'm back.
+- **Your games earn XP and coins as usual,** and they don't change your rank.
+- **The top ${num(C.prizes.length)} win coins:** ${prizes}. With fewer players fewer places are paid, one for every ${num(C.paidPer)} who check in. 1st also wins a secret chest, once per account.
+- **Prizes are paid once the top games are checked for fair play,** usually within a day. A player found cheating is disqualified and the places move up.
+- **To enter you need an account in the US or Canada** that's at least ${n(C.minAccountDays, "day")} old with ${n(C.minRatedGames, "ranked 1 v 1 game")}. Each person plays on one account.
+- **Coins and items have no cash value** and can't be exchanged for money. We may cancel or move a week's event, and we say so on the Events card.
+`,
+  };
+}
+
 /** Bosses: Boss Battle, powers and the rage meter, the God King, each boss's powers in the boss menu's own words, Chess Town. */
 function bosses(src: HandbookSources): HandbookSection {
   const meet = src.roster.filter(isPlayable);
@@ -439,7 +466,7 @@ function refunds(src: HandbookSources): HandbookSection {
 
 /** The Handbook's own sections, in order (the privacy policy, the terms and Contact follow them on the screen). */
 export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): HandbookSection[] {
-  return [chessFirst(), ranked(src), crowd(src), squads(src), bosses(src), fairPlay(src), crates(src), xp(src), prices(src), refunds(src)];
+  return [chessFirst(), ranked(src), crowd(src), squads(src), weeklyCup(), bosses(src), fairPlay(src), crates(src), xp(src), prices(src), refunds(src)];
 }
 
 /**

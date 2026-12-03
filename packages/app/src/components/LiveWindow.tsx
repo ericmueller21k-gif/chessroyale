@@ -4,6 +4,32 @@ import { bossThreat } from "@chessroyale/core";
 import { useLive, type LiveCounts } from "../live.ts";
 import { loadReplays, replayAt, replayView, type ReplayFile } from "../bot-replays.ts";
 import { Board } from "./Board.tsx";
+import { WEEKLY_CUP, type CupFeatured } from "@chessroyale/core";
+import { currentEvent, fetchFeatured, scoreText, useEvents } from "../events.ts";
+
+/** The Weekly Cup's board 1 while an event runs (asked every WEEKLY_CUP.pollLiveMs; null otherwise). */
+function useCupBoard(): CupFeatured | null {
+  const running = currentEvent(useEvents())?.status === "running";
+  const [board, setBoard] = useState<CupFeatured | null>(null);
+  useEffect(() => {
+    if (!running) {
+      setBoard(null);
+      return;
+    }
+    let on = true;
+    const ask = () =>
+      void fetchFeatured()
+        .then((b) => on && setBoard(b))
+        .catch(() => undefined);
+    ask();
+    const t = setInterval(ask, WEEKLY_CUP.pollLiveMs);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [running]);
+  return board;
+}
 
 /**
  * The computer's live window, at the top of the home's play column (Eric, Oct 9; DECISIONS.md, "The live window"): a
@@ -28,6 +54,7 @@ export function LiveWindow() {
       document.removeEventListener("visibilitychange", back);
     };
   }, []);
+  const cup = useCupBoard();
   const moment = !real && file ? replayAt(file, now) : null;
   // One timer, to the next change of move (about every 6-9 s).
   useEffect(() => {
@@ -35,8 +62,9 @@ export function LiveWindow() {
     const t = setTimeout(() => setNow(Date.now()), Math.max(50, moment.until - Date.now() + 20));
     return () => clearTimeout(t);
   }, [moment?.until]);
-  // MOCKUP (the weekly tournament, Phase 1): the event's final game featured, as the live window would show it while it runs.
-  if (new URLSearchParams(location.search).get("events") === "showcase")
+  // The Weekly Cup (Eric, Dec 3: "Games here are always shown on the 'games being played' main screen with the final game always
+  // showcased there"; docs/areas/events.md): while an event runs, the window features its board 1, and in the last round the final.
+  if (cup)
     return (
       <LiveFrame
         real
@@ -46,13 +74,14 @@ export function LiveWindow() {
             <span class="fd-dot" /> Live
           </>
         }
-        mode="Weekly Cup · Final round"
-        meta="Board 1 · Move 23"
-        fen="r4rk1/1bq1bppp/p2ppn2/1p6/3NPP2/2N1B3/PPPQ2PP/2KR1B1R w - - 0 23"
-        lastMove="c8b7"
+        mode={`${WEEKLY_CUP.name} · ${cup.final ? "Final round" : `Round ${cup.round} of ${cup.rounds}`}`}
+        meta={`Board 1${cup.ply ? ` · Move ${Math.ceil(cup.ply / 2)}` : ""}`}
+        boardKey={cup.code}
+        fen={cup.fen}
+        lastMove={cup.lastMove}
         line={
           <>
-            KnightOwl (6) v Queenie (6) · Black plays <strong>Bb7</strong>
+            {cup.white.name} ({scoreText(cup.white.points)}) v {cup.black.name} ({scoreText(cup.black.points)}){cup.result ? ` · ${cup.result === "1/2-1/2" ? "½-½" : cup.result}` : ""}
           </>
         }
       />

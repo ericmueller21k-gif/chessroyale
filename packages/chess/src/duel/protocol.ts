@@ -69,7 +69,7 @@ export interface DuelOutcome {
    * before your 3rd move), and the rank points it cost on top (0 in placements, or with fair play holding your rank). Missing: neither.
    */
   conduct?: { kind: "dodge" | "leave"; rp: number };
-  /** An unranked game: a test's clock on a server without test switches (nothing recorded). */
+  /** An unranked game: a test's clock on a server without test switches (nothing recorded), or a Weekly Cup game (never rated). */
   unranked?: boolean;
   /** The game's XP (Nov 9; server/xp.ts), for the result screen's XP box. Missing: an older server, or none decided (no database). */
   xp?: XpGrant;

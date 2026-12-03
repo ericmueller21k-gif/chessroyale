@@ -30,7 +30,7 @@ import type { Env } from "./index.ts";
  * The Weekly Cup's routes (docs/areas/events.md):
  *   GET  /api/events → CupList: the live or next event and the one after, you in each, your prizes' notices, your chest.
  *   GET  /api/events/past → CupPast[]: Past winners.
- *   GET  /api/events/featured → CupFeatured | null: the live window's board (board 1; in the last round, the final).
+ *   GET  /api/events/featured → { featured: CupFeatured | null }: the live window's board (board 1; in the last round, the final).
  *   GET  /api/events/ID → CupPage: who's in or the standings, the round's games, the prizes, you, why you can't sign up.
  *   POST /api/events/ID/register | unregister | checkin | back | withdraw → { ok, message? }.
  *   POST /api/events/chest/open → the ride (as the Welcome Crate's open answers); POST /api/events/prizes/seen.
@@ -74,7 +74,7 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
   }
   if (path === "/api/events/featured" && request.method === "GET") {
     if (!featuredKept || now - featuredKept.at > PAGE_KEEP.live) featuredKept = { at: now, v: await featured(env, sql, now).catch(() => null) };
-    return json(featuredKept.v);
+    return json({ featured: featuredKept.v });
   }
   if (path === "/api/events/chest/open" && request.method === "POST") {
     if (!me || !isSignedIn(me)) return json({ message: WEEKLY_CUP_TEXT.guest }, 401);
@@ -83,6 +83,13 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
   }
   if (path === "/api/events/prizes/seen" && request.method === "POST") {
     if (me) await seenPrizes(sql, me.id, now);
+    return json({ ok: true });
+  }
+  // (A test server's own: wakes an event's clock now, as the cron would; TEST_SWITCHES only, for the e2e's small event.)
+  const wake = path.match(/^\/api\/events\/(wc-\d{4}-\d{2}-\d{2})\/wake$/);
+  if (wake && request.method === "POST" && env.TEST_SWITCHES === "1") {
+    pages.delete(wake[1]!);
+    if (env.EVENTS) await env.EVENTS.get(env.EVENTS.idFromName(wake[1]!)).wake(wake[1]!);
     return json({ ok: true });
   }
   const m = path.match(/^\/api\/events\/(wc-\d{4}-\d{2}-\d{2})(?:\/(register|unregister|checkin|back|withdraw))?$/);

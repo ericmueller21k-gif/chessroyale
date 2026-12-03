@@ -1,6 +1,7 @@
 /*
- * MOCKUP ONLY (the weekly tournament's Phase 1, docs/ideas/weekly-tournament.md): home's three-card row with Events at the far
- * right, the Events pop-up and the event's page. The front door's tokens, so both themes follow. Classes start with `ev-`.
+ * The Weekly Cup's screens (events/EventsUI.tsx; docs/areas/events.md; the approved mockups on stills/weekly-tournament): home's three-card
+ * row with Events at the far right, the pop-up, the event's page, Past winners and home's prize note. The front door's tokens, so both
+ * themes follow. Classes start with `ev-`.
  */
 
 /* -- Home: Boss Battle, Auto chess and Events, a third each (the row's height unchanged: 56 px) -- */
@@ -987,4 +988,75 @@
     height: 18px;
     font-size: 10px;
   }
+}
+
+/* -- Home's note for a prize won (a pop-up note: it floats, pushing nothing) -- */
+.ev-prize-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ev-prize-note-body,
+.ev-ride {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.ev-ride .item-art,
+.ev-ride svg {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+.ev-prize-note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.ev-center {
+  text-align: center;
+}
+
+/* -- Past winners -- */
+.ev-past-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--fd-line);
+  border-radius: 12px;
+  background: var(--fd-panel);
+  color: var(--fd-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ev-past-when {
+  font-weight: 800;
+}
+.ev-past-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 14px;
+}
+.ev-past-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ev-past-who .ld-medal {
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+}
+.ev-past-who.p2 .ld-medal {
+  background: var(--ld-silver);
+}
+.ev-past-who.p3 .ld-medal {
+  background: var(--ld-bronze);
 }

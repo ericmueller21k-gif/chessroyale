@@ -155,7 +155,7 @@ export function resultTitle(end: DuelEnd, you: Color): string {
  * Why it ended, in a sentence of its own under the headline, from your side (`them`: the other player's name).
  * ("You won" / "Bob resigned.": two lines, never run together.)
  */
-export function resultReason(end: DuelEnd, you: Color, them: string, left?: DuelConduct, outcome?: DuelOutcome | null): string {
+export function resultReason(end: DuelEnd, you: Color, them: string, left?: DuelConduct, outcome?: DuelOutcome | null, event = false): string {
   const byYou = end.by === you;
   switch (end.reason) {
     case "checkmate":
@@ -179,7 +179,7 @@ export function resultReason(end: DuelEnd, you: Color, them: string, left?: Duel
     case "abort":
     case "no_first_move":
     case "no_show":
-      return calledOff(end, you, them, left, outcome);
+      return calledOff(end, you, them, left, outcome, event);
   }
 }
 
@@ -188,12 +188,13 @@ export function resultReason(end: DuelEnd, you: Color, them: string, left?: Duel
  * charged, else whoever `by` names). Your own dodge has no "No rank change." (the rank line under it says what it cost); the
  * other player's costs you nothing, and says so. Without `left` (a bot's or the town's game): "No rank change." either way.
  */
-function calledOff(end: DuelEnd, you: Color, them: string, left?: DuelConduct, outcome?: DuelOutcome | null): string {
+function calledOff(end: DuelEnd, you: Color, them: string, left?: DuelConduct, outcome?: DuelOutcome | null, event = false): string {
   const charged: Color | null = left?.w === "dodge" ? "w" : left?.b === "dodge" ? "b" : null;
   const about = charged ?? end.by;
   // (Charged, unless the recording came back without it: the leave rules' kill switch, or fair play holding you.)
   const costsYou = charged === you && !(outcome && !outcome.conduct);
-  const free = costsYou ? "" : " No rank change.";
+  // (A Weekly Cup game is never rated: its forfeit is a loss in the event, with no rank to speak of.)
+  const free = costsYou || event ? "" : " No rank change.";
   const mine = about === you;
   if (end.reason === "no_show") return mine ? `You didn't arrive in time.${free}` : `Your opponent didn't arrive.${free}`;
   if (end.reason === "no_first_move" && about === end.by) return (mine ? "Your first move didn't come in time." : `${them}'s first move didn't come in time.`) + free;
@@ -357,12 +358,17 @@ function DuelWide({ top, bottom, board, panel, exit, class: cls }: { top: VNode;
   );
 }
 
-/** The mode and its time control, in the opponent's strip on a computer: "1 v 1 · Blitz 3+2". */
-const modeLine = (line: string | null) => (
+/** The game's name: "1 v 1", or a Weekly Cup game's event ("Weekly Cup"). */
+const modeName = (snap: Pick<DuelSnapshot, "event">) => snap.event?.name ?? "1 v 1";
+/** The line after it: a Weekly Cup game's round and board ("Round 4 · Board 18"), else the time control. */
+const modeSub = (snap: Pick<DuelSnapshot, "event">, line: string | null) => (snap.event ? `Round ${snap.event.round} · Board ${snap.event.board}` : (line ?? "Classic chess"));
+
+/** The mode and its time control, in the opponent's strip on a computer: "1 v 1 · Blitz 3+2" (a Weekly Cup game: "Weekly Cup · Round 4 · Board 18"). */
+const modeLine = (line: string | null, snap: Pick<DuelSnapshot, "event"> = {}) => (
   <span class="dv-mode">
-    <h1>1 v 1</h1>
+    <h1>{modeName(snap)}</h1>
     <span aria-hidden="true">·</span>
-    <span class="dv-control">{line ?? "Classic chess"}</span>
+    <span class="dv-control">{modeSub(snap, line)}</span>
   </span>
 );
 
@@ -391,7 +397,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   const set = snap.clock !== null;
   const first = snap.firstMoveBy !== null && !over ? Math.max(0, Math.ceil((snap.firstMoveBy - now) / 1000)) : null;
   // Abort before both first moves (nothing recorded); after, resign (a loss). Nothing once it's over.
-  const abortable = !over && snap.moves.length < 2;
+  // (A Weekly Cup game has no Abort: resigning before both first moves is a loss too.)
+  const abortable = !over && snap.moves.length < 2 && !snap.event;
   // In a ranked game the confirm says what leaving costs (ranked's leave rules, L1: the words only, the same box); a bot's or the
   // town's game costs nothing.
   const leaves = !snap.town && !snap.bot ? yourLeaves() : null;
@@ -501,7 +508,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
       <DuelWide
         class={over ? " over" : ""}
         exit={exit}
-        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} lead={modeLine(clockLine)} />}
+        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} lead={modeLine(clockLine, snap)} />}
         board={board}
         bottom={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} lead={chip} />}
         panel={
@@ -517,8 +524,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     <div class={`screen game duel-screen${over ? " over" : ""}`}>
       <div class="hud-row">
         <div class="hud dv-title">
-          <h1>1 v 1</h1>
-          <span class="dv-control">{clockLine ?? "Classic chess"}</span>
+          <h1>{modeName(snap)}</h1>
+          <span class="dv-control">{modeSub(snap, clockLine)}</span>
         </div>
         <MatchMenu exit={exit} />
       </div>
@@ -568,17 +575,18 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
   const them = other(you);
   const tone = resultTitle(end, you) === "You won" ? "win" : resultTitle(end, you) === "You lost" ? "loss" : "draw";
   const o = snap.outcome;
-  // (The rank's change: coming until the outcome; none for an unranked game or one fair play holds: your rank as it stands.)
+  // (The rank's change: coming until the outcome; none for an unranked game or one fair play holds: your rank as it stands. A Weekly
+  // Cup game has no rank slot at all: it's never rated.)
   const change = o ? (o.unranked ? null : o.change) : undefined;
   const now = o?.unranked ? null : ranked1v1Rank();
   const steps = useSteps(snap.moves);
   const orientation = you === "w" ? "white" : "black";
-  const head = <EndHeadline title={tone === "win" ? "Victory!" : tone === "loss" ? "Defeat" : "A draw"} line={resultReason(end, you, snap.players[other(you)].name, snap.left, o)} tone={tone} plain />;
+  const head = <EndHeadline title={tone === "win" ? "Victory!" : tone === "loss" ? "Defeat" : "A draw"} line={resultReason(end, you, snap.players[other(you)].name, snap.left, o, !!snap.event)} tone={tone} plain />;
   const rewards = (
     <EndRewards
       xp={o ? (o.xp ?? null) : undefined}
-      none={o?.unranked ? XP_NONE_LINES.test : undefined}
-      rp={{ change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now: o?.unranked ? null : now }}
+      none={o?.unranked && !snap.event ? XP_NONE_LINES.test : undefined}
+      rp={snap.event ? undefined : { change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now: o?.unranked ? null : now }}
     />
   );
   const tail = (
@@ -586,7 +594,7 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
       {/* (Stacked, the column's width: Eric, Nov 25.) */}
       <div class="dv-result-actions dv-stacked">
         <button type="button" class="btn btn-primary" onClick={onAgain}>
-          Play again
+          {snap.event ? "Back to the event" : "Play again"}
         </button>
         <button type="button" class="btn btn-secondary" onClick={onHome}>
           {home}
@@ -613,7 +621,7 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
       <DuelWide
         class=" over dv-ended"
         exit={exit}
-        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title)} />}
+        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, Date.now())} running={false} clockShownNow={snap.clock !== null} away={false} lead={modeLine(title, snap)} />}
         board={<Board fen={steps.fen} orientation={orientation} lastMove={steps.lastMove} small animate={false} />}
         bottom={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={0} running={false} clockShownNow={false} away={false} tail={<StepNav s={steps} />} />}
         panel={endCol}
@@ -628,8 +636,8 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
       <div class="screen game duel-screen over dv-ended">
         <div class="hud-row">
           <div class="hud dv-title">
-            <h1>1 v 1</h1>
-            <span class="dv-control">{title ?? "Classic chess"}</span>
+            <h1>{modeName(snap)}</h1>
+            <span class="dv-control">{modeSub(snap, title)}</span>
           </div>
           <MatchMenu exit={exit} />
         </div>
@@ -676,7 +684,7 @@ function DuelResult({ snap, onHome, onAgain, home }: { snap: DuelSnapshot; onHom
   return (
     <div class={`dv-result${title === "You won" ? " won" : title === "You lost" ? " lost" : ""}`} role="status">
       <strong class="dv-result-title">{title}</strong>
-      <p class="dv-result-why">{resultReason(end, you, snap.players[other(you)].name, snap.left, snap.outcome)}</p>
+      <p class="dv-result-why">{resultReason(end, you, snap.players[other(you)].name, snap.left, snap.outcome, !!snap.event)}</p>
       {(line || coins > 0) && (
         <span class={`dv-result-line${ranked ? " dv-result-ranked" : ""}`}>
           {ranked && <RankEmblem rank={rankAfter(snap)} class="dv-result-emblem" />}
@@ -698,7 +706,7 @@ function DuelResult({ snap, onHome, onAgain, home }: { snap: DuelSnapshot; onHom
         ) : (
           <>
             <button type="button" class="btn btn-primary" onClick={onAgain}>
-              {snap.bot ? "Find a person" : "Play again"}
+              {snap.bot ? "Find a person" : snap.event ? "Back to the event" : "Play again"}
             </button>
             <button type="button" class="btn btn-secondary" onClick={onHome}>
               {home}
@@ -765,7 +773,7 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
       <div class="hud-row">
         <div class="hud dv-title">
           <h1>Spectating</h1>
-          <span class="dv-control">{clockLine ? `1 v 1 · ${clockLine}` : "1 v 1 · Classic chess"}</span>
+          <span class="dv-control">{`${modeName(snap)} · ${modeSub(snap, clockLine)}`}</span>
         </div>
       </div>
       <div class="board-area">

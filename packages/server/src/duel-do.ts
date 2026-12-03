@@ -219,8 +219,9 @@ export class DuelGame extends DurableObject<Env> {
     }
     const none: DuelOutcome = { change: null, coins: 0, unranked: true };
     let outcomes: Record<Color, DuelOutcome> = { w: none, b: none };
+    // (XP and coins by the usual rules, a forfeit's too: too short for any, and the end screen says so.)
+    outcomes = await withXp(sql, f, outcomes, signInRequired(await withSecrets(this.env)), isPaused(this.env, "rewards"));
     if (!forfeit) {
-      outcomes = await withXp(sql, f, outcomes, signInRequired(await withSecrets(this.env)), isPaused(this.env, "rewards"));
       for (const uid of [f.players.w, f.players.b]) await grantWelcomeCrate(sql, uid, Date.now()).catch(() => false);
       const judge = await judgeAsks(sql, f).catch(() => ({ w: judgeRequest(f.id, f.moves) ?? undefined, b: judgeRequest(f.id, f.moves) ?? undefined }));
       outcomes = { w: judge.w ? { ...outcomes.w, judge: judge.w } : outcomes.w, b: judge.b ? { ...outcomes.b, judge: judge.b } : outcomes.b };

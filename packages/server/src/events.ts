@@ -133,8 +133,12 @@ export function prizeTable(ev: Pick<EventRow, "prizes">): number[] {
   return [...WEEKLY_CUP.prizes];
 }
 
+/** When sign-up opens for an event: after the slot before its own date, or before its start if an admin moved it earlier. */
+export function signUpAtFor(ev: Pick<EventRow, "id" | "starts_at">): number {
+  return signUpOpensAt(Math.min(cupStart(ev.id) ?? ev.starts_at, ev.starts_at));
+}
+
 function summaryOf(ev: EventRow, entrants: number): CupSummary {
-  const slot = cupStart(ev.id) ?? ev.starts_at;
   return {
     id: ev.id,
     name: WEEKLY_CUP.name,
@@ -143,7 +147,7 @@ function summaryOf(ev: EventRow, entrants: number): CupSummary {
     round: ev.round,
     rounds: ev.rounds,
     entrants,
-    signUpAt: signUpOpensAt(slot),
+    signUpAt: signUpAtFor(ev),
     checkInAt: checkInOpensAt(ev.starts_at),
     note: ev.note,
     prizes: prizeTable(ev),
@@ -192,7 +196,7 @@ async function deviceClash(sql: Sql, eventId: string, userId: string, now: numbe
 /** Whether sign-up is open now: scheduled, sign-up open and not started; or running with late join still open. */
 function signUpLine(ev: EventRow, now: number): string | null {
   if (ev.status === "scheduled") {
-    if (now < signUpOpensAt(cupStart(ev.id) ?? ev.starts_at)) return WEEKLY_CUP_TEXT.notOpen;
+    if (now < signUpAtFor(ev)) return WEEKLY_CUP_TEXT.notOpen;
     return null;
   }
   if (ev.status === "running" && ev.round < WEEKLY_CUP.lateJoinThrough) return null;

@@ -22,7 +22,7 @@ const text = (id: string) => plainText(page.sections.find((s) => s.id === id)!.b
 
 describe("the Handbook's contents", () => {
   it("Chess first comes first, then the modes, bosses, fair play, crates, XP, prices and refunds; the privacy policy, the terms and Contact close it", () => {
-    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
+    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
   });
 
   it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2), at most 350 words, and names no engine or signal", () => {

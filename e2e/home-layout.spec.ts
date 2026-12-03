@@ -724,25 +724,27 @@ test("computer at a laptop's window (1280×600, 1366×768): no gear on home (Set
   }
 });
 
-test("Chess Town's button and Other modes: Chess Town under PLAY at PLAY's width, then Boss Battle and Auto chess side by side at half width each; Chess Town opens the town square and Back is home; Boss Battle opens its screen with START; ?mode=raid opens the full Boss raid screen with all five (Eric, Oct 26 and Nov 1)", async ({ page }) => {
+test("Chess Town's button and Other modes: Chess Town under PLAY at PLAY's width, then Boss Battle, Auto chess and Events side by side at a third of the width each (Dec 3); Chess Town opens the town square and Back is home; Boss Battle opens its screen with START; ?mode=raid opens the full Boss raid screen with all five (Eric, Oct 26 and Nov 1)", async ({ page }) => {
   await named(page, "Arena");
   await page.goto("/");
   const main = page.getByRole("main");
   const cards = main.locator(".rd-card");
   const town = main.getByRole("button", { name: "Chess Town", exact: true });
-  await expect(cards).toHaveCount(2);
+  // (Three cards since the Weekly Cup, Dec 3: Events at the far right, each a third wide with its name under its picture.)
+  await expect(cards).toHaveCount(3);
   await expect(town).toHaveText("Chess Town");
-  await expect(cards.nth(0)).toHaveText(/^Boss BattleAny boss, up to 3$/);
-  await expect(cards.nth(1)).toHaveText(/^Auto chessBuild an army$/);
-  // Chess Town as wide as the pair; Boss Battle and Auto chess side by side below it, half width each, the same size.
+  await expect(cards.nth(0)).toHaveText(/^Boss Battle$/);
+  await expect(cards.nth(1)).toHaveText(/^Auto chess$/);
+  // Chess Town as wide as the row; Boss Battle, Auto chess and Events side by side below it, a third wide each, the same size.
   const t = (await town.boundingBox())!;
   const s = (await cards.nth(0).boundingBox())!;
   const a = (await cards.nth(1).boundingBox())!;
-  expect(s.y, "the pair under Chess Town").toBeGreaterThanOrEqual(t.y + t.height);
-  expect(Math.abs(s.y - a.y), "Boss Battle and Auto chess side by side").toBeLessThan(1);
-  expect(Math.abs(s.width - a.width), "the two half cards the same width").toBeLessThan(1);
-  expect(Math.abs(s.height - a.height), "the two half cards the same height").toBeLessThan(1);
-  expect(Math.abs(s.width * 2 + 10 - t.width), "two half cards and their gap are Chess Town's width").toBeLessThan(1);
+  const e = (await cards.nth(2).boundingBox())!;
+  expect(s.y, "the row under Chess Town").toBeGreaterThanOrEqual(t.y + t.height);
+  expect(Math.abs(s.y - a.y) + Math.abs(a.y - e.y), "Boss Battle, Auto chess and Events side by side").toBeLessThan(1);
+  expect(Math.abs(s.width - a.width) + Math.abs(a.width - e.width), "the three cards the same width").toBeLessThan(1);
+  expect(Math.abs(s.height - a.height) + Math.abs(a.height - e.height), "the three cards the same height").toBeLessThan(1);
+  expect(Math.abs(s.width * 3 + 16 - t.width), "three cards and their gaps are Chess Town's width").toBeLessThan(1);
   // Chess Town: the town square (/town), drawn; Back is home (a computer has no Back since Nov 7: the side menu's Play).
   await town.click();
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
