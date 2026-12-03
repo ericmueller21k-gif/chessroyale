@@ -271,3 +271,5 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
   unsure which a screen is, show Eric the stills and ask. Periodic layout sweep: `npm run stills:layout` at the six sizes.
 
 - **Conflict scripts start with `set -e` (Dec 3).** A Python resolve that failed on its own check was followed by `git add/commit/push` on the next line, which pushed conflict markers to claude/ranked-audit-fixes (fixed by 40897eb6). Run a resolve and its commit in one `set -e` script, and check with `git grep -nE "^(<<<<<<< |>>>>>>> )"` before pushing (plain `<<<<<<<` matches a real handbook test).
+
+- A helper that holds a sealing key (real-games data) is not archived until every keyed read its PR may need is done, or the key is handed on. Dec 3: archiving the scale helper lost the scale run's key, and rule 4 of #1198 stayed unread for good.
