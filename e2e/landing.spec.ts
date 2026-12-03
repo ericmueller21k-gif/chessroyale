@@ -368,6 +368,41 @@ test("a long code (the review of #1193: past the address's wrong codes for the d
   await expect.poll(() => checks).toEqual([{ email: "ivy@example.com", code: "ABCDEFGHJK" }]);
 });
 
+test("the delta review of #1193, S1: the 6-digit field takes a long code pasted, a refusal saying the code is long switches it, and Send a new code greys for the resend gap", { tag: "@phone-only" }, async ({ page }) => {
+  await page.clock.install();
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  const starts: unknown[] = [];
+  await page.route("**/api/auth/email/start", (r) => (starts.push(r.request().postDataJSON()), r.fulfill({ json: { ok: true } })));
+  const checks: unknown[] = [];
+  await page.route("**/api/auth/email/verify", (r) => (checks.push(r.request().postDataJSON()), r.fulfill({ status: 400, json: { message: "That code didn't work. Check it, or send a new one.", long: true } })));
+  await page.goto("/");
+  await page.getByLabel("Email", { exact: true }).fill("ivy@example.com");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  const field = page.getByLabel("6-digit code");
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  const again = page.getByRole("button", { name: "Send a new code" });
+  // Just sent: Send a new code shows greyed beside Use a different email.
+  await expect(again).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Use a different email" })).toBeEnabled();
+  // A stranger's wrong codes turned the next code long: pasted into the 6-digit field, it's taken whole.
+  await field.focus();
+  await page.keyboard.insertText("abcde-fghjk");
+  await expect(field).toHaveValue("ABCDEFGHJK");
+  await expect(signIn).toBeEnabled();
+  // Typed as 6 digits instead, Sign in takes that too; the refusal says the code is long, and the field asks for one.
+  await field.fill("123456");
+  await expect(signIn).toBeEnabled();
+  await signIn.click();
+  await expect(page.getByLabel(`${SIGN_IN.longLength}-character code`)).toBeVisible();
+  expect(checks).toEqual([{ email: "ivy@example.com", code: "123456" }]);
+  // After the resend gap, Send a new code sends again.
+  await page.clock.runFor(SIGN_IN.resendSeconds * 1000 + 500);
+  await expect(again).toBeEnabled();
+  await again.click();
+  await expect.poll(() => starts.length).toBe(2);
+  await expect(again).toBeDisabled();
+});
+
 test("the email boxes (Dec 2): Sign up's under its ways in, and the age question's when a new account signs in from Sign in; the first ticked only in the US; sent with the code's check", { tag: "@phone-only" }, async ({ page }) => {
   let config: object = { ...signInOn, updatesTicked: true };
   await page.route("**/api/auth/config", (r) => r.fulfill({ json: config }));
