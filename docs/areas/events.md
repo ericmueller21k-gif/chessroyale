@@ -6,7 +6,7 @@ The top 8 win coins and 1st place also wins a secret chest. Design and the reaso
 (Eric approved it Dec 3, 02:15 UTC); the legal call: [docs/decisions/2026-12-03-weekly-cup-legal.md](../decisions/2026-12-03-weekly-cup-legal.md);
 the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/2026-12-03-weekly-cup-build.md); the review's fixes:
 [docs/decisions/2026-12-03-weekly-cup-review-fixes.md](../decisions/2026-12-03-weekly-cup-review-fixes.md); the audit's fixes (look, then pay):
-[docs/decisions/2026-12-03-weekly-cup-audit-fixes.md](../decisions/2026-12-03-weekly-cup-audit-fixes.md).
+[docs/decisions/2026-12-03-weekly-cup-audit-fixes.md](../decisions/2026-12-03-weekly-cup-audit-fixes.md) (its section 9: the review's fixes).
 
 ## How it works today
 
@@ -44,10 +44,12 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   player who withdraws scores 0 for every round left. Late sign-up stays open through round 3 (`lateJoinThrough`), checked in at once;
   a player who registered and missed check-in joins the same way (the page shows them Join now, greyed with the closed line once round 3
   begins). An account deleted mid-event is withdrawn.
-  A game the clock hasn't heard from in 20 minutes after its start is asked for its result (`gameCheckMs`); one with no answer, or only
-  an error from its game object, in 2 hours is a double forfeit. A person can set a board's result sooner, or remove a player (below).
+  A game the clock hasn't heard from in 20 minutes after its start is asked for its result (`gameCheckMs`). One with no answer, or only
+  an error from its game object, gets one line in `event_log` (`BOARD_STUCK`), which the alerts page, and 2 hours on both players lose it
+  (`no_answer`, decided without a game), neither paused. A person can set a board's result sooner, or remove a player (below).
   **A Cup game and a ranked game never clash:** the server refuses a ranked 1 v 1 search while you play in a running event (your game
-  on, or rounds still to pair; `inCupPlay`, the line `WEEKLY_CUP_TEXT.inCup`), and the app never pulls you out of another 1 v 1 game
+  on, or rounds still to pair) and from your check-in to the start (until 15 minutes after it, if the event still hasn't started), on a
+  search's first ask and each ask after it, dropping its ticket as a lockout does (`inCupPlay`, the line `WEEKLY_CUP_TEXT.inCup`), and the app never pulls you out of another 1 v 1 game
   still being played (`pullNow`): it pulls you in once that game is over, and cancels a ranked search as it does.
 - **Event games are never rated.** They're kept in `ranked_1v1_games` with `event` set and no points, so every fair-play check reads
   them, and every rank reader skips them (`AND event IS NULL`). They earn XP and coins by the usual rules (a forfeit is too short for
@@ -62,18 +64,24 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   a result a person set) and more than 0 points; a paid place whose player doesn't meet it isn't paid, and nobody moves up into it.
 - **Look, then pay** (the audit's first change). When the event ends it moves to `checking` and each prize row is `held`. The cron
   asks fair play's deep check (tier 0) on each winner's games (`eventDeepCheck`, `advancePayouts`); once they're read, or 72 hours after
-  the end (`holdHours`), the prize is `checked`, with a note when some games couldn't be read or the checks didn't finish. **The cron
-  pays nothing.** A person signs the whole event off on `/admin/events` (`signOff`): every checked prize paid at once, each its own
-  guarded ledger op (`event:<event>:<ledger id>`), then the event is `done`. Sign-off is greyed while any prize's checks run. The players
+  the prize was first asked for (`holdHours`), the prize is `checked`, with a note when some games couldn't be read or the checks didn't
+  finish. **The cron pays nothing.** A person signs the whole event off on `/admin/events` (`signOff`): every checked prize paid at once,
+  each its own guarded ledger op (`event:<event>:<ledger id>`), then the event is `done` (`signed_off_at`). Sign-off is greyed while any
+  prize's checks run. **It pays what the person saw:** the card carries its prizes in a hidden field (`cardOf`), and a sign-off whose
+  prizes changed since (a ban, the cron) pays nothing and says "The prizes changed since you opened the page. Look again." **A struck
+  player is never paid:** every statement that pays or gives a prize refuses one, and a sign-off that finds a struck player's prize that
+  isn't void works the places out again and asks for that look. The players
   just below the paid places, to 12th (`checkTop`), are asked too, so a disqualification that moves them up finds them read. An event
   waiting for sign-off gets one alert and a line in each morning digest (alerts.ts).
 - **Disqualify and Undo** (`disqualify`, `undoDisqualify`), from `/admin/events` or fair play's ban (setCase → `disqualifyBanned`, for
   an event running or not yet signed off). A struck player isn't paired again, leaves the standings, and their games count as forfeit
   wins for their opponents. Before the sign-off the places and prizes are worked out again (nothing is paid yet; a prize won again
-  goes back through the checks once). **After it the prizes are final:** the places move up for the record and each paid prize's place
+  goes back through the checks once). That rework writes only while the event's `version` is the one it read, and reads again when
+  another write landed first, so two disqualifications at once never undo each other. **After it the prizes are final:** the places move up for the record and each paid prize's place
   follows its player, nobody is paid more, and the struck player's paid prize goes void (never listed as a winner or Paid anywhere;
   the coins stay with them until the take-back follow-up). Undo puts it back as it was; a player struck before the sign-off and cleared
-  after it gets their place's prize through the checks and a sign-off of its own, the paid prizes staying as paid.
+  after it gets their place's prize through the checks and a sign-off of its own, the paid prizes staying as paid, and nobody else gets
+  a prize while it waits.
 - **The secret chest.** 1st place wins one chest per account, ever (`event_chests`, keyed by account; a second win pays the coins only).
   It holds one ride drawn at random from the rides the winner doesn't own yet (any ride if they own them all), in its normal colors,
   never tradeable (`tradeable()` refuses the `weekly-chest` crate's items). Its contents stay hidden until it's opened from home's
@@ -101,7 +109,7 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   the paused line. A running event finishes.
 - **Admin** (`/admin/events`): **Waiting for sign-off**, a card per finished event with the field (registered, checked in, played at
   least one game over the board, withdrew, disqualified, paid places), the games (played over the board, forfeits and how many with
-  neither player there, set by a person, byes, and played games' length in plies: shortest, median, under 20), and each prize's player
+  neither player there, lost by both because the game never answered, set by a person, byes, and played games' length in plies: shortest, median, under 20), and each prize's player
   (checks and their note, fair play's case or link, reports in the event, account age and rated games, their games with plies, and
   devices shared with other paid places or entrants: fair play's devices; network addresses aren't kept, as the privacy page promises),
   Disqualify on each, Undo on each disqualified player, and Sign off and pay all. **This week and next:** Cancel (with a line players
@@ -135,12 +143,12 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 
 | Table | What | Kept |
 | --- | --- | --- |
-| `events` | Each week: start, status (scheduled, running, checking: over and waiting for its checks and sign-off, done: signed off, called_off, cancelled), rounds, the round being played and when it starts (`round_starts_at`), an admin's prize table or note, paid places, checked-in count | For good (Past winners) |
+| `events` | Each week: start, status (scheduled, running, checking: over and waiting for its checks and sign-off, done: signed off, called_off, cancelled), rounds, the round being played and when it starts (`round_starts_at`), an admin's prize table or note, paid places, checked-in count, the first sign-off (`signed_off_at`), and `version` (a token rework's guard reads) | For good (Past winners) |
 | `event_entries` | Who signed up: name at sign-up, seed, sign-up and check-in times, paused, withdrawn, struck, final place | For good; on account deletion the row becomes "Deleted player" under a new id that names nobody (the standings stay whole) |
 | `event_games` | Each board: players, the game's code and its `ranked_1v1_games` id, result, how it ended, forfeit | For good; on account deletion the player's id is replaced the same way |
 | `event_payouts` | Each prize: place, coins, what's paid of them, chest, status (held: checks running, checked: waiting for sign-off, paid, void), the checks' note, who signed off, when | For good; on account deletion the id is replaced the same way |
 | `event_chests` | One per account: which event, when granted and opened, the ride | With the account (the ledger closes it on deletion) |
-| `event_log` | Admin actions, and the clock's line when its step failed twice in a row | For good (an account's id in it is replaced on deletion) |
+| `event_log` | Admin actions, and the clock's lines: its step failed twice in a row, or a board's game didn't answer | For good (an account's id in it is replaced on deletion) |
 | `ranked_1v1_games.event` | The event's id on its games (null for ranked games) | As the game row |
 
 ## Settings
@@ -162,11 +170,14 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   once too), a missed check-in joining late, rounds and results (forfeits, double forfeits), the finish; look, then pay (the checks pay
   nothing, the sign-off pays every place once, two sign-offs at once), the review's three probes (accounts that never played aren't
   paid; a disqualified paid winner never shown; a ban disqualifies), the prize floor, disqualify and undo before and after the sign-off,
-  a ban while it runs, the prize table only going up, the checks' notes, the sign-off page's facts and the admin page, a person's board
-  result and removal, the ranked refusal (`inCupPlay`), the boards' order, the list's reads (no writes; at most 4 for an entrant), one
-  chest per account; the clock's steps (called off, cancelled while paused, rounds after the break starting on their minute, a late
-  game asked, a game object that only errors, 8 players meeting everyone once, an early end with no pairing left).
-  `alerts.test.ts`: the failing clock's page, the sign-off note and the digest's line. `fairplay-duel-detection.test.ts`: a game the deep
+  a ban while it runs, the prize table only going up, the checks' notes, the sign-off page's facts and the admin page (its hidden field),
+  a person's board result and removal, the ranked refusal (`inCupPlay`, check-in minutes too), the boards' order, the list's reads (no
+  writes; at most 4 for an entrant), one chest per account; the second review's probes (a disqualification during a sign-off and during
+  a payment, two at once, a ban between the page and the tap, the after-sign-off rule while a cleared player waits, the hold from the
+  first ask, a Cup win needing a prize); the clock's steps (called off, cancelled while paused, rounds after the break starting on their
+  minute, a late game asked, a game object that only errors: logged once, both lose, neither paused, 8 players meeting everyone once, an
+  early end with no pairing left).
+  `alerts.test.ts`: the failing clock's page, a board not answering, the sign-off note and the digest's line. `fairplay-duel-detection.test.ts`: a game the deep
   check gave up on is unread.
 - `packages/server/test/duel-room.test.ts`: event games in the game object (the versus moment until the round's start).
 - `packages/app/test/events.test.ts`: the pop-up once a week (per account, per event, never for a guest, an entrant or a paused week);
@@ -182,7 +193,10 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 - D1 is the truth; the clock only acts on it. Every write that moves an event on is guarded in its statement (a round claimed by its
   `round_at`, a result written only once, a prize paid only while held), so two wakes or a restart never double anything.
 - Nothing is paid before a person signs the whole event off, and the sign-off waits for fair play's checks of every prize (or their 72
-  hours). Prizes are final once paid. A prize needs a game played over the board and more than 0 points.
+  hours). It pays only the prizes on the card the person read. Prizes are final once paid. A prize needs a game played over the board
+  and more than 0 points.
+- Never pay a struck player: the condition is inside every statement that pays or gives a prize, never only in the code that reads first.
+  Anything worked out from a read and written later is guarded on what it read (rework's `version`).
 - A read never writes (the cron makes the weeks), and the list stays a few reads: every entrant asks every 4 seconds while it runs.
 - Never a rematch: when none is left, the event ends. A round's pairing is bounded (one budget, then the fallback). Fair play never
   refuses an entry; a person looks before any prize is paid, and a ban disqualifies from an open event.

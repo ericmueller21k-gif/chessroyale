@@ -84,3 +84,32 @@ building them, with the reasons. The area page is [events.md](../areas/events.md
   standings never show the hidden ratings. (Pairing itself still uses them, as Swiss does.)
 - **The draw line** says draws can be offered from move 30 and that a game can still be drawn sooner by repetition, stalemate or too little
   material. The sign-off card's game lengths show a short draw to the person deciding.
+
+## 9. The review's fixes (`review.md` on `review/events-audit-fixes`)
+
+The independent review said FIX FIRST: a disqualified player could still be paid when a disqualification met a sign-off or another
+disqualification (M1), and the sign-off paid what was waiting at the tap rather than what the person saw (S1). The director's calls are in
+`notes/briefs/events-review-fixes.md`. The calls made building them:
+
+- **Never pay a struck player, in the statements.** The payment's guard, the reworked prizes' upsert (the INSERT's own SELECT and its
+  `DO UPDATE`) and a cleared player's owed prize each refuse a struck player, so a strike that lands at any moment wins.
+- **rework's version is a new token column (`events.version`), not `updated_at`.** Two reworks that read the same version would both bump
+  it to the same value, so the loser couldn't tell its batch was refused. Each attempt writes its own random token last (the ledger's nonce
+  does the same), every statement in the batch needs the version it read, and a miss reads and writes again (5 tries, then an error;
+  the strike stands, and the next sign-off works the places out again before it pays). A payment, the sign-off and a reopening replace the token too, since rework works from what they change.
+- **A sign-off that finds a struck player's prize that isn't void works the places out again and asks for another look.** That covers the
+  moment between a strike and its rework, and a rework that failed, so the event is never stuck behind a refusal.
+- **The card's prizes travel in a hidden field** (each checked prize's player, coins and chest). The route always sends it; a sign-off
+  pays each prize at the coins and chest on the card. The confirm now counts only the prizes still to pay (a reopened event's card listed
+  the paid ones too).
+- **The ranked lock starts at check-in** and lasts until 15 minutes after the start for an event still waiting to start, so an event moved
+  later after check-in, or a clock that never started it, doesn't hold anyone. A search's later asks check it again and the ticket is
+  dropped as a lockout's is, with the same line.
+- **`events.signed_off_at`** marks the first sign-off; from then on rework keeps every prize final, also while a cleared player's own
+  sign-off is pending, and a cleared player struck again has their unpaid prize voided. An event already `done` counts as signed off.
+- **The hold counts from a prize's first ask.** A check that only throws still counts from the end, so a broken check can't hold an event
+  forever (its note says the checks failed).
+- **`person` prizes become `checked` once, with the new column's migration**, so a person sees them on the card and signs them off.
+- **A board with no answer at its check gets one log line, and the alerts page for it,** because its round waits for it. Two hours on
+  both players lose it (`no_answer`), and neither is paused, since neither missed a move. The sign-off card counts these boards on their own.
+- **A Cup win on a profile needs a prize that isn't void**, so a 1st below the prize floor, or a struck one, shows only as a best place.
