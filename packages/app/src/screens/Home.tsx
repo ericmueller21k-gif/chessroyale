@@ -13,11 +13,12 @@ import { BackButton, ChatIcon, ChessFirst, DressedPawn, FdButton, FriendsIcon, G
 import { ChatSheet } from "../components/ChatSheet.tsx";
 import { useLive } from "../live.ts";
 import { BossCardFace, BossSelect, RANDOM, selectBosses } from "../components/BossSelect.tsx";
-import { unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
+import { markLabel, unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
 import { BossInviteSheet } from "../components/BossParty.tsx";
 import type { PartyClient } from "../squads.ts";
 import { openProfile } from "../profile-nav.ts";
 import { BossPortrait } from "../components/BossPortrait.tsx";
+import { BossMark } from "../components/BossMark.tsx";
 import { game } from "../lazy-game.ts";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
@@ -255,10 +256,13 @@ export function BossMenu({
                 class={`boss-row${value === b.id ? " on" : ""}${shut ? " guest-locked" : ""}`}
                 ref={value === b.id ? picked : undefined}
                 aria-label={`${b.name}, ${elo}, ${vs.text}${shut ? `. ${GUEST_LINES.boss}` : ""}`}
+                title={markLabel(b.id)}
                 onClick={() => (shut ? guestTap() : onPick(b.id))}
               >
+                {/* (His mark on the portrait's corner, beaten or greyed: Dec 3, BossMark.tsx.) */}
                 <span class="br-icon" aria-hidden="true">
                   <BossPortrait boss={b} />
+                  <BossMark boss={b.id} />
                 </span>
                 <span class="br-main">
                   <strong>{b.name.replace(/^The /, "")}</strong>

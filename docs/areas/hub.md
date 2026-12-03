@@ -170,7 +170,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     boss's figure on a color of its own, all the same size with a small gap, six to a row on a phone (two rows on a wide computer, Nov 2:
     [docs/decisions/2026-11-02-boss-select-rows.md]), see also
     [docs/decisions/2026-10-23-boss-select-sf.md](../decisions/2026-10-23-boss-select-sf.md)), the Hidden Boss's dark
-    and locked, and "?" for a random boss; under them a stage (the 1 v 1 stage's
+    and locked, and "?" for a random boss. Each boss's tile has a mark in its corner (`BossMark.tsx`; Boss alone's menu too): the difficulty's color once
+    beaten alone on it, gold beaten another way, a greyed ring until then, its title in words; from GET /api/tower's `beaten` (server
+    `boss-marks.ts`; [decision](../decisions/2026-12-03-boss-marks.md)). Under them a stage (the 1 v 1 stage's
     platform) with the picked boss in its idle, its name and its strength against you: skulls and Boss alone's level at
     your difficulty ("💀 Rating 1800 · Hard": the Maia rating it plays at, Oct 18; the difficulty named unless it's Normal), the same number Boss alone's menu
     shows, worked out by one function (`bossAloneElo`) and following the menu's difficulty as it changes. One number per
@@ -281,7 +283,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     viewer, opened by a tap on another player's name or face anywhere (`PlayerName`, the queue's pawns, the town card, a lobby; the
     address `/profile/<id>`). Back, "Player Profile", ••• (Block, Report); their dressed pawn in a circle over their icon (blurred and
     faded; the theme's light yellow with the default pawn) with a green dot while they're online; their name; "Online now · Joined
-    Oct 2026" (or "Last seen 2h ago · …", or just "Joined …" if they hide it); "Level 7" (everyone's, from their XP, since Nov 9; the line is there while the page loads); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
+    Oct 2026" (or "Last seen 2h ago · …", or just "Joined …" if they hide it); "Level 7" (everyone's, from their XP, since Nov 9; the line is there while the page loads), with their best tower floor once won
+    ("Level 7 · Battle Tower floor 12", `towerBest`; none if banned or boss-flagged); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
     own page, for a guest, while loading and for someone you blocked; then three cards: **Ranked Standing** (1v1 / 50 v 50 /
     Squads menu, "Season 1": the 1v1 emblem, tier and division, RP, peak rank, win rate, W / L, win streak; "Placement 2/5",
     "Unranked", "Banned" and "Coming soon" in the same room), **Recent Matches** (the last five games in any mode, a ranked 1 v 1's

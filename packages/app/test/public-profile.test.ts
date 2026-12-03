@@ -49,6 +49,12 @@ describe("the line under the name", () => {
     expect(levelLine(1)).toBe("Level 1");
     expect(levelLine(undefined)).toBe("");
   });
+  it("the level line names their best Battle Tower floor once they've won one (Dec 3)", () => {
+    expect(levelLine(7, 12)).toBe("Level 7 · Battle Tower floor 12");
+    expect(levelLine(7, null)).toBe("Level 7");
+    expect(levelLine(7, 0)).toBe("Level 7");
+    expect(levelLine(undefined, 12)).toBe("");
+  });
   it("an icon of their own goes behind their pawn; the default pawn, or none, gets the theme's yellow", () => {
     expect(hasOwnIcon("data:image/png;base64,AAAA")).toBe(true);
     expect(hasOwnIcon("🦁")).toBe(true);
