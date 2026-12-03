@@ -24,8 +24,10 @@ part is made in code, with the same notes, timing and length and each part at th
 from a buzz shaped into an "ooh" and an "aah". Listen at 0:03 for the voice alone, at 0:51 and 1:49 for the voice with the choir and
 strings, at 2:11 for the flute and oboe, and at 2:23 for the violin.
 
-13. The Stranger's theme: [now](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-now.mp3) · [all ours](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-b.mp3) (round 2: no longer muffled; its highs match the current
-    file's across the whole range)
+13. The Stranger's theme: [now](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-now.mp3) · [all ours, her voice](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-c.mp3) · [all ours, voice made in code](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-b.mp3)
+
+    "Her voice" is the singing your girlfriend recorded, tuned and layered in place of both borrowed voices: her "ooh" opening toward
+    "aah" as the single voice, and six copies of her "aah" as the choir. Everything else in it is the same as the round 2 version.
 
 ## The women's voices in the current theme, alone
 
