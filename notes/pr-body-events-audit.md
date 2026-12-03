@@ -26,7 +26,9 @@ review's three failing server probes are now tests in `events.test.ts`, and both
    tab's 60 s ask. The game shows the versus moment until then, and the page and the game say "Round 3 starts at 2:47 PM." New additive
    column `events.round_starts_at`. A test server starts rounds 2 s after pairing.
 5. **A disqualified winner** is never listed as a winner or Paid (Past winners, the page's prizes, the standings). Admins can undo a
-   disqualification. A fair-play ban disqualifies from an event running or not yet signed off (`setCase` → `disqualifyBanned`).
+   disqualification; a player struck before the sign-off and cleared after it gets their place's prize through the checks and a sign-off
+   of its own (the paid prizes stay as paid). A fair-play ban disqualifies from an event running or not yet signed off (`setCase` →
+   `disqualifyBanned`). Per-prize Pay and Hold are gone: one sign-off pays the event.
 6. **A stuck board.** A game object that only errors counts as no answer toward the 2-hour double forfeit. Admins can set an open board's
    result (counted as decided without a game) and remove a player (their game now lost by forfeit).
 7. **Load.** `GET /api/events` writes nothing (`ensureEvents` is the cron's) and reads at most 4 times for an entrant mid-event, 1 for a
@@ -75,8 +77,8 @@ None guards a rule in `docs/rules/eric.md`.
 
 ### New tests
 
-`events.test.ts`: look then pay; two sign-offs at once; probes 1, 2 and 3; the floor; disqualify and undo before the sign-off; a ban while
-it runs; the prize table only going up; the checks' notes and the sign-off facts; shared devices; a person's board result and removal;
+`events.test.ts`: look then pay; two sign-offs at once; probes 1, 2 and 3; the floor; disqualify and undo before the sign-off; struck
+before the sign-off and cleared after it; a ban while it runs; the prize table only going up; the checks' notes and the sign-off facts; shared devices; a person's board result and removal;
 the ranked refusal (`inCupPlay`); the boards' order; the list's reads. `events-do.test.ts`: a game object that only errors. `alerts.test.ts`:
 the clock's page, the sign-off note and the digest line. `duel-room.test.ts`: the versus moment until the round's start. Core: the
 511-player probe under a time limit, the fallback, the round's start on a whole minute, a shared place by id. App: the pull guard, the
