@@ -223,6 +223,9 @@ new accounts and wins most games no longer loses rank over the day.
 ones may fill the board's top; the other choice was to keep them off and accept that the board shows who is pooled. Throwaway accounts as a
 supply of wins are slowed to 80 RP a day, not stopped.
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+### Delta review 2 (review/ranked-audit-fixes-delta2, at 2a491679): SHIP
 
-https://claude.ai/code/session_01JuCWRuVFNNqNZ3t9ZkZbCC
+No Musts; round 2's M1 and M2 closed; 10 of 12 mutations caught. Fixed in `ad0a8382`: S1, the board's pooled-opponents route (main's
+behavior, accepted) is now written in `ranked.md` and `fairplay.md` instead of the area page claiming the opposite; nit 3, the internal
+handbook has this PR's rules (wins over new accounts at half, the 80 RP net a day, the pair's 3 games and 40 RP, residents rated and on
+the ladder); nit 4, the promises note points on to the ladder decision. Left for a follow-up: nit 1, a test for the net cap's draw branch.
