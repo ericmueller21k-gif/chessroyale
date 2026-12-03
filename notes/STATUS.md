@@ -1,4 +1,10 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 07:08: #1191 opened (anchor follow-up, full-e2e). #1190 body: merge #1191 first. Review (review/anticheat-slow-total 260cb61):
+  merge both, no Musts. Shoulds S1-S7 -> follow-up helper (Opus) when a slot frees: S1 reason line miscount (17 -> 7), S2 case page 30
+  rows vs detection 60, S3 two checks that can't fail (2 games < minGames; 90 days untested), S4 scale code unreviewed, S5 step on 1
+  improver in 40, S6 crowd-pooled player's pool.level fixed at 2200 (from #1157), S7 decision wording. Asked the Fable AntiCheat helper
+  to delete claude/anticheat-slow-batch (plan keys identify public games) and confirm run 47025261042's count. The sealing key for real
+  games lives only in that session (session_01JuCWRrtbDwKsPR9xMhhK6z): keep it until fair play's data reads are done.
 - Dec 3 06:55: MERGED #1185 (73db51bb), #1189 (allow-run-cancel), #1183 (timeout move + limit; main 02758e7d). #1188 conflicted
   (bosses.md Dash row, boss-side.spec words check): merged main in (793f4982), CI rerunning. Main into #1186 (c2e294ed) and #1179
   (2d4078ee). #1190 opened (AntiCheat slow total, full-e2e), review session_01JuCWRvSjqCurNQ4VxHMZJ4. #1187 e2e fixes:
