@@ -63,7 +63,7 @@ import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, itemReturned, restoreC
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
 export { identityHashes, normalizeEmail, sha256 };
-import { nameRefusal } from "./text-filter.ts";
+import { cut16, nameRefusal } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 import { chatModMoves, chatStanding, type ChatNotice } from "./chat-mod.ts";
 import { pointsBackNotice, type PointsBackNotice } from "./rank-protection.ts";
@@ -589,15 +589,12 @@ export function isPixelIcon(icon: unknown): icon is string {
  */
 export function checkName(name: unknown, staff = false): { name: string } | { message: string } {
   const typed = typeof name === "string" ? name : "";
-  // (Cut at 16, then half a pair and a joiner left at the end go too: an emoji sequence cut after a joiner keeps its first emoji.)
-  const n = typed
+  // (Cut at 16 by cut16: an emoji sequence cut after a joiner keeps its first emoji.)
+  const spaced = typed
     .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "")
     .replace(/\p{Zs}/gu, " ")
-    .trim()
-    .slice(0, 16)
-    .replace(/[\uD800-\uDBFF]$/, "")
-    .replace(/\u200D$/, "")
     .trim();
+  const n = cut16(spaced);
   const why = nameRefusal(n, staff);
   return why ? { message: why } : { name: n };
 }
