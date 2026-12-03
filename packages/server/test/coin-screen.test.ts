@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUY_LINES, PAYMENTS } from "@chessroyale/core";
-import { DELETED_ID, createGuest, ensureSchema, signInWithIdentity, type User } from "../src/accounts.ts";
+import { DELETED_ID, createGuest, createSession, ensureSchema, signInWithIdentity, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { cleanOrder, findOrder, orderNumber } from "../src/purchases.ts";
@@ -28,7 +28,8 @@ async function setup() {
   const signedIn = async (email: string) => {
     const g = await createGuest(sql, Date.now(), "Player");
     const user = await signInWithIdentity(sql, g.user, "email", email, {}, Date.now());
-    return { id: user.id, cookie: `hc_session=${g.token}` };
+    // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+    return { id: user.id, cookie: `hc_session=${await createSession(sql, user.id, Date.now())}` };
   };
   return { sql, d1, call, signedIn };
 }

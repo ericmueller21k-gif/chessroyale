@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { AGE_STEP_LINE, MONTHS, SIGN_IN, TOO_YOUNG_LINE, birthYears, pausedLine } from "@chessroyale/core";
+import { AGE_STEP_LINE, MONTHS, SIGN_IN, TOO_YOUNG_LINE, birthYears, cleanCode, pausedLine } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
 import { useServerStatus } from "../status.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
@@ -204,7 +204,7 @@ function AgeQuestion({ again, emails, reserve }: { again: boolean; emails?: Boxe
 }
 
 /**
- * Google, or a 6-digit code sent to your email; `verb` names the code's button ("Sign in", or "Sign up" in that view). `emails`: the age
+ * Google, or a code sent to your email (6 digits, or a long one: `long`); `verb` names the code's button ("Sign in", or "Sign up" in that view). `emails`: the age
  * question is answered, so either may make an account: the email boxes under them, sent with the code's check or the trip to Google.
  */
 function SignInOptions({ google, email, next, failed, verb, emails }: SignInProps & { verb: string; emails?: Boxes }) {
@@ -213,6 +213,9 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
   const [address, setAddress] = useState(note?.email ?? "");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
+  // (The emailed code is a long one: the server makes those past the address's wrong codes for the day. Typed or pasted, dash and all.)
+  const [long, setLong] = useState(false);
+  const codeName = long ? `${SIGN_IN.longLength}-character code` : "6-digit code";
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(note?.message ?? (failed ? "Google sign-in didn't work. Try again, or use your email." : null));
   // (PAUSE_SIGNIN, Dec 3: the ways in show greyed with the line, nothing hidden. Turnstile's check, while the server has it on: its
@@ -246,15 +249,26 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
           <>
             <div class="signin-row">
               <input
-                inputMode="numeric"
+                inputMode={long ? "text" : "numeric"}
                 autoComplete="one-time-code"
-                placeholder="6-digit code"
-                aria-label="6-digit code"
-                maxLength={6}
+                autoCapitalize={long ? "characters" : undefined}
+                spellcheck={false}
+                placeholder={codeName}
+                aria-label={codeName}
                 value={code}
-                onInput={(e) => setCode(e.currentTarget.value.replace(/\D/g, ""))}
+                onInput={(e) => {
+                  // (Cleaned as the server reads it; set on the field too, as a character left out changes nothing to redraw.)
+                  const clean = cleanCode(e.currentTarget.value, long);
+                  e.currentTarget.value = clean;
+                  setCode(clean);
+                }}
               />
-              <button type="button" class="btn btn-primary" disabled={busy || paused || code.length !== 6} onClick={() => void run(() => verifyEmailCode(address, code, emails?.value))}>
+              <button
+                type="button"
+                class="btn btn-primary"
+                disabled={busy || paused || code.length !== (long ? SIGN_IN.longLength : 6)}
+                onClick={() => void run(() => verifyEmailCode(address, code, emails?.value))}
+              >
                 {verb}
               </button>
             </div>
@@ -274,9 +288,10 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
                 onClick={() =>
                   void run(async () => {
                     try {
-                      const kept = await sendEmailCode(address, check);
+                      const sent = await sendEmailCode(address, check);
+                      setLong(sent.long);
                       setCodeSent(true);
-                      return kept ?? undefined;
+                      return sent.kept ?? undefined;
                     } finally {
                       if (siteKey) setRound((r) => r + 1);
                     }

@@ -313,7 +313,7 @@ describe("the age gate: Sign in without the question (Eric, Nov 12)", () => {
     expect((await q.post("/api/auth/email/verify", { email: "old@example.com", code: s.sent[2]!.code })).body.askAge).toBe(true);
   });
 
-  it("a code kept for the question is still the code: one finish, its tries, its 10 minutes; and a wrong code says the same, known or not", async () => {
+  it("a code kept for the question is still the code: one finish, its 10 minutes; and a wrong code says the same, known or not", async () => {
     const s = await setUp();
     await account(s, "email", "ann@example.com");
     const p = phone(s);
@@ -326,11 +326,16 @@ describe("the age gate: Sign in without the question (Eric, Nov 12)", () => {
     const unknown = await p.post("/api/auth/email/verify", { email: "new@example.com", code: wrong(s.sent[1]!.code) });
     expect([unknown.res.status, unknown.body]).toEqual([known.res.status, known.body]);
     expect(known.res.status).toBe(400);
-    // Kept for the question, the code still counts its tries: 5 in all.
+    // Kept for the question, it's still one code: the answer's finish uses it up, and it can't sign in again. (A code has no tries of its
+    // own since the review of #1193, Dec 3: the address's wrong codes for the day are its limit, accounts.ts verifyEmailCode.)
     const code = s.sent[1]!.code;
     for (let i = 0; i < 4; i++) expect((await p.post("/api/auth/email/verify", { email: "new@example.com", code })).body.askAge).toBe(true);
     await p.answer(true);
-    expect((await p.post("/api/auth/email/verify", { email: "new@example.com", code })).res.status).toBe(400);
+    expect((await p.post("/api/auth/email/verify", { email: "new@example.com", code })).res.status).toBe(200);
+    const other = phone(s);
+    await other.call("/api/me");
+    await other.answer(true);
+    expect((await other.post("/api/auth/email/verify", { email: "new@example.com", code })).res.status).toBe(400);
     // And its 10 minutes: past them, the answer can't finish it.
     const q = phone(s);
     await q.call("/api/me");
@@ -339,7 +344,8 @@ describe("the age gate: Sign in without the question (Eric, Nov 12)", () => {
     await s.sql.run("UPDATE email_codes SET expires_at = ? WHERE email = 'late@example.com'", Date.now() - 1);
     await q.answer(true);
     expect((await q.post("/api/auth/email/verify", { email: "late@example.com", code: s.sent[2]!.code })).res.status).toBe(400);
-    expect(s.db.prepare("SELECT COUNT(*) AS n FROM users WHERE email IN ('new@example.com', 'late@example.com')").get()).toEqual({ n: 0 });
+    expect(s.db.prepare("SELECT COUNT(*) AS n FROM users WHERE email = 'new@example.com'").get()).toEqual({ n: 1 });
+    expect(s.db.prepare("SELECT COUNT(*) AS n FROM users WHERE email = 'late@example.com'").get()).toEqual({ n: 0 });
   });
 });
 

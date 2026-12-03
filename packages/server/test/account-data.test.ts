@@ -64,7 +64,8 @@ async function world() {
   const make = async (name: string, email: string) => {
     const g = await createGuest(sql, T0 - 60_000, name);
     const user = await signInWithIdentity(sql, g.user, "email", email, {}, T0 - 50_000);
-    return { user, token: g.token };
+    // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+    return { user, token: await createSession(sql, user.id, T0 - 50_000) };
   };
   const ann = await make("Ann", "ann@example.com");
   const bo = await make("Bo", "bo@example.com");
@@ -142,7 +143,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
   anticheat_pool: "user_id since again locked_at mode snap snap_at level above",
   claw_plays: "id user_id request boss won crate at",
-  email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour code_seed wrong_at wrong_n",
+  email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour code_seed wrong_at wrong_n code_long",
   engine_calls: "user_id day n",
   guest_crowd: "day who code at",
   equipped: "user_id slot item_id",

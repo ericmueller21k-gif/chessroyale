@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUY_LINES, PAYMENTS, buyMonthStart, capLine } from "@chessroyale/core";
-import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import {
@@ -38,7 +38,9 @@ async function world() {
 /** A signed-in account, its band not asked yet (and its session's token, for the API). */
 async function account(sql: Sql, email: string, now = T0): Promise<User & { token: string }> {
   const g = await createGuest(sql, now, "Player");
-  return { ...(await signInWithIdentity(sql, g.user, "email", email, {}, now)), token: g.token };
+  const user = await signInWithIdentity(sql, g.user, "email", email, {}, now);
+  // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+  return { ...user, token: await createSession(sql, user.id, now) };
 }
 /** A signed-in account with its band answered. */
 async function buyer(sql: Sql, email: string, band: "under-16" | "16-17" | "18+", now = T0) {

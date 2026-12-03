@@ -28,7 +28,7 @@ import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedL
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem } from "./purchases.ts";
-import { XP, SIGN_IN, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   buyItem,
   cleanEmail,
@@ -59,7 +59,7 @@ import {
   updateProfile,
   userFromToken,
   verifyEmailCode,
-  codeWait,
+  codeEnded,
   CODE_LINES,
   type MatchResult,
   type Sql,
@@ -528,7 +528,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ age: "under" }, 200, { "set-cookie": cookie(AGE_COOKIE, "under", AGE_GATE.tooYoungDays * 86_400) });
   }
 
-  // ---- Email: a 6-digit code (no email is taken from a device that answered "too young"; one that hasn't answered is asked once
+  // ---- Email: an emailed code, 6 digits or a long one (accounts.ts startEmailCode) (no email is taken from a device that answered "too young"; one that hasn't answered is asked once
   // the code shows whose email it is, unless that account has answered). From this site's own page, as JSON (as the age question:
   // the review of #687, minor 2). ----
   if (path === "/api/auth/email/start" && request.method === "POST") {
@@ -548,21 +548,25 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const started = await startEmailCode(sql, address, now, codeKey(env)!);
     if (!started.ok) return json({ message: started.message }, 429);
     // (The hour's emails are used, and the newest code still works: no email, and the app asks for that code.)
-    if (started.code === null) return json({ ok: true, sent: false, message: CODE_LINES.keep }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    // (`long`: the code is a long one, past the address's wrong codes for the day: the app's field takes it. docs/decisions/2026-12-03-long-codes.md.)
+    const long = started.long ? { long: true } : {};
+    if (started.code === null) return json({ ok: true, sent: false, message: CODE_LINES.keep, ...long }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    const shown = shownCode(started.code);
+    const why = started.long ? " Someone tried wrong codes for this address today, so this code is longer than usual." : "";
     const sent = await fetcher("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({
         from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>",
         to: [address],
-        subject: `${started.code} is your HunChess code`,
-        text: `Your HunChess sign-in code is ${started.code}. It works for ${SIGN_IN.codeMinutes} minutes. If you didn't ask for it, ignore this email.`,
-        html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:6px">${started.code}</p><p>It works for ${SIGN_IN.codeMinutes} minutes. If you didn't ask for it, ignore this email.</p>`,
+        subject: `${shown} is your HunChess code`,
+        text: `Your HunChess sign-in code is ${shown}. It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.`,
+        html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:${started.long ? 3 : 6}px">${shown}</p><p>It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.</p>`,
       }),
     });
     if (!sent.ok) return json({ message: "We couldn't send the email. Try again in a minute." }, 502);
     // (An answer starts its time again, so it outlasts the code.)
-    return json({ ok: true }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    return json({ ok: true, ...long }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
@@ -573,14 +577,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (tooYoung) return tooYoung;
     const b = (await request.json().catch(() => ({}))) as { email?: unknown; code?: unknown; emails?: unknown };
     const address = cleanEmail(b.email);
-    if (!address || typeof b.code !== "string") return json({ message: "Enter the 6-digit code." }, 400);
+    if (!address || typeof b.code !== "string") return json({ message: "Enter the code from the email." }, 400);
     // Whether it can finish now: this device just answered "old enough", or the account it lands on has. Read before the code is
     // checked, so a right code is used up only by a check that signs in; one that must ask first keeps it live, and the app sends it
     // again with the answer (no new code). The answer is the same for a wrong code either way.
     const answered = ageAnswer(request) === "ok";
     const finish = answered || (await answeredSignIn(sql, current, "email", address));
     if (!(await verifyEmailCode(sql, address, b.code, now, key, !finish)))
-      return json({ message: (await codeWait(sql, address, now)) ? CODE_LINES.wrongDay : "That code didn't work. Check it, or send a new one." }, 400);
+      return json({ message: (await codeEnded(sql, address, now)) ? CODE_LINES.wrongDay : "That code didn't work. Check it, or send a new one." }, 400);
     // A ban means you can't sign in (Eric, Nov 13): once the code shows the address is theirs, a banned account (or ban evasion:
     // signInBan) gets the ban answer and nothing else: no session for it, this browser marked (ban-gate.ts), the code spent (so one
     // code can't be refused again and again). An account that exists is refused before the age question; an address new to us that's

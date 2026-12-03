@@ -25,6 +25,7 @@ export * from "./support.ts";
 export * from "./friends.ts";
 export * from "./pauses.ts";
 export * from "./age-gate.ts";
+export * from "./sign-in-code.ts";
 export * from "./guest.ts";
 export * from "./pawn-color.ts";
 export * from "./xp.ts";

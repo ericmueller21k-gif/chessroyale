@@ -4875,20 +4875,21 @@ export const LAUNCH = {
 } as const;
 
 /**
- * Sign-in codes by email (server/accounts.ts; the accounts audit of Dec 3, docs/decisions/2026-12-03-signin-codes.md). A code works
- * `codeMinutes` and `triesPerCode` tries. While one is live, a new request for the address emails that same code again (never a new
- * one, so a stranger's request never voids the owner's), at most `sendsPerHour` an hour and one per `resendSeconds`; the hour's last
- * send keeps the code working until the hour is up, so the owner always holds a code that works. `wrongPerDay` wrong codes for one
- * address in a day, and it waits until that day is over (24 hours from its first wrong code). `sendsPerIpMinute`: the most codes one
- * caller's address may ask for in a minute, counted by Cloudflare at the edge (wrangler.jsonc's SIGNIN_LIMIT carries the same number;
- * never stored).
+ * Sign-in codes by email (server/accounts.ts; the accounts audit of Dec 3, docs/decisions/2026-12-03-signin-codes.md and, since its review,
+ * 2026-12-03-long-codes.md). A code works `codeMinutes` and once. While one is live, a new request for the address emails that same code
+ * again (never a new one, so a stranger's request never voids the owner's), at most `sendsPerHour` an hour and one per `resendSeconds`; the
+ * hour's last send keeps the code working until the hour is up. `wrongPerDay` wrong codes for one address in a day (24 hours from its
+ * first wrong code) are all a 6-digit code may be tried with: the last of them ends the live code, and every code emailed to the address
+ * for the rest of that day is `longLength` characters (core's sign-in-code.ts; a guess is about 1 in 10^15). A wrong code never ends a
+ * long one, so nothing a stranger does locks the owner out. `sendsPerIpMinute`: the most codes one caller's address may ask for in a
+ * minute, counted by Cloudflare at the edge (wrangler.jsonc's SIGNIN_LIMIT carries the same number; never stored).
  */
 export const SIGN_IN = {
   codeMinutes: 10,
-  triesPerCode: 5,
   resendSeconds: 30,
   sendsPerHour: 5,
   wrongPerDay: 10,
+  longLength: 10,
   sendsPerIpMinute: 5,
   /** Expired sessions deleted per run of the Worker's 15-minute schedule (accounts.ts purgeSessions; one statement). */
   sessionPurgePerRun: 5000,

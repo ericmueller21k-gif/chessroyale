@@ -950,9 +950,10 @@ export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> 
  * Emails a sign-in code (`turnstile`: the check's token, where Turnstile is on). Answers the server's line when it sent nothing new
  * because the newest code it emailed still works (Dec 3, the accounts audit: server accounts.ts startEmailCode); null when it sent one.
  */
-export async function sendEmailCode(email: string, turnstile?: string | null): Promise<string | null> {
-  const r = await api<{ sent?: boolean; message?: string }>("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email, ...(turnstile ? { turnstile } : {}) }) });
-  return r.sent === false ? (r.message ?? null) : null;
+export async function sendEmailCode(email: string, turnstile?: string | null): Promise<{ kept: string | null; long: boolean }> {
+  const r = await api<{ sent?: boolean; message?: string; long?: boolean }>("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email, ...(turnstile ? { turnstile } : {}) }) });
+  // (`long`: the code is a long one, as the server makes past the address's wrong codes for the day: docs/decisions/2026-12-03-long-codes.md.)
+  return { kept: r.sent === false ? (r.message ?? null) : null, long: r.long === true };
 }
 
 /**

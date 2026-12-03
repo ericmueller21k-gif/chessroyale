@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { shopItem } from "@chessroyale/core";
+import { SIGN_IN, shopItem } from "@chessroyale/core";
 import { buyItem, createGuest, ensureSchema, grantReward, shopState, signInWithIdentity, startEmailCode, stmt, verifyEmailCode, type Sql } from "../src/accounts.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -119,14 +119,16 @@ describe("email codes", () => {
     expect(await verifyEmailCode(sql, "a@b.co", s.code!, 2000, "re_test")).toBe(false);
   });
 
-  it("tries at once count against the five: ten wrong guesses together check five, then the right code is refused", async () => {
+  it("guesses at once count against the address's day: fifteen wrong guesses together check SIGN_IN.wrongPerDay, the last ends the code, and the right one is refused", async () => {
+    // (Since the review of #1193, Dec 3: a 6-digit code has no tries of its own; the address's wrong codes for the day are its limit, and
+    // the last of them ends it. docs/decisions/2026-12-03-long-codes.md.)
     const { sql, db } = await setup();
     const s = await startEmailCode(sql, "a@b.co", 0, "re_test");
     if (!s.ok) throw new Error(s.message);
     const wrong = s.code === "000000" ? "111111" : "000000";
-    const checks = await Promise.all(Array.from({ length: 10 }, () => verifyEmailCode(sql, "a@b.co", wrong, 1000, "re_test")));
+    const checks = await Promise.all(Array.from({ length: 15 }, () => verifyEmailCode(sql, "a@b.co", wrong, 1000, "re_test")));
     expect(checks.some(Boolean)).toBe(false);
-    expect(db.prepare("SELECT attempts FROM email_codes WHERE email = ?").get("a@b.co")).toEqual({ attempts: 5 });
+    expect(db.prepare("SELECT attempts, wrong_n FROM email_codes WHERE email = ?").get("a@b.co")).toEqual({ attempts: SIGN_IN.wrongPerDay, wrong_n: SIGN_IN.wrongPerDay });
     expect(await verifyEmailCode(sql, "a@b.co", s.code!, 2000, "re_test")).toBe(false);
   });
 

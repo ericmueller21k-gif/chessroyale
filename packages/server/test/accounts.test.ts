@@ -210,7 +210,7 @@ describe("accounts", () => {
     expect(await verifyEmailCode(sql, "a@b.co", (t.ok && t.code) || "", 60_000 + 11 * 60_000, "re_test")).toBe(false); // expired
     // 5 a hour. (Dec 3: then no email, but the hour's last code still works, so the answer asks for it: no code to send.)
     for (let i = 2; i < 5; i++) expect((await startEmailCode(sql, "a@b.co", 60_000 + i * 40_000, "re_test")).ok).toBe(true);
-    expect(await startEmailCode(sql, "a@b.co", 60_000 + 6 * 40_000, "re_test")).toEqual({ ok: true, code: null, again: true });
+    expect(await startEmailCode(sql, "a@b.co", 60_000 + 6 * 40_000, "re_test")).toEqual({ ok: true, code: null, again: true, long: false });
   });
 });
 
