@@ -566,6 +566,22 @@ describe("the review of #1211 (Dec 3)", () => {
     for (const n of ["P.de Jong", "Jo.Ly", "A.Co", "xXx_Joe_xXx"]) expect(nameRefusal(n), n).toBeNull();
     expect(chatRefusal("Jo.Ly")).toBe(CHAT_NO_CONTACT);
   });
+  it("chat refuses the lines a fresh review tried, and a handle after an app's short name with no colon (Eric, Dec 3: the list on every typed line)", () => {
+    for (const t of ["kys", "kill yourself", `i will ${rot13("encr")} you`, `send ${rot13("ahqrf")}`, `${rot13("tnf")} the jews`]) expect(chatRefusal(t), t).toBe(CHAT_NOT_ALLOWED);
+    for (const t of [
+      "add my snap", "ig:", "d1scord", "whats app me", "snap joey_2011", "insta joey_2011", "ig @joey_2011", "ig is joey_2011", "dc joey#1234", "tg @joey",
+      "sc bob99", "ig snap @joey", "discord joey", "whatsapp joey", "telegram joey", "five five five one two three four",
+    ]) {
+      expect(chatRefusal(t), t).toBe(CHAT_NO_CONTACT);
+    }
+    // Chess talk with an app's short name in it passes: the word after it isn't shaped like a handle.
+    for (const t of [
+      "that was a snap decision", "snap back", "the ig pawn", "insta mate", "ig Nf3 was better", "ig Qxf7# wins", "ig O-O", "ig 2nd game", "ig 1500 is fine",
+      "ig 10min", "ig 1v1 me", "ig #1 is the best", "tg wins", "full steam ahead", "yt video", "mate in one two three four",
+    ]) {
+      expect(chatRefusal(t), t).toBeNull();
+    }
+  });
   it("a joiner between letters is kept (Sinhala, Marathi); one alone, at an edge or in a cut is not", () => {
     for (const n of ["\u0DC1\u0DCA\u200D\u0DBB\u0DD3", "\u0DC1\u0DCA\u200D\u0DBB\u0DD3\u0DB8\u0DAD\u0DD3", "\u0930\u094D\u200D\u092F"]) expect(nameRefusal(n), n).toBeNull();
     for (const n of ["\u200DAnn", "Ann\u200D", "Ann \u200D Bo"]) expect(nameRefusal(n), n).toBe(NAME_HIDDEN);

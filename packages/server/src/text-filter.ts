@@ -322,8 +322,19 @@ const EMAIL_RE = new RegExp(`[\\w.+-]+\\s*@\\s*[\\w-]+[.。｡][a-z]{2,}|\\b(?:g
  * "email:", which people write about other things: the number and the address are caught themselves). The apps' names
  * and "my snap", "add me on" and the like are in the list (text-filter-list.ts, contact).
  */
-const HANDLE_RE =
-  /(?:^|[^a-z0-9])(?:snap|snapchat|sc|ig|insta|instagram|dc|discord|tiktok|tt|fb|facebook|twitter|steam|psn|xbox|kik|tg|telegram|whatsapp|wa|yt|youtube|twitch|roblox)\s*[:=]/;
+const APPS = "snap|snapchat|sc|ig|insta|instagram|dc|discord|tiktok|tt|fb|facebook|twitter|steam|psn|xbox|kik|tg|telegram|whatsapp|wa|yt|youtube|twitch|roblox";
+const HANDLE_RE = new RegExp(`(?:^|[^a-z0-9])(?:${APPS})\\s*[:=]`);
+/**
+ * A handle after an app's name or short name with no colon ("ig joey_2011", "snap @joey", "dc joey#1234", "sc bob99", "ig is joey_2011"):
+ * the next word shaped like a handle (`handleShaped`), so "snap decision", "insta mate" and "ig Nf3 was better" pass.
+ */
+const HANDLE_AFTER_RE = new RegExp(`(?<![a-z0-9])(?:${APPS})\\s+(?:is\\s+|its\\s+)?(?=(@?[\\w#.]+))`, "g");
+/** A chess move ("nf3", "qxf7#", "o-o"), never a handle. */
+const MOVE_RE = /^(?:[kqrbn]?[a-h]?[1-8]?x?[a-h][1-8](?:=[qrbn])?[+#]?|o-o(?:-o)?)$/;
+/** Shaped like a handle: "@" first, an underscore beside letters, a tag ("joey#1234"), or letters and then two digits or more ("bob99"). */
+const handleShaped = (word: string) =>
+  !MOVE_RE.test(word) && (/^@[a-z0-9_]/.test(word) || (word.includes("_") && /[a-z]/.test(word)) || /[a-z0-9]#\d/.test(word) || /^[a-z]{2,}\d{2,}$/.test(word));
+const handleAfter = (plain: string) => [...plain.matchAll(HANDLE_AFTER_RE)].some((m) => handleShaped(m[1]!.replace(/\.+$/, "")));
 /** Digits written as words ("five five five one two three four"): counted with the digits for a phone number. */
 const NUMBER_WORDS = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine)\b/g;
 /**
@@ -361,7 +372,7 @@ function refusal(text: string, max: number, chat: boolean): "list" | "contact" |
   const digits = said.normalize("NFKC").replace(/\P{Nd}/gu, "");
   if (NUMBERS.some((n) => digits.includes(n)) || SYMBOLS.some((c) => said.includes(c)) || AGE_RE.test(plain) || (chat && mixedScript(said))) return "list";
   const numberWords = (plain.match(NUMBER_WORDS) ?? []).length;
-  if (contact || (chat ? LINK_RE : NAME_LINK_RE).test(plain) || EMAIL_RE.test(plain) || HANDLE_RE.test(plain) || digitCount(said) + numberWords >= PHONE_DIGITS) return "contact";
+  if (contact || (chat ? LINK_RE : NAME_LINK_RE).test(plain) || EMAIL_RE.test(plain) || HANDLE_RE.test(plain) || handleAfter(plain) || digitCount(said) + numberWords >= PHONE_DIGITS) return "contact";
   return null;
 }
 

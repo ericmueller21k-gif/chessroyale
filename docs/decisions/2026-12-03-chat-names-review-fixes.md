@@ -6,4 +6,6 @@ The review (`review/chat-names`): look-alike capitals passed staff words and a s
   only unambiguous links ("P.de Jong" passes). "xxx" is off the list ("xXx" handles). A held guest signing in holds the account,
   its name and icon reset. CI traces the filter files.
 - Skipped: S4 (counting live names now refused): before launch they are Eric's and test accounts.
+- Director, Dec 3 (Eric: the new list on every typed line): it already was; added a handle after an app's short name with no colon
+  ("ig joey_2011", "snap @joey"), only when the word is shaped like a handle, so "snap decision" and "ig Nf3" pass.
 - Blocked by design, added: Nazi (a Georgian given name).

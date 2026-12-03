@@ -191,7 +191,8 @@ The preset lines are all friendly, so what can offend is a player's name and dra
   the next, "re tard"), short ones only as the exact whole word (or its plural), phrases as words in a row; a second reading splits
   words written together ("KysLoser", "Staff_Bob"; in a name also at any mark: "[Mod]Joe", "Mod|Joe"). Look-alike capitals read by
   their shape (Greek Μ is "m"; Lisu, Coptic and Cherokee too), and l is i in staff's words ("ADMlN"). A name reads only links no
-  name has ("://", "www.", ".com/.net/.org", a path), so "P.de Jong" passes. A
+  name has ("://", "www.", ".com/.net/.org", a path), so "P.de Jong" passes. An app's short name then a handle-shaped word ("@joey",
+  "joey_2011", "joey#1234", "bob99"; never a chess move) is contact details. A
   profile can't take such a name ("That name isn't allowed. Pick another one."); a guest asking for one with its first
   visit gets "Player"; a lobby or Squads seat asked for with one is "Player N"; the global chat shows an old one as
   "Player". Lobby and Squads seats take the account's name as a player joins, so a reset holds.
