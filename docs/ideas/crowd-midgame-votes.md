@@ -1,4 +1,5 @@
-<!-- A design waiting for Eric's OK (Dec 3, 2026). Nothing here is built yet. Once built, it moves onto docs/areas/crowd.md. -->
+<!-- Built Dec 3, 2026 (docs/areas/crowd.md, "Two votes during the game"). Eric's answers to the four questions: the pawn vote (look A) with
+the board blurred more; both sides together; "Extra time" on screen; both extras may be spent on one move. Kept for the reasoning. -->
 
 # 50 v 50: two votes during the game (design, Dec 3, 2026)
 

@@ -4,6 +4,7 @@ import {
   CROWD_MIDGAME,
   CROWD_SETTINGS,
   DEFAULT_SETTINGS,
+  RAID_SETTINGS,
   crowdStageRounds,
   extraTimeAt,
   heldVotes,
@@ -26,7 +27,7 @@ describe("the 50 v 50's votes during the game (CROWD_MIDGAME, Eric, Dec 3)", () 
     expect([1, 2, 3, 4, 5, 6, 7, 8].map((cut) => midgameVoteAfter(s, cut))).toEqual(["restart", null, null, null, null, "time", null, null]);
     // (No votes: ?augments=0, a raid, Classic.)
     expect(midgameVoteAfter(crowd({ augments: false }), 1)).toBeNull();
-    expect(midgameVoteAfter({ ...DEFAULT_SETTINGS, ...modeSettings("raid"), augments: true }, 1)).toBeNull();
+    expect(midgameVoteAfter({ ...DEFAULT_SETTINGS, ...RAID_SETTINGS, augments: true }, 1)).toBeNull();
     expect(midgameVoteAfter({ ...DEFAULT_SETTINGS, augments: true }, 1)).toBeNull();
   });
 

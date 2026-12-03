@@ -1,9 +1,9 @@
-# 50 v 50: two votes during the game (Dec 3, 2026) — draft, waiting for Eric's OK
+# 50 v 50: two votes during the game (Dec 3, 2026)
 
 Eric, Dec 3: after the first cut, vote to continue, restart from a random opening or restart completely ("all the scores still stay
-the same"); near the end, same time, double time or "2 30-second time banks".
+the same"); near the end, same time, double time or "2 30-second time banks". His answers on the design: the pawn vote with the board
+blurred ("Just blur the board a bit more"), both sides vote together, "Extra time" on screen, both extras may go on one move.
 
-The calls (design: [docs/ideas/crowd-midgame-votes.md](../ideas/crowd-midgame-votes.md)): vote 1 after the cut at move 14, vote 2
-after the cut to 4 a side; the people still in vote, both sides together, and bots don't; ties drawn at random; 10 s each. A restart
-keeps the cuts by the new game's move number (14 or 10 moves longer), and the opening allowance applies again. Double time doubles the
-whole clock. Extra time starts by itself, one a move. Four questions for Eric are at the top of the design.
+The calls ([design](../ideas/crowd-midgame-votes.md), [sim](../../reports/crowd-midgame.md)): the votes follow cuts 1 and 6; only people
+still in vote, bots don't; a restart keeps the cuts by the new game's move number (10-14 moves longer) and refills banks; Double time
+doubles the whole clock; Extra time starts by itself. The old cut clock vote (off) is left for a follow-up: removing it changes the protocol.
