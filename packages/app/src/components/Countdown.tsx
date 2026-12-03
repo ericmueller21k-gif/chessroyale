@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { play } from "../sound.ts";
 
 export { unlockAudio } from "../sound.ts";
@@ -23,6 +23,36 @@ export function useFrameNow(active = true) {
   }, [active]);
   return now;
 }
+
+/**
+ * The time, read again at each of `times` still to come and never in between (Dec 3, perf-battle-2): for a screen whose look changes
+ * only at moments it knows (a vote landing, a banner's cue), so it draws those moments as a frame-by-frame render would (the first
+ * frame after each) without rendering every frame. Its parent's own renders (a new message) read the time too.
+ */
+export function useNowAt(times: readonly number[]): number {
+  const [tick, setTick] = useState(0);
+  const now = Date.now();
+  let next = Infinity;
+  for (const t of times) if (t > now && t < next) next = t;
+  // (Set as it renders, not after the paint: two moments a frame apart are each drawn in their own frame.)
+  useLayoutEffect(() => {
+    if (next === Infinity) return;
+    // A timer to just before the moment, then the frames until it has come: drawn in the first frame after it, as useFrameNow would.
+    let raf = 0;
+    const frame = () => {
+      if (Date.now() >= next) setTick((n) => n + 1);
+      else raf = requestAnimationFrame(frame);
+    };
+    const timer = setTimeout(() => (raf = requestAnimationFrame(frame)), Math.max(0, next - Date.now() - NOW_AT_EARLY_MS));
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+    };
+  }, [next, tick]);
+  return now;
+}
+/** How long before a moment useNowAt starts watching frames for it (a timer can come a frame late on a busy page). */
+const NOW_AT_EARLY_MS = 40;
 
 /** Plays one clock tick per whole second while `secs` is between 1 and `from`. */
 export function useTicks(secs: number, from = TICK_FROM_SECONDS, active = true) {
