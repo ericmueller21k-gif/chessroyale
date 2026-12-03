@@ -1,4 +1,6 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 16:10: #1194 delta review 3: FIX FIRST (M1: judges' engine requests break the container's 8-move rule, and an owed audit
+  turns one refusal into a rest for the whole match; M2: a failed verdict picks by reported speed). Round 5 brief notes/briefs/online-fixes-round5.md.
 - Dec 3 16:01: #1202 OPENED (Weekly Cup audit fixes, full-e2e, subscribed); its review: session_01JuCWRtt7WQtwEQWGEaj8EU -> review/events-audit-fixes.
   Solo-pay design DONE (notes/design-solo-pay-server-bosses.md, 7 PRs); PR 1 (solo pays little; Boss Battle parties + one-person raids
   under SOLO_PAY too: director's call) started: session_01JuCWRsvYaQEE6ZNXPHr26q. ERIC: boss host container spend (~$45-72/mo at 1,000
