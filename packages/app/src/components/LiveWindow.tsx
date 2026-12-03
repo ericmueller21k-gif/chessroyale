@@ -35,6 +35,28 @@ export function LiveWindow() {
     const t = setTimeout(() => setNow(Date.now()), Math.max(50, moment.until - Date.now() + 20));
     return () => clearTimeout(t);
   }, [moment?.until]);
+  // MOCKUP (the weekly tournament, Phase 1): the event's final game featured, as the live window would show it while it runs.
+  if (new URLSearchParams(location.search).get("events") === "showcase")
+    return (
+      <LiveFrame
+        real
+        label="Live match"
+        tag={
+          <>
+            <span class="fd-dot" /> Live
+          </>
+        }
+        mode="Weekly Cup · Final round"
+        meta="Board 1 · Move 23"
+        fen="r4rk1/1bq1bppp/p2ppn2/1p6/3NPP2/2N1B3/PPPQ2PP/2KR1B1R w - - 0 23"
+        lastMove="c8b7"
+        line={
+          <>
+            KnightOwl (6) v Queenie (6) · Black plays <strong>Bb7</strong>
+          </>
+        }
+      />
+    );
   if (real) return <LiveFrame {...realFrame(real)} />;
   if (!file || !moment) return <section class="fd-livewin empty" aria-hidden="true" />;
   const r = file.replays[moment.replay]!;

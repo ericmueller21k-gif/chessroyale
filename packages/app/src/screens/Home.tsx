@@ -45,6 +45,7 @@ import { RankEmblem } from "../components/RankEmblem.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
 import { Pic, Scene } from "../home-art/Pic.tsx";
 import { ARENA_AUTO_CARD } from "../home-art/arena-auto-card.ts";
+import { EventsChip, EventsPopup, chipMock, eventsMock } from "../events/EventsMock.tsx";
 import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY } from "../home-art/town.ts";
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
@@ -959,6 +960,8 @@ export function HomeScreen({
   const quests = useQuests(questsOn === true, queueing);
   // (The walkthrough is open: the Welcome Crate's notice waits under it until it closes; review of #1012, S4.)
   const [tourUp, setTourUp] = useState(false);
+  // MOCKUP (the weekly tournament, Phase 1): the Events pop-up, open from the start with `?events=popup`.
+  const [eventsOpen, setEventsOpen] = useState(() => eventsMock() === "popup");
   // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
   useEffect(() => {
     if (intent?.kind === "quests") quests.show();
@@ -1346,7 +1349,6 @@ export function HomeScreen({
       </span>
       <span class="rd-card-text">
         <strong>Boss Battle</strong>
-        <span>Any boss, up to 3</span>
       </span>
     </button>
   );
@@ -1359,7 +1361,16 @@ export function HomeScreen({
       </span>
       <span class="rd-card-text">
         <strong>Auto chess</strong>
-        <span>Build an army</span>
+      </span>
+    </button>
+  );
+  // MOCKUP (the weekly tournament, Phase 1: docs/ideas/weekly-tournament.md): Events, the reserved card at the far right; its chip
+  // the countdown to the next event (or LIVE), its tap the Events pop-up.
+  const eventsCard = (
+    <button type="button" class="rd-card rd-half fd-events-card" data-tour="events" onClick={() => setEventsOpen(true)}>
+      <EventsChip />
+      <span class="rd-card-text">
+        <strong>Events</strong>
       </span>
     </button>
   );
@@ -1441,13 +1452,23 @@ export function HomeScreen({
           {panel}
           {go}
           {chessTownButton}
-          <div class={`rd-pair${off}`} inert={searching}>
+          <div class={`rd-pair rd-trio${off}`} inert={searching}>
             {soloCard}
             {autoCard}
+            {eventsCard}
           </div>
         </div>
       </div>
       {overlays}
+      {eventsOpen && (
+        <EventsPopup
+          state={chipMock()}
+          onClose={() => setEventsOpen(false)}
+          onOpen={(st) => {
+            location.search = `?nolanding&events=${st}`;
+          }}
+        />
+      )}
     </div>
   );
 }

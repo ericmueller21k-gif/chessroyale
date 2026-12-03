@@ -42,6 +42,7 @@ import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } f
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
+import { EventPage, eventsMock } from "./events/EventsMock.tsx";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
@@ -2711,6 +2712,15 @@ export function App() {
             nav.friendsList();
           }}
         />
+      </FrontFrame>
+    );
+  }
+  // MOCKUP (the weekly tournament, Phase 1: docs/ideas/weekly-tournament.md): the event's page behind `?events=`.
+  const evMock = eventsMock();
+  if (!match && evMock && evMock !== "popup" && evMock !== "showcase") {
+    return (
+      <FrontFrame page="events" nav={nav}>
+        <EventPage state={evMock} onBack={() => (location.search = "?nolanding")} />
       </FrontFrame>
     );
   }
