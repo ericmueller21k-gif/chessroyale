@@ -5,9 +5,9 @@ Stranger's theme) plays the same notes, at the same times and levels, with every
 Each General MIDI program the songs use has its own voice, built the way synth.py builds the rest:
   - the voices (the one-voice sample, the choir's "aah", the "ooh"): a buzz at the note's pitch whose harmonics are
     shaped by three formants (the resonances that make a vowel), several singers a few cents apart for a choir (as
-    song_v.py's `sing`), each with its own slow waver, a breath of noise, and a slow start as a singer's;
+    song_v.py's `sing`), each with its own slow waver and a slow start as a singer's;
   - the strings: a section of bowed strings, five players a few cents apart;
-  - the flute: a round tone with a little breath; the oboe: a reedy, nasal one; the violin: a bowed string through a
+  - the flute: a round, clean tone; the oboe: a reedy, nasal one; the violin: a bowed string through a
     violin's body resonances; the church bell: a bell's partials, in pairs that beat, dying away.
 Each speaks as fast as the bank's did (the song starts each part that much ahead of the beat), and each is leveled to
 the bank's loudness for the same notes (LEVEL, measured).
@@ -50,29 +50,30 @@ def _vowel(f1, f2, f3, tilt=1.2):
 
 VOICES = {
     # The one-voice sample: one woman's "ooh" opening to "ah", soft and close.
-    SOLO_VOX: dict(shape=_vowel(600, 1000, 2700, 1.4), players=1, cents=0, waver=(0.004, 5.2), start=0.08, let_go=0.25, breath=0.03, vib=0.0),
+    SOLO_VOX: dict(shape=_vowel(600, 1000, 2700, 1.4), players=1, cents=0, waver=(0.004, 5.2), start=0.08, let_go=0.25, breath=0.0, vib=0.0),
     # The choir's women: "aah", six of them.
-    CHOIR_AAH: dict(shape=lambda fh, h: _vowel(800, 1200, 2800, 1.25)(fh, h) / (1 + (fh / 5000) ** 4), air=(400, 6000), players=6, cents=12, waver=(0.004, 4.8), start=0.18, let_go=0.35, breath=0.025, vib=0.0),
+    CHOIR_AAH: dict(shape=lambda fh, h: _vowel(800, 1200, 2800, 1.25)(fh, h) / (1 + (fh / 5000) ** 4), air=(400, 6000), players=6, cents=12, waver=(0.004, 4.8), start=0.18, let_go=0.35, breath=0.0, vib=0.0),
     # "Ooh": a round, closed vowel, six singers.
-    VOICE_OOH: dict(shape=_vowel(380, 850, 2600, 1.5), players=6, cents=10, waver=(0.003, 4.6), start=0.2, let_go=0.35, breath=0.02, vib=0.0),
+    VOICE_OOH: dict(shape=_vowel(380, 850, 2600, 1.5), players=6, cents=10, waver=(0.003, 4.6), start=0.2, let_go=0.35, breath=0.0, vib=0.0),
     # A string section: a bowed string's harmonics (falling slowly) through a body's broad resonances, five players.
-    STRINGS: dict(shape=lambda fh, h: (1 + 0.5 * _peak(fh, 450, 3) + 0.5 * _peak(fh, 2500, 2)) / h**0.85 / (1 + (fh / 4500) ** 4),
+    STRINGS: dict(shape=lambda fh, h: (1 + 0.5 * _peak(fh, 450, 3) + 0.5 * _peak(fh, 2500, 2)) / h**0.85 / (1 + (fh / 3600) ** 4),
                   players=5, cents=9, waver=(0.003, 5.0), start=0.1, let_go=0.3, breath=0.0, vib=0.0),
-    # A flute: mostly its first harmonic, a little second and third, breathy.
+    # A flute: mostly its first harmonic, a little second and third. No breath (Eric, Dec 3: "All I want to hear is a clean flute"):
+    # no part here has any breath, air or noise layer now; `breath` stays for a part that might want one.
     FLUTE: dict(shape=lambda fh, h: [1.0, 0.38, 0.09, 0.03, 0.01][h - 1] if h <= 5 else 0.0, air=(800, 14000), air_tilt=2500,
-                players=1, cents=0, waver=(0.0, 5.0), start=0.06, let_go=0.08, breath=0.006, vib=0.006),
+                players=1, cents=0, waver=(0.0, 5.0), start=0.06, let_go=0.08, breath=0.0, vib=0.006),
     # An oboe: odd and even harmonics, a nasal peak near 1.2 kHz and another near 2.8.
     OBOE: dict(shape=lambda fh, h: (0.25 + _peak(fh, 1150, 6) + 0.1 * _peak(fh, 2800, 8)) / h**0.8 / (1 + (fh / 3000) ** 4), air=(300, 4000),
-               players=1, cents=0, waver=(0.0, 5.0), start=0.16, let_go=0.08, breath=0.004, vib=0.005),
+               players=1, cents=0, waver=(0.0, 5.0), start=0.16, let_go=0.08, breath=0.0, vib=0.005),
     # A violin: a bright bowed string through its body's resonances (about 280, 450 Hz, 3 kHz).
     VIOLIN: dict(shape=lambda fh, h: (0.4 + _peak(fh, 290, 6) + 0.8 * _peak(fh, 460, 6) + 2.0 * _peak(fh, 3000, 3)) / h**0.7 / (1 + (fh / 7000) ** 2),
-                 players=1, cents=0, waver=(0.0, 5.0), start=0.04, let_go=0.12, breath=0.004, vib=0.0),
+                 players=1, cents=0, waver=(0.0, 5.0), start=0.04, let_go=0.12, breath=0.0, vib=0.0),
 }
 
 # Each program's level, set so that every part of song_ap.py sums to the bank's loudness for it (the flute, oboe and violin then
 # 3 dB down: TRIM) (A-weighted energy, every
 # part played both ways, Dec 3; the "ooh" as the "aah": the theme doesn't use it): the song's own levels stay as they were.
-LEVEL = {SOLO_VOX: 0.593, CHOIR_AAH: 0.590, VOICE_OOH: 0.590, STRINGS: 0.173, FLUTE: 0.338, OBOE: 0.384, VIOLIN: 0.070, CHURCH_BELL: 0.516}
+LEVEL = {SOLO_VOX: 0.593, CHOIR_AAH: 0.590, VOICE_OOH: 0.590, STRINGS: 0.194, FLUTE: 0.338, OBOE: 0.384, VIOLIN: 0.070, CHURCH_BELL: 0.516}
 
 
 # Trims (program, from s, to s, dB) for song_ap.py, measured in the finished mix against the game's file (Dec 3): in the quiet bridge
