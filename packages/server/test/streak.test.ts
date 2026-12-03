@@ -4,7 +4,7 @@ import { createGuest, ensureSchema, profile, signInWithIdentity, type Sql } from
 import { deleteAccount } from "../src/account-data.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import { lockerState } from "../src/locker.ts";
-import { streakOwed } from "../src/rewards.ts";
+import { streakOwed, userStreak } from "../src/rewards.ts";
 import { grantXp, type XpGame } from "../src/xp.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -204,6 +204,45 @@ describe("the day streak's prizes wait on a game on one device's word (SOLO_PAY,
     expect(evening?.parts.some((p) => p.label === "Daily reward")).toBe(false);
     expect(evening?.rewards?.streak).toEqual({ days: [7], keys: 0, bossPicks: 1 });
     expect(await streakPaid(sql)).toEqual({ keys: 1, picks: 1 });
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("7 days of games on a device's word (device, a Boss Battle party, a raid of one): a 7-day streak, no streak rows, days 3 and 7 owed; one room game then pays those 2", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com", T1);
+    const kinds: XpGame["soloPay"][] = ["device", "device", "party", "device", "device", "device", "alone"];
+    const grants = [];
+    for (let d = 0; d < 7; d++) {
+      const kind = kinds[d]!;
+      grants.push(await grantXp(sql, ann.id, kind === "device" ? device(`solo:${d}`, d) : { ...room(`lobby:P${d}:1`, d), soloPay: kind }));
+    }
+    expect((await userStreak(sql, ann.id, at1(6, MIN))).days).toBe(7);
+    expect(await prizes(sql)).toEqual([]);
+    expect(await held(sql, ann.id)).toEqual({ keys: 0, picks: 0 });
+    expect(grants[2]?.rewards?.streak).toEqual({ days: [3], keys: 1, bossPicks: 0, wait: 1 });
+    expect(grants[6]?.rewards?.streak).toEqual({ days: [7], keys: 0, bossPicks: 1, wait: 1 });
+    // (Day 8, a room game that earns coins: those 2, no more.)
+    const paid = await grantXp(sql, ann.id, room("lobby:R8:1", 7));
+    expect(paid?.rewards?.streak).toEqual({ days: [3, 7], keys: 1, bossPicks: 1 });
+    expect(await streakPaid(sql)).toEqual({ keys: 1, picks: 1 });
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("S1 (the review of #1221): a result written late, after the next day's game took its day of the streak, keeps the streak but pays no second prize", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com", T1);
+    for (let d = 0; d < 6; d++) await grantXp(sql, ann.id, room(`lobby:D${d}:1`, d));
+    // Day 6's room ended just before 08:00 UTC and its write failed; day 7's duel is granted first: day 6 forgiven, day 7 its 7th, a pick.
+    expect((await grantXp(sql, ann.id, room("duel:SEVEN", 7)))?.rewards?.streak).toEqual({ days: [7], keys: 0, bossPicks: 1 });
+    // The retry writes day 6 (its XP day: the game's own time): the daily reward, no second "day 7" pick, now or at a later game.
+    const late = await grantXp(sql, ann.id, room("lobby:LATE:1", 6, 3 * 3_600_000 + 59 * MIN));
+    expect(late?.parts.some((p) => p.label === "Daily reward")).toBe(true);
+    expect(late?.rewards?.streak).toBeUndefined();
+    expect((await grantXp(sql, ann.id, room("lobby:D8:1", 8)))?.rewards?.streak).toBeUndefined();
+    expect(await paidDays(sql)).toEqual([2, 7]);
+    expect(await streakPaid(sql)).toEqual({ keys: 1, picks: 1 });
+    // (The streak counts day 6 now: 9 days on day 8.)
+    expect((await userStreak(sql, ann.id, at1(8, MIN))).days).toBe(9);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
