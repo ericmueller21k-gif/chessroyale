@@ -1101,11 +1101,9 @@ describe("the review of #1202: never pay a struck player, pay what the person sa
     await disqualify(ref.sql, ID, ref.ps[0]!.id, "fairplay:detection", START + 3_599_000, "banned by fair play");
     await finishEvent(ref.sql, (await eventRow(ref.sql, ID))!, START + 3_660_000);
     const paidOf = async (s: Sql, players: User[]) =>
-      (await s.all<{ user_id: string; place: number; coins: number }>("SELECT user_id, place, coins FROM event_payouts WHERE event_id = ? ORDER BY place, user_id", ID)).map((r) => [
-        players.findIndex((p) => p.id === r.user_id),
-        r.place,
-        r.coins,
-      ]);
+      (await s.all<{ user_id: string; place: number; coins: number }>("SELECT user_id, place, coins FROM event_payouts WHERE event_id = ?", ID))
+        .map((r) => [players.findIndex((p) => p.id === r.user_id), r.place, r.coins])
+        .sort((a, b) => a[0]! - b[0]!);
     expect(await paidOf(sql, ps)).toEqual(await paidOf(ref.sql, ref.ps));
   });
 

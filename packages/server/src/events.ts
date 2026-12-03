@@ -541,7 +541,7 @@ export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<
     ...rows.map((r) => stmt(`UPDATE event_entries SET place = ? WHERE event_id = ? AND user_id = ? AND ${moved}`, r.place, ev.id, r.id, ev.id, now)),
     ...prizes.map((p) =>
       stmt(
-        `INSERT OR IGNORE INTO event_payouts (event_id, user_id, place, coins, chest, status) SELECT ?, ?, ?, ?, ?, 'held' WHERE ${moved}`,
+        `INSERT OR IGNORE INTO event_payouts (event_id, user_id, place, coins, chest, status) SELECT ?, ?, ?, ?, ?, 'held' WHERE ${moved} AND ${NOT_STRUCK}`,
         ev.id,
         p.id,
         p.place,
@@ -549,6 +549,8 @@ export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<
         p.chest ? 1 : 0,
         ev.id,
         now,
+        ev.id,
+        p.id,
       ),
     ),
   ]);
