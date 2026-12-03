@@ -25,8 +25,10 @@ import { DASH_HANG_ON } from "@chessroyale/core";
  * - **Every moment of his plays where he stands** (`inPlace`: his figure in the boss bar on a phone, beside the board on a
  *   computer; `pm-stay`), the RAGE warning's too: he never steps up to the board's corner, so he never covers a square (the
  *   director's review, Nov 3: the corner cast hid a8, b8 and the 7th rank on a phone).
- * - **Clock Slap** (`slap`, as your turn after his capture begins): his clock slap where he stands, and the time he took flying
- *   from your clock to him ("−30s", or "−6s" off a raid's next move), placed once from the two on the page, then CSS.
+ * - **Clock Slap** (`slap`, as your turn after his capture begins): his clock slap where he stands, and the time he took ("−30s", or
+ *   "−6s" off a raid's next move) leaving your clock at its digits' size, flying across the board and into his clock (Tick's, in the
+ *   boss bar), placed once from the two on the page, then CSS (Eric, Dec 2: "it should go across the board and get yoinked into his
+ *   clock so you can see that he's stealing your time").
  * - **Time Scramble** (`scramble`, after the RAGE warning a turn before): banner TIME SCRAMBLE! ("Your next 3 moves: 5 seconds
  *   each" the first time, 3 seconds the second: its seconds by use, from his view), his clock tossed and spun. Then on each scrambled move a big 3-2-1 over the board (`ScrambleCount`, Play.tsx: drawn
  *   again only as the second shown changes, never per frame, and never in the way of a tap), its moves left in Tick's tally.
@@ -45,8 +47,11 @@ import { DASH_HANG_ON } from "@chessroyale/core";
 
 /** His moments' beats (ms into each moment's own clock). */
 export const DASH_BEATS = {
-  /** The slap: his paw slams the clock at slamAt; your time flies from your clock to him from then, landing at his chest. */
-  slap: { slamAt: DASH_ANIM.slapHitAt, flyMs: DASH_ANIM.stealAt - DASH_ANIM.slapHitAt },
+  /**
+   * The slap: his paw slams the clock at slamAt; your time flies from your clock across the board into his clock (Tick's) from then,
+   * landing `flyMs` later and held there until the moment ends (its 1130 ms).
+   */
+  slap: { slamAt: DASH_ANIM.slapHitAt, flyMs: 700 },
   /** The scramble: after its banner his clock goes up. */
   scramble: { castAt: 1500 },
 } as const;
@@ -78,9 +83,10 @@ function figureEl(): HTMLElement | null {
 }
 
 /**
- * The time he took, flying from your clock (the dock's) to him where he stands: where both are is read once as it shows (the
- * page's own layout), then a CSS animation carries it; nothing runs per frame. On the page's top layer (a portal, fixed), so
- * nothing clips it on its way from under the board to the bar.
+ * The time he took, flying from your clock (the dock's) across the board into his clock (Tick's, in the boss bar; his figure's chest
+ * if there's none): where both are is read once as it shows (the page's own layout), then a CSS animation carries it; nothing runs
+ * per frame. It leaves at your clock's digit size and shrinks into his. On the page's top layer (a portal, fixed), so nothing clips it
+ * on its way from under the board to the bar; its whole box stays in the window all the way (both ends are kept inside it).
  */
 function SlapFlight({ ms, startAt, now }: { ms: number; startAt: number; now: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -90,14 +96,23 @@ function SlapFlight({ ms, startAt, now }: { ms: number; startAt: number; now: nu
     if (!el) return;
     const clock = document.querySelector<HTMLElement>(".dk-clock .dk-time") ?? document.querySelector<HTMLElement>(".dk-clock");
     const c = clock?.getBoundingClientRect();
+    // (Your clock's own digit size: Eric, Dec 2, "the plus 10 seconds is like so small".)
+    if (clock) el.style.fontSize = getComputedStyle(clock).fontSize;
+    const tick = document.querySelector<HTMLElement>(".tk-tally .tk-tick")?.getBoundingClientRect();
     const d = figureEl();
-    // (No clock on the page: it rises from the screen's foot. No figure: to the screen's top-left, where his bar is.)
-    const fx = c ? c.left + c.width / 2 : window.innerWidth / 2;
-    const fy = c ? c.top + c.height / 2 : window.innerHeight;
-    // (To his chest, 45% across his frame and 60% down as drawn, whichever way he faces: figurePoint.)
-    const chest = d ? figurePoint(d, DASH, DASH.w * 0.45, DASH.h * 0.6) : { x: 40, y: 60 };
-    const tx = chest.x;
-    const ty = chest.y;
+    // (No clock on the page: it rises from the screen's foot. No Tick: to his chest, 45% across his frame and 60% down as drawn,
+    // whichever way he faces (figurePoint); no figure either: to the screen's top-left, where his bar is.)
+    const to = tick && tick.width > 0 ? { x: tick.left + tick.width / 2, y: tick.top + tick.height / 2 } : d ? figurePoint(d, DASH, DASH.w * 0.45, DASH.h * 0.6) : { x: 40, y: 60 };
+    // (Both ends kept far enough in that its whole box, at its biggest, stays in the window.)
+    const hw = (el.offsetWidth * 1.1) / 2 + 4;
+    const hh = (el.offsetHeight * 1.1) / 2 + 4;
+    const inX = (x: number) => Math.max(hw, Math.min(innerWidth - hw, x));
+    const inY = (y: number) => Math.max(hh, Math.min(innerHeight - hh, y));
+    const fx = inX(c ? c.left + c.width / 2 : innerWidth / 2);
+    const fy = inY(c ? c.top + c.height / 2 : innerHeight);
+    const tx = inX(to.x);
+    const ty = inY(to.y);
+    el.style.setProperty("--fly-ms", `${B.slap.flyMs}ms`);
     el.style.setProperty("--fx", `${fx}px`);
     el.style.setProperty("--fy", `${fy}px`);
     el.style.setProperty("--tx", `${tx - fx}px`);
