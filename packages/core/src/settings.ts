@@ -989,19 +989,51 @@ export interface CrowdBotSpread {
  * get the lowest score given to a player on your team that round; but if you miss more than 3 moves in the game you are
  * removed for being AFK, so people don't cleverly abuse AFK if they don't know a move and it's nearing the end";
  * docs/decisions/2026-11-04-crowd-votes-afk.md). A player who picks nothing in a turn:
- * - gets a pick made for them, one of the engine's `defaultFromTop` best moves at random (shown to them, never counted
- *   in the team's tally: it would sway or dilute the vote). Nobody on the team picked: the team plays one of those
- *   moves at random (in team turns; a final's mover and a boss battle as before: the engine's best, or the boss's rule);
+ * - gets a pick made for them, the timeout move (TIMEOUT_MOVE; was one of the engine's top 5 at random until Dec 2), shown
+ *   to them, never counted in the team's tally (it would sway or dilute the vote). Nobody on the team picked: the team plays
+ *   the timeout move, as every mode does;
  * - scores the lowest round score of anyone in the group who picked (never better than the worst real pick; nobody
  *   picked: CrowdScoring.missCaps as before);
  * - with more than `allowed` misses in the game (the 4th), is removed for being away: today's "left the match"
  *   (LeftHow "afk": a loss, out in the last place still open, a bot in the seat where one takes it). Bots never miss.
  */
 export interface CrowdMisses {
-  defaultFromTop: number;
   allowed: number;
 }
-export const CROWD_MISSES: CrowdMisses = { defaultFromTop: 5, allowed: 3 };
+export const CROWD_MISSES: CrowdMisses = { allowed: 3 };
+
+/**
+ * The move played when your time runs out, in every mode that plays one (Eric, Dec 2: "a move that ... doesn't lose you the
+ * game, but it shouldn't be like a top engine move", the same everywhere, and "it's better to just do nothing" was the bug;
+ * docs/decisions/2026-12-02-timeout-move.md and 2026-12-03-timeout-move-floor.md, measured in reports/timeout-move.md). The picker
+ * is `timeoutMove` (packages/chess/src/timeout-move.ts), used for Dash's flag, 50 v 50's miss (the pick made for you, and the
+ * team's move when nobody on it picked), any other turn nobody picked (a raid, a final's mover, a boss battle, Classic), and
+ * Squads' missed moves, picks and votes. Each site keeps its own seeded draw.
+ * A move is **safe** when, by the exchange check, it leaves nothing to be taken (`materialPawns` or more; when every move loses
+ * material, as against a fork, no more than the least any loses; passing up a capture doesn't count) and allows no mate in one.
+ * With the judge's numbers, a move **keeps the game** when it's safe, its expected score is no more than `keepMargin` points
+ * under the best's or `level`, whichever is lower, and it loses at most `maxDrop` points against the best unless the best takes
+ * material it passes up (a piece the other side hung may be left, the cost of not moving; a recapture you need is made; a won
+ * game isn't thrown back to level).
+ * - Of the moves below the judge's top `skipTop` that keep the game, one at random that loses `minLoss` to `lossCap` points
+ *   against its best (a real cost whenever the judge's top moves hold one: 6 or more 20% of the time, a 900 player's own move
+ *   20%, never the blunders a player makes); none, the one nearest that band; none, the weakest top move that keeps the game;
+ *   none, the best.
+ * - Without them (Squads decides a half without an engine): the recapture on the square the other side's last move landed on,
+ *   if one nets `materialPawns` or more and is safe; else one at random of the safe moves allowed; none, the move the
+ *   exchange check rates best.
+ * **The limit** (Eric, Dec 3: "we have some allowance for it, but it can't be abused"; docs/decisions/2026-12-03-timeout-limit.md):
+ * the first `safeAllowed` timeouts in a game get the move above; every one after that gets a legal move at random, with no
+ * safety check (`timeoutRandom`). Counted per player for a pick made for a miss (50 v 50, Squads' Relay and Pairs), and per
+ * team for a turn nobody on it picked (50 v 50's team turn, Squads' final vote, Dash's flag on a time bank). Past
+ * CROWD_MISSES.allowed, a person is removed for being away (50 v 50 as before; Dash's flag on a time bank: the battle's
+ * flags). A raid's turn nobody picked (many people on a move timer), Classic and the old endings' final keep the move above.
+ */
+export const TIMEOUT_MOVE = { skipTop: 3, minLoss: 6, lossCap: 15, materialPawns: 1, level: 0.5, keepMargin: 10, maxDrop: 30, safeAllowed: 2 };
+export type TimeoutMoveSettings = typeof TIMEOUT_MOVE;
+
+/** The `n`th timeout in a game (this one counted, from 1) gets a random move: past TIMEOUT_MOVE.safeAllowed. */
+export const timeoutRandom = (n: number, s: Pick<TimeoutMoveSettings, "safeAllowed"> = TIMEOUT_MOVE): boolean => n > s.safeAllowed;
 
 export const CROWD_BOTS: CrowdBotSpread = {
   // (Eric, Nov 2, on the first tune: the plurality was the engine's best 39% of turns and the played move a top-3 line
@@ -1025,7 +1057,7 @@ export const CROWD_STAGE_ROUNDS: readonly number[] = [20, 10, 8, 8, 6, 6, 6, 4];
 /**
  * The 50 v 50 rework's pick modes (Settings.crowdPick; Eric, Nov 16; notes/designs/crowd-rework.md, rule 1; measured in
  * reports/crowd-rework.md). Only the team's real picks count, never a miss's pick made for it (CROWD_MISSES); nobody on the
- * team picked: one of the engine's top `CROWD_MISSES.defaultFromTop` (the runner, as before).
+ * team picked: the timeout move (TIMEOUT_MOVE; the runner).
  * - **strong** (nobody votes: this): the team's `strongTop` most-picked moves (a tie for the last place goes to the
  *   better-scored); the judge's best of them is played, or, when others are within `strongClose` expected score of it (0.03:
  *   about 30 centipawns), one of those close ones and it, drawn at equal odds;
@@ -2296,12 +2328,6 @@ export const BOSS_POWERS = {
    */
   scrambleMoves: 3,
   scrambleSeconds: [5, 3] as readonly number[],
-  /**
-   * Out of time against Dash is never a loss (the brief): nobody picked in time, so a move is played for you at random from the
-   * judge's top `flagTop` moves (0: from every legal move). The sim's call: any legal move at random hung a piece too often and
-   * decided the battle (reports/dash-sim.md).
-   */
-  flagTop: 4,
   /**
    * Dash never thinks (Eric's design: "his moves come instantly"): the least he waits before his move shows (ms), where every
    * other boss waits 1200 (bossThinkMs). A queen taken still waits for QUEEN SLAIN!.

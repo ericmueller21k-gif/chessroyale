@@ -19,8 +19,9 @@
  * first begins; the countdown over the board on every one of them.
  *
  * **Out of time is never a loss against him** (`noTimeLoss`; the brief): a move whose time runs out, a scrambled one's 3 s or an
- * empty bank's, gets a move played for you at random (`outOfTime`: seeded, from the judge's top flagTop moves allowed; the sim's
- * call: any legal move at random hung a piece too often and decided the battle), his jab as your next turn begins (`flag`). In a raid that's only when nobody picked in time: the crowd's picks made in time are played as ever. The bank
+ * empty bank's, gets a move played for you (`outOfTime`: the timeout move, TIMEOUT_MOVE, seeded by the battle and the turn: safe and
+ * never one of the judge's best, the same rule as every mode's since Dec 2; it was one of the top 4 at random, which often played
+ * the best move for you: Eric, Dec 2), his jab as your next turn begins (`flag`). In a raid that's only when nobody picked in time: the crowd's picks made in time are played as ever. The bank
  * stays at 0 and refills by its increment.
  *
  * Fair play: online the server sets every deadline (the runner's allowedMsFor reads his clock: lobby.ts), so a scrambled move's
@@ -47,6 +48,7 @@ import { applyMove, inCheck, legalMoves, pieceAt, toSan } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { pickOf, powerRoll, rageNow, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
 import { extraMoveCandidates, extraMoveFrom, passTurn } from "./hollow.ts";
+import { timeoutMove, type ScoredMove } from "../timeout-move.ts";
 
 // ---------------- His moments ----------------
 
@@ -130,15 +132,13 @@ function scrambleNext(p: BossPowerState, crowdMoves: number, s: DashSettings): b
 }
 
 /**
- * The move played for you when your time ran out: at random (seeded by the battle and the turn: the same on every device) from
- * the judge's top `flagTop` moves allowed this turn (`ranked`: the round's scored moves, best first); with none of them, or
- * flagTop 0, from every move allowed.
+ * The move played for you when your time ran out: the timeout move (TIMEOUT_MOVE: safe, never one of the judge's best) of the
+ * moves allowed this turn (`ranked`: the round's scored moves, best first; none, by the exchange check alone), drawn with the
+ * battle's seed and the turn: the same on every device. `random`: the timeout limit's random stage (on a time bank, past
+ * TIMEOUT_MOVE.safeAllowed of the battle's flags: any move allowed, by the same draw).
  */
-export function flagMove(seed: number, turn: number, allowed: readonly string[], ranked: readonly string[] = [], s: Pick<BossPowerSettings, "flagTop"> = BOSS_POWERS): string | null {
-  if (!allowed.length) return null;
-  const top = s.flagTop > 0 ? ranked.filter((m) => allowed.includes(m)).slice(0, s.flagTop) : [];
-  const from = top.length ? [...top].sort() : [...allowed].sort();
-  return from[Math.floor(powerRoll(seed, "flag", turn) * from.length)]!;
+export function flagMove(seed: number, turn: number, fen: string, allowed: readonly string[], ranked: readonly ScoredMove[] = [], random = false): string | null {
+  return timeoutMove(fen, allowed, ranked, (n) => Math.floor(powerRoll(seed, "flag", turn) * n), undefined, { random });
 }
 
 /** How many Time Scrambles a battle he has at most (BOSS_POWERS.maxUltimates.dash; none set: no cap). */
@@ -198,7 +198,7 @@ export const DASH: BossRules = {
     if (next.dash && (t.turn === pop || t.turn === hang)) next.dash = { ...next.dash, popOff: t.turn === hang ? { at: t.turn, hangOn: true } : { at: t.turn } };
     const d = next.dash;
     if (!d) return;
-    if (d.flag && d.flag.at + 1 === t.turn) t.events.push({ kind: "flag", turn: t.turn, move: d.flag.move });
+    if (d.flag && d.flag.at + 1 === t.turn) t.events.push({ kind: "flag", turn: t.turn, move: d.flag.move, ...(d.flag.no ? { count: d.flag.no } : {}) });
     if (d.slap && d.slap.at + 1 === t.turn) t.events.push({ kind: "slap", turn: t.turn, ms: d.slap.ms, bank: d.slap.bank });
     // His clock multi-hit: every 4 or 5 of his moves, always with a line (never dropped for another of his moves this turn).
     if (clockHitOn(t.seed, t.turn, t.s.dashClockFit, t.test)) t.events.push({ kind: "clockFit", turn: t.turn, count: t.s.dashClockFit.smacks });
@@ -221,10 +221,10 @@ export const DASH: BossRules = {
   // (His slaps come at his turn's end, after a capture: afterBossMove.)
   passive() {},
   // (No powerTurn: his powers take time, never a square or a move, so every turn counts for fair play as ever and the God
-  // King's Last Stand works as ever. A turn nobody picked has no picks to count, and its random move, unscored, is never one
+  // King's Last Stand works as ever. A turn nobody picked has no picks to count, and its timeout move, unscored, is never one
   // he takes back.)
-  outOfTime(boss, _fen, allowed, ranked) {
-    return boss.powers ? flagMove(boss.powers.seed, turnOf(boss), allowed, ranked) : null;
+  outOfTime(boss, fen, allowed, ranked, random) {
+    return boss.powers ? flagMove(boss.powers.seed, turnOf(boss), fen, allowed, ranked, random) : null;
   },
   opening: {
     setUp() {
@@ -232,7 +232,7 @@ export const DASH: BossRules = {
     },
   },
   afterCrowdMove(b, move, judged) {
-    if (judged?.flag && move) dashBattle.flagged(b, move);
+    if (judged?.flag && move) dashBattle.flagged(b, move, judged.timeoutNo);
   },
   afterBossMove(b) {
     dashBattle.slap(b);
@@ -835,13 +835,16 @@ export const dashBattle = {
     return ms;
   },
 
-  /** Your time ran out on the crowd move just played (`move`, played for you): his jab as your next turn begins. */
-  flagged(b: Battle, move: string): void {
+  /**
+   * Your time ran out on the crowd move just played (`move`, played for you): his jab as your next turn begins. `no`: on a time
+   * bank, the flag's count toward the timeout limit (from 1), so the dock can say which stage it was.
+   */
+  flagged(b: Battle, move: string, no?: number): void {
     const boss = b.state.boss;
     const p = boss?.powers;
     if (!boss || !p || boss.id !== "dash") return;
     const d = dashOf(p);
-    const dash: DashState = { ...d, flag: { at: boss.crowdMoves, move }, flags: d.flags + 1 };
+    const dash: DashState = { ...d, flag: { at: boss.crowdMoves, move, ...(no !== undefined ? { no } : {}) }, flags: d.flags + 1 };
     b.state = { ...b.state, boss: { ...boss, powers: { ...p, dash } } };
   },
 

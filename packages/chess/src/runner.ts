@@ -48,6 +48,8 @@ import {
   hashPick,
   type Settings,
   type Side,
+  CROWD_MISSES,
+  timeoutRandom,
   estimateRating,
   standingPoints,
   standings,
@@ -85,6 +87,7 @@ import { BOSS_OPENING, FREESTYLE_OPENING, boardEnd, boardStatus, freestyleBoard,
 import { freestyleStart } from "./chess960.ts";
 import { pickOpenings, startsInCheck, type Opening } from "./openings.ts";
 import { START_FEN, applyMove, baseAt, fenAtPly, gameEnd, legalMoves, materialSlips, moveNumber, sideToMove, toSan, type GameEnd } from "./rules.ts";
+import { timeoutChoices, timeoutMove, type ScoredMove } from "./timeout-move.ts";
 import type { MoveScore } from "./uci.ts";
 import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
 import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
@@ -223,6 +226,11 @@ export interface BoardRound {
   king?: boolean;
   /** Boss battle: nobody picked in time and the boss's rules played this move for the crowd (Dash's flag: BossRules.outOfTime). */
   flag?: boolean;
+  /**
+   * The timeout limit (TIMEOUT_MOVE.safeAllowed; Eric, Dec 3): nobody picked in time on a turn that counts toward it (50 v 50's team
+   * turn; Dash's flag on a time bank), and this is the side's how-manyth in the game (from 1): past safeAllowed, a random move.
+   */
+  timeoutNo?: number;
   kingCalls?: number;
   boardId: number;
   fenBefore: string;
@@ -1117,11 +1125,27 @@ export class MatchRunner {
     if (this.state.boss) this.forEachBoss(() => bossRules(this.state.boss)?.scoreRound?.(this.battle, result.players));
     const king = this.kingDecision(playerIds, result);
     if (king.plays) result.playedMove = evaluation.bestMove;
-    // Nobody picked in time: a boss's rules may play another move for the crowd than the engine's best (Dash's flag: one of the
-    // judge's top moves at random). The lobby resolves its rounds here too, so solo and online agree.
-    const flag = this.state.boss && !king.plays && !pickList.some((m) => m) ? (this.sideBosses().reduce<string | null>((f, b) => f ?? bossRules(b)?.outOfTime?.(b, board.fen, this.crowdAllowed(boardId) ?? legalMoves(board.fen), scored.map((m) => m.move)) ?? null, null)) : null;
+    // Nobody picked in time (the God King not playing it): the timeout move, safe and never the engine's best (TIMEOUT_MOVE; Eric,
+    // Dec 2), in every mode. Dash's rules draw it with his flag's seed and jab (BossRules.outOfTime); 50 v 50's team turn from the
+    // match's random source, as before; any other turn (a raid, a final's mover, a boss battle, Classic) by the position, drawing
+    // nothing. The lobby resolves its rounds here too, so solo and online agree. Never a Last Stand on it (outside the test
+    // switch): doing nothing mustn't get the King's save. (Someone called the King, who didn't come: still the timeout move, as no
+    // move was picked, but no boss's flag: not everyone ran out of time.)
+    const timedOut = !king.plays && !pickList.some((m) => m);
+    const allowed = timedOut ? this.crowdAllowed(boardId) : null;
+    const teamTurn = !!this.settings.crowdMisses && !this.state.boss && !this.state.final;
+    // The limit (Eric, Dec 3: "it can't be abused"): a turn that counts is the side's how-manyth timeout in the game; past
+    // TIMEOUT_MOVE.safeAllowed its move is a random one, drawn by the same single draw. Counted: 50 v 50's team turn, and Dash's flag
+    // on a time bank (Boss alone, a party, the tower: the battle's own time). Not a raid's crowd on a move timer, a final's mover or
+    // Classic, nor a turn where someone called the King who didn't come.
+    const timeoutNo = timedOut && (teamTurn || (this.timeLimitBattle() && !abstained.size)) ? (this.state.timeouts?.[sideToMove(board.fen)] ?? 0) + 1 : undefined;
+    const random = timeoutNo !== undefined && timeoutRandom(timeoutNo);
+    const flag = timedOut && this.state.boss && !abstained.size ? this.sideBosses().reduce<string | null>((f, b) => f ?? bossRules(b)?.outOfTime?.(b, board.fen, allowed ?? legalMoves(board.fen), scored, random) ?? null, null) : null;
     if (flag) result.playedMove = flag;
-    const lastStand = king.plays ? undefined : this.lastStandFor(board.fen, result.playedMove, best, scored, looked);
+    else if (timedOut) {
+      result.playedMove = timeoutMove(board.fen, allowed, scored, (n) => (teamTurn ? Math.floor(this.opts.rng() * n) : hashPick(`${board.fen}|timeout`, n)), undefined, { random }) ?? result.playedMove;
+    }
+    const lastStand = king.plays || (timedOut && !this.forceLastStand) ? undefined : this.lastStandFor(board.fen, result.playedMove, best, scored, looked);
     // Fair play where the boss's judge changed the numbers (Chub & Chirp's race; Sawyer's Saw Swap, its moves scored after the swap):
     // the turn counts only when the engine's best keeps its own score in the game's numbers. For the race that means it is the
     // race's best too (the race keeps only the race's best's score, and raises none above 0.1%: below that the logit's clamp can
@@ -1152,36 +1176,53 @@ export class MatchRunner {
       ...(power || raceOff ? { power: true } : {}),
       ...(fairScored ? { fairScored } : {}),
       ...(flag ? { flag: true } : {}),
+      ...(timeoutNo !== undefined ? { timeoutNo } : {}),
     };
   }
 
   /**
-   * Crowd 50 v 50's misses (CrowdMisses): each miss gets a pick made for it, one of the engine's top `defaultFromTop`
-   * moves (the judge's best first) picked by the position and the player, not the match's random source, so a miss moves
-   * nothing drawn after it; shown to them only (`move` stays null: never in the tally). Its number in the game too. Nobody
-   * in a team turn picked: the team plays one of those moves at random (a final's mover and a boss battle as before).
+   * A battle where the timeout limit counts the crowd's own timeouts (Eric, Dec 3): against a boss whose rules play a move when
+   * the time runs out (`noTimeLoss`: Dash's flag), on a time bank (`bossClock`: Boss alone, a party, the tower), where running
+   * out is the battle's own time. A raid's move timer (a crowd of up to 50) stays as it was.
    */
-  private missesOn(fen: string, result: GroupResult, scored: readonly { move: string }[]) {
-    const cm = this.settings.crowdMisses;
-    if (!cm) return;
-    const top = scored.slice(0, cm.defaultFromTop).map((m) => m.move);
-    if (!top.length) return;
-    for (const p of result.players) {
-      if (p.move !== null || p.abstained) continue;
-      p.defaultMove = top[hashPick(`${fen}|${p.playerId}`, top.length)]!;
-      p.missNo = (this.player(p.playerId).misses ?? 0) + 1;
+  private timeLimitBattle(): boolean {
+    return !!this.state.boss && !!this.settings.bossClock && this.sideBosses().some((b) => bossRules(b)?.noTimeLoss);
+  }
+
+  /**
+   * Crowd 50 v 50's misses (CrowdMisses): each miss gets a pick made for it, the timeout move (TIMEOUT_MOVE: safe, never the
+   * engine's best; Dec 2) drawn by the position and the player, not the match's random source, so a miss moves nothing drawn
+   * after it; shown to them only (`move` stays null: never in the tally). Its number in the game too (`missNo`): past
+   * TIMEOUT_MOVE.safeAllowed, the pick is a legal move at random (the limit, Dec 3). (Nobody picked: the team's move is
+   * resolveBoard's, the same rule, counted for the team.)
+   */
+  private missesOn(fen: string, result: GroupResult, scored: readonly ScoredMove[]) {
+    if (!this.settings.crowdMisses) return;
+    const missed = result.players.filter((p) => p.move === null && !p.abstained);
+    if (!missed.length) return;
+    const lists: Partial<Record<"safe" | "random", string[]>> = {};
+    for (const p of missed) {
+      const missNo = (this.player(p.playerId).misses ?? 0) + 1;
+      const stage = timeoutRandom(missNo) ? "random" : "safe";
+      const from = (lists[stage] ??= timeoutChoices(fen, null, scored, undefined, { random: stage === "random" }));
+      if (!from.length) return;
+      p.defaultMove = from[hashPick(`${fen}|${p.playerId}`, from.length)]!;
+      p.missNo = missNo;
     }
-    if (!this.state.boss && !this.state.final && !result.players.some((p) => p.move !== null)) result.playedMove = top[Math.floor(this.opts.rng() * top.length)]!;
   }
 
   /**
    * Crowd 50 v 50: the people with more misses in the game than CrowdMisses allows (the 4th), still in: removed for being
    * away (the lobby and SoloMatch take them out as "left the match", LeftHow "afk"). Bots never: they always pick.
+   * Dash's flag on a time bank (timeLimitBattle; Eric, Dec 3): past CROWD_MISSES.allowed of the battle's flags, everyone still in
+   * (each of them missed every one: a flag is a turn nobody picked), so the battle is lost.
    */
   awayOut(): string[] {
+    const people = (out: (p: PlayerState) => boolean) => this.state.players.filter((p) => p.alive && !p.isBot && out(p)).map((p) => p.id);
     const cm = this.settings.crowdMisses;
-    if (!cm) return [];
-    return this.state.players.filter((p) => p.alive && !p.isBot && (p.misses ?? 0) > cm.allowed).map((p) => p.id);
+    if (cm) return people((p) => (p.misses ?? 0) > cm.allowed);
+    if (this.timeLimitBattle() && (this.state.timeouts?.[this.state.boss!.crowdSide] ?? 0) > CROWD_MISSES.allowed) return people(() => true);
+    return [];
   }
 
   /**
@@ -1430,9 +1471,14 @@ export class MatchRunner {
         // (Several bosses: every boss's meter reads the judged eval, set as his own hook runs: afterCrowdMove, so a move Revision
         // crosses out never reaches the others' numbers.)
         if (!this.several()) this.state = { ...this.state, boss: { ...this.state.boss, powers: { ...this.state.boss.powers, judged: moverExpected } } };
-        this.afterCrowdMove(r.result.playedMove, { best: Math.max(moverExpected, r.scored[0]?.expected ?? moverExpected), played: moverExpected, ...(r.king ? { king: true } : {}), ...(r.flag ? { flag: true } : {}) });
+        this.afterCrowdMove(r.result.playedMove, { best: Math.max(moverExpected, r.scored[0]?.expected ?? moverExpected), played: moverExpected, ...(r.king ? { king: true } : {}), ...(r.flag ? { flag: true, ...(r.timeoutNo !== undefined ? { timeoutNo: r.timeoutNo } : {}) } : {}) });
         if (this.several() ? this.sideBosses().some((b) => bossRules(b)?.crossedOut?.(b)) : bossRules(this.state.boss)?.crossedOut?.(this.state.boss!)) crossed.add(r.boardId);
       }
+    }
+    // The timeout limit's count (Eric, Dec 3): each side's turns nobody picked that count, as their moves stand.
+    for (const r of results) {
+      if (r.timeoutNo === undefined || r.lastStand || outOfTime) continue;
+      this.state = { ...this.state, timeouts: { ...this.state.timeouts, [sideToMove(r.fenBefore)]: r.timeoutNo } };
     }
     const away = this.awayOut();
     return { stage: this.state.stage, round: this.state.round - 1, boards: results.map((r) => (crossed.has(r.boardId) ? { ...r, power: true } : r)), retired: this.retiredThisRound, ...(away.length ? { away } : {}) };

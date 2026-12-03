@@ -34,6 +34,7 @@ import {
   CROWD_SETTINGS,
   CROWD_VOTES,
   DEFAULT_SETTINGS,
+  TIMEOUT_MOVE,
   ITEM_COLORS,
   GUEST,
   LEAVES,
@@ -98,6 +99,8 @@ export interface HandbookSources {
   payments: typeof PAYMENTS;
   /** A crate key's price in coins (SHOP.prices.key). */
   keyPrice: number;
+  /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
+  timeout: { safeAllowed: number };
 }
 
 export const HANDBOOK_DEFAULTS: HandbookSources = {
@@ -108,6 +111,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   ranked: RANKED_1V1,
   leaves: LEAVES,
   squads: SQUADS,
+  timeout: TIMEOUT_MOVE,
   roster: BOSS_ROSTER,
   bossClock: BOSS_CLOCK,
   bossParty: BOSS_PARTY,
@@ -232,7 +236,8 @@ function crowd(src: HandbookSources): HandbookSection {
 Three votes come before move 1:
 ${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${voteWords(vote(id))} No vote means ${voteDefault(vote(id))}.`).join("\n")}
 
-- **The closer your pick is to the best move, the more you score.** Not picking counts as a miss.
+- **The closer your pick is to the best move, the more you score.** Not picking counts as a miss, and a miss scores the same as your team's worst pick.${C.crowdMisses ? ` If you miss more than ${n(C.crowdMisses.allowed, "move")} in a game, you're removed for being away, and it counts as a loss.` : ""}
+- **If nobody on your team picks in time, a move is played for the team.** The first ${n(src.timeout.safeAllowed, "time")} in a game it's a weaker move that won't give a piece away, and after that it's a random move, so it always pays to pick.
 - **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.
 ${midLines}- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
 - **You can play** in the solo queue, in a party with up to ${n(src.crowdPartyMax - 1, "friend")}, or against bots.
@@ -254,6 +259,7 @@ function squads(src: HandbookSources): HandbookSection {
 - **Round 2 is Pairs, on ${n(Q.boards.pairs, "board")}.** You and a partner both pick, and a coin decides whose move is played. To play a move for sure, both pick it and spend one of your squad's ${n(Q.tokens.perMatch, "same-move token")}.
 - **The final is a team vote on one board.** Your whole squad picks, and the most-picked move is played.
 - **Each squad has one clock for the whole tournament,** voted before round 1: ${clocks}.
+- **If you don't move in time, a move is played for you.** The first ${n(src.timeout.safeAllowed, "time")} in a match it's a weak move that won't give a piece away, and after that it's a random move, so it always pays to play your own.
 `,
   };
 }

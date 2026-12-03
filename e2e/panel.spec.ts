@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { named, soloFromHome, test, pickMode } from "./helpers.ts";
+import { named, soloFromHome, test, pickMode, expectSameBoxes } from "./helpers.ts";
 
 /**
  * The space under the board on a phone: the scoreboard and quick chat, side by side (split) or one of them full
@@ -140,7 +140,7 @@ test("the panel under the board is never empty: every tap, every remembered layo
   const onBoardTab = await boardBox();
   await tap(p, CHAT);
   await expectShowing(p, { layout: "chat", open: true }, "Chat, then a reload");
-  expect(await boardBox(), "the board, the chat tab against the scoreboard").toEqual(onBoardTab);
+  expectSameBoxes(await boardBox(), onBoardTab, "the board, the chat tab against the scoreboard");
   await p.getByRole("button", { name: "Emoji", exact: true }).click();
   await p.locator(".qchat-tab .qpop .qgroup-lines.emoji .qchip:not(:disabled)").first().click();
   await expect(p.locator(".qchat-tab .qfeed .qline").first()).toBeVisible();
@@ -335,11 +335,11 @@ test("a phone's 50 v 50 box (Nov 1): at 390 × 750 the scoreboard starts under t
   await p.getByRole("button", { name: "Chat", exact: true }).click();
   await expect(p.locator(".screen.game .under-board .qchat-tab")).toBeVisible();
   const chat = await boxes();
-  expect(chat.under, JSON.stringify(chat)).toEqual(before);
+  expectSameBoxes(chat.under, before, JSON.stringify(chat));
   expect(await p.locator(".screen.game .under-board .mini-tower").count()).toBe(0);
   await p.getByRole("button", { name: "Back", exact: true }).click();
   await expect(p.locator(".screen.game .under-board .mini-tower")).toBeVisible();
   const back = await boxes();
   expect(back.pick, JSON.stringify(back)).toBe("All");
-  expect(back.under, JSON.stringify(back)).toEqual(before);
+  expectSameBoxes(back.under, before, JSON.stringify(back));
 });

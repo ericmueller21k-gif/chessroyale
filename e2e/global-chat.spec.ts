@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { asAdmin, asSignedIn, named, pickMode, tapInTown, test } from "./helpers.ts";
+import { asAdmin, asSignedIn, named, pickMode, tapInTown, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * The computer's right column and its typed global chat (Eric's approved mockup, Nov 7: docs/decisions/2026-11-07-typed-chat-column.md).
@@ -205,8 +205,7 @@ async function spots(page: Page): Promise<Spots> {
     const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
     const col = r(".fd-right");
     const band = r(".gchat-band");
-    const round = (n: number) => Math.round(n * 10) / 10;
-    return { colX: round(col.x), colW: round(col.width), friends: round(r(".rc-friends").y), chat: round(r(".gchat-head .rc-h").y), band: round(band.y), bandH: round(band.height), slotH: round(r(".rc-slot").height) };
+    return { colX: col.x, colW: col.width, friends: r(".rc-friends").y, chat: r(".gchat-head .rc-h").y, band: band.y, bandH: band.height, slotH: r(".rc-slot").height };
   });
 }
 
@@ -318,7 +317,7 @@ for (const [w, h] of [
     seen.room = await spots(page);
     await shot("computer-room");
     // Every screen: the column's box, FRIENDS, GLOBAL CHAT and the band, to the tenth of a pixel; the slot is one height.
-    for (const [screen, s] of Object.entries(seen)) expect(s, `${screen} at ${w} × ${h}`).toEqual(seen.home);
+    for (const [screen, s] of Object.entries(seen)) expectSameBoxes(s, seen.home, `${screen} at ${w} × ${h}`);
     expect(seen.home.slotH).toBe(62);
     console.log(`column at ${w} × ${h}: ${JSON.stringify(seen.home)}`);
     await page.context().close();

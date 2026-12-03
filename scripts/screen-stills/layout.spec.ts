@@ -1,7 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { asAdmin, bossAloneFromHome, endBattle, giveCrates, named, pickMode, pickMove, submitMove, test } from "../../e2e/helpers.ts";
+import { Chess } from "chess.js";
+import { asAdmin, asSignedIn, BOARD_SEL, bossAloneFromHome, endBattle, giveCrates, giveItems, named, pickMode, pickMove, soloFromHome, submitMove, switchesOff, tapInTown, test } from "../../e2e/helpers.ts";
+import { demoProfile, routeProfile } from "../../e2e/public-profile-data.ts";
 import { SIX, viewportContext, type Viewport } from "../../e2e/viewports.ts";
 
 /**
@@ -11,11 +13,19 @@ import { SIX, viewportContext, type Viewport } from "../../e2e/viewports.ts";
  * (`<screen>--<size>.png`, CSS pixels) and beside it what was measured on that screen (`.json`: page scroll, things cut off at the window's
  * edges, the board's box against the window, speech bubbles over the board or a figure, what moved between two looks). Then
  * `node scripts/screen-stills/layout-sheet.mjs <out>` writes one labeled sheet per screen and `summary.json`. Not CI.
- * `-g <screen>` runs some screens; STILLS_SIZES=phone-390x844,laptop-1366x768 some sizes.
+ * `npm run stills:layout -- [<out>] -g <case>` runs some cases (a case is a test, e.g. `duel`, `front-pages`: any Playwright option after
+ * the folder is passed on); STILLS_SIZES=phone-390x844,laptop-1366x768 some sizes.
+ * Dec 2 (the sweep, notes/briefs/layout-sweep-all.md): every screen a player meets, not only the main ones: ranked 1 v 1 (queue, game, both
+ * results), the 50 v 50's and Squads' end screens, Squads' party sheet and watching another board, the boss result's review, the Battle
+ * Tower (its card, room, clerk, a floor's match and its result), a town home's card and room, the Colosseum, the locker, quests, friends,
+ * another player's profile (a mock), the sign-in screen and a legal page. About 27 minutes on 3 workers.
  */
 const OUT = resolve(process.env.STILLS_OUT || "stills-out/layout");
 mkdirSync(OUT, { recursive: true });
 const ONLY = process.env.STILLS_SIZES?.split(",");
+// (Every case stands alone, its own contexts and pools: they run side by side, so `--workers 3` uses three. Without this one file ran on one
+// worker whatever `--workers` said, 17 minutes for the audit's 22 screens.)
+test.describe.configure({ mode: "parallel" });
 const SIZES = SIX.filter((v) => !ONLY || ONLY.includes(v.id));
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
@@ -90,7 +100,10 @@ async function measure(page: Page) {
     const main = document.querySelector("main, .screen, #app > *");
     return {
       window: { w: W, h: H },
-      page: { scrollX: document.documentElement.scrollWidth - W, scrollY: document.documentElement.scrollHeight - H, at: Math.round(scrollY) },
+      // (A page locked under a pop-up (overflow hidden on the root, as the coin pop-up's) doesn't scroll, whatever its height.)
+      page: getComputedStyle(document.documentElement).overflowY === "hidden"
+        ? { scrollX: 0, scrollY: 0, at: Math.round(scrollY) }
+        : { scrollX: document.documentElement.scrollWidth - W, scrollY: document.documentElement.scrollHeight - H, at: Math.round(scrollY) },
       cut,
       scrollers,
       board,
@@ -161,6 +174,43 @@ async function oneMove(page: Page) {
   const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
   await submitMove(page, pickMove(fen, { byName: true }), fen);
 }
+
+
+/** Match options → Resign → confirm. */
+async function resign(page: Page) {
+  await page.getByRole("button", { name: "Match options" }).first().click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+}
+/** An end screen at rest: its rewards run to their end (a tap that isn't a button skips them). */
+async function settleEnd(page: Page) {
+  await page.waitForTimeout(800);
+  const rewards = page.getByTestId("es-rewards");
+  if (await rewards.count()) {
+    await page.mouse.click(4, 4);
+    await expect(rewards.first()).toHaveAttribute("data-es", "done", { timeout: 30_000 }).catch(() => undefined);
+  }
+  await page.waitForTimeout(800);
+}
+/** A move tapped on the big board, either way up (its squares' box and the board's orientation). */
+async function tapMove(page: Page, uci: string) {
+  const box = (await page.locator(`.board-area ${BOARD_SEL.squares}`).first().boundingBox())!;
+  const black = await page.locator(`.board-area ${BOARD_SEL.wrap}`).first().evaluate((el) => el.classList.contains("orientation-black"));
+  for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) {
+    const f = sq.charCodeAt(0) - 97;
+    const r = Number(sq[1]) - 1;
+    await page.mouse.click(box.x + ((black ? 7 - f : f) + 0.5) * (box.width / 8), box.y + ((black ? r : 7 - r) + 0.5) * (box.height / 8));
+  }
+}
+/** A town home's card (a real tap, tapInTown), then its "Go in": the room drawn. */
+async function townRoom(page: Page, id: string, name: string, q = "") {
+  await page.goto(`/town?debug&pace=quick&sky=day${q}`);
+  await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  const card = await tapInTown(page, "home", id, page.getByRole("dialog", { name, exact: true }));
+  await page.waitForTimeout(600);
+  return card;
+}
+const room = (page: Page) => page.locator("canvas.town-shop-canvas");
 
 type Case = { name: string; run: (browser: Browser, v: Viewport) => Promise<void> };
 const CASES: Case[] = [
@@ -322,11 +372,246 @@ const CASES: Case[] = [
       await shoot(page, "squads-game", v);
     },
   },
+  {
+    name: "duel",
+    run: async (browser, v) => {
+      // Ranked 1 v 1: one player alone in the queue, then the two meet (a pool of their own), the game, a resign at move 2: both results.
+      const pool = `ls${Math.random().toString(36).slice(2, 8)}`;
+      const pages: Page[] = [];
+      for (const n of ["Ann Stills", "Bo Stills"]) {
+        const p = await open(browser, v, n);
+        await home(p);
+        pages.push(p);
+      }
+      const [a, b] = pages as [Page, Page];
+      await a.goto(`/1v1?nolanding&debug&pool=${pool}`);
+      await expect(a.locator(".dv-search")).toContainText("Finding opponent", { timeout: 30_000 });
+      await a.waitForTimeout(1500);
+      await shoot(a, "duel-queue", v);
+      await b.goto(`/1v1?nolanding&debug&pool=${pool}`);
+      for (const p of pages) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 40_000 });
+      const white = (await a.locator(".dv-strip.dv-you").getAttribute("data-side")) === "w" ? a : b;
+      const black = white === a ? b : a;
+      await tapMove(white, "e2e4");
+      await expect(black.locator(".dv-status")).toContainText(/Your (first )?move/, { timeout: 15_000 });
+      await tapMove(black, "e7e5");
+      await expect(white.locator(".dv-status")).toContainText(/Your (first )?move/, { timeout: 15_000 });
+      await white.waitForTimeout(800);
+      await shoot(white, "duel-game", v);
+      await resign(white);
+      await expect(white.getByTestId("es-title")).toHaveText("Defeat", { timeout: 20_000 });
+      await settleEnd(white);
+      await settleEnd(black);
+      await shoot(white, "duel-result-loss", v);
+      await shoot(black, "duel-result-win", v);
+    },
+  },
+  {
+    name: "crowd-end",
+    run: async (browser, v) => {
+      // 50 v 50 (offline, bots): its end screen after a resign.
+      const page = await open(browser, v);
+      await page.goto("/?nolanding&debug&pace=quick&mode=crowd&rounds=2&clock=30&augments=0");
+      await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 30_000 });
+      await soloFromHome(page);
+      await expect.poll(() => phase(page), { timeout: 90_000 }).toMatch(/^(play|watching)$/);
+      await page.waitForTimeout(1000);
+      await resign(page);
+      await expect.poll(() => phase(page), { timeout: 15_000 }).toBe("results");
+      await settleEnd(page);
+      await shoot(page, "crowd-end", v);
+    },
+  },
+  {
+    name: "squads-more",
+    run: async (browser, v) => {
+      // Squads: the party sheet from home; then a Relay test lobby: your move, watching another board, resigned.
+      const page = await open(browser, v, "Tess Stills");
+      await home(page, `&debug&pool=ls${Math.random().toString(36).slice(2, 8)}`);
+      await page.getByRole("radio", { name: /Squads/ }).click();
+      await page.getByRole("radio", { name: /^Party/ }).click();
+      const sheet = page.getByRole("dialog", { name: "Squads party" });
+      await sheet.getByRole("button", { name: "Create a party" }).click();
+      await page.locator(".sq-invite-code").waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(1200);
+      await shoot(page, "squads-party", v);
+      await page.goto("/squads/test/relay?nolanding&debug&clock=90,0,3,0");
+      await page.getByRole("button", { name: "Skip votes" }).click({ timeout: 30_000 });
+      await expect(page.locator(".sq-game")).toBeVisible({ timeout: 30_000 });
+      const fen = await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const s = (window as any).squads;
+              const m = s?.lobby && [...s.matches.values()].find((x: any) => x.state === "half" && x.sides.some((sd: any) => sd.seats.includes(s.myId)));
+              const d = m?.current?.duties.find((x: any) => x.players.includes(s.myId) && x.role === "move");
+              return d ? (m.boards[d.board].fen as string) : null;
+            }),
+          { timeout: 90_000, intervals: [250] },
+        )
+        .not.toBeNull()
+        .then(() =>
+          page.evaluate(() => {
+            const s = (window as any).squads;
+            const m = [...s.matches.values()].find((x: any) => x.state === "half" && x.sides.some((sd: any) => sd.seats.includes(s.myId)));
+            const d = m.current.duties.find((x: any) => x.players.includes(s.myId));
+            return m.boards[d.board].fen as string;
+          }),
+        );
+      const mine = new Chess(fen).moves({ verbose: true }).find((m) => !m.promotion && ["n", "p"].includes(m.piece))!;
+      await tapMove(page, mine.from + mine.to);
+      await expect(page.locator(".sq-status")).toContainText(/^Moved · Board/, { timeout: 10_000 });
+      const others = page.locator("button.sq-tiny:not(.is-you)");
+      await others.nth(3).click({ timeout: 10_000 });
+      await expect(page.locator(".sq-status")).toContainText(/^Watching Board \d|is over/);
+      await page.waitForTimeout(800);
+      await shoot(page, "squads-watch", v);
+      await page.locator("button.sq-tiny.is-you").click();
+      await resign(page);
+      await expect(page.locator(".sq-resigned h1")).toHaveText("You resigned", { timeout: 15_000 });
+      await settleEnd(page);
+      await shoot(page, "squads-end", v);
+    },
+  },
+  {
+    name: "review",
+    run: async (browser, v) => {
+      // The boss result's move-by-move review: two moves played, resigned, the review stepped to move 2 and scrolled to.
+      const page = await open(browser, v);
+      await page.goto("/?nolanding&debug&clock=60&laststand=0&boss=gingerbread");
+      await bossAloneFromHome(page);
+      for (let k = 0; k < 2; k++) {
+        await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+        const plies = () => page.evaluate(() => (window as any).match?.phase?.board?.history?.length ?? (window as any).match?.moves?.length ?? 0);
+        const before = await plies();
+        await page.evaluate(async () => {
+          const m = (window as any).match;
+          const [top] = await m.runner.topMovesFor(m.phase.board.fen);
+          m.submit(top.move);
+        });
+        await expect.poll(plies, { timeout: 30_000 }).toBeGreaterThanOrEqual(before + 2);
+      }
+      await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+      await resign(page);
+      await expect.poll(() => phase(page), { timeout: 15_000 }).toBe("results");
+      await settleEnd(page);
+      const review = page.locator(".breakdown.inline").first();
+      await review.scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "Next move" }).first().click().catch(() => undefined);
+      await page.waitForTimeout(800);
+      await shoot(page, "review", v);
+    },
+  },
+  {
+    name: "tower",
+    run: async (browser, v) => {
+      // The Battle Tower: its card in the town, its room and the clerk's card, floor 1's match (test switch: Qxf7 mates), its result.
+      const page = await open(browser, v);
+      const card = await townRoom(page, "tower", "Battle Tower", "&win=1");
+      await shoot(page, "tower-card", v);
+      await card.getByRole("button", { name: "Go in" }).click();
+      await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await shoot(page, "tower-room", v);
+      const clerk = page.getByRole("dialog", { name: "Clerk", exact: true });
+      await expect(async () => {
+        if (await clerk.isVisible()) return;
+        const xy = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null);
+        const cv = xy && (await room(page).boundingBox());
+        expect(xy && cv, "the clerk on screen").toBeTruthy();
+        await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+        await expect(clerk).toBeVisible({ timeout: 8000 });
+      }).toPass({ timeout: 40_000 });
+      await expect(clerk.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
+      await page.waitForTimeout(800);
+      await shoot(page, "tower-clerk", v);
+      await clerk.getByRole("button", { name: "Start", exact: true }).click();
+      await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+      await expect(page.locator(".tw-strip").first()).toContainText("Floor 1", { timeout: 30_000 });
+      await page.waitForTimeout(2500);
+      await shoot(page, "tower-game", v);
+      await submitMove(page, "h5f7");
+      await expect(page.getByTestId("es-line")).toHaveText("Floor 1 cleared!", { timeout: 120_000 });
+      await page.getByTestId("es-title").click();
+      await settleEnd(page);
+      await shoot(page, "tower-result", v);
+    },
+  },
+  {
+    name: "town-rooms",
+    run: async (browser, v) => {
+      // A boss's home: its card, then its room (Babur's Circus); the Colosseum.
+      const page = await open(browser, v);
+      const card = await townRoom(page, "tiger", "Babur's Circus");
+      await shoot(page, "town-card", v);
+      await card.getByRole("button", { name: "Go in" }).click();
+      await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await shoot(page, "town-room", v);
+      await page.goto("/colosseum?fast");
+      await page.waitForTimeout(4000);
+      await shoot(page, "colosseum", v);
+    },
+  },
+  {
+    name: "account-pages",
+    run: async (browser, v) => {
+      // Signed in: the locker with two items, quests, friends, another player's profile (a mock, as a player sees it).
+      const page = await open(browser, v);
+      await asSignedIn(page, "stills");
+      await giveItems(page, [
+        { def: "beanie", color: "red" },
+        { def: "beanie", color: "blue" },
+      ]);
+      await page.goto("/shop");
+      await page.getByRole("tab", { name: "Locker", exact: true }).click({ timeout: 30_000 });
+      await page.locator(".locker-item").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+      await page.waitForTimeout(1500);
+      await shoot(page, "locker", v);
+      await page.goto("/?nolanding&quests=squad-up:1,fifty-fifty,regular:3");
+      await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await page.getByRole("button", { name: /^(Daily )?Quests$/ }).first().click();
+      await page.getByRole("dialog", { name: "Daily Quests" }).waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(1000);
+      await shoot(page, "quests", v);
+      await page.goto("/friends?nolanding");
+      await expect(page.getByRole("heading", { name: "Friends" }).first()).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await shoot(page, "friends", v);
+      const other = await open(browser, v, "Viewer");
+      await switchesOff(other);
+      await home(other);
+      const profile = demoProfile();
+      await routeProfile(other, profile);
+      await other.goto(`/profile/${profile.id}?nolanding`);
+      await expect(other.getByRole("heading", { name: "HunChess", exact: true })).toBeVisible({ timeout: 30_000 });
+      await other.waitForTimeout(1500);
+      await shoot(other, "profile-other", v);
+    },
+  },
+  {
+    name: "front-pages",
+    run: async (browser, v) => {
+      // Signed out with accounts on: the sign-in screen; a legal page (the terms, in the Handbook).
+      const page = await (await viewportContext(browser, v)).newPage();
+      await page.route("**/api/auth/config", (r) => r.fulfill({ json: { accounts: true, google: true, email: true, onlineNeedsSignIn: true } }));
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await shoot(page, "signin", v);
+      const legal = await open(browser, v);
+      await legal.goto("/terms");
+      await expect(legal.locator("#hb-terms")).toBeInViewport({ timeout: 30_000 });
+      await legal.waitForTimeout(1000);
+      await shoot(legal, "legal-terms", v);
+    },
+  },
 ];
 
 for (const c of CASES)
   for (const v of SIZES)
     test(`${c.name} on ${v.label}`, async ({ browser }) => {
-      test.setTimeout(300_000);
+      test.setTimeout(150_000);
       await c.run(browser, v);
     });

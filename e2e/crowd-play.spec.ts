@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { CROWD_SETTINGS } from "@chessroyale/core";
-import { engineTop, expectCoordsInSquares, soloFromHome, submitMove, test } from "./helpers.ts";
+import { engineTop, expectCoordsInSquares, soloFromHome, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /** Crowd's specs, part two (split from crowd.spec.ts on Nov 10, unchanged): the coordinates, the old options, and the board, scoreboard
  * and match screen that never move. */
@@ -108,7 +108,7 @@ test("the board never moves or resizes during a turn (Crowd and Classic)", async
     expect(seen!.short.text).toBe("Slav Defense");
     expect(seen!.long.text).toBe(LONGEST_OPENING);
     expect(seen!.short.height).toBeGreaterThan(0);
-    expect(seen!.long.height).toBe(seen!.short.height);
+    expectSameBoxes(seen!.long.height, seen!.short.height);
     expect(seen!.short.rect).toBe(at);
     expect(seen!.long.rect).toBe(at);
   }

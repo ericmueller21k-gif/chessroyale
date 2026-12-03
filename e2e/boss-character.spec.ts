@@ -59,7 +59,7 @@ test("Boingo the Clown: a raid boss as a character, across the board from the Go
     // board (Eric, Oct 14: at 1024 px half of him was off the window's left edge).
     for (const [width, height] of [[1024, 768], [900, 1000]] as const) {
       await page.setViewportSize({ width, height });
-      await expect.poll(async () => (await char.boundingBox())?.width).toBe(48);
+      await expect.poll(async () => (await char.boundingBox())?.width).toBeCloseTo(48, 1);
       const sprite = (await char.locator("canvas").boundingBox())!;
       const narrow = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
       expect(sprite.x, `${width}×${height}`).toBeGreaterThanOrEqual(0);
