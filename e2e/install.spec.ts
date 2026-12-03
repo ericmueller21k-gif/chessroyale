@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { APP_CACHE } from "@chessroyale/core";
+import { pickMode, test } from "./helpers.ts";
 
 test("installable: manifest, icons and a service worker that precaches the engine", async ({ page, request }) => {
   await page.goto("/");
@@ -35,7 +36,7 @@ test("Settings' first section is THE APP (Eric, Nov 20: 'in the settings ... som
 test.describe("never waiting for good (Dec 3, the app audit: review/fable-app's load.cjs and chunk-fail.cjs)", () => {
   test.use({ serviceWorkers: "allow" });
 
-  test("a return visit on a connection that has stopped answering: the kept app opens, and home shows, saying it can't reach us", { tag: "@phone-only" }, async ({ page, context }) => {
+  test("a return visit on a connection that has stopped answering: the kept app opens, and home shows", { tag: "@phone-only" }, async ({ page, context }) => {
     await page.goto("/");
     await page.locator(".fd-home").waitFor();
     await expect.poll(() => page.evaluate(async () => !!navigator.serviceWorker.controller && !!(await caches.match("/"))), { timeout: 30_000 }).toBe(true);
@@ -45,10 +46,15 @@ test.describe("never waiting for good (Dec 3, the app audit: review/fable-app's 
     await page.reload({ waitUntil: "commit", timeout: 20_000 });
     await page.locator(".fd-home").waitFor({ timeout: 20_000 });
     // (APP_CACHE.pageWaitMs, 3 s, then FRONT_DOOR.splashWaitMs, 4 s: home in about 8 s on a fast machine; before, nothing in 30 s.)
-    expect(Date.now() - t).toBeLessThan(15_000);
+    const took = Date.now() - t;
+    expect(took, "the silence held the page for its wait (the service worker's request taken too)").toBeGreaterThanOrEqual(APP_CACHE.pageWaitMs);
+    expect(took).toBeLessThan(15_000);
     await context.unrouteAll({ behavior: "ignoreErrors" });
   });
+});
 
+test.describe("never waiting for good, no service worker (a first visit, before it keeps the files)", () => {
+  test.use({ serviceWorkers: "block" });
   test("the match's screens that won't load say so, never reloading to home by themselves, and Try again brings them in", { tag: "@phone-only" }, async ({ page }) => {
     let failing = true;
     await page.route(/\/assets\/game-screens-.*\.js$/, (r) => (failing ? r.abort("connectionreset") : r.continue()));
@@ -56,11 +62,13 @@ test.describe("never waiting for good (Dec 3, the app audit: review/fable-app's 
     page.on("framenavigated", (f) => void (f === page.mainFrame() && loads++));
     await page.goto("/");
     await page.locator(".fd-home").waitFor();
+    await pickMode(page);
     await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Bots/ }).click();
     await page.getByRole("button", { name: "PLAY", exact: true }).click();
     const box = page.getByRole("dialog", { name: "Bot level" });
-    await box.getByRole("radio", { name: /^Medium/ }).click();
-    await box.getByRole("button", { name: "OK", exact: true }).click();
+    const ok = box.getByRole("button", { name: "OK", exact: true });
+    if (await ok.isDisabled()) await box.getByRole("radio", { name: /^Medium/ }).click();
+    await ok.click();
     const notice = page.getByRole("alert").filter({ hasText: "This screen didn't load" });
     await expect(notice).toBeVisible({ timeout: 30_000 });
     expect(loads, "no reload").toBe(1);
