@@ -244,7 +244,7 @@ describe("who may buy: the month, the lines, the rule", () => {
   });
 
   const now = Date.UTC(2026, 10, 26, 12);
-  const adult: BuyFacts = { signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, country: "US", band: "18+", bandAt: now - DAY, spentCents: 0 };
+  const adult: BuyFacts = { onSale: true, signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, country: "US", band: "18+", bandAt: now - DAY, spentCents: 0 };
   const lines = (s: BuyStatus) => s.packs.map((p) => p.line);
   const all = (line: string | null) => PAYMENTS.packs.map(() => line);
 
@@ -253,6 +253,15 @@ describe("who may buy: the month, the lines, the rule", () => {
     expect(s).toEqual({ line: null, askBand: false, held: false, leftCents: null, packs: PAYMENTS.packs.map((p) => ({ ...p, line: null })) });
     expect(buyAnswer({ ...adult, country: "CA" }, now).line).toBeNull();
     expect(PAYMENTS.buyers.countries).toEqual(["US", "CA"]);
+  });
+
+  it("not on sale (PAYMENTS.live off, the server's switch, Dec 3) comes first: every pack greyed with its line, no band asked, not held", () => {
+    for (const f of [adult, { ...adult, band: null, bandAt: null }, { ...adult, signedIn: false }, { ...adult, paused: true, holdUntil: now + DAY }, { ...adult, band: "16-17" as const }]) {
+      const s = buyAnswer({ ...f, onSale: false }, now);
+      expect(s).toMatchObject({ line: BUY_LINES.notOnSale, askBand: false, held: false, leftCents: null });
+      expect(lines(s)).toEqual(all(BUY_LINES.notOnSale));
+    }
+    expect(BUY_LINES.notOnSale).toBe("Coin packs aren't on sale yet. You can earn coins by playing.");
   });
 
   it("refuses in order: a guest, paused, closed, held, the country, then under 16; the band is asked only when nothing before refuses", () => {

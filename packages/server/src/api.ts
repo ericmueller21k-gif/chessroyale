@@ -27,7 +27,7 @@ import { enterOnly } from "./town-chat.ts";
 import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
-import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem } from "./purchases.ts";
+import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { XP, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   buyItem,
@@ -722,7 +722,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // GET /api/buy: may this account buy, and if not, each Buy's greyed line (core's BuyStatus: `line`, `askBand`, `held`, `leftCents`, `packs`).
   // Since PR 7 (Dec 2) with `headsUp`: the coin screen opens with its heads-up first (until "Don't show this again" is ticked).
   if (path === "/api/buy" && request.method === "GET") {
-    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now)), buyHeadsUp(sql, current.id)]);
+    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now), salesOpen(env as AdminEnv)), buyHeadsUp(sql, current.id)]);
     return json({ ...status, headsUp });
   }
   // POST /api/buy/heads-up: the heads-up's "Don't show this again", ticked (stored on the account; a guest's on its guest account).
@@ -734,13 +734,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // GET /api/buy/purchases: the Purchases page and the profile's line: {coins, refundable, purchases} (purchases.ts purchaseList).
   if (path === "/api/buy/purchases" && request.method === "GET") return json(await purchaseList(sql, current.id, now));
   // POST /api/buy/fake {pack}: the stand-in for Stripe's checkout until PR 8 replaces it: made and paid at once, through the real rule
-  // and credit. Only where TEST_SWITCHES is on (local, the e2e, staging); anywhere else it isn't there. Answers {coins, first}; a
-  // refusal, 409 with its line.
+  // and credit. Only where TEST_SWITCHES is on (local, the e2e, staging); anywhere else it isn't there. It sells only while packs are on
+  // sale (salesOpen: PAYMENTS.live, or SALES_TEST on a test server), like any checkout. Answers {coins, first}; a refusal, 409 with its line.
   if (path === "/api/buy/fake" && request.method === "POST") {
     if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);
     if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     const b = (await request.json().catch(() => ({}))) as { pack?: unknown };
-    const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now));
+    const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now), salesOpen(env as AdminEnv));
     return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
   }
   // POST /api/buy/band {band}: the band question's answer ("under-16", "16-17" or "18+": the device works it out from a birth month and
@@ -751,7 +751,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await request.json().catch(() => ({}))) as { band?: unknown };
     if (!isBuyBand(b?.band)) return json({ message: BUY_LINES.answer }, 400);
-    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now));
+    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now), salesOpen(env as AdminEnv));
     return r.ok ? json(r.status) : json({ message: r.message }, 409);
   }
   // POST /api/buy/tap: a greyed Buy tapped while held (counted for the admins' Payments tab, at most once a minute), from this site's own

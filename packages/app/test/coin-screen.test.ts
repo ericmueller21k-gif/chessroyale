@@ -6,6 +6,7 @@ import { COIN_WORDS, bestValue, earnLine, gamesOfPlay, morePercent, pileSize, he
 
 const NOW = Date.UTC(2026, 11, 2, 12);
 const facts = (f: Partial<BuyFacts>): BuyFacts => ({
+  onSale: true,
   signedIn: true,
   paused: false,
   closed: false,
@@ -25,6 +26,7 @@ describe("each pack's tap follows the server's answer", () => {
     expect(packTap(buyAnswer(facts({}), NOW), id)).toEqual({ kind: "checkout", pack: { ...PAYMENTS.packs[0]!, line: null } });
     expect(packTap(buyAnswer(facts({ band: null, bandAt: null }), NOW), id)).toEqual({ kind: "band" });
     for (const [f, line] of [
+      [{ onSale: false }, BUY_LINES.notOnSale],
       [{ signedIn: false }, BUY_LINES.guest],
       [{ paused: true }, BUY_LINES.paused],
       [{ country: "FR" }, BUY_LINES.country],
@@ -36,6 +38,10 @@ describe("each pack's tap follows the server's answer", () => {
     expect(packTap(buyAnswer(facts({ holdUntil: NOW + 1 }), NOW), id)).toEqual({ kind: "line", line: BUY_LINES.held, held: true });
     // A pack the server didn't list.
     expect(packTap(buyAnswer(facts({}), NOW), "coins-7")).toEqual({ kind: "line", line: BUY_LINES.noPack, held: false });
+    // Not on sale (Dec 3): every pack drawn, greyed (eric.md: nothing hidden), each tap showing the line.
+    const closed = buyAnswer(facts({ onSale: false }), NOW);
+    expect(packRows(closed).map((r) => [r.pack.id, r.greyed])).toEqual(PAYMENTS.packs.map((p) => [p.id, true]));
+    expect(PAYMENTS.packs.map((p) => packTap(closed, p.id))).toEqual(PAYMENTS.packs.map(() => ({ kind: "line", line: BUY_LINES.notOnSale, held: false })));
   });
 
   it("16-17: greyed per pack past the month's money left, the rest buyable", () => {

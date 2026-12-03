@@ -152,6 +152,11 @@ export const dollars = (cents: number): string => (cents % 100 === 0 ? `$${cents
  * it out ... you can still click it").
  */
 export const BUY_LINES = {
+  /**
+   * While coin packs aren't on sale (PAYMENTS.live off, the server's switch; the money review's first change, Dec 3): every Buy greyed
+   * with it, no band asked and no checkout.
+   */
+  notOnSale: "Coin packs aren't on sale yet. You can earn coins by playing.",
   guest: "Sign in to buy coins.",
   /** While PAUSE_PAYMENTS is on (kill-switches.ts; the design's section 1): webhooks, credits and refunds keep working. */
   paused: pausedLine("payments"),
@@ -180,6 +185,11 @@ export const capLine = (leftCents: number): string => `Monthly limit for players
 
 /** What the rule needs to know about an account, read on the server (purchases.ts buyFacts) as of one moment. */
 export interface BuyFacts {
+  /**
+   * Coin packs are on sale here: the server's switch (purchases.ts `salesOpen`: PAYMENTS.live, or a test server's stand-in sales where
+   * TEST_SWITCHES is on). Off, nothing else is asked: every Buy says BUY_LINES.notOnSale.
+   */
+  onSale: boolean;
   /** Signed in (a guest never buys). */
   signedIn: boolean;
   /** PAUSE_PAYMENTS is on (the server's kill-switches.ts, `isPaused(env, "payments")`). */
@@ -234,21 +244,23 @@ export interface BuyStatus {
 export const heldAt = (holdUntil: number | null, now: number): boolean => holdUntil !== null && now < holdUntil;
 
 /**
- * The rule, pure. Its order: a guest, buying paused, who the account is (closed, held), where the request is from, then the band (asked
- * only when nothing before refuses: no age is asked of someone who couldn't buy anyway), then the 16-17 cap per pack.
+ * The rule, pure. Its order: not on sale, a guest, buying paused, who the account is (closed, held), where the request is from, then the
+ * band (asked only when nothing before refuses: no age is asked of someone who couldn't buy anyway), then the 16-17 cap per pack.
  */
 export function buyAnswer(f: BuyFacts, now: number): BuyStatus {
-  const account = !f.signedIn
-    ? BUY_LINES.guest
-    : f.paused
-      ? BUY_LINES.paused
-      : f.closed
-        ? BUY_LINES.closed
-        : f.barred || heldAt(f.holdUntil, now)
-          ? BUY_LINES.held
-          : !f.country || !PAYMENTS.buyers.countries.includes(f.country)
-            ? BUY_LINES.country
-            : null;
+  const account = !f.onSale
+    ? BUY_LINES.notOnSale
+    : !f.signedIn
+      ? BUY_LINES.guest
+      : f.paused
+        ? BUY_LINES.paused
+        : f.closed
+          ? BUY_LINES.closed
+          : f.barred || heldAt(f.holdUntil, now)
+            ? BUY_LINES.held
+            : !f.country || !PAYMENTS.buyers.countries.includes(f.country)
+              ? BUY_LINES.country
+              : null;
   const askBand = !account && bandDue(f.band, f.bandAt, now);
   const line = account ?? (!askBand && f.band === "under-16" ? BUY_LINES.young : null);
   const leftCents = !line && !askBand && f.band === "16-17" ? Math.max(0, PAYMENTS.buyers.minorCapCents - f.spentCents) : null;

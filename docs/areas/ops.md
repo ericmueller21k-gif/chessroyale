@@ -255,6 +255,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     stay put; production always rolls its own and ignores it: shop.md, "The bonus crate"). One check,
     `testSwitchesOn` (`admin.ts`). And the Worker variable `CUTSCENE_HOLD_MS` (1 000 to 120 000, only with `TEST_SWITCHES` "1"; the e2e
     server's is 12 000): the Hidden Boss's cutscene's hold online instead of `RECLUSE_CUTSCENE.holdMs`, the scene sped up to fit it.
+    And the Worker variable `SALES_TEST` (Dec 3; the e2e server's, and local `wrangler dev --var SALES_TEST:1` to try the coin screen;
+    never production or staging): coin packs on sale whatever `PAYMENTS.live` says, so the stand-in checkout (`/api/buy/fake`, a
+    `TEST_SWITCHES` route) can sell. `TEST_SWITCHES` alone doesn't open sales ([payments.md](payments.md), "Coin packs on sale").
   - **The app's** (read only through `testParams()` in `packages/app/src/test-switches.ts`; `/api/auth/config` says
     `testSwitches` where the server has them on, `/api/me` says `admin`): all of the above, and `debug` (the match on
     `window`), `nolanding`, `boss=<id>` (skips the boss menu), `win`, `mate`, `phase`, `cutscene=SECONDS` (1 to 120: the Hidden Boss's

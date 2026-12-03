@@ -36,11 +36,13 @@ import { memoryDb } from "./memory-db.ts";
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
 
 // (The coin shop is free while SHOP_FREE is on: these buy with coins, so it's off unless a test turns it on, as shop-buy.test.ts does.)
+// (Coin packs are on sale in these tests: PAYMENTS.live is the server's switch, off until the design's PR 12; purchases.ts salesOpen.)
 const shop = vi.hoisted(() => ({ free: false }));
 vi.mock("@chessroyale/core", async (orig) => {
   const real = await orig<typeof import("@chessroyale/core")>();
   return {
     ...real,
+    PAYMENTS: { ...real.PAYMENTS, live: true },
     get SHOP_FREE() {
       return shop.free;
     },

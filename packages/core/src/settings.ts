@@ -4355,8 +4355,10 @@ export const PAYMENTS = {
   /** The one currency (Stripe's code). A paid session in any other is never credited. */
   currency: "usd",
   /**
-   * Coin packs on sale (the design's PR 12: Eric turns it on after his own real purchase and refund). Today only the Handbook reads it:
-   * while it's off, its Prices section says coin packs aren't on sale yet (payments PR 11). PR 12 makes it the switch that opens buying.
+   * Coin packs on sale (the design's PR 12: Eric turns it on after his own real purchase and refund). The server's switch since Dec 3
+   * (the money review's first change; purchases.ts `salesOpen`): while it's off, every Buy is greyed with "Coin packs aren't on sale
+   * yet", no age band is asked or stored, and no checkout is recorded (core's buyAnswer, `onSale`), and the Handbook's Prices section
+   * says so. A test server (TEST_SWITCHES: local, the e2e, staging) sells through its stand-in checkout whatever this says.
    */
   live: false as boolean,
   /** A purchase's unspent coins can be refunded for this many days after it was paid (24-hour days from the payment). */

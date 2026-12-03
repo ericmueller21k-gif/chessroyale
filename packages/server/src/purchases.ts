@@ -41,6 +41,8 @@ import { applyOp, cond, firstLeg, leg, ledgerAccount, newId, opStatements, spend
  *     guarded at its read value and earned at its own: a race changes nothing and is retried once.
  *   - **Refundable** (refundable): the `remaining` of purchases paid in the last PAYMENTS.refundDays days, never more than the coins.
  *   - **Guests can't buy** (buyRefusal): checked at checkout (recordCheckout) and again at the credit, in the statement itself.
+ *   - **Coin packs on sale** (Dec 3, the money review's first change; salesOpen): PAYMENTS.live is the switch. Off, every Buy is greyed
+ *     with "Coin packs aren't on sale yet", no band is asked or stored and no checkout is recorded, the stand-in's included.
  *   - **Who may buy** (Nov 26, PR 6; core's buyAnswer, the whole rule): signed in, buying not paused (PAUSE_PAYMENTS), 16 or older by
  *     the band answered at the first Buy, 16-17 at most PAYMENTS.buyers.minorCapCents a buying month, in the US or Canada, not held, not
  *     closed; one open checkout at a time. buyStatus is the answer the coin screen renders; recordCheckout refuses by the same rule, and its statement holds it too.
@@ -244,10 +246,19 @@ async function readBuyRow(sql: Sql, userId: string, now: number): Promise<BuyRow
 }
 
 /**
- * The facts core's buyAnswer needs, from the account as stored now (never a session's view of it), the request's country, and whether
- * PAUSE_PAYMENTS is on (the caller's `isPaused(env, "payments")`: this file has no env).
+ * Coin packs on sale here (Dec 3, the money review's first change: "sales are closed because we said so"): PAYMENTS.live, the switch Eric
+ * turns on with the design's PR 12, or a test server's `SALES_TEST` (the e2e's; never production), where the stand-in checkout sells.
+ * TEST_SWITCHES alone doesn't open them, so one variable set by mistake on production can't hand out coins. Every route that answers
+ * about buying passes it; each function here that takes it defaults to PAYMENTS.live, so a caller that forgets it keeps sales closed.
  */
-const factsOf = (row: BuyRow | null, country: string | null, paused: boolean): BuyFacts => ({
+export const salesOpen = (env: { SALES_TEST?: string }): boolean => PAYMENTS.live || env.SALES_TEST === "1";
+
+/**
+ * The facts core's buyAnswer needs, from the account as stored now (never a session's view of it), the request's country, whether
+ * PAUSE_PAYMENTS is on (the caller's `isPaused(env, "payments")`: this file has no env) and whether packs are on sale (`salesOpen`).
+ */
+const factsOf = (row: BuyRow | null, country: string | null, paused: boolean, onSale: boolean): BuyFacts => ({
+  onSale,
   signedIn: !!row && !buyRefusal(row),
   paused,
   closed: row?.closed_at != null,
@@ -262,18 +273,18 @@ const factsOf = (row: BuyRow | null, country: string | null, paused: boolean): B
 /**
  * May this account buy now, and if not, the exact greyed line (GET /api/buy; PR 7's coin screen renders it as it is: core's
  * BuyStatus). `country`: the request's (`request.cf.country`); unknown is not sold. `paused`: PAUSE_PAYMENTS is on (every route that
- * answers about buying passes `isPaused(env, "payments")`).
+ * answers about buying passes `isPaused(env, "payments")`). `onSale`: the switch (`salesOpen(env)`).
  */
-export async function buyStatus(sql: Sql, userId: string, country: string | null, now: number, paused = false): Promise<BuyStatus> {
-  return buyAnswer(factsOf(await readBuyRow(sql, userId, now), country, paused), now);
+export async function buyStatus(sql: Sql, userId: string, country: string | null, now: number, paused = false, onSale = PAYMENTS.live): Promise<BuyStatus> {
+  return buyAnswer(factsOf(await readBuyRow(sql, userId, now), country, paused, onSale), now);
 }
 
 /**
  * The band question's answer (POST /api/buy/band): only the band, worked out on the device from a birth month and year (core's
  * buyBandOf). Taken only when the question is due (buyStatus's `askBand`: never answered, or an under-18 band asked again): the first
  * as given, asked again at most one band up (core's bandAfter), with the time (`buy_band_at`). Asked once: an answer when it isn't due
- * changes nothing. One statement, guarded on the band as read, so two answers at once (two tabs) store one. Not while paused (no age
- * is asked while nothing can be bought).
+ * changes nothing. One statement, guarded on the band as read, so two answers at once (two tabs) store one. Not while paused or while
+ * packs aren't on sale (no age is asked while nothing can be bought).
  */
 export async function answerBand(
   sql: Sql,
@@ -282,10 +293,11 @@ export async function answerBand(
   country: string | null,
   now: number,
   paused = false,
+  onSale = PAYMENTS.live,
 ): Promise<{ ok: true; status: BuyStatus } | { ok: false; message: string }> {
   if (!isBuyBand(answer)) return { ok: false, message: BUY_LINES.answer };
   const row = await readBuyRow(sql, userId, now);
-  const facts = factsOf(row, country, paused);
+  const facts = factsOf(row, country, paused, onSale);
   const status = buyAnswer(facts, now);
   if (!status.askBand || !row) return { ok: false, message: status.line ?? BUY_LINES.answered };
   const stored = await sql.first<{ ok: number }>(
@@ -297,7 +309,7 @@ export async function answerBand(
     row.buy_band_at,
   );
   if (!stored) return { ok: false, message: BUY_LINES.answered };
-  return { ok: true, status: await buyStatus(sql, userId, country, now, paused) };
+  return { ok: true, status: await buyStatus(sql, userId, country, now, paused, onSale) };
 }
 
 /** Taps counted while held: at most one each PAYMENTS.hold.tapGapMs an account (in this Worker instance's memory, as the API's limits). */
@@ -380,8 +392,8 @@ async function recorded(sql: Sql, userId: string, pack: CoinPack, sessionId: str
 }
 
 /** Why a checkout of `pack` is refused now (who may buy, then another checkout open), or null. */
-async function refusal(sql: Sql, userId: string, pack: CoinPack, country: string | null, now: number, paused: boolean): Promise<string | null> {
-  const line = checkoutLine(await buyStatus(sql, userId, country, now, paused), pack.id);
+async function refusal(sql: Sql, userId: string, pack: CoinPack, country: string | null, now: number, paused: boolean, onSale: boolean): Promise<string | null> {
+  const line = checkoutLine(await buyStatus(sql, userId, country, now, paused, onSale), pack.id);
   if (line) return line;
   return (await openCheckouts(sql, userId, now)).length ? BUY_LINES.open : null;
 }
@@ -389,7 +401,7 @@ async function refusal(sql: Sql, userId: string, pack: CoinPack, country: string
 /**
  * A checkout begun (PR 8 calls it once Stripe has made the session, with the request's country and `isPaused(env, "payments")`;
  * nothing calls it yet but tests): the purchase's row, pending, with its pack's coins and price as they are now and its ledger
- * reference (random). Only by the rule (core's buyAnswer: never a guest's, while paused, a closed or held account's, outside the US and
+ * reference (random). Only by the rule (core's buyAnswer: never while packs aren't on sale, a guest's, while paused, a closed or held account's, outside the US and
  * Canada, under 16, past the 16-17 month's cap, nor before the band question is answered when it's due), and with no other checkout of
  * the account's open. The statement holds the rule's stored parts too (the account as it is then; the month's spend; no checkout open),
  * so two Buys at once can't both pass the cap or open two checkouts. Made once: the same session again changes nothing and answers the
@@ -405,19 +417,20 @@ export async function recordCheckout(
   now: number,
   country: string | null,
   paused = false,
+  onSale = PAYMENTS.live,
 ): Promise<CheckoutAnswer> {
   const pack = packOf(packId);
   if (!pack) return { ok: false, message: BUY_LINES.noPack };
   if (!SESSION_ID.test(sessionId)) throw new Error(`recordCheckout: not a session id: ${sessionId.slice(0, 40)}`);
   const had = await recorded(sql, user.id, pack, sessionId);
   if (had) return had;
-  const no = await refusal(sql, user.id, pack, country, now, paused);
+  const no = await refusal(sql, user.id, pack, country, now, paused, onSale);
   if (no) return { ok: false, message: no };
   // (The account as it is now: signed in, open, not held, a band that may buy and, for 16-17, the month's spend with this price under
   // the cap; and no checkout of its open. ?1 the account, ?2 the month's start, ?3 the open checkouts' start (both SPENT's too), ?4-?9
   // the row, ?10 the cap, ?11 on the bar (barSql: not a closed account's email or Google id, as this view has them; the stored ones
-  // were read just before, and an email is only ever added). The band's time to ask again, the country and the pause were checked just
-  // before: time only moves on, and the request's country and the switches it read are the same.)
+  // were read just before, and an email is only ever added). The band's time to ask again, the country, the pause and the sale
+  // switch were checked just before: time only moves on, and the request's country and the switches it read are the same.)
   const bar = barSql(await identityHashes(user), 11);
   await sql.run(
     `INSERT INTO purchases (session_id, ref, user_id, pack, coins, cents, created_at)
@@ -441,7 +454,7 @@ export async function recordCheckout(
     PAYMENTS.buyers.minorCapCents,
     ...(bar.params.length ? [barCutoff(now), ...bar.params] : []),
   );
-  return (await recorded(sql, user.id, pack, sessionId)) ?? { ok: false, message: (await refusal(sql, user.id, pack, country, now, paused)) ?? BUY_LINES.retry };
+  return (await recorded(sql, user.id, pack, sessionId)) ?? { ok: false, message: (await refusal(sql, user.id, pack, country, now, paused, onSale)) ?? BUY_LINES.retry };
 }
 
 /**
@@ -839,8 +852,9 @@ export async function purchaseList(sql: Sql, userId: string, now: number): Promi
 /**
  * The stand-in for Stripe until PR 8 (POST /api/buy/fake; only where TEST_SWITCHES is on: local, the e2e, staging): a checkout made
  * and paid at once, through the real rule and the real credit (recordCheckout, then creditPurchase with a paid session of the pack's
- * price, no tax). A refusal answers its line, as PR 8's checkout will. `first`: this is the account's first paid purchase (the coin
- * screen's one-time pop-up). PR 8 deletes it.
+ * price, no tax). A refusal answers its line, as PR 8's checkout will: while packs aren't on sale (`onSale`, the switch: a test server
+ * opens them with SALES_TEST), "Coin packs aren't on sale yet". `first`: this is the account's first paid purchase (the coin screen's
+ * one-time pop-up). PR 8 deletes it.
  */
 export async function fakeCheckout(
   sql: Sql,
@@ -849,9 +863,10 @@ export async function fakeCheckout(
   now: number,
   country: string | null,
   paused: boolean,
+  onSale: boolean,
 ): Promise<{ ok: true; coins: number; first: boolean } | { ok: false; message: string }> {
   const session = `fake_${newId()}`;
-  const made = await recordCheckout(sql, user, packId, session, now, country, paused);
+  const made = await recordCheckout(sql, user, packId, session, now, country, paused, onSale);
   if (!made.ok) return made;
   const paid = await creditPurchase(sql, { id: session, paid: true, subtotalCents: made.pack.cents, taxCents: 0, currency: PAYMENTS.currency, paymentIntent: null, cardCountry: country }, now);
   if (!paid.ok) return { ok: false, message: BUY_LINES.retry };

@@ -36,6 +36,11 @@ export interface AdminEnv extends AccountEnv {
    * may.
    */
   TEST_SWITCHES?: string;
+  /**
+   * "1" (the e2e's server and local `wrangler dev`; never production): coin packs are on sale whatever PAYMENTS.live says, so the stand-in
+   * checkout (TEST_SWITCHES) can sell (purchases.ts salesOpen, Dec 3).
+   */
+  SALES_TEST?: string;
 }
 
 /** A setting as a string (anything else, such as a Secrets Store binding nobody read, counts as unset). */

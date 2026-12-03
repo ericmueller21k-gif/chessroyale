@@ -21,7 +21,11 @@ import { memoryDb } from "./memory-db.ts";
  */
 
 // (Everything in the shop is free while SHOP_FREE is on: these spend coins, so it's off, as shop-buy.test.ts does.)
-vi.mock("@chessroyale/core", async (orig) => ({ ...(await orig<typeof import("@chessroyale/core")>()), SHOP_FREE: false }));
+// (Coin packs are on sale in these tests: PAYMENTS.live is the server's switch, off until the design's PR 12; purchases.ts salesOpen.)
+vi.mock("@chessroyale/core", async (orig) => {
+  const real = await orig<typeof import("@chessroyale/core")>();
+  return { ...real, SHOP_FREE: false, PAYMENTS: { ...real.PAYMENTS, live: true } };
+});
 
 const T0 = Date.UTC(2026, 10, 26, 12, 0);
 const DAY = 86_400_000;

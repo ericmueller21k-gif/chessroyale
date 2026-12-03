@@ -21,6 +21,11 @@ import { memoryDb } from "./memory-db.ts";
 
 // (The ops page and the Worker import the engine server's Container, which needs the Workers runtime.)
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
+// (Coin packs are on sale in these tests: PAYMENTS.live is the server's switch, off until the design's PR 12; purchases.ts salesOpen.)
+vi.mock("@chessroyale/core", async (orig) => {
+  const real = await orig<typeof import("@chessroyale/core")>();
+  return { ...real, PAYMENTS: { ...real.PAYMENTS, live: true } };
+});
 afterEach(() => vi.useRealTimers());
 
 const DAY = 86_400_000;

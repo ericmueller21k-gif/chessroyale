@@ -123,6 +123,13 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   and not finished" or "pending" until the action ends, then what it did; Erase's with the erase (then the deleted account's, day only);
   Download's before the file is made, though it changes nothing (it hands out everything kept about a person). Its details give days,
   never a time of day.
+- **Coin packs on sale: `PAYMENTS.live` is the server's switch** (Dec 3, the money review's first change;
+  [2026-12-03-sales-switch.md](../decisions/2026-12-03-sales-switch.md); purchases.ts `salesOpen`, core's BuyFacts `onSale`). Off (today,
+  until the design's PR 12), every Buy is greyed with "Coin packs aren't on sale yet. You can earn coins by playing." (`BUY_LINES.notOnSale`,
+  first in the order, before a guest's), no band is asked or stored, `recordCheckout` refuses (the stand-in checkout's too, `TEST_SWITCHES`
+  or not), and the Handbook's Prices section says so. A session paid before it went off is still credited, and refunds work. Each function
+  that takes it (`buyStatus`, `answerBand`, `recordCheckout`) defaults to the setting, so a caller that forgets it keeps sales closed. A
+  test server opens sales with `SALES_TEST` (the e2e's: [ops.md](ops.md), "Test switches"); the unit tests that buy mock `PAYMENTS.live`.
 - **Nothing is sold yet.** Built: the storage (PR 5, Nov 26; [2026-11-26-purchases-storage.md](../decisions/2026-11-26-purchases-storage.md));
   who may buy (PR 6, Nov 26; [2026-11-26-who-may-buy.md](../decisions/2026-11-26-who-may-buy.md)). The coin screen (PR 7, above). Refunds,
   item returns, chargebacks, closing and the email path (PR 9, above). The admins' Payments tab (PR 10, above). Not yet: Stripe (PR 8: the
@@ -152,6 +159,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   taps are counted), `leftCents` (16-17's money left this month, else null) and each pack with its own `line` (the account's, or the
   cap's when its price no longer fits, or null). The
   refusals in order, each Buy greyed with its line (a tap shows it):
+  0. not on sale (`PAYMENTS.live` off, above): "Coin packs aren't on sale yet. You can earn coins by playing.";
   1. a guest: "Sign in to buy coins.";
   2. paused (**`PAUSE_PAYMENTS`**, its kill switch: [ops.md](ops.md) "Kill switches"; the design's section 1): "Buying is paused for a
      moment." No checkout and no band answer meanwhile; a session already paid is still credited, and refunds work. `PAUSE_SHOP`
@@ -264,8 +272,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 
 ## Settings
 
-`PAYMENTS` in `packages/core/src/settings.ts`: `packs` (id, coins, cents), `currency`, `live` (false: packs not on sale; today only the
-Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxDraws`; `buyers`
+`PAYMENTS` in `packages/core/src/settings.ts`: `packs` (id, coins, cents), `currency`, `live` (false: packs not on sale; the server's
+switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `commentMax`, `maxDraws`; `buyers`
 (`minAge` 16, `adultAge` 18, `minorCapCents` 5000, `askAgainMonths` 6, `countries` US and CA, `checkoutMinutes` 30); `hold` (`after` 3,
 `days` 90, `tapGapMs` 60 000); `closed` (`keepDays` 90: Reopen's window, then erased; `erasePerRun` 5: the schedule's erases a run; `barYears` 7: how long a closed account's hashed email and Google id stop a new account buying); `admin` (`pageRows` 25: the Payments tab's lists); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
 
@@ -275,7 +283,10 @@ Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxD
   refundable window and cap; who may buy: the band's edges, the birth month not yet complete (15 years 11 months, 16 by month still
   under 16, 16 years 1 month, 17 years 11 months, 18 by month still 16-17, 18 years 1 month, the year's turn), asked again only under
   18 after 6 months, up one band at most, the month's turn (08:00 UTC, the year's too), every line the design's, the refusals' order
-  (paused right after a guest; no band asked when something else refuses), the hold's end, the $50 cap to the cent per pack.
+  (paused right after a guest; no band asked when something else refuses), the hold's end, the $50 cap to the cent per pack; not on sale first (Dec 3).
+- `packages/server/test/who-buys.test.ts`, "PAYMENTS.live is the server's switch" (Dec 3, the money review's probe 2): off, every Buy's
+  line before any other, no band asked or stored, no checkout, a session paid before still credited; `salesOpen` (`SALES_TEST` opens it,
+  `TEST_SWITCHES` alone doesn't); the API with and without `TEST_SWITCHES`. `coin-screen.test.ts`: the stand-in refused while off.
 - `packages/server/test/who-buys.test.ts`: the band asked once, stored, guarded (two at once), never asked of a guest, held, closed or
   abroad account; under 16 and the country (no checkout, nothing written); the $50 month's edge (exactly $50, a cent over, a refund
   freeing what it returned), the statement's own cap (a paid checkout landing between the read and the write), the month's turn, what
@@ -385,7 +396,7 @@ Handbook reads it, PR 12 makes it the switch), `refundDays`, `commentMax`, `maxD
 
 - **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
   Stripe setup, PR 8); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). No Quebec French and no postal
-  address or phone in Contact before launch (Eric, Dec 2: [2026-12-02-canada-later.md](../decisions/2026-12-02-canada-later.md)). PR 12 makes `PAYMENTS.live` open buying.
+  address or phone in Contact before launch (Eric, Dec 2: [2026-12-02-canada-later.md](../decisions/2026-12-02-canada-later.md)). PR 12 turns `PAYMENTS.live` on, which opens buying (the server's switch since Dec 3).
   **Within 7 years of the first sale:** erase a deleted account's kept sales records after `SALES_KEEP_YEARS` (the privacy policy says 7;
   today they stay for good).
 

@@ -18,7 +18,11 @@ import { memoryDb } from "./memory-db.ts";
 // (The ops page, which holds support's JSON refund route, imports the engine server's Container, which needs the Workers runtime.)
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
 // (The coin shop is free while SHOP_FREE is on: these buy with coins, so it's off, as refunds.test.ts has it.)
-vi.mock("@chessroyale/core", async (orig) => ({ ...(await orig<typeof import("@chessroyale/core")>()), SHOP_FREE: false }));
+// (Coin packs are on sale in these tests: PAYMENTS.live is the server's switch, off until the design's PR 12; purchases.ts salesOpen.)
+vi.mock("@chessroyale/core", async (orig) => {
+  const real = await orig<typeof import("@chessroyale/core")>();
+  return { ...real, SHOP_FREE: false, PAYMENTS: { ...real.PAYMENTS, live: true } };
+});
 afterEach(() => vi.useRealTimers());
 
 const DAY = 86_400_000;
