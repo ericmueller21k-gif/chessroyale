@@ -609,8 +609,8 @@ test("the day streak (Dec 3) at the top of your card: one box whatever it shows,
   let first: unknown = null;
   // (`?streak=` sets what the server would send: none yet, 4 days with today to play, 3 with today played, 2 with yesterday saved, a guest.)
   for (const [q, line] of [
-    ["0", /^Play one full game:\s*\+200 XP$/],
-    ["4", /^Play one full game:\s*\+200 XP$/],
+    ["0", /^Play a game today:\s*\+200 XP$/],
+    ["4", /^Play a game today:\s*\+200 XP$/],
     ["3t", /^Tomorrow:\s*\+200 XP$/],
     ["2s", /^You missed yesterday, and your streak was saved\.$/],
     ["guest", /^\s*$/],
@@ -627,8 +627,9 @@ test("the day streak (Dec 3) at the top of your card: one box whatever it shows,
   await expect(page.locator(".fd-streak-day.today")).toContainText("Today");
   await page.locator(".fd-streak").click();
   const note = page.getByRole("dialog", { name: "Your day streak" });
-  await expect(note).toContainText("Play one full game a day");
-  await expect(note).toContainText("Day 3 of each week adds a crate key, and day 7 adds a boss crate you choose.");
+  await expect(note).toContainText("Play a game with at least 15 moves of your own each day");
+  await expect(note).toContainText("Day 3 of each week of your streak adds a crate key, and day 7 adds a boss crate you choose.");
+  await expect(note).toContainText("keeps your streak going, but its key or boss crate comes with a later game that earns coins.");
   await note.getByRole("button", { name: "▶ OK" }).click();
   await expect(note).toHaveCount(0);
 });

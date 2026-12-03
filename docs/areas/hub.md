@@ -23,7 +23,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   (same name under `/assets/`, else the same hash in `sw.js`'s `HASHES`) instead of downloading it again.
 
 - **The day streak** (Dec 3, `components/StreakStrip.tsx`; the rules: [accounts.md](accounts.md), "The day streak"): at the top of home's card, the flame and "4-day streak",
-  7 days greyed until played (day 3's key, day 7's boss crate) and one line ("Play one full game: +200 XP", "Tomorrow:", or the saved streak); one box whatever it shows,
+  7 days greyed until played (day 3's key, day 7's boss crate) and one line ("Play a game today: +200 XP", "Tomorrow:", or the saved streak); one box whatever it shows,
   greyed for a guest (a tap: sign up) and while loading. A tap opens how it works. Its room is the pawn's: the tag beside the pawn on a phone card of 200 to 300 px or a
   computer's under 460, and no pawn under 200 (360 × 640). The profile's "Longest streak" line. `?streak=4|3t|2s|0|guest` (test switch). Guard: `e2e/home-layout.spec.ts`, "the day streak".
 - **The daily quests overlay (Nov 9; the mockup [2026-11-09-quests-mock.md](../decisions/2026-11-09-quests-mock.md), on real quests since

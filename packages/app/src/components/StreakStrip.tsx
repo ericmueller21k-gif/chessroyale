@@ -8,7 +8,7 @@ import { play } from "../sound.ts";
 /**
  * Home's day streak (Dec 3; Eric picked the prizes; docs/decisions/2026-12-03-day-streak.md; core's streak.ts, the server's
  * rewards.ts). At the top of your card: the flame and the days in a row, a strip of 7 days (STREAK.week), each greyed until played, and
- * a line under it: today's reward before it's paid ("Play one full game: +200 XP" and its crate, key or boss crate), tomorrow's once it
+ * a line under it: today's reward before it's paid ("Play a game today: +200 XP" and its crate, key or boss crate), tomorrow's once it
  * is, or "You missed yesterday, and your streak was saved." The block has one size whatever it shows (no streak, a guest, loading), so
  * nothing on home moves when it fills. A tap opens a short note on how it works; a guest's opens the sign-up prompt.
  *
@@ -88,7 +88,7 @@ export function StreakStrip({ streak, onSignIn }: { streak: StreakView | null | 
             <span class="fd-streak-saved">You missed yesterday, and your streak was saved.</span>
           ) : (
             <>
-              <span>{s.today ? "Tomorrow:" : "Play one full game:"}</span>
+              <span>{s.today ? "Tomorrow:" : "Play a game today:"}</span>
               <strong>+{next.xp} XP</strong>
               {next.crates > 0 && (
                 <span class="fd-streak-art">
@@ -133,14 +133,15 @@ function StreakNote({ onClose }: { onClose: () => void }) {
       <div class="ff-window locker-dialog streak-note-card" role="dialog" aria-modal="true" aria-label="Your day streak" onClick={(e) => e.stopPropagation()}>
         <h2 class="ff-title">Your day streak</h2>
         <p>
-          Play one full game a day to keep your streak going. A full game is one where you make at least {XP.dailyMinMoves} moves of your own.
+          Play a game with at least {XP.dailyMinMoves} moves of your own each day to keep your streak going. A game against bots or a boss on your own must also
+          last a little while.
         </p>
         <p>
-          Every day pays +{XP.dailyBonus} XP and a crate.{p3.keys ? " Day 3 of each week adds a crate key" : ""}
+          Every day pays +{XP.dailyBonus} XP and a crate.{p3.keys ? " Day 3 of each week of your streak adds a crate key" : ""}
           {p7.bossPicks ? ", and day 7 adds a boss crate you choose." : "."}
-          {p3.keys || p7.bossPicks ? " A game that earns no coins keeps your streak going, and its prize comes with a later game that does." : ""}
+          {p3.keys || p7.bossPicks ? " A game that earns no coins, like one against bots, keeps your streak going, but its key or boss crate comes with a later game that earns coins." : ""}
         </p>
-        <p>If you miss one day, your streak is saved, once a week. If you miss two days in a row, it starts again.</p>
+        <p>You can miss one day a week and keep your streak, but missing two days in a row starts it again.</p>
         <p>A new day starts at {turns} your time.</p>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={onClose}>
