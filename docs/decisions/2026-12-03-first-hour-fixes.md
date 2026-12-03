@@ -24,3 +24,7 @@ they're Eric's calls: the landing's order, guests in the town, a first game stra
   changes. The clock vote is left as it was. The bots still vote at their own random moments, and a person's vote still counts.
 - **The live line's count shows only from 50 games today** (`LIVE_LINE.minGames`). Below it the line reads "You can start a game any
   time", which is true because bots fill any empty seat, in the same box.
+- **`firstGames` is the app's word, and that's enough** (the director's question, Dec 3). A player who keeps sending it gets only Strong
+  and Normal from the bots in a lobby with no other people. Neither vote changes what anyone is paid: the pick vote sets how both teams'
+  moves are chosen, each player still scores against the engine's best, a game with one person is unranked, and XP, coins and quests
+  don't read either vote. A person could vote Strong and Normal themselves anyway. So the server doesn't check it against a stored count.
