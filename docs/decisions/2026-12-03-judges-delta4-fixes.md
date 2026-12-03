@@ -135,7 +135,7 @@ container, up to 7.8 s. The counts of groups are unchanged, since an honest repo
 
 ## Tests and mutations
 
-Typecheck (every package). The review's probes are tests. P1 to P6 and the lobby's T1 are in `judges-audit.test.ts`, "the delta review 4
+Typecheck (every package). Unit tests: chess, core and server, 4,576 passed and 2 skipped (they need Docker). The review's probes are tests. P1 to P6 and the lobby's T1 are in `judges-audit.test.ts`, "the delta review 4
 of #1194". P1 and P2 run with padding alone and with padding and a real lie. P3 and P4 are one test, and P5 compares the bystander's
 fair-play move with an honest pair's. T1 and T2 against the real `serverJudgeAt` are in the new `engine-queue.test.ts`, with three requests
 at once (the third runs out). `judge.test.ts` checks that a padded report's board drops the padding and equals the honest board, that a
