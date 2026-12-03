@@ -130,15 +130,9 @@ function boxOf(el: HTMLElement, lit: boolean): SpotBox {
   };
 }
 
-/** Opens the shop on its Crates tab: the URL `?crates` the shop reads on mount, the same as the shop's own deep link. */
-function goToCrates(onShop: () => void): void {
-  // (The shop's own open leaves the URL at "/", so the query goes on after it: the shop mounts on the next render.)
-  onShop();
-  try {
-    history.replaceState(null, "", "/shop?crates");
-  } catch {
-    /* no history: the shop opens on its Shop tab */
-  }
+/** Opens the shop on its Crates tab (its page's own step in the history: App.tsx, front-steps.ts). */
+function goToCrates(onShop: (tab?: "crates") => void): void {
+  onShop("crates");
 }
 
 /** The cut-out's box with the lift on (the scaled box, about the centre): where the dim has its hole. */
@@ -149,7 +143,7 @@ function holeOf(s: SpotBox) {
 }
 
 /** `onOpenChange`: told whenever it opens or closes (home holds the Welcome Crate's notice while it's open). */
-export function Walkthrough({ onShop, onOpenChange }: { onShop: () => void; onOpenChange?: (open: boolean) => void }) {
+export function Walkthrough({ onShop, onOpenChange }: { onShop: (tab?: "crates") => void; onOpenChange?: (open: boolean) => void }) {
   const [open, setOpen] = useState<boolean>(
     () => takeReplay() || tourRequested(location.search) || shouldShowTutorial(readSeen()),
   );
