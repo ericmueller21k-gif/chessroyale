@@ -6,7 +6,7 @@
 - The top of home's card shows a flame and "4-day streak", 7 days that stay greyed until played (day 3 shows a key, day 7 a boss crate), and one line under them:
   "Play one full game: +200 XP" with its crate, key or boss crate, "Tomorrow: +200 XP" once today is played, or "You missed yesterday, and your streak was saved."
   The block is the same box when loading, for a guest (greyed, "Sign in to keep a streak", a tap opens sign-up), for no streak yet ("Start a streak today") and every day after.
-- A tap opens "Your day streak", a short note on how it works, with the new day shown in your own time.
+  A tap opens "Your day streak", a short note on how it works, with the new day shown in your own time.
 - The card's room comes from the pawn. Your name sits beside the pawn on phone cards of 200 to 300 px and on short computer cards (a 1024 px window).
   On cards under 200 px (360 × 640) the pawn steps aside. RANKED, PLAY and everything below stay exactly where they were.
 - Day 3 of each week of the streak pays a crate key and day 7 a boss crate pick, with that day's daily reward; the reward card adds "Day 3 of your streak: +1 crate key".
