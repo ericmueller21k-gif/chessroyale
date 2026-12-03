@@ -31,6 +31,8 @@ import {
 
 const URL_ = `https://database.lichess.org/standard/lichess_db_standard_rated_${MONTH}.pgn.zst`;
 export const CHUNK = 128 * 1024 * 1024;
+/** HunChess's fastest ranked clock, 1+1 (Lichess's 60+1): kept by the scale run's bullet players (Reader's `bullet11`). */
+export const BULLET_11 = "60+1";
 /** Read past a range's end to finish its last game: a frame is about 4.7 MB. */
 const MARGIN = 12 * 1024 * 1024;
 const MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
@@ -133,9 +135,14 @@ export class Reader {
   seen = 0;
   bySpeed: Record<Speed, number> = { bullet: 0, blitz: 0, rapid: 0 };
   players = new Map<string, PlayerStat>();
+  /**
+   * `out` gets each kept game and its place among the range's kept games (0, 1, …; the scale run finds a game by its range and place).
+   * `bullet11`: keep HunChess's 1+1 too (Lichess's 60+1, faster than speedOf reads), as "bullet".
+   */
   constructor(
-    private out: (r: GameRec) => void,
+    private out: (r: GameRec, at: number) => void,
     skipFirst: boolean,
+    private bullet11 = false,
   ) {
     this.started = !skipFirst;
   }
@@ -174,7 +181,7 @@ export class Reader {
     this.game(h, l);
   }
   private game(h: Record<string, string>, movetext: string): void {
-    const speed = speedOf(h.TimeControl!);
+    const speed: Speed | null = speedOf(h.TimeControl!) ?? (this.bullet11 && h.TimeControl === BULLET_11 ? "bullet" : null);
     if (!speed) return;
     this.seen++;
     this.bySpeed[speed]++;
@@ -231,7 +238,7 @@ export class Reader {
       san.join(" "),
       clk,
       anyEval ? ev : null,
-    ]);
+    ], this.kept - 1);
     for (const [name, keep, r, t] of [
       [w, keepW, welo, wt],
       [b, keepB, belo, bt],
@@ -269,7 +276,7 @@ export class Reader {
  * Range `i` of the month's file (CHUNK bytes, read past its end to finish its last game) through a Reader: every kept game to `out`, in
  * order. `tmp`: where the range's bytes wait while read (deleted after). Returns the reader (its counts and players).
  */
-export async function chunkGames(i: number, size: number, tmp: string, out: (r: GameRec) => void): Promise<Reader> {
+export async function chunkGames(i: number, size: number, tmp: string, out: (r: GameRec, at: number) => void, bullet11 = false): Promise<Reader> {
   const from = i * CHUNK;
   const to = Math.min(size, from + CHUNK + MARGIN);
   const last = from + CHUNK >= size;
@@ -278,7 +285,7 @@ export async function chunkGames(i: number, size: number, tmp: string, out: (r: 
   unlinkSync(tmp);
   const f0 = nextFrame(buf, 0);
   if (f0 < 0 || f0 >= CHUNK) throw new Error(`chunk ${i}: no frame in range`);
-  const reader = new Reader(out, i !== 0);
+  const reader = new Reader(out, i !== 0, bullet11);
   // The range's frames: those whose head is inside it.
   let at = f0;
   let n = 0;

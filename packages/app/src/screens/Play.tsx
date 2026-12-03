@@ -1,7 +1,7 @@
 import { SideFigures, TowerBoardLives } from "./TowerBar.tsx";
 import { onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { BOSS_POWERS } from "@chessroyale/core";
+import { BOSS_POWERS, CROWD_MIDGAME, extraTimeAt } from "@chessroyale/core";
 import { applyMove, fenAtPly, legalMoves, sideToMove } from "@chessroyale/chess";
 import { Board, type Arrow } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
@@ -21,7 +21,7 @@ import { PowerUps } from "../components/PowerUpButton.tsx";
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
 import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
-import { LiveGhosts, OneVOneBanner, SlotIdle, SlotSkeleton } from "./Crowd.tsx";
+import { LiveGhosts, OneVOneBanner, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
 import { DarkCost, PowerBoard, battleDecor, crowdView } from "../components/BossPowers.tsx";
 import { goldClink, zebraGold } from "../components/Zebra.tsx";
 import { DarkForced, HOLLOW_BULB_LINES, HollowBlackout, hollowTaunt } from "../components/Hollow.tsx";
@@ -95,10 +95,12 @@ export function PlayScreen({
   picked,
   strike,
   stall,
+  extras,
 }: {
   match: GameView;
   board: BoardView;
   startsAt?: number;
+  /** Your move's own time ends here (past it, your Extra time, `extras`, runs by itself: extraTimeAt). */
   deadline: number;
   allowedMs?: number;
   /** This move's clock in seconds (see ClockNote). */
@@ -107,6 +109,8 @@ export function PlayScreen({
   strike?: StrikeState;
   /** Dash's stall skit on this move (DashStall.tsx). */
   stall?: StallState;
+  /** Crowd 50 v 50's Extra time: your extra 30 s left as the move began (CROWD_MIDGAME). */
+  extras?: number;
 }) {
   const side = sideToMove(board.fen);
   const waiting = picked !== undefined;
@@ -120,7 +124,17 @@ export function PlayScreen({
   const history = useHistoryView(board.history, board.bases);
   // The same 3-2-1 (with a tick each second) opens the round and closes it.
   useTicks(introLeft, COUNT_FROM_SECONDS, intro);
-  const total = allowedMs ?? match.settings.moveClockSeconds * 1000;
+  // (Extra time: past your move's own time, your next extra 30 s runs by itself, both on one move if need be; the clock and the bar
+  // count it down, and the 3-2-1 waits for the last.)
+  const extraMs = (match.settings.crowdMidgame ?? CROWD_MIDGAME).extraSeconds * 1000;
+  // (Shown from the move's own deadline, the same 30 s the lobby and solo give: they start it once a late pick would be refused, after
+  // the grace, and a pick within the grace still counts without spending one. The review of #1186, N6: no 0 on the clock in between.)
+  const extra = extras && deadline > 0 && !waiting ? extraTimeAt(deadline, extras, now, extraMs) : null;
+  const onExtra = !!extra?.used;
+  const ownDeadline = deadline;
+  deadline = extra ? extra.until : deadline;
+  const lastExtra = !extras || (extra?.used ?? 0) >= extras;
+  const total = onExtra ? extraMs : (allowedMs ?? match.settings.moveClockSeconds * 1000);
   const secsLeft = Math.ceil((deadline - now) / 1000);
   // (Dash's Time Scramble: its own 3-2-1 stands in for the round's end count, ScrambleCount.)
   // (A floor of several: each boss's own things from his own part of the view, whoever is to move: audit 2, finding 1. Else the boss.)
@@ -128,7 +142,8 @@ export function PlayScreen({
   const dash = own("dash");
   const hollow = own("hollow");
   const scrambled = dash?.id === "dash" && !!dash.powers?.dash?.scramble;
-  const ending = !waiting && !intro && deadline > 0 && secsLeft > 0 && secsLeft <= COUNT_FROM_SECONDS && !scrambled;
+  const ending = !waiting && !intro && deadline > 0 && secsLeft > 0 && secsLeft <= COUNT_FROM_SECONDS && !scrambled && lastExtra;
+  const extraWait = useExtraWait(match);
 
   const hint = match.hint;
   // Power-ups you hold (one in use this move already counts as spent).
@@ -312,10 +327,17 @@ export function PlayScreen({
             {note && !note.pending && <DarkCost square={note.move.slice(2, 4)} since={note.at} now={now} orientation={orientation} points={!strand} />}
             {note?.forced && <DarkForced since={note.at} now={now} />}
             {match.boss && wipPower() && <WipPreview fen={fen} orientation={orientation} crowd={match.boss.crowdSide} />}
-            {!waiting && deadline > 0 && <TimerBar startsAt={startsAt} deadline={deadline} total={total} frozen={frozen} />}
+            {!waiting && deadline > 0 && <TimerBar startsAt={onExtra ? deadline - extraMs : startsAt} deadline={deadline} total={total} frozen={frozen} />}
             {/* (Dash's Time Scramble: a scrambled move's big 3-2-1 over the board, taking no taps.) */}
             {dash?.id === "dash" && !waiting && deadline > 0 && <ScrambleCount boss={dash} startsAt={startsAt} deadline={deadline} />}
-            {match.settings.mode === "crowd" && !match.boss && deadline > 0 && <BoardClock match={match} you={you} turn={{ startsAt, deadline, yours: true, done: waiting }} />}
+            {match.settings.mode === "crowd" && !match.boss && deadline > 0 && (
+              <BoardClock
+                match={match}
+                you={you}
+                turn={{ startsAt, deadline, yours: true, done: waiting, ...(extras !== undefined ? { paidUntil: ownDeadline } : {}) }}
+                extra={extras !== undefined ? { left: extras - (extra?.used ?? 0), total: (match.settings.crowdMidgame ?? CROWD_MIDGAME).extraTimes, on: onExtra } : undefined}
+              />
+            )}
             {intro && (
               <CenterCount
                 label="Round start"
@@ -455,7 +477,7 @@ export function PlayScreen({
               <i />
             </span>
             <span>
-              <strong>{picked ? "Move in." : "Time's up."}</strong> Waiting for other players
+              <strong>{picked ? "Move in." : "Time's up."}</strong> {extraWait ? `${extraWait.name} is on extra time: ${extraWait.secs} s left.` : "Waiting for other players"}
             </span>
             {/* (How many have picked: the line above the board says it, "16/50 picked".) */}
           </div>
@@ -472,8 +494,14 @@ export function PlayScreen({
               </ol>
             )}
             {hint && hint.length === 0 && <p class="muted small hints-wait">Asking the engine…</p>}
-            {/* (A 50 v 50's status box always shows, Eric, Nov 26: on your own pick, a quiet gray "Waiting…" in its place.) */}
-            {fifty && !hint && <SlotIdle />}
+            {/* (A 50 v 50's status box always shows, Eric, Nov 26: on your own pick, a quiet gray "Waiting…" in its place; on your Extra
+                time, what's happening.) */}
+            {fifty && !hint && onExtra && (
+              <div class="waiting-banner extra-time" role="status">
+                You're on extra time. Pick before it runs out.
+              </div>
+            )}
+            {fifty && !hint && !onExtra && <SlotIdle />}
           </>
         )}
         </div>

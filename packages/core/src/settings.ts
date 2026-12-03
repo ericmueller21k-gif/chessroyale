@@ -417,6 +417,19 @@ export interface Settings {
   crowdMoveLimit?: number;
   /** At the move limit: the side at this expected score or more wins (crowdLimitVerdict); neither: a draw. */
   crowdLimitWin?: number;
+  /**
+   * With `crowdCuts`: the two votes during the game (CROWD_MIDGAME: "Play on or start over?" after the first cut, "How much time
+   * from here?" after the cut to 4 a side; midgameVoteAfter in votes.ts). Unset (raids, Classic, the `?augments=0` test switch): none.
+   */
+  crowdMidgame?: CrowdMidgame;
+  /**
+   * Set by a restart (the vote "Play on or start over?"): stage `stage` counts its plies from the new game's move `move` (its dealt
+   * opening's moves a side: 0, or Random opening's 4) instead of the last cut's, so the cuts stay at their move numbers on the new
+   * game's board (crowdStageRounds).
+   */
+  crowdStageFrom?: { stage: number; move: number };
+  /** The time vote's Extra time won: each player still in has their extra 30 s (PlayerState.extraTimes; CROWD_MIDGAME). */
+  crowdExtraTime?: boolean;
   /** Opening moves per side played on each board before the first round (0-10, a lobby setting). Boards where Black starts get one ply more. */
   openingMoves: number;
   /**
@@ -888,7 +901,7 @@ export const openingPlies = (s: Pick<Settings, "openingMoves">) => 2 * Math.max(
  * first one, then `roundsPerStage`.
  */
 export const roundsInStage = (
-  s: Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves">>,
+  s: Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves" | "crowdStageFrom">>,
   stage: number,
 ) =>
   s.crowdCuts?.length && s.stageRounds?.length !== 0
@@ -904,9 +917,11 @@ export const roundsInStage = (
  * start: from move 1, or the move after a Random opening's `openingMoves`, to Black's move `after` of the stage's cut; after
  * the last cut, the 1 v 1 to the move limit (`crowdMoveLimit`; none: it plays to the end). At least one ply.
  */
-export function crowdStageRounds(s: Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves">>, stage: number): number {
+export function crowdStageRounds(s: Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves" | "crowdStageFrom">>, stage: number): number {
   const cuts = s.crowdCuts ?? [];
-  const from = stage <= 0 || !cuts.length ? (s.openingMoves ?? 0) : cuts[Math.min(stage, cuts.length) - 1]!.after;
+  // (After a restart, its stage counts from the new game's first move: crowdStageFrom.)
+  const from =
+    s.crowdStageFrom?.stage === stage ? s.crowdStageFrom.move : stage <= 0 || !cuts.length ? (s.openingMoves ?? 0) : cuts[Math.min(stage, cuts.length) - 1]!.after;
   const to = stage < cuts.length ? cuts[stage]!.after : (s.crowdMoveLimit ?? Infinity);
   return Math.max(1, 2 * (to - from));
 }
@@ -1082,6 +1097,46 @@ export function crowdCutKnockouts(cuts: readonly CrowdCut[], lobbySize = CROWD_L
   return cuts.map((c, i) => 2 * Math.max(0, (i ? cuts[i - 1]!.keep : lobbySize / 2) - c.keep));
 }
 
+/** The two votes during a 50 v 50 (CROWD_MIDGAME). */
+export interface CrowdMidgame {
+  /** Seconds to vote (the pre-game votes have `voteSeconds`); the winner's banner then shows `voteResultSeconds`. */
+  voteSeconds: number;
+  /** "Play on or start over?" follows this cut (1: the first, after move 14, 34 a side), "How much time from here?" this one (6: 4 a side). */
+  restartAfterCut: number;
+  timeAfterCut: number;
+  /** Extra time: how many each player still in gets, and how long each is (seconds). Both may be spent on one move. */
+  extraTimes: number;
+  extraSeconds: number;
+  /** Double time: the move's limit, the seconds added each move and every bank, times this. */
+  doubleBy: number;
+  /**
+   * The restart cards' "about N min longer": a move of both sides takes about 2 x (`thinkShare` of the move's limit + `revealSeconds`)
+   * (an estimate: the 50 v 50 sim, reports/crowd-midgame.md).
+   */
+  thinkShare: number;
+  revealSeconds: number;
+}
+
+/**
+ * Crowd 50 v 50's two votes during the game (Eric, Dec 3; docs/decisions/2026-12-03-crowd-midgame-votes.md, design
+ * docs/ideas/crowd-midgame-votes.md). After the first cut, "Play on or start over?": Continue, Random opening (a new balanced
+ * opening; New shuffle in a Freestyle game) or Restart (this game's own start). A restart keeps the cuts at their move numbers on
+ * the new game's board (crowdStageFrom), so it adds the moves to the first cut again; scores, streaks and power-ups stay, the banks
+ * refill. After the cut to 4 a side, "How much time from here?": Same time, Double time (every clock doubled) or Extra time (two
+ * extra 30 s each, starting by themselves when a move's time runs out with no pick). The people still in vote, both sides together;
+ * bots don't; nobody votes: the left option. Votes are words and data in votes.ts (midgameVote).
+ */
+export const CROWD_MIDGAME: CrowdMidgame = {
+  voteSeconds: 10,
+  restartAfterCut: 1,
+  timeAfterCut: 6,
+  extraTimes: 2,
+  extraSeconds: 30,
+  doubleBy: 2,
+  thinkShare: 0.75,
+  revealSeconds: 4.5,
+};
+
 /**
  * The 50 v 50 rework in core (Eric, Nov 16: "the 50v50 rework. We're doing away with the hidden boss on that for now";
  * notes/designs/crowd-rework.md; docs/decisions/2026-11-16-crowd-rework-core.md). On in CROWD_SETTINGS since step C2 (the
@@ -1094,6 +1149,7 @@ export function crowdCutKnockouts(cuts: readonly CrowdCut[], lobbySize = CROWD_L
 export const CROWD_REWORK: Partial<Settings> = {
   crowdPick: "strong",
   crowdCuts: CROWD_CUTS,
+  crowdMidgame: CROWD_MIDGAME,
   knockoutsPerStage: crowdCutKnockouts(CROWD_CUTS),
   crowdCarry: 0.5,
   crowdMoveLimit: 60,
@@ -6067,6 +6123,18 @@ export const FAIRPLAY = {
     windowGames: 10,
     minGames: 3,
     minCounted: 8,
+    /**
+     * The slow total (Fable's 1.1, Dec 2; anticheat duelSlowTotal; docs/decisions/2026-12-02-anticheat-slow-total.md): the run over the
+     * games goes on past the window, to the newest `games` of the last `days` since the case's last decision, so engine help on a third of
+     * the moves adds up. Past `windowGames` the run's evidence allows an honest player `step` a game. Set on real games
+     * (reports/anticheat-slow.md), by a rule written before the numbers were read: 320 clean real players (at random, improvers, steep
+     * improvers, new accounts) had no one reviewed that today's rules don't review, and the engine on 30% of moves planted on real
+     * positions is reviewed within 30 games 62% of the time, from 43% (40%: 91% from 84%; 20%: 8% from 3%). A step of 0.15 over 30 games
+     * reviewed one honest improver in 40; 0.5 gives back most of the catch. Results as evidence were measured and left out: they added a
+     * reviewed honest improver wherever they added catch. The lock doesn't read it (anticheat duelLockSettings: the newest ten pool
+     * games, as before). `games` at `windowGames` or under: no slow total.
+     */
+    slow: { games: 30, days: 90, step: 0.3 } as { games: number; days: number; step: number },
     /**
      * The evidence is the strongest run of the newest games, `minRun` of them or more (all of them while there are fewer), added up: an
      * account that starts copying an engine is read from when it started, not held back by its honest games before. Shorter runs catch

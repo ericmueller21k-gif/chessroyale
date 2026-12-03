@@ -487,6 +487,61 @@ describe("a flag from the games, for a person", () => {
   });
 });
 
+describe("the slow total (Fable's 1.1, Dec 2): the level reads on past the newest ten games", { timeout: 120_000 }, () => {
+  /** FAIRPLAY.duel.slow for one test (`using`). */
+  function slowTotal(to: Partial<typeof FAIRPLAY.duel.slow>) {
+    const saved = { ...FAIRPLAY.duel.slow };
+    Object.assign(FAIRPLAY.duel.slow as object, to);
+    return { [Symbol.dispose]: () => void Object.assign(FAIRPLAY.duel.slow as object, saved) };
+  }
+  /**
+   * A game both devices agree on, Ann's moves a person's; our program prices them as a person plays them, but for the first `dose` of
+   * her moves that were the engine's best, which a person almost never finds (engine help on a move or two a game).
+   */
+  async function partGame(s: Awaited<ReturnType<typeof setup>>, k: number, at: number, dose: number) {
+    const id = await agreed(s, line(3000 + k), at, { w: human, b: human });
+    const { sides } = await residentsHumanList(s.sql, 20);
+    for (const x of sides) {
+      const mine = x.game === id && x.side === "w";
+      const best = mine ? x.plies.filter((p) => Math.floor(p.ply / 2) % 2 === 1).slice(0, dose).map((p) => p.ply) : [];
+      await residentHuman(s.sql, { game: x.game, side: x.side, level: x.level, prices: Object.fromEntries(x.plies.map((p) => [p.ply, best.includes(p.ply) ? [RARE[0], RARE[1], RARE[0]] : [PLAIN[0], PLAIN[1], PLAIN[0]]])) }, at + 2 * MIN);
+    }
+    return id;
+  }
+  const play = async (s: Awaited<ReturnType<typeof setup>>, games: number, dose: (k: number) => number) => {
+    const status: (string | null)[] = [];
+    for (let k = 0; k < games; k++) {
+      await partGame(s, k, T0 + k * 10 * MIN, dose(k));
+      status.push((await caseOf(s.sql, s.ann.id))?.status ?? null);
+      if (status.at(-1) === "pool") break;
+    }
+    return status;
+  };
+
+  it("engine help on a move every other game: never pooled over the newest ten alone, pooled once the older games add up; the case says why", async () => {
+    const dose = (k: number) => (k % 2 ? 0 : 1);
+    // (No slow total, as before Dec 2: the newest ten games never reach a review, however many are played.)
+    {
+      using _ = slowTotal({ games: FAIRPLAY.duel.windowGames });
+      const s = await setup();
+      expect((await play(s, 30, dose)).includes("pool")).toBe(false);
+    }
+    const s = await setup();
+    const status = await play(s, 30, dose);
+    expect(status.at(-1)).toBe("pool");
+    expect(status.length).toBeGreaterThan(FAIRPLAY.duel.windowGames);
+    const c = (await caseOf(s.sql, s.ann.id))!;
+    expect(c.reason).toMatch(/the slow total: over their newest \d+ games/);
+    const d = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 400 * MIN }))!;
+    // (The case page reads the same games: its level is the one detection worked out.)
+    expect(d.duel).toMatchObject({ level: "review" });
+    expect(d.duel!.signals.slow!.games).toBeGreaterThan(FAIRPLAY.duel.windowGames);
+    expect((await duelFlagList(s.sql))[0]).toMatchObject({ userId: s.ann.id, level: "review" });
+    // (Bob, a person throughout, is never flagged.)
+    expect(await caseOf(s.sql, s.bob.id)).toBeNull();
+  });
+});
+
 describe("the deep check on our residents' host (Dec 1, simplified; the #1126 review's S4, S5)", () => {
   it("a reviewed player's new game waits at tier 0; the list names its counted plies with the judge's best; the read is kept beside the devices'", async () => {
     const s = await setup();
@@ -983,6 +1038,24 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     }
     expect((await poolRow(s.sql, s.ann.id))!.locked_at).not.toBeNull();
     expect(k).toBeLessThanOrEqual(2);
+  });
+
+  it("pooled by the crowd before any ranked 1 v 1 game, then winning in the pool: never anchored by the live rating (the #1157 delta review's S1)", async () => {
+    const s = await setup();
+    await setCase(s.sql, s.ann.id, "pool", "detection", "level ban: 50 v 50, a test", T0, null, "crowd");
+    expect((await poolRow(s.sql, s.ann.id))?.snap).toBeNull();
+    const r = RANKED_1V1.rating;
+    for (let k = 0; k < 5; k++) {
+      const id = await poolGame(s, 60 + k, T0 + (k + 1) * 10 * MIN, "human");
+      const w = await side(s.sql, id, "w");
+      const level = (await poolRow(s.sql, s.ann.id))!.level!;
+      // (No record to keep: the settled record whose top is the pool's level stands in, so the game is read there for both, whatever
+      // her live rating. Without it the second game was priced again at 2220, then 2320, 2420 and past Maia's range.)
+      expect(w.L).toBe(level);
+      expect(w.R).toEqual([level - FAIRPLAY.duel.human.anchor.rdTimes * r.minRd, r.minRd]);
+      expect(w.T).toBeUndefined();
+      await s.sql.run("UPDATE ranked_1v1 SET rating = ?, rd = 60 WHERE user_id = ?", 2100 + 100 * k, s.ann.id);
+    }
   });
 
   it("two locked players' devices hear what anyone's does at a first post: never `settled: true` early (the delta review's D4)", async () => {

@@ -1,0 +1,47 @@
+# 1 v 1 fair play on real games at scale: what's measured, set before the numbers (Dec 2, 2026)
+
+Eric, Dec 2: keep investing in AntiCheat, and use the 40 GitHub runners. Brief: `notes/briefs/anticheat-real-games-scale.md` on the
+director's notes. The first real-games run (`reports/anticheat-real.md`) rested on 236 random clean players (95% range 0 to 16 per
+1,000), 51 and 103 improvers, 108 new accounts and about 175 players within Maia's range, never read bullet, and read Maia's levels at
+Lichess ratings. This run takes the same pipeline (the game's own judge, Maia's pricing and `duelLevel`) to 10 to 20 times the size.
+This note is written and pushed before any of this run's numbers were read; it gets a short "what came of it" at the end.
+
+**The sets** (Lichess's open database for May 2026 as before; a fixed eighth of all players by a hash of the name, and every titled
+player; every set in a fixed random order by a hash of the name; labels from Lichess's public account data, 300 at a time, one request
+every 45 seconds):
+- **R, random clean players:** 850 a rating band (under 1200, 1200 to 1500, … 2400 and over, by the median rating of the games read) and
+  400 titled players, 5,500 in all, each over their month's first 30 games in their main clock (2+1 and slower, as before), read from
+  their rating alone (a new account's deviation narrowing game by game). Bands are sampled equally so each has its own range; the overall
+  rate is also given reweighted to the month's players with 30+ games.
+- **N, new accounts:** 1,000 clean accounts made in May 2026, their first 30 games.
+- **I, improvers:** 1,100 clean players with 80+ games who climbed past the anchor's 150 within 50 games in their games 51 to 80, those
+  games read as the game reads them, anchored by their rating 50 games before, and every anchored game priced twice: at the anchored level
+  (the watch's) and at the top of their rating (the review's since #1157). Both rule sets are read: main's, and #1157's if it has merged
+  by then (until it does, #1157's code is read beside main's).
+- **B, HunChess's 1+1 bullet:** 600 clean players with 30+ games of Lichess's 60+1, their first 30 of them, read as bullet.
+- **M, marked players:** every labeled player Lichess marked (marked and gone, marked and still seen) with 10+ games in their main clock,
+  their first 12; and in 1+1 the same.
+
+**Reported, at today's bars** (main's: one game 8, two in a row 11, the run's review 14 and watch 10, the 2nd/3rd check's watch 6 and
+review 20; past Maia's range its own bars): false reviews and watches per 1,000 with Wilson's 95% range, by set, speed, rating band, and
+within or past Maia's range; each check's clean highest against its bar; the tail fit redone (an exponential past the 90th percentile, as
+before) for one game, two in a row and the run, with the fit half's tail checked against the held-out half's counts; the 2nd/3rd check's
+real highest; bullet's own numbers; the marked players' catch; engine users planted on the held-out random players.
+
+**When a bar changes in this PR** (otherwise it is proposed, with the numbers, for the director and Eric):
+1. **Up**, if the random clean players' review rate at today's bars has a 95% range whose low end is above the definition of done's 5 per
+   1,000, or the fitted rate over 30 games is above 5 per 1,000.
+2. **Down**, only if all three hold: no random clean player within the range reaches the lowered bar; the fit half's fitted rate over 30
+   games at the lowered bars is at most 1 per 1,000 and the held-out half's counts past it fall within the fit's Poisson 95% range; and
+   the planted engine users' catch within 10 games rises by 5 points or more for some kind.
+3. **A bullet bar**, only if 1+1 clean players' review rate has a 95% range whose low end is above 5 per 1,000.
+4. **Timing's bullet numbers** (reviewer facts, never a flag; the setting uses blitz's for want of bullet data) are replaced by the 1+1
+   fit half's own if 300 or more of them have the parts.
+
+The catch target stays as the first run set it: no bar is lowered to reach a catch rate.
+
+**Privacy, stricter than the #1155 rules.** Nothing committed or uploaded holds a name, a game id, a time or a label. The runs go from a
+throwaway branch (`claude/anticheat-scale-batch`), never this PR's. Every runner seals what it uploads under this run's key, whose
+private half stays in the cache on the box that started the runs. The judging plan names a side only by where its game is in the month's
+public file (the range and its place among the range's kept games, with a 16-bit check of its moves), the side, the level and an anchored
+side's top: unlike the first run's shard file, it holds no moves. The cache is never committed.

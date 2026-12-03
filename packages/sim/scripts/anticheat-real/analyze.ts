@@ -194,7 +194,7 @@ const speedName = (tc: string): Speed => {
 export function duelMove(s: Side, j: Judged): DuelMove | null {
   if (!j.m || !j.human) return null;
   const { classes, ...m } = j.m;
-  return {
+  const move: DuelMove = {
     ...m,
     thinkMs: s.think[j.ply] ?? 0,
     clockMs: (s.clock[j.ply] ?? 0) * 1000,
@@ -202,6 +202,9 @@ export function duelMove(s: Side, j: Judged): DuelMove | null {
     human: [j.human[0], j.human[1]],
     humanPlayed: j.human[2],
   };
+  // (An anchored side's prices at the top of their rating: #1157's review read. The rules before it don't read the field.)
+  if (j.humanTop) (move as { humanTop?: readonly [number, number] }).humanTop = [j.humanTop[0], j.humanTop[1]];
+  return move;
 }
 
 /**
@@ -236,7 +239,7 @@ export function allMoves(s: Side, judged: Judged[]): DuelMove[] {
 }
 
 export function gameInput(s: Side, moves: DuelMove[]): DuelGameInput {
-  return {
+  const g: DuelGameInput = {
     at: s.at * 1000,
     moves,
     source: "devices",
@@ -250,6 +253,9 @@ export function gameInput(s: Side, moves: DuelMove[]): DuelGameInput {
     id: s.g,
     speed: speedName(s.tc),
   };
+  // (An anchored side's review level, where its moves' humanTop were priced: #1157's rules read it.)
+  if (typeof s.top === "number") Object.assign(g, { top: s.top, topAbove: !!s.topAbove });
+  return g;
 }
 
 /** The level after each game (duelLevel over the games so far), the first game index at watch and at review. */

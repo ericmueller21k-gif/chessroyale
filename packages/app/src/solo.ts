@@ -1,4 +1,4 @@
-import { BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
+import { BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
 import { type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, VoteView } from "./game.ts";
@@ -625,7 +625,7 @@ export class SoloMatch implements GameView {
     if (this.stopped || phase.kind !== "play") return;
     this.playStartedAt += away;
     const deadline = phase.deadline + away;
-    this.timer = setTimeout(() => this.submit(null), deadline - now + this.settings.lateGraceMs);
+    this.timer = setTimeout(() => this.timeUp(), deadline - now + this.settings.lateGraceMs);
     this.set({ ...phase, startsAt: phase.startsAt + away, deadline });
     this.armStall();
   }
@@ -849,6 +849,19 @@ export class SoloMatch implements GameView {
     this.timer = setTimeout(() => this.endVote(), ms);
   }
 
+  /**
+   * A vote during a 50 v 50 (CROWD_MIDGAME), held over the game's position: only you vote (the bots don't; nobody votes: the left
+   * option), and everyone still in who didn't vote joins the winner as it's counted.
+   */
+  private startMidVote(id: MidgameVoteId) {
+    const ms = (this.settings.crowdMidgame?.voteSeconds ?? this.settings.voteSeconds) * 1000;
+    const now = Date.now();
+    const board = this.runner.boards.get(this.runner.state.boards[0]!)!;
+    this.voteState = { key: `mv-${id}-${this.runner.state.stage}`, index: 0, id, count: 1, startsAt: now, until: now + ms, votes: [], result: null, fen: board.fen, ...this.voteStart() };
+    this.set({ kind: "vote", vote: this.voteState });
+    this.timer = setTimeout(() => this.endVote(), ms);
+  }
+
   /** The position the game starts from once the start vote made it another (Freestyle's), for the pieces that drop in. */
   private voteStart(): { start?: string } {
     const board = this.runner.boards.get(this.runner.state.boards[0] ?? 0);
@@ -868,6 +881,7 @@ export class SoloMatch implements GameView {
 
   private endVote() {
     const v = this.voteState!;
+    if (v.id === "restart" || v.id === "time") return this.endMidVote(v, v.id);
     const def = pregameVotes(this.settings)[v.index]!;
     // The winner, then everyone who didn't vote (you, and the bots that didn't) joins it: they walk there now.
     const at = Date.now();
@@ -881,6 +895,20 @@ export class SoloMatch implements GameView {
     this.voteState = { ...v, votes, result, nextAt, ...this.voteStart() };
     this.set({ kind: "vote", vote: this.voteState });
     this.timer = setTimeout(() => (v.index + 1 < v.count ? this.startVote(v.index + 1) : this.nextRound()), nextAt - Date.now());
+  }
+
+  /** A vote during a 50 v 50 counted: its change made on the runner (applyMidgame), as the lobby does, then the game goes on. */
+  private endMidVote(v: VoteView, id: MidgameVoteId) {
+    const def = midgameVote(id, this.settings);
+    const at = Date.now();
+    const side = new Map(this.runner.state.players.map((p) => [p.id, p.colour ?? "w"]));
+    const everyone = this.runner.alive().map((p) => p.id);
+    const { result, votes } = closePregameVote(v.votes, everyone, def, this.rng, (playerId, option) => ({ playerId, option, at, side: side.get(playerId)!, joined: true as const }));
+    const patch = this.runner.applyMidgame(id, def.options[result]!.id);
+    const nextAt = at + voteResultMs(this.settings);
+    this.voteState = { ...v, votes, result, nextAt, patch, ...this.voteStart() };
+    this.set({ kind: "vote", vote: this.voteState });
+    this.timer = setTimeout(() => this.nextRound(), nextAt - Date.now());
   }
 
   // ---------------- Boss battle ----------------
@@ -1046,7 +1074,7 @@ export class SoloMatch implements GameView {
     if (this.live) for (const [id, t] of Object.entries(this.live.times)) if (this.live.startsAt + t > at) this.live.times[id] = t + ms;
     const deadline = phase.deadline + ms;
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.submit(null), deadline - at + this.settings.lateGraceMs);
+    this.timer = setTimeout(() => this.timeUp(), deadline - at + this.settings.lateGraceMs);
     this.set({ ...phase, deadline, strike: { calls, needed, mine: true, at, until: at + ms } });
   }
   /** Hollow's dark: how your last attempt into the dark went this turn. */
@@ -1929,7 +1957,8 @@ export class SoloMatch implements GameView {
     this.playStartedAt = Date.now() + intro - used;
     this.hint = null;
     const allowed = this.runner.allowedMsFor(HUMAN);
-    const play: Phase = { kind: "play", board: boardView(board), startsAt: this.playStartedAt, deadline: this.playStartedAt + allowed, allowedMs: allowed, clock: this.runner.moveClock() };
+    const extras = this.settings.crowdExtraTime ? { extras: this.runner.extraTimesLeft(HUMAN) } : {};
+    const play: Phase = { kind: "play", board: boardView(board), startsAt: this.playStartedAt, deadline: this.playStartedAt + allowed, allowedMs: allowed, clock: this.runner.moveClock(), ...extras };
     // (Resumed with your move kept as it was accepted (I2): it's this turn's move, scored at once; the turn never shows open for another.)
     if (pending) {
       this.phase = play;
@@ -1939,7 +1968,7 @@ export class SoloMatch implements GameView {
     this.set(play);
     // (Rejoined as a step was to pick your move (BossRules.steps, as the crowd picks: kept as it flashed): it picks it now, as it would have.)
     if (r && this.runner.nextStep("crowdPick")) return void this.pickTurn(true);
-    this.timer = setTimeout(() => this.submit(null), intro + allowed - used + this.settings.lateGraceMs);
+    this.timer = setTimeout(() => this.timeUp(), intro + allowed - used + this.settings.lateGraceMs);
     // (Rejoined on a turn whose power-up was used (D4): spent, as it was, its hints fetched again.)
     if (spent) this.showHints();
     // (Dash's clock tap or stall skit, each once a battle: his beats on this move's clock, if one comes on this move.)
@@ -2013,7 +2042,7 @@ export class SoloMatch implements GameView {
     if (this.live) for (const [id, t] of Object.entries(this.live.times)) if (this.live.startsAt + t > now) this.live.times[id] = t + ms;
     const deadline = phase.deadline + ms;
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.submit(null), deadline - now + this.settings.lateGraceMs);
+    this.timer = setTimeout(() => this.timeUp(), deadline - now + this.settings.lateGraceMs);
     if (beat === "slam") this.runner.slammed();
     else this.runner.stalled(st.plan.move!);
     this.set({ ...phase, deadline, stall: { beat, at: now, until: now + ms, ...(beat === "fake" ? { move: st.plan.move!, ...(st.slam ? {} : { alone: true }) } : {}) } });
@@ -2025,11 +2054,34 @@ export class SoloMatch implements GameView {
     void this.score(move);
   }
 
+  /**
+   * Your move's time ran out with no pick: with Extra time (CROWD_MIDGAME) your next extra 30 s runs on (extraTimeAt, as the lobby
+   * counts it: both may go on one move); without any left, no move in time.
+   */
+  private timeUp() {
+    const until = this.extraUntil(Date.now());
+    if (this.phase.kind === "play" && until !== null && until + this.settings.lateGraceMs > Date.now()) {
+      this.timer = setTimeout(() => this.timeUp(), until + this.settings.lateGraceMs - Date.now());
+      return;
+    }
+    this.submit(null);
+  }
+
+  /** This move's Extra time by `now`: the deadline your extras give (null: none on this move) and how many have started. */
+  private extraUntil(now: number): number | null {
+    return this.phase.kind === "play" && this.phase.extras ? extraTimeAt(this.phase.deadline, this.phase.extras, now - this.settings.lateGraceMs, (this.settings.crowdMidgame?.extraSeconds ?? 30) * 1000).until : null;
+  }
+
   /** `darkOut`: Hollow's dark ended your turn at your last wrong try (no move: still your turn, MoveRecord.darkOut). */
   private async score(move: string | null, darkOut = false) {
     if (this.phase.kind !== "play") return;
     const { board, allowedMs: allowed } = this.phase;
     if (move !== null && Date.now() < this.playStartedAt - 300) return; // Before the clock starts.
+    // (Extra time you started on this move is spent, whether you then picked or not.)
+    if (this.phase.extras) {
+      const { used } = extraTimeAt(this.phase.deadline, this.phase.extras, Date.now() - this.settings.lateGraceMs, (this.settings.crowdMidgame?.extraSeconds ?? 30) * 1000);
+      if (used) this.runner.spendExtraTimes({ [HUMAN]: used });
+    }
     // Boss battle: only a move allowed this turn (a power's limits; the move the God King took back).
     if (move !== null && this.runner.boss && !(this.runner.crowdAllowed() ?? [move]).includes(move)) return;
     const now = Date.now();
@@ -2191,6 +2243,9 @@ export class SoloMatch implements GameView {
       this.runner.setMoveClock(clockAfterVote(this.runner.moveClock(), this.augmentVote ? [this.augmentVote] : [], this.settings));
     }
     this.augmentVote = null;
+    // (The 50 v 50's votes during the game follow their cut's break, while you're still in to vote: CROWD_MIDGAME.)
+    const mid = this.you.alive ? midgameVoteAfter(this.settings, this.runner.state.stage) : null;
+    if (mid) return this.startMidVote(mid);
     this.nextRound();
   }
 

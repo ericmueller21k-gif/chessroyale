@@ -225,6 +225,14 @@ function crowd(src: HandbookSources): HandbookSection {
   const C = src.crowd;
   const team = C.lobbySize / 2;
   const vote = (id: string) => src.crowdVotes.find((v) => v.id === id);
+  // (The two votes during the game: CROWD_MIDGAME, and the cut the time vote follows.)
+  const mid = C.crowdMidgame;
+  const timeKeep = mid ? C.crowdCuts?.[mid.timeAfterCut - 1]?.keep : undefined;
+  const midLines = mid
+    ? `- **Two more votes come during the game, and only the players still in vote.** After the first cut you choose to play on, start over from a random opening, or start over from the beginning. Starting over makes the game longer, and everyone keeps their score.
+- **When ${num(timeKeep ?? 4)} are left on each side, you vote on the time:** keep it the same, double it, or give each player ${num(mid.extraTimes)} extra ${num(mid.extraSeconds)}-second periods, which start by themselves when their time runs out.
+`
+    : "";
   return {
     id: "crowd",
     title: "50 v 50 · Crowd chess",
@@ -237,7 +245,7 @@ ${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${voteW
 - **The closer your pick is to the best move, the more you score.** Not picking counts as a miss, and a miss scores the same as your team's worst pick.${C.crowdMisses ? ` If you miss more than ${n(C.crowdMisses.allowed, "move")} in a game, you're removed for being away, and it counts as a loss.` : ""}
 - **If nobody on your team picks in time, a move is played for the team.** The first ${n(src.timeout.safeAllowed, "time")} in a game it's a weaker move that won't give a piece away, and after that it's a random move, so it always pays to pick.
 - **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.
-- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
+${midLines}- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
 - **You can play** in the solo queue, in a party with up to ${n(src.crowdPartyMax - 1, "friend")}, or against bots.
 `,
   };
