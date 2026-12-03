@@ -141,3 +141,67 @@ fail a test (the last one hangs the alarm loop). The e2e specs `judges`, `crowd-
 so they run M1's wait): 11 passed and 1 failed, twice. The failure is `crowd-scoring.spec.ts:107` on phone at 320 px, where the
 scoreboard's fire icon touches a bot's name. It's a solo game, which nothing in this diff reaches, and main's last full run passed it.
 The local Chromium is build 1243 mapped in for Playwright's pinned 1194, so text widths differ. CI's run on this PR decides it.
+
+## Delta review fixes (the delta review of this PR: `review/online-audit-fixes-delta`)
+
+The helper's calls are in `docs/decisions/2026-12-03-judges-delta-fixes.md`. Full lane.
+
+- **M1, staying silent bypassed the fail-closed audit:** where audits are due (an engine server set up, a public match), an answer used
+  alone now fails closed the way a missed audit does. It does so for every device given the job, the silent partner included, because the
+  lie can favor the silent account's pick. With no engine server set up, nothing changes. The review's probe is now a test: while the
+  day's checks are spent, the lie still scores its round (nothing can check it), but both accounts are paid as a solo game and unranked.
+- **S1 (the director's call, the review's first option):** `LobbyRecord.unaudited` is per player now (player → first reason), and
+  `unauditedFor` also covers another seat of the same account. It marks the pair of a missed audit and M1's devices. Only those players are
+  paid as a solo game and unranked: `lobbyXpGame`'s cap, `writeResult`'s rank check, `rankedFor` and the results message are per player,
+  and `ranked()` no longer reads it. Everyone else's result stands, so an honest blip costs two players, and draining the day's checks
+  gains colluders nothing. During a rest, a dispute with no third device still asks the engine server for a verdict. Per-player scoping
+  was small, so the smaller alternative wasn't needed.
+- **S2, measured and not taken:** counting each account's second agreed job would audit nearly every round of a big public 50 v 50 (one
+  run of the new `packages/sim/scripts/judge-audits.ts`, audits per 80 agreed jobs: 30 phones 19 → 75, 60 phones 14 → 70, 5 computers
+  and 35 phones 36 → 73), and every audited round waits 2 to 4 s on the one engine server. So the pair rule stays (`pairAudits` 2). A
+  ring of 5 accounts keeps about 3 to 5 unaudited jobs a match (alone: 4.7; among 25 phones: 5.3). Ranks are off for 50 v 50, so this
+  exposes placement and coins only. **For the director:** the follow-up that closes rings at no audit cost is the review's other
+  option, a test of each pair's signed bias on its own picks, for the `engine` or `fairplay` delegate.
+- **S3:** each of the review's surviving mutations (its table lists eleven) now fails a test. New is `lobby-do-judges.test.ts`, which
+  drives the Durable Object with the real `engine.ts`: a spent budget is a refusal (`checksSpent`, no rest), and audits are due when the
+  server is set up but never woke. There are also an engine-level test of `refused`, a `serverSetUp` LobbyCore test, a lone-check step
+  inside the rest, the pairs keyed by account, and the rank, the rank write and the results message for an unaudited player.
+- **N1:** the comment, plus a test (an answer from the server that no verdict can be built from isn't asked again). **N2:** a D1 error while
+  counting is a failure: `takeBudget` returns null, so `refused` isn't called, and the server rests. **N3:** a partner past its window
+  that's still in the match is compared when its answer comes (`late`), so a third device can still catch a lone lie. **N4:** a test of
+  a judge gone during a lone check. **N5:** nothing to do.
+- **The ops counter** `lobby.unaudited` now counts players, once each as their result is queued. Before, it missed every unaudit made
+  outside `Lobby.serve`.
+
+**Where I part from the probes:** with 2 devices, "one failed lone check" still marks both players, because the pair is the whole lobby. The
+test uses 4 devices, and only the pair of the audit due during the rest is marked, while the other two are paid and ranked as usual. "A
+ring of k" fails by design now that the pair rule stays, so its test checks the pair rule's promise instead: only a pair's first job
+together goes unaudited, counted by account.
+
+### What players see (delta review fixes)
+
+- An unaudited player's results say "Our server couldn't check your part of this match, so it pays you as a solo game." (was "Our server
+  couldn't check this match, so it pays as a solo game."). Only those players see it, and everyone else's results are as usual.
+
+### Checks changed (old → new), delta review fixes
+
+None guards a rule in `docs/rules/eric.md`.
+
+- `judges-audit.test.ts`: "an honest pair audited …; the server down: the agreed numbers stand, and the match fails closed" → "…, and the
+  pair's results fail closed" (`unaudited` is `{ p1, p2 }`, was a string). The spent-budget and hung-server tests read each player's
+  `unauditedFor`. New: nine tests in "the delta review of #1194" (M1, S1 by player, the dispute during a rest, no lone check during a rest,
+  `serverSetUp`, the ring and the pair rule, N1, N3, N4). Their harness is `judges-ring.ts`, the review's probe harness.
+- `match-end-save.test.ts`: "a match whose audit couldn't be made (unaudited) pays as a solo game but keeps its fair-play rows" → "a judge
+  whose job went unchecked (unaudited) is paid as a solo game, everyone else as ever, and the fair-play rows are kept" (plus another seat of
+  the same account, and the counter).
+- New: `lobby-do-judges.test.ts` (2 tests), `engine-server.test.ts` ("the judges' word for a spent budget"), `lobby-do-mode-ranks.test.ts`
+  ("a judge whose job went unchecked (unaudited): no rank for them …").
+
+### Tests (delta review fixes)
+
+Typecheck (every package). Unit tests: server and core 2,656 passed, app 3,345 passed. Mutations: the review's eleven survivors and nine
+of this round's fixes (M1 off, M1 marking only the answerer, unaudit the whole match, the dispute's rest rule, N2, N3, the counter,
+another seat's account): 20 of 20 caught. The audit sim was run once (above).
+The e2e specs `judges`, `crowd` and `resign` (the results screen) on phone and computer: 13 passed, 7 skipped (the phone-only tests on the
+computer). The run used the local Chromium (build 1243) mapped in for Playwright's pinned 1194, and nothing in the repo changed for it. Containers
+are off in e2e, so no audit is due there; the unit tests above cover the unaudited results line.
