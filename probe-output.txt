@@ -1,0 +1,11 @@
+after a-rooks moved, white castles: e1g1 | FEN r3k2r/p6p/8/8/8/8/P6P/R3K2R w Kk - 4 3
+after Rxa8, black castles:  | FEN R3k2r/7p/8/8/8/8/7P/4K2R b Kk - 0 1
+perft start d3: 8902 (published 8902) OK
+perft kiwipete d2: 2039 (published 2039) OK
+perft pos3 d4: 43238 (published 43238) OK
+perft pos4 d3: 9467 (published 9467) OK
+perft pos5 d2: 1486 (published 1486) OK
+perft pos6 d2: 2079 (published 2079) OK
+internals present: true
+speed over 2000 positions: new 88 ms, old 2529 ms
+{"compared":59275,"handMade":38,"randomGames":120,"randomPositions":40944,"bookPositions":10180,"squadsPositions":8113,"mismatches":0,"coverage":{"castleK":1345,"castleQ":190,"check":2389,"enPassant":77,"promoCapture":191,"promo":1391,"mate":10,"stalemate":8}}
