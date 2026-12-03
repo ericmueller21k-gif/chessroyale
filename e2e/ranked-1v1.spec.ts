@@ -601,6 +601,13 @@ test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on
   await expect(sheet.locator('.rk-row[aria-current="true"]')).toContainText(/Placement\s*You/);
   await a.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  // A computer's side menu out of the game: its confirm, then the ladder at its own address (#1216: a page after a game kept "/").
+  if (isComputer()) {
+    await a.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Ladder", exact: true }).click();
+    await a.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+    await expect(a.getByRole("heading", { name: "Ladder" })).toBeVisible();
+    await expect(a).toHaveURL(/\/ladder\?/);
+  }
 });
 
 test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longest names and ranks, no sideways scroll", async ({ browser }) => {
