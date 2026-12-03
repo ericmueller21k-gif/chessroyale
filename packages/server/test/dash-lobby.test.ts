@@ -33,8 +33,9 @@ function dashLobby(test: string, players = ["P1", "P2"]) {
     if (core.nextAlarm && core.nextAlarm <= now) core.alarm();
   };
   const runner = () => (core as unknown as { runner: MatchRunner }).runner;
-  /** The host's scores: every legal move scored, the best by a hash; its moves, best first, with their losses. */
+  /** The host's scores: every legal move scored, the best by a hash; its moves, best first, with their losses; the moves the job allowed (null: every legal one). */
   const scored = new Map<string, ScoredMove[]>();
+  const allowedAt = new Map<string, readonly string[] | null>();
   const hostScores = () => {
     const req = last("p1", "scoreRequest");
     if (!req) return false;
@@ -42,6 +43,7 @@ function dashLobby(test: string, players = ["P1", "P2"]) {
       const legal = j.allowed ?? legalMoves(j.fen);
       const exp = Object.fromEntries(legal.map((m) => [m, 0.3 + 0.4 * hash(j.fen + m)]));
       const best = legal.reduce((a, b) => (exp[b]! > exp[a]! ? b : a));
+      allowedAt.set(j.fen, j.allowed ?? null);
       scored.set(j.fen, [...legal].sort((a, b) => exp[b]! - exp[a]!).map((move) => ({ move, expected: exp[move]!, loss: (exp[best]! - exp[move]!) * 100 })));
       return { boardId: j.boardId, bestMove: best, bestExpected: exp[best]!, expectedAfter: exp, botPicks: {}, botThinkMs: {} };
     });
@@ -76,7 +78,7 @@ function dashLobby(test: string, players = ["P1", "P2"]) {
   };
   advance(1000);
   advance(60_000);
-  return { core, inbox, last, advance, runner, toRound, crowdPlays, hostScores, scored, now: () => now, settings };
+  return { core, inbox, last, advance, runner, toRound, crowdPlays, hostScores, scored, allowedAt, now: () => now, settings };
 }
 
 /** The move takes a piece on `fen` (the square it lands on holds one). */
@@ -130,7 +132,7 @@ describe("Dash online: the server's clocks", () => {
     const d = L.runner().boss!.powers!.dash!;
     expect(d.flags).toBe(1);
     expect(d.flag!.move).toBe(played);
-    expect(timeoutChoices(fen, null, L.scored.get(fen)!)).toContain(played);
+    expect(timeoutChoices(fen, L.allowedAt.get(fen)!, L.scored.get(fen)!)).toContain(played);
     expect(L.runner().boss!.result ?? null).toBeNull();
     // The next move is scrambled too, its jab first.
     const next = L.toRound();

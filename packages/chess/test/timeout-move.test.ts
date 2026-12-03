@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, RAID_SETTINGS, TIMEOUT_MOVE, modeSettings, mulberry32, type Settings } from "@chessroyale/core";
-import { MatchRunner, START_FEN, flagMove, sanLineToUci, legalMoves, materialSlips, timeoutChoices, timeoutMove, type EngineLike, type Opening, type ScoredMove } from "../src/index.ts";
+import { MatchRunner, START_FEN, chess960Fen, flagMove, isChess960Fen, sanLineToUci, legalMoves, materialSlips, timeoutChoices, timeoutMove, type EngineLike, type Opening, type ScoredMove } from "../src/index.ts";
+import { allowsMateInOne } from "../src/squads/board.ts";
 
 /**
  * The move played when your time runs out (TIMEOUT_MOVE; Eric, Dec 2: "a move that ... doesn't lose you the game, but it
@@ -13,41 +14,58 @@ const KNIGHT = "rnbqkbnr/pp1ppppp/2p5/3N4/8/8/PPPPPPPP/R1BQKBNR w KQkq - 0 3";
 const RETREATS = ["d5b4", "d5c3", "d5e3", "d5f4"];
 /** White's rook guards the back rank: every rook move up the d-file lets Re1 mate. */
 const BACK_RANK = "4r1k1/5ppp/8/8/8/8/P4PPP/3R2K1 w - - 0 1";
+/** The same in Chess960 (white may castle with the d1 rook, a field chess.js can't read): every rook move up the d-file lets Re1 mate. */
+const BACK_RANK_960 = "4r1k1/5ppp/8/8/8/8/5PPP/3R2K1 w D - 0 1";
+/** 1.e4 e5 2.Nf3 Qh4: Black's queen hangs to Nxh4. */
+const QUEEN = "rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+/** The Ruy Lopez exchange, 4.Bxc6: Black must take back on c6 or be a piece down. */
+const RUY = "r1bqkbnr/1ppp1ppp/p1B5/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4";
 /** The judge's numbers: each move's loss, its expected score from a level game's 0.5 (or `top`'s, the best's). */
 const scored = (...xs: [string, number][]): ScoredMove[] => xs.map(([move, loss]) => ({ move, loss, expected: 0.5 - loss / 100 }));
 const from = (top: number, ...xs: [string, number][]): ScoredMove[] => xs.map(([move, loss]) => ({ move, loss, expected: top - loss / 100 }));
 const hangs = (fen: string, best: string, m: string) => materialSlips(fen, best, [m], S.materialPawns).get(m) === "gave";
 
 describe("the timeout move's rule", () => {
-  it("is one settings block: skip the top 3, a loss of at most 10 points, no material given up, the game kept from level", () => {
-    expect(TIMEOUT_MOVE).toEqual({ skipTop: 3, lossCap: 10, materialPawns: 1, level: 0.5 });
+  it("is one settings block: skip the top 3, a loss of 6 to 15 points, no material given up, the game kept, a win never thrown", () => {
+    expect(TIMEOUT_MOVE).toEqual({ skipTop: 3, minLoss: 6, lossCap: 15, materialPawns: 1, level: 0.5, keepMargin: 10, maxDrop: 30 });
   });
 
-  it("never one of the judge's top skipTop moves while a safe one is below them; one at random of those, seeded, one draw", () => {
-    const list = scored(["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["c2c4", 3], ["b1c3", 12], ["e2e3", 4], ["g2g3", 9]);
-    // (b1c3 loses more than lossCap: never.)
-    expect(timeoutChoices(START_FEN, null, list)).toEqual(["c2c4", "e2e3", "g2g3"]);
+  it("never one of the judge's top skipTop moves while one below them loses minLoss to lossCap; one at random of those, seeded, one draw", () => {
+    const list = from(0.6, ["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["c2c4", 3], ["e2e3", 5], ["h2h3", 6], ["g2g3", 9], ["b1c3", 12], ["a2a3", 15], ["b2b3", 16]);
+    // (c2c4 and e2e3 lose under minLoss, b2b3 over lossCap: never while the band has a move. The band's ends count.)
+    expect(timeoutChoices(START_FEN, null, list)).toEqual(["a2a3", "b1c3", "g2g3", "h2h3"]);
     const seen = new Set<string>();
-    for (let seed = 0; seed < 60; seed++) {
+    for (let seed = 0; seed < 80; seed++) {
       let draws = 0;
       const m = timeoutMove(START_FEN, null, list, (n) => (draws++, Math.floor(mulberry32(seed)() * n)))!;
       expect(draws).toBe(1);
-      expect(list.slice(0, S.skipTop).map((x) => x.move)).not.toContain(m);
+      const loss = list.find((x) => x.move === m)!.loss;
+      expect(loss >= S.minLoss && loss <= S.lossCap).toBe(true);
       seen.add(m);
     }
-    expect([...seen].sort()).toEqual(["c2c4", "e2e3", "g2g3"]);
+    expect([...seen].sort()).toEqual(["a2a3", "b1c3", "g2g3", "h2h3"]);
+    // (A band move must keep the game too: from a best of 0.5, at most keepMargin under it, so the 12 and the 15 are out.)
+    expect(timeoutChoices(START_FEN, null, from(0.5, ["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["h2h3", 6], ["g2g3", 9], ["b1c3", 12], ["a2a3", 15]))).toEqual(["g2g3", "h2h3"]);
   });
 
   it("never hangs a piece while a safe move exists, the judge's loss for it whatever", () => {
-    // (Every move here loses little by these numbers; the exchange check still keeps the ones leaving the knight to be taken out.)
-    const list = scored(["d5c3", 0], ["d5e3", 1], ["d5f4", 2], ["e2e4", 3], ["d5b4", 4], ["g1f3", 5], ["c2c4", 6]);
+    // (Every move below the top here loses a band's worth by these numbers; the exchange check still keeps the ones leaving the
+    // knight to be taken out.)
+    const list = from(0.6, ["d5c3", 0], ["d5e3", 1], ["d5f4", 2], ["e2e4", 7], ["d5b4", 8], ["g1f3", 9], ["c2c4", 10]);
     expect(timeoutChoices(KNIGHT, null, list)).toEqual(["d5b4"]);
     for (const m of ["e2e4", "g1f3", "c2c4"]) expect(hangs(KNIGHT, "d5c3", m)).toBe(true);
   });
 
-  it("nothing safe close enough below the top: the least-bad one below it that keeps the game; else the weakest top move that does", () => {
-    // (A piece of theirs to take, the best at 0.85: d5f4 passes it up, but the game stays level: it, the least-bad safe one below.)
-    expect(timeoutChoices(KNIGHT, null, from(0.85, ["d5c3", 0], ["d5e3", 1], ["e2e4", 2], ["g1f3", 3], ["d5f4", 34], ["d5b4", 40]))).toEqual(["d5f4"]);
+  it("nothing in the band below the top: the kept one nearest it (the costliest under minLoss, else the least-bad over lossCap); else the weakest top move that keeps the game", () => {
+    // (Every move close: the costliest of those below the top, so not moving still costs what it can.)
+    expect(timeoutChoices(START_FEN, null, scored(["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["c2c4", 2], ["e2e3", 3], ["g2g3", 4], ["b1c3", 5]))).toEqual(["b1c3"]);
+    // (A queen the other side hung, the best at 0.95: every move but taking it loses 40 or more. Passing it up is the cost of not
+    // moving, since the best takes material (a won game may then drop to about level): the least-bad safe one below the top.)
+    expect(timeoutChoices(QUEEN, null, from(0.95, ["f3h4", 0], ["f3e5", 40], ["d2d3", 44], ["b1c3", 45], ["d1e2", 46], ["f1d3", 47], ["a2a3", 48], ["g2g3", 50]))).toEqual(["b1c3"]);
+    // (A won game with nothing to take, the best at 0.95: a quiet move never throws it back to level (more than maxDrop under
+    // the best); within maxDrop, the least-bad over the band; none, the weakest top move.)
+    expect(timeoutChoices(START_FEN, null, from(0.95, ["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["c2c4", 25], ["b1c3", 55]))).toEqual(["c2c4"]);
+    expect(timeoutChoices(START_FEN, null, from(0.95, ["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["c2c4", 50], ["b1c3", 55]))).toEqual(["g1f3"]);
     // (A recapture you need, the best at 0.5: passing it up leaves 0.2, so the weakest top move that keeps the game plays.)
     expect(timeoutChoices(KNIGHT, null, from(0.5, ["d5c3", 0], ["g1f3", 3], ["d5e3", 4], ["d5b4", 25], ["d5f4", 30]))).toEqual(["d5e3"]);
     // (Every move below the top leaves the knight to be taken: the same, so a forced move is still found.)
@@ -69,14 +87,37 @@ describe("the timeout move's rule", () => {
     const back = timeoutChoices(BACK_RANK, null, []);
     expect(back.length).toBeGreaterThan(5);
     for (const m of ["d1d2", "d1d3", "d1d4", "d1d5", "d1d6", "d1d7", "d1d8", "d1e1"]) expect(back).not.toContain(m);
-    expect(timeoutChoices(KNIGHT, null, [], S, ["d5b4", "d5c3", "d5e3"])).toEqual(["d5f4"]);
-    expect(timeoutChoices(KNIGHT, ["d5c3"], [], S, ["d5c3"])).toEqual(["d5c3"]);
+    expect(timeoutChoices(KNIGHT, null, [], S, { exclude: ["d5b4", "d5c3", "d5e3"] })).toEqual(["d5f4"]);
+    expect(timeoutChoices(KNIGHT, ["d5c3"], [], S, { exclude: ["d5c3"] })).toEqual(["d5c3"]);
     // (Nothing safe, here both moves allowed letting Re1 mate: the one the exchange check rates best, the first of equals.)
     expect(timeoutChoices(BACK_RANK, ["d1d3", "d1d2"], [])).toEqual(["d1d2"]);
+    // (Numbers that are all the same, as the lobby's no-judge fallback gives (every move it scores at 0.5), count as none.)
+    expect(timeoutChoices(KNIGHT, null, scored(["e2e4", 0], ["g1f3", 0]))).toEqual(RETREATS);
+    expect(timeoutChoices(KNIGHT, null, scored(["e2e4", 0]))).toEqual(RETREATS);
+  });
+
+  it("without numbers, a recapture you need is made: a capture on the other side's last square that nets materialPawns or more", () => {
+    // (4.Bxc6: four of Black's six safe-looking moves leave him a piece down. The recapture: bxc6 or dxc6.)
+    expect(timeoutChoices(RUY, null, [])).toEqual(expect.arrayContaining(["b7c6", "d7c6", "d8e7"]));
+    expect(timeoutChoices(RUY, null, [], S, { lastTo: "c6" })).toEqual(["b7c6", "d7c6"]);
+    // (Nothing to take on the last square: the safe moves as ever.)
+    expect(timeoutChoices(KNIGHT, null, [], S, { lastTo: "c6" })).toEqual(RETREATS);
+  });
+
+  it("Chess960 (a freestyle start): the mate check reads its position, whose castling field chess.js can't", () => {
+    expect(isChess960Fen(BACK_RANK_960)).toBe(true);
+    expect(allowsMateInOne(BACK_RANK_960, "d1d2")).toBe(true);
+    expect(allowsMateInOne(BACK_RANK_960, "d1c1")).toBe(false);
+    const back = timeoutChoices(BACK_RANK_960, null, []);
+    for (const m of ["d1d2", "d1d3", "d1d5", "d1d7"]) expect(back).not.toContain(m);
+    expect(back).toEqual(expect.arrayContaining(["d1c1", "h2h3"]));
+    const fen = chess960Fen(100);
+    expect(timeoutChoices(fen, null, []).length).toBeGreaterThan(5);
+    expect(timeoutChoices(fen, null, legalMoves(fen).map((move, i) => ({ move, expected: 0.6 - i / 100, loss: i })))).toEqual(legalMoves(fen).slice(6, 16).sort());
   });
 
   it("Dash's flag is the timeout move, drawn with his seed and the turn", () => {
-    const list = scored(["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["c2c4", 3], ["e2e3", 4], ["g2g3", 9]);
+    const list = from(0.6, ["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["c2c4", 6], ["e2e3", 8], ["g2g3", 9]);
     const allowed = legalMoves(START_FEN);
     const seen = new Set<string>();
     for (let seed = 0; seed < 100; seed++) {
@@ -126,6 +167,19 @@ describe("the timeout move in a match (the runner: solo's and the lobby's)", () 
       }
     }
     expect(turns).toBe(18);
+  });
+
+  it("50 v 50 from a freestyle start (Chess960), nobody picks: the timeout move, no error (it threw on chess.js's reading of the castling field)", async () => {
+    const settings: Settings = { ...DEFAULT_SETTINGS, ...modeSettings("crowd"), lobbySize: 6, groupSize: 6, crowdStart: "freestyle" };
+    const runner = new MatchRunner({ settings, rng: mulberry32(3), engines: [tight], library, entrants: humans(6) });
+    for (let i = 0; i < 3; i++) {
+      runner.deal();
+      const b = (await runner.score(new Map())).boards[0]!;
+      expect(isChess960Fen(b.fenBefore)).toBe(true);
+      const from = timeoutChoices(b.fenBefore, null, b.scored);
+      expect(from).toContain(b.result.playedMove);
+      expect(b.result.players.every((p) => from.includes(p.defaultMove!))).toBe(true);
+    }
   });
 
   it("a boss raid nobody picked: the timeout move, never the engine's best, the same on every replay; no Last Stand on it", async () => {

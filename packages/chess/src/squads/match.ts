@@ -1068,12 +1068,14 @@ function take(c: Ctx, player: string, board: number, side: Side): string | null 
 
 /**
  * The move played on a board this half for a missed move, pick or vote: the timeout move (TIMEOUT_MOVE; Eric, Dec 2: safe, never
- * a strong one; a random legal move until then), by the exchange check alone (a half is decided without an engine), drawn from
- * its own seeded stream; never one of `exclude` unless nothing else may be played.
+ * a strong one; a random legal move until then), by the exchange check alone (a half is decided without an engine: the recapture
+ * on the square the other side's last move landed on, else a safe move), drawn from its own seeded stream; never one of `exclude`
+ * unless nothing else may be played.
  */
 function timeoutAllowed(c: Ctx, board: number, what: string, exclude: readonly string[] = []): string {
   const allowed = movesAllowed(c.m, board);
-  const move = timeoutMove(c.boards[board]!.fen, allowed, [], (n) => Math.floor(rngFor(c, board, what)() * n), TIMEOUT_MOVE, exclude);
+  const b = c.boards[board]!;
+  const move = timeoutMove(b.fen, allowed, [], (n) => Math.floor(rngFor(c, board, what)() * n), TIMEOUT_MOVE, { exclude, lastTo: b.moves.at(-1)?.slice(2, 4) ?? null });
   if (!move) throw new Error(`No moves on board ${board}`);
   return move;
 }

@@ -31,7 +31,7 @@ import { DASH_HANG_ON } from "@chessroyale/core";
  *   each" the first time, 3 seconds the second: its seconds by use, from his view), his clock tossed and spun. Then on each scrambled move a big 3-2-1 over the board (`ScrambleCount`, Play.tsx: drawn
  *   again only as the second shown changes, never per frame, and never in the way of a tap), its moves left in Tick's tally.
  * - **Scramble Rush's warning** (`rushWarn`, a turn before it, as any ultimate's): RAGE!, "Next turn: Scramble Rush", his line.
- * - **His flag** (`flag`, as your turn after it begins): your time ran out, a random move was played for you: his finger gun and
+ * - **His flag** (`flag`, as your turn after it begins): your time ran out, the timeout move was played for you: his finger gun and
  *   his jab, the dock says what happened.
  * - **Clock multi-hit** (`clockFit`, every 4 or 5 of his moves: five quick smacks where he stands, always a line about his clock)
  *   and **pop-off** (his thinking screen, `popOffMoments`: three smacks and "I gotta pop off", then ten fast smacks and a love

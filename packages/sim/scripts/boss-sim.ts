@@ -65,7 +65,7 @@
  *
  * Dash (id dash): his Clock Slap and Time Scramble take the player's time, so the sim keeps a player's clock (Boss Battle's
  * bank of 10 + 10, his slaps taking from it) and a time model (`pickSec`, `rushSec`: RaidPatch): a move the player's drawn
- * time runs past is nobody's pick, and his rules play a random legal move for the crowd. Each row logs his slaps and the time
+ * time runs past is nobody's pick, and his rules play the timeout move for the crowd. Each row logs his slaps and the time
  * they took, the scrambles and the scrambled moves, the moves the player ran out of time on (of them, scrambled) and the
  * player's lowest bank.
  *
@@ -302,7 +302,7 @@ interface RaidPatch {
    * Dash (id dash): the player's time model on Boss Battle's clock (the bank of 10 + 10, his slaps taking from it). A move's
    * thinking time is drawn from a log-normal with its median `pickSec` (10 s) and spread 0.6; a scrambled move's from one with its
    * median `rushSec` (2.2 s: a phone player taps a move in about two seconds when they must) and spread 0.35. When it's longer than
-   * the move's time (the bank and the increment, or a scrambled move's 3 s), nobody picked: his flag, a random legal move.
+   * the move's time (the bank and the increment, or a scrambled move's 3 s), nobody picked: his flag, the timeout move.
    */
   rushSec?: number;
   /**
@@ -342,10 +342,11 @@ interface RaidPatch {
    */
   best?: boolean;
   /**
-   * Dash (id dash): every crowd move runs out of time, so every one is the timeout move (TIMEOUT_MOVE: his flag), for the question
-   * whether doing nothing beats playing (Eric, Dec 2; reports/timeout-move.md). Against the same battles with the crowd's own picks.
+   * Dash (id dash), whether doing nothing beats playing (Eric, Dec 2; reports/timeout-move.md): "flag", every scrambled move runs
+   * out of time, so each is the timeout move (TIMEOUT_MOVE: his flag); "play", every scrambled move is played in time (the bot's own
+   * pick). Left out: the time model decides. The other moves keep the time model. With `alone` (Boss alone: one bot).
    */
-  flagAll?: boolean;
+  scrambled?: "flag" | "play";
 }
 
 /** His best capture of the piece on `sq` (`fen`: him to move), by the exchange check (pawns), or null: none. */
@@ -1052,8 +1053,8 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           const think = (scrambled ? lognormal(dash.rushSec, 0.35) : lognormal(pickSec, 0.6)) * 1000;
           dash.bankMs = Math.max(0, dash.bankMs + BOSS_CLOCK.incrementSeconds * 1000 - Math.min(think, allowed));
           dash.minBankMs = Math.min(dash.minBankMs, dash.bankMs);
-          if (think > allowed || patch.flagAll) {
-            // (Out of time: nobody picked; his rules play a random legal move for the crowd.)
+          if (scrambled && patch.scrambled ? patch.scrambled === "flag" : think > allowed) {
+            // (Out of time: nobody picked; his rules play the timeout move for the crowd, his flag.)
             dash.flags++;
             if (scrambled) dash.scrambleFlags++;
             const id = runner.state.boards[0]!;

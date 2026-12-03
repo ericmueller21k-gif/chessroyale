@@ -91,7 +91,7 @@ describe("Dash: the clock", () => {
 
   it("the flag's move: the timeout move of the moves allowed (never the judge's top 3 while a safe one is below), seeded (the same every time)", () => {
     const allowed = ["a2a3", "b2b3", "c2c3", "d2d4", "e2e4", "g1f3"];
-    const ranked = ["e2e4", "d2d4", "g1f3", "c2c3", "b2b3", "a2a3"].map((move, i) => ({ move, loss: i, expected: 0.5 - i / 100 }));
+    const ranked = ["e2e4", "d2d4", "g1f3", "c2c3", "b2b3", "a2a3"].map((move, i) => ({ move, loss: [0, 1, 2, 6, 9, 12][i]!, expected: 0.6 - [0, 1, 2, 6, 9, 12][i]! / 100 }));
     const seen = new Set<string>();
     for (let seed = 0; seed < 200; seed++) {
       const m = flagMove(seed, 7, START_FEN, allowed, ranked)!;
@@ -138,6 +138,20 @@ describe("Dash: in a battle", () => {
     expect(r.boss!.powers!.events.find((e) => e.kind === "flag")?.move).toBe(d.flag!.move);
     // (The bank stays at 0: the move has its increment.)
     expect(r.allowedMsFor("h0")).toBe(BOSS_CLOCK.incrementSeconds * 1000);
+  });
+
+  it("someone called the God King, who didn't come, and nobody picked: the timeout move is played, but it's no flag (no jab: not everyone ran out of time)", async () => {
+    const r = battle(5, { entrants: [{ id: "h0", name: "H0", isBot: false }, { id: "h1", name: "H1", isBot: false }, { id: "h2", name: "H2", isBot: false }] });
+    r.deal();
+    const fen = fenOf(r);
+    const allowed = r.crowdAllowed() ?? legalMoves(fen);
+    r.kingCallers.add("h0");
+    const report = await r.score(new Map(["h0", "h1", "h2"].map((id) => [id, { move: null, thinkMs: r.allowedMsFor(id) }])));
+    const b = report.boards[0]!;
+    expect(b.result.players.find((p) => p.playerId === "h0")?.abstained).toBe(true);
+    expect(b.result.playedMove).not.toBe(b.bestMove);
+    expect(timeoutChoices(fen, allowed, b.scored)).toContain(b.result.playedMove);
+    expect(r.boss!.powers!.dash!.flags).toBe(0);
   });
 
   it("Time Scramble (the test switch): warned as turn 2 begins, then scrambleMoves turns of its first scrambleSeconds (5), the meter empty meanwhile; then the clock as before", async () => {

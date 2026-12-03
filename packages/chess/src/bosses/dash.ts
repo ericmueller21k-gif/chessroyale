@@ -220,7 +220,7 @@ export const DASH: BossRules = {
   // (His slaps come at his turn's end, after a capture: afterBossMove.)
   passive() {},
   // (No powerTurn: his powers take time, never a square or a move, so every turn counts for fair play as ever and the God
-  // King's Last Stand works as ever. A turn nobody picked has no picks to count, and its random move, unscored, is never one
+  // King's Last Stand works as ever. A turn nobody picked has no picks to count, and its timeout move, unscored, is never one
   // he takes back.)
   outOfTime(boss, fen, allowed, ranked) {
     return boss.powers ? flagMove(boss.powers.seed, turnOf(boss), fen, allowed, ranked) : null;

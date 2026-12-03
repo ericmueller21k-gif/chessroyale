@@ -109,7 +109,7 @@ function lastOn(m: LocalMatch, board: number): RevealEvent | null {
   return m.last?.events.find((e): e is RevealEvent => (e.kind === "pair" || e.kind === "vote") && e.board === board) ?? null;
 }
 
-/** The moves a reveal's reel steps between (the coin's choice), or none: the same move, a clear majority, a random move. */
+/** The moves a reveal's reel steps between (the coin's choice), or none: the same move, a clear majority, the timeout move. */
 function reelOf(e: RevealEvent): readonly string[] {
   if (e.kind === "pair") return e.same ? [] : e.picks;
   return e.tied.length > 1 ? e.tied : [];

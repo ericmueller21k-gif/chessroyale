@@ -1045,10 +1045,11 @@ export class MatchRunner {
     // Dec 2), in every mode. Dash's rules draw it with his flag's seed and jab (BossRules.outOfTime); 50 v 50's team turn from the
     // match's random source, as before; any other turn (a raid, a final's mover, a boss battle, Classic) by the position, drawing
     // nothing. The lobby resolves its rounds here too, so solo and online agree. Never a Last Stand on it (outside the test
-    // switch): doing nothing mustn't get the King's save.
+    // switch): doing nothing mustn't get the King's save. (Someone called the King, who didn't come: still the timeout move, as no
+    // move was picked, but no boss's flag: not everyone ran out of time.)
     const timedOut = !king.plays && !pickList.some((m) => m);
     const allowed = timedOut ? this.crowdAllowed(boardId) : null;
-    const flag = timedOut && this.state.boss ? this.sideBosses().reduce<string | null>((f, b) => f ?? bossRules(b)?.outOfTime?.(b, board.fen, allowed ?? legalMoves(board.fen), scored) ?? null, null) : null;
+    const flag = timedOut && this.state.boss && !abstained.size ? this.sideBosses().reduce<string | null>((f, b) => f ?? bossRules(b)?.outOfTime?.(b, board.fen, allowed ?? legalMoves(board.fen), scored) ?? null, null) : null;
     if (flag) result.playedMove = flag;
     else if (timedOut) {
       const teamTurn = !!this.settings.crowdMisses && !this.state.boss && !this.state.final;

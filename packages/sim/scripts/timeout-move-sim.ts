@@ -9,9 +9,10 @@
  * as the judge does; any other move a rule plays is scored the same way. Each rule's move is drawn there, and its loss (points
  * against the best), whether it gives away 15 or more (CROWD_BOTS' blunder line; passing up a piece the other side hung counts),
  * whether it leaves a piece (3 pawns or more by the exchange check) to be taken, whether it spoils the game (the best kept 0.3 or
- * more, it leaves under 0.2), and whether it's the engine's best or one of its top 3. Results: reports/timeout-move.md (by hand).
+ * more, it leaves under 0.2), whether it throws a win (the best kept 0.75 or more, it leaves under 0.5), and whether it's the
+ * engine's best or one of its top 3. Results: reports/timeout-move.md (by hand).
  */
-import { BOT_LOBBY, DEFAULT_SETTINGS, TIMEOUT_MOVE, botPick, botSkillForRating, mulberry32, type Rng } from "@chessroyale/core";
+import { BOT_LOBBY, DEFAULT_SETTINGS, TIMEOUT_MOVE, botPick, botSkillForRating, mulberry32, type Rng, type TimeoutMoveSettings } from "@chessroyale/core";
 import { START_FEN, applyMove, gameEnd, legalMoves, materialSlips, timeoutChoices, type MoveScore, type ScoredMove } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 
@@ -21,16 +22,20 @@ const seed = Number(seedArg ?? 1);
 const engineCount = Number(enginesArg ?? 3);
 const TOP = DEFAULT_SETTINGS.botCandidateMoves;
 
-type Rule = (fen: string, top: readonly ScoredMove[], legal: readonly string[], rng: Rng) => string;
+type Rule = (fen: string, top: readonly ScoredMove[], legal: readonly string[], rng: Rng, lastTo: string | null) => string;
 const pickOf = (xs: readonly string[], rng: Rng) => xs[Math.floor(rng() * xs.length)]!;
-const lossOf = (top: readonly ScoredMove[]) => new Map(top.map((m) => [m.move, m.loss]));
 const player = (rating: number): Rule => (_fen, top, legal, rng) => botPick(rng, top, botSkillForRating(rating), legal, DEFAULT_SETTINGS);
-const timeout = (lossCap: number): Rule => (fen, top, _l, rng) => pickOf(timeoutChoices(fen, null, top, { ...TIMEOUT_MOVE, lossCap }), rng);
+const timeout = (patch: Partial<TimeoutMoveSettings> = {}): Rule => (fen, top, _l, rng) => pickOf(timeoutChoices(fen, null, top, { ...TIMEOUT_MOVE, ...patch }), rng);
+const T = TIMEOUT_MOVE;
 const RULES: Record<string, Rule> = {
-  [`the timeout move (shipped: skip ${TIMEOUT_MOVE.skipTop}, cap ${TIMEOUT_MOVE.lossCap})`]: timeout(TIMEOUT_MOVE.lossCap),
-  "the timeout move, cap 5": timeout(5),
-  "the timeout move, cap 20": timeout(20),
-  "the timeout move without numbers (Squads)": (fen, _t, _l, rng) => pickOf(timeoutChoices(fen, null, []), rng),
+  [`the timeout move (shipped: skip ${T.skipTop}, ${T.minLoss} to ${T.lossCap} points, kept within ${T.keepMargin}, drop at most ${T.maxDrop})`]: timeout(),
+  "the timeout move, no floor (minLoss 0)": timeout({ minLoss: 0 }),
+  "the timeout move, 8 to 15 points": timeout({ minLoss: 8 }),
+  "the timeout move, 6 to 20 points": timeout({ lossCap: 20 }),
+  "the timeout move, kept within 15 (keepMargin 15)": timeout({ keepMargin: 15 }),
+  "the timeout move, any drop (maxDrop 100)": timeout({ maxDrop: 100 }),
+  "the timeout move without numbers (Squads, the recapture)": (fen, _t, _l, rng, lastTo) => pickOf(timeoutChoices(fen, null, [], T, { lastTo }), rng),
+  "the timeout move without numbers, no recapture": (fen, _t, _l, rng) => pickOf(timeoutChoices(fen, null, []), rng),
   "old: Dash's flag (top 4)": (_f, top, _l, rng) => pickOf(top.slice(0, 4).map((m) => m.move), rng),
   "old: 50 v 50's miss (top 5)": (_f, top, _l, rng) => pickOf(top.slice(0, 5).map((m) => m.move), rng),
   "old: any legal move (Squads)": (_f, _t, legal, rng) => pickOf(legal, rng),
@@ -47,8 +52,9 @@ interface Tally {
   best: number;
   top3: number;
   spoiled: number;
+  thrown: number;
 }
-const tallies: Record<string, Tally> = Object.fromEntries(Object.keys(RULES).map((k) => [k, { n: 0, loss: 0, blunders: 0, hung: 0, best: 0, top3: 0, spoiled: 0 }]));
+const tallies: Record<string, Tally> = Object.fromEntries(Object.keys(RULES).map((k) => [k, { n: 0, loss: 0, blunders: 0, hung: 0, best: 0, top3: 0, spoiled: 0, thrown: 0 }]));
 
 /** A normal draw of the bot lobby's ratings (BOT_LOBBY.ratings), held in its range. */
 function lobbyRating(rng: Rng): number {
@@ -70,7 +76,8 @@ async function playGame(engine: Awaited<ReturnType<typeof createNodeEngine>>, g:
     const best = raw[0]!;
     const top: ScoredMove[] = raw.map((m) => ({ move: m.move, expected: m.expected, loss: Math.max(0, (best.expected - m.expected) * 100) }));
     if (ply >= 5) {
-      const picks = Object.fromEntries(Object.entries(RULES).map(([k, rule]) => [k, rule(fen, top, legal, mulberry32(seed * 7919 + g * 131 + ply))]));
+      const lastTo = history.at(-1)?.slice(2, 4) ?? null;
+      const picks = Object.fromEntries(Object.entries(RULES).map(([k, rule]) => [k, rule(fen, top, legal, mulberry32(seed * 7919 + g * 131 + ply), lastTo)]));
       const outside = [...new Set(Object.values(picks))].filter((m) => !top.some((t) => t.move === m));
       const extra = outside.length ? await engine.scoreMoves(fen, outside) : [];
       const loss = new Map<string, number>([...top.map((m) => [m.move, m.loss] as const), ...extra.map((m) => [m.move, Math.max(0, (best.expected - m.expected) * 100)] as const)]);
@@ -86,6 +93,8 @@ async function playGame(engine: Awaited<ReturnType<typeof createNodeEngine>>, g:
         if (top.slice(0, 3).some((x) => x.move === m)) t.top3++;
         // (A game that wasn't lost (the best keeps 0.3 or more) made a lost one (under 0.2 after it).)
         if (best.expected >= 0.3 && best.expected - l / 100 < 0.2) t.spoiled++;
+        // (A won game (the best keeps 0.75 or more) made level or worse (under 0.5 after it).)
+        if (best.expected >= 0.75 && best.expected - l / 100 < 0.5) t.thrown++;
       }
     }
     // The game goes on by the side to move's own bot.
@@ -105,7 +114,7 @@ await Promise.all(
 for (const e of engines) e.close();
 const pct = (x: number, n: number) => `${((100 * x) / Math.max(1, n)).toFixed(1)}%`;
 console.log(`${games} games, seed ${seed}, ${Object.values(tallies)[0]!.n} positions; TIMEOUT_MOVE ${JSON.stringify(TIMEOUT_MOVE)}\n`);
-console.log("| The move played | Mean loss (points) | Gives away 15+ | Leaves a piece | Spoils the game | The engine's best | One of its top 3 |");
-console.log("|---|---|---|---|---|---|---|");
-for (const [k, t] of Object.entries(tallies)) console.log(`| ${k} | ${(t.loss / Math.max(1, t.n)).toFixed(1)} | ${pct(t.blunders, t.n)} | ${pct(t.hung, t.n)} | ${pct(t.spoiled, t.n)} | ${pct(t.best, t.n)} | ${pct(t.top3, t.n)} |`);
+console.log("| The move played | Mean loss (points) | Gives away 15+ | Leaves a piece | Spoils the game | Throws a win | The engine's best | One of its top 3 |");
+console.log("|---|---|---|---|---|---|---|---|");
+for (const [k, t] of Object.entries(tallies)) console.log(`| ${k} | ${(t.loss / Math.max(1, t.n)).toFixed(1)} | ${pct(t.blunders, t.n)} | ${pct(t.hung, t.n)} | ${pct(t.spoiled, t.n)} | ${pct(t.thrown, t.n)} | ${pct(t.best, t.n)} | ${pct(t.top3, t.n)} |`);
 process.exit(0);

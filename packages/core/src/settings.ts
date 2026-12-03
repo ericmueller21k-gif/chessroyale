@@ -989,20 +989,25 @@ export const CROWD_MISSES: CrowdMisses = { allowed: 3 };
 
 /**
  * The move played when your time runs out, in every mode that plays one (Eric, Dec 2: "a move that ... doesn't lose you the
- * game, but it shouldn't be like a top engine move", the same everywhere; docs/decisions/2026-12-02-timeout-move.md, measured in
- * reports/timeout-move.md). The picker is `timeoutMove` (packages/chess/src/timeout-move.ts), used for Dash's flag, 50 v 50's miss
- * (the pick made for you, and the team's move when nobody on it picked), any other turn nobody picked (a raid, a final's mover, a
- * boss battle, Classic), and Squads' missed moves, picks and votes. Each site keeps its own seeded draw.
+ * game, but it shouldn't be like a top engine move", the same everywhere, and "it's better to just do nothing" was the bug;
+ * docs/decisions/2026-12-02-timeout-move.md and 2026-12-03-timeout-move-floor.md, measured in reports/timeout-move.md). The picker
+ * is `timeoutMove` (packages/chess/src/timeout-move.ts), used for Dash's flag, 50 v 50's miss (the pick made for you, and the
+ * team's move when nobody on it picked), any other turn nobody picked (a raid, a final's mover, a boss battle, Classic), and
+ * Squads' missed moves, picks and votes. Each site keeps its own seeded draw.
  * A move is **safe** when, by the exchange check, it leaves nothing to be taken (`materialPawns` or more; when every move loses
  * material, as against a fork, no more than the least any loses; passing up a capture doesn't count) and allows no mate in one.
- * - With the judge's numbers: its top `skipTop` moves are left out; of the safe moves it scored below them, one at random that
- *   loses at most `lossCap` points against its best; none, the least-bad of them that keeps the game, its expected score no more
- *   than `lossCap` points under the best's or `level`, whichever is lower (so a piece the other side just hung may be passed up,
- *   the cost of not moving, but a recapture you need is still made); none, the weakest top move that keeps the game; none, the best.
- * - Without them (Squads decides a half without an engine): one at random of the safe moves allowed; none, the move the
+ * With the judge's numbers, a move **keeps the game** when it's safe, its expected score is no more than `keepMargin` points
+ * under the best's or `level`, whichever is lower, and it loses at most `maxDrop` points against the best unless the best takes
+ * material it passes up (a piece the other side hung may be left, the cost of not moving; a recapture you need is made; a won
+ * game isn't thrown back to level).
+ * - Of the moves below the judge's top `skipTop` that keep the game, one at random that loses `minLoss` to `lossCap` points
+ *   against its best: a real cost every time, more than a typical player's own move loses (a 900 player's 6.1 on average), so
+ *   doing nothing never pays; none, the one nearest that band; none, the weakest top move that keeps the game; none, the best.
+ * - Without them (Squads decides a half without an engine): the recapture on the square the other side's last move landed on,
+ *   if one nets `materialPawns` or more and is safe; else one at random of the safe moves allowed; none, the move the
  *   exchange check rates best.
  */
-export const TIMEOUT_MOVE = { skipTop: 3, lossCap: 10, materialPawns: 1, level: 0.5 };
+export const TIMEOUT_MOVE = { skipTop: 3, minLoss: 6, lossCap: 15, materialPawns: 1, level: 0.5, keepMargin: 10, maxDrop: 30 };
 export type TimeoutMoveSettings = typeof TIMEOUT_MOVE;
 
 export const CROWD_BOTS: CrowdBotSpread = {

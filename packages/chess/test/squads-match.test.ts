@@ -345,6 +345,24 @@ describe("Squads team clock: draining", () => {
     }
   });
 
+  it("a missed move takes back a piece the other side just took (the timeout move's recapture, by the board's last move)", () => {
+    // (4...Bxf3: White must take back on f3, by the queen or the g-pawn, or be a piece down.)
+    const fen = "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5b2/PPP2PPP/RNBQKB1R w KQkq - 0 5";
+    const played = new Set<string>();
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const m = relay(Array(4).fill(fen), { seed });
+      const out = resolveHalf({ ...m, boards: m.boards.map((b) => ({ ...b, moves: ["g4f3"] })) }, NO_INPUTS);
+      for (const e of ofKind(out.events, "relay")) {
+        expect(e.missed).toBe(true);
+        expect(["d1f3", "g2f3"]).toContain(e.move);
+        played.add(e.move);
+      }
+      // (Without the last move the board can't tell, and a safe move at random may leave the piece.)
+      for (const e of ofKind(resolveHalf(m, NO_INPUTS).events, "relay")) played.add(e.move);
+    }
+    expect([...played].some((mv) => mv !== "d1f3" && mv !== "g2f3")).toBe(true);
+  });
+
   it("an increment (a setting) is credited for each move made in time, not for a miss", () => {
     const m = relay(undefined, { incrementMs: 1_000 });
     const moves = firstMoves(m);
