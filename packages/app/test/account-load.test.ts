@@ -167,6 +167,75 @@ describe("the account's load failing: it knows why (Nov 20: Profile on \"Loading
   });
 });
 
+describe("never waiting for good (Dec 3, the app audit: a silent connection)", () => {
+  /** A fetch that answers only when told (`answer()`), or once its time limit gives it up. */
+  function silent() {
+    const waiting: Array<{ path: string; ok: (r: Response) => void }> = [];
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+      new Promise<Response>((ok, fail) => {
+        waiting.push({ path, ok });
+        init?.signal?.addEventListener("abort", () => fail(init.signal!.reason));
+      }),
+    );
+    return {
+      answer: () => {
+        for (const w of waiting.splice(0)) w.ok(w.path.startsWith("/api/auth/config") ? Response.json(CONFIG) : Response.json(PROFILE));
+      },
+    };
+  }
+  /** account.ts loaded afresh (no account loaded yet), with its own settings, `timing`, to shorten. */
+  async function fresh() {
+    vi.resetModules();
+    const core = await import("@chessroyale/core");
+    return { ...(await import("../src/account.ts")), timing: core.FRONT_DOOR as { splashWaitMs: number; apiTimeoutMs: number } };
+  }
+
+  it("the splash waits FRONT_DOOR.splashWaitMs, then home shows as offline; a late answer still fills the account in", async () => {
+    const a = await fresh();
+    a.timing.splashWaitMs = 20;
+    const net = silent();
+    const loading = a.loadAccount();
+    expect(a.account().config).toBeNull();
+    await new Promise((ok) => setTimeout(ok, 40));
+    expect(a.account().config?.accounts, "home, past the splash").toBe(false);
+    expect(a.account().failed).toBe("offline");
+    net.answer();
+    await loading;
+    expect(a.account().failed).toBeNull();
+    expect(a.account().config?.accounts).toBe(true);
+    expect(a.account().profile?.user.id).toBe("u");
+  });
+
+  it("the splash isn't held by its wait: an answer in time shows the account straight away, and the wait does nothing after", async () => {
+    const a = await fresh();
+    a.timing.splashWaitMs = 20;
+    server([200]);
+    await a.loadAccount();
+    await new Promise((ok) => setTimeout(ok, 40));
+    expect(a.account().failed).toBeNull();
+    expect(a.account().profile?.user.id).toBe("u");
+  });
+
+  it("api() gives up a request with no answer after FRONT_DOOR.apiTimeoutMs: no answer (\"offline\"), in words a player can read", async () => {
+    const { api, failureOf, NO_ANSWER, timing } = await fresh();
+    timing.apiTimeoutMs = 20;
+    silent();
+    const e = await api("/api/quests").catch((e: unknown) => e);
+    expect((e as Error).message).toBe(NO_ANSWER);
+    expect(failureOf(e)).toBe("offline");
+  });
+
+  it("a caller's own signal is its limit, not the default", async () => {
+    const { api, timing } = await fresh();
+    timing.apiTimeoutMs = 20;
+    const net = silent();
+    const asked = api<{ accounts: boolean }>("/api/auth/config", { signal: new AbortController().signal });
+    await new Promise((ok) => setTimeout(ok, 40));
+    net.answer();
+    expect((await asked).accounts).toBe(true);
+  });
+});
+
 describe("a solo boss battle's start (Nov 10)", () => {
   it("lost on the way once: asked again, and the battle's id comes back (a start that failed earned no token, and a town challenge said nothing in the chat)", async () => {
     server([200]);

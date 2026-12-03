@@ -170,6 +170,26 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "brc-loaded") event.waitUntil(prune());
 });
 
+// The app's page on a return visit (Dec 3, the app audit): the network's answer if it comes within PAGE_WAIT_MS, else the kept copy. A
+// connection that has stopped answering (a phone between Wi-Fi and cell) never fails a request, so waiting for it to fail drew nothing,
+// not even the logo, for 30 s and more. With no copy kept (a first visit), the page waits for the network as any page does.
+const PAGE_WAIT_MS = __PAGE_WAIT_MS__;
+
+/** The app's page as this version keeps it (else as any version does), or null. */
+const keptPage = () =>
+  caches
+    .open(VERSION)
+    .then((cache) => cache.match("/"))
+    .then((kept) => kept || caches.match("/"))
+    .then((kept) => kept || null);
+
+function openPage(request) {
+  // (No answer at all, offline: the kept page, else the browser's own error.)
+  const network = fetch(request).catch(() => keptPage().then((kept) => kept || Response.error()));
+  const late = new Promise((ok) => setTimeout(ok, PAGE_WAIT_MS)).then(() => keptPage().then((kept) => kept || network));
+  return Promise.race([network, late]);
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -178,21 +198,14 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/media/")) return;
 
   // Every page (including /lobby/CODE invite links) is the single-page app. Fetch it fresh so an
-  // update shows up on the next open; fall back to the cached copy only when offline.
+  // update shows up on the next open; fall back to the cached copy when offline, or when the network hasn't answered in PAGE_WAIT_MS.
   // Whatever the network answers is passed on as it is: an error page, and the site's gate's redirect to its login (before launch,
   // Cloudflare Access; a page's request keeps its redirects for the browser to follow, so it comes here as an "opaqueredirect"), which
-  // the browser then follows. The cached app is only for no answer at all (the fetch failing: offline), never in place of an answer
-  // (Nov 20: the app shell running behind an expired gate, every /api/* call failing, and no way to the gate's login; site-gate.ts).
+  // the browser then follows. The cached app is only for no answer at all (the fetch failing: offline, or no answer in time), never in
+  // place of an answer (Nov 20: the app shell running behind an expired gate, every /api/* call failing, and no way to the gate's login;
+  // site-gate.ts). (A gate that answers only after PAGE_WAIT_MS: the kept app opens, and its first /api/* call finds the gate.)
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request).catch(() =>
-        caches
-          .open(VERSION)
-          .then((cache) => cache.match("/"))
-          .then((cached) => cached || caches.match("/"))
-          .then((cached) => cached || Response.error()),
-      ),
-    );
+    event.respondWith(openPage(request));
     return;
   }
 
