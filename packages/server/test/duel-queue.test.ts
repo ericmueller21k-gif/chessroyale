@@ -295,7 +295,7 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
  */
 function duels(throws = 0) {
   const made = new Map<string, { w: DuelPlayerView; b: DuelPlayerView; testSeconds: number | null }>();
-  const D = { made, ns: {} as unknown, calls: 0, told: [] as string[] };
+  const D = { made, ns: {} as unknown, calls: 0, told: [] as string[], over: new Set<string>() };
   D.ns = {
     idFromName: (name: string) => name,
     get: (code: string) => ({
@@ -305,6 +305,9 @@ function duels(throws = 0) {
       async townSeated() {
         D.told.push(`${code}:town`);
         return made.has(code);
+      },
+      async status() {
+        return made.has(code) ? { phase: D.over.has(code) ? "over" : "play" } : null;
       },
       async create(c: string, players: { w: DuelPlayerView; b: DuelPlayerView }, opts: { testSeconds?: number | null }) {
         if (++D.calls <= throws) throw new Error("Durable Object reset because its code was updated.");
@@ -341,6 +344,26 @@ function matchmaker(ns: unknown, q?: QueueCore) {
 const ticketOf = (a: DuelPlayAnswer) => ("ticket" in a ? a.ticket! : "");
 
 describe("the Matchmaker's 1 v 1 queue", () => {
+  it("one game at a time (Dec 3, the ranked audit's probe 3): a first ask from an account whose game is still open is answered `playing`, never put in line; once it's over, a search as ever", async () => {
+    const D = duels();
+    const mm = matchmaker(D.ns);
+    const ann = await mm.duelNext(null, info("ann", 1500));
+    const bob = await mm.duelNext(null, info("bob", 1500));
+    const game = "code" in bob ? bob.code : "";
+    expect(game).toBeTruthy();
+    expect("code" in (await mm.duelNext(ticketOf(ann)))).toBe(true);
+    // Ann's second device presses PLAY five seconds into the game (a first ask), and so does Cy: Ann isn't paired again.
+    expect(await mm.duelNext(null, info("ann", 1500))).toEqual({ playing: game });
+    const cy = await mm.duelNext(null, info("cy", 1500));
+    expect("searching" in cy).toBe(true);
+    expect(D.made.size).toBe(1);
+    // The game ends: Ann may search again (and meets Cy).
+    D.over.add(game);
+    const again = await mm.duelNext(null, info("ann", 1500));
+    expect("code" in again && again.code).toBeTruthy();
+    expect(D.made.size).toBe(2);
+  });
+
   it("alone: still looking (with the ticket); a second player close in rating: both get the same game, its players from the tickets", async () => {
     const D = duels();
     const mm = matchmaker(D.ns);

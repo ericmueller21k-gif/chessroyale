@@ -3,7 +3,7 @@ import { GUEST_LINES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, 
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
-import { Matchmaker } from "./matchmaker.ts";
+import { ALREADY_PLAYING, Matchmaker } from "./matchmaker.ts";
 import { DuelGame, refusedSocket } from "./duel-do.ts";
 import { EventRoom } from "./event-do.ts";
 import { handleEventsApi } from "./events-api.ts";
@@ -630,6 +630,8 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       const pool = may.pooled ? { pool: true } : {};
       const resident = (await isResident(sql, me.id)) ? { resident: true } : {};
       const first = await (await queue(false)).duelNext(null, { uid: me.id, rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
+      // (One game at a time, Dec 3: the account's last game is still open, from another tab or device.)
+      if ("playing" in first) return json({ message: ALREADY_PLAYING }, 409);
       return json({ ...first, botRating: Math.round(rating) });
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);

@@ -45,7 +45,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   `ranked1v1-default` (and a test's `?pool=`). The first ask reads the player on the server (`duelEntrant`: the
   account's name through the name filter, the locker's look, the rank, the hidden rating) and makes a ticket; one ticket
   per account (a second tab or device is the same ticket, also while it's being seated, and an account never meets
-  itself). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
+  itself; Dec 3: while the account's last game is still open, a first ask is refused with "You're already in a 1 v 1 game. Finish it
+  before you start another one.", [matchmaking.md](matchmaking.md)). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
   until paired, then `{ code }`. Pairs: the longest wait first, with the closest hidden rating within
   `startRange + perSecond × seconds waited` (the longer wait's) `+ perRd ×` the larger of the two deviations (as they
   stand that day), at most `maxRange` (`RANKED_1V1.match`: 100, +10 a second, +1 × deviation, 1000; so two players in

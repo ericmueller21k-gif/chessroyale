@@ -23,7 +23,10 @@ export type PlayAnswer =
  * was one): ask again without it.
  */
 /** `delayMs`: ranked's delayed queue (L1): how long until this ticket can be paired (missing: it can be now). */
-export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true };
+export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true } | { playing: string };
+
+/** The Worker's answer to a search while the account's last ranked game is still open (Dec 3, the ranked audit's issue 4). */
+export const ALREADY_PLAYING = "You're already in a 1 v 1 game. Finish it before you start another one.";
 
 /** Ranked's leave rules read again as a ticket asks (L1; queue.ts restrict): the asking account, a lockout, the delayed queue's time. */
 export type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null; pool?: boolean };
@@ -114,6 +117,18 @@ export class Matchmaker extends DurableObject<Env> {
     if (ticketId ? !this.q.known(ticketId) : !info || !duelTicketComplete({ id: "", at: 0, seenAt: 0, info })) return { expired: true };
     // (Ranked's leave rules read again for a ticket already in line, L1: a lockout takes it out; the delayed queue holds it.)
     if (ticketId && recheck && this.q.restrict(ticketId, recheck.uid, recheck)) return { expired: true };
+    // One ranked game at a time (Dec 3, the ranked audit's issue 4): a first ask from an account whose last game here is still open (a
+    // second tab or device) is answered `playing`, its code, and never put in line. The game says whether it's over; one that can't be
+    // asked counts as over (the game's own writes stay safe).
+    const uid = !ticketId && typeof info?.uid === "string" ? info.uid : null;
+    const open = uid ? this.q.playingOf(uid) : undefined;
+    if (uid && open) {
+      const status = await this.env.DUELS.get(this.env.DUELS.idFromName(open))
+        .status()
+        .catch(() => null);
+      if (status && status.phase !== "over") return { playing: open };
+      this.q.forgetPlaying(uid, open);
+    }
     return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
   }
 
