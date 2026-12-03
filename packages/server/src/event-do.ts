@@ -126,11 +126,11 @@ export async function eventStep(env: Env, sql: Sql, id: string, now: number): Pr
 /**
  * Pairs the next round and opens its games (each a 1 v 1 game object in the event's mode: duel-do.ts), then writes them, claiming the
  * round (a step that loses the claim leaves its games unused: nobody is sent to them, and they end by forfeit). With fewer than two
- * players left to pair, the event finishes.
+ * players left to pair, or no pairing without a rematch, the event finishes.
  */
 async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnType<typeof gamesOf>>, now: number): Promise<number | null> {
   const entries = await entriesOf(sql, ev.id);
-  const plan = planRound(entries, games);
+  const plan = planRound(entries, games, (ev.rounds ?? WEEKLY_CUP.rounds) - ev.round);
   const round = ev.round + 1;
   if (!plan || !plan.pairs.length) {
     if (ev.round === 0 && !plan) {

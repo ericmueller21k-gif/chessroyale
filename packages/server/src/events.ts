@@ -316,8 +316,11 @@ export function pointsOf(games: readonly GameRow[], uid: string): number {
 /** Who's paired next round: checked in, not paused, not withdrawn, not struck. */
 export const pairable = (e: EntryRow) => e.checked_in_at !== null && !e.paused && e.withdrawn_at === null && !e.struck;
 
-/** The next round's pairs and bye (core's pairRound over the players who are in), or null when nobody can be paired. */
-export function planRound(entries: readonly EntryRow[], games: readonly GameRow[]): { pairs: { white: string; black: string }[]; bye: string | null } | null {
+/**
+ * The next round's pairs and bye (core's pairRound over the players who are in; `roundsLeft`, this one included, for its look-ahead), or
+ * null when nobody can be paired. No pairs: none avoids a rematch, so the event ends (its rounds follow the field).
+ */
+export function planRound(entries: readonly EntryRow[], games: readonly GameRow[], roundsLeft = 1): { pairs: { white: string; black: string }[]; bye: string | null } | null {
   const players: SwissPlayer[] = entries.filter(pairable).map((e) => {
     const mine = games.filter((g) => g.black_id !== null && (g.white_id === e.user_id || g.black_id === e.user_id));
     return {
@@ -330,7 +333,7 @@ export function planRound(entries: readonly EntryRow[], games: readonly GameRow[
     };
   });
   if (players.length < 2) return null;
-  return pairRound(players);
+  return pairRound(players, roundsLeft);
 }
 
 /**
@@ -415,7 +418,8 @@ export function standingsOf(ev: Pick<EventRow, "round">, entries: readonly Entry
 
 /**
  * The event is over: each player's place, the paid places (one per WEEKLY_CUP.paidPer who played, 1st always) and a payout row for each
- * prize, held for fair play's checks (advancePayouts). Once (the status moves from running).
+ * prize, held for fair play's checks (advancePayouts). Once (the status moves from running). An event that ends early (no pairing left
+ * without a rematch) keeps the rounds it played as its rounds.
  */
 export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<void> {
   const [entries, games] = await Promise.all([entriesOf(sql, ev.id), gamesOf(sql, ev.id)]);
@@ -425,7 +429,7 @@ export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<
   const prizes = prizesFor(rows, paid, { ...WEEKLY_CUP, prizes: prizeTable(ev) });
   const moved = "EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'checking' AND ended_at = ?)";
   await sql.batch([
-    stmt("UPDATE events SET status = 'checking', paid = ?, checked_in = ?, ended_at = ?, updated_at = ? WHERE id = ? AND status = 'running'", paid, checkedIn, now, now, ev.id),
+    stmt("UPDATE events SET status = 'checking', rounds = ?, paid = ?, checked_in = ?, ended_at = ?, updated_at = ? WHERE id = ? AND status = 'running'", ev.round, paid, checkedIn, now, now, ev.id),
     ...rows.map((r) => stmt(`UPDATE event_entries SET place = ? WHERE event_id = ? AND user_id = ? AND ${moved}`, r.place, ev.id, r.id, ev.id, now)),
     ...prizes.map((p) =>
       stmt(

@@ -79,9 +79,12 @@ export function cupStart(id: string, s: Cup = WEEKLY_CUP): number | null {
 export const signUpOpensAt = (start: number, s: Cup = WEEKLY_CUP) => startBefore(start, s) + s.signUpOpensAfterHours * 3_600_000;
 export const checkInOpensAt = (start: number, s: Cup = WEEKLY_CUP) => start - s.checkInMinutes * 60_000;
 
-/** Rounds for a field: `rounds`, and one more from each of `moreRoundsFrom` (so one player can still come out on top). */
+/**
+ * Rounds for a field: `rounds`, and one more from each of `moreRoundsFrom` (so one player can still come out on top); never more than the
+ * field can play without a rematch (everyone meeting everyone: one fewer than an even field, as many as an odd one, each sitting out once).
+ */
 export function roundsFor(players: number, s: Cup = WEEKLY_CUP): number {
-  return s.rounds + s.moreRoundsFrom.filter((n) => players >= n).length;
+  return Math.max(1, Math.min(s.rounds + s.moreRoundsFrom.filter((n) => players >= n).length, players % 2 ? players : players - 1));
 }
 
 // ---------------- Pairing (FIDE's Dutch system, simplified) ----------------
@@ -107,20 +110,20 @@ export interface SwissPairs {
 }
 
 /** The color a player must have (two of one color in a row, or two more of one than the other), or null. */
-function mustHave(p: SwissPlayer): SwissColor | null {
-  const n = p.colors.length;
-  const diff = p.colors.filter((c) => c === "w").length - p.colors.filter((c) => c === "b").length;
-  if (diff >= 2 || (n >= 2 && p.colors[n - 1] === "w" && p.colors[n - 2] === "w")) return "b";
-  if (diff <= -2 || (n >= 2 && p.colors[n - 1] === "b" && p.colors[n - 2] === "b")) return "w";
+function mustHave(colors: readonly SwissColor[]): SwissColor | null {
+  const n = colors.length;
+  const diff = colors.filter((c) => c === "w").length - colors.filter((c) => c === "b").length;
+  if (diff >= 2 || (n >= 2 && colors[n - 1] === "w" && colors[n - 2] === "w")) return "b";
+  if (diff <= -2 || (n >= 2 && colors[n - 1] === "b" && colors[n - 2] === "b")) return "w";
   return null;
 }
 
 /** The color a player would like (fewer of it so far, else the other from their last), or null (none yet). */
-function wouldLike(p: SwissPlayer): SwissColor | null {
-  const diff = p.colors.filter((c) => c === "w").length - p.colors.filter((c) => c === "b").length;
+function wouldLike(colors: readonly SwissColor[]): SwissColor | null {
+  const diff = colors.filter((c) => c === "w").length - colors.filter((c) => c === "b").length;
   if (diff > 0) return "b";
   if (diff < 0) return "w";
-  const last = p.colors[p.colors.length - 1];
+  const last = colors[colors.length - 1];
   return last ? (last === "w" ? "b" : "w") : null;
 }
 
@@ -128,30 +131,27 @@ function wouldLike(p: SwissPlayer): SwissColor | null {
 const byRank = (a: SwissPlayer, b: SwissPlayer) => b.points - a.points || b.seed - a.seed || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
- * White and Black for `a` (ranked above) and `b`: a color one must have wins; then the stronger wish (by how far off balance they are);
- * then the higher-ranked player's wish; with no history (round 1), the higher-ranked player has White on odd boards and Black on even.
- * Null: both must have the same color.
+ * Whether `a` (ranked above) has White against `b`, from their colors so far: a color one must have wins; then the stronger wish (by how far
+ * off balance they are); then the higher-ranked player's wish; with no history (round 1), the higher-ranked player has White on odd boards
+ * and Black on even. Null: both must have the same color.
  */
-function colorsFor(a: SwissPlayer, b: SwissPlayer, board: number): { white: string; black: string } | null {
+function aHasWhite(a: readonly SwissColor[], b: readonly SwissColor[], board: number): boolean | null {
   const ma = mustHave(a);
   const mb = mustHave(b);
   if (ma && mb && ma === mb) return null;
-  const aWhite = (() => {
-    if (ma) return ma === "w";
-    if (mb) return mb === "b";
-    const la = wouldLike(a);
-    const lb = wouldLike(b);
-    if (la && lb && la !== lb) return la === "w";
-    if (la && !lb) return la === "w";
-    if (lb && !la) return lb === "b";
-    if (la && lb) {
-      const off = (p: SwissPlayer) => Math.abs(p.colors.filter((c) => c === "w").length - p.colors.filter((c) => c === "b").length);
-      if (off(a) !== off(b)) return off(a) > off(b) ? la === "w" : lb === "b";
-      return la === "w";
-    }
-    return board % 2 === 1;
-  })();
-  return aWhite ? { white: a.id, black: b.id } : { white: b.id, black: a.id };
+  if (ma) return ma === "w";
+  if (mb) return mb === "b";
+  const la = wouldLike(a);
+  const lb = wouldLike(b);
+  if (la && lb && la !== lb) return la === "w";
+  if (la && !lb) return la === "w";
+  if (lb && !la) return lb === "b";
+  if (la && lb) {
+    const off = (c: readonly SwissColor[]) => Math.abs(c.filter((x) => x === "w").length - c.filter((x) => x === "b").length);
+    if (off(a) !== off(b)) return off(a) > off(b) ? la === "w" : lb === "b";
+    return la === "w";
+  }
+  return board % 2 === 1;
 }
 
 /**
@@ -171,57 +171,163 @@ function candidates(rest: readonly SwissPlayer[]): SwissPlayer[] {
   return [...s2, ...below];
 }
 
-/** The rules a pairing keeps: no rematch, colors possible. Relaxed in that order only when no pairing keeps them (a tiny field). */
-interface Strict {
-  rematch: boolean;
-  colors: boolean;
-}
+/** A pair: `a` ranked above `b`, and whether `a` has White. */
+type Pair = { a: SwissPlayer; b: SwissPlayer; aWhite: boolean };
 
-function solve(rest: readonly SwissPlayer[], strict: Strict, budget: { n: number }): { a: SwissPlayer; b: SwissPlayer }[] | null {
-  if (!rest.length) return [];
+/**
+ * One round's pairs over `rest` in the Dutch order, never a rematch, colors kept when `colors`; `accept` has the last word on a whole
+ * round (the look-ahead). Each pair's colors are aHasWhite's on its board; with `flip` (the look-ahead's tries), a pair level on their
+ * wishes may also take the other way round (as if the lower-ranked player were above), so a plan the look-ahead found can be played.
+ */
+function solve(rest: readonly SwissPlayer[], colors: boolean, flip: boolean, budget: { n: number }, chosen: Pair[], accept: (pairs: readonly Pair[]) => boolean): Pair[] | null {
+  if (!rest.length) return accept(chosen) ? [...chosen] : null;
   if (--budget.n < 0) return null;
   const p = rest[0]!;
+  const board = chosen.length + 1;
   for (const q of candidates(rest)) {
-    if (strict.rematch && p.met.includes(q.id)) continue;
-    if (strict.colors && colorsFor(p, q, 1) === null) continue;
-    const left = rest.filter((x) => x !== p && x !== q);
-    const tail = solve(left, strict, budget);
-    if (tail) return [{ a: p, b: q }, ...tail];
-    if (budget.n < 0) return null;
+    if (p.met.includes(q.id)) continue;
+    const first = aHasWhite(p.colors, q.colors, board);
+    if (colors && first === null) continue;
+    const other = flip && first !== null ? aHasWhite(q.colors, p.colors, board) : null;
+    const ways = [first ?? true, ...(other !== null && !other !== first ? [!other] : [])];
+    for (const aWhite of ways) {
+      chosen.push({ a: p, b: q, aWhite });
+      const found = solve(
+        rest.filter((x) => x !== p && x !== q),
+        colors,
+        flip,
+        budget,
+        chosen,
+        accept,
+      );
+      chosen.pop();
+      if (found) return found;
+      if (budget.n < 0) return null;
+    }
   }
   return null;
 }
 
 /** Steps the search may take before it relaxes a rule (a big field almost never needs more than its own size). */
 const BUDGET = 200_000;
+/** The look-ahead (canFinish) runs for fields up to this size, where pairing a round at a time can leave a later round with no pairing
+ *  (8 players over 7 rounds is everyone meeting everyone), and takes at most this many steps per round. */
+const AHEAD_UP_TO = 16;
+const AHEAD_BUDGET = 400_000;
 
 /**
- * A round's pairs and its bye. With an odd number, the bye goes to the lowest-ranked player who hasn't had one and whose sitting out
- * leaves a pairing that keeps the rules. Pairs are boards in ranked order (board 1 the top pair).
+ * Whether `ps` (after this round) can still play `left` more rounds with no rematch, every round paired in full (an odd number: one sits
+ * out, someone who hasn't yet while there is one), keeping colors when `colors` (each pair colored as aHasWhite would, either of them
+ * ranked above). A search over the rounds left; out of steps counts as yes (the round-by-round rules still hold).
  */
-export function pairRound(players: readonly SwissPlayer[]): SwissPairs {
+function canFinish(ps: readonly { id: string; met: readonly string[]; colors: readonly SwissColor[]; hadBye: boolean }[], left: number, colors: boolean, budget: { n: number }): boolean {
+  const n = ps.length;
+  if (left <= 0 || n < 2) return true;
+  const at = new Map(ps.map((p, i) => [p.id, i]));
+  const met = ps.map((p) => p.met.reduce((m, id) => (at.has(id) ? m | (1 << at.get(id)!) : m), 0));
+  const col = ps.map((p) => [...p.colors]);
+  const bye = ps.map((p) => p.hadBye);
+  const all = (1 << n) - 1;
+  const round = (k: number): boolean => {
+    if (k === 0) return true;
+    if (n % 2 === 0) return fill(0, k);
+    const fresh = bye.map((b, i) => (b ? -1 : i)).filter((i) => i >= 0);
+    for (const i of fresh.length ? fresh : ps.map((_, j) => j)) {
+      const had = bye[i]!;
+      bye[i] = true;
+      const ok = fill(1 << i, k);
+      bye[i] = had;
+      if (ok) return true;
+      if (budget.n < 0) return true;
+    }
+    return false;
+  };
+  const fill = (used: number, k: number): boolean => {
+    if (--budget.n < 0) return true;
+    if (used === all) return round(k - 1);
+    let i = 0;
+    while (used & (1 << i)) i++;
+    for (let j = i + 1; j < n; j++) {
+      if (used & (1 << j) || met[i]! & (1 << j)) continue;
+      const ways: boolean[] = [];
+      if (colors) {
+        // (i White: as aHasWhite gives it with i ranked above, or with j ranked above.)
+        const x = aHasWhite(col[i]!, col[j]!, 1);
+        const y = aHasWhite(col[j]!, col[i]!, 1);
+        if (x !== null) ways.push(x);
+        if (y !== null && !ways.includes(!y)) ways.push(!y);
+      } else ways.push(true);
+      for (const iWhite of ways) {
+        met[i]! |= 1 << j;
+        met[j]! |= 1 << i;
+        if (colors) {
+          col[i]!.push(iWhite ? "w" : "b");
+          col[j]!.push(iWhite ? "b" : "w");
+        }
+        const ok = fill(used | (1 << i) | (1 << j), k);
+        met[i]! &= ~(1 << j);
+        met[j]! &= ~(1 << i);
+        if (colors) {
+          col[i]!.pop();
+          col[j]!.pop();
+        }
+        if (ok) return true;
+        if (budget.n < 0) return true;
+      }
+    }
+    return false;
+  };
+  return round(left);
+}
+
+/** How strict a try is: colors kept this round; the look-ahead (off, rematches only, or colors too); a second bye allowed. */
+interface Strict {
+  colors: boolean;
+  ahead: "off" | "rematch" | "colors";
+  secondBye: boolean;
+}
+
+/**
+ * A round's pairs and its bye. Never a rematch: when no pairing avoids one, there are no pairs (the event ends: the rounds follow the field,
+ * docs/decisions/2026-12-03-weekly-cup-review-fixes.md). With an odd number, the bye goes to the lowest-ranked player who hasn't had one and
+ * whose sitting out leaves a pairing that keeps the rules. `roundsLeft` (this one included): in a small field (AHEAD_UP_TO) a round is
+ * paired only if the rounds after it can still be paired too, colors kept, before the rules relax in order: colors in a later round,
+ * colors this round, the look-ahead, then a second bye. Pairs are boards in ranked order (board 1 the top pair).
+ */
+export function pairRound(players: readonly SwissPlayer[], roundsLeft = 1): SwissPairs {
   const ranked = [...players].sort(byRank);
   if (ranked.length < 2) return { pairs: [], bye: ranked[0]?.id ?? null };
-  const tries: Strict[] = [
-    { rematch: true, colors: true },
-    { rematch: true, colors: false },
-    { rematch: false, colors: false },
-  ];
+  const ahead = ranked.length <= AHEAD_UP_TO && roundsLeft > 1;
+  const tries: Strict[] = [];
+  for (const secondBye of [false, true]) {
+    if (secondBye && !(ranked.length % 2 && ranked.some((p) => p.hadBye))) break;
+    if (ahead) tries.push({ colors: true, ahead: "colors", secondBye }, { colors: true, ahead: "rematch", secondBye }, { colors: false, ahead: "rematch", secondBye });
+    tries.push({ colors: true, ahead: "off", secondBye }, { colors: false, ahead: "off", secondBye });
+  }
+  const aheadBudget = { n: AHEAD_BUDGET };
   for (const strict of tries) {
-    const byes: (SwissPlayer | null)[] = ranked.length % 2 ? [...ranked].reverse().sort((a, b) => Number(a.hadBye) - Number(b.hadBye)) : [null];
+    const byes: (SwissPlayer | null)[] = ranked.length % 2 ? [...ranked].reverse().filter((p) => p.hadBye === strict.secondBye) : [null];
     for (const bye of byes) {
       const left = bye ? ranked.filter((x) => x !== bye) : ranked;
-      const found = solve(left, strict, { n: BUDGET });
+      const accept = (chosen: readonly Pair[]): boolean => {
+        if (strict.ahead === "off") return true;
+        const after = new Map(ranked.map((p) => [p.id, { id: p.id, met: [...p.met], colors: [...p.colors], hadBye: p.hadBye || p === bye }]));
+        chosen.forEach(({ a, b, aWhite }) => {
+          const c = aWhite ? { white: a.id, black: b.id } : { white: b.id, black: a.id };
+          after.get(c.white)!.met.push(c.black);
+          after.get(c.black)!.met.push(c.white);
+          after.get(c.white)!.colors.push("w");
+          after.get(c.black)!.colors.push("b");
+        });
+        return canFinish([...after.values()], roundsLeft - 1, strict.ahead === "colors", aheadBudget);
+      };
+      const found = solve(left, strict.colors, strict.ahead !== "off", { n: BUDGET }, [], accept);
       if (!found) continue;
-      const pairs = found.map(({ a, b }, i) => colorsFor(a, b, i + 1) ?? { white: a.id, black: b.id });
+      const pairs = found.map(({ a, b, aWhite }) => (aWhite ? { white: a.id, black: b.id } : { white: b.id, black: a.id }));
       return { pairs, bye: bye?.id ?? null };
     }
   }
-  // (Unreachable: with every rule relaxed any even list pairs. Kept so a bug can't stall a round.)
-  const left = ranked.length % 2 ? ranked.slice(0, -1) : ranked;
-  const pairs: { white: string; black: string }[] = [];
-  for (let i = 0; i + 1 < left.length; i += 2) pairs.push({ white: left[i]!.id, black: left[i + 1]!.id });
-  return { pairs, bye: ranked.length % 2 ? ranked[ranked.length - 1]!.id : null };
+  return { pairs: [], bye: null };
 }
 
 // ---------------- Standings ----------------

@@ -102,6 +102,37 @@ describe("the Weekly Cup's clock", () => {
     expect(made.length).toBe(28);
     void ends;
   });
+  it("never a rematch: two left who have met end the event, its rounds the rounds played (review M4)", async () => {
+    const sql = await setup(8);
+    const { env } = fakeEnv();
+    let now = START;
+    await eventStep(env, sql, ID, now);
+    const games = (await gamesOf(sql, ID)).filter((g) => g.round === 1);
+    for (const g of games) await applyResult(sql, ID, { round: 1, board: g.board, code: g.code!, result: "1-0", reason: "resign", gameId: null, endedAt: now, seen: { w: true, b: true } });
+    // (Everyone but board 1's two withdraws.)
+    const b1 = games.find((g) => g.board === 1)!;
+    await sql.run("UPDATE event_entries SET withdrawn_at = ? WHERE event_id = ? AND user_id NOT IN (?, ?)", now, ID, b1.white_id, b1.black_id);
+    expect(await eventStep(env, sql, ID, (now += WEEKLY_CUP.breakMs))).toBeNull();
+    expect(await eventRow(sql, ID)).toMatchObject({ status: "checking", round: 1, rounds: 1 });
+    expect((await gamesOf(sql, ID)).filter((g) => g.round === 2)).toEqual([]);
+  });
+  it("8 checked in over 7 rounds, the higher seed always winning: everyone meets everyone once (review M4)", async () => {
+    const sql = await setup(8);
+    const { env } = fakeEnv();
+    let now = START;
+    await eventStep(env, sql, ID, now);
+    const seed = new Map((await sql.all<{ user_id: string; seed: number }>("SELECT user_id, seed FROM event_entries WHERE event_id = ?", ID)).map((e) => [e.user_id, e.seed]));
+    for (let round = 1; round <= 7; round++) {
+      const games = (await gamesOf(sql, ID)).filter((g) => g.round === round);
+      expect(games).toHaveLength(4);
+      for (const g of games)
+        await applyResult(sql, ID, { round, board: g.board, code: g.code!, result: seed.get(g.white_id)! > seed.get(g.black_id!)! ? "1-0" : "0-1", reason: "resign", gameId: null, endedAt: now, seen: { w: true, b: true } });
+      await eventStep(env, sql, ID, (now += WEEKLY_CUP.breakMs));
+    }
+    expect(await eventRow(sql, ID)).toMatchObject({ status: "checking", round: 7, rounds: 7 });
+    const met = new Set((await gamesOf(sql, ID)).map((g) => [g.white_id, g.black_id].sort().join()));
+    expect(met.size).toBe(28);
+  });
   it("a game late to report: asked, and its answer written", async () => {
     const sql = await setup(8);
     const { env, made, ends } = fakeEnv();

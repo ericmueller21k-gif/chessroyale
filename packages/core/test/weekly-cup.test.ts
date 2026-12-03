@@ -48,11 +48,13 @@ describe("the Weekly Cup's schedule (Saturdays, 2:00 PM New York time)", () => {
     expect(signUpOpensAt(s)).toBe(Date.UTC(2026, 11, 5, 19) + WEEKLY_CUP.signUpOpensAfterHours * H);
     expect(checkInOpensAt(s)).toBe(s - 15 * 60_000);
   });
-  it("7 rounds, 8 from 129 players, 9 from 257", () => {
+  it("7 rounds, 8 from 129 players, 9 from 257; never more than the field can play without a rematch", () => {
     expect(roundsFor(8)).toBe(7);
     expect(roundsFor(128)).toBe(7);
     expect(roundsFor(129)).toBe(8);
     expect(roundsFor(257)).toBe(9);
+    expect(roundsFor(6)).toBe(5);
+    expect(roundsFor(5)).toBe(5);
   });
 });
 
@@ -65,7 +67,7 @@ function play(n: number, rounds: number, seed = 1) {
   const games: SwissGame[] = [];
   const byes: Record<string, number[]> = {};
   for (let r = 1; r <= rounds; r++) {
-    const { pairs, bye } = pairRound(players);
+    const { pairs, bye } = pairRound(players, rounds - r + 1);
     for (const { white, black } of pairs) {
       const w = players.find((p) => p.id === white)!;
       const b = players.find((p) => p.id === black)!;
@@ -132,6 +134,63 @@ describe("Swiss pairing (the Dutch system, simplified)", () => {
   it("8 players over 7 rounds (everyone meets everyone): still no rematch", () => {
     const { players } = play(8, 7, 9);
     for (const p of players) expect(new Set(p.met).size).toBe(7);
+  });
+  // (Review M4, Dec 3: paired a round at a time, about 1 event in 8 at 8 players had a rematch from round 6, and 1 in 6 broke the color
+  // rules; at 10, 1 in 50 broke them. The look-ahead pairs a small field's round only if the rounds after it can still be paired.)
+  it.each([
+    [8, 400],
+    [9, 150],
+    [10, 150],
+    [12, 60],
+  ])("%i players over 7 rounds, %i events of random results: every round paired, never a rematch, colors kept, at most one bye each", (n, events) => {
+    for (let e = 1; e <= events; e++) {
+      const rng = mulberry32(e * 7919 + n);
+      const players = fresh(n).map((p) => ({ ...p, seed: p.seed + Math.floor(rng() * 50) }));
+      const byes: Record<string, number> = {};
+      for (let r = 1; r <= 7; r++) {
+        const { pairs, bye } = pairRound(players, 8 - r);
+        expect(pairs).toHaveLength(Math.floor(n / 2));
+        for (const { white, black } of pairs) {
+          const w = players.find((p) => p.id === white)!;
+          const b = players.find((p) => p.id === black)!;
+          const x = rng();
+          const ws = x < 0.45 ? 1 : x < 0.55 ? 0.5 : 0;
+          w.points += ws;
+          b.points += 1 - ws;
+          w.met = [...w.met, black];
+          b.met = [...b.met, white];
+          w.colors = [...w.colors, "w"];
+          b.colors = [...b.colors, "b"];
+        }
+        if (bye) {
+          const p = players.find((x) => x.id === bye)!;
+          p.points += 1;
+          p.hadBye = true;
+          byes[bye] = (byes[bye] ?? 0) + 1;
+        }
+      }
+      for (const p of players) {
+        expect(new Set(p.met).size).toBe(p.met.length);
+        const c = p.colors.join("");
+        expect(c).not.toMatch(/www|bbb/);
+        expect(Math.abs([...c].filter((x) => x === "w").length - [...c].filter((x) => x === "b").length)).toBeLessThanOrEqual(2);
+        expect(byes[p.id] ?? 0).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+  it("never a rematch: with no pairing that avoids one, no pairs (the event ends: its rounds follow the field)", () => {
+    const ps = fresh(4).map((p) => ({ ...p, met: fresh(4).map((q) => q.id).filter((id) => id !== p.id), colors: ["w", "b", "w"] as SwissColor[] }));
+    expect(pairRound(ps, 2)).toEqual({ pairs: [], bye: null });
+  });
+  it("colors give way before a second bye (review N3)", () => {
+    // (p1 had the bye and has met p2. p3 sitting out pairs p1 with p2, a rematch; p2 sitting out pairs p1 with p3, who both must have
+    // Black; p1 sitting out again would keep the colors. A color given way beats a second bye.)
+    const ps: SwissPlayer[] = [
+      { id: "p1", seed: 2000, points: 2, met: ["p2"], colors: ["w", "w"], hadBye: true },
+      { id: "p2", seed: 1990, points: 1, met: ["p1"], colors: ["b"], hadBye: false },
+      { id: "p3", seed: 1980, points: 1, met: [], colors: ["w", "w"], hadBye: false },
+    ];
+    expect(pairRound(ps).bye).toBe("p2");
   });
 });
 
