@@ -254,7 +254,8 @@ describe("1 v 1: the review of #1143", () => {
       let theirs: RankedRecord = { rating, rd, games: 40, wins: 20, losses: 20, draws: 0, ladder: 900, lastAt: T0 };
       const games: string[] = [];
       for (let i = 0; i < RANKED_1V1.placements.games; i++) {
-        const at = T0 + (10 + i) * MIN;
+        // (A day apart: never past RANKED_1V1.pair.gamesPerDay between the two, Dec 3.)
+        const at = T0 + (10 + i) * MIN + i * 86_400_000;
         const id = i % 2 ? await play(sql, nia, cheat, "0-1", at) : await play(sql, cheat, nia, "1-0", at);
         games.push(id);
         if (!mine) {

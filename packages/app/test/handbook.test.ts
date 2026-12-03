@@ -98,6 +98,10 @@ describe("the Handbook's numbers come from the settings", () => {
     const o = plainText(other.sections.find((s) => s.id === "ranked")!.blocks);
     expect(o).toContain("a dodge: 7 RP, then 9 RP");
     expect(o).toContain("costs 12 RP on top of the loss");
+    // (The same person's daily limit and new accounts' half, Dec 3: RANKED_1V1.pair, newAccounts.)
+    expect(t).toContain(`Only your first ${RANKED_1V1.pair.gamesPerDay} games a day against the same person are ranked`);
+    expect(t).toContain(`more than ${RANKED_1V1.pair.pointsPerDay} RP`);
+    expect(t).toContain(`Once you've played ${RANKED_1V1.newAccounts.games} ranked games, a game against an account with fewer moves your rank half as much`);
   });
 
   it("50 v 50's three votes in the game's own words, with their defaults", () => {

@@ -127,6 +127,10 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   // Page switches (Dec 1, fair play's case page only, never scored): each mover's own count of times their page was switched away from
   // during their move, by ply, comma-separated (null when there were none, and for games from before).
   { table: "ranked_1v1_games", column: "away", type: "TEXT" },
+  // The same two accounts past RANKED_1V1.pair's daily games (Dec 3; ranked.ts recordDuel): 1, an unranked game kept for fair play, which
+  // moved nothing of either rank (null otherwise). Rank Protection, the pool's undo, the profile's recent games and the pair's own count
+  // leave it out.
+  { table: "ranked_1v1_games", column: "unrated", type: "INTEGER" },
 ];
 
 /**
@@ -214,7 +218,7 @@ export async function rankedSummary(sql: Sql, userId: string, admins: AdminCheck
     sql.all<{ ended_at: number; white_id: string; black_id: string; result: string; white_points: number | null; black_points: number | null; name: string | null; email: string | null }>(
       `SELECT g.ended_at, g.white_id, g.black_id, g.result, g.white_points, g.black_points, u.name, u.email FROM ranked_1v1_games g
        LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END AND u.closed_at IS NULL
-       WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.event IS NULL ORDER BY g.ended_at DESC, g.id DESC LIMIT ?2`,
+       WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.event IS NULL AND g.unrated IS NULL ORDER BY g.ended_at DESC, g.id DESC LIMIT ?2`,
       userId,
       RECENT_GAMES,
     ),

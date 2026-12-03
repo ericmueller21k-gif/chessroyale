@@ -3986,9 +3986,18 @@ export const RANKED_1V1 = {
    * are new accounts). A loss to a new account costs `lossShare` of its rank points (the hidden rating moves as ever: Glicko already
    * weighs a game against an unsure rating less). In the queue (core pairUp) two new accounts meet within the usual range plus `widen`;
    * a new account and an established one meet only once neither has anyone of their own kind in range and the longer wait is
-   * `crossAfterMs` or more.
+   * `crossAfterMs` or more. Since Dec 3 (the ranked audit's issue 3: throwaway accounts as a supply of wins) an established player's win
+   * over a new account gains `winShare` of its rank points too (core gainFromNew), so a new account moves the other side's rank less
+   * either way until it has `games` games.
    */
-  newAccounts: { games: 10, lossShare: 0.5, widen: 300, crossAfterMs: 20_000 },
+  newAccounts: { games: 10, lossShare: 0.5, winShare: 0.5, widen: 300, crossAfterMs: 20_000 },
+  /**
+   * The same two accounts (Dec 3, the ranked audit's issue 3 and the online audit's 6: rank points farmed between friends' accounts;
+   * docs/decisions/2026-12-03-ranked-farming.md; server ranked.ts pairToday): within `windowHours`, after `gamesPerDay` rated games
+   * between them their next games are unranked (kept for fair play, nothing of either rank moves), and neither gains more than
+   * `pointsPerDay` rank points from the other (the game that would pass it gains up to it).
+   */
+  pair: { gamesPerDay: 3, pointsPerDay: 40, windowHours: 24 },
   /**
    * Colors (Eric, Nov 25: "Color balance seems good"; docs/decisions/2026-11-25-duel-color-balance.md; core's firstGetsWhite): as a
    * pair is seated, nobody gets one color more than `maxInRow` games in a row when the other player can take it instead; then White

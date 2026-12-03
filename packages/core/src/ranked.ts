@@ -305,6 +305,29 @@ export function lossToNew(points: number, me: Pick<RankedRecord, "games">, opp: 
 }
 
 /**
+ * An established player's rank points won from a new account (Dec 3, the ranked audit's issue 3): `newAccounts.winShare` of them, rounded
+ * down, so a supply of throwaway accounts pays half. Two new accounts' games and a new account's own wins count in full.
+ */
+export function gainFromNew(points: number, me: Pick<RankedRecord, "games">, opp: Pick<RankedRecord, "games">, s: Settings = RANKED_1V1): number {
+  return points > 0 && !isNewAccount(me.games, s) && isNewAccount(opp.games, s) ? Math.floor(points * s.newAccounts.winShare) : points;
+}
+
+/**
+ * The same two accounts today (RANKED_1V1.pair; Dec 3): `games`, their rated games against each other in the last `windowHours`; `gained`,
+ * the rank points this side gained from the other in them.
+ */
+export interface PairToday {
+  games: number;
+  gained: number;
+}
+
+/** Whether a game between this pair is unranked: they've played `pair.gamesPerDay` rated games against each other in the window. */
+export const pairUnranked = (pair: PairToday, s: Settings = RANKED_1V1): boolean => pair.games >= s.pair.gamesPerDay;
+
+/** A game's rank points within the pair's daily cap: a gain at most what's left of `pair.pointsPerDay`; a loss as it is. */
+export const pairCapped = (points: number, pair: PairToday, s: Settings = RANKED_1V1): number => (points > 0 ? Math.min(points, Math.max(0, s.pair.pointsPerDay - pair.gained)) : points);
+
+/**
  * Rank Protection's give-back for a 1 v 1 placement game lost to a player a person banned (a placement moves no points: the loss lowers
  * the placed rank through the hidden rating). It scales with the loser's expected score in that game, `expected` (expectedScore from
  * the game's `pre`): 2 × RANK_PROTECTION.placementLoss × expected, rounded, at most placementLoss (what a loss at even odds gives back).
@@ -318,10 +341,10 @@ export function placementBack(expected: number, s: typeof RANK_PROTECTION = RANK
 /**
  * One rated game for one player: `score` 1, ½ or 0 against `opp` (the opponent's record before the game). The hidden
  * rating moves (Glicko-1), then the ladder: in placements nothing shows until the last of them places the player from
- * the hidden rating; after them, the game's rank points (a loss to a new account: lossToNew), never below Wood 5 0 (the points
- * are then what the ladder really moved).
+ * the hidden rating; after them, the game's rank points (against a new account: lossToNew and gainFromNew; `pair`, the two accounts'
+ * day so far: pairCapped), never below Wood 5 0 (the points are then what the ladder really moved).
  */
-export function rankedGame(me: RankedRecord, opp: RankedRecord, score: number, now: number, s: Settings = RANKED_1V1): { next: RankedRecord; change: RankChange } {
+export function rankedGame(me: RankedRecord, opp: RankedRecord, score: number, now: number, s: Settings = RANKED_1V1, pair?: PairToday): { next: RankedRecord; change: RankChange } {
   const mine = ratingNow(me, now, s);
   const theirs = ratingNow(opp, now, s);
   const hidden = glickoUpdate(mine, theirs, score, s);
@@ -337,7 +360,9 @@ export function rankedGame(me: RankedRecord, opp: RankedRecord, score: number, n
     }
   } else {
     // (Never below Wood 5 0: the points are the ladder's real change, so what's stored, shown and given back is what moved.)
-    points = Math.max(lossToNew(pointsFor(score, expectedScore(mine, theirs), hidden.rating, ladder, s), me, opp, s), 0 - ladder);
+    // (Against a new account, half either way: lossToNew, gainFromNew. Within the pair's daily cap: pairCapped.)
+    const raw = gainFromNew(lossToNew(pointsFor(score, expectedScore(mine, theirs), hidden.rating, ladder, s), me, opp, s), me, opp, s);
+    points = Math.max(pair ? pairCapped(raw, pair, s) : raw, 0 - ladder);
     ladder += points;
   }
   const next: RankedRecord = { rating: hidden.rating, rd: hidden.rd, games, ...counts, ladder, lastAt: now };

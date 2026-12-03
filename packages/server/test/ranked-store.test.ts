@@ -16,6 +16,8 @@ import { memoryDb, stockCrates } from "./memory-db.ts";
 
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
+/** A day and a minute: games this far apart are never more than RANKED_1V1.pair.gamesPerDay a day between the same two (Dec 3). */
+const APART = 86_400_000 + MIN;
 
 async function setup() {
   const { sql, db } = memoryDb();
@@ -167,12 +169,12 @@ describe("recording a ranked game", () => {
 
   it("five placements, then a rank from the hidden rating; then rank points", async () => {
     const { sql, a, b } = await setup();
-    for (let i = 0; i < 5; i++) await recordDuel(sql, game(a.id, b.id, "1-0", { endedAt: T0 + i * MIN + 6 * MIN }));
+    for (let i = 0; i < 5; i++) await recordDuel(sql, game(a.id, b.id, "1-0", { endedAt: T0 + i * APART + 6 * MIN }));
     const { record } = await rankedRecordOf(sql, a.id);
     expect(record.games).toBe(5);
     expect(record.ladder).toBe(placeLadder(record.rating));
     expect(rankView(record).placement).toBeNull();
-    const sixth = await recordDuel(sql, game(a.id, b.id, "0-1"));
+    const sixth = await recordDuel(sql, game(a.id, b.id, "0-1", { endedAt: T0 + 5 * APART + 6 * MIN }));
     expect(sixth!.w.change!.points).toBeLessThan(0);
     expect((await rankedRecordOf(sql, a.id)).record.ladder).toBe(record.ladder! + sixth!.w.change!.points!);
   });
@@ -282,7 +284,7 @@ describe("the public profile's numbers (Oct 28, 2026): peak, streak, each game's
     const c = (await createGuest(sql, T0, "Cy")).user;
     await recordDuel(sql, game(c.id, b.id, "1-0"));
     expect((await rankedSummary(sql, c.id)).peak).toBeNull();
-    for (let i = 0; i < 4; i++) await recordDuel(sql, game(c.id, b.id, "1-0"));
+    for (let i = 1; i < 5; i++) await recordDuel(sql, game(c.id, b.id, "1-0", { endedAt: T0 + i * APART }));
     const placed = (await rankedRecordOf(sql, c.id)).record.ladder!;
     expect((await rankedSummary(sql, c.id)).peak!.ladder).toBe(placed);
   });
@@ -290,8 +292,8 @@ describe("the public profile's numbers (Oct 28, 2026): peak, streak, each game's
   it("the streak: one more for each win, back to 0 on a loss or a draw (placements count)", async () => {
     const { sql, a, b } = await setup();
     const streak = async () => (await rankedSummary(sql, a.id)).streak;
-    for (const [r, want] of [["1-0", 1], ["1-0", 2], ["1-0", 3], ["1/2-1/2", 0], ["1-0", 1], ["0-1", 0], ["1-0", 1]] as const) {
-      await recordDuel(sql, game(a.id, b.id, r));
+    for (const [i, [r, want]] of ([["1-0", 1], ["1-0", 2], ["1-0", 3], ["1/2-1/2", 0], ["1-0", 1], ["0-1", 0], ["1-0", 1]] as const).entries()) {
+      await recordDuel(sql, game(a.id, b.id, r, { endedAt: T0 + i * APART }));
       expect(await streak(), r).toBe(want);
     }
     expect((await rankedSummary(sql, b.id)).streak).toBe(0);
@@ -657,14 +659,16 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     const { sql, a, b } = await setup();
     await onLadder(sql, a.id, 400);
     await onLadder(sql, b.id, 400);
+    // (Games 9 hours apart: never more than RANKED_1V1.pair.gamesPerDay a day between the two, so every one is rated.)
+    const GAP = 9 * 60 * MIN;
     let t = T0;
     for (let i = 0; i < 3; i++) {
-      t += 10 * MIN;
+      t += GAP;
       await recordDuel(sql, game(a.id, b.id, "0-1", { reason: "resign", moves: ["e2e4", "e7e5"], startedAt: t - MIN, endedAt: t, conduct: { w: "leave" } }));
     }
     expect(await rankedLeaves(sql, a.id, t)).toMatchObject({ marks: 3, delaySec: LEAVES.delayed[0]!.waitSec, lockedUntil: null, dodged: null });
     for (let i = 0; i < 18; i++) {
-      t += 10 * MIN;
+      t += GAP;
       await recordDuel(sql, game(a.id, b.id, "1/2-1/2", { startedAt: t - 6 * MIN, endedAt: t }));
     }
     expect(await rankedLeaves(sql, a.id, t)).toMatchObject({ marks: 2, delaySec: 0 });
@@ -673,7 +677,10 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     await recordDuel(sql, dodged(a.id, b.id, "w", { endedAt: t }));
     expect((await rankedLeaves(sql, a.id, t + MIN)).dodged).toEqual({ at: t, rp: 5 });
     expect((await rankedLeaves(sql, a.id, t + LEAVES.noteMinutes * MIN)).dodged).toBeNull();
-    await recordDuel(sql, game(a.id, b.id, "1-0", { startedAt: t + MIN, endedAt: t + 2 * MIN }));
+    // (Against someone else: Ann and Bo have played their day's rated games.)
+    const c = (await createGuest(sql, T0, "Cy")).user;
+    await onLadder(sql, c.id, 400);
+    await recordDuel(sql, game(a.id, c.id, "1-0", { startedAt: t + MIN, endedAt: t + 2 * MIN }));
     expect((await rankedLeaves(sql, a.id, t + 3 * MIN)).dodged).toBeNull();
   });
 

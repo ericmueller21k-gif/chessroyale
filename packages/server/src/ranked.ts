@@ -5,7 +5,7 @@
  * the game, never from anything an app sends. The tables, a guest's merge and the profile's read are in
  * ranked-schema.ts (accounts.ts includes them; this file needs accounts.ts).
  */
-import { LEAVES, RANKED_1V1, colorHistoryGames, dodgeCost, dodgeLevelAt, ladderAfterFee, newRankedRecord, rankedGame, ratingNow, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, colorHistoryGames, dodgeCost, dodgeLevelAt, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
 import type { Color, DuelConduct, DuelOutcome, DuelPlayerView, DuelResult, DuelReason } from "@chessroyale/chess/duel";
 import { DELETED_ID, randomToken, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { lockerState } from "./locker.ts";
@@ -137,6 +137,26 @@ export async function recordEventGame(sql: Sql, g: FinishedDuel & { event: NonNu
 /** A side's hidden rating, deviation and games before a game, as fair play's 1 v 1 checks keep them (`pre`). */
 const preOf = (r: RankedRecord) => ({ r: Math.round(r.rating), rd: Math.round(r.rd), g: r.games });
 
+/**
+ * The same two accounts' day so far (RANKED_1V1.pair; Dec 3, the ranked audit's issue 3): their rated games against each other in the
+ * window before this game ended (never this game itself), and the rank points each side gained from the other in them. A Weekly Cup game
+ * or an unranked one doesn't count.
+ */
+export async function pairToday(sql: Sql, g: Pick<FinishedDuel, "id" | "players" | "endedAt">): Promise<Record<Color, PairToday>> {
+  const gained = (uid: string) => `COALESCE(SUM(MAX(0, COALESCE(CASE WHEN white_id = ${uid} THEN white_points ELSE black_points END, 0))), 0)`;
+  const row = await sql.first<{ games: number; w: number; b: number }>(
+    `SELECT COUNT(*) AS games, ${gained("?1")} AS w, ${gained("?2")} AS b FROM ranked_1v1_games
+     WHERE ((white_id = ?1 AND black_id = ?2) OR (white_id = ?2 AND black_id = ?1)) AND ended_at > ?3 AND ended_at <= ?4 AND id != ?5
+       AND event IS NULL AND unrated IS NULL`,
+    g.players.w,
+    g.players.b,
+    g.endedAt - RANKED_1V1.pair.windowHours * 3_600_000,
+    g.endedAt,
+    g.id,
+  );
+  return { w: { games: row?.games ?? 0, gained: row?.w ?? 0 }, b: { games: row?.games ?? 0, gained: row?.b ?? 0 } };
+}
+
 const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2" ? 0.5 : (result === "1-0") === (c === "w") ? 1 : 0);
 
 /**
@@ -147,6 +167,9 @@ const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2"
  *     both ranks, the ladder leaves them out (LEFT_OUT) while the case is open, a person's ban gives their victims their points back
  *     (rank-protection.ts), and a cleared player keeps the games they played;
  *   - no coins here since Nov 25: a ranked game pays PLAY_COINS with its XP (duel-do.ts withXp, server/xp.ts), keyed by the game;
+ *   - the same two accounts (RANKED_1V1.pair, pairToday): past `gamesPerDay` rated games against each other in the window the game is
+ *     unranked (its row kept with `unrated`, nothing of either rank moved, `unranked` on each outcome; a leave is marked, with no fee),
+ *     and neither gains more than `pointsPerDay` from the other (core pairCapped);
  *   - the game's row goes in only if neither player's record changed since it was read (another game of theirs ending
  *     at the same moment, or a dodge's fee off their ladder): then everything else in the batch applies only if that row is this recording's (its
  *     nonce), so a game recorded twice changes nothing the second time. A row that didn't go in is read again and
@@ -159,13 +182,15 @@ const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2"
  */
 export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { penalties = true }: { penalties?: boolean } = {}): Promise<Record<Color, DuelOutcome> | null> {
   if (g.result === "aborted") return penalties && g.conduct && Object.values(g.conduct).includes("dodge") ? recordDodges(sql, g) : null;
+  const pair = await pairToday(sql, g);
+  const unranked = pairUnranked(pair.w);
   for (let attempt = 0; attempt < 4; attempt++) {
     const before = { w: await rankedRecordOf(sql, g.players.w), b: await rankedRecordOf(sql, g.players.b) };
     const nonce = randomToken(9);
     const outcome = {} as Record<Color, DuelOutcome>;
     const writes: Stmt[] = [];
     // (Each player's record after the game, for their rank's place among the top ladders once it's in.)
-    const after = {} as Record<Color, RankedRecord>;
+    const after: Partial<Record<Color, RankedRecord>> = {};
     // The top tiers go by place among the top ladders, which core's rankedGame can't know: before the game as it stands
     // now (counted before this game's write), after it once it's in.
     const shown = { w: await rankOf(sql, before.w.record), b: await rankOf(sql, before.b.record) };
@@ -178,40 +203,43 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
       // completes them included: it only goes on the record).
       const leaving = penalties && g.conduct?.[c] === "leave";
       let fee = 0;
-      const r = rankedGame(me, opp, score, now);
-      let change: RankChange = r.change;
-      let n = r.next;
-      if (leaving && n.ladder !== null && !change.placed) {
-        const ladder = ladderAfterFee(n.ladder, LEAVES.leaveRp)!;
-        fee = n.ladder - ladder;
-        n = { ...n, ladder };
-        if (change.points !== null) change = { ...change, points: change.points - fee };
+      let change: RankChange | null = null;
+      if (!unranked) {
+        const r = rankedGame(me, opp, score, now, RANKED_1V1, pair[c]);
+        change = r.change;
+        let n = r.next;
+        if (leaving && n.ladder !== null && !change.placed) {
+          const ladder = ladderAfterFee(n.ladder, LEAVES.leaveRp)!;
+          fee = n.ladder - ladder;
+          n = { ...n, ladder };
+          if (change.points !== null) change = { ...change, points: change.points - fee };
+        }
+        after[c] = n;
+        writes.push(
+          stmt(
+            `INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, peak, streak)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${mine}
+             ON CONFLICT (user_id) DO UPDATE SET rating = excluded.rating, rd = excluded.rd, games = excluded.games, wins = excluded.wins,
+               losses = excluded.losses, draws = excluded.draws, ladder = excluded.ladder, last_game = excluded.last_game, last_at = excluded.last_at,
+               peak = excluded.peak, streak = excluded.streak`,
+            g.players[c],
+            n.rating,
+            n.rd,
+            n.games,
+            n.wins,
+            n.losses,
+            n.draws,
+            n.ladder,
+            g.id,
+            n.lastAt,
+            peakAfter(before[c].peak, n.ladder),
+            streakAfter(before[c].streak, score),
+            g.players[c],
+            g.id,
+            nonce,
+          ),
+        );
       }
-      after[c] = n;
-      writes.push(
-        stmt(
-          `INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, peak, streak)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${mine}
-           ON CONFLICT (user_id) DO UPDATE SET rating = excluded.rating, rd = excluded.rd, games = excluded.games, wins = excluded.wins,
-             losses = excluded.losses, draws = excluded.draws, ladder = excluded.ladder, last_game = excluded.last_game, last_at = excluded.last_at,
-             peak = excluded.peak, streak = excluded.streak`,
-          g.players[c],
-          n.rating,
-          n.rd,
-          n.games,
-          n.wins,
-          n.losses,
-          n.draws,
-          n.ladder,
-          g.id,
-          n.lastAt,
-          peakAfter(before[c].peak, n.ladder),
-          streakAfter(before[c].streak, score),
-          g.players[c],
-          g.id,
-          nonce,
-        ),
-      );
       if (leaving) {
         // (The mark, kept LEAVES.keepDays: the player's games after this one, so the last-20 window counts it. Only with this game's row.)
         writes.push(
@@ -221,7 +249,7 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
             g.players[c],
             g.id,
             g.endedAt,
-            after[c].games,
+            after[c]?.games ?? me.games,
             fee,
             nonce,
             g.players[c],
@@ -230,7 +258,7 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
           ),
         );
       }
-      outcome[c] = { change, coins: 0, ...(leaving ? { conduct: { kind: "leave" as const, rp: fee } } : {}) };
+      outcome[c] = { change, coins: 0, ...(unranked ? { unranked: true } : {}), ...(leaving ? { conduct: { kind: "leave" as const, rp: fee } } : {}) };
     }
     // (A player whose account was deleted during the game is the shared id "deleted" in it, as in their other games.)
     const who = "CASE WHEN EXISTS (SELECT 1 FROM users WHERE id = ?) THEN ? ELSE '" + DELETED_ID + "' END";
@@ -240,8 +268,8 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
     const ladderNow = "(SELECT ladder FROM ranked_1v1 WHERE user_id = ?)";
     await sql.batch([
       stmt(
-        `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre)
-         SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gamesNow} = ? AND ${gamesNow} = ? AND ${ladderNow} IS ? AND ${ladderNow} IS ?`,
+        `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre, unrated)
+         SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gamesNow} = ? AND ${gamesNow} = ? AND ${ladderNow} IS ? AND ${ladderNow} IS ?`,
         g.id,
         g.players.w,
         g.players.w,
@@ -261,6 +289,7 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
         outcome.b.change?.points ?? null,
         // (Fair play's 1 v 1 checks: each side's hidden rating, deviation and games before it; fairplay-duel.ts.)
         JSON.stringify({ w: preOf(before.w.record), b: preOf(before.b.record) }),
+        unranked ? 1 : null,
         g.players.w,
         before.w.record.games,
         g.players.b,
@@ -287,7 +316,7 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
       const asItStands = async (c: Color): Promise<DuelOutcome> => {
         const v = await rankOf(sql, now2[c].record);
         const mark = await markOf(sql, g.players[c], g.id);
-        return { change: { before: v, after: v, points: null, placed: false }, coins: 0, ...(mark ? { conduct: mark } : {}) };
+        return { change: unranked ? null : { before: v, after: v, points: null, placed: false }, coins: 0, ...(unranked ? { unranked: true } : {}), ...(mark ? { conduct: mark } : {}) };
       };
       return { w: await asItStands("w"), b: await asItStands("b") };
     }

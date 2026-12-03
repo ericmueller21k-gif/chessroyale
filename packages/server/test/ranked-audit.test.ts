@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { rankView } from "@chessroyale/core";
+import { RANKED_1V1, rankView } from "@chessroyale/core";
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { caseOf, reportPlayer, setCase } from "../src/fairplay.ts";
-import { recordDuel, type FinishedDuel } from "../src/ranked.ts";
+import { marksOf, rankedRecordOf, recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { DuelCore, newDuelRecord, type DuelIO } from "../src/duel-room.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -33,7 +33,9 @@ describe("probe 1: an account in review is no rank-point faucet, and strangers' 
     expect((await caseOf(sql, held.id))?.status).toBe("watch");
     // In review all the same (detection, or a person): its games count as anyone's.
     await setCase(sql, held.id, "review", "detection", "test", T0 + 2);
+    // (A day apart, so the same pair's daily limit (RANKED_1V1.pair, issue 3) plays no part: this is the hold's own test.)
     for (let i = 0; i < 50; i++) {
+      const at = T0 + i * 86_460_000;
       const g: FinishedDuel = {
         id: `P${i}`,
         players: { w: friend.id, b: held.id },
@@ -42,8 +44,8 @@ describe("probe 1: an account in review is no rank-point faucet, and strangers' 
         reason: "resign",
         moves: Array.from({ length: 20 }, () => "e2e4"),
         times: Array.from({ length: 20 }, () => 1500),
-        startedAt: T0 + i * 600_000,
-        endedAt: T0 + i * 600_000 + 300_000,
+        startedAt: at,
+        endedAt: at + 300_000,
       };
       await recordDuel(sql, g);
     }
@@ -95,5 +97,59 @@ describe("probe 2: Cancel after the code was delivered, having looked at the opp
     core().cancelled("w");
     expect(record.excused).toBe(true);
     expect(record.conduct).toEqual({});
+  });
+});
+
+describe("issue 3: the same two accounts' day (RANKED_1V1.pair)", () => {
+  const HOUR = 3_600_000;
+  let n = 0;
+  const duel = (w: string, b: string, result: FinishedDuel["result"], endedAt: number, patch: Partial<FinishedDuel> = {}): FinishedDuel => ({
+    id: `F${++n}`,
+    players: { w, b },
+    control: "blitz",
+    result,
+    reason: "resign",
+    moves: Array.from({ length: 20 }, () => "e2e4"),
+    times: Array.from({ length: 20 }, () => 1500),
+    startedAt: endedAt - 300_000,
+    endedAt,
+    ...patch,
+  });
+  async function pair() {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const a = (await createGuest(sql, T0, "Ann")).user;
+    const b = (await createGuest(sql, T0, "Bo")).user;
+    const c = (await createGuest(sql, T0, "Cy")).user;
+    for (const u of [a, b, c]) await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, 40, 20, 20, 0, 1225, ?)", u.id, T0);
+    return { sql, a, b, c };
+  }
+
+  it("after gamesPerDay rated games between them, the next is unranked (kept, nothing moved, a leave marked with no fee); a day on, rated again", async () => {
+    const { sql, a, b, c } = await pair();
+    const P = RANKED_1V1.pair;
+    for (let i = 0; i < P.gamesPerDay; i++) expect((await recordDuel(sql, duel(a.id, b.id, i % 2 ? "0-1" : "1-0", T0 + i * HOUR)))!.w.change).not.toBeNull();
+    const before = { a: (await rankedRecordOf(sql, a.id)).record, b: (await rankedRecordOf(sql, b.id)).record };
+    const out = await recordDuel(sql, duel(b.id, a.id, "1-0", T0 + 5 * HOUR, { conduct: { b: "leave" } }));
+    expect(out).toEqual({ w: { change: null, coins: 0, unranked: true }, b: { change: null, coins: 0, unranked: true, conduct: { kind: "leave", rp: 0 } } });
+    expect((await rankedRecordOf(sql, a.id)).record).toEqual(before.a);
+    expect((await rankedRecordOf(sql, b.id)).record).toEqual(before.b);
+    expect(await sql.first("SELECT unrated, white_points, black_points FROM ranked_1v1_games WHERE id = ?", `F${n}`)).toEqual({ unrated: 1, white_points: null, black_points: null });
+    expect((await marksOf(sql, a.id)).map((m) => m.rp)).toEqual([0]);
+    // Anyone else: rated as ever.
+    expect((await recordDuel(sql, duel(a.id, c.id, "1-0", T0 + 6 * HOUR)))!.w.change!.points).toBeGreaterThan(0);
+    // The window moves on: the first of the day's games is past it.
+    expect((await recordDuel(sql, duel(a.id, b.id, "1-0", T0 + (P.windowHours + 1) * HOUR)))!.w.change).not.toBeNull();
+  });
+
+  it("neither gains more than pointsPerDay from the other in the window (the game that passes it gains up to it)", async () => {
+    const { sql, a, b } = await pair();
+    const P = RANKED_1V1.pair;
+    const gains: number[] = [];
+    for (let i = 0; i < P.gamesPerDay; i++) gains.push((await recordDuel(sql, duel(a.id, b.id, "1-0", T0 + i * HOUR)))!.w.change!.points!);
+    expect(gains[0]).toBeGreaterThan(0);
+    expect(gains.reduce((x, y) => x + y, 0)).toBe(Math.min(P.pointsPerDay, gains.reduce((x, y) => x + y, 0)));
+    expect(gains.reduce((x, y) => x + y, 0)).toBeLessThanOrEqual(P.pointsPerDay);
+    expect(gains.at(-1)).toBeLessThan(gains[0]!);
   });
 });

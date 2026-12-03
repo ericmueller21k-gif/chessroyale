@@ -11,6 +11,7 @@ import {
   duelControl,
   expectedScore,
   firstGetsWhite,
+  gainFromNew,
   glickoUpdate,
   isNewAccount,
   ladderRating,
@@ -18,7 +19,9 @@ import {
   mayBeTop,
   mulberry32,
   newRankedRecord,
+  pairCapped,
   pairRange,
+  pairUnranked,
   pairUp,
   placeLadder,
   placementBack,
@@ -394,6 +397,36 @@ describe("pairing by the hidden rating", () => {
     expect(pairUp([on("a", "u1", null), on("b", "u2", null)], now)).toHaveLength(1);
     // An odd one out waits.
     expect(pairUp([e("a", "u1", 1500, now), e("b", "u2", 1500, now), e("c", "u3", 1500, now)], now)).toHaveLength(1);
+  });
+});
+
+describe("farming between accounts (Dec 3, the ranked audit's issue 3): new accounts pay half, the same pair's daily limit", () => {
+  const N = RANKED_1V1.newAccounts;
+  const P = RANKED_1V1.pair;
+  const me: RankedRecord = { rating: 1600, rd: 60, games: 40, wins: 20, losses: 20, draws: 0, ladder: 1000, lastAt: 0 };
+  const opp = (games: number): RankedRecord => ({ rating: 1600, rd: 60, games, wins: 0, losses: 0, draws: 0, ladder: games >= 5 ? 1000 : null, lastAt: 0 });
+
+  it("an established player's win over a new account gains winShare of its points, rounded down; between new accounts, and a new account's own win, in full", () => {
+    expect(gainFromNew(20, { games: N.games }, { games: N.games - 1 })).toBe(Math.floor(20 * N.winShare));
+    expect(gainFromNew(19, { games: 40 }, { games: 0 })).toBe(Math.floor(19 * N.winShare));
+    expect(gainFromNew(20, { games: 40 }, { games: N.games })).toBe(20);
+    expect(gainFromNew(20, { games: 3 }, { games: 0 })).toBe(20);
+    expect(gainFromNew(-20, { games: 40 }, { games: 0 })).toBe(-20);
+    const full = rankedGame(me, opp(40), 1, 0).change.points!;
+    expect(full).toBeGreaterThan(0);
+    expect(rankedGame(me, opp(3), 1, 0).change.points).toBe(Math.floor(full * N.winShare));
+  });
+
+  it("past gamesPerDay rated games the pair is unranked; a gain stops at pointsPerDay gained from the other, a loss is untouched", () => {
+    expect(pairUnranked({ games: P.gamesPerDay - 1, gained: 0 })).toBe(false);
+    expect(pairUnranked({ games: P.gamesPerDay, gained: 0 })).toBe(true);
+    expect(pairCapped(25, { games: 1, gained: P.pointsPerDay - 10 })).toBe(10);
+    expect(pairCapped(25, { games: 2, gained: P.pointsPerDay + 5 })).toBe(0);
+    expect(pairCapped(-25, { games: 2, gained: P.pointsPerDay })).toBe(-25);
+    const full = rankedGame(me, opp(40), 1, 0).change.points!;
+    expect(rankedGame(me, opp(40), 1, 0, RANKED_1V1, { games: 1, gained: P.pointsPerDay - 3 }).change.points).toBe(Math.min(full, 3));
+    // (The hidden rating moves as ever: only the ladder's gain is capped.)
+    expect(rankedGame(me, opp(40), 1, 0, RANKED_1V1, { games: 1, gained: P.pointsPerDay }).next.rating).toBe(rankedGame(me, opp(40), 1, 0).next.rating);
   });
 });
 
