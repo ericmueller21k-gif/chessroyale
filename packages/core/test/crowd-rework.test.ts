@@ -107,7 +107,7 @@ describe("how moves are picked (crowdPick)", () => {
     for (const s of [strong, majority, chaos]) expect(drawMove(moves, losses, "popular", mulberry32(9), s)).toBe(drawMove(moves, losses, "popular", mulberry32(9), s));
   });
 
-  it("a miss's pick made for it never counts; nobody picked leaves the move to the runner (the engine's top 5)", () => {
+  it("a miss's pick made for it never counts; nobody picked leaves the move to the runner (the timeout move)", () => {
     // Four real picks (a, a, a, b: 75%, Majority's sure share) and five misses: the tally is the four.
     const group = [...["a", "a", "a", "b"].map((m, i) => ({ playerId: `p${i}`, move: m })), ...Array.from({ length: 5 }, (_, i) => ({ playerId: `m${i}`, move: null }))];
     const r = scoreGroup(group, judged({ a: 5, b: 0, c: 1 }), mulberry32(1), majority, "popular");

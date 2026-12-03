@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import { SQUADS, type Rng, type SquadsSettings } from "@chessroyale/core";
-import type { GameEnd } from "../rules.ts";
+import { applyMove960, isChess960Fen } from "../chess960.ts";
+import { plainFen, type GameEnd } from "../rules.ts";
 
 /**
  * A Squads board: a game from its start (the starting position or an opening's last position), its moves in this
@@ -175,10 +176,15 @@ export function randomLegalMove(fen: string, rng: Rng, exclude: readonly string[
   return from[Math.floor(rng() * from.length)]!;
 }
 
-/** Whether, after `move`, the opponent has a mate in one (chess.js marks a mating move with "#"). */
+/**
+ * Whether, after `move`, the opponent has a mate in one (chess.js marks a mating move with "#"). A Chess960 position (the timeout
+ * move meets one after a freestyle start; chess.js can't read its castling field) is moved by our Chess960 rules and asked about
+ * without its castling rights, so only a castling that mates, too rare to matter, goes unseen.
+ */
 export function allowsMateInOne(fen: string, move: string): boolean {
-  const chess = new Chess(fen);
-  moveIn(chess, move);
+  const c960 = isChess960Fen(fen);
+  const chess = new Chess(c960 ? plainFen(applyMove960(fen, move)) : fen);
+  if (!c960) moveIn(chess, move);
   if (chess.isGameOver()) return false;
   const x = internals(chess);
   if (!x) return chess.moves().some((san) => san.endsWith("#"));

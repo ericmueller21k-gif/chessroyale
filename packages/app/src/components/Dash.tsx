@@ -7,7 +7,7 @@ import { DASH_FIT_LINES, DASH_HANG_ON_LINES, DASH_LOVE_LINES, DASH_POPOFF_LINES,
 import { renderFrame } from "../characters/sprite.ts";
 import { sidekickBlitz } from "../characters/sidekicks/blitz.ts";
 import { clockShown } from "../clock-text.ts";
-import { BOSS_POWERS } from "@chessroyale/core";
+import { BOSS_POWERS, CROWD_MISSES, timeoutRandom } from "@chessroyale/core";
 import type { BossView } from "../game.ts";
 import { InPlace, rageWarn, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
 import { figurePoint } from "./BossCharacter.tsx";
@@ -31,7 +31,7 @@ import { DASH_HANG_ON } from "@chessroyale/core";
  *   each" the first time, 3 seconds the second: its seconds by use, from his view), his clock tossed and spun. Then on each scrambled move a big 3-2-1 over the board (`ScrambleCount`, Play.tsx: drawn
  *   again only as the second shown changes, never per frame, and never in the way of a tap), its moves left in Tick's tally.
  * - **Scramble Rush's warning** (`rushWarn`, a turn before it, as any ultimate's): RAGE!, "Next turn: Scramble Rush", his line.
- * - **His flag** (`flag`, as your turn after it begins): your time ran out, a random move was played for you: his finger gun and
+ * - **His flag** (`flag`, as your turn after it begins): your time ran out, the timeout move was played for you: his finger gun and
  *   his jab, the dock says what happened.
  * - **Clock multi-hit** (`clockFit`, every 4 or 5 of his moves: five quick smacks where he stands, always a line about his clock)
  *   and **pop-off** (his thinking screen, `popOffMoments`: three smacks and "I gotta pop off", then ten fast smacks and a love
@@ -56,7 +56,11 @@ const B = DASH_BEATS;
 export const DASH_WORDS = {
   scramble: (moves: number, seconds: number) => `Your next ${moves} moves: ${seconds} seconds each`,
   slap: "He stole time off your clock",
-  flag: "Out of time: a random move was played for you",
+  /**
+   * Your time ran out (his flag). On a time bank, the kind of move played (safe, or past TIMEOUT_MOVE.safeAllowed a random one)
+   * and the count toward being removed (CROWD_MISSES.allowed: one more loses the battle); a raid's move timer, the move alone.
+   */
+  flag: (no?: number) => (no ? `Out of time: a ${timeoutRandom(no) ? "random" : "safe"} move was played (${no} of ${CROWD_MISSES.allowed})` : "Out of time: a safe move was played for you"),
 } as const;
 
 /** What a slap took, as the flying chip says it ("−30s"). */
@@ -317,7 +321,7 @@ const lineOf = (lines: readonly string[], key: string): string => lines[hash(key
 
 const MOMENTS: Record<"slap" | "scramble" | "flag" | "clockFit" | "popOff" | "popOffFast" | "hangOn" | "hangOnFast" | "hangOnAlmost" | "hangOnSorry" | "rushWarn" | "rushExtra", MomentUi> = {
   // (Your time ran out on your last move: first, his jab.)
-  flag: { order: 1, kit: "cheer", view: flagMoment, dock: () => DASH_WORDS.flag, line: (kit, m) => (kit ? pickLine(kit, "flag", m.key) : null) },
+  flag: { order: 1, kit: "cheer", view: flagMoment, dock: (m) => DASH_WORDS.flag(m.count), line: (kit, m) => (kit ? pickLine(kit, "flag", m.key) : null) },
   slap: { order: 2, kit: "power", lineAt: B.slap.slamAt, view: slapMoment, dock: () => DASH_WORDS.slap },
   scramble: { order: 3, kit: "ultimate", lineAt: B.scramble.castAt, view: (p) => scrambleMoment(p) },
   // (A quirk, not a power: no banner, nothing for you to do; the dock keeps the turn's line.)
