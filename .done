@@ -1,0 +1,6 @@
+keys-for-coins done (Dec 3). PR body: notes/pr-body-keys-for-coins.md. Stills: branch stills/keys-for-coins (phone 428, computer 1440).
+1. The Shop's Crate Key card sells: confirm pop-up (Buy / Cancel), POST /api/shop/key, buyKey via applySpend, one op per tap's request id, short = 402 "You need 100 coins. You have N."; SHOP_FREE never applies.
+2. SHOP.discount 0 and SHOP.limited [] (no ribbons, struck prices or clocks; Gift/Beta lines drop "limited-time"); a new account's first daily crate comes with a key (XP.firstDailyKeys, op dailykey:<ledger id>).
+3. Handbook, terms, internal handbook, the crate page's no-key line, shop.md, payments.md, decision note updated; Eric's guard tests untouched.
+4. Typecheck and all unit tests pass (8101); e2e run locally: shop.spec "the Shop tab's page" and "the shop has no Shop title", xp-rewards daily and level-up, phone and computer, all pass.
+5. Lane full: needs the full-e2e label and an independent review; drop notes/ and .done before merging.
