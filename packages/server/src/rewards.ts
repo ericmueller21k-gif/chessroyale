@@ -1,4 +1,4 @@
-import { XP, bossCrateDef, isPickableBossCrate, levelOf, levelReward, type QuestPaid, type XpRewards } from "@chessroyale/core";
+import { XP, bossCrateDef, isPickableBossCrate, levelOf, levelReward, type LevelsWaiting, type QuestPaid, type XpRewards } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStatements, type LedgerAccount, type Op } from "./ledger.ts";
 
@@ -131,6 +131,25 @@ export async function owedLevels(sql: Sql, me: LedgerAccount, level: number): Pr
     if (o.crates || o.keys || o.bossPicks) owed.push({ level: l, ...o });
   }
   return owed;
+}
+
+/**
+ * The levels from above `from` up to `to` that owe something (SOLO_PAY.levelsWait, Dec 3: the levels a game reached whose pay rests on
+ * one device's word, left owed), with what they owe together. One read; none when `to` isn't above `from`. Undefined: none owe anything.
+ */
+export async function waitingLevels(sql: Sql, me: LedgerAccount, from: number, to: number): Promise<LevelsWaiting | undefined> {
+  if (to <= from || to < 2) return undefined;
+  const paid = paidLevels(await sql.all<{ op_id: string; pick: number }>(PAID_LEVELS, me.account));
+  const w: LevelsWaiting = { levels: [], crates: 0, keys: 0, bossPicks: 0 };
+  for (let l = Math.max(2, from + 1); l <= to; l++) {
+    const o = levelOwed(l, paid);
+    if (!o.crates && !o.keys && !o.bossPicks) continue;
+    w.levels.push(l);
+    w.crates += o.crates;
+    w.keys += o.keys;
+    w.bossPicks += o.bossPicks;
+  }
+  return w.levels.length ? w : undefined;
 }
 
 /** The Crate Bonus's op for a level (Nov 26): one a level per account. */

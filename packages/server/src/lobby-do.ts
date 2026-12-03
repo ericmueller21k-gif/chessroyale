@@ -855,7 +855,8 @@ export class Lobby extends DurableObject<Env> {
  * win is 1st in Classic, their team's (or the crowd's against the boss) otherwise; nothing for leaving (abandoned), practice or a
  * lobby a test switch made (except ?xpgame=MINUTES: that long, with enough moves). A friends' lobby (not matchmade) pays the win
  * once an XP day per set of opponents (`opponents`: player ids, xpOpponents; only those with accounts count). A match where one
- * device's word stood alone (`unvouched`) pays as a solo game. Keyed by the match (its code and start).
+ * device's word stood alone (`unvouched`) pays as a solo game. A Boss Battle party's and a one-person raid's pay by SOLO_PAY too
+ * (soloPayRoom: no coins, its levels wait). Keyed by the match (its code and start).
  */
 export function lobbyXpGame(
   rec: LobbyRecord,
@@ -886,12 +887,30 @@ export function lobbyXpGame(
     // daily caps on wins and minutes; the outside review of Nov 10, finding 5. Or a move of the Hidden Boss's in a phase 2 they
     // played a board of: phase2Unvouched, theirs alone; the review of #677, M2.)
     cap: rec.unvouched || phase2Unvouched(rec, r.playerId) ? "solo" : vs,
+    // (A room with nobody to check the boss, ever: a Boss Battle party, a raid with one person in it. SOLO_PAY, the director's call 1
+    // on Eric's option 2, Dec 3: the same farm as a device's result with a second account.)
+    ...(soloPayRoom(rec) ? { soloPay: soloPayRoom(rec)! } : {}),
     signedInOnly,
     now,
     // (Quests, phase 3: a raid is "boss", Crowd "crowd" (50 v 50), the rest "classic". A Battle Tower party's floor "tower": never the
     // boss quests, as a solo floor's (Eric, Nov 20).)
     quest: o.towerFloor ? "tower" : mode === "boss" ? "boss" : mode === "crowd" ? "crowd" : "classic",
   };
+}
+
+/**
+ * A room whose pay rests on one device's word with nobody who could ever check the boss (SOLO_PAY; the director's call 1 on Eric's option
+ * 2, Dec 3): a Boss Battle party (`party`: only its friends, and no checker is drawn from a party; its Battle Tower floors and the Hidden
+ * Boss's room aside, which our server will play) and a boss raid everyone who took a seat in is one person (`alone`: one account, or one
+ * device for a guest; bots beside them). Its results pay no coins and drop no boss token, and the levels they reach wait (xp.ts
+ * grantXp). Keyed to the room's kind, never to `unvouched` in general: an honest room that lost its checker to a blip keeps XP's "solo"
+ * cap. Null: neither.
+ */
+export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | null {
+  if (rec.party) return rec.party.room || rec.party.tower ? null : "party";
+  if (!rec.overrides?.raid) return null;
+  const owners = new Set([...rec.humans.map((h) => h.id), ...(rec.left ?? []).map((l) => l.id)].map((id) => rec.accounts?.[id] ?? id));
+  return owners.size <= 1 ? "alone" : null;
 }
 
 /** What writing a lobby's results needs besides the record (Lobby.writeSome). */
@@ -1001,8 +1020,9 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // The Welcome Crate (Nov 6): a finished game may earn it, once ever (welcome.ts; an abandoned one isn't counted).
   await soft("welcome", grantWelcomeCrate(c.sql, p.userId, p.at), []);
   // Boss tokens: a boss battle counts once it reached 10 of their own moves or 5 minutes (this room's count and clock), win or lose;
-  // then maybe a token (boss-tokens.ts), once: keyed by this match (its code and start) and the account.
-  if (p.battle && battleCounts(p.battle)) {
+  // then maybe a token (boss-tokens.ts), once: keyed by this match (its code and start) and the account. Not in a room whose pay rests
+  // on one device's word (soloPayRoom; SOLO_PAY.tokensPerDay 0, Dec 3).
+  if (p.battle && battleCounts(p.battle) && !soloPayRoom(rec)) {
     const op = opKeys.onlineDrop(rec.code, rec.startedAt ?? rec.createdAt);
     await soft("bossToken", countBossBattle(c.sql, p.userId, p.at, { battle: rec.code, op, off: c.off, signedInOnly: c.signedInOnly }), undefined);
   }

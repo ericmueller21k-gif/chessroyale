@@ -1,4 +1,4 @@
-import { BOSS_TIERS, SOLO_ABANDON, XP, XP_DAILY, bossDef, gameCoins, gameXp, isXpNone, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
+import { BOSS_TIERS, SOLO_ABANDON, SOLO_PAY, XP, XP_DAILY, bossDef, gameCoins, gameXp, isXpNone, levelOf, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type SoloPay, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
 import type { SoloMode } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 import { ABANDONED_BOSS_BATTLE, bossLevelOf } from "./fairplay-bosses.ts";
@@ -6,7 +6,7 @@ import { cond, ledgerAccount, leg, opStatements, type Cond, type Op } from "./le
 import { coinDayOf, coinOps, coinsFor, settleCoins, type CoinPlan } from "./play-coins.ts";
 import { settleBoost } from "./coin-boost.ts";
 import { questStatements, questsPaidBy } from "./quests.ts";
-import { dailyOp, gameRewards, payLevels } from "./rewards.ts";
+import { dailyOp, gameRewards, payLevels, waitingLevels } from "./rewards.ts";
 
 /**
  * XP (Eric, Nov 9; core's xp.ts has the rules, XP in settings.ts; docs/decisions/2026-11-09-xp-*.md): the one place that decides a
@@ -25,7 +25,8 @@ import { dailyOp, gameRewards, payLevels } from "./rewards.ts";
  *   - The coin boost (Nov 26; coin-boost.ts, COIN_BOOST): `boost:<game>:<ledger id>`, once the coins are settled, from what they paid.
  * They all go in one batch, with phase 2's daily reward (rewards.ts: `daily:<XP day>:<ledger id>`, once a day, for a game of
  * XP.dailyMinMoves of your own moves); then the level rewards owed at the XP it reached (rewards.ts payLevels: `lvl:<n>:<ledger id>`,
- * once per level; every 2nd level pays since Nov 20). Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
+ * once per level; every 2nd level pays since Nov 20), except for a game whose pay rests on one device's word (`soloPay`, SOLO_PAY, Dec 3: no
+ * coins, and its levels stay owed for the next game that earns coins). Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
  * xp_parts, xp_none: `xpColumns`), so an online result screen can ask for it (GET /api/xp?game=CODE).
  * (Only types come from accounts.ts: it imports this file's helpers while it loads.)
  */
@@ -294,6 +295,14 @@ export interface XpGame {
    * bonus), as every other game on one device's word (docs/decisions/2026-11-25-play-coins.md, call 5). XP keeps its own rules.
    */
   soloCoins?: boolean;
+  /**
+   * The game's pay rests on one device's word (SOLO_PAY, Eric's option 2, Dec 3): a result the device reported (`device`: POST
+   * /api/results), or a room with nobody to check the boss (`party`: a Boss Battle party; `alone`: a boss raid with one person in it;
+   * lobby-do.ts soloPayRoom). XP, the daily reward and quests as ever; no play coins (none, with this as the reason), so no coin boost
+   * minutes spent; and, with SOLO_PAY.levelsWait, the levels it reaches aren't paid here: they stay owed, paid by the next game that
+   * earns coins (payLevels pays every owed level), and its rewards say which wait (`wait`) for the card.
+   */
+  soloPay?: SoloPay;
 }
 
 const newId = (bytes = 9) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -425,7 +434,18 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   };
   // (Play coins, Nov 25: worked out as if this batch's time and win ops go in; their guards check that they did, and the day's
   // coins in the same statement. One refused is worked out again after the batch: play-coins.ts settleCoins.)
-  const plan: CoinPlan = { key: game.key, now: game.now, day, xp: g, solo: solo || !!game.soloCoins, held: !!who.held, result: game.coin ?? {}, timeOp: time.id, winOp: win.id };
+  const plan: CoinPlan = {
+    key: game.key,
+    now: game.now,
+    day,
+    xp: g,
+    solo: solo || !!game.soloCoins,
+    held: !!who.held,
+    result: game.coin ?? {},
+    timeOp: time.id,
+    winOp: win.id,
+    ...(game.soloPay ? { soloPay: game.soloPay } : {}),
+  };
   const coinDay = await coinDayOf(sql, me.account, day);
   const coins0 = coinsFor(plan, coinDay, timeXp, g.win > 0);
   const coinsTried = coins0.none ? [] : coinOps(me, plan, coins0, coinDay, { won: g.win > 0 });
@@ -475,16 +495,21 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   // running or this game's boost is in already (a replay: it answers it), both from the first read: no read for an unboosted game.)
   const coins: PlayCoins =
     settled.none || !(who.boost > 0 || who.boosted) ? settled : await settleBoost(sql, me, { key: game.key, now: game.now, minutes: solo ? Math.floor(timePaid / XP.perMinute) : g.minutes }, settled);
-  // (The cap took all of it: say so as the reason, not a box of +0s; its coins too.)
-  if (solo && g.time && !gained) return { ...xpGrant(after?.xp ?? who.xp, [], "limit"), coins: coins.play || coins.bonus ? coins : { ...coins, none: "limit" as const } };
+  // (The cap took all of it: say so as the reason, not a box of +0s; its coins too, unless SOLO_PAY's reason says it already.)
+  if (solo && g.time && !gained) return { ...xpGrant(after?.xp ?? who.xp, [], "limit"), coins: coins.play || coins.bonus || coins.none ? coins : { ...coins, none: "limit" as const } };
   // (The levels owed at the XP it reached: paid once each, their legs naming this game, so its result answers them; then this
   // game's rewards as the ledger has them, so a replay answers the same.)
   // (A failure here leaves the levels owed (paid at the next game, never twice) and must not cost the box this game's XP, already in:
   // review of #574, m4.)
+  // (A game whose pay rests on one device's word (SOLO_PAY.levelsWait, Dec 3) pays none: they stay owed, and the levels it reached that
+  // owe something are told (`wait`), read as they stand, so a replay after a later game paid them tells none.)
+  const levelsWait = !!game.soloPay && SOLO_PAY.levelsWait;
+  let wait: Awaited<ReturnType<typeof waitingLevels>>;
   try {
-    await payLevels(sql, me, after?.xp ?? 0, game.key, game.now);
+    if (levelsWait) wait = await waitingLevels(sql, me, levelOf(Math.max(0, (after?.xp ?? 0) - gained)), levelOf(after?.xp ?? 0));
+    else await payLevels(sql, me, after?.xp ?? 0, game.key, game.now);
   } catch (e) {
-    console.error("payLevels", e);
+    console.error(levelsWait ? "waitingLevels" : "payLevels", e);
   }
   // (Its own try: a failed level payout must not hide the daily reward's crate, already paid above. Delta review n2.)
   let rewards: Awaited<ReturnType<typeof gameRewards>> | undefined;
@@ -493,6 +518,7 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   } catch (e) {
     console.error("gameRewards", e);
   }
+  if (wait) rewards = { ...(rewards ?? { crate: XP.rewardCrate, daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [] }), wait };
   return { ...xpGrant(Math.max(0, (after?.xp ?? 0) - gained), parts, undefined, rewards), coins };
 }
 
