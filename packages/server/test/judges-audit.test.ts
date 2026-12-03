@@ -4,6 +4,7 @@ import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, 
 import { LobbyCore, newLobbyRecord, unauditedFor, type ServerScoreRequest } from "../src/lobby.ts";
 import { drawJudges, measuredNps, type JudgeCandidate } from "../src/judges.ts";
 import { ringMatch } from "./judges-ring.ts";
+import { serveAll } from "./engine-fake.ts";
 
 /**
  * The outside review of Dec 3, issues 2 and 3 (its probe, `probe-colluding-judges`, made a test). Two reports that match exactly were the
@@ -94,7 +95,7 @@ function pairMatch(judges: Partial<JudgeConfig> = {}, auto = true, judgeSeed = 3
   };
   /** The engine server answers what it was asked, with the honest engine's numbers. */
   const serve = () => {
-    for (const req of serverAsks.splice(0)) core.serverScored(req.id, req.moves.map((move) => ({ move, expected: truth(req.fen, move) })));
+    serveAll(core, serverAsks, truth);
   };
   const advance = (ms: number) => {
     now += ms;
@@ -568,8 +569,9 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
     for (let n = 0; n < owed; n++) {
       for (let i = 0; i < 200 && !L.serverAsks.some((q) => q.id.startsWith("owed:")); i++) {
         await L.playOn(500);
-        for (const q of L.serverAsks.filter((x) => !x.id.startsWith("owed:"))) L.core.serverScored(q.id, q.moves.map((move) => ({ move, expected: truth(q.fen, move) })));
+        const others = L.serverAsks.filter((x) => !x.id.startsWith("owed:"));
         L.serverAsks.splice(0, L.serverAsks.length, ...L.serverAsks.filter((x) => x.id.startsWith("owed:")));
+        serveAll(L.core, others, truth);
       }
       expect(L.serverAsks.map((q) => q.id.split(":")[0])).toEqual(["owed"]);
       L.serve();

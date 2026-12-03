@@ -9,6 +9,7 @@ import { BOSS_CHECK, BOSS_POWERS, DEFAULT_SETTINGS, JUDGES, RAID_SETTINGS, mulbe
 import { applyMove, legalMoves, lineups, type BoardScore, type MoveScore, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
+import { serveAll } from "./engine-fake.ts";
 
 // (The stand-in judge here scores every quiet move 1.0 for its mover, so the danger line (BOSS_POWERS.dangerAt, Nov 26) would read
 // every crowd move as a battle won and bring the boss's ultimate at once: these are the boss check's turns, without it.)
@@ -94,7 +95,7 @@ function raid(opts: { server?: boolean; judges?: Partial<JudgeConfig>; settings?
   };
   /** The engine server answers what it was asked (the moves' worth to the mover). */
   const serve = () => {
-    for (const req of asks.splice(0)) core.serverScored(req.id, req.moves.map((move) => ({ move, expected: worth(req.fen, move) }) as MoveScore));
+    serveAll(core, asks, worth);
   };
   return { core, last, take, advance, serve, asks, now: () => now };
 }
@@ -170,7 +171,7 @@ const played = (L: ReturnType<typeof raid>, id = "p1") => L.last(id, "boss")?.bo
 
 /** The engine server's verdict: `liar`'s move this much worse than the other (short of BOSS_CHECK.throwLoss). */
 const serveGap = (L: ReturnType<typeof raid>, liar: string, at = 0.5, gap = 0.48) => {
-  for (const req of L.asks.splice(0)) L.core.serverScored(req.id, req.moves.map((move) => ({ move, expected: move === liar ? at - gap : at })));
+  serveAll(L.core, L.asks, (_, move) => (move === liar ? at - gap : at));
 };
 const strikes = (L: ReturnType<typeof raid>, id: string) => L.core.record.judges!.devices[id]?.strikes ?? 0;
 
@@ -220,7 +221,7 @@ describe("delta review 2 of PR #611, turned around", () => {
       L.core.message("p2", { t: "bossMove", key, move: better.m, showdown: "", ...by });
       const draw = L.core.record.bossCheck!.draw;
       L.take("p1", "bossRequest");
-      for (const req of L.asks.splice(0)) L.core.serverScored(req.id, req.moves.map((move) => ({ move, expected: move === better.m ? 0.53 : 0.5 })));
+      serveAll(L.core, L.asks, (_, move) => (move === better.m ? 0.53 : 0.5));
       // Not played yet: the host is asked for the better move's extras (the whole request, that move alone, the same seed, no brain).
       expect(spy.mock.calls.length).toBe(before);
       const [again] = L.take("p1", "bossRequest");

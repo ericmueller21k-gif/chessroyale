@@ -6,13 +6,15 @@
  * jobs: by pair (a pair of accounts' second job together: the pair rule, JUDGES.pairAudits) and by account (any account's second agreed
  * job, with any partner). The second is always at least the first (a pair's second job is each of its accounts' second too), and the
  * draws are the same (the lobby draws once per agreed job either way), so the difference is the rule alone. Fake engine (a hash), so
- * the counts are of the draw, never of chess.
+ * the counts are of the draw, never of chess. The engine server answers through the judges tests' shared fake (server test/engine-fake.ts).
  *
  *   npx tsx packages/sim/scripts/judge-audits.ts [seeds]
  */
 import { DEFAULT_SETTINGS, JUDGES, modeSettings, mulberry32 } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../../server/src/lobby.ts";
+// (The engine server as every judges test meets it: the container's 8-move rule behind lobby-do.ts serve's split.)
+import { serveAll } from "../../server/test/engine-fake.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -66,7 +68,7 @@ async function match(devices: Device[], seed: number, rounds: number) {
   core.record.auto = { fillAt: null };
   const last = <T extends ServerMessage["t"]>(id: string, t: T) => [...(inbox.get(id) ?? [])].reverse().find((m) => m.t === t) as Extract<ServerMessage, { t: T }> | undefined;
   const serve = () => {
-    for (const req of asks.splice(0)) core.serverScored(req.id, req.moves.map((move): MoveScore => ({ move, expected: truth(req.fen, move) })));
+    serveAll(core, asks, truth);
   };
   const picked = new Set<string>();
   const seen = new Set<string>();

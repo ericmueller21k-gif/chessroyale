@@ -379,12 +379,22 @@ export function boardsAgree(x: JudgedBoard, y: JudgedBoard, tolerance = 0): { ag
   return { agree: same && diff <= tolerance + 1e-12, diff };
 }
 
-/** Every move the engine server should score to settle a disagreement: everything either judge scored, and every pick. */
+/**
+ * Every move the engine server should score to settle a disagreement or check a job: the moves the job itself names (every pick, the
+ * escapes and offers its boss power adds), each board's best and bots' picks (with and without a look past the Saw Swap), and each report's
+ * top moves as the bots see them (judgeCandidates: at most botCandidateMoves). Never any other move a report lists: an honest report
+ * names no other, and a padded one decided the request's size (the delta review 3 of #1194, M1: a modified app listing every legal move
+ * made its job's check too long for the engine container). Its numbers for those moves score nobody (bestOf reads only picks).
+ */
 export function verdictMoves(job: JudgeJob, reports: readonly (JudgeReport | null)[], boards: readonly (JudgedBoard | null)[]): string[] {
   const legal = new Set(legalMoves(job.fen));
-  const moves = new Set<string>([...job.picks, ...jobEscapes(job)]);
-  for (const r of reports) for (const m of [...(Array.isArray(r?.top) ? r!.top : []), ...(Array.isArray(r?.extra) ? r!.extra : [])]) if (m && legal.has(m.move)) moves.add(m.move);
-  for (const b of boards) for (const m of [...(b?.botPicks ?? []), ...Object.keys(b?.expectedAfter ?? {})]) moves.add(m);
+  const moves = new Set<string>([...job.picks, ...jobEscapes(job), ...jobOffers(job)]);
+  const listed = (l: unknown) => (Array.isArray(l) ? (l as MoveScore[]).filter((m) => m && legal.has(m.move)) : []);
+  for (const r of reports) {
+    if (!r) continue;
+    for (const m of judgeCandidates(job, listed(r.top), listed(r.extra)).slice(0, job.rules.botCandidateMoves)) moves.add(m.move);
+  }
+  for (const b of boards) if (b) for (const m of [b.bestMove, ...b.botPicks, ...(b.plainBots?.picks ?? [])]) moves.add(m);
   if (job.barred && moves.size > 1) moves.delete(job.barred);
   // A boss power: only the moves it allows (the best is the best of those).
   return [...moves].filter((m) => legal.has(m) && (!job.allowed || jobAllows(job, m))).sort();

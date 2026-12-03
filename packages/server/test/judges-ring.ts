@@ -1,16 +1,19 @@
 // The judges in a public 50 v 50 with k devices, every one on White and bots filling the rest (the delta review of #1194's probe harness,
 // made a test helper): judges-audit.test.ts's pairMatch for any number of devices, a step on to the next round's jobs that any of them can
-// sit out, and the engine server answering honestly, not at all, or refusing for the day's budget. `bystanders`: people who never send a
-// speed check, so never judge (a ring's third account, or anyone else whose results stand on the judges' numbers).
+// sit out, and the engine server answering honestly, not at all, refusing for the day's budget, or rejecting a request (the container's
+// 400), always through the shared fake (engine-fake.ts: the container's 8-move rule, behind lobby-do.ts serve's split). `bystanders`:
+// people who never send a speed check, so never judge (a ring's third account, or anyone else whose results stand on the judges' numbers).
 //
-// Good for counting draws, marks and audits; not for measuring a lie's points or anything timed (the delta review 2 of #1194, N3). People
-// get no time to pick after the first round (`stageRounds: []`: each round's deadline is its start), so only round 1's job carries their
-// picks: a lie about one's own pick touches nothing after it, and the rounds are short (a 5-minute rest spans about 30 of these jobs, where
-// real rounds of 25 to 30 s fit about 10).
+// Good for counting draws, marks and audits; not for measuring a lie's points (the delta review 2 of #1194, N3). People get no time to
+// pick after the first round (`stageRounds: []`: each round's deadline is its start), so only round 1's job carries their picks: a lie
+// about one's own pick touches nothing after it, and the rounds are short (a 5-minute rest spans about 30 of these jobs, where real rounds
+// of 25 to 30 s fit about 10). `timed`: the real time to pick every round (the delta review 3 of #1194's probes), so every job carries
+// people's picks. `pick`: each person's pick from the legal moves, best first (else the worst).
 import { expect } from "vitest";
 import { DEFAULT_SETTINGS, JUDGES, modeSettings, mulberry32, type JudgeConfig } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
+import { serveAll, type Served, type ServerMode } from "./engine-fake.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -38,10 +41,20 @@ type Msg = ServerMessage;
  * `k` devices (p1…pk, accounts u1…uk) in a public 50 v 50. `server`: the engine server woke as the match began (LobbyIO.serverEngine);
  * `serverSetUp`: it's set up here (LobbyIO.serverSetUp; unset: as `server`).
  */
-export function ringMatch(o: { k: number; bystanders?: number; judges?: Partial<JudgeConfig>; judgeSeed?: number; server?: boolean; serverSetUp?: boolean }) {
+export function ringMatch(o: {
+  k: number;
+  bystanders?: number;
+  judges?: Partial<JudgeConfig>;
+  judgeSeed?: number;
+  server?: boolean;
+  serverSetUp?: boolean;
+  timed?: boolean;
+  pick?: (best: string[], id: string) => string;
+}) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const serverAsks: ServerScoreRequest[] = [];
+  const sent: Served[] = [];
   const ids = Array.from({ length: o.k }, (_, i) => `p${i + 1}`);
   const bys = Array.from({ length: o.bystanders ?? 0 }, (_, i) => `p${o.k + i + 1}`);
   const make = (seed: number) =>
@@ -58,7 +71,7 @@ export function ringMatch(o: { k: number; bystanders?: number; judges?: Partial<
       },
       library,
       mulberry32(seed),
-      { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }), stageRounds: [], roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0 },
+      { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }), ...(o.timed ? {} : { stageRounds: [] }), roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0 },
     );
   let core = make(1);
   for (let seed = 1; ; seed++) {
@@ -90,7 +103,7 @@ export function ringMatch(o: { k: number; bystanders?: number; judges?: Partial<
   type Skip = string[] | ((judges: string[]) => string[]);
   type Lie = (r: JudgeReport, judge: string) => JudgeReport;
   /**
-   * One step of play: everyone picks the worst move on the board; the round's new jobs are answered at once by their judges, honestly or
+   * One step of play: everyone picks the worst move on the board (or `pick`'s); the round's new jobs are answered at once by their judges, honestly or
    * with `lie`, but those in `skip` (or those it names of a job's judges); a round the host is asked to score (too few devices can judge),
    * it scores honestly. Returns the new jobs and their judges, if any; else the lobby moves on 500 ms.
    */
@@ -98,8 +111,8 @@ export function ringMatch(o: { k: number; bystanders?: number; judges?: Partial<
     const r = last("p1", "round");
     if (core.record.phase === "play" && r?.board && r.key !== picked) {
       const fen = r.board.fen;
-      const worst = legalMoves(fen).sort((a, b) => truth(fen, a) - truth(fen, b))[0]!;
-      for (const id of [...ids, ...bys]) core.message(id, { t: "pick", key: r.key, move: worst });
+      const best = legalMoves(fen).sort((a, b) => truth(fen, b) - truth(fen, a));
+      for (const id of [...ids, ...bys]) core.message(id, { t: "pick", key: r.key, move: o.pick ? o.pick(best, id) : best[best.length - 1]! });
       picked = r.key;
     }
     const fresh = Object.values(core.record.judges?.tasks ?? {}).filter((t) => !seen.has(t.job.id));
@@ -151,12 +164,12 @@ export function ringMatch(o: { k: number; bystanders?: number; judges?: Partial<
     const m = last(id, "judge")!;
     for (const job of m.jobs as JudgeJob[]) core.message(id, { t: "judged", key: m.key, id: job.id, report: await runJudgeJob(honest, job) });
   };
-  /** The engine server answers everything asked of it: honestly, not at all (an error or a timeout), or refusing for the day's budget. */
-  const serve = (answer: "honest" | "none" | "refused" = "honest") => {
-    for (const req of serverAsks.splice(0))
-      core.serverScored(req.id, answer === "honest" ? req.moves.map((move): MoveScore => ({ move, expected: truth(req.fen, move) })) : null, answer === "refused");
-  };
+  /**
+   * The engine server answers everything asked of it (engine-fake.ts, the container's rule behind serve's split): honestly, not at all (an
+   * error or a timeout), refusing for the day's budget, or rejecting it (the container's 400). `sent`: every request served, with its groups.
+   */
+  const serve = (answer: ServerMode | ((req: ServerScoreRequest) => ServerMode) = "honest") => void sent.push(...serveAll(core, serverAsks, truth, answer));
   /** Ends the match now (its results to everyone): the private finishMatch, as other tests reach it. */
   const finish = () => (core as unknown as { finishMatch(): void }).finishMatch();
-  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, judgeNext, playOn, answerLate, serve, finish, serverAsks };
+  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent };
 }

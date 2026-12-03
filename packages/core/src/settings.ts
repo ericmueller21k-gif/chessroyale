@@ -3710,6 +3710,7 @@ export interface JudgeConfig {
   auditShare: number;
   pairAudits: number;
   uncheckedJobs: number;
+  owedTries: number;
   serverRestMs: number;
   graceMs: number;
   graceFactor: number;
@@ -3791,6 +3792,13 @@ export const JUDGES: JudgeConfig = {
    * docs/decisions/2026-12-03-judges-delta2-fixes.md.
    */
   uncheckedJobs: 2,
+  /**
+   * An owed audit (JudgesRecord.owed) is asked at most this many times with no answer; then it fails closed for its pair at once, so one
+   * the server never answers can't hold up the owed audits behind it (the delta review 3 of #1194, M1: one refused every time was asked
+   * again after every rest, all match long). A refusal for the day's budget, or the container's refusal of the request, fails it
+   * closed at the first.
+   */
+  owedTries: 2,
   /**
    * The engine server gave no answer in time, or an error (not a refusal for the day's budget): the lobby asks it nothing more for this
    * long, as with no server, so a hung engine container costs one wait (SERVER_WAIT_MS, 14 s) in this long, not one every audited round
@@ -4965,6 +4973,20 @@ export const ENGINE_SERVER = {
    * left. A timeout can fire a moment before the clock reads the deadline; without this it sent a pointless 1 ms search (Nov 14).
    */
   retryMinMs: 250,
+  /**
+   * The most moves the engine container searches at once: `engine/server.mjs` answers 400 to more (its own copy of this number, checked
+   * against this one in engine-server.test.ts). Not a tunable: it changes only with the container. Every caller splits a longer list
+   * into groups of at most this many (the judges' requests: server judges.ts judgeGroups; fair play's moveGroups), and every test's
+   * fake engine server holds the same rule (server test/engine-fake.ts): four rounds of fakes that answered any number of moves let
+   * the judges' requests over 8 go unseen (the delta review 3 of #1194, M1).
+   */
+  movesMax: 8,
+  /**
+   * A judges' request over `movesMax` moves goes in groups, one search each, one after another: up to this many groups search at the
+   * request's full node count (each about 2.5 s at 2M nodes on the container); more share that many searches' nodes, so no request
+   * takes longer than this many searches (about 7.5 s, inside the lobby's 14 s wait and the container's 12 s). 3 groups hold 22 moves.
+   */
+  fullGroups: 3,
 } as const;
 
 /**

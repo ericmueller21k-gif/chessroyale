@@ -2,6 +2,7 @@ import { Container, getContainer } from "@cloudflare/containers";
 import { ENGINE_SERVER } from "@chessroyale/core";
 import { legalMoves, recheckCloseCalls, stockfishRefuses, type EngineLike, type MoveScore, type RecheckSettings } from "@chessroyale/chess";
 import { moveGroups } from "./fairplay-deep.ts";
+import { groupNodes, judgeGroups, mergeGroups } from "./judges.ts";
 
 /**
  * The engine server: native Stockfish 17.1 (the full network) in a Cloudflare Container (engine/Dockerfile).
@@ -130,12 +131,24 @@ export async function markEngine(env: EngineEnv, ok: boolean, why = ""): Promise
  * position Stockfish refuses (`stockfishRefuses`) is never sent: Stockfish ends its process on one, and the container
  * goes down with it until it restarts, taking every lobby's re-checks along. It's "no answer" instead (null), which
  * every caller already handles (DECISIONS.md, "The engine server never gets a position Stockfish refuses", Oct 15).
+ * `rejected`: called when the search will never be answered however often it's asked: such a position, or the container's 400 (more
+ * than ENGINE_SERVER.movesMax moves, a move or position it can't read). The judges fail that job closed at once rather than rest (the
+ * delta review 3 of #1194, M1: a 400 read as a blip rested the lobby, and an owed audit asked it again after every rest).
  */
-export async function containerScore(env: EngineEnv, instance: string, fen: string, moves: readonly string[], nodes: number, timeoutMs: number): Promise<MoveScore[] | null> {
+export async function containerScore(
+  env: EngineEnv,
+  instance: string,
+  fen: string,
+  moves: readonly string[],
+  nodes: number,
+  timeoutMs: number,
+  rejected?: () => void,
+): Promise<MoveScore[] | null> {
   if (!engineOn(env) || !moves.length) return null;
   const refused = stockfishRefuses(fen);
   if (refused) {
     console.log(`engine server: not sent, a position Stockfish refuses (${refused}): ${fen}`);
+    rejected?.();
     return null;
   }
   // The health view's marks are the match engine's alone (fair play's instance would blur them), and never awaited.
@@ -150,6 +163,7 @@ export async function containerScore(env: EngineEnv, instance: string, fen: stri
     ]);
     if (!res || !res.ok) {
       mark(false, res ? `answered ${res.status}` : "no answer in time");
+      if (res?.status === 400) rejected?.();
       return null;
     }
     const body = (await res.json()) as { moves?: MoveScore[] };
@@ -201,12 +215,55 @@ export async function engineHealth(
  * called when the day's budget for `pool` is spent (the search never went), so the judges can tell a spent budget from a failing server
  * (the review of #1194, S3). Counting that fails isn't a refusal: no search, and a plain null, as a failing server's (its delta review, N2).
  */
-export async function serverScoreAt(env: EngineEnv, fen: string, moves: readonly string[], nodes = SERVER_RECHECK_NODES, pool: EnginePool = "match", refused?: () => void): Promise<MoveScore[] | null> {
+export async function serverScoreAt(
+  env: EngineEnv,
+  fen: string,
+  moves: readonly string[],
+  nodes = SERVER_RECHECK_NODES,
+  pool: EnginePool = "match",
+  refused?: () => void,
+  rejected?: () => void,
+): Promise<MoveScore[] | null> {
   if (!engineOn(env) || !moves.length) return null;
   const budget = await takeBudget(env, pool);
   if (budget === false) refused?.();
   if (!budget) return null;
-  return containerScore(env, "engine-1", fen, moves, nodes, TIMEOUT_MS);
+  return containerScore(env, "engine-1", fen, moves, nodes, TIMEOUT_MS, rejected);
+}
+
+/**
+ * The judges' search (lobby-do.ts serve: a verdict, an audit, a lone check, a re-check, a late answer's check), `moves[0]` its anchor (the
+ * board's best). Up to ENGINE_SERVER.movesMax moves: one search, as serverScoreAt. More (the delta review 3 of #1194, M1: the container
+ * answers 400 to them): in groups it takes, every one with the anchor (judges.ts judgeGroups), one after another, all within TIMEOUT_MS
+ * of the first, the whole request counted once against `pool` (as serverAllMovesAt counts a position), up to ENGINE_SERVER.fullGroups
+ * groups at `nodes` each and more sharing that many searches' nodes (groupNodes); the answers put on the first group's scale through the
+ * anchor (mergeGroups). Null when serverScoreAt's would be, or any group goes unanswered; `refused` and `rejected` as serverScoreAt's.
+ */
+export async function serverJudgeAt(
+  env: EngineEnv,
+  fen: string,
+  moves: readonly string[],
+  nodes: number,
+  pool: EnginePool,
+  refused?: () => void,
+  rejected?: () => void,
+): Promise<MoveScore[] | null> {
+  const groups = judgeGroups(moves);
+  if (groups.length <= 1) return serverScoreAt(env, fen, groups[0] ?? [], nodes, pool, refused, rejected);
+  if (!engineOn(env)) return null;
+  const budget = await takeBudget(env, pool);
+  if (budget === false) refused?.();
+  if (!budget) return null;
+  const end = Date.now() + TIMEOUT_MS;
+  const each = groupNodes(nodes, groups.length);
+  const answers: MoveScore[][] = [];
+  for (const group of groups) {
+    const left = end - Date.now();
+    const got = left > 0 ? await containerScore(env, "engine-1", fen, group, each, left, rejected) : null;
+    if (!got) return null;
+    answers.push(got);
+  }
+  return mergeGroups(groups[0]![0], answers);
 }
 
 /**

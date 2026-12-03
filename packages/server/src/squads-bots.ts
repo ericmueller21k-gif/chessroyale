@@ -1,5 +1,5 @@
 import { Chess } from "chess.js";
-import { JUDGES, SQUADS, SQUADS_LOBBY, type SquadsSettings } from "@chessroyale/core";
+import { ENGINE_SERVER, JUDGES, SQUADS, SQUADS_LOBBY, type SquadsSettings } from "@chessroyale/core";
 import type { MoveScore } from "@chessroyale/chess";
 import { squadsLegalMoves } from "@chessroyale/chess/squads";
 
@@ -40,7 +40,7 @@ export function topsAgree(a: readonly MoveScore[], b: readonly MoveScore[], tole
 }
 
 /** The moves to put to the engine server when two answers disagree: both lists, alternately, at most 8 (its limit). */
-export function verdictMovesOf(answers: readonly (readonly MoveScore[])[], max = 8): string[] {
+export function verdictMovesOf(answers: readonly (readonly MoveScore[])[], max: number = ENGINE_SERVER.movesMax): string[] {
   const out: string[] = [];
   const longest = Math.max(0, ...answers.map((a) => a.length));
   for (let i = 0; i < longest && out.length < max; i++) {

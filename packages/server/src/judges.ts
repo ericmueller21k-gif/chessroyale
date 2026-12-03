@@ -1,7 +1,7 @@
 /**
  * Many judges, the lobby's side (pure helpers; the flow is in lobby.ts). See DECISIONS.md, "Many judges".
  */
-import type { JudgeConfig } from "@chessroyale/core";
+import { ENGINE_SERVER, type JudgeConfig } from "@chessroyale/core";
 import type { JudgedBoard, JudgeJob, JudgeReport, MoveScore } from "@chessroyale/chess";
 
 /** What the lobby knows about a device that can judge (by player id). */
@@ -273,4 +273,58 @@ export function seedFor(key: string, boardId: number): number {
   let h = 2166136261;
   for (const c of `${key}#${boardId}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return h >>> 0;
+}
+
+// ---------------- The judges' requests in groups the engine container takes ----------------
+//
+// The container searches at most ENGINE_SERVER.movesMax moves at once (engine/server.mjs answers 400 to more), and a verdict, an audit or
+// a lone check names the job's picks, the bots' picks and both judges' top moves: often more than 8 in a crowd (the delta review 3 of
+// #1194, M1). Such a request goes in groups, every one with the anchor (the request's first move: the board's best), so each group's
+// numbers can be put on the first group's scale. lobby-do.ts serve searches them (engine.ts serverJudgeAt); every test's fake engine
+// server answers through the same two functions (test/engine-fake.ts).
+
+/**
+ * A request's moves in searches the container takes: one, as asked, when they fit (each move once); else the anchor (`moves[0]`) in every
+ * group with near-equal shares of the rest (16 others: the anchor with 6, 5 and 5, never 7, 7 and 2, which would search two moves far
+ * deeper than the rest).
+ */
+export function judgeGroups(moves: readonly string[], max: number = ENGINE_SERVER.movesMax): string[][] {
+  const unique = [...new Set(moves)];
+  if (unique.length <= max) return unique.length ? [unique] : [];
+  const [anchor, ...rest] = unique as [string, ...string[]];
+  const count = Math.ceil(rest.length / (max - 1));
+  const groups: string[][] = [];
+  for (let g = 0, at = 0; g < count; g++) {
+    const size = Math.floor(rest.length / count) + (g < rest.length % count ? 1 : 0);
+    groups.push([anchor, ...rest.slice(at, at + size)]);
+    at += size;
+  }
+  return groups;
+}
+
+/**
+ * The groups' answers as one (null if any group has none): the first group's as they are, and each later group's moved by the anchor's
+ * difference from the first (kept 0 to 1), its anchor dropped. A group that left the anchor out is taken as it is.
+ */
+export function mergeGroups(anchor: string | undefined, answers: readonly (readonly MoveScore[] | null)[]): MoveScore[] | null {
+  if (!answers.length || answers.some((a) => !a)) return null;
+  const at = (a: readonly MoveScore[]) => a.find((m) => m.move === anchor)?.expected;
+  const base = at(answers[0]!);
+  const out = [...answers[0]!];
+  const seen = new Set(out.map((m) => m.move));
+  for (const a of answers.slice(1)) {
+    const here = at(a!);
+    const shift = base !== undefined && here !== undefined ? base - here : 0;
+    for (const m of a!) {
+      if (seen.has(m.move)) continue;
+      seen.add(m.move);
+      out.push(shift ? { ...m, expected: Math.min(1, Math.max(0, m.expected + shift)) } : m);
+    }
+  }
+  return out;
+}
+
+/** Each group's node count: the request's, up to ENGINE_SERVER.fullGroups groups; past that, those searches' nodes shared among them. */
+export function groupNodes(nodes: number, groups: number): number {
+  return groups <= ENGINE_SERVER.fullGroups ? nodes : Math.round((nodes * ENGINE_SERVER.fullGroups) / groups);
 }

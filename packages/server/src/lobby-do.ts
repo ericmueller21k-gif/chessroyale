@@ -11,7 +11,7 @@ import { forgetLobby, recordWait, reportLobby, type LiveMode } from "./live.ts";
 import type { Env } from "./index.ts";
 import { countCall } from "./ops.ts";
 import { liveHub } from "./live-hub.ts";
-import { SERVER_RECHECK_NODES, countRecluseNoResult, serverAllMovesAt, serverRecheck, serverScoreAt, warmEngine } from "./engine.ts";
+import { SERVER_RECHECK_NODES, countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, towerPool } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
@@ -362,19 +362,24 @@ export class Lobby extends DurableObject<Env> {
 
   /**
    * One deep search for the judges (a verdict, a re-check, an audit, a check after the fact); its answer goes back to the lobby. An audit
-   * on the judges' checks' own slice of the day's searches (engine.ts checksCap).
+   * on the judges' checks' own slice of the day's searches (engine.ts checksCap). Over ENGINE_SERVER.movesMax moves, in groups the
+   * container takes (serverJudgeAt; the delta review 3 of #1194, M1). `rejected`: the container will never search it (its 400).
    */
   private async serve(req: ServerScoreRequest) {
     const nodes = Math.max(400_000, Math.round(SERVER_RECHECK_NODES / Math.max(1, req.boards)));
     const t = Date.now();
     let refused = false;
-    const moves = await serverScoreAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match", () => void (refused = true)).catch(() => null);
-    console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : refused ? "refused (the day's budget spent)" : "no answer"} in ${Date.now() - t} ms`);
+    let rejected = false;
+    const moves = await serverJudgeAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match", () => void (refused = true), () => void (rejected = true)).catch(() => null);
+    const why = refused ? "refused (the day's budget spent)" : rejected ? "rejected (the container won't search it)" : "no answer";
+    console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : why} in ${Date.now() - t} ms (${new Set(req.moves).size} asked)`);
     // (The ops page: a check refused for the day's budget, where an audit then fails closed; the review of #1194, S3.)
     if (refused && req.audit) countCall("judges.auditRefused");
+    // (One the container will never search: none should come now its requests are split; counted so one would show.)
+    if (rejected && !moves) countCall("judges.rejected");
     if (!this.record) return;
     const core = this.core(this.record.code);
-    core.serverScored(req.id, moves, refused);
+    core.serverScored(req.id, moves, refused, !moves && rejected);
     await this.persist(core);
   }
 

@@ -4,6 +4,7 @@ import { type FairMove } from "@chessroyale/anticheat";
 import { deepCheck, deepTargets, judgedBoard, legalMoves, runJudgeJob, runQuickJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { assignJudges, cutBubble, drawJudges, measuredNps, seedFor } from "../src/judges.ts";
+import { serveAll } from "./engine-fake.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -100,10 +101,8 @@ function setup(opts: { judges?: Partial<JudgeConfig>; server?: boolean; settings
     }
     return jobs.map((j) => j.job);
   };
-  /** The engine server answers what it was asked (null: it's down). */
-  const serve = (down = false) => {
-    for (const req of serverAsks.splice(0)) core.serverScored(req.id, down ? null : deep(req.fen, req.moves));
-  };
+  /** The engine server answers what it was asked (null: it's down), through the shared fake (engine-fake.ts: the container's rule). */
+  const serve = (down = false) => void serveAll(core, serverAsks, (fen, move) => deep(fen, [move])[0]!.expected, down ? "none" : "honest");
   /**
    * n people join (each reporting its speed unless `old`), the match starts, the first round begins. The tests want
    * every person picking in the same rounds, so the lobby's seed is one that puts them all on White (the first to

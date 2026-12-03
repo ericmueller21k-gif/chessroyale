@@ -1,26 +1,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { JUDGES, modeSettings } from "@chessroyale/core";
+import { ENGINE_SERVER, JUDGES, modeSettings } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, type JudgeJob } from "@chessroyale/chess";
 import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { checksCap } from "../src/engine.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import { memoryDb } from "./memory-db.ts";
-import { honest } from "./judges-ring.ts";
+import { honest, truth } from "./judges-ring.ts";
 
-// (The engine container needs the Workers runtime: a stand-in whose warm-up never answers, so the lobby never woke it (engineUp), and
-// that answers any search it's sent honestly. engine.ts itself is real: its budget, and its word that the day's checks are spent.)
-const searched = vi.hoisted(() => ({ n: 0 }));
+// (The engine container needs the Workers runtime: a stand-in whose warm-up never answers, so the lobby never woke it (engineUp). It holds
+// the container's own rule (engine/server.mjs: more than ENGINE_SERVER.movesMax moves is a 400), and answers a search honestly when
+// `honest` is set, else not at all (a 503). engine.ts itself is real: its budget, its split, and its word that the day's checks are spent.)
+const searched = vi.hoisted(() => ({ n: 0, max: 0, honest: false, sizes: [] as number[] }));
 vi.mock("@cloudflare/containers", () => ({
   Container: class {},
   getContainer: () => ({
-    fetch: async (url: string) => {
+    fetch: async (url: string, init?: { body: string }) => {
       if (url.endsWith("/ping")) return new Response("", { status: 503 });
       searched.n++;
-      return new Response("", { status: 503 });
+      const body = JSON.parse(init!.body) as { fen: string; moves: string[] };
+      const moves = [...new Set(body.moves)];
+      searched.sizes.push(moves.length);
+      if (moves.length > searched.max) return new Response("", { status: 400 });
+      if (!searched.honest) return new Response("", { status: 503 });
+      return new Response(JSON.stringify({ moves: moves.map((move) => ({ move, expected: truth(body.fen, move) })) }));
     },
   }),
 }));
 import { Lobby } from "../src/lobby-do.ts";
+searched.max = ENGINE_SERVER.movesMax;
 
 /**
  * The delta review of #1194, S3 and N2, through the lobby's Durable Object: its LobbyCore tests feed the engine server's answers in by
@@ -46,8 +53,11 @@ class FakeSocket {
 
 type Stmt = { bind(...p: unknown[]): Stmt; first(): Promise<unknown>; all(): Promise<unknown>; run(): Promise<unknown> };
 
-/** A public 50 v 50 on a fake runtime with the engine server set up; `counting`: whether D1 counts the engine's searches (else it errs). */
-async function audited(counting: "spent" | "broken") {
+/**
+ * A public 50 v 50 on a fake runtime with the engine server set up; `counting`: D1 counts the engine's searches with the day's checks
+ * spent, errs, or counts them with checks left (`healthy`: the container then answers honestly).
+ */
+async function audited(counting: "spent" | "broken" | "healthy") {
   vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ["Date"] });
   const store = new Map<string, unknown>();
   const sockets: FakeSocket[] = [];
@@ -75,10 +85,11 @@ async function audited(counting: "spent" | "broken") {
   const day = new Date(Date.now()).toISOString().slice(0, 10);
   await sql.run("CREATE TABLE IF NOT EXISTS engine_usage (day TEXT PRIMARY KEY, searches INTEGER NOT NULL)");
   // (The day's checks spent: the row "<day>:audit" at its cap, ENGINE_DAILY_SEARCHES unset, so 3,000 a day.)
-  await sql.run("INSERT INTO engine_usage (day, searches) VALUES (?, ?)", `${day}:audit`, checksCap(3000));
+  if (counting !== "healthy") await sql.run("INSERT INTO engine_usage (day, searches) VALUES (?, ?)", `${day}:audit`, checksCap(3000));
+  searched.honest = counting === "healthy";
   const real = d1 as unknown as { prepare(q: string): Stmt; batch(s: unknown[]): Promise<unknown> };
   const fail = (s: Stmt): Stmt => ({ bind: () => fail(s), first: () => Promise.reject(new Error("D1 is down")), all: () => Promise.reject(new Error("D1 is down")), run: () => Promise.reject(new Error("D1 is down")) });
-  const db = counting === "spent" ? d1 : { prepare: (q: string) => (q.includes("engine_usage") ? fail(real.prepare(q)) : real.prepare(q)), batch: (s: unknown[]) => real.batch(s) };
+  const db = counting !== "broken" ? d1 : { prepare: (q: string) => (q.includes("engine_usage") ? fail(real.prepare(q)) : real.prepare(q)), batch: (s: unknown[]) => real.batch(s) };
   const lobby = new Lobby(ctx as unknown as DurableObjectState, { DB: db, ENGINE: {} } as never);
   await loading;
   await lobby.create("AUDIT", JSON.parse(JSON.stringify(modeSettings("crowd", { augments: false }))) as LobbyRecord["overrides"], { fillAt: Date.now() + 60_000 });
@@ -111,12 +122,18 @@ async function audited(counting: "spent" | "broken") {
   expect(rec().phase).toBe("play");
   expect(rec().auto).toBeTruthy();
   const answered = new Set<string>();
-  /** Plays on (both pick, the alarms run, each judge answers its jobs honestly) until the lobby has asked for an audit. */
-  const untilAnAudit = async () => {
+  /**
+   * Plays on (both pick, the alarms run, each judge answers its jobs honestly) until the lobby has asked for an audit. `outside`: each
+   * picks a different one of the position's two worst moves, both outside the judges' top 8, so the audit names more than 8 moves.
+   */
+  const untilAnAudit = async (outside = false) => {
     for (let i = 0; i < 400 && !(rec().judges?.stats.serverAudit || rec().judges?.stats.auditMissed); i++) {
-      for (const ws of devices) {
+      for (const [n, ws] of devices.entries()) {
         const round = [...ws.sent].reverse().find((m) => m.t === "round") as { key: string; board?: { fen: string } } | undefined;
-        if (rec().phase === "play" && round?.board && rec().round?.key === round.key) await send(ws, { t: "pick", key: round.key, move: legalMoves(round.board.fen)[0] });
+        if (!(rec().phase === "play" && round?.board && rec().round?.key === round.key)) continue;
+        const fen = round.board.fen;
+        const worst = legalMoves(fen).sort((a, b) => truth(fen, a) - truth(fen, b));
+        await send(ws, { t: "pick", key: round.key, move: outside ? worst[n]! : legalMoves(fen)[0] });
       }
       // (Both answer before the clock moves: no grace passes between them.)
       for (const ws of devices) {
@@ -131,7 +148,7 @@ async function audited(counting: "spent" | "broken") {
       await tick();
     }
   };
-  return { rec, untilAnAudit, ids: () => rec().humans.map((h) => h.id) };
+  return { rec, untilAnAudit, settle, tick, ids: () => rec().humans.map((h) => h.id) };
 }
 
 describe("the judges' checks through the lobby's Durable Object (the delta review of #1194, S3 and N2)", () => {
@@ -139,6 +156,8 @@ describe("the judges' checks through the lobby's Durable Object (the delta revie
   afterEach(() => {
     vi.useRealTimers();
     (JUDGES as { auditShare: number }).auditShare = share;
+    searched.honest = false;
+    searched.sizes = [];
   });
 
   it("the engine server set up but never woken: audits are due; the day's checks spent is a refusal, so the match's checks end without a rest", async () => {
@@ -168,5 +187,21 @@ describe("the judges' checks through the lobby's Durable Object (the delta revie
     // end. The delta review 2 of #1194, S1.)
     expect(L.rec().unaudited).toBeUndefined();
     expect(Object.values(j.owed ?? {}).map((o) => [...o.pair].sort())).toEqual([L.ids().sort()]);
+  });
+
+  it("an audit over the container's 8 moves goes in groups it takes, every group with the anchor, and is made: no rest, nobody marked (the delta review 3 of #1194, M1)", async () => {
+    (JUDGES as { auditShare: number }).auditShare = 1;
+    const L = await audited("healthy");
+    await L.untilAnAudit(true);
+    for (let i = 0; i < 20 && L.rec().phase === "scoring"; i++) await L.tick();
+    const j = L.rec().judges!;
+    expect(j.stats.serverAudit).toBe(1);
+    // (Every search the container got fits its rule; the audit itself needed more than one.)
+    expect(searched.sizes.length).toBeGreaterThan(1);
+    expect(Math.max(...searched.sizes)).toBeLessThanOrEqual(ENGINE_SERVER.movesMax);
+    expect(j.stats).toMatchObject({ auditMissed: 0, auditFailed: 0, serverFailed: 0, strikes: 0 });
+    expect(j.restUntil).toBeUndefined();
+    expect(j.owed ?? {}).toEqual({});
+    expect(L.rec().unaudited).toBeUndefined();
   });
 });

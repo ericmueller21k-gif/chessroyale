@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOSS_BRAIN, BOSS_POWERS, bossBannerMs, DEFAULT_SETTINGS, RAID_SETTINGS, bossBrainFor, maiaRatingFor, mulberry32, playableBosses, type Settings } from "@chessroyale/core";
 import { FIRE_BURN_MS, KING_ATTACK, applyMove, blockedBy, choosePieThrow, powerFxMs, bossMoveFrom, bossShowMs, bossTurnShowMs, dragOptions, powerMomentMs, extraMoveCandidates, inCheck, initPowers, legalMoves, runJudgeJob, lightsOutTimeline, lineups, passTurn, pieceAt, queenSlain, sanLineToUci, sideToMove, withPiece, withoutPiece, type BoardScore, type BossMoveKind, type EngineLike, type HumanEngineLike, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type LobbyIO, type ServerScoreRequest } from "../src/lobby.ts";
+import { serveAll } from "./engine-fake.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -1320,7 +1321,7 @@ describe("Sawyer online", () => {
             L.core.message(id, { t: "judged", key, id: job.id, report });
           }
         }
-        for (const q of queue.splice(0)) L.core.serverScored(q.id, await scores(q.fen, q.moves));
+        serveAll(L.core, queue, score);
         L.advance(1000);
       }
       const v = revealed()!;
