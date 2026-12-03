@@ -1,4 +1,6 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 ~14:25: ERIC asked for more Fable audits to use the day's usage: round 2, ten queued one at a time
+  (notes/briefs/fable-audits-dec3b.md: squads, events, bosses, ops, chat, app; then design: first-hour, economy, retention, flows).
 - Dec 3 ~14:10: ERIC decided the money review's issue 1: option 2 for device-word boss games (Boss alone, town-house challenge, Solo raid):
   little pay past a small cap. Battle Tower (solo too) and the Hidden Boss to be played on the server, with better payouts. Brief:
   notes/briefs/solo-pay-server-bosses.md (xhigh, full lane, design first). Starts when the xhigh slot frees (after online delta2).
