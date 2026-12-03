@@ -63,6 +63,7 @@ import {
   type CrowdScoring,
   type CrowdMisses,
   PREGAME_VOTES,
+  CROWD_START,
   PRIOR_RATING,
   PURITY_BANDS,
   PURITY_EXACT,
@@ -79,6 +80,8 @@ import {
   SQUADS,
   SQUADS_LOBBY,
   TIERS,
+  TIMEOUT_MOVE,
+  CROWD_MISSES,
   bossBrainFor,
   bossInText,
   bossStrength,
@@ -247,6 +250,20 @@ const term = (x: number) => (x < 0 ? `− ${num(-x)}` : `+ ${num(x)}`);
 const es = (x: number) => x.toFixed(2);
 /** "1 turn", "3 turns". */
 const n = (x: number, word: string, plural = `${word}s`) => `${num(x)} ${x === 1 ? word : plural}`;
+/**
+ * The move played when your time runs out, in every mode (TIMEOUT_MOVE; Eric, Dec 2): one phrase, so every section says the same.
+ */
+const timeoutWords = (t = TIMEOUT_MOVE) =>
+  `a safe move outside the engine's top ${num(t.skipTop)} (it leaves nothing to be taken, allows no mate in one and keeps the game about level)`;
+/** How the timeout move is chosen, said once (50 v 50's section). */
+const timeoutDetail = (t = TIMEOUT_MOVE) =>
+  `It's one at random of those that lose ${num(t.minLoss)} to ${n(t.lossCap, "point")} against the best move, so letting your time run out costs you something whenever it can. If none does, it's the one nearest that, and if none keeps the game, the weakest of the top ${num(t.skipTop)} that does. Keeping the game means staying within ${n(t.keepMargin, "point")} of the best move or of level, whichever is lower, and never more than ${n(t.maxDrop, "point")} below the best unless the best takes material: a piece the other side just hung may be left, but a recapture you need is made and a won game isn't thrown away. The same rule plays a move whenever time runs out, in every mode. ${timeoutLimit(t)}`;
+/**
+ * The timeout limit (TIMEOUT_MOVE.safeAllowed; Eric, Dec 3: "it can't be abused"), said once, after timeoutDetail: who it counts and
+ * what it plays after the allowance.
+ */
+const timeoutLimit = (t = TIMEOUT_MOVE) =>
+  `It can't be leaned on: only your first ${countWords(t.safeAllowed)} timeouts in a game get it, and every one after that gets a legal move at random, which may give a piece away. A pick made for you counts your own misses; a turn nobody on your team picked counts the team's (50 v 50's team turns, Squads' final vote, a Boss Battle against Dash on its clock). A raid's turns nobody picked always get the safe move.`;
 /** A small count in words ("three"), else digits. */
 const countWords = (x: number) => ["no", "one", "two", "three", "four", "five"][x] ?? num(x);
 /** "a to b" for a range. */
@@ -267,6 +284,22 @@ export interface FaqSection {
   /** Its sub-headings go in the table of contents too. */
   tocSubs?: boolean;
   body: string;
+}
+
+/**
+ * The 50 v 50's two votes during the game (CROWD_MIDGAME, Eric, Dec 3; docs/decisions/2026-12-03-crowd-midgame-votes.md): when they
+ * come, who votes, what each option does, with every number from the settings.
+ */
+function midgameLines(C: Settings, cuts: readonly { after: number; keep: number }[]): string {
+  const M = C.crowdMidgame;
+  if (!M) return "";
+  const first = cuts[M.restartAfterCut - 1];
+  const time = cuts[M.timeAfterCut - 1];
+  const random = CROWD_START.randomOpeningMoves;
+  return `- **Two votes during the game**, ${n(M.voteSeconds, "second")} each, then the result: only the people still in vote, both sides together (bots don't; a tie is drawn; nobody voting means the left option). If nobody still in is a person, there's no vote and nothing changes.
+  - **Play on or start over?** after the first cut (move ${first?.after ?? "?"}, ${first?.keep ?? "?"} a side): **Continue**; **Random opening**, a new balanced named opening ${n(random, "move")} a side in, never one the match has had (in a Freestyle game **New shuffle**, another shuffled start); or **Restart**, back to this game's own start (the usual position, the same shuffle or the same opening). A new game keeps everyone's score, streak, power-ups and misses and refills every bank; the cuts stay at their move numbers on the new game's board, so starting over adds the moves to move ${first?.after ?? "?"} again (${(first?.after ?? 14) - random} after a random opening, ${first?.after ?? 14} from the start), and the [opening allowance](#opening-allowance) applies again. The cards say about how many minutes longer: each move of both sides about 2 x (${pct(M.thinkShare, 0)} of the move's limit + ${num(M.revealSeconds)} s).
+  - **How much time from here?** after the cut to ${time?.keep ?? "?"} a side (move ${time?.after ?? "?"}): **Same time**; **Double time**, from then on every clock doubled (the most a move can take, the seconds added each move and what's left of every bank: x${num(M.doubleBy)}); or **Extra time**: each player still in gets ${num(M.extraTimes)} extra periods of ${num(M.extraSeconds)} s. When your move's time runs out and you haven't picked, your next one starts by itself (both can go on one move), the clock turns amber with a dot for each one left, and your bank doesn't pay for it. The board waits only for whoever is on extra time, and the turn ends as soon as nobody left can still pick. Nobody else gets more time to pick (a pick is final), and with none left the move is played for you as usual.
+`;
 }
 
 function modes(src: FaqSources): FaqSection {
@@ -315,7 +348,7 @@ function modes(src: FaqSources): FaqSection {
   - **Strong:** of your team's ${n(P.strongTop, "most-picked move")}, the engine's best is played. If another of them is close to it (within ${pct(P.strongClose, 0)} of its chances of winning, about a third of a pawn), one of the close ones is drawn, each equally likely.
   - **Majority:** your team's top pick, sometimes the 2nd or 3rd: one of the ${n(C.crowdPlayedFromTop, "most-picked move")} is drawn by how many picked each, so if 30 pick one move, 15 another and 5 a third, they're played 60%, 30% and 10% of the time.${sure < 1 ? ` **A big majority always wins:** a move ${pct(sure, 0)} or more of the team picked is always played, even a blunder.` : ""}
   - **Chaos:** any move someone on your team picked, each equally likely, however many picked it.
-  - ${C.crowdMisses ? `Pick nothing and a move is picked for you, one of the engine's top ${C.crowdMisses.defaultFromTop}, but it never counts in the pick ([a missed move](#crowd-scoring)). ` : ""}If nobody on your team picked, one of the engine's top moves is played.
+  - ${C.crowdMisses ? `Pick nothing and a move is picked for you, but it never counts in the pick ([a missed move](#crowd-scoring)). ` : ""}If nobody on your team picked, the team plays ${timeoutWords()}. ${timeoutDetail()}
 - Every pick is scored (see [How your moves are scored](#scoring)), against the rest of your own team. **The cuts:** after moves ${andList(cuts.map((c) => String(c.after)))}, the lowest scorers on each side go out, the same number from each, leaving ${andList(cuts.slice(0, -1).map((c) => String(c.keep)))} a side${longest ? ` (the ${vs(longest.keep)} plays the longest, moves ${longest.from}-${longest.to})` : ""}. The moves are the board's own, whatever the start. At each cut, everyone who goes through keeps **${carryWords} their score** and builds on it from there.
 - **The 1 v 1:** from move ${(lastCut?.after ?? 0) + 1}, each side's last player picks alone, and their pick is played, to the end of the game.
 - **A tie at the cut line goes through:** everyone tied exactly with the last player through stays in, and the cuts still to come take the extra, a little at each. So does anyone within ${n(src.crowdScoring.cutGrace, "point")} of that player ([the bubble](#crowd-scoring)). Only the last cut, into the 1 v 1, breaks a tie: fewer points given away before the [opening allowance](#opening-allowance) goes through, then less thinking time, then a coin.
@@ -323,8 +356,8 @@ function modes(src: FaqSources): FaqSection {
 - **Places:** those still in at the end come first, the winning side's then the losing side's (a draw: together), each by score; in the 1 v 1 the winner is 1st (a draw: the better score over the whole match). Then everyone who was cut, the last cut's first, both sides together, by their score at their cut.
 - **The podium:** the top 3 at the end, 1st in the middle. **Winner:** 1st place in a game that was won (a draw has none). **Best player:** the fewest points given away a move over the whole match, among those who went through at least ${src.crowdBest.cutsShare === 0.5 ? "half" : pct(src.crowdBest.cutsShare, 0)} of the cuts (never one who left); one player can be both. Under the podium, your row and the chart of all ${C.lobbySize}.
 - **Cut?** **Spectate** watches the game to the end (the live board, who's left and the scores), or **Leave the match**: your place stands either way.
-- **How it starts**, voted on before move 1: ${startLabel("normal")}, the usual starting position; ${startLabel("random")}, a real, balanced opening already ${n(randomMoves, "move")} in for each side, so the game picks up at move ${randomMoves + 1}; or ${startLabel("freestyle")}: the pieces on the back row start shuffled, the same for both sides and different every game. To castle in Freestyle, move your king onto its rook: the king lands on the g- or c-file with the rook beside it, as usual. Nobody voting means ${SV.options[SV.defaultOption]?.label}. Both teams play from that start.
-- **The clock is a chess time control**, voted on before move 1: ${timeControls.slice(0, -1).join(", ")} or ${timeControls.at(-1)}. Nobody voting means ${V.options[V.defaultOption]?.label}. Your minutes last the whole game, and each of your moves adds its seconds as it starts; the time you take comes out of your bank, so what a quick move doesn't use is saved for later, as on a chess clock. No move can go past its cap, because your whole team picks together; with an empty bank you still get the added seconds. Your bank is beside the board's clock and in the scoreboard's Bank column. A group Boss Battle is ${namedClock(R)}.
+${midgameLines(C, cuts)}- **How it starts**, voted on before move 1: ${startLabel("normal")}, the usual starting position; ${startLabel("random")}, a real, balanced opening already ${n(randomMoves, "move")} in for each side, so the game picks up at move ${randomMoves + 1}; or ${startLabel("freestyle")}: the pieces on the back row start shuffled, the same for both sides and different every game. To castle in Freestyle, move your king onto its rook: the king lands on the g- or c-file with the rook beside it, as usual. Nobody voting means ${SV.options[SV.defaultOption]?.label}. Both teams play from that start.
+- **The clock is a chess time control**, voted on before move 1: ${timeControls.slice(0, -1).join(", ")} or ${timeControls.at(-1)}. Nobody voting means ${V.options[V.defaultOption]?.label}. Your minutes last the whole game, and each of your moves adds its seconds as it starts; the time you take comes out of your bank, so what a quick move doesn't use is saved for later, as on a chess clock. No move can go past its cap, because your whole team picks together. The one exception is Extra time, when the vote during the game chooses it. With an empty bank you still get the added seconds. Your bank is beside the board's clock and in the scoreboard's Bank column. A group Boss Battle is ${namedClock(R)}.
 - **${n(C.powerUpsAtStart, "power-up")}** each: a power-up shows the engine's top 3 moves for that turn.
 - How you play, under the modes on the home screen: **Solo queue** puts you in a lobby, with bots filling empty seats after a short wait; **Party** opens your party's queue screen: tap a **+** to invite up to ${CROWD_PARTY_MAX - 1} friends from your friends list, then the party's leader taps **Find match** and you all join the same matchmaking, together on one team (which side is drawn at random)${CROWD_PARTY.ranked ? "" : "; a party of 2 or more plays unranked (XP as usual), and everyone else in the match stays ranked"}; **Bots** is you and ${C.lobbySize - 1} bots, at once, at the level you pick: ${BOT_LEVELS.filter((l) => l.mean !== null).map((l) => `${l.label} (about ${l.mean})`).join(", ")}, My level (about your rating) or Random (every bot's rating random). A level is the bots' average: each bot is a few hundred points either side of it.
 - **Bots are a lobby of players.** Each bot has its own rating, the same every match (most between 800 and 1500, a few above or below), and picks from the engine's moves about as loosely as a player of that rating would.
@@ -382,7 +415,7 @@ function squadsClocks(Q: SquadsSettings): string {
   const topUp = (c: (typeof cs)[number]) => (c.topUpSeconds % 60 ? `${num(c.topUpSeconds)} s` : n(c.topUpSeconds / 60, "minute"));
   const topUps = one((c) => c.topUpSeconds) ? `plus ${topUp(cs[0]!)}` : `plus a top-up (${perOption(topUp)})`;
   const def = defaultClock(Q);
-  return `Each squad has **one clock for the whole tournament**, a chess time control voted before round 1: ${list}. Nobody voting means ${clockLabel(def)}. ${free}; then your squad's clock runs, twice as fast while two of you are moving (in Relay, your squad moves on two boards in one half and one in the other). Every move made in time adds its seconds back, so a quick move saves time for later, as on a chess clock. What's left carries into the next round, ${topUps} as you go through. When it runs out, it's **sudden death**: every move within the free seconds, until moves made in time earn some back. **Move replay:** when the rotation brings you back to a board (Relay, Pairs), your free seconds grow by ${num(Q.replaySecondsPerMove)} s for each move played there since you last played it (3 moves: +${num(3 * Q.replaySecondsPerMove)} s), so catching up never costs your squad time. The replay button by the gear sets what plays back as your move there starts: off (the first time), the last 2 moves (your teammate's and the reply), or all of them; a tap steps through. Nothing replays if you watched both of the last two moves there live. A tap on the board skips the replay (the extra time stays). The countdown tick sounds only as your squad's real clock runs out, never in the free seconds.`;
+  return `Each squad has **one clock for the whole tournament**, a chess time control voted before round 1: ${list}. Nobody voting means ${clockLabel(def)}. ${free}; then your squad's clock runs, twice as fast while two of you are moving (in Relay, your squad moves on two boards in one half and one in the other). Every move made in time adds its seconds back, so a quick move saves time for later, as on a chess clock. What's left carries into the next round, ${topUps} as you go through. When it runs out, it's **sudden death**: every move within the free seconds, until moves made in time earn some back. A move or pick not made in time is played for you: if the other side's last move just took one of your pieces and you can take back for at least a pawn, the take-back; otherwise a move at random from those that leave nothing to be taken and allow no mate in one (Squads has no engine looking at that moment, so the engine's top moves can't be left out). **Move replay:** when the rotation brings you back to a board (Relay, Pairs), your free seconds grow by ${num(Q.replaySecondsPerMove)} s for each move played there since you last played it (3 moves: +${num(3 * Q.replaySecondsPerMove)} s), so catching up never costs your squad time. The replay button by the gear sets what plays back as your move there starts: off (the first time), the last 2 moves (your teammate's and the reply), or all of them; a tap steps through. Nothing replays if you watched both of the last two moves there live. A tap on the board skips the replay (the extra time stays). The countdown tick sounds only as your squad's real clock runs out, never in the free seconds.`;
 }
 
 /**
@@ -515,7 +548,7 @@ export function crowdScoringWords(cs: CrowdScoring, misses?: CrowdMisses | null)
 - **Rare brilliant finds:** a [brilliant move](#brilliant) that ${cs.brilliantMaxFound} or fewer of your team found (just one, when ${cs.brilliantFewLeft} or fewer are picking), while the rest gave away ${n(cs.brilliantMinGap, "point")} or more on average, earns +${num(cs.brilliantBonus)} and a shoutout naming who found it. It doesn't change the move played.
 ${
     misses
-      ? `- **A missed move** (no pick in time): a move is picked for you, one of the engine's top ${misses.defaultFromTop} at random, but it never counts in your team's vote. You score the lowest score anyone on your team who picked got that move, so missing is never better than the worst real pick (if nobody on your team picked, ${cs.missCaps} times the limit below zero). The reveal tells you each time ("Missed: a move was picked for you (1 of ${misses.allowed})"). **Miss more than ${n(misses.allowed, "move")} in a game and you're removed for being away**: it counts as resigning, a loss, out in the last place still open, and a bot takes your seat.`
+      ? `- **A missed move** (no pick in time): a move is picked for you, ${timeoutWords()} for your first ${countWords(TIMEOUT_MOVE.safeAllowed)} misses and a legal move at random after that, but it never counts in your team's vote. You score the lowest score anyone on your team who picked got that move, so missing is never better than the worst real pick (if nobody on your team picked, ${cs.missCaps} times the limit below zero). The reveal tells you each time ("Missed: a safe move was picked (1 of ${misses.allowed})", then "a random move"). **Miss more than ${n(misses.allowed, "move")} in a game and you're removed for being away**: it counts as resigning, a loss, out in the last place still open, and a bot takes your seat.`
       : `- **A missed move** scores ${cs.missCaps} times the limit below zero${firstCap === null ? "" : ` (${num(-cs.missCaps * firstCap)} before the first cut)`}.`
   }
 - **The bubble:** at a cut, anyone within ${n(cs.cutGrace, "point")} of the last player through goes through too, like a tie (except at the last cut, into the 1 v 1).`;
@@ -973,7 +1006,7 @@ Your time is the clock at the right of the box under the board: alone or in a pa
 - **Clock Slap** (passive): every time he takes one of your pieces he slaps his clock and steals your time: ${n(p.slapBankSeconds, "second")} off your bank, or in a group Boss Battle your next move's timer ${n(p.slapMoveSeconds, "second")} shorter (never under ${n(p.slapMoveMin, "second")}). Tick, in his bar, keeps count of what he's stolen.
 - **Time Scramble** (ultimate, at most ${n(p.maxUltimates["dash"] ?? 0, "time")} a battle): after the warning, your next ${n(p.scrambleMoves, "move")} get ${n(p.scrambleSeconds[0]!, "second")} each the first time${p.scrambleSeconds.length > 1 ? `, ${n(p.scrambleSeconds[1]!, "second")} each the second` : ""}, counted down over the board. They still come out of your bank, which still gets its extra seconds.
 - **Scramble Rush** (once a battle, never before move ${num(p.dashScramble.from)}, warned a turn ahead: "Next turn: Scramble Rush"): "1.00" counts down to "0.00" over ${n(p.dashScramble.countdownMs / 1000, "second")} while his copies race across the board, moving ${n(p.dashScramble.pieces, "piece")} of yours and ${num(p.dashScramble.pieces)} of his (never a king). Then you have ${n(p.dashScramble.placeMs / 1000, "second")} to drag or tap them back, each piece at most ${n(p.dashScramble.movesPerPiece, "time")}: a green edge where one is right, a red edge where it isn't. Fewer than ${num(p.dashScramble.needCorrect)} of the ${num(p.dashScramble.pieces * 2)} back (solo, yours alone; online with a crowd, on average) and he plays an extra move at once: the move list shows both of his moves. Either way the board goes back exactly as it was: only the screen showed them moved.
-- **Out of time** against him is never a loss: a move is played for you instead, picked at random from the ${n(p.flagTop, "best move")} (in a group Boss Battle, only if nobody picked in time). Your bank can run down to nothing; each move then has just its extra seconds.
+- **Out of time** against him isn't lost on time: ${timeoutWords()} is played for you instead (in a group Boss Battle, only if nobody picked in time). Your bank can run down to nothing; each move then has just its extra seconds. On Boss Battle's clock (alone, in a party or in the tower) only the first ${countWords(TIMEOUT_MOVE.safeAllowed)} get the safe move and later ones a move at random; the dock counts them ("Out of time: a safe move was played (1 of ${CROWD_MISSES.allowed})"), and running out more than ${n(CROWD_MISSES.allowed, "time")} removes you for being away, which loses the battle. In a raid every one gets the safe move.
 - **"Hang on"** (once a battle, just a joke): right after one of your moves he jumps onto the middle of the board, puts your piece back, smacks his clock faster and faster while your clock seems to run, then says sorry, gives your time back and puts your piece where you played it. Your move stands, and none of your time goes.`,
   // (Chandy is in the game for admins first, BOSS_ADMIN_FIRST: his block shows in the FAQ once he's live for everyone.)
   chandy: (p, b) => {

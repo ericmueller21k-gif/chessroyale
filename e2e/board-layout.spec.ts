@@ -1,7 +1,7 @@
 import { devices, expect, type Browser, type Page } from "@playwright/test";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { Chess } from "chess.js";
-import { BOARD_SEL, bossAloneFromHome, engineTop, openBossRaid, submitMove, test } from "./helpers.ts";
+import { BOARD_SEL, bossAloneFromHome, engineTop, openBossRaid, submitMove, test, expectSameBoxes } from "./helpers.ts";
 import { playBest, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 
 /**
@@ -219,11 +219,11 @@ test("a phone: the God King at the strip's right edge, the panel to his left, th
         await expect(page.locator(".dk-panel .bp-tower .tower-row.you")).toBeVisible();
         await tabs.filter({ hasText: "Moves" }).click();
         await expect(page.locator(".dk-panel .mv-box")).toBeVisible();
-        expect((await boxes(page)).panel, `${at}: the same box with the moves`).toEqual(panel);
+        expectSameBoxes((await boxes(page)).panel, panel, `${at}: the same box with the moves`);
         if (SHOTS && size === "390x844") await page.screenshot({ path: `${SHOTS}/phone-raid-moves.png` });
         await tabs.filter({ hasText: "Players" }).click();
         await expect(page.locator(".dk-panel .bp-tower")).toBeVisible();
-        expect((await boxes(page)).panel, `${at}: the same box with the players`).toEqual(panel);
+        expectSameBoxes((await boxes(page)).panel, panel, `${at}: the same box with the players`);
         if (SHOTS && size === "390x844") await page.screenshot({ path: `${SHOTS}/phone-raid-players.png` });
       } else {
         await expect(tabs).toHaveCount(0);

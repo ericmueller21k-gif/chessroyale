@@ -100,7 +100,10 @@ async function measure(page: Page) {
     const main = document.querySelector("main, .screen, #app > *");
     return {
       window: { w: W, h: H },
-      page: { scrollX: document.documentElement.scrollWidth - W, scrollY: document.documentElement.scrollHeight - H, at: Math.round(scrollY) },
+      // (A page locked under a pop-up (overflow hidden on the root, as the coin pop-up's) doesn't scroll, whatever its height.)
+      page: getComputedStyle(document.documentElement).overflowY === "hidden"
+        ? { scrollX: 0, scrollY: 0, at: Math.round(scrollY) }
+        : { scrollX: document.documentElement.scrollWidth - W, scrollY: document.documentElement.scrollHeight - H, at: Math.round(scrollY) },
       cut,
       scrollers,
       board,

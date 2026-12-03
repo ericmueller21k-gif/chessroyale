@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { BOTS, STATUES, TABLES, TOWN_LINES, sidekickText } from "../packages/app/src/town/world.ts";
-import { BOARD_SEL, aDeployLanded, giveItems, tapInTown, test, townTap, townTapPoint, wearItem } from "./helpers.ts";
+import { BOARD_SEL, aDeployLanded, giveItems, tapInTown, test, townTap, townTapPoint, wearItem, expectSameBoxes } from "./helpers.ts";
 import { TOWN_ITEM_FRAMES } from "@chessroyale/core";
 
 /**
@@ -1105,7 +1105,7 @@ test("a person's card (Eric's mockup, Oct 28): a sidekick's has its picture in a
   expect(look.radius).toBeGreaterThanOrEqual(12);
   // One size, on a phone and a computer alike.
   const size = await rectIn(page, ".town-card");
-  expect([size.w, size.h].map((v) => Math.round(v * 10) / 10)).toEqual([CARD_SIZE.w, CARD_SIZE.h]);
+  expectSameBoxes([size.w, size.h], [CARD_SIZE.w, CARD_SIZE.h]);
   // Its picture: a sidekick's face (an image of its idle's first frame) in a blue ring, round; not a button.
   const pic = card.locator(".town-pic");
   await expect(pic).toHaveClass(/sidekick/);
@@ -1253,7 +1253,7 @@ test("a long name or line shrinks its own words to fit its row (Eric, Oct 29), n
   expect(tess).toBeGreaterThanOrEqual(10);
   await whole();
   const tessSize = await rectIn(page, ".town-card");
-  expect([tessSize.w, tessSize.h].map((v) => Math.round(v * 10) / 10)).toEqual([CARD_SIZE.w, CARD_SIZE.h]);
+  expectSameBoxes([tessSize.w, tessSize.h], [CARD_SIZE.w, CARD_SIZE.h]);
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
   // Bun & Bug (Chub & Chirp's sidekick, the widest line): the line shrinks, the rating doesn't, all whole; same rows, same card.
@@ -1384,7 +1384,7 @@ test("a real player's card (a test player; no real players walk in the town yet)
   const card = await tapInTown(page, "player", uid, page.getByRole("dialog", { name: "Cyrus", exact: true }));
   // The same size and row as a bot's; no "(bot)", no line; their rating; Play greyed (challenging a player isn't built yet), with its note.
   const size = await rectIn(page, ".town-card");
-  expect([size.w, size.h].map((v) => Math.round(v * 10) / 10)).toEqual([CARD_SIZE.w, CARD_SIZE.h]);
+  expectSameBoxes([size.w, size.h], [CARD_SIZE.w, CARD_SIZE.h]);
   await expect(card.getByRole("heading", { name: "Cyrus", exact: true })).toBeVisible();
   await expect(card.getByText("(bot)")).toHaveCount(0);
   await expect(card.getByText("Rating 1432", { exact: true })).toBeVisible();

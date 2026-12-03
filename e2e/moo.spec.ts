@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, test, bossAloneFromHome, submitMove } from "./helpers.ts";
+import { BOARD_SEL, test, bossAloneFromHome, submitMove, expectSameBoxes } from "./helpers.ts";
 import { engineMove, phase, quiet, recordFrames, recorded, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { MOO_LINES } from "../packages/app/src/characters/moo.ts";
@@ -450,7 +450,7 @@ test("Moo & Moon's icons in a line: pixel images in the bubble, the plain words 
     expect(icon.w, `${w}: the icon's pixels`).toBeGreaterThanOrEqual(8);
     expect(icon.h).toBeGreaterThanOrEqual(9);
     expect(icon.h).toBeLessThanOrEqual(14);
-    expect(icon.shownH, "one image pixel to a screen pixel").toBe(icon.h);
+    expectSameBoxes(icon.shownH, icon.h, "one image pixel to a screen pixel");
     expect(icon.rendering).toBe("pixelated");
     expect(icon.hidden).toBe("true");
     expect(await bubble.evaluate((el) => el.textContent), "no token shows as text").not.toMatch(/[{}]/);
@@ -548,12 +548,12 @@ test("Moo & Moon at 320, 360, 390 and 1280 px: his figure whole, his name and th
       await expect(page.locator(".boss-threat")).toHaveCount(0);
       expect(meter.y, `${w}: the rage meter under his level`).toBeGreaterThanOrEqual(level.y + level.height - 1);
       expect(Math.abs(meter.x - name.x), `${w}: the rage meter left aligned with his name`).toBeLessThanOrEqual(1);
-      expect(meter.width, `${w}: the rage meter at its usual width, the moon doesn't shorten it`).toBe(44);
+      expectSameBoxes(meter.width, 44, `${w}: the rage meter at its usual width, the moon doesn't shorten it`);
       expect(await page.locator(".boss-name strong").evaluate((e) => e.scrollWidth <= e.clientWidth), `${w}: "Moo & Moon" whole`).toBe(true);
       expect(moon.x, `${w}: the moon after the meter`).toBeGreaterThanOrEqual(meter.x + meter.width - 1);
       expect(moon.x + moon.width, `${w}: the moon inside the bar`).toBeLessThanOrEqual(bar.x + bar.width);
       expect(Math.abs(moon.y + moon.height / 2 - (meter.y + meter.height / 2)), `${w}: the moon level with the meter`).toBeLessThanOrEqual(8);
-      expect(moon.width).toBe(12);
+      expectSameBoxes(moon.width, 12);
     }
     expect(await sideways(page), `${w}`).toBe(0);
   }

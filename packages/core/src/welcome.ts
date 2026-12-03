@@ -1,7 +1,7 @@
 import { adminFirst } from "./boss.ts";
 import { BOSS_CRATES, FISCHER, HUNCHESS_RIDES, isHunchess, itemDef, type CrateDef, type CrateRoll, type ItemDef } from "./crates.ts";
 import type { Rng } from "./rng.ts";
-import { WELCOME_GIFT, XP } from "./settings.ts";
+import { WEEKLY_CUP, WELCOME_GIFT, XP } from "./settings.ts";
 import { levelOf } from "./xp.ts";
 
 /**
@@ -108,7 +108,7 @@ export const isWelcomeCrate = (id: unknown) => id === WELCOME_CRATE_ID;
  * may (Eric, Nov 6: "Never tradeable"). Every path that moves an item between accounts or lists one for others asks this on the
  * server first, and refuses with `NOT_TRADEABLE` (there is no trading or listing yet, Nov 6: whatever comes must).
  */
-export const tradeable = (defOrCrate: string | null | undefined): boolean => !!defOrCrate && !isHunchess(defOrCrate) && !isWelcomeCrate(defOrCrate);
+export const tradeable = (defOrCrate: string | null | undefined): boolean => !!defOrCrate && !isHunchess(defOrCrate) && !isWelcomeCrate(defOrCrate) && defOrCrate !== WEEKLY_CUP.chestCrate;
 
 /** The refusal a trade or listing of one gets. */
 export const NOT_TRADEABLE = "The Welcome Crate and its HunChess rides are not tradeable.";

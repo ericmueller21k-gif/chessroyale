@@ -15,6 +15,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Past `FRONT_DOOR.loadBarAfterMs` (2 s) the shell shows a thin bar and what's loading (under the splash's logo, centered; the shell is always the splash since Eric's Nov 10 call, never home's outline),
   moved by the app's steps (`loadbar.ts`); a script that won't load, or no step for 20 s: "Try again" (a reload).
   [Decision](../decisions/2026-11-10-loading-bar.md); guard: `e2e/home-layout.spec.ts`, "the loading bar".
+  The splash's logo is about half the window's width (Eric, Dec 2): `--splash-logo` in `index.html` (8.5vw, at most 18vh, at least 34 px),
+  shared by the shell's and the app's splash; the bar sits 17 px under it at every size.
+  [Decision](../decisions/2026-12-02-splash-logo-half-width.md); guard: `e2e/home-layout.spec.ts`, "the splash's logo".
   Your profile (`/api/me`) is asked for beside the sign-in options, not after them (`account.ts` `loadAccount`, Nov 10). The service
   worker precaches one file at a time at low priority and, after a deploy, copies what's unchanged from the old version's cache
   (same name under `/assets/`, else the same hash in `sw.js`'s `HASHES`) instead of downloading it again.
@@ -134,10 +137,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     never shows as the open page) with **the crest** (`arena-town-badge`, 40 px, its idle playing) as its icon in place of the crown;
     Boss Battle keeps the crown there. The crest isn't on the button.
   - **Other modes** (Oct 24, Eric: "a tiny text that says other modes, right below play"; Oct 26: three cards; Nov 1: two): an 11 px
-    muted label under Chess Town's button (14 px under it on a phone), then the **Boss Battle** and **Auto chess** cards side by side, half
-    width each (`rd-pair`, Eric, Oct 26). Every card has its picture to the left of its words (Oct 28, Eric: "there's plenty of space for
-    them to sit to the left of the text"): the cards 56 px tall with a 32 px picture (28 px at 320 px wide), the name and one short
-    line ("Any boss, up to 3", "Build an army") beside it, and no › (no room for it beside the picture at 390 px). **Boss Battle's picture
+    muted label under Chess Town's button (14 px under it on a phone), then the **Boss Battle**, **Auto chess** and **Events** cards side by
+    side, a third wide each (`rd-pair rd-trio`; Eric, Oct 26 for the pair, Dec 3 for Events at the far right: [events.md](events.md)).
+    Each card has its picture above its name, both centered, at the row's old height (56 px on a computer, 72.9 on a phone) and no ›;
+    the short lines under the names ("Any boss, up to 3", "Build an army") went to make room (Dec 3). Events' picture is its chip: the
+    countdown to the next Weekly Cup, or LIVE; its tap opens the Weekly Cup pop-up, which also opens by itself once per event's week
+    ([events.md](events.md)). **Boss Battle's picture
     is the rotating boss faces** (Nov 1; from the old Boss Arena card: a still of one boss you can meet, turning to the next every 30 s
     (`FRONT_DOOR.bossCardMs`) with a 0.6 s fade (`bossCardFadeMs`), never the Hidden Boss or a resting boss, the card's size fixed; it
     waits while the app is hidden, and under reduced motion there's no fade (`BossCardFace` in `components/BossSelect.tsx`; test switch
@@ -239,12 +244,13 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     its pop-ups), sign-in and the end screens with no board, to about 75% of the window's width (1.37 at 1024 × 1366), less where the
     height is the limit; `vw` and the app's height are divided back by the zoom inside. Check: `landing.spec.ts`, "demo loop", at 1024 × 1366.
     [2026-12-02-tablet-portrait.md](../decisions/2026-12-02-tablet-portrait.md).
-  - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
-    Chess Town the middle five open over the town: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
-    row, its panel, the line above PLAY and PLAY (Oct 28), then Chess Town's button (PLAY's size), then Other modes with Boss Battle and Auto chess side by side (a little shorter) at the
+  - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Events (Dec 3: the Weekly Cup's page, [events.md](events.md)), Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
+    Chess Town the middle five open over the town, and Events asks to leave it first: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
+    row, its panel, the line above PLAY and PLAY (Oct 28), then Chess Town's button (PLAY's size), then Other modes with Boss Battle, Auto chess and Events side by side (a little shorter) at the
     bottom; the right column (Nov 7, Eric's mockup; the same place on every framed page: a 62 px slot, TOWN and its tools in the
     town; FRIENDS ›; the live line; the global chat, [chat.md](chat.md)). The pawn hops on a computer too (Oct 24: the hop was phone-only). Nov 11: no pawn or chat button in the top area on a computer.
-    From 1280 px the play column starts with the **live window**: the featured real match (a matchmade one, most
+    From 1280 px the play column starts with the **live window**: while a Weekly Cup runs, its board 1 ("Weekly Cup · Round N of M",
+    the final round said so; Dec 3, [events.md](events.md)); otherwise the featured real match (a matchmade one, most
     people, then newest) or, when none runs, bot-match replays played on a shared clock cycle so everyone sees the same
     moment (`LIVE_WINDOW`; replays in `packages/app/public/replays/crowd-bots.json`, never fetched on phones).
     A computer's only (`LIVE_WINDOW_MEDIA`: 1280 px wide, 600 px tall, a mouse; never mounted on a phone or tablet)

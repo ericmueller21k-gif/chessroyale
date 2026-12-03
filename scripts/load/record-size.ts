@@ -56,7 +56,7 @@ for (let t = 0; t < seconds * 4; t++) {
         const legal = legalMoves(m.board.fen);
         core.message(id, { t: "pick", key: m.key, move: legal[0]! });
         save();
-      } else if (m.t === "vote" && m.vote.result === null) {
+      } else if ((m.t === "vote" || m.t === "midVote") && m.vote.result === null) {
         core.message(id, { t: "vote", key: m.vote.key, option: 0 });
         save();
       } else if (m.t === "scoreRequest") {

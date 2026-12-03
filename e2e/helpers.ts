@@ -60,6 +60,21 @@ async function markQuestsSeen(context: import("@playwright/test").BrowserContext
 let questsSeenDefault = true;
 
 /**
+ * The Weekly Cup keeps out of the way (packages/app/src/events.ts, EVENTS_QUIET_KEY; Dec 3): its pop-up opens over home by itself once a
+ * week, which would block a signed-in test's clicks, and a computer's live window shows a live Cup's board (e2e/events.spec.ts runs one),
+ * so every context starts with both off. A test of them sets `hunchess.events.test` and removes the key in its page.
+ */
+async function quietEvents(context: import("@playwright/test").BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (localStorage.getItem("hunchess.events.test") !== "1") localStorage.setItem("hunchess.events.quiet", "1");
+    } catch {
+      /* no storage: the pop-up may show over home */
+    }
+  });
+}
+
+/**
  * The renderer watchdog (Nov 24; docs/decisions/2026-11-24-renderer-watchdog.md). Twice in CI (moo.spec Nov 20, boss-bar.spec Nov 24) a
  * 5 s expect ran for minutes, to the test's timeout, with no trace: Playwright's expect makes its first check without any timeout, so a
  * page whose main thread never answers holds it until the test times out. This names the code: the test's page is pinged every
@@ -176,6 +191,7 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
   seenQuests: [
     async ({ context, questsSeen, questsSeenForTest: _ }, use) => {
       if (questsSeen) await markQuestsSeen(context);
+      await quietEvents(context);
       await use();
     },
     { auto: true },
@@ -188,6 +204,7 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
         const ctx = await real(options);
         if (seenDefault) await markSeen(ctx);
         if (questsSeenDefault) await markQuestsSeen(ctx);
+        await quietEvents(ctx);
         return ctx;
       }) as typeof browser.newContext;
       await use(browser);
@@ -223,6 +240,27 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
  * The board's parts, as selectors (board/OwnBoard.tsx: docs/areas/board.md). Tests use these, so a change to the
  * board's elements is one change here.
  */
+/** True when `a` and `b` match, numbers within 0.05 px (`toBeCloseTo(v, 1)`), everything else exactly. */
+function sameBoxes(a: unknown, b: unknown): boolean {
+  if (typeof a === "number" && typeof b === "number") return a === b || Math.abs(a - b) < 0.05;
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameBoxes(v, b[i]));
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const ka = Object.keys(a).filter((k) => (a as any)[k] !== undefined), kb = Object.keys(b).filter((k) => (b as any)[k] !== undefined);
+    return ka.length === kb.length && ka.every((k) => sameBoxes((a as any)[k], (b as any)[k]));
+  }
+  return Object.is(a, b);
+}
+
+/**
+ * The one way a spec compares layout boxes (x, y, width, height, their differences, or arrays and objects of them) for "the same":
+ * to 0.1 px (each number within 0.05, as `toBeCloseTo(v, 1)`), the rest of the value exactly. Fractional layouts (a centered column,
+ * `zoom`) make boxes fractional, and exact `toBe`/`toEqual` then fails by float noise with nothing moved (341.1 vs 341.09999999999997,
+ * Dec 2-3). On a miss it fails as `toEqual`, with the whole diff. (One number in an `expect.poll`: `toBeCloseTo(v, 1)`, the same.)
+ */
+export function expectSameBoxes<T>(actual: T, expected: T, message?: string) {
+  if (!sameBoxes(actual, expected)) expect(actual as unknown, message).toEqual(expected);
+}
+
 export const BOARD_SEL = {
   /** The board element, with its `orientation-white` / `orientation-black` class. */
   wrap: ".hb",

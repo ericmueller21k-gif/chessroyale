@@ -1,6 +1,6 @@
 import type { FloorPlay, TowerStripInfo } from "./tower.ts";
 import { toSan, type BoardRound, type Base, type BoardSlot, type Capture, type LivePick, type NetBoss, type NetFinal, type NetLightsOut, type NetStanding, type NetVote, type Phase2Seat } from "@chessroyale/chess";
-import { brilliance, type MaterialSlip } from "@chessroyale/core";
+import { brilliance, timeoutRandom, type MaterialSlip } from "@chessroyale/core";
 import { roundsInStage, type Augment, type Settings } from "@chessroyale/core";
 import type { MatchChat } from "./chat.ts";
 
@@ -76,13 +76,15 @@ export interface MoveRecord {
 }
 
 /**
- * Crowd 50 v 50's miss on the reveal (CrowdMisses, Eric, Nov 4), so a removal is never a surprise: a move was picked for
- * you (it doesn't count in the vote), and how many of the misses the game allows you've used: "Missed: a move was picked
- * for you (1 of 3)"; `short` (phones under 380 px): "Missed: picked for you (1 of 3)". Null: not a miss, or misses as before.
+ * Crowd 50 v 50's miss on the reveal (CrowdMisses, Eric, Nov 4), so a removal is never a surprise: the kind of move picked for
+ * you (it doesn't count in the vote: safe, or past TIMEOUT_MOVE.safeAllowed misses a random one, the timeout limit of Dec 3), and
+ * how many of the misses the game allows you've used: "Missed: a safe move was picked (1 of 3)"; `short` (phones under 380 px):
+ * "Missed: a safe pick (1 of 3)". Null: not a miss, or misses as before.
  */
 export function missLine(p: { move: string | null; defaultMove?: string; missNo?: number }, allowed: number | undefined, short = false): string | null {
   if (p.move !== null || !p.defaultMove || !p.missNo || allowed === undefined) return null;
-  return `Missed: ${short ? "picked" : "a move was picked"} for you (${p.missNo} of ${allowed})`;
+  const kind = timeoutRandom(p.missNo) ? "random" : "safe";
+  return `Missed: a ${kind} ${short ? "pick" : "move was picked"} (${p.missNo} of ${allowed})`;
 }
 
 /**
@@ -241,7 +243,8 @@ export type Phase =
    * `startsAt`: when the move clock starts (after the new board's settling-in countdown). `clock`: this move's clock
    * in seconds, the time control's cap (`allowedMs` is less when a time bank runs low).
    */
-  | { kind: "play"; board: BoardView; startsAt: number; deadline: number; allowedMs: number; clock?: number; strike?: StrikeState; stall?: StallState }
+  /** `extras`: Crowd 50 v 50's Extra time, your extra 30 s left as the move began (they start by themselves past `deadline`: extraTimeAt). */
+  | { kind: "play"; board: BoardView; startsAt: number; deadline: number; allowedMs: number; clock?: number; strike?: StrikeState; stall?: StallState; extras?: number }
   /** `watched`: Crowd 50 v 50, the other team's vote is being counted. `movedAt`: when your move went in (local time). */
   | { kind: "scoring"; board: BoardView; move: string | null; watched?: boolean; strike?: StrikeState; stall?: StallState; movedAt?: number }
   /** `until`: when the next board comes up (local time). */
@@ -362,6 +365,11 @@ export interface GameView {
   powerUpsLeft(): number;
   /** This move's power-up suggestions, once used. */
   readonly hint: Hint[] | null;
+  /**
+   * Crowd 50 v 50's Extra time: the latest player of the side to move whose extra 30 s is running, and until when (local time), for
+   * the status line ("Waiting for Knightowl's extra time"). Online only (solo, only your own runs: your own clock shows it).
+   */
+  readonly extraWait?: { playerId: string; name: string; until: number; key: string } | null;
   /** Uses a power-up on the current move: the engine's top 3 moves. */
   usePowerUp(): void;
   /** White's expected score in a position (for the evaluation bar), from this device's engine. */
@@ -558,7 +566,7 @@ export function finalName(s: Pick<Settings, "finalFormat"> & Partial<Pick<Settin
   return s.finalFormat === "boss" ? "Boss final" : s.finalFormat === "duel" ? "Duel" : "Team final";
 }
 
-type CutSettings = Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves">>;
+type CutSettings = Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves" | "crowdStageFrom">>;
 
 /** "4 v 4": a stage's size a side. */
 export const versus = (n: number) => `${n} v ${n}`;
