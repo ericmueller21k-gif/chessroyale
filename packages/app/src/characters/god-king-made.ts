@@ -1,8 +1,9 @@
 /**
  * The God King's moments and the boss battle's START!, made here from nothing (Eric, Dec 3: "be honest and say that there are no AI
  * sounds or music"; every sound ours). Each replaced a cut from a CC0 pack (an 8-bit effects collection and a set of male yells) and
- * copies that file's shape as measured: its timing, its pitch path, where its sound sits and how loud the game played it. Like the
- * warning (god-king-sounds.ts, WARN), nothing sounds above 6 kHz: every one ends in a steep low-pass.
+ * copies that file's shape as measured: its timing, its pitch path, its sound across the whole range (its highs included, up to
+ * 18 kHz: Eric, Dec 3, of a first round cut at 6 kHz, "it's like there's a muffle ... on top of everything") and how loud the game
+ * played it. (The game's own gentle 6 kHz softening, sound.ts, then treats them as it treated the files.)
  * docs/decisions/2026-12-03-own-god-king-sounds.md.
  *
  * The 8-bit ones are built the way such a console made them: pulse waves for the tones and its noise channel (a random level held
@@ -16,7 +17,10 @@ export type MadeSound = (typeof MADE_SOUNDS)[number];
 
 // ---- Building blocks ----
 
-/** Two-pole low-passes (Butterworth), `n` in a row: the steep top that keeps every sound under 6 kHz. */
+/** The top every sound runs up to (Hz), as the old files' did: above it, only what a naive 8-bit wave would fold back. */
+const TOP = 18000;
+
+/** Two-pole low-passes (Butterworth), `n` in a row: a steep top (TOP), or a darker tone for one part (a low buzz). */
 function steep(rate: number, cutoff: number, v: Voice, n = 4): Voice {
   const w = (2 * Math.PI * cutoff) / rate;
   const alpha = Math.sin(w) / (2 * Math.SQRT1_2);
@@ -125,7 +129,7 @@ function voice(rate: number, f0: (t: number) => number, formants: readonly (read
     phase = (phase + f / rate) % 1;
     if (phase < was) shimmer = 1 - rasp * wob();
     let s = 0;
-    for (let k = 1; k * f < 5000; k++) s += Math.sin(2 * Math.PI * k * phase) / k ** 1.4;
+    for (let k = 1; k * f < 12000; k++) s += Math.sin(2 * Math.PI * k * phase) / k ** 1.4;
     return shimmer * s + breath * n(0);
   };
   let last = 0;
@@ -153,7 +157,7 @@ function echo(rate: number, x: Float32Array, taps: readonly (readonly [number, n
 /** Each sound's length (s), as the file it replaced, and how it's made (before leveling). */
 const MADE: Record<MadeSound, { length: number; make: (rate: number, length: number) => Float32Array; drive?: number }> = {
   // The lightning gathering (it was an 8-bit portal): a low 40 Hz buzz that stutters on and off with a tick, and from halfway a tone
-  // and a band of noise climbing faster and faster, from 260 Hz to 5.2 kHz, over a steady 356 Hz pulse in its last half second.
+  // and a band of noise climbing faster and faster, from 260 Hz to 9 kHz, over a steady 356 Hz pulse in its last half second.
   summon: {
     length: 1.668,
     make: (rate, len) => {
@@ -174,7 +178,7 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
         for (const at of gates) if (t >= at && t < at + 0.004) return 1 - (t - at) / 0.004;
         return 0;
       };
-      const climb = (t: number) => Math.min(5200, 260 * 2 ** (Math.max(0, t - 0.55) * 4.4));
+      const climb = (t: number) => Math.min(9000, 260 * 2 ** (Math.max(0, t - 0.55) * 4.4));
       const tone = osc(rate, climb, pulse(0.5));
       const sn = noise(14);
       const band = bandpass(rate, climb, 4, () => sn(0));
@@ -183,7 +187,7 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
       const buzzLevel = env([[0, 6], [0.9, 6], [1.2, 0], [1.4, -6], [1.62, -14]]);
       const sweepLevel = env([[0.5, -40], [0.75, -14], [1.0, -10], [1.3, -5], [1.45, -2], [1.62, -2], [1.668, -14]]);
       const steadyLevel = env([[0.98, -40], [1.05, -16], [1.5, -16], [1.62, -24]]);
-      const v = steep(rate, 5000, (t) => buzzLevel(t) * (low(t) + 0.25 * tick(t) * tn(0)) + sweepLevel(t) * sweep(t) + steadyLevel(t) * steady(t));
+      const v = steep(rate, TOP, (t) => buzzLevel(t) * (low(t) + 0.25 * tick(t) * tn(0)) + sweepLevel(t) * sweep(t) + steadyLevel(t) * steady(t));
       return render(rate, len, highpass(rate, 30, v));
     },
   },
@@ -197,7 +201,7 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
       const hi = osc(rate, (t) => 2 * (trill(t) || 523.3), pulse(0.5));
       const mid = osc(rate, (t) => trill(t) || 523.3, pulse(0.25));
       const bass = osc(rate, () => 130.8, pulse(0.5));
-      const v = steep(rate, 5000, (t) =>
+      const v = steep(rate, TOP, (t) =>
         t < 0.33 ? 0.55 * lead(t) + 0.25 * bass(t) : 0.35 * mid(t) + 0.35 * hi(t) + 0.25 * bass(t),
       );
       const level = env([[0, -1], [0.33, 0], [0.5, 0], [len, -30]]);
@@ -211,32 +215,33 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
     make: (rate, len) => {
       const n = held(rate, (t) => 2000 * (900 / 2000) ** (t / len), 21);
       const level = env([[0, -6], [0.08, -8], [0.1, -9], [0.2, -11.5], [0.26, -13], [0.29, -15], [0.31, -19], [len, -26]]);
-      return render(rate, len, highpass(rate, 35, steep(rate, 4500, (t) => level(t) * n(t))));
+      return render(rate, len, highpass(rate, 35, steep(rate, TOP, (t) => level(t) * n(t))));
     },
   },
-  // The boss is hurt (it was an 8-bit damage hit): a noise burst whose clock drops from 4 kHz to a few hertz in a tenth of a second.
+  // The boss is hurt (it was an 8-bit damage hit): a noise burst whose clock drops from 14 kHz to 70 Hz in a tenth of a second.
   hit: {
     drive: 6,
     length: 0.114,
     make: (rate, len) => {
-      const n = held(rate, (t) => Math.max(70, 4000 * 2 ** (-t / 0.014)), 31);
+      const n = held(rate, (t) => Math.max(70, 14000 * 2 ** (-t / 0.011)), 31);
       const level = env([[0, -9], [0.04, -10], [0.07, -11], [0.09, -12], [0.1, -13], [len, -18]]);
-      return render(rate, len, highpass(rate, 35, steep(rate, 4500, (t) => level(t) * n(t))));
+      return render(rate, len, highpass(rate, 35, steep(rate, TOP, (t) => level(t) * n(t))));
     },
   },
   // His cut-in banner (it was a synthesized whoosh into an 8-bit sword): air rising for a fifth of a second, then the blade: bright
-  // noise with two ringing tones sweeping past each other, 5.5 kHz down to 2 and 2 up to 5.5.
+  // hiss with two ringing tones sweeping past each other, 5.5 kHz down to 2 and 2 up to 5.5.
   cutIn: {
     length: 0.47,
     make: (rate, len) => {
-      const air = whoosh(rate, 1500, 4200, 0.2, 41);
-      const n = held(rate, () => 9000, 42);
+      const air = whoosh(rate, 1500, 7000, 0.2, 41);
+      const body = whoosh(rate, 400, 900, 0.2, 44);
+      const n = held(rate, () => 22000, 42);
       const down = bandpass(rate, (t) => 5500 * (2000 / 5500) ** Math.min(1, Math.max(0, t - 0.2) / 0.14), 7, () => n(0));
       const n2 = noise(43);
       const up = bandpass(rate, (t) => 2000 * (5500 / 2000) ** Math.min(1, Math.max(0, t - 0.2) / 0.14), 7, () => n2(0));
       const airLevel = env([[0, -32], [0.06, -19], [0.12, -14], [0.18, -8], [0.2, -6], [0.24, -20], [0.3, -50]]);
       const blade = env([[0.19, -40], [0.21, -8], [0.25, -6], [0.3, -12], [0.34, -20], [0.37, -45], [len, -70]]);
-      return render(rate, len, steep(rate, 5500, (t) => airLevel(t) * air(t) + blade(t) * (0.6 * down(t) + 0.6 * up(t) + 0.15 * n(t))));
+      return render(rate, len, steep(rate, TOP, (t) => airLevel(t) * (air(t) + 0.5 * body(t)) + blade(t) * (0.6 * down(t) + 0.6 * up(t) + 0.45 * n(t))));
     },
   },
   // His Last Stand's leap (it was an 8-bit jump and a falling whistle): a square wave sweeping up from 50 Hz to about 500 in a third
@@ -246,15 +251,15 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
     length: 0.75,
     make: (rate, len) => {
       const jump = osc(rate, (t) => 50 * 2 ** (Math.max(0, t - 0.05) / 0.093), pulse(0.5));
-      const jumpLow = steep(rate, 1500, jump, 2);
+      const jumpLow = steep(rate, 4000, jump, 1);
       const fall = osc(rate, (t) => (750 * (280 / 750) ** Math.max(0, (t - 0.33) / 0.42)) * (1 + 0.06 * Math.sin(2 * Math.PI * 14 * t)), pulse(0.25));
       const jl = env([[0, -5], [0.2, -5], [0.24, -7], [0.3, -10], [0.33, -12], [0.36, -18], [0.39, -40]]);
       const fl = env([[0.33, -40], [0.37, -23], [0.5, -25], [0.66, -29], [0.72, -35], [len, -45]]);
       const v = (t: number) => jl(t) * jumpLow(t) + fl(t) * fall(t);
-      return render(rate, len, highpass(rate, 35, steep(rate, 5000, v)));
+      return render(rate, len, highpass(rate, 35, steep(rate, TOP, v)));
     },
   },
-  // He crashes onto the board (it was an 8-bit explosion and impact, pitched down): a burst whose noise clock falls from 6 kHz to a
+  // He crashes onto the board (it was an 8-bit explosion and impact, pitched down): a burst whose noise clock falls from 9 kHz to a
   // low rumble in a tenth of a second, under a thud falling from 120 Hz to 45, the rumble dying away over half a second.
   lastCrash: {
     drive: 8,
@@ -265,7 +270,7 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
       const thud = osc(rate, (t) => 45 + 75 * Math.exp(-t / 0.06), sine);
       const level = env([[0, -10], [0.03, -8.7], [0.06, -9], [0.09, -10], [0.12, -9], [0.15, -10], [0.24, -12], [0.3, -11], [0.36, -14], [0.42, -13], [0.45, -21], [0.51, -23], [len, -34]]);
       const thudLevel = env([[0, -12], [0.15, -14], [0.4, -30], [len, -50]]);
-      return render(rate, len, highpass(rate, 30, steep(rate, 5000, (t) => level(t) * n(t) + thudLevel(t) * thud(t))));
+      return render(rate, len, highpass(rate, 30, steep(rate, TOP, (t) => level(t) * n(t) + thudLevel(t) * thud(t))));
     },
   },
   // The 25 slashes he takes for the piece (it was 8-bit sword swishes landing with hits): one every 80 ms, each a swish of bright noise
@@ -286,7 +291,7 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
         };
         const swish = bandpass(rate, (t) => {
           const k = latest(t);
-          return k < 0 ? 4500 : hits[k]!.pitch * 4800 * 2 ** -Math.min(1.6, (t - hits[k]!.at) / 0.04);
+          return k < 0 ? 6000 : hits[k]!.pitch * 7000 * 2 ** -Math.min(1.8, (t - hits[k]!.at) / 0.04);
         }, 2.5, () => n(0));
         const thump = held(rate, (t) => {
           const k = latest(t);
@@ -305,7 +310,7 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
       };
       const turns = [slash(0), slash(1), slash(2)];
       const fade = env([[0, 0], [1.95, 0], [len, -40]]);
-      return render(rate, len, highpass(rate, 60, steep(rate, 5500, (t) => fade(t) * (turns[0]!(t) + turns[1]!(t) + turns[2]!(t)))));
+      return render(rate, len, highpass(rate, 60, steep(rate, TOP, (t) => fade(t) * (turns[0]!(t) + turns[1]!(t) + turns[2]!(t)))));
     },
   },
   // A grunt of agony under the blows (it was a man's grunt, pitched down): a strained "hnh!" held at 455 Hz for a tenth of a second,
@@ -316,7 +321,7 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
       const f0 = (t: number) => (t < 0.09 ? 440 + 330 * t : 280 * 2 ** (-(t - 0.095) / 0.085));
       const v = voice(rate, f0, [[620, 1], [1440, 0.8], [2410, 0.35]], 0.12, 71, 0.5);
       const level = env([[0, -50], [0.01, -37], [0.03, -24], [0.05, -15], [0.07, -14], [0.09, -15], [0.11, -18], [0.13, -17], [0.15, -23], [0.17, -29], [0.19, -34], [0.21, -39], [0.23, -47], [len, -55]]);
-      return render(rate, len, steep(rate, 5000, highpass(rate, 80, (t) => level(t) * v(t))));
+      return render(rate, len, steep(rate, TOP, highpass(rate, 80, (t) => level(t) * v(t))));
     },
   },
   // Another, longer (it was a man's short yell, pitched down): an "oh" starting at 345 Hz and sliding down to 190 as it fades.
@@ -324,9 +329,9 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
     length: 0.538,
     make: (rate, len) => {
       const f0 = glide([[0, 334], [0.08, 342], [0.14, 315], [0.24, 296], [0.32, 249], [0.42, 217], [0.5, 192]]);
-      const v = voice(rate, f0, [[600, 1], [970, 0.7], [2400, 0.15]], 0.1, 81, 0.5);
+      const v = voice(rate, f0, [[600, 1], [970, 0.4], [2400, 0.08]], 0.1, 81, 0.5);
       const level = env([[0, -20], [0.02, -15], [0.08, -12.6], [0.12, -15], [0.16, -18], [0.2, -22], [0.26, -26], [0.3, -30], [0.36, -33.7], [0.42, -36], [0.46, -39], [0.5, -45], [len, -60]]);
-      return render(rate, len, steep(rate, 5000, highpass(rate, 80, (t) => level(t) * v(t))));
+      return render(rate, len, steep(rate, TOP, highpass(rate, 80, (t) => level(t) * v(t))));
     },
   },
   // His death groan as he collapses (it was a man's yell, deeper and slower, with an echo): an "aw" held at 240 Hz, sinking to 145
@@ -335,9 +340,9 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
     length: 1.766,
     make: (rate, len) => {
       const f0 = glide([[0, 236], [0.2, 241], [0.45, 182], [0.68, 176], [0.8, 150], [1.1, 140]]);
-      const v = voice(rate, f0, [[560, 1], [850, 0.9], [2300, 0.3], [2900, 0.15]], 0.15, 91, 0.6);
+      const v = voice(rate, f0, [[560, 1], [850, 0.7], [2300, 0.15], [2900, 0.08]], 0.15, 91, 0.6);
       const level = env([[0, -22], [0.04, -12], [0.2, -12.5], [0.36, -14.5], [0.44, -17], [0.52, -21], [0.6, -21.5], [0.72, -24.5], [0.8, -30], [0.88, -34], [0.95, -42], [1.0, -60]]);
-      const dry = render(rate, 1.05, steep(rate, 5000, highpass(rate, 80, (t) => level(t) * v(t))));
+      const dry = render(rate, 1.05, steep(rate, TOP, highpass(rate, 80, (t) => level(t) * v(t))));
       const out = new Float32Array(Math.ceil(rate * len));
       out.set(dry);
       return echo(rate, out, [[0.12, 0.35], [0.26, 0.2]]);
@@ -357,40 +362,40 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
       const boomLevel = env([[0.275, -40], [0.285, -12], [0.36, -11], [0.4, -13], [0.48, -16], [0.56, -23], [0.64, -31], [0.76, -39], [0.88, -50], [0.96, -64], [len, -76]]);
       const thumpLevel = env([[0.275, -40], [0.285, -10], [0.4, -20], [0.55, -45]]);
       const fizzLevel = env([[0.5, -60], [0.62, -36], [0.8, -42], [0.95, -55], [len, -70]]);
-      return render(rate, len, highpass(rate, 35, steep(rate, 5000, (t) => airLevel(t) * air(t) + boomLevel(t) * boom(t) + thumpLevel(t) * thump(t) + fizzLevel(t) * fizz(t))));
+      return render(rate, len, highpass(rate, 35, steep(rate, TOP, (t) => airLevel(t) * air(t) + boomLevel(t) * boom(t) + thumpLevel(t) * thump(t) + fizzLevel(t) * fizz(t))));
     },
   },
 };
 
 /**
  * Each one's peak as a share of a move's peak (synth.ts MOVE_PEAK), set by measuring: its loudest 30 ms as the ear weighs it
- * (A-weighting), through the game's 6 kHz softening, matches the file it replaced as the game played it.
+ * (A-weighting), across the whole range, matches the file it replaced at the level the game played it.
  */
 const PEAK: Record<MadeSound, number> = {
-  summon: 0.754,
-  appear: 0.302,
-  bolt: 0.723,
-  hit: 0.794,
-  cutIn: 0.777,
-  lastLeap: 0.844,
-  lastCrash: 1.049,
-  lastSlashes: 0.802,
-  lastGrunt1: 0.464,
-  lastGrunt2: 0.422,
-  lastGroan: 0.702,
-  start: 0.879,
+  summon: 0.599,
+  appear: 0.329,
+  bolt: 0.779,
+  hit: 0.731,
+  cutIn: 1.207,
+  lastLeap: 0.741,
+  lastCrash: 1.079,
+  lastSlashes: 1.054,
+  lastGrunt1: 0.429,
+  lastGrunt2: 0.374,
+  lastGroan: 0.678,
+  start: 0.927,
 };
 
 /**
  * Rounds a sound's sharpest peaks off (a soft clip, `drive` dB into it), as the old 8-bit files' flat-topped waves were: the same
- * loudness with lower peaks. The steep low-pass again after it, so the clip adds nothing over 6 kHz.
+ * loudness with lower peaks. The steep top (TOP) again after it.
  */
 function squeeze(rate: number, x: Float32Array, drive: number): Float32Array {
   let top = 0;
   for (const v of x) top = Math.max(top, Math.abs(v));
   const k = 10 ** (drive / 20) / (top || 1);
   const clipped = x.map((v) => Math.tanh(k * v));
-  return render(rate, x.length / rate, steep(rate, 5500, (t) => clipped[Math.min(clipped.length - 1, Math.round(t * rate))]!, 2));
+  return render(rate, x.length / rate, steep(rate, TOP, (t) => clipped[Math.min(clipped.length - 1, Math.round(t * rate))]!, 2));
 }
 
 /** One of these sounds at a sample rate, leveled (PEAK). */
