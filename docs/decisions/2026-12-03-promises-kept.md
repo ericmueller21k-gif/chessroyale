@@ -1,10 +1,7 @@
-# Promises the Handbook and ranked.md made, kept (Dec 3, 2026)
+# What the pages promised and the code didn't do (Dec 3, 2026)
 
-The outside review of Dec 3 (`review/fable-online`, section 2). The Handbook's Chess first said 50 v 50 and Squads "are ranked"; neither
-rank is recorded for players (`MODE_RANKS_LIVE` both false, and 50 v 50 stays off until the judges' audit has run a while), so it now says
-neither mode is ranked yet. "A banned player can't come back with a new account" wasn't true of a new email on a cleared browser; it now
-says only what holds: a ban covers the player's email or Google account too. (Chess first may not name devices or browsers, Eric, Dec 1,
-so the browser mark isn't mentioned.) ranked.md promised that an eviction or a deploy "loses nothing", but a replayed 1 v 1 recording named
-no points; it now reads them from the game's own row, so both result screens show the change while it's still the player's last game.
-For Eric: the public repo shows the judges' protocol, the grace time and every fair-play threshold; whether that's fine is his call (the
-Handbook's "we don't say how" is left as it is).
+The money review's section 2. **Calls:** the Handbook gives a crate key's price as the shop's card charges it (`shopPrice`: 50 during the
+beta's half-price, the card striking 100 through), so the two agree. The claw machine's 25% is in Crates and items, where the terms say every
+crate's odds are. A deleted account's sales records are erased 7 years after each sale (`eraseOldSales`; tax records count from the sale),
+and the privacy policy says "7 years from each sale". The terms say the under-18 limit's month starts at 8:00 UTC on the 1st, which is
+what the code does; a local midnight would need a time zone we don't store.

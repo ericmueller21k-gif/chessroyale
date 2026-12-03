@@ -28,6 +28,8 @@ import {
   PAYMENTS,
   dollars,
   SHOP,
+  CLAW,
+  shopPrice,
   bonusOddsLine,
   fischerOdds,
   itemDef,
@@ -92,13 +94,15 @@ export interface HandbookSources {
   purity: readonly { low: number; high: number; weight: number }[];
   itemTiers: readonly { id: string; name: string }[];
   bossCratePrice: typeof BOSS_CRATE_PRICE;
+  /** Boingo's claw machine: one play's chance at its boss's crate (CLAW.winChance; the terms promise every crate's odds here, Dec 3). */
+  clawWinChance: number;
   xp: typeof XP;
   playCoins: typeof PLAY_COINS;
   quests: typeof QUESTS;
   leaving: { awayMs: number };
   /** Buying coins: the packs, who may buy, refunds and the pause (PAYMENTS). */
   payments: typeof PAYMENTS;
-  /** A crate key's price in coins (SHOP.prices.key). */
+  /** A crate key's price in coins as the shop's card charges it (shopPrice: SHOP.prices.key less the beta's discount; Dec 3, the money review). */
   keyPrice: number;
   /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
   timeout: { safeAllowed: number };
@@ -124,12 +128,13 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   purity: PURITY_BANDS,
   itemTiers: TIERS,
   bossCratePrice: BOSS_CRATE_PRICE,
+  clawWinChance: CLAW.winChance,
   xp: XP,
   playCoins: PLAY_COINS,
   quests: QUESTS,
   leaving: LEAVING,
   payments: PAYMENTS,
-  keyPrice: SHOP.prices.key,
+  keyPrice: shopPrice(SHOP.prices.key),
 };
 
 // ---------------- Numbers as words ----------------
@@ -389,6 +394,7 @@ function crates(src: HandbookSources): HandbookSection {
 
 - **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads.
 - **Boss battles can give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
+- **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
 - **Each item rolls a tier, a color and a purity.** Items with ${num(90)}% purity or more are shiny. Our server opens every crate.
 
 | Box | ${src.crates.map((c) => c.name).join(" | ")} |
@@ -453,7 +459,7 @@ ${P.live ? "" : "**Coin packs aren't on sale yet.** These are their prices when 
 ${rows}
 
 - **Prices are in US dollars, before tax.** Sales tax is added at checkout where we collect it. Outside the United States, your bank may charge a fee to pay in US dollars.
-- **A crate key costs ${n(src.keyPrice, "coin")}, about ${dollars(src.keyPrice)}.** Everything in the shop is priced in coins, and coin packs are the only thing sold for real money.
+- **Crate keys and crates go on sale for coins soon.** A key will cost ${n(src.keyPrice, "coin")}, about ${dollars(src.keyPrice)}. Coin packs are the only thing sold for real money.
 - **${COIN_WORDS.headsUp}** Please don't spend money you can't afford to lose.
 - **Who can buy coins** is in the [terms](#buying).
 `,

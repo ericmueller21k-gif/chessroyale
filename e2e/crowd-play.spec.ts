@@ -364,7 +364,13 @@ test("the 50 v 50's votes during the game (Eric, Dec 3): after the first cut 'Pl
   await expect(page.locator(".waiting-banner.extra-time")).toHaveText("You're on extra time. Pick before it runs out.");
   await expect(page.locator(".board-clock .bc-extra")).toHaveText("●●");
   expect(await page.locator(".board-clock .bc-extra i").textContent()).toBe("●");
-  // A pick in it counts; one extra spent.
+  // A pick in it counts; one extra spent. (The game takes a pick up to lateGraceMs past the move's own time as made in it, solo as the
+  // lobby does, so for the game the extra starts only then, while the clock turns amber at the deadline: a pick in those 300 ms kept
+  // both, main run 47065436382. The pick waits for the game's own start of it.)
+  await page.waitForFunction(() => {
+    const m = (window as any).match;
+    return m.phase.kind === "play" && Date.now() > m.phase.deadline + m.settings.lateGraceMs;
+  });
   const { fen, top } = await engineTop(page);
   await submitMove(page, top[0]!.move, fen);
   await expect.poll(() => page.evaluate(() => (window as any).match.runner.extraTimesLeft("you")), { timeout: 20_000 }).toBe(1);

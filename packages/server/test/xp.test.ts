@@ -204,16 +204,16 @@ describe("where the XP is kept", () => {
     });
   });
 
-  it("the solo clock: the server's time between start and result, once; a new start replaces the last; the test switch's minutes", async () => {
+  it("the solo clock: the server's time between start and result, once; a new start replaces the last; the test switch's minutes; the mode the start named", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
     const a = await startSoloGame(sql, ann.id, T0);
-    expect(await endSoloGame(sql, ann.id, a, T0 + 7 * MIN)).toEqual({ id: a, ms: 7 * MIN, testMinutes: null });
+    expect(await endSoloGame(sql, ann.id, a, T0 + 7 * MIN)).toEqual({ id: a, ms: 7 * MIN, testMinutes: null, mode: null });
     expect(await endSoloGame(sql, ann.id, a, T0 + 8 * MIN)).toBeNull();
     const b = await startSoloGame(sql, ann.id, T0);
-    const c = await startSoloGame(sql, ann.id, T0 + MIN, 12);
+    const c = await startSoloGame(sql, ann.id, T0 + MIN, 12, null, "crowd");
     expect(await endSoloGame(sql, ann.id, b, T0 + 9 * MIN)).toBeNull();
-    expect(await endSoloGame(sql, ann.id, c, T0 + 2 * MIN)).toEqual({ id: c, ms: MIN, testMinutes: 12 });
+    expect(await endSoloGame(sql, ann.id, c, T0 + 2 * MIN)).toEqual({ id: c, ms: MIN, testMinutes: 12, mode: "crowd" });
     expect(await endSoloGame(sql, ann.id, "x", T0)).toBeNull();
   });
 

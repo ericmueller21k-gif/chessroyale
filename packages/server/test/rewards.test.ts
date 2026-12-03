@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { XP, bossCrateOf, isPickableBossCrate, pickableBossCrates, xpDayStart } from "@chessroyale/core";
+import { START_FEN, applyMove, type SoloLog } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -9,6 +10,7 @@ import { lockerState, openCrate } from "../src/locker.ts";
 import { NO_PICK, levelOwed, paidLevels, pickBossCrate } from "../src/rewards.ts";
 import { gameXpOf, grantXp, setTestXp, xpOf, type XpGame } from "../src/xp.ts";
 import { memoryDb, stockCrates } from "./memory-db.ts";
+import { soloLog } from "./solo-log.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
@@ -255,11 +257,143 @@ describe("PAUSE_REWARDS (Nov 9): nothing granted while it's on; owed levels and 
     const env = { DB: d1, PAUSE_REWARDS: "1" };
     const post = async (path: string, body: unknown) =>
       (await (await handleAccountApi(new Request(`https://hunchess.com${path}`, { method: "POST", body: JSON.stringify(body), headers: { cookie } }), env as never))!.json()) as Record<string, unknown>;
-    const { game: id } = (await post("/api/xp/solo/start", {})) as { game: string };
+    const { game: id } = (await post("/api/xp/solo/start", { mode: "boss" })) as { game: string };
     await sql.run("UPDATE solo_games SET started_at = started_at - ? WHERE user_id = ?", 20 * MIN, ann.id);
-    const r = await post("/api/results", { placement: 1, players: 1, mode: "boss", game: id, moves: 30, won: true });
+    const r = await post("/api/results", { placement: 1, players: 1, mode: "boss", game: id, moves: 30, won: true, log: soloLog(30, "boss", true) });
     expect((r.xp as { none: string }).none).toBe("paused");
     expect(await xpOf(sql, ann.id)).toBe(0);
+  });
+});
+
+describe("solo pays nothing on the device's word alone (Dec 3, the money review's probe 1; SOLO_CHECK)", () => {
+  /** An account signed in through the API, and its posts (the start's time moved back in place of waiting). */
+  async function bot(email: string) {
+    const { sql, d1 } = await world();
+    const me = await signedIn(sql, email, Date.now());
+    const cookie = `hc_session=${await createSession(sql, me.id, Date.now())}`;
+    const post = async (path: string, body: unknown) =>
+      (await (await handleAccountApi(new Request(`https://hunchess.com${path}`, { method: "POST", body: JSON.stringify(body), headers: { cookie } }), { DB: d1 } as never))!.json()) as Record<string, unknown>;
+    const played = async (minutes: number, start: object, result: object) => {
+      const { game } = (await post("/api/xp/solo/start", start)) as { game: string };
+      await sql.run("UPDATE solo_games SET started_at = started_at - ? WHERE user_id = ?", minutes * MIN, me.id);
+      return (await post("/api/results", { placement: 1, players: 1, mode: "boss", game, moves: 30, won: true, teamWon: true, ...result })) as { xp: { none?: string; parts: { label: string }[] } | null };
+    };
+    const got = async () => {
+      const locker = await lockerState(sql, me.id);
+      const wallet = await sql.first<{ coins: number; xp: number }>("SELECT coins, xp FROM wallets WHERE user_id = ?", me.id);
+      return { coins: wallet?.coins ?? 0, xp: wallet?.xp ?? 0, crates: locker.crates, keys: locker.keys };
+    };
+    return { sql, me, post, played, got };
+  }
+
+  it("a script that only calls start, waits and posts a result earns nothing: no XP, coins, crates or keys", async () => {
+    const b = await bot("bot@example.com");
+    // Four "games" of 30 minutes: no board, no moves sent, no engine, only a number in the body (the probe's).
+    for (let i = 0; i < 4; i++) expect((await b.played(30, {}, {})).xp).toMatchObject({ none: "unchecked", parts: [] });
+    // The same with the mode named at its start: still no game to replay.
+    expect((await b.played(30, { mode: "boss" }, {})).xp).toMatchObject({ none: "unchecked" });
+    // A game in another mode than its start named, or with an illegal move: nothing either.
+    expect((await b.played(30, { mode: "classic" }, { log: soloLog(30, "boss", true) })).xp).toMatchObject({ none: "unchecked" });
+    const bad = soloLog(30, "boss", true);
+    bad.boards![0]!.history[5] = "e1e8";
+    expect((await b.played(30, { mode: "boss" }, { log: bad })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
+  });
+
+  it("a game the server's replay takes pays as ever; a win its board doesn't show pays as a game, not a win", async () => {
+    const b = await bot("ann@example.com");
+    // Won by mate: the minutes and the win (and the day's reward, and a quest it completed).
+    expect((await b.played(12, { mode: "boss" }, { log: soloLog(30, "boss", true) })).xp?.parts.map((p) => p.label).slice(0, 3)).toEqual(["12 min", "Win", "Daily reward"]);
+    // A win claimed on a board with no mate (and short of the move cap): the minutes, no win (and any quest the game moved: the
+    // account's quests are its own draw, so one may complete here).
+    const unshown = (await b.played(12, { mode: "boss" }, { log: soloLog(30, "boss") })).xp?.parts.map((p) => p.label) ?? [];
+    expect(unshown[0]).toBe("12 min");
+    expect(unshown).not.toContain("Win");
+    // More moves claimed than the replay holds: counted as the replay's (here under XP.minMoves: no XP).
+    expect((await b.played(12, { mode: "boss" }, { log: soloLog(XP.minMoves - 1, "boss", true), moves: 30 })).xp).toMatchObject({ none: "short" });
+    const now = await b.got();
+    expect(now.xp).toBeGreaterThan(0);
+    expect(now.coins).toBeGreaterThan(0);
+  });
+
+  // The review of #1192 (Must 1; its probes R1 to R3): records that aren't games of chess, sent as 30-minute wins, pay nothing.
+  /** One position and one move, `n` times. */
+  const oneMove = (n: number): SoloLog => ({ turns: Array.from({ length: n }, () => [START_FEN, "e2e4"] as [string, string]) });
+  /** The PR's first test helper's game: the knights out and back 26 times, then the Scholar's mate with Black helping. */
+  const knightsGame = (): SoloLog => {
+    const history: string[] = [];
+    const turns: [string, string][] = [];
+    let fen = START_FEN;
+    const pairs = [...Array.from({ length: 26 }, (_, i) => (i % 2 ? ["f3g1", "f6g8"] : ["g1f3", "g8f6"])), ["e2e4", "e7e5"], ["f1c4", "b8c6"], ["d1h5", "g8f6"], ["h5f7"]];
+    for (const [w, b] of pairs) {
+      turns.push([fen, w!]);
+      for (const m of b ? [w!, b] : [w!]) {
+        history.push(m);
+        fen = applyMove(fen, m);
+      }
+    }
+    return { turns, boards: [{ history }], side: "w" };
+  };
+
+  it("R1: Classic, one position and one move 30 times (no real game has a position three times among its turns; and Classic never pays a win)", async () => {
+    const b = await bot("classic@example.com");
+    expect((await b.played(30, { mode: "classic" }, { mode: "classic", players: 64, log: oneMove(30) })).xp).toMatchObject({ none: "unchecked" });
+    // (A real Classic game's turns: paid as a game, never as a win.)
+    const real = (await b.played(30, { mode: "classic" }, { mode: "classic", players: 64, log: soloLog(30, "classic") })).xp?.parts.map((p) => p.label) ?? [];
+    expect(real[0]).toBe("30 min");
+    expect(real).not.toContain("Win");
+  });
+
+  it("R2: a boss battle's board of 60 x e2e4, each put back to the start by a base", async () => {
+    const b = await bot("bases@example.com");
+    const log: SoloLog = { ...oneMove(30), boards: [{ history: Array.from({ length: 60 }, () => "e2e4"), bases: Array.from({ length: 61 }, (_, ply) => ({ ply, fen: START_FEN })) }], side: "w" };
+    expect((await b.played(30, { mode: "boss" }, { log, bossId: "pig" })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
+  });
+
+  it("R3: four posts a day of the first helper's game (its knights repeat the start a third time, where the runner ends the battle)", async () => {
+    const b = await bot("helper@example.com");
+    for (let i = 0; i < 4; i++) expect((await b.played(30, { mode: "boss" }, { log: knightsGame(), bossId: "pig" })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
+  });
+
+  // The delta review of #1192 (S1; its probes D1 to D3): fixed lists a script sends as they are, with no chess program behind them.
+  /** The knights out and back, 120 plies from `start` (60 of White's moves: the boss cap), and White's turns along them. */
+  const shuffle = (start = START_FEN) => {
+    const history = Array.from({ length: 120 }, (_, i) => ["g1f3", "g8f6", "f3g1", "f6g8"][i % 4]!);
+    const turns: [string, string][] = [];
+    let fen = start;
+    history.forEach((m, i) => {
+      if (i % 2 === 0) turns.push([fen, m]);
+      fen = applyMove(fen, m);
+    });
+    return { history, turns };
+  };
+
+  it("D1: the knights out and back to the cap, kept going by a base every 8 plies that changes nothing", async () => {
+    const b = await bot("noop@example.com");
+    const { history, turns } = shuffle();
+    const log: SoloLog = { turns, boards: [{ history, bases: Array.from({ length: 15 }, (_, k) => ({ ply: (k + 1) * 8, fen: START_FEN })) }], side: "w" };
+    expect((await b.played(30, { mode: "boss" }, { log, bossId: "pig" })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
+  });
+
+  it("D2: the same on a Chess960 board (the usual start with castling rights by file)", async () => {
+    const b = await bot("shuffle960@example.com");
+    const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 0 1";
+    const { history, turns } = shuffle(start);
+    const log: SoloLog = { turns, boards: [{ history, bases: [{ ply: 0, fen: start }] }], side: "w" };
+    expect((await b.played(30, { mode: "boss" }, { log, bossId: "pig" })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
+  });
+
+  it("D3: a 50 v 50 whose base at ply 0 says move 60 pays no Win (the move limit counts the plies played)", async () => {
+    const b = await bot("crowd@example.com");
+    const game = soloLog(15, "crowd");
+    game.boards![0]!.bases = [{ ply: 0, fen: START_FEN.replace(/ 1$/, " 60") }];
+    const labels = (await b.played(30, { mode: "crowd" }, { mode: "crowd", players: 100, log: game })).xp?.parts.map((p) => p.label) ?? [];
+    expect(labels[0]).toBe("30 min");
+    expect(labels).not.toContain("Win");
   });
 });
 

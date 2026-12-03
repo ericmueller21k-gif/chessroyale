@@ -1,5 +1,6 @@
 import { account, finishSoloBossBattle, onAccountChange, onlineBattleToken, refreshProfile, startSoloBossBattle } from "./account.ts";
 import { ownMoves, type OwnTurn } from "@chessroyale/core";
+import type { SoloLog } from "@chessroyale/chess";
 
 /**
  * Boss tokens on the result screen (Eric, Nov 2; docs/decisions/2026-11-02-boss-tokens.md). The server decides every drop; this
@@ -65,6 +66,8 @@ export interface TokenMatch {
   moves?: readonly OwnTurn[];
   serverPaced?: boolean;
   code?: string;
+  /** A solo battle's game, for the server to replay before it counts (Dec 3; SoloMatch.soloLog). */
+  soloLog?(): SoloLog;
 }
 
 /** How long after the results an online battle's screen asks again (ms, in turn): the room may still be writing them. */
@@ -82,7 +85,7 @@ export function battleToken(match: TokenMatch): Promise<string | null> {
     const started = solo.get(match);
     if (started) {
       const id = await started;
-      if (id) token = (await finishSoloBossBattle(id, battleOutcome(match)).catch(() => null))?.token ?? null;
+      if (id) token = (await finishSoloBossBattle(id, battleOutcome(match), match.soloLog?.() ?? null).catch(() => null))?.token ?? null;
     } else if (match.serverPaced && match.code) {
       for (const ms of ONLINE_ASKS) {
         await sleep(ms);

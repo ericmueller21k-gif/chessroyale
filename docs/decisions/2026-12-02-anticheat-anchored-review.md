@@ -71,8 +71,14 @@ Brief: `notes/briefs/fable-anchor-fixes-and-slow-total.md`. Each code fix has a 
     19 pooled, 6 were released after a median 29 pool games and 13 were still pooled at the end; none was pooled twice. "None
     locked" for them is 0 of 19, which bounds little; the lock's evidence is the population's: **0 of 15,888 honest players locked
     at 2 times the bars and at 1.5 times**. A pooled steep climber keeps improving in the pool while the top stays at the pooled
-    record, so they can stay pooled past 21 days, and the sim doesn't see those stays. A pool-sim run long enough for the kind to
-    reach 100 games (about 60 days) is the director's ask; it waits for runners.
+    record, so they can stay pooled past 21 days, and the sim doesn't see those stays. **The 60-day run** (Dec 3, batch run
+    47065614916 at main 1327cd4b, the shipped rules with the slow total, 24 seeds, 144,000 players; `reports/anticheat-pool.md`):
+    the steep kind plays a median 120 games (60% reach 100) and is pooled **136 per 1,000** in 60 days (571 of 4,200; 95% range 126
+    to 147), against 93 for steady settled players, 116 for the milder improvers and 137 for returning players. **None of the 4,200
+    was locked.** 435 of the 571 were released (a median 32 pool games), 138 were still pooled at day 60, and 37 went to a person on
+    a second pooling. Across every honest kind but the prepared, **1 of 127,104 was locked at 2 times the bars** (a steady settled
+    player, in the run without the theory skip; 0 of 127,104 with it): the first honest lock this sim has shown, and the settings'
+    note on `lockTimes` names 2.5 for that case. Not changed here: the director's and Eric's call.
   - A falsely pooled steep climber loses the pool games' climb at the release (`closePool` puts rating and rank back; a median 30
     games), is then read further below their strength, and a second pooling within 90 days goes to a person.
   - Prepared players pooled went from 9.5 to 17.1 per 1,000 in the pool sim with the anchored review, and honest players locked at

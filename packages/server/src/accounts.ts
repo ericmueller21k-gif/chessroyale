@@ -56,7 +56,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_SCHEMA, holdsPartyCopy, towerMoves } from "./tower.ts";
-import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, itemReturned, shopOpId } from "./purchases.ts";
+import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
 export { identityHashes, normalizeEmail, sha256 };
@@ -735,6 +735,15 @@ export async function signInWithIdentity(
 }
 
 /**
+ * The account a sign-in landed on, with any counts a deleted account kept by its email or Google id taken back (purchases.ts
+ * restoreCounts, Dec 3: refunds and chargebacks counted and a hold follow the person, not the account).
+ */
+async function withCounts(sql: Sql, u: User | null, now: number): Promise<User | null> {
+  if (u) await restoreCounts(sql, u, now);
+  return u;
+}
+
+/**
  * A sign-in from a device that hasn't answered the age question (Eric, Nov 12: "log in without having to select an age if you
  * already have an account"; docs/decisions/2026-11-12-signin-without-age.md): it goes ahead only into an account whose holder
  * already said they were old enough (`users.age_ok_at`), the identity's own or, for a new identity, the signed-in account you're
@@ -764,6 +773,18 @@ async function attachAnswered(sql: Sql, current: User | null, col: "google_sub" 
 }
 
 async function signIn(
+  sql: Sql,
+  current: User | null,
+  kind: "google" | "email",
+  value: string,
+  extra: { email?: string | null },
+  now: number,
+  answered: boolean,
+): Promise<User | null> {
+  return withCounts(sql, await signInTo(sql, current, kind, value, extra, now, answered), now);
+}
+
+async function signInTo(
   sql: Sql,
   current: User | null,
   kind: "google" | "email",

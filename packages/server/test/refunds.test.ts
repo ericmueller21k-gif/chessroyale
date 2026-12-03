@@ -20,6 +20,7 @@ import {
   refundCoins,
   refundComment,
   returnItem,
+  retryRefunds,
   type SendRefund,
 } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -36,11 +37,13 @@ import { memoryDb } from "./memory-db.ts";
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
 
 // (The coin shop is free while SHOP_FREE is on: these buy with coins, so it's off unless a test turns it on, as shop-buy.test.ts does.)
+// (Coin packs are on sale in these tests: PAYMENTS.live is the server's switch, off until the design's PR 12; purchases.ts salesOpen.)
 const shop = vi.hoisted(() => ({ free: false }));
 vi.mock("@chessroyale/core", async (orig) => {
   const real = await orig<typeof import("@chessroyale/core")>();
   return {
     ...real,
+    PAYMENTS: { ...real.PAYMENTS, live: true },
     get SHOP_FREE() {
       return shop.free;
     },
@@ -52,6 +55,8 @@ afterEach(() => {
 
 const T0 = Date.UTC(2026, 11, 2, 12, 0);
 const DAY = 86_400_000;
+const MIN = 60_000;
+const HOUR = 3_600_000;
 const STORM = "king-storm";
 const EMERALD = "king-emerald";
 const HELLFIRE = "king-hellfire";
@@ -385,7 +390,7 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     const ny = await signedIn(sql, "ny@example.com");
     await buy(sql, ny, 520, "cs_test_ny_1");
     expect(await buyItem(sql, ny.id, STORM, T0 + 1)).toMatchObject({ ok: true });
-    expect(await chargeback(sql, { paymentIntent: "pi_cs_test_ny_1" }, T0 + 2, "dp_1")).toEqual({ ok: true, taken: 520, closed: false });
+    expect(await chargeback(sql, { paymentIntent: "pi_cs_test_ny_1" }, T0 + 2, "dp_1", T0 + 2)).toEqual({ ok: true, taken: 520, closed: false });
     // 520 − 300 spent − 520 back: below zero, and earned coins pay it back before any can be spent.
     expect(await coinsOf(sql, ny.id)).toBe(-price(STORM));
     expect(await rowOf(sql, "cs_test_ny_1")).toMatchObject({ remaining: 0, status: "disputed" });
@@ -393,11 +398,11 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     expect(db.prepare("SELECT kind, cents, coins, stripe_ref, status FROM refunds").all()).toEqual([{ kind: "chargeback", cents: 499, coins: 520, stripe_ref: "dp_1", status: "lost" }]);
     expect(await ledgerMismatches(sql, ny.id)).toEqual([]);
     // Once: the same event again, or by its session, changes nothing.
-    expect(await chargeback(sql, { paymentIntent: "pi_cs_test_ny_1" }, T0 + 3, "dp_1")).toEqual({ ok: true, before: true });
-    expect(await chargeback(sql, { session: "cs_test_ny_1" }, T0 + 3)).toEqual({ ok: true, before: true });
+    expect(await chargeback(sql, { paymentIntent: "pi_cs_test_ny_1" }, T0 + 3, "dp_1", T0 + 3)).toEqual({ ok: true, before: true });
+    expect(await chargeback(sql, { session: "cs_test_ny_1" }, T0 + 3, null, T0 + 3)).toEqual({ ok: true, before: true });
     expect(await coinsOf(sql, ny.id)).toBe(-price(STORM));
     expect((await countsOf(sql, ny.id))?.chargebacks).toBe(1);
-    expect(await chargeback(sql, { session: "cs_test_nobody" }, T0 + 3)).toEqual({ ok: false, why: "unknown" });
+    expect(await chargeback(sql, { session: "cs_test_nobody" }, T0 + 3, null, T0 + 3)).toEqual({ ok: false, why: "unknown" });
     // The message, once.
     expect((await profile(sql, ny)).chargebackNotice).toBe(true);
     await chargebackNoticeSeen(sql, ny.id);
@@ -405,6 +410,161 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     // Earned coins pay it back before anything is spent.
     await earn(sql, ny.id, price(STORM) + 100);
     expect(await buyItem(sql, ny.id, EMERALD, T0 + 4)).toEqual({ ok: false, message: "Not enough coins." });
+  });
+
+  it("below zero after it, no pack can be bought until earned coins pay it back (Dec 3, the money review's probe 4, which expected a pack bought there to refund in full: no pack is sold there instead)", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    // A first pack, part of it spent in the coin shop, then charged back: every coin of it comes off, so the balance is below zero.
+    await buy(sql, ann, 520, "cs_test_neg0000001");
+    expect(await buyItem(sql, ann.id, STORM, T0 + MIN)).toMatchObject({ ok: true });
+    expect(await chargeback(sql, { session: "cs_test_neg0000001" }, T0 + HOUR, null, T0 + HOUR)).toMatchObject({ ok: true, taken: 520 });
+    expect(await coinsOf(sql, ann.id)).toBe(-price(STORM));
+    // Buy says why, on every pack, and the checkout is refused: $4.99 would have shown 520 coins and given 220.
+    const status = await buyStatus(sql, ann.id, "US", T0 + 2 * HOUR);
+    expect(status).toMatchObject({ line: BUY_LINES.belowZero, held: false });
+    expect(status.packs.map((p) => p.line)).toEqual(PAYMENTS.packs.map(() => BUY_LINES.belowZero));
+    expect(await recordCheckout(sql, ann, pack(520).id, "cs_test_neg0000002", T0 + 2 * HOUR, "US")).toEqual({ ok: false, message: BUY_LINES.belowZero });
+    // Paid back by playing: buying again.
+    await earn(sql, ann.id, price(STORM), T0 + 3 * HOUR);
+    expect((await buyStatus(sql, ann.id, "US", T0 + 3 * HOUR)).line).toBeNull();
+    expect(await recordCheckout(sql, ann, pack(520).id, "cs_test_neg0000002", T0 + 3 * HOUR, "US")).toMatchObject({ ok: true });
+  });
+
+  it("the checkout's statement refuses a balance that went below zero between its read and its write", async () => {
+    const { sql } = await world();
+    const bo = await signedIn(sql, "bo@example.com");
+    await buy(sql, bo, 520, "cs_test_race000001");
+    expect(await buyItem(sql, bo.id, STORM, T0 + MIN)).toMatchObject({ ok: true });
+    let raced = false;
+    const racing: Sql = {
+      ...sql,
+      run: async (q, ...p) => {
+        if (!raced && /^\s*INSERT INTO purchases/.test(q)) {
+          raced = true;
+          await chargeback(sql, { session: "cs_test_race000001" }, T0 + HOUR, null, T0 + HOUR);
+        }
+        return sql.run(q, ...p);
+      },
+    };
+    expect(await recordCheckout(racing, bo, pack(200).id, "cs_test_race000002", T0 + HOUR, "US")).toEqual({ ok: false, message: BUY_LINES.belowZero });
+    expect(raced).toBe(true);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM purchases WHERE session_id = 'cs_test_race000002'")).toEqual({ n: 0 });
+  });
+
+  it("a purchase whose coins weren't spent, with the wallet emptied by another's chargeback: its Refund never says \"spent\"", async () => {
+    const { sql } = await world();
+    const cy = await signedIn(sql, "cy@example.com");
+    await buy(sql, cy, 520, "cs_test_low0000001");
+    const second = await buy(sql, cy, 520, "cs_test_low0000002", T0 + MIN);
+    // (Earned first, then the oldest: the first pack's 300 spent; its chargeback takes all 520 back, 300 of them out of the second's.)
+    expect(await buyItem(sql, cy.id, STORM, T0 + 2 * MIN)).toMatchObject({ ok: true });
+    expect(await chargeback(sql, { session: "cs_test_low0000001" }, T0 + HOUR, null, T0 + HOUR)).toMatchObject({ ok: true, taken: 520 });
+    expect(await coinsOf(sql, cy.id)).toBe(1040 - price(STORM) - 520);
+    // Part of the second pack left in the wallet: that part.
+    const part = await coinsOf(sql, cy.id);
+    expect(await refundCoins(sql, cy.id, second, T0 + 2 * HOUR, async () => ({ ok: true, ref: "re_1" }))).toMatchObject({ ok: true, coins: part });
+    // Another account: its wallet at zero, its pack's coins unspent: the low balance's line, never "spent".
+    const di = await signedIn(sql, "di@example.com");
+    await buy(sql, di, 520, "cs_test_low0000003");
+    const third = await buy(sql, di, 520, "cs_test_low0000004", T0 + MIN);
+    expect(await buyItem(sql, di.id, STORM, T0 + 2 * MIN)).toMatchObject({ ok: true });
+    expect(await buyItem(sql, di.id, EMERALD, T0 + 3 * MIN)).toMatchObject({ ok: true });
+    await chargeback(sql, { session: "cs_test_low0000003" }, T0 + HOUR, null, T0 + HOUR);
+    expect(await coinsOf(sql, di.id)).toBeLessThanOrEqual(0);
+    expect(await refundCoins(sql, di.id, third, T0 + 2 * HOUR)).toEqual({ ok: false, message: REFUND_LINES.lowBalance });
+  });
+
+  it("after our refund's money failed to go: it doesn't count against you, and the refund is void; the spent coins come back, as the bank repaid the whole price (Dec 3, the money review's probe 5 and the review of #1192, S3; the terms' carve-out)", async () => {
+    const { sql, db } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const order = await buy(sql, ann, 520, "cs_test_owe0000001");
+    // Part of it spent in the coin shop, then Refund of the rest: the coins come off, the money fails and stays pending.
+    expect(await buyItem(sql, ann.id, STORM, T0 + MIN)).toMatchObject({ ok: true });
+    expect(await refundCoins(sql, ann.id, order, T0 + HOUR, async () => ({ ok: false }))).toMatchObject({ ok: true, sent: false });
+    const coins = await coinsOf(sql, ann.id);
+    // Weeks later the money still hasn't come, so the player goes to the bank (the dispute opened after the Refund).
+    expect(await chargeback(sql, { session: "cs_test_owe0000001" }, T0 + 20 * DAY, "dp_1", T0 + 20 * DAY - MIN)).toEqual({ ok: true, taken: price(STORM), closed: false });
+    expect(await countsOf(sql, ann.id)).toMatchObject({ chargebacks: 0, refund_count: 1, closed_at: null });
+    expect(await coinsOf(sql, ann.id)).toBe(coins - price(STORM));
+    expect(await rowOf(sql, "cs_test_owe0000001")).toMatchObject({ status: "disputed", remaining: 0 });
+    expect(db.prepare("SELECT kind, coins, status FROM refunds ORDER BY created_at").all()).toEqual([
+      { kind: "coins", coins: 520 - price(STORM), status: "void" },
+      { kind: "chargeback", coins: price(STORM), status: "lost" },
+    ]);
+    expect((await profile(sql, ann)).chargebackNotice).toBeUndefined();
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+    // (A part refund whose money went still counts: the next test.)
+  });
+
+  it("R6 (the review of #1192, S3): a Refund pressed after the bank's dispute opened failed because of it, so the dispute is a chargeback as any other", async () => {
+    const { sql, db } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const order = await buy(sql, ann, 520, "cs_test_race000002");
+    expect(await buyItem(sql, ann.id, STORM, T0 + MIN)).toMatchObject({ ok: true });
+    // The dispute opens at the bank (Stripe has it, our webhook not yet), then the player taps Refund: Stripe refuses a refund on a
+    // disputed charge, so the money fails and the row stays pending.
+    const opened = T0 + HOUR - MIN;
+    expect(await refundCoins(sql, ann.id, order, T0 + HOUR, async () => ({ ok: false }))).toMatchObject({ ok: true, sent: false });
+    const coins = await coinsOf(sql, ann.id);
+    expect(await chargeback(sql, { session: "cs_test_race000002" }, T0 + HOUR + MIN, "dp_1", opened)).toEqual({ ok: true, taken: price(STORM), closed: false });
+    expect(await countsOf(sql, ann.id)).toMatchObject({ chargebacks: 1 });
+    expect(await coinsOf(sql, ann.id)).toBe(coins - price(STORM));
+    expect(db.prepare("SELECT kind, status FROM refunds ORDER BY created_at").all()).toEqual([
+      { kind: "coins", status: "void" },
+      { kind: "chargeback", status: "lost" },
+    ]);
+    expect((await profile(sql, ann)).chargebackNotice).toBeDefined();
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("a Refund in full pressed after the dispute opened counts too, with 0 coins to take; the chargeback records the whole price, its voided refund's included (the delta review of #1192, Nit 1 and Nit 3)", async () => {
+    const { sql, db } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const order = await buy(sql, ann, 520, "cs_test_full000001");
+    const cents = (await sql.first<{ cents: number }>("SELECT cents FROM purchases WHERE session_id = ?", "cs_test_full000001"))!.cents;
+    // (Nothing spent: the Refund takes the whole pack back and marks the purchase refunded, while Stripe refuses the money.)
+    expect(await refundCoins(sql, ann.id, order, T0 + HOUR, async () => ({ ok: false }))).toMatchObject({ ok: true, sent: false });
+    expect(await chargeback(sql, { session: "cs_test_full000001" }, T0 + HOUR + MIN, "dp_1", T0 + 30 * MIN)).toEqual({ ok: true, taken: 0, closed: false });
+    expect(await countsOf(sql, ann.id)).toMatchObject({ chargebacks: 1 });
+    expect(db.prepare("SELECT kind, cents, coins, status FROM refunds ORDER BY created_at").all()).toEqual([
+      { kind: "coins", cents, coins: 520, status: "void" },
+      { kind: "chargeback", cents, coins: 0, status: "lost" },
+    ]);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+    // (`opened` is required, in milliseconds (the delta review's S2): left out, every pending refund would pass as one pressed before.)
+    // @ts-expect-error: the dispute's time can't be left out
+    void (() => chargeback(sql, { session: "cs_test_full000001" }, T0, "dp_1"));
+  });
+
+  it("a refund whose money failed is sent again by the schedule inside Stripe's 24 hours, once; never after, nor once its purchase is disputed", async () => {
+    const { sql, db } = await world();
+    const bo = await signedIn(sql, "bo@example.com");
+    const failing: SendRefund = async () => ({ ok: false });
+    const sent: string[] = [];
+    const sending: SendRefund = async (r) => (sent.push(`${r.key} ${r.cents}`), { ok: true, ref: `re_${sent.length}` });
+    const a = await buy(sql, bo, 200, "cs_test_retry00001");
+    const b = await buy(sql, bo, 520, "cs_test_retry00002", T0 + MIN);
+    expect(await refundCoins(sql, bo.id, a, T0 + HOUR, failing)).toMatchObject({ sent: false });
+    expect(await refundCoins(sql, bo.id, b, T0 + HOUR, failing)).toMatchObject({ sent: false });
+    // Still failing: nothing changes, both wait.
+    expect(await retryRefunds(sql, T0 + 2 * HOUR, failing)).toBe(0);
+    // The first one past PAYMENTS.refundRetryHours waits for support; the other goes, with its tax, by the same key, once.
+    await db.prepare("UPDATE refunds SET created_at = ? WHERE session_id = 'cs_test_retry00001'").run(T0 + HOUR - PAYMENTS.refundRetryHours * HOUR);
+    expect(await retryRefunds(sql, T0 + 2 * HOUR, sending)).toBe(1);
+    expect(sent).toEqual([`cs_test_retry00002:coins ${499 + 12}`]);
+    expect(await retryRefunds(sql, T0 + 3 * HOUR, sending)).toBe(0);
+    expect(db.prepare("SELECT session_id, status, stripe_ref FROM refunds ORDER BY session_id").all()).toEqual([
+      { session_id: "cs_test_retry00001", status: "pending", stripe_ref: null },
+      { session_id: "cs_test_retry00002", status: "sent", stripe_ref: "re_1" },
+    ]);
+    // Disputed meanwhile: void, never sent.
+    const c = await buy(sql, bo, 200, "cs_test_retry00003", T0 + 2 * MIN);
+    await sql.run("UPDATE users SET hold_until = NULL WHERE id = ?", bo.id);
+    expect(await refundCoins(sql, bo.id, c, T0 + 4 * HOUR, failing)).toMatchObject({ sent: false });
+    await chargeback(sql, { session: "cs_test_retry00003" }, T0 + 5 * HOUR, null, T0 + 5 * HOUR);
+    expect(await retryRefunds(sql, T0 + 6 * HOUR, sending)).toBe(0);
+    expect(db.prepare("SELECT status FROM refunds WHERE session_id = 'cs_test_retry00003' AND kind = 'coins'").get()).toEqual({ status: "void" });
   });
 
   it("after a refund of part of it: only the coins not refunded already", async () => {
@@ -417,7 +577,7 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     const left = (await rowOf(sql, "cs_test_ol_1"))!.remaining;
     expect(left).toBe(520 - (price(HELLFIRE) + price(VOID) + price(STORM) - 1000));
     expect(await refundCoins(sql, ol.id, order, T0 + 2, money().send)).toMatchObject({ ok: true, coins: left });
-    expect(await chargeback(sql, { session: "cs_test_ol_1" }, T0 + 3)).toEqual({ ok: true, taken: 520 - left, closed: false });
+    expect(await chargeback(sql, { session: "cs_test_ol_1" }, T0 + 3, null, T0 + 3)).toEqual({ ok: true, taken: 520 - left, closed: false });
     expect(await coinsOf(sql, ol.id)).toBe(-(520 - left));
     expect(await countsOf(sql, ol.id)).toMatchObject({ refund_count: 2, chargebacks: 1 });
     expect(await ledgerMismatches(sql, ol.id)).toEqual([]);
@@ -433,8 +593,8 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     await buy(sql, pia, 200, "cs_test_pia_2");
     await buy(sql, qu, 200, "cs_test_qu_1");
     expect(db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(pia.id)).toEqual({ n: 1 });
-    expect(await chargeback(sql, { session: "cs_test_pia_1" }, T0 + 1)).toEqual({ ok: true, taken: 200, closed: false });
-    expect(await chargeback(sql, { session: "cs_test_pia_2" }, T0 + 2)).toEqual({ ok: true, taken: 200, closed: true });
+    expect(await chargeback(sql, { session: "cs_test_pia_1" }, T0 + 1, null, T0 + 1)).toEqual({ ok: true, taken: 200, closed: false });
+    expect(await chargeback(sql, { session: "cs_test_pia_2" }, T0 + 2, null, T0 + 2)).toEqual({ ok: true, taken: 200, closed: true });
     expect(await countsOf(sql, pia.id)).toMatchObject({ chargebacks: 2, refund_count: 2, closed_at: T0 + 2, closed_reason: "chargebacks" });
     expect(db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(pia.id)).toEqual({ n: 0 });
     expect((await buyStatus(sql, pia.id, "US", T0 + 3)).line).toBe(BUY_LINES.closed);
@@ -462,7 +622,7 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     const before = await countsOf(sql, vera.id);
     expect(before).toMatchObject({ refund_count: 3, chargebacks: 0, closed_at: null });
     for (const [i, session] of ["cs_test_vera_1", "cs_test_vera_2", "cs_test_vera_3"].entries())
-      expect(await chargeback(sql, { paymentIntent: `pi_${session}` }, T0 + 10 + i, `dp_vera_${i}`)).toEqual({ ok: true, taken: 0, closed: false });
+      expect(await chargeback(sql, { paymentIntent: `pi_${session}` }, T0 + 10 + i, `dp_vera_${i}`, T0 + 10 + i)).toEqual({ ok: true, taken: 0, closed: false });
     // Nothing counted: the refunds' own counts stand, no chargeback, the hold no longer than the refunds made it, the account open and
     // signed in, and no message.
     expect(await countsOf(sql, vera.id)).toEqual(before);
@@ -479,7 +639,7 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     expect(await coinsOf(sql, vera.id)).toBe(0);
     expect(await ledgerMismatches(sql, vera.id)).toEqual([]);
     // Once: the same event again changes nothing.
-    expect(await chargeback(sql, { session: "cs_test_vera_1" }, T0 + 20, "dp_vera_0")).toEqual({ ok: true, before: true });
+    expect(await chargeback(sql, { session: "cs_test_vera_1" }, T0 + 20, "dp_vera_0", T0 + 20)).toEqual({ ok: true, before: true });
     expect(db.prepare("SELECT COUNT(*) AS n FROM refunds WHERE kind = 'chargeback'").get()).toEqual({ n: 3 });
     // (A part refund's dispute still counts: "after a refund of part of it", above.)
   });
@@ -490,12 +650,78 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     await buy(sql, ro, 200, "cs_test_ro_1");
     await deleteAccount(sql, ro, T0 + 1);
     const legs = (db.prepare("SELECT COUNT(*) AS n FROM ledger").get() as { n: number }).n;
-    expect(await chargeback(sql, { session: "cs_test_ro_1" }, T0 + 2)).toEqual({ ok: true, taken: 0, closed: false });
-    expect(await chargeback(sql, { session: "cs_test_ro_1" }, T0 + 3)).toEqual({ ok: true, before: true });
+    expect(await chargeback(sql, { session: "cs_test_ro_1" }, T0 + 2, null, T0 + 2)).toEqual({ ok: true, taken: 0, closed: false });
+    expect(await chargeback(sql, { session: "cs_test_ro_1" }, T0 + 3, null, T0 + 3)).toEqual({ ok: true, before: true });
     expect(db.prepare("SELECT status FROM purchases WHERE session_id = 'cs_test_ro_1'").get()).toEqual({ status: "disputed" });
     expect(db.prepare("SELECT kind, coins, status FROM refunds WHERE session_id = 'cs_test_ro_1'").all()).toEqual([{ kind: "chargeback", coins: 0, status: "lost" }]);
     expect((db.prepare("SELECT op_id FROM refunds WHERE session_id = 'cs_test_ro_1'").get() as { op_id: string }).op_id).toMatch(/^deleted:[0-9a-f]{24}$/);
     expect((db.prepare("SELECT COUNT(*) AS n FROM ledger").get() as { n: number }).n).toBe(legs);
+  });
+});
+
+describe("the hold and the chargebacks follow the person (Dec 3, the money review's issue 4 and its probes 3a and 3b)", () => {
+  const send: SendRefund = async () => ({ ok: true, ref: "re_1" });
+  it("held after 3 refunds: Delete account, then the same email (any spelling) or its Google id, is still held, until the hold's own end", async () => {
+    const { sql } = await world();
+    let ann = await signedIn(sql, "ann@example.com");
+    ann = await signInWithIdentity(sql, ann, "google", "g-ann", {}, T0);
+    for (let i = 0; i < 3; i++) {
+      const order = await buy(sql, ann, 200, `cs_test_refund000${i}`, T0 + i * MIN);
+      expect(await refundCoins(sql, ann.id, order, T0 + i * MIN + 1, send)).toMatchObject({ ok: true });
+    }
+    const held = (await countsOf(sql, ann.id))!;
+    expect(held).toMatchObject({ refund_count: 3, chargebacks: 0 });
+    expect((await buyStatus(sql, ann.id, "US", T0 + HOUR)).held).toBe(true);
+    await deleteAccount(sql, ann, T0 + HOUR);
+    // (Kept hashed, with no account: the counts and the hold's end, once a kind.)
+    expect(await sql.all("SELECT kind, refund_count, chargebacks, hold_until, at FROM payment_counts ORDER BY kind")).toEqual([
+      { kind: "email", refund_count: 3, chargebacks: 0, hold_until: held.hold_until, at: T0 + HOUR },
+      { kind: "google", refund_count: 3, chargebacks: 0, hold_until: held.hold_until, at: T0 + HOUR },
+    ]);
+    // The same email, spelled another way: held again (so no age is asked), the count as it was, and the kept rows taken back.
+    const again = await signInWithIdentity(sql, (await createGuest(sql, T0 + 2 * HOUR, "Player")).user, "email", "Ann+new@Example.com", {}, T0 + 2 * HOUR);
+    expect(await countsOf(sql, again.id)).toMatchObject({ refund_count: 3, hold_until: held.hold_until });
+    expect(await buyStatus(sql, again.id, "US", T0 + 2 * HOUR)).toMatchObject({ held: true, line: BUY_LINES.held });
+    // (The Google id's row waits for a sign-in with it: this account has none.)
+    expect(await sql.all("SELECT kind FROM payment_counts")).toEqual([{ kind: "google" }]);
+    // Its next refund is the 4th: a new 90 days from it.
+    expect(await answerBand(sql, again.id, "18+", "US", held.hold_until!)).toMatchObject({ ok: true });
+    const order = await buy(sql, again, 200, "cs_test_refund0009", held.hold_until! + MIN);
+    expect(await refundCoins(sql, again.id, order, held.hold_until! + MIN + 1, send)).toMatchObject({ ok: true });
+    expect(await countsOf(sql, again.id)).toMatchObject({ refund_count: 4, hold_until: held.hold_until! + MIN + 1 + PAYMENTS.hold.days * 86_400_000 });
+    // (The Google id alone brings them back too, after this account is deleted in its turn.)
+    await deleteAccount(sql, again, held.hold_until! + 2 * HOUR);
+    const viaGoogle = await signInWithIdentity(sql, (await createGuest(sql, held.hold_until! + 3 * HOUR, "Player")).user, "google", "g-ann", {}, held.hold_until! + 3 * HOUR);
+    expect(await countsOf(sql, viaGoogle.id)).toMatchObject({ refund_count: 3 });
+  });
+
+  it("one chargeback, Delete account, the same email again: the next chargeback is the 2nd and closes; its message isn't shown again", async () => {
+    const { sql } = await world();
+    let ann = await signedIn(sql, "ann@example.com");
+    await buy(sql, ann, 6000, "cs_test_cb00000001");
+    expect(await chargeback(sql, { session: "cs_test_cb00000001" }, T0 + HOUR, null, T0 + HOUR)).toMatchObject({ ok: true, taken: 6000 });
+    expect((await countsOf(sql, ann.id))?.chargebacks).toBe(1);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    ann = await signedIn(sql, "ann@example.com", T0 + 3 * HOUR);
+    expect(await countsOf(sql, ann.id)).toMatchObject({ chargebacks: 1, refund_count: 1, closed_at: null });
+    expect((await profile(sql, ann)).chargebackNotice).toBeFalsy();
+    await buy(sql, ann, 6000, "cs_test_cb00000002", T0 + 3 * HOUR);
+    expect(await chargeback(sql, { session: "cs_test_cb00000002" }, T0 + 4 * HOUR, null, T0 + 4 * HOUR)).toMatchObject({ ok: true, closed: true });
+  });
+
+  it("nothing kept for an account with nothing to keep; kept rows go after PAYMENTS.closed.barYears and are then ignored", async () => {
+    const { sql } = await world();
+    const bo = await signedIn(sql, "bo@example.com");
+    await deleteAccount(sql, bo, T0);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM payment_counts")).toEqual({ n: 0 });
+    // (A kept row older than barYears: a new account doesn't take it back.)
+    let cy = await signedIn(sql, "cy@example.com");
+    const order = await buy(sql, cy, 200, "cs_test_old0000001");
+    expect(await refundCoins(sql, cy.id, order, T0 + 1, send)).toMatchObject({ ok: true });
+    await deleteAccount(sql, cy, T0 + HOUR);
+    const later = T0 + HOUR + PAYMENTS.closed.barYears * 365 * 86_400_000 + 1;
+    cy = await signedIn(sql, "cy@example.com", later);
+    expect(await countsOf(sql, cy.id)).toMatchObject({ refund_count: 0 });
   });
 });
 
