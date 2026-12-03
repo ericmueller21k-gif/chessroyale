@@ -1446,3 +1446,16 @@ that pick was on time and spent nothing. The game was right. The test acted on t
 **The fix:** the test waits in the page until `Date.now() > deadline + lateGraceMs`, then picks. It checks the same thing.
 docs/decisions/2026-12-03-main-flakes-crowd-extra-grex-char.md.
 
+## Two guests for one page (Dec 3, 2026)
+
+**What happened:** fairplay.spec's silent-pool test failed three ways in a week (a pooled player paired at once; no pair at all; a
+resident's pairing 4.8 s against `< 4 s`), and the boss results guard once found 0 of its 12 results on the case page.
+
+**Why:** the spec's own `myId` asked /api/me right after `goto`. When the app's first /api/me was still in flight, neither had a
+session cookie, so each made a guest, and the app's cookie landed last. The pool's row, the resident flag and the boss rating went on
+the other guest, so the page played as an honest, new account. helpers.ts already had the cookie-waiting `pageAccountId` (the town-chat
+story, 356dc03), but not exported, so specs kept writing their own. The 4.8 s was the test's own clock: a 2.5 s hold plus four round
+trips on a loaded runner; the server paired them in one batch.
+
+**The fix:** `pageAccountId` is exported and fairplay.spec uses it; the resident's pairing is checked by its first answer carrying the
+game. docs/decisions/2026-12-03-fairplay-two-guests.md.
