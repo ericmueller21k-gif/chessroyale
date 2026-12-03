@@ -62,7 +62,10 @@
     { "pattern": "hunchess.com", "custom_domain": true },
     { "pattern": "www.hunchess.com", "custom_domain": true }
   ],
-  "observability": { "enabled": true },
+  // Logs (Dec 3, the accounts audit; docs/decisions/2026-12-03-no-invocation-logs.md): our own lines (console.log and console.error: the
+  // matchmaker, the live hub, every error with its route) are kept, but not Cloudflare's line for every request, whose details may include
+  // the player's IP address (its docs don't say) and whose URL holds Google's sign-in code: the privacy page says we never keep an IP.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   // Sign-in codes asked for per caller's address, counted by Cloudflare at the edge (Dec 3, the accounts audit; server api.ts callerMaySend):
   // in each of its locations, a minute at a time, with the address as the key and never kept by us. The limit is SIGN_IN.sendsPerIpMinute
   // (core settings.ts): keep the two the same.
@@ -117,7 +120,7 @@
       },
       "d1_databases": [{ "binding": "DB", "database_name": "hunchess-staging", "database_id": "STAGING_D1_ID" }],
       "vars": { "ENGINE_OFF": "1", "LOAD_TEST": "1", "TEST_SWITCHES": "1" },
-      "observability": { "enabled": true }
+      "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
     }
   }
 }

@@ -293,6 +293,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     `bonus`, e.g. `warm-up:2:boost`) is what finishing that quest rolls: the server draws the quest's id until its completion op's key
     gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1).
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
+- **Logs** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-no-invocation-logs.md)): Workers Logs keep only our own lines
+  (console.log and console.error); Cloudflare's line for every request is off (`observability.logs.invocation_logs: false`), as it may hold
+  the player's IP address, which the privacy page says we never keep. A new log line never names an address or a full URL.
 - **Kill switches** (Oct 15; docs/decisions/2026-10-15-kill-switches.md): Worker runtime variables that rest one part
   of the game, set in the dashboard (how: `DEPLOY.md`, "Kill switches and the maintenance banner"). `PAUSE_<NAME>` =
   "1" rests it, deleting it brings it back: `PAUSE_CLASSIC`, `PAUSE_CROWD`, `PAUSE_RAID`, `PAUSE_SQUADS`, `PAUSE_RANKED1V1`,

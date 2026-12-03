@@ -397,3 +397,10 @@ describe("one Origin check for every request that changes something (Dec 3)", ()
     expect(((await res.json().catch(() => ({}))) as { ok?: unknown }).ok).toBeUndefined();
   });
 });
+
+describe("section 2: \"We never keep your IP address\"", () => {
+  it("Cloudflare's line for every request (which may hold the address, and Google's code in its URL) is off; our own lines stay", () => {
+    const c = wranglerConfig();
+    for (const o of [c.observability, c.env.staging.observability]) expect(o).toEqual({ enabled: true, logs: { enabled: true, invocation_logs: false } });
+  });
+});
