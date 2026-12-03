@@ -904,12 +904,15 @@ export function lobbyXpGame(
  * Boss's room aside, which our server will play) and a boss raid everyone who took a seat in is one person (`alone`: one account, or one
  * device for a guest; bots beside them). Its results pay no coins and drop no boss token, and the levels they reach wait (xp.ts
  * grantXp). Keyed to the room's kind, never to `unvouched` in general: an honest room that lost its checker to a blip keeps XP's "solo"
- * cap. Null: neither.
+ * cap. A seat that left before move 1 (`early`) doesn't count, as in `ranked()`: it never checked a boss move, so a second account that
+ * resigns at the start can't make a raid two people's (the review of #1204, S1). One that leaves after move 1 still counts: it looks the
+ * same as an honest checker who dropped. Null: neither.
  */
 export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | null {
   if (rec.party) return rec.party.room || rec.party.tower ? null : "party";
   if (!rec.overrides?.raid) return null;
-  const owners = new Set([...rec.humans.map((h) => h.id), ...(rec.left ?? []).map((l) => l.id)].map((id) => rec.accounts?.[id] ?? id));
+  const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
+  const owners = new Set(sat.map((id) => rec.accounts?.[id] ?? id));
   return owners.size <= 1 ? "alone" : null;
 }
 

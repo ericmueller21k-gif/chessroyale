@@ -295,7 +295,7 @@ describe("each match room's XP", () => {
     expect(x().facts.resigned).toBe(true);
   });
 
-  it("SOLO_PAY's rooms (the director's call 1, Dec 3): a Boss Battle party and a raid with one person pay as a device's game; a tower party, the Hidden Boss's room, a raid of two and an honest room that lost its checker don't", async () => {
+  it("SOLO_PAY's rooms (the director's call 1, Dec 3): a Boss Battle party and a raid with one person pay as a device's game; a tower party, the Hidden Boss's room, a raid of two (one who left after move 1 too) and an honest room that lost its checker don't", async () => {
     const { newLobbyRecord } = await import("../src/lobby.ts");
     const { lobbyXpGame, soloPayRoom } = await import("../src/lobby-do.ts");
     const human = (id: string) => ({ id, name: id, token: `t${id}`, connected: true, device: "phone" as const });
@@ -329,12 +329,18 @@ describe("each match room's XP", () => {
     leftAlone.left = [{ id: "p1b", name: "p1b", token: "t", how: "resigned", at: T0, result: null }];
     leftAlone.accounts = { p1: "u-p1", p1b: "u-p1" };
     expect(soloPayRoom(leftAlone)).toBe("alone");
-    // Two people (one left early counts too): not alone; and a room that ended on one device's word (a blip) keeps XP's solo cap only.
+    // Two people: not alone, and one who left after move 1 counts too (an honest checker who dropped looks the same). One who left
+    // before move 1 (`early`) never checked a boss move, so doesn't (the review of #1204, S1: a second account resigning at the start).
     expect(soloPayRoom(raid("p1", "p2"))).toBeNull();
     const left = raid("p1");
-    left.left = [{ id: "p2", name: "p2", token: "t", how: "early", at: T0, result: null }];
+    left.left = [{ id: "p2", name: "p2", token: "t", how: "resigned", at: T0, result: null }];
     left.accounts = { p1: "u-p1", p2: "u-p2" };
     expect(soloPayRoom(left)).toBeNull();
+    const early = raid("p1");
+    early.left = [{ id: "p2", name: "p2", token: "t", how: "early", at: T0, result: null }];
+    early.accounts = { p1: "u-p1", p2: "u-p2" };
+    expect(soloPayRoom(early)).toBe("alone");
+    expect(gameOf(early).soloPay).toBe("alone");
     const blip = raid("p1", "p2");
     blip.unvouched = "the checker didn't answer: the boss's move with no second device to check it";
     expect(gameOf(blip)).toMatchObject({ cap: "solo" });
