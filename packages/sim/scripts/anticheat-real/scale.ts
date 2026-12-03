@@ -20,6 +20,7 @@
  *   (batch.yml) … args="judge <run>" env=SCALE_PUB=…, 40 runners × 4
  *   npx tsx packages/sim/scripts/anticheat-real/scale.ts collect <run> <dir> # pass 2's report artifact → the cache
  *   npx tsx packages/sim/scripts/anticheat-real/scale.ts read [tag]         # the numbers (tables-<tag>.md and read-<tag>.json in the cache)
+ *   READ_PART=i/4 npx tsx …/scale.ts read <tag>, i = 0 to 3; then tables <tag>  # the same, one process a core
  */
 import { spawnSync } from "node:child_process";
 import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -584,6 +585,8 @@ async function judge(run: string): Promise<void> {
 // ---------------- Collect (local): pass 2's sealed sides into the cache, by player bucket ----------------
 
 const BUCKETS = 64;
+// (FNV-1a's low bits follow the sample's own hash, so the sampled players fill 8 of the 64 buckets and the titled players the rest: uneven,
+// and harmless, as a player's sides always share one. Kept as it is so the sides already collected stay where they are.)
 const bucketOf = (key: string) => fnv1a(key + "#bucket") % BUCKETS;
 
 function collectedIds(): Set<string> {
@@ -828,7 +831,9 @@ function readOne(set: SetName, list: Stored[], lab: Record<string, Label>, plant
   return rec;
 }
 
+/** `read <tag>`: every complete player-set read. READ_PART=i/n reads a fixed nth of the players (by a hash) into read-<tag>.p<i>.json, one process a core; `tables <tag>` joins the parts. */
 function read(tag: string): void {
+  const [pi, pn] = (process.env.READ_PART ?? "0/1").split("/").map(Number) as [number, number];
   const lab = JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, Label>;
   const expect = JSON.parse(readFileSync(DIR + "expect.json", "utf8")) as Record<string, number>;
   const recs: Rec[] = [];
@@ -848,6 +853,7 @@ function read(tag: string): void {
     }
     for (const [k, list] of by) {
       const set = k.slice(k.lastIndexOf("|") + 1) as SetName;
+      if (pn > 1 && (fnv1a(k.slice(0, k.lastIndexOf("|")) + "#part") >>> 16) % pn !== pi) continue;
       if (list.length !== expect[k]) {
         incomplete++;
         continue;
@@ -859,8 +865,20 @@ function read(tag: string): void {
     process.stdout.write(`\r${f}: ${recs.length} read`);
   }
   console.log(`\n${recs.length} player-sets read, ${incomplete} incomplete (not all sides collected)`);
+  if (pn > 1) {
+    writeFileSync(DIR + `read-${tag}.p${pi}.json`, JSON.stringify(recs));
+    return;
+  }
   writeFileSync(DIR + `read-${tag}.json`, JSON.stringify(recs));
   tables(recs, tag);
+}
+
+/** A read's records: read-<tag>.json, or its parts joined. */
+function readRecs(tag: string): Rec[] {
+  if (existsSync(DIR + `read-${tag}.json`)) return JSON.parse(readFileSync(DIR + `read-${tag}.json`, "utf8")) as Rec[];
+  const parts = readdirSync(DIR).filter((f) => f.startsWith(`read-${tag}.p`) && f.endsWith(".json"));
+  if (!parts.length) throw new Error(`no read-${tag}`);
+  return parts.flatMap((f) => JSON.parse(readFileSync(DIR + f, "utf8")) as Rec[]);
 }
 
 // ---------------- The tables ----------------
@@ -1047,6 +1065,6 @@ if (process.argv[1]?.endsWith("scale.ts")) {
   else if (cmd === "judge") await judge(process.argv[3] ?? "a");
   else if (cmd === "collect") collect(process.argv[3] ?? "a", process.argv[4] ?? ".");
   else if (cmd === "read") read(process.argv[3] ?? "main");
-  else if (cmd === "tables") tables(JSON.parse(readFileSync(DIR + `read-${process.argv[3] ?? "main"}.json`, "utf8")) as Rec[], process.argv[3] ?? "main");
+  else if (cmd === "tables") tables(readRecs(process.argv[3] ?? "main"), process.argv[3] ?? "main");
   else console.log("keys | scan | index <dir> | cands | labels | plan <run> [retry] | judge <run> | collect <run> <dir> | read [tag] | tables [tag]");
 }
