@@ -140,8 +140,8 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
 - **The timeout move (Eric, Dec 2; `TIMEOUT_MOVE`, `timeoutMove` in `packages/chess/src/timeout-move.ts`; docs/decisions/2026-12-02-timeout-move.md).**
   Every turn nobody picked plays it (`resolveBoard`: 50 v 50's team turn, a raid, a final's mover, a boss battle, Classic; Dash's
   flag; Squads too), as does 50 v 50's pick made for a miss: of the moves below the judge's top `skipTop` that leave nothing to
-  be taken and allow no mate in one, one at random within `lossCap` of the best; none, the least-bad of them; none, the weakest
-  safe top move. Never a Last Stand on it. Measured in reports/timeout-move.md. It scores the lowest round score of anyone in the group who
+  be taken and allow no mate in one, one at random within `lossCap` of the best; none, the least-bad of them that keeps the game
+  (`level`: a hung piece may be left, a needed recapture is made); none, the weakest top move that does. Never a Last Stand on it. Measured in reports/timeout-move.md. It scores the lowest round score of anyone in the group who
   picked (`scoreGroup`; nobody picked: `missCaps` as before). The reveal's line says "Missed: a move was picked for you (1 of
   3)" (`missLine` in `game.ts`; "Missed: picked for you (1 of 3)" under 380 px; the finals' "missed (2 of 3)"; `missNo` on
   the result and `NetPick`). More than `allowed` (3) misses in the game (the 4th) and you're removed for being away
