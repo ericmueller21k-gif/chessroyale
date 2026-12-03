@@ -28,7 +28,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     as long as one at 1,600 does; every other queue as the engine
     pool below. Their 1 v 1 pool games go to the deep check first (tier 0) and are read at the level they had when pooled (the
     row's `level`, set as their first pool game settles), and anchored against their record when pooled, the one that level was set
-    from (the side's `R`, core's `record`; the #1157 review's S2, the director's call, as the pool sim reads them). Against the live
+    from (the side's `R`, core's `record`; the #1157 review's S2, the director's call, as the pool sim reads them; for a player pooled
+    before their first ranked 1 v 1 game, the settled record whose top is the pool's level stands in: the delta review's S1). Against the live
     rating every pool game after a win there read as anchored, so the lock rested on the second pricing alone: with no prices at the
     top, a pooled climber on the engine every move was never locked in 30 pool games.
   - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars over the newest ten
@@ -569,7 +570,8 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   the two-game bar at the top, a pool game anchored against the pooled record, games from before the second pricing not counted as
   waiting), server `fairplay-duel-detection.test.ts` (a deep read without the top's prices refused, the list still asking for the top
   once every side has its level's prices, the level held while the top waits and prices at another level not read, a pooled player
-  whose rating rose locked, pooled while anchored) and `residents-human.test.ts` (the loop posting `topPrices`); the slow total:
+  whose rating rose locked, pooled while anchored, pooled before any ranked 1 v 1 game and never anchored by the live rating) and
+  `residents-human.test.ts` (the loop posting `topPrices`); the slow total:
   anticheat `duel-fairplay.test.ts` (the total and its allowance, engine help every other game a review only past the window, a
   person's games and results never, a small surplus not adding up, the games and days read), `decide.test.ts` (the lock reads the
   newest ten pool games only) and server `fairplay-duel-detection.test.ts` (never pooled over ten games alone,

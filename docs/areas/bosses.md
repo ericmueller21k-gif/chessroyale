@@ -27,7 +27,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   centered (`es-no-review`); his words over his head on every screen, with room kept for two lines (end-screen.css).
   Dec 2: on a computer the review's board is as big as its column and the window's height allow (no 680 px cap; 880 px at 1920 × 1080),
   its caption two lines high so a step never moves the page, and the result's column centered beside it:
-  [2026-12-02-results-board-bigger.md](../decisions/2026-12-02-results-board-bigger.md); check in `e2e/boss-review.spec.ts`.
+  [2026-12-02-results-board-bigger.md](../decisions/2026-12-02-results-board-bigger.md); check in `e2e/boss-review.spec.ts`. Its height is
+  the app's (`--app-h`), so a bar over the page (the queue's) never pushes the caption out (the layout sweep, Dec 2).
 
 - **Music** (Eric, Nov 11; [2026-11-11-boss-music.md](../decisions/2026-11-11-boss-music.md); `packages/app/src/music.ts`): a boss with a
   theme in `packages/app/public/music/themes.json` (Grex, `grex`, so far) has it played from the battle's start (the intro's end,

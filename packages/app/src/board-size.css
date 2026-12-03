@@ -96,6 +96,14 @@
      and the screen's 10 and 14 px padding: 108.) */
   .screen.game.duel-screen.dv-frame {
     --bd-room: 108px;
+    /* A window taller than the laptop's 768 px (Eric, Dec 2, at 2048 × 1152: "size up everything to fit the height of the board ... literally
+       just scaling it ... then it would match the laptop as far as how everything sits"): the panel beside the board, in play and on the end
+       page, is the laptop's panel scaled by the board's height over the laptop's (660 px): its column 340 px times that (`--dv-z`, up to
+       1.6), its content zoomed by it (styles.css, `.dv-box`). The column only takes what the board leaves, so the board keeps its size and
+       place. A laptop (768 px and shorter), a phone and a tablet are unchanged. `tan(atan2(a, b))` is a / b as a number. */
+    --dv-z: clamp(1, tan(atan2(var(--app-h) - 108px, 660px)), 1.6);
+    --scr-need: calc(var(--bd-h) + 48px + 2 * var(--gutter) + 28px + 340px * var(--dv-z));
+    --side-w: clamp(280px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h) - 48px - 2 * max(0px, var(--bs-need, 0px))), 340px * var(--dv-z));
   }
 }
 

@@ -1421,3 +1421,15 @@ CI's exact `[]`.
 is gone is carried on by its battle if that battle is on (`splashMusic`). The spec now checks both pieces are fetched by the end of his
 beat. The held-download copy passed 4 of 4 and the real spec 4 of 4 (plus the whole spec, both projects).
 docs/decisions/2026-12-02-don-theme-on-challenge-tap.md.
+
+## The standings that scrolled back by themselves (Dec 3, 2026)
+
+**What happened:** Eric, Dec 2, scrolling the 50 v 50's standings on a wide computer: the list jumped back toward row 1 at every pick and
+reveal, with empty space above it.
+
+**Why:** the column beside the board was the scroller, and `board-foot.ts` padded it so the table's top sits on the board's, measuring the
+table's top on screen after every render. Scrolled, that top had moved up by the scroll, so each render added the scroll to the padding.
+The column-rule test measured the table unscrolled, so it never saw it.
+
+**The fix:** the rows scroll inside the table, the column never scrolls, and the measure reads the laid-out top (`+ scrollTop`).
+docs/decisions/2026-12-03-crowd-standings-scroll.md.

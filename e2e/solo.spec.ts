@@ -146,6 +146,22 @@ test("strong play is never cut on a tie, the 2v2 final is played (with your turn
   expect(final.order).toHaveLength(4);
   expect(final.places).toEqual([1, 2, 3, 4]);
   if (final.order.includes("you")) expect(finalTurns).toBeGreaterThan(0);
+  // Your game, move by move (the layout sweep, Dec 2): a move's board fills the list's width (it was 260 px at most, 608 px of list on
+  // this computer, 358 on the phone), and the open row's board fits the window's height.
+  await page.getByRole("button", { name: /^(Your game, move by move|Why you went out)$/ }).click();
+  const list = page.getByRole("dialog", { name: "Your game, move by move" });
+  // (Strong play may cost nothing: then every move is in "Every move", closed.)
+  await list.locator(".breakdown-all > summary").click();
+  await list.locator(".breakdown-all .breakdown-move > button").first().click();
+  const sized = await list.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const b = el.querySelector(".bm-board-wrap")!.getBoundingClientRect();
+    return { board: b.width, inner, room: innerHeight - b.height };
+  });
+  expect(sized.board, "a move's board as wide as the list, or as the window's height leaves").toBeGreaterThanOrEqual(Math.min(sized.inner, sized.room + sized.board - 150) - 1);
+  expect(sized.board, "more than the old 260 px cap").toBeGreaterThan(300);
+  expect(sized.room, "the board leaves its row and caption room in the window").toBeGreaterThanOrEqual(149);
 });
 
 test("missing every move gets you knocked out; the match plays out and shows results", async ({ page }) => {

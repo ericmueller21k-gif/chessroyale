@@ -72,14 +72,18 @@ Rerun on this branch after the review's fixes, same seeds, with a **steep improv
 1 v 1 sim's costliest honest kind since a review reads an anchored game at the top of their rating; the improvers above climb 300 in
 60). Everything below is this run. The table above is the earlier runs, kept for the comparison.
 
-- **Steep improvers pooled: 36.2 per 1,000** (19 of 525; 95% range 23.3 to 55.8), against 33.8 for the improvers at 300 in 60 and 25.2
-  for steady settled players. None was locked and none pooled twice. Six were released within the 21 days (a median 29 pool games);
-  13 were still pooled at the end. They scored 73% in the pool.
+- **Steep improvers pooled within the 21 days: 36.2 per 1,000** (19 of 525; 95% range 23.3 to 55.8). **A 21-day floor, not the
+  kind's rate** (the #1157 delta review's S2): the median steep improver plays about 42 games here, and the 1 v 1 sim reviews the
+  same kind 16 per 1,000 within 10 games and 590 within 100, once the rating trails the climb. Six of the 19 were released within the
+  21 days (a median 29 pool games); 13 were still pooled at the end; none was pooled twice. They scored 73% in the pool. None of the
+  19 was locked, which on its own bounds little: the lock's evidence is the whole population's, below.
 - **What a release costs them:** their rating and rank go back to the pooling, so the climb of those 29 pool games is undone; they are
   then read further below their strength, and a second pooling within 90 days goes to a person. None was pooled twice here in 21 days.
 - **The shipped rules (theory skipped) in this run:** honest players pooled 27.4 per 1,000 (28.4 in the run above), none locked, 7 sent
   to a person on a second pooling, 212 released after a median 30 pool games (7 days).
-- **The lock:** 0 of 15,888 honest players at 2 times the bars and at 1.5 times; 8 at the bars themselves.
+- **The lock:** 0 of 15,888 honest players at 2 times the bars and at 1.5 times; 8 at the bars themselves. A pooled steep climber
+  keeps improving in the pool while the top stays at the pooled record, so they can stay pooled past the 21 days this run sees; a
+  run long enough for the kind to reach 100 games (about 60 days) is still to do.
 - The server now anchors a pool game against the record when pooled, as this sim always did (S2), so these lock numbers are the
   server's rule.
 

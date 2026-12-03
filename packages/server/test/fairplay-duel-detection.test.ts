@@ -1031,6 +1031,24 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect(k).toBeLessThanOrEqual(2);
   });
 
+  it("pooled by the crowd before any ranked 1 v 1 game, then winning in the pool: never anchored by the live rating (the #1157 delta review's S1)", async () => {
+    const s = await setup();
+    await setCase(s.sql, s.ann.id, "pool", "detection", "level ban: 50 v 50, a test", T0, null, "crowd");
+    expect((await poolRow(s.sql, s.ann.id))?.snap).toBeNull();
+    const r = RANKED_1V1.rating;
+    for (let k = 0; k < 5; k++) {
+      const id = await poolGame(s, 60 + k, T0 + (k + 1) * 10 * MIN, "human");
+      const w = await side(s.sql, id, "w");
+      const level = (await poolRow(s.sql, s.ann.id))!.level!;
+      // (No record to keep: the settled record whose top is the pool's level stands in, so the game is read there for both, whatever
+      // her live rating. Without it the second game was priced again at 2220, then 2320, 2420 and past Maia's range.)
+      expect(w.L).toBe(level);
+      expect(w.R).toEqual([level - FAIRPLAY.duel.human.anchor.rdTimes * r.minRd, r.minRd]);
+      expect(w.T).toBeUndefined();
+      await s.sql.run("UPDATE ranked_1v1 SET rating = ?, rd = 60 WHERE user_id = ?", 2100 + 100 * k, s.ann.id);
+    }
+  });
+
   it("two locked players' devices hear what anyone's does at a first post: never `settled: true` early (the delta review's D4)", async () => {
     const s = await pooled(T0);
     await setCase(s.sql, s.bob.id, "pool", "detection", "1 v 1: a test", T0, null, "1v1");
