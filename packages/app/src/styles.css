@@ -31462,16 +31462,18 @@ body:has(.lp) {
   pointer-events: none;
   -webkit-user-drag: none;
 }
+/* The mode's name, a chip at the start of the caption line. */
 .lp-chip {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  padding: 6px 12px;
+  display: inline-block;
+  margin-right: 2px;
+  padding: 1px 9px;
   border-radius: 999px;
-  background: rgba(20, 22, 27, 0.84);
-  color: #fff;
+  background: var(--fd-text);
+  color: var(--fd-bg);
   font-family: "Archivo Black", Archivo, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  vertical-align: 1px;
 }
 .lp-play {
   position: absolute;

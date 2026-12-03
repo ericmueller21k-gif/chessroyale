@@ -75,7 +75,6 @@ function ModeCarousel() {
                   </svg>
                 </button>
               )}
-              <span class="lp-chip">{s.title}</span>
             </div>
           ))}
         </div>
@@ -91,7 +90,8 @@ function ModeCarousel() {
       <div class="lp-blurbs" aria-live={auto ? "off" : "polite"}>
         {LANDING_SLIDES.map((s, i) => (
           <p key={s.id} class={i === at ? "lp-blurb on" : "lp-blurb"} aria-hidden={i !== at}>
-            {s.blurb}
+            {/* (The mode's name in the caption line, off the clip: on the slide it covered the board's corner.) */}
+            <span class="lp-chip">{s.title}</span> {s.blurb}
           </p>
         ))}
       </div>
