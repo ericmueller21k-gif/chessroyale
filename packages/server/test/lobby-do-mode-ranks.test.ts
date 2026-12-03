@@ -170,6 +170,15 @@ describe("writing a result with its rank", () => {
     expect(await rankRow(F.sql, F.ann)).toBeNull();
   });
 
+  it("a judge whose job went unchecked (unaudited): no rank for them, the result as ever; everyone else's rank moves (the delta review of #1194, S1)", async () => {
+    const F = await finished({ unaudited: { p1: "the day's checks on the engine server are spent" } });
+    await writeResult(F.c, F.rec, F.pending("p1", F.ann, 1));
+    await writeResult(F.c, F.rec, F.pending("p2", F.bo, 2));
+    expect(await rankRow(F.sql, F.ann)).toBeNull();
+    expect(await F.sql.all("SELECT placement, rp FROM results WHERE user_id = ?", F.ann)).toEqual([{ placement: 1, rp: null }]);
+    expect(await rankRow(F.sql, F.bo)).toEqual({ games: 1, wins: 0 });
+  });
+
   it("no rank: while it's off, in a match resting on one device's word, for a seat whose record wasn't read; the result as ever", async () => {
     for (const [patch, on] of [[{}, false], [{ unvouched: "a test" }, true], [{ modes: {} }, true]] as const) {
       const F = await finished(patch as Partial<LobbyRecord>);

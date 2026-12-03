@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FRONT_DOOR, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, blackDraws, dutyOf, halfDuties, squadsLegalMoves, squadsVotes, type NetSquadsMatch } from "@chessroyale/chess/squads";
-import { clearTopCache, parseTestClock, partiesFit, squadsClosing, squadsTestAllowed, testLobbyOptions, type LiveMatch } from "../src/squads-lobby.ts";
+import { parseTestClock, partiesFit, squadsClosing, squadsTestAllowed, testLobbyOptions, type LiveMatch } from "../src/squads-lobby.ts";
 import { fallbackTop } from "../src/squads-bots.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
@@ -13,8 +13,6 @@ import { squadsLobby } from "./squads-fixture.ts";
 /** The votes before the bracket: Mode, Start and Clock. */
 const VOTES_MS = (FRONT_DOOR.fillShowMs + SQUADS.firstVoteDelaySeconds * 1000) + squadsVotes().length * (SQUADS.voteSeconds * 1000 + voteResultMs(SQUADS));
 const mineIn = (lm: LiveMatch, id: string) => lm.m.sides.some((x) => x.seats.includes(id));
-
-beforeEach(() => clearTopCache());
 
 describe("squads lobby: seats, parties, the fill", () => {
   it("parties that wouldn't fit the squads are refused; solo seats are promised, then taken", () => {

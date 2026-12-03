@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FRONT_DOOR, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, squadsVotes } from "@chessroyale/chess/squads";
-import { clearTopCache } from "../src/squads-lobby.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
 /**
@@ -13,8 +12,6 @@ import { squadsLobby } from "./squads-fixture.ts";
 
 const VOTES_MS = (FRONT_DOOR.fillShowMs + SQUADS.firstVoteDelaySeconds * 1000) + squadsVotes().length * (SQUADS.voteSeconds * 1000 + voteResultMs(SQUADS));
 const WINDOW = SQUADS_LOBBY.watching.coalesceMs;
-
-beforeEach(() => clearTopCache());
 
 /** A test lobby at round 1 with three people (and 29 bots), its first half begun, every inbox empty. */
 function relay() {

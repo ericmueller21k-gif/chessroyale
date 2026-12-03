@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOSS_BRAIN, BOSS_POWERS, bossBannerMs, DEFAULT_SETTINGS, RAID_SETTINGS, bossBrainFor, maiaRatingFor, mulberry32, playableBosses, type Settings } from "@chessroyale/core";
 import { FIRE_BURN_MS, KING_ATTACK, applyMove, blockedBy, choosePieThrow, powerFxMs, bossMoveFrom, bossShowMs, bossTurnShowMs, dragOptions, powerMomentMs, extraMoveCandidates, inCheck, initPowers, legalMoves, runJudgeJob, lightsOutTimeline, lineups, passTurn, pieceAt, queenSlain, sanLineToUci, sideToMove, withPiece, withoutPiece, type BoardScore, type BossMoveKind, type EngineLike, type HumanEngineLike, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type LobbyIO, type ServerScoreRequest } from "../src/lobby.ts";
+import { serveAll } from "./engine-fake.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -1320,7 +1321,7 @@ describe("Sawyer online", () => {
             L.core.message(id, { t: "judged", key, id: job.id, report });
           }
         }
-        for (const q of queue.splice(0)) L.core.serverScored(q.id, await scores(q.fen, q.moves));
+        serveAll(L.core, queue, score);
         L.advance(1000);
       }
       const v = revealed()!;
@@ -1338,9 +1339,10 @@ describe("Sawyer online", () => {
     expect(both.loss.p2).toBeCloseTo(10, 6);
     expect(both.asked.map((q) => q.moves)).toEqual([[QUIETM, OTHER]]);
     expect(both.strikes).toEqual(noStrikes);
-    // A lone judge (its partner silent): its look is one device's word, which nothing can check: plain chess (the fork the best).
+    // A lone judge (its partner silent): its look is one device's word, which nothing can check: plain chess (the fork the best). Since
+    // Dec 3 its answer goes to the engine server, which scores the job as a verdict does (the outside review's issue 3): plain chess too.
     const lone = await turn(["honest", "silent"]);
-    expect(lone.how).toEqual(["single"]);
+    expect(lone.how).toEqual(["verdict"]);
     expect(lone.loss.p1).toBe(0);
     expect(lone.loss.p2).toBeCloseTo(40, 6);
     // Two devices only, one lying about the look (the fork at 0.95 after the swap): the engine server's verdict, plain chess's, and the

@@ -132,6 +132,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   rank points." once (per mode when more than one; the chat notice's sheet, OK: `PointsBackNotice`; `profile.pointsBack`,
   `POST /api/me/points-back` up to the notice's `upTo`). The case page shows the total given back and what waits. The download has each
   give-back's time, mode and points.
+- **A judge's strikes** (Dec 3, the online audit's issue 3; [2026-12-03-judges-audit.md](../decisions/2026-12-03-judges-audit.md)): a device
+  that judges a 50 v 50, Classic or raid round and is struck (a failed audit, its answer alone `soloBlame` off the engine server's, a
+  dispute it lost, a report that doesn't hold together) has each strike kept with why, and written with the match's results to its account
+  as a watch case by "judges" (`recordJudgeStrikes`, once a match; never more than a watch, never for a resident: "judges" is one of the
+  automatic sources). Before, a strike was a log line that reset each match.
 - **Signals come from the server's own judged data** (the judges' or the engine server's scores for each human pick),
   never numbers a browser makes up: strength, hard finds measured against the crowd, timing. The one exception is the
   look-away count (only the browser can see the page hidden), weak evidence that can add a few points, never ban.
