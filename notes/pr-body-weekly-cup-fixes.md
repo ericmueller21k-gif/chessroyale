@@ -74,3 +74,25 @@ the old code and fail there; S4's, S5's and S6's fail by what they check (no rul
 
 **Run:** typecheck; core, server and app unit tests (390 files, 5,894 tests); `e2e/events.spec.ts` on phone and desktop (8 of 8).
 `event-schema.ts` changed, so CI runs the whole suite.
+
+## E2E fixes
+
+These fix run 47046997589's failures. Each one came from the new **Events** item in the computer's side menu (11 items, up from 10) or from
+home's new row. [Decision note](../docs/decisions/2026-12-03-weekly-cup-e2e-fixes.md).
+- **Where Events goes:** the side menu, under Ladder (the approved design). A phone's entry is home's Events card, so its top bar is unchanged.
+- **Short windows (700 px tall or less):** menu rows go from 42 px to 40 px and the column's padding from 24 px to 16 px, so the menu fits at
+  1280 x 600 with 5 px to spare. The Auto chess screen no longer scrolls (it was 9 px over).
+- **Home's row:** nothing in the layout was wrong. The approved design ("scrunch boss and auto chess and put a reserved button to the far
+  right") makes three equal cards, and the check had been written for two. The cards measure exactly: 3 widths plus two 8 px gaps equal
+  Chess Town's width.
+
+**Checks changed (old → new):**
+- `e2e/desktop-board.spec.ts:818` and `e2e/home-layout.spec.ts:817`: the menu's item list gains "Events" between "Ladder" and "Daily Quests".
+- `e2e/home-layout.spec.ts:91`, "two half cards and their gap are Chess Town's width" → "three cards and their gaps are Chess Town's
+  width". The new check also requires all three cards the same width, the two gaps equal, and Events level with the others at the far
+  right. This check came from Eric's Oct 26 "half width each", and his Dec 3 design replaces that. It isn't one of the guards in
+  `docs/rules/eric.md` (the design's own "Tests this changes on home" says so). The director should confirm this call.
+
+**Run locally:** the five failing checks on desktop, plus `home-layout:91` and `:790`, `autochess-board:59` and `:991`, and `events.spec.ts`
+on both projects: 15 passed, 1 skipped (the phone skips :91). Stills are on `stills/weekly-cup`, in `e2e-fixes/`: home at 1024 and 390,
+and Auto chess at 1280 x 600 and 390.
