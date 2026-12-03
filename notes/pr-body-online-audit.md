@@ -326,63 +326,15 @@ The Durable Object's split test also failed under unrelated mutations at first: 
 from a turn where only bots picked. It now plays until an audit needs groups, and passed three runs in a row. The marks sim ran once,
 2 seeds, all four modes and the timed table.
 
-## Delta review 4 fixes (the delta review 4 of this PR: `review/online-audit-fixes-delta4`)
+## Delta review 4 fixes ([`review/online-audit-fixes-delta4`](../../tree/review/online-audit-fixes-delta4), REVIEW.md)
 
-The calls, the measure and the numbers are in `docs/decisions/2026-12-03-judges-delta4-fixes.md`. Full lane. The container is unchanged, so
-there's no new image.
+Each finding fixed at its cause; the calls are in `docs/decisions/2026-12-03-judges-delta4-fixes.md`. Full lane, no new image.
 
-- **B1, one list of a job's moves:** a judge's board and the request sent to check it were two lists, and round 5's trim let them differ.
-  A padded move stayed on the board, wasn't asked, and the verdict took it from the first judge's board. Now one function, `jobMoves`,
-  gives both: the job's picks, escapes and offers, a report's top 8 as the bots see them, and its bots' picks. `baseBoard` drops any other
-  move a report lists, `verdictMoves` names every move the boards carry, and `verdictBoard` takes from a judge's board only a pick or a
-  bot's pick the server left out, never above its best. Padding starts no dispute and reaches no verdict, audit or fair-play record. An
-  honest report's board is unchanged. My call as the engine lane: a boss power's allowed search keeps every allowed move (the job's list
-  bounds it), so fair play sees what the device searched.
-- **M1, requests that fit the shared queue:** a split request's groups share 1.5 searches' nodes (`ENGINE_SERVER.splitSearches`, was 3
-  full searches) and go to the container together. A split request takes about 4 s (was up to 7.8 s), so two at once both fit the 12 s
-  and a third behind them runs out. The measure (`group-nodes.ts`): at 1M nodes a move's loss moves a median 1.15 points from 2M's, about
-  as far as 2M's is from 4M's (0.8). Owed audits are asked only between rounds, never ahead of a round's own audit. A count costs at most
-  1.5 searches of the container (engine.md, ops.md).
-- **m2, the root cause:** the shared fake had the container's 8 moves but no clock. It now has one queue, each search's time by its nodes,
-  a request's 12 s, and each answer delivered when the container would give it. The judges tests and the judges' sim serve on it. Its
-  first version answered at once while charging time, and the sim then showed owed audits piling up (5.5 of 6 marked after a blip): the
-  fake's artifact, fixed by delivering on time. The rule is in `.claude/LESSONS.md`, "A fake engine container with no limits, twice".
-- **m1:** a verdict that strikes nobody draws the bots' picks from its own numbers (`verdictBots`), never a device's list. One that strikes
-  a judge uses the other's.
-- **Nits:** the docs no longer say a padded report's numbers score nobody (n1), N3's "one more search" is replaced (n2), and the anchor
-  stays the first judge's best, as it only moves later groups by search noise now (n3).
-- **The sim, re-run on the clock** (`judge-marks.ts`, 2 seeds): every marks cell is the same as round 5's. In timed rounds no request ran
-  over 12 s, and the longest took 4.05 s.
-
-### What players see (delta review 4 fixes)
-
-- Nothing new on screen. A round whose audit is over 8 moves reveals about 1.4 s later than one that isn't (round 5: 2.5 s, or 5 s for 3
-  groups). Two lobbies' split requests at once no longer time out, so they don't rest the checks for 5 minutes. A device that pads its
-  answer can no longer get its honest partner struck, and after a rest an owed audit no longer holds up a round.
-
-### Checks changed (old → new), delta review 4 fixes
-
-None guards a rule in `docs/rules/eric.md`.
-
-- chess `judge.test.ts`, "the engine server's verdict decides…": it checked that the request left a padded report's moves out. Now it
-  also checks the board: a padded report's board equals the honest one, `jobMoves` is what an honest report lists, a spot check's request
-  names the board's moves, and `verdictBoard` fills only a pick, capped at the server's best.
-- `engine-server.test.ts`: the groups' nodes were 2M each (up to 3 groups), now 1M each for 3 groups (1.5 searches shared).
-  "More than fullGroups groups share that many searches' nodes; a group unanswered is no answer, nothing more sent" is now "any number of
-  groups share 1.5 searches' nodes, all sent at once; a group unanswered is no answer": every group is sent (5 calls, was 2), by design.
-- `engine-fake.ts`: `serveAll` takes a clock (`ContainerQueue`, `onQueue`, `clockedAsks`). On it, an answer comes when the container would
-  give it (the harness's clock moved on), and a request past 12 s on the queue is no answer. `judges-ring.ts`, `judges.test.ts` and
-  `judges-audit.test.ts`'s `pairMatch` serve on it, and the ring exposes `clock` and `askedScoring`.
-- `judge-marks.ts` serves on the clock. Its timed table's "average wait added" (2.5 s a group) is now the average and longest time on the
-  container's queue, and the count over 12 s.
-- New: `engine-queue.test.ts` (the real `serverJudgeAt` on the queue: a split request's time, T1, T2 and three at once), and
-  `judges-audit.test.ts`, "the delta review 4 of #1194" (P1 to P6 and the lobby's T1). New measure: `packages/sim/scripts/group-nodes.ts`.
-
-### Tests (delta review 4 fixes)
-
-The typecheck passes for every package. Unit tests: chess, core and server together, 4,576 passed and 2 skipped (they need Docker), 9
-more than round 5's. I ran 9 mutations, one or more per fix, each on the touched test files, and all 9 were caught:
-the board keeping padding, `verdictBoard` filling every template move, `verdictMoves` without the boards' moves, groups at full nodes,
-groups one after another, the owed guard off, owed audits asked at lock as before, a no-strike verdict's bots from the closer judge, and
-the fake without its clock. The owed guard survived its first run, because no test answered an owed audit mid-round, so the lobby's T1 now
-does. The marks sim ran once, 2 seeds, all four modes and the timed table, and `group-nodes.ts` once on 12 positions.
+- **For players:** nothing new on screen. A round whose audit is over 8 moves reveals about 1.4 s later (was 2.5 s, or 5 s for 3 groups).
+  Two lobbies' split requests at once no longer time out and rest the checks. A padded answer can't get an honest partner struck.
+- **Changed checks (old → new):** none guards `docs/rules/eric.md`. `judge.test.ts`: the padded report's request → its request and its
+  board (equal to the honest board), and `verdictBoard` fills only picks. `engine-server.test.ts`: groups at 2M each → sharing 1.5
+  searches' nodes; "nothing more sent" after a failed group → every group sent at once. `engine-fake.ts` and the judges tests' harnesses:
+  answers at once → on the container's clock and queue. `judge-marks.ts`: "wait added" → time on the queue.
+- **Tests:** typecheck passes; chess, core and server 4,576 passed, 2 skipped (Docker). The review's probes are tests. 9 mutations, all
+  caught. The judges sim on the clock: marks unchanged from round 5, longest timed request 4.05 s.
