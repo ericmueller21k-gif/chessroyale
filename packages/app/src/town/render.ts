@@ -102,6 +102,12 @@ const rgb = (v: readonly number[]) => `rgb(${v[0]! | 0},${v[1]! | 0},${v[2]! | 0
 
 /** The haze strip's lines under the horizon. */
 const HAZE_LINES = 10;
+/** Whether `k[i]` is `x` already; if not, it is now (`planInputsSame`). */
+function keyed(k: Float64Array, i: number, x: number): boolean {
+  if (k[i] === x) return true;
+  k[i] = x;
+  return false;
+}
 /**
  * The squares' colors: 65 steps toward the sky, light or dark, and the ground (the board, the board under a home or the
  * Colosseum, the park's paving, its grass); and at most this many squares a frame.
@@ -1937,7 +1943,7 @@ export class Renderer {
    * off while it isn't planned, so they never show here; the box check covers them (they're listed wherever their box is).
    * Allocates and walks the town: a test asks, never the frame.
    */
-  gridState(now: number): { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[] } {
+  gridState(now: number): { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[]; frame: number; planned: number } {
     const v = this.view;
     const missed: string[] = [];
     for (const b of this.boxes) {
@@ -1951,7 +1957,8 @@ export class Renderer {
       if (it.on) missed.push(`${it.kind} ${it.i}`);
       it.on = false;
     }
-    return { boxes: this.nBoxNow, allBoxes: this.boxes.length, items: this.items.length, still: this.items.filter((it) => it.still).length, allStill: this.statics.length, cells: this.itemGrid.visited, missed };
+    // (`frame`: the frames drawn; `planned`: how many of them worked the boxes' plans out, the others keeping the last's: Dec 3.)
+    return { boxes: this.nBoxNow, allBoxes: this.boxes.length, items: this.items.length, still: this.items.filter((it) => it.still).length, allStill: this.statics.length, cells: this.itemGrid.visited, missed, frame: this.frameNo, planned: this.planned };
   }
   /** (`?report`) The part the thing being drawn is (frame-report.ts). */
   private partNow: PartId = P.plan;
@@ -1966,6 +1973,12 @@ export class Renderer {
   private planBoxes(): void {
     const v = this.view;
     const cut = -TOWN_FEEL.streetNearCut;
+    // (Dec 3: the camera still, the plans as they were: kept, the boxes they cover marked as planned this frame.)
+    if (this.planInputsSame(cut)) {
+      for (let k = 0; k < this.nBoxNow; k++) this.boxAt[this.boxNow[k]!] = this.frameNo;
+      return;
+    }
+    this.planned++;
     // (Phase 4: the boxes the grid has within reach, not every box in the town.)
     const now = this.boxWas;
     this.boxWas = this.boxNow;
@@ -1999,6 +2012,47 @@ export class Renderer {
       p.on = p.front.on = p.left.on = p.right.on = p.back.on = false;
       p.nOrder = 0;
     }
+  }
+  /**
+   * What the boxes' plans were last worked out from (Dec 3, the performance hunt, docs/decisions/2026-12-03-town-still-plans.md): the
+   * view's numbers, the camera's focus, the near cut and the sight lines (`cull`, `seenKey`), everything `planBoxes` reads that can
+   * change (the boxes, their art and the grid are made once). At rest the camera stands exactly still, and working the plans out again
+   * gave the same plans every frame: 2.6 ms of a slowed phone's frame. NaN at first, never the same.
+   */
+  private readonly planKey = new Float64Array(26).fill(NaN);
+  /** The frames that worked the plans out (`__townGrid`'s `planned`). */
+  private planned = 0;
+  /** Whether `planBoxes`' inputs are the last plans' (their key updated either way). Allocates nothing. */
+  private planInputsSame(cut: number): boolean {
+    const v = this.view;
+    const k = this.planKey;
+    let s = keyed(k, 0, v.W);
+    s = keyed(k, 1, v.H) && s;
+    s = keyed(k, 2, v.zoom) && s;
+    s = keyed(k, 3, v.mag) && s;
+    s = keyed(k, 4, v.ox) && s;
+    s = keyed(k, 5, v.oy) && s;
+    s = keyed(k, 6, v.h) && s;
+    s = keyed(k, 7, v.back) && s;
+    s = keyed(k, 8, v.cs) && s;
+    s = keyed(k, 9, v.sn) && s;
+    s = keyed(k, 10, v.F) && s;
+    s = keyed(k, 11, v.cy) && s;
+    s = keyed(k, 12, v.c) && s;
+    s = keyed(k, 13, v.kx) && s;
+    s = keyed(k, 14, v.rim) && s;
+    s = keyed(k, 15, v.rimX) && s;
+    s = keyed(k, 16, v.hy) && s;
+    s = keyed(k, 17, v.kf) && s;
+    s = keyed(k, 18, v.fy) && s;
+    s = keyed(k, 19, v.heading) && s;
+    s = keyed(k, 20, v.hc) && s;
+    s = keyed(k, 21, v.hs) && s;
+    s = keyed(k, 22, this.camX) && s;
+    s = keyed(k, 23, this.camY) && s;
+    s = keyed(k, 24, cut) && s;
+    s = keyed(k, 25, this.cull ? this.seenKey : -2) && s;
+    return s;
   }
   /**
    * The town's loading screen (Nov 11, Eric: "I have no issue with doing a loading screen for the town… loads it all in at once and

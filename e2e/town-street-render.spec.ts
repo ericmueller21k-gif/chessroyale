@@ -82,11 +82,24 @@ test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, p
   const errors = watchErrors(page);
   await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  type G = { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[] };
+  type G = { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[]; frame: number; planned: number };
   type W = { __townGrid: () => G | null; __townGlide: (to: readonly [number, number]) => void; __townHeading: (d: number | null) => void; __townCam: () => { zoom: number; focus: number[] } };
   const grid = async () => (await page.evaluate(() => (window as unknown as W).__townGrid()))!;
   // The start, facing north at the default step: well under the whole town (measured: 123 of 188 boxes, 679 of 1,020 things on a
   // phone at a round reach; fewer since the reach took the rim's shape), and nothing missed.
+  // At rest (Dec 3, the performance hunt): the camera standing still, the frames keep the boxes' plans the last one worked out, none
+  // works them out again (2.6 ms of a slowed phone's frame); the plans still cover what's in reach (`missed`, below).
+  await expect
+    .poll(
+      async () => {
+        const a = await grid();
+        await page.waitForTimeout(500);
+        const b = await grid();
+        return b.frame > a.frame + 3 ? b.planned - a.planned : -1;
+      },
+      { timeout: 20_000, intervals: [250], message: "frames that worked the boxes' plans out again over half a second, the camera still" },
+    )
+    .toBe(0);
   const start = await grid();
   expect(start.missed, "left out at the start").toEqual([]);
   expect(start.allBoxes).toBeGreaterThan(150);

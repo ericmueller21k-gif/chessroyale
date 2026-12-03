@@ -108,6 +108,9 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   function must not lean on anything that changes after the call; `test/town-paint-lazy.test.ts` checks every picture), and each
   statue's world-scale picture is made when first drawn: opening took 5.8 s to its first frame on a slowed phone, now 2.1 s
   (`e2e/perf.spec.ts`, "Chess Town on a slow phone").
+  The buildings' plans (where each one's walls and roof fall on screen) are worked out only when the camera or the sight lines change;
+  at rest, with the camera still, each frame keeps the last one's (Dec 3, [decision](../decisions/2026-12-03-town-still-plans.md):
+  2.6 ms of a slowed phone's frame; `__townGrid()`'s `planned` counts the frames that worked them out).
   It draws through a **drawing layer** (`town/paint.ts`, Oct 30) with two backends: Canvas 2D (the old town's, gone since Nov 13; it stays
   only as the blank canvas under the failure message) and
   WebGL 2 (the street town's only drawing since Nov 6, `town/paint-gl.ts`; below, "WebGL").

@@ -1,4 +1,5 @@
 import { useRef } from "preact/hooks";
+import { useNowAt } from "./Countdown.tsx";
 import { VOTE_TAGS } from "@chessroyale/core";
 import "./vote-tags.css";
 
@@ -19,11 +20,13 @@ export interface VoteTag {
   box: { left: number; top: number; width: number; height: number };
 }
 
-export function VoteZoneTags({ tags, startsAt, now, voted }: { tags: readonly VoteTag[]; startsAt: number; now: number; voted: boolean }) {
+export function VoteZoneTags({ tags, startsAt, now: given, voted }: { tags: readonly VoteTag[]; startsAt: number; now: number; voted: boolean }) {
   // When your vote went in (on this screen): the tags fade from then.
   const votedAt = useRef<number | null>(null);
-  if (voted && votedAt.current === null) votedAt.current = now;
+  if (voted && votedAt.current === null) votedAt.current = given;
   if (!voted) votedAt.current = null;
+  // (Its screen draws only at its own moments, VoteScreen's `voteMoments`: the fade's end is this one's, read again here then.)
+  const now = Math.max(given, useNowAt(votedAt.current === null ? [] : [votedAt.current + VOTE_TAGS.goneMs]));
   // A screen that opens after the vote began joins the motion where it is: a negative delay, fixed when the tags first show.
   const delay = useRef<{ startsAt: number; ms: number } | null>(null);
   if (delay.current?.startsAt !== startsAt) delay.current = { startsAt, ms: -Math.max(0, Math.round(now - startsAt)) };

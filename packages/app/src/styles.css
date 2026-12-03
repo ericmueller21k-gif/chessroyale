@@ -2801,6 +2801,8 @@ button.history-label {
   pointer-events: none;
 }
 .timer-fill {
+  /* (Its length is a transform, scaleX from the middle: an animation the compositor runs. Countdown.tsx, TimerBar.) */
+  width: 100%;
   height: 100%;
 }
 /* The mirror under the board (components/Countdown.tsx, Eric, Oct 9). */

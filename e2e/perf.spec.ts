@@ -52,8 +52,10 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
   await bossAloneFromHome(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await cdp.send("Performance.enable");
+  const layoutCount = async () => (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "LayoutCount")!.value;
 
-  /** On your move, after the round's banner: the counts, and the frames of a second and a half doing nothing. */
+  /** On your move, after the round's banner: the counts, and the frames (and the page's layouts) of a second and a half doing nothing. */
   const settle = async () => {
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     await page.locator(".cc-banner", { hasText: "Round start" }).waitFor({ state: "detached", timeout: 20_000 }).catch(() => undefined);
@@ -61,7 +63,25 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
     await page.waitForTimeout(1500);
     const frames: [number, number][] = await page.evaluate(() => (window as any).__perf.frames.splice(0));
     const raf = frames.map((f) => f[1]).sort((a, b) => a - b);
-    return { ...(await page.evaluate(counts)), idle: frameStats(frames.map((f) => f[0])), rafPerFrame: raf[Math.floor(raf.length / 2)] ?? 0 };
+    return { ...(await page.evaluate(counts)), idle: frameStats(frames.map((f) => f[0])), rafPerFrame: raf[Math.floor(raf.length / 2)] ?? 0, layoutsPerS: await layoutsAtRest() };
+  };
+  /**
+   * The page's layouts a second over the first whole second with nothing said (no line's bubble up from start to end: a line is placed
+   * and typed as it shows, notes/perf-battle.md, cause 5), within 10 s; null if every second had one.
+   */
+  const layoutsAtRest = async () => {
+    const talking = () => page.evaluate(() => !!document.querySelector(".gk-bubble, .bc-bubble, .pm-line"));
+    for (const t0 = Date.now(); Date.now() - t0 < 10_000; ) {
+      if (await talking()) {
+        await page.waitForTimeout(200);
+        continue;
+      }
+      const [l0, s0] = [await layoutCount(), Date.now()];
+      await page.waitForTimeout(1000);
+      const n = ((await layoutCount()) - l0) / ((Date.now() - s0) / 1000);
+      if (!(await talking())) return n;
+    }
+    return null;
   };
   /** Plays an allowed move (a quiet one if there is one), through the app as the board does. */
   const move = async () => {
@@ -118,7 +138,7 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
 
   const report = { early, after: samples.map((s) => ({ dom: s.dom, anims: s.anims, raf: s.rafPerFrame, timers: s.timeouts + s.intervals, idle: s.idle })), late, drag, turn };
   await test.info().attach("perf", { body: JSON.stringify(report, null, 1), contentType: "application/json" });
-  console.log(`late (120 plies): idle ${f(late.idle)}; drag ${f(drag)}; boss turn ${f(turn)}; DOM ${early.dom} → ${late.dom} (the move list ${early.list} → ${late.list}, ${late.rows} rows of ${late.cap}), rAF/frame ${early.rafPerFrame} → ${late.rafPerFrame}`);
+  console.log(`late (120 plies): idle ${f(late.idle)}; drag ${f(drag)}; boss turn ${f(turn)}; DOM ${early.dom} → ${late.dom} (the move list ${early.list} → ${late.list}, ${late.rows} rows of ${late.cap}), rAF/frame ${early.rafPerFrame} → ${late.rafPerFrame}, layouts/s at rest ${[...samples, late].map((s) => s.layoutsPerS?.toFixed(0) ?? "-").join(", ")}`);
   // Nothing grows with the moves (a little slack for a banner or a bubble at the moment of counting). The move list fills its
   // panel once, to the rows its box holds (and a few spare), then stays: counted apart (Nov 23; until then it kept every move's
   // row, about 1,750 elements at 120 plies).
@@ -128,7 +148,11 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
     expect(s.anims, "running animations").toBeLessThanOrEqual(early.anims + 3);
     expect(s.rafPerFrame, "rAF callbacks per frame").toBeLessThanOrEqual(early.rafPerFrame + 3);
     expect(s.timeouts + s.intervals, "pending timers").toBeLessThanOrEqual(early.timeouts + early.intervals + 3);
+    // (At rest nothing lays the page out every frame: the move clock's bar shrinks on the compositor. Before Dec 3 it re-rendered and
+    // laid the page out about 61 times a second; now about 1. notes/perf-battle.md.)
+    if (s.layoutsPerS !== null) expect(s.layoutsPerS, "the page's layouts a second at rest").toBeLessThan(15);
   }
+  expect([...samples, late].some((s) => s.layoutsPerS !== null), "a second at rest with nothing said").toBe(true);
   // Late in the match, on the slowed phone: frames within budget sitting, dragging and through the boss's turn.
   // (Before the fix a long game's redraws took hundreds of ms each.)
   for (const [what, s] of [["idle", late.idle], ["drag", drag], ["boss turn", turn]] as const) {
