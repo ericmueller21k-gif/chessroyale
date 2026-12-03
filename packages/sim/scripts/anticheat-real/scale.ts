@@ -907,8 +907,14 @@ function tables(recs: Rec[], tag: string): void {
   row("Random, new accounts among them", Rr.filter((r) => r.isNew));
   row("Random, climbed 150+ over their 30 games", Rr.filter((r) => r.rise >= 150));
   row("New accounts (N)", of("N"));
+  for (const sp of ["bullet", "blitz", "rapid"] as const) row(`New accounts, ${sp === "bullet" ? "2+1 bullet" : sp}`, of("N").filter((r) => r.speed === sp));
+  row("New accounts, past Maia's range (some game past it)", of("N").filter((r) => r.above));
+  const freeOf = (r: Rec): Rec => ({ ...r, review: r.free?.review ?? null, watch: r.free?.watch ?? null });
   row("Improvers, games 51 to 80 (I): as read here", of("I"));
-  row("Improvers, read from their rating alone", of("I").filter(() => true).map((r) => ({ ...r, review: r.free?.review ?? null, watch: r.free?.watch ?? null })));
+  for (const sp of ["bullet", "blitz", "rapid"] as const) row(`Improvers, ${sp === "bullet" ? "2+1 bullet" : sp}`, of("I").filter((r) => r.speed === sp));
+  for (let b = 0; b < BANDS.length - 1; b++) row(`Improvers, ${BANDS[b]}–${BANDS[b + 1]}`, of("I").filter((r) => r.band === b));
+  row("Improvers, new accounts among them", of("I").filter((r) => r.isNew));
+  row("Improvers, read from their rating alone", of("I").map(freeOf));
   row("1+1 bullet (B)", of("B"));
   for (let b = 0; b < BANDS.length - 1; b++) row(`1+1 bullet, ${BANDS[b]}–${BANDS[b + 1]}`, of("B").filter((r) => r.band === b));
   // Population weights: the R sample is stratified by band; reweighted to the sampled month's players with 30+ games.
