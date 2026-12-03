@@ -1019,8 +1019,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // one already ended) earns no XP at all; a win needs XP.soloWinMinMinutes of the server's time and is capped (XP.soloWinsPerDay
   // a day), and the time too (XP.soloMinutesPerDay a day). Review M1 and M2, Nov 9. Since Dec 3 (the money review's issue 1,
   // SOLO_CHECK) it carries the game (`log`: chess's checkSoloLog) and pays only when the server's replay takes it, in the mode its
-  // start named: your moves are those the replay counts, and a win one its boards show. Else nothing ("No XP: we couldn't check
-  // this game."), and the result is kept with no moves (so it counts for no Welcome Crate). Answers {ok, xp}.
+  // start named: your moves are those the replay ties to its boards, and a win one its boards show (never Classic's, which sends no
+  // boards: the review of #1192). Else nothing ("No XP: we couldn't check this game."), and the result is kept with no moves (so it
+  // counts for no Welcome Crate). Answers {ok, xp}.
   if (path === "/api/results" && request.method === "POST") {
     const b = (await request.json().catch(() => null)) as
       | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown; bossLevel?: unknown; log?: unknown })

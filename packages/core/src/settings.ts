@@ -5338,19 +5338,23 @@ export const XP = {
 
 /**
  * A solo game's check before it pays (Dec 3, the money review's issue 1; chess's solo-check.ts, server xp.ts and boss-tokens.ts;
- * docs/decisions/2026-12-03-solo-check.md). A solo result, and a solo boss battle's finish, carry the game: your turns (each position
- * and your move) and, for a 50 v 50 or a boss battle, every board from its start. The server replays them with the chess rules and
- * pays nothing (no XP, coins, crates, keys, quests or boss token) for a game that isn't one, or whose mode isn't the one it started.
+ * docs/decisions/2026-12-03-solo-check.md, 2026-12-03-solo-check-tied.md). A solo result, and a solo boss battle's finish, carry the
+ * game: your turns (each position and your move) and, for a 50 v 50 or a boss battle, every board from its start. The server replays
+ * them with the chess rules and pays nothing (no XP, coins, crates, keys, quests or boss token) for a game that isn't one, or whose
+ * mode isn't the one it started.
  *   - `minMsPerTurn`: the least time a turn of yours takes by the server's clock; more turns than the time allows isn't a game.
- *   - `maxTurns`, `maxBoards`, `maxPlies`, `maxBases`: the most a game's record may hold (a real one holds far less: a boss battle is
- *     capped at 60 of your moves), so a made-up record can't cost the server much to read.
+ *   - `maxTurns`, `maxBoards`, `maxPlies` (a board), `maxAllPlies` (every board), `maxBases` (a board): the most a game's record may
+ *     hold, about twice a real one's (a boss battle: 60 turns of yours, one board of up to about 130 plies with up to about 55 of a
+ *     power's changes; the Hidden Boss: phase 1's board and phase 2's four). The review of #1192 (S2): a record past them is refused
+ *     before any chess is replayed, and the biggest within them costs the server about 100 ms (a real game's, 10 to 20 ms).
  */
 export const SOLO_CHECK = {
   minMsPerTurn: 1000,
-  maxTurns: 400,
-  maxBoards: 12,
-  maxPlies: 1000,
-  maxBases: 200,
+  maxTurns: 150,
+  maxBoards: 8,
+  maxPlies: 300,
+  maxAllPlies: 800,
+  maxBases: 150,
 } as const;
 
 /**

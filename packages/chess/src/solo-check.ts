@@ -1,14 +1,20 @@
+import { Chess } from "chess.js";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, SOLO_CHECK } from "@chessroyale/core";
+import { isChess960Fen } from "./chess960.ts";
 import { applyMove, gameEndWith, legalMoves, moveNumber, sideToMove, START_FEN, type Base } from "./rules.ts";
 
 /**
- * A solo game's check before it pays (Dec 3, the money review's issue 1; SOLO_CHECK in core's settings;
- * docs/decisions/2026-12-03-solo-check.md). A solo game is played on the device, bots and bosses too, so its result is the device's
- * word. The server can't tell a real game from one a chess program made up, but it can hold the result to a game of chess that fits
- * what it claims: every move legal, the time the server's clock allows for your turns, no more of your turns counted than the boards
- * hold, and a win the boards show. Pure: the server runs it on what the device sends (xp.ts, boss-tokens.ts). It mirrors how the runner builds a board
- * (boards.ts: each move made with applyMove from the position before it; a base replaces the position where a power changed it),
- * so a real game always passes.
+ * A solo game's check before it pays (Dec 3, the money review's issue 1 and the review of #1192; SOLO_CHECK in core's settings;
+ * docs/decisions/2026-12-03-solo-check.md and 2026-12-03-solo-check-tied.md). A solo game is played on the device, bots and bosses
+ * too, so its result is the device's word. The server can't tell a real game from one a chess program made up, but it can hold the
+ * result to a game of chess that fits what it claims: every move legal, no move after the board's game ended (a mate, a stalemate,
+ * the third repetition, fifty moves, too little material: the runner ends the battle there), each turn of yours a position your side
+ * had to move in on one of the boards (one turn a position), the time the server's clock allows for your turns, and a win the boards
+ * show. A power's change between moves (a base) is followed but never counts as a move of yours. Classic sends no boards: its turns
+ * must each be a different position with your move legal there, and it never pays a win (its win is a placement by move quality).
+ * Pure: the server runs it on what the device sends (xp.ts, boss-tokens.ts). It mirrors how the runner builds a board (boards.ts: each
+ * move made from the position before it; a base replaces the position where a power changed it), so a real game always passes (the
+ * boss kit plays every boss's battle through it, to his move cap).
  */
 
 /** A board as the record carries it (BoardState's history and bases): every move from its start, and where a power changed it. */
@@ -41,8 +47,8 @@ export interface SoloClaim {
 }
 
 /**
- * The check's answer: a game, with your turns that count (never more than the boards hold: a lower count can only lower what the game
- * pays) and whether the win stands; or why it isn't a game.
+ * The check's answer: a game, with your turns that count (those tied to a position of the boards: a lower count can only lower what
+ * the game pays) and whether the win stands; or why it isn't a game.
  */
 export type SoloCheck = { ok: true; turns: number; won: boolean } | { ok: false; why: string };
 
@@ -50,68 +56,161 @@ const UCI = /^[a-h][1-8][a-h][1-8][nbrq]?$/;
 const MAX_FEN = 120;
 const isFen = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= MAX_FEN;
 const isUci = (x: unknown): x is string => typeof x === "string" && UCI.test(x);
+/** A position as a turn and a board share it: the pieces, the side to move, castling and en passant (the move counters left out). */
+const placeOf = (fen: string) => fen.split(" ", 4).join(" ");
 
-/** The legal moves in a position, or null when it isn't one the rules can read. */
-function movesIn(fen: string): string[] | null {
+/**
+ * Whether a move is legal in a position (`known`: the answers so far). Played rather than listed: chess.js writes every legal move's
+ * SAN when it lists them, which costs ten times as much.
+ */
+function legalHere(fen: string, move: string, known: Map<string, boolean>): boolean {
+  const key = `${fen}|${move}`;
+  let ok = known.get(key);
+  if (ok === undefined) {
+    try {
+      applyMove(fen, move);
+      ok = true;
+    } catch {
+      ok = false;
+    }
+    known.set(key, ok);
+  }
+  return ok;
+}
+
+/** Whether a position is one the rules can read (a turn with no move of yours: Classic's). */
+function readable(fen: string): boolean {
   try {
-    return legalMoves(fen);
+    return isChess960Fen(fen) ? legalMoves(fen) !== null : !!new Chess(fen);
   } catch {
-    return null;
+    return false;
   }
 }
 
-/** One board replayed: whether every move was legal, your side's plies on it, its bases, and how it ended. */
+/** A position your side had to move in on a board: how many times it came, and the moves played from it. */
+interface Spot {
+  n: number;
+  played: Set<string>;
+}
+
+/** One board replayed: your side's moves on it, how it ended, and the positions your side had to move in. */
 interface Replayed {
+  /** Your side's moves on the board (a base never counts as one). */
   sidePlies: number;
-  bases: number;
   /** Checkmate given by your side. */
   yourMate: boolean;
   /** The move number of its last position (the 50 v 50's move limit). */
   lastMove: number;
 }
 
-function replay(raw: unknown, side: "w" | "b"): Replayed | null {
-  const b = raw as Partial<SoloLogBoard> | null;
-  if (!b || typeof b !== "object" || !Array.isArray(b.history) || b.history.length > SOLO_CHECK.maxPlies || !b.history.every(isUci)) return null;
-  const history = b.history;
-  const rawBases = b.bases ?? [];
+/** A board's bases as baseAt reads them (the latest at each ply wins), or null when one isn't a base. */
+interface Bases {
+  at: Map<number, Base>;
+  list: Base[];
+}
+function basesOf(raw: unknown, plies: number): Bases | null {
+  const rawBases = raw ?? [];
   if (!Array.isArray(rawBases) || rawBases.length > SOLO_CHECK.maxBases) return null;
-  // (As baseAt reads them: the latest base at each ply wins.)
-  const at = new Map<number, string>();
-  const bases: Base[] = [];
+  const at = new Map<number, Base>();
+  const list: Base[] = [];
   for (const x of rawBases as Partial<Base>[]) {
-    if (!x || typeof x !== "object" || !Number.isInteger(x.ply) || x.ply! < 0 || x.ply! > history.length || !isFen(x.fen)) return null;
+    if (!x || typeof x !== "object" || !Number.isInteger(x.ply) || x.ply! < 0 || x.ply! > plies || !isFen(x.fen)) return null;
     if (x.from !== undefined && (!Number.isInteger(x.from) || x.from < 0 || x.from > x.ply!)) return null;
-    at.set(x.ply!, x.fen);
-    bases.push({ ply: x.ply!, fen: x.fen, ...(x.from !== undefined ? { from: x.from } : {}) });
+    const base: Base = { ply: x.ply!, fen: x.fen, ...(x.from !== undefined ? { from: x.from } : {}) };
+    at.set(base.ply, base);
+    list.push(base);
   }
+  return { at, list };
+}
+
+/**
+ * Replays a board, noting each position your side had to move in (`spots`). Null when it isn't a game the runner could have played:
+ * a move the position doesn't allow; a move after the board's game ended (boardEnd's rules: a mate or a stalemate leave no legal move,
+ * and the third repetition, fifty moves or too little material end it, counted from the latest base, and through a Revision's `from`
+ * as gameEndWith counts it); a Revision (`from`) that isn't the position it goes back to; or a power's change of the pieces that puts
+ * the board back to a position its game already had since the latest base (no power undoes moves but the Revision, which says so).
+ * A Chess960 stretch (castling rights by file) is replayed by its own rules, and only a mate or a stalemate end it here.
+ */
+function replay(history: readonly string[], bases: Bases, side: "w" | "b", spots: Map<string, Spot>): Replayed | null {
+  const note = (fen: string, move: string | null) => {
+    const key = placeOf(fen);
+    const spot = spots.get(key) ?? { n: 0, played: new Set<string>() };
+    spot.n++;
+    if (move) spot.played.add(move);
+    spots.set(key, spot);
+  };
+  /** Each ply's position (placeOf), as a repetition counts it (chess.js's hash), and the ply of the latest base at or before it. */
+  const places: string[] = [];
+  const keys: string[] = [];
+  const from: number[] = [];
+  /** The positions of the game up to a ply, as lineTo builds it: from the latest base, and through a Revision to the ply it names. */
+  const line = (ply: number): string[] => {
+    const b = from[ply]!;
+    const back = bases.at.get(b)?.from;
+    return back !== undefined && back < b ? [...line(back), ...keys.slice(b + 1, ply + 1)] : keys.slice(b, ply + 1);
+  };
   let fen = START_FEN;
+  let game: Chess | null = null;
+  let counts = new Map<string, number>();
+  let start = 0;
   let sidePlies = 0;
   try {
-    for (let i = 0; i < history.length; i++) {
-      fen = at.get(i) ?? fen;
-      if (sideToMove(fen) === side) sidePlies++;
-      // (applyMove throws on a move the position doesn't allow, as it does when the runner plays one.)
-      fen = applyMove(fen, history[i]!);
+    for (let i = 0; i <= history.length; i++) {
+      const base = bases.at.get(i);
+      if (base || i === 0) {
+        const was = fen;
+        fen = base?.fen ?? START_FEN;
+        game = isChess960Fen(fen) ? null : new Chess(fen);
+        const key = game ? game.hash() : placeOf(fen);
+        if (base?.from !== undefined && base.from < i) {
+          // (A Revision: the position after ply `from`, the game counted through it, as gameEndWith counts it.)
+          if (placeOf(fen) !== places[base.from]) return null;
+          counts = new Map();
+          for (const k of line(base.from)) counts.set(k, (counts.get(k) ?? 0) + 1);
+        } else {
+          // (A power that changed the pieces (a burn, a bounce, a move of his) never brings back a position of the game so far.)
+          if (i > 0 && was.split(" ", 1)[0] !== fen.split(" ", 1)[0] && counts.has(key)) return null;
+          counts = new Map([[key, 1]]);
+        }
+        start = i;
+        keys[i] = key;
+      }
+      places[i] = placeOf(fen);
+      from[i] = start;
+      const move = history[i];
+      if (sideToMove(fen) === side) {
+        note(fen, move ?? null);
+        if (move !== undefined) sidePlies++;
+      }
+      if (move === undefined) break;
+      // (The board's game over before this move (a third repetition, fifty moves, too little material; after a mate or a stalemate no
+      // move is legal): the runner ends the battle there, so no move can follow.)
+      if (game && ((counts.get(keys[i]!) ?? 0) >= 3 || game.isDrawByFiftyMoves() || game.isInsufficientMaterial())) return null;
+      if (game) {
+        // (chess.js throws on a move the position doesn't allow, as applyMove does when the runner plays one.)
+        game.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
+        fen = game.fen();
+      } else fen = applyMove(fen, move);
+      const key = game ? game.hash() : placeOf(fen);
+      keys[i + 1] = key;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    fen = at.get(history.length) ?? fen;
-    if (movesIn(fen) === null) return null;
-    const end = gameEndWith(history, bases);
-    return { sidePlies, bases: at.size, yourMate: end === "checkmate" && sideToMove(fen) !== side, lastMove: moveNumber(fen) };
+    const mate = game ? game.isCheckmate() : gameEndWith(history, bases.list) === "checkmate";
+    return { sidePlies, yourMate: mate && sideToMove(fen) !== side, lastMove: moveNumber(fen) };
   } catch {
     return null;
   }
 }
 
 /**
- * Whether a win stands on these boards: a mate given by your side, or a board that could have reached the battle's move cap (a boss
- * battle's verdict at DEFAULT_SETTINGS.bossMaxMoves of your moves, a pass counted as one) or the 50 v 50's move limit (its verdict
- * after Black's move CROWD_SETTINGS.crowdMoveLimit). Never refused for a win the runner can give; one by the engine's verdict at the
- * cap is the device's word past that point.
+ * Whether a win stands on these boards: a mate given by your side, or a board where the battle's move cap could have ended it (a boss
+ * battle's verdict at DEFAULT_SETTINGS.bossMaxMoves of your moves on a board, a power's change never counted as one) or the 50 v 50's
+ * move limit (its verdict after Black's move CROWD_SETTINGS.crowdMoveLimit). One by the engine's verdict at the cap is the device's
+ * word past that point.
  */
 function winShown(boards: readonly Replayed[], mode: SoloMode): boolean {
   if (boards.some((b) => b.yourMate)) return true;
-  if (mode === "boss") return boards.some((b) => b.sidePlies + b.bases >= DEFAULT_SETTINGS.bossMaxMoves);
+  if (mode === "boss") return boards.some((b) => b.sidePlies >= DEFAULT_SETTINGS.bossMaxMoves);
   const limit = CROWD_SETTINGS.crowdMoveLimit;
   return limit !== undefined && boards.some((b) => b.lastMove >= limit);
 }
@@ -121,26 +220,52 @@ export function checkSoloLog(raw: unknown, claim: SoloClaim): SoloCheck {
   const log = raw as Partial<SoloLog> | null;
   if (!log || typeof log !== "object" || !Array.isArray(log.turns)) return { ok: false, why: "no game" };
   if (log.turns.length > SOLO_CHECK.maxTurns) return { ok: false, why: "too long" };
-  // Your turns: each a position the rules can read, and your move one they allow there.
-  for (const t of log.turns as unknown[]) {
-    if (!Array.isArray(t) || t.length !== 2 || !isFen(t[0]) || (t[1] !== null && !isUci(t[1]))) return { ok: false, why: "not a turn" };
-    const moves = movesIn(t[0]);
-    if (!moves || (t[1] !== null && !moves.includes(t[1]))) return { ok: false, why: "an illegal move" };
-  }
-  const turns = log.turns.length;
+  for (const t of log.turns as unknown[]) if (!Array.isArray(t) || t.length !== 2 || !isFen(t[0]) || (t[1] !== null && !isUci(t[1]))) return { ok: false, why: "not a turn" };
+  const turns = log.turns as [string, string | null][];
   // The server's clock: at least SOLO_CHECK.minMsPerTurn a turn (a result sent again has no time to check).
-  if (claim.ms !== null && claim.ms < turns * SOLO_CHECK.minMsPerTurn) return { ok: false, why: "too fast" };
-  if (claim.mode === "classic") return { ok: true, turns, won: claim.won };
-  // A 50 v 50 or a boss battle: its boards, every move legal; your turns counted up to your side's moves on them (a pass is a base, and
-  // a board may end on a turn of yours not played yet).
+  if (claim.ms !== null && claim.ms < turns.length * SOLO_CHECK.minMsPerTurn) return { ok: false, why: "too fast" };
+  const known = new Map<string, boolean>();
+  if (claim.mode === "classic") {
+    // Classic: your turns, each a different position with your move legal there; never a win (its boards aren't sent).
+    const seen = new Set<string>();
+    for (const [fen, move] of turns) {
+      const key = placeOf(fen);
+      if (seen.has(key)) return { ok: false, why: "a turn twice" };
+      seen.add(key);
+      if (move !== null ? !legalHere(fen, move, known) : !readable(fen)) return { ok: false, why: "an illegal move" };
+    }
+    return { ok: true, turns: turns.length, won: false };
+  }
+  // A 50 v 50 or a boss battle: its boards (the cheap limits first, then every move replayed).
   const side = log.side;
-  if ((side !== "w" && side !== "b") || !Array.isArray(log.boards) || log.boards.length < 1 || log.boards.length > SOLO_CHECK.maxBoards) return { ok: false, why: "no boards" };
+  const raws = log.boards;
+  if ((side !== "w" && side !== "b") || !Array.isArray(raws) || raws.length < 1 || raws.length > SOLO_CHECK.maxBoards) return { ok: false, why: "no boards" };
+  let plies = 0;
+  const shaped: { history: string[]; bases: Bases }[] = [];
+  for (const b of raws as Partial<SoloLogBoard>[]) {
+    if (!b || typeof b !== "object" || !Array.isArray(b.history) || b.history.length > SOLO_CHECK.maxPlies || !b.history.every(isUci)) return { ok: false, why: "an illegal board" };
+    plies += b.history.length;
+    if (plies > SOLO_CHECK.maxAllPlies) return { ok: false, why: "too long" };
+    const bases = basesOf(b.bases, b.history.length);
+    if (!bases) return { ok: false, why: "an illegal board" };
+    shaped.push({ history: b.history, bases });
+  }
+  const spots = new Map<string, Spot>();
   const boards: Replayed[] = [];
-  for (const b of log.boards) {
-    const r = replay(b, side);
+  for (const b of shaped) {
+    const r = replay(b.history, b.bases, side, spots);
     if (!r) return { ok: false, why: "an illegal board" };
     boards.push(r);
   }
-  const held = boards.reduce((n, b) => n + b.sidePlies + b.bases + 1, 0);
-  return { ok: true, turns: Math.min(turns, held), won: claim.won && winShown(boards, claim.mode) };
+  // Your turns: each counted where it's tied to a position your side had to move in on the boards (one turn a position), with your
+  // move legal there (an illegal one isn't a game). A turn the boards don't hold isn't counted: a lower count only lowers the pay.
+  let counted = 0;
+  for (const [fen, move] of turns) {
+    const spot = spots.get(placeOf(fen));
+    if (!spot || spot.n < 1) continue;
+    if (move !== null && !spot.played.has(move) && !legalHere(fen, move, known)) return { ok: false, why: "an illegal move" };
+    spot.n--;
+    counted++;
+  }
+  return { ok: true, turns: counted, won: claim.won && winShown(boards, claim.mode) };
 }

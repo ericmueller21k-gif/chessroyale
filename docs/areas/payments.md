@@ -409,6 +409,16 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
 
 ## Open items
 
+- **Before PR 12 opens sales: solo play paid on a made-up game (the money review's issue 1, still open).** Since Dec 3 a solo result and
+  a solo boss finish pay only on a record the server replays and finds to be a game the runner could have played: no record, one
+  position sent over and over, a board put back to the start by a power's change, or a game played past a repetition's draw pays
+  nothing, and a solo boss token waits for 5 minutes of the server's clock
+  ([2026-12-03-solo-check-tied.md](../decisions/2026-12-03-solo-check-tied.md),
+  [2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)). **A legal game that a chess program makes up still
+  pays like a real one** (the tests' own `solo-games.ts` makes one): the day's solo caps are the only limit, about 216 coins, 1,900 XP,
+  3 crates, 2 keys and 3 boss tokens a day for a script. What closes it is Eric's call: the server plays the bosses' moves (solo boss
+  battles run on the server, as online ones do), or solo pays no coins, crates, keys or tokens past a small cap. Either must land before
+  coins can be bought, since bought coins and farmed ones buy the same things.
 - **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
   Stripe setup, PR 8); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). No Quebec French and no postal
   address or phone in Contact before launch (Eric, Dec 2: [2026-12-02-canada-later.md](../decisions/2026-12-02-canada-later.md)). PR 12 turns `PAYMENTS.live` on, which opens buying (the server's switch since Dec 3).

@@ -1,0 +1,11 @@
+# The solo check holds a record to a game the runner could have played; a made-up legal game stays open (Dec 3, 2026)
+
+The review of #1192, Must 1: the first solo check let through records with no chess (Classic: one position and one move 30 times; a boss
+board put back to the start by a base at every ply; the test helper's knights out and back), paying a day's 216 coins, 1,900 XP, 3 crates
+and 2 keys. **Calls** (`checkSoloLog`): each turn counts only where a board holds its position (one turn a position, your pick legal
+there); a base never counts as a move; no move after the board's game ended (the third repetition, fifty moves, too little material,
+counted as `gameEndWith` counts them, through a Revision's `from`); a power's change of the pieces never brings back a position of the
+game since the latest base, and a Revision must be the position it names; Classic sends no boards, so its turns must each be a different
+position and it never pays a win. The boss kit plays every boss's battle through it with the crowd's real picks, to the move cap.
+**Still open:** a chess program can make up a legal game that passes, and the test helper does exactly that. Closing it needs the
+server to play the bosses' moves, or solo paying no coins, crates, keys or tokens past a small cap: Eric's call before PR 12 opens sales.

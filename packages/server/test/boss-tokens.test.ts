@@ -138,7 +138,7 @@ describe("what counts as a battle: 10 of your moves or 5 minutes, whichever come
     expect(battleCounts({ moves: 0, ms: 5 * MIN })).toBe(true);
   });
 
-  it("solo: by the server's clock and its replay of the game, from the start it noted to the finish; counted once", async () => {
+  it("solo: by the server's clock (its moves the device's word), once its replay takes the game; counted once", async () => {
     const { sql, id } = await account();
     // (A game of one turn of yours: counted by the clock. Since Dec 3 a finish carries the game, replayed first.)
     const game = soloLog(1);
@@ -155,12 +155,13 @@ describe("what counts as a battle: 10 of your moves or 5 minutes, whichever come
     const twice = (await startSoloBattle(sql, id, T0 + 30 * MIN, false))!;
     const both = await Promise.all([finishSoloBattle(sql, id, twice, T0 + 40 * MIN, { rng: LUCKY }, game), finishSoloBattle(sql, id, twice, T0 + 40 * MIN, { rng: LUCKY }, game)]);
     expect(both.filter((f) => f.counted)).toHaveLength(1);
-    // 10 of your moves the replay counts: counted before 5 minutes, as online.
+    // 10 of your moves: not before 5 minutes (online's room counts its own moves; a solo record's are the device's word, and a
+    // made-up one of 10 moves dropped a token in 10 seconds: the review of #1192, S1).
     const quick = (await startSoloBattle(sql, id, T0 + 50 * MIN, false))!;
-    expect((await finishSoloBattle(sql, id, quick, T0 + 52 * MIN, { rng: UNLUCKY }, soloLog(10))).counted).toBe(true);
+    expect(await finishSoloBattle(sql, id, quick, T0 + 52 * MIN, { rng: UNLUCKY }, soloLog(10))).toEqual({ counted: false, token: null });
   });
 
-  it("solo: nothing for a finish without a game the replay takes (the money review's probe 1b, Dec 3): none, an illegal move, no board, too fast", async () => {
+  it("solo: nothing for a finish without a game the replay takes (the money review's probe 1b, Dec 3): none, an illegal move, no board", async () => {
     const { sql, id } = await account();
     const finish = async (log: unknown, ms = 10 * MIN) => finishSoloBattle(sql, id, (await startSoloBattle(sql, id, T0, false))!, T0 + ms, { rng: LUCKY }, log);
     expect(await finish(null)).toEqual({ counted: false, token: null });
@@ -169,9 +170,18 @@ describe("what counts as a battle: 10 of your moves or 5 minutes, whichever come
     bad.boards![0]!.history[3] = "e2e5";
     expect(await finish(bad)).toEqual({ counted: false, token: null });
     expect(await finish({ ...soloLog(1), boards: undefined })).toEqual({ counted: false, token: null });
-    // (12 turns in 11 seconds: faster than SOLO_CHECK.minMsPerTurn.)
-    expect(await finish(soloLog(12), 11_000)).toEqual({ counted: false, token: null });
-    expect((await finish(soloLog(12), 12_000)).counted).toBe(true);
+    // (A game the replay takes, at 5 minutes: counted.)
+    expect((await finish(soloLog(12), 5 * MIN)).counted).toBe(true);
+  });
+
+  it("R4 (the review of #1192, S1): through the API, start, 11 seconds, finish with a game of 10 moves: no token", async () => {
+    const { sql, d1, id } = await account();
+    const cookie = `hc_session=${await createSession(sql, id, Date.now())}`;
+    const post = async (path: string, body: unknown) =>
+      (await (await handleAccountApi(new Request(`https://hunchess.com${path}`, { method: "POST", body: JSON.stringify(body), headers: { cookie } }), { DB: d1 } as never))!.json()) as Record<string, unknown>;
+    const { battle } = (await post("/api/boss/solo/start", {})) as { battle: string };
+    await sql.run("UPDATE solo_battles SET started_at = started_at - ? WHERE user_id = ?", 11_000, id);
+    expect(await post("/api/boss/solo/finish", { battle, log: soloLog(10, "boss") })).toMatchObject({ counted: false, token: null });
   });
 
   it("solo: one open at a time (a new start replaces it, never counted); another account's battle, or a made-up one, counts nothing", async () => {

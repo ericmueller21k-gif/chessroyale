@@ -30,9 +30,9 @@ import { applyOp, bonusAsset, bonusLegs, cond, firstLeg, foldBonus, keyFor, leg,
  *     knows when the match began, so "10 of your moves or 5 minutes" is its own count.
  *   - A solo boss battle (Boss alone, a Solo raid) runs on the device. The app asks to start one as the battle begins
  *     (`startSoloBattle`: the server notes the time) and finishes it on the result screen (`finishSoloBattle`) with the game itself
- *     (Dec 3, the money review's issue 1: chess's checkSoloLog, SOLO_CHECK): it counts when the server's replay takes the game, and,
- *     as online, 10 of your moves or 5 minutes by the server's clock between the two. One open at a time per account (a new start
- *     replaces the last), and each counts once.
+ *     (Dec 3, the money review's issue 1: chess's checkSoloLog, SOLO_CHECK): it counts when the server's replay takes the game and
+ *     5 minutes or more passed between the two by the server's clock (its moves are the device's word, so they don't count: the
+ *     review of #1192, S1). One open at a time per account (a new start replaces the last), and each counts once.
  *   - Only signed-in accounts earn tokens where sign-in is set up (`signedInOnly`): a guest's things move to the account it signs
  *     in to, so many guests could fill one account past the window's cap.
  *
@@ -166,8 +166,8 @@ export interface SoloFinish {
 /**
  * A solo boss battle ends (its result screen, victory or defeat): it's taken off the open battle in one statement (so it's
  * finished once, whoever asks twice), and it counts when `log`, the game the device sends (SoloLog), is one the server's replay
- * takes (checkSoloLog, as a boss battle), and then by battleCounts: 10 of your moves the replay counted, or BOSS_TOKENS.minutes since
- * it began by the server's clock. An unknown or replaced battle counts nothing.
+ * takes (checkSoloLog, as a boss battle) and BOSS_TOKENS.minutes passed since it began by the server's clock. Its moves aren't
+ * counted: they're the device's word. An unknown or replaced battle counts nothing.
  */
 export async function finishSoloBattle(sql: Sql, userId: string, battle: unknown, now: number, opts: Omit<DropOptions, "battle"> = {}, log: unknown = null): Promise<SoloFinish> {
   const { ended: _ended, ...done } = await endSoloBattle(sql, userId, battle, now, opts, log);
@@ -179,8 +179,9 @@ export async function endSoloBattle(sql: Sql, userId: string, battle: unknown, n
   const row = await sql.first<{ started_at: number }>("DELETE FROM solo_battles WHERE user_id = ? AND id = ? RETURNING started_at", userId, battle);
   if (!row) return { ended: false, counted: false, token: null };
   const ms = now - row.started_at;
-  const check = checkSoloLog(log, { mode: "boss", won: false, ms });
-  const counted = check.ok && battleCounts({ moves: check.turns, ms });
+  // (Its moves aren't counted (the review of #1192, S1): the replay can't prove a game was played, so a made-up record of 10 moves
+  // would drop a token in 10 seconds. Solo counts by the server's clock alone, as before Dec 3.)
+  const counted = checkSoloLog(log, { mode: "boss", won: false, ms }).ok && battleCounts({ moves: 0, ms });
   return { ended: true, counted, token: counted ? await countBossBattle(sql, userId, now, { ...opts, battle, op: `drop:solo:${battle}` }) : null };
 }
 

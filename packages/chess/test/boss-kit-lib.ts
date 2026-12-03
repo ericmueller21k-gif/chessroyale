@@ -686,9 +686,15 @@ export interface KitRun {
  * One battle through the match runner, as solo plays one (simulateRest's order of steps), every invariant after every
  * step. Every step is the runner's one branch over the bosses' sheets (nextStep, playStep: BossRules.steps); his move is `playBoss` on the stand-in
  * engine. `watch`: called as each crowd turn is dealt (`who` "crowd", the crowd to move) and before each move of his ("boss")
- * (the board layer's twin tests read it).
+ * (the board layer's twin tests read it). `picked`: the crowd's pick each turn, and the position it was picked in (solo-check.test.ts
+ * sends them as a solo game's turns).
  */
-export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?: (r: MatchRunner, fen: string, who: "crowd" | "boss") => void): Promise<KitRun> {
+export async function runBattle(
+  k: KitBattle,
+  sf: StockfishMoves | null,
+  watch?: (r: MatchRunner, fen: string, who: "crowd" | "boss") => void,
+  picked?: (r: MatchRunner, fen: string, move: string | null) => void,
+): Promise<KitRun> {
   const settings = kitSettings(k, k.patch);
   const engines = [k.engine?.() ?? fakeEngine()];
   const r = new MatchRunner({ settings, rng: mulberry32(k.seed), engines, library: [k.opening], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: k.side });
@@ -795,9 +801,13 @@ export async function runBattle(k: KitBattle, sf: StockfishMoves | null, watch?:
     const train = r.trainJob();
     const kingOut = train && pieceAt(fen, train)?.type === "k" ? allowed.filter((m) => m.startsWith(train)) : [];
     // (A step as the crowd picks (Hollow's dark): its pick is the crowd's move.)
-    const picked = r.nextStep("crowdPick") ? ((await r.playStep(engines, "crowdPick"))?.result as string) : null;
-    const move = picked ?? (first && allowed.includes(first) ? first : crowdPick(fen, kingOut.length ? kingOut : allowed, rng));
+    const darkPick = r.nextStep("crowdPick") ? ((await r.playStep(engines, "crowdPick"))?.result as string) : null;
+    const move = darkPick ?? (first && allowed.includes(first) ? first : crowdPick(fen, kingOut.length ? kingOut : allowed, rng));
     const report = await r.score(new Map([[r.alive()[0]!.id, { move, thinkMs: 1000 }]]));
+    // (As the app's MoveRecord keeps your turn: the reveal's position and your pick.)
+    const mine = picked && report.boards.find((b) => b.playerIds.includes("h0"));
+    const mineMove = mine?.result.players.find((p) => p.playerId === "h0")?.move;
+    if (mine && mineMove !== undefined) picked!(r, mine.fenBefore, mineMove ?? move);
     note("crowd");
     c.round(r, report, allowed, `the crowd's move ${move}`);
     await c.position(r, `the crowd's move ${move}`);

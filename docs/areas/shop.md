@@ -198,8 +198,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     begins (App.tsx's `startSolo`, `noteSoloBattle`: the server notes the time in `solo_battles`, one open per account, a new start
     replacing it; each of the two asked once more a second later when it fails on the way or on the server: `askTwice`, account.ts), `POST /api/boss/solo/finish {battle, log}` from its result screen (taken off in one statement, so it's finished once): since
     Dec 3 it counts only when the server's replay takes the game (`log`, chess's `checkSoloLog`:
-    [2026-12-03-solo-check.md](../decisions/2026-12-03-solo-check.md)), then, as online, at 10 of your moves the replay counted or 5
-    minutes between the two. The drop itself is one
+    [2026-12-03-solo-check.md](../decisions/2026-12-03-solo-check.md)) and 5 minutes passed between the two by the server's clock; its
+    moves never count, being the device's word ([2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)). The drop itself is one
     transaction: the drop row goes in only while the window (counted in the same statement) has room, and the token with it.
   - **The result screen** (`components/TokenBox.tsx`, on `ResultsScreen` for any boss battle): when the server says the battle dropped
     you a token, a square box in the gambling warning's look (the locker's dialog), the token turning in it, **"You got a Babur token!"**

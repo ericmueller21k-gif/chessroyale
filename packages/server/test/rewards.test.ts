@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { XP, bossCrateOf, isPickableBossCrate, pickableBossCrates, xpDayStart } from "@chessroyale/core";
+import { START_FEN, applyMove, type SoloLog } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -303,13 +304,57 @@ describe("solo pays nothing on the device's word alone (Dec 3, the money review'
     const b = await bot("ann@example.com");
     // Won by mate: the minutes and the win (and the day's reward, and a quest it completed).
     expect((await b.played(12, { mode: "boss" }, { log: soloLog(30, "boss", true) })).xp?.parts.map((p) => p.label).slice(0, 3)).toEqual(["12 min", "Win", "Daily reward"]);
-    // A win claimed on a board with no mate (and short of the move cap): the minutes only.
-    expect((await b.played(12, { mode: "boss" }, { log: soloLog(30, "boss") })).xp?.parts.map((p) => p.label)).toEqual(["12 min"]);
+    // A win claimed on a board with no mate (and short of the move cap): the minutes, no win (and any quest the game moved: the
+    // account's quests are its own draw, so one may complete here).
+    const unshown = (await b.played(12, { mode: "boss" }, { log: soloLog(30, "boss") })).xp?.parts.map((p) => p.label) ?? [];
+    expect(unshown[0]).toBe("12 min");
+    expect(unshown).not.toContain("Win");
     // More moves claimed than the replay holds: counted as the replay's (here under XP.minMoves: no XP).
     expect((await b.played(12, { mode: "boss" }, { log: soloLog(XP.minMoves - 1, "boss", true), moves: 30 })).xp).toMatchObject({ none: "short" });
     const now = await b.got();
     expect(now.xp).toBeGreaterThan(0);
     expect(now.coins).toBeGreaterThan(0);
+  });
+
+  // The review of #1192 (Must 1; its probes R1 to R3): records that aren't games of chess, sent as 30-minute wins, pay nothing.
+  /** One position and one move, `n` times. */
+  const oneMove = (n: number): SoloLog => ({ turns: Array.from({ length: n }, () => [START_FEN, "e2e4"] as [string, string]) });
+  /** The PR's first test helper's game: the knights out and back 26 times, then the Scholar's mate with Black helping. */
+  const knightsGame = (): SoloLog => {
+    const history: string[] = [];
+    const turns: [string, string][] = [];
+    let fen = START_FEN;
+    const pairs = [...Array.from({ length: 26 }, (_, i) => (i % 2 ? ["f3g1", "f6g8"] : ["g1f3", "g8f6"])), ["e2e4", "e7e5"], ["f1c4", "b8c6"], ["d1h5", "g8f6"], ["h5f7"]];
+    for (const [w, b] of pairs) {
+      turns.push([fen, w!]);
+      for (const m of b ? [w!, b] : [w!]) {
+        history.push(m);
+        fen = applyMove(fen, m);
+      }
+    }
+    return { turns, boards: [{ history }], side: "w" };
+  };
+
+  it("R1: Classic, one position and one move 30 times (no position twice in a real game's turns, and Classic never pays a win)", async () => {
+    const b = await bot("classic@example.com");
+    expect((await b.played(30, { mode: "classic" }, { mode: "classic", players: 64, log: oneMove(30) })).xp).toMatchObject({ none: "unchecked" });
+    // (A real Classic game's turns: paid as a game, never as a win.)
+    const real = (await b.played(30, { mode: "classic" }, { mode: "classic", players: 64, log: soloLog(30, "classic") })).xp?.parts.map((p) => p.label) ?? [];
+    expect(real[0]).toBe("30 min");
+    expect(real).not.toContain("Win");
+  });
+
+  it("R2: a boss battle's board of 60 x e2e4, each put back to the start by a base", async () => {
+    const b = await bot("bases@example.com");
+    const log: SoloLog = { ...oneMove(30), boards: [{ history: Array.from({ length: 60 }, () => "e2e4"), bases: Array.from({ length: 61 }, (_, ply) => ({ ply, fen: START_FEN })) }], side: "w" };
+    expect((await b.played(30, { mode: "boss" }, { log, bossId: "pig" })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
+  });
+
+  it("R3: four posts a day of the first helper's game (its knights repeat the start a third time, where the runner ends the battle)", async () => {
+    const b = await bot("helper@example.com");
+    for (let i = 0; i < 4; i++) expect((await b.played(30, { mode: "boss" }, { log: knightsGame(), bossId: "pig" })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
   });
 });
 

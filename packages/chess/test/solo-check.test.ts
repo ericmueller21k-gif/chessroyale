@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, SOLO_CHECK } from "@chessroyale/core";
 import { START_FEN, applyMove, chess960Fen, checkSoloLog, withoutPiece, type BoardState, type MatchRunner, type SoloLog } from "../src/index.ts";
-import { kitBattles, kitBosses, runBattle } from "./boss-kit-lib.ts";
+import { kitBattles, kitBosses, pairInSample, runBattle, type KitBattle } from "./boss-kit-lib.ts";
+import { longGame, madeUpGame } from "./solo-games.ts";
 
 /**
- * A solo game's check before it pays (Dec 3, the money review's issue 1; solo-check.ts, SOLO_CHECK): the server replays what the
- * device sends. A real game must always pass (every boss's battle, as the boss kit plays it); a made-up one that isn't a game of
- * chess, or claims more than its boards hold, mustn't.
+ * A solo game's check before it pays (Dec 3, the money review's issue 1 and the review of #1192; solo-check.ts, SOLO_CHECK): the
+ * server replays what the device sends. A real game must always pass (every boss's battle, as the boss kit plays it, to his move cap);
+ * a record that isn't a game of chess, or claims more than its boards hold, mustn't.
  */
 
 const MIN = 60_000;
@@ -27,6 +28,8 @@ const whiteTurns = (moves: readonly string[], start = START_FEN): [string, strin
   return moves.map((m, i) => [fens[i]!, m] as [string, string]).filter((_, i) => i % 2 === 0);
 };
 const boss = (log: SoloLog, won = true, ms: number | null = 10 * MIN) => checkSoloLog(log, { mode: "boss", won, ms });
+/** The knights out and back (the PR's first test helper): the start position comes again every 4 plies. */
+const knights = (pairs: number) => Array.from({ length: pairs }, (_, i) => (i % 2 ? ["f3g1", "f6g8"] : ["g1f3", "g8f6"])).flat();
 
 describe("what the check takes", () => {
   it("a boss battle won by mate: every move legal, your turns counted, the win shown", () => {
@@ -38,17 +41,16 @@ describe("what the check takes", () => {
     expect(boss({ turns: [], boards: [{ history: fools }], side: "b" })).toEqual({ ok: true, turns: 0, won: true });
   });
 
-  it("a win with no mate stands only where the battle's cap could have ended it: DEFAULT_SETTINGS.bossMaxMoves of your moves", () => {
-    const shuffle = (n: number) => Array.from({ length: n }, (_, i) => [["g1f3", "g8f6"], ["f3g1", "f6g8"]][i % 2]!).flat();
-    const short = shuffle(DEFAULT_SETTINGS.bossMaxMoves - 1);
-    expect(boss({ turns: whiteTurns(short), boards: [{ history: short }], side: "w" })).toEqual({ ok: true, turns: DEFAULT_SETTINGS.bossMaxMoves - 1, won: false });
-    const capped = shuffle(DEFAULT_SETTINGS.bossMaxMoves);
-    expect(boss({ turns: whiteTurns(capped), boards: [{ history: capped }], side: "w" })).toEqual({ ok: true, turns: DEFAULT_SETTINGS.bossMaxMoves, won: true });
+  it("a win with no mate stands only where the battle's cap could have ended it: DEFAULT_SETTINGS.bossMaxMoves of your moves on a board", () => {
+    const short = longGame(DEFAULT_SETTINGS.bossMaxMoves - 1);
+    expect(boss({ turns: short.mine, boards: [{ history: short.history }], side: "w" })).toEqual({ ok: true, turns: DEFAULT_SETTINGS.bossMaxMoves - 1, won: false });
+    const capped = longGame(DEFAULT_SETTINGS.bossMaxMoves);
+    expect(boss({ turns: capped.mine, boards: [{ history: capped.history }], side: "w" })).toEqual({ ok: true, turns: DEFAULT_SETTINGS.bossMaxMoves, won: true });
     // (A 50 v 50: its move limit, by the last position's move number.)
     const limit = CROWD_SETTINGS.crowdMoveLimit!;
-    const crowd = (h: string[]) => checkSoloLog({ turns: [], boards: [{ history: h }], side: "w" }, { mode: "crowd", won: true, ms: null });
-    expect(crowd(shuffle(limit - 2))).toMatchObject({ ok: true, won: false });
-    expect(crowd(shuffle(limit - 1))).toMatchObject({ ok: true, won: true });
+    const crowd = (n: number) => checkSoloLog({ turns: [], boards: [{ history: longGame(n).history }], side: "w" }, { mode: "crowd", won: true, ms: null });
+    expect(crowd(limit - 2)).toMatchObject({ ok: true, won: false });
+    expect(crowd(limit - 1)).toMatchObject({ ok: true, won: true });
   });
 
   it("a power's change between moves (a base) is followed, as the runner builds the board: a burned piece, a Chess960 start", () => {
@@ -63,15 +65,33 @@ describe("what the check takes", () => {
     expect(boss({ turns: [[fen960, first960]], boards: [{ history: [first960], bases: [{ ply: 0, fen: fen960 }] }], side: "w" })).toEqual({ ok: true, turns: 1, won: false });
   });
 
-  it("your turns are counted up to what the boards hold (a turn a board can't have had isn't paid), never refused for it", () => {
+  it("your turns count where a board holds their position (one turn a position); one the boards don't hold isn't paid, nor refused", () => {
     const turns = whiteTurns(SCHOLAR);
-    // (Four turns on a board of one move of yours: two counted, one a board may end on a turn not played yet.)
-    expect(boss({ turns, boards: [{ history: ["e2e4"] }], side: "w" }, false)).toEqual({ ok: true, turns: 2, won: false });
+    // (Four turns on a board of one move of yours: only the start is a position of yours there.)
+    expect(boss({ turns, boards: [{ history: ["e2e4"] }], side: "w" }, false)).toEqual({ ok: true, turns: 1, won: false });
+    // (The same position sent as two turns, where the board had it once: one counted.)
+    expect(boss({ turns: [turns[0]!, turns[0]!], boards: [{ history: ["e2e4"] }], side: "w" }, false)).toEqual({ ok: true, turns: 1, won: false });
+    // (Your pick needn't be the move played (a crowd's or a team's), but it must be legal there.)
+    expect(boss({ turns: [[START_FEN, "d2d4"]], boards: [{ history: ["e2e4"] }], side: "w" }, false)).toEqual({ ok: true, turns: 1, won: false });
+    expect(boss({ turns: [[START_FEN, "e1e2"]], boards: [{ history: ["e2e4"] }], side: "w" }, false)).toEqual({ ok: false, why: "an illegal move" });
   });
 
-  it("Classic: its turns, each legal where it was played; the win is the device's (no boards to show it)", () => {
-    expect(checkSoloLog({ turns: whiteTurns(SCHOLAR) }, { mode: "classic", won: true, ms: 10 * MIN })).toEqual({ ok: true, turns: 4, won: true });
+  it("Classic: its turns, each a different position with your move legal there; never a win (its boards aren't sent)", () => {
+    expect(checkSoloLog({ turns: whiteTurns(SCHOLAR) }, { mode: "classic", won: true, ms: 10 * MIN })).toEqual({ ok: true, turns: 4, won: false });
     expect(checkSoloLog({ turns: [[START_FEN, "e2e5"]] }, { mode: "classic", won: true, ms: 10 * MIN })).toEqual({ ok: false, why: "an illegal move" });
+    // (The review of #1192, R1: one position and one move, 30 times.)
+    const oneMove = Array.from({ length: 30 }, () => [START_FEN, "e2e4"] as [string, string]);
+    expect(checkSoloLog({ turns: oneMove }, { mode: "classic", won: true, ms: 30 * MIN })).toEqual({ ok: false, why: "a turn twice" });
+  });
+
+  it("the tests' made-up games (solo-games.ts) pass, every length, with and without the mate", () => {
+    for (let n = 1; n <= 30; n++) {
+      for (const mate of n >= 4 ? [false, true] : [false]) {
+        const g = madeUpGame(n, mate);
+        expect(boss({ turns: g.mine, boards: [{ history: g.history }], side: "w" }), `${n} turns${mate ? ", mate" : ""}`).toEqual({ ok: true, turns: n, won: mate });
+        expect(checkSoloLog({ turns: g.mine }, { mode: "classic", won: true, ms: null })).toEqual({ ok: true, turns: n, won: false });
+      }
+    }
   });
 });
 
@@ -96,6 +116,32 @@ describe("what the check refuses", () => {
     expect(boss({ turns: [], boards: [{ history: ["e2e4", "f7f6"], bases: [{ ply: 1, fen: withoutPiece(line(["e2e4"]).fen, "f7") }] }], side: "w" })).toMatchObject({ ok: false });
   });
 
+  it("a move after the board's game ended: the runner ends the battle at the third repetition (the review of #1192, R3)", () => {
+    // (The PR's first helper: the knights out and back; the start comes a third time after 8 plies, so a 9th move is no game's.)
+    expect(boss({ turns: [], boards: [{ history: knights(4) }], side: "w" })).toMatchObject({ ok: true });
+    expect(boss({ turns: [], boards: [{ history: [...knights(4), "g1f3"] }], side: "w" })).toEqual({ ok: false, why: "an illegal board" });
+    const helper = [...knights(26), ...SCHOLAR];
+    expect(boss({ turns: whiteTurns(helper), boards: [{ history: helper }], side: "w" })).toEqual({ ok: false, why: "an illegal board" });
+    // (A power's change starts the count again, as boardEnd counts from the latest base: Grex's fire on a pawn as the start came a
+    // third time.)
+    expect(boss({ turns: [], boards: [{ history: [...knights(4), "g1f3", "g8f6"], bases: [{ ply: 8, fen: withoutPiece(START_FEN, "a7") }] }], side: "w" })).toMatchObject({ ok: true });
+  });
+
+  it("a power's change that puts the board back to a position its game already had (the review of #1192, R2); a Revision says so", () => {
+    // (R2: 60 x e2e4, each put back to the start by a base.)
+    const r2: SoloLog = { turns: Array.from({ length: 30 }, () => [START_FEN, "e2e4"] as [string, string]), boards: [{ history: Array.from({ length: 60 }, () => "e2e4"), bases: Array.from({ length: 61 }, (_, ply) => ({ ply, fen: START_FEN })) }], side: "w" };
+    expect(boss(r2, true, 30 * MIN)).toEqual({ ok: false, why: "an illegal board" });
+    // (Folio's Revision puts the board back to the position after ply `from`, and the repetition counts through it, as gameEndWith
+    // counts it: the start twice before it, a third time after it ends the game.)
+    const before = [...knights(3)];
+    const revised = { ply: 6, fen: START_FEN, from: 4 };
+    expect(boss({ turns: [], boards: [{ history: [...before, ...knights(2)], bases: [revised] }], side: "w" })).toMatchObject({ ok: true });
+    expect(boss({ turns: [], boards: [{ history: [...before, ...knights(2), "g1f3"], bases: [revised] }], side: "w" })).toEqual({ ok: false, why: "an illegal board" });
+    // (A Revision to a position its ply didn't have; the same change without `from`: neither is a power's.)
+    expect(boss({ turns: [], boards: [{ history: [...before, ...knights(2)], bases: [{ ...revised, from: 2 }] }], side: "w" })).toEqual({ ok: false, why: "an illegal board" });
+    expect(boss({ turns: [], boards: [{ history: [...before, ...knights(2)], bases: [{ ply: 6, fen: START_FEN }] }], side: "w" })).toEqual({ ok: false, why: "an illegal board" });
+  });
+
   it("more turns than the server's clock allows: SOLO_CHECK.minMsPerTurn each (a result sent again has no time to check)", () => {
     const n = good.turns.length;
     expect(boss(good, true, n * SOLO_CHECK.minMsPerTurn - 1)).toMatchObject({ ok: false, why: "too fast" });
@@ -103,40 +149,84 @@ describe("what the check refuses", () => {
     expect(boss(good, true, null)).toMatchObject({ ok: true });
   });
 
-  it("a record past the limits costs nothing to refuse", () => {
+  it("a record past the limits costs nothing to refuse (the review of #1192, R5: the old limits' biggest record took 0.8 s)", () => {
     const many = Array.from({ length: SOLO_CHECK.maxTurns + 1 }, () => [START_FEN, null]);
     expect(boss({ turns: many as [string, null][], boards: [{ history: [] }], side: "w" })).toMatchObject({ ok: false, why: "too long" });
     expect(boss({ turns: [], boards: Array.from({ length: SOLO_CHECK.maxBoards + 1 }, () => ({ history: [] })), side: "w" })).toMatchObject({ ok: false });
     expect(boss({ turns: [], boards: [{ history: Array.from({ length: SOLO_CHECK.maxPlies + 1 }, () => "g1f3") }], side: "w" })).toMatchObject({ ok: false });
+    const full = Array.from({ length: SOLO_CHECK.maxPlies }, () => "g1f3");
+    expect(boss({ turns: [], boards: Array.from({ length: Math.ceil((SOLO_CHECK.maxAllPlies + 1) / SOLO_CHECK.maxPlies) }, () => ({ history: full })), side: "w" })).toMatchObject({ ok: false, why: "too long" });
+    // (R5: 400 turns, 12 boards of 1,000 plies with 200 bases each.)
+    const shuffle = knights(250);
+    const r5: SoloLog = {
+      turns: Array.from({ length: 400 }, () => [START_FEN, "g1f3"] as [string, string]),
+      boards: Array.from({ length: 12 }, () => ({ history: shuffle, bases: Array.from({ length: 200 }, (_, k) => ({ ply: k * 4, fen: START_FEN })) })),
+      side: "w",
+    };
+    const t = performance.now();
+    expect(boss(r5, true, 60 * MIN)).toMatchObject({ ok: false });
+    expect(performance.now() - t).toBeLessThan(100);
+    // (The worst a record within the limits costs: a chess.js move for every ply and every turn's pick, about 0.1 ms each, so about
+    // 100 ms at most (measured Dec 3: 85 to 110 ms for 800 plies with a power's change at every one and 150 picks not played). A real
+    // boss battle's record costs 10 to 20 ms.)
+    expect(SOLO_CHECK.maxAllPlies + SOLO_CHECK.maxTurns).toBeLessThanOrEqual(1000);
   });
 });
 
+/**
+ * A battle the boss kit plays, sent as SoloMatch.soloLog sends it: the crowd's real picks (the reveal's position and the pick), every
+ * board (the latest of each, and one a new board replaced as it was), and the crowd's side as the runner set it.
+ */
+async function kitLog(battle: KitBattle): Promise<{ log: SoloLog; runner: MatchRunner | null; result: string | null }> {
+  const seen = new Map<number, BoardState>();
+  const done: BoardState[] = [];
+  let runner: MatchRunner | null = null;
+  const note = (r: MatchRunner) => {
+    runner = r;
+    for (const [id, b] of r.boards) {
+      const was = seen.get(id);
+      if (was && was !== b && !(b.history.length >= was.history.length && was.history.every((m, i) => b.history[i] === m))) done.push(was);
+      seen.set(id, b);
+    }
+  };
+  const turns: [string, string | null][] = [];
+  const run = await runBattle(battle, null, note, (r, fen, move) => {
+    note(r);
+    turns.push([fen, move]);
+  });
+  if (runner) note(runner);
+  const boards = [...done, ...seen.values()].map((b) => ({ history: b.history, ...(b.bases?.length ? { bases: b.bases } : {}) }));
+  const side = (runner as MatchRunner | null)?.boss?.crowdSide ?? battle.side;
+  return { log: { turns, boards, side }, runner, result: run.result };
+}
+
 describe("every boss's battle, as the boss kit plays it (solo's order of steps, his powers forced on early), passes the check", () => {
   for (const def of kitBosses()) {
-    it(`${def.id}: its boards replay, and every turn of the crowd's is one the boards hold`, async () => {
+    it(`${def.id}: its boards replay, and every pick of the crowd's is a turn the boards hold`, async () => {
       for (const battle of kitBattles(def, 20)) {
-        // (As SoloMatch.soloLog keeps them: the latest of each board, and one a new board replaced as it was.)
-        const seen = new Map<number, BoardState>();
-        const done: BoardState[] = [];
-        let runner: MatchRunner | null = null;
-        const note = (r: MatchRunner) => {
-          for (const [id, b] of r.boards) {
-            const was = seen.get(id);
-            if (was && was !== b && !(b.history.length >= was.history.length && was.history.every((m, i) => b.history[i] === m))) done.push(was);
-            seen.set(id, b);
-          }
-        };
-        const turns: [string, null][] = [];
-        await runBattle(battle, null, (r, fen, who) => {
-          runner = r;
-          note(r);
-          if (who === "crowd") turns.push([fen, null]);
-        });
-        if (runner) note(runner);
-        const boards = [...done, ...seen.values()].map((b) => ({ history: b.history, ...(b.bases?.length ? { bases: b.bases } : {}) }));
+        const { log } = await kitLog(battle);
         const where = `${def.id}, ?power=${battle.test || "none"}, seed ${battle.seed}`;
-        expect(checkSoloLog({ turns, boards, side: battle.side }, { mode: "boss", won: false, ms: null }), where).toEqual({ ok: true, turns: turns.length, won: false });
+        expect(checkSoloLog(log, { mode: "boss", won: false, ms: null }), where).toEqual({ ok: true, turns: log.turns.length, won: false });
       }
     }, 120_000);
+  }
+});
+
+describe("every boss's battle to his move cap: a win at the cap (or by mate) stands (the review of #1192, S4)", () => {
+  // (One battle a boss: the first of his kit battles to reach DEFAULT_SETTINGS.bossMaxMoves, the win claimed there; a boss none of
+  // whose battles reaches it (the boss mates first, or a draw) claims what his last one gave. A pull request plays a share of the
+  // bosses, as the kit's long lists: pairInSample.)
+  for (const [i, def] of kitBosses().entries()) {
+    (pairInSample(i) ? it : it.skip)(`${def.id}: the crowd's picks counted, the win shown`, async () => {
+      for (const [k, battle] of kitBattles(def, DEFAULT_SETTINGS.bossMaxMoves).entries()) {
+        const { log, runner, result } = await kitLog(battle);
+        const capped = ((runner as MatchRunner | null)?.boss?.crowdMoves ?? 0) >= DEFAULT_SETTINGS.bossMaxMoves;
+        if (!capped && k < kitBattles(def, DEFAULT_SETTINGS.bossMaxMoves).length - 1) continue;
+        const won = capped || result === "crowd";
+        const where = `${def.id}, ?power=${battle.test || "none"}, seed ${battle.seed}, ${capped ? "at the cap" : `ended ${result}`}`;
+        expect(checkSoloLog(log, { mode: "boss", won, ms: null }), where).toEqual({ ok: true, turns: log.turns.length, won });
+        return;
+      }
+    }, 300_000);
   }
 });
