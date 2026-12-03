@@ -153,7 +153,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   event_games: "event_id round board white_id black_id code game_id result reason forfeit started_at ended_at",
   event_log: "at event_id by action detail",
   event_payouts: "event_id user_id place coins paid_coins chest status why asked_at decided_by decided_at paid_at seen_at",
-  events: "id kind starts_at status rounds round round_at prizes note paid checked_in paused ended_at updated_at",
+  events: "id kind starts_at status rounds round round_at prizes note paid checked_in paused ended_at updated_at round_starts_at",
   equipped_items: "user_id slot item_id",
   fairplay_appeals: "id user_id at text status decided_at decided_by reply",
   fairplay_boss_flags: "user_id status reasons numbers flagged_at updated_at decided_at decided_by decided_why",
