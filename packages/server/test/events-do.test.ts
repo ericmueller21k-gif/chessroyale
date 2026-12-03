@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { WEEKLY_CUP, WEEKLY_CUP_TEXT, cupId, startOnOrAfter } from "@chessroyale/core";
 import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { eventStep } from "../src/event-do.ts";
-import { BOARD_STUCK, NO_ANSWER, applyResult, ensureEvents, eventRow, gamesOf, register } from "../src/events.ts";
+import { BOARD_STUCK, NO_ANSWER, applyResult, disqualify, ensureEvents, entriesOf, eventRow, gamesOf, register } from "../src/events.ts";
 import type { Env } from "../src/index.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -126,6 +126,39 @@ describe("the Weekly Cup's clock", () => {
     expect(await eventStep(env, sql, ID, (now += WEEKLY_CUP.breakMs))).toBeNull();
     expect(await eventRow(sql, ID)).toMatchObject({ status: "checking", round: 1, rounds: 1 });
     expect((await gamesOf(sql, ID)).filter((g) => g.round === 2)).toEqual([]);
+  });
+  it("a disqualification landing while it finishes: nothing written, and the next step finishes it without the struck player (the delta review's F1)", async () => {
+    const sql = await setup(8);
+    const { env } = fakeEnv();
+    let now = START;
+    await eventStep(env, sql, ID, now);
+    await sql.run("UPDATE events SET rounds = 1 WHERE id = ?", ID);
+    const games = (await gamesOf(sql, ID)).filter((g) => g.round === 1);
+    now = (await eventRow(sql, ID))!.round_starts_at! + 60_000;
+    for (const g of games) await applyResult(sql, ID, { round: 1, board: g.board, code: g.code!, result: "1-0", reason: "resign", gameId: null, endedAt: now, seen: { w: true, b: true } });
+    // (The finish has read the entries and games; a person disqualifies a winner before its writes go in.)
+    const x = games[0]!.white_id;
+    let struck = false;
+    const racing: Sql = {
+      ...sql,
+      batch: async (s) => {
+        if (!struck && s.some((q) => /SET status = 'checking'/.test(q.sql))) {
+          struck = true;
+          expect((await disqualify(sql, ID, x, "admin:e@x", now)).ok).toBe(true);
+        }
+        return sql.batch(s);
+      },
+    } as Sql;
+    now += WEEKLY_CUP.breakMs;
+    expect(await eventStep(env, racing, ID, now)).toBe(now + 60_000);
+    expect(struck).toBe(true);
+    expect((await eventRow(sql, ID))!.status).toBe("running");
+    expect(await sql.all("SELECT user_id FROM event_payouts WHERE event_id = ?", ID)).toEqual([]);
+    expect(await eventStep(env, sql, ID, now + 60_000)).toBeNull();
+    expect((await eventRow(sql, ID))!.status).toBe("checking");
+    expect((await entriesOf(sql, ID)).find((e) => e.user_id === x)).toMatchObject({ struck: 1, place: null });
+    expect(await sql.all("SELECT user_id FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, x)).toEqual([]);
+    expect((await sql.all("SELECT user_id FROM event_payouts WHERE event_id = ?", ID)).length).toBeGreaterThan(0);
   });
   it("8 checked in over 7 rounds, the higher seed always winning: everyone meets everyone once (review M4)", async () => {
     const sql = await setup(8);

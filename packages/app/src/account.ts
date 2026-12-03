@@ -1311,6 +1311,8 @@ export interface PublicProfile {
   boss: { raids: number; bossesBeaten: number; strikesSurvived: number | null; lastStands: number | null; survivedPct: number | null; brilliant: number | null };
   ratingHistory: number[];
   bossesBeaten: number[];
+  /** Their best Battle Tower floor won, solo or party (Dec 3); null: none (or hidden for fair play); missing from an older server. */
+  towerBest?: number | null;
   recent: {
     mode: string;
     online: boolean;
