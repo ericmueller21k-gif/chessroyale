@@ -36,7 +36,7 @@ export function FriendsScreen({
   // reaches this list, and its ?doing= keeps you "On the home screen" for your friends. Fix round, Nov 11.)
   useEffect(() => watchLive(), []);
   useEffect(() => {
-    if (location.pathname !== "/friends") history.replaceState(null, "", `/friends${location.search}${location.hash}`);
+    if (location.pathname !== "/friends") history.replaceState(history.state, "", `/friends${location.search}${location.hash}`);
   }, []);
   const [note, setNoteState] = useState<{ text: string; error: boolean } | null>(null);
   const setNote = (text: string, error = true) => setNoteState({ text, error });
