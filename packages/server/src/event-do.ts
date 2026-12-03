@@ -3,7 +3,7 @@ import { WEEKLY_CUP, WEEKLY_CUP_TEXT, roundStartAt, roundsFor } from "@chessroya
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, type Sql } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
-import { STEP_FAILED, applyResult, entriesOf, eventRow, finishEvent, gamesOf, logEvent, openGames, pairable, planRound, playersOf, startRound, type EventRow, type GameReport } from "./events.ts";
+import { STEP_FAILED, applyResult, boardOrder, entriesOf, eventRow, finishEvent, gamesOf, logEvent, openGames, pairable, planRound, playersOf, pointsOf, startRound, type EventRow, type GameReport } from "./events.ts";
 import { isPaused } from "./kill-switches.ts";
 import { serverError } from "./problems.ts";
 import { countCall } from "./ops.ts";
@@ -165,9 +165,11 @@ async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnT
     return { uid, name: p?.name ?? "Player", look: p?.look ?? null, rank: p!.rank };
   };
   const boards: { board: number; white: string; black: string; code: string }[] = [];
+  // (By points, at random within the same points: board numbers never show the hidden ratings.)
+  const ordered = boardOrder(plan.pairs, (uid) => pointsOf(games, uid), () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32);
   const BATCH = 16;
-  for (let i = 0; i < plan.pairs.length; i += BATCH) {
-    const chunk = plan.pairs.slice(i, i + BATCH);
+  for (let i = 0; i < ordered.length; i += BATCH) {
+    const chunk = ordered.slice(i, i + BATCH);
     const made = await Promise.all(
       chunk.map(async (pr, k) => {
         const board = i + k + 1;

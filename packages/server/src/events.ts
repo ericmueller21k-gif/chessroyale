@@ -393,6 +393,15 @@ export function planRound(entries: readonly EntryRow[], games: readonly GameRow[
 }
 
 /**
+ * The boards' order for a round's pairs: by the pair's higher points, and at random among pairs on the same points (`rng`: the server's
+ * randomness), so the board numbers never show the hidden ratings (round 1 is all on 0 points: wholly at random). The audit's promises.
+ */
+export function boardOrder<T extends { white: string; black: string }>(pairs: readonly T[], points: (uid: string) => number, rng: () => number): T[] {
+  const keyed = pairs.map((p) => ({ p, pts: Math.max(points(p.white), points(p.black)), r: rng() }));
+  return keyed.sort((a, b) => b.pts - a.pts || a.r - b.r).map((k) => k.p);
+}
+
+/**
  * A round's rows (its games with their codes, and the bye), written only by the step that claims the round (`round` the one before, as
  * read, and `round_at` this step's own `now`: two steps at once write one round once). Its games start at `startsAt` (their clocks: core's
  * roundStartAt, kept as the event's `round_starts_at` and each game's `started_at`). Answers whether this step wrote it.

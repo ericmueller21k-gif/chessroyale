@@ -262,6 +262,10 @@ describe("Swiss pairing (the Dutch system, simplified)", () => {
 });
 
 describe("standings, tiebreaks and prizes", () => {
+  it("players sharing a place are listed by id, never by seed (the hidden rating: the audit's promises)", () => {
+    const rows = swissStandings([{ id: "a", seed: 1000, byes: [] }, { id: "b", seed: 2000, byes: [] }], [], 0);
+    expect(rows.map((r) => [r.id, r.place, r.tied])).toEqual([["a", 1, 2], ["b", 1, 2]]);
+  });
   const entrants = ["a", "b", "c", "d"].map((id, i) => ({ id, seed: 2000 - i, byes: [] as number[] }));
   const g = (round: number, white: string, black: string, result: SwissGame["result"], forfeit?: boolean): SwissGame => ({ round, white, black, result, ...(forfeit ? { forfeit } : {}) });
 

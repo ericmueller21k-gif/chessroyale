@@ -450,7 +450,7 @@ export function EventsPopup({
             </ol>
             <span class="ev-top-line">
               With fewer players, fewer places are paid. Prizes are paid once
-              the top games are checked for fair play.
+              we've checked the results for fair play.
             </span>
           </section>
         </div>
@@ -661,11 +661,13 @@ function rules(ev: CupSummary): string[] {
   const c = WEEKLY_CUP;
   return [
     `${ev.rounds ?? c.rounds} rounds of Blitz, 3 minutes each with 2 seconds added every move.${ev.rounds ? "" : " A big field plays a round or two more."} Each round pairs you with someone on the same score, and never the same person twice.`,
-    "A win is 1 point and a draw is ½. Players on the same points are split by how strong their opponents' scores were.",
+    `A win is 1 point and a draw is ½, and you can offer a draw from move ${c.drawFromMove}. Players on the same points are split by how strong their opponents' scores were.`,
     `Check in during the ${c.checkInMinutes} minutes before it starts, or you won't be paired in round 1. You can still join until round ${c.lateJoinThrough} begins.`,
+    `Each round starts at the time shown here, about ${minutesToNextRound()} minutes after the last game of the round before ends.`,
     `If you don't move in your first ${c.firstMoveSeconds} seconds or don't show up, you lose that game and sit out until you tap I'm back.`,
     "Your games earn XP and coins as usual. They don't change your rank.",
-    `The top ${c.prizes.length} win coins (one paid place for every ${c.paidPer} players, so fewer with a small field), and 1st also wins a secret chest. Prizes are paid once the top games are checked for fair play, usually within a day.`,
+    `The top ${c.prizes.length} win coins (one paid place for every ${c.paidPer} players, so fewer with a small field), and 1st also wins a secret chest. A prize needs at least one game played over the board, and prizes are paid once we've checked the results for fair play.`,
+    `It's called off if fewer than ${c.minEntrants} players check in, and it ends early if everyone left has already played each other.`,
     "Entry is free, and each person plays on one account.",
   ];
 }
@@ -865,8 +867,7 @@ export function EventPage({
         </p>
       )}
       <p class="ev-note">
-        Prizes are paid once the top games are checked for fair play, usually
-        within a day.
+        Prizes are paid once we've checked the results for fair play.
       </p>
     </section>
   ) : calledOff ? (

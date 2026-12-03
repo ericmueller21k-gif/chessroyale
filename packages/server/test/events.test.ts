@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WEEKLY_CUP, WEEKLY_CUP_TEXT, cupId, startOnOrAfter } from "@chessroyale/core";
+import { WEEKLY_CUP, WEEKLY_CUP_TEXT, cupId, mulberry32, startOnOrAfter } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, getUser, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { handleEventsApi } from "../src/events-api.ts";
 import type { Env } from "../src/index.ts";
@@ -7,6 +7,7 @@ import {
   advancePayouts,
   applyResult,
   awaitingSignOff,
+  boardOrder,
   checkIn,
   comeBack,
   disqualify,
@@ -530,6 +531,24 @@ describe("a small Weekly Cup played through", () => {
     expect(await inCupPlay(sql, a)).toBe(false);
     await sql.run("UPDATE event_entries SET paused = 0, withdrawn_at = ? WHERE event_id = ? AND user_id = ?", START, ID, a);
     expect(await inCupPlay(sql, a)).toBe(false);
+  });
+
+  it("boards go by points, at random among the same points: round 1's never in hidden-rating order (the audit's promises)", async () => {
+    const { sql } = await setup();
+    const ps = await field(sql, 16);
+    await startEvent(sql, 3);
+    const plan = planRound(await entriesOf(sql, ID), await gamesOf(sql, ID))!;
+    // (core's pairs come in ranked order: board 1 the two highest seeds' half.)
+    expect(plan.pairs[0]!.white === ps[0]!.id || plan.pairs[0]!.black === ps[0]!.id).toBe(true);
+    const rng = mulberry32(7);
+    const orders = Array.from({ length: 20 }, () => boardOrder(plan.pairs, () => 0, rng).map((p) => plan.pairs.indexOf(p)));
+    for (const o of orders) expect([...o].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(orders.filter((o) => o.join() === "0,1,2,3,4,5,6,7").length).toBeLessThan(2);
+    expect(new Set(orders.map((o) => o[0])).size).toBeGreaterThan(3);
+    // (Later rounds: the pairs on more points first, at random within them.)
+    const pts = new Map(plan.pairs.flatMap((p, i) => [[p.white, i < 3 ? 2 : 1], [p.black, 0]] as [string, number][]));
+    const later = boardOrder(plan.pairs, (u) => pts.get(u) ?? 0, rng);
+    expect(later.slice(0, 3).map((p) => plan.pairs.indexOf(p)).sort()).toEqual([0, 1, 2]);
   });
 
   it("a stuck board: a person sets its result (decided without a game); a person removes a player, their game now lost by forfeit (the audit's issue 6)", async () => {

@@ -473,7 +473,8 @@ export function swissStandings(entrants: readonly SwissEntrant[], games0: readon
     if (l) return l;
     const h = between(a.id, b.id);
     if (h !== null && h !== 0.5) return h === 1 ? -1 : 1;
-    return b.seed - a.seed || (a.id < b.id ? -1 : 1);
+    // (Within a shared place, by id: never by seed, which would show the hidden ratings. The audit's promises.)
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
   // (Places: a player shares the place above only when level on everything, the game between them too.)
   const out: Standing[] = [];
