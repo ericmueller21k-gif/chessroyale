@@ -94,13 +94,50 @@ None guards a rule in `docs/rules/eric.md`.
 
 - **Stripe (PR 8)**, and a daily check of Stripe's paid sessions, refunds and disputes against `purchases` and `refunds`. Also: list the
   payment intent's refunds before any retry past 24 hours, and alert ops on refunds pending over a day.
-- **A coin sink:** keys and crates sold for coins. The shop is free (`SHOP_FREE`) and the terms' "Everything else costs coins" isn't
-  true yet.
+- **A coin sink:** keys and crates sold for coins. The shop is free (`SHOP_FREE`); the Handbook and the terms now say keys and crates
+  aren't on sale yet.
 - **The order number in an indexed column** set at checkout (`findOrder` hashes every paid purchase).
 - The rest of the review's section 3: the ledger backfill (the daily check still reports the same 4 accounts), and a refund of unspent
   paid coins when an account is closed.
 - A made-up solo game that is legal chess still pays like a real one. The daily caps and fair play's boss results guard are the limits
   (the solo-check note).
+
+### Review fixes (the review of #1192, Dec 3)
+
+- **M1, the solo check let records with no chess through.** Now (`checkSoloLog`) each turn counts only where a board holds its position
+  (one turn a position, the pick legal there); a base never counts as a move; no move after the board's game ended (third repetition,
+  fifty moves, too little material, counted as `gameEndWith` counts them, through a Revision's `from`); a power's change of the pieces
+  never brings back a position of the game, and a Revision must be the position it names; no position may come three times among
+  Classic's turns, and Classic never pays a win. Tests: R1, R2 and R3 through the API (`rewards.test.ts`); R2, R3, the Revision and the
+  Classic rules in `solo-check.test.ts`. **Still open, said plainly in payments.md:** a legal game a chess program makes up passes (the
+  tests' own `solo-games.ts` makes one). Closing it is Eric's call before PR 12: the server plays the bosses' moves, or solo pays no
+  coins, crates, keys or tokens past a small cap. Note `2026-12-03-solo-check-tied.md`.
+- **S1, a solo token in 10 seconds.** A solo finish counts on the server's 5 minutes again, its moves never counted. Test: R4 through the
+  API (`boss-tokens.test.ts`). Note `2026-12-03-solo-token-clock.md`.
+- **S2, a record costing 0.8 s.** `SOLO_CHECK`: 150 turns, 8 boards, 300 plies a board, 800 in all, 150 bases a board, refused before any
+  chess is replayed; a pick is played rather than listed. The worst within the limits measured 85 to 110 ms here, a real boss battle 10
+  to 20 ms. Test: R5 refused in under 100 ms, and the limits' sum pinned (`solo-check.test.ts`). Note `2026-12-03-solo-check-limits.md`.
+- **S3, the unsent-refund carve-out won by ordering.** `chargeback()` takes the dispute's created time (`opened`; PR 8 passes Stripe's):
+  a pending refund made after it is no carve-out, so the dispute counts. An unsent one takes back the coins the purchase still holds,
+  spent ones too, and skips only the count, hold, message and closing. Test: R6, and the carve-out's test now takes the spent coins
+  (`refunds.test.ts`). Note `2026-12-03-refund-after-dispute.md`.
+- **S4, the kit's honest-player test.** It sends the crowd's real picks (the reveal's position and the pick), the side as the runner set
+  it, and one battle a boss now plays to the move cap and claims the win there (a pull request plays a share, `pairInSample`). Big Boy's
+  kit battles never reach the cap, so his claims the win the runner gave.
+- **S5, keys sold for coins.** The Handbook says keys and crates go on sale for coins soon (a key will cost 50 coins); the terms say
+  they aren't on sale yet, dated December 3. Test: `handbook.test.ts`. Note `2026-12-03-keys-not-sold-yet.md`.
+
+**Checks changed (old → new):** `boss-tokens.test.ts`: 10 replayed moves counted before 5 minutes → not counted; 12 turns at 12 s
+counted → a game at 5 minutes counted. `accounts.test.ts` M1: a Classic win at the floor paid "Win" → a boss battle's mate does, and
+Classic's pays the minutes only. `rewards.test.ts`: a win the board doesn't show paid exactly `["12 min"]` → "12 min" first and no
+"Win" (the account's random quests could add "Quest": a flake). `refunds.test.ts`: the carve-out took 0 coins → it takes the spent
+ones. `solo-check.test.ts`: the cap's tests on the knights out and back (now refused: a third repetition) → a long game with no position
+twice; turns held "2" → "1" (tied to positions); Classic's win "the device's" → never; kit turns `[fen, null]` → real picks.
+`handbook.test.ts`: "A crate key costs 50 coins" → "go on sale for coins soon. A key will cost 50 coins". The tests' `solo-log.ts` makes a
+game with no position twice (chess test `solo-games.ts`) in place of the knights out and back.
+
+**Tested (review fixes):** typecheck; server and core (160 files, 2,584 tests), chess and app (307 files, 5,220 tests), the 7 probes
+as tests (all pass); e2e locally, phone and desktop: `xp`, `xp-rewards`, `quests`, `welcome-crate`, `shop`, `handbook` (90 passed).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
