@@ -2449,7 +2449,7 @@ export const BOSS_POWERS = {
    *   (Eric, Nov 16: "an additional shot first that you can't move"): the clones fire once on lines that miss your king, no vote, then
    *   "Dodge the next one!" (`dodgeVolleyMs` in all, the clones aiming `dodgeAimMs` first). Then `dodgeRounds` rounds, each a
    *   `dodgeVoteMs` vote (and the server's `dodgeGraceMs` for lag), the clones teleporting at `dodgeTeleports`' times into each round's
-   *   vote (the last always 1.2 s before it closes: a unit test); LOCKED (`dodgeLockedMs`), then the beams travel from the clones'
+   *   vote (the last always 1.7 s before it closes since Dec 3, was 1.2 s: a unit test); LOCKED (`dodgeLockedMs`), then the beams travel from the clones'
    *   muzzles across the board (`dodgeTravelMs` each, `dodgeStaggerMs` apart) and hold (`dodgeHoldMs`) before the next round.
    *   `dodgeHits` hits lose: the first cracks your king and play goes on; the second, the beams keep hitting him (`dodgeKillMs`), he
    *   shatters (`dodgeShatterMs`), then the result. A bot finds the safe square with `dodgeBotHit`'s chance.
@@ -2477,7 +2477,8 @@ export const BOSS_POWERS = {
     rapidCount: 3,
     dodgeRounds: 3,
     dodgeHits: 2,
-    dodgeVoteMs: 3000,
+    /** 3,500 since Dec 3 (was 3,000; Eric: "it's a bit tough now, we should just add half a second to the reaction"). */
+    dodgeVoteMs: 3500,
     dodgeGraceMs: 300,
     dodgeTeleports: [[1200], [900, 1600], [800, 1400, 1800]] as readonly (readonly number[])[],
     dodgeScopeMs: 600,
