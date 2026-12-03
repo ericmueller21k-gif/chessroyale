@@ -2,6 +2,10 @@
 
 **Verdict: SHIP.** No Must findings. All six checks hold. The Shoulds can go in this PR or a follow-up: the director decides.
 
+Since this review, the branch moved to `31f8cfa6` by merging main (#1211's word list and the name hold). The report code
+(`chat-report.ts`, the report path in `api.ts`, `reportPlayer`, `line:remove`, the column and the index) is unchanged, so the
+findings hold for that head too.
+
 **What I did.** I read the brief, the PR body, the chat review of Dec 3 and the whole diff. I traced every path a report takes:
 `api.ts`, `chat-report.ts`, `fairplay.ts reportPlayer`, the hub, the lobby, the 1 v 1, admin, alerts and account-data.
 `chat-report.test.ts`, `duel-room.test.ts`, `alerts.test.ts` and `account-data.test.ts` pass locally (72 tests). I wrote three
