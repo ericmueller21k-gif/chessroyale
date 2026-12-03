@@ -64,5 +64,13 @@ so those went to the director and Eric as proposals, with their catch. Read on r
 at 7 fails the first two conditions, two in a row alone at 10 the third (no planted kind gains more than a point), and the run alone at
 12 the first (on the two clean players today's bars already review). No bar changed in this PR.
 
+**Privacy at the review (Dec 3, the review's M3).** Anyone can redo this run's sample. The eighth is a plain hash of the name with no
+salt (`common.ts`), each set's order is another hash of the name, and Lichess's May 2026 file and its account API are public. An exact
+climb, rating or game number for a clean player our check reviews or watches could therefore let anyone find that player in minutes,
+with no engine, and read that our check would review someone Lichess hasn't marked. So the report, the area page and these notes describe
+those players only by kind (their speed, a rating band 300 wide, or "a new account who climbed several hundred"), and the exact figures
+stay in the sealed cache. No salt is added in code here: the runs are done, and the wording is what keeps the players out of reach. The
+branch's first wording held those figures; the director squashes the branch's own commits before merging so it never reaches main.
+
 The proposals (keep the bars; the run at 12 not recommended; timing's blitz and rapid numbers from this run; the improvers' cost; a wider
 read past Maia's range; an active player's year) are in the report.

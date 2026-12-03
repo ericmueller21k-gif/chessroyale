@@ -24,8 +24,8 @@ the first game read.
 
 - **Random clean players:** 3 of 5,125 were reviewed over 30 games (0.6 per 1,000, 95% range 0.2 to 1.7), and 2.7 per 1,000 were at
   watch or review. Reweighted to the month's players by rating band, 0.29 per 1,000 are reviewed. The definition of done's limit is 5.
-- **New accounts:** 1 of 1,000 was reviewed (1.0 per 1,000, 0.2 to 5.6), a rapid player who climbed 667 from Lichess's starting 1500 in
-  their 30 games.
+- **New accounts:** 1 of 1,000 was reviewed (1.0 per 1,000, 0.2 to 5.6), a rapid new account who climbed several hundred in their 30
+  games.
 - **Improvers read anchored:** 6 of 1,100 were reviewed under today's rules (5.5 per 1,000, 2.5 to 12), 5 with #1157 and no slow total,
   and 3 before #1157 (2.7 per 1,000, 0.9 to 8.0). Rapid improvers read highest (11 per 1,000, 4.4 to 28). Improvers are about 2% of the
   month's players with 30 or more games, so they add about 0.1 per 1,000 to the overall rate.
@@ -35,8 +35,8 @@ the first game read.
   The run's far tail is heavier than a fit past the 90th percentile says. Fitted past the 99th percentile, which matches the measured
   runs, the rate is 0.76 per 1,000, and 0.91 with all three paths fitted that way: under a fifth of the limit.
 - **The slow total** reviews no random clean player the other paths don't, and puts one more at watch. Among the improvers it reviews
-  one more, a rapid new account who climbed 431. Its highest among random clean players, 22.3, belongs to a player the run had already
-  reviewed at game 12; the 99.9th percentile is 13.0, against the review's 14.
+  one more, a rapid new account who climbed several hundred. Its highest among random clean players, 22.3, belongs to a player the run
+  had already reviewed; the 99.9th percentile is 13.0, against the review's 14.
 - **The 2nd/3rd check's real highest** is 11.98, from a random clean player, against its review of 20. Four random clean players of
   4,271 reached its watch of 6.
 - **No bar changes in this PR.** None of the rules set beforehand calls for one (below). The proposals for the director and Eric are at
@@ -82,11 +82,10 @@ the first game read.
 Main's rules before #1157 read these players, the new accounts and 1+1 the same: #1157 changes how an anchored game is read, and
 only the improvers are read anchored. Without the slow total one fewer random clean player is at watch (2.5 per 1,000).
 
-The three reviewed each got there a different way. A blitz player rated about 2,000, who climbed 82 over the 30 games, had a run that
-reached the review's 14 at game 12 with no single game past 4.7: steady play close to the engine's choices over many games (22.3 over
-the 30 with the slow total). A rapid player rated about 2,100 had one game read 8.07 against the bar of 8, their 25th; their run had
-reached 13.4, just under the review. A blitz player rated about 2,500 was reviewed past Maia's range at game 19, their run 1.73 over
-the bar set there (#1126's N3); among the 789 clean players read past the range, the 99.9th percentile is 5.4 below that bar, so this
+The three reviewed each got there a different way. A blitz player from 1800 to 2100, who climbed little over the 30 games, had a run
+that reached the review's 14 with no single game past 4.7: steady play close to the engine's choices over many games (22.3 over the 30
+with the slow total). A rapid player from 2100 to 2400 had one game read 8.07 against the bar of 8; their run had reached 13.4, just
+under the review. A blitz player over 2400 was reviewed past Maia's range, their run 1.73 over the bar set there (#1126's N3); among the 789 clean players read past the range, the 99.9th percentile is 5.4 below that bar, so this
 one stands far from the rest. Lichess hadn't marked any of the three by December. A clean label means only that Lichess hasn't caught
 someone, so a few of the clean players reviewed here may be engine users it missed; nothing here can tell which.
 
@@ -160,8 +159,8 @@ pool's release frees an honest player after a median 30 pool games (`reports/ant
 
 1,000 clean accounts made in May 2026, their first 30 games, read as HunChess reads a new account: at the top of a wide rating range that
 narrows game by game. One was reviewed (1.0 per 1,000, 0.2 to 5.6) and three were at watch or review (3.0, 1.0 to 8.8). The one reviewed
-plays rapid and climbed 667 from Lichess's starting 1500 to about 2,100 in those 30 games; their run reached the review's 14 at game 10
-with no single game past 2.8. Rapid new accounts read 2.0 per 1,000 (0.3 to 11), and none of the 475 in blitz was reviewed. Their highest
+plays rapid and climbed several hundred from Lichess's starting 1500 in those 30 games; their run reached the review's 14 with no single
+game past 2.8. Rapid new accounts read 2.0 per 1,000 (0.3 to 11), and none of the 475 in blitz was reviewed. Their highest
 one game was 6.68 against the bar of 8, and their highest 2nd/3rd 4.01 against its watch of 6.
 
 ### Improvers, read anchored
@@ -181,9 +180,9 @@ rating.
 | At watch or review | 1,100 | 10 (5.6 to 18) | 9.1 (4.9 to 17) | 10 (5.6 to 18) |
 
 Under today's rules an improver's review reads the same as reading every game from their rating alone (5.5 per 1,000 that way too). Of
-the six reviewed, four climbed 260 to 730 over the games read and two about 100. The one the slow total adds is a rapid new account who
-climbed 431, reviewed at game 22 with no single game past 5.6. One blitz player who climbed 408 reads 33 over the window's games at the
-top of their rating and 51 with the slow total, where the review is 14. The improver candidates are 1,695 of the 86,893 sampled
+the six reviewed, four climbed several hundred over the games read and two much less. The one the slow total adds is a rapid new account
+who climbed several hundred, reviewed with no single game past 5.6. One blitz player who climbed several hundred reads 33 over the
+window's games at the top of their rating and 51 with the slow total, where the review is 14. The improver candidates are 1,695 of the 86,893 sampled
 players with 30 or more games, about 2%, so at today's rate they add about 0.1 per 1,000 to the overall rate.
 
 Engine preparation planted on them (the judge's best on their first counted moves after theory in every game, their own moves the rest),
@@ -213,7 +212,7 @@ counted moves a game, against 11.2 for the random clean players at slower clocks
 | The slow total, where the run went past 10 games | 87 players | 1.0 | 4.0 | 5.5 | 6.0 | 6.09 | 14 |
 | Timing score | 600 players | 5.1 | 9.2 | 12.1 | 15.0 | 15.61 | never |
 
-The one at watch is a player under 1200 whose 2nd/3rd evidence reached 8.05 by game 27. Random clean players at slower clocks reach the
+The one at watch is a player under 1200 whose 2nd/3rd evidence reached 8.05. Random clean players at slower clocks reach the
 same check's watch at about the same rate (4 of 4,271, with values from 6.05 to 11.98), so 1+1 isn't an outlier there. Rule 3 gives
 bullet its own bar only if 1+1's review rate has a 95% range that starts above 5 per 1,000, and 1+1 has no reviews at all.
 
