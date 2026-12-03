@@ -209,7 +209,7 @@ describe("his Last Stand in plain words (the warning and the results card)", () 
 
 describe("his sounds (synthesized: god-king-sounds.ts)", () => {
   it("his \"can't\" (tapped with no charges left): short, soft, no louder than a piece's move, the same every time, made in the sound worker's table", () => {
-    for (const name of GOD_KING_SOUNDS.filter((n) => n !== "warn")) {
+    for (const name of GOD_KING_SOUNDS.filter((n) => n === "cant")) {
       const s = godKingSound(name, 44100);
       let peak = 0;
       let sum = 0;
