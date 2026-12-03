@@ -33,10 +33,10 @@ describe("delta probes", () => {
     await reportPlayer(sql, ann, troll.id, T, null, t0, null, async () => ({ lines: [{ text: "go away", at: t0 - 1000, where: "global", n: 1 }] }));
     // The moderator's Remove, as admin.ts logs it.
     await sql.run("INSERT INTO chat_mod_log (user_id, at, action, by, reason) VALUES (?, ?, 'remove', ?, ?)", troll.id, t0 + 60_000, "admin:mod@example.com", "line 1 of the global chat");
-    expect(await chatReportsWaiting(sql)).toBe(0);
+    expect(await chatReportsWaiting(sql, t0 + 120_000)).toBe(0);
     // 181 days on, the scheduled prune runs: the decision's row goes, and the report comes back as waiting for ever.
     await pruneChatMod(sql, t0 + (CHAT_MOD.keepDecisionsDays + 1) * DAY);
-    expect(await chatReportsWaiting(sql)).toBe(0);
+    expect(await chatReportsWaiting(sql, t0 + (CHAT_MOD.keepDecisionsDays + 1) * DAY)).toBe(0);
   });
 
   it("P2: the same chat report again and again doesn't read every room each time (no limit applies to a repeat)", async () => {

@@ -1,102 +1,86 @@
-# Delta review: PR #1220, chat report (`claude/chat-report` at `7e58af58`)
+# Second delta review: PR #1220, chat report (`claude/chat-report` at `4e2d3b59`)
 
-**Verdict: FIX FIRST.** One Must, a hole the N3 fix opened, with a fix of a few lines. The other fixes are real and complete.
-The Shoulds can go in this PR or a follow-up: the director decides.
+**Verdict: SHIP.** No Must. The four fixes do what they claim, and P1 to P3 from the first delta review now pass. One Should: the
+claim lets every request in the same millisecond through. The fix is one line and is worth putting in this PR. The director decides.
 
-**What I did.** I read the first review (`claude/chat-report-review`, `review.md`), the PR body and the fix commits
-`00422ebc` and `6a1ab90c` (the diff against the reviewed head `31f8cfa6`). I traced the holds (lobby, 1 v 1, global chat),
-`heldLines`, the repeat-report merge, Remove and its log, the prune, the waiting count, the download and the legal text.
-`chat-report.test.ts` passes locally (14 tests). I wrote three probes in `probes/chat-report-delta.probe.test.ts`: copy it into
-`packages/server/test/` and run it with vitest. Each states what a moderator or the brief expects, and all three fail on
-`7e58af58`. I didn't run the typecheck, the e2e suite or a live server: CI runs those.
+**What I did.** I read the fix commit `4e2d3b5` (diff against `6723d53`, the merge of main; the rest of `7e58af58..4e2d3b59` is
+#1218, keys for coins, and isn't reviewed here). I re-ran P1 to P3 (`probes/chat-report-delta.probe.test.ts`; P1 now passes
+`now` to `chatReportsWaiting`) and wrote P4 to P8 (`probes/chat-report-delta2.probe.test.ts`). Copy either into
+`packages/server/test/` and run it with vitest. `chat-report.test.ts` passes (18 tests). I didn't run the typecheck, e2e or a live
+server.
+
+| Probe | What it checks | At 4e2d3b59 |
+|---|---|---|
+| P1 | A Remove stays answered after the 180-day prune | passes |
+| P2 | 200 sequential repeats: at most `perDay` reads | passes (1 read) |
+| P3 | A 300-line flood doesn't empty a line typed 2 minutes earlier | passes |
+| P4 | 20 repeats with the same `now`, at once: one read | **fails: 20 reads** (Should 1) |
+| P4b | 20 repeats a millisecond apart, at once: one read | passes |
+| P5 | The winner's read fails: the first lines are kept, `readAt` is set | passes |
+| P6 | An empty re-read keeps the first lines | passes |
+| P7 | A winner whose read takes longer than `rereadMs` doesn't overwrite the next winner's lines | **fails** (Nit 1) |
+| P8 | An unanswered report counts at 179 days and stops counting after 180 | passes |
 
 ## The fixes
 
-- **S1, holds: real, bounded, with a cap that a busy room reaches** (Should 2). `holdTyped` keeps each account's newest 10 of
-  30 minutes and at most 300 a room. One account can't grow it: its 11th line drops its oldest. The global hold is memory only
-  and `typedSince` falls back to the 50 kept lines after a restart. The 1 v 1 holds at most 20. Lines held are only those the
-  room accepted (`typedSay` passed; `chatPost` and `post` never drop a line). Delete account clears the global hold
-  (`forgetAccount`); a lobby's and a 1 v 1's go with the room.
-- **Reporter scope: holds.** A lobby answers only a reporter with a seat there (`lobby.ts`, `typedLinesFor`), filtered by the
-  channel stored with each line (`ch`, from the line's own `lobby`/`to`/`team`, never undefined in a lobby). A 1 v 1 answers
-  only the other player. The global chat and the town are rooms everyone reads. Test rooms need `TEST_SWITCHES`.
-- **S2, Remove: holds.** `GlobalChat.remove(n, from)` takes only a line whose `from` is the case's player and never a bot's.
-  The only caller is the admin page's `line:remove`, which passes the case id from the URL. "removed" writes one
-  `chat_mod_log` row (`remove`, `by: admin:…`), which the player's notice ignores (`action IN ('warn','ban')`) and the
-  download shows without `by` or `reason`. It clears the waiting count, but only for 180 days (Should 1).
-- **S3, the end of a report's words: holds.** `pruneChatMod` runs on the 15-minute schedule (`index.ts:158`) and nulls `line`
-  and `lines` 180 days after the report. The review page then says so. Cost is under Nit 4.
-- **S4, the match first: holds.** `own` takes the match's newest 10; the other rooms fill what's left.
-- **S5, unread rooms: holds** for a room that fails. A match room that has *closed* still reads as "had none" (Nit 2).
-- **Old row shape: no migration needed.** `reports.lines` isn't on `main` (the `lines TEXT` there is `chat_picks`), and PR
-  branches don't deploy, so no row was ever stored as a bare array outside test databases (Nit 3).
-- **Privacy and Terms: match the code.** "the report keeps your recent messages and when you sent them for 180 days" matches
-  the prune, which counts from the report. A repeat report adds lines to the same row, so its words can end up to a day sooner,
-  never later. "A chat report you made is in it without the other player's words" matches the download
-  (`SELECT target, reason, match, at`). The Terms line matches the Report sheet. Both read as plain sentences under
-  `docs/rules/writing.md`.
-- **N1, N2: done.** The decision note now says "went to the reporter's channel", and the invite row has `fr-name` again.
-- **N3: done, and it made the Must.**
-
-## Must
-
-1. **A repeat chat report reads every room and writes to D1 each time, with no limit** (`fairplay.ts:760-764`). Probe P2:
-   200 identical requests (same reporter, player and match) make 200 room reads. A repeat returns before the per-day count, so
-   `FAIRPLAY.reports.perDay` never applies. Each one is three Durable Object calls (the live hub; the lobby, which rebuilds
-   its `LobbyCore` to answer: the first review's N4; and a `DuelGame` made up for the code) plus an `UPDATE reports`. Before N3,
-   a repeat cost one D1 read. One signed-in account, or a few, can now put calls into a running 50 v 50's room at the edge's
-   request rate. Those calls wait in line with the match's moves, which goes against "never compromise the game".
-   Fix: store when the lines were last read inside the JSON (`HeldReport.readAt`, so the schema doesn't change), and on a repeat
-   skip the read and the write when that was less than about a minute ago (`GLOBAL_CHAT.gapMs` × a few). The answer stays
-   `{ok, already}` either way.
+- **M1, the repeat's reread limit: holds, apart from ties.** A repeat inside `rereadMs` costs one D1 read and no room call. Past it,
+  the claim `UPDATE … WHERE id = ? AND lines = <the JSON read>` and the read-back let one request through when requests reach D1
+  at different times (P2, P4b). What you asked to check:
+  - *Can the claim lose a report's lines?* No. The claim writes `{...kept, readAt}`, so the kept lines stay in the row. A winner
+    whose read fails writes `mergeHeld(kept, {lines: [], unread: [all]})`, which keeps them too (`read()` catches errors, P5). A
+    loser writes nothing. If the Worker dies between the claim and the write, the row keeps the old lines with the new `readAt`, and
+    the next minute's repeat reads again.
+  - *Can an emptier re-read overwrite the first lines?* No. `mergeHeld` takes the union of the stored and new lines (P6). The first
+    lines leave only when newer lines push them past `typedKeep` (30), as designed in N3.
+- **S1, the waiting count: holds.** `r.at > now - keepDecisionsDays` bounds it to the window that the decisions and the words share.
+  A report inside the window with no decision after it is counted, including at 179 days (P8). A decision is always made after the
+  report it answers and is kept 180 days from then, so it outlives the report's window and never drops out first (P1). The
+  `reports_reason (reason, at)` index covers the new bound. `checkAlerts` and `digest` both pass `now`.
+- **S2, the global chat's hold of 9,000 lines: holds.** `capCount × typedWindowMs / capWindowMs` is 5 × 1,800 = 9,000, the most the
+  chat's server-wide cap lets through in 30 minutes, so a flood can't push out a line typed earlier (P3).
+  - *Memory:* a held line is at most 80 characters and 240 code points (`typedText`), so at most about 1 KB of UTF-16 plus about
+    100 bytes for the object and its `by`. 9,000 lines come to about 10 to 12 MB at most, as the note says. I checked whether a
+    held string could keep a larger parent string alive (V8's sliced strings). It can't: the Worker cuts `text` to `TOWN_INPUT_MAX`
+    (1,024) and the body to `TOWN_BODY_MAX` before the RPC, the hub gets a fresh copy, and `tidyMessage`'s replaces copy any
+    string they shorten. At most a single trimmed space can be retained.
+  - *Alongside the rest of the hub:* the `LiveHub` Durable Object (`live-hub.ts:37`) shares the isolate's 128 MB with the town
+    room, the live counts and, under `TEST_SWITCHES` only, a `GlobalChat` per test room (each with its own 9,000 cap, but e2e rooms
+    never fill). 12 MB in the worst case is fine. Each typed line now copies and scans an array of up to 9,000 entries
+    (`holdTyped`), at most 5 times a second, which is microseconds.
+  - Match rooms stay at 300. The decision note says why, and that Nit 5 (a separate storage key) is a follow-up. That's a fair
+    call.
+- **The prune's lower bound: holds.** `at >= before - 30 days` uses the same index. Nothing older is left uncleared: town-line
+  reports date from Oct 28, so none is older than 210 days, and chat reports are new. The one gap is a prune outage of more than
+  30 days, which would leave those words for good. The decision note says so.
+- **Docs and comments** (`chat.md`, `fairplay.md`, the column notes in `accounts.ts`, `roomHold`'s note): they match the code.
+  Nit 1 of the first delta review is done.
 
 ## Should
 
-1. **A report a moderator answered with a Remove, a warning or a reset is counted as waiting again 180 days later, for good**
-   (`alerts.ts:355`, `chat-mod.ts:147`). Probe P1. `chatReportsWaiting` counts a report as answered by an admin row in
-   `fairplay_log` or `chat_mod_log` after it. `pruneChatMod` deletes `chat_mod_log` rows 180 days after them, but reports are
-   never deleted. Once the row goes, the report counts as waiting again, and the morning digest repeats "N chat reports waiting"
-   every day. The moderator can't act on it either, because its words were deleted at the same time. The query also reads every
-   chat report ever made, with two subqueries each. Fix both with one bound: count only reports with
-   `r.at > now - CHAT_MOD.keepDecisionsDays * DAY` (the `reports_reason` index covers it).
-2. **The 300-line cap takes the hold back to the first review's S1 in a busy room** (`settings.ts:6057`,
-   `typed-chat.ts:110`). Probe P3: 30 accounts in the global chat, each typing every 6 seconds, fill 300 lines in one minute,
-   within the chat's own limit of 5 a second. A line typed two minutes earlier is then gone from both the hold and the 50 kept
-   lines, and a report saves "No typed lines held". New accounts cost two minutes each (the chat review's item 5), so a
-   harasser can wipe their own record. At an honest 1 line a second, the hold covers 5 minutes of the 30. A 50 v 50 lasts
-   longer: 30 typers there fill it too.
-   - Global chat (memory only): size the cap to the window, `GLOBAL_CHAT.capCount × typedWindowMs / capWindowMs` = 9,000
-     lines, about 1 to 2 MB at most (an 80-character line is a few hundred bytes), small for a Durable Object.
-   - Lobby: the per-account rule already bounds it at seats × 10 (1,000 in a 100-seat 50 v 50). To keep it out of the record,
-     see Nit 5.
-   - At the least, the docs and the PR body shouldn't say "a busy chat doesn't push them out" without the number.
+1. **The claim lets every request with the same `now` through** (`fairplay.ts:767-769`). Probe P4: 20 repeats at once that share
+   one `now` all read the rooms. They all `SELECT` the same `dup.lines` and build the same claim string. The first `UPDATE` writes
+   it, the rest match nothing, and then every read-back sees "its" claim. `now` is `Date.now()` at the start of the request
+   (`api.ts:351`). It has millisecond resolution, and in a Worker it moves only between I/O events, so a scripted burst from one
+   account lands many requests on the same value. The cost is one burst a minute for each report the account has, against the
+   first review's sustained flood, so this is a Should and not a Must. The note's "a burst of repeats also makes one read" doesn't
+   hold as written, though.
+   Fix (tested locally; P4 then passes and `chat-report.test.ts` stays green): make the claim its own test, with no read-back:
+   ```ts
+   if (await sql.first<{ id: number }>("UPDATE reports SET lines = ? WHERE id = ? AND lines = ? RETURNING id", claim, dup.id, dup.lines))
+     await sql.run("UPDATE reports SET lines = ? WHERE id = ? AND lines = ?", storedHeld({ ...mergeHeld(kept, await read()), readAt: now }), dup.id, claim);
+   ```
+   D1 and `memoryDb` (node:sqlite) both support `RETURNING`. Only the statement that changed the row gets a row back, and it saves
+   one D1 read.
 
 ## Nit
 
-1. **Stale comments on the columns** (`accounts.ts:290`, `accounts.ts:294`). They say `lines` is "JSON [{text, at, where, n?}]
-   ("[]": none held)" and that both columns are "Kept as the report is". The JSON is now `{lines, unread?}`, and both end after
-   180 days.
-2. **A match room that had closed reads as "the server had none of theirs from the last 30 minutes"** (`lobby-do.ts:567`,
-   `admin.ts:1187`). A lobby closes 15 minutes after its results (`LOBBY_LIFE.lobbyResultsKeepMinutes`), and its room then
-   answers `[]`. A report made after that saves no match lines, and the page reads as if the player said nothing there. The
-   town's own lines leave after 5 minutes (`TOWN_CHAT.lineMs`), so "30 minutes" overstates there too. Have `reportLines`
-   answer `null` for a closed room and show it with the `unread` rooms ("the match had ended and its room had closed").
-3. **A pre-fix row (a bare array) shows as "Its words were deleted"** (`admin.ts:1170`). No such row exists in production (see
-   above). For a dev or e2e database, `parseHeld` could accept an array as `{lines}` with one line of code. Optional.
-4. **The prune reads every old chat report every 15 minutes** (`chat-mod.ts:149`). The `UPDATE` walks `reports_reason` over
-   every chat report older than 180 days and reads each row to test `line`/`lines`, even ones already cleared: 96 times a day,
-   growing for ever. Add a lower bound (`at >= before - 7 * DAY`; the schedule runs every 15 minutes, so a week is plenty of
-   slack). This costs little today.
-5. **The lobby hold lives in the lobby record** (`lobby.ts:5377`, `lobby-do.ts:434`). Up to 300 lines (about 45 KB of
-   ordinary chat, a few times that with long emoji lines) are now re-stringified by `shape()` on every event and rewritten on
-   every persist of a 50 v 50, which happens many times a turn. A separate storage key written only when a typed line comes in
-   (as `fair` and `last` already work) keeps match events as they were and would allow a larger cap (Should 2).
-6. **Unread wording** (`admin.ts`, `heldLinesHtml`): three rooms read "the global chat or the town square or match ABCDE". Join
-   them as "the global chat, the town square or match ABCDE". This is the moderator's page.
-
-## Probes
-
-`probes/chat-report-delta.probe.test.ts` (copy into `packages/server/test/`):
-- P1, Should 1: a Remove answers a report; after `pruneChatMod` at 181 days, `chatReportsWaiting` is 1 again.
-- P2, Must 1: 200 repeat reports make 200 room reads (expected at most `perDay`, 20).
-- P3, Should 2: 300 lines from 30 accounts in one minute empty the troll's held line from two minutes before.
+1. **A winner whose room read takes longer than `rereadMs` overwrites the next winner's lines** (`fairplay.ts:769`, probe P7). The
+   final write is unconditional. If A claims at t+60 s and its Durable Object calls hang for more than a minute, B claims at
+   t+120 s, reads and writes, and then A's write lands and replaces B's merge, losing B's newer lines. It needs a room read of
+   over a minute, so it's rare. The `AND lines = <claim>` in the fix above closes it: A's late write then does nothing. Lines A
+   alone read are also in B's read, since the rooms hold 30 minutes.
+2. **"Couldn't read" sticks once set** (`chat-report.ts:117`, from N3, not this delta). `mergeHeld` unions `unread`. A single
+   repeat whose read fails (now at most once a minute) marks every room unread on a report whose first read succeeded, and later
+   good reads never clear it. The moderator then sees the global chat's lines under "the global chat couldn't be read". Keep a
+   room in `unread` only when no read has succeeded: `now.unread?.includes(w) && (kept?.unread?.includes(w) ?? true)` for repeats,
+   or drop the union. It's optional.
