@@ -43,7 +43,7 @@ import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
 import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, keyFor, leg, ledgerAccount, mergeMoves, type Cond, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
-import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves } from "./fairplay-schema.ts";
+import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA } from "./fairplay-bosses.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves } from "@chessroyale/core";
@@ -361,6 +361,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   ...PURCHASES_COLUMNS,
 ];
 const AFTER_COLUMNS = [
+  // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,
+  // after the columns, since a table from before Oct 16 is rebuilt first and its indexes would go with it: fairplay-schema.ts IDENTITIES_REKEY.)
+  `CREATE INDEX IF NOT EXISTS fairplay_identities_user ON fairplay_identities (user_id)`,
   `CREATE INDEX IF NOT EXISTS users_rating ON users (rating)`,
   // (The friends page's player search, Nov 11, 2026: a name's prefix in any case is a range on this, never a scan: friends.ts, searchPlayers.)
   `CREATE INDEX IF NOT EXISTS users_name ON users (name COLLATE NOCASE)`,
@@ -808,13 +811,13 @@ async function signIn(
         stmt("DELETE FROM users WHERE id = ?", current.id),
       ]);
     }
-    if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return (await getUser(sql, owner.id))!;
+    if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
     return owner;
   }
   if (current && !current[col]) {
     await sql.run(`UPDATE users SET ${col} = ? WHERE id = ?`, value, current.id);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email);
-    return (await getUser(sql, current.id))!;
+    return keptIdentities(sql, (await getUser(sql, current.id))!, now);
   }
   const id = randomToken(12);
   // A new account is "Player" until its owner picks a name: never their Google name or the start of their email,
@@ -822,6 +825,15 @@ async function signIn(
   await sql.run(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now);
   if (kind === "google") await adoptGoogleEmail(sql, id, extra.email);
   return (await getUser(sql, id))!;
+}
+
+/**
+ * A banned or pooled account's new email or Google id kept as fair play keeps its others (fairplay-schema.ts keepIdentities): a pooled guest
+ * signing up in place keeps its case, so setCase never runs again for it (the #1169 review's S3). Answers the account.
+ */
+async function keptIdentities(sql: Sql, u: User, now: number): Promise<User> {
+  await sql.batch(keepIdentities(u.id, now, await identityHashes(u)));
+  return u;
 }
 
 /**

@@ -49,7 +49,8 @@ import { Walker, type HomeId } from "../world.ts";
 import type { Rider } from "../rides.ts";
 import { rideSpeed } from "../../components/rides/scale.ts";
 import { STORE_PANELS, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";
-import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, priceLine, prizeRows, roomDef, wayText, type CrateWay, type ShopDef } from "./shops.ts";
+import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, homeTheme, priceLine, prizeRows, roomDef, wayText, type CrateWay, type ShopDef } from "./shops.ts";
+import { roomMusicLoad } from "../../music.ts";
 import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
 import { bossCrateOf, type BossCrateDef } from "@chessroyale/core";
 import { ZEBRA_BACK_LINES, pickLine } from "./zebra-lines.ts";
@@ -721,7 +722,9 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
               challengeCard
             ) : bossCard ? (
               <>
-                <button type="button" class="town-btn primary" disabled={!canChallenge} onClick={() => eng.current?.challenge()}>
+                {/* (His theme starts downloading the moment you tap Challenge, as by a boss's door (Eric, Nov 29): his beat and the
+                    walk-out play meanwhile, so it's ready by his splash. Until Dec 2 only the splash fetched it, too late on a slow device.) */}
+                <button type="button" class="town-btn primary" disabled={!canChallenge} onClick={() => (roomMusicLoad(homeTheme(def.home)), eng.current?.challenge())}>
                   Challenge
                 </button>
                 {!canChallenge && <div class="town-soon">Coming soon</div>}

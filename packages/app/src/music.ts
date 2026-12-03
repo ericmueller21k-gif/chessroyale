@@ -702,7 +702,8 @@ export function splashMusic(boss: string): Promise<void> {
   endRoom();
   if (!wanted() || battle) return Promise.resolve();
   return loadTheme(boss).then((got) => {
-    if (!got || tok !== splashTok || carried || playing || !wanted()) return;
+    // (Decoded after the splash was gone: only if his battle is on, which carries it on from here; a challenge called off plays nothing.)
+    if (!got || (tok !== splashTok && (!battle || themeOf(battle) !== boss)) || carried || playing || !wanted()) return;
     const bus = musicBus();
     if (!bus) return;
     const plan = musicPlan(got.themes, boss, bus.ctx.currentTime + MUSIC.startDelayS, !got.intro);
