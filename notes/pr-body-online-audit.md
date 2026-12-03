@@ -260,3 +260,68 @@ round's changes (the bench off, by seat, owed not counted, never lifted; a rest'
 while one is out, not failed closed at the end, its lie never struck, its refusal staying owed, asked during the rest; the dispute
 unvouching again, missing the referee, failing closed in a friends' lobby): 17 of 17 caught, three of them after a test was added. The
 marks sim twice (one seed for M1's two rules, two seeds after).
+
+## Delta review 3 fixes (the delta review 3 of this PR: `review/online-audit-fixes-delta3`)
+
+The calls and the numbers are in `docs/decisions/2026-12-03-judges-delta3-fixes.md`. Full lane. The container is unchanged, so there's no
+new image.
+
+- **The cause (four rounds missed M1):** every fake engine server answered any number of moves, and the container answers 400 to more than
+  8. Now there's one number, `ENGINE_SERVER.movesMax` (8), and `engine-server.test.ts` checks `engine/server.mjs`'s own copy against it.
+  There's also one shared fake, `packages/server/test/engine-fake.ts`: serve's own split in front of a container that rejects more than 8.
+  Every judges test, the boss checks' tests, `judges-ring.ts` and the judges' sims (`judge-audits.ts`, `many-judges.ts`, the new
+  `judge-marks.ts`) answer through it. Without the split, 18 tests fail.
+- **M1, the request:** `Lobby.serve` searches a request over 8 moves in groups the container takes (`serverJudgeAt`). The board's best is
+  the anchor in every group, the groups run one after another within 12 s, the request is counted once, and the numbers are merged
+  through the anchor. Up to 3 groups search at full nodes; more share three searches' nodes. `verdictMoves` now names only what the job
+  and the boards decide, plus each report's top 8, so a padded report can't set the size. This covers verdicts, lone checks and late
+  answers' spot checks too. **The wait:** in the sim's timed rounds, 3% to 33% of requests are over 8 moves. Nearly all need 2 groups
+  (+2.5 s), at most 3% need 3 (+5 s), and none needs 4. That's 0.1 to 0.9 s a request on average, and at most about 7.5 s, inside the
+  lobby's 14 s.
+- **M1, a refusal isn't a blip:** the container's 400, or a position Stockfish refuses, is `rejected`. That job fails closed at once, with
+  no rest and nothing owed. It counts on `judges.rejected`, and none should come. An owed audit gets 2 tries (`JUDGES.owedTries`), and a
+  lost one counts as a try. Then it fails closed for its pair alone, and the owed audits behind it are made.
+- **M2:** when a dispute's verdict fails while its third device is still out, that device settles it in its window, two of three. The
+  fallback comes only after that, and its tie-break is the judges' random draw, never a reported speed (in the test, the liar's answer is
+  kept 3 times in 8, whatever it reports). I did this in every lobby, as a dispute during a rest already works. Owing the verdict for
+  blame is left out: it isn't small.
+- **The tables, re-run** (`judge-marks.ts`, 2 seeds). A healthy server now marks nobody. The review's capped run, with no split, marked 6
+  of 6, 9.5 of 10, 23.5 of 30, 22.5 of 60 and 25 of 40. A spent day, and an outage for a whole match, mark 6 of 6, 9.5 of 10, 23.5 of 30,
+  23 of 60 and 25.5 of 40, as round 4 said. **Corrected:** a blip marks nobody, but it unvouches both 6-phone and both 10-phone matches,
+  with the host scoring 26 and 13 rounds (N1; round 4's table said nobody at 10). The round-4 note says so now.
+- **N2** (a silent device can mark two honest partners a match under rule (b)) and **N3** (after a rest, the first audited round waits
+  one more search) are in the note and engine.md.
+
+### What players see (delta review 3 fixes)
+
+- Nothing new on screen. A round whose audit is over 8 moves reveals about 2.5 s later (5 s in the rare 3-group case). Before, that audit
+  was refused and the lobby stopped checking, often for the rest of the match. With a healthy server, nobody sees "Our server couldn't
+  check your part of this match, so it pays you as a solo game." any more; before, most of a lobby could.
+
+### Checks changed (old → new), delta review 3 fixes
+
+None guards a rule in `docs/rules/eric.md`. No test was removed or loosened.
+
+- `judges-ring.ts`: `serve` answers through the shared fake (was its own answer to any number of moves) and adds `"rejected"`. It also
+  gains `timed` (the real time to pick), `pick` and `sent`.
+- `judges.test.ts`, `judges-audit.test.ts` (`pairMatch` and the owed loop), `boss-check.test.ts`, `review-fable-b3.test.ts`,
+  `delta-review-fable-b3.test.ts`, `delta2-review-fable-b3.test.ts`, `boss-powers-lobby.test.ts`: their engine server answers through
+  the shared fake. The numbers are the same for 8 moves or fewer; more are split and merged.
+- `engine-server.test.ts`: the container stand-in answers 400 to more than 8 moves. New tests cover `server.mjs`'s limit against
+  `movesMax`, `serverJudgeAt`'s groups, nodes, count and merge, and `rejected`.
+- `lobby-do-judges.test.ts`: the container stand-in holds the 8-move rule and can answer honestly. New: an audit over 8 moves through the
+  Durable Object, searched in groups and made.
+- chess `judge.test.ts`, "the engine server's verdict decides…": now also checks that `verdictMoves` is what an honest report lists, and
+  nothing a padded one adds.
+- New in `judges-audit.test.ts`, "the delta review 3 of #1194": E1, E2 and E3; a verdict with no answer, or rejected, settled by the third
+  device; the fallback's draw; a rejected audit and owed audit; the try limit; a lost owed audit.
+
+### Tests (delta review 3 fixes)
+
+The typecheck passes for every package. Unit tests: server 2,153 passed, core 521 passed, and chess 1,893 passed with 2 skipped (they need
+Docker). I ran 10 mutations, each on the five touched test files, and all 10 were caught: the referee handoff off, the tie-break by
+reported speed, no try limit, a rejection resting the server, a rejected audit owed, a rejected owed audit waiting, `verdictMoves`
+untrimmed, no split, no anchor shift, and a lost owed audit not counted as a try. The last one survived the first run, so I added its test.
+The Durable Object's split test also failed under unrelated mutations at first: the lobby seeds itself, so its first audit sometimes came
+from a turn where only bots picked. It now plays until an audit needs groups, and passed three runs in a row. The marks sim ran once,
+2 seeds, all four modes and the timed table.
