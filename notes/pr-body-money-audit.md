@@ -139,6 +139,47 @@ game with no position twice (chess test `solo-games.ts`) in place of the knights
 **Tested (review fixes):** typecheck; server and core (160 files, 2,584 tests), chess and app (307 files, 5,220 tests), the 7 probes
 as tests (all pass); e2e locally, phone and desktop: `xp`, `xp-rewards`, `quests`, `welcome-crate`, `shop`, `handbook` (90 passed).
 
+### Delta review fixes (the delta review of #1192, Dec 3)
+
+- **S1, four records with no game in them paid (D1 to D4).** The boss kit to the cap shows that no power writes a base that leaves the
+  pieces and the side to move as they were, so the check refuses one (D1). Five bosses do write passes (the pieces as they were, the
+  other side to move: Hollow, Chub & Chirp, the gardener, Dash, Chandy), so a pass keeps the repetition count going through it, where
+  `boardEnd` starts it again. A Chess960 stretch now ends as `gameEnd960` ends it (`position960`, exported from `chess960.ts`: the
+  third repetition, fifty moves and too little material; D2). Several powers write a base with another move number, so a base's move
+  number is never read: the 50 v 50's limit counts the plies played and shows the win after Black's move 60, as `crowdLimitReached`
+  does (D3 and Nit 2). D4: Classic's check stays as it is until its rework. `payments.md` (Open items), `accounts.md` and both solo-check
+  notes now say what the check stops ("a record that isn't shaped like a game") and that any record that passes, made up or recorded
+  from a real game, can be sent again. Note `2026-12-03-solo-check-delta.md`.
+- **S2, `chargeback()`'s `opened` defaulted to now.** It's required now, in milliseconds, named in its comment; the PR 8 note says
+  `dispute.created * 1000`. A caller that leaves it out fails the typecheck (pinned with `@ts-expect-error` in `refunds.test.ts`), and
+  at run time the SQL refuses the missing value. Note `2026-12-03-dispute-time.md`.
+- **S3, honest games of the other modes, and three unpinned rules.** `packages/app/test/solo-log-honest.test.ts` plays SoloMatch itself
+  and checks `soloLog()` as the app sends it: a 50 v 50 from a Freestyle start restarted after the first cut on a new shuffle, one from
+  the usual start restarted from the same start (its positions come again on the new board), and a Classic game. All pass. New cases
+  in `solo-check.test.ts`: the fifty-move end, the too-little-material end, Chess960's three ends, a do-nothing base and passes, "a
+  base never counts as a move" (59 of your moves with a base at ply 0, and with a burn mid-game, show no win), and D3.
+- **Nits.** 1: a Refund in full pressed after the dispute opened counts too, taking 0 coins. 2: above. 3: a chargeback's row records
+  the price less the refunds whose money went (a voided refund's cents included). Tests in `refunds.test.ts`.
+- **The probes.** D1, D2 and D3 through the API (`rewards.test.ts`), D1 to D3 and D8 in `solo-check.test.ts`, D6 in `refunds.test.ts`,
+  D7 as the typecheck pin. The review's probe file on the new head: D1, D2, D3's API case, D6 and D8 pass; D3's check case still
+  takes the record (as a game with no Win, which is the fix); D4 and D5 are the residual the docs name; D7 can't compile.
+- **Cost.** The worst Chess960 record that passes (8 boards of 100 plies, no position twice, 150 picks not played) measured a median of
+  63 ms on the new head (9 runs, 60 to 169 ms) and 75 ms on the old one (72 to 120 ms): no measurable change. D8's record is now refused in about 1 ms.
+
+**Checks changed (old → new):** `solo-check.test.ts`: the 50 v 50 showed the win at `limit - 1` moves a side → at `limit` (after Black's
+move 60, as the runner). `refunds.test.ts`, `payments-admin.test.ts`, `closed-accounts.test.ts`: 30 calls of `chargeback()` pass
+`null` and their `now` for the dispute id and its time (the old defaults: no change in what they check). `solo-games.ts`'s `longGame`
+takes an optional start. None removed.
+
+**Mutations** (the review's `probes/mutate.py`, its insufficient-material pattern moved to the new line, plus 8 of the new rules): all
+25 caught. The review's three survivors are caught now: no fifty-move end and no too-little-material end (`solo-check.test.ts`), and a
+base counted as a move (`solo-check.test.ts`). So are a do-nothing base taken, a pass starting the count again, a Chess960 stretch
+never drawn or counting no repetition, the limit read from a base's move number, the win a move early, and Nits 1 and 3.
+
+**Tested (delta fixes):** typecheck; `solo-check.test.ts` in full, every boss's kit battle to the cap with no sampling (59 tests);
+`rewards`, `boss-tokens`, `accounts`, `refunds`, `payments-admin`, `closed-accounts`, `xp`, `solo-abandon`, `chess960`, `rules` and the
+new `solo-log-honest` (11 files, 251 tests); the review's 11 probes (above). No e2e run locally: no screen changed.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRsLJJ15pLqaxJLDrGF
