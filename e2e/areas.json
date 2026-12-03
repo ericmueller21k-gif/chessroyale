@@ -940,6 +940,7 @@
         "packages/server/src/global-chat.ts",
         "packages/server/src/global-chat-api.ts",
         "packages/server/src/text-filter.ts",
+        "packages/server/src/text-filter-list.ts",
         "packages/server/src/town-chat.ts",
         "packages/server/src/typed-chat.ts",
         "packages/server/src/town-chat-api.ts"
