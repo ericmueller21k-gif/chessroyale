@@ -3988,9 +3988,10 @@ export const RANKED_1V1 = {
    * a new account and an established one meet only once neither has anyone of their own kind in range and the longer wait is
    * `crossAfterMs` or more. Since Dec 3 (the ranked audit's issue 3: throwaway accounts as a supply of wins) an established player's win
    * over a new account gains `winShare` of its rank points too (core gainFromNew), so a new account moves the other side's rank less
-   * either way until it has `games` games.
+   * either way until it has `games` games. And (#1195's review, S5: one-game throwaways, a new pair each time) an established player gains
+   * at most `pointsPerDay` rank points from all new accounts together in `pair.windowHours` (core newCapped; server ranked.ts newToday).
    */
-  newAccounts: { games: 10, lossShare: 0.5, winShare: 0.5, widen: 300, crossAfterMs: 20_000 },
+  newAccounts: { games: 10, lossShare: 0.5, winShare: 0.5, widen: 300, crossAfterMs: 20_000, pointsPerDay: 80 },
   /**
    * The same two accounts (Dec 3, the ranked audit's issue 3 and the online audit's 6: rank points farmed between friends' accounts;
    * docs/decisions/2026-12-03-ranked-farming.md; server ranked.ts pairToday): within `windowHours`, after `gamesPerDay` rated games

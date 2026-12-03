@@ -235,12 +235,16 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     player's loss to a new account (fewer than `newAccounts.games` rated games) costs `newAccounts.lossShare` (half) of its points,
     rounded toward less, and since Dec 3 their win over one gains `newAccounts.winShare` (half), rounded down; a new account's own games
     count in full (core `lossToNew`, `gainFromNew`; Rank Protection, Dec 2; the ranked audit's issue 3); the hidden rating moves as ever.
+    All new accounts together give an established player at most `newAccounts.pointsPerDay` (80) within the pair's `windowHours`
+    (`newCapped`; `server/ranked.ts newToday` sums their gains against opponents new at the time, from each game's `pre`; #1195's review S5,
+    [decision](../decisions/2026-12-03-new-accounts-cap.md)).
     **The same two accounts** (Dec 3, `RANKED_1V1.pair`, [decision](../decisions/2026-12-03-ranked-farming.md)): past `gamesPerDay` (3)
     rated games against each other within `windowHours` (24) their games are unranked (the row kept for fair play with `unrated` 1, nothing
     of either rank moved, a leave marked with no fee, the outcome `unranked`: "Unranked game"), and neither gains more than `pointsPerDay`
     (40) from the other in the window (`pairCapped`: the game that passes it gains up to it). `server/ranked.ts pairToday` reads the
     pair's day; Weekly Cup and unranked games don't count, and Rank Protection, the pool's undo and the profile's recent games leave
-    unranked ones out. Never below Wood 5 0: the points are the ladder's real change (a loss at 3 RP is −3), so what's stored, shown and given back is
+    unranked ones out. In an unranked game a leave is marked with no fee, since the game moves no rank points, while a dodge costs its fee
+    as in any game: it calls the game off before it starts, so its fee is for the other player's wasted wait (#1195's review, nit 3). An unranked game still pays XP and play coins, within XP's own caps: it's a game played (nit 5). Never below Wood 5 0: the points are the ladder's real change (a loss at 3 RP is −3), so what's stored, shown and given back is
     what moved (the same in 50 v 50's `modeMatch`).
     The ladder's rating: 800 at Wood 5 0, +1600/2800 a point (2400 at the top tiers' floor).
   - **Placements:** the first 5 rated games show "Placement N/5"; the fifth places the player from the hidden rating,

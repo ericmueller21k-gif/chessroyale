@@ -747,7 +747,7 @@ export async function reportPlayer(sql: Sql, reporter: User, target: unknown, re
  */
 const SHARED_MATCH = (who: string, target: string) =>
   `(EXISTS (SELECT 1 FROM ranked_1v1_games g WHERE (g.white_id = ${who} AND g.black_id = ${target}) OR (g.black_id = ${who} AND g.white_id = ${target}))
-    OR EXISTS (SELECT 1 FROM results a JOIN results b ON b.user_id = ${target} AND b.online = 1 AND b.lobby = a.lobby AND ABS(b.played_at - a.played_at) <= ${RANK_PROTECTION.crowdMatchMs}
+    OR EXISTS (SELECT 1 FROM results a JOIN results b ON b.user_id = ${target} AND b.online = 1 AND b.lobby = a.lobby AND b.played_at BETWEEN a.played_at - ${RANK_PROTECTION.crowdMatchMs} AND a.played_at + ${RANK_PROTECTION.crowdMatchMs}
       WHERE a.user_id = ${who} AND a.online = 1 AND a.lobby IS NOT NULL))`;
 
 /**

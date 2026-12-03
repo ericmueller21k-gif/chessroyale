@@ -5,7 +5,7 @@
  * the game, never from anything an app sends. The tables, a guest's merge and the profile's read are in
  * ranked-schema.ts (accounts.ts includes them; this file needs accounts.ts).
  */
-import { LEAVES, RANKED_1V1, colorHistoryGames, dodgeCost, dodgeLevelAt, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, colorHistoryGames, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
 import type { Color, DuelConduct, DuelOutcome, DuelPlayerView, DuelResult, DuelReason } from "@chessroyale/chess/duel";
 import { DELETED_ID, randomToken, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { lockerState } from "./locker.ts";
@@ -157,6 +157,26 @@ export async function pairToday(sql: Sql, g: Pick<FinishedDuel, "id" | "players"
   return { w: { games: row?.games ?? 0, gained: row?.w ?? 0 }, b: { games: row?.games ?? 0, gained: row?.b ?? 0 } };
 }
 
+/**
+ * The rank points this player gained from new accounts in the window before this game ended (#1195's review, S5; core newCapped,
+ * RANKED_1V1.newAccounts.pointsPerDay): their rated games' positive points against an opponent with fewer than `newAccounts.games` games
+ * then (the game's `pre`), never this game itself, a Weekly Cup game or an unranked one. Two halves, so each uses its color's index.
+ */
+export async function newToday(sql: Sql, uid: string, g: Pick<FinishedDuel, "id" | "endedAt">): Promise<number> {
+  const half = (me: "white" | "black", opp: "w" | "b") =>
+    `SELECT MAX(0, COALESCE(${me}_points, 0)) AS p FROM ranked_1v1_games WHERE ${me}_id = ?1 AND ended_at > ?2 AND ended_at <= ?3 AND id != ?4
+       AND event IS NULL AND unrated IS NULL AND json_extract(pre, '$.${opp}.g') < ?5`;
+  const row = await sql.first<{ gained: number }>(
+    `SELECT COALESCE(SUM(p), 0) AS gained FROM (${half("white", "b")} UNION ALL ${half("black", "w")})`,
+    uid,
+    g.endedAt - RANKED_1V1.pair.windowHours * 3_600_000,
+    g.endedAt,
+    g.id,
+    RANKED_1V1.newAccounts.games,
+  );
+  return row?.gained ?? 0;
+}
+
 const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2" ? 0.5 : (result === "1-0") === (c === "w") ? 1 : 0);
 
 /**
@@ -169,7 +189,8 @@ const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2"
  *   - no coins here since Nov 25: a ranked game pays PLAY_COINS with its XP (duel-do.ts withXp, server/xp.ts), keyed by the game;
  *   - the same two accounts (RANKED_1V1.pair, pairToday): past `gamesPerDay` rated games against each other in the window the game is
  *     unranked (its row kept with `unrated`, nothing of either rank moved, `unranked` on each outcome; a leave is marked, with no fee),
- *     and neither gains more than `pointsPerDay` from the other (core pairCapped);
+ *     and neither gains more than `pointsPerDay` from the other (core pairCapped); an established player gains at most
+ *     `newAccounts.pointsPerDay` from all new accounts together in that window (newToday, core newCapped; #1195's review, S5);
  *   - the game's row goes in only if neither player's record changed since it was read (another game of theirs ending
  *     at the same moment, or a dodge's fee off their ladder): then everything else in the batch applies only if that row is this recording's (its
  *     nonce), so a game recorded twice changes nothing the second time. A row that didn't go in is read again and
@@ -201,13 +222,15 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
       const me = before[c].record;
       const opp = before[c === "w" ? "b" : "w"].record;
       const score = scoreFor(g.result, c);
+      // (An established player's win over a new account: what new accounts gave them in the window, for the daily cap. S5.)
+      const day = !unranked && score > 0 && !isNewAccount(me.games) && isNewAccount(opp.games) ? { ...pair[c], fromNew: await newToday(sql, g.players[c], g) } : pair[c];
       // Ranked's leave rules (L1): a leave is the loss, then LEAVES.leaveRp more rank points (none in placements, the game that
       // completes them included: it only goes on the record).
       const leaving = penalties && g.conduct?.[c] === "leave";
       let fee = 0;
       let change: RankChange | null = null;
       if (!unranked) {
-        const r = rankedGame(me, opp, score, now, RANKED_1V1, pair[c]);
+        const r = rankedGame(me, opp, score, now, RANKED_1V1, day);
         change = r.change;
         let n = r.next;
         if (leaving && n.ladder !== null && !change.placed) {

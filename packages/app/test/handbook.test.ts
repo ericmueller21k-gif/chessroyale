@@ -119,6 +119,8 @@ describe("the Handbook's numbers come from the settings", () => {
     // (The same person's daily limit and new accounts' half, Dec 3: RANKED_1V1.pair, newAccounts.)
     expect(t).toContain(`Only your first ${RANKED_1V1.pair.gamesPerDay} games a day against the same person are ranked`);
     expect(t).toContain(`more than ${RANKED_1V1.pair.pointsPerDay} RP`);
+    // (All new accounts together, #1195's review S5: newAccounts.pointsPerDay.)
+    expect(t).toContain(`Wins over such accounts can earn you at most ${RANKED_1V1.newAccounts.pointsPerDay} RP a day.`);
     expect(t).toContain(`Once you've played ${RANKED_1V1.newAccounts.games} ranked games, a game against an account with fewer moves your rank half as much`);
   });
 

@@ -20,6 +20,7 @@ import {
   mulberry32,
   newRankedRecord,
   pairCapped,
+  newCapped,
   pairRange,
   pairUnranked,
   pairUp,
@@ -427,6 +428,20 @@ describe("farming between accounts (Dec 3, the ranked audit's issue 3): new acco
     expect(rankedGame(me, opp(40), 1, 0, RANKED_1V1, { games: 1, gained: P.pointsPerDay - 3 }).change.points).toBe(Math.min(full, 3));
     // (The hidden rating moves as ever: only the ladder's gain is capped.)
     expect(rankedGame(me, opp(40), 1, 0, RANKED_1V1, { games: 1, gained: P.pointsPerDay }).next.rating).toBe(rankedGame(me, opp(40), 1, 0).next.rating);
+  });
+
+  it("all new accounts together give an established player at most newAccounts.pointsPerDay in the window (#1195's review, S5); nobody else is capped", () => {
+    expect(newCapped(12, { games: 40 }, { games: 0 }, N.pointsPerDay - 5)).toBe(5);
+    expect(newCapped(12, { games: 40 }, { games: N.games - 1 }, N.pointsPerDay)).toBe(0);
+    expect(newCapped(12, { games: 40 }, { games: N.games }, N.pointsPerDay)).toBe(12);
+    expect(newCapped(12, { games: 3 }, { games: 0 }, N.pointsPerDay)).toBe(12);
+    expect(newCapped(-12, { games: 40 }, { games: 0 }, N.pointsPerDay)).toBe(-12);
+    const half = rankedGame(me, opp(3), 1, 0).change.points!;
+    expect(half).toBeGreaterThan(2);
+    expect(rankedGame(me, opp(3), 1, 0, RANKED_1V1, { games: 0, gained: 0, fromNew: N.pointsPerDay - 2 }).change.points).toBe(2);
+    expect(rankedGame(me, opp(3), 1, 0, RANKED_1V1, { games: 0, gained: 0, fromNew: 0 }).change.points).toBe(half);
+    // (With the pair's cap too, the smaller one holds.)
+    expect(rankedGame(me, opp(3), 1, 0, RANKED_1V1, { games: 1, gained: P.pointsPerDay - 1, fromNew: 0 }).change.points).toBe(1);
   });
 });
 

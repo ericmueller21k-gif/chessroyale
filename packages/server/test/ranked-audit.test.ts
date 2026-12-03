@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { RANKED_1V1, rankView } from "@chessroyale/core";
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
-import { caseOf, reportPlayer, setCase } from "../src/fairplay.ts";
+import { caseOf, decide, reportPlayer, setCase } from "../src/fairplay.ts";
+import { closePool } from "../src/fairplay-pool.ts";
 import { PAIR_BY_RATING } from "../src/queue.ts";
 import { marksOf, rankedRecordOf, recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { rankedSummary } from "../src/ranked-schema.ts";
@@ -169,6 +170,24 @@ describe("issue 3: the same two accounts' day (RANKED_1V1.pair)", () => {
     expect(gains.reduce((x, y) => x + y, 0)).toBeLessThanOrEqual(P.pointsPerDay);
     expect(gains.at(-1)).toBeLessThan(gains[0]!);
   });
+
+  it("all new accounts together give an established player at most newAccounts.pointsPerDay in the window (#1195's review, S5); a day on, again", async () => {
+    const { sql, a } = await pair();
+    const N = RANKED_1V1.newAccounts;
+    const fresh = async (i: number) => (await createGuest(sql, T0, `New${i}`)).user.id;
+    // An established player beats one-game throwaways, one every 10 minutes (each a new pair: the pair's cap never applies).
+    const gains: number[] = [];
+    for (let i = 0; i < 20; i++) gains.push((await recordDuel(sql, duel(a.id, await fresh(i), "1-0", T0 + i * 600_000)))!.w.change!.points!);
+    expect(gains[0]).toBeGreaterThan(0);
+    expect(gains.reduce((x, y) => x + y, 0)).toBe(N.pointsPerDay);
+    expect(gains.at(-1)).toBe(0);
+    // An established opponent the same day: rated in full.
+    const est = (await createGuest(sql, T0, "Est")).user.id;
+    await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, 40, 20, 20, 0, 1225, ?)", est, T0);
+    expect((await recordDuel(sql, duel(a.id, est, "1-0", T0 + 4 * HOUR)))!.w.change!.points).toBeGreaterThan(0);
+    // The window moves on past the first wins: a new account gives points again.
+    expect((await recordDuel(sql, duel(a.id, await fresh(99), "1-0", T0 + (RANKED_1V1.pair.windowHours + 1) * HOUR)))!.w.change!.points).toBeGreaterThan(0);
+  });
 });
 
 describe("section 2: promises the code keeps (Dec 3)", () => {
@@ -235,5 +254,68 @@ describe("section 2: promises the code keeps (Dec 3)", () => {
     expect(PAIR_BY_RATING.group([late, other], now)).toEqual([]);
     // Without the delay, the same first press long ago meets them at once.
     expect(PAIR_BY_RATING.group([ticket("leaver", 1500, t0), other], now)).toHaveLength(1);
+  });
+});
+
+describe("#1195's review, S6: the mutations no test caught", () => {
+  const HOUR = 3_600_000;
+  const game = (id: string, w: string, b: string, endedAt: number, result: FinishedDuel["result"] = "1-0"): FinishedDuel => {
+    const moves = Array.from({ length: 40 }, () => "e2e4");
+    return { id, players: { w, b }, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 2000), startedAt: endedAt - 300_000, endedAt };
+  };
+  async function two(rows = true) {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const a = (await createGuest(sql, T0, "Ann")).user.id;
+    const b = (await createGuest(sql, T0, "Bo")).user.id;
+    if (rows) for (const u of [a, b]) await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, 40, 20, 20, 0, 1225, ?)", u, T0);
+    return { sql, a, b };
+  }
+
+  it("a banned player's unranked games give nothing back (the review's probe C: rank-protection.ts `unrated IS NULL`)", async () => {
+    // Two accounts in placements play gamesPerDay + 1 games in a day; the winner is banned: only the rated losses are owed.
+    const { sql, a: cheat, b: ann } = await two(false);
+    const ids: string[] = [];
+    for (let i = 0; i <= RANKED_1V1.pair.gamesPerDay; i++) {
+      ids.push(`U${i}`);
+      await recordDuel(sql, game(`U${i}`, cheat, ann, T0 + i * HOUR));
+    }
+    expect((await sql.first<{ unrated: number | null }>("SELECT unrated FROM ranked_1v1_games WHERE id = ?", ids.at(-1)!))?.unrated).toBe(1);
+    expect((await decide(sql, cheat, "ban", "admin:eric@example.com", "engine use", T0 + 30 * HOUR)).ok).toBe(true);
+    const owed = await sql.all<{ match: string }>("SELECT match FROM rank_protection WHERE user_id = ? ORDER BY match", ann);
+    expect(owed.map((o) => o.match)).toEqual(ids.slice(0, RANKED_1V1.pair.gamesPerDay));
+  });
+
+  it("a pooled player's release undoes their rated games only, never an unranked one (fairplay-pool.ts `g.unrated IS NULL`)", async () => {
+    const { sql, a: pia, b: bo } = await two();
+    await setCase(sql, pia, "pool", "anticheat", "pooled", T0);
+    const ids: string[] = [];
+    for (let i = 0; i <= RANKED_1V1.pair.gamesPerDay; i++) {
+      ids.push(`P${i}`);
+      await recordDuel(sql, game(`P${i}`, pia, bo, T0 + (i + 1) * HOUR));
+    }
+    expect((await sql.first<{ unrated: number | null }>("SELECT unrated FROM ranked_1v1_games WHERE id = ?", ids.at(-1)!))?.unrated).toBe(1);
+    await closePool(sql, pia, T0 + 10 * HOUR, "release");
+    const undone = await sql.all<{ game: string }>("SELECT game FROM anticheat_events WHERE user_id = ? AND kind = 'undone' ORDER BY game", pia);
+    expect(undone.map((e) => e.game)).toEqual(ids.slice(0, RANKED_1V1.pair.gamesPerDay));
+  });
+
+  it("a game recorded late counts only the pair's games that ended before it (pairToday's `ended_at <= ?4`)", async () => {
+    const { sql, a, b } = await two();
+    for (let i = 0; i < RANKED_1V1.pair.gamesPerDay; i++) await recordDuel(sql, game(`L${i}`, a, b, T0 + (i + 2) * HOUR));
+    // Ended before all of them, recorded after (its room kept trying while D1 failed): rated, as it was first of the day.
+    const late = await recordDuel(sql, game("EARLY", a, b, T0 + HOUR));
+    expect(late!.w.unranked).toBeUndefined();
+    expect(late!.w.change).not.toBeNull();
+  });
+
+  it("a retried recording answers as the row says (nit 1): an unranked game is \"Unranked game\" again, a rated one names no points", async () => {
+    const { sql, a, b } = await two();
+    for (let i = 0; i <= RANKED_1V1.pair.gamesPerDay; i++) await recordDuel(sql, game(`R${i}`, a, b, T0 + i * HOUR));
+    const again = await recordDuel(sql, game(`R${RANKED_1V1.pair.gamesPerDay}`, a, b, T0 + RANKED_1V1.pair.gamesPerDay * HOUR));
+    expect(again).toEqual({ w: { change: null, coins: 0, unranked: true }, b: { change: null, coins: 0, unranked: true } });
+    const rated = await recordDuel(sql, game("R0", a, b, T0));
+    expect(rated!.w.unranked).toBeUndefined();
+    expect(rated!.w.change).toMatchObject({ points: null, placed: false });
   });
 });

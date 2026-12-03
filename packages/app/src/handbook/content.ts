@@ -214,7 +214,8 @@ function ranked(src: HandbookSources): HandbookSection {
 
 !emblems ${[...R.tiers.map((t) => emblemId(t.name, R.divisions)), ...tops.map((t) => emblemId(t, null))].join(" ")}
 
-- **Rank you can win from one person is limited.** Only your first ${n(R.pair.gamesPerDay, "game")} a day against the same person are ranked, and together they can't earn you more than ${num(R.pair.pointsPerDay)} RP. Once you've played ${n(R.newAccounts.games, "ranked game")}, a game against an account with fewer moves your rank half as much, win or lose.
+- **Rank you can win from one person is limited.** Only your first ${n(R.pair.gamesPerDay, "game")} a day against the same person are ranked, and together they can't earn you more than ${num(R.pair.pointsPerDay)} RP.
+- **New accounts move your rank less.** Once you've played ${n(R.newAccounts.games, "ranked game")}, a game against an account with fewer moves your rank half as much, win or lose. Wins over such accounts can earn you at most ${num(R.newAccounts.pointsPerDay)} RP a day.
 - **Leaving early costs rank points.** Leaving before the game starts is a dodge: ${num(first)} RP, then ${num(again)} RP and a lockout of up to ${lockoutWords(Math.max(...locks))}. Quitting in the first moves costs ${n(L.leaveRp, "RP", "RP")} on top of the loss.
 - **If your connection drops,** reopen the app to get back in.
 `,
