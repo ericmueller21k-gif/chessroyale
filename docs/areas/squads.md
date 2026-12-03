@@ -80,8 +80,10 @@ move.
     mover or picker who hasn't chosen by then misses (the timeout move, below), the bank draining meanwhile.
   - **A missed move, pick or vote** plays the timeout move (`TIMEOUT_MOVE`, `timeoutMove`; Eric, Dec 2, the same in every mode:
     "a move that ... doesn't lose you the game, but it shouldn't be like a top engine move"; a random legal move until then). A half has
-    no engine, so it's one at random of the moves that leave nothing to be taken and allow no mate in one (`timeoutAllowed`, seeded
-    as before; docs/decisions/2026-12-02-timeout-move.md).
+    no engine, so it takes back a piece the other side's last move just took (a capture on that square netting a pawn or more by the
+    exchange check), else plays one at random of the moves that leave nothing to be taken and allow no mate in one (`timeoutAllowed`,
+    seeded as before; the board's `moves` give the last square, none right after an opening; docs/decisions/2026-12-02-timeout-move.md,
+    2026-12-03-timeout-move-floor.md).
   - **Move replay's free time** (Eric, Nov 5; docs/decisions/2026-11-05-move-replay.md): coming back to a board
     (Relay's rotation, Pairs' slots; your board last turn was another), a move's free seconds grow by
     `replaySecondsPerMove` (0.5 s) for each move played there since you last played it (`movesSinceLastPlayed` in

@@ -137,11 +137,17 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   nothing drawn from the match's random source), kept in `defaultMove` with `move` still null, so it never counts in the
   tally, the draw, the average or the sure share; nobody on the team picked, the team plays the timeout move (drawn from the
   match's random source, as before).
-- **The timeout move (Eric, Dec 2; `TIMEOUT_MOVE`, `timeoutMove` in `packages/chess/src/timeout-move.ts`; docs/decisions/2026-12-02-timeout-move.md).**
-  Every turn nobody picked plays it (`resolveBoard`: 50 v 50's team turn, a raid, a final's mover, a boss battle, Classic; Dash's
-  flag; Squads too), as does 50 v 50's pick made for a miss: of the moves below the judge's top `skipTop` that leave nothing to
-  be taken and allow no mate in one, one at random within `lossCap` of the best; none, the least-bad of them that keeps the game
-  (`level`: a hung piece may be left, a needed recapture is made); none, the weakest top move that does. Never a Last Stand on it. Measured in reports/timeout-move.md. It scores the lowest round score of anyone in the group who
+- **The timeout move (Eric, Dec 2; `TIMEOUT_MOVE`, `timeoutMove` in `packages/chess/src/timeout-move.ts`; docs/decisions/2026-12-02-timeout-move.md,
+  2026-12-03-timeout-move-floor.md).** Every turn nobody picked plays it (`resolveBoard`: 50 v 50's team turn, a raid, a final's
+  mover, a boss battle, Classic; Dash's flag; Squads too), as does 50 v 50's pick made for a miss. Of the moves below the judge's
+  top `skipTop` that are safe (they leave nothing to be taken and allow no mate in one) and keep the game (no more than
+  `keepMargin` points under the best or `level`, whichever is lower, and at most `maxDrop` under the best unless the best takes
+  material: a hung piece may be left, a needed recapture is made, a won game isn't thrown back to level), one at random that
+  loses `minLoss` to `lossCap` points (a real cost whenever the judge's top moves hold one, never a blunder); none, the one
+  nearest that band; none, the weakest top move that keeps the game. One move scored alone (the lobby's no-judge fallback
+  when nobody picked) counts as none: a safe move at random. Chess960 (a freestyle start) is read by our own rules. Never a Last Stand on
+  it. A turn where someone called the God King, who didn't come, plays it too, but isn't a boss's flag. Measured in
+  reports/timeout-move.md. It scores the lowest round score of anyone in the group who
   picked (`scoreGroup`; nobody picked: `missCaps` as before). The reveal's line says "Missed: a move was picked for you (1 of
   3)" (`missLine` in `game.ts`; "Missed: picked for you (1 of 3)" under 380 px; the finals' "missed (2 of 3)"; `missNo` on
   the result and `NetPick`). More than `allowed` (3) misses in the game (the 4th) and you're removed for being away

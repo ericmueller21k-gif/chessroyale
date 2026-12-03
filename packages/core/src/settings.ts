@@ -1001,8 +1001,9 @@ export const CROWD_MISSES: CrowdMisses = { allowed: 3 };
  * material it passes up (a piece the other side hung may be left, the cost of not moving; a recapture you need is made; a won
  * game isn't thrown back to level).
  * - Of the moves below the judge's top `skipTop` that keep the game, one at random that loses `minLoss` to `lossCap` points
- *   against its best: a real cost every time, more than a typical player's own move loses (a 900 player's 6.1 on average), so
- *   doing nothing never pays; none, the one nearest that band; none, the weakest top move that keeps the game; none, the best.
+ *   against its best (a real cost whenever the judge's top moves hold one: 6 or more 20% of the time, a 900 player's own move
+ *   20%, never the blunders a player makes); none, the one nearest that band; none, the weakest top move that keeps the game;
+ *   none, the best.
  * - Without them (Squads decides a half without an engine): the recapture on the square the other side's last move landed on,
  *   if one nets `materialPawns` or more and is safe; else one at random of the safe moves allowed; none, the move the
  *   exchange check rates best.

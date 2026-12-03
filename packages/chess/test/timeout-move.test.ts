@@ -91,8 +91,7 @@ describe("the timeout move's rule", () => {
     expect(timeoutChoices(KNIGHT, ["d5c3"], [], S, { exclude: ["d5c3"] })).toEqual(["d5c3"]);
     // (Nothing safe, here both moves allowed letting Re1 mate: the one the exchange check rates best, the first of equals.)
     expect(timeoutChoices(BACK_RANK, ["d1d3", "d1d2"], [])).toEqual(["d1d2"]);
-    // (Numbers that are all the same, as the lobby's no-judge fallback gives (every move it scores at 0.5), count as none.)
-    expect(timeoutChoices(KNIGHT, null, scored(["e2e4", 0], ["g1f3", 0]))).toEqual(RETREATS);
+    // (One move scored alone, as the lobby's no-judge fallback gives when nobody picked (its first legal move at 0.5), counts as none.)
     expect(timeoutChoices(KNIGHT, null, scored(["e2e4", 0]))).toEqual(RETREATS);
   });
 

@@ -36,13 +36,13 @@ function safeFor(fen: string, moves: readonly string[], s: TimeoutMoveSettings):
 
 /**
  * The moves the timeout move is drawn from (sorted, so every device draws the same; never empty while a move is allowed).
- * `allowed`: the moves that may be played (null: every legal move). With `scored` (the judge's numbers, best first; all equal,
- * as the lobby's no-judge fallback gives, count as none), a move **keeps the game** when it is safe, its expected score is no
+ * `allowed`: the moves that may be played (null: every legal move). With `scored` (the judge's numbers, best first; one move
+ * alone, as the lobby's no-judge fallback gives when nobody picked, counts as none), a move **keeps the game** when it is safe, its expected score is no
  * more than `keepMargin` points under the best's or `level`, whichever is lower, and it loses at most `maxDrop` points against the
  * best unless the best takes material it passes up (a piece the other side hung may be left; a won game is never thrown back to
  * level by a quiet move). In order:
  * 1. the moves below the judge's top `skipTop` that keep the game and lose `minLoss` to `lossCap` points against the best open,
- *    at random (a real cost each time, so letting your time run out never beats playing);
+ *    at random (a real cost whenever the judge's top moves hold one, never a blunder);
  * 2. none: the one of them nearest that band: the costliest under `minLoss`, else the least-bad over `lossCap`;
  * 3. none: the lowest-ranked move of the top that keeps the game (a forced move, a recapture you need); none, the best.
  * Without numbers (or none of them allowed: Squads decides a half without an engine): a capture on `lastTo` that nets
@@ -55,7 +55,7 @@ export function timeoutChoices(fen: string, allowed: readonly string[] | null, s
   if (!open.length) return [];
   const safe = safeFor(fen, open, s);
   const ranked = scored.filter((m) => open.includes(m.move));
-  if (ranked.some((m) => m.expected !== ranked[0]!.expected)) {
+  if (ranked.length > 1) {
     const best = ranked[0]!;
     const gift = (exchangeNet(fen, best.move) ?? 0) >= s.materialPawns;
     const lost = (m: ScoredMove) => m.loss - best.loss;
