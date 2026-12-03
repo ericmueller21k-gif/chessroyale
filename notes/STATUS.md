@@ -1,4 +1,8 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 15:10: Fable bosses audit DONE (review/fable-bosses): worst = power steps rest on the host device alone in vouched raids; the
+  judge scores plain chess on a power-changed board; Mammoth Slam gives an instant queen; solo-check refuses an honest battle (repetition
+  through a pass) and takes a forged base. Brief bosses-audit-fixes.md (xhigh, after #1194). Q for Eric: Chandy's Dodge after a mate.
+  Fable ops audit started: session_01JuCWRsQVZMY93cbUxAFaa2 -> review/fable-ops.
 - Dec 3 14:58: check-in. Main 0a076cac green. #1200 text fixes done (44386b03) + director's note fix c53d623c (no purge asked; private
   at v1); CI watcher bwodcv54c; merge on green (text + script checks, matches the review; no third review). ERIC asked why 50v50/Squads
   ranks aren't live: PRs 1-4 built (recorded, off); PR 5 screens never queued (director's miss). Mockups started:
