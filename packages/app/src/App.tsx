@@ -43,7 +43,7 @@ import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
 import { EventPage, PastPage } from "./events/EventsUI.tsx";
-import { currentEvent, useEvents, youNow } from "./events.ts";
+import { currentEvent, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
@@ -1049,7 +1049,7 @@ export function App() {
    * sound and buzz, unless you're in another match or already in this game.
    */
   const pulled = useRef(new Set<string>());
-  const yourCupGame = youNow(eventsList)?.game ?? null;
+  const yourCupGame = yourLiveGame(eventsList);
   useEffect(() => {
     const g = yourCupGame;
     if (!g || g.over || pulled.current.has(g.code)) return;

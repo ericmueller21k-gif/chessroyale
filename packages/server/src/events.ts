@@ -157,10 +157,11 @@ function summaryOf(ev: EventRow, entrants: number): CupSummary {
 
 const entrantsOf = async (sql: Sql, id: string) => (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM event_entries WHERE event_id = ? AND withdrawn_at IS NULL", id))?.n ?? 0;
 
-/** The live or next event and the one after (cancelled and called-off weeks included, with their line), oldest first. */
+/** The live or next event and the one after: live first, then upcoming by start, then a cancelled or called-off week (with its line). */
 export async function currentEvents(sql: Sql, now: number): Promise<EventRow[]> {
+  // (Live and upcoming first: a called-off or cancelled week still shows its line, but never pushes a live or upcoming one out.)
   return sql.all<EventRow>(
-    "SELECT * FROM events WHERE starts_at >= ? AND status IN ('scheduled', 'running', 'cancelled', 'called_off') ORDER BY starts_at LIMIT ?",
+    "SELECT * FROM events WHERE starts_at >= ? AND status IN ('scheduled', 'running', 'cancelled', 'called_off') ORDER BY CASE status WHEN 'running' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END, starts_at LIMIT ?",
     now - 12 * H,
     WEEKLY_CUP.upcoming,
   );

@@ -5,11 +5,12 @@ import { useLive, type LiveCounts } from "../live.ts";
 import { loadReplays, replayAt, replayView, type ReplayFile } from "../bot-replays.ts";
 import { Board } from "./Board.tsx";
 import { WEEKLY_CUP, type CupFeatured } from "@chessroyale/core";
-import { currentEvent, fetchFeatured, scoreText, useEvents } from "../events.ts";
+import { currentEvent, eventsQuiet, fetchFeatured, scoreText, useEvents } from "../events.ts";
 
 /** The Weekly Cup's board 1 while an event runs (asked every WEEKLY_CUP.pollLiveMs; null otherwise). */
 function useCupBoard(): CupFeatured | null {
-  const running = currentEvent(useEvents())?.status === "running";
+  // (Not in other tests' browsers: events.ts eventsQuiet.)
+  const running = currentEvent(useEvents())?.status === "running" && !eventsQuiet();
   const [board, setBoard] = useState<CupFeatured | null>(null);
   useEffect(() => {
     if (!running) {

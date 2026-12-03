@@ -24,14 +24,15 @@ Kill switch `PAUSE_EVENTS`. Admin: `/admin/events`.
 **Changed checks (old → new)** (none guards a rule in `docs/rules/eric.md`; the home guard, home-ranked:375, passes unchanged):
 - `e2e/home-layout.spec.ts` (Other modes): 2 cards with second lines, half width → 3 cards, names only, a third wide each.
 - `e2e/home-ranked.spec.ts:257`: "Auto chessBuild an army" → "Auto chess"; the pair's widths → the three cards'.
-- `e2e/home-ranked.spec.ts:445`: picture left of the words → picture above the name, centered; 2 cards → 3 (heights unchanged).
+- `e2e/home-ranked.spec.ts:447`: picture left of the words → picture above the name, centered; 2 cards → 3 (heights unchanged).
 - `e2e/boss-select.spec.ts:818`: "Boss BattleAny boss, up to 3" → "Boss Battle".
 - `account-data.test.ts` pinned columns (+ the event tables); `handbook.test.ts` order (+ weekly-cup); `payments-admin.test.ts` tab bar (+ Events).
-- `e2e/helpers.ts`: every test's browser keeps the Weekly Cup pop-up off (`hunchess.events.noPop`), as it does the quests overlay.
+- `e2e/helpers.ts`: every test's browser keeps the Cup out of its way (`hunchess.events.quiet`: no pop-up, no Cup in the live window).
 
 **Tests:** new `e2e/events.spec.ts` (a small Cup end to end on the real server; the row; the pop-up by itself), core
 `weekly-cup.test.ts`, server `events.test.ts` and `events-do.test.ts`, app `events.test.ts`. Locally: typecheck clean; `npm test`
-all pass; events, home-layout, home-ranked and boss-select specs pass on phone and computer.
+all pass; events, home-layout, home-ranked, boss-select and live-window specs pass on phone and computer (events twice over
+with both at once on one server).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

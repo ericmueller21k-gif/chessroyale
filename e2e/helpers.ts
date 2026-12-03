@@ -60,14 +60,14 @@ async function markQuestsSeen(context: import("@playwright/test").BrowserContext
 let questsSeenDefault = true;
 
 /**
- * The Weekly Cup's pop-up (packages/app/src/events.ts, EVENTS_NO_POP_KEY; Dec 3): a signed-in account's first home visit of an event's
- * week opens it over home, which would block a signed-in test's clicks, so every context starts with it off. A test of it removes the
- * key in its page (e2e/events.spec.ts).
+ * The Weekly Cup keeps out of the way (packages/app/src/events.ts, EVENTS_QUIET_KEY; Dec 3): its pop-up opens over home by itself once a
+ * week, which would block a signed-in test's clicks, and a computer's live window shows a live Cup's board (e2e/events.spec.ts runs one),
+ * so every context starts with both off. A test of them sets `hunchess.events.test` and removes the key in its page.
  */
 async function quietEvents(context: import("@playwright/test").BrowserContext) {
   await context.addInitScript(() => {
     try {
-      if (localStorage.getItem("hunchess.events.popTest") !== "1") localStorage.setItem("hunchess.events.noPop", "1");
+      if (localStorage.getItem("hunchess.events.test") !== "1") localStorage.setItem("hunchess.events.quiet", "1");
     } catch {
       /* no storage: the pop-up may show over home */
     }

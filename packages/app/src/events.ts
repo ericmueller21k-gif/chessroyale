@@ -4,6 +4,7 @@ import {
   checkInOpensAt,
   type CupFeatured,
   type CupList,
+  type CupYourGame,
   type CupPage,
   type CupPast,
   type CupSummary,
@@ -40,6 +41,16 @@ export function currentEvent(l: CupList | null = list): CupSummary | null {
   );
 }
 
+/** Your game being played in any event you're in (null: none): what pulls you into it, whichever event is listed first. */
+export function yourLiveGame(l: CupList | null = list): CupYourGame | null {
+  if (!l) return null;
+  for (const e of l.events) {
+    const g = l.you[e.id]?.game;
+    if (g && !g.over) return g;
+  }
+  return null;
+}
+
 /** You in the current event (null: not signed up). */
 export function youNow(l: CupList | null = list): CupYou | null {
   const e = currentEvent(l);
@@ -52,13 +63,10 @@ export function youNow(l: CupList | null = list): CupYou | null {
  * the start as during the rounds: the pull into the game comes within seconds.
  */
 export function nextAsk(l: CupList | null, now = serverNow()): number {
-  const e = currentEvent(l);
-  if (!e) return WEEKLY_CUP.pollIdleMs;
-  const y = l?.you[e.id];
-  if (e.status === "running" && y?.registered) return WEEKLY_CUP.pollLiveMs;
-  if (e.status === "scheduled" && y?.registered && e.startsAt - now < 120_000) return WEEKLY_CUP.pollLiveMs;
-  if (e.status === "scheduled" && e.startsAt - now < 3_600_000)
-    return WEEKLY_CUP.pollLiveMs * 4;
+  if (!l) return WEEKLY_CUP.pollIdleMs;
+  const mine = l.events.filter((x) => l.you[x.id]?.registered);
+  if (mine.some((x) => x.status === "running" || (x.status === "scheduled" && x.startsAt - now < 120_000))) return WEEKLY_CUP.pollLiveMs;
+  if (l.events.some((x) => x.status === "scheduled" && x.startsAt - now < 3_600_000)) return WEEKLY_CUP.pollLiveMs * 4;
   return WEEKLY_CUP.pollIdleMs;
 }
 
@@ -138,14 +146,15 @@ export function chipState(l: CupList | null, now = serverNow()): ChipState {
 
 const SEEN_KEY = "hunchess.events.seen";
 /**
- * Set by e2e/helpers.ts in every test's browser: the pop-up never opens by itself, which would block a signed-in test's taps on home
- * (the quests overlay's QUESTS_NO_POP_KEY, the same way). A test of it removes the key.
+ * Set by e2e/helpers.ts in every test's browser: the Weekly Cup keeps out of other tests' way. Its pop-up never opens by itself (it
+ * would block a signed-in test's taps on home, as the quests overlay's QUESTS_NO_POP_KEY guards), and a computer's live window never
+ * switches to a Cup's board (another test's event, live on the same server). A test of either removes the key.
  */
-export const EVENTS_NO_POP_KEY = "hunchess.events.noPop";
+export const EVENTS_QUIET_KEY = "hunchess.events.quiet";
 
-function popsOff(): boolean {
+export function eventsQuiet(): boolean {
   try {
-    return !!localStorage.getItem(EVENTS_NO_POP_KEY);
+    return !!localStorage.getItem(EVENTS_QUIET_KEY);
   } catch {
     return false;
   }
@@ -190,7 +199,7 @@ export function markPopSeen(eventId: string) {
  */
 export function popDue(l: CupList | null, now = serverNow()): string | null {
   const p = account().profile;
-  if (!l || l.paused || !p?.user.signedIn || popsOff()) return null;
+  if (!l || l.paused || !p?.user.signedIn || eventsQuiet()) return null;
   const e = currentEvent(l);
   if (
     !e ||

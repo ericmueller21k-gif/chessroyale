@@ -116,8 +116,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 - `packages/server/test/duel-room.test.ts`: event games in the game object.
 - `packages/app/test/events.test.ts`: the pop-up once a week (per account, per event, never for a guest, an entrant or a paused week).
 - `e2e/events.spec.ts`: a small event on the real server (sign up, pulled into your game, a forfeit win, your point in the standings,
-  home's card LIVE, the pop-up's payouts in the same space); the home row; the pop-up opening by itself. The e2e helpers keep the pop-up
-  off in every other test (`hunchess.events.noPop`); a test of it sets `hunchess.events.popTest`.
+  home's card LIVE, the pop-up's payouts in the same space); the home row; the pop-up opening by itself. Every other test's browser keeps the
+  Cup out of its way (`hunchess.events.quiet`, set by e2e/helpers.ts: no pop-up by itself, no Cup board in the live window); a test of
+  them sets `hunchess.events.test`. The spec's own event is cancelled after each test, pass or fail.
 
 ## Rules for this area
 
@@ -125,4 +126,5 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   `round_at`, a result written only once, a prize paid only while held), so two wakes or a restart never double anything.
 - A prize is never paid before fair play has read the winner's games, and 1st place always waits for a person.
 - Event games are never rated: any new reader of `ranked_1v1_games` that counts rank or rating must skip `event IS NOT NULL` rows.
-- A pop-up that opens by itself needs its switch in `e2e/helpers.ts`, or it blocks every signed-in test's taps on home.
+- A pop-up that opens by itself needs its switch in `e2e/helpers.ts`, or it blocks every signed-in test's taps on home. The same for
+  anything a live test event changes on other players' screens (the live window): e2e runs share one server.

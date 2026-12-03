@@ -11,6 +11,12 @@ import { asSignedIn, localSql, test } from "./helpers.ts";
 
 const DAY = 86_400_000;
 
+/** The events this file's tests made: cancelled after each test, pass or fail (a live one would be every other test's current event). */
+const ownEvents: string[] = [];
+test.afterEach(async ({ page }) => {
+  for (const id of ownEvents.splice(0)) await localSql(page, `UPDATE events SET status = 'cancelled' WHERE id = '${id}'`).catch(() => {});
+});
+
 /** An event id of this test's own: a Saturday far in the future (the id is the date; the start is set below, whatever the date says). */
 function eventId(): string {
   const y = 2100 + Math.floor(Math.random() * 800);
@@ -33,9 +39,12 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Back
   const me = await asSignedIn(page, "cup");
   const now = Date.now();
   const id = eventId();
+  // (The event this test makes: cancelled at the end, pass or fail, so no other run's clock or list sees it live.)
+  ownEvents.push(id);
   await localSql(page, `UPDATE users SET created_at = ${now - 30 * DAY} WHERE id = '${me}'`);
   await localSql(page, `INSERT OR REPLACE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES ('${me}', 1500, 60, 12, 0, 0, 0, 500)`);
-  await localSql(page, `INSERT INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + 5 * 60_000}, 'scheduled', ${now})`);
+  // (90 s off: an entrant's app asks every few seconds from 2 minutes before a start, as at a real one.)
+  await localSql(page, `INSERT INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + 90_000}, 'scheduled', ${now})`);
   for (let i = 0; i < 7; i++) await rival(page, id, i, now);
 
   // The page: its countdown, the prizes, who's in; Register (in the last 15 minutes it checks you in too).
@@ -86,11 +95,27 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Back
   await expect(page.locator(".ev-pay li")).toHaveCount(8);
   expect(Math.abs((await height()) - before)).toBeLessThanOrEqual(1);
 
-  // (The event this test made: cancelled, so no other run's clock or list sees it.)
-  await localSql(page, `UPDATE events SET status = 'cancelled' WHERE id = '${id}'`);
 });
 
 test("home's bottom row: Boss Battle, Auto chess and Events side by side, the same height; the pop-up opens from the card with the countdown to the millisecond", async ({ page }) => {
+  // (A fixed list, a week two days off: the first test's event, live on the same server, would otherwise be the one shown.)
+  const now = Date.now();
+  const start = now + 2 * DAY;
+  await page.route(
+    (u) => u.pathname === "/api/events",
+    (r) =>
+      r.fulfill({
+        json: {
+          now,
+          events: [{ id: "wc-2999-01-05", name: "Weekly Cup", startsAt: start, status: "scheduled", round: 0, rounds: null, entrants: 0, signUpAt: now - DAY, checkInAt: start - 15 * 60_000, note: null, prizes: [24000, 12000, 6000, 4000, 3000, 2000, 1500, 1000], paid: null }],
+          you: {},
+          refusal: null,
+          prizes: [],
+          chest: "none",
+          paused: false,
+        },
+      }),
+  );
   await page.goto("/?nolanding&noevents");
   const cards = page.locator(".rd-trio .rd-card");
   await expect(cards).toHaveCount(3);
@@ -113,8 +138,8 @@ test("the pop-up opens by itself on a signed-in account's first home visit of th
   await asSignedIn(page, "cuppop");
   // (Every test's browser has the pop-up's switch off, e2e/helpers.ts quietEvents: this one turns it back on, for its reloads too.)
   await page.evaluate(() => {
-    localStorage.setItem("hunchess.events.popTest", "1");
-    localStorage.removeItem("hunchess.events.noPop");
+    localStorage.setItem("hunchess.events.test", "1");
+    localStorage.removeItem("hunchess.events.quiet");
   });
   await page.goto("/?nolanding");
   const card = page.locator(".ev-pop");

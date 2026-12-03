@@ -116,6 +116,17 @@ describe("signing up for the Weekly Cup", () => {
     expect(list.events.map((e) => e.id)).toEqual([ID, cupId(later)]);
     expect(list.refusal).toBeNull();
   });
+
+  it("the list: a live or upcoming event comes before a called-off or cancelled one, which never pushes it out", async () => {
+    const { sql } = await setup();
+    const a = await player(sql, "Ann");
+    for (const [id, at] of [["wc-1999-01-01", BEFORE - 60_000], ["wc-1999-01-02", BEFORE - 30_000]] as const)
+      await sql.run("INSERT INTO events (id, kind, starts_at, status, updated_at) VALUES (?, 'weekly', ?, 'cancelled', ?)", id, at, BEFORE);
+    const list = await eventsList(sql, a, "US", BEFORE, false);
+    expect(list.events.map((e) => e.id)).toEqual([ID, cupId(startOnOrAfter(START + 1))]);
+    await sql.run("UPDATE events SET status = 'running' WHERE id = 'wc-1999-01-02'");
+    expect((await eventsList(sql, a, "US", BEFORE, false)).events.map((e) => e.id)).toEqual(["wc-1999-01-02", ID]);
+  });
 });
 
 describe("a small Weekly Cup played through", () => {

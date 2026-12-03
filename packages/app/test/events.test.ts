@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WEEKLY_CUP, type CupList, type CupSummary } from "@chessroyale/core";
 import { loadAccount } from "../src/account.ts";
-import { EVENTS_NO_POP_KEY, currentEvent, markPopSeen, nextAsk, popDue } from "../src/events.ts";
+import { EVENTS_QUIET_KEY, currentEvent, markPopSeen, nextAsk, popDue, yourLiveGame } from "../src/events.ts";
 
 /**
  * The Weekly Cup's pop-up (Eric, Dec 3; docs/areas/events.md): it opens by itself once per event's week, on a signed-in account's
@@ -80,9 +80,9 @@ describe("the Weekly Cup pop-up: once a week", () => {
     expect(popDue(list([thisWeek], { you: { [thisWeek.id]: { registered: true, checkedIn: false, paused: false, withdrawn: false, points: 0, place: null, game: null, bye: false } } }), NOW)).toBeNull();
     expect(popDue(list([thisWeek], { paused: true }), NOW)).toBeNull();
     expect(popDue(list([week("wc-2026-11-28", NOW - 4 * DAY, { status: "cancelled", note: "Called off" })]), NOW)).toBeNull();
-    store.set(EVENTS_NO_POP_KEY, "1");
+    store.set(EVENTS_QUIET_KEY, "1");
     expect(popDue(list([thisWeek]), NOW)).toBeNull();
-    store.delete(EVENTS_NO_POP_KEY);
+    store.delete(EVENTS_QUIET_KEY);
     signedIn = false;
     await signIn();
     expect(popDue(list([thisWeek]), NOW)).toBeNull();
@@ -109,5 +109,25 @@ describe("how often the app asks", () => {
   it("anyone else: less often in the last hour, rarely before", () => {
     expect(nextAsk(list([week("wc-2026-12-05", NOW + 60_000)]), NOW)).toBe(WEEKLY_CUP.pollLiveMs * 4);
     expect(nextAsk(list([week("wc-2026-12-05", NOW + 2 * DAY)], { you: { "wc-2026-12-05": you } }), NOW)).toBe(WEEKLY_CUP.pollIdleMs);
+  });
+});
+
+describe("your game: what pulls you in", () => {
+  const entry = { registered: true, checkedIn: true, paused: false, withdrawn: false, points: 0, place: null, bye: false };
+  const game = { code: "ABCD", round: 1, board: 3, color: "w" as const, opponent: { uid: "o", name: "O" }, over: false };
+
+  it("from any event you're in, not only the first listed (two running at once: an admin's moved week, or two tests)", () => {
+    const a = week("wc-2026-12-05", NOW - 60_000, { status: "running", round: 1, rounds: 7 });
+    const b = week("wc-2026-12-12", NOW - 30_000, { status: "running", round: 1, rounds: 7 });
+    const l = list([a, b], { you: { [b.id]: { ...entry, game } } });
+    expect(currentEvent(l)?.id).toBe(a.id);
+    expect(yourLiveGame(l)?.code).toBe("ABCD");
+    expect(nextAsk(l, NOW)).toBe(WEEKLY_CUP.pollLiveMs);
+  });
+
+  it("none once your game is over, or when you're in nothing", () => {
+    const a = week("wc-2026-12-05", NOW - 60_000, { status: "running", round: 1, rounds: 7 });
+    expect(yourLiveGame(list([a], { you: { [a.id]: { ...entry, game: { ...game, over: true } } } }))).toBeNull();
+    expect(yourLiveGame(list([a]))).toBeNull();
   });
 });
