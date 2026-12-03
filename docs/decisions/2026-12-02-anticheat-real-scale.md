@@ -45,3 +45,24 @@ throwaway branch (`claude/anticheat-scale-batch`), never this PR's. Every runner
 private half stays in the cache on the box that started the runs. The judging plan names a side only by where its game is in the month's
 public file (the range and its place among the range's kept games, with a 16-bit check of its moves), the side, the level and an anchored
 side's top: unlike the first run's shard file, it holds no moves. The cache is never committed.
+
+## What came of it (Dec 3)
+
+The numbers are in `reports/anticheat-real.md`, "At scale". #1157 and the slow total (#1190) merged before the final read, so "today's
+bars" are main's with both. Every planned side was judged (261,955), and every set was read whole.
+
+1. **Up:** no. 3 of 5,125 random clean players were reviewed over 30 games (0.6 per 1,000, 95% range 0.2 to 1.7), and the fitted rate
+   is 0.48 per 1,000 (0.91 with every path fitted past the 99th percentile, where the run's tail is heavier).
+2. **Down:** no. The tables' step down (one game 7, two in a row 10 and the run 12 together) fails the first two conditions: five random
+   clean players within the range reach it, and the fit half's rate there is 1.34 per 1,000. The next step (6, 9 and 10) fails all three.
+3. **A bullet bar:** no. None of 600 clean 1+1 players was reviewed (0 to 6.4 per 1,000).
+4. **Timing's bullet numbers:** replaced. 301 clean 1+1 players in the fit half had the parts, and `timing.clean.bullet` is theirs.
+
+**A call made here:** rule 2 didn't name which lowered bars it tests. The tables it pointed to lower all three bars together, so those
+are the steps it tests. A bar lowered alone was picked after the numbers were seen, and among several such picks one can pass by chance,
+so those went to the director and Eric as proposals, with their catch. Read on rule 2's terms anyway, none would pass: the one game alone
+at 7 fails the first two conditions, two in a row alone at 10 the third (no planted kind gains more than a point), and the run alone at
+12 the first (on the two clean players today's bars already review). No bar changed in this PR.
+
+The proposals (keep the bars; the run at 12 not recommended; timing's blitz and rapid numbers from this run; the improvers' cost; a wider
+read past Maia's range; an active player's year) are in the report.

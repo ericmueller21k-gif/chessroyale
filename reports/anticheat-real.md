@@ -5,9 +5,323 @@ Brief: `notes/briefs/duel-detection-real-games.md` on the director's notes. The 
 numbers were read: `docs/decisions/2026-12-02-anticheat-real-games.md`. Scripts: `packages/sim/scripts/anticheat-real/` (how to run them
 is at the end). Every number here is final: 236 clean players over 30 games picked at random, 125 more picked to test the riskiest honest kinds (25
 fast improvers and 100 new accounts), 236 marked-and-gone and 154 marked players, all judged (the last 6,872 sides on GitHub Actions,
-batch runs 46853727622 and 46879735280).
+batch runs 46853727622 and 46879735280). On Dec 3 the same check ran at scale on GitHub Actions: 5,125 random clean players, 1,000 new
+accounts, 1,100 improvers, 600 players of HunChess's 1+1 bullet and 2,430 marked players. Its section comes first ("At scale"), and the
+first run's follows it unchanged, with a note where the scale run narrows one of its gaps.
 
-## In short
+## At scale (Dec 3)
+
+The same check on far more of the month's players, judged on GitHub Actions' runners (Eric, Dec 2: keep investing in AntiCheat and use
+the 40 runners; brief `notes/briefs/anticheat-real-games-scale.md` on the director's notes). What it would measure, and when a bar would
+change in this PR, were written down and pushed before any of its numbers were read: `docs/decisions/2026-12-02-anticheat-real-scale.md`.
+Every number in this section is final. The bars are today's on main, which has #1157's rules since Dec 2 (one game 8, two in a row 11,
+the run's review 14 and watch 10, the 2nd/3rd check's watch 6 and review 20, and an anchored game read at the top of the player's rating
+for a review), and since Dec 3 the slow total (#1190: the run goes on past the newest 10 games to the newest 30, less 0.3 a game past the
+10). Where main's rules before #1157, or before the slow total, read differently, those are given too. A game's number below counts from
+the first game read.
+
+### In short (the scale run)
+
+- **Random clean players:** 3 of 5,125 were reviewed over 30 games (0.6 per 1,000, 95% range 0.2 to 1.7), and 2.7 per 1,000 were at
+  watch or review. Reweighted to the month's players by rating band, 0.29 per 1,000 are reviewed. The definition of done's limit is 5.
+- **New accounts:** 1 of 1,000 was reviewed (1.0 per 1,000, 0.2 to 5.6), a rapid player who climbed 667 from Lichess's starting 1500 in
+  their 30 games.
+- **Improvers read anchored:** 6 of 1,100 were reviewed under today's rules (5.5 per 1,000, 2.5 to 12), 5 with #1157 and no slow total,
+  and 3 before #1157 (2.7 per 1,000, 0.9 to 8.0). Rapid improvers read highest (11 per 1,000, 4.4 to 28). Improvers are about 2% of the
+  month's players with 30 or more games, so they add about 0.1 per 1,000 to the overall rate.
+- **HunChess's 1+1 bullet:** none of 600 was reviewed (0 to 6.4 per 1,000) and 1 was at watch, from the 2nd/3rd check. No bar needs a
+  bullet setting. Timing's bullet numbers now come from 301 of these players instead of borrowing blitz's.
+- **The tail fit,** over 44,782 clean games, 96,291 pairs and 4,469 runs, gives 0.48 per 1,000 reviewed over 30 games at today's bars.
+  The run's far tail is heavier than a fit past the 90th percentile says. Fitted past the 99th percentile, which matches the measured
+  runs, the rate is 0.76 per 1,000, and 0.91 with all three paths fitted that way: under a fifth of the limit.
+- **The slow total** reviews no random clean player the other paths don't, and puts one more at watch. Among the improvers it reviews
+  one more, a rapid new account who climbed 431. Its highest among random clean players, 22.3, belongs to a player the run had already
+  reviewed at game 12; the 99.9th percentile is 13.0, against the review's 14.
+- **The 2nd/3rd check's real highest** is 11.98, from a random clean player, against its review of 20. Four random clean players of
+  4,271 reached its watch of 6.
+- **No bar changes in this PR.** None of the rules set beforehand calls for one (below). The proposals for the director and Eric are at
+  the end of this section.
+
+### The sets and the runs
+
+- **Candidates** (the month's sampled players and every titled player, as before): 85,012 with 30 or more games in their main clock
+  (18,443 / 22,310 / 24,011 / 15,429 / 4,263 / 533 from under 1200 to 2400 and over; these weight the overall rate) and 1,881 titled;
+  4,407 whose first game in their main clock was at Lichess's starting 1500; 1,695 with 80 or more games who climbed past the anchor's
+  150 within 50 games somewhere in their games 51 to 80; 833 with 30 or more games of 1+1.
+- **Labels:** every sampled player with 10 or more games in their main clock or in 1+1, 131,491 accounts, asked 300 at a time with one
+  request every 45 seconds (about 4,000 players in 10 minutes, under the 10,000 Lichess allows a signed-in user) over about 5.5 hours.
+  2,400 were marked, 3,046 closed and 70 missing. A closed account says nothing more, so those are left out as before.
+- **Judged:** 261,955 sides with the game's judge and Maia, on GitHub Actions in three runs from a throwaway branch (46950580208 and
+  46985045097 on 36 runners each, 47005027918 on 18; the month's scan before them was 46937263133 on 40), each runner's output sealed
+  under the run's key. Every side planned was judged, with no errors. That came to about 280 runner-hours over 14 hours.
+- **Read:** 5,125 random clean players over 30 games (850 a rating band, except 848 from 2100 to 2400 and the 472 there were at 2400 and
+  over, and 405 titled), 1,000 new accounts, 1,100 improvers, 600 players of 1+1, and 2,394 marked players over 12 games, with 36 more
+  in 1+1. Each set's players are in a fixed random order by a hash of the name.
+
+### Random clean players
+
+| Random clean players over 30 games | Players | Reviewed per 1,000 (95% range) | At watch or review per 1,000 (95% range) |
+| --- | --- | --- | --- |
+| All | 5,125 | 0.6 (0.2 to 1.7) | 2.7 (1.6 to 4.6) |
+| Under 1200 | 850 | 0 (0 to 4.5) | 0 (0 to 4.5) |
+| 1200 to 1500 | 850 | 0 (0 to 4.5) | 1.2 (0.2 to 6.6) |
+| 1500 to 1800 | 850 | 0 (0 to 4.5) | 4.7 (1.8 to 12) |
+| 1800 to 2100 | 850 | 1.2 (0.2 to 6.6) | 1.2 (0.2 to 6.6) |
+| 2100 to 2400 | 848 | 1.2 (0.2 to 6.6) | 5.9 (2.5 to 14) |
+| 2400 and over | 472 | 2.1 (0.4 to 12) | 2.1 (0.4 to 12) |
+| Titled | 405 | 0 (0 to 9.4) | 4.9 (1.4 to 18) |
+| 2+1 bullet | 380 | 0 (0 to 10) | 2.6 (0.5 to 15) |
+| Blitz | 3,590 | 0.6 (0.2 to 2.0) | 3.3 (1.9 to 5.8) |
+| Rapid | 1,155 | 0.9 (0.2 to 4.9) | 0.9 (0.2 to 4.9) |
+| Within Maia's range (no game past it) | 4,335 | 0.5 (0.1 to 1.7) | 2.8 (1.6 to 4.8) |
+| Past Maia's range (some game past it) | 790 | 1.3 (0.2 to 7.1) | 2.5 (0.7 to 9.2) |
+| New accounts among them | 150 | 0 (0 to 25) | 6.7 (1.2 to 37) |
+| Climbed 150 or more over their 30 games | 110 | 0 (0 to 34) | 9.1 (1.6 to 50) |
+| Reweighted to the month's players by band | | 0.29 | 2.2 |
+
+Main's rules before #1157 read these players, the new accounts and 1+1 the same: #1157 changes how an anchored game is read, and
+only the improvers are read anchored. Without the slow total one fewer random clean player is at watch (2.5 per 1,000).
+
+The three reviewed each got there a different way. A blitz player rated about 2,000, who climbed 82 over the 30 games, had a run that
+reached the review's 14 at game 12 with no single game past 4.7: steady play close to the engine's choices over many games (22.3 over
+the 30 with the slow total). A rapid player rated about 2,100 had one game read 8.07 against the bar of 8, their 25th; their run had
+reached 13.4, just under the review. A blitz player rated about 2,500 was reviewed past Maia's range at game 19, their run 1.73 over
+the bar set there (#1126's N3); among the 789 clean players read past the range, the 99.9th percentile is 5.4 below that bar, so this
+one stands far from the rest. Lichess hadn't marked any of the three by December. A clean label means only that Lichess hasn't caught
+someone, so a few of the clean players reviewed here may be engine users it missed; nothing here can tell which.
+
+| Random clean players' highest | Count | Median | 90th | 99th | 99.9th | Highest | Bar |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| One game | 4,469 players | 1.3 | 3.1 | 5.2 | 6.9 | 8.07 | 8 |
+| The run (the slow total past 10 games) | 4,469 players | 1.3 | 3.2 | 6.5 | 10.7 | 22.34 | 14 |
+| The slow total alone, where the run went past 10 games | 864 players | 1.0 | 3.2 | 8.5 | 13.0 | 22.34 | 14 |
+| Two in a row (the moves a review reads) | 96,291 pairs | 0.0 | 0.9 | 3.0 | 5.3 | 9.73 | 11 |
+| The 2nd/3rd check over the window | 4,271 players | 0.3 | 1.7 | 3.8 | 5.8 | 11.98 | 6 (watch), 20 (review) |
+| Past Maia's range, the run less its bar | 789 players | −14.7 | −12.5 | −10.4 | −5.4 | 1.73 | 0 |
+| Hard finds (z) | 952 players | −0.5 | 0.4 | 1.3 | 2.3 | 2.85 | never |
+| Timing score | 5,125 players | 4.7 | 9.3 | 14.2 | 17.7 | 25.77 | never |
+
+The first run's highest clean one game was 5.8 and its highest run 7.3, over 236 players. Twenty times the players reach further into
+the tail: one game in 44,782 reached the one-game bar and one run in 4,469 the run's. The other sets' highest: new
+accounts one game 6.68, run 15.57 (the slow total 11.64), 2nd/3rd 4.01, two in a row 9.01; improvers 10.07, 50.98 (the slow total;
+33.35 within 10 games), 5.37 and 13.44; 1+1 below.
+
+### The tail, fitted again
+
+The tail is fitted as the first run fitted it: an exponential past each measure's 90th percentile with the mean excess, for one game
+(each game with the 12 counted moves the fast path needs, within Maia's range; 33% of games are long enough), two in a row (each pair of
+games as a review reads them) and the run (each player's highest over their 30 games, the slow total's past 10 games). The first run
+left two in a row out; it's fitted here.
+
+| Bars (one game / two in a row / the run) | A clean game over the one-game bar, fitted | Measured | A pair over the two-game bar, fitted | Measured | A run over the run's bar, fitted | Measured | Reviewed over 30 games, fitted |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 / 11 / 14 (today's) | 41 per million | 1 of 44,782 | 1.0 per million | 0 of 96,291 | 0.05 per 1,000 | 1 of 4,469 | 0.48 per 1,000 |
+| 9 / 12 / 16 | 13 per million | 0 | 0.3 per million | 0 | 0.01 per 1,000 | 1 | 0.15 per 1,000 |
+| 7 / 10 / 12 | 127 per million | 4 | 3.1 per million | 0 | 0.21 per 1,000 | 2 | 1.54 per 1,000 |
+| 6 / 9 / 10 | 390 per million | 22 | 9.7 per million | 3 | 0.85 per 1,000 | 9 | 4.95 per 1,000 |
+| 5 / 8 / 9 | 1,201 per million | 60 | 30 per million | 8 | 1.72 per 1,000 | 14 | 14.3 per 1,000 |
+
+**Held out.** The fit half's one-game tail (21,591 games) predicts the held-out half's (23,191 games) counts at 5 or more (26.8
+predicted, 36 measured), 6 (8.6, 13) and 7 (2.8, 3), each within the fit's Poisson 95% range. At 4 or more it predicts 83.4 and 106 were
+measured, above its range of 66 to 102: the fit runs a little light where the tail begins and holds where the bars are.
+
+**The run's far tail is heavier than the fit past the 90th percentile.** Fitted past the 99th percentile instead, it matches the
+measured runs within what a count this small can tell:
+
+| A clean player's run at | 9 | 10 | 12 | 14 | 16 |
+| --- | --- | --- | --- | --- | --- |
+| Measured, of 4,469 | 14 | 9 | 2 | 1 | 1 |
+| Fitted past the 90th percentile | 7.7 | 3.8 | 0.9 | 0.2 | 0.06 |
+| Fitted past the 99th percentile | 14.5 | 9.2 | 3.7 | 1.5 | 0.6 |
+
+With the run fitted past the 99th percentile, the rate reviewed over 30 games at today's bars is 0.76 per 1,000 (0.48 before). Pairs
+lean the same way (8 measured at 8, against 2.9 and 5.2 from the two fits), and with all three paths fitted past the 99th percentile the
+rate is 0.91 per 1,000. The one-game tail reads the same either way (41 or 53 per million at 8).
+
+The decision note's rule 2 reads each set of bars on the fit half and checks the held-out half's counts at those bars:
+
+| Bars (one game / two in a row / the run) | Fit half: reviewed over 30 games, fitted per 1,000 | Held out: games over the one-game bar, predicted (95% range): measured | Pairs over the two-game bar | Runs over the run's bar | Random clean within the range reaching any of the bars |
+| --- | --- | --- | --- | --- | --- |
+| 8 / 11 / 14 (today's) | 0.42 | 0.9 (0 to 3): 1 | 0.0 (0 to 1): 0 | 0.0 (0 to 1): 0 | 2 |
+| 7 / 10 / 12 (the tables' step down) | 1.34 | 2.8 (0 to 6): 3 | 0.1 (0 to 1): 0 | 0.2 (0 to 1): 1 | 5 |
+| 6 / 9 / 10 (the next step) | 4.33 | 8.6 (3 to 15): 13 | 0.4 (0 to 2): 2 | 1.1 (0 to 4): 7, outside | 28 |
+| 7 / 11 / 14 (one game alone) | 1.22 | 2.8 (0 to 6): 3 | 0.0 (0 to 1): 0 | 0.0 (0 to 1): 0 | 5 |
+| 8 / 10 / 14 (two in a row alone) | 0.46 | 0.9 (0 to 3): 1 | 0.1 (0 to 1): 0 | 0.0 (0 to 1): 0 | 2 |
+| 8 / 11 / 12 (the run alone) | 0.50 | 0.9 (0 to 3): 1 | 0.0 (0 to 1): 0 | 0.2 (0 to 1): 1 | 2 |
+
+**What 30 games hide.** At today's bars about 41 per million clean games reach the one-game bar, and a third of games are long enough
+to be read by it, so about 14 per million games played (the first run put it at 11). Taking a year of ranked play as blocks of 30 games
+at the rate above, an honest player who plays one game a day is reviewed at some point with a chance of 0.6% (1.1% with every path
+fitted past the 99th percentile), three a day 1.7% (3.3%) and ten a day 5.7% (10.5%). These rest on the fitted tail, since one clean
+game and one clean run reached today's bars. Since Dec 2 a review pools a player quietly rather than holding their rank, and the
+pool's release frees an honest player after a median 30 pool games (`reports/anticheat-pool.md`); a person sees every pooling.
+
+### New accounts
+
+1,000 clean accounts made in May 2026, their first 30 games, read as HunChess reads a new account: at the top of a wide rating range that
+narrows game by game. One was reviewed (1.0 per 1,000, 0.2 to 5.6) and three were at watch or review (3.0, 1.0 to 8.8). The one reviewed
+plays rapid and climbed 667 from Lichess's starting 1500 to about 2,100 in those 30 games; their run reached the review's 14 at game 10
+with no single game past 2.8. Rapid new accounts read 2.0 per 1,000 (0.3 to 11), and none of the 475 in blitz was reviewed. Their highest
+one game was 6.68 against the bar of 8, and their highest 2nd/3rd 4.01 against its watch of 6.
+
+### Improvers, read anchored
+
+1,100 clean players with 80 or more games who climbed past the anchor's 150 within 50 games somewhere in their games 51 to 80, those
+games read as HunChess reads them. Their rise from 50 games before the first game read to the last: median 169, 90th percentile 441,
+highest 1,130. 455 of them are new accounts. Each anchored game was priced twice, at the anchored level and at the top of the player's
+rating.
+
+| Improvers, reviewed per 1,000 (95% range) | Players | Today's rules (#1157 and the slow total) | #1157 alone (an anchored game read at the top of the rating for a review) | Main's before #1157 (an anchored game counts toward the watch only) |
+| --- | --- | --- | --- | --- |
+| All | 1,100 | 5.5 (2.5 to 12) | 4.5 (1.9 to 11) | 2.7 (0.9 to 8.0) |
+| Blitz | 661 | 3.0 (0.8 to 11) | 3.0 (0.8 to 11) | 0 (0 to 5.8) |
+| Rapid | 357 | 11 (4.4 to 28) | 8.4 (2.9 to 24) | 8.4 (2.9 to 24) |
+| 2+1 bullet | 82 | 0 (0 to 45) | 0 (0 to 45) | 0 (0 to 45) |
+| New accounts among them | 455 | 8.8 (3.4 to 22) | 6.6 (2.2 to 19) | 4.4 (1.2 to 16) |
+| At watch or review | 1,100 | 10 (5.6 to 18) | 9.1 (4.9 to 17) | 10 (5.6 to 18) |
+
+Under today's rules an improver's review reads the same as reading every game from their rating alone (5.5 per 1,000 that way too). Of
+the six reviewed, four climbed 260 to 730 over the games read and two about 100. The one the slow total adds is a rapid new account who
+climbed 431, reviewed at game 22 with no single game past 5.6. One blitz player who climbed 408 reads 33 over the window's games at the
+top of their rating and 51 with the slow total, where the review is 14. The improver candidates are 1,695 of the 86,893 sampled
+players with 30 or more games, about 2%, so at today's rate they add about 0.1 per 1,000 to the overall rate.
+
+Engine preparation planted on them (the judge's best on their first counted moves after theory in every game, their own moves the rest),
+reviewed per 1,000:
+
+| Prepared moves a game | Today's rules | #1157 alone | Main's before #1157 | From their rating alone, today's rules |
+| --- | --- | --- | --- | --- |
+| 2 | 77 (63 to 95) | 35 (25 to 47) | 18 (12 to 28) | 81 (66 to 99) |
+| 4 | 888 (868 to 905) | 755 (728 to 779) | 608 (579 to 637) | 895 (875 to 911) |
+| 8 | 988 (980 to 993) | 988 (980 to 993) | 948 (933 to 960) | 988 (980 to 993) |
+
+The first run's 103 improvers gave 602 at four moves under main's rules before #1157; these 1,100 give 608, #1157 raises it to 755 and
+the slow total to 888.
+
+### HunChess's 1+1 bullet
+
+600 clean players with 30 or more games of Lichess's 1+1 (a minute and a second a move, HunChess's ranked clock), their first 30 of them,
+read as bullet. None was reviewed (0 to 6.4 per 1,000) and one was at watch (1.7 per 1,000, 0.3 to 9.4). Their games give the check 9.3
+counted moves a game, against 11.2 for the random clean players at slower clocks, so 1+1 is read on somewhat less evidence a game.
+
+| 1+1 clean players' highest | Count | Median | 90th | 99th | 99.9th | Highest | Bar |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| One game | 593 players | 1.0 | 2.8 | 4.7 | 5.7 | 6.76 | 8 |
+| The run | 593 players | 1.0 | 3.0 | 5.3 | 7.7 | 8.06 | 14 |
+| Two in a row | 12,724 pairs | 0.0 | 0.8 | 2.6 | 4.5 | 6.08 | 11 |
+| The 2nd/3rd check over the window | 583 players | 0.4 | 1.9 | 4.2 | 6.6 | 8.05 | 6 (watch) |
+| The slow total, where the run went past 10 games | 87 players | 1.0 | 4.0 | 5.5 | 6.0 | 6.09 | 14 |
+| Timing score | 600 players | 5.1 | 9.2 | 12.1 | 15.0 | 15.61 | never |
+
+The one at watch is a player under 1200 whose 2nd/3rd evidence reached 8.05 by game 27. Random clean players at slower clocks reach the
+same check's watch at about the same rate (4 of 4,271, with values from 6.05 to 11.98), so 1+1 isn't an outlier there. Rule 3 gives
+bullet its own bar only if 1+1's review rate has a 95% range that starts above 5 per 1,000, and 1+1 has no reviews at all.
+
+**Timing's bullet numbers** (rule 4): the setting used blitz's for want of bullet data. 301 of these players in the fit half have the
+seven parts over their first 10 games, so the setting now uses theirs (`timing.clean.bullet`). The clearest difference is moves played
+within a second: 36% of a 1+1 player's, where blitz's numbers had 27%. With their own numbers, clean 1+1 players' timing scores read
+lower (median 5.1, highest 15.6) than with blitz's (5.9 and 16.9). Timing is shown to the reviewer and never flags, so the change is to
+what a reviewer reads.
+
+### Marked players
+
+| Marked players (10 or more games), reviewed within | Players | 1 game | 3 | 5 | 10 | All 12 | At watch or review within 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Marked and gone | 846 | 0% | 0% | 2% | 7% | 9% | 9% |
+| Marked and gone, results far above their rating or a climb of 200+ | 274 | 0% | 0% | 3% | 16% | 21% | 21% |
+| Marked and gone, results far below or a fall of 200+ | 129 | 0% | 1% | 1% | 1% | 2% | 1% |
+| Marked, still seen | 1,548 | 0% | 1% | 1% | 4% | 5% | 5% |
+| Marked, still seen, results far above or a climb of 200+ | 266 | 0% | 2% | 3% | 12% | 16% | 19% |
+| Marked, still seen, results far below or a fall of 200+ | 179 | 0% | 0% | 0% | 1% | 1% | 1% |
+| Marked, in 1+1 (gone and still seen) | 36 | 0% | 0% | 0% | 0% | 0% | 0% |
+
+The catch reads as the first run's did. Marked players give the check fewer counted moves (7.7 a game against 11.2), and many marked
+accounts are smurfs or sandbaggers that no move check should catch: 2 of the 308 who lost far below their rating were reviewed within 10
+games. Those whose results stood out far above their rating are caught most (16% of the marked and gone within 10 games).
+
+### Engine users planted on real positions
+
+Engine users were planted on the held-out random clean players' own positions (2,615 players, their first 10 games; 2,228 within
+Maia's range), with the engine's move in place of theirs on the share given. The judge's own best stands in for their engine, so these
+are upper bounds, except for "another engine", whose moves match the judge's best 76% of the time.
+
+| Kind | Reviewed within 1 game | 3 | 5 | 10 | Within the range, within 10 | At watch within 10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Engine on every move | 28% | 78% | 91% | 97% | 96% | 97% |
+| Another engine on every move | 18% | 56% | 78% | 94% | 93% | 94% |
+| Engine on 40% of moves | 2% | 5% | 12% | 39% | 44% | 57% |
+| Engine on 30% of moves | 0% | 1% | 3% | 10% | 11% | 26% |
+| Another engine on 30% of moves | 0% | 1% | 1% | 3% | 4% | 10% |
+| Engine on 20% of moves | 0% | 0% | 0% | 1% | 1% | 5% |
+| The engine's 2nd or 3rd choice, every move | 0% | 13% | 48% | 75% | 87% | 75% |
+| The engine's 2nd or 3rd choice on half the moves | 0% | 0% | 1% | 11% | 12% | 66% |
+| The engine's top 3 at random, every move | 2% | 6% | 15% | 52% | 61% | 75% |
+
+### The rules set beforehand, and what they say
+
+1. **Up** if the random clean players' review rate has a 95% range starting above 5 per 1,000, or the fitted rate is above 5: 0.6 (0.2
+   to 1.7), and 0.48 fitted (0.91 with every path fitted past the 99th percentile). No.
+2. **Down** only if no random clean player within the range reaches the lowered bar, the fit half's fitted rate there is at most 1 per
+   1,000 with the held-out counts inside the fit's range, and some planted kind's catch within 10 games rises by 5 points. The tables'
+   step down, one game 7, two 10 and the run 12 together, fails the first two: five clean players within the range reach it, and the fit
+   half's rate there is 1.34. The next step fails all three. No.
+3. **A bullet bar** if 1+1's review rate has a 95% range starting above 5 per 1,000: 0 (0 to 6.4). No.
+4. **Timing's bullet numbers** from the 1+1 fit half if 300 or more have the parts: 301 do, so they're replaced (above).
+
+The note didn't name which lowered bars rule 2 tests. The steps it had in view were the tables' steps, which lower all three bars
+together. Lowering one bar alone is a choice made after seeing these numbers, and among several such choices one can pass by chance, so
+those are proposals below with their numbers. This call is recorded in the decision note. It changes nothing here: read on rule 2's own
+terms, the one game alone at 7 fails the first two conditions, two in a row alone at 10 fails the third, and the run alone at 12 fails
+the first.
+
+### Proposals for the director and Eric
+
+Each proposal's numbers come from a read of every set at those bars (`READ_BARS`), today's rules otherwise.
+
+1. **Keep today's bars.** The random clean rate is well inside the limit measured (0.6 per 1,000) and fitted (0.48 to 0.91), and no
+   step down meets the rules set beforehand.
+2. **The run's review at 12 (the slow total's too), not recommended.** It reviews no random clean player or new account today's bars
+   don't, and it is the one lowering that adds catch: within 10 games, an engine on 40% of moves 39% → 47%, on 30% 10% → 16%, the
+   engine's top 3 at random 52% → 59%; the marked and gone whose results stood out 16% → 17%; engine preparation at two moves a game
+   77 → 148 per 1,000. The cost falls on honest improvers: 5.5 → 9.1 per 1,000 reviewed (10 of 1,100), rapid ones 11 → 20 (9.5 to
+   40). The fitted clean rate goes 0.48 → 0.64 per 1,000, and 0.91 → 1.41 with every path fitted past the 99th percentile. By rule 2
+   it fails only the first condition, and only on the two clean players today's bars already review. The slow total shipped on Dec 3
+   for the same users (an engine on 30% of moves reviewed within 30 games 43% → 62%), so its catch on HunChess's own games is the
+   better thing to watch first.
+3. **Two in a row at 10, not worth it.** No clean pair reached 10 (the highest 9.73), and no new clean player is reviewed, but no
+   planted kind's catch within 10 games rises by more than a point (within 3 games, at most 4: another engine on every move 56% → 60%).
+   It fails rule 2's third condition.
+4. **Timing's blitz and rapid numbers from this run.** They come from the first run's clean players; this run's fit half has 1,741 in
+   blitz and 588 in rapid. Blitz's parts move by under 0.4 of a standard deviation. Rapid's move by about half a standard deviation in
+   three of the seven: how think time goes with loss, 0.15 → 0.22; the loss on their slowest quarter of moves less their quicker half,
+   2.9 → 5.7; and the share of good moves there less the quicker half, −0.09 → −0.17. Timing never flags, so this changes only what a
+   reviewer reads. This run's numbers: blitz `{ mean: [0.224, 5.289, -0.166, 0.554, 0.229, 0.531, 1.125], sd: [0.109, 4.275, 0.121,
+   0.139, 0.113, 0.232, 0.203] }`, rapid `{ mean: [0.217, 5.66, -0.166, 0.546, 0.095, 0.513, 1.159], sd: [0.125, 5.283, 0.143, 0.154,
+   0.065, 0.18, 0.246] }`.
+5. **Improvers under today's rules, a cost to name.** 5.5 per 1,000 of honest improvers are reviewed over their games 51 to 80, and
+   rapid ones 11 (4.4 to 28), whose range reaches past the limit. They are about 2% of players, so the overall rate barely moves (about
+   0.1 per 1,000). It buys engine preparation's catch at four moves a game, 608 → 888 per 1,000. A review pools a player quietly and
+   the release frees an honest one, so keeping it is defensible, and it should be measured again on HunChess's own climbers.
+6. **Past Maia's range, a wider read.** One of 790 random clean players with a game past the range was reviewed (1.3 per 1,000, 0.2 to
+   7.1), and that range still reaches past 5. The month's eighth of players held only 533 over 2400 with 30 or more games, 472 of them
+   read. Reading every player over 2400 in the month, rather than an eighth, would settle the bars set there by the sim (#1126's N3).
+7. **An active player's year.** Taken as blocks of 30 games, an honest player who plays ten ranked games a day for a year is reviewed
+   at some point with a chance of 5.7% to 10.5% (one a day, 0.6% to 1.1%). The quiet pool and its release carry that cost today; the
+   definition of done counts 30 games, so this is worth Eric's eye.
+8. **The 2nd/3rd check's watch at 6, kept.** Four random clean players of 4,271 and one of 583 in 1+1 reach it (highest 11.98). A
+   watch doesn't pool or hold anyone, and the check's review at 20 stays far above any clean player.
+
+### The run's own limits
+
+- Lichess's marks and closings as of December 2026 are the labels: a clean player is one Lichess hasn't marked.
+- Each side's level was read from the rating Lichess showed, with the deviation narrowing game by game for a new account as HunChess's
+  does. The plan was made before #1157's fix round read the top with a settled deviation: 6 of the 7,018 anchored improver sides,
+  whose deviation was still above 60, were priced at a top up to 4 points higher than today's, which can only read them slightly easier.
+- Maia's levels are read at Lichess's ratings, as in the first run ("What the numbers don't show").
+- All of it is one month of one site's players. At the bars themselves (a clean game at 8, a run at 14) the counts are one or two
+  players each, so the fits carry the rate there.
+
+## In short: the first run (Dec 2)
 
 - **No clean real player was reviewed or put at watch**, at the old bars or the new (0 of 236 picked at random over 30 games, 95% range 0
   to 16 per 1,000; and 0 of the 51 who climbed 150 or more and the 108 new accounts, which the sim calls the riskiest honest kinds). Their
@@ -316,16 +630,20 @@ The #1155 review's evidence gaps (its should 4), each said here; the re-read abo
   path, the newest two games in a row against `fast.two`, went from 15 to 11 and isn't in it, since the first run's clean games weren't
   kept in pairs for a fit. The re-read's clean pairs are above ("Anchored improvers"): 1,465 over the moves a review reads peaked at 4.6
   (99th percentile 2.8) against the bar of 11, and none of 2,048 over all moves reached it. 103 improvers is a small sample for a tail,
-  so it's a check, not a fit.
+  so it's a check, not a fit. At scale (Dec 3) two in a row is fitted: 1.0 per million clean pairs at 11, and none of 96,291 reached it
+  (the highest 9.73).
 - **"Over 30 games" hides an active player's exposure.** The fitted 44 per million clean games over the one-game bar, with about 26% of
   games long enough for it, is about 11 per million games. Over a year that's 0.4% of players who play one ranked game a day, 1.2% at three
   a day and 4% at ten (0.5%, 1.4% and 4.5% with the run's own tail, a block of 30 games at a time). Both are fitted past the highest game
   any clean player played (5.8 against the bar of 8), so they are a model's extrapolation, not a count. Since Dec 2 a review pools them
   quietly rather than holding their rank, and the pool's release frees an honest player after a median 30 pool games, about 6 days
-  (`reports/anticheat-pool.md`); a person sees every pooling. Real HunChess players' tails replace this fit once they exist.
+  (`reports/anticheat-pool.md`); a person sees every pooling. Real HunChess players' tails replace this fit once they exist. At scale
+  (Dec 3), with the run and two in a row added: 0.6%, 1.7% and 5.7% (1.1%, 3.3% and 10.5% with every path fitted past the 99th
+  percentile).
 - **Within Maia's range the clean sample at random is about 175.** 61 of the 236 at random were read past Maia's range, by their own
   bars, so the games' and the fast path's bars were tested on about 175 of them: 0 reviewed, a 95% range of 0 to 21 per 1,000 (the 236
   together: 0 to 16). The 51 improvers and 108 new accounts add more within the range, but they were picked on purpose, not at random.
+  At scale (Dec 3) it's 4,335 random clean players within the range: 2 reviewed, 0.5 per 1,000 (0.1 to 1.7).
 - **The sim's engine-prepared players rose** from 415 to 907 per 1,000 reviewed at 2100 and from 735 to 980 at 1500 (`reports/fairplay-duel.md`).
   They are the sim's Stockfish people (whose plain rows rose from 6 to 67 at these bars, above) with the strong engine's moves for the
   first 8 moves after the book in every game: the lower bars read the 8 prepared moves on top of play that already reads like an engine's
@@ -376,5 +694,7 @@ npx tsx packages/sim/scripts/anticheat-real/scale.ts plan <run>       # a judgin
 # batch.yml … args="judge <run>", 36 runners × 4, env SCALE_PUB=…; its shard artifacts unzipped into one folder:
 npx tsx packages/sim/scripts/anticheat-real/scale.ts collect <run> <dir>
 npx tsx packages/sim/scripts/anticheat-real/scale.ts plan <run> retry # the sides a run missed or stopped before, as a new run
-npx tsx packages/sim/scripts/anticheat-real/scale.ts read <tag>       # the numbers (tables-<tag>.md in the cache); run it from #1157's code for its read
+npx tsx packages/sim/scripts/anticheat-real/scale.ts read <tag>       # the numbers (tables-<tag>.md in the cache); main's rules before #1157 from 73cda6014 with SCALE_DIR set
+READ_PART=0/4 npx tsx packages/sim/scripts/anticheat-real/scale.ts read <tag>   # the same, a quarter of the players (0/4 to 3/4, one a core); then `tables <tag>`
+READ_BARS=8/11/12 npx tsx packages/sim/scripts/anticheat-real/scale.ts read <tag>  # at other bars (one game, two in a row, the run's review): a proposal's catch
 ```
