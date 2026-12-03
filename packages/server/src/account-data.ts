@@ -229,12 +229,14 @@ export const ACCOUNT_STORES: AccountStore[] = [
          WHERE g.white_id = ?1 OR g.black_id = ?1 ORDER BY g.event_id, g.round`,
         u.id,
       ),
-      prizes: await all(sql, "SELECT event_id, place, coins, chest, status, paid_at FROM event_payouts WHERE user_id = ? ORDER BY event_id", u.id),
+      prizes: await all(sql, "SELECT event_id, place, coins, paid_coins, chest, status, paid_at FROM event_payouts WHERE user_id = ? ORDER BY event_id", u.id),
       chest: await sql.first("SELECT event_id, granted_at, opened_at, item_id, def FROM event_chests WHERE user_id = ?", u.id),
     }),
-    erase: (u) => {
+    erase: (u, { now }) => {
       const ghost = `deleted-${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
       return [
+        // (Deleted mid-event: withdrawn, so the next round never pairs anyone against a player who's gone.)
+        stmt("UPDATE event_entries SET withdrawn_at = ? WHERE user_id = ? AND withdrawn_at IS NULL AND event_id IN (SELECT id FROM events WHERE status = 'running')", now, u.id),
         stmt("UPDATE event_entries SET user_id = ?, name = 'Deleted player' WHERE user_id = ?", ghost, u.id),
         stmt("UPDATE event_games SET white_id = ? WHERE white_id = ?", ghost, u.id),
         stmt("UPDATE event_games SET black_id = ? WHERE black_id = ?", ghost, u.id),

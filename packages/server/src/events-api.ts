@@ -20,6 +20,7 @@ import {
   unregister,
   withdraw,
   youIn,
+  type EntryRow,
   type EventRow,
   type PayoutRow,
 } from "./events.ts";
@@ -127,7 +128,9 @@ async function page(sql: Sql, id: string, me: User | null, country: string | nul
   const keep = ev.status === "running" ? PAGE_KEEP.live : PAGE_KEEP.idle;
   const pub = kept && now - kept.at < keep && kept.v.event.status === ev.status && kept.v.event.round === ev.round ? kept.v : await pagePublic(sql, ev, now);
   if (pub !== kept?.v) pages.set(id, { at: now, v: pub });
-  const you = me ? youIn(ev, pub.entries, pub.rawGames, me.id) : null;
+  // (Your own entry read now, not from the kept copy: a sign-up another instance served shows at once.)
+  const own = me ? await sql.first<EntryRow>("SELECT * FROM event_entries WHERE event_id = ? AND user_id = ?", id, me.id) : null;
+  const you = me ? youIn(ev, [...pub.entries.filter((e) => e.user_id !== me.id), ...(own ? [own] : [])], pub.rawGames, me.id) : null;
   if (you?.game) you.game.opponent.name = pub.entries.find((e) => e.user_id === you.game!.opponent.uid)?.name ?? "Player";
   const refusal = you?.registered ? null : paused ? WEEKLY_CUP_TEXT.paused : await refusalFor(sql, me, ev, country, now);
   const { entries: _e, rawGames: _g, ...rest } = pub;

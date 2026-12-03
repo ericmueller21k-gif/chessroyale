@@ -26,7 +26,7 @@ export const EVENT_SCHEMA = [
     updated_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS events_start ON events (starts_at)`,
-  // Who's in (one row per account and event). `name` and `seed` (the 1 v 1 hidden rating) as they signed up, again as it starts;
+  // Who's in (one row per account and event). `name` and `seed` (the 1 v 1 hidden rating) as they signed up;
   // `checked_in_at`: checked in (a late joiner as they join); `paused`: missed a game, not paired until they tap I'm back; `withdrawn_at`:
   // left the event (every round left counts 0); `struck`: disqualified by a person (fair play: left out of the standings, their games
   // forfeit wins for their opponents); `place`: their final place.

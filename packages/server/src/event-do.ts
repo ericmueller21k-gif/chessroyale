@@ -17,8 +17,9 @@ import type { Env } from "./index.ts";
  */
 export class EventRoom extends DurableObject<Env> {
   private id: string | null = null;
-  /** A step is running (in memory: a wake after an eviction runs one again). */
+  /** A step is running (in memory: a wake after an eviction runs one again); `again`: a wake came while it ran, so another follows. */
   private stepping = false;
+  private again = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -55,8 +56,13 @@ export class EventRoom extends DurableObject<Env> {
   }
 
   private async step() {
-    if (this.stepping || !this.id || !this.env.DB) return;
+    if (!this.id || !this.env.DB) return;
+    if (this.stepping) {
+      this.again = true;
+      return;
+    }
     this.stepping = true;
+    this.again = false;
     try {
       const sql = d1Sql(this.env.DB);
       await ensureSchema(sql, this.env.DB);
@@ -68,6 +74,8 @@ export class EventRoom extends DurableObject<Env> {
       await this.ctx.storage.setAlarm(Date.now() + 30_000);
     } finally {
       this.stepping = false;
+      // (A result's wake that came mid-step isn't lost behind the step's own alarm a minute out: the next step comes at once.)
+      if (this.again) await this.ctx.storage.setAlarm(Date.now() + 100);
     }
   }
 }
