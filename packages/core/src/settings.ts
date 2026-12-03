@@ -3768,7 +3768,8 @@ export const JUDGES: JudgeConfig = {
    * An audit the engine server can't make for the day's checks being spent fails closed for its pair: their results pay as a solo game's
    * and aren't ranked, and everyone else's stand (LobbyRecord.unaudited; the review of #1194, S3, and its delta review, S1). One it
    * can't make as it fails or rests (serverRestMs) is owed, made after the rest for blame only, and fails closed only if it's still
-   * unmade when the match ends (JudgesRecord.owed; the delta review 2 of #1194, S1).
+   * unmade when the match ends or after `owedTries` tries (JudgesRecord.owed; the delta review 2 of #1194, S1). One the container won't
+   * search (its 400) fails closed at once, with no rest; one over its 8 moves goes in groups (ENGINE_SERVER.movesMax: the delta review 3).
    */
   auditShare: 0.2,
   /**

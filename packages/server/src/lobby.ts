@@ -689,7 +689,7 @@ export interface JudgesRecord {
   /**
    * Audits owed, by job id: drawn while the engine server rested after a failure, or the one that failed. Each is made once it can be asked
    * again (`at`: asked then), for blame only, as the job's numbers have already scored. One still unmade at the match's end fails closed
-   * for its pair (the delta review 2 of #1194, S1: a blip the server recovers from costs nobody), and so does one asked JUDGES.owedTries
+   * for its pair (the delta review 2 of #1194, S1: a blip the server recovers from marks nobody), and so does one asked JUDGES.owedTries
    * times with no answer (`tries`), or refused (the delta review 3 of #1194, M1).
    */
   owed?: Record<string, { job: JudgeJob; pair: string[]; board: JudgedBoard; moves: string[]; at?: number; tries?: number }>;

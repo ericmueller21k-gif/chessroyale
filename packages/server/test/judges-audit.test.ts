@@ -804,6 +804,7 @@ describe("the delta review 3 of #1194: the engine container's 8 moves, a refused
       }
     }
     // (Before, the device reporting the higher speed won every time.)
+    console.log(`fallback: the liar's answer kept ${liarWins} of 8, whatever speed it reports`);
     expect(liarWins).toBeGreaterThan(0);
     expect(liarWins).toBeLessThan(8);
   });

@@ -80,13 +80,35 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   everyone else's result stands. **No answer** (in time, or an error, or D1 failing to count it; not a budget refusal) rests the engine
   server for the judges `serverRestMs` (5 minutes), as if there were none, so a hung container costs one wait (14 s), not one a round.
   An audit drawn during the rest, or the one that got no answer, is **owed** (`JudgesRecord.owed`, its delta review 2, S1): made after
-  the rest (`owed:`, one at a time, on the audits' row) for blame only, as the job's numbers have scored; only one still unmade at the
-  match's end fails closed. So a blip the server recovers from marks nobody. A dispute with no third device still asks the server for a
+  the rest (`owed:`, one at a time, on the audits' row) for blame only, as the job's numbers have scored. It fails closed if it's still
+  unmade at the match's end, or once it has been asked `owedTries` (2) times with no answer (or lost: a minute with no word), so one the
+  server never answers can't hold up those behind it (its delta review 3, M1). The first owed audit goes as the next round locks, ahead of
+  that round's own audits and at the full node count (`boards` is counted before the round's jobs exist), so the first audited round after
+  a rest waits about one more search, 2.5 s (its delta review 3, N3). A blip the server recovers from marks nobody. In a lobby of about 6
+  to 10 phones it still unvouches the match: the pairs that meet again inside the rest are benched until their audits are made, and the
+  host scores some rounds (its delta review 3, N1; `judge-marks.ts`). A dispute with no third device still asks the server for a
   verdict during the rest, which costs one wait (14 s) a dispute: a device disagreeing every round in a 2-device lobby adds about 14 s a
-  round until its 2 strikes bench it (its delta review 2, N4). A refused check ends the match's checks. **Two jobs unchecked at once**
+  round until its 2 strikes bench it (its delta review 2, N4). A refused check ends the match's checks. **A request the container won't
+  search** (its 400, or a position Stockfish refuses, which is never sent: `containerScore`'s `rejected`) isn't a blip: that job fails
+  closed at once (an audit for its pair; an owed audit too, and the next is asked), with no rest and nothing owed. It's counted as
+  `judges.rejected`; none should come (its delta review 3, M1). **The container's 8 moves** (`ENGINE_SERVER.movesMax`; `engine/server.mjs`
+  keeps its own copy, checked in `engine-server.test.ts`): a verdict, an audit, a lone check or a late answer's check names the job's
+  picks, its boss power's escapes and offers, each board's best and bots' picks, and each report's top 8 as the bots see them
+  (`verdictMoves`). It never adds another move a report lists, so a padded report can't set the size. In a crowd that's often more than
+  8. `Lobby.serve` searches such a request in groups the container takes (`serverJudgeAt`; `judgeGroups`): the board's best, sent first
+  as the anchor, in every group, and the rest in near-equal shares, one group after another within 12 s, counted once. Each later group's
+  numbers are moved onto the first's through the anchor (`mergeGroups`). Up to `ENGINE_SERVER.fullGroups` (3, 22 moves) search at the full
+  node count; more share three searches' nodes. Each group past the first adds about 2.5 s. In the sim's timed rounds, 3% to 33% of the
+  judges' requests need 2 groups and at most 3% need 3. That's 0.1 to 0.9 s a request on average and at most about 7.5 s, inside the
+  lobby's 14 s (`judge-marks.ts`; its delta review 3, M1). Every
+  test's and sim's engine server answers through one shared fake that holds the same rule behind the same split (`test/engine-fake.ts`).
+  Four rounds of fakes that answered any number of moves let this go unseen. **A dispute whose verdict fails** (no answer, refused,
+  rejected or empty) while its third device is still out is settled by that device in its window (`refereeWaitMs` from when it was asked),
+  two of three. Only if it doesn't settle comes the fallback: the judge with fewer strikes, then the judges' random draw (`jrng`), never
+  the speed a device reports (its delta review 3, M2). **Two jobs unchecked at once**
   (failed closed, or owed) and an account's device gets no more jobs (`uncheckedJobs` 2, `JudgesRecord.unchecked`; an owed audit made
   takes one off): a pair once unchecked used to keep judging, its numbers scoring every later job while the checks were off (its delta
-  review 2, M1). With fewer than two devices left the host scores and the match is unvouched. Counters: `judges.auditRefused`, and
+  review 2, M1). With fewer than two devices left the host scores and the match is unvouched. Counters: `judges.auditRefused`, `judges.rejected`, and
   `lobby.unaudited` (each such player, as their result is queued). **Strikes reach the account**: each is kept with why (`JudgeDevice.why`) and written with the match's results as a watch case
   by "judges" on the fair-play record (`recordJudgeStrikes`; [fairplay.md](fairplay.md)). Knocked-out players'
   devices keep judging while their page is open.
@@ -299,7 +321,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 | The landing guard (Alfil's Slam) | `landingGuard`, `BossAhead` in `runner.ts`; `landsAfterHisMove`, `slamAhead`, `alfilBattle.fusionAhead` in `packages/chess/src/bosses/alfil.ts`; the request's `land` in `lobby.ts` and `net.ts` (`hostBoss`) |
 | The browser's engine pool | `packages/app/src/engine.ts` |
 | Many judges (lobby side) | `packages/server/src/judges.ts` (pure helpers), the flow in `lobby.ts` ("Many judges") |
-| The engine server | `engine/`, `packages/server/src/engine.ts` (`containerScore`: the one way in); routes `/api/engine/ping`, `/api/engine/score`; its CI check `.github/workflows/engine-container.yml` (`packages/chess/test/engine-container.test.ts`) |
+| The engine server | `engine/`, `packages/server/src/engine.ts` (`containerScore`: the one way in; `serverJudgeAt`: the judges' requests in groups, `judgeGroups` and `mergeGroups` in `judges.ts`); routes `/api/engine/ping`, `/api/engine/score`; its CI check `.github/workflows/engine-container.yml` (`packages/chess/test/engine-container.test.ts`) |
 | The positions refused (rules, cases) | `stockfishRefuses` in `packages/chess/src/uci.ts`; `packages/chess/test/stockfish-refuses-cases.ts` |
 | Ratings from move losses | `packages/core/src/rating.ts`, `rating-curve.ts` |
 | The boss's brain: the rule, the text client | `packages/chess/src/boss-brain.ts`, `human-uci.ts`; `bossMoveFrom` in `runner.ts` |
@@ -324,10 +346,13 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `packages/server/test/judges.test.ts`, `engine-server.test.ts` (a refused position never reaches the container, from
   any path; a legal one does, Chess960 too). (Engine tests run real Stockfish.)
 - The audits and lone checks: `judges-audit.test.ts` (its harness for k devices, with bystanders and the host scoring: `judges-ring.ts`,
-  for counting draws and marks, never a lie's points or timing), `lobby-do-judges.test.ts` (through the Durable Object: a spent budget is
-  a refusal, a D1 error a rest and its audit owed, audits due once the server is set up), `match-end-save.test.ts` and
-  `lobby-do-mode-ranks.test.ts` (an unaudited player's pay and rank). Audits a match by lobby size and rule:
-  `npx tsx packages/sim/scripts/judge-audits.ts [seeds]` (about a minute a seed).
+  for counting draws and marks, never a lie's points; `timed` gives people the real time to pick), `lobby-do-judges.test.ts` (through the
+  Durable Object: a spent budget is a refusal, a D1 error a rest and its audit owed, audits due once the server is set up, an audit over 8
+  moves searched in groups), `match-end-save.test.ts` and `lobby-do-mode-ranks.test.ts` (an unaudited player's pay and rank). **Every
+  test's and sim's engine server** answers through `packages/server/test/engine-fake.ts` (the container's 8 moves behind serve's own
+  split): a new fake that answers any number of moves is the bug four rounds missed. Audits a match by lobby size and rule:
+  `npx tsx packages/sim/scripts/judge-audits.ts [seeds]` (about a minute a seed). Players marked by a healthy server, a blip, a spent day
+  and an outage, and the judges' requests' groups and wait: `npx tsx packages/sim/scripts/judge-marks.ts [seeds]` (about 5 minutes a seed).
 - The best move (a pick above the first line): `packages/chess/test/best-move.test.ts` (solo, the lobby's numbers, a
   judge's board, the re-check's targets and anchor, other re-checked picks, the exchange check, the God King with and
   without a re-check, every judge alike), `packages/app/test/host-score.test.ts` (the host), `judges.test.ts` ("the

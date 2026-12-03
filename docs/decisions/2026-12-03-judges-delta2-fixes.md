@@ -41,6 +41,11 @@ judge, then the match ended so owed audits fail closed; 2 seeds, 80 rounds) give
 | 60 phones | 21 of 60 → 23 of 60 | nobody |
 | 5 computers, 35 phones | 18.5 of 40 → 25.5 of 40 | nobody |
 
+(Delta review 3: these fakes answered any number of moves, and the engine container answers 400 to more than 8. Re-run with the shared
+fake and that round's split, the spent-day column holds. A blip also unvouched both 10-phone matches, with 13 rounds host-scored, and still
+marked nobody. Without the split, one audit over 8 moves cost a healthy server's match what a spent day does:
+`2026-12-03-judges-delta3-fixes.md`.)
+
 Before, one blip marked 6 of 6, 9.5 of 10, 14.5 of 30, 13 of 60 and 11 of 40 (the sim's rest spans about 30 of its short jobs; a real one
 about 10). In a lobby of about 6 phones, pairs that meet again inside the rest are out until their audits are made, and the host scores a
 few rounds, so the match is unvouched. That costs those players what the blip cost them before (all were marked); only a player without a
