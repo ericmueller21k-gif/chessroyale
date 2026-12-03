@@ -835,7 +835,7 @@ export function policy() {
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const when = (t: number | null | undefined) => (t ? new Date(t).toISOString().slice(0, 16).replace("T", " ") : "");
 /** The admin pages with a tab in the bar on top (PR 10): fair play's review and payments, side by side. */
-export const ADMIN_TABS = { fairplay: ["Fair play", "/admin/fairplay"], payments: ["Payments", "/admin/payments"] } as const;
+export const ADMIN_TABS = { fairplay: ["Fair play", "/admin/fairplay"], payments: ["Payments", "/admin/payments"], events: ["Events", "/admin/events"] } as const;
 /** The bar of admin tabs, `tab` the one open (bold, not a link). */
 const adminTabs = (tab: keyof typeof ADMIN_TABS) =>
   `<nav class="tabs">${Object.entries(ADMIN_TABS)

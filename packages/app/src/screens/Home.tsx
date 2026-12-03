@@ -45,6 +45,8 @@ import { RankEmblem } from "../components/RankEmblem.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
 import { Pic, Scene } from "../home-art/Pic.tsx";
 import { ARENA_AUTO_CARD } from "../home-art/arena-auto-card.ts";
+import { EventsChip, EventsPopup, PrizeNote, chipLabel } from "../events/EventsUI.tsx";
+import { markPopSeen, popDue, useEvents } from "../events.ts";
 import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY } from "../home-art/town.ts";
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
@@ -605,6 +607,8 @@ export function HomeScreen({
   onShop,
   onSignIn,
   onLadder,
+  onEvent,
+  onEventsPast,
   bossParty,
 }: {
   /** In the queue: the queue screen (or the line for a seat), shown in place of the play column. */
@@ -669,6 +673,9 @@ export function HomeScreen({
   onShop: () => void;
   /** "LADDER ›" at the end of the RANKED label: the season ladder (/ladder). */
   onLadder: () => void;
+  /** The Weekly Cup (docs/areas/events.md): an event's page (/events/ID), and Past winners (/events/past). */
+  onEvent: (id: string) => void;
+  onEventsPast: () => void;
   onSignIn: () => void;
   /**
    * Boss Battle's party (docs/decisions/2026-10-30-boss-party.md): its client once there is one, a note, the invite
@@ -959,6 +966,17 @@ export function HomeScreen({
   const quests = useQuests(questsOn === true, queueing);
   // (The walkthrough is open: the Welcome Crate's notice waits under it until it closes; review of #1012, S4.)
   const [tourUp, setTourUp] = useState(false);
+  // The Weekly Cup (Eric, Dec 3; docs/areas/events.md): the list the Events card and its pop-up read, and the pop-up, open by itself once a
+  // week (events.ts popDue: a signed-in account's first home visit of the event's week, remembered on this device), never over the
+  // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
+  const events = useEvents();
+  const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
+  const due = popDue(events);
+  useEffect(() => {
+    if (!due || eventsOpen || tourUp || queueing || notice || testParams().has("noevents")) return;
+    markPopSeen(due);
+    setEventsOpen(true);
+  }, [due, tourUp, queueing, !!notice]);
   // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
   useEffect(() => {
     if (intent?.kind === "quests") quests.show();
@@ -1346,7 +1364,6 @@ export function HomeScreen({
       </span>
       <span class="rd-card-text">
         <strong>Boss Battle</strong>
-        <span>Any boss, up to 3</span>
       </span>
     </button>
   );
@@ -1359,7 +1376,16 @@ export function HomeScreen({
       </span>
       <span class="rd-card-text">
         <strong>Auto chess</strong>
-        <span>Build an army</span>
+      </span>
+    </button>
+  );
+  // The Weekly Cup's card (Eric, Dec 3: "scrunch boss and auto chess and put a reserved button to the far right, in this case will be
+  // Events"): its chip the countdown to the next event (or LIVE), its tap the pop-up. Tappable while you search (it's browsing).
+  const eventsCard = (
+    <button type="button" class="rd-card rd-half fd-events-card" data-tour="events" aria-label={chipLabel(events)} onClick={() => setEventsOpen(true)}>
+      <EventsChip list={events} />
+      <span class="rd-card-text">
+        <strong>Events</strong>
       </span>
     </button>
   );
@@ -1441,13 +1467,29 @@ export function HomeScreen({
           {panel}
           {go}
           {chessTownButton}
-          <div class={`rd-pair${off}`} inert={searching}>
+          <div class={`rd-pair rd-trio${off}`} inert={searching}>
             {soloCard}
             {autoCard}
+            {eventsCard}
           </div>
         </div>
       </div>
       {overlays}
+      {eventsOpen && (
+        <EventsPopup
+          list={events}
+          onClose={() => setEventsOpen(false)}
+          onPage={(id) => {
+            setEventsOpen(false);
+            onEvent(id);
+          }}
+          onPast={() => {
+            setEventsOpen(false);
+            onEventsPast();
+          }}
+        />
+      )}
+      {!eventsOpen && !notice && <PrizeNote list={events} />}
     </div>
   );
 }

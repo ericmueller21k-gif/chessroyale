@@ -297,6 +297,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   - **Stored:** `welcome_crates` (`user_id`, `milestone`, `granted_at`, `games`, `seen_at`, `opened_at`, `item_id`, `def`), `results.abandoned`; the ride is
     an `items` row (crate `welcome-hunchess`). Older data reads as not earned yet. In the account's download ("welcomeCrate") and erased
     with it.
+- **The Weekly Cup's secret chest** (Eric, Dec 3; [events.md](events.md)): 1st place's, one per account ever (`event_chests`). Opened from
+  home's prize note (`POST /api/events/chest/open`): one ride drawn then from the rides the account doesn't own (any if it owns them
+  all; core's `rollCupChest`), normal colors, an `items` row of crate `weekly-chest`, which `tradeable()` refuses. The ledger carries
+  it in with the coins (`leg.eventChestIn`) and out as it opens (`leg.eventChestOut`, op `event-chest:<account>`).
 - **The gambling warning** (Eric, Nov 1; `components/GamblingWarning.tsx`): a small red ring, see-through in the middle, with a bubbly
   solid-red "!" in it, always at the top right of the crate pages: the Crates tab and each crate's own page (not the opening or the
   reveal). It sits over the page's corner (`gamble-ring` in `styles.css`: out of the flow, a 40 px tap target round a 30 px ring), so it

@@ -858,8 +858,8 @@ test("a computer's game screens: the side menu is on each; its labels wherever t
   test.setTimeout(12 * 60_000);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
-  // (Daily Quests (Eric, Nov 10): its tooltip says "Sign in for quests" while quests aren't yours. The season ladder's Ladder since Nov 25.)
-  const items = ["Main menu", "Handbook", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Daily Quests", "Shop & crates", "Profile", "Settings"];
+  // (Daily Quests (Eric, Nov 10): its tooltip says "Sign in for quests" while quests aren't yours. The season ladder's Ladder since Nov 25; the Weekly Cup's Events under it since Dec 3.)
+  const items = ["Main menu", "Handbook", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Events", "Daily Quests", "Shop & crates", "Profile", "Settings"];
   const check = async (at: string, labels: boolean) => {
     const side = page.locator(".gm-frame > .fd-side");
     await expect(side, `${at}: the side menu`).toBeVisible();

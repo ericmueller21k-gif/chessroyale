@@ -72,6 +72,13 @@ export interface DuelState {
   away?: number[];
   /** How often each position has stood (board, side to move, castling, en passant): threefold repetition. */
   reps: Record<string, number>;
+  /** A fixed time control (its id): no vote, the vote closes as it opens (the Weekly Cup's Blitz 3+2). */
+  fixed?: string;
+  /**
+   * A Weekly Cup game (docs/areas/events.md): a first move that doesn't come loses the game (a forfeit) instead of aborting it, there's
+   * no Abort (resigning before both first moves is a loss too), and neither side may offer a draw before its `drawFrom`th move.
+   */
+  event?: { drawFrom: number; firstMoveMs?: number };
   /** Each side's time left (ms) as of `turnAt`; the side to move's runs from there once the clocks run. */
   clocks: Record<Color, number>;
   /** When the side to move's turn began. */
@@ -103,12 +110,17 @@ export const duelRules = (s = RANKED_1V1): DuelRules => ({
 /** The position's key for repetition: the board, the side to move, castling and en passant (chess.js names it only when it can be taken). */
 const repKey = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
 
-/** A new game whose vote opens at `voteAt`. `testSeconds`: a test's clock (each side, no increment). */
-export function newDuel(voteAt: number, opts: { testSeconds?: number | null } = {}, rules: DuelRules = duelRules()): DuelState {
+/**
+ * A new game whose vote opens at `voteAt`. `testSeconds`: a test's clock (each side, no increment). `fixed`: a control with no vote (it
+ * closes as it opens); `event`: a Weekly Cup game (DuelState.event).
+ */
+export function newDuel(voteAt: number, opts: { testSeconds?: number | null; fixed?: string; event?: { drawFrom: number; firstMoveMs?: number } } = {}, rules: DuelRules = duelRules()): DuelState {
   return {
+    ...(opts.fixed ? { fixed: opts.fixed } : {}),
+    ...(opts.event ? { event: { drawFrom: Math.max(0, Math.round(opts.event.drawFrom)), ...(opts.event.firstMoveMs ? { firstMoveMs: Math.round(opts.event.firstMoveMs) } : {}) } } : {}),
     phase: "vote",
     voteAt,
-    voteEndsAt: voteAt + rules.voteMs,
+    voteEndsAt: opts.fixed ? voteAt : voteAt + rules.voteMs,
     picks: { w: null, b: null },
     control: null,
     testSeconds: opts.testSeconds && opts.testSeconds > 0 ? Math.round(opts.testSeconds) : null,
@@ -147,11 +159,12 @@ export function clockLeft(s: DuelState, c: Color, now: number): number {
 /** Until when the side to move may make its first move (null once both have, or outside play). */
 export function firstMoveBy(s: DuelState, rules: DuelRules = duelRules()): number | null {
   if (s.phase !== "play" || s.moves.length >= 2) return null;
-  return s.turnAt + rules.firstMoveMs;
+  // (A Weekly Cup game's own window: WEEKLY_CUP.firstMoveSeconds.)
+  return s.turnAt + (s.event?.firstMoveMs ?? rules.firstMoveMs);
 }
 
-/** Abort, rather than resign: before both players have made their first move (the vote and the overlay included). */
-export const canAbort = (s: DuelState) => s.phase !== "over" && s.moves.length < 2;
+/** Abort, rather than resign: before both players have made their first move (the vote and the overlay included). Never in a Weekly Cup game. */
+export const canAbort = (s: DuelState) => !s.event && s.phase !== "over" && s.moves.length < 2;
 
 function finish(s: DuelState, result: DuelResult, reason: DuelReason, by: Color | null, at: number): DuelState {
   return { ...s, phase: "over", end: { result, reason, by, at }, drawOffer: null };
@@ -179,14 +192,15 @@ export function canMate(fen: string, c: Color): boolean {
 export function tick(s: DuelState, now: number, rules: DuelRules = duelRules()): DuelState {
   let g = s;
   if (g.phase === "vote" && now >= g.voteEndsAt) {
-    const control = votedControl(g.picks.w, g.picks.b);
+    const control = g.fixed ? duelControl(g.fixed) : votedControl(g.picks.w, g.picks.b);
     const ms = (g.testSeconds ?? control.baseSeconds) * 1000;
     g = { ...g, phase: "overlay", control: control.id, clocks: { w: ms, b: ms }, startsAt: g.voteEndsAt + rules.overlayMs };
   }
   if (g.phase === "overlay" && now >= g.startsAt!) g = { ...g, phase: "play", turnAt: g.startsAt! };
   if (g.phase !== "play") return g;
   const due = firstMoveBy(g, rules);
-  if (due !== null && now >= due) return finish(g, "aborted", "no_first_move", sideToMoveOf(g), due);
+  // (A Weekly Cup game: the side that didn't move loses it, a forfeit.)
+  if (due !== null && now >= due) return finish(g, g.event ? winFor(other(sideToMoveOf(g))) : "aborted", "no_first_move", sideToMoveOf(g), due);
   if (clocksRun(g)) {
     const c = sideToMoveOf(g);
     const flagAt = g.turnAt + g.clocks[c];
@@ -287,7 +301,7 @@ export function resign(s0: DuelState, c: Color, now: number, rules: DuelRules = 
 
 /** Whether `c` may offer a draw now (none pending from them, and they've made enough moves since a declined one). */
 export function canOfferDraw(s: DuelState, c: Color): boolean {
-  return s.phase === "play" && s.moves.length >= 2 && s.drawOffer === null && movesBy(s, c) >= s.drawAfter[c];
+  return s.phase === "play" && s.moves.length >= 2 && s.drawOffer === null && movesBy(s, c) >= s.drawAfter[c] && movesBy(s, c) >= (s.event?.drawFrom ?? 0);
 }
 
 /** Offering a draw; or, with the other side's offer standing, accepting it (a draw by agreement). */

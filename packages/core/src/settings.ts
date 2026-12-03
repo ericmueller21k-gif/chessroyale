@@ -7282,3 +7282,76 @@ export const LOCKER_ART = {
   /** No warm-up on a device that says it has this little memory (GB, `navigator.deviceMemory`) or less, or asks to save data. */
   warmMinMemoryGb: 2,
 } as const;
+
+/**
+ * The Weekly Cup (Eric, Dec 3: "a weekly scheduled tournament, same way chess.com does where it's just a certain number of rounds, fast
+ * games ... Signup is free, top 8 paid out in coins, first is a lot, like $200 worth, plus an additional secret tournament winner crate
+ * (limit one per account)"; his answers the same day: docs/ideas/weekly-tournament.md, docs/areas/events.md). Every number the event,
+ * its screens, its server and its payouts use. Core's weekly-cup.ts does the math (the schedule, Swiss pairing, standings, prizes).
+ */
+export const WEEKLY_CUP = {
+  /** Its name on every screen. */
+  name: "Weekly Cup",
+  /**
+   * When (Eric: Saturdays, 2:00 PM New York time, following New York's daylight saving; every screen shows it in the player's own time).
+   * `weekday`: 0 Sunday … 6 Saturday; `hour`, `minute` in `zone`.
+   */
+  schedule: { weekday: 6, hour: 14, minute: 0, zone: "America/New_York" },
+  /** The time control (one of RANKED_1V1.controls: Blitz 3+2). No vote. */
+  control: "blitz",
+  /** Rounds (Swiss), and more for a big field so one player can still come out on top: 8 rounds from 129 checked in, 9 from 257. */
+  rounds: 7,
+  moreRoundsFrom: [129, 257],
+  /** Sign-up opens this long after last week's event starts (hours: about when it ends) and closes as the event starts; check-in is
+   *  the last `checkInMinutes` before the start. Late join until round `lateJoinThrough` is paired (its missed rounds count 0). */
+  signUpOpensAfterHours: 6,
+  checkInMinutes: 15,
+  lateJoinThrough: 3,
+  /** Each side must move within this long of its first turn, or it loses the game (a forfeit). Draw offers from this move on. */
+  firstMoveSeconds: 30,
+  drawFromMove: 30,
+  /** The next round is paired this long after the last game of a round ends (ms). A game not reported this long after it began is asked
+   *  for its result (ms). */
+  breakMs: 60_000,
+  gameCheckMs: 20 * 60_000,
+  /** At least this many checked in, or the week is called off; at most this many registered. */
+  minEntrants: 8,
+  maxEntrants: 512,
+  /** Who may enter: an account this old (days) with this many rated 1 v 1 games; not two accounts that played from one device within
+   *  `deviceDays`; only from these countries (`request.cf.country`; unknown: not allowed). */
+  minAccountDays: 7,
+  minRatedGames: 10,
+  deviceDays: 30,
+  countries: ["US", "CA"] as readonly string[],
+  /** The prize table (coins), 1st to 8th (1st also wins the secret chest): "$200 worth" for 1st is four $49.99 packs of 6,000. */
+  prizes: [24_000, 12_000, 6_000, 4_000, 3_000, 2_000, 1_500, 1_000] as readonly number[],
+  /** Paid places scale with turnout (Eric's OK, Dec 3): one for every `paidPer` checked in, up to the table's length; 1st always full. */
+  paidPer: 4,
+  /** Fair play before payout: the games of the top `checkTop` go to the deep check (tier 0); a prize waits at most `holdHours` before it
+   *  goes to a person; 1st always goes to a person. */
+  checkTop: 12,
+  holdHours: 72,
+  /** The secret chest (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, if any; normal colors; never
+   *  tradeable; one per account ever). Its crate id on the ride's `items` row. */
+  chestCrate: "weekly-chest",
+  /** How many events the pop-up lists coming up, past events shown in Past winners, and how often the app asks while it runs (ms). */
+  upcoming: 2,
+  pastShown: 10,
+  pollLiveMs: 4000,
+  pollIdleMs: 60_000,
+} as const;
+
+/** The Weekly Cup's lines a player reads (docs/rules/writing.md). */
+export const WEEKLY_CUP_TEXT = {
+  guest: "Make a free account to enter.",
+  region: "The Weekly Cup is open to players in the US and Canada for now.",
+  young: (days: number) => `Your account can enter once it's ${days} days old.`,
+  games: (have: number, need: number) => `Play ${need} ranked 1 v 1 games to enter (${have} of ${need}).`,
+  device: "Another account on this device is already in this event.",
+  full: "This event is full.",
+  closed: "Sign-up for this event has closed.",
+  notOpen: "Sign-up opens when last week's event ends.",
+  paused: "Events are resting for a bit. Back soon.",
+  calledOff: "Not enough players checked in this week. See you next Saturday.",
+  cancelled: "This week's Weekly Cup is cancelled.",
+} as const;
