@@ -192,8 +192,10 @@ test("a chat report from the profile (Dec 3): Ann reports what Bo typed in a lob
   await asServerAdmin(mod, "chat");
   await mod.goto(`/admin/fairplay/case/${boId}`);
   await expect(mod.getByRole("heading", { name: boName, exact: true })).toBeVisible();
-  const row = mod.getByRole("row").filter({ hasText: "Something they typed in chat" });
-  await expect(row).toContainText(`“${said}”`);
+  // (The report's row, under Reports: the case's log has a row naming the reason too.)
+  const row = mod.getByRole("row").filter({ hasText: `“${said}”` });
+  await expect(row).toContainText("Something they typed in chat");
   await expect(row).toContainText(`in match ${code}`);
+  await mod.screenshot({ path: info.outputPath("chat-report-review-phone.png"), fullPage: true });
   expect(await mod.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
