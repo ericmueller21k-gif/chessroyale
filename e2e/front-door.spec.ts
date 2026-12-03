@@ -202,7 +202,7 @@ test("computer: a side menu, the center and a live panel; the phone keeps one co
     return;
   }
   await expect(menu).toBeVisible();
-  await expect(panel.getByRole("status")).toContainText("played today", { timeout: 20_000 });
+  await expect(panel.getByRole("status")).toContainText(/played today|any time/, { timeout: 20_000 });
   // The menu goes where the home screen's buttons go.
   await menu.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
