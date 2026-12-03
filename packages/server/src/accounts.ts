@@ -1439,6 +1439,8 @@ export interface PublicProfile {
    * or flagged by the boss results guard (left out as the tower's leaderboards leave them out: NOT_BOSS_FLAGGED).
    */
   towerBest: number | null;
+  /** Their longest day streak (Dec 3; rewards.ts userStreak): 0 for none. Null if it couldn't be read, or banned. */
+  bestStreak: number | null;
   recent: {
     mode: string;
     online: boolean;
@@ -1582,6 +1584,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       .reverse(),
     bossesBeaten: [...new Set(raids.filter((r) => r.online === 1 && r.team_won === 1 && r.boss_elo !== null).map((r) => r.boss_elo!))].sort((a, b) => a - b),
     towerBest: banned ? null : ((await sql.first<{ floor: number | null }>(`SELECT MAX(floor) AS floor FROM tower_best WHERE user_id = ? AND ${NOT_BOSS_FLAGGED("user_id")}`, u.id))?.floor || null),
+    bestStreak: banned ? null : await userStreak(sql, u.id, Date.now()).then((s) => s.best, () => null),
     recent: rows.slice(0, 10).map((r) => ({
       mode: r.mode,
       online: !!r.online,

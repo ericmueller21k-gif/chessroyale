@@ -17,6 +17,7 @@ import {
   RECENT_SHOWN,
   hasOwnIcon,
   levelLine,
+  streakLine,
   peakLine,
   rankedState,
   recentRows,
@@ -563,6 +564,8 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
         </div>
         {/* (Its line is there while the page loads too, so nothing moves when the level comes.) */}
         <div class="pp-level">{level || "\u00a0"}</div>
+        {/* (The longest day streak, Dec 3: its own line, there while loading and for none, so nothing moves.) */}
+        <div class="pp-level pp-streak">{streakLine(p?.bestStreak) || "\u00a0"}</div>
         <div class="pp-actions">
           <InviteButton uid={uid ?? ""} onNote={act.setNote} label="Challenge" small={false} primary greyed disabled={idle || blocked} icon={<Swords />} title="Invite to play" />
           <button type="button" class="fd-btn pp-friend" disabled={friendOff} onClick={friend.go}>
