@@ -83,8 +83,8 @@ again at main 1327cd4b (the slow total in), over **60 days** and 24 seeds (3101 
 | All of these | 127,104 | 99.6 (98.0 to 101.3) | 1 | | 810 | |
 
 - **The steep kind over a career's length: 136 per 1,000 pooled in 60 days, none of 4,200 locked.** About one and a half times the
-  steady players' rate and the same as returning players', not the 16 times the 1 v 1 sim's 100-game number suggested: here they
-  are released after a median 32 pool games and most are out by day 60.
+  steady players' rate and the same as returning players'. The delta review's rough estimate from the 1 v 1 sim's 590 within 100
+  games was about 220; here they are released after a median 32 pool games and most are out by day 60.
 - **One honest player was locked at 2 times the bars**, a steady settled one, in the run that doesn't assume the theory skip (1 of
   127,104; with the theory skip, 0 of 127,104, and 98.7 per 1,000 pooled). It is the first honest lock this sim has shown; the 21-day
   runs' 0 of 15,888 couldn't see a rate that low. A lock is a person's review, not a ban. `FAIRPLAY.anticheat.lockTimes`' note
