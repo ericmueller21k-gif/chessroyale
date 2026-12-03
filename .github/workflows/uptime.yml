@@ -20,7 +20,7 @@ concurrency:
 permissions:
   actions: read
 jobs:
-  check:
+  uptime:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
