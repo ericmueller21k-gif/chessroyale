@@ -1,4 +1,8 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 08:36: ALL FIVE FABLE AUDITS DONE (review/fable-{money,accounts,online,ranked,crowd}). PRs: #1193 accounts fixes (main merged
+  in e0375fbf: PAUSE_SIGNIN beside PAUSE_EVENTS), review session_01JuCWRsdygYh9T4gsyFXDXd; #1194 online fixes, review
+  session_01JuCWRvtGEqBHhCFoN6hDug. Ranked fixes helper session_01JuCWRu4a3iQtkoVFp9XZ82 (claude/ranked-audit-fixes). Crowd audit's
+  remaining fixes: brief notes/briefs/crowd-audit-fixes.md, START AFTER #1194 MERGES. Money round 2 still running (#1192).
 - Dec 3 08:20: MERGED #1186 mid-game votes (1327cd4b). Fable 5 ranked done (review/fable-ranked 04d5573; worst: two reports hold a
   player and the held side feeds rank points forever). Brief notes/briefs/ranked-audit-fixes.md written: START when an Opus xhigh slot
   frees (running: accounts, online, money r2). Fable 3 crowd started: session_01JuCWRtVAPDPnnyHEgqotLC -> review/fable-crowd (the last
