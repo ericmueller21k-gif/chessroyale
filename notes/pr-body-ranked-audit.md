@@ -103,6 +103,71 @@ runs on CI with `full-e2e`.
 - **Rank Protection's line** changed from the one you approved on Dec 2, to say what's true; reword it if you like.
 - **The numbers:** 3 rated games and 40 RP a day between the same two people, half points from new accounts.
 
+### Review fixes (Dec 3, the independent review's findings; head `993aa32`)
+
+This section supersedes item 6's residents sentence and the first "For Eric" line above.
+
+- **M1 (the director's call: the review's option 1;** `2026-12-03-residents-rated.md`). `residentMeetsPerson` is gone: a resident's game is
+  rated for everyone, as the residents design said, so neither a result card nor a resident's profile tells a resident from a person or
+  lists the silent pool. Residents stay off the ladder and the top tiers' counts (`LEFT_OUT`). The Handbook's 1 v 1 section and the terms
+  say "The ranked 1 v 1 queue includes computer practice players we run, and they can move your rank like any opponent." ("computer" is
+  added to the brief's words, so nobody reads them as staff.) The terms' "don't play with bots or scripts" is now "don't use bots or
+  scripts to play". The area page's rule says the same. The probe `resident-profile` is a test that a resident's profile shows everyone
+  it played, mixed.
+- **S1** (`2026-12-03-ranked-review-fixes.md`). Each account's open game is also in the matchmaker's storage (`playing:<uid>`), written
+  before anyone hears the code, deleted once an ask finds the game over or it's three hours old. Where I differ from the brief: the keys
+  are read once as the object starts, not on each miss, because an await before the line made a second player miss a running batch
+  (eight queue tests broke on it). Tests: the eviction probe (a new instance over the same storage refuses the second device), every phase
+  before the end (waiting, versus, the vote, the overlay), and the old key's sweep.
+- **S2.** `townSeated(told)`: only the players who searched from the town count as told; a home player still on "Finding opponent…" cancels
+  for free. The review's remaining gap (a second account in that town plus a client that stops asking) is left, as it advised.
+- **S3.** A `townSeated` that throws frees the table, as one that answers no does. One test covers both branches.
+- **S4.** The socket's hello flag is set before the first hello's D1 reads and read again just before the check: a burst of 20 hellos costs
+  one hello's reads and write (tested). The area page and the hello decision say the per-socket rate and size limits arrive with #1194,
+  which merges first.
+- **S5** (`2026-12-03-new-accounts-cap.md`). `newAccounts.pointsPerDay` = 80 (one division): an established player gains at most 80 RP in
+  24 hours from all new accounts together (core `newCapped`; server `newToday` reads each game's `pre`). `farm-estimate.ts`, 400 wins over
+  2.8 days:
+
+  | Feeder | Before the PR | The PR | With the cap (80) |
+  | --- | --- | --- | --- |
+  | Throwaways, 1 game each | Radiant III (2589) | Radiant IV (2519) | Paragon II (1465) |
+  | Throwaways, 4 games each | Radiant IV (2505) | Sublime II (2310) | Paragon II (1465) |
+  | Throwaways, 10 games each | Sublime I (2368) | Illustrious II (1842) | Paragon II (1465) |
+  | One 2400 account throwing | Radiant II (2695) | Paragon IV (1345) | Paragon IV (1345) |
+
+  40 gives Paragon IV (1345); 120 Paragon I (1585); 160 Illustrious IV (1705). An honest player's win over a new account is about 10 RP,
+  so 80 binds after about eight such wins a day, mostly in launch weeks. **Finding 3 is closed for rank points.** What's left: the farmer's
+  hidden rating still climbs (2269 after 400 one-game throwaways), but 50 even games against real 1500s bring it back to 1824 and the
+  ladder to Gold II (1084), so it buys no lasting rank; and a new account's 5 placement wins over fresh accounts still place it at
+  Illustrious II (1900), since placements move no points.
+- **S6.** The probe `unrated-owed` is a test, and so is each other survivor: the pool's undo, the profile's filter, `pairToday`'s end
+  bound, the retry's answer, the phases (S1) and the town's false branch (S3). Each fails under the review's mutation (checked).
+- **Nits.** 1: a retry answers from the row's `unrated`. 2: `SHARED_MATCH` reads a range, so it can use the index. 3: the area page says a
+  dodge's fee stands in an unranked game and a leave's doesn't. 4: xp.ts's comment says review now only holds back play coins (the
+  behavior is unchanged). 5: the area page says an unranked game still pays XP and play coins.
+
+**What players see (new):** the 1 v 1 Handbook says "normal chess against one opponent" and that the queue includes computer practice
+players we run; a new bullet, "New accounts move your rank less", adds "Wins over such accounts can earn you at most 80 RP a day"; the
+terms add the practice players' line and reword the bots line. A resident's game ends rated, as before the PR. A home player's Cancel
+during a town seating is free again.
+
+**Checks changed (old → new):**
+- `ranked-audit.test.ts`: "a resident never moves a person's rank: unranked for both" → "a resident's game is rated for everyone"; added
+  the resident's profile, the profile's filter, the home player's Cancel at a town seating, the new accounts' cap and the S6 block.
+- `duel-do.test.ts`: "townSeated makes it one and both players told of it" → "its town searchers told of it (S2)"; the hello test adds a
+  burst.
+- `duel-queue.test.ts`: the town seating test also checks who's told; added the eviction, phases, sweep and table-freeing tests. The storage
+  mocks in it, `matchmaker.test.ts`, `crowd-party.test.ts` and `squads-queue.test.ts` gained `delete` and `list`.
+- `core ranked.test.ts`: added `newCapped`. `handbook.test.ts`: added the practice players' line and the cap's line.
+- No guard test in `docs/rules/eric.md` is changed.
+
+**Tests:** typecheck; core and server unit tests (2,641 pass); the app, anticheat and chess unit tests; e2e on the phone project:
+`ranked-1v1.spec.ts`, `town-ranked.spec.ts`, `handbook.spec.ts` (17 passed, 2 skipped). CI runs everything (`full-e2e`).
+
+**For Eric:** your 1 v 1 games against residents are rated again, as the residents design said, and the Handbook and terms now say the
+queue includes practice players we run. The new number is 80 RP a day from new accounts; say if you'd like it tighter or looser.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRuVFNNqNZ3t9ZkZbCC
