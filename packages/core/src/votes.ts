@@ -358,16 +358,28 @@ export interface BotVote {
  * them (`skip`, the voteBotSkip setting) don't vote: when time's up they join
  * the winner, with everyone else who didn't vote (closePregameVote).
  */
-export function botVotes(rng: Rng, ids: readonly string[], options: number, windowMs: number, skip = 0): BotVote[] {
+export function botVotes(rng: Rng, ids: readonly string[], options: number, windowMs: number, skip = 0, steer?: number): BotVote[] {
   const lean = Array.from({ length: options }, () => 0.4 + rng());
   const total = lean.reduce((s, x) => s + x, 0);
   return ids.flatMap((id) => {
     let r = rng() * total;
     let option = 0;
     while (option < options - 1 && (r -= lean[option]!) > 0) option++;
+    // (`steer`: every bot votes this option, at its own random moment: a new player's first games, steadyVoteOption.)
+    if (steer !== undefined) option = steer;
     const atMs = Math.round((0.1 + 0.8 * rng()) * windowMs);
     return skip > 0 && rng() < skip ? [] : [{ id, option, atMs }];
   });
+}
+
+/**
+ * The option bots all vote in a new player's first games with no other people (FIRST_HOUR.steadyBotGames; Dec 3): Strong in "How are
+ * moves picked?", Normal in "How does it start?". Undefined for any other vote (the clock): the bots vote as ever.
+ */
+export function steadyVoteOption(vote: PregameVote): number | undefined {
+  const id = vote.id === "pick" ? "strong" : vote.id === "start" ? "normal" : null;
+  const i = id ? vote.options.findIndex((o) => o.id === id) : -1;
+  return i >= 0 ? i : undefined;
 }
 
 /**

@@ -2801,6 +2801,8 @@ button.history-label {
   pointer-events: none;
 }
 .timer-fill {
+  /* (Its length is a transform, scaleX from the middle: an animation the compositor runs. Countdown.tsx, TimerBar.) */
+  width: 100%;
   height: 100%;
 }
 /* The mirror under the board (components/Countdown.tsx, Eric, Oct 9). */
@@ -12576,6 +12578,47 @@ button.fd-logo {
 .bs-row:has(> .bs-random:only-child) {
   height: calc(var(--bs-h) * 0.5);
 }
+/*
+ * A boss's mark (Dec 3, BossMark.tsx): a small round check over the tile's bottom-left corner (the slanted edge is nearly at the tile's
+ * left there), the difficulty's color once he's beaten alone on it, gold when beaten another way, a greyed ring until then. Over the art,
+ * so nothing moves. Boss alone's menu puts the same mark on the portrait's corner.
+ */
+.boss-mark {
+  --mk: clamp(13px, calc(var(--bs-w, 80px) * 0.2), 19px);
+  position: absolute;
+  left: calc(var(--bs-slant, 0px) * 0.25 + 3px);
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: var(--mk);
+  height: var(--mk);
+  box-sizing: border-box;
+  border: 1.5px solid rgb(255 255 255 / 0.35);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}
+.boss-mark.won {
+  border-color: #14161b;
+  background: var(--bd, var(--fd-gold));
+  color: #fff;
+}
+.boss-mark.won:not([data-level]) {
+  color: #1a1406;
+}
+.boss-mark svg {
+  width: 74%;
+  height: 74%;
+}
+.boss-row .br-icon {
+  position: relative;
+}
+.boss-row .br-icon .boss-mark {
+  --mk: 15px;
+  left: auto;
+  right: -4px;
+  bottom: -3px;
+}
 :root {
   --bs-edge: #3d4453;
   --bs-fill: #1b1e25;
@@ -12969,14 +13012,16 @@ button.fd-logo {
   text-overflow: ellipsis;
 }
 /* The difficulty: five levels, each in its own color (darker on the light page, so the name reads on it: 3 to 1 at least). */
-.bs-stage {
+.bs-stage,
+.boss-mark {
   --bd-very-easy: #15803d;
   --bd-easy: #22c55e;
   --bd-normal: #d97706;
   --bd-hard: #ef4444;
   --bd-hardest: #c22222;
 }
-:root[data-theme="light"] .bs-stage {
+:root[data-theme="light"] .bs-stage,
+:root[data-theme="light"] .boss-mark {
   --bd-easy: #179a45;
   --bd-normal: #c2670a;
   --bd-hard: #dc2626;
@@ -31763,4 +31808,38 @@ html:has(.coins-scrim) {
   background: var(--fd-bg);
   color: var(--fd-text);
   border: 1px solid var(--fd-line);
+}
+
+/*
+ * Streamer mode's join code (JoinCode.tsx, Dec 3): the code and its dots in one cell, the unseen one keeping the width,
+ * so a tap that shows or hides it moves nothing. A plain button otherwise: the text keeps its place's own look.
+ */
+.jc {
+  display: inline-grid;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  vertical-align: baseline;
+  -webkit-tap-highlight-color: transparent;
+}
+.jc > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jc .jc-dots,
+.jc.jc-hidden .jc-text {
+  visibility: hidden;
+}
+.jc.jc-hidden .jc-dots {
+  visibility: visible;
 }

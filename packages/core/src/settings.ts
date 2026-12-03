@@ -3611,6 +3611,22 @@ export const PLAYER_COUNTS: { readonly show: boolean } = {
  */
 export const LIVE_LINE = {
   showOnline: PLAYER_COUNTS.show,
+  /**
+   * The games-today count shows only from this many (Dec 3, the first-hour review: "0 games played today" under the logo says nobody's
+   * here). Below it the line keeps its box and says "● You can start a game any time" (live.ts LIVE_FEW_GAMES): bots fill the seats.
+   */
+  minGames: 50,
+} as const;
+
+/**
+ * A new player's first hour (Dec 3, the first-hour review; docs/decisions/2026-12-03-first-hour-fixes.md).
+ */
+export const FIRST_HOUR = {
+  /**
+   * In a player's first this many finished games, a 50 v 50 with no other people in it (bots only, a Bots game or a Solo queue the bots
+   * filled) has its bots vote Strong for how moves are picked and Normal for how it starts, so the first games are ordinary chess.
+   */
+  steadyBotGames: 3,
 } as const;
 
 /**
@@ -7438,6 +7454,11 @@ export const WEEKLY_CUP = {
    *  for its result (ms). */
   breakMs: 60_000,
   gameCheckMs: 20 * 60_000,
+  /**
+   * A round's clocks start on the first whole minute at least this long after it's paired (seconds; the Weekly Cup audit's issue 4), so
+   * the time can be shown before it comes ("Round 3 starts at 2:47 PM") and a hidden tab's ask (pollIdleMs) finds the game in time.
+   */
+  roundStartSeconds: 90,
   /** At least this many checked in, or the week is called off; at most this many registered. */
   minEntrants: 8,
   maxEntrants: 512,
@@ -7478,4 +7499,6 @@ export const WEEKLY_CUP_TEXT = {
   paused: "Events are resting for a bit. Back soon.",
   calledOff: "Not enough players checked in this week. See you next Saturday.",
   cancelled: "This week's Weekly Cup is cancelled.",
+  /** Ranked 1 v 1's queue while you're playing in a running event (the server refuses it: a Cup game and a ranked game never clash). */
+  inCup: "You're playing in the Weekly Cup until it ends. To play ranked now, withdraw on the event's page.",
 } as const;

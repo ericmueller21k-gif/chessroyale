@@ -14,11 +14,12 @@ import { BackButton, ChatIcon, ChessFirst, DressedPawn, FdButton, FriendsIcon, G
 import { ChatSheet } from "../components/ChatSheet.tsx";
 import { useLive } from "../live.ts";
 import { BossCardFace, BossSelect, RANDOM, selectBosses } from "../components/BossSelect.tsx";
-import { unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
+import { markLabel, unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
 import { BossInviteSheet } from "../components/BossParty.tsx";
 import type { PartyClient } from "../squads.ts";
 import { openProfile } from "../profile-nav.ts";
 import { BossPortrait } from "../components/BossPortrait.tsx";
+import { BossMark } from "../components/BossMark.tsx";
 import { game } from "../lazy-game.ts";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
@@ -52,6 +53,8 @@ import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY } from "../home-art/town.ts";
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
 import { clockShown } from "../clock-text.ts";
+import { hasFinishedGame, popupFree, startHomeVisit, takePopup } from "../first-games.ts";
+import { JoinCode } from "../components/JoinCode.tsx";
 
 const MODE_KEY = "brc.mode";
 
@@ -255,10 +258,13 @@ export function BossMenu({
                 class={`boss-row${value === b.id ? " on" : ""}${shut ? " guest-locked" : ""}`}
                 ref={value === b.id ? picked : undefined}
                 aria-label={`${b.name}, ${elo}, ${vs.text}${shut ? `. ${GUEST_LINES.boss}` : ""}`}
+                title={markLabel(b.id)}
                 onClick={() => (shut ? guestTap() : onPick(b.id))}
               >
+                {/* (His mark on the portrait's corner, beaten or greyed: Dec 3, BossMark.tsx.) */}
                 <span class="br-icon" aria-hidden="true">
                   <BossPortrait boss={b} />
+                  <BossMark boss={b.id} />
                 </span>
                 <span class="br-main">
                   <strong>{b.name.replace(/^The /, "")}</strong>
@@ -427,7 +433,13 @@ function FriendsSheet({
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="friends-title">
         <div class="fd-sheet-head">
-          <h2 id="friends-title">{initialCode ? `Join lobby ${initialCode}` : "Play with friends"}</h2>
+          <h2 id="friends-title">{initialCode ? (
+            <>
+              Join lobby <JoinCode code={initialCode} />
+            </>
+          ) : (
+            "Play with friends"
+          )}</h2>
           <button type="button" class="fd-icon-btn" aria-label="Close" onClick={onClose}>
             ✕
           </button>
@@ -963,6 +975,8 @@ export function HomeScreen({
   // The daily quests (Nov 9, phase 3; quests.ts, the server's server/quests.ts): the Quests entry for everyone (greyed, "Sign in for
   // quests", where a guest can't have them: nothing hidden), the overlay opened on the XP day's first visit (signed in) and from it.
   const questsOn = questsForYou();
+  // (Each mount of home is a visit: at most one pop-up opens by itself in it, first-games.ts.)
+  useState(startHomeVisit);
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3.)
   const quests = useQuests(questsOn === true, queueing);
   // (The walkthrough is open: the Welcome Crate's notice waits under it until it closes; review of #1012, S4.)
@@ -972,12 +986,15 @@ export function HomeScreen({
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
   const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
+  // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
+  const finished = hasFinishedGame();
   useEffect(() => {
-    if (!due || eventsOpen || tourUp || queueing || notice || testParams().has("noevents")) return;
+    if (!due || eventsOpen || tourUp || queueing || notice || !popupFree("cup") || testParams().has("noevents")) return;
+    takePopup("cup");
     markPopSeen(due);
     setEventsOpen(true);
-  }, [due, tourUp, queueing, !!notice]);
+  }, [due, tourUp, queueing, !!notice, finished]);
   // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
   useEffect(() => {
     if (intent?.kind === "quests") quests.show();
@@ -1072,7 +1089,7 @@ export function HomeScreen({
       {/* (A chargeback's one-time message, payments PR 9: Coins.tsx.) */}
       <ChargebackNotice />
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
-      <WelcomeNotice held={tourUp} />
+      <WelcomeNotice held={tourUp} home />
       {chatSheet && !computer && <ChatSheet onSignIn={onSignIn} onClose={() => setChatSheet(false)} />}
       {quests.open && quests.answer && !queueing && (
         <QuestsOverlay
