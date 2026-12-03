@@ -153,13 +153,14 @@ The helper's calls are in `docs/decisions/2026-12-03-judges-delta-fixes.md`. Ful
 - **S1 (the director's call, the review's first option):** `LobbyRecord.unaudited` is per player now (player → first reason), and
   `unauditedFor` also covers another seat of the same account. It marks the pair of a missed audit and M1's devices. Only those players are
   paid as a solo game and unranked: `lobbyXpGame`'s cap, `writeResult`'s rank check, `rankedFor` and the results message are per player,
-  and `ranked()` no longer reads it. Everyone else's result stands, so an honest blip costs two players, and draining the day's checks
-  gains colluders nothing. During a rest, a dispute with no third device still asks the engine server for a verdict. Per-player scoping
+  and `ranked()` no longer reads it. Everyone else's result stands, and draining the day's checks gains colluders nothing. (Corrected
+  by delta review 2: a blip marked every pair audited in the next 5 minutes, about a third of a big lobby and all of a small one, and a
+  spent day about a third of a big lobby and all of a small one. Round 4 makes a rest's audits owed: below.) During a rest, a dispute with no third device still asks the engine server for a verdict. Per-player scoping
   was small, so the smaller alternative wasn't needed.
 - **S2, measured and not taken:** counting each account's second agreed job would audit nearly every round of a big public 50 v 50 (one
   run of the new `packages/sim/scripts/judge-audits.ts`, audits per 80 agreed jobs: 30 phones 19 → 75, 60 phones 14 → 70, 5 computers
   and 35 phones 36 → 73), and every audited round waits 2 to 4 s on the one engine server. So the pair rule stays (`pairAudits` 2). A
-  ring of 5 accounts keeps about 3 to 5 unaudited jobs a match (alone: 4.7; among 25 phones: 5.3). Ranks are off for 50 v 50, so this
+  ring of 5 accounts keeps about 3 to 5.3 unaudited jobs a match (alone: 4.7; among 25 phones: 5.3). Ranks are off for 50 v 50, so this
   exposes placement and coins only. **For the director:** the follow-up that closes rings at no audit cost is the review's other
   option, a test of each pair's signed bias on its own picks, for the `engine` or `fairplay` delegate.
 - **S3:** each of the review's surviving mutations (its table lists eleven) now fails a test. New is `lobby-do-judges.test.ts`, which
@@ -205,3 +206,57 @@ another seat's account): 20 of 20 caught. The audit sim was run once (above).
 The e2e specs `judges`, `crowd` and `resign` (the results screen) on phone and computer: 13 passed, 7 skipped (the phone-only tests on the
 computer). The run used the local Chromium (build 1243) mapped in for Playwright's pinned 1194, and nothing in the repo changed for it. Containers
 are off in e2e, so no audit is due there; the unit tests above cover the unaudited results line.
+
+## Delta review 2 fixes (the delta review 2 of this PR: `review/online-audit-fixes-delta2`)
+
+The calls and the numbers are in `docs/decisions/2026-12-03-judges-delta2-fixes.md`. Full lane.
+
+- **M1, a pair once unchecked kept judging:** a device whose account has two jobs unchecked at once (failed closed, or owed from a rest)
+  gets no more jobs until some are checked (`JUDGES.uncheckedJobs` 2, `JudgesRecord.unchecked`). Both proposed rules were measured with
+  the review's probe D1 and marks bench (one seed): benching at the first unchecked job left 0 of 8 rounds on the lie, but a spent day
+  then marked 30 of 30 and 32 of 60 players; benching at the second left 1 of 8 and marked 22 and 22 (20 and 20 with no limit). The
+  second is taken. With fewer than two devices left the host scores and the match is unvouched. D1 is a test.
+- **S1, a blip's cost:** an audit drawn while the engine server rests, or the one that got no answer, is owed (`JudgesRecord.owed`) and
+  made after the rest, one at a time, for blame only; one refused for the day's budget, or still unmade when the match ends, fails closed.
+  About 60 lines with comments. In the review's marks sim (2 seeds), one blip now marks nobody in lobbies of 10 to 60 devices (before:
+  9.5 of 10, 14.5 of 30, 13 of 60, 11 of 40). In a lobby of about 6 phones the pairs that meet again in the rest are out until their
+  audits are made, the host scores a few rounds, and the match is unvouched, which costs those players what the blip cost them before.
+  **For Eric's budget call**, a day whose checks are spent marks 6 of 6, 9.5 of 10 (both small matches unvouched), 23.5 of 30, 23 of
+  60 and 25.5 of 40 players; each 1,000 more audits a day is about 30 cents.
+- **S2, a dispute with no verdict:** where audits are due it fails closed for its two judges and the third device, and the match stays
+  vouched; a friends' lobby, or one without a server set up, is unvouched as before. D3 is a test. Asking for a verdict during a rest
+  even with a referee is left as a note.
+- **N1:** the S1 test goes through the lobby's own `ranked()` and `humanResults()`; a two-of-three job's missed audit marks the two that
+  matched. **N2:** "3 to 5.3". **N3:** `judges-ring.ts` says it counts draws and marks, never a lie's points or timing. **N4:**
+  engine.md's rest sentence says a dispute then costs one 14 s wait. **N5, N6:** left, one line each in the note.
+
+### What players see (delta review 2 fixes)
+
+- Nothing new on screen. Fewer players see "Our server couldn't check your part of this match, so it pays you as a solo game.": nobody
+  after a blip the server recovers from in a lobby of 10 or more devices. A device with two jobs unchecked stops judging for a while,
+  which players don't see.
+
+### Checks changed (old → new), delta review 2 fixes
+
+None guards a rule in `docs/rules/eric.md`.
+
+- `judges-audit.test.ts`:
+  - "… the server down: the agreed numbers stand, and the pair's results fail closed" → "… the audit is owed, and unmade at the match's
+    end it fails closed for the pair" (`auditMissed` 1 → 0 at once; the marks after `finishMatch`).
+  - "a hung engine server costs one wait, then rests: no audits or lone checks asked until …" → "… the audits drawn meanwhile are owed and
+    made after" (on `ringMatch`; nobody marked; the owed audits one at a time, none again while one is out).
+  - "M1: the day's checks spent, …": two rounds with a server (was three), then neither device judges again and the host scores.
+  - "S1: one failed lone check rests the engine server; the audit due inside the rest fails closed …" → "… is owed, and unmade at the
+    match's end it fails closed for its pair alone …" (through the lobby's own `ranked()`; was `ranked()` replaced by hand).
+  - "the engine server set up but not woken …": the unanswered audit is owed, and marks the pair as the match ends.
+  - New: "the delta review 2 of #1194" (D1, a blip that costs nobody, an owed audit's strike and refusal, D3, N1's majority).
+- `lobby-do-judges.test.ts`, "a D1 error while counting is a failure …": the pair is no longer marked at once; the audit is owed.
+- `judges-ring.ts`: bystanders, the host scoring when too few devices can judge, and `playOn`.
+
+### Tests (delta review 2 fixes)
+
+Typecheck (every package). The touched server tests (six files, 98 tests). Mutations: the review's two N1 survivors and 15 of this
+round's changes (the bench off, by seat, owed not counted, never lifted; a rest's audit failing closed again; owed never paid, re-asked
+while one is out, not failed closed at the end, its lie never struck, its refusal staying owed, asked during the rest; the dispute
+unvouching again, missing the referee, failing closed in a friends' lobby): 17 of 17 caught, three of them after a test was added. The
+marks sim twice (one seed for M1's two rules, two seeds after).
