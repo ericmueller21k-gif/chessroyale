@@ -417,13 +417,20 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       - **Timing** (anticheat `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
         more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
-        spread of think times, each against clean real players' (`timing.clean`, by speed), added up; a window of mixed speeds reads the
+        spread of think times, each against clean real players' (`timing.clean`, by speed; bullet, 1+1 and 2+1 alike, uses blitz's until
+        a new run measures bullet: the scale run's rule 4 was never read, since its count needed the run's private key, which is gone;
+        that run should read 2+1 players under any 1+1 numbers before they apply to 2+1), added up; a window of mixed speeds reads the
         games at the newest game's speed. Shown as a fact and never a flag (`timing.watch` null; the score has no ceiling, so a finite
         "never" could be reached: the #1155 review's S2): over ten games on our own numbers it told marked players from clean ones too
         weakly (AUC 0.58), though on Lichess's own evaluations over more games it adds to accuracy (the report's "Timing").
       - **The bars of the games and the fast path** were lowered on real players (Dec 2: `fast.one` 8 and `fast.two` 11, `levels` 10
         and 14): 236 clean real players over 30 games never came near the old ones (the highest one game 5.8, the highest run 7.3). Past
-        Maia's range they stay as set (#1126's N3).
+        Maia's range they stay as set (#1126's N3). At scale (Dec 3; [2026-12-02-anticheat-real-scale.md](../decisions/2026-12-02-anticheat-real-scale.md),
+        the report's "At scale") no bar moved: 3 of 5,125 random clean players were reviewed over 30 games (0.6 per 1,000, 95% range 0.2
+        to 1.7; the tail fit 0.48 to 0.91 within Maia's range, about 0.7 to 1.1 overall), and none of 600 in 1+1. Honest improvers miss
+        the definition of done under main's rules with #1157 and the slow total: 5.5 per 1,000 reviewed, rapid ones 11. Rule 2, read as
+        meant, passes the run's review at 12 alone; a call made after the numbers (it tests only the joint steps) kept it out, and it's a
+        proposal for Eric.
     **Facts for a person, never scored:** strength against what their rating shows, results against Elo's expectation, the climb (their
     rating `anchor.games` games before against now), mistakes made against those a person at their level makes (core `duelMistakes`;
     measured in the report, "Mistakes"), think time at critical moments against the rest, and page switches: each move's count of the
@@ -473,10 +480,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   combine (the report's top 3 at random: reviewed 44% within 10 games, against 93% and 69% for each alone). A three-way mixture would read
   both (the #1155 review's nit; [2026-12-02-anticheat-real-games-fixes.md](../decisions/2026-12-02-anticheat-real-games-fixes.md)).
 - **1 v 1's gaps on real games** (the report's "What the numbers don't show"): Maia's levels read on Lichess's ratings, not our own
-  pool's; an active player's exposure over a year at the fitted rate.
+  pool's; an active player's exposure over a year at the fitted rate (at scale, 5.7% to 10.5% for ten ranked games a day).
 - **1 v 1 and engine preparation** (the director's and Eric's call): the judge's best planted on real players' first counted moves after
-  theory in every game is reviewed 942 per 1,000 at eight a game (874 at the old bars) and 602 at four (243 at the old bars): the check
-  can't tell memorized engine lines from engine use. Real players repeat their own lines past public theory for 0.05 to 0.21 moves a game.
+  theory in every game is reviewed 942 per 1,000 at eight a game (874 at the old bars) and 602 at four (243 at the old bars); at scale,
+  under today's rules with #1157 and the slow total, 988 at eight and 888 at four (1,100 improvers). The check can't tell memorized
+  engine lines from engine use. Real players repeat their own lines past public theory for 0.05 to 0.21 moves a game.
   If deep preparation is a kind of player to keep, leave out moves that repeat the player's own earlier games past theory (the report's
   "Anchored improvers"). The pool sim at the shipped bars: without the theory skip, the lock holds 128 of 525 prepared players
   (`reports/anticheat-pool.md`). The slow total reads more of it: on fresh real players four prepared moves a game are reviewed 838
@@ -497,7 +505,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     resident engine users playing ranked on production for a live catch rate in the digest.
   - 4.5: most numbers still stand on the sim's people (the crowd's evidence model, 1 v 1's cheat model, the bars past Maia's range, both
     releases), which the real-games report found more engine-like than any real player.
-  - 4.6: untested scales: bullet 1+1 is offered and no real game that fast was read; Maia's levels are Lichess ratings, not our own.
+  - 4.6: untested scales: bullet 1+1 is offered and no real game that fast was read (read at scale since Dec 3: none of 600 clean 1+1
+    players reviewed); Maia's levels are Lichess ratings, not our own.
 - **Mixed speeds under one rating** (the #1157 review's S4): the real improvers were read in their main speed alone, and our 1 v 1
   rating is one across every clock (bullet 1+1 to rapid). A player who climbs by moving from bullet to rapid is read for a review at
   the top of a bullet-made rating; before Fable's point 5 the watch-only anchor was their cushion. Not measured: Lichess keeps a rating
