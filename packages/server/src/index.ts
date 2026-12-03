@@ -5,6 +5,9 @@ import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
 import { Matchmaker } from "./matchmaker.ts";
 import { DuelGame, refusedSocket } from "./duel-do.ts";
+import { EventRoom } from "./event-do.ts";
+import { handleEventsApi } from "./events-api.ts";
+import { eventsCron } from "./events-cron.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
@@ -51,6 +54,7 @@ import { isPaused, pausedResponse, switchStatus, type KillSwitchEnv } from "./ki
 import { RANGED_ASSETS, rangedAsset } from "./ranged.ts";
 
 export { Lobby, SquadsLobby, SquadsParty, Matchmaker, LiveHub, DuelGame };
+export { EventRoom };
 export { EngineServer } from "./engine.ts";
 export { ResidentsHost } from "./residents-host.ts";
 
@@ -70,6 +74,8 @@ export interface Env extends AccountEnv, EngineEnv, AdminEnv, AccessEnv, KillSwi
   PARTIES: DurableObjectNamespace<SquadsParty>;
   /** Ranked 1 v 1: one object per game (duel-do.ts). */
   DUELS: DurableObjectNamespace<DuelGame>;
+  /** The Weekly Cup: one object per week's event, its clock (event-do.ts). Optional: a server without it has no events. */
+  EVENTS?: DurableObjectNamespace<EventRoom>;
   /** "1" (local and e2e only, never production): anyone may use Squads' test controls (else admins only). */
   SQUADS_TEST?: string;
   /**
@@ -122,6 +128,9 @@ export default {
     const failed = (route: string) => (e: unknown) => serverError(rawEnv, { kind: "cron", route }, e, (p) => ctx.waitUntil(p));
     // Alerts to Discord (alerts.ts): apart from the jobs below, so a database that doesn't answer still pages.
     ctx.waitUntil(checkAlerts(rawEnv, d1Sql(db), Date.now()).catch(failed("alerts")));
+    // The Weekly Cup (events-cron.ts): this week's and next week's rows, the event's clock woken from half an hour before its start, and
+    // the prizes moved on (fair play's checks, then paid or to a person). Apart, so a slow step never holds up the jobs below.
+    ctx.waitUntil(eventsCron(rawEnv, d1Sql(db), Date.now()).catch(failed("events")));
     // The residents' host (residents-host.ts): kept up while RESIDENTS_HOST_ON is "1", stopped while off or paused. Apart too.
     ctx.waitUntil(
       residentsHostTick(rawEnv)
@@ -197,7 +206,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   const url = new URL(request.url);
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
-  const admin = /^\/admin\/(fairplay|payments|ops)(\/|$)/.test(url.pathname);
+  const admin = /^\/admin\/(fairplay|payments|ops|events)(\/|$)/.test(url.pathname);
   // (The Colosseum's hour of ambience, streamed: Range requests, which the asset server doesn't answer; ranged.ts.)
   const ranged = RANGED_ASSETS[url.pathname];
   if (ranged) return rangedAsset(request, rawEnv.ASSETS, ranged);
@@ -447,6 +456,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       if (bp[3]) return mine ? stub.fetch(request) : json({ message: "We couldn't find that party." }, 404);
       return mine && request.method === "GET" ? json({ open: true, ...mine }) : json({ open: false, message: "That party has closed." }, 404);
     }
+    // The Weekly Cup (docs/areas/events.md): its list, pages, sign-up, the live window's board, the chest, and the admins' /admin/events.
+    const events = await handleEventsApi(request, env, url, waitUntil);
+    if (events) return events;
     // Squads (docs/areas/squads.md, "The server"): its queue, parties and lobbies, and the test lobby.
     const squads = await squadsRoute(request, env, url, waitUntil);
     if (squads) return squads;

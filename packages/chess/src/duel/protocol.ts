@@ -24,6 +24,8 @@ export type DuelGamePhase = "waiting" | "versus" | "vote" | "overlay" | "play" |
 
 /** A game as a player sees it (everything is public between the two). */
 export interface DuelView {
+  /** A Weekly Cup game (docs/areas/events.md): its event, round and board (the strip says "Weekly Cup · Round 4 · Board 18"). */
+  event?: { id: string; name: string; round: number; rounds: number | null; board: number };
   code: string;
   phase: DuelGamePhase;
   players: Record<Color, DuelPlayerView>;

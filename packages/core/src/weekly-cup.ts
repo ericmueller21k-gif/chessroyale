@@ -1,4 +1,7 @@
 import { WEEKLY_CUP, WEEKLY_CUP_TEXT } from "./settings.ts";
+import { BOSS_CRATES, ITEM_COLORS, ITEM_DEFS, isHunchess, itemDef, rollBlemish, type CrateRoll } from "./crates.ts";
+import { adminFirst } from "./boss.ts";
+import type { Rng } from "./rng.ts";
 
 /**
  * The Weekly Cup's math (Eric, Dec 3; docs/areas/events.md): when each week's event starts, Swiss pairing (FIDE's Dutch system,
@@ -390,4 +393,177 @@ export function entryRefusal(f: EntryFacts, s: Cup = WEEKLY_CUP): string | null 
   if (f.now - f.createdAt < s.minAccountDays * DAY) return WEEKLY_CUP_TEXT.young(s.minAccountDays);
   if (f.ratedGames < s.minRatedGames) return WEEKLY_CUP_TEXT.games(f.ratedGames, s.minRatedGames);
   return null;
+}
+
+// ---------------- The winner's secret chest ----------------
+
+/**
+ * The rides the secret chest can give (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, normal colors): every
+ * ride in its usual colors, never a HunChess colorway, and never an admins-first boss's ride while its boss is admins first (as the
+ * Welcome Crate's list: welcomeRide).
+ */
+export function cupChestRides(): string[] {
+  return ITEM_DEFS.filter((d) => d.slot === "ride" && !isHunchess(d.id) && !adminFirst({ id: BOSS_CRATES.find((c) => c.ride === d.id)?.boss ?? "" })).map((d) => d.id);
+}
+
+function weighted<T extends { weight: number }>(rng: Rng, list: readonly T[]): T {
+  let r = rng() * list.reduce((a, x) => a + x.weight, 0);
+  for (const x of list) if ((r -= x.weight) < 0) return x;
+  return list[list.length - 1]!;
+}
+
+/**
+ * The chest's ride: one of `cupChestRides` the winner doesn't own (`owned`: their items' defs), each as likely, or any of them if they own
+ * them all; its color by the crates' odds (a second for a two-color ride), its purity by the purity bands. The server's randomness only.
+ */
+export function rollCupChest(rng: Rng, owned: readonly string[] = []): CrateRoll {
+  const all = cupChestRides();
+  const left = all.filter((d) => !owned.includes(d));
+  const list = left.length ? left : all;
+  const def = list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!;
+  const color = weighted(rng, ITEM_COLORS).id;
+  const color2 = itemDef(def)?.colors === 2 ? weighted(rng, ITEM_COLORS).id : undefined;
+  const blemish = rollBlemish(rng);
+  const seed = Math.floor(rng() * 2 ** 31);
+  return { fischer: true, def, color, ...(color2 ? { color2 } : {}), blemish, seed };
+}
+
+// ---------------- What the server answers (the app reads these) ----------------
+
+export type CupStatus = "scheduled" | "running" | "checking" | "done" | "cancelled" | "called_off";
+
+/** An event as the pop-up and the page show it. */
+export interface CupSummary {
+  id: string;
+  name: string;
+  startsAt: number;
+  status: CupStatus;
+  /** The round being played (0 before it starts) and how many there are (null until it starts). */
+  round: number;
+  rounds: number | null;
+  /** Who's in (registered, not withdrawn); the screens show it only while PLAYER_COUNTS.show is on. */
+  entrants: number;
+  signUpAt: number;
+  checkInAt: number;
+  /** A cancelled or called-off week's line. */
+  note: string | null;
+  /** The prize table (coins, 1st to 8th) and the paid places (null until it starts: the table's length shows). */
+  prizes: readonly number[];
+  paid: number | null;
+}
+
+/** A player as the event's lists show them. */
+export interface CupPlayer {
+  uid: string;
+  name: string;
+  look: import("./crates.ts").ItemLook | null;
+  rank: import("./ranked.ts").RankView;
+}
+
+/** Your game in the round being played. */
+export interface CupYourGame {
+  code: string;
+  round: number;
+  board: number;
+  color: SwissColor;
+  opponent: { uid: string; name: string };
+  /** Over (its result in): the next round's pairing is what you wait for. */
+  over: boolean;
+}
+
+/** You in an event. */
+export interface CupYou {
+  registered: boolean;
+  checkedIn: boolean;
+  paused: boolean;
+  withdrawn: boolean;
+  points: number;
+  place: number | null;
+  game: CupYourGame | null;
+  /** This round's bye is yours. */
+  bye: boolean;
+}
+
+export interface CupStandingRow extends CupPlayer {
+  place: number;
+  points: number;
+  rounds: string[];
+}
+
+export interface CupGameRow {
+  board: number;
+  white: CupPlayer & { points: number };
+  /** Null: a bye. */
+  black: (CupPlayer & { points: number }) | null;
+  result: string | null;
+  code: string | null;
+}
+
+/** A prize as players see it: "checking" until it's paid (a person's look included), "void" for a struck player's. */
+export interface CupPayout extends CupPlayer {
+  place: number;
+  coins: number;
+  chest: boolean;
+  status: "checking" | "paid" | "void";
+}
+
+/** GET /api/events/:id */
+export interface CupPage {
+  now: number;
+  event: CupSummary;
+  /** Who's in (before it starts), else everyone who played. */
+  players: (CupPlayer & { checkedIn: boolean })[];
+  standings: CupStandingRow[] | null;
+  /** The round shown's games (the round being played, or the last). */
+  games: CupGameRow[];
+  gamesRound: number;
+  you: CupYou | null;
+  /** Why you can't sign up (null: you may, or you're in). */
+  refusal: string | null;
+  payouts: CupPayout[] | null;
+}
+
+/** A prize you won, paid, whose notice you haven't closed. */
+export interface CupPrizeNotice {
+  event: string;
+  place: number;
+  coins: number;
+  chest: boolean;
+}
+
+/** GET /api/events: the pop-up's and the Events card's. */
+export interface CupList {
+  now: number;
+  /** The live or next event first, then the ones after it. */
+  events: CupSummary[];
+  you: Record<string, CupYou>;
+  /** Why you can't sign up for the first (null: you may). */
+  refusal: string | null;
+  prizes: CupPrizeNotice[];
+  /** Your secret chest: none, waiting to be opened, or opened. */
+  chest: "none" | "ready" | "opened";
+  paused: boolean;
+}
+
+/** One past event in Past winners: its date and its top 3 (or paid places). */
+export interface CupPast {
+  id: string;
+  startsAt: number;
+  status: CupStatus;
+  top: CupPayout[];
+}
+
+/** The live window's board (the event's board 1; in the last round, the final). */
+export interface CupFeatured {
+  event: string;
+  round: number;
+  rounds: number;
+  final: boolean;
+  code: string;
+  white: { name: string; points: number };
+  black: { name: string; points: number };
+  fen: string;
+  lastMove: string | null;
+  ply: number;
+  result: string | null;
 }

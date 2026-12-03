@@ -78,7 +78,7 @@ export interface DuelState {
    * A Weekly Cup game (docs/areas/events.md): a first move that doesn't come loses the game (a forfeit) instead of aborting it, there's
    * no Abort (resigning before both first moves is a loss too), and neither side may offer a draw before its `drawFrom`th move.
    */
-  event?: { drawFrom: number };
+  event?: { drawFrom: number; firstMoveMs?: number };
   /** Each side's time left (ms) as of `turnAt`; the side to move's runs from there once the clocks run. */
   clocks: Record<Color, number>;
   /** When the side to move's turn began. */
@@ -114,10 +114,10 @@ const repKey = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
  * A new game whose vote opens at `voteAt`. `testSeconds`: a test's clock (each side, no increment). `fixed`: a control with no vote (it
  * closes as it opens); `event`: a Weekly Cup game (DuelState.event).
  */
-export function newDuel(voteAt: number, opts: { testSeconds?: number | null; fixed?: string; event?: { drawFrom: number } } = {}, rules: DuelRules = duelRules()): DuelState {
+export function newDuel(voteAt: number, opts: { testSeconds?: number | null; fixed?: string; event?: { drawFrom: number; firstMoveMs?: number } } = {}, rules: DuelRules = duelRules()): DuelState {
   return {
     ...(opts.fixed ? { fixed: opts.fixed } : {}),
-    ...(opts.event ? { event: { drawFrom: Math.max(0, Math.round(opts.event.drawFrom)) } } : {}),
+    ...(opts.event ? { event: { drawFrom: Math.max(0, Math.round(opts.event.drawFrom)), ...(opts.event.firstMoveMs ? { firstMoveMs: Math.round(opts.event.firstMoveMs) } : {}) } } : {}),
     phase: "vote",
     voteAt,
     voteEndsAt: opts.fixed ? voteAt : voteAt + rules.voteMs,
@@ -159,7 +159,8 @@ export function clockLeft(s: DuelState, c: Color, now: number): number {
 /** Until when the side to move may make its first move (null once both have, or outside play). */
 export function firstMoveBy(s: DuelState, rules: DuelRules = duelRules()): number | null {
   if (s.phase !== "play" || s.moves.length >= 2) return null;
-  return s.turnAt + rules.firstMoveMs;
+  // (A Weekly Cup game's own window: WEEKLY_CUP.firstMoveSeconds.)
+  return s.turnAt + (s.event?.firstMoveMs ?? rules.firstMoveMs);
 }
 
 /** Abort, rather than resign: before both players have made their first move (the vote and the overlay included). Never in a Weekly Cup game. */

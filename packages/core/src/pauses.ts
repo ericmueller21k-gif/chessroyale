@@ -22,9 +22,11 @@ import { BOSS_ROSTER, bossDef, bossInText } from "./boss.ts";
  *     what its opponents lost, but nothing is paid while it's on; it's all paid once it's off. Nothing in the app changes.
  *   - "payments": buying coins (PAUSE_PAYMENTS, Nov 26; the payments design's section 1): every Buy greyed with its line ("Buying is
  *     paused for a moment."), no new checkout or band answer; a checkout already paid is still credited, refunds still work.
+ *   - "events": the Weekly Cup (PAUSE_EVENTS, Dec 3; docs/areas/events.md): sign-up closes and the Events card says so; an event already
+ *     running finishes, and one due to start while it's on is cancelled for that week.
  *   - "boss:<id>": one boss (PAUSE_BOSS_<ID>): never met, at random or picked.
  */
-export const PAUSABLE = ["classic", "crowd", "raid", "squads", "ranked1v1", "solo", "shop", "friends", "town-chat", "rewards", "leave-penalties", "mode-ranks", "points-back", "payments"] as const;
+export const PAUSABLE = ["classic", "crowd", "raid", "squads", "ranked1v1", "solo", "shop", "friends", "town-chat", "rewards", "leave-penalties", "mode-ranks", "points-back", "payments", "events"] as const;
 export type Pausable = (typeof PAUSABLE)[number] | `boss:${string}`;
 
 /** Every switch there is: the parts above, then one per boss in the roster. */
@@ -49,6 +51,7 @@ const NAMES: Record<(typeof PAUSABLE)[number], string> = {
   "mode-ranks": "Mode ranks are",
   "points-back": "Points back are",
   payments: "Buying coins is",
+  events: "Events are",
 };
 
 /** Parts whose line isn't "… resting for a bit": the town chat's field says this in its place (the director's line). */

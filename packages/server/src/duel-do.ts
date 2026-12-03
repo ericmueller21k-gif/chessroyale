@@ -6,7 +6,8 @@ import { accountOf, ageAnswer, isSignedIn, signInRequired, withSecrets } from ".
 import { d1Sql, ensureSchema, shopState } from "./accounts.ts";
 import { eligibleForRanked } from "./fairplay.ts";
 import { chatBlock } from "./chat-mod.ts";
-import { recordDuel, type FinishedDuel } from "./ranked.ts";
+import { recordDuel, recordEventGame, type FinishedDuel } from "./ranked.ts";
+import type { GameReport } from "./events.ts";
 import { judgeAsks, judgeRequest } from "./fairplay-duel.ts";
 import { grantXp } from "./xp.ts";
 import { isPaused, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
@@ -139,6 +140,10 @@ export class DuelGame extends DurableObject<Env> {
   private async recordFinished(finished: NonNullable<ReturnType<DuelCore["takeFinished"]>>) {
     try {
       let outcomes: Record<Color, DuelOutcome> | null = null;
+      if (finished.event && this.env.DB) {
+        await this.recordEvent(finished as FinishedDuel & { event: NonNullable<FinishedDuel["event"]> });
+        return;
+      }
       if (finished.testSeconds && this.env.TEST_SWITCHES !== "1") {
         const unranked: DuelOutcome = { change: null, coins: 0, unranked: true };
         outcomes = { w: unranked, b: unranked };
@@ -192,6 +197,40 @@ export class DuelGame extends DurableObject<Env> {
     }
   }
 
+  /**
+   * A finished Weekly Cup game (Dec 3; docs/areas/events.md): kept in ranked_1v1_games with its event and no rank points (fair play's
+   * checks read it: ranked.ts recordEventGame), its result told to its event (event-do.ts gameOver; first, so a round never waits on a
+   * slow XP grant), then XP and play coins as any counted game, the Welcome Crate's check and fair play's devices' check. A forfeit (a
+   * first move that never came) is no game: nothing kept, nothing earned, only the result told. Each part is once, keyed by the game; a
+   * try that fails is tried again on the alarm (as a ranked game's recording).
+   */
+  private async recordEvent(f: FinishedDuel & { event: NonNullable<FinishedDuel["event"]> }) {
+    const sql = d1Sql(this.env.DB!);
+    await ensureSchema(sql, this.env.DB!);
+    const forfeit = f.reason === "no_first_move";
+    if (!forfeit) await recordEventGame(sql, f);
+    if (!this.record?.eventTold) {
+      if (!this.env.EVENTS) throw new Error("DuelGame: no EVENTS binding for a Weekly Cup game");
+      await this.env.EVENTS.get(this.env.EVENTS.idFromName(f.event.id)).gameOver(f.event.id, eventReport(this.record!, { result: f.result, reason: f.reason, at: f.endedAt }, forfeit ? null : f.id));
+      if (this.record) {
+        this.record.eventTold = true;
+        await this.ctx.storage.put("game", this.record);
+      }
+    }
+    const none: DuelOutcome = { change: null, coins: 0, unranked: true };
+    let outcomes: Record<Color, DuelOutcome> = { w: none, b: none };
+    if (!forfeit) {
+      outcomes = await withXp(sql, f, outcomes, signInRequired(await withSecrets(this.env)), isPaused(this.env, "rewards"));
+      for (const uid of [f.players.w, f.players.b]) await grantWelcomeCrate(sql, uid, Date.now()).catch(() => false);
+      const judge = await judgeAsks(sql, f).catch(() => ({ w: judgeRequest(f.id, f.moves) ?? undefined, b: judgeRequest(f.id, f.moves) ?? undefined }));
+      outcomes = { w: judge.w ? { ...outcomes.w, judge: judge.w } : outcomes.w, b: judge.b ? { ...outcomes.b, judge: judge.b } : outcomes.b };
+    }
+    if (!this.record) return;
+    const core = this.core();
+    core.recorded(outcomes);
+    await this.persist(core);
+  }
+
   private async closeIfDue(): Promise<boolean> {
     const r = this.record;
     if (!r || r.closeAt === null || r.closeAt > Date.now() || this.recording) return false;
@@ -227,12 +266,36 @@ export class DuelGame extends DurableObject<Env> {
    * A new game under this code (false: the code is in use), between these two players (White first). Both must be
    * there: a seat without a player is refused (an error, never a game nobody can open).
    */
-  async create(code: string, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null; town?: boolean } = {}): Promise<boolean> {
+  async create(code: string, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null; town?: boolean; event?: DuelRecord["event"] } = {}): Promise<boolean> {
     if (!validPlayer(players?.w) || !validPlayer(players?.b) || players.w.uid === players.b.uid) throw new Error("DuelGame.create: a seat without its player");
     if (this.record && !(await this.closeIfDue())) return false;
     this.record = newDuelRecord(code, Date.now(), players, opts);
-    await this.persist(this.core());
+    const core = this.core();
+    // (A Weekly Cup game starts as it's made: no waiting for both players, no vote. duel-room.ts startEvent.)
+    if (opts.event) core.startEvent();
+    await this.persist(core);
     return true;
+  }
+
+  /**
+   * A Weekly Cup game's end for its event (event-do.ts asks a game that's late reporting): the report, "playing" while it's on, or null
+   * (no such game here, or another event's).
+   */
+  async eventEnd(eventId: string, round: number, board: number): Promise<GameReport | "playing" | null> {
+    const r = this.record;
+    if (!r?.event || r.event.id !== eventId || r.event.round !== round || r.event.board !== board) return null;
+    const core = this.core();
+    core.advance();
+    const end = core.end;
+    if (!end) return "playing";
+    return eventReport(r, end);
+  }
+
+  /** The live window's look at a Weekly Cup board (the event's featured game): its position, last move, ply and result. */
+  async glance(): Promise<{ fen: string; lastMove: string | null; ply: number; result: string | null } | null> {
+    const g = this.record?.game;
+    if (!this.record?.event || !g) return null;
+    return { fen: g.fen, lastMove: g.moves[g.moves.length - 1] ?? null, ply: g.moves.length, result: g.end && g.end.result !== "aborted" ? g.end.result : null };
   }
 
   /**
@@ -275,7 +338,8 @@ export class DuelGame extends DurableObject<Env> {
     // players do and nothing it sends reaches the game (webSocketMessage answers only its one hello). Refused: the socket is opened and
     // closed at once with why (#1027's review, S5: a refused upgrade says nothing, and the app tried again for as long as the game lasted).
     if (new URL(request.url).searchParams.get("watch") === "1") {
-      if (!this.record.town) return refusedSocket(WATCH_REFUSED.notAllowed, "This game can't be watched.");
+      // (A Weekly Cup game too, Dec 3: every one can be watched from its event's page.)
+      if (!this.record.town && !this.record.event) return refusedSocket(WATCH_REFUSED.notAllowed, "This game can't be watched.");
       if (this.watchers().length >= TOWN_TABLES.watchersMax) return refusedSocket(WATCH_REFUSED.full, "Too many are watching this game.");
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);
@@ -491,4 +555,18 @@ async function withXp(sql: ReturnType<typeof d1Sql>, f: FinishedDuel, outcomes: 
     if (xp) out[c] = { ...out[c], xp, coins: coinsPaid(xp.coins) };
   }
   return out;
+}
+
+/** A Weekly Cup game's result for its event (events.ts applyResult). `gameId`: its row in ranked_1v1_games (null: a forfeit). */
+function eventReport(r: DuelRecord, end: { result: string; reason: string; at: number }, gameId: string | null = end.reason === "no_first_move" ? null : r.id): GameReport {
+  return {
+    round: r.event!.round,
+    board: r.event!.board,
+    code: r.code,
+    result: end.result === "aborted" ? "1/2-1/2" : (end.result as GameReport["result"]),
+    reason: end.reason,
+    gameId,
+    endedAt: end.at,
+    seen: { w: !!r.seen?.w, b: !!r.seen?.b },
+  };
 }

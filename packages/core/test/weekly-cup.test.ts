@@ -236,3 +236,16 @@ describe("who may enter", () => {
 
 // (Kept for the colors' type in the helper above.)
 export type _C = SwissColor;
+
+describe("the winner's secret chest (one random ride)", () => {
+  it("a ride the winner doesn't own, in its usual colors; any ride once they own them all", async () => {
+    const { cupChestRides, rollCupChest, isHunchess, tradeable } = await import("../src/index.ts");
+    const all = cupChestRides();
+    expect(all.length).toBeGreaterThan(5);
+    expect(all.some(isHunchess)).toBe(false);
+    const owned = all.slice(1);
+    for (let s = 1; s < 30; s++) expect(rollCupChest(mulberry32(s), owned).def).toBe(all[0]);
+    expect(all).toContain(rollCupChest(mulberry32(3), all).def);
+    expect(tradeable(WEEKLY_CUP.chestCrate)).toBe(false);
+  });
+});
