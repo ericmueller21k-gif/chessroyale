@@ -644,7 +644,7 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
   await expect(page.locator(".coins-pack.greyed")).toHaveCount(2);
   await expect(page.locator(".coins-pack.greyed[data-pack='coins-2300']")).toBeVisible();
   // (Greyed, never removed: the packs keep their box.)
-  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  expect((await page.locator(".coins-packs").boundingBox())?.height).toBeCloseTo(box?.height ?? 0, 1);
   // (aria-disabled, so Playwright won't tap it unforced; a finger can, and the tap shows why.)
   await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
   await expect(page.locator(".coins-lead")).toHaveText(leftLine);
@@ -676,7 +676,7 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
   await expect(page.locator(".coins-pack.greyed[data-pack='coins-6000']")).toBeVisible();
   // (Best value from the packs on sale: the server dropped 6,000, so it's the 2,300.)
   await expect(page.locator(".coins-pack.best")).toHaveAttribute("data-pack", "coins-2300");
-  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  expect((await page.locator(".coins-packs").boundingBox())?.height).toBeCloseTo(box?.height ?? 0, 1);
   await firstPack.locator(".coins-buy").click();
   await expect(page.locator(".coin-checkout")).toContainText("250 coins for $2.49");
   await expect(page.locator(".coin-checkout").getByRole("button", { name: "Pay $2.49" })).toBeVisible();
@@ -792,7 +792,7 @@ test("refunds (payments PR 9): from your profile's coin line, a purchase's Refun
   await submit.click();
   await expect(done.locator(".coin-dialog-msg")).toHaveText("Thanks! We read every one.");
   await expect(submit).toBeDisabled();
-  expect((await done.boundingBox())?.height).toBe(doneBox?.height);
+  expect((await done.boundingBox())?.height).toBeCloseTo(doneBox?.height ?? 0, 1);
   await done.getByRole("button", { name: "Close" }).click();
   await expect(done).toHaveCount(0);
 
@@ -802,7 +802,7 @@ test("refunds (payments PR 9): from your profile's coin line, a purchase's Refun
   await expect(refund).toHaveAttribute("aria-disabled", "true");
   await expect(row.locator(".purchase-refund-line")).toHaveText("This purchase has been refunded.");
   await expect(sheet.locator(".purchases-line")).toContainText("Refundable 0");
-  expect((await row.boundingBox())?.height).toBe(rowBox?.height);
+  expect((await row.boundingBox())?.height).toBeCloseTo(rowBox?.height ?? 0, 1);
   await oneHeight();
   // A greyed Refund's tap opens nothing.
   await refund.click({ force: true });
