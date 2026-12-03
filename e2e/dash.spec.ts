@@ -4,7 +4,7 @@ import { BOSS_CLOCK, BOSS_POWERS, DASH_HANG_ON, DASH_STALL, DASH_TAP } from "@ch
 import { hangOnTimeline, stallTimeline } from "@chessroyale/chess";
 import { DASH_FIT_LINES, DASH_HANG_ON_LINES, DASH_LOVE_LINES, DASH_POPOFF_LINES, DASH_RUSH_LINES, DASH_STALL_LINES, DASH_TAP_BORED_LINES, DASH_TAP_JOKE_LINES, DASH_TAP_LINES } from "../packages/app/src/characters/dash-lines.ts";
 import { DASH_LIE, DASH_LIE_AT } from "../packages/app/src/characters/dash-lie.ts";
-import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test, expectSameBoxes } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
@@ -903,7 +903,7 @@ test.describe("Dash's stall skit and clock tap (Eric, Nov 17)", () => {
     await expect(page.locator(`${BOARD_SEL.square}.move-dest`).first()).toBeAttached();
     await expect(lie).toBeVisible();
     await expect(lie).toHaveAttribute("data-beat", "tap");
-    expect(await lie.boundingBox()).toEqual(before2);
+    expectSameBoxes(await lie.boundingBox(), before2);
     const to = legal2.find((m) => m.from === pick!.sq)!.to;
     const toBox = await page.evaluate(([b, sqName]) => {
       const sq = b.height / 8;

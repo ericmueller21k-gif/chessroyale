@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { SOLO_ABANDON } from "@chessroyale/core";
 import { MOVE_PEAK } from "../packages/app/src/characters/synth.ts";
-import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, submitMove } from "./helpers.ts";
+import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, submitMove, expectSameBoxes } from "./helpers.ts";
 
 /**
  * XP and levels on the end screen (Eric, Nov 9: "after a game, it shows your meter bar and then it shows it like moving. I don't want it
@@ -23,7 +23,7 @@ async function sampleXp(page: Page) {
     w.__xp = [];
     const rect = (sel: string) => {
       const r = document.querySelector(sel)?.getBoundingClientRect();
-      return r ? [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10) : null;
+      return r ? [r.x, r.y, r.width, r.height] : null;
     };
     const frame = () => {
       const fill = document.querySelector(".es-track-xp .es-fill") as HTMLElement | null;
@@ -166,15 +166,15 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   // Nothing shifts: the number's box, the bar, the quests, the title and the buttons keep their places (to one another: a still may
   // scroll the page) and sizes from the first frame to the last. The quests alone take their rows as their answer comes (Eric, Nov 26:
   // no empty rows kept), and the buttons under them move once then, before anything counts: from the sequence's start, nothing moves.
-  // (Rounded after the subtraction, as the samples are: two boxes rounded to 0.1 px differ by float noise, 341.1 against
-  // 341.09999999999997, once the column sits at a fractional place; centered beside the review board since Dec 2, #1167.)
-  const shape = (x: Sample) => [x.box[0], x.box[1]! - x.title![1]!, x.box[2], x.box[3], x.earned[1]! - x.title![1]!, x.earned[3], x.quests[1]! - x.title![1]!, x.quests[3], x.actions![1]! - x.title![1]!, x.title![2], x.title![3], x.actions![3]].map((v) => Math.round(v! * 10) / 10);
+  // (Compared to 0.1 px with expectSameBoxes: once the column sits at a fractional place (centered beside the review board since Dec 2,
+  // #1167), the same box reads 341.1 one frame and 341.09999999999997 the next.)
+  const shape = (x: Sample) => [x.box[0], x.box[1]! - x.title![1]!, x.box[2], x.box[3], x.earned[1]! - x.title![1]!, x.earned[3], x.quests[1]! - x.title![1]!, x.quests[3], x.actions![1]! - x.title![1]!, x.title![2], x.title![3], x.actions![3]];
   const run = all.filter((x) => !x.wait);
   expect(run.length, "the sequence's frames").toBeGreaterThan(20);
-  for (const x of run) expect(shape(x), "every part in its place and size").toEqual(shape(run[0]!));
+  for (const x of run) expectSameBoxes(shape(x), shape(run[0]!), "every part in its place and size");
   // (Before it: the same but the quests' height and the buttons' place.)
   const still = (x: Sample) => shape(x).filter((_, i) => i !== 7 && i !== 8);
-  for (const x of all) expect(still(x), "the rest in its place and size from the first frame").toEqual(still(all[0]!));
+  for (const x of all) expectSameBoxes(still(x), still(all[0]!), "the rest in its place and size from the first frame");
   // (Exactly the rows it moved: the heading and one row, no empty row kept.)
   expect(await page.getByTestId("es-quests").evaluate((e) => e.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.querySelector(".results-top") ?? document.body).zoom) || 1)), "one row, no empty one").toBeCloseTo(16 + 4 + 42, 0);
   expect(all[0]!.box[3]! / (await colZoom(page)), "the bar's fixed height").toBeCloseTo(BOX_H, 0);
@@ -220,7 +220,7 @@ async function sampleCoins(page: Page) {
           cs: strip.getAttribute("data-cs"),
           count: Math.round(count * 100) / 100,
           share: fill ? Math.round(new DOMMatrixReadOnly(getComputedStyle(fill).transform === "none" ? undefined : getComputedStyle(fill).transform).a * 10_000) / 10_000 : 0,
-          box: [r.x - t.x, r.y - t.bottom, r.width, r.height, t.width].map((v) => Math.round(v * 10) / 10),
+          box: [r.x - t.x, r.y - t.bottom, r.width, r.height, t.width],
           parts: [...strip.querySelectorAll(".es-cs-part")].map((p) => getComputedStyle(p).opacity === "1"),
         });
       }
@@ -261,12 +261,12 @@ test("the coin strip under the XP box (Nov 25): there from the first frame, the 
     const all = (await page.evaluate(() => (window as any).__cs)) as CoinSample[];
     expect(all.at(-1)!.count, `${s.at}: the count ends at the grant's`).toBe(22);
     // Its place and size from the first frame to the last: right under the XP box (the one gap), its width and height.
-    for (const x of all) expect(x.box, `${s.at}: the strip in its place and size`).toEqual(all[0]!.box);
+    for (const x of all) expectSameBoxes(x.box, all[0]!.box, `${s.at}: the strip in its place and size`);
     const [dx, gap, w, h, trackW] = all[0]!.box as [number, number, number, number, number];
     // (In design px: the laptop's column is zoomed to fit the window.)
     const z = await colZoom(page);
     expect(Math.abs(dx), `${s.at}: under the XP box`).toBeLessThanOrEqual(0.5);
-    expect(w, `${s.at}: the XP box's width`).toBe(trackW);
+    expectSameBoxes(w, trackW, `${s.at}: the XP box's width`);
     expect(h / z, `${s.at}: the XP box's height`).toBeCloseTo(BOX_H, 0);
     expect(Math.abs(gap / z - 12), `${s.at}: the one gap under the XP box (${gap} px at ${z})`).toBeLessThanOrEqual(2);
     // It counts once the XP fill has ended (0.1 of 0 to 0.12: 60 XP of 500), never down, through many frames.

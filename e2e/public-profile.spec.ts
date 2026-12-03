@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { createLobbyFromHome, joinFromInvite, localSql, named, settled, switchesOff, test } from "./helpers.ts";
+import { createLobbyFromHome, joinFromInvite, localSql, named, settled, switchesOff, test, expectSameBoxes } from "./helpers.ts";
 import { DEMO_ID, MOCKUP_LOOK, demoProfile, rankAt, routeProfile, skyIcon } from "./public-profile-data.ts";
 import { rankView } from "@chessroyale/core";
 
@@ -43,8 +43,7 @@ const layout = (page: Page) =>
   page.evaluate(() => {
     const at = (s: string, whole: boolean) => {
       const r = document.querySelector(s)!.getBoundingClientRect();
-      const n = (v: number) => Math.round(v * 10) / 10;
-      return whole ? [n(r.x), n(r.y + scrollY), n(r.width), n(r.height)] : [n(r.y + scrollY), n(r.height)];
+      return whole ? [r.x, r.y + scrollY, r.width, r.height] : [r.y + scrollY, r.height];
     };
     return {
       ...Object.fromEntries([".pp-head", ".pp-avatar", ".pp-actions", ".pp-ranked", ".pp-recent", ".pp-cosmetics"].map((s) => [s, at(s, true)])),
@@ -323,7 +322,7 @@ test("the Ranked Standing menu: 1v1, 50 v 50, Squads; the others say Coming soon
     const menu = page.getByRole("menu", { name: /^Ranked mode/ });
     await expect(menu.getByRole("menuitemradio")).toHaveText(["1v1", "50 v 50", "Squads"]);
     await expect(menu.getByRole("menuitemradio", { name: "1v1" })).toHaveAttribute("aria-checked", "true");
-    expect(await layout(page)).toEqual(before);
+    expectSameBoxes(await layout(page), before);
     for (const [mode, label] of [["50 v 50", "50 v 50"], ["Squads", "Squads"]] as const) {
       await menu.getByRole("menuitemradio", { name: mode }).click();
       await expect(menu).toHaveCount(0);
@@ -331,7 +330,7 @@ test("the Ranked Standing menu: 1v1, 50 v 50, Squads; the others say Coming soon
       await expect(ranked.getByText("Coming soon")).toBeVisible();
       // (1v1's numbers are gone from view, the card is the very same size, and nothing around it moved.)
       await expect(ranked.locator(".pp-tier")).toBeHidden();
-      expect(await layout(page), `${vp.width}: ${mode}`).toEqual(before);
+      expectSameBoxes(await layout(page), before, `${vp.width}: ${mode}`);
       // "Coming soon" sits in the middle of the card's body.
       const body = (await ranked.locator(".pp-body").boundingBox())!;
       const soon = (await ranked.getByText("Coming soon").boundingBox())!;
@@ -348,7 +347,7 @@ test("the Ranked Standing menu: 1v1, 50 v 50, Squads; the others say Coming soon
     await trigger.click();
     await page.locator(".pp-menu-scrim").click({ position: { x: 5, y: 5 } });
     await expect(menu).toHaveCount(0);
-    expect(await layout(page)).toEqual(before);
+    expectSameBoxes(await layout(page), before);
   }
 });
 
@@ -398,7 +397,7 @@ test("placements, no games and a ban: the card says so, in the same room", { tag
     await page.goto(`/profile/${DEMO_ID}?nolanding`);
     await loaded(page);
     await check();
-    expect(await layout(page), name).toEqual(full);
+    expectSameBoxes(await layout(page), full, name);
   }
   // Pearlescent and Transcendent: no division, their RP above the floor.
   await page.unroute(new RegExp(`/api/profile/${DEMO_ID}$`));
@@ -548,7 +547,7 @@ test("View all: the full list of matches and each worn item's details open in sh
   await expect(page.locator(".pp-recent").getByRole("button", { name: /^View all/ })).toBeDisabled();
   await expect(page.locator(".pp-cosmetics")).toContainText("Nothing equipped");
   await expect(page.locator(".pp-recent")).toContainText("No matches yet.");
-  expect(await layout(page)).toEqual(full);
+  expectSameBoxes(await layout(page), full);
 });
 
 test("four worn items all fit, nothing cut", async ({ page }) => {
@@ -665,7 +664,7 @@ test("online: a dot at the picture's lower right and 'Online now'; last seen wit
     await expect(page.locator(".pp-seen"), name).toHaveText(line);
     await expect(page.locator(".pp-seen .fd-dot"), name).toHaveCount(dotShown ? 1 : 0);
     await expect(page.locator(".pp-online"), name).toHaveCount(0);
-    expect(await layout(page), name).toEqual(before);
+    expectSameBoxes(await layout(page), before, name);
   }
 });
 
@@ -707,7 +706,7 @@ test("nothing shifts while it loads: every part is where it will be, at the size
     await expect(page.locator(".pp-row")).toHaveCount(5);
     if (vp === sizes().at(-1)) {
       await loaded(page);
-      expect(await layout(page)).toEqual(wait);
+      expectSameBoxes(await layout(page), wait);
       expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(waitHeight);
       await expect(page.locator(".pp-tile")).toHaveCount(3);
     }
@@ -727,7 +726,7 @@ test("nothing shifts when a note appears: it's a toast over the page's bottom, i
   await expect(page.locator(".fr-note")).toHaveText(/\S/);
   await expect(page.locator(".pp-note")).toBeVisible();
   expect(await page.locator(".pp-note").evaluate((e) => getComputedStyle(e).position)).toBe("fixed");
-  expect(await layout(page)).toEqual(before);
+  expectSameBoxes(await layout(page), before);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
 });
 

@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { PLAYER_COUNTS } from "@chessroyale/core";
-import { test, townReady, townTap } from "./helpers.ts";
+import { test, townReady, townTap, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Inside the Colosseum, the first look (Oct 30; docs/areas/colosseum.md): the town's Colosseum card links in, the arena draws
@@ -110,7 +110,7 @@ test("the Colosseum's first look: the card's link in, the arena drawn, Change se
   const box1 = await page.locator(".col-board").boundingBox();
   const plies = (await state(page)).plies;
   await expect.poll(async () => (await state(page)).plies, { timeout: 60_000 }).toBeGreaterThan(plies);
-  expect(await page.locator(".col-board").boundingBox()).toEqual(box1);
+  expectSameBoxes(await page.locator(".col-board").boundingBox(), box1);
 
   // The railing in front of your seat (the API art, Oct 31): along the arena's foot, the same size at every seat, never over the
   // overlay's flat board, eval bar, chat or Exit, and taking no taps (a drag over it still turns the view). (In a seat: the
@@ -122,7 +122,7 @@ test("the Colosseum's first look: the card's link in, the arena drawn, Change se
   const arenaBox = (await page.locator(".col-arena").boundingBox())!;
   const railBox = (await rail.boundingBox())!;
   expect(railBox.y + railBox.height).toBeCloseTo(arenaBox.y + arenaBox.height, 0);
-  expect(railBox.height).toBe(32);
+  expectSameBoxes(railBox.height, 32);
   expect(await rail.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe("none");
   for (const sel of [".col-board", ".col-eval", ".col-chat", ".col-exit"]) {
     const b = (await page.locator(sel).boundingBox())!;

@@ -1381,6 +1381,35 @@ p {
   position: relative;
   transition: height 0.5s ease;
 }
+/* (Your row pinned over row 1, the rows scrolling under it inside the table: RaceTower `pin`, a 50 v 50's scoreboard. Eric, Dec 2: "it
+   should show your name above number 1, pinned there at the top"; the list "should only scroll how you want it to scroll". Each row
+   keeps its height; nothing scrolls the list but the player: no scroll anchoring.) */
+.tower-pinned {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tower-pinned > .tower-head {
+  flex: none;
+}
+.tower-row.tower-pin {
+  position: relative;
+  flex: none;
+  transform: none;
+  transition: none;
+  /* (A list row's own box in the same 30 px slot: each row keeps its height.) */
+  margin: 1px 0;
+  height: calc(var(--row) - 2px);
+  box-shadow: inset 0 -2px 0 #2a2f38;
+}
+.tower-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
 /* (docs/decisions/2026-10-15-scoreboard-and-final-panel-layout.md. Opaque, the tower's own color under each row's tint: a row sliding past another covers it rather than printing
    over it. A row that moves far fades in at its place instead: RaceTower's .jump.) */
 .tower-row {
@@ -1718,6 +1747,12 @@ p {
     border-radius: 16px;
   }
 }
+/* (A 50 v 50's list, your row pinned: the sheet holds it, its rows scroll inside. RaceTower `pin`.) */
+.tower-sheet:has(> .tower-pinned) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .tower-sheet-head {
   display: flex;
   justify-content: space-between;
@@ -1759,6 +1794,12 @@ p {
     max-height: var(--app-h);
     overflow: auto;
     padding: 14px 0 14px 14px;
+  }
+  /* (A pinned table scrolls its own rows: the column holds it and never scrolls. RaceTower `pin`.) */
+  .tower-side:has(> .tower-pinned) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
   .arena .screen {
     width: min(calc(var(--win-w) - 380px), 1000px);
@@ -7648,18 +7689,18 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 }
 
 /* ---- Elimination breakdown ---- */
+/* (The whole window, its content a 640 px column in the middle: Eric, Dec 2, on a 2000 px window the 640 px panel let the end screen's
+   boards show cut off either side of it. The side padding keeps the column; the background covers everything behind.) */
 .breakdown {
   position: fixed;
   inset: 0;
   z-index: 60;
   overflow-y: auto;
-  padding: 16px;
+  padding: 16px max(16px, calc(50% - 304px));
   background: var(--bg);
   display: grid;
   align-content: start;
   gap: 10px;
-  max-width: 640px;
-  margin: 0 auto;
 }
 .breakdown-head {
   display: flex;
@@ -30825,6 +30866,10 @@ piece.bd-smashed {
   padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
   background: rgba(4, 5, 14, 0.62);
 }
+/* (While it's open, the page under it doesn't scroll: layout audit item 11, Dec 2. Its own card still scrolls on a short screen.) */
+html:has(.coins-scrim) {
+  overflow: hidden;
+}
 .coins-pop {
   display: flex;
   flex-direction: column;
@@ -31140,6 +31185,16 @@ piece.bd-smashed {
   }
   .coins-foot {
     margin-top: 14px;
+  }
+}
+/* The upright tablet (Eric, Dec 2: the phone's layout scaled up, about 75% of the width, never edge to edge): the phone's card zoomed by
+   --tz, as the front door's pages are, with the moments over it (the heads-up, the band question, the checkout) zoomed with it. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .coins-scrim {
+    zoom: var(--tz);
+  }
+  .coins-pop {
+    max-width: 560px;
   }
 }
 .coin-dialog-back {

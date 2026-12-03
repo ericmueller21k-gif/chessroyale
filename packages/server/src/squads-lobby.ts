@@ -1667,7 +1667,7 @@ export class SquadsCore {
     const job = half.work[d.duty.board];
     if (!job || job.how || (!job.devices.length && !job.queued && !job.follows)) return planned;
     // Waiting for its devices, a bot plays from the quick look by its fallback moment: before its deadline, and before
-    // its squad's bank would run out (Bullet near zero: a random move for want of time is worse than the quick look).
+    // its squad's bank would run out (Bullet near zero: the timeout move for want of time is worse than the quick look).
     const fallback = Math.min(dutyDeadline(half.inputs, d.duty, this.s) - SQUADS_LOBBY.botWork.fallbackMarginMs, liveCutoff(lm.m, half.inputs, d.duty, half.at, this.s) * this.s.bots.inTime);
     return Math.max(planned, half.startedAt + Math.max(0, fallback));
   }
@@ -1750,7 +1750,7 @@ export class SquadsCore {
     const was = new Set(this.r.squads.flatMap((sq) => sq.players.filter((p) => p.replacedByBot).map((p) => p.id)));
     // Out of time (sudden death, or the bank ran out mid-half) is a miss on the record but not a no-show (the rules'
     // `timeouts`): a slow move never hands a seat to a bot. Unless the person isn't there at all (disconnected, no move):
-    // then it's a no-show as any other, or an absent player in sudden death would play random moves for good.
+    // then it's a no-show as any other, or an absent player in sudden death would play timeout moves for good.
     const present = new Set(out.timeouts.filter((id) => !!half.inputs.choices[id] || !!this.human(id)?.connected));
     this.r.squads = noteActions(this.r.squads, [...out.acted, ...present], out.missed.filter((id) => !present.has(id)), this.s);
     // (XP: each person's own moves, and when the last went in: their time in the games ends there.)

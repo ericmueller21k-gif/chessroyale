@@ -64,9 +64,9 @@ describe("a miss in 50 v 50 (CrowdMisses, Eric, Nov 4)", () => {
   const ctx: ScoreContext = { stage: 3, streaks: false };
   const group = (moves: readonly (string | null)[]) => moves.map((move, i) => ({ playerId: `p${i}`, move }));
 
-  it("is on in 50 v 50 (5 top moves, 3 misses allowed), off in a raid", () => {
+  it("is on in 50 v 50 (3 misses allowed; the pick made for a miss is every mode's timeout move since Dec 2), off in a raid", () => {
     expect(CROWD.crowdMisses).toEqual(CROWD_MISSES);
-    expect(CROWD_MISSES).toEqual({ defaultFromTop: 5, allowed: 3 });
+    expect(CROWD_MISSES).toEqual({ allowed: 3 });
   });
 
   it("scores the lowest round score of anyone on the team who picked, never better than the worst real pick", () => {

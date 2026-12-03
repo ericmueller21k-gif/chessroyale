@@ -1,6 +1,6 @@
 import type { FloorPlay, TowerStripInfo } from "./tower.ts";
 import { toSan, type BoardRound, type Base, type BoardSlot, type Capture, type LivePick, type NetBoss, type NetFinal, type NetLightsOut, type NetStanding, type NetVote, type Phase2Seat } from "@chessroyale/chess";
-import { brilliance, type MaterialSlip } from "@chessroyale/core";
+import { brilliance, timeoutRandom, type MaterialSlip } from "@chessroyale/core";
 import { roundsInStage, type Augment, type Settings } from "@chessroyale/core";
 import type { MatchChat } from "./chat.ts";
 
@@ -76,13 +76,15 @@ export interface MoveRecord {
 }
 
 /**
- * Crowd 50 v 50's miss on the reveal (CrowdMisses, Eric, Nov 4), so a removal is never a surprise: a move was picked for
- * you (it doesn't count in the vote), and how many of the misses the game allows you've used: "Missed: a move was picked
- * for you (1 of 3)"; `short` (phones under 380 px): "Missed: picked for you (1 of 3)". Null: not a miss, or misses as before.
+ * Crowd 50 v 50's miss on the reveal (CrowdMisses, Eric, Nov 4), so a removal is never a surprise: the kind of move picked for
+ * you (it doesn't count in the vote: safe, or past TIMEOUT_MOVE.safeAllowed misses a random one, the timeout limit of Dec 3), and
+ * how many of the misses the game allows you've used: "Missed: a safe move was picked (1 of 3)"; `short` (phones under 380 px):
+ * "Missed: a safe pick (1 of 3)". Null: not a miss, or misses as before.
  */
 export function missLine(p: { move: string | null; defaultMove?: string; missNo?: number }, allowed: number | undefined, short = false): string | null {
   if (p.move !== null || !p.defaultMove || !p.missNo || allowed === undefined) return null;
-  return `Missed: ${short ? "picked" : "a move was picked"} for you (${p.missNo} of ${allowed})`;
+  const kind = timeoutRandom(p.missNo) ? "random" : "safe";
+  return `Missed: a ${kind} ${short ? "pick" : "move was picked"} (${p.missNo} of ${allowed})`;
 }
 
 /**

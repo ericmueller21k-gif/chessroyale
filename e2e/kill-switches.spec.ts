@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { pausedLine } from "@chessroyale/core";
-import { soloFromHome, test } from "./helpers.ts";
+import { soloFromHome, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * The kill switches and the maintenance banner (docs/areas/ops.md, "Kill switches"): Worker variables, so they need a
@@ -116,7 +116,7 @@ test("the maintenance banner: at the top of every screen, covering nothing at 32
     for (const path of ["/", "/settings", "/shop", "/faq"]) {
       await page.goto(`${BASE}${path}`);
       await expect(banner, path).toHaveText(new RegExp(BANNER.replace(/[.()]/g, "\\$&")));
-      expect((await banner.boundingBox())!.y, path).toBe(0);
+      expectSameBoxes((await banner.boundingBox())!.y, 0, path);
       // (The page starts under it: no control under the banner, nothing scrolling sideways because of it.)
       await expect.poll(() => underBanner(page), { message: `${width} ${path}` }).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);

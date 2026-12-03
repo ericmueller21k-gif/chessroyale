@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { test, expectSameBoxes } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 import { bossAloneFromHome } from "./helpers.ts";
 
@@ -135,7 +135,7 @@ test("a boss battle alone: one board stepped with ◀ ▶ (and ← →), startin
     expect(g.text, "the caption in the window").toBeLessThanOrEqual(g.h);
     await page.keyboard.press("ArrowRight");
     await expect(step).toHaveText(new RegExp(`^Move ${total} of ${total} · `));
-    expect((await big()).board, "a step keeps the big board's place").toEqual(g.board);
+    expectSameBoxes((await big()).board, g.board, "a step keeps the big board's place");
     // With a bar over the page (the queue's or a maintenance banner: --banner-h), the board leaves it room too: still no scroll (the layout
     // sweep, Dec 2: the board read the window's whole height, 100vh, so the bar pushed the caption out of the window).
     await page.evaluate(() => document.documentElement.style.setProperty("--qbar-h", "48px"));

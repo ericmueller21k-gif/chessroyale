@@ -527,6 +527,50 @@ test("a computer's 50 v 50 (Eric, Nov 26): the labeled top row on the board, cle
     expect(g.status!.height, `${at}: the status box`).toBeCloseTo(56, 0);
   }
   await expect(page.locator(".screen.game > .play-footer .play-slot")).toContainText(/Waiting…|is voting/);
+  // The scoreboard (Eric, Dec 2: "it should only scroll how you want it to scroll"; "show your name above number 1, pinned there at the
+  // top. And it still says what place you're in"): your row pinned under the header, over row 1, with your real place; the rows scroll
+  // inside the table, and where the player leaves them is where they stay through the next picks and two reveals (re-sorts, new scores), the
+  // table on the board's top line throughout. (Before: the column scrolled, and each render re-padded it by the scroll, so it jumped.)
+  const side = page.locator(".tower-side");
+  await expect(side.locator(".tower-head + .tower-pin.you")).toBeVisible();
+  await side.locator(".tower-scroll").evaluate((el) => {
+    el.scrollTop = 400;
+    const w = window as any;
+    w.__towerSeen = { tops: new Set<number>(), table: new Set<number>(), reveals: 0, kind: "" };
+    const tick = () => {
+      const t = w.__towerSeen;
+      const k = w.match?.phase?.kind ?? "";
+      if (k === "reveal" && t.kind !== "reveal") t.reveals++;
+      t.kind = k;
+      t.tops.add(Math.round(el.scrollTop));
+      t.table.add(Math.round(document.querySelector(".tower-side > .tower")!.getBoundingClientRect().top));
+      if (t.reveals < 2) requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  // (Your team's turns played at once from a teammate's planned move, so the reveals come sooner.)
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => {
+          const m = (window as any).match;
+          const mv = [...(m.runner.planned?.values() ?? [])][0];
+          if (m.phase.kind === "play" && mv) m.submit(mv);
+        });
+        return page.evaluate(() => (window as any).__towerSeen.reveals);
+      },
+      { timeout: 200_000, intervals: [500] },
+    )
+    .toBeGreaterThanOrEqual(2);
+  const seen = await page.evaluate(() => {
+    const t = (window as any).__towerSeen;
+    const rank = (s: string) => document.querySelector(`.tower-side ${s} .t-rank`)?.textContent;
+    return { tops: [...t.tops], table: [...t.table], pinned: rank(".tower-pin.you"), listed: rank(".tower-rows .tower-row.you") };
+  });
+  expect(seen.tops, "the rows stay where the player left them, every frame through two reveals").toEqual([400]);
+  expect(seen.table.length, `the table never moves (${seen.table.join(", ")})`).toBe(1);
+  expect(seen.pinned, "the pinned row: your real place, as your row in the list").toBe(seen.listed);
+  expect(seen.pinned).toMatch(/^\d+$/);
   await ctx.close();
   // A phone: the line and the panel as before (16 px, the words from the left; the panel the locked screen's --mid-h, 151 px since Nov 25: the power-up row, six vote rows and the status line).
   const phone = await touchPage(browser);

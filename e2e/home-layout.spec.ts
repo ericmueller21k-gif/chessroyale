@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { named, test, pickMode, leaveQueue } from "./helpers.ts";
+import { named, test, pickMode, leaveQueue, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Light or dark, and the computer's home with its queue in place (DECISIONS.md, "Light and dark, a switch", "A cleaner
@@ -379,9 +379,9 @@ test("phone: the queue takes the whole screen; the count, the grid and its way o
   await expect(page.locator(".fd-seats .fd-seat")).toHaveCount(100);
   const vw = page.viewportSize()!.width;
   const q = (await page.locator(".fd-queue").boundingBox())!;
-  expect(q.x).toBe(0);
-  expect(q.width).toBe(vw);
-  expect(q.y).toBe(0);
+  expectSameBoxes(q.x, 0);
+  expectSameBoxes(q.width, vw);
+  expectSameBoxes(q.y, 0);
   // Its own header (the back arrow, the mode, the sound), nothing of home around it, and no menu or panel.
   await expect(page.getByRole("button", { name: "Exit, leave the queue" })).toBeVisible();
   await expect(page.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50");
@@ -476,7 +476,7 @@ test("the loading bar (Eric, Nov 10): only past a 2-second hang; then a bar and 
   const bar = page.locator("#shell .hc-load.on");
   await expect(bar).toBeVisible();
   await expect(bar.locator(".hc-load-line")).toHaveText("Loading your account…");
-  expect(await logo(), "the logo stays put").toEqual(before);
+  expectSameBoxes(await logo(), before, "the logo stays put");
   const placed = await bar.evaluate((el) => {
     const b = el.querySelector(".hc-load-track")!.getBoundingClientRect(), l = document.querySelector("#shell .fd-logo")!.getBoundingClientRect();
     return { under: b.top >= l.bottom, centered: Math.abs(b.left + b.width / 2 - (l.left + l.width / 2)) <= 1, inside: b.left >= 0 && b.right <= innerWidth };
@@ -554,7 +554,7 @@ test("phone: the top bar's chat button opens the global chat as a sheet over hom
   await sheet.getByRole("button", { name: "Close chat" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(play).toBeVisible();
-  expect(await page.locator(".fd-home").boundingBox()).toEqual(home);
+  expectSameBoxes(await page.locator(".fd-home").boundingBox(), home);
 });
 
 test("computer: no pawn and no chat button in the top area (the side menu has Profile and the chat)", async ({ page }) => {
