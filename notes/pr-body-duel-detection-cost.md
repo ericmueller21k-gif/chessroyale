@@ -22,7 +22,7 @@
 - Typecheck passes, and all 16 fair-play test files pass (363 tests).
 
 ## Times (this container, 4 cores)
-- `fairplay-duel-detection.test.ts`: **225.5 s → 30.1 s**. Its slowest test: 40.4 → 5.3 s. The audit's six slow tests: 150 → 20 s.
+- `fairplay-duel-detection.test.ts`: **225.5 s → 30.1 s**. Its slowest test: 40.4 → 5.3 s. The audit's six slow tests: 152 → 20 s.
 - The fair-play unit files together: 227.9 → 32.6 s. `squads-match.test.ts`: 10.8 → 5.5 s.
 
 ## Changed checks (old → new)
