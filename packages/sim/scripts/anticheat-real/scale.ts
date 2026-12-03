@@ -21,6 +21,7 @@
  *   npx tsx packages/sim/scripts/anticheat-real/scale.ts collect <run> <dir> # pass 2's report artifact → the cache
  *   npx tsx packages/sim/scripts/anticheat-real/scale.ts read [tag]         # the numbers (tables-<tag>.md and read-<tag>.json in the cache)
  *   READ_PART=i/4 npx tsx …/scale.ts read <tag>, i = 0 to 3; then tables <tag>  # the same, one process a core
+ *   READ_BARS=7/11/14 … read <tag>                                       # the same at other bars (a proposal's catch)
  */
 import { spawnSync } from "node:child_process";
 import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -53,6 +54,13 @@ import { makeKeys, Sealed, sealedFiles, unseal } from "./seal.ts";
 import { mean, median, per1000, quantile, sd } from "./stats.ts";
 
 const D = FAIRPLAY.duel;
+// READ_BARS=one/two/run reads at other bars (the fast path's one game and two in a row, the run's review), for this process only: what a
+// proposed bar would catch. Every number the read writes is then at those bars.
+if (process.env.READ_BARS) {
+  const [one, two, review] = process.env.READ_BARS.split("/").map(Number);
+  Object.assign(D.fast as { one: number; two: number }, { one, two });
+  Object.assign(D.levels as { review: number }, { review });
+}
 const A = D.human.anchor;
 const R = RANKED_1V1.rating;
 const DIR = process.env.SCALE_DIR ?? CACHE + "scale/";
@@ -992,6 +1000,52 @@ function tables(recs: Rec[], tag: string): void {
   const tf = tailFit(evFit);
   say();
   say(`Held out: the fit half's one-game tail (${evFit.length} games) predicts of the held-out ${evHeld.length} games: ${[4, 5, 6, 7].map((b) => `at ${b}+ ${(tf.at(b) * evHeld.length).toFixed(1)} (measured ${evHeld.filter((v) => v >= b).length})`).join(", ")}.`);
+  say();
+  // The decision note's rule 2 on its own terms: the fit half's fitted rate at each set of bars, and the held-out half's counts past each
+  // bar against the fit's Poisson 95% range. (The first three rows lower one bar alone: shown, and read as proposals only.)
+  const halfOf = (h: 0 | 1) => {
+    const rs = Rr.filter((r) => r.split === h && !r.allAbove);
+    const g = rs.flatMap((r) => r.gameEv);
+    const p = rs.flatMap((r) => r.pairsRev);
+    return { rs, g, p, runs: rs.map((r) => r.runMax), elig: g.length / Math.max(1, rs.reduce((t, r) => t + r.games, 0)), pairsPer: p.length / Math.max(1, rs.length) };
+  };
+  const fh = halfOf(0);
+  const hh = halfOf(1);
+  const [fg, fp, fr] = [tailFit(fh.g), tailFit(fh.p), tailFit(fh.runs)];
+  const poisson = (lambda: number): [number, number] => {
+    // The central 95% of a Poisson count with this mean.
+    let k = 0;
+    let p = Math.exp(-lambda);
+    let cdf = p;
+    let lo = -1;
+    while (cdf < 0.975 && k < 10_000) {
+      if (lo < 0 && cdf >= 0.025) lo = k;
+      k++;
+      p *= lambda / k;
+      cdf += p;
+    }
+    return [lo < 0 ? k : lo, k];
+  };
+  const cell = (pred: number, measured: number) => {
+    const [lo, hi] = poisson(pred);
+    return `${pred.toFixed(1)} (${lo}–${hi}): ${measured}${measured < lo || measured > hi ? " (outside)" : ""}`;
+  };
+  say(`Fit half: ${fh.rs.length} random clean players within the range (${fh.g.length} games, ${fh.p.length} pairs); held out: ${hh.rs.length} (${hh.g.length} games, ${hh.p.length} pairs).`);
+  say();
+  say("| Bars (one game / two / the run) | Fit half: reviewed over 30 games (fitted, per 1,000) | Held out: games over the one-game bar, predicted (95% range): measured | Pairs over the two-game bar | Runs over the run bar | Random clean within the range reaching any of them |");
+  say("| --- | --- | --- | --- | --- | --- |");
+  for (const [one, two, run] of [
+    [7, D.fast.two, D.levels.review],
+    [D.fast.one, 10, D.levels.review],
+    [D.fast.one, D.fast.two, 12],
+    [D.fast.one, D.fast.two, D.levels.review],
+    [7, 10, 12],
+    [6, 9, 10],
+  ] as const) {
+    const per = 1 - (1 - fg.at(one)) ** (30 * fh.elig) * (1 - fp.at(two)) ** fh.pairsPer * (1 - fr.at(run));
+    const reach = Rr.filter((r) => !r.allAbove && (r.gameEv.some((v) => v >= one) || r.pairsRev.some((v) => v >= two) || r.runMax >= run)).length;
+    say(`| ${one} / ${two} / ${run} | ${(1000 * per).toFixed(2)} | ${cell(fg.at(one) * hh.g.length, hh.g.filter((v) => v >= one).length)} | ${cell(fp.at(two) * hh.p.length, hh.p.filter((v) => v >= two).length)} | ${cell(fr.at(run) * hh.runs.length, hh.runs.filter((v) => v >= run).length)} | ${reach} |`);
+  }
   say();
   // Moves a game gives the check.
   say("| A player's own moves a game | Random clean | 1+1 bullet | Marked |");
