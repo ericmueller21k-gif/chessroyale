@@ -623,6 +623,11 @@ export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
 }
 
+/** "Sign out everywhere" (Dec 3): every session of the account ends, on every device. */
+export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
+  await sql.run("DELETE FROM sessions WHERE user_id = ?", userId);
+}
+
 export const getUser = (sql: Sql, id: string) =>
   sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", id);
 

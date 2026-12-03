@@ -35,6 +35,7 @@ import {
   createGuest,
   createSession,
   d1Sql,
+  endAllSessions,
   endSession,
   ensureSchema,
   equipItem,
@@ -410,10 +411,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       if (emails) await setEmailChoices(sql, user.id, emails, true);
       if (readCookie(request, EMAILS_COOKIE) !== null) headers.append("set-cookie", cookie(EMAILS_COOKIE, "", 0));
     }
-    if (!token || current?.id !== user.id) {
-      if (token) await endSession(sql, token);
-      headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
+    // A new session at every sign-in, whatever account it lands on (the Dec 3 audit's issue 1): a guest's token copied off a shared
+    // computer before someone signs up there ends here, so it never becomes the account's. docs/decisions/2026-12-03-new-session-at-sign-in.md.
+    if (token) {
+      forgetToken(token);
+      await endSession(sql, token);
     }
+    headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
     if (redirect) {
       headers.set("location", redirect);
       return new Response(null, { status: 302, headers });
@@ -1093,9 +1097,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ ok: true, xp });
   }
 
-  // POST /api/auth/logout: a fresh guest account on this device.
-  if (path === "/api/auth/logout" && request.method === "POST") {
-    if (token) {
+  // POST /api/auth/logout: a fresh guest account on this device. POST /api/auth/logout/everywhere (Settings' "Sign out everywhere", Dec 3):
+  // every session of a signed-in account ends (another device, a copied cookie), then the same. A guest has only this device's.
+  const everywhere = path === "/api/auth/logout/everywhere";
+  if ((path === "/api/auth/logout" || everywhere) && request.method === "POST") {
+    if (everywhere && isSignedIn(current)) await endAllSessions(sql, current.id);
+    else if (token) {
       forgetToken(token);
       await endSession(sql, token);
     }

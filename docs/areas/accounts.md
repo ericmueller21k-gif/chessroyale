@@ -14,6 +14,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   once the age is answered, the question a sign-in waits on), sent with the code's check or Google's start, the first ticked only in the
   US (`/api/auth/config`'s `updatesTicked`); kept in `users.email_updates`, `email_offers` (NULL reads as no); Settings changes them for a
   signed-in account. Tests: `server/test/guest-limits.test.ts`, `e2e/landing.spec.ts`.
+- **Every sign-in gets a new session** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-new-session-at-sign-in.md)): the
+  browser's old session ends at every sign-in, whatever account it lands on, so a cookie copied before someone signs in is worth nothing.
+  **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
+  browser's too (it becomes a new guest); a guest sees it greyed.
 - **Two ways to sign in:** Google, and a 6-digit code sent by email (Resend). No passwords. A code works for 10 minutes
   and once, allows 5 tries, needs 30 s between resends and 5 sends an hour per address. One statement counts a try and
   uses a right code up, so checks at once can't share a code or get extra tries. Likewise one statement checks the

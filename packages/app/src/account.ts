@@ -966,11 +966,12 @@ export async function verifyEmailCode(email: string, code: string, emails?: Emai
   }
 }
 
-export async function signOut(): Promise<void> {
+export async function signOut(everywhere = false): Promise<void> {
   // (A finished game's result still to be sent goes first: the next account's device would drop it as another's, and the game would
   // then be recorded as left.)
   await sendUnsentResult();
-  set({ profile: await api<Profile>("/api/auth/logout", { method: "POST" }), age: tooYoung() ? "under" : null });
+  // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
+  set({ profile: await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" }), age: tooYoung() ? "under" : null });
 }
 
 /** "Download my data" (Settings): everything the server keeps about your account, as a JSON file. */
