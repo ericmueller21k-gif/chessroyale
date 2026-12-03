@@ -1,4 +1,4 @@
-import { hearsTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedSeats } from "./typed-chat.ts";
+import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { LEAVES, QUICK_CHAT, RANKED_1V1, WEEKLY_CUP, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
 import { START_FEN, type ChatBlock, type ChatRefusal, type NetChatLine } from "@chessroyale/chess";
 import {
@@ -65,6 +65,8 @@ interface DuelChat {
   blocked?: Partial<Record<Color, ChatBlock>>;
   /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, who's too young, when each last typed. */
   typed?: TypedSeats;
+  /** Typed lines held for chat reports (Dec 3, typed-chat.ts holdTyped), apart from `lines` so quick lines never push them out. */
+  held?: TypedHeld[];
 }
 
 export interface DuelRecord {
@@ -564,14 +566,15 @@ export class DuelCore {
   }
 
   /**
-   * A chat report's lines from this game (Dec 3, chat-report.ts): the typed lines account `target` sent here since `since`, when
-   * `reporter` is the other player (a 1 v 1 has one channel for both). Nothing otherwise. The server's copy, never the reporter's.
+   * A chat report's lines from this game (Dec 3, chat-report.ts): the typed lines account `target` sent here since `since` (the room's
+   * hold, `chat.held`), when `reporter` is the other player (a 1 v 1 has one channel for both). Nothing otherwise. The server's copy,
+   * never the reporter's.
    */
   typedLinesFor(target: string, reporter: string, since: number): { at: number; text: string }[] {
     const p = this.r.players;
-    const c = p.w.uid === target && p.b.uid === reporter ? "w" : p.b.uid === target && p.w.uid === reporter ? "b" : null;
-    if (!c) return [];
-    return this.r.chat.lines.filter((l) => l.from === c && typeof l.text === "string" && l.at >= since).map((l) => ({ at: l.at, text: l.text! }));
+    const theirs = (p.w.uid === target && p.b.uid === reporter) || (p.b.uid === target && p.w.uid === reporter);
+    if (!theirs) return [];
+    return (this.r.chat.held ?? []).filter((l) => l.by === target && l.at >= since).map((l) => ({ at: l.at, text: l.text }));
   }
 
   /**
@@ -591,6 +594,8 @@ export class DuelCore {
     if (typeof text === "string") {
       const t = typedSay((ch.typed ??= {}), c, c, text, now);
       if (!t.ok) return refuse(t.reason, t.retryAt, undefined, t.message);
+      const uid = this.r.players[c].uid;
+      if (uid) ch.held = holdTyped(ch.held, { by: uid, at: now, text: t.text }, now);
       return this.post({ n: ++ch.n, from: c, say: "", text: t.text, to: "all", team: null, at: now });
     }
     const line = chatSay(say);

@@ -206,7 +206,7 @@ export function InviteRow({ inv, onNote }: { inv: InviteEntry; onNote: (t: strin
       <span class="fr-dot" aria-hidden="true" />
       <span class="fr-row-text">
         <span>
-          <PlayerName name={inv.name} uid={inv.from} /> invited you to {inviteWhat(inv.kind)}
+          <PlayerName name={inv.name} uid={inv.from} class="fr-name" /> invited you to {inviteWhat(inv.kind)}
         </span>
         <span class="fr-status">{minutesLeft(inv)}</span>
       </span>

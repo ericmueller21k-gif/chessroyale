@@ -3,11 +3,11 @@
  * Chat is preset lines only, so what can offend is a player's name and drawn icon: players report it from the profile
  * (fair play's "Offensive name or icon"), and a moderator acts from fair play's review page (admin.ts, a player's page):
  * a warning, a chat ban for some days or with no end, lifting it, resetting the name and icon (held: the player can't change them
- * again, users.name_held, until a moderator releases them; Dec 3). Every decision is a
+ * again, users.name_held, until a moderator releases them; Dec 3), removing a reported global chat line (admin.ts). Every decision is a
  * row in chat_mod_log, which is also how a ban is in force. A chat ban only stops sending: the player still reads chat
  * and plays. A decision is deleted CHAT_MOD.keepDecisionsDays after it ended (pruneChatMod, on the Worker's schedule).
  */
-import { CHAT_MOD } from "@chessroyale/core";
+import { CHAT_MOD, FAIRPLAY } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 
@@ -137,11 +137,20 @@ export function chatModMoves(from: string, to: string, now: number): Stmt[] {
 }
 
 /**
- * Deletes decisions that ended more than CHAT_MOD.keepDecisionsDays ago (a warning, a lift, a reset or a merge from when
- * it was made; a ban from when it ended; a ban with no end stays). On the Worker's 15-minute schedule.
+ * Deletes decisions that ended more than CHAT_MOD.keepDecisionsDays ago (a warning, a lift, a reset, a removed line or a merge from
+ * when it was made; a ban from when it ended; a ban with no end stays), and the words a chat report keeps (a town line's, a chat
+ * report's lines: chat-report.ts) that long after the report; the report itself stays, as reports do (the review of #1220, S3;
+ * Privacy's chat item says so). On the Worker's 15-minute schedule.
  */
 export async function pruneChatMod(sql: Sql, now: number): Promise<void> {
-  await sql.run("DELETE FROM chat_mod_log WHERE COALESCE(ended_at, CASE WHEN action = 'ban' THEN until ELSE at END) < ?", now - CHAT_MOD.keepDecisionsDays * DAY);
+  const before = now - CHAT_MOD.keepDecisionsDays * DAY;
+  await sql.run("DELETE FROM chat_mod_log WHERE COALESCE(ended_at, CASE WHEN action = 'ban' THEN until ELSE at END) < ?", before);
+  await sql.run(
+    "UPDATE reports SET line = NULL, lines = NULL WHERE reason IN (?, ?) AND at < ? AND (line IS NOT NULL OR lines IS NOT NULL)",
+    FAIRPLAY.reports.chatReason,
+    FAIRPLAY.reports.typedReason,
+    before,
+  );
 }
 
 export interface ChatLogRow {

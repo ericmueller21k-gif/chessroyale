@@ -1,6 +1,6 @@
 import { CHAT_TYPED, GLOBAL_CHAT, GLOBAL_CHAT_BOTS, canSayHome, chatSay, homeBotLine } from "@chessroyale/core";
 import { BOT_NAMES } from "@chessroyale/chess";
-import { TYPED_AGE, TYPED_EMPTY, typedText, typedTooLong } from "./typed-chat.ts";
+import { TYPED_AGE, TYPED_EMPTY, holdTyped, typedText, typedTooLong, type TypedHeld } from "./typed-chat.ts";
 
 /**
  * The global chat (the computer's right column), as pure logic (the live hub, live-hub.ts, keeps one and stores what it holds).
@@ -105,6 +105,11 @@ export class GlobalChat {
   private n = 0;
   /** Lines taken out, by number (the newest `keep`): every reader's app drops them (GlobalChatSnapshot.gone). */
   private gone: number[] = [];
+  /**
+   * Typed lines held for chat reports (chat-report.ts holdTyped), apart from `kept` so a busy chat doesn't push them out. In memory
+   * only (a restart empties it; the lines kept still count: typedSince).
+   */
+  private held: TypedHeld[] = [];
   /** Drawn icons of the lines kept, by key. */
   private drawn = new Map<string, string>();
   /** When each account last posted (only those inside the gap are kept). */
@@ -173,7 +178,9 @@ export class GlobalChat {
     if (!sender.typed) return { ok: false, reason: "typed", message: TYPED_AGE };
     const t = typedText(text, this.o.maxChars);
     if (!t.ok) return { ok: false, reason: "text", message: t.message };
-    return this.send(sender, { text: t.text }, now);
+    const p = this.send(sender, { text: t.text }, now);
+    if (p.ok) this.held = holdTyped(this.held, { by: sender.id, at: p.line.at, text: t.text, n: p.line.n }, now);
+    return p;
   }
 
   /**
@@ -230,29 +237,38 @@ export class GlobalChat {
   }
 
   /**
-   * A player's typed lines shown since `since` (a chat report attaches them, chat-report.ts): the server's copy, never the reporter's.
-   * Lines still waiting in line haven't shown, so they aren't in it.
+   * A player's typed lines shown since `since` (a chat report attaches them, chat-report.ts), oldest first: those held for reports, and
+   * any still kept (after a restart the hold starts empty). The server's copy, never the reporter's. Lines still waiting in line
+   * haven't shown, so they aren't in it.
    */
-  typedSince(accountId: string, since: number, now: number): GlobalLine[] {
-    return this.kept.filter((l) => l.from === accountId && !l.bot && typeof l.text === "string" && l.at >= since && l.at <= now);
+  typedSince(accountId: string, since: number, now: number): { n: number; at: number; text: string }[] {
+    const lines = new Map<number, { n: number; at: number; text: string }>();
+    for (const l of this.kept) if (l.from === accountId && !l.bot && typeof l.text === "string") lines.set(l.n, { n: l.n, at: l.at, text: l.text });
+    for (const l of this.held) if (l.by === accountId && l.n !== undefined) lines.set(l.n, { n: l.n, at: l.at, text: l.text });
+    return [...lines.values()].filter((l) => l.at >= since && l.at <= now).sort((a, b) => a.n - b.n);
   }
 
-  /** A moderator takes one line out (fair play's review page): it leaves the chat, and every reader's app drops it. Whether it was there. */
-  remove(n: number): boolean {
-    const before = this.kept.length;
-    this.kept = this.kept.filter((l) => l.n !== n);
-    if (this.kept.length === before) return false;
+  /**
+   * A moderator takes one of player `from`'s lines out (fair play's review page, on that player's case): it leaves the chat, and every
+   * reader's app drops it. "gone": it isn't there any more; "other": it's someone else's line, so it stays (the review of #1220, S2).
+   */
+  remove(n: number, from: string): "removed" | "gone" | "other" {
+    const line = this.kept.find((l) => l.n === n);
+    if (!line) return "gone";
+    if (line.from !== from || line.bot) return "other";
+    this.kept = this.kept.filter((l) => l !== line);
     this.markGone([n]);
-    return true;
+    return "removed";
   }
 
   private markGone(ns: number[]) {
     this.gone = [...this.gone, ...ns].slice(-this.o.keep);
   }
 
-  /** A deleted account: its lines leave the chat (their drawn icons with them, by unusedIcons). Whether any did. */
+  /** A deleted account: its lines leave the chat (their drawn icons with them, by unusedIcons), and the hold. Whether any did. */
   forgetAccount(accountId: string): boolean {
     this.lastPost.delete(accountId);
+    this.held = this.held.filter((l) => l.by !== accountId);
     return this.dropLines(accountId);
   }
 

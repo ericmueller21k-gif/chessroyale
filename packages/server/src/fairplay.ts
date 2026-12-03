@@ -25,7 +25,7 @@ import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
-import type { HeldLine } from "./chat-report.ts";
+import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
 import { disqualifyBanned } from "./events.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePool, lockPool, openPool, type PoolMode } from "./fairplay-pool.ts";
@@ -700,10 +700,10 @@ export const LINE_GONE = "That message has gone from the chat. You can still rep
  * person to read. One per reporter, player and match (`match`: the lobby code when made in a match); outside a match
  * one per player a day; FAIRPLAY.reports.perDay a day per reporter. A report of a line in the town's chat (`line`, read
  * from the room by the caller: the reporter never supplies the words) is one per line, and keeps the line's text and
- * time with the report for the moderator, as long as the report is kept. A chat report (FAIRPLAY.reports.typedReason, the
- * profile sheet's) keeps the reported player's typed lines the server held (`held`, read once the report is sure to be kept:
- * chat-report.ts heldLines; none is an empty list), and is counted apart from the other reasons, so a report for cheating doesn't
- * use up the one for chat.
+ * time with the report for the moderator. A chat report (FAIRPLAY.reports.typedReason, the profile sheet's) keeps the reported
+ * player's typed lines the server held (`held`, read once the report is sure to be kept: chat-report.ts heldLines; none is an empty
+ * list), and is counted apart from the other reasons, so a report for cheating doesn't use up the one for chat; the same one again
+ * adds the lines held then. A report's words are deleted CHAT_MOD.keepDecisionsDays after it (chat-mod.ts pruneChatMod).
  *
  * Reports never ban anyone. Every report opens a watch case (the player's matches are then kept as evidence), and
  * cheating reports from enough different signed-in accounts within a week put the player in review (fewer for a new
@@ -717,7 +717,7 @@ export async function reportPlayer(
   match: unknown,
   now: number,
   line?: ReportedLine | null,
-  held?: (() => Promise<readonly HeldLine[]>) | null,
+  held?: (() => Promise<HeldReport>) | null,
 ): Promise<ReportOutcome> {
   const about = typeof target === "string" && target !== reporter.id ? await sql.first<{ id: string; resident: number | null }>("SELECT id, resident FROM users WHERE id = ?", target) : null;
   if (typeof target !== "string" || !about) return { ok: false, message: "No such player." };
@@ -735,16 +735,24 @@ export async function reportPlayer(
   const typed = why === FAIRPLAY.reports.typedReason;
   // (One report per line; otherwise one per player and match, or per player a day outside a match: a chat report and the rest each.)
   const kind = typed ? "reason = ?" : "reason != ?";
+  type Dup = { id: number; lines: string | null };
   const dup = chat
-    ? await sql.first("SELECT id FROM reports WHERE reporter = ? AND target = ? AND line_at = ?", reporter.id, target, line!.at)
+    ? await sql.first<Dup>("SELECT id, lines FROM reports WHERE reporter = ? AND target = ? AND line_at = ?", reporter.id, target, line!.at)
     : code
-      ? await sql.first(`SELECT id FROM reports WHERE reporter = ? AND target = ? AND match = ? AND ${kind}`, reporter.id, target, code, FAIRPLAY.reports.typedReason)
-      : await sql.first(`SELECT id FROM reports WHERE reporter = ? AND target = ? AND match IS NULL AND line_at IS NULL AND at > ? AND ${kind}`, reporter.id, target, now - DAY, FAIRPLAY.reports.typedReason);
-  if (dup) return { ok: true, already: true };
+      ? await sql.first<Dup>(`SELECT id, lines FROM reports WHERE reporter = ? AND target = ? AND match = ? AND ${kind}`, reporter.id, target, code, FAIRPLAY.reports.typedReason)
+      : await sql.first<Dup>(`SELECT id, lines FROM reports WHERE reporter = ? AND target = ? AND match IS NULL AND line_at IS NULL AND at > ? AND ${kind}`, reporter.id, target, now - DAY, FAIRPLAY.reports.typedReason);
+  // (A chat report's lines are read from the rooms only for a report that will be kept, or a second one that adds the newer lines; a
+  // read that fails names every room it would have read: chat-report.ts.)
+  const read = async (): Promise<HeldReport> =>
+    (await held?.().catch(() => null)) ?? { lines: [], unread: ["global", "town", ...(code ? (["match"] as const) : [])] };
+  if (dup) {
+    // (A chat report again (the review of #1220, N3): the lines held now join that report's, so newer ones are kept too.)
+    if (typed && dup.lines !== null) await sql.run("UPDATE reports SET lines = ? WHERE id = ?", storedHeld(mergeHeld(parseHeld(dup.lines), await read())), dup.id);
+    return { ok: true, already: true };
+  }
   const n = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM reports WHERE reporter = ? AND at > ?", reporter.id, now - DAY))?.n ?? 0;
   if (n >= FAIRPLAY.reports.perDay) return { ok: false, message: "That's a lot of reports today. Try again tomorrow." };
-  // (A chat report's lines are read from the rooms only now, for a report that will be kept.)
-  const lines = typed ? ((await held?.().catch(() => [])) ?? []) : null;
+  const lines = typed ? await read() : null;
   await sql.run(
     "INSERT INTO reports (reporter, target, reason, at, match, line, line_at, lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     reporter.id,
@@ -754,7 +762,7 @@ export async function reportPlayer(
     code,
     chat ? line!.text : null,
     chat ? line!.at : null,
-    lines ? JSON.stringify(lines.map((l) => ({ text: l.text, at: l.at, where: l.where, ...(l.n !== undefined ? { n: l.n } : {}) }))) : null,
+    lines ? storedHeld(lines) : null,
   );
   // (A real player's report of a resident is kept as any, for a person to read; it opens no case: residents.ts.)
   if (about.resident === 1) return { ok: true };

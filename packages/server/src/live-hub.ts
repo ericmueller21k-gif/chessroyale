@@ -237,14 +237,14 @@ export class LiveHub extends DurableObject<Env> {
   }
 
   /**
-   * A moderator takes one line out of the global chat (fair play's review page, admin.ts): it leaves the chat, and every reader's app
-   * drops it (its number in the chat's `gone`). Whether it was there.
+   * A moderator takes one of player `from`'s lines out of the global chat (fair play's review page, on their case: admin.ts): it leaves
+   * the chat, and every reader's app drops it (its number in the chat's `gone`). Someone else's line stays (GlobalChat.remove).
    */
-  async chatRemove(n: number, room?: string | null): Promise<boolean> {
+  async chatRemove(n: number, from: string, room?: string | null): Promise<"removed" | "gone" | "other"> {
     const chat = room ? this.chatTest(room) : this.chat;
-    const removed = chat.remove(n);
-    if (removed && !room) await this.saveChat();
-    return removed;
+    const r = chat.remove(n, from);
+    if (r === "removed" && !room) await this.saveChat();
+    return r;
   }
 
   /**
@@ -255,7 +255,7 @@ export class LiveHub extends DurableObject<Env> {
     countCall("hub.reportLines");
     const now = Date.now();
     const chat = rooms.global ? this.chatTest(rooms.global) : this.chat;
-    const global = chat.typedSince(target, since, now).map((l) => ({ n: l.n, at: l.at, text: l.text! }));
+    const global = chat.typedSince(target, since, now);
     const town = rooms.town === null ? [] : this.townIn(rooms.town ?? TOWN_CHAT_ROOM).snapshot(now).lines.filter((l) => l.from === target && !l.sys && l.at >= since).map((l) => ({ at: l.at, text: l.text }));
     return { global, town };
   }

@@ -5940,6 +5940,14 @@ export const FAIRPLAY = {
     typedLines: 10,
     typedWindowMs: 30 * 60_000,
     /**
+     * Each room (a lobby or match, a 1 v 1, the global chat) holds typed lines for reports apart from its chat log, so other lines
+     * never push them out (the review of #1220, S1): each account's newest `typedLines` from the last `typedWindowMs`, and at most
+     * `roomHold` in the room, the oldest going first past it. Server-only, in memory or the room's record; gone with the room.
+     */
+    roomHold: 300,
+    /** A second chat report about the same player (same reporter, same match or day) adds the lines held then: at most this many, the newest. */
+    typedKeep: 30,
+    /**
      * A report from a line in the town square's chat (its menu's Report): it carries the line's text and time, which the
      * server reads from the room itself. Not one of the profile sheet's buttons: a report of a line needs the line.
      */

@@ -578,6 +578,14 @@ describe("1 v 1's room: quick chat", () => {
     expect(r.core().typedLinesFor("ub", "uw", 0)).toEqual([]);
     expect(r.core().typedLinesFor("uw", "someone", 0)).toEqual([]);
     expect(r.core().typedLinesFor("uw", "ub", r.now())).toEqual([]);
+    // Held apart from the chat's log (the review of #1220, S1): the other player's chatter pushes it out of the log, not out of the hold.
+    r.core().chatTyping("b", { may: true, young: false });
+    for (let i = 0; i <= QUICK_CHAT.logSize; i++) {
+      r.set(r.now() + 6_000);
+      r.send("b", { t: "chat", say: "", text: `chatter ${i}` });
+    }
+    expect(r.core().r.chat.lines.some((l) => l.text === "you will lose")).toBe(false);
+    expect(r.core().typedLinesFor("uw", "ub", 0).map((l) => l.text)).toEqual(["you will lose"]);
   });
 });
 
