@@ -78,6 +78,13 @@ export class Lobby extends DurableObject<Env> {
   /** Results being written now (writeResults), and when to try again after a failed write (0: no failure). */
   private writing: Promise<boolean> | null = null;
   private saveRetryAt = 0;
+  /**
+   * Every core built here, with the number of stores made before it (`stores`). A core restores its own MatchRunner from the record, so
+   * one held across a wait that isn't storage (D1, KV, a fetch: other events run meanwhile, each on its own core) holds a stale board, and
+   * storing it rolled the match back (the outside review of Dec 3, issue 1). persist() stores no core built before the last store.
+   */
+  private built = new WeakMap<LobbyCore, number>();
+  private stores = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -140,7 +147,7 @@ export class Lobby extends DurableObject<Env> {
 
   private core(code: string): LobbyCore {
     this.record ??= newLobbyRecord(code, Date.now());
-    return new LobbyCore(this.record, {
+    const core = new LobbyCore(this.record, {
       now: () => Date.now(),
       serverEngine: this.engineUp,
       icon: (playerId) => this.icons.get(playerId),
@@ -173,6 +180,8 @@ export class Lobby extends DurableObject<Env> {
         }
       },
     }, library, undefined, { ...DEFAULT_SETTINGS, bossesOff: pausedBosses(this.env), ...cutsceneHold(this.env) });
+    this.built.set(core, this.stores);
+    return core;
   }
 
   /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't). */
@@ -308,7 +317,14 @@ export class Lobby extends DurableObject<Env> {
 
   /** `closing`: a socket that's closing (it no longer counts as someone connected). */
   private async persist(core: LobbyCore, closing?: WebSocket) {
-    this.record = core.save();
+    if (this.built.get(core) !== this.stores) {
+      // A core built before the last store (held across a wait that isn't storage): its board is stale, so it's never stored. What it
+      // changed in the record itself stays (the record is shared); the ops page and the problems list hear of it.
+      countCall("lobby.staleCore");
+      serverError(this.env, { kind: "Lobby.staleCore", route: "Lobby.persist", code: this.record?.code ?? null }, new Error("a lobby core was held across a wait that isn't storage: its board was not stored"), (p) => this.ctx.waitUntil(p));
+      if (!this.record) return;
+    } else this.record = core.save();
+    this.built.set(core, ++this.stores);
     // Results due go in the record first, stored with it, then are written (a few at a time: writeResults).
     this.queueResults(core, this.record);
     await this.store(this.record);
@@ -493,7 +509,8 @@ export class Lobby extends DurableObject<Env> {
     await ensureSchema(sql, this.env.DB);
     if (this.env.LIVE) await liveHub(this.env).report({ code: rec.code, mode: this.mode(), kind, ...s });
     else await reportLobby(sql, { code: rec.code, mode: this.mode(), kind, ...s }, now);
-    if (waitDue && rec.auto) {
+    // (Not once the lobby has closed, or a new one has its code, while the hub or D1 answered: that store would put this one back.)
+    if (waitDue && rec.auto && this.record === rec) {
       rec.auto.waitSaved = true;
       await this.store(rec);
       await recordWait(sql, this.mode(), rec.auto.waiters ?? 0, rec.auto.waitMs ?? 0, now);
@@ -700,8 +717,13 @@ export class Lobby extends DurableObject<Env> {
     const recheck = msg.t === "chat" && this.env.DB && uid && Date.now() - (this.chatChecked.get(uid) ?? -Infinity) >= CHAT_MOD.recheckMs;
     const block = recheck ? await chatBlock(d1Sql(this.env.DB!), uid, Date.now()).catch(() => undefined) : undefined;
     if (uid && block !== undefined) this.chatChecked.set(uid, Date.now());
+    // Chat turned on during the match (its opt-in): may they type now? The account's switch, read again, as above (the outside review of
+    // Dec 3, issue 1: read after the core was built, a slow read let the match go on meanwhile, and its store then rolled the board back).
+    const typed = msg.t === "chatPrefs" && msg.typed === true && attached?.typer && uid && this.env.DB ? (await d1Sql(this.env.DB).first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", uid).catch(() => null))?.chat_on === 1 : null;
     // (Closed while that was being read.)
     if (!this.record) return;
+    // Nothing from here to persist() waits on anything but storage: a core held across D1, KV or a fetch would store its stale board over
+    // the match's (persist refuses one: staleCore).
     const core = this.core(this.record.code);
     if (msg.t === "hello") {
       // Someone's joining: wake the engine server so it's up by the first re-check. (Not for a resident: a lobby of residents alone never
@@ -766,12 +788,7 @@ export class Lobby extends DurableObject<Env> {
     const playerId = attached?.playerId;
     if (!playerId) return;
     if (uid && block !== undefined) core.chatStanding(uid, block);
-    // Chat turned on during the match (its opt-in): may they type now? The account's switch, read again.
-    if (msg.t === "chatPrefs" && msg.typed === true && attached?.typer && uid && this.env.DB) {
-      const on = (await d1Sql(this.env.DB).first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", uid).catch(() => null))?.chat_on === 1;
-      if (!this.record) return;
-      core.chatTyping(playerId, { may: on, young: false });
-    }
+    if (typed !== null) core.chatTyping(playerId, { may: typed, young: false });
     // (A guest leaving before the match begins gives today's 50 v 50 back, Dec 2: guest-crowd.ts. After it begins, the game was played.)
     const guestLeaves = msg.t === "leave" && !!attached?.crowdGuest && !!uid && this.record.phase === "lobby";
     if (msg.t === "ultimate") core.ultimateTrigger(playerId, !!attached?.admin);
