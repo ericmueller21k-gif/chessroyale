@@ -38,13 +38,15 @@ import {
   SIGN_IN,
   LONG_ALPHABET,
   cleanCode,
+  keyPrice,
+  shortOfCoins,
   type XpGrant,
 } from "@chessroyale/core";
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerMoves, lockerState, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA, tokenMoves } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
-import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, keyFor, leg, ledgerAccount, mergeMoves, type Cond, type OpKey, type Outcome } from "./ledger.ts";
+import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, mergeMoves, opKeys, type Cond, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA } from "./fairplay-bosses.ts";
@@ -59,7 +61,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_SCHEMA, holdsPartyCopy, towerMoves } from "./tower.ts";
-import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
+import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
 export { identityHashes, normalizeEmail, sha256 };
@@ -1654,6 +1656,9 @@ export async function setChatPicks(sql: Sql, userId: string, body: { lines?: unk
   return shopState(sql, userId, admin);
 }
 
+/** A coin spend that didn't go through (a change meanwhile, twice; no request id): nothing was charged. */
+export const SPEND_RETRY = "That didn't go through. Try again.";
+
 /**
  * Gets an item (free while SHOP_FREE is on, otherwise paid in coins). What you really own decides (an admin copy is
  * never one: it neither stops nor pays for a real one); `admin` only shapes the shop it answers with, as shopState's.
@@ -1685,7 +1690,7 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // Owned: bought now, or by another buy since (this one refused, changing nothing): a no-op success, as above. Not owned: short of
   // coins, or refused twice by changes meanwhile.
   if (done !== "applied" && !(await sql.first("SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?", userId, item.id)))
-    return { ok: false, message: done === "refused" ? "That didn't go through. Try again." : "Not enough coins." };
+    return { ok: false, message: done === "refused" ? SPEND_RETRY : "Not enough coins." };
   // A chat pack's lines go into any empty slots of the player's quick chat (the rest they pick in their profile).
   if (item.slot === "chat" && item.look.pack) {
     const { picks, added } = chatPicksAfterGetting(state.chat, item.look.pack);
@@ -1693,6 +1698,36 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
     if (added.length) await storeChatPicks(sql, userId, kind, picks[kind]);
   }
   return { ok: true, shop: await shopState(sql, userId, admin) };
+}
+
+/**
+ * Buys one crate key for coins (Dec 3, the economy review's first change; docs/decisions/2026-12-03-keys-for-coins.md): the Shop's
+ * Crate Key card. Its price is core's keyPrice (SHOP.prices.key; SHOP_FREE never makes it free). One ledger op, one transaction (D1's
+ * batch: all of it or none), as buyItem's: the key goes into the wallet and the coins come off, earned first (applySpend: planned from a
+ * fresh read, guarded on it, planned again once if something changed meanwhile), so it's paid exactly when the key is given and the
+ * coins never go below zero. Its key is the app's request id for the tap (`key:<ledger id>:<request>`): a retry buys nothing more and
+ * answers the first buy, even once the coins for another are gone; two taps are two requests, two buys, each paid in full or refused.
+ * No request id (not our app): refused, nothing charged. `short`: refused for want of coins ("You need 100 coins. You have 40.").
+ */
+export async function buyKey(
+  sql: Sql,
+  userId: string,
+  request: string | null,
+  now: number,
+  admin = false,
+): Promise<{ ok: true; shop: ShopState; locker: LockerState } | { ok: false; short?: true; message: string }> {
+  const me = request ? await ledgerAccount(sql, userId) : null;
+  if (!request || !me) return { ok: false, message: SPEND_RETRY };
+  const op = keyFor(opKeys.request("key", request), me);
+  const bought = async () => ({ ok: true as const, shop: await shopState(sql, userId, admin), locker: await lockerState(sql, userId, admin) });
+  // (A retry of a buy made already: answered as it is, never planned again, so a retry after the last coins went is no refusal.)
+  if (await firstLeg(sql, op)) return bought();
+  const price = keyPrice();
+  const done = await applySpend(sql, me, price, (spend) => ({ id: op, reason: "key", now, when: spend.when, legs: [leg.keys(userId, 1), ...spend.legs] }));
+  // (Not applied by this attempt: another attempt of the same request may have, meanwhile.)
+  if (done === "applied" || done === "replay" || (await firstLeg(sql, op))) return bought();
+  if (done === "short") return { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) };
+  return { ok: false, message: SPEND_RETRY };
 }
 
 /** Equips an item you own in its slot. `admin`: as shopState's, so an admin may wear any God King effect. */
