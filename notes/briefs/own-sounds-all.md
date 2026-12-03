@@ -17,7 +17,12 @@ docs/decisions/2026-12-02-own-menu-sounds.md.
 2. Delete banner/queen-gasp.mp3 (unused since Oct 11) and its credit.
 3. Remove the Colosseum's ambient crowd completely: colosseum/ambient.ts, AMBIENT_URL, sounds/colosseum/ (file and CREDITS), the gear's
    "Ambient crowd noise" option, its setting and tests. A decision note.
-4. The Stranger's theme (music/stranger-loop.mp3) plays through the FluidR3_GM sound bank (MIT). Re-render it with the game's own
+4. (Eric, Dec 3: "that Stranger's theme where we borrowed the human sound, I don't think we're going to be able to recreate that … we got to
+   figure this one out.") Try, in this order, and let Eric hear each beside the current theme: (a) every instrument in code and the voice
+   in code too (formant-synthesized choir "ooh/aah" on the same notes); (b) if the voice isn't close, a voice made from Eric's own singing:
+   ask the director for a short list of sung notes for Eric to record on his phone (as he did the God King's shouts), then build the
+   choir part from them. Until one is picked, FluidR3 keeps its one credit line, and the site's line must not say every sound is ours.
+   The Stranger's theme (music/stranger-loop.mp3) plays through the FluidR3_GM sound bank (MIT). Re-render it with the game's own
    in-code instruments like every other theme (scripts/reel/music/ on claude/trailer-v2; docs/decisions/2026-11-27-stranger-music.md),
    same notes and length, and drop FluidR3 from /licenses/third-party.txt, the FAQ and LICENSES.md.
 5. Listening first: put each old/new pair as mp3 on a stills/own-sounds-all branch with an index.md (one line each), and report the link
