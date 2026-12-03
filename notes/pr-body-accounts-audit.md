@@ -13,8 +13,8 @@ privacy page follow.
    signs up there. Settings → ACCOUNT gets **Sign out everywhere** (POST `/api/auth/logout/everywhere`): every session of the account ends,
    and this browser becomes a new guest. A guest sees the row greyed and can't tap it.
 2. **Guessing and spam** (`2026-12-03-signin-codes.md`, numbers in `SIGN_IN`):
-   - **Wrong codes:** an address gets 10 a day across codes, then it waits out the day with "Too many wrong codes for this address. Try
-     again tomorrow." That caps a guess at 1 in 100,000 a day per address; before, it was about 1 in 1,700.
+   - **Wrong codes:** an address gets 10 a day across codes, then its codes are long for the rest of the day (changed by the review: see
+     "Review fixes"). That caps a guess at 1 in 100,000 a day per address; before, it was about 1 in 1,700.
    - **Stranger lockout:** a stranger's requests can't lock the owner out. While a code is live, a request emails the same code again and
      never makes a new one. The row keeps a seed, and only the Worker's key turns it back into the code. The hour's fifth send keeps its
      code working until the hour is up, so asking again then sends no email, and the app asks for the code already sent. Of the brief's
@@ -76,7 +76,8 @@ privacy page follow.
 - **The sign-in box:**
   - When the hour's codes are used, the code field shows with "We've already emailed this address a code. Enter the code from the newest
     email; it still works."
-  - "Too many wrong codes for this address. Try again tomorrow."
+  - "Too many wrong codes were tried for this address today, so this code stopped working. Send a new one and we'll email you a longer
+    code." (Review fixes.)
   - "Too many codes asked for from here. Wait a minute and try again."
   - While `PAUSE_SIGNIN` is on, the ways in are greyed with "Signing in is paused for a moment. You can keep playing as a guest."
   - Once Eric adds its keys, Turnstile's check shows above "Email me a code". Its room is reserved, so nothing moves.
@@ -154,13 +155,59 @@ from a sha256 hash to this run's HMAC key with a seed. No assertion changed. Eve
   - The in-memory rate limiter (`limits.ts`) moved onto Cloudflare's rate limit binding.
   - The age gate's three near-copies of one rule (`signInIfAnswered`, `answeredSignIn`, `attachAnswered`) made one.
 - **A Content-Security-Policy for the app,** with its own e2e pass.
-- **Sign-in methods:** a list of the account's sign-in methods with a way to remove one, and an email to the owner when a Google
-  account is attached (the audit's "Missing").
+- **Sign-in methods:** a list of the account's sign-in methods with a way to remove one (the audit's "Missing"; the email to the owner
+  when a Google account is attached is in: Review fixes).
 - **Sign-outs and running games:** a game already under way on another device plays on after a sign-out or delete, because the match
   room doesn't hear of it.
 - **Query budgets:** several settings budget D1's 1,000 queries an invocation as if each statement in a batch counted. D1's docs say a
   batch counts once, so `PAYMENTS.closed.erasePerRun` and `RANK_PROTECTION.payBatch` could be raised.
 - **The rate limit binding's price:** its docs don't list one, and the account is on Workers Paid. Check the bill after a month.
+
+### Review fixes (the review of Dec 3: `review/accounts-audit-fixes`)
+
+Two decision notes: `2026-12-03-long-codes.md` and `2026-12-03-accounts-review-fixes.md`. The review's four probes are real tests in
+`accounts-audit.test.ts`, and each fix was undone once to see its test fail.
+
+- **M1, no lockout by wrong codes:** past 10 wrong codes in a day the address stays open, and every code emailed to it that day is long:
+  10 characters of 32 (Crockford's, no I, L, O or U), emailed as `ABCDE-FGHJK`. The app's field asks for a "10-character code" then and
+  takes it typed or pasted, dash, spaces and small letters too. A code has no tries of its own now, because any count a stranger can reach
+  also ends the owner's code (S2's part). A 6-digit code is limited by the address's 10 a day, and the 10th ends it. A wrong code never
+  ends a long one and isn't even written. The code the 10th ended is replaced at the next request whatever the hour's count (once a day at
+  most). A guess stays about 1 in 100,000 a day per address. The long code's email says why it's longer.
+- **M2:** `/admin/events` uses the 12-hour admin session, as the other admin pages do. A table test sends a fresh and a stale admin
+  session through the Worker to every admin page and `/api/admin/` route. It fails when `index.ts` or the server's code has one that
+  isn't in the table, so the next admin page can't miss it.
+- **S1:** a guest signing up in place loses its session in the same batch that gives it the email or Google id.
+- **S2:** tests for Delete account's forgetting, `PAUSE_SIGNIN` on Google's callback, and the stale admin session everywhere.
+- **S3, the minimum:** a Google account added to an account that signs in by email emails its owner.
+- **Nits:** N1, staging has no sign-in, so no `SIGNIN_LIMIT` (said in wrangler.jsonc). N2, the privacy page's Turnstile line says it sees
+  the browser and the IP address and Cloudflare uses them only for the check; the Terms' guest bullet says the 90 days; the legal pages'
+  date is Dec 3. N3, a Turnstile token must have been solved on this site (siteverify's `hostname`). N4, DEPLOY.md says why to set
+  `SIGNIN_KEY`. N5, the service paths are named in the note. N6, a guest whose erase keeps failing is tried again a day later, behind the
+  rest.
+- **Deferred:** S3's real fix, a list of ways in with Remove in Settings (a new screen, the hub lane). S4, a per-caller cap on making
+  guests: a second edge rate limit would also cap a school or the e2e behind one address, so it goes to the ops lane with numbers.
+
+**What players see:** the code field reads "10-character code" when the code is long. A 6-digit code the day's wrong codes ended says "Too
+many wrong codes were tried for this address today, so this code stopped working. Send a new one and we'll email you a longer code." An
+account's owner gets an email when a Google account is added. The privacy and Terms lines above.
+
+**Checks changed (old → new):**
+- `accounts-audit` probe 3: "then the address waits, with its line" → "then every code is long, and the address stays open". Its API test
+  "a right code checked while the address waits is refused with the wait's line" → the M1 test (the owner's 6-digit code refused with the
+  new line, then a long code that works).
+- `sign-in-races`: "ten wrong guesses together check five" → "fifteen together check `wrongPerDay`, the last ends the code".
+- `age-gate`: "a code kept for the question … its tries" → no per-code tries; the answer's finish signs in, and the code can't again.
+- `accounts.test` and `accounts-audit` probe 2: the keep answer has `long: false`.
+- `account-data`'s pinned columns: + `code_long`.
+- Five test helpers (`account-data`, `coin-screen`, `engine-server`, `refunds`, `who-buys`) give the account its own session after signing a
+  guest up in place, as the API does (S1 ends the guest's).
+
+**Tested:** `npm run typecheck` passed. The unit suites of core, server and app passed: 396 files, 5,958 tests. The probes pass as tests,
+and undoing each fix (the events session, the guest's batch, Delete's forgetting, the once-a-day send, a long code's immunity) fails its
+test. e2e `age-gate` and `landing` on the phone: 12 passed, 1 skipped (the computer's layout), with a new check in `landing` that the field
+takes a long code pasted. (Locally the project's Playwright found no browser of its build, so it ran on the container's Chromium through a
+scratch browsers folder; nothing in the repository changed for it.)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
