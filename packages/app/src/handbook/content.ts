@@ -28,9 +28,8 @@ import {
   BUY_LINES,
   PAYMENTS,
   dollars,
-  SHOP,
   CLAW,
-  shopPrice,
+  keyPrice,
   bonusOddsLine,
   fischerOdds,
   itemDef,
@@ -103,7 +102,7 @@ export interface HandbookSources {
   leaving: { awayMs: number };
   /** Buying coins: the packs, who may buy, refunds and the pause (PAYMENTS). */
   payments: typeof PAYMENTS;
-  /** A crate key's price in coins as the shop's card charges it (shopPrice: SHOP.prices.key less the beta's discount; Dec 3, the money review). */
+  /** A crate key's price in coins as the shop's card shows it and the server charges it (core's keyPrice; Dec 3, the Crate Key sells for coins). */
   keyPrice: number;
   /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
   timeout: { safeAllowed: number };
@@ -135,7 +134,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   quests: QUESTS,
   leaving: LEAVING,
   payments: PAYMENTS,
-  keyPrice: shopPrice(SHOP.prices.key),
+  keyPrice: keyPrice(),
 };
 
 // ---------------- Numbers as words ----------------
@@ -169,7 +168,7 @@ function chessFirst(): HandbookSection {
 Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.
 
 - **1 v 1 is just chess.** You play on a real clock for a real rating, with no power-ups, bosses or boosts.
-- **Team modes are real chess too.** Every move in 50 v 50 and Squads is a real chess move. Both are ranked, and our scoring is built so the strongest players rise to the top.
+- **Team modes are real chess too.** Every move in 50 v 50 and Squads is a real chess move. Neither mode is ranked yet.
 - **Bosses are fun and balanced on purpose.** Boss battles are where we play with the rules, and we tune every power so good chess still wins.
 - **We test everything before it ships.** Bots play each new mode and boss through hundreds of thousands of simulated moves, so its difficulty, balance and scoring hold up.
 - **Two engines work together.** One plays the strongest chess it can and the other plays the way a person would, so our bots and bosses feel like real opponents.
@@ -177,7 +176,7 @@ Everything in HunChess is built around chess. Every mode, even the fun ones, has
   - Our servers check every online move, so an illegal move can never stand.
   - We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.
   - A real person reviews the case before anyone is banned.
-  - A banned player can't come back with a new account.
+  - A ban covers the player's email or Google account too, so a new account made with it can't play.
   - Every ban can be appealed.
 - **Rank Protection.** ${RANK_PROTECTION_TEXT.promise}
   - ${RANK_PROTECTION_TEXT.cheaters}
@@ -401,9 +400,9 @@ function crates(src: HandbookSources): HandbookSection {
     id: "crates",
     title: "Crates and items",
     body: `
-**Everything here is cosmetic.** Items dress your pawn. Crates, keys and items cost coins, and only coins can be bought with real money (see [Coins and prices](#prices)).
+**Everything here is cosmetic.** Items dress your pawn. Only coins can be bought with real money (see [Coins and prices](#prices)).
 
-- **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads.
+- **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads, and the Shop sells keys for coins.
 - **Boss battles that earn coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
 - **Each item rolls a tier, a color and a purity.** Items with ${num(90)}% purity or more are shiny. Our server opens every crate.
@@ -440,7 +439,7 @@ function xp(src: HandbookSources): HandbookSection {
     body: `
 - **Every game of ${num(X.minMoves)} moves or more that you finish earns XP.** Longer games earn more, a win adds ${num(X.win)}, and each level takes ${num(X.perLevel)} XP.
 - **Guests can play the first ${num(GUEST.bosses)} bosses, games against bots and one 50 v 50 a day.** Signing up is free and opens everything else, including XP.
-- **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.
+- **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}, so that crate opens.` : ""}
 - **Play a game every day to build a day streak.** It counts when you make at least ${num(X.dailyMinMoves)} moves of your own, and a game against bots or a boss on your own must also last a little while.
 - **Day 3 of each week of your streak adds a crate key,** and day 7 adds a boss crate of your choice. You can miss one day a week and keep your streak, but missing two days in a row starts it again.
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
@@ -474,7 +473,7 @@ ${P.live ? "" : "**Coin packs aren't on sale yet.** These are their prices when 
 ${rows}
 
 - **Prices are in US dollars, before tax.** Sales tax is added at checkout where we collect it. Outside the United States, your bank may charge a fee to pay in US dollars.
-- **Crate keys and crates go on sale for coins soon.** A key will cost ${n(src.keyPrice, "coin")}, about ${dollars(src.keyPrice)}. Coin packs are the only thing sold for real money.
+- **A crate key costs ${n(src.keyPrice, "coin")}** in the Shop, about ${dollars(src.keyPrice)}. Crates aren't sold for coins yet. Coin packs are the only thing sold for real money.
 - **${COIN_WORDS.headsUp}** Please don't spend money you can't afford to lose.
 - **Who can buy coins** is in the [terms](#buying).
 `,
@@ -498,7 +497,7 @@ function refunds(src: HandbookSources): HandbookSection {
 - **You get back the price of the coins you haven't spent, and the tax on it,** the way you paid. Those coins come off your balance. Refunds can take 5 to 10 days to reach your account.
 - **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
 - **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
-- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back.
+- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. Crate keys can't be returned.
 - **After a refund, you can tell us what we could do better** in an optional box.
 - **Deleting your account** offers your refundable coins back first.
 - **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.

@@ -6,7 +6,7 @@ import { cond, ledgerAccount, leg, opStatements, type Cond, type Op } from "./le
 import { coinDayOf, coinOps, coinsFor, settleCoins, type CoinPlan } from "./play-coins.ts";
 import { settleBoost } from "./coin-boost.ts";
 import { questStatements, questsPaidBy } from "./quests.ts";
-import { dailyOp, gameRewards, payLevels, payStreak, streakWaiting, waitingLevels } from "./rewards.ts";
+import { dailyOp, firstDailyKeyOp, gameRewards, payLevels, payStreak, streakWaiting, waitingLevels } from "./rewards.ts";
 
 /**
  * XP (Eric, Nov 9; core's xp.ts has the rules, XP in settings.ts; docs/decisions/2026-11-09-xp-*.md): the one place that decides a
@@ -415,6 +415,8 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   const solo = game.cap === "solo";
   // (The daily reward: a game of XP.dailyMinMoves of your own moves; solo, also XP.dailySoloMinMinutes of the server's own time.)
   const daily = game.facts.moves >= XP.dailyMinMoves && (!solo || game.facts.ms >= XP.dailySoloMinMinutes * 60_000) ? dailyOp(me, day, game.key, game.now) : null;
+  // (A new account's first daily reward has its key too, Dec 3: right after the daily op in the batch, guarded on it going in.)
+  const firstKey = daily ? firstDailyKeyOp(me, game.key, game.now) : null;
   const soloLimit = XP.soloMinutesPerDay * XP.perMinute;
   const timeXp = solo ? Math.max(0, Math.min(g.time, soloLimit - (who.solo ?? 0))) : g.time;
   const time: Op = {
@@ -452,7 +454,7 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   const coins0 = coinsFor(plan, coinDay, timeXp, g.win > 0);
   const coinsTried = coins0.none ? [] : coinOps(me, plan, coins0, coinDay, { won: g.win > 0 });
   const nonces = new Map<Op, string>();
-  for (const op of [time, win, ...(daily ? [daily] : []), ...coinsTried]) if (op.legs.length) nonces.set(op, newId());
+  for (const op of [time, win, ...(daily ? [daily] : []), ...(firstKey ? [firstKey] : []), ...coinsTried]) if (op.legs.length) nonces.set(op, newId());
   // (Quests, phase 3: this game's progress and any quest it completes, in the same batch, after the win op: a win quest moves only if
   // the win's XP went in. A failure to read them costs the quests, never the game's XP.)
   const quests = game.quest

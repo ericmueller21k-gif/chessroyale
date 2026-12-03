@@ -9,6 +9,7 @@ import { BOSS_CHECK, BOSS_POWERS, DEFAULT_SETTINGS, JUDGES, RAID_SETTINGS, floor
 import { bossGuardFrom, bossMoveFrom, legalMoves, runJudgeJob, type BoardScore, type EngineLike, type HumanEngineLike, type MoveScore, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
+import { serveAll } from "./engine-fake.ts";
 
 // (The stand-in judge here scores every quiet move 1.0 for its mover, so the danger line (BOSS_POWERS.dangerAt, Nov 26) would read
 // every crowd move as a battle won and bring the boss's ultimate at once: these are the boss check's turns, without it.)
@@ -102,7 +103,7 @@ function raid(opts: { server?: boolean; judges?: Partial<JudgeConfig>; settings?
   };
   /** The engine server answers what it was asked (the moves' worth to the mover). */
   const serve = () => {
-    for (const req of asks.splice(0)) core.serverScored(req.id, req.moves.map((move) => ({ move, expected: worth(req.fen, move) }) as MoveScore));
+    serveAll(core, asks, worth);
   };
   return { core, last, take, advance, serve, asks, now: () => now };
 }
@@ -401,7 +402,7 @@ describe("a Battle Tower floor online (the review of #991: the floor's draw to b
       const slip = allowed.find((m) => m !== good)!;
       // (p1's Maia slips; p2's is a fallback to Stockfish, or Maia too.)
       for (const { id } of reqs) L.core.message(id, { t: "bossMove", key, move: id === "p1" ? slip : good, ...(id === "p1" || both ? { by: "maia" as const } : {}) });
-      for (const req of L.asks.splice(0)) L.core.serverScored(req.id, req.moves.map((move) => ({ move, expected: move === slip ? 0.9 - BOSS_CHECK.throwLoss - 0.01 : 0.9 })));
+      serveAll(L.core, L.asks, (_, move) => (move === slip ? 0.9 - BOSS_CHECK.throwLoss - 0.01 : 0.9));
       expect([floor, both, played(L)]).toEqual([floor, both, good]);
       expect([floor, both, struck(L)]).toEqual([floor, both, floor === 1 ? [0, 0] : [1, 0]]);
     }

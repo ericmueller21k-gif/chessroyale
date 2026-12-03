@@ -10,7 +10,8 @@ import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStateme
  *   - **The daily reward** (op `daily:<XP day's start>:<ledger id>`, reason "daily"): your first counted game of the XP day with
  *     XP.dailyMinMoves of your own moves: XP.dailyBonus XP and XP.dailyCrates crates of XP.rewardCrate. One op a day: a second game,
  *     a retry or two rooms at once pay it once. Its legs' source is the game that paid it, so that game's result answers it; and a
- *     game pays at most one (its guard), even granted again on another XP day (the delta review's N1, Nov 25).
+ *     game pays at most one (its guard), even granted again on another XP day (the delta review's N1, Nov 25). A new account's first
+ *     daily reward also pays XP.firstDailyKeys crate keys (Dec 3; op `dailykey:<ledger id>`, reason "daily-key": firstDailyKeyOp).
  *   - **Level rewards** (op `lvl:<level>:<ledger id>`, reason "level"): every XP.levelRewardEvery-th level reached, XP.levelCrates
  *     crates and XP.levelKeys keys, every XP.bossCrateEvery-th also a boss crate to pick (the wallet's `boss_picks`). Paid at a counted
  *     game for every paying level up to your level now that isn't paid yet (at most XP.levelsPerGame a game, and since Dec 3 at most
@@ -221,6 +222,29 @@ export async function streakWaiting(sql: Sql, me: LedgerAccount, game: string): 
   return { days: [o.day], keys: o.keys, bossPicks: o.bossPicks, wait: Math.floor(i / Math.max(1, SOLO_PAY.waitingPerGame)) + 1 };
 }
 
+/** The first daily reward's keys' op key (Dec 3): once per account, ever. */
+export const firstDailyKeyOpId = (account: string) => `dailykey:${account}`;
+
+/**
+ * A new account's first daily reward's crate keys (Dec 3, the economy review: "The first reward should open"; XP.firstDailyKeys), as an
+ * op of its own, in the same batch right after the daily op (xp.ts grantXp). It applies only if this game's daily crate went in and it's
+ * the only daily crate the account has ever had, so an account whose daily rewards began before Dec 3 gets none, and once per account
+ * (its key names only the account). Its reason is "daily-key" (a count of daily rewards by their ops stays true) and its legs' source the
+ * game, so the game's reward card shows the key with the daily crate (gameRewards' `dailyKeys`). Null: no keys set, or no daily crates to
+ * go with them.
+ */
+export function firstDailyKeyOp(me: LedgerAccount, game: string, now: number): Op | null {
+  if (!XP.firstDailyKeys || !XP.dailyCrates) return null;
+  const crates = "FROM ledger WHERE account = ? AND reason = 'daily' AND asset_kind = 'series_crate'";
+  return {
+    id: firstDailyKeyOpId(me.account),
+    reason: "daily-key",
+    now,
+    when: cond(`EXISTS (SELECT 1 ${crates} AND source_id = ?) AND (SELECT COUNT(*) ${crates}) = 1`, me.account, game, me.account),
+    legs: [leg.keys(me.user, XP.firstDailyKeys, game)],
+  };
+}
+
 /**
  * One level's reward op (its legs' source: the game paying it): what it owes (`r`: owedLevels'; the settings' whole reward by
  * default). Null: nothing to give at that level.
@@ -393,7 +417,7 @@ export async function payLevels(sql: Sql, me: LedgerAccount, xpBefore: number, x
  */
 export async function gameRewards(sql: Sql, me: LedgerAccount, game: string, quests: readonly QuestPaid[] = []): Promise<XpRewards | undefined> {
   const rows = await sql.all<{ op_id: string; reason: string; asset_kind: string; n: number }>(
-    "SELECT op_id, reason, asset_kind, SUM(delta) AS n FROM ledger WHERE account = ? AND source_id = ? AND reason IN ('daily', 'level', 'crate-bonus', 'streak') GROUP BY op_id, reason, asset_kind",
+    "SELECT op_id, reason, asset_kind, SUM(delta) AS n FROM ledger WHERE account = ? AND source_id = ? AND reason IN ('daily', 'daily-key', 'level', 'crate-bonus', 'streak') GROUP BY op_id, reason, asset_kind",
     me.account,
     game,
   );
@@ -413,6 +437,11 @@ export async function gameRewards(sql: Sql, me: LedgerAccount, game: string, que
       else if (row.asset_kind === "boss_pick") r.streak.bossPicks += row.n;
       const at = Number(row.op_id.split(":")[1]);
       if (!prizeDays.includes(at)) prizeDays.push(at);
+      continue;
+    }
+    // (A new account's first daily's key, Dec 3: firstDailyKeyOp.)
+    if (row.reason === "daily-key") {
+      if (row.asset_kind === "keys") r.dailyKeys = (r.dailyKeys ?? 0) + row.n;
       continue;
     }
     const level = Number(row.op_id.split(":")[1]);

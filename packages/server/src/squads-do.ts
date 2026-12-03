@@ -29,6 +29,7 @@ import { partyOpenText } from "./town-chat.ts";
 import { chatRoomOf, townPartyPoster } from "./town-chat-api.ts";
 import { bossDef, livesLeft, towerPool } from "@chessroyale/core";
 import type { Env } from "./index.ts";
+import { socketAllows } from "./socket-limits.ts";
 
 const library = openings as unknown as Opening[];
 
@@ -427,6 +428,8 @@ export class SquadsLobby extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    // Each socket's size and rate (SOCKET_LIMITS): the excess dropped unread, a socket that keeps flooding closed.
+    if (!socketAllows(ws, raw, "squads")) return;
     if (!this.record || (await this.closeIfDue())) return;
     let msg: SquadsClientMessage;
     try {
@@ -649,6 +652,8 @@ export class SquadsParty extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    // Each socket's size and rate (SOCKET_LIMITS), as the lobby's.
+    if (!socketAllows(ws, raw, "party")) return;
     if (!this.record || (await this.closeIfDue())) return;
     let msg: PartyClientMessage;
     try {

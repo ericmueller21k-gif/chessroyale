@@ -116,6 +116,7 @@ import {
   emblemId,
   votedControl,
   zoneControl,
+  keyPrice,
 } from "@chessroyale/core";
 import { clockLabel, defaultClock, minutesName } from "@chessroyale/chess/squads";
 import { anchorsOf, parse, plainText, type Block } from "../src/handbook/markdown.ts";
@@ -1253,7 +1254,7 @@ function crates(src: FaqSources): FaqSection {
     body: `
 **Everything here is cosmetic.** Nothing you own changes how a match is played or scored. Items dress your pawn (head, face, skin and weapon) on the vote board, the cut screen and your profile.
 
-**Crates and keys.** Each crate in the Crates tab opens with **one crate key**: you need the crate and a key. You earn crates from [leveling up and the daily reward](#xp) (${n(src.xp.levelCrates, "crate")} and ${n(src.xp.levelKeys, "key")} ${everyLevel(src.xp.levelRewardEvery)}, and a crate for the day's first game), and from Squads placements. Crates come often; keys are scarcer, so you'll usually have a few crates waiting. A crate with a padlock is one you can't open yet: you have none, or no key. Crates and keys are never sold for now.
+**Crates and keys.** Each crate in the Crates tab opens with **one crate key**: you need the crate and a key. You earn crates from [leveling up and the daily reward](#xp) (${n(src.xp.levelCrates, "crate")} and ${n(src.xp.levelKeys, "key")} ${everyLevel(src.xp.levelRewardEvery)}, and a crate for the day's first game), and from Squads placements. Crates come often; keys are scarcer, so you'll usually have a few crates waiting. A crate with a padlock is one you can't open yet: you have none, or no key. The Shop's Crate Key card sells a key for ${n(keyPrice(), "coin")} (earned coins first, then bought ones); crates aren't sold for coins yet.
 
 Every item from a crate rolls three things, each on its own:
 
@@ -1328,7 +1329,7 @@ export function xpAndLevels(src: FaqSources): FaqSection {
 - **Wins that pay less often:** in a lobby you make with friends, the win's XP comes once a day for each opponent: beat someone and wins against them pay nothing more that day (the game's own XP always counts). In games on your device, ${X.soloWinsPerDay} wins a day, and a very quick win pays no win bonus.
 - **Games on your device** earn XP up to a daily limit (${(X.soloMinutesPerDay * X.perMinute).toLocaleString("en-US")} XP a day before win bonuses); past that the box says "Daily solo limit". Online games have no daily limit, except one that only one device checked (one device scoring a round alone, a boss move no second device played): it pays as a solo game, and its results say so. A day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC (midnight Pacific), the same for everyone.
 
-**The daily reward:** your first game of the day that counts and has at least ${X.dailyMinMoves} of your own moves gives you **+${X.dailyBonus} XP** ("Daily reward +${X.dailyBonus}") and **${n(X.dailyCrates, "crate")}**, once a day. In a game on your device it must also last a little while (our server times it). The day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC.
+**The daily reward:** your first game of the day that counts and has at least ${X.dailyMinMoves} of your own moves gives you **+${X.dailyBonus} XP** ("Daily reward +${X.dailyBonus}") and **${n(X.dailyCrates, "crate")}**, once a day. A new account's very first daily reward also gives **${n(X.firstDailyKeys, "crate key")}**, so its first crate opens (an account whose daily rewards began before December 3 gets none). In a game on your device it must also last a little while (our server times it). The day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC.
 
 **The day streak (Dec 3):** the days in a row your daily reward was paid (by the rule above: ${X.dailyMinMoves} of your own moves, and on your device a game that lasts a little while), shown at the top of your card on home (the flame and the count, 7 days greyed until played, and today's reward). Day 3 of each week of the streak (3, 10, 17, …) also gives **a crate key**, and day 7 (7, 14, …) **a boss crate you choose**, paid with that day's daily reward. A day whose daily reward a game that earns no coins paid still counts, but its key or boss crate waits like that game's levels: each game that earns coins pays up to ${SOLO_PAY.waitingPerGame} of those waiting, the oldest first, and the card of the game that made it says within how many games that earn coins it comes. A result our server writes late, after a later day's game already counted that day as missed, still counts for the streak but pays no prize. One missed day in any 7 is forgiven: the streak goes on without counting it, and home says "You missed yesterday, and your streak was saved." Two missed days in a row start it again. Your longest streak is on your profile. The server counts it from the daily rewards it paid, so an account deleted and made again starts at day 1.
 

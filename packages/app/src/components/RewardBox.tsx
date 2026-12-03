@@ -77,8 +77,9 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   // (Phase 3: a quest's crates and keys join the counts, its line says which quest: "Quest done: Boss Hunter +300 XP".)
   const done = r.quests ?? [];
   const crates = r.daily + r.crates + done.reduce((n, q) => n + q.crates, 0);
-  // (The day streak's keys, Dec 3: with the others, its line says which days; one that waits (SOLO_PAY) isn't in your inventory yet.)
-  const keys = r.keys + done.reduce((n, q) => n + q.keys, 0) + (r.streak && !r.streak.wait ? r.streak.keys : 0);
+  // (A new account's first daily's key (#1218) and the day streak's keys (Dec 3) join the others: one key balance. The streak's line says
+  // which days; one that waits (SOLO_PAY) isn't in your inventory yet.)
+  const keys = r.keys + (r.dailyKeys ?? 0) + done.reduce((n, q) => n + q.keys, 0) + (r.streak && !r.streak.wait ? r.streak.keys : 0);
   // (A daily's drop, Nov 26: the rarest thing here, so the title.)
   const drops = rewardDrops(r);
   const bonuses = drops.bonus ? Math.max(1, Math.round(drops.bonus / LEVEL_CRATE_BONUS.levels)) : 0;

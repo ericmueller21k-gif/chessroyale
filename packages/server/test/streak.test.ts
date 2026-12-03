@@ -155,7 +155,8 @@ describe("the day streak's prizes wait on a game on one device's word (SOLO_PAY,
     for (let d = 0; d < 14; d++) grants.push(await grantXp(sql, bot.id, device(`solo:${d}`, d)));
     expect(grants.every((g) => g?.parts.some((p) => p.label === "Daily reward"))).toBe(true);
     expect(await prizes(sql)).toEqual([]);
-    expect(await held(sql, bot.id)).toEqual({ keys: 0, picks: 0 });
+    // (Only #1218's first daily key, once per account: XP.firstDailyKeys.)
+    expect(await held(sql, bot.id)).toEqual({ keys: XP.firstDailyKeys, picks: 0 });
     // (Owed oldest first, 2 a game: days 3 and 7 with the next game that earns coins, 10 and 14 within the next 2.)
     expect(grants[2]?.rewards?.streak).toEqual({ days: [3], keys: 1, bossPicks: 0, wait: 1 });
     expect(grants[6]?.rewards?.streak).toEqual({ days: [7], keys: 0, bossPicks: 1, wait: 1 });
@@ -218,7 +219,7 @@ describe("the day streak's prizes wait on a game on one device's word (SOLO_PAY,
     }
     expect((await userStreak(sql, ann.id, at1(6, MIN))).days).toBe(7);
     expect(await prizes(sql)).toEqual([]);
-    expect(await held(sql, ann.id)).toEqual({ keys: 0, picks: 0 });
+    expect(await held(sql, ann.id)).toEqual({ keys: XP.firstDailyKeys, picks: 0 });
     expect(grants[2]?.rewards?.streak).toEqual({ days: [3], keys: 1, bossPicks: 0, wait: 1 });
     expect(grants[6]?.rewards?.streak).toEqual({ days: [7], keys: 0, bossPicks: 1, wait: 1 });
     // (Day 8, a room game that earns coins: those 2, no more.)
