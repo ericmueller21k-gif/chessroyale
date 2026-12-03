@@ -140,6 +140,7 @@
     ".claude/**",
     ".github/workflows/branch-cleanup.yml",
     ".github/workflows/batch.yml",
+    ".github/workflows/uptime.yml",
     "reports/**",
     "scripts/**",
     "engine/**",

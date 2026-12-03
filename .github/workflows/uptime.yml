@@ -1,0 +1,73 @@
+# An outside uptime check (Eric, Dec 3). The Discord alerts (ALERT_WEBHOOK, alerts.ts) come from the Worker itself, so they can't
+# say the site is down when the Worker or Cloudflare is. This runs on GitHub's machines every 5 minutes (GitHub may start a
+# scheduled run a few minutes late), reads the health view through Cloudflare Access with the ops service token, and posts to
+# Discord only on a change: down (3 tries over a minute, @everyone) and back up. The last scheduled run's result is the state:
+# a run that finds the site down fails, so the next one knows it has already said so.
+# Secrets (repository, Actions): UPTIME_WEBHOOK (a Discord webhook URL), CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET (the
+# ops service token, the one OPS_ACCESS_CLIENT_ID names in wrangler.jsonc). A pull request that changes this file, or a run
+# started by hand, posts one test line instead.
+# At version 1, when the repository goes private, Actions minutes count: move to every 15 minutes or an uptime service then.
+name: uptime
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/uptime.yml]
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+permissions:
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check hunchess.com; post to Discord when it goes down or comes back
+        env:
+          HOOK: ${{ secrets.UPTIME_WEBHOOK }}
+          CID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CSEC: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          TEST: ${{ github.event_name != 'schedule' }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          if [ -z "$HOOK" ] || [ -z "$CID" ] || [ -z "$CSEC" ]; then
+            echo "::error::Set the repository secrets UPTIME_WEBHOOK, CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET"; exit 1
+          fi
+          post() {
+            local code
+            code=$(jq -n --arg c "$1" --arg p "$2" '{content: $c, allowed_mentions: {parse: (if $p == "yes" then ["everyone"] else [] end)}}' |
+              curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H 'Content-Type: application/json' -d @- "$HOOK")
+            echo "Discord answered $code"
+            [ "$code" = 204 ] || [ "$code" = 200 ]
+          }
+          probe() {
+            curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+              -H "CF-Access-Client-Id: $CID" -H "CF-Access-Client-Secret: $CSEC" https://hunchess.com/api/admin/health
+          }
+          if [ "$TEST" = true ]; then
+            code=$(probe)
+            post "Uptime check connected: hunchess.com's health view answered $code. This is a test from GitHub; the real check runs every 5 minutes and posts here only when the site goes down or comes back." no ||
+              { echo "::error::Discord refused the test post (check UPTIME_WEBHOOK)"; exit 1; }
+            [ "$code" = 200 ] || { echo "::error::The health view answered $code, not 200 (check the Access service token)"; exit 1; }
+            exit 0
+          fi
+          ok=no
+          for i in 1 2 3; do
+            code=$(probe)
+            if [ "$code" = 200 ]; then ok=yes; break; fi
+            [ "$i" = 3 ] || sleep 30
+          done
+          prev=$(gh api "repos/$REPO/actions/workflows/uptime.yml/runs?event=schedule&status=completed&per_page=1" \
+            --jq '.workflow_runs[0].conclusion // "success"' 2>/dev/null || echo success)
+          if [ "$ok" = yes ]; then
+            if [ "$prev" = failure ]; then post "✅ hunchess.com is back up." no; fi
+            exit 0
+          fi
+          if [ "$prev" != failure ]; then
+            post "🔴 @everyone hunchess.com isn't answering: its health view gave $code three times over a minute. Checked from GitHub, outside Cloudflare." yes
+          fi
+          exit 1
