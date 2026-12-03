@@ -91,7 +91,9 @@ None guards a rule in `docs/rules/eric.md`.
 
 ### Tests
 
-Typecheck; core, server and Handbook unit tests; e2e (see the director's run: ranked-1v1, town-ranked, home-ranked, fairplay).
+Locally: the typecheck; core, server and Handbook unit tests (all pass); e2e on the phone project: `ranked-1v1.spec.ts` and
+`town-ranked.spec.ts` (13 passed, 1 skipped), and `fairplay.spec.ts`'s silent pool and Rank Protection tests (2 passed). The full suite
+runs on CI with `full-e2e`.
 
 ### For Eric
 
