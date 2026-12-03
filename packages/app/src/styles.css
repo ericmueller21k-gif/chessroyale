@@ -2475,6 +2475,7 @@ p {
 .load-failed .btn {
   width: 100%;
   max-width: 360px;
+  align-self: center;
 }
 /* ---- The feedback sheet (components/Problems.tsx): over any screen, a match's included ---- */
 .rp-scrim {
