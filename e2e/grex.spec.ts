@@ -283,29 +283,9 @@ test("Grex: his tiles burn in stages counting down, a piece left on one burns, a
 });
 
 test("a raid's reveal draws the char marks as they were before the fire: a piece the candle chars that turn is plain until its flames (the review of Nov 20)", { tag: "@phone-only" }, async ({ page }) => {
-  test.setTimeout(6 * 60_000);
+  test.setTimeout(9 * 60_000);
   // A Solo raid (you and 49 bots: a reveal after each crowd move); ?power=candle aims his fireballs at the crowd's pieces.
   await page.goto("/?debug&pace=quick&clock=30&bossMoves=16&boss=grex&power=candle&laststand=0");
-  await openBossRaid(page);
-  await page.getByRole("button", { name: /^Play with bots/ }).click();
-  // Every frame of every reveal: the squares drawn charred, by the crowd turn the state counts then (the move's and its fire's).
-  await page.evaluate(() => {
-    const w = window as any;
-    w.__rev = {};
-    // (And every boss turn's fire, read on its frames, not caught by the test's poll: a quick turn passed between two polls on a busy
-    // machine, main run 46203929380. LESSONS: a test never waits to catch a moment live.)
-    w.__fire = {};
-    const tick = () => {
-      const m = w.match;
-      if (m?.phase.kind === "reveal" && m.boss) {
-        const seen = (w.__rev[m.boss.crowdMoves] ??= []);
-        for (const e of document.querySelectorAll(".hb-board piece.pw-charred")) if (!seen.includes((e as HTMLElement).dataset.square)) seen.push((e as HTMLElement).dataset.square);
-      }
-      if (m?.phase.kind === "boss" && m.boss) w.__fire[m.boss.crowdMoves] = JSON.parse(JSON.stringify(m.boss.powers?.burnt ?? []));
-      if (m?.phase.kind !== "results") requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
   type Burn = { turn: number; square: string; piece?: string; charred?: string; hits?: number };
   // Read afterward from what the frames kept: each boss turn's chars against the reveal before it.
   const chars = () =>
@@ -315,24 +295,50 @@ test("a raid's reveal draws the char marks as they were before the fire: a piece
         burnt.filter((b) => b.turn === Number(turn) && b.charred && (b.hits ?? 1) === 1).map((b) => ({ turn: Number(turn), square: b.square, rev: (w.__rev as Record<number, string[]>)[Number(turn)] ?? null })),
       );
     });
-  const stopAt = Date.now() + 5 * 60_000;
-  while (Date.now() < stopAt && !(await chars()).length && (await phase(page)) !== "results") {
-    const k = await phase(page);
-    if (k === "play") {
-      await page
-        .evaluate(async () => {
-          const m = (window as any).match;
-          if (m.phase.kind !== "play" || Date.now() < m.phase.startsAt) return;
-          const fen = m.phase.board.fen;
-          const [top] = await m.runner.topMovesFor(fen);
-          if (m.phase.kind === "play" && m.phase.board.fen === fen) m.submit(top.move);
-        })
-        .catch(() => undefined);
+  // (The candle's first tiles can char a piece from the crowd's 8th move, and the bots' votes pick the crowd's moves: a battle they
+  // win by then, as a busy machine's Grex let them on main run 47065436382, chars nothing. Then another battle, until the fire chars.)
+  let found: Awaited<ReturnType<typeof chars>> = [];
+  const stopAt = Date.now() + 8 * 60_000;
+  for (let battle = 1; !found.length && Date.now() < stopAt; battle++) {
+    await openBossRaid(page);
+    await page.getByRole("button", { name: /^Play with bots/ }).click();
+    // Every frame of every reveal: the squares drawn charred, by the crowd turn the state counts then (the move's and its fire's).
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__rev = {};
+      // (And every boss turn's fire, read on its frames, not caught by the test's poll: a quick turn passed between two polls on a busy
+      // machine, main run 46203929380. LESSONS: a test never waits to catch a moment live.)
+      w.__fire = {};
+      const tick = () => {
+        const m = w.match;
+        if (m?.phase.kind === "reveal" && m.boss) {
+          const seen = (w.__rev[m.boss.crowdMoves] ??= []);
+          for (const e of document.querySelectorAll(".hb-board piece.pw-charred")) if (!seen.includes((e as HTMLElement).dataset.square)) seen.push((e as HTMLElement).dataset.square);
+        }
+        if (m?.phase.kind === "boss" && m.boss) w.__fire[m.boss.crowdMoves] = JSON.parse(JSON.stringify(m.boss.powers?.burnt ?? []));
+        if (m?.phase.kind !== "results") requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    while (Date.now() < stopAt && !(await chars()).length && (await phase(page)) !== "results") {
+      const k = await phase(page);
+      if (k === "play") {
+        await page
+          .evaluate(async () => {
+            const m = (window as any).match;
+            if (m.phase.kind !== "play" || Date.now() < m.phase.startsAt) return;
+            const fen = m.phase.board.fen;
+            const [top] = await m.runner.topMovesFor(fen);
+            if (m.phase.kind === "play" && m.phase.board.fen === fen) m.submit(top.move);
+          })
+          .catch(() => undefined);
+      }
+      await page.waitForTimeout(150);
     }
-    await page.waitForTimeout(150);
+    found = await chars();
+    if (!found.length) console.log(`battle ${battle} ended after ${await page.evaluate(() => (window as any).match?.boss?.crowdMoves)} crowd moves with nothing charred`);
   }
   // The fire's first chars: each was never drawn charred on the reveal before it.
-  const found = await chars();
   expect(found.length, "a piece left on the candle's fire was charred").toBeGreaterThan(0);
   for (const c of found) {
     expect(c.rev, `the reveal of turn ${c.turn} was watched`).toBeTruthy();

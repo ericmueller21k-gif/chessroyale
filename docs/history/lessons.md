@@ -1433,3 +1433,16 @@ The column-rule test measured the table unscrolled, so it never saw it.
 
 **The fix:** the rows scroll inside the table, the column never scrolls, and the measure reads the laid-out top (`+ scrollTop`).
 docs/decisions/2026-12-03-crowd-standings-scroll.md.
+
+## A pick inside the late-pick grace (Dec 3, 2026)
+
+**What happened:** main's run 47065436382, after #1186: crowd-play.spec's new test of the 50 v 50's time vote picked once Extra time
+had started and expected one extra spent. It stayed at 2 for 20 s, then passed on the retry.
+
+**Why:** the test waited for the amber clock, which shows at the move's deadline, and picked about 160 ms later. The game takes a pick
+up to `lateGraceMs` (300 ms) past the deadline as made in time (solo and the lobby both count the extra from `now - lateGraceMs`), so
+that pick was on time and spent nothing. The game was right. The test acted on the screen's moment instead of the game's.
+
+**The fix:** the test waits in the page until `Date.now() > deadline + lateGraceMs`, then picks. It checks the same thing.
+docs/decisions/2026-12-03-main-flakes-crowd-extra-grex-char.md.
+
