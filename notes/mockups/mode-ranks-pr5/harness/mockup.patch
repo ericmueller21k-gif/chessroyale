@@ -1,0 +1,347 @@
+diff --git a/packages/app/src/components/Podium.tsx b/packages/app/src/components/Podium.tsx
+index b49b3145..40e4e6e8 100644
+--- a/packages/app/src/components/Podium.tsx
++++ b/packages/app/src/components/Podium.tsx
+@@ -59,7 +59,9 @@ function Step({ p, place, titles }: { p: Standing | undefined; place: 1 | 2 | 3;
+  * until the ranks come, C5) and the chart of everyone in a fixed box that scrolls inside, your row pinned at its foot. Every box
+  * has its size from the first frame: nothing moves as it fills (Eric's rules).
+  */
+-export function CrowdPodium({ match, titles, gameWinner }: { match: GameView; titles: PodiumTitles; gameWinner?: "w" | "b" | null }) {
++/** MOCKUP (PR 5): the box's words. `big` the first line ("+18 RP"), `small` the second ("Gold II – 45"), `tone` its color. */
++export interface PodRank { big: string; small: string; tone: "gain" | "loss" | "none"; color?: string }
++export function CrowdPodium({ match, titles, gameWinner, rank }: { match: GameView; titles: PodiumTitles; gameWinner?: "w" | "b" | null; rank?: PodRank }) {
+   const s = match.settings;
+   const rows = [...match.standings()].sort((a, b) => (a.placement ?? 999) - (b.placement ?? 999));
+   const at = (place: number) => rows.find((r) => r.placement === place);
+@@ -118,10 +120,17 @@ export function CrowdPodium({ match, titles, gameWinner }: { match: GameView; ti
+           <span class="muted">{perMove(me?.perMove)} a move</span>
+         </span>
+         {/* (Rank points come with the 50 v 50's ranks, step C5: their place is kept, greyed, until then.) */}
++        {rank ? (
++          <span class={`pod-rp pod-rp-on ${rank.tone}`}>
++            <strong>{rank.big}</strong>
++            <span class="small" style={rank.color ? { color: rank.color } : undefined}>{rank.small}</span>
++          </span>
++        ) : (
+         <span class="pod-rp" aria-disabled="true" title="Rank points come with the 50 v 50's ranks">
+           <strong>— RP</strong>
+           <span class="small">ranks soon</span>
+         </span>
++        )}
+       </div>
+       <div class="pod-chart" ref={box} role="table" aria-label={`All ${rows.length}`}>
+         <div class="pod-row pod-title" role="row">
+diff --git a/packages/app/src/handbook/content.ts b/packages/app/src/handbook/content.ts
+index 5730a4b5..2afe1b62 100644
+--- a/packages/app/src/handbook/content.ts
++++ b/packages/app/src/handbook/content.ts
+@@ -247,6 +247,7 @@ ${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${voteW
+ - **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.
+ ${midLines}- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
+ - **You can play** in the solo queue, in a party with up to ${n(src.crowdPartyMax - 1, "friend")}, or against bots.
++- **50 v 50 has a rank of its own,** on the same tiers as 1 v 1. Your place at the end and your score both count, measured against the other people in the match, so a low finish among strong players costs only a little. Your first 3 matches place you. Bots and your own party don't count, and a match with nobody else in it leaves your rank where it was.
+ `,
+   };
+ }
+@@ -266,6 +267,7 @@ function squads(src: HandbookSources): HandbookSection {
+ - **The final is a team vote on one board.** Your whole squad picks, and the most-picked move is played.
+ - **Each squad has one clock for the whole tournament,** voted before round 1: ${clocks}.
+ - **If you don't move in time, a move is played for you.** The first ${n(src.timeout.safeAllowed, "time")} in a match it's a weak move that won't give a piece away, and after that it's a random move, so it always pays to play your own.
++- **Squads has a rank of its own,** on the same tiers as 1 v 1. Only your squad's place counts, measured against the other squads with people in them, and everyone in the squad moves about the same. Your first 3 matches place you.
+ `,
+   };
+ }
+diff --git a/packages/app/src/public-profile.ts b/packages/app/src/public-profile.ts
+index 803fdc57..a6e9463d 100644
+--- a/packages/app/src/public-profile.ts
++++ b/packages/app/src/public-profile.ts
+@@ -158,7 +158,7 @@ export const soloFormsBeaten = (mode: string, boss: Parameters<typeof recluseFor
+  */
+ function resultRow(r: PublicProfile["recent"][number], i: number, now: number): RecentRow {
+   const sub = `${r.ranked === true ? "Ranked" : "Casual"} · ${ago(r.playedAt, now)}`;
+-  const base = { key: `r${r.playedAt}-${i}`, at: r.playedAt, sub, rp: rpChange(null) };
++  const base = { key: `r${r.playedAt}-${i}`, at: r.playedAt, sub, rp: rpChange((r as { rp?: number | null }).rp ?? null) };
+   if (r.mode === "boss") {
+     const def = bossDef(r.bossId);
+     const known = !!(r.bossId || r.bossElo);
+diff --git a/packages/app/src/screens/Home.tsx b/packages/app/src/screens/Home.tsx
+index 49774216..4f1fda72 100644
+--- a/packages/app/src/screens/Home.tsx
++++ b/packages/app/src/screens/Home.tsx
+@@ -301,6 +301,15 @@ export const MODES: { id: HomeMode; label: string; sub: string }[] = [
+   { id: "squads", label: "Squads", sub: `${SQUADS.squadCount} squads of ${SQUADS.squadSize}` },
+ ];
+ 
++/** MOCKUP (PR 5): which home option (`?home=a|b`), and a mode's line from the profile's `crowdRank` / `squadsRank`. */
++const MOCK_HOME = new URLSearchParams(location.search).get("home");
++function mockModeLine(mode: HomeMode) {
++  const p = account().profile as unknown as { crowdRank?: { rank: RankView; games: number } | null; squadsRank?: { rank: RankView; games: number } | null } | null;
++  const e = mode === "crowd" ? p?.crowdRank : p?.squadsRank;
++  if (!e) return null;
++  return e.rank.placement && !e.games ? ("unranked" as const) : e.rank;
++}
++
+ /** A stored or linked pick, as the RANKED row knows it (a raid or anything unknown: none). */
+ function homeModeOf(v: string | null): HomeMode | null {
+   return v === "squads" || v === "1v1" || v === "classic" || v === "crowd" ? v : null;
+@@ -1005,7 +1014,18 @@ export function HomeScreen({
+           <button type="button" class="fd-hero-namebtn" aria-label="View your profile" onClick={onName}>
+             <span class="fd-hero-name">{name}</span>
+             <span class="fd-hero-sub">
+-              <RankLine line={homeRankLine()} />
++              {/* MOCKUP (PR 5), option A: the line under your name reads the picked mode's rank (1 v 1's with none picked). */}
++              {MOCK_HOME === "a" && mode && mode !== "1v1" ? (
++                <>
++                  <span class="mk-mode">{mode === "crowd" ? MODES[0]!.label : "Squads"} · </span>
++                  <RankLine line={mockModeLine(mode)} />
++                </>
++              ) : (
++                <>
++                  {MOCK_HOME === "a" && <span class="mk-mode">1 v 1 · </span>}
++                  <RankLine line={homeRankLine()} />
++                </>
++              )}
+             </span>
+           </button>
+         </div>
+@@ -1225,7 +1245,8 @@ export function HomeScreen({
+             <button type="button" role="radio" key={m.id} data-tour={`mode-${m.id}`} aria-checked={mode === m.id} class={mode === m.id ? "on" : ""} onClick={() => pickMode(m.id)}>
+               {m.label}
+               <br />
+-              <span>{m.sub}</span>
++              {/* MOCKUP (PR 5), option B: each mode's own rank in place of its line. */}
++              {MOCK_HOME === "b" ? <span class="mk-sub" style={{ opacity: 1, fontWeight: 700, color: "var(--fd-text, inherit)" }}><RankLine line={m.id === "1v1" ? homeRankLine() : mockModeLine(m.id)} /></span> : <span>{m.sub}</span>}
+             </button>
+           ))}
+         </div>
+diff --git a/packages/app/src/screens/Ladder.tsx b/packages/app/src/screens/Ladder.tsx
+index 88c4539e..26f8677d 100644
+--- a/packages/app/src/screens/Ladder.tsx
++++ b/packages/app/src/screens/Ladder.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+-import { LADDER, PLAYER_COUNTS, type LadderAnswer, type LadderRow, type RankView } from "@chessroyale/core";
++import { LADDER, PLAYER_COUNTS, type LadderAnswer, type LadderMode, type LadderRow, type RankView } from "@chessroyale/core";
+ import { account, playerName } from "../account.ts";
+ import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
+ import { RankEmblem } from "../components/RankEmblem.tsx";
+@@ -28,7 +28,9 @@ const soonLine = (label: string) => `${label} has no ranks of its own yet. Its l
+ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => void }) {
+   // (Back from a profile a row opened: how far down the list was, and the answer it showed if that's under a minute old, else asked again.)
+   const [back] = useState(cameBack);
+-  const [answer, setAnswer] = useState<LadderAnswer | null>(() => (back === null ? null : keptLadder("1v1")));
++  // MOCKUP (PR 5): the picked mode's ladder (`?ld=` picks the first one shown).
++  const [mode, setMode] = useState<LadderMode>(() => (new URLSearchParams(location.search).get("ld") as LadderMode) || "1v1");
++  const [answer, setAnswer] = useState<LadderAnswer | null>(() => (back === null ? null : keptLadder(mode)));
+   const [failed, setFailed] = useState(false);
+   const [asks, setAsks] = useState(0);
+   const [note, setNote] = useState<string | null>(null);
+@@ -38,13 +40,13 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
+     if (answer) return;
+     let live = true;
+     setFailed(false);
+-    loadLadder("1v1")
++    loadLadder(mode)
+       .then((a) => live && setAnswer(a))
+       .catch(() => live && setFailed(true));
+     return () => {
+       live = false;
+     };
+-  }, [asks]);
++  }, [asks, mode]);
+   // (Back from a profile: the list where it was, on the rows' first frame, whether they were kept or asked again.)
+   const scrollTo = useRef(back);
+   useLayoutEffect(() => {
+@@ -59,6 +61,8 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
+     return () => clearTimeout(t);
+   }, [note]);
+   const you = answer?.you ?? null;
++  const one = mode === "1v1";
++  const modeName = mode === "1v1" ? "1 v 1" : mode === "50v50" ? "50 v 50" : "Squads";
+   const mine = you && !("placement" in you) ? you.uid : null;
+   // (Your own row is already in the list, fresh, wherever you are in it: the server's ladderFor.)
+   const rows = answer?.rows ?? null;
+@@ -78,21 +82,25 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
+       </div>
+       <div class="ld-tabs" role="tablist" aria-label="Ranked mode">
+         {MODES.map((m) => {
+-          const soon = m.id === "1v1" ? null : soonLine(m.label);
++          const id: LadderMode = m.id === "crowd" ? "50v50" : (m.id as LadderMode);
++          const soon = null as string | null;
+           return (
+             <button
+               key={m.id}
+               type="button"
+               role="tab"
+               data-mode={m.id}
+-              aria-selected={!soon}
+-              aria-disabled={soon ? true : undefined}
+-              class={soon ? "off" : "on"}
++              aria-selected={id === mode}
++              class={id === mode ? "on" : ""}
+               title={soon ?? undefined}
+-              onClick={() => soon && setNote(soon)}
++              onClick={() => {
++                if (id === mode) return;
++                setAnswer(keptLadder(id));
++                setMode(id);
++              }}
+             >
+               {m.label}
+-              <span>{soon ? "No ranks yet" : "Ranked"}</span>
++              <span>Ranked</span>
+             </button>
+           );
+         })}
+@@ -100,26 +108,26 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
+       <div class="ld-cols" aria-hidden="true">
+         <span class="ld-c-place">#</span>
+         <span class="ld-c-player">Player</span>
+-        <span class="ld-c-wide">Games</span>
+-        <span class="ld-c-wide">Streak</span>
+-        <span class="ld-c-rec">W – L</span>
++        <span class="ld-c-wide">{one ? "Games" : "Matches"}</span>
++        <span class="ld-c-wide">{one ? "Streak" : "1st %"}</span>
++        <span class="ld-c-rec">{one ? "W – L" : "1st"}</span>
+       </div>
+       <div
+         ref={list}
+         class={`ld-list${rows ? "" : " ld-loading"}`}
+         role="list"
+-        aria-label={`Season ${answer?.season ?? LADDER.season} ladder, 1 v 1`}
++        aria-label={`Season ${answer?.season ?? LADDER.season} ladder, ${modeName}`}
+         aria-busy={rows ? undefined : true}
+       >
+         {rows ? (
+           rows.length ? (
+             rows.map((r) => (
+               <div key={r.uid} class="ld-item" role="listitem">
+-                <Row r={r} you={r.uid === mine} onOpen={open} />
++                <Row r={r} you={r.uid === mine} onOpen={open} one={one} />
+               </div>
+             ))
+           ) : (
+-            <p class="ld-empty">Nobody is on the ladder yet. Finish your placement games in 1 v 1 to be the first.</p>
++            <p class="ld-empty">Nobody is on the ladder yet. Finish your placement games in {modeName} to be the first.</p>
+           )
+         ) : failed ? (
+           <div class="ld-empty">
+@@ -155,14 +163,14 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
+                 <span class="ld-name-text">{playerName()}</span>
+                 <span class="ld-tag">You</span>
+               </strong>
+-              <span class="ld-sub">{placementLine(you.placement)}</span>
++              <span class="ld-sub">{one ? placementLine(you.placement) : `Play ${you.placement.of - you.placement.played} more placement match${you.placement.of - you.placement.played === 1 ? "" : "es"} to join the ladder`}</span>
+             </span>
+             <span class="ld-badge" aria-hidden="true">
+               {you.placement.played}/{you.placement.of}
+             </span>
+           </div>
+         ) : (
+-          <Row r={you} you pin onOpen={open} />
++          <Row r={you} you pin onOpen={open} one={one} />
+         )}
+       </div>
+       {note && (
+@@ -193,8 +201,8 @@ function Place({ n }: { n: number }) {
+ }
+ 
+ /** A player's row: a button (it opens their profile), in the list inside its `listitem`, pinned on its own. */
+-function Row({ r, you = false, pin = false, onOpen }: { r: LadderRow; you?: boolean; pin?: boolean; onOpen: (r: LadderRow) => void }) {
+-  const games = r.wins + r.losses + r.draws;
++function Row({ r, you = false, pin = false, onOpen, one = true }: { r: LadderRow; you?: boolean; pin?: boolean; onOpen: (r: LadderRow) => void; one?: boolean }) {
++  const games = one ? r.wins + r.losses + r.draws : r.games;
+   return (
+     <button
+       type="button"
+@@ -214,11 +222,18 @@ function Row({ r, you = false, pin = false, onOpen }: { r: LadderRow; you?: bool
+       </span>
+       <RankEmblem rank={r.rank} class="ld-emblem" />
+       <span class="ld-wide">{games}</span>
+-      <span class="ld-wide">{r.streak > 0 ? `W${r.streak}` : "–"}</span>
+-      <span class="ld-rec">
+-        <strong>{recordLine(r)}</strong>
+-        <span>{winPct(r)}</span>
+-      </span>
++      <span class="ld-wide">{one ? (r.streak > 0 ? `W${r.streak}` : "–") : r.games ? `${Math.round((100 * r.wins) / r.games)}%` : "–"}</span>
++      {one ? (
++        <span class="ld-rec">
++          <strong>{recordLine(r)}</strong>
++          <span>{winPct(r)}</span>
++        </span>
++      ) : (
++        <span class="ld-rec">
++          <strong>{r.wins}</strong>
++          <span>of {games}</span>
++        </span>
++      )}
+     </button>
+   );
+ }
+diff --git a/packages/app/src/screens/PublicProfile.tsx b/packages/app/src/screens/PublicProfile.tsx
+index 7685e66f..f34ea75f 100644
+--- a/packages/app/src/screens/PublicProfile.tsx
++++ b/packages/app/src/screens/PublicProfile.tsx
+@@ -233,16 +233,18 @@ function PlainBadge({ text }: { text: string }) {
+ }
+ 
+ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: boolean; loading: boolean; wide: boolean }) {
+-  const [mode, setMode] = useState<RankedModeId>("1v1");
++  const [mode, setMode] = useState<RankedModeId>(() => (new URLSearchParams(location.search).get("pp") as RankedModeId) || "1v1");
+   const current = RANKED_MODES.find((m) => m.id === mode)!;
+-  const r = p?.ranked1v1;
++  // MOCKUP (PR 5): the picked mode's entry (50 v 50's crowdRank, Squads' squadsRank: rank, matches, 1st places, peak).
++  const m = mode === "1v1" ? null : mode === "50v50" ? p?.crowdRank : p?.squadsRank;
++  const r = mode === "1v1" ? p?.ranked1v1 : m ? { ...m, losses: 0, draws: 0, streak: 0, recent: [] } : undefined;
+   const real = r?.rank ?? rankView(null);
+   // (Your own: an admin's `?rank=` in its place, shown even before a game, so every emblem can be seen.)
+   const rank = own ? yourRankShown(real) : real;
+   const banned = !!p?.banned;
+   const state = loading ? "ranked" : rankedState(rank, banned);
+-  const one = mode === "1v1" && state !== "banned";
+-  const soon = mode !== "1v1" && state !== "banned";
++  const one = (mode === "1v1" || !!m) && state !== "banned";
++  const soon = mode !== "1v1" && !m && state !== "banned";
+   const title = state === "unranked" ? "Unranked" : tierTitle(rank);
+   // (Rank points: none in placements or before a first game.)
+   const rp = loading ? "00" : rank.placement ? null : String(rank.points);
+@@ -299,9 +301,17 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
+           <div class="pp-stats">
+             {(
+               [
++                ...(m
++                  ? ([
++                      [winRate(r?.wins ?? 0, r?.games ?? 0), "1st place rate"],
++                      [String(r?.wins ?? 0), "1st places"],
++                      [String(r?.games ?? 0), "Matches"],
++                    ] as const)
++                  : ([
+                 [loading ? "00%" : winRate(r?.wins ?? 0, r?.games ?? 0), "Win rate"],
+                 [loading ? "00 – 00" : recordText(r?.wins ?? 0, r?.losses ?? 0), "W / L"],
+                 [loading ? "0" : streakText(r ? r.streak : 0), "Win streak"],
++                    ] as const)),
+               ] as const
+             ).map(([v, k]) => (
+               <div key={k} class="pp-stat">
+diff --git a/packages/app/src/screens/Squads.tsx b/packages/app/src/screens/Squads.tsx
+index cada14ee..9d9eaf17 100644
+--- a/packages/app/src/screens/Squads.tsx
++++ b/packages/app/src/screens/Squads.tsx
+@@ -283,7 +283,7 @@ function SquadsXp({ client, middle }: { client: SquadsClient; middle?: () => Com
+   const test = !!client.lobby?.test;
+   const xp = useGameXp(client.placed ?? client, { code: test ? null : client.code });
+   // (The end screen's rewards (Nov 20): the same grant on the knocked-out card and then the results plays once: the second shows its end.)
+-  return <EndRewards xp={xp} none={test ? XP_NONE_LINES.test : undefined} middle={middle} />;
++  return <EndRewards xp={xp} none={test ? XP_NONE_LINES.test : undefined} middle={middle} rp={(window as any).__mockRp} />;
+ }
+ 
+ /** Your squad's finished Pairs match's same-move tokens, every use and the judge's verdict (the post-match breakdown). */
+@@ -341,7 +341,7 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
+ }
+ 
+ /** The results: every squad's placement (yours ringed), your reward, and what next. */
+-function SquadsResults({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
++export function SquadsResults({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
+   const lobby = client.lobby!;
+   const mine = client.mySquad?.id ?? null;
+   const placed = client.placed;
