@@ -148,7 +148,7 @@ async function bot({ w, h, scheme }) {
   await sleep(400);
   await a.screenshot({ path: join(out, `${tag}-few.png`) });
   const before = await boxes(a);
-  await a.getByRole("button", { name: "Play a bot (unranked)" }).click();
+  await a.getByRole("button", { name: "Play a bot while you wait" }).click();
   await a.locator(".dv-versus").waitFor();
   await sleep(1000);
   await a.screenshot({ path: join(out, `${tag}-bot.png`) });
