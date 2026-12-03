@@ -1,4 +1,9 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 14:55: Fable events audit DONE (review/fable-events): worst = 7 accounts that never play get paid 2nd-8th with nobody asked
+  (one person with 8 accounts ~36k coins/week); the Cup pull throws away a ranked game; big odd fields can freeze pairing; locked phones
+  forfeit. Brief events-audit-fixes.md (xhigh, queued). Fable bosses audit started: session_01JuCWRt9TxV7tCQPyqDDWp5 -> review/fable-bosses.
+  Branch deletions BLOCKED for this session (403 from the proxy, git and API): Eric deletes claude/anticheat-real-scale,
+  review/anticheat-real-scale, claude/anticheat-scale-batch, claude/anticheat-slow-batch.
 - Dec 3 14:40: #1200 delta FIX FIRST (review/anticheat-real-scale-delta: M1 keyed items "waiting" not "unread for good"; M2 first wording
   still public on claude/anticheat-real-scale, refs/pull/1198/head, review/anticheat-real-scale (its M3 a recipe), claude/anticheat-scale-batch;
   M3 improvers' highest rise exact). Text fix helper session_01JuCWRt7pjEY88q5zZitedf (high). ASKED ERIC: delete the three branches
