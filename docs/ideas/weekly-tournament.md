@@ -23,18 +23,18 @@ the Colosseum's floor is a later step (below, "Later").
 2. **When.** Recommended: **Saturdays at 2:00 PM New York time** (11 AM Pacific, 7 PM London), following New York's daylight saving.
    Everyone sees it in their own time zone.
 3. **The format.** Recommended: **7 rounds of Blitz 3+2, Swiss**, about 80 to 90 minutes in all.
-4. **The prize table.** Recommended (coins): 1st **24,000** and the secret crate, 2nd 12,000, 3rd 6,000, 4th 4,000, 5th 3,000, 6th
+4. **The prize table.** Recommended (coins): 1st **24,000** and the secret chest, 2nd 12,000, 3rd 6,000, 4th 4,000, 5th 3,000, 6th
    2,000, 7th 1,500, 8th 1,000 (53,500 a week). Why 24,000: "$200 worth" at the coin packs' real prices is four of the $49.99 pack,
    6,000 coins each (Eric's own rate of 100 coins a dollar would make it 20,000).
 5. **Paid places when few play.** Recommended: **one paid place for every 4 players who check in, up to 8** (8 players pay the top 2,
    16 the top 4, 32 or more the top 8). With 9 players and 8 prizes nearly everyone is paid, which invites people to farm it with
    friends. 1st always gets the full prize.
-6. **What the secret crate holds.** Read as: **one of every ride at once**, in a **Champion colorway** nobody else can get (gold and
+6. **What the secret chest holds.** Read as: **one of every ride at once**, in a **Champion colorway** nobody else can get (gold and
    black trim, as the Welcome Crate's HunChess rides are made), never tradeable. Its contents stay secret until it's opened; the
-   prize lists show a dark crate with a gold "?". If Eric meant "one ride, picked at random from all the rides", the rest of this
+   pop-up and the prize lists show a dark chest with a "?" on its lock. If Eric meant "one ride, picked at random from all the rides", the rest of this
    design doesn't change.
-7. **A second win** (the crate is one per account, ever). Recommended: **the coins as usual, the profile's Weekly Cup trophy count
-   goes up, and any ride added to the game since their crate, in the Champion colorway**, so a repeat champion always has them all.
+7. **A second win** (the chest is one per account, ever). Recommended: **the coins as usual, the profile's Weekly Cup trophy count
+   goes up, and any ride added to the game since their chest, in the Champion colorway**, so a repeat champion always has them all.
 8. **"The 'games being played' main screen".** Read as **the computer home's live window** (the featured real match above RANKED):
    while the event runs it always features the event's board 1, and in the last round board 1 is the final game. A phone has no live
    window (computer only since Oct 12), so on a phone the Events card says LIVE and its page lists every game with Watch. If Eric
@@ -58,29 +58,50 @@ the Colosseum's floor is a later step (below, "Later").
   - while it runs: a red **● LIVE**;
   - nothing scheduled (a cancelled week): the medal alone.
   The chip has a fixed minimum width, so nothing around it moves as its words change.
-- A tap opens the Events pop-up. The card stays tappable while you search for a match (the row's other two grey as today): it's
+- A tap opens the pop-up (below). The card stays tappable while you search for a match (the row's other two grey as today): it's
   browsing, like the top bar.
 - **A computer** gets the same row. Recommended also: an **Events** item in the side menu under Ladder (the medal icon), since a
   computer moves between pages from there.
 
-## The Events pop-up (stills 02, 09, 11, 16)
+## The pop-up (stills 02, 09, 11, 16, 19, 20, 21)
 
-The Quests card's frame (the gold-framed card over home, the crest, the title banner), so it reads as part of the same game:
-- "Events", and under it "Every Saturday · free to enter".
-- **Next up** (or **Live now**): Weekly Cup, its start in your own time ("Sat, Dec 5 · 1:00 PM CST"), a big running countdown
-  ("2d 14:05:33"), one line on the format, one on the prize ("1st wins 24,000 coins and a secret crate. The top 8 win coins.").
-  Its buttons: **Register** (Unregister once you're in) and **Who's in**, which opens the event's page. While it runs: **Watch games**
-  and **Standings**.
-- **Coming up:** next week's, greyed, "Sign-up opens when this week's ends."
-- **Past winners ›**, the history (below).
+Eric, Dec 3 (through the director), word for word: "it's just once per week, nice good eye popping like the quests, a sign up option
+which takes you to the page, a countdown timer in milliseconds even, days hours etc, and the top prize showing a pile of gold and the
+secret chest, with another button to view all payouts."
+
+- **The look:** the Quests card's frame (the gold-framed card over home, the crest, the black title banner), titled "Weekly Cup", the
+  start in your own time in the gold pill under it ("Sat, Dec 5 · 1:00 PM CST").
+- **The countdown to the millisecond:** "Starts in" over five tiles, DAYS, HRS, MIN, SEC and MS (the milliseconds in gold). Only the
+  tiles' digits change, written straight into them about 30 times a second, never a redraw of the card, so it costs a phone next to
+  nothing and moves nothing (each tile has its width from the first frame). Under reduced motion the milliseconds stand still and the
+  rest tick once a second.
+- **The top prize:** "1st place wins", a pile of gold (the game's own coin, heaped), "24,000 coins", a "+", and the **secret chest** (a
+  dark chest with gold bands and a "?" on its lock, a faint glow: nothing of what's inside shows). "The top 8 all win coins. Entry is
+  free." The mockup's pile and chest are drawn in code; Phase 2's chest is a drawing from the art runner, like the other crates.
+- **Two buttons, side by side:** **Sign up** (gold) opens the event's page, where you sign up and see who's in (signed up already: "✓
+  You're in", which opens the same page; while it runs: **Watch games**). **View all payouts** shows the 8 places in the card's middle
+  (1st with the coins and the chest, then 2nd to 8th, and "Paid once the top games are checked for fair play"); the button then reads
+  **Back**. Both views share one box, so the card keeps its size and the buttons their place.
+- **The foot:** next week's date and **Past winners ›**.
 - ×, Escape or a tap outside close it.
+
+**When it opens by itself: once a week.**
+- On a signed-in account's **first home visit of the event's week**: the week starts when last week's event ends (sign-up opens then)
+  and runs until this one ends. It's remembered per account on the device (`hunchess.events.seen` = the event's id), and the week counts
+  as seen only once it has shown (as the quests' day does).
+- **Never over** the walkthrough, the queue or search, a match, or another notice (the Welcome Crate's, chat's): it stays due for the next
+  home visit. When the daily quests would open by themselves on the same visit, the Weekly Cup goes first and the quests wait for the
+  next home visit (the quests' own "never over another notice" rule).
+- **Not by itself** for a guest (they open it from the Events card), for someone already signed up for that week, or while Events are
+  paused. During the event it opens in its live form if that's your first visit of the week.
+- **Home's Events card opens it any time**, any number of times.
 
 ## The event's page (stills 03 to 08, 12 to 14, 17)
 
 One page from sign-up to payout (`/events/weekly`). On a phone one column that scrolls; on a computer, in the frame's center, the event
 on the left and the players on the right.
 - **Before it starts:** the start in your time, the big countdown, **Register** (free, unregister any time before the start; once in:
-  "✓ You're in · Unregister"), the prize table (1st on its own line with the crate, 2nd and 3rd, then 4th to 8th), **How it works** in
+  "✓ You're in · Unregister"), the prize table (1st on its own line with the coins and the chest, 2nd and 3rd, then 4th to 8th), **How it works** in
   plain words, and **Who's in**: every registered player, their pawn, name and rank, you marked.
 - **Check-in** (the 15 minutes before): the button becomes **Check in**. Only checked-in players are paired in round 1.
 - **While it runs:** LIVE, "Round 4 of 7", and your status: "Board 18 · You play Black against DrawishDan" with **Play your game**, or
@@ -96,7 +117,7 @@ on the left and the players on the right.
   the winners' names and each payout's state (**Checking**, then **Paid**), the final standings, and "Prizes are paid once the top
   games are checked for fair play, usually within a day."
 - **The winner's moment:** once paid, the winner's next home visit shows "You won the Weekly Cup!" with **Go to inventory**, where the
-  secret crate waits in Crates (opened with the usual strip; its rides revealed one after another).
+  secret chest waits in the inventory's Crates tab (opened with the usual strip; its rides revealed one after another).
 
 The rules as the page says them (written to `docs/rules/writing.md`):
 - Seven rounds of Blitz, 3 minutes each with 2 seconds added every move. Each round pairs you with someone on the same score, and never
@@ -105,7 +126,7 @@ The rules as the page says them (written to `docs/rules/writing.md`):
 - Check in during the 15 minutes before it starts, or you won't be paired in round 1. You can still join until round 3 begins.
 - If you don't move in your first 30 seconds or don't show up, you lose that game and sit out until you tap I'm back.
 - Your games earn XP and coins as usual. They don't change your rank.
-- The top 8 win coins, and 1st also wins a secret crate. Prizes are paid once the top games are checked for fair play, usually within a
+- The top 8 win coins, and 1st also wins a secret chest. Prizes are paid once the top games are checked for fair play, usually within a
   day.
 - Entry is free, and each person plays on one account.
 
@@ -132,7 +153,7 @@ The rules as the page says them (written to `docs/rules/writing.md`):
 - **Tiebreaks:** Buchholz Cut 1 (opponents' scores without the lowest), then Buchholz, then Sonneborn-Berger, then games won over the
   board, then the game between them. Unplayed games count for tiebreaks as FIDE's rules say (a "virtual opponent").
 - **Ties for a prize place** after every tiebreak (very rare): the coins of the tied places are added and split evenly, rounded up to a
-  whole coin. Tied for 1st: each gets a crate (or a second win's prize).
+  whole coin. Tied for 1st: each gets a chest (or a second win's prize).
 - **Entrants:** at least 8 checked in, or the event is called off ("Not enough players checked in this week. See you next Saturday.");
   nobody loses anything. At most 512 (a setting; ops can raise it).
 - **Ranked's leave rules don't apply** (no RP to take, and the event has its own forfeits). No residents or bots ever play in it.
@@ -158,7 +179,7 @@ The rules as the page says them (written to `docs/rules/writing.md`):
   residents' host: 84 sides is about 3.5 hours on one vCPU, under a dollar).
 - **Prizes are held** ("Checking") until those are read. Then:
   - a prize winner at watch or above, linked, or reported during the event, goes to a person;
-  - **1st is always seen by a person** before the crate goes out;
+  - **1st is always seen by a person** before the chest goes out;
   - the rest are paid when their checks come back clean.
   Target: paid within 24 hours, never later than 72 (the page says so).
 - **What the person sees** (`/admin/events`, the payouts queue): each winner's event games with the deep check's read, their AntiCheat
@@ -168,11 +189,11 @@ The rules as the page says them (written to `docs/rules/writing.md`):
   tiebreaks are worked out again; the prizes move down; anyone newly in the top 12 is checked the same way. A ban found after the
   payout takes back what's left of that player's prize through the ledger and doesn't re-pay anyone (the rules say so).
 
-## Prizes, coins and the crate
+## Prizes, coins and the chest
 
 - **Coins** go in through the ledger (reason `event`, keyed by the event and place, so a retry pays once) as **earned coins**: never
   refundable, outside the play-coin caps. A player is told on their next home visit ("You won 6,000 coins in the Weekly Cup").
-- **The secret crate** ("Champion's Crate", its own art: dark, gold-banded) is an `items`-style grant, one per account ever (a unique
+- **The secret chest** ("Champion's Chest", its own art: dark, gold-banded, a "?" on the lock) is an `items`-style grant, one per account ever (a unique
   key, as the Welcome Crate's), never tradeable, opened from Crates. Its rides are made like the HunChess rides (`HUNCHESS_RIDES`: each
   ride's drawing recolored), in the Champion colorway, each labeled "Weekly Cup champion".
 - **Games still earn XP and coins** exactly as any counted 1 v 1 game does (`PLAY_COINS`, the win and draw bonuses, the day's caps,
@@ -231,11 +252,11 @@ and items with no cash value; the Weekly Cup's official rules go in the Handbook
 Full lane: an independent review, the `full-e2e` label.
 - **Settings:** one block, `WEEKLY_CUP` in `settings.ts` (the schedule and zone, rounds and the field sizes that add rounds, the
   control, check-in, late join, first-move seconds, the break, entrants min and max, eligibility, the prize table and paid places,
-  the crate, the countries, the payout's hold).
+  the chest, the countries, the payout's hold).
 - **Core:** `swiss.ts` (pairing, byes, colors, tiebreaks, prize splits), pure and unit-tested; a sim script for the format.
 - **D1:** `events` (one row a week: start, status, its prize table), `event_entries` (registered, checked in, paused, withdrawn, seed,
-  device hash), `event_games` (round, board, players, the game's code, result and how), `event_payouts` (place, coins, crate, state,
-  who decided, the ledger op); the champion crate's row. Additive only.
+  device hash), `event_games` (round, board, players, the game's code, result and how), `event_payouts` (place, coins, chest, state,
+  who decided, the ledger op); the champion chest's row. Additive only.
 - **Server:** an `EventRoom` Durable Object (the duel room's pattern: a pure `event-room.ts`, the object `event-do.ts`), made a week
   ahead by the 15-minute cron; it pairs, opens each game as a `DuelGame` with the event's options (fixed control, no vote, the
   first-move forfeit, no ranked recording, the event as its reporter), and pays through the ledger after fair play's checks.

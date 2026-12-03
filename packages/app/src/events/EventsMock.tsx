@@ -13,10 +13,17 @@
  *
  * Nothing is stored or sent. Phase 2 (after Eric's OK) replaces the data with the server's and keeps what Eric approves of the look.
  */
-import { useEffect, useMemo, useState } from "preact/hooks";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
+import { Coin as CoinIcon } from "../components/Coin.tsx";
 import {
   MOCK_PRIZES,
   YOU,
@@ -212,44 +219,65 @@ const CheckMark = () => (
 
 const Coin = () => <span class="ev-coin" aria-hidden="true" />;
 
-/** The secret winner's crate as the prize lists show it: a dark crate with a gold "?". */
-export function SecretCrate({ size = 40 }: { size?: number }) {
+/**
+ * The secret winner's chest (Eric, Dec 3: "the secret chest"): a dark wooden chest with gold bands, its lock a "?" and a faint purple
+ * glow, so nothing of what's inside shows. Drawn here for the mockup; Phase 2's is a drawing from the art runner.
+ */
+export function SecretChest({ size = 40 }: { size?: number }) {
   return (
     <svg
-      viewBox="0 0 40 40"
+      viewBox="0 0 48 44"
       width={size}
-      height={size}
+      height={(size * 44) / 48}
       aria-hidden="true"
       class="ev-secret"
     >
+      <defs>
+        <radialGradient id="ev-chest-glow" cx="50%" cy="55%" r="55%">
+          <stop offset="0" stop-color="#b26bff" stop-opacity="0.55" />
+          <stop offset="1" stop-color="#b26bff" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="ev-chest-wood" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5a3216" />
+          <stop offset="1" stop-color="#3a1f0c" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="24" cy="24" rx="24" ry="20" fill="url(#ev-chest-glow)" />
+      <path
+        d="M7 19 Q7 7 24 7 Q41 7 41 19 Z"
+        fill="url(#ev-chest-wood)"
+        stroke="#f2c14e"
+        stroke-width="2"
+      />
       <rect
-        x="4"
-        y="11"
-        width="32"
-        height="25"
-        rx="3"
+        x="6"
+        y="19"
+        width="36"
+        height="20"
+        rx="2"
+        fill="url(#ev-chest-wood)"
+        stroke="#f2c14e"
+        stroke-width="2"
+      />
+      <path d="M14 8.5 V39 M34 8.5 V39" stroke="#f2c14e" stroke-width="3" />
+      <rect x="6" y="18" width="36" height="3" fill="#f2c14e" />
+      <rect
+        x="19"
+        y="16"
+        width="10"
+        height="13"
+        rx="2"
         fill="#1b1608"
         stroke="#f2c14e"
-        stroke-width="2.5"
+        stroke-width="1.6"
       />
-      <rect
-        x="2.5"
-        y="7"
-        width="35"
-        height="8"
-        rx="2.5"
-        fill="#2a2210"
-        stroke="#f2c14e"
-        stroke-width="2.5"
-      />
-      <rect x="17" y="7" width="6" height="29" fill="#f2c14e" opacity="0.85" />
       <text
-        x="20"
-        y="30"
+        x="24"
+        y="27"
         text-anchor="middle"
         font-family="Archivo Black, Archivo, sans-serif"
-        font-size="15"
-        fill="#1b1608"
+        font-size="10"
+        fill="#f2c14e"
       >
         ?
       </text>
@@ -257,7 +285,38 @@ export function SecretCrate({ size = 40 }: { size?: number }) {
   );
 }
 
-/** The prize table: 8 places, 1st with the secret crate. `compact`: two rows of four (the pop-up and a phone). */
+/** A pile of gold (Eric, Dec 3: "the top prize showing a pile of gold"): the game's own coin, heaped in a pyramid, a glow behind. */
+export function GoldPile({ size = 64 }: { size?: number }) {
+  const c = Math.round(size * 0.34);
+  // (Bottom row first: 4, 3, 2, 1, each row half a coin in and a little higher.)
+  const rows = [4, 3, 2, 1];
+  return (
+    <span
+      class="ev-pile"
+      style={{ width: `${size}px`, height: `${Math.round(size * 0.78)}px` }}
+      aria-hidden="true"
+    >
+      {rows.flatMap((n, r) =>
+        Array.from({ length: n }, (_, k) => (
+          <span
+            key={`${r}-${k}`}
+            class="ev-pile-coin"
+            style={{
+              left: `${(size - c * (n * 0.62 + 0.38)) / 2 + k * c * 0.62}px`,
+              bottom: `${r * c * 0.5}px`,
+              width: `${c}px`,
+              height: `${c}px`,
+            }}
+          >
+            <CoinIcon size={c} />
+          </span>
+        )),
+      )}
+    </span>
+  );
+}
+
+/** The prize table: 8 places, 1st with the gold pile and the secret chest. */
 function Prizes({
   paid,
   standings,
@@ -270,7 +329,7 @@ function Prizes({
       {MOCK_PRIZES.map((c, i) => (
         <li key={i} class={`ev-prize p${i + 1}`}>
           <span class="ev-prize-place">{ordinal(i + 1)}</span>
-          {i === 0 && !standings && <SecretCrate size={30} />}
+          {i === 0 && !standings && <GoldPile size={44} />}
           {standings && (
             <span class="ev-prize-who">{standings[i]!.p.name}</span>
           )}
@@ -278,7 +337,7 @@ function Prizes({
             <Coin />
             {c.toLocaleString("en-US")}
           </span>
-          {i === 0 && standings && <SecretCrate size={22} />}
+          {i === 0 && <SecretChest size={standings ? 24 : 34} />}
           {paid && (
             <span class={`ev-paid ${paid}`}>
               {paid === "paid" ? "Paid" : "Checking"}
@@ -295,7 +354,88 @@ const ordinal = (n: number) =>
 
 // ---------------------------------------------------------------- The pop-up
 
-/** The Events pop-up (over home; the Quests card's frame): what's live, what's next and its countdown, sign up, and past winners. */
+/** Days, hours, minutes, seconds and milliseconds to `at`, each a tile's digits. */
+function countParts(ms: number): string[] {
+  const t = Math.max(0, Math.floor(ms));
+  const d = Math.floor(t / 86_400_000);
+  const h = Math.floor((t % 86_400_000) / 3_600_000);
+  const m = Math.floor((t % 3_600_000) / 60_000);
+  const s = Math.floor((t % 60_000) / 1000);
+  return [pad(d), pad(h), pad(m), pad(s), String(t % 1000).padStart(3, "0")];
+}
+const TILES = ["Days", "Hrs", "Min", "Sec", "Ms"];
+
+/**
+ * The countdown to the millisecond (Eric, Dec 3: "a countdown timer in milliseconds even, days hours etc"): five tiles. Only the tiles'
+ * text changes, written straight into them every other frame (about 30 times a second), never a render of the card, so it costs a phone
+ * next to nothing. Under reduced motion the milliseconds stand still and the rest tick once a second.
+ */
+function MsCountdown({ at, nowAt }: { at: number; nowAt: () => number }) {
+  const digits = useRef<(HTMLSpanElement | null)[]>([]);
+  const write = () =>
+    countParts(at - nowAt()).forEach(
+      (v, i) => digits.current[i] && (digits.current[i]!.textContent = v),
+    );
+  useLayoutEffect(() => {
+    write();
+    const still = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (still) {
+      const t = setInterval(() => {
+        const p = countParts(at - nowAt());
+        p[4] = "000";
+        p.forEach(
+          (v, i) => digits.current[i] && (digits.current[i]!.textContent = v),
+        );
+      }, 1000);
+      return () => clearInterval(t);
+    }
+    let raf = 0;
+    let odd = false;
+    const tick = () => {
+      odd = !odd;
+      if (odd) write();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [at]);
+  const first = countParts(at - nowAt());
+  return (
+    <div
+      class="ev-ms"
+      role="timer"
+      aria-label={`Starts in ${longLeft(at - nowAt())}`}
+    >
+      {TILES.map((label, i) => (
+        <span
+          key={label}
+          class={`ev-tile${i === 4 ? " ms" : ""}`}
+          aria-hidden="true"
+        >
+          <span
+            class="ev-tile-d"
+            ref={(el) => {
+              digits.current[i] = el;
+            }}
+          >
+            {first[i]}
+          </span>
+          <small>{label}</small>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The Weekly Cup pop-up (Eric, Dec 3: "just once per week, nice good eye popping like the quests, a sign up option which takes you to
+ * the page, a countdown timer in milliseconds even, days hours etc, and the top prize showing a pile of gold and the secret chest, with
+ * another button to view all payouts"). The Quests card's frame. Its middle shows the countdown and the top prize, or, after View all
+ * payouts, the 8 places; both sit in one grid cell, so the card keeps its size and the buttons their place. It opens by itself once a
+ * week (docs/ideas/weekly-tournament.md, "The pop-up"), and from home's Events card any time.
+ */
 export function EventsPopup({
   onClose,
   onOpen,
@@ -305,10 +445,13 @@ export function EventsPopup({
   onOpen: (s: EventsMockState) => void;
   state: ChipState;
 }) {
-  const now = useNow();
   const start = startFor(state);
   const live = state === "live";
   const signed = state === "in" || state === "checkin";
+  const [payouts, setPayouts] = useState(
+    new URLSearchParams(location.search).get("payouts") === "1",
+  );
+  const nowAt = () => START - leadOf() + (Date.now() - T0);
   return (
     <div
       class="qo-back"
@@ -339,111 +482,120 @@ export function EventsPopup({
         </button>
         <header class="qo-head">
           <h2 id="ev-title" class="qo-title">
-            Events
+            Weekly Cup
           </h2>
-          <span class="qo-when">Every Saturday · free to enter</span>
-        </header>
-        <div class="qo-label">
-          <span>{live ? "Live now" : "Next up"}</span>
-        </div>
-        <section class={`ev-next${live ? " live" : ""}`}>
-          <div class="ev-next-top">
-            <span class="ev-next-name">Weekly Cup</span>
-            {live ? (
-              <span class="ev-chip live small">
-                <span class="ev-dot" /> LIVE
-              </span>
-            ) : (
-              signed && (
-                <span class="ev-you-in">
-                  <CheckMark /> You're in
-                </span>
-              )
-            )}
-          </div>
-          <span class="ev-next-when">
-            {live ? "Round 4 of 7 · 48 players" : localStart(start)}
+          <span class="qo-when">
+            {live ? "Live now · Round 4 of 7" : localStart(start)}
           </span>
-          <div
-            class="ev-count"
-            aria-label={
-              live ? "Round 4 of 7" : `Starts in ${longLeft(start - now)}`
-            }
+        </header>
+        <div class="ev-swap">
+          <section
+            class="ev-view"
+            aria-hidden={payouts}
+            style={{ visibility: payouts ? "hidden" : "visible" }}
           >
             {live ? (
-              <>
-                <small>Round</small>
-                <strong>4 of 7</strong>
-              </>
+              <div class="ev-livebox">
+                <span class="ev-chip live">
+                  <span class="ev-dot" /> LIVE
+                </span>
+                <strong>Round 4 of 7</strong>
+                <span>Three rounds to go, about 40 minutes.</span>
+              </div>
             ) : (
               <>
-                <small>Starts in</small>
-                <strong>{longLeft(start - now)}</strong>
+                <span class="ev-ms-label">Starts in</span>
+                <MsCountdown at={start} nowAt={nowAt} />
               </>
             )}
-          </div>
-          <p class="ev-facts">
-            7 rounds of Blitz 3+2. Each round pairs you with someone on your
-            score.
-          </p>
-          <div class="ev-top-prize">
-            <SecretCrate size={34} />
-            <span>
-              1st wins <strong>24,000 coins</strong> and a secret crate. The top
-              8 win coins.
+            <div class="ev-top">
+              <span class="ev-top-label">1st place wins</span>
+              <div class="ev-top-row">
+                <GoldPile size={78} />
+                <span class="ev-top-coins">
+                  <strong>24,000</strong>
+                  <small>coins</small>
+                </span>
+                <span class="ev-plus" aria-hidden="true">
+                  +
+                </span>
+                <span class="ev-top-chest">
+                  <SecretChest size={58} />
+                  <small>Secret chest</small>
+                </span>
+              </div>
+              <span class="ev-top-line">
+                The top 8 all win coins. Entry is free.
+              </span>
+            </div>
+          </section>
+          <section
+            class="ev-view ev-payouts"
+            aria-hidden={!payouts}
+            style={{ visibility: payouts ? "visible" : "hidden" }}
+          >
+            <span class="ev-top-label">All payouts</span>
+            <ol class="ev-pay">
+              {MOCK_PRIZES.map((c, i) => (
+                <li key={i} class={i === 0 ? "first" : undefined}>
+                  <span class="ev-pay-place">{ordinal(i + 1)}</span>
+                  <span class="ev-pay-coins">
+                    <CoinIcon size={18} />
+                    {c.toLocaleString("en-US")}
+                  </span>
+                  {i === 0 && (
+                    <span class="ev-pay-chest">
+                      + <SecretChest size={26} />
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+            <span class="ev-top-line">
+              Paid once the top games are checked for fair play.
             </span>
-          </div>
-          <div class="ev-actions">
-            {live ? (
-              <>
-                <button
-                  type="button"
-                  class="fd-btn primary"
-                  onClick={() => onOpen("games")}
-                >
-                  Watch games
-                </button>
-                <button
-                  type="button"
-                  class="fd-btn"
-                  onClick={() => onOpen("live")}
-                >
-                  Standings
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  class={`fd-btn${signed ? "" : " primary"}`}
-                  onClick={() => onOpen(signed ? "in" : "reg")}
-                >
-                  {signed ? "Unregister" : "Register"}
-                </button>
-                <button
-                  type="button"
-                  class="fd-btn"
-                  onClick={() => onOpen(signed ? "in" : "reg")}
-                >
-                  Who's in · 48
-                </button>
-              </>
-            )}
-          </div>
-        </section>
-        <div class="qo-label">
-          <span>Coming up</span>
+          </section>
         </div>
-        <section class="ev-later" aria-disabled="true">
-          <span class="ev-later-name">Weekly Cup</span>
-          <span class="ev-later-when">{localStart(start + 7 * 86400_000)}</span>
-          <span class="ev-later-line">
-            Sign-up opens when this week's ends.
-          </span>
-        </section>
-        <button type="button" class="ev-past" onClick={() => onOpen("end")}>
-          Past winners ›
-        </button>
+        <div class="ev-actions">
+          {live ? (
+            <button
+              type="button"
+              class="fd-btn primary ev-cta"
+              onClick={() => onOpen("games")}
+            >
+              Watch games
+            </button>
+          ) : signed ? (
+            <button
+              type="button"
+              class="fd-btn ev-cta ev-signed"
+              onClick={() => onOpen("in")}
+            >
+              <CheckMark /> You're in
+            </button>
+          ) : (
+            <button
+              type="button"
+              class="fd-btn primary ev-cta"
+              onClick={() => onOpen("reg")}
+            >
+              Sign up
+            </button>
+          )}
+          <button
+            type="button"
+            class="fd-btn ev-cta2"
+            onClick={() => setPayouts((p) => !p)}
+          >
+            {payouts ? "Back" : "View all payouts"}
+          </button>
+        </div>
+        <div class="ev-foot">
+          <span>Next: {localStart(start + 7 * 86400_000)}</span>
+          <button type="button" class="ev-past" onClick={() => onOpen("end")}>
+            Past winners ›
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -518,7 +670,7 @@ const RULES = [
   "Check in during the 15 minutes before it starts, or you won't be paired in round 1. You can still join until round 3 begins.",
   "If you don't move in your first 30 seconds or don't show up, you lose that game and sit out until you tap I'm back.",
   "Your games earn XP and coins as usual. They don't change your rank.",
-  "The top 8 win coins, and 1st also wins a secret crate. Prizes are paid once the top games are checked for fair play, usually within a day.",
+  "The top 8 win coins, and 1st also wins a secret chest. Prizes are paid once the top games are checked for fair play, usually within a day.",
   "Entry is free, and each person plays on one account.",
 ];
 

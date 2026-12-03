@@ -198,7 +198,7 @@ export function mockSwiss(
 export const scoreText = (x: number) =>
   `${Math.floor(x) || (x % 1 ? "" : "0")}${x % 1 ? "½" : ""}`;
 
-/** The proposed prize table (coins), 1st to 8th. 1st also gets the secret crate. */
+/** The proposed prize table (coins), 1st to 8th. 1st also gets the secret chest. */
 export const MOCK_PRIZES = [
   24_000, 12_000, 6_000, 4_000, 3_000, 2_000, 1_500, 1_000,
 ];
