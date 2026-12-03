@@ -666,6 +666,10 @@
       "paths": ["packages/app/src/screens/Ladder.tsx", "packages/app/src/ladder.ts", "packages/app/src/ladder.css", "packages/server/src/ladder.ts"],
       "specs": ["e2e/home-ranked.spec.ts"]
     },
+    "the front door's pages in the history (Dec 3): each page's step, Back and the back gesture": {
+      "paths": ["packages/app/src/front-steps.ts"],
+      "specs": ["e2e/home-layout.spec.ts", "e2e/handbook.spec.ts", "e2e/home-card.spec.ts", "e2e/profile.spec.ts", "e2e/public-profile.spec.ts", "e2e/friends.spec.ts", "e2e/events.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts"]
+    },
     "home and the front door": {
       "paths": [
         "packages/app/src/App.tsx",
