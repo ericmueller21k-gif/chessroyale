@@ -23,8 +23,11 @@ import { TowerResult, useTowerEnd } from "./TowerResult.tsx";
 
 /** An online match where one device's word stood alone (LobbyRecord.unvouched: nobody could check a host's scores or the boss's move). */
 export const UNVOUCHED_LINE = "Only one device checked this match: it pays as a solo game.";
-/** An online match one of whose audits our engine server couldn't make (LobbyRecord.unaudited: its day's checks spent, or it was down). */
-export const UNAUDITED_LINE = "Our server couldn't check this match, so it pays as a solo game.";
+/**
+ * A public match where a job this player's device judged went unchecked by our engine server (LobbyRecord.unaudited: its day's checks
+ * spent, or it was down): theirs alone pays as a solo game.
+ */
+export const UNAUDITED_LINE = "Our server couldn't check your part of this match, so it pays you as a solo game.";
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
 export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't change.";
 

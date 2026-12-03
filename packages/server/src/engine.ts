@@ -67,11 +67,12 @@ async function bump(env: EngineEnv, key: string): Promise<number | null> {
 }
 
 /**
- * Counts one search against today's budget (and solo's share); false once it's spent (or if counting fails). His ("recluse"): on
- * his own row only, and always true (never refused, even if counting fails). The judges' checks ("audit"): on their own row only, within
- * checksCap; every other search within the rest of the day's budget.
+ * Counts one search against today's budget (and solo's share); false once it's spent, null if counting fails (no search either: a
+ * failure, never read as a spent budget; the delta review of #1194, N2). His ("recluse"): on his own row only, and always true (never
+ * refused, even if counting fails). The judges' checks ("audit"): on their own row only, within checksCap; every other search within the
+ * rest of the day's budget.
  */
-async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<boolean> {
+async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<boolean | null> {
   if (!env.DB) return true;
   try {
     const day = today();
@@ -84,7 +85,7 @@ async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<b
     if (pool === "solo" && ((await bump(env, `${day}:solo`)) ?? Infinity) > soloCap(cap)) return false;
     return ((await bump(env, day)) ?? 0) <= cap - checksCap(cap);
   } catch {
-    return pool === "recluse";
+    return pool === "recluse" ? true : null;
   }
 }
 
@@ -198,14 +199,13 @@ export async function engineHealth(
 /**
  * One restricted search on the engine server; null if there's no server, no budget left, or no answer in time. `pool`: whose. `refused`:
  * called when the day's budget for `pool` is spent (the search never went), so the judges can tell a spent budget from a failing server
- * (the review of #1194, S3).
+ * (the review of #1194, S3). Counting that fails isn't a refusal: no search, and a plain null, as a failing server's (its delta review, N2).
  */
 export async function serverScoreAt(env: EngineEnv, fen: string, moves: readonly string[], nodes = SERVER_RECHECK_NODES, pool: EnginePool = "match", refused?: () => void): Promise<MoveScore[] | null> {
   if (!engineOn(env) || !moves.length) return null;
-  if (!(await takeBudget(env, pool))) {
-    refused?.();
-    return null;
-  }
+  const budget = await takeBudget(env, pool);
+  if (budget === false) refused?.();
+  if (!budget) return null;
   return containerScore(env, "engine-1", fen, moves, nodes, TIMEOUT_MS);
 }
 

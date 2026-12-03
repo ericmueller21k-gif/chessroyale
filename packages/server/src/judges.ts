@@ -91,7 +91,10 @@ export interface JudgeStats {
   serverRecheck: number;
   serverAudit: number;
   auditFailed: number;
-  /** Audits drawn that the engine server couldn't make (refused, failing or resting): each fails closed (LobbyRecord.unaudited). */
+  /**
+   * Jobs the engine server couldn't check where audits are due: audits drawn it couldn't make (refused, failing or resting), and answers
+   * used alone. Each fails closed for the job's judges (LobbyRecord.unaudited).
+   */
   auditMissed: number;
   serverLone: number;
   serverFailed: number;

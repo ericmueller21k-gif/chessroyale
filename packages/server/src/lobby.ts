@@ -637,11 +637,24 @@ export interface LobbyRecord {
    */
   unvouched?: string;
   /**
-   * A public match one of whose audits the engine server couldn't make (the day's checks spent, or failing or resting after a failure),
-   * the first time: the audit fails closed (the review of #1194, S3). Its results pay as a solo game's and it isn't ranked, as an unvouched
-   * one's; its fair-play evidence is kept (two devices agreed on its numbers, so spending the day's checks hides nobody's).
+   * In a public match, the judges whose job the engine server couldn't check, each with the first reason (player id → why): the pair of
+   * an audit it couldn't make (the day's checks spent, or failing or resting after a failure), and the devices of a job settled on one
+   * answer it couldn't check (useAlone). Their job fails closed (the review of #1194, S3 and M1): their own results pay as a solo game's
+   * and aren't ranked (unauditedFor), and everyone else's stand (its delta review, S1: one blip cost all 100 players their pay, and
+   * colluders draining the day's checks made every match pay as solo). Fair-play evidence is kept.
    */
-  unaudited?: string;
+  unaudited?: Record<string, string>;
+}
+
+/**
+ * Why `playerId`'s result in this match pays as a solo game's and isn't ranked, if a job they judged went unchecked (LobbyRecord.unaudited):
+ * theirs, or that of another seat their account held in the match (a seat freed and taken again).
+ */
+export function unauditedFor(rec: Pick<LobbyRecord, "unaudited" | "accounts">, playerId: string): string | undefined {
+  const marks = rec.unaudited ?? {};
+  if (marks[playerId] !== undefined) return marks[playerId];
+  const account = rec.accounts?.[playerId];
+  return account ? Object.entries(marks).find(([id]) => rec.accounts?.[id] === account)?.[1] : undefined;
 }
 
 export interface JudgesRecord {
@@ -4217,7 +4230,7 @@ export class LobbyCore {
     t.waitUntil = undefined;
     // The audit (the outside review of Dec 3, issue 2): in a public match, a share of the jobs two devices settled together, and every
     // job of a pair already seen together (auditDrawn), goes to the engine server too, and its numbers score the job (two accounts on one
-    // modified app always agree). The round waits for it. One the engine server can't make fails closed (unaudit).
+    // modified app always agree). The round waits for it. One the engine server can't make fails closed for the pair (unaudit).
     if ((how === "agreed" || how === "majority") && this.auditsDue) {
       const pair = how === "agreed" ? t.judges : (t.majorityPair ?? t.judges);
       if (this.auditDrawn(pair)) {
@@ -4228,7 +4241,7 @@ export class LobbyCore {
           this.askServer(t.server.id, t.job.fen, verdictMoves(t.job, pair.map((j) => t.reports[j] ?? null), pair.map((j) => t.boards[j] ?? null)), true);
           return;
         }
-        this.unaudit(this.r.judges?.checksSpent ? "the day's checks on the engine server are spent" : "the engine server isn't answering");
+        this.unaudit(pair, this.r.judges?.checksSpent ? "the day's checks on the engine server are spent" : "the engine server isn't answering");
       }
     }
     this.settleBoard(t, board, how);
@@ -4247,24 +4260,40 @@ export class LobbyCore {
     return this.jrng() < this.jcfg.auditShare || n >= this.jcfg.pairAudits;
   }
 
-  /** An audit the engine server couldn't make: the match fails closed (LobbyRecord.unaudited), noted once, with the first reason. */
-  private unaudit(why: string) {
+  /**
+   * A job the engine server couldn't check (an audit it couldn't make, or one answer it couldn't check alone): it fails closed for the
+   * judges on it (LobbyRecord.unaudited, each with the first reason), whose results pay as a solo game's and aren't ranked. Nobody
+   * else's: one blip, or the day's checks drained on purpose, costs those few players, never the whole match (the delta review of #1194,
+   * S1).
+   */
+  private unaudit(judges: readonly string[], why: string) {
     this.jr.stats.auditMissed++;
-    if (this.r.unaudited || !this.runner) return;
-    this.r.unaudited = why;
-    console.log(`lobby ${this.r.code}: an audit couldn't be made (${why}): results pay as a solo game's, not ranked`);
+    if (!this.runner) return;
+    const marks = (this.r.unaudited ??= {});
+    const fresh = judges.filter((j) => marks[j] === undefined);
+    for (const j of fresh) marks[j] = why;
+    if (fresh.length) console.log(`lobby ${this.r.code}: a job of ${fresh.join(", ")} couldn't be checked (${why}): their results pay as a solo game's, not ranked`);
   }
 
   /**
    * One judge's answer used alone: its partner gone or never answering in its window, and no engine server to check it (none, or it
    * couldn't). That board's round rests on one device's word, so it builds no fair-play case (afterJudging, noteFair); the rest of the
    * match is as vouched as before (the review of #1194, M1: unvouching the whole match let one late answer cost every player their pay
-   * and everyone, a cheater too, their fair-play evidence).
+   * and everyone, a cheater too, their fair-play evidence). Where audits are due (an engine server set up, a public match), it fails
+   * closed as an audit it couldn't make does, for every device given the job (`tried`): else one account lying while its partner stayed
+   * silent had its lie score every round while the checks were spent or resting (the delta review of #1194, M1). The silent one too, as
+   * the lie can be for its pick.
    */
   private useAlone(t: JudgeTask, a: string) {
     t.judges = [a];
     this.jr.stats.single++;
-    if (t.want >= 2) console.log(`judges: ${a}'s answer alone on ${t.job.id} in ${this.r.code}, with no engine server to check it: no fair-play evidence from that board this round`);
+    // (A partner past its window that's still here may yet answer: its answer is compared then, for blame (lateAnswer). The delta
+    // review of #1194, N3.)
+    const pending = t.tried.filter((j) => j !== a && !(j in t.reports) && this.human(j)?.connected);
+    if (pending.length) (this.jr.late ??= {})[t.job.id] = { job: t.job, judge: a, board: t.boards[a]!, pending, at: this.io.now() };
+    if (t.want < 2) return;
+    console.log(`judges: ${a}'s answer alone on ${t.job.id} in ${this.r.code}, with no engine server to check it: no fair-play evidence from that board this round`);
+    if (this.auditsDue) this.unaudit([...new Set([a, ...t.tried])], this.r.judges?.checksSpent ? "the day's checks on the engine server are spent" : "a judge's answer stood alone, the engine server unable to check it");
   }
 
   /** A job's board is settled (agreed, two of three, one judge alone): its close calls re-checked, as below. */
@@ -4385,7 +4414,9 @@ export class LobbyCore {
       (this.jr.referees ??= {})[id] = { job: { ...t.job, id }, by: ref, boards: { [a]: t.boards[a]!, [b]: t.boards[b]! }, at: this.io.now() };
       this.io.send(ref, { t: "judge", key: this.r.round?.key ?? "", jobs: [{ ...t.job, id }] });
     }
-    if (this.judgeServerOn) return this.askVerdict(t);
+    // (Resting after a failure, the engine server is still asked when there's no third device: else an honest disagreement unvouches the
+    // match, as with no server at all. The delta review of #1194, S1.)
+    if (this.judgeServerOn || (this.serverOn && !ref)) return this.askVerdict(t);
     if (ref) {
       t.server = { kind: "referee", id: `${t.job.id}~ref`, at: this.io.now() };
       return;
@@ -4535,9 +4566,9 @@ export class LobbyCore {
     const pair = how === "majority" ? (t.majorityPair ?? t.judges) : t.judges;
     const verdict = moves ? verdictBoard(t.job, moves, agreed) : null;
     if (!verdict) {
-      // (It fails closed: the agreed numbers score the round, and the match pays as a solo game, unranked: unaudit.)
+      // (It fails closed for the pair: the agreed numbers score the round, and their results pay as a solo game's, unranked: unaudit.)
       console.log(`judges: no audit of ${t.job.id} in ${this.r.code} (the engine server didn't answer): the agreed numbers stand`);
-      this.unaudit(this.r.judges?.checksSpent ? "the day's checks on the engine server are spent" : "the engine server didn't answer an audit");
+      this.unaudit(pair, this.r.judges?.checksSpent ? "the day's checks on the engine server are spent" : "the engine server didn't answer an audit");
       if (waited) t.done = { board: agreed, how };
       else this.settleBoard(t, agreed, how);
       return;
@@ -4566,7 +4597,9 @@ export class LobbyCore {
     const verdict = moves ? verdictBoard(t.job, moves, lone) : null;
     if (!verdict) {
       // (The server couldn't (the day's checks spent, failing, timed out): the partner keeps the rest of its window to answer and match;
-      // only if it never does is the answer used alone. The review of #1194, M1.)
+      // only if it never does is the answer used alone. The review of #1194, M1. `noLone`: after a null the checks are off already (a
+      // rest, or checksSpent), but the server can also answer with numbers no verdict can be built from; then it stops the lobby asking
+      // again every grace (its delta review, N1).)
       t.noLone = true;
       t.waitUntil = undefined;
       return this.settleTask(t);
@@ -4904,10 +4937,11 @@ export class LobbyCore {
    */
   /**
    * Whether `h`'s result counts for ranking: the match's (ranked), not practicing, not resting on a Hidden Boss's phase 2 whose
-   * moves of his stood on one device's word (phase2Unvouched: the players of its boards only), and not a 50 v 50 party's member.
+   * moves of his stood on one device's word (phase2Unvouched: the players of its boards only), not a judge whose job went unchecked
+   * (unauditedFor), and not a 50 v 50 party's member.
    */
   private rankedFor(h: { id: string; practice?: boolean }): boolean {
-    return this.ranked() && !h.practice && !phase2Unvouched(this.r, h.id) && !this.partied(h.id);
+    return this.ranked() && !h.practice && !phase2Unvouched(this.r, h.id) && !unauditedFor(this.r, h.id) && !this.partied(h.id);
   }
 
   /**
@@ -4934,8 +4968,9 @@ export class LobbyCore {
   }
 
   ranked(): boolean {
-    // (A Boss Battle party is a private team: never ranked. Nor a match where one device's word stood alone: unvouched.)
-    if (this.r.party || this.r.unvouched || this.r.unaudited) return false;
+    // (A Boss Battle party is a private team: never ranked. Nor a match where one device's word stood alone: unvouched. A judge whose job
+    // went unchecked, theirs alone: rankedFor.)
+    if (this.r.party || this.r.unvouched) return false;
     const players = this.runner?.state.players ?? [];
     const played = this.r.humans.length + (this.r.left ?? []).filter((l) => l.how !== "early").length;
     return isRankedMatch(played, Math.max(this.settings.lobbySize, players.length));
@@ -5035,9 +5070,8 @@ export class LobbyCore {
       ...(p2 ? { simul: { won: p2.done?.won ?? phase2Won(p2), of: p2.state.boards.length } } : {}),
       // Whether it counted for ranking (the results say so in words).
       ranked: this.ranked(),
-      // (One device's word stood alone somewhere in it: it pays as a solo game, and the results say why. Or an audit the engine server
-      // couldn't make: the same, for that reason.)
-      ...(this.r.unvouched ? { unvouched: true as const } : this.r.unaudited ? { unaudited: true as const } : {}),
+      // (One device's word stood alone somewhere in it: it pays as a solo game, and the results say why.)
+      ...(this.r.unvouched ? { unvouched: true as const } : {}),
       // (No result: his phase 2 couldn't go on. Nobody beat him or lost to him: the results say so, the duo standing as a draw's.
       // For those who watched it, a Crowd final's others, only that: their place stands (the review of #683, M3).)
       ...(recluseNoResult(this.r) ? { noResult: "watched" as const, bossResult: "draw" as const } : {}),
@@ -5048,7 +5082,11 @@ export class LobbyCore {
     const board = { ...msg, ranked: false, noResult: "board" as const };
     // (A 50 v 50 party's members: theirs isn't ranked, and their results say it's for the party: N2.)
     const partied = { ...msg, ranked: false, partied: true as const };
-    for (const h of this.r.humans) this.send(h.id, recluseNoResultFor(this.r, h.id) ? board : phase2Unvouched(this.r, h.id) ? lone : this.partied(h.id) ? partied : msg);
+    // (A judge whose job the engine server couldn't check: theirs pays as a solo game and isn't ranked, and their results say so. In a
+    // match that's unvouched, everyone's already does.)
+    const unaudited = { ...msg, ranked: false, unaudited: true as const };
+    for (const h of this.r.humans)
+      this.send(h.id, recluseNoResultFor(this.r, h.id) ? board : phase2Unvouched(this.r, h.id) ? lone : unauditedFor(this.r, h.id) && !this.r.unvouched ? unaudited : this.partied(h.id) ? partied : msg);
     this.botChat({ kind: "end" });
     const js = this.r.judges;
     if (js?.stats.jobs) console.log(`judges in ${this.r.code}: ${JSON.stringify(js.stats)}`);

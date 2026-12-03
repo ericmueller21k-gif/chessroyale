@@ -3763,8 +3763,9 @@ export const JUDGES: JudgeConfig = {
    * numbers score the job; the judges' agreed numbers soloBlame or more off it on any move is a failed audit, a strike on each. A
    * 50 v 50 of about 80 rounds makes about 16 audits, about half a cent at the engine server's 0.03 cents a 2M-node search, and the
    * audits share at most ENGINE_SERVER.auditShare of the day's searches (docs/decisions/2026-12-03-judges-audit.md has the math).
-   * An audit the engine server can't make (the day's checks spent, failing, or resting: serverRestMs) fails closed: the match pays as a
-   * solo game and isn't ranked (LobbyRecord.unaudited; the review of #1194, S3).
+   * An audit the engine server can't make (the day's checks spent, failing, or resting: serverRestMs) fails closed for its pair: their
+   * results pay as a solo game's and aren't ranked, and everyone else's stand (LobbyRecord.unaudited; the review of #1194, S3, and its
+   * delta review, S1).
    */
   auditShare: 0.2,
   /**
@@ -3772,7 +3773,10 @@ export const JUDGES: JudgeConfig = {
    * accounts that always agree, the lobby's only devices or drawn together often, had 80% of their quiet lies under soloBlame stand).
    * 2: only a pair's first job together can go unaudited (auditShare), so a pair's lie stands at most once a match, 80% of the time.
    * Honest pairs repeat too, more in a small lobby or one with few computers: the audits a match rise from about 16 to up to one a
-   * round there (docs/decisions/2026-12-03-judges-review-fixes.md has the counts).
+   * round there (docs/decisions/2026-12-03-judges-review-fixes.md has the counts). Counted by pair, never by account: a ring of k
+   * accounts gets about 0.8 × k(k−1)/2 such first jobs a match (3 to 5 for a ring of 5), but counting each account's second job would
+   * audit 70 to 75 of 80 rounds in a big public lobby (14 to 36 by pair), each waiting on the one engine server (the delta review of
+   * #1194, S2: packages/sim/scripts/judge-audits.ts; docs/decisions/2026-12-03-judges-delta-fixes.md).
    */
   pairAudits: 2,
   /**
@@ -4941,7 +4945,7 @@ export const ENGINE_SERVER = {
    * The judges' checks (the audits of agreed jobs, JUDGES.auditShare, and one judge's answer checked alone; the outside review of Dec 3):
    * this share of the day's ENGINE_DAILY_SEARCHES is theirs alone (engine.ts checksCap, the row "<day>:audit"), and every other search
    * (solo, verdicts, re-checks) shares the rest, so neither starves the other (the review of #1194, M1). Past it, an audit fails closed
-   * (the match pays as a solo game: LobbyCore.unaudit) and a lone answer waits for its partner. 3,000 a day: 1,000 checks.
+   * (its pair's results pay as a solo game: LobbyCore.unaudit) and a lone answer waits for its partner. 3,000 a day: 1,000 checks.
    */
   auditShare: 1 / 3,
   /**

@@ -296,6 +296,30 @@ describe("the judges' checks' own slice of the day (the review of #1194, M1)", (
   });
 });
 
+describe("the judges' word for a spent budget (the delta review of #1194, S3 and N2)", () => {
+  it("`refused` is called when the day's checks are spent, and only then: counting that fails is a plain failure, never a spent budget", async () => {
+    const { d1, db } = await accountsDb();
+    const env = { ENGINE: {} as never, DB: d1 };
+    const day = new Date().toISOString().slice(0, 10);
+    let refused = 0;
+    const onRefused = () => void refused++;
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit", onRefused)).toEqual([{ move: "e2e4", expected: 0.5 }]);
+    expect(refused).toBe(0);
+    db.prepare("UPDATE engine_usage SET searches = ? WHERE day = ?").run(checksCap(3000), `${day}:audit`);
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit", onRefused)).toBeNull();
+    expect(refused).toBe(1);
+    // (D1 erring while counting: no search, and no refusal, so the lobby rests the server as for any failure.)
+    const broken = {
+      prepare: () => {
+        throw new Error("D1 is down");
+      },
+    } as unknown as D1Database;
+    expect(await serverScoreAt({ ENGINE: {} as never, DB: broken }, START_FEN, ["e2e4"], undefined, "audit", onRefused)).toBeNull();
+    expect(refused).toBe(1);
+    expect(sent).toHaveLength(1);
+  });
+});
+
 describe("the Hidden Boss's searches: never refused for the day's budget, counted on his own row (the review of #683, M2)", () => {
   it("the day's budget spent by the judges: a match's search stops, his doesn't; his row counts each position once, a try again not", async () => {
     const { d1, db, usage } = await accountsDb();

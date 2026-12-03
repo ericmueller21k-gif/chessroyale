@@ -221,17 +221,22 @@ describe("a match's end: saved once, a few players a wake, a failure kept and re
     expect({ results: w.count("results"), fair: w.count("fairplay_matches") }).toEqual({ results: 3, fair: 0 });
   });
 
-  it("a match whose audit couldn't be made (unaudited) pays as a solo game but keeps its fair-play rows (the review of #1194, S3)", async () => {
+  it("a judge whose job went unchecked (unaudited) is paid as a solo game, everyone else as ever, and the fair-play rows are kept (the review of #1194, S3; its delta review, S1)", async () => {
     const w = await world(3);
-    w.rec.unaudited = "the day's checks on the engine server are spent";
-    const [first] = w.ids as [string];
-    const game = lobbyXpGame(w.rec, { playerId: first, placement: 1, teamWon: true }, w.rec.accounts![first]!, { moves: 20, ms: 600_000 }, "boss", [], true, Date.now());
-    expect(game.cap).toBe("solo");
-    expect(lobbyXpGame({ ...w.rec, unaudited: undefined }, { playerId: first, placement: 1, teamWon: true }, w.rec.accounts![first]!, { moves: 20, ms: 600_000 }, "boss", [], true, Date.now()).cap).not.toBe("solo");
+    const [first, second] = w.ids as [string, string];
+    w.rec.unaudited = { [first]: "the day's checks on the engine server are spent" };
+    const cap = (id: string, rec = w.rec) => lobbyXpGame(rec, { playerId: id, placement: 1, teamWon: true }, rec.accounts![id]!, { moves: 20, ms: 600_000 }, "boss", [], true, Date.now()).cap;
+    expect(cap(first)).toBe("solo");
+    expect(cap(second)).not.toBe("solo");
+    // (Their account's other seat in the match, as after a seat freed and taken again: theirs too.)
+    expect(cap(second, { ...w.rec, accounts: { ...w.rec.accounts, [second]: w.rec.accounts![first]! } })).toBe("solo");
+    const before = opsStats().calls["lobby.unaudited"] ?? 0;
     w.lobby.queueResults(w.core, w.rec);
     for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
     // (Spending the day's checks hides nobody's fair-play evidence: two devices agreed on the numbers.)
     expect({ results: w.count("results"), fair: w.count("fairplay_matches") }).toEqual({ results: 3, fair: 3 });
+    // (The ops page counts each such player once, as their result is queued.)
+    expect((opsStats().calls["lobby.unaudited"] ?? 0) - before).toBe(1);
   });
 
   it("at most MATCH_SAVE.perWake players a wake, so a wake's D1 calls stay far under D1's 1,000 a invocation", async () => {

@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
@@ -229,6 +229,8 @@ export class Lobby extends DurableObject<Env> {
     if (over) rec.resultsSaved = true;
     const at = Date.now();
     for (const r of [...left, ...(over ? core.humanResults() : [])]) {
+      // (The ops page: a player whose result pays as a solo game because a job they judged went unchecked; the review of #1194, S3.)
+      if (unauditedFor(rec, r.playerId)) countCall("lobby.unaudited");
       const userId = rec.accounts?.[r.playerId];
       // (Someone who deleted their account mid-match gets nothing recorded: recordFairPlay and recordResult skip them.)
       if (!userId) continue;
@@ -372,9 +374,7 @@ export class Lobby extends DurableObject<Env> {
     if (refused && req.audit) countCall("judges.auditRefused");
     if (!this.record) return;
     const core = this.core(this.record.code);
-    const was = !!this.record.unaudited;
     core.serverScored(req.id, moves, refused);
-    if (!was && this.record.unaudited) countCall("lobby.unaudited");
     await this.persist(core);
   }
 
@@ -913,7 +913,8 @@ export class Lobby extends DurableObject<Env> {
  * win is 1st in Classic, their team's (or the crowd's against the boss) otherwise; nothing for leaving (abandoned), practice or a
  * lobby a test switch made (except ?xpgame=MINUTES: that long, with enough moves). A friends' lobby (not matchmade) pays the win
  * once an XP day per set of opponents (`opponents`: player ids, xpOpponents; only those with accounts count). A match where one
- * device's word stood alone (`unvouched`) pays as a solo game. Keyed by the match (its code and start).
+ * device's word stood alone (`unvouched`) pays as a solo game, and so does a judge's whose job went unchecked (unauditedFor). Keyed by
+ * the match (its code and start).
  */
 export function lobbyXpGame(
   rec: LobbyRecord,
@@ -941,10 +942,10 @@ export function lobbyXpGame(
       test: forced === null && (!!o.tested || practice),
     },
     // (One device's word stood alone somewhere in the match (LobbyRecord.unvouched): it pays as a solo game does, under solo's
-    // daily caps on wins and minutes; the outside review of Nov 10, finding 5. Or an audit the engine server couldn't make
-    // (LobbyRecord.unaudited: it fails closed; the review of #1194, S3). Or a move of the Hidden Boss's in a phase 2 they
-    // played a board of: phase2Unvouched, theirs alone; the review of #677, M2.)
-    cap: rec.unvouched || rec.unaudited || phase2Unvouched(rec, r.playerId) ? "solo" : vs,
+    // daily caps on wins and minutes; the outside review of Nov 10, finding 5. Or a job they judged that the engine server couldn't check
+    // (unauditedFor: it fails closed for its judges; the review of #1194, S3, and its delta review, S1). Or a move of the Hidden Boss's in
+    // a phase 2 they played a board of: phase2Unvouched, theirs alone; the review of #677, M2.)
+    cap: rec.unvouched || unauditedFor(rec, r.playerId) || phase2Unvouched(rec, r.playerId) ? "solo" : vs,
     signedInOnly,
     now,
     // (Quests, phase 3: a raid is "boss", Crowd "crowd" (50 v 50), the rest "classic". A Battle Tower party's floor "tower": never the
@@ -1048,8 +1049,9 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   );
   const row = { ...p.result, mode: c.mode, online: true, lobby: rec.code, held, playMs: p.span.ms, moves: p.span.moves, xp };
   // The 50 v 50 rank (PR 3; mode-ranks.ts): in a public 50 v 50 whose people's records were read as they took their seats, the rank
-  // moves in the result row's own batch, from their own row read fresh; not for a match resting on one device's word (unvouched).
-  const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && !rec.unaudited && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
+  // moves in the result row's own batch, from their own row read fresh; not for a match resting on one device's word (unvouched), nor
+  // for a judge whose job went unchecked (unauditedFor).
+  const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && !unauditedFor(rec, p.playerId) && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
   const me = entrants?.find((e) => e.id === p.playerId);
   // (A rank that still can't be written once the result is lenient (failing past MATCH_SAVE.strictMinutes): logged and counted, and the
   // result row goes in alone, rp null, so the player keeps their result. No double count: a landed rank write put its result row in
