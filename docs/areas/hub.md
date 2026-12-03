@@ -26,7 +26,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Friends, the ladder, the Weekly Cup's pages, the Handbook, every profile, Boss Battle) is one step in the history. `front-steps.ts`
   `syncStep` runs as App.tsx draws the front door: a new page pushes a step whose `history.state` carries the page (`front`) and the one
   under it (`under`); the same page changes nothing; a step with no page yet (the first load, or one a game's address replaced) takes
-  this one in place. A page's Back is `pageBack`: the step before when there is one, else its old way (home, or the Handbook's way out of
+  this one in place, keeping its address unless that address is another screen's (the town, Auto chess, the Colosseum) or another
+  page's (so a town boss's "Challenge alone" opens Boss Battle at "/", as Eric's guard in `town-leave.spec.ts` checks). A page's Back is `pageBack`: the step before when there is one, else its old way (home, or the Handbook's way out of
   a link). App.tsx's one popstate asks PageLayer's layers first, then the town, then shows the step's page (`showView`; an old step with
   no page shows its address's). Home's Quests and Chat pop-ups take a step through PageLayer's `BackStep`. Addresses: `/settings`,
   `/shop`, `/friends`, `/ladder`, `/events[/ID|/past]`, `/handbook`, `/profile[/ID]` and `/boss` (`?mode=raid`: the full screen); a

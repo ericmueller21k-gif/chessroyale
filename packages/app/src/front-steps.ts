@@ -78,6 +78,9 @@ export function viewUrl(v: FrontView): string | null {
     case "friends":
     case "ladder":
       return `/${v.page}${q}${hash}`;
+    case "shop":
+      // (The Crates tab's own link, as the shop reads it.)
+      return `/shop${v.tab === "crates" ? (q ? `${q}&crates` : "?crates") : q}`;
     default:
       return `/${v.page}${q}`;
   }
@@ -120,12 +123,13 @@ export function syncStep(v: FrontView): void {
   if (!cur) {
     // (A town's step it replaces isn't the town's any more: the town pushes its own again if it opens from here.)
     const { townStep: _, ...rest } = s ?? {};
-    // (Its address as it is (a link's query a page reads as it opens, an invite's /lobby/CODE), unless it's another screen's or another
-    // page's: back from the town, Auto chess or the Colosseum by the side menu, whose address the page takes.)
+    // (Its address as it is (a link's query a page reads as it opens, the Handbook's /terms, an invite's /lobby/CODE, home's "/" under a
+    // page opened in place), unless it's another screen's or another page's: back from the town, Auto chess or the Colosseum by the side
+    // menu, whose address the page takes.)
     const own = viewUrl(v);
     const path = location.pathname;
-    const stale =
-      !!own && new URL(own, location.href).pathname !== path && (v.page !== "home" || SCREENS.test(path) || viewOfAddress(path).page !== "home");
+    const at = viewOfAddress(path);
+    const stale = !!own && (SCREENS.test(path) || (at.page !== "home" && viewId(at) !== viewId(v)));
     history.replaceState({ ...rest, front: v }, "", stale ? own : location.href);
     return;
   }
