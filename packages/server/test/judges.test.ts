@@ -4,7 +4,7 @@ import { type FairMove } from "@chessroyale/anticheat";
 import { deepCheck, deepTargets, judgedBoard, legalMoves, runJudgeJob, runQuickJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { assignJudges, cutBubble, drawJudges, measuredNps, seedFor } from "../src/judges.ts";
-import { serveAll } from "./engine-fake.ts";
+import { clockedAsks, serveAll } from "./engine-fake.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -50,7 +50,9 @@ type Msg = ServerMessage;
 function setup(opts: { judges?: Partial<JudgeConfig>; server?: boolean; settings?: Partial<Settings> } = {}) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
-  const serverAsks: ServerScoreRequest[] = [];
+  // (The engine server on a clock: the container's one queue, a request's 12 s from when it's sent; engine-fake.ts.)
+  const server = clockedAsks(() => now);
+  const serverAsks = server.asks;
   const make = (seed: number) =>
     new LobbyCore(
       newLobbyRecord("JUDGE", now),
@@ -60,7 +62,7 @@ function setup(opts: { judges?: Partial<JudgeConfig>; server?: boolean; settings
         judges: { ...JUDGES, ...opts.judges },
         judgeRng: mulberry32(3),
         serverEngine: !!opts.server,
-        serverScore: (req) => void serverAsks.push(req),
+        serverScore: server.ask,
       },
       library,
       mulberry32(seed),
@@ -102,7 +104,7 @@ function setup(opts: { judges?: Partial<JudgeConfig>; server?: boolean; settings
     return jobs.map((j) => j.job);
   };
   /** The engine server answers what it was asked (null: it's down), through the shared fake (engine-fake.ts: the container's rule). */
-  const serve = (down = false) => void serveAll(core, serverAsks, (fen, move) => deep(fen, [move])[0]!.expected, down ? "none" : "honest");
+  const serve = (down = false) => void serveAll(core, serverAsks, (fen, move) => deep(fen, [move])[0]!.expected, down ? "none" : "honest", server.clock);
   /**
    * n people join (each reporting its speed unless `old`), the match starts, the first round begins. The tests want
    * every person picking in the same rounds, so the lobby's seed is one that puts them all on White (the first to

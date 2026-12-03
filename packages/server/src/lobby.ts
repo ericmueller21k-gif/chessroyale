@@ -83,6 +83,7 @@ import {
   kingStrikeMs,
   type StallPlan,
   verdictBoard,
+  verdictBots,
   verdictMoves,
   type JudgedBoard,
   type JudgeJob,
@@ -4667,7 +4668,7 @@ export class LobbyCore {
       this.noVerdict(t, "engine server unavailable (down, out of budget or slow)");
       return this.afterJudging();
     }
-    // The verdict: the server's numbers. The bots' picks follow the judge closer to it.
+    // The verdict: the server's numbers. The bots' picks follow the judge closer to it when the other is struck, else the verdict's own.
     const [a, b] = t.judges as [string, string];
     const first = verdictBoard(t.job, moves, t.boards[a]!);
     if (!first) {
@@ -4682,7 +4683,10 @@ export class LobbyCore {
     // Swap: the closer judge's look counts only when the other's is exactly alike; else those moves are scored as they stand, the bots
     // picking as plain chess has them: lookTrusted.)
     const look = lookTrusted(t.boards[closer]!, [t.boards[closer === a ? b : a]]);
-    const verdict = verdictBoard(t.job, moves, look)!;
+    const scored = verdictBoard(t.job, moves, look)!;
+    // (A verdict that strikes nobody: the bots pick from its own numbers, never from either device's list of top moves (verdictBots; the
+    // delta review 4 of #1194, m1). One struck: the other's, the closer by blameMargin or more.)
+    const verdict = blamed.length ? scored : { ...scored, ...verdictBots(t.job, scored, look.swapped) };
     t.done = { board: { ...verdict, replies: sharedReplies([verdict, t.boards[a]!, t.boards[b]!]), ...(look.swapped ? { swapped: look.swapped } : {}) }, how: "verdict" };
     const refereed = !!t.refereed;
     console.log(`judges: verdict for ${t.job.id} in ${this.r.code}: ${a} ${distances[0]!.toFixed(1)} and ${b} ${distances[1]!.toFixed(1)} points off${refereed ? " (a third device decides who's to blame)" : ""}`);

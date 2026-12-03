@@ -13,7 +13,7 @@ import { expect } from "vitest";
 import { DEFAULT_SETTINGS, JUDGES, modeSettings, mulberry32, type JudgeConfig } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
-import { serveAll, type Served, type ServerMode } from "./engine-fake.ts";
+import { clockedAsks, serveAll, type Served, type ServerMode } from "./engine-fake.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -53,7 +53,11 @@ export function ringMatch(o: {
 }) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
-  const serverAsks: ServerScoreRequest[] = [];
+  // (The engine server on a clock: the container's one queue, a request's 12 s from when it's sent; engine-fake.ts.)
+  const server = clockedAsks(() => now);
+  const serverAsks = server.asks;
+  /** The requests asked while a round was being scored (its scoreRequest out). */
+  const askedScoring: string[] = [];
   const sent: Served[] = [];
   const ids = Array.from({ length: o.k }, (_, i) => `p${i + 1}`);
   const bys = Array.from({ length: o.bystanders ?? 0 }, (_, i) => `p${o.k + i + 1}`);
@@ -67,7 +71,10 @@ export function ringMatch(o: {
         judgeRng: mulberry32(o.judgeSeed ?? 3),
         serverEngine: o.server ?? true,
         ...(o.serverSetUp !== undefined ? { serverSetUp: o.serverSetUp } : {}),
-        serverScore: (req) => void serverAsks.push(req),
+        serverScore: (req) => {
+          if (core?.record.scoreRequest) askedScoring.push(req.id);
+          server.ask(req);
+        },
       },
       library,
       mulberry32(seed),
@@ -165,11 +172,12 @@ export function ringMatch(o: {
     for (const job of m.jobs as JudgeJob[]) core.message(id, { t: "judged", key: m.key, id: job.id, report: await runJudgeJob(honest, job) });
   };
   /**
-   * The engine server answers everything asked of it (engine-fake.ts, the container's rule behind serve's split): honestly, not at all (an
-   * error or a timeout), refusing for the day's budget, or rejecting it (the container's 400). `sent`: every request served, with its groups.
+   * The engine server answers everything asked of it (engine-fake.ts, the container's rule behind serve's split, on its one queue with a
+   * request's 12 s): honestly (null if it ran out of time), not at all (an error or a timeout), refusing for the day's budget, or rejecting
+   * it (the container's 400). `sent`: every request served, with its groups, their nodes and its time.
    */
-  const serve = (answer: ServerMode | ((req: ServerScoreRequest) => ServerMode) = "honest") => void sent.push(...serveAll(core, serverAsks, truth, answer));
+  const serve = (answer: ServerMode | ((req: ServerScoreRequest) => ServerMode) = "honest") => void sent.push(...serveAll(core, serverAsks, truth, answer, server.clock));
   /** Ends the match now (its results to everyone): the private finishMatch, as other tests reach it. */
   const finish = () => (core as unknown as { finishMatch(): void }).finishMatch();
-  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent };
+  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent, queue: server.clock.queue, askedScoring };
 }

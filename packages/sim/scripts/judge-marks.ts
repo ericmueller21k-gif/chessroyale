@@ -4,7 +4,7 @@
  * lobby (LobbyCore), k honest devices judging (phones at 350k nodes/s, computers at 1.1M: each answers its job after JUDGES.jobNodes at its
  * speed), every other seat a bot, the host scoring when too few devices can judge, the match ended at the last job (finishMatch, so owed
  * audits fail closed). The engine server answers through the judges tests' shared fake (server test/engine-fake.ts: the container's 8-move
- * rule behind lobby-do.ts serve's split), at once:
+ * rule behind lobby-do.ts serve's split, on its one queue with a request's 12 s from when it's sent: the delta review 4, m2):
  * - honest: every request answered;
  * - blip: the first audit after the 10th job gets no answer (a rest of JUDGES.serverRestMs);
  * - spent: every audit and lone check refused for the day's budget;
@@ -12,8 +12,9 @@
  * Rounds are the sim's short ones (people pick in round 1 only: a 5-minute rest spans about 30 jobs, a real one about 10).
  *
  * The second table: the judges' requests in timed rounds (people get the real time to pick, every round), each person picking at random
- * (the most distinct moves: an upper bound) or the best move (the fewest), with the groups each needs (judges.ts judgeGroups) and the wait
- * they add: about 2.5 s a 2M-node search on the container (engine.md; engine-container.yml measures it), up to ENGINE_SERVER.fullGroups.
+ * (the most distinct moves: an upper bound) or the best move (the fewest), with the groups each needs (judges.ts judgeGroups) and its time
+ * on the container from when it's sent (engine-fake.ts searchMs: about 2.5 s a 2M-node search, as engine-container.yml measures it; a split
+ * request's groups share ENGINE_SERVER.splitSearches searches' nodes), any wait behind the lobby's own requests included.
  * Fake engine (a hash), so the counts are of the rules, never of chess.
  *
  *   npx tsx packages/sim/scripts/judge-marks.ts [seeds] [modes]
@@ -21,7 +22,7 @@
 import { DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, modeSettings, mulberry32 } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../../server/src/lobby.ts";
-import { serveAll, type Served, type ServerMode } from "../../server/test/engine-fake.ts";
+import { clockedAsks, serveAll, type Served, type ServerMode } from "../../server/test/engine-fake.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -46,10 +47,11 @@ type Picks = "random" | "best";
 async function match(devices: Device[], seed: number, rounds: number, mode: Mode, timed?: Picks) {
   let now = 1_000_000;
   const inbox = new Map<string, ServerMessage[]>();
-  const asks: ServerScoreRequest[] = [];
+  const server = clockedAsks(() => now);
+  const asks = server.asks;
   const core = new LobbyCore(
     newLobbyRecord("MARKS", now),
-    { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []).slice(-20), msg as ServerMessage]), judgeRng: mulberry32(seed * 7919), serverEngine: true, serverScore: (req) => void asks.push(req) },
+    { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []).slice(-20), msg as ServerMessage]), judgeRng: mulberry32(seed * 7919), serverEngine: true, serverScore: server.ask },
     library,
     mulberry32(seed),
     { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }), ...(timed ? {} : { stageRounds: [] }), roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0 },
@@ -112,7 +114,7 @@ async function match(devices: Device[], seed: number, rounds: number, mode: Mode
     const fresh = Object.values(core.record.judges?.tasks ?? {}).filter((t) => !seen.has(t.job.id));
     if (core.record.phase !== "scoring" || !fresh.length) {
       advance(250);
-      served.push(...serveAll(core, asks, truth, modeOf));
+      served.push(...serveAll(core, asks, truth, modeOf, server.clock));
       continue;
     }
     for (const t of fresh) {
@@ -128,7 +130,7 @@ async function match(devices: Device[], seed: number, rounds: number, mode: Mode
         const job = (m?.jobs as JudgeJob[] | undefined)?.find((j) => j.id === t.job.id);
         if (job) core.message(id, { t: "judged", key: m!.key, id: job.id, report: await runJudgeJob(honest, job) });
       }
-      for (let i = 0; i < 4 && asks.length; i++) served.push(...serveAll(core, asks, truth, modeOf));
+      for (let i = 0; i < 4 && asks.length; i++) served.push(...serveAll(core, asks, truth, modeOf, server.clock));
     }
   }
   if (core.record.phase !== "results") (core as unknown as { finishMatch(): void }).finishMatch();
@@ -175,16 +177,17 @@ const kinds = (list: Served[]) => {
 };
 print(`\nShort rounds, honest: ${over.length} requests, ${over.filter((s) => s.groups.length > 1).length} over ${ENGINE_SERVER.movesMax} moves (${kinds(over)}).`);
 
-print(`\nThe judges' requests in timed rounds (honest server; ${seeds} seeds, 80 jobs a match): each needs 1 search, or groups (judgeGroups). Wait added: 2.5 s a group past the first, at most ${ENGINE_SERVER.fullGroups} searches' time.\n`);
-print("| Devices | People pick | Requests | Over 8 moves | 2 groups | 3 groups | 4+ groups | Most moves | Average wait added a request |");
-print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+print(`\nThe judges' requests in timed rounds (honest server; ${seeds} seeds, 80 jobs a match): each needs 1 search, or groups (judgeGroups) sharing ${ENGINE_SERVER.splitSearches} searches' nodes. Time: on the container's queue from when it's sent, the lobby's own requests ahead of it included (no other lobby's); over ${ENGINE_SERVER.requestMs / 1000} s it's no answer.\n`);
+print("| Devices | People pick | Requests | Over 8 moves | 2 groups | 3 groups | 4+ groups | Most moves | Average time | Longest | Over 12 s |");
+print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
 for (const [name, devices] of SETS) {
   for (const picks of ["random", "best"] as Picks[]) {
     const all: Served[] = [];
     for (let s = 1; s <= seeds; s++) all.push(...(await match(devices, s, 80, "honest", picks)).served);
     const g = (n: number) => all.filter((x) => (n === 4 ? x.groups.length >= 4 : x.groups.length === n)).length;
-    const wait = all.reduce((a, x) => a + 2.5 * (Math.min(x.groups.length, ENGINE_SERVER.fullGroups) - 1), 0) / Math.max(1, all.length);
+    const ms = all.map((x) => x.ms ?? 0);
+    const avg = ms.reduce((a, x) => a + x, 0) / Math.max(1, ms.length);
     const pct = (n: number) => `${n} (${((100 * n) / Math.max(1, all.length)).toFixed(0)}%)`;
-    print(`| ${name} | ${picks} | ${all.length} | ${pct(all.filter((x) => x.groups.length > 1).length)} | ${g(2)} | ${g(3)} | ${g(4)} | ${Math.max(0, ...all.map((x) => x.moves))} | ${wait.toFixed(2)} s |`);
+    print(`| ${name} | ${picks} | ${all.length} | ${pct(all.filter((x) => x.groups.length > 1).length)} | ${g(2)} | ${g(3)} | ${g(4)} | ${Math.max(0, ...all.map((x) => x.moves))} | ${(avg / 1000).toFixed(2)} s | ${(Math.max(0, ...ms) / 1000).toFixed(2)} s | ${ms.filter((x) => x > ENGINE_SERVER.requestMs).length} |`);
   }
 }

@@ -459,6 +459,23 @@ export function verdictBoard(job: JudgeJob, deep: readonly MoveScore[], bots: Ju
   };
 }
 
+/**
+ * The bots' picks from a verdict's own numbers (judgeBotPicks on the server's moves, best first, its top botCandidateMoves as the top
+ * moves), for a verdict that strikes neither judge: neither device's list of top moves decides them then (the delta review 4 of #1194,
+ * m1: a modified app reporting honest numbers on a different top 8 started a dispute nobody was struck for, and its bots, picking from
+ * its own list, were used whenever it came out closer). A bot's random move is drawn from the verdict's moves, so every pick is scored.
+ * `swapped`: the look past Sawyer's Saw Swap both judges agreed on, if any.
+ */
+export function verdictBots(job: JudgeJob, verdict: Pick<JudgedBoard, "expectedAfter">, swapped?: Readonly<Record<string, number>>): { botPicks: string[]; botPowerUps: number[] } {
+  const ranked = Object.entries(verdict.expectedAfter)
+    .map(([move, expected]) => ({ move, expected }))
+    .sort((a, b) => b.expected - a.expected || (a.move < b.move ? -1 : 1));
+  const top = ranked.slice(0, job.rules.botCandidateMoves);
+  const swap = swapped ? Object.entries(swapped).map(([move, expected]) => ({ move, expected })) : undefined;
+  const { picks, powerUps } = judgeBotPicks({ ...job, allowed: ranked.map((m) => m.move) }, top, ranked.slice(top.length), swap);
+  return { botPicks: picks, botPowerUps: powerUps };
+}
+
 /** Each move's loss in points (0-100) against the board's best. */
 export function boardLosses(b: Pick<JudgedBoard, "bestExpected" | "expectedAfter">): Record<string, number> {
   const best = Math.max(b.bestExpected, ...Object.values(b.expectedAfter));
