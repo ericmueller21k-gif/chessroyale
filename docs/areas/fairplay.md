@@ -259,7 +259,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   server's room, and the case page shows it under Reports. So does the profile sheet's chat report ("Something they typed in
   chat", Dec 3): the player's recent typed lines the server held (`reports.lines`), with Remove on the player's own global chat
   line (logged in `chat_mod_log`, which answers the report); counted apart from the other reasons, and a quiet Discord line says how
-  many chat reports wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
+  many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
   either without the words and refuses to let it clear such a case: a moderator reads the lines first. A test account's reports
   (`users.test`, [accounts.md](accounts.md)) never count toward the reporters that put a player in review.
 - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in

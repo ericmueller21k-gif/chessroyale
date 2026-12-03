@@ -289,11 +289,13 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // A report made during a match: that match's lobby code (one report per reporter, player and match).
   { table: "reports", column: "match", type: "TEXT" },
   // A report of a line in the town square's chat (Oct 28, 2026): the line's text and when it was said, from the server's
-  // room (never from the reporter), so a moderator sees what was said. Kept as the report is.
+  // room (never from the reporter), so a moderator sees what was said. Deleted CHAT_MOD.keepDecisionsDays after the report
+  // (chat-mod.ts pruneChatMod); the report stays.
   { table: "reports", column: "line", type: "TEXT" },
   { table: "reports", column: "line_at", type: "INTEGER" },
   // A chat report (Dec 3, FAIRPLAY.reports.typedReason; chat-report.ts): the reported player's typed lines the server held, JSON
-  // [{text, at, where, n?}] ("[]": none held), from the rooms' memory (never from the reporter). Kept as the report is. NULL otherwise.
+  // HeldReport {lines: [{text, at, where, n?}] ([]: none held), unread?, readAt?}, from the rooms' memory (never from the reporter).
+  // Deleted (NULL) CHAT_MOD.keepDecisionsDays after the report (chat-mod.ts pruneChatMod); NULL for any other reason.
   { table: "reports", column: "lines", type: "TEXT" },
   // Fair play's deep re-check (fairplay-deep.ts): 1 while a match waits for it, and 1 once its counted moves have all
   // been searched again.

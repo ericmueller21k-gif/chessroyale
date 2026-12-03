@@ -17,7 +17,7 @@
  * own page can't keep state in D1, so its repeat is held in this instance's memory only.
  * Text players can write (error messages, report notes) goes only inside a code block, and no post can ping anyone but the page's.
  */
-import { ALERTS, FAIRPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
+import { ALERTS, CHAT_MOD, FAIRPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { health } from "./health.ts";
 import { fairPlayDigest } from "./admin.ts";
@@ -326,7 +326,7 @@ export async function checkAlerts(env: AlertEnvFull, sql: Sql, now: number, opts
   // many wait for a moderator, and the link. Never the words: they're players' and stay on the review page.
   const newest = await newestChatReport(sql).catch(() => null);
   if (newest !== null && newest > (state.chatReportAt ?? 0)) {
-    const n = await chatReportsWaiting(sql).catch(() => null);
+    const n = await chatReportsWaiting(sql, now).catch(() => null);
     if (n === 0) state.chatReportAt = newest;
     else if (n !== null && (await send("chat-reports", quiet(`💬 ${chatReportsLine(n)} <${new URL(ALERTS.opsPage).origin}/admin/fairplay>`)))) state.chatReportAt = newest;
   }
@@ -351,15 +351,21 @@ async function newestChatReport(sql: Sql): Promise<number | null> {
   return (await sql.first<{ at: number | null }>("SELECT MAX(at) AS at FROM reports WHERE reason IN (?, ?)", ...CHAT_REASONS))?.at ?? null;
 }
 
-/** Chat reports waiting for a moderator: no person's decision on the reported player's case or chat since the report. */
-export async function chatReportsWaiting(sql: Sql): Promise<number> {
+/**
+ * Chat reports waiting for a moderator: no person's decision on the reported player's case or chat since the report. Only those from
+ * the last CHAT_MOD.keepDecisionsDays: pruneChatMod deletes a decision and the report's words that long after, so an older report
+ * would read as waiting again with nothing left to act on (the delta review of #1220, Should 1). The bound also keeps the count to
+ * that range of the reasons' index.
+ */
+export async function chatReportsWaiting(sql: Sql, now: number): Promise<number> {
   return (
     (
       await sql.first<{ n: number }>(
-        `SELECT COUNT(*) AS n FROM reports r WHERE r.reason IN (?, ?)
+        `SELECT COUNT(*) AS n FROM reports r WHERE r.reason IN (?, ?) AND r.at > ?
          AND NOT EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = r.target AND l.at >= r.at AND l.by LIKE 'admin:%')
          AND NOT EXISTS (SELECT 1 FROM chat_mod_log m WHERE m.user_id = r.target AND m.at >= r.at AND m.by LIKE 'admin:%')`,
         ...CHAT_REASONS,
+        now - CHAT_MOD.keepDecisionsDays * DAY,
       )
     )?.n ?? 0
   );
@@ -398,7 +404,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     // (The Weekly Cup's events waiting for a person's sign-off: nothing is paid before it.)
     safe(awaitingSignOff(sql), []),
     // (Chat reports no person has acted on yet.)
-    safe(chatReportsWaiting(sql), 0),
+    safe(chatReportsWaiting(sql, now), 0),
   ]);
   const pages = state.log.filter((l) => now - l.at < DAY);
   const counts = (o: Record<string, number>) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(", ") || "none";

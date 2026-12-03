@@ -1,4 +1,4 @@
-import { CHAT_TYPED, GLOBAL_CHAT, GLOBAL_CHAT_BOTS, canSayHome, chatSay, homeBotLine } from "@chessroyale/core";
+import { CHAT_TYPED, FAIRPLAY, GLOBAL_CHAT, GLOBAL_CHAT_BOTS, canSayHome, chatSay, homeBotLine } from "@chessroyale/core";
 import { BOT_NAMES } from "@chessroyale/chess";
 import { TYPED_AGE, TYPED_EMPTY, holdTyped, typedText, typedTooLong, type TypedHeld } from "./typed-chat.ts";
 
@@ -107,7 +107,8 @@ export class GlobalChat {
   private gone: number[] = [];
   /**
    * Typed lines held for chat reports (chat-report.ts holdTyped), apart from `kept` so a busy chat doesn't push them out. In memory
-   * only (a restart empties it; the lines kept still count: typedSince).
+   * only (a restart empties it; the lines kept still count: typedSince). It holds as many as the chat can show in the window
+   * (FAIRPLAY.reports.roomHold's note), so no flood pushes out a line from earlier in it.
    */
   private held: TypedHeld[] = [];
   /** Drawn icons of the lines kept, by key. */
@@ -179,7 +180,8 @@ export class GlobalChat {
     const t = typedText(text, this.o.maxChars);
     if (!t.ok) return { ok: false, reason: "text", message: t.message };
     const p = this.send(sender, { text: t.text }, now);
-    if (p.ok) this.held = holdTyped(this.held, { by: sender.id, at: p.line.at, text: t.text, n: p.line.n }, now);
+    const cap = Math.ceil((this.o.capCount * FAIRPLAY.reports.typedWindowMs) / this.o.capWindowMs);
+    if (p.ok) this.held = holdTyped(this.held, { by: sender.id, at: p.line.at, text: t.text, n: p.line.n }, now, cap);
     return p;
   }
 

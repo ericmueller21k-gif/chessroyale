@@ -152,8 +152,9 @@ What can offend is what a player types, their name and their drawn icon.
   (Dec 3, `chat-report.ts`; greyed for a guest or a young device) keeps their last `typedLines` typed lines of `typedWindowMs`, the
   profile's match's first (a lobby's that went to the reporter's channel, or a 1 v 1's), then the global chat's and the town's, never
   the request's words. Each room holds typed lines apart from its chat log (`typed-chat.ts holdTyped`: `typedLines` per account, at
-  most `roomHold`), so a busy chat doesn't push them out. A room it couldn't read is stored and shown; a repeat report adds the newer
-  lines; the words go `CHAT_MOD.keepDecisionsDays` after the report (`pruneChatMod`). Every shown name reaches it. **A line in the town
+  most `roomHold`, 300, in a match's room; the global chat holds as many as it can show in the window, 9,000 lines in memory), so
+  other players' lines don't push them out. A room it couldn't read is stored and shown; a repeat report adds the newer lines, reading
+  the rooms at most once a `rereadMs` (a minute); the words go `CHAT_MOD.keepDecisionsDays` after the report (`pruneChatMod`). Every shown name reaches it. **A line in the town
   square** is reported from its menu: fair play's report with the reason "Offensive chat"
   (`FAIRPLAY.reports.chatReason`, not one of the profile sheet's buttons) and the line's number; the server reads the
   line's text and time from the room (never from the reporter: a line that's gone, or isn't the player's, is refused,

@@ -140,15 +140,17 @@ export function chatModMoves(from: string, to: string, now: number): Stmt[] {
  * Deletes decisions that ended more than CHAT_MOD.keepDecisionsDays ago (a warning, a lift, a reset, a removed line or a merge from
  * when it was made; a ban from when it ended; a ban with no end stays), and the words a chat report keeps (a town line's, a chat
  * report's lines: chat-report.ts) that long after the report; the report itself stays, as reports do (the review of #1220, S3;
- * Privacy's chat item says so). On the Worker's 15-minute schedule.
+ * Privacy's chat item says so). On the Worker's 15-minute schedule, so the words' update reads only reports from CHAT_MOD.pruneReachDays
+ * before that (the delta review's Nit 4: every old report was read again each run). A report older still was cleared by an earlier run.
  */
 export async function pruneChatMod(sql: Sql, now: number): Promise<void> {
   const before = now - CHAT_MOD.keepDecisionsDays * DAY;
   await sql.run("DELETE FROM chat_mod_log WHERE COALESCE(ended_at, CASE WHEN action = 'ban' THEN until ELSE at END) < ?", before);
   await sql.run(
-    "UPDATE reports SET line = NULL, lines = NULL WHERE reason IN (?, ?) AND at < ? AND (line IS NOT NULL OR lines IS NOT NULL)",
+    "UPDATE reports SET line = NULL, lines = NULL WHERE reason IN (?, ?) AND at >= ? AND at < ? AND (line IS NOT NULL OR lines IS NOT NULL)",
     FAIRPLAY.reports.chatReason,
     FAIRPLAY.reports.typedReason,
+    before - CHAT_MOD.pruneReachDays * DAY,
     before,
   );
 }

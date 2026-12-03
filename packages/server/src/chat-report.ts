@@ -5,8 +5,8 @@ import { FAIRPLAY } from "@chessroyale/core";
  * FAIRPLAY.reports.typedReason. The server attaches the reported player's typed lines it still holds in memory, in the rooms the
  * reporter reads: the global chat, the town square's, and the match the profile was opened in (a lobby's or a 1 v 1's, by its code;
  * only lines that went to the reporter's channel there: everyone's, or the reporter's team's). Never words from the request. Each
- * room holds them apart from its chat log (typed-chat.ts holdTyped, FAIRPLAY.reports.roomHold), so a busy chat doesn't push them
- * out. At most FAIRPLAY.reports.typedLines, the match's own first, none older than typedWindowMs, kept with the report (D1
+ * room holds them apart from its chat log (typed-chat.ts holdTyped: roomHold lines in a match's room, the global chat's whole window),
+ * so other players' lines don't push them out. At most FAIRPLAY.reports.typedLines, the match's own first, none older than typedWindowMs, kept with the report (D1
  * `reports.lines`, JSON HeldReport) for a moderator until CHAT_MOD.keepDecisionsDays after the report (chat-mod.ts pruneChatMod).
  * None held: an empty list; a room that couldn't be read is named in `unread`. No chat line is ever written anywhere for this: the
  * rooms hold them.
@@ -28,6 +28,8 @@ export interface HeldLine {
 export interface HeldReport {
   lines: HeldLine[];
   unread?: Where[];
+  /** When the rooms were last read for it (the delta review of #1220, Must 1: a repeat reads them at most once a FAIRPLAY.reports.rereadMs). */
+  readAt?: number;
 }
 
 /** A typed line as a match room hands it over. */
@@ -101,7 +103,7 @@ export async function heldLines(src: ReportSources, target: string, reporter: st
 /** What `reports.lines` stores: only the fields a moderator reads. */
 export function storedHeld(h: HeldReport): string {
   const lines = h.lines.map((l) => ({ text: l.text, at: l.at, where: l.where, ...(l.n !== undefined ? { n: l.n } : {}) }));
-  return JSON.stringify({ lines, ...(h.unread?.length ? { unread: h.unread } : {}) });
+  return JSON.stringify({ lines, ...(h.unread?.length ? { unread: h.unread } : {}), ...(h.readAt !== undefined ? { readAt: h.readAt } : {}) });
 }
 
 /**
@@ -120,11 +122,11 @@ export function mergeHeld(kept: HeldReport | null, now: HeldReport): HeldReport 
 export function parseHeld(raw: string | null | undefined): HeldReport | null {
   if (typeof raw !== "string") return null;
   try {
-    const o = JSON.parse(raw) as { lines?: unknown; unread?: unknown } | null;
+    const o = JSON.parse(raw) as { lines?: unknown; unread?: unknown; readAt?: unknown } | null;
     if (!o || typeof o !== "object" || !Array.isArray(o.lines)) return null;
     const lines = o.lines.filter((l): l is HeldLine => !!l && typeof l === "object" && typeof (l as HeldLine).text === "string" && typeof (l as HeldLine).at === "number");
     const unread = Array.isArray(o.unread) ? WHERE.filter((w) => (o.unread as unknown[]).includes(w)) : [];
-    return { lines, ...(unread.length ? { unread } : {}) };
+    return { lines, ...(unread.length ? { unread } : {}), ...(typeof o.readAt === "number" ? { readAt: o.readAt } : {}) };
   } catch {
     return null;
   }

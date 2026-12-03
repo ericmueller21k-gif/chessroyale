@@ -758,8 +758,16 @@ export async function reportPlayer(
   const read = async (): Promise<HeldReport> =>
     (await held?.().catch(() => null)) ?? { lines: [], unread: ["global", "town", ...(code ? (["match"] as const) : [])] };
   if (dup) {
-    // (A chat report again (the review of #1220, N3): the lines held now join that report's, so newer ones are kept too.)
-    if (typed && dup.lines !== null) await sql.run("UPDATE reports SET lines = ? WHERE id = ?", storedHeld(mergeHeld(parseHeld(dup.lines), await read())), dup.id);
+    // (A chat report again (the review of #1220, N3): the lines held now join that report's, so newer ones are kept too. A repeat isn't
+    // counted against perDay, so the rooms are read at most once a rereadMs (the delta review, Must 1): the report is first claimed by
+    // writing the new readAt over the exact row read, and only the request whose claim stuck reads, so a burst of repeats makes one read.)
+    const kept = typed && dup.lines !== null ? parseHeld(dup.lines) : null;
+    if (kept && now - (kept.readAt ?? -Infinity) >= FAIRPLAY.reports.rereadMs) {
+      const claim = storedHeld({ ...kept, readAt: now });
+      await sql.run("UPDATE reports SET lines = ? WHERE id = ? AND lines = ?", claim, dup.id, dup.lines);
+      if ((await sql.first<{ lines: string | null }>("SELECT lines FROM reports WHERE id = ?", dup.id))?.lines === claim)
+        await sql.run("UPDATE reports SET lines = ? WHERE id = ?", storedHeld({ ...mergeHeld(kept, await read()), readAt: now }), dup.id);
+    }
     return { ok: true, already: true };
   }
   const n = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM reports WHERE reporter = ? AND at > ?", reporter.id, now - DAY))?.n ?? 0;
@@ -774,7 +782,7 @@ export async function reportPlayer(
     code,
     chat ? line!.text : null,
     chat ? line!.at : null,
-    lines ? storedHeld(lines) : null,
+    lines ? storedHeld({ ...lines, readAt: now }) : null,
   );
   // (A real player's report of a resident is kept as any, for a person to read; it opens no case: residents.ts.)
   if (about.resident === 1) return { ok: true };

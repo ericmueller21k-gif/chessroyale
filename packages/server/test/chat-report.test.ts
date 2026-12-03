@@ -12,7 +12,7 @@ import { heldLines, matchLinesFrom, parseHeld, type ChatReportEnv } from "../src
 import { chatReportsWaiting } from "../src/alerts.ts";
 import { pruneChatMod } from "../src/chat-mod.ts";
 import { holdTyped } from "../src/typed-chat.ts";
-import { decide } from "../src/fairplay.ts";
+import { decide, reportPlayer } from "../src/fairplay.ts";
 import { forgetChatCache } from "../src/global-chat-api.ts";
 import { GlobalChat, linesSince, type GlobalSender } from "../src/global-chat.ts";
 import { LiveHub } from "../src/live-hub.ts";
@@ -148,9 +148,13 @@ describe("chat report: the server's lines", () => {
     ]);
     // The global line keeps its number (the review page's Remove); a preset line isn't typed, so it isn't kept.
     expect(kept[0]!.n).toBe(1);
-    // It opens a watch case, as reports do; the same day again is "already", and adds the lines held now (the review's N3).
+    // It opens a watch case, as reports do; the same day again is "already", and adds the lines held now (the review's N3), but reads
+    // the rooms at most once a rereadMs (the delta review's Must 1): sooner, it adds nothing.
     vi.setSystemTime(Date.now() + GLOBAL_CHAT.gapMs);
     await hub.chatPost(sender(troll.user), { text: "and stay away" });
+    expect(await (await call("/api/report", ann.token, { target: troll.user.id, reason: T })).json()).toMatchObject({ ok: true, already: true });
+    expect(parseHeld((await stored(troll.user.id))[0]!.lines)!.lines.length).toBe(2);
+    vi.setSystemTime(Date.now() + FAIRPLAY.reports.rereadMs);
     expect(await (await call("/api/report", ann.token, { target: troll.user.id, reason: T })).json()).toMatchObject({ ok: true, already: true });
     const after = await stored(troll.user.id);
     expect(after.length).toBe(1);
@@ -162,7 +166,7 @@ describe("chat report: the server's lines", () => {
     const ann = await signedIn("Ann");
     const quiet = await signedIn("Quiet");
     expect(await (await call("/api/report", ann.token, { target: quiet.user.id, reason: T })).json()).toMatchObject({ ok: true });
-    expect((await stored(quiet.user.id))[0]!.lines).toBe('{"lines":[]}');
+    expect(JSON.parse((await stored(quiet.user.id))[0]!.lines!)).toEqual({ lines: [], readAt: expect.any(Number) });
     const mod = await signedIn("Mod");
     await sql.run("UPDATE users SET email = ? WHERE id = ?", "mod@example.com", mod.user.id);
     const page = await (await handleAdmin(new Request(`https://x/admin/fairplay/case/${quiet.user.id}`, { headers: { cookie: `hc_session=${mod.token}` } }), { ...env, DB: d1 } as never))!.text();
@@ -237,7 +241,7 @@ describe("chat report: the server's lines", () => {
     expect(await (await call("/api/report", ann.token, { target: troll.user.id, reason: T, match: "TYPED" })).json()).toMatchObject({ ok: true });
     const [row] = await stored(troll.user.id);
     expect(row!.match).toBe("TYPED");
-    expect(parseHeld(row!.lines)).toEqual({ lines: [expect.objectContaining({ where: "match", text: "uninstall the game" })] });
+    expect(parseHeld(row!.lines)).toEqual({ lines: [expect.objectContaining({ where: "match", text: "uninstall the game" })], readAt: expect.any(Number) });
     // A room that fails to answer: the match couldn't be read (the other room's lines still count).
     const fails = { idFromName: (c: string) => c as never, get: () => ({ reportLines: () => Promise.reject(new Error("gone")) }) };
     await expect(matchLinesFrom({ LOBBIES: fails })("TYPED", troll.user.id, ann.user.id, 0)).rejects.toThrow();
@@ -251,7 +255,7 @@ describe("chat report: the server's lines", () => {
     const troll = await signedIn("Troll");
     await hub.chatPost(sender(troll.user), { text: "you are terrible at this" });
     expect(await (await call("/api/report", ann.token, { target: troll.user.id, reason: T, match: "ABCDE" })).json()).toMatchObject({ ok: true });
-    expect(parseHeld((await stored(troll.user.id))[0]!.lines)).toEqual({ lines: [expect.objectContaining({ where: "global" })], unread: ["match"] });
+    expect(parseHeld((await stored(troll.user.id))[0]!.lines)).toEqual({ lines: [expect.objectContaining({ where: "global" })], unread: ["match"], readAt: expect.any(Number) });
     const quiet = await signedIn("Quiet");
     await call("/api/report", ann.token, { target: quiet.user.id, reason: T, match: "ABCDE" });
     const mod = await signedIn("Mod");
@@ -336,7 +340,7 @@ describe("chat report: the server's lines", () => {
     const annLine = (await hub.chatPost(sender(ann.user), { text: "an innocent line" })).post as { line: { n: number } };
     expect(decodeURIComponent((await post(annLine.line.n))!.headers.get("location")!)).toContain("That line isn't this player's, so it stays.");
     expect((await hub.chatRead()).lines.some((l) => l.n === annLine.line.n)).toBe(true);
-    expect(await chatReportsWaiting(sql)).toBe(1);
+    expect(await chatReportsWaiting(sql, Date.now())).toBe(1);
     // Remove: it leaves the chat; a reader that already has it is told it's gone. It's logged as a chat decision, which answers the report.
     const n = (sent as { line: { n: number } }).line.n;
     const form = new URLSearchParams({ action: "line:remove", n: String(n) });
@@ -344,7 +348,7 @@ describe("chat report: the server's lines", () => {
     expect(res!.status).toBe(303);
     expect(decodeURIComponent(res!.headers.get("location")!)).toContain("Line removed from the global chat.");
     expect(await sql.all("SELECT action, by, reason FROM chat_mod_log WHERE user_id = ?", troll.user.id)).toEqual([{ action: "remove", by: "admin:mod@example.com", reason: `line ${n} of the global chat` }]);
-    expect(await chatReportsWaiting(sql)).toBe(0);
+    expect(await chatReportsWaiting(sql, Date.now())).toBe(0);
     expect(await (await admin(`/admin/fairplay/case/${troll.user.id}`))!.text()).toContain("a global chat line removed");
     const snap = await hub.chatRead();
     expect(snap.lines.some((l) => l.n === n)).toBe(false);
@@ -408,5 +412,83 @@ describe("chat report: the server's lines", () => {
     const now = t0 + 1_000 * (GLOBAL_CHAT.keep * 2 + 1);
     expect(c.snapshot(now).lines.some((l) => l.from === "troll")).toBe(false);
     expect(c.typedSince("troll", 0, now)).toEqual([{ n: 1, at: t0, text: "the harassing line" }]);
+  });
+
+  it("a flood of new accounts in the global chat, at its own cap, doesn't push out a line typed earlier in the window (delta review, Should 2)", () => {
+    const c = new GlobalChat({ ...GLOBAL_CHAT, bots: false });
+    const t0 = 1_800_000_000_000;
+    const s = (id: string) => ({ id, name: id, rating: null, icon: null, owned: [], typed: true });
+    expect(c.postText(s("troll"), "the harassing line", t0).ok).toBe(true);
+    // 30 accounts, each every 6 s (past the 5 s gap), 5 lines a second (the chat's own cap) for 25 minutes: 7,500 lines.
+    const each = GLOBAL_CHAT.capWindowMs / GLOBAL_CHAT.capCount;
+    let t = t0 + 60_000;
+    let sent = 0;
+    for (let k = 0; k < (25 * 60_000) / each; k++, t += each) if (c.postText(s(`alt${k % 30}`), `spam ${k}`, t).ok) sent++;
+    // (A few of the made-up lines are ones the chat's filter refuses.)
+    expect(sent).toBeGreaterThan(7_400);
+    const now = t + GLOBAL_CHAT.queueMs;
+    expect(now - t0).toBeLessThan(FAIRPLAY.reports.typedWindowMs);
+    expect(c.typedSince("troll", t0 - 1, now).map((l) => l.text)).toEqual(["the harassing line"]);
+  });
+});
+
+describe("chat report: the delta review of #1220", () => {
+  const DAY = 86_400_000;
+  const signed = async (sql: Sql, name: string, now: number) => {
+    const g = await createGuest(sql, now, name);
+    return signInWithIdentity(sql, g.user, "email", `${name.toLowerCase()}@example.com`, {}, now);
+  };
+
+  it("a chat report a moderator answered stays answered after the 180-day prune; older reports aren't counted (Should 1)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const t0 = Date.now();
+    const ann = await signed(sql, "Ann", t0);
+    const troll = await signed(sql, "Troll", t0);
+    await reportPlayer(sql, ann, troll.id, T, null, t0, null, async () => ({ lines: [{ text: "go away", at: t0 - 1000, where: "global", n: 1 }] }));
+    expect(await chatReportsWaiting(sql, t0)).toBe(1);
+    // The moderator's Remove, as admin.ts logs it.
+    await sql.run("INSERT INTO chat_mod_log (user_id, at, action, by, reason) VALUES (?, ?, 'remove', ?, ?)", troll.id, t0 + 60_000, "admin:mod@example.com", "line 1 of the global chat");
+    expect(await chatReportsWaiting(sql, t0 + 60_000)).toBe(0);
+    // 181 days on, the scheduled prune deletes the decision's row and the report's words: the report doesn't come back as waiting.
+    const later = t0 + (CHAT_MOD.keepDecisionsDays + 1) * DAY;
+    await pruneChatMod(sql, later);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM chat_mod_log")).toEqual({ n: 0 });
+    expect(await chatReportsWaiting(sql, later)).toBe(0);
+  });
+
+  it("the prune clears only reports that just came due: one older than its reach was cleared by an earlier run (Nit 4)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const now = Date.now();
+    const before = now - CHAT_MOD.keepDecisionsDays * DAY;
+    for (const at of [before - 1, before - (CHAT_MOD.pruneReachDays + 1) * DAY, before + 1])
+      await sql.run("INSERT INTO reports (reporter, target, reason, at, lines) VALUES ('a', 'b', ?, ?, '{\"lines\":[]}')", T, at);
+    await pruneChatMod(sql, now);
+    expect((await sql.all<{ lines: string | null }>("SELECT lines FROM reports ORDER BY id")).map((r) => r.lines !== null)).toEqual([false, true, true]);
+  });
+
+  it("the same chat report again and again reads the rooms at most once a rereadMs, a burst of them too (Must 1)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const t0 = Date.now();
+    const ann = await signed(sql, "Ann", t0);
+    const troll = await signed(sql, "Troll", t0);
+    let reads = 0;
+    const held = async () => {
+      reads++;
+      return { lines: [{ text: `line ${reads}`, at: t0 + reads, where: "match" as const }] };
+    };
+    // 200 one after another, then 50 at once: the first report's read only.
+    for (let i = 0; i < 200; i++) expect(await reportPlayer(sql, ann, troll.id, T, "ABCDE", t0 + i, null, held)).toMatchObject({ ok: true });
+    await Promise.all(Array.from({ length: 50 }, (_, i) => reportPlayer(sql, ann, troll.id, T, "ABCDE", t0 + 300 + i, null, held)));
+    expect(reads).toBe(1);
+    // A minute on, a burst of repeats reads once and keeps the newer lines.
+    const later = t0 + FAIRPLAY.reports.rereadMs;
+    expect(await Promise.all(Array.from({ length: 20 }, (_, i) => reportPlayer(sql, ann, troll.id, T, "ABCDE", later + i, null, held)))).toContainEqual({ ok: true, already: true });
+    expect(reads).toBe(2);
+    const row = await sql.first<{ lines: string }>("SELECT lines FROM reports WHERE target = ?", troll.id);
+    expect(parseHeld(row!.lines)).toMatchObject({ lines: [{ text: "line 1" }, { text: "line 2" }], readAt: expect.any(Number) });
+    expect(await sql.first("SELECT COUNT(*) AS n FROM reports")).toEqual({ n: 1 });
   });
 });

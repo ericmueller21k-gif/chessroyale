@@ -4913,6 +4913,11 @@ export const CHAT_MOD = {
   recheckMs: 30_000,
   /** A moderator's decision about a player is deleted this many days after it ended (a chat ban with no end stays). */
   keepDecisionsDays: 180,
+  /**
+   * The scheduled prune of a chat report's words (chat-mod.ts pruneChatMod) looks back this many days past keepDecisionsDays, so it
+   * reads only the reports that just came due, never every old one again. It runs every 15 minutes; this is slack for an outage.
+   */
+  pruneReachDays: 30,
 } as const;
 
 /**
@@ -6066,11 +6071,20 @@ export const FAIRPLAY = {
     /**
      * Each room (a lobby or match, a 1 v 1, the global chat) holds typed lines for reports apart from its chat log, so other lines
      * never push them out (the review of #1220, S1): each account's newest `typedLines` from the last `typedWindowMs`, and at most
-     * `roomHold` in the room, the oldest going first past it. Server-only, in memory or the room's record; gone with the room.
+     * `roomHold` in a match's room (a lobby or a 1 v 1), the oldest going first past it. Server-only, in memory or the room's record;
+     * gone with the room. The global chat holds its whole window instead: GLOBAL_CHAT.capCount × typedWindowMs / capWindowMs lines
+     * (9,000; the most it can show in 30 minutes), in memory only, about 3 MB of ordinary lines and 12 MB at most (every line 240
+     * emoji), so a flood of new accounts can't push out a line typed earlier (the delta review of #1220, Should 2).
      */
     roomHold: 300,
     /** A second chat report about the same player (same reporter, same match or day) adds the lines held then: at most this many, the newest. */
     typedKeep: 30,
+    /**
+     * The same chat report again (same reporter, player and match or day) reads the rooms and saves what they hold at most once in
+     * this time; a repeat sooner is answered "already reported" and costs one D1 read (the delta review of #1220, Must 1: a repeat
+     * isn't counted against `perDay`, so each one was three room calls and a D1 write).
+     */
+    rereadMs: 60_000,
     /**
      * A report from a line in the town square's chat (its menu's Report): it carries the line's text and time, which the
      * server reads from the room itself. Not one of the profile sheet's buttons: a report of a line needs the line.

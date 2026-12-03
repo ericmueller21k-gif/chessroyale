@@ -100,12 +100,13 @@ export interface TypedHeld {
 /**
  * A room holds a typed line for chat reports (the review of #1220, S1: a room's chat log is shared with every quick line and keeps
  * only QUICK_CHAT.logSize, so a busy match lost them in minutes). Each account keeps its newest FAIRPLAY.reports.typedLines from the
- * last typedWindowMs, and the room at most roomHold, the oldest going first past it. Oldest first.
+ * last typedWindowMs, and the room at most `cap` (a match's roomHold; the global chat's whole window), the oldest going first past it.
+ * Oldest first.
  */
-export function holdTyped(held: readonly TypedHeld[] | undefined, line: TypedHeld, now: number): TypedHeld[] {
+export function holdTyped(held: readonly TypedHeld[] | undefined, line: TypedHeld, now: number, cap: number = FAIRPLAY.reports.roomHold): TypedHeld[] {
   const r = FAIRPLAY.reports;
   const out = [...(held ?? []).filter((l) => l.at >= now - r.typedWindowMs), line];
   let mine = 0;
   for (let i = out.length - 1; i >= 0; i--) if (out[i]!.by === line.by && ++mine > r.typedLines) out.splice(i, 1);
-  return out.length > r.roomHold ? out.slice(-r.roomHold) : out;
+  return out.length > cap ? out.slice(-cap) : out;
 }
