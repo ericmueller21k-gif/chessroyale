@@ -456,7 +456,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   - **Settling and the digest:** the schedule (`duelRun`) settles games past `programWaitHours` with what came, the oldest first, until
     it has spent `settleQueries` of D1's queries a run; the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
-    `alertHours` past its time.
+    `alertHours` past its time. A device's post costs the server about 30 ms of CPU (285 ms before `legalMoves` was fast, Dec 3);
+    re-reading the player's window and their level, about 5 ms a player.
   - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review keeps their rank as it is and
     earns no 1 v 1 coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
     (purgeEvidence's rule).

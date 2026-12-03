@@ -108,15 +108,17 @@ Lane: `social`.
     longer one counts its code points; at most 240 code points in all), one message per account every `gapMs`
     (15 s; "One message every 15 s."), not the same message again (case, spaces and punctuation aside) within `repeatMs`
     (60 s; "You said that a moment ago."). A refused message doesn't start the wait.
-  - **The filter** (`chatRefusal` in `text-filter.ts`): the names' list plus common swear words, refused alike ("That
-    message isn't allowed."; Eric, Oct 28: family-friendly, so not masked). Look-alike letters (Cyrillic, Greek,
+  - **The filter** (`chatRefusal` in `text-filter.ts`; one list for names and chat since Dec 3, `text-filter-list.ts`): slurs and
+    hate, swearing, telling someone to hurt themselves, threats, sexual words, the questions someone grooming a child asks, and
+    pretending to be staff, refused alike ("That message isn't allowed."; Eric, Oct 28: family-friendly, so not masked;
+    [docs/decisions/2026-12-03-chat-names-list.md](../decisions/2026-12-03-chat-names-list.md)). Look-alike letters (Cyrillic, Greek,
     Armenian, small capitals, dotless ı…) read as the Latin ones they pass for, in names too; in chat a word with real
     Latin letters and a letter from a look-alike alphabet the map doesn't fold is refused, and so is one drawing on two
     look-alike alphabets with a letter the map doesn't fold (words wholly in another alphabet, or CJK beside Latin, pass). Swear words split into letters anywhere in a
     sentence, split once ("f uck"), or masked with an ending ("f*cking") are caught. Links (also with a path, "t.me/x",
     a spaced or bracketed dot or "dot com"), email addresses and mail services ("at yahoo"), phone numbers and messaging
-    apps ("add me on discord", roblox, kik) are refused with "No links or contact details in chat." A message with 7 digits or more in
-    all (any script's, however spaced) is refused as contact details: rating ranges, long score lists and full dates go
+    apps ("add me on discord", roblox, kik) and handles ("my snap", "dm me", "ig: joey") are refused with "No links or contact details
+    in chat." A message with 7 digits or more in all (any script's, however spaced, digits written as words counted too) is refused as contact details: rating ranges, long score lists and full dates go
     with them; one or two numbers pass ("I'm 1500", "gg 1-0", "3+2", "Nf7#"). The decision file, call 4.
   - **A chat ban** stops typing here too (403, `CHAT_OFF` and the `block`), and so does a fair-play ban; they still read.
   - **The kill switch** `PAUSE_TOWN_CHAT` (core's `pauses.ts`, "town-chat"; on unless set): nobody sends (503,
@@ -165,7 +167,10 @@ What can offend is what a player types, their name and their drawn icon.
 - **Moderators** (admins, `ADMIN_EMAILS`) act from a player's page on fair play's review page (`/admin/fairplay`,
   `admin.ts`), reached from the reports in its open cases or from the box that takes a player's id or profile link.
   Its "Chat" section: warn, chat ban for 1, 7 or 30 days (`CHAT_MOD.banDays`) or with no end, lift the ban, reset the
-  name and icon ("Player", a pawn; only their lines leave the global chat too, `LiveHub.dropChatLines`). Each needs a
+  name and icon ("Player", a pawn; only their lines leave the global chat too, `LiveHub.dropChatLines`). A reset holds (Dec 3,
+  `users.name_held`): the player can't change the name or icon (the PATCH is a 403 that says why, and the edit sheet shows them
+  greyed with that line) until a moderator clicks "Let them change name and icon" (`chat:release`, greyed while nothing is held).
+  Each needs a
   reason for the log; a warning or a ban can carry a note to the player. A link opens the player's profile in the
   game, to see the name and icon. A chat decision doesn't close the report's watch case (fair play's Clear does; its
   own ban button is "Ban (can't sign in)" since Nov 13, "Ban from online play" before). Known and rare: a ban lifted while its panel is on screen shows there
@@ -177,14 +182,21 @@ What can offend is what a player types, their name and their drawn icon.
   profile again (at most every 30 s), so a lift shows without a reload. A warning or a chat ban shows once on the
   home screen (never over a match), with the note ("Got it": POST `/api/chat/notice`, and the app forgets it). The
   profile (`/api/me`) carries `chatMod: {block?, notice?}`.
-- **The name filter** (`server/src/text-filter.ts`): the free text players see is names (and, since Oct 28, the town
-  square's messages: `chatRefusal`, above). A small list of our own
-  (slurs and hate terms, not swearing), ROT13-encoded in the file; the list and the words left off on purpose are in
-  the decision file. It reads at most 64 characters, word by word: case, accents, look-alike letters, invisible
+- **The name filter** (`server/src/text-filter.ts`): the free text players see is names (and, since Oct 28, typed chat:
+  `chatRefusal`, above). Since Dec 3 names get chat's list (`text-filter-list.ts`, offensive kinds ROT13-encoded) but the
+  mixed-alphabet rule and the scam phrases; the decision file lists the real names it blocks by design (Dick, Heil, Kunt…), and
+  `test/data/common-names.txt` the 8,332 it never may. Staff's words are an admin's only (`isReservedName`: HunChess, Moderator,
+  Admin, Mod, Staff, Support, System; "That name is kept for HunChess staff. Pick another one."), and a name with an invisible
+  character, a direction override or a filler is refused ("That name has an invisible character in it. Please type it again.").
+  The Oct 16 list and the words left off on purpose are in that day's decision file. It reads at most 64 characters, word by word: case, accents, look-alike letters, invisible
   characters and leetspeak fold away; symbols inside a word go; a run of two or more short words (two letters or fewer
   each) joins into one; digits at a word's end are read as letters and as a number left out. Long terms match inside a
-  word (with q for g; the n-word's also across the words, from the start of a word), short ones only as the exact whole word (or its
-  plural). A
+  word (with q for g and l for i; the n-word's also across the words, from the start of a word; a long one across a short word and
+  the next, "re tard"), short ones only as the exact whole word (or its plural), phrases as words in a row; a second reading splits
+  words written together ("KysLoser", "Staff_Bob"; in a name also at any mark: "[Mod]Joe", "Mod|Joe"). Look-alike capitals read by
+  their shape (Greek Μ is "m"; Lisu, Coptic and Cherokee too), and l is i in staff's words ("ADMlN"). A name reads only links no
+  name has ("://", "www.", ".com/.net/.org", a path), so "P.de Jong" passes. An app's short name then a handle-shaped word ("@joey",
+  "joey_2011", "joey#1234", "bob99"; never a chess move) is contact details. A
   profile can't take such a name ("That name isn't allowed. Pick another one."); a guest asking for one with its first
   visit gets "Player"; a lobby or Squads seat asked for with one is "Player N"; the global chat shows an old one as
   "Player". Lobby and Squads seats take the account's name as a player joins, so a reset holds.
@@ -199,6 +211,8 @@ What can offend is what a player types, their name and their drawn icon.
   they've seen it. Kept `CHAT_MOD.keepDecisionsDays` (180) days after it ended (a warning, a lift or a reset from when
   it was made); a chat ban with no end stays while it's in force. Deleted by the Worker's 15-minute schedule
   (`pruneChatMod`).
+- **A reset's hold** (D1 `users.name_held`, Dec 3): when a moderator reset the name and icon, kept until a moderator releases it or
+  the account is deleted; in the player's download with the rest of their account row.
 - **Mutes** stay on the player's device only. Nothing about who muted whom reaches the server beyond a match's own
   `chatPrefs` (gone with the lobby).
 - **The name filter** keeps nothing: a refused name isn't stored, nor a refused message.
@@ -228,7 +242,7 @@ What can offend is what a player types, their name and their drawn icon.
 | Packs in the shop | `packages/core/src/shop.ts`, `packages/server/src/accounts.ts`, `api.ts` (`/api/shop/chat`) |
 | Moderation: decisions, bans, the notice, keeping (D1) | `packages/server/src/chat-mod.ts`, table `chat-mod-schema.ts`; the moderator's section of fair play's page `admin.ts`; the notice's route `api.ts` |
 | Moderation in a lobby (a ban read as they join and every 30 s) | `packages/server/src/lobby-do.ts` (`joiningProfileOf`), `lobby.ts` (`chatStanding`) |
-| The name filter | `packages/server/src/text-filter.ts` (accounts, lobbies, Squads seats; `chatRefusal` for the town's chat) |
+| The name filter | `packages/server/src/text-filter.ts` (accounts, lobbies, Squads seats; `chatRefusal` for typed chat, `nameRefusal` for a name), its list `text-filter-list.ts`; a name's one check `accounts.ts` `checkName` |
 | The town square's typed chat | `packages/server/src/town-chat.ts` (the room, pure), `town-chat-api.ts` (the routes, who may), kept by `live-hub.ts`; the report's line in `fairplay.ts` (`reportPlayer`) and `admin.ts`; app `packages/app/src/town/chat-net.ts` |
 | Moderation in the app (mutes, your ban, the notice) | `packages/app/src/chat-mod.ts`, `components/ChatNotice.tsx`, the menus in `QuickChat.tsx` and `GlobalChat.tsx` |
 
@@ -245,7 +259,7 @@ turn chat off on their device.
 - Unit: `packages/core/test/chat.test.ts`, `global-chat.test.ts`, `packages/app/test/chat.test.ts`,
   `global-chat.test.ts`, `packages/server/test/lobby-chat.test.ts`, `global-chat.test.ts`, `chat-mod.test.ts`
   (decisions, the notice, keeping, the routes, fair play's page), `lobby-do-chat.test.ts` (the lobby's reads),
-  `text-filter.test.ts` (names, and the chat filter), `account-data.test.ts` (the download, deleting, a guest's merge),
+  `text-filter.test.ts` (names, the chat filter, the list, and the common names it never refuses), `account-data.test.ts` (the download, deleting, a guest's merge),
   `town-chat.test.ts` (the town's room, the hub, the routes, the switch, a ban, a moderator's removal, a report's line), `chat-report.test.ts`,
   `packages/app/test/town-chat-net.test.ts`.
 - e2e: `e2e/chat.spec.ts`, `lobby-chat.spec.ts`, `global-chat.spec.ts`, `panel.spec.ts`, `chat-mod.spec.ts` (mute, a

@@ -1486,30 +1486,36 @@ test("Show unowned (Dec 2): unticked, More crates lists no crate you don't hold 
   expect(await rows.boss.count()).toBeGreaterThan(0);
 });
 
-test("boss tokens: a counted boss battle (Boss alone, 5 minutes by the server's clock) drops one: the result screen's square box, OK, and it's in the inventory", { tag: "@phone-only" }, async ({ page }) => {
+test("boss tokens: a counted Boss alone battle (5 minutes by the server's clock) drops none since Dec 3 (SOLO_PAY), and none is in the inventory; the result screen's square box shows a token an answer gives, OK closes it", { tag: "@phone-only" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // Hollow mates you at once (?mate=1). The server times a solo battle itself: its finish waits while the battle's start is pushed
-  // back 6 minutes in the local database, so it counts; a new account's window is empty, so it always drops a token.
+  // back 6 minutes in the local database, so it counts. Its real answer has no token (a game on your device: Eric's option 2); a token
+  // is put in it for the box's own checks (an online battle's box is the same).
   await page.goto("/?debug&clock=60&boss=hollow&mate=1");
+  const answers: unknown[] = [];
   await page.route("**/api/boss/solo/finish", async (route) => {
     await backdateSoloBattle(page, 6 * 60_000);
-    await route.continue();
+    const res = await route.fetch();
+    const real = (await res.json()) as { counted: boolean; token: string | null };
+    answers.push(real);
+    await route.fulfill({ response: res, json: { ...real, token: "tiger" } });
   });
   await bossAloneFromHome(page);
   const box = page.getByRole("dialog", { name: /^You got an? .+ token!$/ });
   await expect(box).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText(/Hollow wins/)).toBeVisible();
+  expect(answers).toEqual([{ counted: true, token: null }]);
   await expect(box.locator(".token-art")).toHaveAttribute("data-drawn", "1");
+  await expect(box.locator(".token-art")).toHaveAttribute("data-token", "tiger");
   const b = (await box.boundingBox())!;
   expect(Math.abs(b.width - b.height), "a square box").toBeLessThan(2);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/result-token-box-${test.info().project.name}.png` });
-  const boss = await box.locator(".token-art").getAttribute("data-token");
   await box.getByRole("button", { name: "OK" }).click();
   await expect(box).toBeHidden();
-  // The token is yours: one, of the boss the box showed.
+  // The server dropped none: the inventory holds no token.
   const locker = (await (await page.request.get("/api/locker")).json()) as { tokens: Record<string, number> };
-  expect(locker.tokens).toEqual({ [boss!]: 1 });
+  expect(locker.tokens).toEqual({});
   expect(errors).toEqual([]);
 });
 

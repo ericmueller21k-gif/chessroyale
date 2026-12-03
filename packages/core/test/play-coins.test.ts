@@ -44,6 +44,23 @@ describe("play coins (PLAY_COINS, Nov 25; the payments design's section 6)", () 
     expect(held).toEqual({ play: 0, bonus: 0, parts: [], step: null, today: { play: 40, bonus: 20 }, none: "held" });
   });
 
+  it("a game whose pay rests on one device's word (SOLO_PAY, Dec 3): none, its kind the reason, a win too; XP's own reason first; kept as stored; the strip's words", () => {
+    for (const kind of ["device", "party", "alone"] as const) {
+      expect(gameCoins({ xp: xp(30, { won: true }), solo: true, paidMinutes: 30, soloPay: kind, result: { won: true } }, { play: 40, bonus: 15 })).toEqual({
+        play: 0,
+        bonus: 0,
+        parts: [],
+        step: null,
+        today: { play: 40, bonus: 15 },
+        none: kind,
+      });
+      expect(readPlayCoins(JSON.stringify(gameCoins({ xp: xp(30), soloPay: kind }, fresh)))?.none).toBe(kind);
+    }
+    expect(gameCoins({ xp: xp(15, { moves: 3 }), soloPay: "device" }, fresh).none).toBe("short");
+    expect(gameCoins({ xp: xp(15), soloPay: "device", held: true }, fresh).none).toBe("device");
+    expect([COIN_NONE_LINES.device, COIN_NONE_LINES.party, COIN_NONE_LINES.alone]).toEqual(["Games on your device don't earn coins.", "Boss battles with friends don't earn coins.", "Boss raids on your own don't earn coins."]);
+  });
+
   it("the day's 300 play coins: a game past it pays what's left, then none; the bonus still pays past it", () => {
     expect(gameCoins({ xp: xp(30) }, { play: 280, bonus: 0 }).play).toBe(20);
     expect(gameCoins({ xp: xp(30), result: { won: true } }, { play: 300, bonus: 0 })).toMatchObject({ play: 0, bonus: 15, today: { play: 300, bonus: 15 } });

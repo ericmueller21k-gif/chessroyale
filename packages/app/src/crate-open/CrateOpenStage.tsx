@@ -259,7 +259,10 @@ export function CrateStage({
       raf = requestAnimationFrame(() => {
         ran = true;
         const lead = b.T.pullMs ? CRATE_OPEN.stillMs : 50;
-        const start = (document.timeline.currentTime as number) + lead;
+        // (Counted from now, once the frame that first shows the strip is drawn, not from this frame's own time: drawing the strip shown
+        // can take a frame or two on a phone, and this frame's time, from before that drawing finished, took up to 35 ms off the still the
+        // player sees (Dec 3, crate-banner.spec on #1210: 364 ms). Its sounds are timed from now too: they now land with it.)
+        const start = performance.now() + lead;
         for (const a of all) a.startTime = start;
         hooks.__crateAnims = all;
         stopSound = playCrateCues(cues(b.T, clickTimes(b.T.spinMs, b.width, land, reduced ? 0 : b.T.pullPx), ending === "none" ? "transcendent" : tier), lead);

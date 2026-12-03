@@ -15,8 +15,11 @@ import { APP_CACHE } from "@chessroyale/core";
  *
  * Older Chromium (CI's 141; Safari too) keeps a failed import() and fails the same file again without asking the server (#942, Nov 25),
  * so a try again can't load it until the page loads again. So a second failure while the server answers with this same build loads the
- * page again too (once a minute, as for a deploy), keeping the screen: the Boss Battle screen is a place (App.tsx), as the town is. A
- * newer browser fetches the file again, so one dropped connection never loads the page there.
+ * page again too (once a minute, as for a deploy), but only on a screen that comes back where it was (a place: the Boss Battle screen,
+ * App.tsx, as the town is). Anywhere else (Dec 3, the app audit: on the way into a match from home, the page reloaded to home with no
+ * word) the failure stands, and the screen that waits for the file says so, with Try again (lazy.tsx): the player's tap loads the page
+ * again if the file still won't load (`reloadOnTap`). A newer browser fetches the file again, so one dropped connection never loads the
+ * page there.
  *
  * Since Nov 15 this is the fallback: the service worker keeps an open tab's version's files until it loads again
  * (sw-template.js), so it's for a page the worker doesn't answer (a first visit before it's ready, a browser without one). And
@@ -42,6 +45,14 @@ export function reloadForStaleChunk(now = Date.now()): boolean {
   savePlace();
   location.reload();
   return true;
+}
+
+/** A player's Try again, for a file that still won't load (lazy.tsx): the page loads again, keeping its place. No minute's wait: a tap. */
+export function reloadOnTap(): void {
+  if (reloading) return;
+  reloading = true;
+  savePlace();
+  location.reload();
 }
 
 /** Where the player is, kept across that reload: a screen's own (the town's: town/Town.tsx), for the address it's at. */
@@ -127,7 +138,7 @@ export function chunkFailed(error: unknown, build: () => Promise<"another" | "sa
   if (reloading) return (verdict = Promise.resolve(true));
   return (verdict = check ??= build().then((b) => {
     check = null;
-    if (b === "another" || (b === "same" && stood)) return reloadForStaleChunk();
+    if (b === "another" || (b === "same" && stood && placeOf !== null)) return reloadForStaleChunk();
     if (b === "same") stood = true;
     return false;
   }));

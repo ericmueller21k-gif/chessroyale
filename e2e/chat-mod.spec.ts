@@ -125,6 +125,26 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   // The global chat (a computer's) refuses him too.
   expect((await bo.request.post("/api/chat", { data: { say: "gg" } })).status()).toBe(403);
 
+  // A moderator's reset holds (Dec 3): Bo is "Player" with a pawn, and his edit sheet shows the name field and both buttons greyed,
+  // with why, in the same place as before (nothing hidden); the server refuses a change. "Let them change name and icon" frees them.
+  await mod.locator('input[name="chat_reason"]').fill("e2e: a rude name");
+  await mod.getByRole("button", { name: "Reset name and icon", exact: true }).click();
+  await expect(mod.getByText(/Name and icon: held since/)).toBeVisible();
+  await bo.reload();
+  await bo.getByRole("button", { name: "View profile", exact: true }).or(bo.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
+  await bo.getByRole("button", { name: "Edit name & icon", exact: true }).click();
+  const sheet = bo.getByRole("dialog", { name: "Edit name & icon" });
+  await expect(sheet.getByLabel("Your name")).toHaveValue("Player");
+  await expect(sheet.getByLabel("Your name")).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Save name", exact: true })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Edit your icon", exact: true })).toBeDisabled();
+  await expect(sheet.locator(".fd-note")).toHaveText("A moderator reset your name and icon, so you can't change them.");
+  expect((await bo.request.patch("/api/me", { data: { name: boName } })).status()).toBe(403);
+  await mod.locator('input[name="chat_reason"]').fill("e2e: a new name agreed");
+  await mod.getByRole("button", { name: "Let them change name and icon", exact: true }).click();
+  await expect(mod.getByText(/Name and icon: theirs to change/)).toBeVisible();
+  expect((await bo.request.patch("/api/me", { data: { name: boName } })).status()).toBe(200);
+
   // The name filter: a new device asking for a slur as its name (even dressed up) is "Player", in its profile and its
   // lobby seat; a profile can't take one.
   const cy = await (await browser.newContext({ ...opts })).newPage();
