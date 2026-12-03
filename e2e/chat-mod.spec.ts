@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asServerAdmin, createLobbyFromHome, joinFromInvite, named, test } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, createLobbyFromHome, joinFromInvite, named, test } from "./helpers.ts";
 import { rot13 } from "../packages/server/src/text-filter.ts";
 
 /**
@@ -142,4 +142,58 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   await ann.getByRole("button", { name: "Save name", exact: true }).click();
   await expect(ann.getByRole("dialog", { name: "Edit name & icon" }).locator(".fd-note")).toHaveText("That name isn't allowed. Pick another one.");
   expect(await ann.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.name))).toBe(annName);
+});
+
+test("a chat report from the profile (Dec 3): Ann reports what Bo typed in a lobby; the moderator's page shows his line, from the server's copy", async ({ browser }, info) => {
+  test.setTimeout(3 * 60_000);
+  test.skip(info.project.name !== "phone", "one run covers it (the sheet is the same on a computer; the review page is the server's)");
+  const opts = info.project.use;
+  const [annName, boName] = [`AnnR${run}`, `BoR${run}`];
+  // Both signed in with chat on: they type in the lobby's chat.
+  const open = async (name: string) => {
+    const p = await (await browser.newContext({ ...opts })).newPage();
+    await named(p, name);
+    await p.goto("/?debug&mode=crowd");
+    await expect(p.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+    const id = await asSignedIn(p);
+    expect((await p.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
+    await p.reload();
+    await expect(p.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+    return { p, id };
+  };
+  const { p: ann } = await open(annName);
+  const { p: bo, id: boId } = await open(boName);
+  await createLobbyFromHome(ann);
+  await expect(ann.getByRole("heading", { name: /^Lobby [A-Z0-9]{5}$/ })).toBeVisible();
+  const code = (await ann.locator(".invite-code").textContent())!.trim();
+  await bo.goto(`/lobby/${code}?debug`);
+  await joinFromInvite(bo);
+  await expect(ann.locator(".lobby-players li")).toHaveCount(2);
+  for (const p of [ann, bo]) await expect.poll(() => p.evaluate(() => (window as any).match.chat.enabled)).toBe(true);
+  const said = "you play like a potato";
+  await lobbyChat(bo).getByRole("textbox", { name: "Send a message" }).fill(said);
+  await lobbyChat(bo).getByRole("textbox", { name: "Send a message" }).press("Enter");
+  const boLine = lobbyChat(ann).locator(".qline", { hasText: said }).filter({ hasText: boName });
+  await expect(boLine).toBeVisible();
+
+  // Ann: his name, Profile, ••• Report, "Something they typed in chat". The sheet sends no words: the server reads his from the lobby.
+  await boLine.getByRole("button", { name: `${boName}: profile or mute`, exact: true }).click();
+  await lobbyChat(ann).locator(".qmenu").getByRole("button", { name: "Profile", exact: true }).click();
+  const profile = ann.locator(".fd-overlay");
+  await profile.getByRole("button", { name: "More options" }).click();
+  await ann.getByRole("menuitem", { name: "Report", exact: true }).click();
+  const sheet = ann.getByRole("dialog");
+  await expect(sheet.getByRole("button")).toHaveText(["✕", "Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"]);
+  await sheet.getByRole("button", { name: "Something they typed in chat", exact: true }).click();
+  await expect(ann.getByText("Thanks, we'll look into it.")).toBeVisible();
+
+  // The moderator: Bo's page lists the report with his line, said in this match.
+  const mod = await (await browser.newContext({ ...opts })).newPage();
+  await asServerAdmin(mod, "chat");
+  await mod.goto(`/admin/fairplay/case/${boId}`);
+  await expect(mod.getByRole("heading", { name: boName, exact: true })).toBeVisible();
+  const row = mod.getByRole("row").filter({ hasText: "Something they typed in chat" });
+  await expect(row).toContainText(`“${said}”`);
+  await expect(row).toContainText(`in match ${code}`);
+  expect(await mod.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
