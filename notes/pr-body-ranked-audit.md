@@ -137,7 +137,8 @@ This section supersedes item 6's residents sentence and the first "For Eric" lin
   | One 2400 account throwing | Radiant II (2695) | Paragon IV (1345) | Paragon IV (1345) |
 
   40 gives Paragon IV (1345); 120 Paragon I (1585); 160 Illustrious IV (1705). An honest player's win over a new account is about 10 RP,
-  so 80 binds after about eight such wins a day, mostly in launch weeks. **Finding 3 is closed for rank points.** What's left: the farmer's
+  so 80 binds after about eight such wins a day, mostly in launch weeks. **Finding 3 is bounded at 80 RP a day, not closed** (corrected by
+  the delta review's S1, below). What's left: the farmer's
   hidden rating still climbs (2269 after 400 one-game throwaways), but 50 even games against real 1500s bring it back to 1824 and the
   ladder to Gold II (1084), so it buys no lasting rank; and a new account's 5 placement wins over fresh accounts still place it at
   Illustrious II (1900), since placements move no points.
@@ -167,6 +168,60 @@ during a town seating is free again.
 
 **For Eric:** your 1 v 1 games against residents are rated again, as the residents design said, and the Handbook and terms now say the
 queue includes practice players we run. The new number is 80 RP a day from new accounts; say if you'd like it tighter or looser.
+
+### Delta review fixes (Dec 3, the delta review's findings on `993aa32`)
+
+This section supersedes the "Review fixes" M1's sentence "Residents stay off the ladder and the top tiers' counts", and its cap line under
+"What players see".
+
+- **M1 (the director's call: the delta review's option 1, consistent with round 2's;** `2026-12-03-residents-on-ladder.md`). `LEFT_OUT`
+  loses its resident arm: residents are on the ladder and count toward the top tiers' places, as the residents design had it, so a pooled
+  player can't read the pool from the board. The Handbook's 1 v 1 line and the terms now say our practice players "can move your rank like
+  any opponent, and they appear on the ladder." The cost: a program can hold a person's place, and at launch the strong residents may fill
+  the board's top. The ladder-tell probe is a test in `residents.test.ts`: at launch a resident is listed between the people around it, and
+  at the top a resident at 3100 is first and the person at 3000 second.
+- **M2** (`2026-12-03-new-accounts-cap.md`). `newToday` sums an established player's points against new accounts, losses included, so the
+  80 RP cap is on the net. The farm's bound is unchanged: a farmer who wins every game nets what they gain, and a thrown loss costs what it
+  frees. The review's server probe is a test: 30 fresh accounts in a day, 60% won, now ends above 1225 (it ended at 1197) and every win
+  pays. A second test checks that a loss makes room again and the net stays at most 80. The Handbook says "Games against such accounts can
+  earn you at most 80 RP a day, counting what you lose to them."
+- **S1. Finding 3 is bounded at 80 RP a day, not closed.** The decision note says so, and the S5 item above is corrected. A farmer who keeps
+  going with three throwaways a day reaches Sublime II in 30 days and Radiant I in 60 (the review's `farm-month.ts`). Closing it needs fair
+  play's signal (most rated wins over new accounts that lost and then stopped playing) or a season-long cap on RP from new accounts, which
+  would bind honest launch players. That's for the director and fair play.
+- **Nit 1.** A test for each survivor worth one, each checked to fail under its mutation: `newToday`'s `< ?5` (an opponent with exactly 10
+  games is established) and its end bound (a game recorded late), the retry's `row.unrated` (a pair's last rated game retried after a late
+  game raised the pair's count), fair play's range lower bound (the target's 50 v 50 result recorded first), and the matchmaker's forget
+  guard. **A fix that test found:** Ann presses PLAY on two devices while her old game is slow to answer. The first is seated in a new game;
+  the second, once the guard has kept that game's key, went on to search, so it could be seated in a second game at once. It now hears the
+  new game (`playing`), and `matchmaking.md` says so. **Deferred:** the sweep at seating (`takeForgottenPlaying`) and its newer-game guard,
+  and `rememberPlaying`'s `at` comparison, only tidy storage or run at startup with memory empty, and the startup sweep deletes old keys
+  anyway (the review says they can stay). `newToday`'s `unrated` and `event` filters are equivalent mutants (those rows store no points).
+- **Nit 2.** `ladder.ts`'s comment says residents are on the ladder.
+- **Nit 3.** #1194 (the per-socket limits) is still open. It has to merge before this PR, or this PR ships without them: the director's to keep.
+
+**What players see (new):** the 1 v 1 Handbook and the terms say our practice players appear on the ladder, and residents are listed on it.
+The cap line reads "Games against such accounts can earn you at most 80 RP a day, counting what you lose to them." A player who meets many
+new accounts and wins most games no longer loses rank over the day.
+
+**Checks changed (old → new):**
+- `residents.test.ts`: "off 1 v 1's top places since Dec 3" (the person at 3000 first) → "in 1 v 1's top places" (the resident at 3100
+  first, the person second); added the two ladder tests.
+- `ladder.test.ts`: "… test accounts and residents are left out of the list" → "… test accounts are left out; the rest stay, residents too"
+  (the resident listed 2nd of 3).
+- `handbook.test.ts`: the practice players' line and the cap's line, as reworded.
+- `ranked-audit.test.ts`: added the net cap (the probe), a loss making room, the 10-game opponent, the late game, and the retry after the
+  pair's count changed.
+- `duel-queue.test.ts`: added the two-devices test (its `duels()` mock gained `statusGates`). `fairplay.test.ts`: added the lower bound.
+  `core ranked.test.ts`: `newCapped` with a net below the gains, and below 0.
+- No guard test in `docs/rules/eric.md` is changed.
+
+**Tests:** typecheck; core, server and Handbook unit tests (2,677 pass); e2e on the phone project: `handbook.spec.ts`, `home-ranked.spec.ts` (the ladder), `ranked-1v1.spec.ts` and `matchmaking.spec.ts` (32 passed, 2
+  skipped). CI runs everything (`full-e2e`).
+
+**For Eric:** residents are on the ladder again, as the residents design had it, and the Handbook and terms say so. At launch the strong
+ones may fill the board's top; the other choice was to keep them off and accept that the board shows who is pooled. Throwaway accounts as a
+supply of wins are slowed to 80 RP a day, not stopped.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
