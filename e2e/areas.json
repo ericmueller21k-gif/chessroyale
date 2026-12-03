@@ -59,6 +59,7 @@
     "packages/chess/src/runner.ts",
     "packages/chess/src/runner-tools.ts",
     "packages/app/src/lazy.tsx",
+    "packages/app/src/media.ts",
     "packages/app/src/lazy-game.ts",
     "packages/app/src/shell.ts",
     "packages/app/src/loadbar.ts",
@@ -689,7 +690,7 @@
         "e2e/eval-bar.spec.ts",
         "e2e/home-layout.spec.ts",
         "e2e/match-screen.spec.ts",
-        "e2e/panel.spec.ts"
+        "e2e/panel.spec.ts", "e2e/xp.spec.ts", "e2e/boss-result.spec.ts", "e2e/boss-review.spec.ts", "e2e/resign.spec.ts"
       ]
     },
     "a computer's board size, every game screen (board-size.css)": {

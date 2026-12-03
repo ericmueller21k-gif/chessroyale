@@ -695,10 +695,12 @@ test("Eric's column rule (Nov 25): every column on the board's top and bottom li
 
 
 const TOUCH = ["390x844", "430x932", "768x1024", "844x390", "1024x768", "1180x820"] as const;
+// (768 × 1024 since Dec 2, #1174: an upright touch screen 700 px wide or more takes the phone's layout at the window's full width (Eric,
+// Dec 2; media.ts), so the board is 693 px there (672 in a duel), was 531 in the phone's column.)
 const MAIN_TOUCH: Record<"alone" | "crowd" | "duel", Record<(typeof TOUCH)[number], [number, number, number]>> = {
-  alone: { "390x844": [14, 153, 360], "430x932": [14, 153, 400], "768x1024": [118, 153, 530.7], "844x390": [292, 175, 259], "1024x768": [96, 133, 464], "1180x820": [384, 133, 402.7] },
-  crowd: { "390x844": [14, 70, 360], "430x932": [14, 70, 400], "768x1024": [118, 70, 530.7], "844x390": [292, 85, 259], "1024x768": [52, 95, 552], "1180x820": [384, 95, 402.7] },
-  duel: { "390x844": [14, 90, 360], "430x932": [14, 90, 400], "768x1024": [118, 90, 531], "844x390": [312, 104, 219], "1024x768": [69, 114, 517], "1180x820": [121, 114, 568] },
+  alone: { "390x844": [14, 153, 360], "430x932": [14, 153, 400], "768x1024": [37, 153, 693.3], "844x390": [292, 175, 259], "1024x768": [96, 133, 464], "1180x820": [384, 133, 402.7] },
+  crowd: { "390x844": [14, 70, 360], "430x932": [14, 70, 400], "768x1024": [37, 70, 693.3], "844x390": [292, 85, 259], "1024x768": [52, 95, 552], "1180x820": [384, 95, 402.7] },
+  duel: { "390x844": [14, 90, 360], "430x932": [14, 90, 400], "768x1024": [47, 90, 672], "844x390": [312, 104, 219], "1024x768": [69, 114, 517], "1180x820": [121, 114, 568] },
 };
 async function touchPage(browser: Browser) {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: 390, height: 844 } });

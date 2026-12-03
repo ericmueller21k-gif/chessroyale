@@ -1253,6 +1253,11 @@ export function duelDeepGroup(played: string, best: string | null, maia: readonl
 export interface DuelDeepCandidate {
   /** Named in a report, or a player in it is in review (a person is waiting). */
   reported: boolean;
+  /**
+   * The player may be a pooled player's new account (Fable 1.4: server fairplay.ts banCheck's link, a watch): every game of theirs first,
+   * as a reported one.
+   */
+  linked?: boolean;
   /** The tier it was asked at (kept on the row: a player at watch's new game 0, the verdict's ask past Maia's range 1). */
   asked?: number | null;
   /** The player is at watch: their other games tier 1 (the delta review, D2). */
@@ -1270,14 +1275,15 @@ export interface DuelDeepCandidate {
 }
 
 /**
- * The deep check's tier: 0 reported games (and a player in review's) and the new games of a player at watch or review; 1 a player at
- * watch's other games, the verdict's ask past Maia's range, and upsets (a win over someone `upsetGap` or more above); 2 new accounts
- * (fewer than `newGames` games) or fast risers (`riseGap` over their last `riseGames`); 3 the rest (never asked for).
+ * The deep check's tier: 0 reported games (and a player in review's), a possible new account of a pooled player's (`linked`), and the new
+ * games of a player at watch or review; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win over
+ * someone `upsetGap` or more above); 2 new accounts (fewer than `newGames` games) or fast risers (`riseGap` over their last `riseGames`); 3
+ * the rest (never asked for).
  */
 export function duelDeepTier(c: DuelDeepCandidate, d: DuelSettings = FAIRPLAY.duel): 0 | 1 | 2 | 3 {
   const s = d.deep;
   const own = (): 0 | 1 | 2 | 3 => {
-    if (c.reported) return 0;
+    if (c.reported || c.linked) return 0;
     if (c.watch) return 1;
     if (c.won && c.rating !== null && c.opp !== null && c.opp - c.rating >= s.upsetGap) return 1;
     if ((c.games !== null && c.games < s.newGames) || (c.rise !== null && c.rise >= s.riseGap)) return 2;

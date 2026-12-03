@@ -106,6 +106,10 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     900 × 600 and up **with a mouse** (`pointer: fine`; the side menu beside the screen, from Nov 1, `game-frame.css`, takes its width
     (`--win-w`): 60 px from 900 to 1099, 80 with icons only, 232 with labels, wherever the board keeps its size: [hub.md](hub.md)): phones and tablets, a tablet on its side included, keep their
     sizes to the pixel. Auto chess has its own board and frame: not changed. Tests: `e2e/desktop-board.spec.ts`.
+  - **An upright tablet** (Dec 2; [2026-12-02-tablet-portrait.md](../decisions/2026-12-02-tablet-portrait.md)): a touch screen taller than
+    wide takes the phone's layout at any width (`src/media.ts` rewrites every width query), and from 700 px wide the phone's column is the
+    window's width (`--col`), so the board is the width less the gutters with the dock under it (996 px at 1024 × 1366). Check:
+    `e2e/boss-dock.spec.ts`, the "tablet 1024x1366" size (the board at least 90% of the width, the dock reaching the bottom fifth).
   - **Real screens** (Nov 25; docs/decisions/2026-11-25-real-screens.md): every computer layout is checked at **laptop 1536 × 730**
     (1080p at Windows' recommended 125%, scale 1.25: Eric's), **laptop 1280 × 600** (1080p at 150%, 1.5), **laptop 1366 × 650**
     (768p, 1) and **desktop 1920 × 960** (1), not only 1280 × 800 / 1440 × 900 / 1920 × 1080 (`REAL_SCREENS`, `realLayout` in

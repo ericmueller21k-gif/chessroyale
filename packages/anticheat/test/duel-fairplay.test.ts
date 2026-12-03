@@ -735,9 +735,11 @@ describe("the slow total (Fable's 1.1, Dec 2): the run over the games going on p
 
 describe("the deep check's order", () => {
   const c = (o: Partial<DuelDeepCandidate>): DuelDeepCandidate => ({ reported: false, won: false, rating: 1500, opp: 1500, games: 50, rise: 0, endedAt: 0, ...o });
-  it("reported games and a watched player's new games, then a watched player's others and upsets, then new or fast-rising accounts; the rest never", () => {
+  it("reported games, a linked account's and a watched player's new games, then a watched player's others and upsets, then new or fast-rising accounts; the rest never", () => {
     expect(duelDeepTier(c({ reported: true }))).toBe(0);
     expect(duelDeepTier(c({ asked: 0 }))).toBe(0);
+    // (An account linked to a pooled one, at watch (Fable 1.4): every game of theirs first, as a reported one.)
+    expect(duelDeepTier(c({ linked: true, watch: true }))).toBe(0);
     expect(duelDeepTier(c({ watch: true }))).toBe(1);
     expect(duelDeepTier(c({ won: true, opp: 1500 + d.deep.upsetGap }))).toBe(1);
     expect(duelDeepTier(c({ won: false, opp: 1500 + d.deep.upsetGap }))).toBe(3);

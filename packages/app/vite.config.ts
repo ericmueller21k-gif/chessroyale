@@ -9,6 +9,7 @@ import preact from "@preact/preset-vite";
 import { APP_CACHE } from "../core/src/settings.ts";
 import { TOWN_PICTURES_DIR, bakeTown, report, type BakeResult } from "../../scripts/bake-town.ts";
 import { BAKED_NAME, TOWNS, TOWN_FILE_PATH, filesOf } from "./src/town/manifest.ts";
+import { media } from "./src/media.ts";
 
 const require = createRequire(import.meta.url);
 /** This config's own folder (packages/app): its files resolve from here, whichever folder Vite was started from. */
@@ -244,6 +245,12 @@ function maiaFileBytes(): Record<string, number> {
 // built, so the app is handed the name. The dev server is handed `order.json`, which names the latest bake's: `townPictures` above.)
 // (`__TOWN_PAGES__`: each town's pages' names, as the manifest has them. Home fetches them ahead by these, without reading the manifest:
 // src/town/baked-files.ts. None in the dev server, where home fetches nothing ahead.)
+/**
+ * An upright tablet works like the phone (src/media.ts; Eric, Dec 2): every stylesheet's `@media` gets the rule as it's built, in the dev
+ * server and the build alike, so no stylesheet has to remember it. The source keeps the plain widths.
+ */
+const uprightTablet = { postcssPlugin: "upright-tablet", AtRule: { media: (rule: { params: string }) => void (rule.params = media(rule.params)) } };
+
 export default defineConfig(async ({ command }) => {
   const baked = command === "build" ? await bakeTown(join(APP, "public", TOWN_PICTURES_DIR)) : null;
   if (baked) console.log(report(baked));
@@ -261,6 +268,7 @@ export default defineConfig(async ({ command }) => {
       __TOWN_PAGES__: JSON.stringify(baked ? Object.fromEntries(TOWNS.map((t) => [t, filesOf(baked.manifest, t).map((i) => baked.manifest.files[i]!.name)])) : {}),
     },
     plugins: [stockfish(), maiaBox(), townPictures(), preact(), serviceWorker(), versionFile()],
+    css: { postcss: { plugins: [uprightTablet] } },
     server: { host: true },
     build: { target: "es2020", chunkSizeWarningLimit: 1000 },
   };
