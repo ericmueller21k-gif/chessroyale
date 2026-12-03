@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { engineTop, test, watchFor, bossAloneFromHome, openBossRaid, submitMove } from "./helpers.ts";
+import { engineTop, test, watchFor, bossAloneFromHome, openBossRaid, submitMove , readsProfile } from "./helpers.ts";
 import { chooseMove, engineMove, goesOn, phase, powers, submit, yourMove } from "./boss-battle.ts";
 import { MUSIC } from "@chessroyale/core";
 
@@ -368,7 +368,7 @@ test("on a computer the dock is under the board at every width, the board and do
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     const res = await route.fetch();
     const body = await res.json().catch(() => null);
     await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });

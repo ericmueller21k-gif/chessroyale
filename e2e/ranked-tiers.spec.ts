@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { RANKED_1V1, rankView, type RankView } from "@chessroyale/core";
-import { named, switchesOff, test } from "./helpers.ts";
+import { named, switchesOff, test, readsProfile } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1's tiers and emblems (Eric, Oct 28; docs/decisions/2026-10-28-ranked-tiers.md): Wood 5 … Radiant 1, then
@@ -28,7 +28,7 @@ async function player(browser: Browser, name: string, rank: RankView | null, { a
   await named(page, name);
   if (asPlayer) await switchesOff(page);
   await page.route(/\/api\/(me|profile\/[\w-]+)(\?|$)/, async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     try {
       const res = await route.fetch();
       const body = await res.json();

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { test, readsProfile } from "./helpers.ts";
 import { asSignedIn, openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
 import { AGE_STEP_LINE, GUEST_LINES, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
 
@@ -186,7 +186,7 @@ async function guestHome(page: Page, path = "/", me?: (body: Record<string, unkn
   });
   if (me)
     await page.route("**/api/me*", async (r) => {
-      if (r.request().method() !== "GET") return r.continue();
+      if (!readsProfile(r.request())) return r.continue();
       try {
         const res = await r.fetch();
         await r.fulfill({ response: res, json: me((await res.json()) as Record<string, unknown>) });
@@ -283,7 +283,7 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile
 });
 
 test("a guest's one 50 v 50 a day (Dec 2): Solo queue first; once it's played, Solo queue and PLAY grey with their line and open the prompt; the server's refusal does the same", { tag: "@phone-only" }, async ({ page }) => {
-  // Today's played (the server's word on GET /api/me).
+  // Today's played (the server's word on the load's /api/me).
   await guestHome(page, "/", (body) => ({ ...body, guest: { crowdPlayed: true } }));
   await pickMode(page, "50 v 50");
   const solo = page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Solo queue/ });

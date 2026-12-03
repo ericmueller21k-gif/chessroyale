@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { POWER_FX } from "@chessroyale/chess";
-import { BOARD_SEL, test, watchFor, watchSpans, bossAloneFromHome } from "./helpers.ts";
+import { BOARD_SEL, test, watchFor, watchSpans, bossAloneFromHome , readsProfile } from "./helpers.ts";
 import { phase, play, powers, quietMove, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
@@ -196,7 +196,7 @@ test("Big Boy's tall tower (?power=tower): knocked over (or falling by itself), 
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     const res = await route.fetch();
     const body = await res.json().catch(() => null);
     await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });

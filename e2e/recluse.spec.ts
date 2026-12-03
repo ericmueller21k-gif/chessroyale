@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2 } from "@chessroyale/core";
-import { test, watchFor, watchSpans, bossAloneFromHome } from "./helpers.ts";
+import { test, watchFor, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { phase, play, quietMove, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 import { RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
 import { RECLUSE_PALETTE } from "../packages/app/src/characters/recluse.ts";
@@ -35,7 +35,7 @@ const figure = () => (test.info().project.name === "phone" ? ".boss-char.place-b
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     // (A battle's result refetches your profile as it ends: the test may close the page while that's in flight.)
     try {
       const res = await route.fetch();

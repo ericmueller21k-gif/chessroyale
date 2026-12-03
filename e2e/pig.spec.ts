@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
-import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { engineMove, phase, play, powers, tap, yourMove } from "./boss-battle.ts";
 
 /**
@@ -103,7 +103,7 @@ async function checkReply(page: Page, ply: number, duel: string, reply: string) 
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS): every boss on Maia for you. */
 async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     const res = await route.fetch();
     const body = await res.json().catch(() => null);
     await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });
