@@ -4,7 +4,13 @@ Brief: `notes/briefs/solo-pay-server-bosses.md`. Main at `0a076cac`. Design only
 Where a number is **measured** it says so (this session's box: Xeon 2.3 GHz, Node 22, one thread per engine); everything else is an
 **estimate** and says what it rests on.
 
+**Revised Dec 3 (Eric: cheaper at 10,000 players): section 15, "Verify after".** The device keeps playing the boss; the room seeds and logs
+every boss request; the residents' host replays the floors that pay a prize and a 10% sample, minutes later. Sections 4, 8 and 13 are
+superseded by it and kept below for the record; the notes marked "Verify after" in sections 0, 5, 6, 7, 9, 12 and 14 say what else changed.
+
 ## 0. The short version
+
+(Verify after: items 2, 5 and 6 are superseded by 15.0.)
 
 1. **A correction to the brief's premise.** A tower party floor does **not** get its boss's moves from the server today. Its match room
    runs the rules, but the boss's move comes from the host device alone (`lobby.ts` `settleBoss`: "a party's battle: no second device to
@@ -111,6 +117,10 @@ after a device game: "Level 9! Its crate and key come with your next online game
 
 ## 4. How the server plays the boss
 
+**Superseded by section 15 (verify after, Dec 3).** Kept as written for the record. What survives: 4.1's move of the boss request's
+dispatch into chess (`answerBossRequest`), which the checker calls; 4.3's judge staying on the devices. The boss host container (4.2) and
+the server-played rooms (4.3) are dropped.
+
 ### 4.1 Today's boss request, and the one change
 
 A boss battle's room (`LobbyCore`) already runs the rules and the clock. For each boss move or step it sends `bossRequest` to the host
@@ -184,7 +194,8 @@ untouched. The host device is never asked for that room's boss moves or his powe
 - **The screens:** the solo floor's look stays: the strip, hearts, the split bar, the end screen's headline (`useTowerEnd` fed by the
   room's result and the tower's answer: "Floor 3 cleared!"), the floor's music (`FloorPlay.music`, client-side). The phone no longer loads
   Maia for a floor ("Loading the boss…" goes away there), and no longer runs the boss's searches: less heat and memory (the Nov 27
-  reload bug was memory).
+  reload bug was memory). **(Verify after, 15.3: superseded. The device still plays the boss as the room's host, so the floor keeps
+  solo's "Loading the boss…" step before his first move.)**
 - **Gone with the device floor** (PR 7): `BATTLE_TOWER.soloWinMinSeconds`, the solo floor's `KeptGame` restore (`turnMs`, `pending`,
   `powerUp`, `dodgeMs`), `noteFloorGame` and the floor's solo XP game; the room keeps the game and grants XP (`lobbyXpGame`,
   quest "tower").
@@ -203,6 +214,9 @@ untouched. The host device is never asked for that room's boss moves or his powe
 
 Cost: about 80 boss moves in phase 1 × 0.6 s ≈ 48 vCPU-seconds, about $0.001 a fight (phase 2's own: about 1.5 cents, engine.md).
 
+**Verify after (15.3, 15.4):** phase 1's moves stay the host device's, seeded and logged, and his prize is paid once the log replays alike
+(about 44 vCPU-seconds on the residents' host). A host that stays silent gets the engine server's move, as his pause path does today.
+
 ## 7. What the tower and the Hidden Boss pay after
 
 ### 7.1 Every floor (each time, solo or party)
@@ -216,7 +230,8 @@ coins, a token or two. A solo floor today pays the same XP under the solo caps a
 ### 7.2 The prize ladder (`TOWER_PRIZES`, replacing `TOWER_PARTY.crateFloors`)
 
 Paid **once an account per floor**, the first time a room records you winning it with the server playing every boss move (solo or with a
-party; ledger key `towerprize:<floor>:<account>`). Never for a 🏆 test win, an unvouched floor (that floor's prize stays to be won), or
+party; ledger key `towerprize:<floor>:<account>`). **(Verify after, 15.4: the first win whose boss moves replay alike; the prize is
+written pending at the win and paid on the check, with one earlier floor of its stretch checked too.)** Never for a 🏆 test win, an unvouched floor (that floor's prize stays to be won), or
 while fair play holds the account (as play coins). Floors won before the switch pay nothing retroactively; winning them again in a room
 does.
 
@@ -246,6 +261,9 @@ the server's bosses; outside the 300-coin play day (as level and quest rewards a
 engine help more than people (fair play's view). Never when phase 2 was unvouched, a test game (🏆, admins' bots) or for a held account.
 
 ## 8. Engine cost
+
+**Superseded by 15.7** (verify after). Kept for the comparison: the live design's unit costs and table, which 15.7 sets beside the new
+one (with its missing 10,000 row worked out by the same method).
 
 **Measured here** (one thread each, Node 22): Maia loads in 0.83 s and answers a move in 81 ms (median of 30, max 139); Stockfish 19 lite
 starts in 0.14 s; a top-8 search at 250,000 nodes (`bossNodes`) takes 0.48 s, a single line 0.54 s, 30,000 nodes 52 ms, 50,000 × 4 lines
@@ -283,7 +301,8 @@ room is the player's own; so priority 3, with the cost said.
 - **During a floor:** the room's usual "Reconnecting…"; for a party of one the clock stands still and the floor waits
   `TOWER_SOLO.awayMinutes` (10). Back in time: the floor goes on. Past it: the room ends the floor as a leave (free before your 2nd move,
   else a loss and a life), and the clerk says "You were away from floor 8 too long, so it counts as lost. 1 life left."
-- **The boss host down:** a new floor's start wakes the instance and waits up to 10 s; no answer: "The tower's bosses are resting. Try
+- **(Verify after, 15.3 and 15.5: superseded. There is no boss host. A host device that stays silent gets the engine server's move; a
+  checker that's down only delays prizes, never pays them unchecked.)** **The boss host down:** a new floor's start wakes the instance and waits up to 10 s; no answer: "The tower's bosses are resting. Try
   again in a few minutes." (the start refused, nothing spent). Mid-floor: the fallback of section 4.3; the result says "This floor pays no
   prize because our server couldn't play its bosses the whole way." and the floor's prize stays to be won.
 - **Device-word games** play offline as today; their result is sent when the device is back (unchanged).
@@ -332,7 +351,7 @@ room is the player's own; so priority 3, with the cost said.
 > ### The Battle Tower {#tower}
 > The clerk in Chess Town's tower starts your climb. Each floor is a game against one to three bosses at once, and they get stronger as
 > you go up. You have two lives, and the third floor you lose ends the climb.
-> - **The tower's bosses play on our server,** so you need a connection to climb. If you lose it during a floor, the floor waits a few
+> - (Verify after: this line changes, 15.9.) **The tower's bosses play on our server,** so you need a connection to climb. If you lose it during a floor, the floor waits a few
 >   minutes for you.
 > - **A floor pays like an online game,** with XP, coins, a bonus for a win and a chance at a boss token.
 > - **Some floors pay a prize the first time you clear them,** starting with a crate and coins on floor 5, and the prizes get bigger as
@@ -347,6 +366,8 @@ sections 9 and 11. The privacy policy's "The Battle Tower" adds that a floor's m
 game's are (PR 4).
 
 ## 13. The PRs, in order, each with its lane
+
+**Superseded by 15.10** (verify after): PRs 2 and 3 are dropped, the checker is new, and PR 1 is unchanged.
 
 | # | PR (branch `claude/solo-pay-server-bosses-N`) | What | Lane | Needs |
 | --- | --- | --- | --- | --- |
@@ -364,6 +385,9 @@ both run as Opus xhigh at once: start PR 1, then PR 2, unless the director runs 
 
 ## 14. Open calls for the director
 
+(Call 1 was decided by the director on Dec 3: Boss Battle parties and one-person raids go under `SOLO_PAY` in PR 1. Verify after's own
+calls: 15.11.)
+
 1. **Boss Battle parties and one-person raids** stay `unvouched` rooms on today's solo caps (they still pay solo-capped coins). Eric's
    "the pure challenge a boss from the main menu" may include the party. Two ways: put them under `SOLO_PAY` too (one line in
    `lobbyXpGame`), or add them to `SERVER_BOSS.rooms` (then they pay fully; about $0.0005 a battle). My call: leave them for now, ask
@@ -372,3 +396,270 @@ both run as Opus xhigh at once: start PR 1, then PR 2, unless the director runs 
    Without it the device path still pays about 1.65 keys a day.
 3. **The launch volume** in section 8 is mine; the ops lane may have a better number.
 4. **The ladder's values** are priced in section 7.2; Eric may want the early floors richer (the first prize on floor 3?).
+
+## 15. Verify after (Dec 3 revision: replaces sections 4, 8 and 13)
+
+Brief: `notes/briefs/boss-host-verify-after.md`. Eric (Dec 3) OK'd the boss host's spend but asked: *"I feel like that's scary if you had
+10000 players that's a big price for checking. Isn't there a more efficient way?"* There is. The device keeps playing the boss, the room
+records what it asked and what came back, and the server replays only the floors that pay something worth forging, a few minutes after
+they end. Measured on real engines below: every recorded floor replayed exactly, and every recorded boss answer but one, a search cut
+short by its clock on a slowed box, which 15.3 removes.
+
+### 15.0 The short version
+
+1. **A correction first:** today's tower floors can't be replayed. A solo floor draws from `Math.random` (`solo.ts`'s `rng`, and Maia's
+   draw has no seed off a room), and a party floor's room sends no seed without a checker (`lobby.ts` `checkBoss`: "No checker: no seed
+   either"). So the first step is that tower rooms and the Hidden Boss's room **seed every boss request**, checker or not, and **keep a
+   log** of each request and the answer the room took (PR 2).
+2. **Replaying works, measured:** 16 recorded floors with real engines and 428 boss requests (410 moves, 18 power steps) answered again in
+   fresh processes in another order: 427 alike. The one that differed is a watering that ran past its 8-second cap on a box slowed about 3
+   times, which 15.3's "counts, not clocks" removes. All 16 floors replayed alike from their seeds, and a floor recorded on the slowed
+   box is identical, move for move, to the same floor recorded idle (15.2).
+3. **The replay unit is the boss request,** not the game: the room already builds each request from its own state (the rules, the
+   clock and the player's moves are the room's), so a request is a pure function of its message. The checker answers each logged
+   request with the same function the host ran (`answerBossRequest`, moved into chess) and compares.
+4. **Checked:** every win that pays a tower prize, plus one earlier floor of the same stretch of the climb (drawn in secret), every
+   Hidden Boss prize fight, **10%** of all other checked-room floors, and every floor of an account fair play has flagged. Prizes wait
+   for the check ("Checking your win…", a few minutes); **everything else pays at once** by the online rules (section 15.4 says why).
+5. **Who checks:** the residents' host, which is already on all the time, already runs Maia and the phones' Stockfish build in Node, already
+   follows the live version, and already takes fair play's 1 v 1 deep checks from a server queue. It uses about a quarter of its one
+   vCPU today. **No new container, no new image and no new spend to start.**
+6. **Cost:** about **$3 a month at 1,000 daily players, $29 at 10,000 and $100 at 20,000** (about $1, $9 and $19 once Maia's floors skip
+   their unused search), against the live design's $72, $460 and $900 ($45, $130, $245). About 16% of floors are replayed, and they run
+   off-peak where they can, on CPU billed only on use.
+7. **Players' devices first?** Not now: devices could only take the 10% sample (a prize must be beyond any player's reach), which saves
+   about $5 a month at 10,000 daily players, for a new cross-lobby job system (15.6).
+8. **PR 1 (solo pays little) is unchanged.** The boss host container (old PR 2) and the server-played rooms (old PR 3) are dropped;
+   the new list is in 15.10.
+
+### 15.1 What changes from the live design
+
+| Piece | Live design (sections 4, 8, 13) | Verify after |
+| --- | --- | --- |
+| Who plays the boss in a tower room or his fight | The boss host container, every move | **The host device, as today**; the room seeds and logs |
+| The boss host container | New, always on at volume (`BossHost`, its image, CI check, AGPL note) | **None.** Replays run on the residents' host |
+| `answerBossRequest` moved from `net.ts` into chess | For the room to call | **Kept**, for the checker to call (and the app, unchanged) |
+| A host that doesn't answer | The device's move, the room unvouched | The engine server's move at the boss's strength (the Hidden Boss's existing pause path), never a random one |
+| When the floor's pay is known | At its end | At its end for the floor's own pay; **a prize after its check**, usually a few minutes later |
+| The phone's work in a floor | Gone (no Maia, no searches) | As today: it runs Maia and the boss's searches (PR 6 cuts that work by about 4 times on Maia's floors) |
+| Cost at 10,000 daily players | ~$460 a month (~$130 after PR 6) | ~$29 (~$9 after PR 6) |
+| What a prize guarantees | The boss's moves were ours | The boss's moves were exactly the honest device's (the replay), the same guarantee |
+
+Sections 5 (solo floors in a room), 6, 7, 9 to 12 stand, with the notes marked in them. A solo floor still moves into a room of one
+(PR 4): the room is what makes a request trustworthy, since it holds the rules, the clock and the player's moves.
+
+### 15.2 Does a replay give the same boss moves? Measured
+
+`notes/tools/replay-boss-floor.ts` (copy into `packages/sim/scripts/`, `npx tsx`). Real engines: Stockfish 19 lite single (the file
+phones load, `node.ts` `STOCKFISH_BUILD`) and the Maia box (onnxruntime-web's own WebAssembly file, as in the browser). Each floor is
+played through the runner with a seeded random source; at every boss move it records the request a tower room would send (position,
+strength, allowed moves, the floor's brain and draw, a fresh seed) and answers it the way `net.ts` `hostBoss` does with a seed
+(`bossMoveFrom` with `mulberry32(draw)`, Maia's Seed, `eloDraw`); at every power step, the step's request and `answerStep`'s answer.
+Then, in a new process:
+
+- **A, the requests:** every request answered again on fresh engine processes, in a shuffled order, with an unrelated search before
+  each (the engine's own history), and compared: the move, and which brain played it.
+- **B, the floors:** every floor played again from its seed with the climber's recorded moves, compared ply by ply, with every power's
+  change to the board (bases) and the result.
+
+| Run | Floors (bosses) | Requests alike | Floors alike |
+| --- | --- | --- | --- |
+| Recorded on an idle box | 1 Boingo; 3 Ginger + Chub & Chirp; 4 Ginger + Wrangler + Alfil; 9 Babur; 17 Wrangler; 28 Smudgy + Boingo + Grex; 44 Sawyer + Ginger + Grex; 55 Folio + Big Boy (Stockfish) | **197 / 197** (170 Maia moves, 27 Stockfish) | **8 / 8** |
+| Recorded on a box slowed about 3 times (12 busy processes on its 4 cores: a boss move took 1.65 s instead of 0.53), replayed idle | 6 Hollow + Big Boy; 6 Puddles + Big Boy; 6 Folio + Hollow; 6 Smudgy + Puddles; 7 Alfil + Moo; 9 Babur again; 13 Hollow; 21 Moo; and 18 power steps (Hollow's extra moves, Alfil's tusks, fusion and Slam, Big Boy's bounce, Puddles' watering, Smudgy's repaint) | **230 / 231** (213 Maia moves, 18 steps) | **8 / 8** |
+
+**The one difference** is the case 15.3's "counts, not clocks" removes: Puddles' watering on floor 6 took 8.5 s on the slowed box, past
+its 8-second cap (`waterTimeMs`), so its search stopped early and put its last plant on a7, where the idle replay (2.7 s, every look)
+put it on e2. Every Maia move answered on the slowed box was still Maia's (no 1.5-second fallback), and Babur's floor 9 recorded there
+is identical, move for move, to its idle recording: a slow honest device plays the same floor as a fast one.
+
+**Measured cost of a replay** (one engine pair, this box: Xeon 2.3 GHz): 0.47 s a Maia boss move (383 moves, median 0.46), 0.87 s a
+Stockfish one (27 moves, floor 55), 0.86 s a power step (18; about 2 a floor where they were recorded). At the sim's 32 boss moves a floor, **about 20 vCPU-seconds a floor** (Maia's own 0.08 s a move counted, as it runs beside the search;
+57 moves at the 90th percentile: about 34; a Stockfish floor past 50: about 30). After PR 6, about 6 on Maia's floors (section 8's estimate).
+
+**Why it holds, and what would break it** (each one is a rule in 15.3):
+- Every search starts with a cleared hash (`uci.ts` `search`: `ucinewgame` each time), goes by nodes, never by time, on one thread, in
+  WebAssembly, whose arithmetic is the same on every browser and in Node. Maia samples from its own seeded mulberry32 over the same
+  WebAssembly model. So two honest answers to one request are identical; online raids rely on this already (`BOSS_CHECK`: two devices,
+  one seed, the same move).
+- Three things on an honest device are **not** pure: Maia's 1.5 s wait per move (`BOSS_BRAIN.timeoutMs`; past it, Stockfish's move),
+  searches capped by time as well as count (Babur's hoops and balloon and Puddles' waterings, 8 s; Wrangler's showdown, 3 s a turn
+  plus his scout's background line-ups), and Stockfish at a strength without a seed (`playAtElo`, seeded from the clock). On the idle box
+  they all finished inside their caps; on the slowed box one watering didn't (above), and a phone slower still could hit the others.
+  15.3 removes all three in checked rooms.
+
+### 15.3 What the room keeps, and the rules that make every honest answer exact
+
+**Checked rooms** (`CHECKED_ROOMS`, settings.ts): Battle Tower floors (solo and party) and the Hidden Boss's fight (phase 1; phase 2 is
+the engine server's already). In them:
+
+- **A seed on every request** (`draw`, from the room's random source), checker or not. Maia's brain is sent only while the host's Maia is
+  ready, and the bridge's share is drawn by the room, both as today, so the request says which brain should play.
+- **The boss log:** each request as sent; the answer the room played (move and extras, `by`); who answered (the host's device, or the
+  engine server); the app's build that answered (a new `build` field in hello). Kept in the room's storage until the floor's end; then
+  handed to the check queue if the floor is checked, else dropped. About 20 to 40 KB a floor.
+- **The live build only:** a checked room refuses an app whose build isn't the live one ("The Battle Tower has changed. Reload the page
+  to keep climbing.", section 11's line; a party's START asks an old member's app to reload first), so a floor starts and is answered
+  on the build the checker runs.
+- **Maia waits in checked rooms** (`CHECKED_ROOMS.maiaWaitMs`, 10 s, sent in the request): the boss's turn is already a pause, so an honest
+  device never falls back for lack of time. A Stockfish answer to a request that sent Maia's brain counts as alike only if the device
+  told the room its Maia failed (`maiaReady` with `off`) by that answer; from then on the room sends no brain, as today.
+- **Counts, not clocks:** searches with a time cap run to their count in checked rooms (the hoops', balloon's and waterings' looks), and
+  Wrangler's showdown searches its count of fresh line-ups at his turn, without the scout. Each answer is then the same on a slow phone as
+  on the checker. A slow phone may think a few seconds longer on those turns. (The boss lane measures how often his showdown still comes.)
+- **No random fallback:** today a room whose host never answers plays a random legal move (`noEngine`). In a checked room the request
+  waits while the host is away (the floor's away hold), is asked again when it's back, and if a connected host stays silent past
+  `bossTimeoutMs`, the boss's move comes from the engine server at his strength, the path the Hidden Boss's phase 1 already uses
+  (`askHis`, `bossMoveFromScores`). That move is ours and isn't replayed. A power's step nobody answers takes its no-engine fallback as
+  today, and **the floor's prize stays to be won** ("This floor pays no prize because our server couldn't check its bosses the whole
+  way."), since a withheld step weakens a power.
+- **The judge** stays on the devices, as in section 4.3: nothing in these rooms pays on the judge's numbers.
+
+### 15.4 What gets checked, and what pays at once
+
+| What | Checked | Pays |
+| --- | --- | --- |
+| **A tower prize floor won** (the ladder's first win of floors 5, 10, …) | Always, before the prize | The floor's own online pay at once; **the prize after the check** |
+| **One earlier floor of the same stretch** (the floors since the last prize floor, below a prize this account hasn't won) | Always: drawn in secret from the run's seed when the stretch begins, checked at its end, win or not | Its own pay at once; the stretch's prize waits for it too |
+| **The Hidden Boss's fight with a prize** (his adult form beaten) | Always (phase 1's log) | His prize after the check |
+| **Any other checked-room floor** | **10%** at random (`CHECKED_ROOMS.sampleShare`), drawn as the floor starts, never told to the device | At once, by the online rules |
+| **Every floor of an account in a fair-play case or flagged by the boss results guard** | Always, until the case closes | At once (the case holds what fair play holds) |
+
+**Everything else pays at once, by the online rules, not at solo rates until checked.** Under PR 1 solo pays no coins and no tokens, so
+"solo rates until checked" would make 90% of floors pay nothing, against Eric's "the payouts are better". And a floor's own pay is the same
+as any online game's: XP and play coins by the minute under the same 300-coin day, the win bonus in the day's bonus steps, and a token
+chance under the day's cap. A forged boss doesn't earn any of it faster except the win bonus and the win's XP, and only on floors below the
+forger's first unwon prize, where a sampled floor catches the forger within about 10 floors on average (15.8).
+
+**Why one earlier floor:** without it, a forged climb to a prize floor costs nothing but the prize floor itself, won honestly. Each prize
+floor's stretch has one floor drawn ahead, which catches a device that forges every floor at its first prize. It's drawn only while the
+stretch leads to a prize the account hasn't won, so a climber going back over floors whose prizes they already have adds no checks.
+
+**The checked best:** `tower_best.checked` (section 11) is the best floor among checked wins. With prizes every 5 floors it trails the
+best by at most 4 floors, and it needs no checks of its own; a leaderboard, when there is one, reads it.
+
+### 15.5 The check: who runs it, and what a verdict does
+
+- **The function** (chess, pure, PR 3): `checkBossLog(log, engines)` answers each logged request with `answerBossRequest` (or
+  `answerStep`) and compares it with what the room played: the move and every extra exactly, Maia or Stockfish as 15.3 says. The answer is
+  `alike`, `differs` (the first request that differs, with both answers), or `inconclusive` (a request answered by a build this checker
+  doesn't run). Requests the engine server answered are skipped. It stops at the first difference.
+- **Where it runs: the residents' host** (`scripts/residents/`, standard-2: 1 vCPU, 6 GiB, always on, about $52 a month already). It
+  uses 0.25 vCPU on average and 0.43 at peaks (DEPLOY.md, measured with 40 residents online), runs Maia and the lite Stockfish in Node,
+  follows the live version (`--follow-deploys`: it drains and restarts on a new one), and takes fair play's 1 v 1 deep checks from a
+  server queue (`/api/admin/residents/deep`). The boss checks join it the same way: `GET /api/admin/residents/boss` lists the checks of
+  its own build (prizes first, then the earlier floors, then the sample), `POST` sends each verdict. One engine pair, at a lower priority
+  than the residents (`nice`), so their moves never wait.
+- **The queue:** a D1 table `boss_checks` (id, kind, the accounts, the floor, the build, the log, status, verdict, times). A row goes
+  when its verdict is written; the sample's rows are taken when the queue is otherwise empty, so they run off-peak.
+- **The verdict:**
+  - `alike`: what waits is paid (the prize, his prize), and the floor counts toward the checked best.
+  - `differs`: the floor's prizes stay unpaid for everyone in the room (the win wasn't against the real boss), and fair play opens a
+    case on the account whose device answered the request that differs, with the request, that answer and the replay's. Every later
+    floor of that account is checked. A person decides what follows; a sampled floor's own pay already went out, and the case lists it.
+    One difference is near proof (an honest device can't make it), but it can also be our bug, so nothing is automatic beyond the hold.
+  - `inconclusive` (a deploy landed between the floor and its check, so no checker runs its build): the prize is paid unchecked and
+    counted. Nobody can choose when we deploy, and a floor can only start on the live build.
+- **Safety:** `PAUSE_BOSS_CHECKS` (Worker variable) stops the checks: prizes wait, never paid unchecked. **A parity alarm:** three or more
+  `differs` from three different accounts within an hour pauses the checks by itself and posts to the alert webhook, since that pattern is
+  a parity break (a deploy), not a wave of cheaters; the held prizes are checked again after the fix. The ops page and the daily digest
+  get a row: checks by kind, alike, differs, inconclusive, the oldest waiting, and the median time to a prize's verdict.
+- **The boss kit gets a replay check** (PR 2): each boss's battle through a checked room's path, its log then replayed on fresh stand-in
+  engines, alike. This is what stops a change that breaks parity before it ships (fix the cause), and the alarm is the backstop.
+- **When it outgrows the residents' host** (about 60,000 vCPU-seconds a day of spare CPU; reached near 10,000 daily players before PR 6,
+  past 20,000 after it): a second instance of the same image in a checks-only role (`max_instances` 2, about $41 a month of memory and
+  disk). **Eric's OK** at that point, with the measured backlog. The residents' share of that host shrinks as real players grow.
+
+### 15.6 Players' devices first? (Eric's computing priority 2)
+
+**The boss's play stays on the players' devices,** so priority 2 holds for the bulk of the work: the server replays about 16% of floors
+instead of playing all of them.
+
+**Could an idle connected computer do the replays too?** What it would take: a job market across lobbies (today a device judges only its
+own lobby's jobs, and "nothing is shared between lobbies"), a computer loading Maia (24 MB, about 400 MB of memory) outside any battle
+while its player is in the town or the menus (the town is the screen the performance hunt is working on now), leases and timeouts, and
+two devices of unrelated accounts agreeing on every check (twice the work), with the server on any disagreement. A prize's check must be
+beyond any player's reach (priority 1, and priority 3's own words), so devices could only take the sample. **The saving:** the sample's CPU
+on a host that is already paid for, about $5 a month at 10,000 daily players after PR 6 ($17 before). **Not worth its complexity now.**
+Revisit past about 50,000 daily players, or if the residents' host is retired.
+
+### 15.7 Cost, against the live design
+
+**Volume (estimates; the repo has no launch number):** floors a day = 1.5 × daily players (section 8: 30% climb 5 floors). First-time
+prize wins = 0.05 × daily players (new climbers win floors 5 and 10 in their first days; others a new prize every week or two), each with
+one earlier floor: 0.10 × daily players. The 10% sample of the rest: about 0.14 × daily players. Hidden Boss prize fights: about 0.0025 ×
+daily players, 44 vCPU-seconds each. **Checked floors: about 0.24 × daily players, 16% of floors.** Per floor: 20 vCPU-seconds now, 6
+after PR 6 (15.2). CPU at $0.00002 a vCPU-second, billed on use; the residents' host's memory is already paid.
+
+| Daily players | Floors a day | Checked a day | vCPU-s a day (now / after PR 6) | Where | **Verify after, a month (now / after PR 6)** | Live design, a month (now / after PR 6) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1,000 | 1,500 | 240 | 4,900 / 1,550 | residents' host | **~$3 / ~$1** | ~$72 / ~$45 |
+| 10,000 | 15,000 | 2,400 | 49,000 / 15,500 | residents' host (before PR 6: at its limit, prizes slow at the evening peak) | **~$29 / ~$9** | ~$460 / ~$130 |
+| 20,000 | 30,000 | 4,800 | 98,000 / 31,000 | before PR 6: + one checks-only instance; after: the residents' host | **~$100 / ~$19** | ~$900 / ~$245 |
+
+The live design's 10,000 row by its own method (section 8): 360,000 / 90,000 vCPU-seconds a day, 13 / 4 instances at the peak, about $216 /
+$54 of CPU and $242 / $73 of memory. The sample's share is a setting: at 5% the checked floors fall to about 0.17 × daily players
+(about $8 a month less at 10,000 now, $2.50 after PR 6). The engine server's fallback moves for silent hosts are rare and already
+budgeted. **PR 6 matters more now:** it cuts the phones' work, and it keeps the checks on the residents' host past 20,000 daily players.
+
+### 15.8 What a cheater can still get, and for how long
+
+| Cheat | What it gets | For how long |
+| --- | --- | --- |
+| **A forged boss** (a changed app plays weak moves or skips powers) on a prize floor | Nothing: the prize waits for the replay, which finds the first forged move | Caught at the floor |
+| Forging every floor up to a prize floor, then winning that one honestly | Nothing from the prize: the stretch's earlier floor drawn in secret is forged too | Caught at the first prize (floor 5 for a new account) |
+| Forging floors below the first unwon prize, never claiming it | Each floor's online pay at once, as an honest player earns it by the minute, plus win bonuses (15 a win) and win XP on floors it would partly lose; a token chance under the day's cap | Until a sampled floor: 10 floors on average at 10% (88% within 20, 96% within 30), about 2 days of climbing; then a case |
+| **Withholding answers** to get a weak move | Nothing: no random fallback; the engine server plays the boss at his strength; a withheld step costs the floor its prize | — |
+| **Claiming Maia failed** to face the seeded Stockfish brain instead | A choice between two honest brains at the floor's strength (calibrated to match: `reports/elo-draw.md`, `reports/maia-calibration.md`) | Open item: one tower-sim run of climbers against the fallback brain before PR 5; if it's easier, a prize floor will need Maia's moves |
+| **Engine help for the player's own moves** | Any floor and its prize, as in the live design: neither design can see it | Fair play's boss results guard (wins too good for the level) and the judged moves; unchanged by this design |
+| **Version games** (an old app) | Nothing: a checked room takes the live build only | — |
+| A party where one account forges as host and the others collect | Nothing more: the room's log covers whoever hosted, a difference leaves the floor's prizes unpaid for everyone in the room, and the case names the account that answered | As a solo forger |
+
+**What the live design closed that this doesn't:** only the speed of the answer. A forger is paid a floor's own pay until a sample catches
+them, where the live design paid nothing forged at all; the gap is a couple of days of one account's ordinary online pay, below its first
+unwon prize.
+
+### 15.9 What the player sees
+
+- **During a floor:** nothing new. The boss thinks as he does today ("Ginger is thinking…"); a slow phone may think a few seconds longer
+  on a power's turn (15.3). A new floor on an old page: "The Battle Tower has changed. Reload the page to keep climbing."
+- **A prize floor's end:** the headline as now ("Floor 5 cleared!"), and under it: **"Checking your win. Your prize comes in a few
+  minutes."** When the check passes (the app hears it from the tower's answer, or the next time it asks), the prize toast as in section
+  12: "You cleared floor 5 for the first time and won 50 coins and a crate." The clerk's card shows the same line while a prize waits.
+- **Past 15 minutes:** "Checking your win is taking longer than usual. Your prize will come as soon as it's done."
+- **A difference:** "We couldn't confirm your win on floor 5, so its prize is on hold while we look into it." Saying so teaches a forger
+  nothing, since the only way past the replay is playing the honest boss.
+- **The Hidden Boss:** the result's prize line, "Checking your win. Your prize comes in a few minutes.", then the toast.
+- **A floor with a step nobody answered:** "This floor pays no prize because our server couldn't check its bosses the whole way." (section
+  9's line), and its prize stays to be won.
+- **Handbook** (section 12's tower part): "The tower's bosses play on our server, so you need a connection to climb." becomes **"You need a
+  connection to climb. If you lose it during a floor, the floor waits a few minutes for you."**, and the prize bullet adds **"We check a
+  prize floor's win before paying its prize, which usually takes a few minutes."** The Handbook never says how (Eric, Dec 1).
+- **Privacy policy:** as section 12 has it: a floor's moves are kept on our server for fair play.
+
+### 15.10 The PRs (replacing section 13's list)
+
+| # | PR (branch `claude/solo-pay-server-bosses-N`) | What | Lane | Needs |
+| --- | --- | --- | --- | --- |
+| 1 | **Solo pays little** | Unchanged (in flight; Boss Battle parties and one-person raids under `SOLO_PAY` too, the director's call) | Full (money) | — |
+| 2 | **Checked rooms seed and log** | `CHECKED_ROOMS` (tower floors, the Hidden Boss's fight): a seed on every request; the boss log; the app's `build` in hello and the live build only; Maia's wait and counts-not-clocks in these rooms (Wrangler's scout off there); a silent host gets the engine server's move, never a random one; a step fallback marks the floor; `answerBossRequest` moved from `net.ts` into chess (the app calls it); the boss kit's replay check (every boss, through the room's path, replayed alike) | Full (protocol core, money) + boss kit | PR 1 merged (one xhigh helper at a time) |
+| 3 | **The checker** | `checkBossLog` in chess; the `boss_checks` queue (D1 migration); the residents' program's boss-check job (its build only, `nice`, one engine pair) and its routes; the verdicts' effects (pay what waits, hold and open a case, inconclusive paid and counted); `PAUSE_BOSS_CHECKS`; the parity alarm; the ops row; DEPLOY.md's residents section | Full (fair play, money, stored data) | PR 2 |
+| 4 | **Solo floors in the room** | Section 5, with one change: the device still plays the boss as the room's host, so the floor keeps solo's "Loading the boss…" step before his first move | Full (stored data, protocol) + `full-e2e` | PR 2 |
+| 5 | **Tower and Hidden Boss prizes, paid on the check** | Section 7's ladder and his prizes, written pending at the win and paid on `alike`; the secret draws (the stretch's earlier floor, the sample) at a floor's start; online-rules pay for checked rooms switched on here; "Checking your win" lines, the clerk's line, the toasts; the Handbook; the fallback-brain sim (15.8) | Full (money) | PRs 3 and 4 |
+| 6 | **Maia floors skip an unused search** | Section 13's PR 6, unchanged: about 4 times less CPU on the phones and on the checker | Boss lane | PR 2; before 10,000 daily players |
+| 7 | **Cleanup** | Section 5's list, a week after PR 4 | Targeted | PR 4 + a week |
+
+Dropped: section 13's PR 2 (the boss host container: no image, no `BossHost`, no new spend) and PR 3 (rooms playing the boss on the server).
+Each PR records its calls in `docs/decisions/2026-12-0x-*.md` and updates `battle-tower.md`, `bosses.md`, `engine.md`, `fairplay.md`,
+`ops.md` and `payments.md` as it touches them. Effort xhigh for 2 to 5, high for 6 and 7; one Opus xhigh helper at a time.
+
+### 15.11 Open calls for the director
+
+1. **The sample's share:** 10% (my call: it halves a forger's window for about $8 a month at 10,000 daily players now, $2.50 after PR 6).
+   Eric's brief said "say 5%".
+2. **A step nobody answered costs the floor's prize** (15.3). The other way is the engine server answering steps too, which needs a
+   remote engine for `answerStep` (code the live design had in its PR 2). My call: the prize rule, since honest misses are rare once a
+   step waits through the away hold.
+3. **The fallback brain** (15.8): a sim before PR 5 decides whether a prize floor needs Maia's moves.
+4. **The prize rate** (0.05 × daily players) is my estimate; it only moves the table a little (the sample dominates).
+5. **Engine help for the player's own moves** stays fair play's, in both designs: worth saying to Eric plainly, since prizes raise the
+   reason to try it.

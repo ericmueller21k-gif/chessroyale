@@ -1,0 +1,63 @@
+replay-boss-floor.ts results, Dec 3 2026 (Xeon 2.3 GHz, 4 cores, Node 22). Set 1 recorded idle; set 2 recorded with 12 busy processes (REPLAY_LOAD=12).
+Set 2 cases: [{"seed":20,"floor":7},{"seed":21,"floor":6},{"seed":22,"floor":6},{"seed":28,"floor":13},{"seed":24,"floor":6},{"seed":22,"floor":21},{"seed":31,"floor":6},{"seed":14,"floor":9}]
+
+== set 1: play
+floor 1 (clown): crowd, 29 plies, 14 boss moves, 25 s
+floor 3 (gingerbread+hopper): crowd, 30 plies, 14 boss moves, 31 s
+floor 4 (gingerbread+pig+alfil): crowd, 20 plies, 9 boss moves, 21 s
+floor 9 (tiger): boss, 80 plies, 40 boss moves, 68 s
+floor 17 (pig): boss, 119 plies, 59 boss moves, 95 s
+floor 28 (smudgy+clown+grex): crowd, 35 plies, 17 boss moves, 37 s
+floor 44 (sawyer+gingerbread+grex): boss, 34 plies, 17 boss moves, 32 s
+floor 55 (folio+bigboy): boss, 54 plies, 27 boss moves, 82 s
+== set 1: replay (idle)
+floor 1 (clown): same in 17 s
+floor 3 (gingerbread+hopper): same in 24 s
+floor 4 (gingerbread+pig+alfil): same in 17 s
+floor 9 (tiger): same in 51 s
+floor 17 (pig): same in 72 s
+floor 28 (smudgy+clown+grex): same in 23 s
+floor 44 (sawyer+gingerbread+grex): same in 19 s
+floor 55 (folio+bigboy): same in 57 s
+A) 197/197 requests answered alike (brain alike 197); maia moves 170
+  floor 3: 14/14 alike, 14 by maia now (14 then), median 471 ms, total 6.8 s
+  floor 9: 40/40 alike, 40 by maia now (40 then), median 451 ms, total 19.2 s
+  floor 17: 59/59 alike, 59 by maia now (59 then), median 427 ms, total 25.5 s
+  floor 55: 27/27 alike, 0 by maia now (0 then), median 935 ms, total 23.4 s
+  floor 28: 17/17 alike, 17 by maia now (17 then), median 602 ms, total 10.8 s
+  floor 4: 9/9 alike, 9 by maia now (9 then), median 481 ms, total 3.7 s
+  floor 1: 14/14 alike, 14 by maia now (14 then), median 550 ms, total 7.4 s
+  floor 44: 17/17 alike, 17 by maia now (17 then), median 479 ms, total 8.6 s
+B) 8/8 floors replayed alike
+
+== set 2: play (loaded)
+floor 7 (alfil+moo): boss, 54 plies, 33 boss moves, 190 s
+floor 6 (hollow+bigboy): crowd, 36 plies, 20 boss moves, 139 s
+floor 6 (gardener+bigboy): crowd, 25 plies, 12 boss moves, 72 s
+floor 13 (hollow): boss, 119 plies, 62 boss moves, 320 s
+floor 6 (folio+hollow): crowd, 47 plies, 24 boss moves, 138 s
+floor 21 (moo): boss, 36 plies, 18 boss moves, 85 s
+floor 6 (smudgy+gardener): crowd, 43 plies, 22 boss moves, 149 s
+floor 9 (tiger): boss, 80 plies, 40 boss moves, 248 s
+== set 2: replay (idle)
+  differs: floor 6 #11 step gardener water step gqa6 be3 xb2 td2 tf3 tf4 ta7 / step gqa6 be3 xb2 td2 tf3 tf4 te2 (8544 ms then, 2708 now)
+floor 7 (alfil+moo): same in 29 s
+floor 6 (hollow+bigboy): same in 22 s
+floor 6 (gardener+bigboy): same in 14 s
+floor 13 (hollow): same in 58 s
+floor 6 (folio+hollow): same in 28 s
+floor 21 (moo): same in 17 s
+floor 6 (smudgy+gardener): same in 29 s
+floor 9 (tiger): same in 47 s
+A) 230/231 requests answered alike (brain alike 231); maia moves 213
+  floor 6: 77/78 alike, 71 by maia now (71 then), median 489 ms, total 42.8 s
+  floor 9: 40/40 alike, 40 by maia now (40 then), median 472 ms, total 19.6 s
+  floor 13: 62/62 alike, 58 by maia now (58 then), median 452 ms, total 28.0 s
+  floor 21: 18/18 alike, 18 by maia now (18 then), median 418 ms, total 7.8 s
+  floor 7: 33/33 alike, 26 by maia now (26 then), median 416 ms, total 13.9 s
+  steps: 17/18 alike (tusks, fuse, slam, extra, bounce, water, repaint), 15.5 s
+B) 8/8 floors replayed alike
+
+== loaded vs idle recording of the same floor
+Babur's floor 9 (seed 14) recorded loaded (set 2) and idle (set 1): history, bases and all 40 boss moves identical; every set-2 Maia move was Maia's (no 1.5 s fallback).
+Replay cost (idle, both sets): 383 Maia moves mean 467 ms (median 461); 27 Stockfish moves mean 867 ms; 18 power steps mean 860 ms.
