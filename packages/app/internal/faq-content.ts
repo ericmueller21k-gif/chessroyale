@@ -17,6 +17,7 @@
  */
 import {
   RANK_PROTECTION,
+  SOLO_PAY,
   divisionTitle,
   romanDivision,
   LADDER,
@@ -1329,7 +1330,7 @@ export function xpAndLevels(src: FaqSources): FaqSection {
 
 **The daily reward:** your first game of the day that counts and has at least ${X.dailyMinMoves} of your own moves gives you **+${X.dailyBonus} XP** ("Daily reward +${X.dailyBonus}") and **${n(X.dailyCrates, "crate")}**, once a day. In a game on your device it must also last a little while (our server times it). The day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC.
 
-**Level-up rewards:** ${everyLevel(X.levelRewardEvery)} you reach${X.levelRewardEvery > 1 ? ` (${X.levelRewardEvery}, ${2 * X.levelRewardEvery}, ${3 * X.levelRewardEvery}, …)` : ""} gives you **${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "crate key")}**, and every ${nth(X.bossCrateEvery)} level (${X.bossCrateEvery}, ${2 * X.bossCrateEvery}, ${3 * X.bossCrateEvery}, …) also **a boss crate you choose**: pick whose in the Crates tab ("Choose your boss crate"). It opens like any boss crate you hold, with nothing more to pay. Each level pays once, at the end of the game that reached it (a level reached some other way is paid at your next game that counts). A level reached in a game that earns no coins (on your device, a Boss Battle party of only friends, a boss raid nobody else joins) is paid at your next game that does, and its card says so. The crates are from the newest series.
+**Level-up rewards:** ${everyLevel(X.levelRewardEvery)} you reach${X.levelRewardEvery > 1 ? ` (${X.levelRewardEvery}, ${2 * X.levelRewardEvery}, ${3 * X.levelRewardEvery}, …)` : ""} gives you **${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "crate key")}**, and every ${nth(X.bossCrateEvery)} level (${X.bossCrateEvery}, ${2 * X.bossCrateEvery}, ${3 * X.bossCrateEvery}, …) also **a boss crate you choose**: pick whose in the Crates tab ("Choose your boss crate"). It opens like any boss crate you hold, with nothing more to pay. Each level pays once, at the end of the game that reached it. A level reached in a game that earns no coins (on your device, a Boss Battle party of only friends, a boss raid nobody else joins), or some other way, waits for your games that count: each pays the levels it reaches and up to ${SOLO_PAY.waitingPerGame} of those that waited, the lowest first, and the waiting level's card says within how many games that earn coins it comes. The crates are from the newest series.
 
 **Quests:** you get **${n(Q.dailyPerDay, "daily quest")}** each day and **${n(1, "weekly quest")}** each week, in the Quests window (it opens by itself the first time you come to the home screen each day when you're signed in, and from the **Quests** button any time). Each shows what to do ("${Q.daily[0]?.goal ?? ""}", "${Q.weekly[0]?.goal ?? ""}"), how far you are and what it pays.
 - **Rewards:** ${dailyPays}; the weekly quest ${weeklyPays}. They're paid the moment a game finishes the quest, and its XP joins that game's XP ("Quest +${Q.daily[0]?.xp ?? 0}"); the result says which quest ("Quest done: …").
@@ -1338,7 +1339,7 @@ export function xpAndLevels(src: FaqSources): FaqSection {
 - **Drops:** each daily quest you finish has a ${share(B.dropChance)} chance of a **Coin Boost Crate** and a ${share(CB.dropChance)} chance of a **Crate Bonus**. A Crate Bonus works at once: your next ${CB.levels} level-ups that give crates give **double crates** (keys stay the same), and another adds ${CB.levels} more. The weekly quest doesn't drop them, and neither is ever sold.
 - **One free reroll a day for each daily:** the arrows on a daily you haven't finished swap it for another quest (only that one). The new quest's arrows come back the next day.
 
-**Coins:** every game that earns XP also earns coins, by the same rules (your own game as our server measured it, from your ${nth(X.minMoves)} move; nothing for leaving, a test game, a guest, or an account fair play is reviewing).
+**Coins:** every game that earns XP also earns coins, by the same rules (your own game as our server measured it, from your ${nth(X.minMoves)} move; nothing for leaving, a test game, a guest, an account fair play is reviewing, a game on your device, a Boss Battle party of only friends, or a boss raid nobody else joins).
 - **Play coins:** more for a longer game, up to ${coinsMost} a game, until **${P.perDay} a day**.
 - **A bonus for playing well,** even past the day's ${P.perDay}: **${P.bonus.win}** for a win (the same wins as XP's, the friends' lobby rule too), **${P.bonus.draw}** for a draw in ranked 1 v 1, **${P.bonus.crowdTop3}** for finishing in your team's top ${P.crowdTopPlaces} in a 50 v 50, and in Squads by your squad's place: ${squadsBonus}.
 - **The bonus slows through the day:** the first ${steps[0]?.upTo ?? 0} bonus coins of a day pay in full, ${steps.slice(1).map((st, i) => `the next ${st.upTo - steps[i]!.upTo} ${st.rate === 0.5 ? "at half" : st.rate === 0.25 ? "at a quarter" : `at ${Math.round(st.rate * 100)}%`}`).join(", ")}, then none: at most ${bonusTop} bonus coins and **${P.perDay + bonusTop} coins a day** in all.

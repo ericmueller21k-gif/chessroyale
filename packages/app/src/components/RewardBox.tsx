@@ -21,7 +21,8 @@ import { InventoryLayer } from "./PageLayer.tsx";
  * picture beside the crates and keys, and its line; a level's crates the Crate Bonus doubled say so ("+2 Winter Crates (Crate bonus)").
  *
  * A level reached in a game whose pay rests on one device's word (SOLO_PAY, Dec 3; core's XpRewards.wait) is the card's title too, with
- * the line that its crate and key come with your next game that earns coins; "Already in your inventory." only when something is.
+ * the line that its crate and key come with your next game that earns coins (or within your next N games, when more wait than a game
+ * pays: the review of #1204, N1); "Already in your inventory." only when something is.
  */
 
 /** The grants whose toast has shown: the same game's next screen (Squads' card, then its results) doesn't show it again. */

@@ -129,17 +129,17 @@ test("a level-up in a game on your device (Dec 3, SOLO_PAY: its rewards wait): i
   await expect(toast).toHaveCount(0);
 });
 
-test("every 20th level: reached in a game on your device, its card says its crate, key and boss crate come with your next game that earns coins (Dec 3); a boss crate to choose is picked in the Crates tab (Babur's), which is then yours to open", async ({ page }, testInfo) => {
+test("every 20th level: reached in a game on your device, its card says its crate, key and boss crate come within your next 5 games that earn coins (Dec 3: 10 levels wait, 2 paid a game); a boss crate to choose is picked in the Crates tab (Babur's), which is then yours to open", async ({ page }, testInfo) => {
   test.setTimeout(4 * 60_000);
   // 9,400 XP (a test switch's jump), then +170: Level 20. A game on your device: its rewards wait (until Dec 3, every other level from 2
-  // was paid here at once).
+  // was paid here at once), and with levels 2 to 18 waiting too, a game that earns coins pays 2 of the 10 (the review of #1204, S2 and N1).
   await wonGame(page, 9_400);
   const toast = page.getByTestId("reward-box");
   await expect(toast).toContainText("Level 20!");
-  await expect(toast.getByTestId("reward-wait")).toHaveText("The crate, key and boss crate from leveling up come with your next game that earns coins.");
+  await expect(toast.getByTestId("reward-wait")).toHaveText("The crate, key and boss crate from leveling up come within your next 5 games that earn coins.");
   await expect(toast).not.toContainText("Already in your inventory.");
   expect(await locker(page)).toMatchObject({ bossPicks: 0, keys: 0 });
-  // The pick, as the next game that earns coins pays it (the local database: unit tests have that game, rewards.test.ts).
+  // The pick, as a game that earns coins pays it (the local database: unit tests have that game, rewards.test.ts).
   const user = ((await (await page.request.get("/api/me")).json()) as { user: { id: string } }).user.id;
   await localSql(page, `INSERT INTO wallets (user_id, boss_picks) VALUES ('${user}', 1) ON CONFLICT (user_id) DO UPDATE SET boss_picks = boss_picks + 1`);
   await page.goto("/shop?crates");

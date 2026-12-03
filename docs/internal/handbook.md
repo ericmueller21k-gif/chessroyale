@@ -662,7 +662,7 @@ A game's XP: finishing a game earns XP, more for a longer game, plus 50 XP for a
 
 The daily reward: your first game of the day that counts and has at least 15 of your own moves gives you +200 XP ("Daily reward +200") and 1 crate, once a day. In a game on your device it must also last a little while (our server times it). The day starts at 08:00 UTC.
 
-Level-up rewards: every other level you reach (2, 4, 6, …) gives you 1 crate and 1 crate key, and every 20th level (20, 40, 60, …) also a boss crate you choose: pick whose in the Crates tab ("Choose your boss crate"). It opens like any boss crate you hold, with nothing more to pay. Each level pays once, at the end of the game that reached it (a level reached some other way is paid at your next game that counts). A level reached in a game that earns no coins (on your device, a Boss Battle party of only friends, a boss raid nobody else joins) is paid at your next game that does, and its card says so. The crates are from the newest series.
+Level-up rewards: every other level you reach (2, 4, 6, …) gives you 1 crate and 1 crate key, and every 20th level (20, 40, 60, …) also a boss crate you choose: pick whose in the Crates tab ("Choose your boss crate"). It opens like any boss crate you hold, with nothing more to pay. Each level pays once, at the end of the game that reached it. A level reached in a game that earns no coins (on your device, a Boss Battle party of only friends, a boss raid nobody else joins), or some other way, waits for your games that count: each pays the levels it reaches and up to 2 of those that waited, the lowest first, and the waiting level's card says within how many games that earn coins it comes. The crates are from the newest series.
 
 Quests: you get 2 daily quests each day and 1 weekly quest each week, in the Quests window (it opens by itself the first time you come to the home screen each day when you're signed in, and from the Quests button any time). Each shows what to do ("Win a Boss Battle", "Complete 10 games"), how far you are and what it pays.
 
@@ -672,7 +672,7 @@ Quests: you get 2 daily quests each day and 1 weekly quest each week, in the Que
 - Drops: each daily quest you finish has a 4% chance of a Coin Boost Crate and a 4% chance of a Crate Bonus. A Crate Bonus works at once: your next 5 level-ups that give crates give double crates (keys stay the same), and another adds 5 more. The weekly quest doesn't drop them, and neither is ever sold.
 - One free reroll a day for each daily: the arrows on a daily you haven't finished swap it for another quest (only that one). The new quest's arrows come back the next day.
 
-Coins: every game that earns XP also earns coins, by the same rules (your own game as our server measured it, from your 10th move; nothing for leaving, a test game, a guest, or an account fair play is reviewing).
+Coins: every game that earns XP also earns coins, by the same rules (your own game as our server measured it, from your 10th move; nothing for leaving, a test game, a guest, an account fair play is reviewing, a game on your device, a Boss Battle party of only friends, or a boss raid nobody else joins).
 
 - Play coins: more for a longer game, up to 54 a game, until 300 a day.
 - A bonus for playing well, even past the day's 300: 15 for a win (the same wins as XP's, the friends' lobby rule too), 5 for a draw in ranked 1 v 1, 10 for finishing in your team's top 3 in a 50 v 50, and in Squads by your squad's place: 40 for 1st, 25 for 2nd, 15 for 3rd-4th and 5 for 5th-8th.
