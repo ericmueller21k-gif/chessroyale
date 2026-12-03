@@ -243,8 +243,8 @@ describe("what the check refuses", () => {
     expect(boss(d8, true, 60 * MIN)).toEqual({ ok: false, why: "an illegal board" });
     expect(performance.now() - t).toBeLessThan(100);
     // (The worst a record within the limits costs: a chess.js move for every ply and every turn's pick, about 0.1 ms each, so about
-    // 100 ms at most (measured Dec 3: 85 to 110 ms for 800 plies with a power's change at every one and 150 picks not played; 60 to
-    // 130 ms for 8 Chess960 boards of 100 plies each with no position twice, ended as gameEnd960 ends them, and 150 picks not played).
+    // 100 ms at most (measured Dec 3: 85 to 110 ms for 800 plies with a power's change at every one and 150 picks not played; a median of
+    // 63 ms (60 to 169) for 8 Chess960 boards of 100 plies each with no position twice, ended as gameEnd960 ends them, and 150 picks not played).
     // A real boss battle's record costs 10 to 20 ms.)
     expect(SOLO_CHECK.maxAllPlies + SOLO_CHECK.maxTurns).toBeLessThanOrEqual(1000);
   });
