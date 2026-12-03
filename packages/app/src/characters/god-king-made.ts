@@ -56,6 +56,17 @@ function highpass(rate: number, cutoff: number, v: Voice): Voice {
   };
 }
 
+/** Smooth noise (or any voice) through `n` one-pole low-passes whose cutoff follows `cutoff(t)` (Hz): a burst whose top falls, no steps. */
+function falling(rate: number, cutoff: (t: number) => number, v: Voice, n = 2): Voice {
+  const y = new Array<number>(n).fill(0);
+  return (t) => {
+    const a = 1 - Math.exp((-2 * Math.PI * cutoff(t)) / rate);
+    let x = v(t);
+    for (let k = 0; k < n; k++) x = y[k]! += a * (x - y[k]!);
+    return x;
+  };
+}
+
 /** A console's noise channel: a random level held for 1 / clock(t) seconds, so a lower clock is a lower, grittier rumble. */
 function held(rate: number, clock: (t: number) => number, seed: number): Voice {
   const n = noise(seed);
@@ -348,27 +359,26 @@ const MADE: Record<MadeSound, { length: number; make: (rate: number, length: num
       return echo(rate, out, [[0.12, 0.35], [0.26, 0.2]]);
     },
   },
-  // The boss battle's START! banner (it was a synthesized whoosh into an 8-bit punch and explosion): air rising for 0.28 s and kept
-  // under the hit, then the punch (Eric, Dec 3, of a first try with a low thump: "We need it way closer to what the original sounds
-  // like"): a triangle wave diving from 840 Hz to 45 in a tenth of a second, as the old one's did, inside an explosion's burst of noise
-  // (its clock falling from 6.5 kHz to 1.5) that dies away over 0.6 s, with a low swell under the first tenth (75 Hz falling to 40).
+  // The boss battle's START! banner (it was a synthesized whoosh into a punch and an explosion): air rising for 0.28 s and kept under the
+  // hit, then the hit (Eric, Dec 3, of tries with an 8-bit burst: "it sounds like an asteroid explosion from an old-school video game,
+  // more than a thump"): a thick body of low noise (everything under about 800 Hz, its top falling to 300) that swells in 5 ms and dies by
+  // 0.6 s, a smooth hiss over it whose top falls from 9 kHz to 5 as it fades, and a short click diving from 840 Hz to 100 on top.
   start: {
     drive: 6,
     length: 1.009,
     make: (rate, len) => {
       const air = whoosh(rate, 1800, 5000, 0.28, 101);
-      const boom = held(rate, (t) => 6500 * (1500 / 6500) ** Math.min(1, Math.max(0, t - 0.285) / 0.35), 102);
-      const dive = glide([[0.285, 840], [0.3, 350], [0.33, 300], [0.345, 160], [0.365, 90], [0.385, 50], [0.45, 45]]);
-      const punch = osc(rate, dive, (p) => 1 - 4 * Math.abs(p - 0.5));
-      const sub = osc(rate, glide([[0.285, 75], [0.4, 40]]), sine);
-      const subLevel = env([[0.283, -40], [0.288, -18], [0.33, -18], [0.4, -26], [0.5, -40]]);
-      const fizz = whoosh(rate, 3500, 4500, 1, 103);
-      const airLevel = env([[0, -36], [0.04, -27], [0.08, -23], [0.12, -20], [0.16, -17.5], [0.2, -16], [0.24, -14], [0.28, -13], [0.29, -40]]);
-      const boomLevel = env([[0.283, -40], [0.287, -10], [0.3, -9.5], [0.32, -9.7], [0.34, -11.6], [0.36, -12.9], [0.38, -10.7], [0.4, -15], [0.42, -14],
-        [0.44, -17.4], [0.46, -18], [0.5, -19.8], [0.52, -20.6], [0.54, -23], [0.56, -25], [0.6, -29.8], [0.64, -33], [0.72, -39], [0.8, -41], [0.88, -49], [0.96, -62], [len, -75]]);
-      const punchLevel = env([[0.283, -40], [0.287, -8], [0.32, -9], [0.35, -12], [0.39, -18], [0.45, -28], [0.5, -40]]);
-      const fizzLevel = env([[0.5, -60], [0.62, -36], [0.8, -42], [0.95, -55], [len, -70]]);
-      return render(rate, len, highpass(rate, 35, steep(rate, TOP, (t) => airLevel(t) * air(t) + boomLevel(t) * boom(t) + punchLevel(t) * punch(t) + subLevel(t) * sub(t) + fizzLevel(t) * fizz(t))));
+      const n1 = noise(102);
+      const n2 = noise(104);
+      const body = falling(rate, (t) => 300 + 500 * Math.exp(-Math.max(0, t - 0.285) / 0.25), () => n1(0), 3);
+      const hiss = falling(rate, (t) => 5000 + 4000 * Math.exp(-Math.max(0, t - 0.285) / 0.12), () => n2(0), 2);
+      const dive = glide([[0.285, 840], [0.3, 350], [0.315, 160], [0.33, 100]]);
+      const click = osc(rate, dive, (p) => 1 - 4 * Math.abs(p - 0.5));
+      const airLevel = env([[0, -41], [0.04, -32], [0.08, -28], [0.12, -25], [0.16, -22.5], [0.2, -21], [0.24, -19.5], [0.28, -18.5], [0.29, -40]]);
+      const bodyLevel = env([[0.283, -40], [0.29, 0], [0.33, -0.5], [0.38, -2], [0.45, -5], [0.5, -8], [0.55, -12], [0.6, -18], [0.65, -28], [0.7, -40], [0.75, -55]]);
+      const hissLevel = env([[0.283, -40], [0.288, -12], [0.32, -14], [0.4, -17], [0.5, -23], [0.6, -31], [0.7, -38], [0.8, -44], [0.9, -50], [0.96, -58], [len, -68]]);
+      const clickLevel = env([[0.283, -40], [0.287, -14], [0.31, -18], [0.335, -32], [0.34, -60]]);
+      return render(rate, len, highpass(rate, 30, steep(rate, TOP, (t) => airLevel(t) * air(t) + bodyLevel(t) * body(t) + hissLevel(t) * hiss(t) + clickLevel(t) * click(t))));
     },
   },
 };
@@ -389,7 +399,7 @@ const PEAK: Record<MadeSound, number> = {
   lastGrunt1: 0.429,
   lastGrunt2: 0.374,
   lastGroan: 0.678,
-  start: 0.876,
+  start: 1.002,
 };
 
 /**
