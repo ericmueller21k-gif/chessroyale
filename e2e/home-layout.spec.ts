@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { named, test, pickMode, leaveQueue, expectSameBoxes } from "./helpers.ts";
+import { named, test, pickMode, leaveQueue, expectSameBoxes, youngDevice } from "./helpers.ts";
 
 /**
  * Light or dark, and the computer's home with its queue in place (DECISIONS.md, "Light and dark, a switch", "A cleaner
@@ -345,6 +345,8 @@ test("computer: in the queue, your profile opens over it; another menu item goes
 test("phone: the queue takes the whole screen; the count, the grid and its way out (Keep me in the queue, Exit) are in view on common phones, the chat under them; back and Exit, unchecked, leave", async ({ page }) => {
   test.skip(desktop(), "the phone's layout");
   await named(page, "Pocket");
+  // (A device answered "too young": the one that still sends with the chips, Dec 3. A guest's chat is the typed field, greyed.)
+  await youngDevice(page);
   for (const [w, h] of [
     [390, 664],
     [375, 667],

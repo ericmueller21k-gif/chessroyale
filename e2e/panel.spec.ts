@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { named, soloFromHome, test, pickMode, expectSameBoxes } from "./helpers.ts";
+import { named, soloFromHome, test, pickMode, expectSameBoxes, youngDevice } from "./helpers.ts";
 
 /**
  * The space under the board on a phone: the scoreboard and quick chat, side by side (split) or one of them full
@@ -86,6 +86,8 @@ test("the panel under the board is never empty: every tap, every remembered layo
   test.skip(test.info().project.name !== "phone", "a phone's layout");
   const p = await (await browser.newContext({ ...devices["iPhone 13"], browserName: undefined, colorScheme: "light" } as any)).newPage();
   await named(p, "Folder");
+  // (A device answered "too young": the one that still sends with the chips, Dec 3. A guest's chat is the typed field, greyed.)
+  await youngDevice(p);
   // (?afk=0: 50 v 50's AFK rule off, CrowdMisses: this player never picks, and the 4th miss would take them out of the match.)
   await p.goto("/?debug&pool=panel&afk=0");
   await pickMode(p);

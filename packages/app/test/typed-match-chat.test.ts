@@ -26,7 +26,7 @@ const { MatchChat } = await import("../src/chat.ts");
 function setup() {
   const sent: ClientMessage[] = [];
   const chat = new MatchChat({ code: () => "TYPED", me: () => "p1", send: (m) => sent.push(m), emit: () => undefined, local: (t) => t, teams: () => true, picks: () => null });
-  chat.onLog([], ["basics", "emoji-basics"]);
+  chat.onLog([], ["basics", "emoji-pixel"]);
   return { chat, sent };
 }
 

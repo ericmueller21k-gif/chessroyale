@@ -10,7 +10,7 @@ import { memoryDb } from "./memory-db.ts";
 const T0 = 1_800_000_000_000;
 const opts = (patch: Partial<GlobalChatOptions> = {}): GlobalChatOptions => ({ ...GLOBAL_CHAT, bots: true, ...patch });
 const ann: GlobalSender = { id: "ann", name: "Ann", rating: 1520, icon: "♞", owned: [] };
-const bo: GlobalSender = { id: "bo", name: "Bo", rating: null, icon: null, owned: [chatPackItem("emoji-royal")] };
+const bo: GlobalSender = { id: "bo", name: "Bo", rating: null, icon: null, owned: [chatPackItem("winter")] };
 // (A 1 × 1 PNG: stands in for a drawn icon.)
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==";
 
@@ -20,7 +20,7 @@ describe("global chat: the room", () => {
     expect(c.post(ann, "l-hey", T0)).toMatchObject({ ok: true, delayMs: 0, line: { n: 1, name: "Ann", rating: 1520, icon: "♞", say: "l-hey" } });
     expect(c.post(ann, "gg", T0 + 1_000)).toMatchObject({ ok: false, reason: "rate", retryMs: 4_000, message: "One message every 5 s." });
     expect(c.postText({ ...ann, typed: true }, "hello", T0 + 4_999)).toMatchObject({ ok: false, reason: "rate", retryMs: 1 });
-    expect(c.post(bo, "e-dragon", T0 + 2_000)).toMatchObject({ ok: true, line: { n: 2, icon: PAWN } });
+    expect(c.post(bo, "w-hohoho", T0 + 2_000)).toMatchObject({ ok: true, line: { n: 2, icon: PAWN } });
     expect(c.post(ann, "gg", T0 + 5_000)).toMatchObject({ ok: true, line: { n: 3 } });
     // A refused line doesn't reset the clock, and the gap is counted from the last line that went.
     expect(c.readyAt("ann", T0 + 6_000)).toBe(T0 + 10_000);
@@ -37,7 +37,7 @@ describe("global chat: the room", () => {
 
   it("presets only: free text, unknown ids, plans and packs not owned never reach anyone", () => {
     const c = new GlobalChat(opts({ bots: false }));
-    for (const say of ["hello there", "<b>hi</b>", "", 7, null, "defend-king", "gk-crown", "e-dragon"]) {
+    for (const say of ["hello there", "<b>hi</b>", "", 7, null, "defend-king", "gk-crown", "e-dragon", "px-nope"]) {
       expect(c.post(ann, say, T0)).toMatchObject({ ok: false, reason: "unknown" });
     }
     expect(c.snapshot(T0).lines).toEqual([]);
@@ -224,7 +224,7 @@ describe("global chat: the live hub relays and keeps history", () => {
     await ready();
     expect((await hub.chatPost({ ...ann, icon: PNG }, "l-raid")).post).toMatchObject({ ok: true });
     vi.setSystemTime(T0 + 1_000);
-    expect((await hub.chatPost(bo, "e-dragon")).post).toMatchObject({ ok: true });
+    expect((await hub.chatPost(bo, "w-hohoho")).post).toMatchObject({ ok: true });
     vi.setSystemTime(T0 + 2_000);
     const refused = await hub.chatPost(ann, "gg");
     expect(refused.post).toMatchObject({ ok: false, reason: "rate" });
@@ -232,14 +232,14 @@ describe("global chat: the live hub relays and keeps history", () => {
     const read = await hub.chatRead();
     expect(read.lines.map((l) => [l.name, l.say])).toEqual([
       ["Ann", "l-raid"],
-      ["Bo", "e-dragon"],
+      ["Bo", "w-hohoho"],
     ]);
     expect(await hub.chatIcon(iconKey(PNG))).toBe(PNG);
     expect(await hub.chatIcon("00000000000000")).toBeNull();
     // A restart (a deploy): the history and the icon come back from storage.
     const again = hubWith(store);
     await again.ready();
-    expect((await again.hub.chatRead()).lines.map((l) => l.say)).toEqual(["l-raid", "e-dragon"]);
+    expect((await again.hub.chatRead()).lines.map((l) => l.say)).toEqual(["l-raid", "w-hohoho"]);
     expect(await again.hub.chatIcon(iconKey(PNG))).toBe(PNG);
     // Once Ann's line has gone (50 newer), her icon goes from storage too.
     for (let i = 0; i < 50; i++) await again.hub.chatPost({ ...bo, id: `p${i}` }, "gg");

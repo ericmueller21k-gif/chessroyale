@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asServerAdmin, createLobbyFromHome, joinFromInvite, named, test } from "./helpers.ts";
+import { asServerAdmin, createLobbyFromHome, joinFromInvite, named, test, youngDevice } from "./helpers.ts";
 import { rot13 } from "../packages/server/src/text-filter.ts";
 
 /**
@@ -24,6 +24,8 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   const [annName, boName] = [`Ann${run}`, `Bo${run}`];
   await named(ann, annName);
   await named(bo, boName);
+  // (Bo's device answered "too young": the one that still sends with the chips, Dec 3. A guest's chat is the typed field, greyed.)
+  await youngDevice(bo);
 
   // Ann makes a private lobby; Bo joins with the invite. Bo says hello.
   await ann.goto("/?debug&mode=crowd");

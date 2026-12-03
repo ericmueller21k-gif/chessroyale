@@ -108,6 +108,7 @@ export const CHAT_PACKS: readonly ChatPack[] = [
     id: "emoji-basics",
     name: "Basics",
     kind: "emoji",
+    free: true,
     retired: true,
     blurb: "Eight quick reactions.",
     lines: [
@@ -393,7 +394,7 @@ export function toggleChatPick(picks: ChatPicks, id: string, packIds: readonly s
  */
 export function chatPicksAfterGetting(picks: ChatPicks, packId: string, q: ChatPickLimits = QUICK_CHAT): { picks: ChatPicks; added: string[] } {
   const pack = chatPack(packId);
-  if (!pack) return { picks, added: [] };
+  if (!pack || pack.retired) return { picks, added: [] };
   const kind: ChatPickKind = pack.kind === "emoji" ? "emoji" : "lines";
   const room = chatPickCap(kind, q) - picks[kind].length;
   const added = pack.lines.map((l) => l.id).filter((id) => !picks[kind].includes(id)).slice(0, Math.max(0, room));

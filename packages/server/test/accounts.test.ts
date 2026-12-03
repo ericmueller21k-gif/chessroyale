@@ -393,10 +393,10 @@ describe("account API", () => {
     const me = await call(env, "/api/me?name=Chatty");
     expect(me.body.shop.chat).toEqual(defaultChatPicks());
     const post = (body: unknown) => call(env, "/api/shop/chat", { method: "POST", body: JSON.stringify(body), cookie: me.cookie });
-    const r = await post({ lines: ["push-pawns", "gg", "gk-crown"], emoji: ["e-fire"] });
+    const r = await post({ lines: ["push-pawns", "gg", "gk-crown"], emoji: ["px-brilliant"] });
     expect(r.res.status).toBe(200);
-    expect(r.body.chat).toEqual({ lines: ["push-pawns", "gg"], emoji: ["e-fire"] });
-    expect((await call(env, "/api/me", { cookie: me.cookie })).body.shop.chat).toEqual({ lines: ["push-pawns", "gg"], emoji: ["e-fire"] });
+    expect(r.body.chat).toEqual({ lines: ["push-pawns", "gg"], emoji: ["px-brilliant"] });
+    expect((await call(env, "/api/me", { cookie: me.cookie })).body.shop.chat).toEqual({ lines: ["push-pawns", "gg"], emoji: ["px-brilliant"] });
     expect((await post({ emoji: null })).body.chat.emoji).toEqual(defaultChatPicks().emoji);
     expect((await post("junk")).body.chat.lines).toEqual(["push-pawns", "gg"]);
     // Only for someone with an account on this device.
@@ -558,14 +558,14 @@ describe("account API", () => {
     let shop = await shopState(sql, guest.id);
     expect(shop.owned).toEqual(expect.arrayContaining(["chat-basics", "chat-emoji-basics"]));
     expect(shop.owned).not.toContain("chat-godking");
-    expect(ownedChatPacks(shop.owned)).toEqual(["basics", "emoji-basics"]);
+    expect(ownedChatPacks(shop.owned)).toEqual(["basics", "emoji-pixel"]);
     const got = await buyItem(sql, guest.id, "chat-godking", 1100);
     expect(got.ok && got.shop.owned).toContain("chat-godking");
     // Equipping a pack changes nothing: the equipped slots are the King's and the hat's.
     const eq = await equipItem(sql, guest.id, "chat-godking");
     expect(eq.ok && eq.shop.equipped).toEqual({ king: "king-holy" });
     shop = await shopState(sql, guest.id);
-    expect(ownedChatPacks(shop.owned)).toEqual(["basics", "emoji-basics", "godking"]);
+    expect(ownedChatPacks(shop.owned)).toEqual(["basics", "emoji-pixel", "godking"]);
     const account = await signInWithIdentity(sql, guest, "email", "chatty@example.com", {}, 1200);
     expect(ownedChatPacks((await shopState(sql, account.id)).owned)).toContain("godking");
   });
@@ -578,12 +578,12 @@ describe("account API", () => {
     expect((await shopState(sql, guest.id)).chat).toEqual(defaultChatPicks());
     expect((await profile(sql, guest)).shop.chat).toEqual(defaultChatPicks());
     // Chosen: kept in their order; unknown ids, the other kind, repeats and lines from packs they don't own dropped.
-    let shop = await setChatPicks(sql, guest.id, { lines: ["rematch", "gg", "free text!", "e-fire", "gg", "gk-crown", "push-pawns"] });
+    let shop = await setChatPicks(sql, guest.id, { lines: ["rematch", "gg", "free text!", "px-brilliant", "gg", "gk-crown", "push-pawns"] });
     expect(shop.chat.lines).toEqual(["rematch", "gg", "push-pawns"]);
     expect(shop.chat.emoji).toEqual(defaultChatPicks().emoji);
     // At most the caps.
-    shop = await setChatPicks(sql, guest.id, { emoji: ["e-fire", "e-skull"] });
-    expect(shop.chat).toEqual({ lines: ["rematch", "gg", "push-pawns"], emoji: ["e-fire", "e-skull"] });
+    shop = await setChatPicks(sql, guest.id, { emoji: ["px-brilliant", "px-blunder"] });
+    expect(shop.chat).toEqual({ lines: ["rematch", "gg", "push-pawns"], emoji: ["px-brilliant", "px-blunder"] });
     const tooMany = await setChatPicks(sql, guest.id, { lines: defaultChatPicks().lines.concat(["rematch", "hi-all", "lets-go"]) });
     expect(tooMany.chat.lines).toHaveLength(QUICK_CHAT.maxLines);
     // Junk changes nothing; null puts a kind back to the defaults.
@@ -594,7 +594,8 @@ describe("account API", () => {
     let got = await buyItem(sql, guest.id, "chat-godking", 1100);
     expect(got.ok && got.shop.chat.lines).toEqual(["gg", "wow", "gk-crown", "gk-stand", "gk-call", "gk-long-live"]);
     got = await buyItem(sql, guest.id, "chat-emoji-royal", 1150);
-    expect(got.ok && got.shop.chat.emoji).toEqual(["e-fire", "e-skull", "e-prince", "e-princess", "e-gem", "e-trophy", "e-fleur", "e-dragon"]);
+    // (A retired pack, the Unicode emoji of before Dec 3, adds nothing.)
+    expect(got.ok && got.shop.chat.emoji).toEqual(["px-brilliant", "px-blunder"]);
     // A pack's lines can be picked once it's owned.
     shop = await setChatPicks(sql, guest.id, { lines: ["gk-crown", "gg"] });
     expect(shop.chat.lines).toEqual(["gk-crown", "gg"]);

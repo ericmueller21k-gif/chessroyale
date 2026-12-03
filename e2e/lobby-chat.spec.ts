@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { asSignedIn, createLobbyFromHome, named, pickMode, soloFromHome, test, expectSameBoxes } from "./helpers.ts";
+import { asSignedIn, createLobbyFromHome, named, pickMode, soloFromHome, test, expectSameBoxes, youngDevice } from "./helpers.ts";
 
 /**
  * Quick chat in the lobby, before the match (DECISIONS.md, "Lobby chat"): one channel for everyone waiting, the same
@@ -65,6 +65,8 @@ test("two players in a Default queue chat before the match starts: each sees the
   const bo = await (await browser.newContext({ ...opts })).newPage();
   await named(ann, "Ann Lobby");
   await named(bo, "Bo Lobby");
+  // (Devices answered "too young": the ones that still send with the chips, Dec 3. A guest's chat is the typed field, greyed.)
+  for (const p of [ann, bo]) await youngDevice(p);
   // (CPU_THROTTLE=4: both pages on a slowed CPU, to prove a race on a slow runner. Not set in CI.)
   if (process.env.CPU_THROTTLE) for (const p of [ann, bo]) await (await p.context().newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.CPU_THROTTLE) });
   await ann.addInitScript(QUEUE_WATCH);
@@ -141,7 +143,7 @@ test("two players in a Default queue chat before the match starts: each sees the
 /** Stills for Eric (not a check): a folder for the typed chat's screens. */
 const TYPED_STILLS = process.env.TYPED_STILLS;
 
-test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in players with chat on type (the field and our emoji in the quick lines' place); a player without chat on keeps the chips and never gets typed lines; the filter's reason shows", async ({ browser }) => {
+test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in players with chat on type (the field and our emoji in the quick lines' place); a guest gets the same field greyed and no chips, never gets typed lines with chat off, and reads them once a tap on the field turns chat on (Dec 3); the filter's reason shows", async ({ browser }) => {
   test.setTimeout(4 * 60_000);
   const opts = test.info().project.use;
   const phone = test.info().project.name === "phone";
@@ -166,10 +168,11 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   await Promise.all([ann, bo, cy].map((p) => p.getByRole("button", { name: "PLAY", exact: true }).click()));
   for (const p of [ann, bo, cy]) await expect.poll(() => p.evaluate(() => (window as any).match?.chat?.enabled ?? false), { timeout: 10_000 }).toBe(true);
   const lobby = (p: Page) => p.locator(".fd-home.queueing .qchat-lobby");
-  // Ann and Bo: the field, no phrase buttons. Cy (a guest, chat off): the quick lines as before.
+  // Ann and Bo: the field, no phrase buttons. Cy (a guest, chat off): the same field, greyed, where a tap turns chat on; no chips
+  // (Dec 3, Eric: "They don't get some different chat version. They just aren't allowed to chat.").
   await expect(lobby(ann).getByRole("textbox", { name: "Send a message" })).toBeVisible();
-  await expect(lobby(ann).locator(".qbuttons")).toHaveCount(0);
-  await expect(lobby(cy).locator(".qchip", { hasText: "Good luck!" })).toBeVisible();
+  for (const p of [ann, cy]) await expect(lobby(p).locator(".qbuttons")).toHaveCount(0);
+  await expect(lobby(cy).getByRole("button", { name: "Turn on chat to read.", exact: true })).toBeVisible();
   await expect(lobby(cy).getByRole("textbox")).toHaveCount(0);
   // Ann types, with an emoji from the picker; Bo sees it with the emoji drawn; Cy never gets it.
   await lobby(ann).getByRole("textbox", { name: "Send a message" }).fill("hi all");
@@ -178,9 +181,16 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   await lobby(ann).getByRole("button", { name: "Send", exact: true }).click();
   await expect(lobby(ann).locator(".qline.you", { hasText: "hi all" }).locator('svg[data-emoji="crown"]')).toBeVisible();
   await expect(lobby(bo).locator(".qline", { hasText: "hi all" }).filter({ hasText: "Ann Typed" }).locator('svg[data-emoji="crown"]')).toBeVisible();
-  await lobby(cy).locator(".qchip", { hasText: "Good luck!" }).click();
-  await expect(lobby(ann).locator(".qline", { hasText: "Good luck!" })).toBeVisible();
   expect(await cy.evaluate(() => (window as any).match.chat.lines().some((l: any) => typeof l.text === "string"))).toBe(false);
+  // Cy turns chat on from the field (the notice, once): Ann's line comes with its emoji, and the field says why Cy can't send.
+  await lobby(cy).getByRole("button", { name: "Turn on chat to read.", exact: true }).click();
+  await cy.getByRole("button", { name: "Turn on chat", exact: true }).click();
+  await expect(lobby(cy).locator(".qline", { hasText: "hi all" }).filter({ hasText: "Ann Typed" }).locator('svg[data-emoji="crown"]')).toBeVisible();
+  const cyField = lobby(cy).getByRole("textbox", { name: "Send a message" });
+  await expect(cyField).toBeDisabled();
+  await expect(cyField).toHaveAttribute("placeholder", "Sign in to chat.");
+  for (const name of ["Quick chat: your lines", "Emoji", "Send"]) await expect(lobby(cy).getByRole("button", { name, exact: true })).toBeDisabled();
+  await expect(lobby(cy).locator(".qbuttons")).toHaveCount(0);
   // The filter: Bo's link never goes, and he's told why.
   await lobby(bo).getByRole("textbox", { name: "Send a message" }).fill("add me on discord");
   await lobby(bo).getByRole("textbox", { name: "Send a message" }).press("Enter");
@@ -232,6 +242,8 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
 
 test("Solo's queue: the bots say hello, your line shows, and a 50 v 50's chat carries on into the match, with teams", { tag: "@phone-only" }, async ({ page }) => {
   await named(page, "Solo Sam");
+  // (A device answered "too young": the one that still sends with the chips, Dec 3. A guest's chat is the typed field, greyed.)
+  await youngDevice(page);
   // Solo's queue is up about 3.1 s (MATCHMAKING.soloFillMs + soloHoldMs, all in the page). On a busy runner one or two of the
   // test's steps outlasted it: the chat was gone before it was looked at, or the tap waited on a button already gone until the
   // 5-minute timeout (the flaky ".fd-home.queueing .qchat-lobby: visible" and "Test timeout", Nov 2). So the page watches the
@@ -274,6 +286,8 @@ test("Solo's queue: the bots say hello, your line shows, and a 50 v 50's chat ca
 
 test("a private lobby: chat while you wait for the host", { tag: "@phone-only" }, async ({ page }) => {
   await named(page, "Host Hal");
+  // (A device answered "too young": the one that still sends with the chips, Dec 3. A guest's chat is the typed field, greyed.)
+  await youngDevice(page);
   await page.goto("/?debug");
   await createLobbyFromHome(page);
   await expect(page.getByRole("heading", { name: /^Lobby [A-Z0-9]{5}$/ })).toBeVisible();

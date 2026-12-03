@@ -6,7 +6,12 @@ Lane: `social`.
 
 - **Typed chat** in the town square (Oct 28), the global chat and, since Nov 7, every match's and lobby's chat for a player who may type
   (signed in, chat on, not too young; `typed-chat.ts`, [docs/decisions/2026-11-07-typed-chat-everywhere.md](../decisions/2026-11-07-typed-chat-everywhere.md)):
-  the field and our `:name:` emoji replace their quick lines; anyone else keeps the preset lines below. Everywhere else a message is the id of a line from a fixed list (a phrase or an emoji). The server
+  the field and our `:name:` emoji replace their quick lines. **One chat for everyone** (Dec 3, [docs/decisions/2026-12-03-guest-chat-view.md](../decisions/2026-12-03-guest-chat-view.md);
+  Eric: guests "don't get some different chat version. They just aren't allowed to chat."): everyone else sees the same field, greyed
+  with why (`MatchChat.typeLock()`): a guest "Sign in to chat." (reading players' typed lines once chat is on, as in the global chat) or,
+  chat off, "Turn on chat to read."; a signed-in player with chat off "Turn on chat to type.", where a tap turns chat on (the notice
+  first, once). The Team / All switch is greyed with it. Only a device answered "too young" keeps the preset chips. Everywhere else a
+  message is the id of a line from a fixed list (a phrase or an emoji). The server
   relays only known lines the sender owns, within the limits; names come from the lobby or the account, never from the
   message. What players can abuse is how they use the lines (spam, taunts), their name and their icon: see
   Moderation below. Squads has no chat. Ranked 1 v 1 has the match's quick chat, one channel for its two players
@@ -23,8 +28,8 @@ Lane: `social`.
   header (Black · White · All · Chat; the unread count shows on Chat while the scoreboard is up): Chat replaces the
   scoreboard in the same box and "‹ Back" returns to it (`KeptBox` / `CrowdBox`, `components/QuickChat.tsx`: one element
   for the whole match). The Team / All switch sits in that header beside Back, so both labels fit whole down to 320 px
-  (`e2e/panel.spec.ts`). The tab has no rows of buttons (Eric, Nov 1): "T" (Quick phrases) and 😊 (Emoji) in its header,
-  left of "⋯", open the picks over the feed's foot; a send, the button again or a tap elsewhere closes them
+  (`e2e/panel.spec.ts`). The tab has no rows of buttons (Eric, Nov 1): "T" (Quick phrases, or the field) and the drawn emoji button
+  in its header, left of "⋯", open the picks over the feed's foot; a send, the button again or a tap elsewhere closes them
   (`e2e/chat.spec.ts`). Solo's 50 v 50 has chat too (Nov 1): `SoloLobbyChat` carries on into the match with teams, and the
   bots chat as online plus, now and then, a teammate's everyday pick (`QUICK_CHAT.botChatter*`), never on the cut screen
   (docs/decisions/2026-11-01-crowd-steady-box.md). Elsewhere (a
@@ -53,7 +58,11 @@ Lane: `social`.
 - **Your picks.** Each player's profile chooses which lines they see in their games: up to `QUICK_CHAT.maxLines`
   phrases and `maxEmoji` emoji (the defaults until they choose). Bots use the whole list.
 - **Packs.** Free packs everyone has; more are sold in the shop (`QUICK_CHAT.packPrices`; `core/shop.ts` lists them
-  as "chat" items).
+  as "chat" items; the shop's tab is off since Nov 8, `CHAT_PACKS_SHOP`).
+- **No system emoji in chat** (Dec 3). Quick chat's emoji are our 8 pixel emoji (`PIXEL_EMOJI`, the free pack `emoji-pixel`, ids `px-*`,
+  each line's text its `:name:` code), drawn by `ChatText` wherever a line shows: the feed, the buttons, the profile's picks, the
+  scoreboard's floats and the global chat. The Unicode emoji packs (Basics, Chess, Winter, Royal) are `retired`: their lines resolve
+  nowhere (a match refuses them as unknown), nobody owns the pack, and saved picks of them fall back to the defaults.
 - **Limits** (the server enforces, the app mirrors): `minGapMs` between messages, a burst limit, no repeating a line
   within `repeatMs`. Sounds are quieter than a move and follow the mute switch.
 - **Blocked players** (a profile's Block button, [accounts.md](accounts.md)): their lines never show, in the

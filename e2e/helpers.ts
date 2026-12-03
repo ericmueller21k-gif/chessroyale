@@ -391,6 +391,16 @@ export async function endBattle(page: Page, outcome: "win" | "loss" | "draw") {
  * The front door, as a player uses it. Your name is your profile's: `named` sets the one a fresh device's guest
  * account is made with (before the first visit).
  */
+/**
+ * A device the age gate answered "too young" (its cookie and the app's flag), before the page's first load: since Dec 3 the one device
+ * that still sends with the preset chips (everyone else's match chat is the typed field, a guest's greyed: docs/decisions/2026-12-03-
+ * guest-chat-view.md). A test of the chips uses one.
+ */
+export async function youngDevice(page: Page) {
+  await page.context().addCookies([{ name: "hc_age", value: "under", url: test.info().project.use.baseURL! }]);
+  await page.addInitScript(() => localStorage.setItem("brc.tooYoung", "1"));
+}
+
 export async function named(page: Page, name: string) {
   await page.addInitScript((n) => {
     try {

@@ -67,7 +67,7 @@ describe("lobby: quick chat before the match", () => {
   it("the lobby is one channel: every line you own goes to everyone there (plans too), marked as the lobby's", () => {
     const { L, ann, bo, cy } = queue();
     // Each got the (empty) log and their packs when they joined: chat is open in the queue.
-    expect(L.last(cy, "chatLog")).toMatchObject({ lines: [], packs: ["basics", "emoji-basics"] });
+    expect(L.last(cy, "chatLog")).toMatchObject({ lines: [], packs: ["basics", "emoji-pixel"] });
     expect(L.core.chatOpen()).toBe(true);
     L.clear();
     // A plan (team-only in a match): there are no teams yet, so it goes to everyone, whatever the switch said.
@@ -93,8 +93,8 @@ describe("lobby: quick chat before the match", () => {
     for (const settings of [CROWD, { ...RAID_SETTINGS, bossIntroSeconds: 0 } as Partial<Settings>]) {
       const L = setup(settings);
       const [ann, bo] = [L.join("Ann"), L.join("Bo")];
-      L.say(bo, "e-fire");
-      expect(L.people(ann)).toEqual([expect.objectContaining({ from: bo, say: "e-fire", lobby: true })]);
+      L.say(bo, "px-brilliant");
+      expect(L.people(ann)).toEqual([expect.objectContaining({ from: bo, say: "px-brilliant", lobby: true })]);
     }
     const C = setup({});
     const ann = C.join("Ann");
@@ -112,8 +112,8 @@ describe("lobby: quick chat before the match", () => {
     }
     L.say(ann, "gk-crown");
     expect(L.last(ann, "chatNo")).toMatchObject({ say: "gk-crown", reason: "locked" });
-    L.say(ann, "e-dragon");
-    expect(L.last(ann, "chatNo")).toMatchObject({ say: "e-dragon", reason: "locked" });
+    L.say(ann, "w-hohoho");
+    expect(L.last(ann, "chatNo")).toMatchObject({ say: "w-hohoho", reason: "locked" });
     expect(L.people(bo)).toEqual([]);
     // Once the account owns the pack (read when they join), it goes.
     L.core.chatOwned(ann, ["chat-godking"]);
@@ -252,7 +252,7 @@ describe("lobby: quick chat before the match", () => {
     const [ann, bo] = [L.join("Ann"), L.join("Bo")];
     const closes = lobbyClosing(L.core.record, true)!;
     expect(closes).toEqual({ at: made + 60 * MIN, reason: "idle" });
-    const says = ["hi-all", "lets-go", "have-fun", "good-luck", "e-fire"];
+    const says = ["hi-all", "lets-go", "have-fun", "good-luck", "px-brilliant"];
     for (let t = 0, i = 0; L.now < made + 59 * MIN; t++) {
       L.advance(7_000);
       L.say(t % 2 ? ann : bo, says[i++ % says.length]);
@@ -272,7 +272,7 @@ describe("lobby: quick chat before the match", () => {
     const fillAt = L.core.record.auto!.fillAt!;
     for (let i = 0; i < 19; i++) {
       L.advance(3_000);
-      L.say(i % 2 ? ann : bo, i % 3 ? "hi-all" : "e-party");
+      L.say(i % 2 ? ann : bo, i % 3 ? "hi-all" : "px-clock");
       expect(L.core.nextAlarm).toBe(fillAt);
     }
     L.advance(fillAt - L.now);
