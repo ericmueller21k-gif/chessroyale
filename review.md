@@ -55,7 +55,7 @@ None.
   went wrong. Try again."), a cut-off 200 ("Something went wrong (an answer that couldn't be read).", `account.ts:229`) and a bare
   5xx ("Something went wrong (502)."). The cut-off 200 is the case most likely to have bought. `KEY_LOST_LINE` for every lost answer
   except the gate (status 0, its own line) and the pause (503, `pausedLine`) would say the same thing every time. It's
-  `account.ts:780`: `status === undefined ? new Error(KEY_LOST_LINE) : e`.
+  `account.ts:782`: `status === undefined ? new Error(KEY_LOST_LINE) : e`.
 - **N2.** The pause (503) counts as `lost` (`status >= 500`), so its id is kept. That's harmless: nothing is recorded under it, and the
   next tap buys once. The comment at `account.ts:778` ("Only a refusal from our server, a 4xx, says the key wasn't bought") could name
   the 503 so nobody "fixes" it into a new id.
