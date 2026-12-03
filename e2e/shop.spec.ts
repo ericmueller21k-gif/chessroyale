@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, presentItems, shopPrice } from "@chessroyale/core";
-import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
+import { CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, presentItems } from "@chessroyale/core";
+import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -1873,17 +1873,19 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
   // showed the Winter pack and no God King pack.
   await expect(page.getByRole("tab", { name: "Chat packs", exact: true })).toHaveCount(0);
   await expect(page.locator(".shop-item", { hasText: "Winter pack" })).toHaveCount(0);
-  await expect(page.getByText("Everything in the shop is 50% off during beta.")).toBeVisible();
+  await expect(page.getByText("You can buy crate keys with coins now. The rest of the shop opens soon.")).toBeVisible();
 });
 
 /**
- * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md), look only: the line under the tabs, the special
- * offer (its tab, the bundle's words, the Mythic Crate's icon), the five cards in order, each (and the bundle) with the discount's ribbon
- * and its full price struck through beside the discounted one (from SHOP), the gold clock on the limited ones only, whose tap opens its
- * pop-up, and a price's tap "Buying opens soon"; neither moves anything. Phone: 2 cards a row; computer: 4, or 5 where the cards' room allows (Dec 2).
+ * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md): the line under the tabs, the special offer (its tab,
+ * the bundle's words, the Mythic Crate's icon), the five cards in order, each (and the bundle) at its full price from SHOP with no ribbon,
+ * struck price or clock (Dec 3: SHOP.discount 0, SHOP.limited none), a price's tap "Buying opens soon" (nothing moves), and the Crate Key
+ * bought for coins (Dec 3, docs/decisions/2026-12-03-keys-for-coins.md): the server refusing a buy short of coins (Buy greyed, the coin
+ * count read again, nothing moves), short before the tap (Buy greyed), then a key bought (the coin count drops by the price, the key in
+ * the Crates tab). Phone: 2 cards a row; computer: 4, or 5 where the cards' room allows (Dec 2).
  * SHOP_PAGE_SHOTS=<dir>: the PR's stills (phone 390 light and dark, top and scrolled; 320; the computer).
  */
-test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards with the discount's ribbon and struck prices, the limited clock's pop-up, \"Buying opens soon\"; 2 a row on a phone, 4 or 5 on a computer", async ({ page, browser }, testInfo) => {
+test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards at their full prices with no ribbon or clock, \"Buying opens soon\", the Crate Key bought for coins (short refused, then coins drop and keys rise); 2 a row on a phone, 4 or 5 on a computer", async ({ page, browser }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   await asSignedIn(page, "shopper");
   await page.goto("/shop");
@@ -1892,8 +1894,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await expect(coin).toBeVisible();
   await expect.poll(() => coin.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0))).toBe(40);
   await expect(page.locator(".shop-coins")).not.toContainText("🪙");
-  const pct = Math.round(SHOP.discount * 100);
-  await expect(page.getByText(`Everything in the shop is ${pct}% off during beta.`)).toBeVisible();
+  await expect(page.getByText("You can buy crate keys with coins now. The rest of the shop opens soon.")).toBeVisible();
   const offer = page.locator(".shop-offer");
   for (const words of ["SPECIAL OFFER", "Crate + Key Bundle", "3 Keys + 3 Random Crates", "Includes a chance at a", "Mythic Crate."]) await expect(offer).toContainText(words);
   await expect(offer.locator(".bundle-art svg")).toHaveCount(1);
@@ -1901,21 +1902,22 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   const cards = page.locator(".shop-card");
   await expect(cards.locator("strong")).toHaveText(["Boss Crate", "HunChess Crate", "Gift Crate", "Beta Crate", "Crate Key"]);
   await expect(page.locator('.shop-card[data-offer="boss"] .boss-crate-art')).toHaveCount(1);
-  // The ribbon and the struck price on every card and the bundle, from the setting.
+  // No ribbon, no struck price (SHOP.discount 0 since Dec 3): every card and the bundle at its full price, from the setting.
+  expect(discountLabel()).toBeNull();
   for (const id of ["bundle", "boss", "hunchess", "gift", "beta", "key"] as const) {
     const box = page.locator(`[data-offer="${id}"]`);
-    await expect(box.locator(".shop-ribbon")).toHaveText(discountLabel()!);
-    await expect(box.locator(".shop-price s")).toHaveText(String(SHOP.prices[id]));
-    await expect(box.locator(".shop-price b")).toHaveText(String(shopPrice(SHOP.prices[id])));
+    await expect(box.locator(".shop-ribbon")).toHaveCount(0);
+    await expect(box.locator(".shop-price s")).toHaveCount(0);
+    await expect(box.locator(".shop-price b")).toHaveText(String(SHOP.prices[id]));
     await expect(box.locator(".shop-price img.coin-icon")).toHaveCount(1);
   }
-  expect(discountLabel()).toBe(`${pct}% OFF`);
-  // The clock on the limited items only.
-  await expect(page.locator(".shop-card:has(.shop-clock)")).toHaveCount(SHOP.limited.length);
-  for (const id of ["boss", "hunchess", "key"]) await expect(page.locator(`.shop-card[data-offer="${id}"] .shop-clock`)).toHaveCount(0);
+  // No clock (SHOP.limited, none since Dec 3: nothing in the shop rotates yet), and no card says "limited-time".
+  expect(SHOP.limited).toEqual([]);
+  await expect(page.locator(".shop-clock")).toHaveCount(0);
+  expect((await cards.allTextContents()).join(" ")).not.toContain("limited-time");
   // 2 a row on a phone; on a computer 5 where the cards' room is 540 px or more (the 1366 × 768 laptop), else 4 (this project's 1280 ×
   // 800). Dec 2, the layout audit's item 12: on 4 the key stood alone on a second row, half below the laptop's fold. At the laptop every
-  // card's pill and ribbon inside it, the ribbon clear of the clock's icon, and the whole row in the window.
+  // card's pill inside it, and the whole row in the window.
   const perRow = () => cards.evaluateAll((els) => els.filter((e) => Math.round(e.getBoundingClientRect().top) === Math.round(els[0]!.getBoundingClientRect().top)).length);
   expect(await perRow(), "cards a row").toBe(computer ? 4 : 2);
   if (computer) {
@@ -1926,12 +1928,10 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
       els.flatMap((c) => {
         const b = c.getBoundingClientRect();
         const bad: string[] = [];
-        for (const sel of [".shop-price", ".shop-ribbon", ".shop-card-art", "strong"]) {
+        for (const sel of [".shop-price", ".shop-card-art", "strong"]) {
           const r = c.querySelector(sel)!.getBoundingClientRect();
           if (r.left < b.left - 4 || r.right > b.right + 4) bad.push(`${c.getAttribute("data-offer")} ${sel} past its card`);
         }
-        const clock = c.querySelector(".shop-clock svg")?.getBoundingClientRect();
-        if (clock && clock.right > c.querySelector(".shop-ribbon")!.getBoundingClientRect().left) bad.push(`${c.getAttribute("data-offer")} ribbon over the clock`);
         if (b.bottom > innerHeight + 0.5) bad.push(`${c.getAttribute("data-offer")} below the window (${Math.round(b.bottom)})`);
         return bad;
       }),
@@ -1939,7 +1939,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
     expect(fit, "the five cards fit at 1366 × 768").toEqual([]);
     await page.setViewportSize(vp);
   }
-  // The pop-ups: the clock's words, then a price's; nothing moves while either shows.
+  // The pop-ups: a price's "Buying opens soon"; nothing moves while it shows.
   const boxes = () => page.locator(".shop-offer, .shop-card, .area-tabs, .shop-line").evaluateAll((els) =>
       els.map((e) => {
         // (In the page, not the window: a tap may scroll its button into view.)
@@ -1948,13 +1948,8 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
       }),
     );
   const before = await boxes();
-  await page.locator('.shop-card[data-offer="gift"] .shop-clock').click();
   const pop = page.getByRole("dialog");
-  await expect(pop).toHaveText(/Limited: a rotating shop item\. It leaves the shop when its time is up\./);
-  expect(await boxes()).toEqual(before);
-  await pop.getByRole("button", { name: "OK" }).click();
-  await expect(pop).toHaveCount(0);
-  await page.locator('.shop-card[data-offer="key"] .shop-price').click();
+  await page.locator('.shop-card[data-offer="boss"] .shop-price').click();
   await expect(pop).toHaveText(/Buying opens soon\./);
   expect(await boxes()).toEqual(before);
   await page.keyboard.press("Escape");
@@ -1972,13 +1967,55 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
     });
     obs.observe(document.body, { childList: true, subtree: true });
   });
-  await page.locator('.shop-card[data-offer="key"] .shop-price').click();
+  await page.locator('.shop-card[data-offer="hunchess"] .shop-price').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __popEsc?: boolean }).__popEsc)).toBe(true);
   await expect(pop).toHaveCount(0);
   await page.locator('.shop-offer .shop-price').click();
   await expect(pop).toHaveText(/Buying opens soon\./);
   await page.mouse.click(5, 5);
   await expect(pop).toHaveCount(0);
+  // The Crate Key sells for coins (Dec 3). The server refuses a buy short of coins (they went elsewhere after the pop-up opened): its
+  // line, Buy greyed, the coin count read again, no key, and nothing moves.
+  const price = keyPrice();
+  const coins = page.locator(".shop-coins-buy");
+  const keyPill = page.locator('.shop-card[data-offer="key"] .shop-price');
+  const keysHeld = async () => ((await (await page.request.get("/api/locker")).json()) as { keys: number }).keys;
+  await setCoins(page, price + 40);
+  await page.reload();
+  await expect(coins).toHaveAttribute("aria-label", `${price + 40} coins. Get coins`);
+  await keyPill.click();
+  await expect(pop).toContainText(`Buy a Crate Key for ${price} coins?`);
+  await expect(pop.getByRole("button", { name: "Buy" })).toBeEnabled();
+  expect(await boxes()).toEqual(before);
+  await setCoins(page, 40);
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText(`You need ${price} coins. You have 40.`);
+  await expect(pop.getByRole("button", { name: "Buy" })).toBeDisabled();
+  await expect(coins).toHaveAttribute("aria-label", "40 coins. Get coins");
+  expect(await keysHeld()).toBe(0);
+  expect(await boxes()).toEqual(before);
+  await pop.getByRole("button", { name: "Cancel" }).click();
+  await expect(pop).toHaveCount(0);
+  // Short before the tap: the pop-up says so and Buy is greyed.
+  await keyPill.click();
+  await expect(pop).toContainText(`You need ${price} coins. You have 40.`);
+  await expect(pop.getByRole("button", { name: "Buy" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(pop).toHaveCount(0);
+  // Enough: Buy, and the coin count drops by the price; the pop-up says how many keys you have, and Go to Crates shows the key there.
+  await setCoins(page, price + 50);
+  await page.reload();
+  await expect(coins).toHaveAttribute("aria-label", `${price + 50} coins. Get coins`);
+  await keyPill.click();
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText("You bought a Crate Key. You have 1 crate key.");
+  await expect(coins).toHaveAttribute("aria-label", "50 coins. Get coins");
+  expect(await keysHeld()).toBe(1);
+  expect(await boxes()).toEqual(before);
+  await pop.getByRole("button", { name: "Go to Crates" }).click();
+  await expect(pop).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Crates", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".crates").getByText("Keys × 1")).toBeVisible();
   // The stills, at deviceScaleFactor 2, in a context of their own (the same account), from the computer's run.
   const shots = process.env.SHOP_PAGE_SHOTS;
   if (shots && computer) {

@@ -768,6 +768,29 @@ export async function giveCrates(page: Page, crate: string, n: number, keys = n)
 }
 
 /**
+ * Sets this page's account's coins straight in the local database (Dec 3: the Crate Key's buy), as `giveCrates` gives crates. No ledger
+ * rows (the local database's ledger check isn't run in tests). Reload for the app to see them.
+ */
+export async function setCoins(page: Page, coins: number) {
+  const user = await pageAccountId(page);
+  await localSql(page, `INSERT INTO wallets (user_id, coins) VALUES ('${user}', ${Math.round(coins)}) ON CONFLICT (user_id) DO UPDATE SET coins = excluded.coins`);
+}
+
+/**
+ * Gives this page's account a daily crate in its ledger from before (Dec 3), so its next daily reward isn't its first and has no first
+ * daily key (XP.firstDailyKeys): an account whose daily rewards began before Dec 3. Only the ledger's row: no crate to hold.
+ */
+export async function hadDailyBefore(page: Page) {
+  const user = await pageAccountId(page);
+  await localSql(
+    page,
+    `INSERT INTO ledger_accounts (user_id, account) VALUES ('${user}', lower(hex(randomblob(12)))) ON CONFLICT (user_id) DO NOTHING; ` +
+      `INSERT INTO ledger (op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce) ` +
+      `SELECT 'daily:0:' || account, 0, account, 'series_crate', 'winter-1', 1, 'daily', 'e2e:before', 0, 'e2e' FROM ledger_accounts WHERE user_id = '${user}'`,
+  );
+}
+
+/**
  * Pushes this page's open solo boss battle's start back `ms` in the local database: the server times a solo battle by its own clock
  * (packages/server/src/boss-tokens.ts), so a test's short battle can count as one of 5 minutes or more.
  */

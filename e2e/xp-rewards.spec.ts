@@ -1,6 +1,6 @@
-import { xpDayStart } from "@chessroyale/core";
+import { keyPrice, xpDayStart } from "@chessroyale/core";
 import { expect, type Page } from "@playwright/test";
-import { asServerAdmin, bossAloneFromHome, giveCrates, submitMove, test } from "./helpers.ts";
+import { asServerAdmin, bossAloneFromHome, giveCrates, hadDailyBefore, submitMove, test } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests check the Crates tab's unowned rows (the Beta Crate's padlock, the boss crate choice with
 // none to choose), which show only with the box ticked.)
@@ -58,7 +58,7 @@ async function oneXpDay(minutes: number) {
   if (left < minutes * 60_000) await new Promise((r) => setTimeout(r, left + 5_000));
 }
 
-test("the daily reward: the day's first counted game of 15 moves says \"Daily reward +200\" in the XP box, and its card \"+1 Winter Crate\" (OK closes it); the next game doesn't", async ({ page }) => {
+test("the daily reward: the day's first counted game of 15 moves says \"Daily reward +200\" in the XP box, and its card \"+1 Winter Crate\" (a new account's first with its key; OK closes it); the next game doesn't", async ({ page }) => {
   test.setTimeout(9 * 60_000);
   await oneXpDay(5);
   await wonGame(page, 0, 20);
@@ -66,9 +66,11 @@ test("the daily reward: the day's first counted game of 15 moves says \"Daily re
   await expect(page.getByTestId("es-track-xp").locator(".es-gain")).toHaveText("+370 XP");
   const toast = page.getByTestId("reward-box");
   await expect(toast).toContainText("Daily reward");
-  await expect(toast).toContainText("Daily reward: +1 Winter Crate");
+  // (A new account's first daily crate comes with its key, Dec 3: XP.firstDailyKeys.)
+  await expect(toast).toContainText("Daily reward: +1 Winter Crate · +1 crate key");
   await expect(toast.locator('[data-thing="crates"]')).toHaveText("×1");
-  expect((await locker(page)).seriesCrates).toEqual({ "winter-1": 1 });
+  await expect(toast.locator('[data-thing="keys"]')).toHaveText("×1");
+  expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 1 });
   // (The reward card, Nov 22: it waits for you, centered over the end screen; OK closes it, and it doesn't come back for this game.)
   await expect(toast.getByRole("button", { name: "▶ Go to inventory" })).toBeEnabled();
   await toast.getByRole("button", { name: "▶ OK" }).click();
@@ -77,13 +79,15 @@ test("the daily reward: the day's first counted game of 15 moves says \"Daily re
   await wonGame(page, 100, 20);
   await expect(page.locator(".es-earned-xp .es-parts")).toHaveText("Win +50");
   await expect(page.getByTestId("reward-box")).toHaveCount(0);
-  expect((await locker(page)).seriesCrates).toEqual({ "winter-1": 1 });
+  expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 1 });
 });
 
 test("a level-up: its card (\"Level 2!\", a Winter Crate and a key, beside the daily's crate); Go to inventory opens the Crates tab over the end screen, which shows them, opens one with the key, then the other is locked and refused; Back returns to the end screen", async ({ page }, testInfo) => {
   test.setTimeout(4 * 60_000);
   // 490 XP, then +170 and the daily's +200: Level 2 (levels of 500 since Nov 20). (20 moves, so the daily reward's crate comes too: a
-  // level pays 1 crate since Nov 18, and the crate left after the open is the daily's.)
+  // level pays 1 crate since Nov 18, and the crate left after the open is the daily's.) An account whose daily rewards began before
+  // Dec 3, so this daily crate comes without the first daily's key.
+  await hadDailyBefore(page);
   await wonGame(page, 490, 20);
   const toast = page.getByTestId("reward-box");
   await expect(toast).toContainText("Level 2!");
@@ -118,7 +122,7 @@ test("a level-up: its card (\"Level 2!\", a Winter Crate and a key, beside the d
   await expect(page.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
   expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 0 });
   await page.getByRole("button", { name: "▶ Done" }).click();
-  await expect(page.locator(".crate-open-why")).toHaveText("You need a crate key to open one: every other level gives you one.");
+  await expect(page.locator(".crate-open-why")).toHaveText(`You need a crate key to open one. Every other level gives you one, and the Shop sells them for ${keyPrice()} coins.`);
   await expect(page.getByRole("button", { name: /Open · 1 key/ })).toBeDisabled();
   await page.getByRole("button", { name: "‹ Crates" }).click();
   await expect(winter.locator(".crate-lock")).toBeVisible();
