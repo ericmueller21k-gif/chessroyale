@@ -12120,10 +12120,11 @@ button.fd-logo {
     .fd-hero.has-streak .fd-pawn-hero {
       display: none;
     }
+    /* (Your tag keeps clear of "View profile" in the card's bottom right: a name on three lines never runs under it.) */
     .fd-hero.has-streak .fd-hero-in,
     .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
       justify-content: flex-start;
-      padding: 4px 12px 6px;
+      padding: 4px 124px 6px 12px;
     }
     .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
       margin-bottom: 0;
@@ -12145,6 +12146,39 @@ button.fd-logo {
     max-width: 100%;
     height: min(calc(100cqh - 250px), 420px * 154 / 170);
     margin-bottom: auto;
+  }
+  /* (A short card (a 1024 px window's, about 275 px): your tag beside the pawn under the block, as a phone's short card has it.) */
+  @container fd-streak-hero (max-height: 460px) {
+    .fd-root.framed .fd-hero.has-streak .fd-hero-in {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      margin: auto 0;
+      padding-bottom: 36px;
+      min-height: 0;
+    }
+    .fd-root.framed .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
+      order: 0;
+      margin: 0;
+    }
+    .fd-root.framed .fd-hero.has-streak .fd-pawn-hero {
+      flex: none;
+      /* (A fixed size: the room a 1024 px window's card leaves under the block, about 90 px.) */
+      width: auto;
+      height: 88px;
+      margin: 0;
+    }
+  }
+  /* (A very short one, a 1024 × 700 window's: a smaller pawn, level with "View profile".) */
+  @container fd-streak-hero (max-height: 260px) {
+    .fd-root.framed .fd-hero.has-streak .fd-hero-in {
+      padding-bottom: 0;
+    }
+    .fd-root.framed .fd-hero.has-streak .fd-pawn-hero {
+      height: 64px;
+    }
   }
   .fd-hero.has-streak .fd-streak {
     order: -2;
