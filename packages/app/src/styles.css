@@ -4671,22 +4671,6 @@ button.history-label {
     translate: 0 -38%;
   }
 }
-/* A vote during a 50 v 50 (CROWD_MIDGAME): the game's position under the pawn board, blurred and faded so the vote reads (Eric, Dec 3:
-   "Just blur the board a bit more so it's clearer to see the voting"); one filter on the board, cleared as the pawns fade. */
-.vote-board-row .hb-board {
-  transition: filter 300ms ease-out;
-}
-.vote-board-row.vote-blur .hb-board {
-  filter: blur(1.6px) saturate(0.8);
-}
-.vote-board-row.vote-blur .hb-board piece {
-  opacity: 0.5;
-}
-@media (prefers-reduced-motion: reduce) {
-  .vote-board-row .hb-board {
-    transition: none;
-  }
-}
 
 .vote-layer {
   position: absolute;

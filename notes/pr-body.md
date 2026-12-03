@@ -7,7 +7,8 @@
   score, streak and power-ups, banks refill, the cuts stay at their move numbers, and the opening allowance applies again.
 - After the cut to 4 a side: **"How much time from here?"**: **Same time**, **Double time** ("Up to 30 s a move instead of 15": every
   clock doubled) or **Extra time** ("Two extra 30 s each, for when your time runs out").
-- Both votes are the usual pawn vote over the game's position, blurred (Eric: "blur the board a bit more"); 10 s, then the result.
+- Both votes are the pre-game vote's own pawn board, empty, over the game's board (Eric: "a fake board overlay on top of the real
+  board"); 10 s, then the result, and the game's pieces drop back in.
   Only people still in vote (bots don't; nobody: the left option). Cut players watch: "The players still in are voting."
 - Extra time starts by itself when your move's time runs out (both can go on one move). The clock turns amber with a dot for each
   one left, and your bank doesn't pay for it. The status line reads "You're on extra time. Pick before it runs out."; teammates see

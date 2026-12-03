@@ -213,16 +213,17 @@ export function VoteScreen({
   const dropping = !counting && last && now >= nextAt - DROP_MS;
   // (The pieces that drop in: the game's own start, Freestyle's shuffled back rows when the start vote chose it.)
   const start = vote.start ?? START_FEN;
-  // A vote during a 50 v 50 (CROWD_MIDGAME): held over the game's position, blurred so the vote reads (Eric, Dec 3: "Just blur the
-  // board a bit more so it's clearer to see the voting but yes keep the same board"); the players still in vote. Counted, the pawns
-  // fade and the board clears: the same position, or after a restart the new game's start dropping in.
+  // A vote during a 50 v 50 (CROWD_MIDGAME): the pre-game vote's own empty board over the game's, in its place (Eric, Dec 3: "just make
+  // a fake board overlay on top of the real board, then remove it after voting"); the players still in vote. Counted, the pawns fade
+  // and the game's pieces drop back in, as after the pre-game votes: the same position, or after a restart the new game's start.
   const mid = isMidgameVote(vote.id) && !!vote.fen;
   const restarted = mid && !!vote.patch?.crowdStageFrom;
   // (Its stage as the top bar names it, by the cut it follows: "34 v 34", "4 v 4".)
   const midgame = match.settings.crowdMidgame ?? CROWD_MIDGAME;
   const midKeep = match.settings.crowdCuts?.[(vote.id === "restart" ? midgame.restartAfterCut : midgame.timeAfterCut) - 1]?.keep;
   const midStage = midKeep ? versus(midKeep) : "";
-  const boardFen = mid ? (dropping && restarted ? start : vote.fen!) : dropping ? start : EMPTY_FEN;
+  const after = mid && !restarted ? vote.fen! : start;
+  const boardFen = dropping ? after : EMPTY_FEN;
   // A vote after the first: each pawn pops up on its side as it opens, one after another (VOTE_RESET; yours first). None without
   // animations. (The pawns stay in their zones until then; after the last vote they fade where they stand.)
   const popFrom = animate && vote.index > 0 ? vote.startsAt : null;
@@ -384,8 +385,8 @@ export function VoteScreen({
         <div class="opening-name vote-hint" aria-live="polite">
           {hint}
         </div>
-        <div class={`board-row vote-board-row${dropping && (!mid || restarted) ? " dropping" : ""}${mid && !leaving ? " vote-blur" : ""}`}>
-          {evalBar && <EvalBar fen={mid ? vote.fen! : start} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} />}
+        <div class={`board-row vote-board-row${dropping ? " dropping" : ""}`}>
+          {evalBar && <EvalBar fen={after} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} />}
           <Board fen={boardFen} orientation={orientation} animate={false}>
             {counting && <TimerBar startsAt={vote.startsAt} deadline={vote.until} total={Math.max(1, vote.until - vote.startsAt)} quiet={!chime} />}
             <div

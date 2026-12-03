@@ -325,18 +325,17 @@ test("the scoreboard box is built once: the same element and header, the same bo
   expect(b.fewest, where).toBeGreaterThan(3);
 });
 
-test("the 50 v 50's votes during the game (Eric, Dec 3): after the first cut 'Play on or start over?' over the game's position, blurred, and Restart starts the game over; after the cut to 4 a side 'How much time from here?', and Extra time runs by itself on your move, shown on the clock", { tag: "@phone-only" }, async ({ page }) => {
+test("the 50 v 50's votes during the game (Eric, Dec 3): after the first cut 'Play on or start over?' on the pre-game vote's own empty board over the game's, and Restart starts the game over; after the cut to 4 a side 'How much time from here?', and Extra time runs by itself on your move, shown on the clock", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(5 * 60_000);
   // (A cut every move, ?rounds=1; people rank first, so you're still in at the 6th cut; misses as before, ?afk=0.)
   await page.goto("/?debug&pace=quick&mode=crowd&rounds=1&clock=6&weakbots=1&afk=0");
   await soloFromHome(page);
   await expect(page.getByRole("heading", { name: "Play on or start over?" })).toBeVisible({ timeout: 180_000 });
-  // The game's position under the pawn board, blurred; a pawn for each player still in and nobody else (ties at a line go through:
-  // with a cut every move, the first cuts few). Its stage as the top bar names it.
+  // The pre-game vote's empty board over the game's (Eric: "a fake board overlay on top of the real board"); a pawn for each player
+  // still in and nobody else (ties at a line go through: with a cut every move, the first cuts few). Its stage as the top bar names it.
   const alive = await page.evaluate(() => (window as any).match.runner.alive().length);
   await expect(page.locator(".vote-step")).toHaveText("34 v 34");
-  await expect(page.locator(".vote-board-row.vote-blur")).toBeVisible();
-  expect(await page.locator(".vote-board-row .hb-board piece").count()).toBeGreaterThan(20);
+  await expect(page.locator(".vote-board-row .hb-board piece")).toHaveCount(0);
   await expect(page.locator(".vote-pawn")).toHaveCount(alive);
   await expect(page.locator(".vote-hint")).toHaveText("Your score stays the same whatever wins.");
   const cards = page.getByRole("radiogroup", { name: "Play on or start over?" }).getByRole("radio");
@@ -350,7 +349,7 @@ test("the 50 v 50's votes during the game (Eric, Dec 3): after the first cut 'Pl
   const after = await page.evaluate(() => ({ gen: (window as any).match.runner.boards.get(0).generation, from: (window as any).match.settings.crowdStageFrom }));
   expect(after.gen).toBe(before + 1);
   expect(after.from).toMatchObject({ stage: 1 });
-  // The game goes on: the blur gone.
+  // The game's pieces drop back in and the game goes on.
   await expect(page.locator(".vote-screen")).toHaveCount(0, { timeout: 20_000 });
 
   await expect(page.getByRole("heading", { name: "How much time from here?" })).toBeVisible({ timeout: 120_000 });

@@ -1,5 +1,6 @@
-<!-- Built Dec 3, 2026 (docs/areas/crowd.md, "Two votes during the game"). Eric's answers to the four questions: the pawn vote (look A) with
-the board blurred more; both sides together; "Extra time" on screen; both extras may be spent on one move. Kept for the reasoning. -->
+<!-- Built Dec 3, 2026 (docs/areas/crowd.md, "Two votes during the game"). Eric's answers to the four questions: the pawn vote (look A), on
+the pre-game vote's own empty board over the real one (a blur was tried: "Blur looks bad"); both sides together; "Extra time" on
+screen; both extras may be spent on one move. Kept for the reasoning. -->
 
 # 50 v 50: two votes during the game (design, Dec 3, 2026)
 
