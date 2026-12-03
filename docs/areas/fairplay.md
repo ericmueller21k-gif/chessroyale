@@ -251,8 +251,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   account's (unless it's a ban). Signing in never sheds a case.
 - **Reports** never ban anyone: they raise a player's review priority and record their moves. A report of a line in
   the town square's chat ("Offensive chat", Oct 28: [chat.md](chat.md)) carries the line's text and time, read from the
-  server's room, and the case page shows it under Reports. The automated reviewer's API gets that report without the
-  words and refuses to let it clear such a case: a moderator reads the line first. A test account's reports
+  server's room, and the case page shows it under Reports. So does the profile sheet's chat report ("Something they typed in
+  chat", Dec 3): the player's recent typed lines the server held (`reports.lines`), with Remove on a global chat line; counted
+  apart from the other reasons, and a quiet Discord line says how many chat reports wait. The automated reviewer's API gets
+  either without the words and refuses to let it clear such a case: a moderator reads the lines first. A test account's reports
   (`users.test`, [accounts.md](accounts.md)) never count toward the reporters that put a player in review.
 - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their

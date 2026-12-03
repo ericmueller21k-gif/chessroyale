@@ -31,9 +31,9 @@ agree. Background: DECISIONS.md, "Fair play"; the numbers behind the thresholds:
 - `player`: name, joined, signed in or not, online matches. No email anywhere in what the reviewer reads: an admin is named
   "admin" in the log and decisions, and an address typed in a reason, an appeal or a reply reads "[email]".
 - `case`: status, reason, when it opened, who decided last.
-- `reports`: when, why (Cheating, Offensive name or icon, Something else, Offensive chat), which match, who (and whether
-  they were signed in). A report of a town square chat line ("Offensive chat") comes without the line's words: those are
-  for a moderator, on the review page.
+- `reports`: when, why (Cheating, Offensive name or icon, Something they typed in chat, Something else, Offensive chat), which
+  match, who (and whether they were signed in). A chat report ("Something they typed in chat", or a town square line's
+  "Offensive chat") comes without the words: those are for a moderator, on the review page.
 - `matches` (newest first, up to 30): `perf` (match strength on our engine-rating scale), `counted`, `score`, `level`,
   `summary` (every signal and the score's parts) and `moves`: each judged pick with
   - `moveNo`, `pick` and `best` (SAN), `loss` (points against the judges' best), `found` (within 1 point);
@@ -76,9 +76,9 @@ matches.
   pooled player's new account, and a person decides it once its games show something (the API leaves it out of `open` and refuses it);
 - a "Deleted player" (an account deleted while banned or in review): its case is kept so deleting can't get around
   fair play, with no evidence left to weigh; the API refuses it too;
-- a case open only because of "Offensive name or icon", "Offensive chat" or "Something else" reports: names, chat and
-  behavior are for a person (never Clear one: a moderator reads the reported line first; the API refuses to clear a case
-  with an "Offensive chat" report since its last decision);
+- a case open only because of "Offensive name or icon", "Something they typed in chat", "Offensive chat" or "Something else"
+  reports: names, chat and behavior are for a person (never Clear one: a moderator reads the reported lines first; the API
+  refuses to clear a case with a chat report since its last decision);
 - anything where the evidence was deleted (`moves: null` for every match) and the summaries alone don't settle it.
 
 **Review, for a person to ban** (you never ban): keep the case in review, the numbers in the reason, on overwhelming evidence,
@@ -98,7 +98,7 @@ the same bar as automatic bans (`policy.levels`), from matches the deep re-check
   near the engine's best, hard finds 4/5 in 3-5 s each."
 
 **Clear** when the review has no case to answer:
-- cheating reports alone (never a case with an "Offensive chat" report: a moderator reads that line first), and the
+- cheating reports alone (never a case with a chat report: a moderator reads those lines first), and the
   reported matches look like the player's level: strength within a few hundred points of their
   history, evidence below 0 or near it, misses outside the engine's top three, think time rising with difficulty;
 - a strong player whose history is consistently strong (their own median strength close to these matches) and whose
