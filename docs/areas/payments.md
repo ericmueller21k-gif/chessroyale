@@ -85,7 +85,11 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   available on this account.", no reason, no date), its band isn't asked, and the checkout's statement refuses it too. It plays as any
   other; its own download says `closedAccountBefore`. A deleted account's kept sale: only its record. **A dispute on a purchase refunded in full already** (by the player or support)
   is recorded (its refunds row, the price, `lost`) and the purchase marked `disputed`, but it isn't a chargeback: no coins, no count, no
-  hold, no message, never closing (we accept the loss and never fight it; the review's finding 1). A part refund's dispute still counts.
+  hold, no message, never closing (we accept the loss and never fight it; the review's finding 1). A part refund's dispute still counts,
+  unless its refund's money never went (a refunds row still `pending`, made before the dispute opened: `chargeback`'s `opened`, Stripe's
+  `dispute.created`): then the coins the purchase still holds come back, spent ones too, but it doesn't count (no count, hold, message or
+  closing; the terms' carve-out). A Refund pressed after the dispute opened failed because of it and counts as any chargeback
+  ([2026-12-03-refund-after-dispute.md](../decisions/2026-12-03-refund-after-dispute.md)). A refund still pending is `void` either way.
 - **The email path** (PR 9; Eric, Dec 2): the Handbook's Refunds chapter asks players to email support with their order number. Support refunds
   that purchase in full, any age, no review: **`POST /api/admin/payments/refund`** {order} (admins only, ops-admin.ts; `claimRefund`): all
   its money not refunded yet and all its coins not taken back (spent ones too, below zero if they must), `refunded`, kind `claim`, one
@@ -143,14 +147,16 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   Nothing calls the checkout or the credit yet but tests and the stand-in checkout.
 - **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
   Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
-  number from `PAYMENTS` and the key's price as the shop's card charges it, `shopPrice(SHOP.prices.key)` since Dec 3; "Coin packs aren't on sale yet" while `PAYMENTS.live` is off), and in `screens/Legal.tsx`
+  number from `PAYMENTS` and the key's price as the shop's card charges it, `shopPrice(SHOP.prices.key)` since Dec 3, said as the price it
+  will have, since keys and crates aren't sold for coins yet; "Coin packs aren't on sale yet" while `PAYMENTS.live` is off), and in `screens/Legal.tsx`
   the terms' **Buying coins** (`#hb-buying`: who may buy, chargebacks never contested, the 2nd closing, the carve-out for a lawful
   chargeback, a closed account's `PAYMENTS.closed.keepDays`), the privacy policy's **Purchases** item (and Stripe among those who handle
   data; sales records kept `SALES_KEEP_YEARS` (7) after deleting) and **Contact**. /refunds, /prices and /contact open the Handbook at
   them (`handbook/route.ts`, `PAGE_PATHS`). A change to who may buy, refunds, the hold, closing or what purchases store changes these
   words in the same PR.
 - **One coin on screen.** Only coin packs cost money (`PAYMENTS.packs`: $1.99/200, $4.99/520, $9.99/1,100, $19.99/2,300, $49.99/6,000,
-  USD, before tax); everything else costs coins. Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
+  USD, before tax); everything else is earned or bought with coins (keys and crates aren't sold for coins yet: the Handbook and the
+  terms say so, the review of #1192, S5). Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
   **bought** = the sum of `remaining`, **earned** = coins − bought (`coinSplit`; below 0 only after a purchase's coins are taken back).
 - **Two ledgers underneath, in the one ledger.** Each purchase's `remaining` is a balance of asset kind `purchase` beside the wallet's
   coins ([shop.md](shop.md), [accounts.md](accounts.md), "The ledger"): the daily check, the backfill, a guest's merge and deleting
@@ -457,7 +463,8 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   purchase back to its status before) and alert ops. **Void a pending refund when its purchase is disputed** (done Dec 3:
   `chargeback()` marks it `void` in its batch, and that dispute doesn't count). Record Stripe's own disputed
   amount on the chargeback's row (`dispute.amount`) in place of ours; call `chargeback()` on
-  `charge.dispute.created` with the payment intent and the dispute id (a dispute closed won: give the coins back, and it doesn't count:
+  `charge.dispute.created` with the payment intent, the dispute id and its `created` time (`opened`: without it a Refund pressed after
+  the dispute opened would pass as our unsent one) (a dispute closed won: give the coins back, and it doesn't count:
   not built); Dashboard refunds (`charge.refunded` for a refund we didn't send: kind `dashboard`, the coins back as a refund's, its
   `refunded_cents` the pre-tax part of Stripe's amount, which includes tax; dedupe on `stripe_ref`, a UNIQUE index). Closing an account or
   starting a hold should expire its open checkout (as deleting does). The Payments tab's Refunds list names kind `dashboard` already.

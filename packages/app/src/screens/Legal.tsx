@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 2, 2026";
+export const UPDATED = "December 3, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -487,7 +487,8 @@ export function Terms() {
         <li>You get a license to use them in the game, not ownership. They go when your account is deleted.</li>
         <li>Every crate's odds are in <a href="#hb-crates">Crates and items</a>, above, and our server opens every crate.</li>
         <li>
-          Only coins can be bought with real money, as <a href="#hb-buying">Buying coins</a> below says. Everything else costs coins.
+          Only coins can be bought with real money, as <a href="#hb-buying">Buying coins</a> below says. Everything else is earned by
+          playing or bought with coins. Crate keys and crates aren't on sale yet.
         </li>
         <li>We may change or retire items, and items, coins and stats from the testing period may be reset at launch.</li>
       </ul>

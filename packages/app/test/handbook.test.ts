@@ -167,7 +167,9 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(table?.kind === "table" && table.rows.map((r) => r.map(inlineText))).toEqual(P.packs.map((p) => [count(p.coins), price(p.cents), `about ${gamesOfPlay(p.coins)} games of play`]));
     // (The price the shop's card charges, its discount taken off: the two agree, Dec 3, the money review.)
     expect(text("crates")).toContain(`Boingo's claw machine takes one boss token a play and wins that boss's crate ${Math.round(CLAW.winChance * 100)}% of the time.`);
-    expect(t).toContain(`A crate key costs ${shopPrice(SHOP.prices.key)} coins, about ${dollars(shopPrice(SHOP.prices.key))}.`);
+    // (Keys and crates aren't sold yet (the review of #1192, S5): the page says so, with the key's price as the shop's card shows it.)
+    expect(t).toContain(`Crate keys and crates go on sale for coins soon. A key will cost ${shopPrice(SHOP.prices.key)} coins, about ${dollars(shopPrice(SHOP.prices.key))}.`);
+    expect(t).not.toContain("Everything in the shop is priced in coins");
     expect(t).toContain(COIN_WORDS.headsUp);
     expect(t).toContain("Prices are in US dollars, before tax.");
     expect(P.live).toBe(false);
@@ -201,6 +203,9 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain(`we ask again every ${B.askAgainMonths} months until you're ${B.adultAge}.`);
     expect(t).toContain("We never contest a chargeback.");
     expect(t).toContain("A second closes the account.");
+    // (What's sold for coins today: the review of #1192, S5.)
+    expect(t).toContain("Everything else is earned by playing or bought with coins. Crate keys and crates aren't on sale yet.");
+    expect(t).not.toContain("Everything else costs coins.");
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);
     expect(t).toContain("it doesn't count against you");
     expect(t).toContain("Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over.");

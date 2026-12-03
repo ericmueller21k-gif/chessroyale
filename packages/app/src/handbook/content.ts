@@ -451,7 +451,7 @@ ${P.live ? "" : "**Coin packs aren't on sale yet.** These are their prices when 
 ${rows}
 
 - **Prices are in US dollars, before tax.** Sales tax is added at checkout where we collect it. Outside the United States, your bank may charge a fee to pay in US dollars.
-- **A crate key costs ${n(src.keyPrice, "coin")}, about ${dollars(src.keyPrice)}.** Everything in the shop is priced in coins, and coin packs are the only thing sold for real money.
+- **Crate keys and crates go on sale for coins soon.** A key will cost ${n(src.keyPrice, "coin")}, about ${dollars(src.keyPrice)}. Coin packs are the only thing sold for real money.
 - **${COIN_WORDS.headsUp}** Please don't spend money you can't afford to lose.
 - **Who can buy coins** is in the [terms](#buying).
 `,

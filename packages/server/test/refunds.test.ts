@@ -475,7 +475,7 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     expect(await refundCoins(sql, di.id, third, T0 + 2 * HOUR)).toEqual({ ok: false, message: REFUND_LINES.lowBalance });
   });
 
-  it("after our refund's money failed to go: it doesn't count against you, takes no spent coins, and the refund is void (Dec 3, the money review's probe 5; the terms' carve-out)", async () => {
+  it("after our refund's money failed to go: it doesn't count against you, and the refund is void; the spent coins come back, as the bank repaid the whole price (Dec 3, the money review's probe 5 and the review of #1192, S3; the terms' carve-out)", async () => {
     const { sql, db } = await world();
     const ann = await signedIn(sql, "ann@example.com");
     const order = await buy(sql, ann, 520, "cs_test_owe0000001");
@@ -483,18 +483,39 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     expect(await buyItem(sql, ann.id, STORM, T0 + MIN)).toMatchObject({ ok: true });
     expect(await refundCoins(sql, ann.id, order, T0 + HOUR, async () => ({ ok: false }))).toMatchObject({ ok: true, sent: false });
     const coins = await coinsOf(sql, ann.id);
-    // Weeks later the money still hasn't come, so the player goes to the bank.
-    expect(await chargeback(sql, { session: "cs_test_owe0000001" }, T0 + 20 * DAY, "dp_1")).toEqual({ ok: true, taken: 0, closed: false });
+    // Weeks later the money still hasn't come, so the player goes to the bank (the dispute opened after the Refund).
+    expect(await chargeback(sql, { session: "cs_test_owe0000001" }, T0 + 20 * DAY, "dp_1", T0 + 20 * DAY - MIN)).toEqual({ ok: true, taken: price(STORM), closed: false });
     expect(await countsOf(sql, ann.id)).toMatchObject({ chargebacks: 0, refund_count: 1, closed_at: null });
-    expect(await coinsOf(sql, ann.id)).toBe(coins);
+    expect(await coinsOf(sql, ann.id)).toBe(coins - price(STORM));
     expect(await rowOf(sql, "cs_test_owe0000001")).toMatchObject({ status: "disputed", remaining: 0 });
     expect(db.prepare("SELECT kind, coins, status FROM refunds ORDER BY created_at").all()).toEqual([
       { kind: "coins", coins: 520 - price(STORM), status: "void" },
-      { kind: "chargeback", coins: 0, status: "lost" },
+      { kind: "chargeback", coins: price(STORM), status: "lost" },
     ]);
     expect((await profile(sql, ann)).chargebackNotice).toBeUndefined();
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
     // (A part refund whose money went still counts: the next test.)
+  });
+
+  it("R6 (the review of #1192, S3): a Refund pressed after the bank's dispute opened failed because of it, so the dispute is a chargeback as any other", async () => {
+    const { sql, db } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const order = await buy(sql, ann, 520, "cs_test_race000002");
+    expect(await buyItem(sql, ann.id, STORM, T0 + MIN)).toMatchObject({ ok: true });
+    // The dispute opens at the bank (Stripe has it, our webhook not yet), then the player taps Refund: Stripe refuses a refund on a
+    // disputed charge, so the money fails and the row stays pending.
+    const opened = T0 + HOUR - MIN;
+    expect(await refundCoins(sql, ann.id, order, T0 + HOUR, async () => ({ ok: false }))).toMatchObject({ ok: true, sent: false });
+    const coins = await coinsOf(sql, ann.id);
+    expect(await chargeback(sql, { session: "cs_test_race000002" }, T0 + HOUR + MIN, "dp_1", opened)).toEqual({ ok: true, taken: price(STORM), closed: false });
+    expect(await countsOf(sql, ann.id)).toMatchObject({ chargebacks: 1 });
+    expect(await coinsOf(sql, ann.id)).toBe(coins - price(STORM));
+    expect(db.prepare("SELECT kind, status FROM refunds ORDER BY created_at").all()).toEqual([
+      { kind: "coins", status: "void" },
+      { kind: "chargeback", status: "lost" },
+    ]);
+    expect((await profile(sql, ann)).chargebackNotice).toBeDefined();
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
   it("a refund whose money failed is sent again by the schedule inside Stripe's 24 hours, once; never after, nor once its purchase is disputed", async () => {
