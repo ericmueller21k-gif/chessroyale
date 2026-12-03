@@ -1,7 +1,7 @@
 import type { BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
 import type { ItemLook } from "@chessroyale/core";
-import type { Augment, DrawRule, MaterialSlip } from "@chessroyale/core";
+import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
 import type { LastStandRound } from "./runner.ts";
 import type { JudgeJob, JudgeReport, JudgeRules } from "./judge.ts";
 import type { CarrotRace } from "./bosses/carrots.ts";
@@ -637,6 +637,13 @@ export interface NetVote {
    * shuffled back rows): the pieces that drop in after the last vote. Unset: the usual starting position.
    */
   start?: string;
+  /**
+   * A vote during a 50 v 50 (`id` "restart" or "time", CROWD_MIDGAME): the game's position under it, and once counted, the settings
+   * the winner changed (MatchRunner.applyMidgame: a restart's stage count, the doubled clock, Extra time), so every app agrees. After
+   * a restart, `start` is the new game's start (the pieces that drop in). Optional: only these votes have them.
+   */
+  fen?: string;
+  patch?: Partial<Settings>;
 }
 
 /**
@@ -913,7 +920,14 @@ export type ServerMessage = { now: number } & (
       boss?: NetBoss;
       /** Dash's stall skit's beat under way (a reconnect mid-skit; its message: "stall"). Optional: older servers don't send it. */
       stall?: NetStall;
+      /** Crowd 50 v 50's Extra time (CROWD_MIDGAME): this player's extra 30 s left as the move begins (only once it won). */
+      extras?: number;
     }
+  /**
+   * Crowd 50 v 50's Extra time: a player's move time ran out with no pick, and their next extra started (sent to everyone, so the
+   * board shows whose time it waits for): their deadline is now `until` (server time), with `left` extras after it.
+   */
+  | { t: "extraTime"; key: string; playerId: string; until: number; left: number }
   /** A human has made their move this round (sent to everyone, for the leaderboard). */
   | { t: "moved"; key: string; playerId: string }
   | { t: "locked"; key: string }

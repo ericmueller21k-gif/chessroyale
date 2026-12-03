@@ -8,7 +8,7 @@ import { hearsTyped, typedReads, typedSay, typedSeat, type TypedSeats } from "./
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, leaverBotSkill, packParties } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, castPregameVote, closePregameVote, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   BOT_NAMES,
@@ -313,6 +313,7 @@ export type Timer =
   | "scoreTimeout"
   | "voteEnd"
   | "voteNext"
+  | "midVote"
   | "bossTimeout"
   | "autoStart"
   | "autoGo"
@@ -394,6 +395,8 @@ export interface LobbyRecord {
     botsDoneIn?: Record<string, number>;
     /** Hollow's dark: players whose last wrong attempt into the dark ended their turn (a miss), with their time used. */
     darkOut?: Record<string, number>;
+    /** Crowd 50 v 50's Extra time: how many extra 30 s each player has started on this move (deadlines[id] includes them). */
+    extra?: Record<string, number>;
   };
   timer: null | { at: number; kind: Timer };
   /** Last phase message per human, re-sent on reconnect. */
@@ -446,6 +449,13 @@ export interface LobbyRecord {
     bots: { id: string; option: number; at: number }[];
     result: number | null;
     nextAt?: number;
+    /**
+     * A vote during a 50 v 50 (CROWD_MIDGAME), not a pre-game one: which, the position it's held over, and once counted the settings
+     * the winner changed (applyMidgame). Only the people still in vote; bots don't.
+     */
+    mid?: MidgameVoteId;
+    fen?: string;
+    patch?: Partial<Settings>;
   };
   /** Boss battle: the boss move the host owes the server. */
   bossKey?: string;
@@ -2068,7 +2078,12 @@ export class LobbyCore {
       case "voteEnd":
         return this.endVote();
       case "voteNext":
-        return this.r.vote && this.r.vote.index + 1 < pregameVotes(this.settings).length ? this.startVote(this.r.vote.index + 1) : this.nextRound();
+        return this.r.vote && !this.r.vote.mid && this.r.vote.index + 1 < pregameVotes(this.settings).length ? this.startVote(this.r.vote.index + 1) : this.nextRound();
+      case "midVote": {
+        // (Its cut's break over: the vote, unless nobody still in can vote by now.)
+        const id = this.r.phase === "stageBreak" ? this.midVoteAfter(this.runner?.state.stage ?? 0) : null;
+        return id ? this.startMidVote(id) : this.nextRound();
+      }
       case "bossTimeout":
         return this.bossTimeout();
       case "bossPlay":
@@ -2117,13 +2132,15 @@ export class LobbyCore {
   private voteView(): NetVote {
     const v = this.r.vote!;
     const side = (id: string) => this.runner?.player(id)?.colour ?? "w";
-    const votes = pregameVotes(this.settings);
+    const votes = v.mid ? [midgameVote(v.mid, this.settings)] : pregameVotes(this.settings);
     return {
       key: v.key,
       index: v.index,
       // (Which vote, by its id: the rework's "pick" holds the first place "format" had, so an app looks it up by id, not place.)
       ...(votes[v.index] ? { id: votes[v.index]!.id } : {}),
       count: votes.length,
+      ...(v.fen ? { fen: v.fen } : {}),
+      ...(v.patch ? { patch: v.patch } : {}),
       startsAt: v.startsAt,
       until: v.until,
       votes: [
@@ -2162,11 +2179,35 @@ export class LobbyCore {
     this.setTimer("voteEnd", now + ms);
   }
 
+  /**
+   * A vote during a 50 v 50 (CROWD_MIDGAME), after its cut's break: "Play on or start over?" or "How much time from here?". Only the
+   * people still in vote, both sides together; the bots don't (nobody votes: the left option), and their pawns join the winner with
+   * everyone else who didn't vote. Held over the game's position.
+   */
+  private startMidVote(id: MidgameVoteId) {
+    const runner = this.runner!;
+    const now = this.io.now();
+    const ms = (this.settings.crowdMidgame?.voteSeconds ?? this.settings.voteSeconds) * 1000;
+    const board = runner.boards.get(runner.state.boards[0]!)!;
+    this.r.vote = { index: 0, key: `mv-${id}-${++this.r.counter}`, startsAt: now, until: now + ms, votes: {}, bots: [], result: null, mid: id, fen: board.fen };
+    this.r.phase = "vote";
+    this.broadcast({ t: "vote", vote: this.voteView(), standings: this.standings() });
+    this.setTimer("voteEnd", now + ms);
+  }
+
+  /** The vote that follows the `cut`th cut, if one does and a person is still in to vote (else nothing changes: no vote). */
+  private midVoteAfter(cut: number): MidgameVoteId | null {
+    const id = midgameVoteAfter(this.settings, cut);
+    return id && this.r.humans.some((h) => this.runner?.player(h.id)?.alive) ? id : null;
+  }
+
   private castVote(playerId: string, key: string, option: number) {
     const v = this.r.vote;
     if (this.r.phase !== "vote" || !v || v.key !== key || v.result !== null) return;
     const now = this.io.now();
     if (now > v.until + this.settings.lateGraceMs || !Number.isInteger(option) || option < 0 || option > 2 || !this.runner?.player(playerId)) return;
+    // (A vote during the game: only the people still in.)
+    if (v.mid && !this.runner.player(playerId).alive) return;
     // One vote each (a later one replaces it only with voteChangeAllowed on).
     const had = v.votes[playerId];
     if (!castPregameVote(had ? [{ playerId, option: had.option }] : [], { playerId, option }, this.settings.voteChangeAllowed)) return;
@@ -2180,6 +2221,7 @@ export class LobbyCore {
   private endVote() {
     const v = this.r.vote;
     if (this.r.phase !== "vote" || !v || v.result !== null) return;
+    if (v.mid) return this.endMidVote(v);
     const def = pregameVotes(this.settings)[v.index]!;
     // The winner, then everyone who didn't vote (people and bots) joins it: they walk there now.
     const cast = [...v.bots.map((b) => ({ playerId: b.id, option: b.option })), ...Object.entries(v.votes).map(([playerId, x]) => ({ playerId, option: x.option }))];
@@ -2194,6 +2236,28 @@ export class LobbyCore {
     this.settings = { ...this.settings, ...patch };
     this.runner!.patchSettings(patch);
     v.nextAt = this.io.now() + voteResultMs(this.settings);
+    this.broadcast({ t: "vote", vote: this.voteView(), standings: this.standings() });
+    this.setTimer("voteNext", v.nextAt);
+  }
+
+  /**
+   * A vote during a 50 v 50 counted: the winner (a tie drawn), everyone still in who didn't vote joins it, and its change is made on
+   * the runner (applyMidgame: a restart's new board, the doubled clock, Extra time), kept in the overrides and sent with the result.
+   */
+  private endMidVote(v: NonNullable<LobbyRecord["vote"]>) {
+    const runner = this.runner!;
+    const def = midgameVote(v.mid!, this.settings);
+    const cast = Object.entries(v.votes).map(([playerId, x]) => ({ playerId, option: x.option }));
+    const everyone = runner.alive().map((p) => p.id);
+    const { result, joined } = closePregameVote(cast, everyone, def, this.rng, (playerId, option) => ({ playerId, option }));
+    v.result = result;
+    const now = this.io.now();
+    for (const id of joined) v.votes[id] = { option: result, at: now, joined: true };
+    const patch = runner.applyMidgame(v.mid!, def.options[result]!.id);
+    this.r.overrides = { ...(this.r.overrides ?? {}), ...patch } as LobbyRecord["overrides"];
+    this.settings = { ...this.settings, ...patch };
+    v.patch = patch;
+    v.nextAt = now + voteResultMs(this.settings);
     this.broadcast({ t: "vote", vote: this.voteView(), standings: this.standings() });
     this.setTimer("voteNext", v.nextAt);
   }
@@ -3034,6 +3098,8 @@ export class LobbyCore {
         // This move's clock and the time control's increment (the clock vote sets both), for the clock on screen.
         moveClock: runner.moveClock(),
         increment: runner.incrementNow(),
+        // (Extra time, once it won: this player's extra 30 s left.)
+        ...(this.settings.crowdExtraTime && inRound.has(h.id) ? { extras: runner.extraTimesLeft(h.id) } : {}),
         ...(bossNow ? { boss: bossNow } : {}),
       });
       if (final) this.send(h.id, { t: "final", final: runner.finalView()!, standings: st, slots: this.slots() }, !inRound.has(h.id));
@@ -3265,7 +3331,8 @@ export class LobbyCore {
     const again = !!this.r.party && !!round?.picks[playerId] && !this.called(playerId);
     if (this.r.phase !== "play" || !round || round.key !== key || (this.doneThisRound(playerId) && !again)) return;
     const now = this.io.now();
-    const deadline = round.deadlines?.[playerId] ?? round.deadline;
+    // (Extra time: a pick after the move's time ran out counts while their next extra 30 s runs: extraStarted.)
+    const deadline = now > (round.deadlines?.[playerId] ?? round.deadline) + this.settings.lateGraceMs ? this.extraStarted(playerId, now) : (round.deadlines?.[playerId] ?? round.deadline);
     if (now > deadline + this.settings.lateGraceMs) return; // Late picks count as a miss.
     if (now < round.startedAt - 500) return; // Before the clock starts.
     const board = this.runner?.boardOf(playerId);
@@ -3336,10 +3403,48 @@ export class LobbyCore {
    * round done in its hold (its last pick landing then, or the last person it waits for leaving) locks as it ends, so the reveal
    * never cuts "Nahh, jk bro" short (the review of #770, 5). The deadline is always after it (moved back by its length).
    */
+  /**
+   * Crowd 50 v 50's Extra time (CROWD_MIDGAME): the deadline `playerId` has by `now`, their extra 30 s that started since the move's
+   * time ran out (extraTimeAt; both may go on one move) recorded on the round. Only someone here, who hasn't picked, with extras left.
+   * Counted from the moment a late pick would be refused (their deadline and the grace), as everywhere else.
+   */
+  private extraStarted(playerId: string, now: number): number {
+    const round = this.r.round!;
+    const runner = this.runner!;
+    const had = round.extra?.[playerId] ?? 0;
+    const extraMs = (this.settings.crowdMidgame?.extraSeconds ?? 30) * 1000;
+    const base = (round.deadlines[playerId] ?? round.deadline) - had * extraMs;
+    const left = runner.extraTimesLeft(playerId);
+    if (!left || this.doneThisRound(playerId) || !this.r.humans.find((h) => h.id === playerId)?.connected) return base + had * extraMs;
+    const { used, until } = extraTimeAt(base, left, now - this.settings.lateGraceMs, extraMs);
+    if (used <= had) return base + had * extraMs;
+    round.extra = { ...(round.extra ?? {}), [playerId]: used };
+    round.deadlines[playerId] = until;
+    round.deadline = Math.max(round.deadline, until);
+    for (const h of this.r.humans) this.send(h.id, { t: "extraTime", key: round.key, playerId, until, left: left - used }, false);
+    return until;
+  }
+
+  /** The round's lock came with someone still on (or starting) Extra time: the lock moves to the latest deadline. True if it did. */
+  private extendForExtraTime(): boolean {
+    const round = this.r.round!;
+    if (!this.settings.crowdExtraTime) return false;
+    const now = this.io.now();
+    for (const h of this.roundHumans()) this.extraStarted(h.id, now);
+    const latest = Math.max(...Object.values(round.deadlines));
+    if (latest + this.settings.lateGraceMs <= now) return false;
+    round.deadline = latest;
+    this.armRound();
+    return true;
+  }
+
   private lock() {
     if (!this.runner || !this.r.round || this.r.phase !== "play") return;
     const fake = this.r.round.stall?.fake;
     if (fake && this.io.now() < fake.until) return this.setTimer("lock", fake.until);
+    // (Extra time: someone here who hasn't picked goes on with their next extra 30 s; the board waits for them alone.)
+    if (!this.roundDone() && this.extendForExtraTime()) return;
+    if (this.r.round.extra) this.runner.spendExtraTimes(this.r.round.extra);
     this.r.phase = "scoring";
     // (Each person's own moves (XP's minimum and the daily reward's, boss tokens, the Welcome Crate): every turn they took, a pick
     // that went in, a call for the God King to play it, or Hollow's dark ended at their last wrong try; never a missed turn. Eric,
@@ -3586,7 +3691,8 @@ export class LobbyCore {
       slots: this.slots(),
       ...(augments ? { augments: true, moveClock: runner.moveClock() } : {}),
     });
-    this.setTimer("nextRound", until);
+    // (The 50 v 50's votes during the game follow their cut's break: CROWD_MIDGAME.)
+    this.setTimer(this.midVoteAfter(stage + 1) ? "midVote" : "nextRound", until);
   }
 
   // ---------------- Many judges ----------------

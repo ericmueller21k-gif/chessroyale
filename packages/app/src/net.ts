@@ -316,6 +316,7 @@ export class NetMatch implements GameView {
   /** Top-move searches started while players think (the host's for every board, others' for their own). */
   private top = new TopMovesCache(DEFAULT_SETTINGS.botCandidateMoves);
   hint: Hint[] | null = null;
+  extraWait: { playerId: string; name: string; until: number; key: string } | null = null;
   readonly seen = new Map<string, number>();
   private progress = new RoundProgress(() => this.emit());
   get done(): ReadonlySet<string> {
@@ -757,6 +758,7 @@ export class NetMatch implements GameView {
       case "opening":
         return this.setPhase({ kind: "opening", boards: m.boards.map((b) => this.toView(b)) });
       case "round":
+        this.extraWait = null;
         this.begun = true;
         this.key = m.key;
         this.kingCalled = false;
@@ -794,12 +796,24 @@ export class NetMatch implements GameView {
           // (A reconnect mid Dash's stall skit: its beat, and the clock's pauses for it left out of the move's own time.)
           const stall = m.stall ? { ...m.stall, at: this.local(m.stall.at), until: this.local(m.stall.until) } : undefined;
           const paused = m.stall ? stallPausedMs(m.stall) : 0;
-          return this.setPhase({ kind: "play", board: this.toView(m.board), startsAt, deadline, allowedMs: Math.max(0, deadline - startsAt - paused), ...(m.moveClock ? { clock: m.moveClock } : {}), ...(stall ? { stall } : {}) });
+          return this.setPhase({ kind: "play", board: this.toView(m.board), startsAt, deadline, allowedMs: Math.max(0, deadline - startsAt - paused), ...(m.moveClock ? { clock: m.moveClock } : {}), ...(stall ? { stall } : {}), ...(m.extras !== undefined ? { extras: m.extras } : {}) });
         }
         return this.emit();
       case "moved":
         if (m.key === this.key) this.progress.mark(m.playerId);
         return;
+      case "extraTime": {
+        // (Extra time: someone of the side to move went on past their move's time. Yours: your own clock shows it already.)
+        if (m.key !== this.key) return;
+        const until = this.local(m.until);
+        if (m.playerId !== this.myId) {
+          const name = this.standingsList.find((s) => s.id === m.playerId)?.name ?? "a player";
+          if (!this.extraWait || this.extraWait.key !== m.key || until >= this.extraWait.until) this.extraWait = { playerId: m.playerId, name, until, key: m.key };
+        }
+        // (The board waits longer: the timer of anyone watching runs to the latest.)
+        if (this.phase.kind === "watching" && until > this.phase.deadline) return this.setPhase({ ...this.phase, deadline: until });
+        return this.emit();
+      }
       case "locked":
         if (m.key !== this.key) return;
         // Everyone's in: anyone still shown as thinking (bots) finishes quickly while the host scores.
@@ -878,7 +892,8 @@ export class NetMatch implements GameView {
         // leaderboard's cut line; the clock). The crowd voted for the boss final: Maia's files ahead, on a device that may
         // play him with it.
         const won = v.result !== null ? heldVotes(v, this.settings)[v.index]?.options[v.result] : undefined;
-        if (won) this.settings = { ...this.settings, ...won.patch };
+        // (A vote during the game sends what its winner changed: CROWD_MIDGAME, MatchRunner.applyMidgame.)
+        if (won) this.settings = { ...this.settings, ...won.patch, ...(v.patch ?? {}) };
         if (won?.patch.finalFormat === "boss") this.maiaAhead();
         this.voteState = { ...v, startsAt: this.local(v.startsAt), until: this.local(v.until), votes: v.votes.map((x) => ({ ...x, at: this.local(x.at) })), ...(v.nextAt ? { nextAt: this.local(v.nextAt) } : {}) };
         // Keep your own vote if the server's copy hasn't caught up yet.

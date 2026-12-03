@@ -241,7 +241,8 @@ export type Phase =
    * `startsAt`: when the move clock starts (after the new board's settling-in countdown). `clock`: this move's clock
    * in seconds, the time control's cap (`allowedMs` is less when a time bank runs low).
    */
-  | { kind: "play"; board: BoardView; startsAt: number; deadline: number; allowedMs: number; clock?: number; strike?: StrikeState; stall?: StallState }
+  /** `extras`: Crowd 50 v 50's Extra time, your extra 30 s left as the move began (they start by themselves past `deadline`: extraTimeAt). */
+  | { kind: "play"; board: BoardView; startsAt: number; deadline: number; allowedMs: number; clock?: number; strike?: StrikeState; stall?: StallState; extras?: number }
   /** `watched`: Crowd 50 v 50, the other team's vote is being counted. `movedAt`: when your move went in (local time). */
   | { kind: "scoring"; board: BoardView; move: string | null; watched?: boolean; strike?: StrikeState; stall?: StallState; movedAt?: number }
   /** `until`: when the next board comes up (local time). */
@@ -362,6 +363,11 @@ export interface GameView {
   powerUpsLeft(): number;
   /** This move's power-up suggestions, once used. */
   readonly hint: Hint[] | null;
+  /**
+   * Crowd 50 v 50's Extra time: the latest player of the side to move whose extra 30 s is running, and until when (local time), for
+   * the status line ("Waiting for Knightowl's extra time"). Online only (solo, only your own runs: your own clock shows it).
+   */
+  readonly extraWait?: { playerId: string; name: string; until: number; key: string } | null;
   /** Uses a power-up on the current move: the engine's top 3 moves. */
   usePowerUp(): void;
   /** White's expected score in a position (for the evaluation bar), from this device's engine. */
