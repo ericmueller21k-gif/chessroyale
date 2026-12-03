@@ -82,5 +82,4 @@ server.
 2. **"Couldn't read" sticks once set** (`chat-report.ts:117`, from N3, not this delta). `mergeHeld` unions `unread`. A single
    repeat whose read fails (now at most once a minute) marks every room unread on a report whose first read succeeded, and later
    good reads never clear it. The moderator then sees the global chat's lines under "the global chat couldn't be read". Keep a
-   room in `unread` only when no read has succeeded: `now.unread?.includes(w) && (kept?.unread?.includes(w) ?? true)` for repeats,
-   or drop the union. It's optional.
+   room in `unread` only when no read has succeeded: `now.unread?.includes(w) && (!kept || kept.unread?.includes(w))`. It's optional.
