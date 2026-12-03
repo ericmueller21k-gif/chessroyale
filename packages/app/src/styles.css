@@ -14355,6 +14355,10 @@ a.fd-row-link {
   -webkit-user-select: text;
   user-select: text;
 }
+/* (A name a moderator reset and holds, Dec 3: greyed like a button that doesn't apply.) */
+.fd-field input:disabled {
+  opacity: 0.5;
+}
 .fd-icon-row {
   display: flex;
   align-items: center;

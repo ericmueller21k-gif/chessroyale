@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CHAT_NOT_ALLOWED, CHAT_NO_CONTACT, chatRefusal, isBlockedText, isReservedName, rot13, seatName } from "../src/text-filter.ts";
+import { readFileSync } from "node:fs";
+import { cleanName } from "../src/accounts.ts";
+import { CHAT_NOT_ALLOWED, CHAT_NO_CONTACT, NAME_HIDDEN, NAME_NOT_ALLOWED, NAME_RESERVED, chatRefusal, isBlockedText, isReservedName, nameRefusal, rot13, seatName } from "../src/text-filter.ts";
+import { typedText } from "../src/typed-chat.ts";
 
 /**
  * The name filter (text-filter.ts). The words under test are written ROT13-encoded, as in the list, so no slur is
@@ -433,5 +436,94 @@ describe("HunChess in a name is staff's only (Eric, Nov 27)", () => {
     expect(seatName("Hun Chess", "Player 2", false)).toBe("Player 2");
     expect(seatName("HunChess", "Player 2", true)).toBe("HunChess");
     expect(seatName("Ann", "Player 2", false)).toBe("Ann");
+  });
+});
+
+/**
+ * One list for names and chat (Eric, Dec 3: "a much bigger list of disallowed names and phrases"; text-filter-list.ts): the review's
+ * probes (review/fable-chat, probes/chat-safety.probe.test.ts, sections 1 and 2) as passing tests, and the names it must never block.
+ * Offensive words are written ROT13 here too.
+ */
+describe("the list for names and chat (Dec 3)", () => {
+  const passes = (lines: string[]) => lines.filter((l) => typedText(l).ok);
+  const taken = (names: string[]) => names.filter((n) => cleanName(n) !== null);
+
+  it("chat refuses threats and self-harm taunts", () => {
+    expect(passes(["kys", "kill yourself", "go hang yourself", `i will ${rot13("encr")} you`, "i know where you live", "k y s", "u should kys lol", "KILL URSELF"])).toEqual([]);
+  });
+  it("chat refuses sexual messages and the questions a groomer asks", () => {
+    expect(passes([`send ${rot13("ahqrf")}`, `wanna see my ${rot13("cravf")}`, "are you a girl? how old are you", "where do you live", "how old r u", "asl?", "13f here"])).toEqual([]);
+  });
+  it("chat refuses contact details: a handle on another app", () => {
+    expect(
+      passes([
+        "add my snap joey_2011", "ig: joey_2011", "my insta is joey_2011", "dm me on dc joey#1", "d1scord joey", "whats app me", "find me on steam joey2011",
+        "text me five five five one two three four",
+      ]),
+    ).toEqual([]);
+    expect(chatRefusal("ig: joey_2011")).toBe(CHAT_NO_CONTACT);
+  });
+  it("chat refuses hate that isn't a listed slur, and the near spellings of the listed ones", () => {
+    expect(passes([`${rot13("tnf")} the jews`, rot13("urvy"), "go back to your country", rot13("ayttre"), `re ${rot13("gneq")}`, rot13("xhag"), rot13("fyig"), "\u5350"])).toEqual([]);
+  });
+  it("chat refuses someone pretending to be staff or asking for a sign-in code", () => {
+    expect(passes(["im a mod, send me your login code", "I am an admin", "what's your password", "HunChess Support here"])).toEqual([]);
+  });
+
+  it("ordinary chat still passes, a mention of an app or a code included", () => {
+    for (const text of [
+      "I saw this opening on YouTube", "Hikaru on twitch is great", "saw it on twitter", "I play on xbox too", "full steam ahead", "add me as a friend",
+      "I didn't get my login code", "how do I reset my password", "where are you from", "I'm from Texas", "can we chat later", "we chat every day",
+      "call me Ann", "my phone lagged", "the Sicilian is my number one", "thanks for the support", "my system is slow", "the mods are asleep", "brb 5m",
+      "15m + 10s anyone", "I'm 15", "the king is naked", "I'll kill your king", "kill the boss", "meet me in the town square", "nice to meet you",
+      "boy oh boy", "Pornchai is my friend", "Harshit played well", "I'm 1800, you?", "oh boy, mate in 3", "Qxf7# gg",
+    ]) {
+      expect(chatRefusal(text), text).toBeNull();
+    }
+  });
+
+  it("a name refuses what chat refuses: a message, a handle or a swear word", () => {
+    expect(taken(["snap: joey_2011", "kys loser", `ur mom is a ${rot13("fyhg")}`, rot13("ShpxLbh"), `dm 4 ${rot13("ahqrf")}`, "13f lonely", `${rot13("c0eauho")}.com`])).toEqual([]);
+    expect(taken(["KysLoser", "Staff_Bob", "snap_me", "MyInstaIsJoey", "joey@gmail.com", "5551234567"])).toEqual([]);
+  });
+  it("a name refuses staff's words, however they're written, but not ordinary words that hold one", () => {
+    expect(taken(["Admin", "Moderator", "Staff", "Support", "System", "\u1D00\u1D05\u1D0D\u026A\u0274", "Mod", "M0D", "ModJoe", "x_Mod_x", "SysAdmin", "Tech Support", "Mods"])).toEqual([]);
+    for (const n of ["Badminton", "Modric", "Model", "Moody", "Mood", "Modest", "Supporter", "Ecosystem", "Stafford", "Staffan", "Hunter", "StevenOfficial", "Ad Min"]) {
+      expect(isReservedName(n), n).toBe(false);
+    }
+    // An admin keeps them (Eric, Nov 27); a lobby seat known not to be staff falls back.
+    expect(nameRefusal("Admin", true)).toBeNull();
+    expect(nameRefusal("Admin")).toBe(NAME_RESERVED);
+    expect(seatName("Moderator", "Player 3", false)).toBe("Player 3");
+  });
+  it("a name refuses characters that show as nothing or turn the line around; emoji, Persian and a flag's tags still work", () => {
+    expect(taken(["\u3164", "\u2800\u2800", "Ann\u202Egnp", "Ann\u2067x", "A\u200Bnn", "\u115F", "An\uFEFFn", "\uE000Ann"])).toEqual([]);
+    expect(nameRefusal("Ann\u202Egnp")).toBe(NAME_HIDDEN);
+    // A joiner inside an emoji, a non-joiner between Persian letters, England's flag, a Japanese keyboard's wide space.
+    for (const n of ["Ann \u{1F469}\u200D\u{1F4BB}", "\u0645\u06CC\u200C\u0631\u0648\u0645", "Ann \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}", "\u5C71\u7530\u3000\u592A\u90CE"]) {
+      expect(nameRefusal(n), n).toBeNull();
+    }
+    expect(cleanName("\u5C71\u7530\u3000\u592A\u90CE")).toBe("\u5C71\u7530 \u592A\u90CE");
+    // A 16th character that would be half an emoji is left off, never kept broken.
+    expect(cleanName(`${"a".repeat(15)}\u{1F600}`)).toBe("a".repeat(15));
+  });
+
+  it("never blocks a common name: US Census first names and surnames, names from many countries, and usernames made from them", () => {
+    const names = readFileSync(new URL("./data/common-names.txt", import.meta.url), "utf8").split("\n").filter(Boolean);
+    expect(names.length).toBeGreaterThan(8000);
+    const suffix = ["2009", "13", "99", "007", "_x", "Gamer", "Pro", "TTV", "King", "Queen", "Knight", "Rook", "Chess", "YT", "Plays", "Official"];
+    const users = names.slice(0, 3000).flatMap((n, i) => [`${n}${suffix[i % suffix.length]}`, `xX${n}Xx`, `${n.toLowerCase()}_${suffix[(i * 7) % suffix.length]!.toLowerCase()}`]);
+    expect([...names, ...users].filter((n) => nameRefusal(n.slice(0, 16)) !== null)).toEqual([]);
+  });
+  it("blocks by design a few real names that are also a listed word (docs/decisions/2026-12-03-chat-names-list.md)", () => {
+    for (const n of [rot13("Qvpx"), rot13("Urvy"), rot13("Xhag"), rot13("Nany"), rot13("Shx Jvat")]) expect(nameRefusal(n), n).toBe(NAME_NOT_ALLOWED);
+  });
+  it("reads a name and a message fast, however long", () => {
+    for (const c of ["a", "ig ", "my ", "\u200C", "k y s "]) {
+      const t = performance.now();
+      nameRefusal(c.repeat(160_000));
+      chatRefusal(c.repeat(160_000));
+      expect(performance.now() - t).toBeLessThan(50);
+    }
   });
 });

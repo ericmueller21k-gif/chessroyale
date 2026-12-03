@@ -63,7 +63,7 @@ import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, itemReturned, restoreC
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
 export { identityHashes, normalizeEmail, sha256 };
-import { isBlockedText, isReservedName } from "./text-filter.ts";
+import { nameRefusal } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 import { chatModMoves, chatStanding, type ChatNotice } from "./chat-mod.ts";
 import { pointsBackNotice, type PointsBackNotice } from "./rank-protection.ts";
@@ -363,6 +363,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // no: an email goes only on a recorded yes; the #1130 review's 2 and 3). Sign-in codes and security notices go regardless.
   { table: "users", column: "email_updates", type: "INTEGER" },
   { table: "users", column: "email_offers", type: "INTEGER" },
+  // A moderator's reset of the name and icon holds (Dec 3, 2026; chat-mod.ts): when it was made, and the player can't change either
+  // until a moderator lets them (NULL: free to). docs/decisions/2026-12-03-chat-names-list.md.
+  { table: "users", column: "name_held", type: "INTEGER" },
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
@@ -579,11 +582,24 @@ export function isPixelIcon(icon: unknown): icon is string {
   return signature && ihdr && u32(16) === PIXEL_ICON_SIZE && u32(20) === PIXEL_ICON_SIZE;
 }
 
-/** A display name: trimmed, 1-16 visible characters, no control characters, nothing the name filter refuses (text-filter.ts). */
-export function cleanName(name: unknown): string | null {
-  if (typeof name !== "string") return null;
-  const n = name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 16);
-  return n.length && !isBlockedText(n) ? n : null;
+/**
+ * A display name as it's kept (control characters out, any other space as a plain one, trimmed, at most 16 characters, never half of an
+ * emoji), or why it can't be one (text-filter.ts nameRefusal: the list, a character that doesn't show or turns the line around, staff's
+ * words for anyone but `staff`).
+ */
+export function checkName(name: unknown, staff = false): { name: string } | { message: string } {
+  const typed = typeof name === "string" ? name : "";
+  let n = typed.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "").replace(/\p{Zs}/gu, " ").trim().slice(0, 16);
+  if (/[\uD800-\uDBFF]$/.test(n)) n = n.slice(0, -1);
+  n = n.trim();
+  const why = nameRefusal(n, staff);
+  return why ? { message: why } : { name: n };
+}
+
+/** A display name as it's kept, or null when it can't be one (checkName). `staff`: an admin, who may use staff's words. */
+export function cleanName(name: unknown, staff = false): string | null {
+  const c = checkName(name, staff);
+  return "name" in c ? c.name : null;
 }
 
 /** A normalized email address, or null if it doesn't look like one. */
@@ -619,6 +635,8 @@ export interface User {
   pawn_color?: string | null;
   /** 1 for a resident (users.resident; residents.ts), read with the session and by getUser; NULL or absent for anyone else. */
   resident?: number | null;
+  /** When a moderator reset the name and icon and held them (users.name_held; chat-mod.ts), read with the session and by getUser. */
+  name_held?: number | null;
 }
 
 // ---------------- Users and sessions ----------------
@@ -626,9 +644,8 @@ export interface User {
 /** A new guest account and a session for it. */
 export async function createGuest(sql: Sql, now: number, name = "Player"): Promise<{ user: User; token: string }> {
   const id = randomToken(12);
-  // (A guest is never staff: "HunChess" in its name is refused, Eric Nov 27: isReservedName.)
-  const named = cleanName(name);
-  await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, named && !isReservedName(named) ? named : "Player", now, now);
+  // (A guest is never staff: "HunChess" and staff's words in its name are refused, Eric Nov 27 and Dec 3: isReservedName.)
+  await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, cleanName(name) ?? "Player", now, now);
   const token = await createSession(sql, id, now);
   return { user: (await getUser(sql, id))!, token };
 }
@@ -657,7 +674,7 @@ export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
 }
 
 export const getUser = (sql: Sql, id: string) =>
-  sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", id);
+  sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident, name_held FROM users WHERE id = ?", id);
 
 /** The user a session token belongs to (null if unknown or expired). */
 /**
@@ -670,7 +687,7 @@ export async function userFromToken(sql: Sql, token: string | null | undefined, 
   const s = await sql.first<User & { expires_at: number }>(
     // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
     // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
-    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
+    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
     await sha256(token),
   );
   if (!s || s.expires_at < now) return null;
@@ -692,15 +709,19 @@ export async function touchSession(sql: Sql, token: string | null | undefined, n
   if (s && s.expires_at >= now) await touchUser(sql, s.user_id, now);
 }
 
-export async function updateProfile(sql: Sql, userId: string, patch: { name?: unknown; icon?: unknown; pawn?: unknown }): Promise<User> {
-  const name = patch.name === undefined ? null : cleanName(patch.name);
-  if (name) await sql.run("UPDATE users SET name = ? WHERE id = ?", name, userId);
+/**
+ * Changes a profile's name, default pawn color and icon. `staff`: an admin, who may use staff's words in a name. A name or icon a
+ * moderator reset and holds (users.name_held) doesn't change: the route tells the player (api.ts).
+ */
+export async function updateProfile(sql: Sql, userId: string, patch: { name?: unknown; icon?: unknown; pawn?: unknown }, staff = false): Promise<User> {
+  const name = patch.name === undefined ? null : cleanName(patch.name, staff);
+  if (name) await sql.run("UPDATE users SET name = ? WHERE id = ? AND name_held IS NULL", name, userId);
   // The default pawn color: only "white" or "black" (the route refuses anything else before this).
   const pawn = cleanPawnColor(patch.pawn);
   if (pawn) await sql.run("UPDATE users SET pawn_color = ? WHERE id = ?", pawn, userId);
   // A drawn icon (the icon builder), or one of the old emoji icons.
   if (isPixelIcon(patch.icon) || (typeof patch.icon === "string" && (ICONS as readonly string[]).includes(patch.icon))) {
-    await sql.run("UPDATE users SET icon = ? WHERE id = ?", patch.icon, userId);
+    await sql.run("UPDATE users SET icon = ? WHERE id = ? AND name_held IS NULL", patch.icon, userId);
   }
   return (await getUser(sql, userId))!;
 }
@@ -822,7 +843,7 @@ async function signInTo(
   answered: boolean,
 ): Promise<User | null> {
   const col = kind === "google" ? "google_sub" : "email";
-  const found = await sql.first<User & { age_ok_at: number | null }>(`SELECT id, name, icon, email, google_sub, created_at, age_ok_at FROM users WHERE ${col} = ?`, value);
+  const found = await sql.first<User & { age_ok_at: number | null }>(`SELECT id, name, icon, email, google_sub, created_at, age_ok_at, name_held FROM users WHERE ${col} = ?`, value);
   // (Not answered on this device: only into an account that has, checked before anything is moved or made.)
   if (!answered && (found ? found.age_ok_at === null : !(await attachAnswered(sql, current, col)))) return null;
   if (found) {
@@ -1265,7 +1286,7 @@ export interface ModeStats {
 }
 
 export interface Profile {
-  user: Pick<User, "id" | "name" | "icon"> & { signedIn: boolean; email: string | null; google: boolean; pawn: PawnColor };
+  user: Pick<User, "id" | "name" | "icon"> & { signedIn: boolean; email: string | null; google: boolean; pawn: PawnColor; nameHeld?: true };
   shop: ShopState;
   locker: LockerState;
   stats: { all: ModeStats; classic: ModeStats; crowd: ModeStats; boss: ModeStats };
@@ -1336,7 +1357,17 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
   });
   const chatOn = chatOnRow?.chat_on === 1;
   return {
-    user: { id: user.id, name: user.name, icon: user.icon, signedIn: !!(user.email || user.google_sub), email: user.email, google: !!user.google_sub, pawn: pawnColorOf(user.pawn_color) },
+    user: {
+      id: user.id,
+      name: user.name,
+      icon: user.icon,
+      signedIn: !!(user.email || user.google_sub),
+      email: user.email,
+      google: !!user.google_sub,
+      pawn: pawnColorOf(user.pawn_color),
+      // (A moderator's reset holds the name and icon: the edit sheet shows why it's greyed.)
+      ...(user.name_held ? { nameHeld: true } : {}),
+    },
     shop,
     locker,
     stats: { all: stats(rows), classic: stats(rows.filter((r) => r.mode === "classic")), crowd: stats(rows.filter((r) => r.mode === "crowd")), boss: stats(rows.filter((r) => r.mode === "boss")) },

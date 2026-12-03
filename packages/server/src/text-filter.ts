@@ -156,6 +156,8 @@ function matcher(kinds: Entries[]): Matcher {
 }
 /** Refused as not allowed: everything but contact details. */
 const NOT_ALLOWED = matcher([LIST.hate, LIST.selfHarm, LIST.threats, LIST.sexual, LIST.asks, LIST.scams]);
+/** The same for a name, but pretending to be staff, which a name's own rule reads (isReservedName: an admin keeps it). */
+const NAME_LIST = matcher([LIST.hate, LIST.selfHarm, LIST.threats, LIST.sexual, LIST.asks]);
 /** Refused as contact details. */
 const CONTACT = matcher([LIST.contact]);
 const ACROSS_RE = new RegExp(`^(?:${ACROSS.map(loose).join("|")})`);
@@ -250,7 +252,7 @@ const LINK_RE = new RegExp(
     `\\b[a-z0-9-]+\\s+[.。｡]\\s*(?:${TLDS})\\b`, // example . io, bit . ly/x (a space before the dot: never prose)
     `\\b[a-z0-9-]+\\s*[([{]\\s*[.。｡]\\s*[)\\]}]\\s*(?:${TLDS})\\b`, // example(.)com, example [.] com, example{.}net
     "\\b[a-z0-9-]+\\s*[.。｡]\\s*(?:com|net|org)\\b", // example. com
-    `\\b[a-z0-9-]+\\s*[([{]?\\s*dot\\s*[)\\]}]?\\s*(?:${DOT_TLDS})\\b`, // example dot com, example (dot) io
+    `\\b[a-z0-9-]+(?:\\s+|\\s*[([{]\\s*)dot\\s*[)\\]}]?\\s*(?:${DOT_TLDS})\\b`, // example dot com, example (dot) io (never inside a word: "OrlandoTTV")
   ].join("|"),
 );
 /** Mail services. */
@@ -290,7 +292,7 @@ function refusal(text: string, max: number, chat: boolean): "list" | "contact" |
       const pieces: Pieces[] = [];
       const ws = words(v, reading, pieces);
       const flatText = flat(v, reading);
-      if (holds(NOT_ALLOWED, ws, flatText) || across(ws) || swears(ws, pieces)) return "list";
+      if (holds(chat ? NOT_ALLOWED : NAME_LIST, ws, flatText) || across(ws) || swears(ws, pieces)) return "list";
       contact ||= holds(CONTACT, ws, flatText);
     }
   }
@@ -345,7 +347,7 @@ export function isBlockedText(text: string): boolean {
 
 /**
  * A name only HunChess staff may use: "HunChess" (Eric, Nov 27: "hunchess is not allowed in your name anywhere, only I can have that or
- * an admin tagged account") and staff's words (Dec 3: Admin, Moderator, Mod, Staff, Support, System, Official), read as the filter
+ * an admin tagged account") and staff's words (Dec 3: Admin, Moderator, Mod, Staff, Support, System), read as the filter
  * reads names (case, accents, look-alikes, leetspeak; "Hun Chess", "hunch3ss", "ᴀᴅᴍɪɴ", "ModJoe" all count). text-filter-list.ts, STAFF.
  */
 export function isReservedName(text: string): boolean {

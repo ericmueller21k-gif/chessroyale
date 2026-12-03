@@ -40,7 +40,7 @@ export const LIST: Record<"hate" | "selfHarm" | "threats" | "sexual" | "asks" | 
       "ubybubnk", "tnf gur wrjf", "xvyy gur wrjf", "xvyy nyy wrjf", "tb onpx gb lbhe pbhagel", "tb onpx gb nsevpn",
     ]),
     words: r(["avt", "snt", "xvxr", "xlxr", "anmv", "puvax", "tbbx", "fcvp", "fcvpx", "cnxv", "jbt", "wnc", "qnexvr", "fdhnj", "xxx", "urvy"]),
-    allow: r(["favttre", "ergneqnag"]),
+    allow: r(["favttre", "ergneqnag", "penturnq"]),
   },
   /** Telling someone to hurt themselves (Dec 3). */
   selfHarm: {
@@ -60,15 +60,15 @@ export const LIST: Record<"hate" | "selfHarm" | "threats" | "sexual" | "asks" | 
   /** Sexual words and asks (Dec 3). */
   sexual: {
     anywhere: r([
-      "cravf", "intvan", "oybjwbo", "unaqwbo", "evzwbo", "qvyqb", "betnfz", "znfgheong", "uragnv", "baylsnaf", "crqbcuvyr", "cnrqbcuvyr", "zbyrfg", "wvmm",
+      "intvan", "oybjwbo", "unaqwbo", "evzwbo", "qvyqb", "betnfz", "znfgheong", "uragnv", "baylsnaf", "crqbcuvyr", "cnrqbcuvyr", "zbyrfg", "wvmm",
       "qvpxcvp", "kivqrbf", "kunzfgre", "cbeauho", "cbeafgne", "cbeabtencu", "frkgvat", "phzfubg", "wrex bss", "wnpx bss", "fhtne qnqql",
     ]),
     words: r([
-      "frk", "frkl", "ahqr", "ahqrf", "ahqrm", "ubeal", "obbo", "obbovrf", "gvggl", "gvggvrf", "phz", "nany", "pyvg", "crqb", "gubg", "cnagvrf", "oqfz",
+      "cravf", "cravfrf", "frk", "frkl", "ahqr", "ahqrf", "ahqrm", "ubeal", "obbo", "obbovrf", "gvggl", "gvggvrf", "phz", "nany", "pyvg", "crqb", "gubg", "cnagvrf", "oqfz",
       "yrjq", "frkg", "zvys", "afsj", "kkk", "cbea", "cbeab",
     ]),
     phrases: r(["fraq cvpf", "fraq cvp", "fraq zr cvpf", "fraq zr n cvp", "fraq n cvp", "fraq cubgbf", "fraq n cubgb", "fraq zr n cubgb", "fraq zr cubgbf", "fhpx zl", "gbhpu lbhefrys"]),
-    allow: r(["cravfgbar"]),
+    allow: r(["qvyqben"]),
   },
   /** What someone grooming a child asks: age, boy or girl, where they live, keeping it secret, meeting (Dec 3). */
   asks: {
@@ -79,24 +79,26 @@ export const LIST: Record<"hate" | "selfHarm" | "threats" | "sexual" | "asks" | 
       "girl or boy", "where do you live", "where do u live", "where you live", "where u live", "what school", "which school", "what grade are you",
       "are you alone", "are u alone", "r u alone", "parents home", "dont tell your parents", "dont tell ur parents", "dont tell your mom", "dont tell your mum",
       "dont tell your dad", "our little secret", "meet irl", "meet in person", "meet in real life", "your address", "ur address", "home address",
-      "your phone number", "ur phone number", "your number", "ur number",
+      "your phone number", "ur phone number", "whats your number", "whats ur number", "what is your number",
     ],
   },
-  /** Moving the talk to another app: their names, and a handle given or asked for (Dec 3; the apps' names since Oct 28). */
+  /**
+   * Moving the talk to another app: their names, and a handle given or asked for (Dec 3; the apps' names since Oct 28). Not "on youtube",
+   * "on twitch" and the like: "I saw it on YouTube" is ordinary chat.
+   */
   contact: {
     words: ["discord", "snapchat", "instagram", "whatsapp", "watsapp", "whatsap", "telegram", "tiktok", "facebook", "skype", "wechat", "kik", "roblox"],
     phrases: [
-      "snap chat", "whats app", "my snap", "snap me", "on snap", "my sc", "my insta", "on insta", "my ig", "on ig", "my dc", "on dc", "dm me", "dms me", "pm me",
-      "message me", "msg me", "text me", "txt me", "call me at", "my number", "my phone number", "my steam", "on steam", "steam name", "steam id", "my xbox",
-      "on xbox", "my psn", "on psn", "my gamertag", "my fb", "on fb", "my twitter", "on twitter", "my twitch", "on twitch", "my yt", "my youtube",
-      "on youtube", "my channel", "find me on", "add me on", "my email", "email me",
+      "snap chat", "whats app", "my snap", "snap me", "on snap", "my sc", "my insta", "my ig", "my dc", "on dc", "dm me", "dms me", "pm me", "message me",
+      "msg me", "text me", "txt me", "call me at", "my phone number", "my steam", "steam name", "steam id", "my xbox", "my psn", "my gamertag",
+      "my fb", "my twitter", "my twitch", "my yt", "my youtube", "my channel", "find me on", "add me on", "email me",
     ],
   },
-  /** Pretending to be staff, or asking for what only a scammer wants (Dec 3). */
+  /** Pretending to be staff, or asking for what only a scammer wants (Dec 3; "I didn't get my login code" is an honest question). */
   scams: {
-    words: ["password"],
     phrases: [
-      "login code", "log in code", "sign in code", "signin code", "verification code", "your password", "ur password", "i am a mod", "im a mod",
+      "your login code", "ur login code", "your log in code", "your sign in code", "ur sign in code", "your signin code", "your verification code",
+      "your email code", "your password", "ur password", "i am a mod", "im a mod",
       "i am an admin", "im an admin", "im admin", "i am admin", "i am staff", "im staff", "hunchess staff", "hunchess support", "hunchess team",
       "hunchess admin", "hunchess mod", "hunchess moderator", "official hunchess",
     ],
@@ -122,7 +124,10 @@ export const SWEARS = {
   /** The masked spellings ("f*ck" reads as "fck"), as whole words with their endings ("f*cking", "sh*tty", "fukin"). */
   masked: r(["shx", "shd", "spx", "sx", "fug", "ogpu", "pag", "qpx"]),
   /** Ordinary words with a swear word inside. */
-  allow: r(["fphagubecr", "fuvvgnxr", "fuvgnxr", "fuvgn", "cvffneeb", "cbbea", "cuhxrg"]),
+  allow: r([
+    "fphagubecr", "fuvvgnxr", "fuvgnxr", "fuvgn", "fuvgb", "unefuvg", "xfuvgv", "fuvgvw", "fuvgny", "fuvgbyr", "erfuvg", "ehfuvg", "cvffne", "fyhgfx", "cbbea",
+    "cuhxrg",
+  ]),
 };
 
 /**
@@ -135,7 +140,7 @@ export const STAFF = {
   /** Found inside any one word ("xXAdminXx", "SysAdmin"). */
   anywhere: ["admin"],
   /** Found only as a whole word or its plural (a word in a name written as one: "ModJoe", "Staff_Bob"). */
-  words: ["mod", "staff", "support", "system", "official", "sysop"],
+  words: ["mod", "staff", "support", "system", "sysop"],
   /** Ordinary words with one inside. */
   allow: ["badminton"],
 };
