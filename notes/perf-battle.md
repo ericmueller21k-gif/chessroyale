@@ -71,4 +71,4 @@ The 1 v 1 in play is quiet (8%, no per-frame work at rest), as is the God King's
 
 | # | Branch | Cause | Before → after (rest, CPU 4x) |
 |---|---|---|---|
-| 1 | `claude/perf-battle-1` | the clock's bar (1) | in progress |
+| 1 | `claude/perf-battle-1` (`f27c366e`) | the clock's bar (1) | boss alone: layouts 65 → 1/s, paints 106 → 3/s, script 94 → 32 ms/s, busy 36% → 23%; tower 36% → 20%; 50 v 50 65% → 55% (`notes/pr-body-perf-battle-1.md`) |
