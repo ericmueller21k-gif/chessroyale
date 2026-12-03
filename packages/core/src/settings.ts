@@ -3611,6 +3611,22 @@ export const PLAYER_COUNTS: { readonly show: boolean } = {
  */
 export const LIVE_LINE = {
   showOnline: PLAYER_COUNTS.show,
+  /**
+   * The games-today count shows only from this many (Dec 3, the first-hour review: "0 games played today" under the logo says nobody's
+   * here). Below it the line keeps its box and says "● You can start a game any time" (live.ts LIVE_FEW_GAMES): bots fill the seats.
+   */
+  minGames: 50,
+} as const;
+
+/**
+ * A new player's first hour (Dec 3, the first-hour review; docs/decisions/2026-12-03-first-hour-fixes.md).
+ */
+export const FIRST_HOUR = {
+  /**
+   * In a player's first this many finished games, a 50 v 50 with no other people in it (bots only, a Bots game or a Solo queue the bots
+   * filled) has its bots vote Strong for how moves are picked and Normal for how it starts, so the first games are ordinary chess.
+   */
+  steadyBotGames: 3,
 } as const;
 
 /**

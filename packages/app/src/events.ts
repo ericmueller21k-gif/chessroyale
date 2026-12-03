@@ -204,13 +204,14 @@ export function markPopSeen(eventId: string) {
 }
 
 /**
- * Whether the pop-up should open by itself now (Eric, Dec 3: "just once per week"): a signed-in account, an event this week (sign-up
- * open, or running) it hasn't seen the pop-up for on this device, not signed up already, Events not paused. Home decides the moment
+ * Whether the pop-up should open by itself now (Eric, Dec 3: "just once per week"): a signed-in account that can enter (no refusal), an
+ * event this week (sign-up open, or running) it hasn't seen the pop-up for on this device, not signed up already, Events not paused. Home decides the moment
  * (never over the walkthrough, a search or another notice).
  */
 export function popDue(l: CupList | null, now = serverNow()): string | null {
   const p = account().profile;
-  if (!l || l.paused || !p?.user.signedIn || eventsQuiet()) return null;
+  // (Only an account that can enter: the list's refusal is null. Dec 3, the first-hour review.)
+  if (!l || l.paused || l.refusal !== null || !p?.user.signedIn || eventsQuiet()) return null;
   const e = currentEvent(l);
   if (
     !e ||

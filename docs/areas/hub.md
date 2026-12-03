@@ -40,9 +40,16 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   for quests") for a guest where sign-in is set up. A game that finishes a quest says so in its result's toast ("Quest done: Boss Hunter +300 XP").
   Guards: `e2e/home-layout.spec.ts`, "quests (Nov 9, phase 3 …)", and `e2e/quests.spec.ts`, phone and computer.
 
+- **Home's pop-ups wait for a first game (Dec 3, the first-hour review; [2026-12-03-first-hour-fixes.md](../decisions/2026-12-03-first-hour-fixes.md)):**
+  the ones that open by themselves (the Welcome Crate's notice, Daily Quests, the Weekly Cup) never open before the player's first
+  finished game (`first-games.ts`: this device's count, `hunchess.gamesFinished`, or the account's `locker.welcome.games`), and after it at
+  most one opens by itself per home visit (each mount of home); the others stay due for a later visit. Taps (the Quests button, the
+  Events card) always open theirs. e2e starts every context past the first games (`newPlayer: false`). Guard: `e2e/quests.spec.ts`,
+  "a new player's first visits".
 - **The first-time walkthrough** (`components/Walkthrough.tsx`, slides in `tutorial.ts`): 13 slides; each lights every visible
-  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). Only the last slide has OK and "Don't show me this again";
-  `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
+  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). Only the last slide has OK and "Don't show me this again",
+  ticked from the start since Dec 3, so OK closes it for good unless you untick it; Skip closes it for good too (the first-hour review;
+  Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).
 
 - **Kill switches and the maintenance banner** ([ops.md](ops.md) "Kill switches"): a mode, Solo and Boss alone, or
@@ -53,6 +60,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   you aren't signed in: sign in, or play against bots as a guest (remembered on the device). An invite link shows it
   even to a guest. `?nolanding` skips it (tests). Guests play bots, the first 3 bosses and one 50 v 50 a day (Dec 2): the town, the shop,
   Party, ranked and the other bosses show greyed and open the sign-up prompt ([accounts.md](accounts.md), "What a guest may play").
+  Its questions (`FAQ` in `Landing.tsx`) say what's true (Dec 3): what a guest plays (from `GUEST`), that coins are earned and can be
+  bought (following `PAYMENTS.live`), and the emails we send (the two boxes at sign-up, as the privacy policy says). Check: `landing.spec.ts`.
   Its sign-in box (Nov 12, Eric: "put a sign in already [first], and then below that... a sign up button, and then... your age
   thing"): **Sign in** first, Google and the email code with no question; "New to HunChess?" **Sign up** below, which asks
   "Sign up: when were you born?" in the same box, then the same two ways ("Have an account? Sign in" goes back). The heading
@@ -265,7 +274,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   within `onlineWindowMs`. The numbers come from the live hub (see [ops.md](ops.md)). Squads' lobbies report to the
   hub too (Oct 15) but stay off this line: they count for the overload limit and the ops health view only.
   **Games played today** (Eric, Nov 28, [decision](../decisions/2026-11-28-games-today.md)): the line is "● 34 online · 1,234 games
-  played today" (FrontDoor's `LiveLine`, the computer column's `.rc-online`; `liveLineParts` in `live.ts`), one line always (ellipsized
+  played today"; below `LIVE_LINE.minGames` (50) games the count gives way to "● You can start a game any time" in the same box (Dec 3,
+  the first-hour review: "0 games played today" said nobody was here; `LIVE_FEW_GAMES`; guard: `e2e/front-door.spec.ts`, the first test) (FrontDoor's `LiveLine`, the computer column's `.rc-online`; `liveLineParts` in `live.ts`), one line always (ellipsized
   if ever too long). The number is every match recorded in the last `GAMES_TODAY.windowHours` (24, rolling), counted from D1 by the
   hub at most every `GAMES_TODAY.refreshMinutes` (5) and kept in memory (server `live.ts` `gamesPlayed`/`gamesToday`); "matches
   running" and "in queue" left the line (still in `/api/live`).

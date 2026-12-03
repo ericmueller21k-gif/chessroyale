@@ -373,3 +373,29 @@ describe("the review of #1186: who votes during the game", () => {
     expect((L.last("p1", "round")!.moveClock)).toBe(clock * CROWD_MIDGAME.doubleBy);
   });
 });
+
+describe("a new player's first games online (Dec 3, the first-hour review; FIRST_HOUR.steadyBotGames)", () => {
+  it("a lobby of only people in their first games (hello's firstGames): its bots vote Strong, then Normal; with anyone else, as ever", () => {
+    for (const allNew of [true, false]) {
+      const L = setup({ ...modeSettings("crowd", { augments: true }), ...WEAK_BOTS });
+      const join = (name: string, firstGames: boolean) =>
+        L.core.connect(undefined, name, "computer", false, null, undefined, undefined, null, null, false, {}, false, false, false, firstGames);
+      join("Ann", true);
+      join("Bo", allNew);
+      L.core.message("p1", { t: "start" });
+      const options = (index: number) => {
+        L.playUntil(() => L.core.record.phase === "vote" && L.core.record.vote?.index === index);
+        return new Set(L.core.record.vote!.bots.map((b) => b.option));
+      };
+      const pick = options(0);
+      const start = options(1);
+      if (allNew) {
+        expect(pick).toEqual(new Set([0])); // Strong
+        expect(start).toEqual(new Set([0])); // Normal
+      } else {
+        expect(pick.size).toBeGreaterThan(1);
+        expect(start.size).toBeGreaterThan(1);
+      }
+    }
+  });
+});

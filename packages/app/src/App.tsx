@@ -24,6 +24,7 @@ import { closeProfile, openProfile, profileBack, useProfileTarget, type ProfileT
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-prompt.ts";
+import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, noteGuestCrowdPlayed, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote } from "./ranked.ts";
@@ -647,6 +648,13 @@ export function App() {
       if (testParams().has("xp") && Number.isInteger(xp)) void setTestXp(xp).catch(() => undefined);
     });
   }, []);
+  // (A game reached its result: counted once, for a new player's first games. first-games.ts, Dec 3.)
+  const countedResult = useRef<unknown>(null);
+  useEffect(() => {
+    if (!match || match.phase.kind !== "results" || countedResult.current === match) return;
+    countedResult.current = match;
+    noteGameFinished();
+  });
   // A solo match's result goes on your profile (online results are saved by the server).
   useEffect(() => {
     if (!(isSolo(match)) || match.phase.kind !== "results" || savedResult.current === match) return;

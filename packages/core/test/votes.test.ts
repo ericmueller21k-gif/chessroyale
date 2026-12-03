@@ -18,6 +18,7 @@ import {
   applyRound,
   botThinkMs,
   botVotes,
+  steadyVoteOption,
   castPregameVote,
   clampToZone,
   closePregameVote,
@@ -394,6 +395,18 @@ describe("time's up: everyone who didn't vote joins the winner", () => {
     expect(skipped / (20 * 99)).toBeCloseTo(DEFAULT_SETTINGS.voteBotSkip, 1);
     expect(botVotes(mulberry32(1), ids, 3, 8000, 0)).toHaveLength(99);
     expect(botVotes(mulberry32(1), ids, 3, 8000)).toHaveLength(99);
+  });
+
+  it("a new player's first games with no other people (Dec 3): every bot votes Strong and Normal, at the same random moments; the clock as ever", () => {
+    const ids = Array.from({ length: 99 }, (_, i) => `bot${i}`);
+    const [pick, start, speed] = CROWD_VOTES;
+    expect(pick!.options[steadyVoteOption(pick!)!]!.id).toBe("strong");
+    expect(start!.options[steadyVoteOption(start!)!]!.id).toBe("normal");
+    expect(steadyVoteOption(speed!)).toBeUndefined();
+    const steered = botVotes(mulberry32(3), ids, 3, 8000, DEFAULT_SETTINGS.voteBotSkip, 0);
+    const plain = botVotes(mulberry32(3), ids, 3, 8000, DEFAULT_SETTINGS.voteBotSkip);
+    expect(new Set(steered.map((v) => v.option))).toEqual(new Set([0]));
+    expect(steered.map((v) => [v.id, v.atMs])).toEqual(plain.map((v) => [v.id, v.atMs]));
   });
 });
 

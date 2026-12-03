@@ -91,10 +91,11 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 - **Home.** Boss Battle, Auto chess and Events side by side, a third wide each, the row the same height as before. The Events card's
   chip counts down to the next event (or says LIVE). Its pop-up has the quests overlay's look: the countdown to the millisecond (days,
   hours, minutes, seconds and ms; written straight into the page each frame), the 1st prize as a pile of gold and the secret chest,
-  Sign up (or You're in, or Watch games while it runs) and View all payouts, which swaps the payout table into the same space so
-  nothing moves. **It opens by itself once per event's week**: on a signed-in account's first home visit once sign-up is open, unless
-  you're already in; remembered per account on the device (`hunchess.events.seen`, account → event); never over the walkthrough, a
-  search or another notice (it waits for the next home visit). A computer's side menu has Events under Ladder.
+  Enter (Sign up until Dec 3; or You're in, or Watch games while it runs) and View all payouts, which swaps the payout table into the
+  same space so nothing moves. **It opens by itself once per event's week**: on a signed-in account's first home visit once sign-up is
+  open, only for an account that can enter (the list's `refusal` is null; Dec 3) and unless you're already in; remembered per account
+  on the device (`hunchess.events.seen`, account → event); never over the walkthrough, a search or another notice, and only as home's
+  one pop-up of the visit after a first finished game (`first-games.ts`, [hub.md](hub.md); it waits for the next home visit). A computer's side menu has Events under Ladder.
 - **The event's page** (`/events/<id>`): the start in your time and the countdown, Register / Unregister (it asks first), Check in, Join
   now (greyed with its line when you can't join), I'm back, Withdraw; the prizes; the rules in plain words, with a link to the
   Handbook's official Weekly Cup rules (`#weekly-cup-rules`: HunChess LLC, the 8-player minimum and the early end, the tiebreaks in
