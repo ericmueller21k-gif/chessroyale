@@ -43,3 +43,5 @@ flag in the random stage (seeded); 50 v 50's limit (team counts 1-4 by side, eac
 same on a replay, kept by a restore). `dash.test.ts`: the limit on a time bank (flags 1-2 safe, 3rd random, 4th removes, seeded); a
 raid's move timer unchanged. `squads-match.test.ts`: Relay and Pairs, 2 safe then random per player, counted in the match, seeded.
 `squads-final.test.ts`: the vote nobody picked, per squad.
+
+**Run locally.** Typecheck (all packages, e2e). Unit: core, server, app (5,824 pass), chess, anticheat, sim (1,949 pass with the crowd guard updated), the boss kit among them. e2e: `crowd.spec.ts` "50 v 50's AFK rule" on phone passed (1.3 min); the rest is CI's (`timeout-move.ts` is a shared foundation, so the whole suite runs).
