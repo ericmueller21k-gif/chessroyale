@@ -18,19 +18,26 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   browser's old session ends at every sign-in, whatever account it lands on, so a cookie copied before someone signs in is worth nothing.
   **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
   browser's too (it becomes a new guest); a guest sees it greyed.
-- **Two ways to sign in:** Google, and a 6-digit code sent by email (Resend). No passwords. A code works for 10 minutes
-  and once, allows 5 tries, needs 30 s between resends and 5 sends an hour per address (`SIGN_IN`). One statement counts a try and
-  uses a right code up, so checks at once can't share a code or get extra tries. Likewise one statement checks the
-  resend gap and the hour's count and records the send, so starts at once send one email
-  ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)). **Since Dec 3** (the accounts audit,
-  [note](../decisions/2026-12-03-signin-codes.md)): while a code is live a request emails the same code again, never a new one, and the
+- **Two ways to sign in:** Google, and a code sent by email (Resend). No passwords. A code works for 10 minutes and once, needs 30 s
+  between resends and 5 sends an hour per address (`SIGN_IN`). One statement checks a code and uses a right one up, so checks at once
+  can't share a code or get extra guesses. Likewise one statement checks the resend gap and the hour's count and records the send, so
+  starts at once send one email ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)).
+  **Since Dec 3** (the accounts audit, [note](../decisions/2026-12-03-signin-codes.md); its review,
+  [note](../decisions/2026-12-03-long-codes.md)): while a code is live a request emails the same code again, never a new one, and the
   hour's fifth send keeps it working until the hour is up (asked again, the answer is `{ok, sent: false, message}`: no email, the app asks
-  for the code), so a stranger can't lock the owner out; 10 wrong codes an address a day, then it waits out the day; 5 requests a minute
-  per caller's address at the edge (`SIGNIN_LIMIT`, never stored); Turnstile on the start once `TURNSTILE_SITE_KEY` and
-  `TURNSTILE_SECRET_KEY` are set (off until then; DEPLOY.md); `PAUSE_SIGNIN` rests every way in. Codes are stored as an HMAC under
-  `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only with the key); session tokens as SHA-256 (random 32
-  bytes: nothing to guess). Google's ID token comes straight from Google's token endpoint over TLS; `aud` is checked and the
-  email used only when Google marks it verified.
+  for the code). A code has no tries of its own: **10 wrong codes an address a day** are all a 6-digit code may be tried with, and the
+  10th ends the live one. For the rest of that day every code emailed is **long** (10 of Crockford's 32 letters, emailed as `ABCDE-FGHJK`,
+  `code_long`; the start answers `long: true` and the app's field takes it, pasted or typed), and a wrong code never ends a long one (it
+  isn't even written). The 6-digit code the 10th ended is replaced at the next request whatever the hour's count. So nothing a stranger
+  does locks the owner out, and a guess stays about 1 in 100,000 a day per address. 5 requests a minute per caller's address at the
+  edge (`SIGNIN_LIMIT`, never stored; staging has no sign-in, so none there); Turnstile on the start once `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY` are set (off until then; DEPLOY.md), its token solved on this site (siteverify's `hostname`); `PAUSE_SIGNIN`
+  rests every way in. Codes are stored as an HMAC under `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only
+  with the key); session tokens as SHA-256 (random 32 bytes: nothing to guess). Google's ID token comes straight from Google's token
+  endpoint over TLS; `aud` is checked and the email used only when Google marks it verified. **A Google account added** to an account
+  that signs in by email emails its owner (`GOOGLE_ADDED`); Sign out everywhere doesn't remove it (removing a way in from Settings is
+  still to come). **A guest signing up in place** loses its session in the batch that gives it the email or Google id, so a copied guest
+  token is never the account's.
 - **The age gate** (Oct 16; [docs/decisions/2026-10-16-age-gate-and-real-money.md](../decisions/2026-10-16-age-gate-and-real-money.md);
   since Nov 12, [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md)): 13 or older for an account
   (Eric). The sign-in box has **Sign in** first, with no question, and **Sign up** below it, which asks "when were you born?"

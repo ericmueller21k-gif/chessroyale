@@ -538,7 +538,11 @@ export async function purgeIdleGuests(sql: Sql, now: number, failed?: (e: unknow
       erased++;
     } catch (e) {
       const still = await sql.first<{ id: string }>(`SELECT id FROM users WHERE id = ? AND ${IDLE_GUEST} AND last_seen < ?`, user.id, before).catch(() => null);
-      if (still) failed?.(e);
+      if (still) {
+        failed?.(e);
+        // (Tried again a day later, behind the guests due by then, so a few that keep failing never hold up the rest: the review of #1193, N6.)
+        await sql.run("UPDATE users SET last_seen = ? WHERE id = ?", before + DAY, user.id).catch(() => undefined);
+      }
       kept++;
     }
   }

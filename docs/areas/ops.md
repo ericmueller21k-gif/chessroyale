@@ -295,7 +295,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
 - **The admin pages** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-admin-hardening.md)): each page has a
   Content-Security-Policy (`admin.ts` `adminPage`: its own style and script by a nonce, nothing loaded, never framed); an admin's session
-  counts there only `ADMIN.sessionHours` (12) after its sign-in (`adminSession`; older: "Sign in again", 401 for the APIs). `LAUNCH.launched`
+  counts there only `ADMIN.sessionHours` (12) after its sign-in (`adminSession`; older: "Sign in again", 401 for the APIs). **A new admin page
+  or `/api/admin/` route** joins the table in `server/test/accounts-audit.test.ts` ("every admin page and admin API refuses…"), which
+  fails until it does (the review of #1193 found `/admin/events` without it). `LAUNCH.launched`
   (settings.ts) turns on `server/test/launch-flags.test.ts`, which fails while wrangler.jsonc still lets a test token in. Keeping Access on
   `/admin/*` after launch: DEPLOY.md.
 - **The session cache** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-session-cache-minute.md)): a Worker instance trusts a

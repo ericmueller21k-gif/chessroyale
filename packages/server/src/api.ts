@@ -28,7 +28,7 @@ import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedL
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem } from "./purchases.ts";
-import { XP, SIGN_IN, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   buyItem,
   cleanEmail,
@@ -204,18 +204,26 @@ const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND
 /** Turnstile's site key where the check is on (both of its keys set), else null. */
 export const turnstileSiteKey = (env: AccountEnv): string | null => (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null);
 export const TURNSTILE_LINE = "Please finish the check above, then try again.";
-/** Whether Turnstile's token for this request passes (Cloudflare's siteverify; a token works once, for 5 minutes). */
-async function turnstilePassed(env: AccountEnv, token: unknown, fetcher: typeof fetch): Promise<boolean> {
+/**
+ * Whether Turnstile's token for this request passes (Cloudflare's siteverify; a token works once, for 5 minutes), and was solved on this
+ * site (its `hostname`, as Cloudflare advises: a token solved on another site with our key is refused; the review of #1193, N3).
+ */
+async function turnstilePassed(env: AccountEnv, token: unknown, fetcher: typeof fetch, host: string): Promise<boolean> {
   if (typeof token !== "string" || !token || token.length > 4096) return false;
   const res = await fetcher("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ secret: env.TURNSTILE_SECRET_KEY, response: token }),
   }).catch(() => null);
-  const body = res?.ok ? ((await res.json().catch(() => null)) as { success?: unknown } | null) : null;
-  return body?.success === true;
+  const body = res?.ok ? ((await res.json().catch(() => null)) as { success?: unknown; hostname?: unknown } | null) : null;
+  return body?.success === true && body.hostname === host;
 }
 export const SENDS_FROM_HERE = "Too many codes asked for from here. Wait a minute and try again.";
+/** The email an account's owner gets when a Google account is added to it as a way to sign in (the Google callback, below). */
+export const GOOGLE_ADDED = {
+  subject: "A Google account can now sign in to your HunChess account",
+  text: `A Google account was just added as a way to sign in to your HunChess account. If you did this, there's nothing to do. If you didn't, email ${SUPPORT_EMAIL} and we'll remove it.`,
+} as const;
 /**
  * Codes asked for by one caller, by their address, counted by Cloudflare's rate limit at the edge (SIGNIN_LIMIT, SIGN_IN.sendsPerIpMinute a
  * minute in each Cloudflare location): the address is its key there and never stored by us (the privacy page). Without the binding (tests,
@@ -544,7 +552,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (The accounts audit's issue 3, Dec 3: a cap on codes per caller, at the edge; then Turnstile where it's on; then the address's own
     // limits, which a stranger can't turn against its owner: accounts.ts startEmailCode. docs/decisions/2026-12-03-signin-codes.md.)
     if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
-    if (turnstileSiteKey(env) && !(await turnstilePassed(env, turnstile, fetcher))) return json({ message: TURNSTILE_LINE, turnstile: true }, 403);
+    if (turnstileSiteKey(env) && !(await turnstilePassed(env, turnstile, fetcher, url.hostname))) return json({ message: TURNSTILE_LINE, turnstile: true }, 403);
     const started = await startEmailCode(sql, address, now, codeKey(env)!);
     if (!started.ok) return json({ message: started.message }, 429);
     // (The hour's emails are used, and the newest code still works: no email, and the app asks for that code.)
@@ -681,6 +689,18 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
       headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
       return new Response(null, { status: 302, headers });
+    }
+    // A Google account just added to an account that signs in by email: its owner hears of it by email, so one added on a shared computer
+    // they stayed signed in on doesn't go unnoticed (the review of #1193, S3: Sign out everywhere doesn't remove it; removing a way in from
+    // Settings is the follow-up).
+    if (current?.email && !current.google_sub && user.id === current.id && env.RESEND_API_KEY) {
+      const told = fetcher("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+        body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [current.email], subject: GOOGLE_ADDED.subject, text: GOOGLE_ADDED.text }),
+      }).catch((e: unknown) => console.log(`google added: the owner's email failed: ${String(e)}`));
+      if (waitUntil) waitUntil(told);
+      else await told;
     }
     return signInAs(user, answered, `${back}?signin=google`);
   }

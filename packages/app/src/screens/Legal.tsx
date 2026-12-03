@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 2, 2026";
+export const UPDATED = "December 3, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years (tax records; the decision of Dec 2, payments PR 11). */
 export const SALES_KEEP_YEARS = 7;
@@ -331,8 +331,8 @@ export function Privacy() {
         <li>
           <strong>Cloudflare</strong> hosts the game and stores everything above, in the United States and other countries. Like any
           web host, it sees your IP address to deliver the game. We use your IP address only for a moment, to limit abuse, and never
-          store it. When you ask for a sign-in code, Cloudflare may also check that you're a person (Turnstile), which looks at your
-          browser and doesn't track you.
+          store it. When you ask for a sign-in code, Cloudflare may also check that you're a person (Turnstile). That check looks at
+          your browser and your IP address, and Cloudflare uses what it sees only to run the check.
         </li>
         <li>
           <strong>Google</strong>, only if you choose "Continue with Google", tells us your account id and verified email.
@@ -444,7 +444,10 @@ export function Terms() {
 
       <h3>Your account</h3>
       <ul>
-        <li>Guests can play a few bosses, games against bots and one 50 v 50 a day. For everything else, sign in with Google or with a code we email you.</li>
+        <li>
+          Guests can play a few bosses, games against bots and one 50 v 50 a day. For everything else, sign in with Google or with a code we
+          email you. A guest account is deleted once it goes {GUEST.idleDays} days without being used.
+        </li>
         <li>Keep your sign-in to yourself. You're responsible for what's played on your account.</li>
         <li>You can stop playing at any time, and delete your account in Settings.</li>
       </ul>

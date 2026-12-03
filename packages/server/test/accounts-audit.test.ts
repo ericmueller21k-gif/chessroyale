@@ -7,7 +7,7 @@ import { cachedUserId } from "../src/presence.ts";
 import { ADMIN, CAPACITY } from "@chessroyale/core";
 import { STALE_ADMIN, adminPage } from "../src/admin.ts";
 import { handlePaymentsAdmin } from "../src/payments-admin.ts";
-import { SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi, readCookie } from "../src/api.ts";
+import { GOOGLE_ADDED, SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi, readCookie } from "../src/api.ts";
 import { GUEST, LONG_ALPHABET, SIGN_IN, pausedLine } from "@chessroyale/core";
 import { memoryDb } from "./memory-db.ts";
 import { wranglerConfig } from "./wrangler-config.ts";
@@ -26,21 +26,29 @@ const origin = "https://hunchess.com";
 async function setUp(envExtra: Record<string, unknown> = {}) {
   const { db, sql, d1 } = memoryDb();
   await ensureSchema(sql, d1);
-  const sent: { to: string; code: string }[] = [];
+  const sent: { to: string; code: string; subject?: string }[] = [];
+  /** Google's token endpoint, as the test sets it: the account it answers with. */
+  const google = { sub: "g-1", email: null as string | null };
   /** Every URL the route fetched (Resend's, Turnstile's, Google's). */
   const fetched: string[] = [];
   /** Turnstile's siteverify, as the test sets it: which tokens pass. */
   const turnstile = { pass: new Set<string>(), asked: [] as string[] };
   const fetcher = (async (url: string, init: RequestInit) => {
     fetched.push(url);
+    if (url.includes("oauth2.googleapis.com")) {
+      const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+      return new Response(JSON.stringify({ id_token: `${part({})}.${part({ sub: google.sub, email: google.email, email_verified: true, aud: "cid" })}.sig` }));
+    }
     if (url.includes("turnstile")) {
       const t = JSON.parse(String(init.body)) as { secret: string; response: string };
       turnstile.asked.push(t.response);
-      return new Response(JSON.stringify({ success: t.secret === "ts-secret" && turnstile.pass.has(t.response) }));
+      // (Its `hostname`: where the token was solved; a token the test marks "elsewhere:" was solved on another site.)
+      return new Response(JSON.stringify({ success: t.secret === "ts-secret" && turnstile.pass.has(t.response), hostname: t.response.startsWith("elsewhere:") ? "evil.example" : "hunchess.com" }));
     }
     const b = JSON.parse(String(init.body)) as { to: string[]; subject: string };
     // (As the email shows it: a long code with its dash, as an owner would paste it.)
-    sent.push({ to: b.to[0]!, code: /^(\S+) is your/.exec(b.subject)![1]! });
+    const code = /^(\S+) is your/.exec(b.subject)?.[1];
+    sent.push(code ? { to: b.to[0]!, code } : { to: b.to[0]!, code: "", subject: b.subject });
     return new Response("{}");
   }) as unknown as typeof fetch;
   const env = { DB: d1, RESEND_API_KEY: "re_test", ...envExtra };
@@ -54,7 +62,7 @@ async function setUp(envExtra: Record<string, unknown> = {}) {
       env as never,
       fetcher,
     ) as Promise<Response>;
-  return { db, sql, env, sent, call, turnstile, fetched };
+  return { db, sql, env, sent, call, turnstile, fetched, google };
 }
 
 const sessionOf = (res: Response) => /hc_session=([^;]+)/.exec(res.headers.getSetCookie().find((c) => c.startsWith("hc_session=")) ?? "")?.[1] ?? null;
@@ -319,6 +327,9 @@ describe("issues 2 and 3: guessing codes and sending them to anyone", () => {
     expect([none.status, await none.json()]).toEqual([403, { message: TURNSTILE_LINE, turnstile: true }]);
     const bad = await on.call("/api/auth/email/start", { method: "POST", body: { email: "fay@example.com", turnstile: "made-up" } });
     expect(bad.status).toBe(403);
+    // A token solved on another site with our key (siteverify's hostname isn't ours): refused (the review of #1193, N3).
+    on.turnstile.pass.add("elsewhere:token");
+    expect((await on.call("/api/auth/email/start", { method: "POST", body: { email: "fay@example.com", turnstile: "elsewhere:token" } })).status).toBe(403);
     on.turnstile.pass.add("good-token");
     expect((await on.call("/api/auth/email/start", { method: "POST", body: { email: "fay@example.com", turnstile: "good-token" } })).status).toBe(200);
     expect(on.sent.map((m) => m.to)).toEqual(["fay@example.com"]);
@@ -381,6 +392,24 @@ describe("issue 4: what was never erased", () => {
     expect(await userFromToken(s.sql, g.token, later)).not.toBeNull();
     expect((s.db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(g.user.id) as { n: number }).n).toBe(1);
     expect(s.db.prepare("SELECT * FROM meta WHERE key = 'idle-guest-guard'").get()).toBeUndefined();
+  });
+});
+
+describe("issue 4, the review of #1193's N6", () => {
+  const DAY = 86_400_000;
+  it("a guest whose erase keeps failing is tried again a day later, behind the rest, so it never holds up the purge", async () => {
+    const s = await setUp();
+    const a = await createGuest(s.sql, 1);
+    await createGuest(s.sql, 2);
+    const later = (GUEST.idleDays + 2) * DAY;
+    const failing = { ...s.sql, batch: async (st: Parameters<typeof s.sql.batch>[0]) => (st.some((x) => x.params.includes(a.user.id)) ? Promise.reject(new Error("D1 said no")) : s.sql.batch(st)) };
+    const failed: unknown[] = [];
+    expect(await purgeIdleGuests(failing, later, (e) => failed.push(e))).toEqual({ erased: 1, kept: 1 });
+    expect(failed).toHaveLength(1);
+    // The next run, 15 minutes later, leaves it be; a day later it's tried again.
+    expect(await purgeIdleGuests(failing, later + 15 * 60_000, (e) => failed.push(e))).toEqual({ erased: 0, kept: 0 });
+    expect(await purgeIdleGuests(failing, later + DAY + 1, (e) => failed.push(e))).toEqual({ erased: 0, kept: 1 });
+    expect(failed).toHaveLength(2);
   });
 });
 
@@ -580,6 +609,21 @@ describe("the review of #1193 (Dec 3)", () => {
     expect(await cachedUserId(s.sql, other, Date.now())).toBe(me.id);
     expect((await s.call("/api/me/delete", { method: "POST", cookie: `hc_session=${here}`, body: { confirm: "delete" } })).status).toBe(200);
     expect(await cachedUserId(s.sql, other, Date.now())).toBeNull();
+  });
+
+  it("S3: a Google account added to an account that signs in by email emails its owner; a sign-in with it later doesn't", async () => {
+    const s = await setUp({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
+    const here = sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "ivy@example.com"))!;
+    s.sent.length = 0;
+    s.google.sub = "g-ivy";
+    const added = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${here}; hc_oauth=st; hc_next=/settings` });
+    expect([added.status, added.headers.get("location")]).toEqual([302, `${origin}/settings?signin=google`]);
+    expect(s.sent).toEqual([{ to: "ivy@example.com", code: "", subject: GOOGLE_ADDED.subject }]);
+    // The same Google account signing in on another browser: the account's own way in by now, so no email.
+    const guest = sessionOf(await s.call("/api/me"))!;
+    const again = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${guest}; hc_oauth=st; hc_next=/settings` });
+    expect((await userFromToken(s.sql, sessionOf(again), Date.now()))?.email).toBe("ivy@example.com");
+    expect(s.sent).toHaveLength(1);
   });
 
   it("S2: PAUSE_SIGNIN rests Google's callback too: nothing is asked of Google and no session is made", async () => {

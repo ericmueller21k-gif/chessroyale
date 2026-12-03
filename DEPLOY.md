@@ -125,7 +125,8 @@ either is deleted. Turnstile is free (up to 20 widgets on the Free plan); nothin
 4. Check: open the site signed out, Sign in → the email box shows the check above "Email me a code". To turn it off, delete either one.
 
 (Optional, any time: a Worker secret `SIGNIN_KEY`, a long random string, makes the key sign-in codes are hashed with its own instead of
-the email key `RESEND_API_KEY`. Setting or changing it ends the codes out at that moment; nothing else changes.)
+the email key `RESEND_API_KEY`. Setting or changing it ends the live codes at that moment (whoever was about to type one asks for a new
+one); nothing else changes. Without it, changing `RESEND_API_KEY` ends them the same way, which is the reason to set it.)
 
 ## The admin pages behind Cloudflare Access after launch (Eric's; free)
 
