@@ -1981,6 +1981,13 @@ p {
   font-weight: 600;
   animation: none;
 }
+/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line.) */
+.waiting-banner.slot-idle.slot-coach {
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .waiting-banner.slot-idle > i {
   flex: none;
   width: 22px;
@@ -2470,6 +2477,12 @@ p {
 /* The error boundary's screen (components/Problems.tsx): its Reload button at its own height (.btn grows in a row). */
 .crash .btn {
   flex: none;
+}
+/* (A screen that didn't load, lazy.tsx: its Try again a phone's width on a computer, not the whole screen's.) */
+.load-failed .btn {
+  width: 100%;
+  max-width: 360px;
+  align-self: center;
 }
 /* ---- The feedback sheet (components/Problems.tsx): over any screen, a match's included ---- */
 .rp-scrim {
@@ -30824,6 +30837,13 @@ body.cs-on .mm-scrim {
   font-size: 18px;
 }
 /* The chart of all 100: a fixed box that scrolls inside, the title and columns at its top, your row pinned at its foot. */
+/* (The podium's Play again: gold, the column's width, between your row and the table. Dec 3, the first-hour review.) */
+.podium .pod-again {
+  width: 100%;
+  min-height: 52px;
+  font-size: 16px;
+  white-space: nowrap;
+}
 .pod-chart {
   position: relative;
   height: 330px;

@@ -22,15 +22,25 @@ export const E2E_STATE = resolve(process.env.E2E_STATE_DIR || ".wrangler/state")
  */
 const TUTORIAL_SEEN_KEY = "hunchess.tutorial.dismissed";
 
+/**
+ * A first 50 v 50's coach lines (packages/app/src/crowd-coach.ts, COACHED_KEY; Dec 3) take the status box's "Waiting…" in a player's first
+ * matches; contexts that skip the walkthrough start past them too. A test of the coach sets the key to "0" in its page.
+ */
+const CROWD_COACHED_KEY = "hunchess.crowdCoached";
+
 /** Sets the walkthrough's "don't show again" flag in every page the context opens, once (a reload keeps what the page saved). */
 async function markSeen(context: import("@playwright/test").BrowserContext) {
-  await context.addInitScript((k: string) => {
-    try {
-      if (!localStorage.getItem(k)) localStorage.setItem(k, "1");
-    } catch {
-      /* no storage: the walkthrough would show over the screen */
-    }
-  }, TUTORIAL_SEEN_KEY);
+  await context.addInitScript(
+    ([k, coached]: string[]) => {
+      try {
+        if (!localStorage.getItem(k!)) localStorage.setItem(k!, "1");
+        if (localStorage.getItem(coached!) === null) localStorage.setItem(coached!, "99");
+      } catch {
+        /* no storage: the walkthrough would show over the screen */
+      }
+    },
+    [TUTORIAL_SEEN_KEY, CROWD_COACHED_KEY],
+  );
 }
 
 /** Whether contexts made now start with the walkthrough seen (set per test from the `tutorialSeen` option, below). */
@@ -718,9 +728,11 @@ export async function asSignedIn(page: Page, label = "player", opts: { welcomeNo
  * answer comes (App.tsx renders the town ahead of the account's splash), so a test can get here first: `page.request` would
  * then go without the session cookie and make a second guest, and the page's own answer, landing after, would put its cookie
  * back. The email went on the other guest and the reload was a guest's (main 356dc03, town-chat.spec.ts "two signed-in
- * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks.
+ * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks. A spec reads a
+ * page's account id with this, never a `/api/me` of its own right after a `goto`: fairplay.spec.ts's did, and on #1204's CI run the
+ * app's answer landed last, so the judge took the test's games as another account's and answered "Not found" (Dec 3).
  */
-async function pageAccountId(page: Page): Promise<string> {
+export async function pageAccountId(page: Page): Promise<string> {
   // (A page that hasn't opened the app yet has no request of its own in flight: its /api/me here makes its account.)
   if (page.url() !== "about:blank")
     await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { message: "the page's own account (its session cookie)", timeout: 20_000 }).toBe(true);
@@ -786,6 +798,20 @@ export async function giveCrates(page: Page, crate: string, n: number, keys = n)
     `INSERT INTO series_crates (user_id, crate, n) VALUES ('${user}', '${crate}', ${n}) ON CONFLICT (user_id, crate) DO UPDATE SET n = n + excluded.n; ` +
       `INSERT INTO wallets (user_id, crate_keys) VALUES ('${user}', ${keys}) ON CONFLICT (user_id) DO UPDATE SET crate_keys = crate_keys + excluded.crate_keys`,
   );
+}
+
+/**
+ * The coin strip's own checks (its look, count and sounds) on a game played on the device, which pays no coins since Dec 3 (SOLO_PAY,
+ * Eric's option 2): the server's real answer to the result, with `play` play coins put in its grant for the screen to show. The
+ * account's coins stay the server's (none).
+ */
+export async function showSoloCoins(page: Page, play: number) {
+  await page.route("**/api/results", async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { xp?: { coins?: unknown } | null };
+    if (body.xp) body.xp.coins = { play, bonus: 0, parts: [], step: null, today: { play, bonus: 0 } };
+    await route.fulfill({ response: res, json: body });
+  });
 }
 
 /**

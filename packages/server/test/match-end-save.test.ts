@@ -7,6 +7,7 @@ import { LobbyCore, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
 import { createGuest, d1Sql, ensureSchema, recordResult, signInWithIdentity } from "../src/accounts.ts";
 import { opsStats } from "../src/ops.ts";
+import { gameXpOf, setTestXp } from "../src/xp.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -200,6 +201,31 @@ describe("a match's end: saved once, a few players a wake, a failure kept and re
     for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
     expect({ results: w.count("results"), fair: w.count("fairplay_matches") }).toEqual({ results: 3, fair: 0 });
   });
+
+  it("a raid nobody else joined pays as a device's game (SOLO_PAY, the director's call 1, Dec 3): XP, no coins or boss token, its level waits; a raid of two pays both as ever", async () => {
+    const one = await world(1);
+    // (The Durable Object keeps a raid's settings in its record's overrides; the fixture's core was handed them directly. Its 8 moves
+    // counted as a 12-minute game with enough (?xpgame=12): 120 XP.)
+    one.rec.overrides = { ...one.rec.overrides, raid: true, xpGame: 12 };
+    const me = one.rec.accounts!.p1!;
+    // (Just short of level 2: the raid's XP reaches it.)
+    await setTestXp(d1Sql(one.counting.db), me, 490, Date.now());
+    one.lobby.queueResults(one.core, one.rec);
+    for (let i = 0; i < 20 && one.rec.saveQueue?.length; i++) expect(await one.lobby.writeResults()).toBe(true);
+    const reasons = (db: typeof one.db) => (db.prepare("SELECT reason FROM ledger WHERE reason IN ('xp', 'daily', 'play', 'play-bonus', 'drop', 'level') GROUP BY reason ORDER BY reason").all() as { reason: string }[]).map((r) => r.reason);
+    expect(reasons(one.db)).toEqual(["xp"]);
+    expect(one.count("boss_token_drops")).toBe(0);
+    const grant = await gameXpOf(d1Sql(one.counting.db), me, one.rec.code, Date.now());
+    expect(grant?.coins?.none).toBe("alone");
+    expect(grant?.rewards?.wait).toEqual({ levels: [2], crates: 1, keys: 1, bossPicks: 0 });
+    // Two people: coins, a boss token each (the window's first) and no SOLO_PAY.
+    const two = await world(2);
+    two.rec.overrides = { ...two.rec.overrides, raid: true, xpGame: 12 };
+    two.lobby.queueResults(two.core, two.rec);
+    for (let i = 0; i < 20 && two.rec.saveQueue?.length; i++) expect(await two.lobby.writeResults()).toBe(true);
+    expect(reasons(two.db)).toEqual(["drop", "play", "play-bonus", "xp"]);
+    expect(two.count("boss_token_drops")).toBe(2);
+  }, 60_000);
 
   it("at most MATCH_SAVE.perWake players a wake, so a wake's D1 calls stay far under D1's 1,000 a invocation", async () => {
     (MATCH_SAVE as Record<string, number>).perWake = 4;

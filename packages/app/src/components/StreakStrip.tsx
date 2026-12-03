@@ -138,6 +138,7 @@ function StreakNote({ onClose }: { onClose: () => void }) {
         <p>
           Every day pays +{XP.dailyBonus} XP and a crate.{p3.keys ? " Day 3 of each week adds a crate key" : ""}
           {p7.bossPicks ? ", and day 7 adds a boss crate you choose." : "."}
+          {p3.keys || p7.bossPicks ? " A game that earns no coins keeps your streak going, and its prize comes with a later game that does." : ""}
         </p>
         <p>If you miss one day, your streak is saved, once a week. If you miss two days in a row, it starts again.</p>
         <p>A new day starts at {turns} your time.</p>

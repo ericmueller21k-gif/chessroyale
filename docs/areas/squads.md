@@ -285,7 +285,8 @@ gives a match its own block banks (`MatchSetup.blockBanks`: 0 in Classic) withou
 - No engine in the game's rules, but a token's refund, which takes the judge's numbers as data. Bots may use the bot
   engine; only the sim judges picks.
 - Every random draw goes through `squadsRng` with its own name; never share a stream between decisions.
-- `squadsLegalMoves` uses chess.js internals for speed; the guard test in `squads-match.test.ts` must keep passing.
+- `squadsLegalMoves` keeps each position's moves, read from chess.js's internals for speed as `legalMoves` reads them (rules.ts);
+  the guard test in `rules.test.ts` must keep passing.
 - Every number in `SQUADS`, never in the rules.
 
 ## The server (phase 2)

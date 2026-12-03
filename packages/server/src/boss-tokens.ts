@@ -2,6 +2,7 @@ import {
   BOSS_CRATE_PRICE,
   BOSS_TOKENS,
   LEVEL_CRATE_BONUS,
+  SOLO_PAY,
   TOKEN_WINDOW_MS,
   battleCounts,
   bossCrateDef,
@@ -32,7 +33,8 @@ import { applyOp, bonusAsset, bonusLegs, cond, firstLeg, foldBonus, keyFor, leg,
  *     (`startSoloBattle`: the server notes the time) and finishes it on the result screen (`finishSoloBattle`) with the game itself
  *     (Dec 3, the money review's issue 1: chess's checkSoloLog, SOLO_CHECK): it counts when the server's replay takes the game and
  *     5 minutes or more passed between the two by the server's clock (its moves are the device's word, so they don't count: the
- *     review of #1192, S1). One open at a time per account (a new start replaces the last), and each counts once.
+ *     review of #1192, S1). One open at a time per account (a new start replaces the last), and each counts once. Since Dec 3 it drops
+ *     no token (SOLO_PAY.tokensPerDay 0, Eric's option 2): a record the replay takes can be sent again, so nothing a device reports pays.
  *   - Only signed-in accounts earn tokens where sign-in is set up (`signedInOnly`): a guest's things move to the account it signs
  *     in to, so many guests could fill one account past the window's cap.
  *
@@ -182,8 +184,14 @@ export async function endSoloBattle(sql: Sql, userId: string, battle: unknown, n
   // (Its moves aren't counted (the review of #1192, S1): the replay can't prove a game was played, so a made-up record of 10 moves
   // would drop a token in 10 seconds. Solo counts by the server's clock alone, as before Dec 3.)
   const counted = checkSoloLog(log, { mode: "boss", won: false, ms }).ok && battleCounts({ moves: 0, ms });
-  return { ended: true, counted, token: counted ? await countBossBattle(sql, userId, now, { ...opts, battle, op: `drop:solo:${battle}` }) : null };
+  // (It drops no token (SOLO_PAY.tokensPerDay 0, Eric's option 2, Dec 3): any record that passes the replay can be sent again, so a
+  // device's battle earns nothing a script could farm. It still counts, for the town chat's line.)
+  return { ended: true, counted, token: null };
 }
+
+// (Only SOLO_PAY.tokensPerDay 0 is built: endSoloBattle drops none. An allowance needs the day's device tokens guarded first, beside the
+// window's; until then a positive number fails the typecheck here.)
+SOLO_PAY.tokensPerDay satisfies 0;
 
 /** How long the result screen may ask for its battle's token. */
 const ASK_WITHIN_MS = 2 * 3_600_000;

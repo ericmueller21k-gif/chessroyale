@@ -1163,6 +1163,13 @@ export const CROWD_REWORK: Partial<Settings> = {
 export const CROWD_BEST = { cutsShare: 0.5 } as const;
 
 /**
+ * A player's first 50 v 50s coach them (Dec 3, the first-hour review; docs/decisions/2026-12-03-first-50v50.md): in their first
+ * `matches` on this device, the status line that says "Waiting…" on their own pick says how to pick, what the reveal's score means and
+ * when the first cut comes, one line at a time (packages/app/src/crowd-coach.ts).
+ */
+export const CROWD_COACH = { matches: 2 } as const;
+
+/**
  * Crowd mode: 100 players, 50 v 50, on one board from the starting position; each team picks its side's moves. Since the
  * rework (Nov 16, CROWD_REWORK, spread in last): the move by the pick vote (Strong when nobody votes), equal cuts from each
  * side (CROWD_CUTS) down to a 1 v 1, half of each survivor's score carried at a cut, one game played to its end or the move
@@ -3529,6 +3536,12 @@ export const APP_CACHE = {
    * deploy (another build: the page loads again) from a dropped connection (the same build, or no answer: the load just fails).
    */
   staleCheckMs: 5_000,
+  /**
+   * The app's page on a return visit (app/sw-template.js): the service worker asks the network first, so an update shows on the next open,
+   * and answers with the copy it keeps when the network hasn't answered by now (ms). A connection that has stopped answering (between
+   * Wi-Fi and cell) drew nothing at all before (Dec 3, the app audit: no logo in 30 s). A first visit, with no copy kept, still waits.
+   */
+  pageWaitMs: 3_000,
 } as const;
 
 /**
@@ -3553,6 +3566,17 @@ export const FRONT_DOOR = {
    * it couldn't reach us, with Try again (Nov 20: a load that never ended left Profile on "Loading…" for good).
    */
   accountTimeoutMs: 20_000,
+  /**
+   * The splash waits this long for your account's load (the sign-in options, then your profile), then shows home as if offline, saying so
+   * where the account shows (Dec 3, the app audit: a silent connection held the splash for up to 20 s). The load carries on to its own time
+   * limit (`accountTimeoutMs`) and fills in the account if it answers.
+   */
+  splashWaitMs: 4_000,
+  /**
+   * Any other request to our API (account.ts `api()`): given up after this long, as no answer ("offline"), unless the caller sets its own
+   * limit (Dec 3, the app audit: most requests had none, and a button waited on a silent connection for good).
+   */
+  apiTimeoutMs: 15_000,
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */
@@ -5471,12 +5495,18 @@ export const XP = {
  * in a row always end it.
  *   - `week`: the strip's days (1 to 7, then the next week's 1 to 7: day 8 is week 2's day 1).
  *   - `prizes`: what a day of the week pays besides the daily reward, every week: a crate key on day 3, a boss crate to choose on day 7.
- *     Paid by the server in the same batch as the daily reward and only with it, once a day (op `streak:<XP day>:<ledger id>`).
+ *     Paid by the server in the same batch as the daily reward and only with it, once a day (op `streak:<XP day>:<ledger id>`). A day
+ *     whose daily reward a game on one device's word paid (SOLO_PAY) still counts, but its prize waits as that game's levels do
+ *     (SOLO_PAY.levelsWait): the games that earn coins pay those owed, oldest first, SOLO_PAY.waitingPerGame a game (server rewards.ts
+ *     payStreak; docs/decisions/2026-12-03-streak-prizes-wait.md).
+ *   - `prizesFrom`: the first XP day whose prize can be owed (Dec 3, 2026: the prizes began then). The streak counts older days, but
+ *     they never paid a prize, so none is owed for them.
  */
 export const STREAK = {
   week: 7,
   forgivenPerWeek: 1,
   prizes: { 3: { keys: 1 }, 7: { bossPicks: 1 } } as Readonly<Record<number, { keys?: number; bossPicks?: number }>>,
+  prizesFrom: Date.UTC(2026, 11, 3, XP.dayStartUtcHour),
 } as const;
 
 /**
@@ -5528,6 +5558,24 @@ export const PLAY_COINS = {
     { upTo: 550, rate: 0.25 },
   ] as readonly { upTo: number; rate: number }[],
 } as const;
+
+/**
+ * Games whose pay rests on one device's word (Eric, Dec 3, the money review's option 2: "the pure challenge a boss from the main menu or
+ * inside their house in the town can get this new change"; docs/decisions/2026-12-03-solo-pays-little.md). Two kinds:
+ *   - **Results the device reports** (POST /api/results, /api/boss/solo/*): Solo against bots, a Solo raid, Boss alone, a boss challenged
+ *     in his home, and a Battle Tower floor played alone (until the tower's floors are played in a room).
+ *   - **Two kinds of room with nobody to check the boss** (the director's call 1): a Boss Battle party (only friends) and a boss raid with
+ *     one person in it (bots beside them). Other rooms that ended on one device's word (a checker lost to a blip) keep XP's "solo" cap.
+ * They keep XP (its solo caps), the daily reward, quests and the Welcome Crate's count, and pay `coinsPerDay` play coins and
+ * `tokensPerDay` boss tokens at most a day (no coin boost minutes spent on them); the level rewards they reach, and the day streak's
+ * prize (STREAK.prizes) of a day whose daily reward they paid, wait for the games a room records that aren't one of them (`levelsWait`): each such game pays the levels it reached itself and at most `waitingPerGame`
+ * levels owed from before it, lowest first (server rewards.ts payLevels; the review of #1204, S2: uncapped, 12 device days then one room
+ * game paid 20 crates, 20 keys and 2 boss crate picks at once). 2 is about what a day of device games reaches at XP's solo caps (1.65),
+ * so an honest player who plays one online game a day never falls behind, while cashing in takes a room game per two paying levels.
+ * Only 0 is built for the two numbers: a positive one needs the day's device coins and tokens guarded first, as XP's solo minutes are
+ * (server xp.ts and boss-tokens.ts check the type, so changing one fails the typecheck there until that guard is written).
+ */
+export const SOLO_PAY = { coinsPerDay: 0, tokensPerDay: 0, levelsWait: true, waitingPerGame: 2 } as const;
 
 /**
  * The coin boost (Eric, Nov 18: "2.5 times coin boost for your next certain hours of play", from a crate that "occasionally drops from

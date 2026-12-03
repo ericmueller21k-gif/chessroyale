@@ -204,15 +204,27 @@ export function onAccountChange(fn: () => void): () => void {
  * being signed out of the site, and an answer that can't be read a failure (never `{}`). Exported for the season ladder (ladder.ts).
  */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  // (A time limit, FRONT_DOOR.apiTimeoutMs, unless the caller gives its own `signal`: a request with no answer is given up as no answer at
+  // all ("offline"), never waited on for good. Dec 3, the app audit: on a silent connection most buttons waited with no end.)
+  const signal = init?.signal ?? (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(FRONT_DOOR.apiTimeoutMs) : undefined);
   // (`redirect: "manual"`: our API never redirects a script's request, so a redirect is the site's gate, read as such: followed, its
   // login page on another origin failed like being offline, and nothing knew why. site-gate.ts.)
-  const res = await fetch(path, { credentials: "same-origin", redirect: "manual", ...init, headers: { "content-type": "application/json", ...init?.headers } });
+  let res: Response;
+  try {
+    res = await fetch(path, { credentials: "same-origin", redirect: "manual", ...init, signal, headers: { "content-type": "application/json", ...init?.headers } });
+  } catch (e) {
+    throw gaveUp(e, signal);
+  }
   if (gateAnswered(res)) {
     noteSiteSignedOut();
     throw Object.assign(new Error("You're signed out of the site."), { status: 0, gate: true });
   }
   noteSiteReached();
-  const read = (await res.json().catch(() => null)) as (T & { message?: string; askAge?: boolean; tooYoung?: boolean }) | null;
+  const read = (await res.json().catch((e: unknown) => {
+    // (The answer's body stopped coming in time: no answer, as above.)
+    if (signal?.aborted) throw gaveUp(e, signal);
+    return null;
+  })) as (T & { message?: string; askAge?: boolean; tooYoung?: boolean }) | null;
   if (!res.ok) {
     const body: { message?: string; askAge?: boolean; tooYoung?: boolean } = read ?? {};
     // A sign-in the age gate refused: ask the question again, saying why (the answer ran out), or too young after all.
@@ -230,6 +242,13 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   // timber.spec on main: "Cannot read properties of undefined (reading 'signedIn')").
   if (!read || typeof read !== "object") throw Object.assign(new Error("Something went wrong (an answer that couldn't be read)."), { status: 502 });
   return read;
+}
+
+/** The line a request given up for time shows (no status: read as "offline", failureOf). */
+export const NO_ANSWER = "HunChess didn't answer. Check your connection and try again.";
+/** A request that failed on the way: its own error, or, given up for time, NO_ANSWER's (never the browser's "signal timed out"). */
+function gaveUp(e: unknown, signal: AbortSignal | undefined): unknown {
+  return signal?.aborted && (e as { name?: string })?.name === "TimeoutError" ? new Error(NO_ANSWER) : e;
 }
 
 /** One action's id (a boss crate's buy, an open, an admin's grant): the server applies an action once per id (server/ledger.ts). */
@@ -333,15 +352,28 @@ export async function loadAccount(name?: string): Promise<void> {
   // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
   const me = profileFrom(meUrl(q), q.has("settle") ? "POST" : "GET");
   me.catch(() => undefined);
+  // The splash waits FRONT_DOOR.splashWaitMs for this load, then shows home as offline (`failed`, with Try again where the account shows),
+  // while the load goes on to its own limit and fills the account in if it answers (Dec 3, the app audit: a silent connection held the
+  // splash for 20 s). (Only the page's first load holds the splash: a Try again, or a load with the account already shown, doesn't.)
+  const load = ++loads;
+  const splash = setTimeout(() => {
+    if (load !== loads || !(state.config === null || (state.config.accounts && !state.profile))) return;
+    set({ config: { accounts: false, google: false, email: false, ...(state.config?.testSwitches ? { testSwitches: true } : {}) }, failed: "offline" });
+    loadStep("last");
+  }, FRONT_DOOR.splashWaitMs);
   try {
     config = await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime());
     const young = storedYoung || config.age === "under";
-    set({ config, age: young ? "under" : (config.age ?? null) });
+    const age = young ? "under" : (config.age ?? null);
+    // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
+    const gaveUpOnIt = load === loads && state.failed === "offline" && state.config?.accounts === false;
+    if (!gaveUpOnIt) set({ config, age });
     if (young) rememberTooYoung();
-    if (!config.accounts) return void (set({ failed: null }), loadStep("last"));
+    if (!config.accounts) return void (set({ config, age, failed: null }), loadStep("last"));
     loadStep("account");
     const { soloOpen, ...profile } = await me;
-    set({ profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
+    // (`config` again: the splash's give-up may have put the offline one in its place.)
+    set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
     loadStep("last");
     if (unsent) void sendUnsentResult(true);
     // The server forgot (its cookie was cleared): tell it again, which also puts the guest back to the defaults.
@@ -352,9 +384,13 @@ export async function loadAccount(name?: string): Promise<void> {
     // the profile).
     set({ config: { accounts: false, google: false, email: false, ...(config?.testSwitches ? { testSwitches: true } : {}) }, failed: failureOf(e) });
     loadStep("last");
+  } finally {
+    clearTimeout(splash);
   }
 }
 let lastName: string | undefined;
+/** Account loads started (loadAccount): the splash's give-up is only its own load's. */
+let loads = 0;
 
 /**
  * The kept solo battle as the load found it (step 2): this account's, not stale and still open on the server (`soloOpen`): offered on its
