@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RANKED_1V1 } from "@chessroyale/core";
 import {
   canAbort,
+  duelRules,
   canMate,
   canOfferDraw,
   clockLeft,
@@ -341,5 +342,47 @@ describe("1 v 1: who left early (ranked's leave rules, L1)", () => {
     for (const reason of ["checkmate", "stalemate", "repetition", "fifty_moves", "insufficient_material", "agreement"] as const) {
       expect(conductOf(end(reason, "w", "0-1"), null, { w: false, b: true })).toEqual({});
     }
+  });
+});
+
+describe("a Weekly Cup game (DuelState.event: docs/areas/events.md)", () => {
+  const T0 = 1_000_000;
+  const R = duelRules();
+  const cup = () => newDuel(T0, { fixed: "blitz", event: { drawFrom: 30 } });
+  /** Into play (no vote: it closes as it opens, then the overlay). */
+  const playing = () => tick(cup(), T0 + R.overlayMs);
+
+  it("no vote: Blitz 3+2 from the start, the overlay, then play", () => {
+    const g = tick(cup(), T0);
+    expect(g.phase).toBe("overlay");
+    expect(g.control).toBe("blitz");
+    expect(g.clocks).toEqual({ w: 180_000, b: 180_000 });
+    expect(playing().phase).toBe("play");
+  });
+  it("a first move that doesn't come loses the game (a forfeit), White's and then Black's", () => {
+    const w = tick(playing(), T0 + R.overlayMs + R.firstMoveMs);
+    expect(w.end).toMatchObject({ result: "0-1", reason: "no_first_move", by: "w" });
+    const afterE4 = move(playing(), "w", "e2e4", T0 + R.overlayMs + 1000).state;
+    const b = tick(afterE4, T0 + R.overlayMs + 1000 + R.firstMoveMs);
+    expect(b.end).toMatchObject({ result: "1-0", reason: "no_first_move", by: "b" });
+  });
+  it("no Abort: resigning before both first moves is a loss", () => {
+    const g = playing();
+    expect(canAbort(g)).toBe(false);
+    expect(resign(g, "w", T0 + R.overlayMs + 10).state.end).toMatchObject({ result: "0-1", reason: "resign", by: "w" });
+  });
+  it("no draw offers before a side's 30th move", () => {
+    let g = playing();
+    let t = T0 + R.overlayMs;
+    const plies = ["g1f3", "g8f6", "f3g1", "f6g8"];
+    for (let i = 0; i < 4; i++) g = move(g, i % 2 ? "b" : "w", plies[i], (t += 100)).state;
+    expect(canOfferDraw(g, "w")).toBe(false);
+    expect(offerDraw(g, "w", t).ok).toBe(false);
+    expect(canOfferDraw({ ...g, event: { drawFrom: 2 } }, "w")).toBe(true);
+  });
+  it("a ranked game is as before: the vote, and a missed first move aborts", () => {
+    const g = tick(newDuel(T0), T0 + R.voteMs + R.overlayMs + R.firstMoveMs);
+    expect(g.end).toMatchObject({ result: "aborted", reason: "no_first_move" });
+    expect(canAbort(tick(newDuel(T0), T0 + R.voteMs + R.overlayMs))).toBe(true);
   });
 });
