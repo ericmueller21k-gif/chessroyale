@@ -1060,3 +1060,12 @@
     grid-column: 1 / -1;
   }
 }
+/* The longest day streak at the level line's end (Dec 3): "· 🔥 12", in the line's gray, its number in the line's own size. */
+.pp-streak.streak-fire {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}

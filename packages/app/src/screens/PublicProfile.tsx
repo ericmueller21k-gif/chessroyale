@@ -31,6 +31,7 @@ import {
   type RankedModeId,
   type RecentRow,
 } from "../public-profile.ts";
+import { Flame } from "../components/StreakFire.tsx";
 import "../public-profile.css";
 
 /**
@@ -562,10 +563,19 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
           {seen?.dot && <span class="fd-dot small" aria-hidden="true" />}
           <span class={loading ? "sk" : undefined}>{seen?.text ?? "Online now · Joined Oct 2026"}</span>
         </div>
-        {/* (Its line is there while the page loads too, so nothing moves when the level comes.) */}
-        <div class="pp-level">{level || "\u00a0"}</div>
-        {/* (The longest day streak, Dec 3: its own line, there while loading and for none, so nothing moves.) */}
-        <div class="pp-level pp-streak">{streakLine(p?.bestStreak) || "\u00a0"}</div>
+        {/* (Its line is there while the page loads too, so nothing moves when the level comes. The longest day streak (Dec 3) ends it as a
+            flame and the number, "Longest streak: 12 days" read aloud: in the line, so the mockup's sizes hold; "Level 38 · Battle Tower
+            floor 99 · 🔥 120" fits one line at 320 px.) */}
+        <div class="pp-level">
+          {level || "\u00a0"}
+          {level && streakLine(p?.bestStreak) ? (
+            <span class="pp-streak streak-fire" role="img" aria-label={streakLine(p?.bestStreak)} title={streakLine(p?.bestStreak)}>
+              <span aria-hidden="true">·</span>
+              <Flame width={11} height={15} />
+              {p?.bestStreak}
+            </span>
+          ) : null}
+        </div>
         <div class="pp-actions">
           <InviteButton uid={uid ?? ""} onNote={act.setNote} label="Challenge" small={false} primary greyed disabled={idle || blocked} icon={<Swords />} title="Invite to play" />
           <button type="button" class="fd-btn pp-friend" disabled={friendOff} onClick={friend.go}>

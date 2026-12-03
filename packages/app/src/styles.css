@@ -12247,10 +12247,12 @@ button.fd-logo {
       height: 30px;
       font-size: 24px;
     }
+    /* (As wide as the 30 px icon with room to spare: "LVL 38" spans about 0.92 of it, inside the level test's 0.85 to 1.03 on any font.) */
     .fd-hero.has-streak .fd-level {
       bottom: calc(100% + 1px);
       font-size: 8px;
       line-height: 8px;
+      letter-spacing: 0.06em;
     }
     .fd-hero.has-streak .fd-hero-in,
     .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
