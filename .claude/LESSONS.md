@@ -549,3 +549,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A scene's end is a state, not a stop** (Nov 30: the Stranger back on his mark beside floor 11's bosses): ending something drops it
   from the scene; don't reuse a "stop, start again later" path for it. A recorder that skips frames where the thing "isn't running"
   can't see it come back: record every frame after the end too.
+
+- **A measure inside a scroller reads the scroll** (Dec 3, the 50 v 50's standings jumping back on every update): a box's on-screen top
+  (`getBoundingClientRect`) inside a scrolled element is moved by the scroll. A size or padding worked out from it, and written back into
+  that scroller, chases the player's scroll at every render. Measure the laid-out place (add `scrollTop`), or put the scroll inside the box
+  you measure; check any measured layout scrolled, not only at rest.

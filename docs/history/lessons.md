@@ -1401,3 +1401,15 @@ live line and the local server forgot the room after about 10 s without a reques
 
 **The fix:** the page's date stands still (`setFixedTime`) while its timers run, and the test moves it, so the checks are exact (15, 12,
 1 second, then sent at 15 s). docs/decisions/2026-12-02-town-chat-wait-clock.md.
+
+## The standings that scrolled back by themselves (Dec 3, 2026)
+
+**What happened:** Eric, Dec 2, scrolling the 50 v 50's standings on a wide computer: the list jumped back toward row 1 at every pick and
+reveal, with empty space above it.
+
+**Why:** the column beside the board was the scroller, and `board-foot.ts` padded it so the table's top sits on the board's, measuring the
+table's top on screen after every render. Scrolled, that top had moved up by the scroll, so each render added the scroll to the padding.
+The column-rule test measured the table unscrolled, so it never saw it.
+
+**The fix:** the rows scroll inside the table, the column never scrolls, and the measure reads the laid-out top (`+ scrollTop`).
+docs/decisions/2026-12-03-crowd-standings-scroll.md.
