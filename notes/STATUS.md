@@ -1,4 +1,7 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 17:08: Fable first-hour DONE (review/fable-first-hour; archived): landing asks for email first; first 50 v 50 confuses then 'Defeat'
+  in 5 min; up to 16 slides/pop-ups before PLAY; boss battle (best first game) hidden. Brief notes/briefs/first-hour-fixes.md (2 PRs). ERIC asked:
+  landing Play-now first, guests in town, first game = Ginger Easy, walkthrough to 3 slides. Next Fable: economy (session_01JuCWRu3eVKrVN5e7FdppRf, watcher btdl2hyme).
 - Dec 3 17:04: #1202 review FIX FIRST (M1 struck player paid in a race; S1 sign-off pays what's waiting, not what was seen; S2 ranked lock
   misses check-in) -> fixes session_01JuCWRraHtr72FLaXgvJZBU. #1204 OPENED (solo pays little, full-e2e) + review session_01JuCWRvwMXc8U6q1CVx4boo.
   #1205 OPENED (streamer mode, targeted), stills sent to Eric. Archived: streamer, solo-pay 1, Cup review helpers. Check-in trig_01RXRetFPVrzcBDqwZe419rs (18:04).
