@@ -1705,11 +1705,16 @@ export const SPEND_RETRY = "That didn't go through. Try again.";
  * Gets an item (free while SHOP_FREE is on, otherwise paid in coins). What you really own decides (an admin copy is
  * never one: it neither stops nor pays for a real one); `admin` only shapes the shop it answers with, as shopState's.
  */
+/** A retired chat pack's refusal (core/chat.ts `retired`). */
+export const RETIRED_PACK_OFF_SALE = "That pack is off sale while it's redrawn.";
+
 export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: number, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; message: string }> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
   if (!item) return { ok: false, message: "That item isn't in the shop." };
   const state = await shopState(sql, userId);
   if (state.owned.includes(item.id)) return { ok: true, shop: admin ? await shopState(sql, userId, true) : state };
+  // (A chat pack retired from chat, the Unicode emoji, Dec 3: off sale until it's redrawn. Owners keep it.)
+  if (item.slot === "chat" && chatPack(item.look.pack ?? "")?.retired) return { ok: false, message: RETIRED_PACK_OFF_SALE };
   const price = SHOP_FREE ? 0 : item.price;
   if (price > state.coins) return { ok: false, message: "Not enough coins." };
   // One op in the ledger (`shop:<ledger id>:<item>`; ledger.ts), as one transaction (D1's batch: all of it or none), as another buy

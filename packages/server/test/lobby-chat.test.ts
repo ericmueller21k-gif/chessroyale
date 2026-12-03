@@ -381,6 +381,32 @@ describe("lobby: chat moderation", () => {
     expect(L.last(cy, "chatLog")?.lines.some((l) => l.text) ?? false).toBe(false);
   });
 
+  it("a guest (signed out, not too young) reads typed lines once chat is on and sends nothing, typed or a quick line (Dec 3); a device too young still sends the quick lines", () => {
+    const { L, ann, bo, cy } = queue();
+    L.core.chatTyping(ann, { may: true, young: false, guest: false });
+    L.core.chatTyping(bo, { may: false, young: false, guest: true });
+    L.core.chatTyping(cy, { may: false, young: true, guest: false });
+    for (const id of [ann, bo]) L.core.message(id, { t: "chatPrefs", typed: true } as never);
+    L.clear();
+    L.core.message(ann, { t: "chat", say: "", text: "hi :crown:" } as never);
+    expect(L.people(bo).map((l) => l.text)).toEqual(["hi :crown:"]);
+    for (const m of [{ say: "good-luck" }, { say: "px-crown" }, { say: "", text: "hello" }]) {
+      L.core.message(bo, { t: "chat", ...m } as never);
+      expect(L.last(bo, "chatNo")).toMatchObject({ reason: "typed", message: "Sign in to chat." });
+    }
+    expect(L.people(ann).filter((l) => l.from === bo)).toEqual([]);
+    L.say(cy, "have-fun");
+    expect(L.people(ann).map((l) => l.say)).toContain("have-fun");
+    // Signed in later (a new socket's hello): no longer a guest. A change of chat's switch alone leaves it as it was.
+    L.core.chatTyping(bo, { may: false, young: false });
+    L.core.message(bo, { t: "chat", say: "good-luck" } as never);
+    expect(L.last(bo, "chatNo")).toMatchObject({ message: "Sign in to chat." });
+    L.core.chatTyping(bo, { may: true, young: false, guest: false });
+    L.advance(5_000);
+    L.say(bo, "good-luck");
+    expect(L.people(ann).map((l) => l.say)).toContain("good-luck");
+  });
+
   it("a name the filter refuses takes a seat as Player N", () => {
     const L = setup(CROWD);
     const ann = L.join("Ann");

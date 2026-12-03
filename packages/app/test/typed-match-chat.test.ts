@@ -96,6 +96,22 @@ describe("typed chat in a match (the app's side)", () => {
     expect(y.chat.canSay("good-luck")).toBe(true);
   });
 
+  it("one chat for everyone (Dec 3): the field shows for all but a device too young; why it can't send is typeLock's", () => {
+    const { chat } = setup();
+    expect(chat.typeLock()).toBeNull();
+    who.on = false;
+    expect(chat.typeLock()).toBe("off");
+    who.signedIn = false;
+    expect(chat.typeLock()).toBe("off");
+    who.on = true;
+    expect(chat.typeLock()).toBe("guest");
+    // (A device too young keeps the quick lines, signed in or not, chat on or off.)
+    who.young = true;
+    expect(chat.typeLock()).toBe("quick");
+    who.signedIn = true;
+    expect(chat.typeLock()).toBe("quick");
+  });
+
   it("typed lines show in the feed as typed", () => {
     const { chat } = setup();
     chat.onLine({ n: 1, from: "p2", say: "", text: "nice :knight:", to: "team", team: "w", at: Date.now() });

@@ -65,7 +65,8 @@ async function lobby() {
   /** Someone joins on their account's socket, their device asking for `name`. */
   const join = async (name: string, userId: string) => {
     const ws = new FakeSocket();
-    ws.serializeAttachment({ userId, guest: false, banned: false });
+    // (A signed-in account's socket, as the Worker marks it: `typer`. A guest's would send nothing, Dec 3.)
+    ws.serializeAttachment({ userId, guest: false, banned: false, typer: true });
     sockets.push(ws);
     await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", name, device: "computer" }));
     expect(ws.sent.some((m) => m.t === "welcome")).toBe(true);

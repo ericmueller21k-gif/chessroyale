@@ -65,12 +65,12 @@ test("two players in a Default queue chat before the match starts: each sees the
   const bo = await (await browser.newContext({ ...opts })).newPage();
   await named(ann, "Ann Lobby");
   await named(bo, "Bo Lobby");
-  // (Devices answered "too young": the ones that still send with the chips, Dec 3. A guest's chat is the typed field, greyed.)
-  for (const p of [ann, bo]) await youngDevice(p);
   // (CPU_THROTTLE=4: both pages on a slowed CPU, to prove a race on a slow runner. Not set in CI.)
   if (process.env.CPU_THROTTLE) for (const p of [ann, bo]) await (await p.context().newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.CPU_THROTTLE) });
   await ann.addInitScript(QUEUE_WATCH);
   for (const p of [ann, bo]) await p.goto(`/?debug&pool=${pool}`);
+  // (Signed in with chat on: a guest sends nothing since Dec 3. They send the quick lines with the field's quick chat button.)
+  for (const p of [ann, bo]) await typer(p);
   // Both PLAY at once: the same queue (8 s locally before the bots fill in).
   for (const p of [ann, bo]) await pickMode(p);
   await Promise.all([ann, bo].map((p) => p.getByRole("button", { name: "PLAY", exact: true }).click()));
@@ -92,13 +92,15 @@ test("two players in a Default queue chat before the match starts: each sees the
   expect(before.chat.height).toBeGreaterThanOrEqual(120);
 
   // Ann says hello; Bo sees it with Ann's name (from the lobby). A plan goes too: there are no teams yet.
-  await ann.locator(".qchat-lobby .qchip", { hasText: "Good luck!" }).click();
+  await quickLine(ann, ".qchat-lobby", "Good luck!");
   await expect(ann.locator(".qchat-lobby .qline.you", { hasText: "Good luck!" })).toBeVisible();
   await expect(bo.locator(".qchat-lobby .qline", { hasText: "Good luck!" }).filter({ hasText: "Ann Lobby" })).toBeVisible();
-  await bo.locator(".qchat-lobby .qchip", { hasText: "Defend the king!" }).click();
+  await quickLine(bo, ".qchat-lobby", "Defend the king!");
   await expect(ann.locator(".qchat-lobby .qline", { hasText: "Defend the king!" }).filter({ hasText: "Bo Lobby" })).toBeVisible();
   // Right after sending, Bo's buttons gray out (one line every 3 s), as in the match.
-  await expect(bo.locator(".qchat-lobby .qchip", { hasText: "Wow!" })).toBeDisabled();
+  await bo.locator(".qchat-lobby").getByRole("button", { name: "Quick chat: your lines" }).click();
+  await expect(bo.locator(".qchat-lobby .qtype .qchip", { hasText: "Wow!" })).toBeDisabled();
+  await bo.locator(".qchat-lobby").getByRole("button", { name: "Quick chat: your lines" }).click();
   // The server drops free text and lines Bo doesn't own.
   await bo.evaluate(() => {
     const m = (window as any).match;
@@ -139,6 +141,21 @@ test("two players in a Default queue chat before the match starts: each sees the
   }
   expect(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
+
+/** Signed in with chat on (the account's switch, saved), on the page as it is: a player who types, and sends quick lines from the field's button. */
+async function typer(p: Page) {
+  await expect(p.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await asSignedIn(p);
+  expect((await p.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
+  await p.reload();
+  await expect(p.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+}
+
+/** A quick line, from the typed field's quick chat button (Nov 8) in the chat at `root`. */
+async function quickLine(p: Page, root: string, text: string) {
+  await p.locator(root).getByRole("button", { name: "Quick chat: your lines" }).click();
+  await p.locator(`${root} .qtype .qchip`, { hasText: text }).click();
+}
 
 /** Stills for Eric (not a check): a folder for the typed chat's screens. */
 const TYPED_STILLS = process.env.TYPED_STILLS;
@@ -184,7 +201,7 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   expect(await cy.evaluate(() => (window as any).match.chat.lines().some((l: any) => typeof l.text === "string"))).toBe(false);
   // Cy turns chat on from the field (the notice, once): Ann's line comes with its emoji, and the field says why Cy can't send.
   await lobby(cy).getByRole("button", { name: "Turn on chat to read.", exact: true }).click();
-  await cy.getByRole("button", { name: "Turn on chat", exact: true }).click();
+  await cy.getByRole("dialog", { name: "Turn on chat?" }).getByRole("button", { name: "Turn on chat", exact: true }).click();
   await expect(lobby(cy).locator(".qline", { hasText: "hi all" }).filter({ hasText: "Ann Typed" }).locator('svg[data-emoji="crown"]')).toBeVisible();
   const cyField = lobby(cy).getByRole("textbox", { name: "Send a message" });
   await expect(cyField).toBeDisabled();

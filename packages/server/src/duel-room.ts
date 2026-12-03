@@ -1,4 +1,4 @@
-import { hearsTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedSeats } from "./typed-chat.ts";
+import { GUEST_SEND, guestSeat, hearsTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedSeats } from "./typed-chat.ts";
 import { LEAVES, QUICK_CHAT, RANKED_1V1, WEEKLY_CUP, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
 import { START_FEN, type ChatBlock, type ChatRefusal, type NetChatLine } from "@chessroyale/chess";
 import {
@@ -600,6 +600,8 @@ export class DuelCore {
     if (ch.off[c]) return refuse("off");
     const block = ch.blocked?.[c];
     if (block && (block.until === null || block.until > now)) return refuse("mod", block.until ?? now, block);
+    // A guest reads and sends nothing, typed or a quick line (Dec 3).
+    if (guestSeat(ch.typed, c)) return refuse("typed", now, undefined, GUEST_SEND);
     // Typed (CHAT_TYPED, typed-chat.ts): may they type, the filter, the length, one every 5 s.
     if (typeof text === "string") {
       const t = typedSay((ch.typed ??= {}), c, c, text, now);
@@ -628,7 +630,7 @@ export class DuelCore {
   }
 
   /** Typed chat for a side as it connects (or turns chat on): may it type, is its device too young (typed-chat.ts). */
-  chatTyping(c: Color, o: { may: boolean; young: boolean }) {
+  chatTyping(c: Color, o: { may: boolean; young: boolean; guest?: boolean }) {
     typedSeat((this.r.chat.typed ??= {}), c, o);
   }
 

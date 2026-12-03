@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asServerAdmin, createLobbyFromHome, joinFromInvite, named, test, youngDevice } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, createLobbyFromHome, joinFromInvite, named, test } from "./helpers.ts";
 import { rot13 } from "../packages/server/src/text-filter.ts";
 
 /**
@@ -24,19 +24,23 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   const [annName, boName] = [`Ann${run}`, `Bo${run}`];
   await named(ann, annName);
   await named(bo, boName);
-  // (Bo's device answered "too young": the one that still sends with the chips, Dec 3. A guest's chat is the typed field, greyed.)
-  await youngDevice(bo);
 
   // Ann makes a private lobby; Bo joins with the invite. Bo says hello.
   await ann.goto("/?debug&mode=crowd");
   await createLobbyFromHome(ann);
   await expect(ann.getByRole("heading", { name: /^Lobby [A-Z0-9]{5}$/ })).toBeVisible();
   const code = (await ann.locator(".invite-code").textContent())!.trim();
+  // (Bo signed in with chat on: a guest sends nothing since Dec 3. He sends a quick line with the field's quick chat button.)
+  await bo.goto("/?debug");
+  await expect(bo.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await asSignedIn(bo);
+  expect((await bo.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
   await bo.goto(`/lobby/${code}?debug`);
   await joinFromInvite(bo);
   await expect(ann.locator(".lobby-players li")).toHaveCount(2);
   for (const p of [ann, bo]) await expect.poll(() => p.evaluate(() => (window as any).match.chat.enabled)).toBe(true);
-  await lobbyChat(bo).locator(".qchip", { hasText: "Good luck!" }).click();
+  await lobbyChat(bo).getByRole("button", { name: "Quick chat: your lines" }).click();
+  await lobbyChat(bo).locator(".qtype .qchip", { hasText: "Good luck!" }).click();
   const boLine = lobbyChat(ann).locator(".qline", { hasText: "Good luck!" }).filter({ hasText: boName });
   await expect(boLine).toBeVisible();
 
@@ -90,14 +94,16 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   await expect(mod.locator(".card").first()).toHaveText("Done.");
   await expect(mod.getByText(/^Chat: chat ban until/)).toBeVisible();
 
-  // Bo can't send (the lobby read his ban as he joined... and reads it again as he chats): his panel says why
-  // instead of the buttons, and nothing reaches Ann. (Up to CHAT_MOD.recheckMs for a ban decided while he's seated.)
+  // Bo can't send (the lobby read his ban as he joined... and reads it again as he chats): his field says why, greyed with its
+  // buttons, and nothing reaches Ann. (Up to CHAT_MOD.recheckMs for a ban decided while he's seated.)
+  const boField = lobbyChat(bo).getByRole("textbox", { name: "Send a message" });
   await expect(async () => {
-    await lobbyChat(bo).locator(".qchip", { hasText: "Have fun!" }).click({ timeout: 2_000 });
-    await expect(lobbyChat(bo).locator(".qchatoff")).toBeVisible({ timeout: 2_000 });
+    await boField.fill("hello again", { timeout: 2_000 });
+    await boField.press("Enter");
+    await expect(boField).toBeDisabled({ timeout: 2_000 });
   }).toPass({ timeout: 45_000 });
-  await expect(lobbyChat(bo).locator(".qchatoff")).toHaveText(/^Your chat is off until .+: a moderator's decision\.$/);
-  await expect(lobbyChat(bo).locator(".qbuttons .qchip")).toHaveCount(0);
+  await expect(boField).toHaveAttribute("placeholder", /^Your chat is off until .+: a moderator's decision\.$/);
+  for (const name of ["Quick chat: your lines", "Emoji", "Send"]) await expect(lobbyChat(bo).getByRole("button", { name, exact: true })).toBeDisabled();
   const before = await lobbyChat(ann).locator(".qline").count();
   await bo.evaluate(() => (window as any).match.send({ t: "chat", say: "gg" }));
   await ann.waitForTimeout(1_000);

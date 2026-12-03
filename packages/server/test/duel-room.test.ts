@@ -560,6 +560,17 @@ describe("1 v 1's room: quick chat", () => {
     expect(r.inbox.b.slice(before).filter((m) => m.t === "chat")).toEqual([]);
   });
 
+  it("a guest (signed out, not too young) sends nothing, typed or a quick line (Dec 3)", () => {
+    const r = started();
+    pack(r);
+    r.core().chatTyping("b", { may: false, young: false, guest: true });
+    for (const m of [{ say: "good-luck" }, { say: "", text: "hi" }]) {
+      r.send("b", { t: "chat", ...m });
+      expect(r.last("b", "chatNo")).toMatchObject({ reason: "typed", message: "Sign in to chat." });
+    }
+    expect(r.last("w", "chat")).toBeUndefined();
+  });
+
   it("a chat ban in force: refused with the ban (they still read); lifted, they can send", () => {
     const r = started();
     pack(r);

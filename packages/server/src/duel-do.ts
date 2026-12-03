@@ -442,7 +442,8 @@ export class DuelGame extends DurableObject<Env> {
         : [null, undefined, false];
       if (!this.record) return;
       const core = this.core();
-      core.chatTyping(color, { may: !!attached.typer && chatOn, young: !!attached.young });
+      // (A guest, signed out and not too young, sends nothing in chat: Dec 3.)
+      core.chatTyping(color, { may: !!attached.typer && chatOn, young: !!attached.young, guest: !attached.typer && !attached.young });
       if (owned) core.chatOwned(color, owned);
       if (block !== undefined) {
         this.chatChecked.set(color, now);
