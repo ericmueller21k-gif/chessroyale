@@ -4832,6 +4832,26 @@ export const ENGINE_SERVER = {
 } as const;
 
 /**
+ * Each socket's limits in every room that reads players' messages (the Lobby, Squads' lobby and party, the 1 v 1 room; server
+ * socket-limits.ts): the outside review of Dec 3, issue 4 (docs/decisions/2026-12-03-socket-limits.md). A message past either limit is
+ * dropped unread; a socket that keeps flooding is closed. The app never comes near them: its busiest moment is a judge answering a few
+ * jobs at once, or a reconnect's handful of messages.
+ */
+export const SOCKET_LIMITS = {
+  /**
+   * The longest message read (characters). The largest the app sends is a host's scores: at most about 12,000 a board (256 scored moves
+   * with their replies, hostBoardOk's limit), so Classic's 8 boards stay under it. A judge's report is one board's.
+   */
+  maxChars: 128_000,
+  /** Each socket's token bucket: this many messages at once, then `perSecond`. */
+  burst: 60,
+  perSecond: 20,
+  /** A socket whose messages are dropped this many times within `windowMs` is closed (1008). */
+  closeAfter: 100,
+  windowMs: 10_000,
+} as const;
+
+/**
  * Capacity (the `ops` delegate): the matchmaker's batches and admission, overload, presence and the live line's
  * write limits, and the API's rate limits. See DECISIONS.md, "Capacity: built".
  */

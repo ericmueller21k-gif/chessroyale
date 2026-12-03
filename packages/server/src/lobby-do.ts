@@ -26,6 +26,7 @@ import { phase2Unvouched, type Phase2SearchRequest } from "./bosses/recluse.ts";
 import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
 import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
+import { socketAllows } from "./socket-limits.ts";
 import { crowdEntrantsOf, crowdRankedLobby, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
 
 const library = openings as unknown as Opening[];
@@ -409,6 +410,29 @@ export class Lobby extends DurableObject<Env> {
     countCall(changed ? "lobby.persistWithLast" : "lobby.persist");
   }
 
+  /**
+   * The record as store() writes it under "lobby", to tell whether an event changed it: `last` and `fair` are compared apart, and
+   * `activeAt` (when anyone last sent anything) is left out, since every message moves it. It stays current in memory and is stored
+   * with the next change; the closing alarm reads it from memory and sets itself again (lobbyClosing).
+   */
+  private shape(rec: LobbyRecord): string {
+    const { last: _last, fair: _fair, activeAt: _activeAt, ...rest } = rec;
+    return JSON.stringify(rest);
+  }
+
+  /**
+   * Whether an event left the lobby as it was stored (`before`: its shape then): the record, each phase message kept for a reconnect
+   * (`last`, by identity, as store() compares it) and fair play's picks the same, and nothing waiting to go to the engine server.
+   */
+  private unchanged(core: LobbyCore, before: string): boolean {
+    if (this.serverQueue.length || this.phase2Queue.length || this.built.get(core) !== this.stores) return false;
+    const rec = core.save();
+    if ((rec.fairV ?? 0) !== this.fairStored) return false;
+    const last = Object.entries(rec.last ?? {});
+    if (last.length !== this.lastStored.size || last.some(([id, m]) => this.lastStored.get(id) !== m)) return false;
+    return this.shape(rec) === before;
+  }
+
   /** Closes the lobby now if its time has come (its alarm hasn't run yet, or it's from before lobbies closed). */
   private async closeIfDue(): Promise<boolean> {
     if (!this.record) return false;
@@ -677,6 +701,8 @@ export class Lobby extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    // Each socket's size and rate (SOCKET_LIMITS): the excess dropped unread, a socket that keeps flooding closed.
+    if (!socketAllows(ws, raw, "lobby")) return;
     if (!this.record || (await this.closeIfDue())) return;
     let msg: ClientMessage;
     try {
@@ -722,13 +748,12 @@ export class Lobby extends DurableObject<Env> {
     const typed = msg.t === "chatPrefs" && msg.typed === true && attached?.typer && uid && this.env.DB ? (await d1Sql(this.env.DB).first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", uid).catch(() => null))?.chat_on === 1 : null;
     // (Closed while that was being read.)
     if (!this.record) return;
+    // (What the record holds before the message, to skip the store when it changed nothing: not for a hello, which always stores.)
+    const before = msg.t === "hello" ? null : this.shape(this.record);
     // Nothing from here to persist() waits on anything but storage: a core held across D1, KV or a fetch would store its stale board over
     // the match's (persist refuses one: staleCore).
     const core = this.core(this.record.code);
     if (msg.t === "hello") {
-      // Someone's joining: wake the engine server so it's up by the first re-check. (Not for a resident: a lobby of residents alone never
-      // asks it, lobby.ts residentsOnly; a real person's hello wakes it.)
-      if (!attached?.resident) this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up)));
       if (attached?.guest) {
         ws.send(JSON.stringify({ t: "error", message: SIGN_IN_TO_PLAY, now: Date.now() }));
         ws.close(1008, "Sign in to play online");
@@ -769,6 +794,10 @@ export class Lobby extends DurableObject<Env> {
         if (claim === "new" && crowdKey) await releaseGuestCrowd(d1Sql(this.env.DB!), crowdKey, this.record.code, Date.now()).catch(() => undefined);
         return;
       }
+      // Someone took their seat: wake the engine server so it's up by the first re-check. Only now, past the guest, ban and seat checks
+      // (the outside review of Dec 3: a signed-out socket's hellos in a loop kept the container up). (Not for a resident: a lobby of
+      // residents alone never asks it, lobby.ts residentsOnly; a real person's hello wakes it.)
+      if (!attached?.resident) this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up)));
       ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.crowdGuest ? { crowdGuest: attached.crowdGuest } : {}), ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
       core.keepModeSeat(result.playerId, modeSeat);
       core.chatTyping(result.playerId, { may: !!attached?.typer && !!joining?.chatOn, young: !!attached?.young });
@@ -794,7 +823,9 @@ export class Lobby extends DurableObject<Env> {
     if (msg.t === "ultimate") core.ultimateTrigger(playerId, !!attached?.admin);
     else if (msg.t === "winForm") core.winFormTrigger(playerId, !!attached?.admin);
     else core.message(playerId, msg);
-    await this.persist(core);
+    // A message that changed nothing (one the lobby has no use for, a pick for a round gone by) stores nothing, as DuelGame.change
+    // (the outside review of Dec 3, issue 4: each one wrote the whole record).
+    if (before === null || !this.unchanged(core, before)) await this.persist(core);
     await this.tellParty(core);
     if (guestLeaves && this.record && this.env.DB) await releaseGuestCrowd(d1Sql(this.env.DB), { uid: uid!, device: attached!.crowdGuest!.device }, this.record.code, Date.now()).catch(() => undefined);
   }
