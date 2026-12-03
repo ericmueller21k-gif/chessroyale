@@ -2050,7 +2050,10 @@ export interface PowerEvent {
   /** Dash's Clock Slap: the ms it took from your clock (`bank`: from the time bank, else off your next move's clock). */
   ms?: number;
   bank?: boolean;
-  /** Dash's Time Scramble: how many of your moves it covers (`count`) and the seconds each gets; his flag: the move played for you. The Stranger's finisher: his held move. */
+  /**
+   * Dash's Time Scramble: how many of your moves it covers (`count`) and the seconds each gets; his flag: the move played for you, and
+   * on a time bank (`count`) its count toward the timeout limit (from 1). The Stranger's finisher: his held move.
+   */
   count?: number;
   seconds?: number;
   move?: string;

@@ -184,7 +184,8 @@ export function revealCaption(client: SquadsClient, e: RevealEvent, fen: string,
     if (e.same) return landed ? `Same move: ${san(e.move)} plays · a token used` : "Same move: no coin";
     return landed ? `The coin plays ${whose(e.players[e.coin ?? 0])} ${san(e.move)}` : "Flipping the coin…";
   }
-  if (e.random) return `Nobody picked: a safe move, ${san(e.move)}`;
+  // (Past TIMEOUT_MOVE.safeAllowed of the squad's this match, a random one: the timeout limit.)
+  if (e.random) return `Nobody picked: a ${e.anyMove ? "random" : "safe"} move, ${san(e.move)}`;
   const most = e.tally[0]?.votes ?? 0;
   const counted = e.picks.filter(Boolean).length;
   if (e.tied.length > 1) return landed ? `A tie: the coin plays ${san(e.move)}` : `A tie, ${e.tied.length} moves on ${most} ${most === 1 ? "vote" : "votes"}: the coin…`;

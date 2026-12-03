@@ -198,7 +198,7 @@ export const DASH: BossRules = {
     if (next.dash && (t.turn === pop || t.turn === hang)) next.dash = { ...next.dash, popOff: t.turn === hang ? { at: t.turn, hangOn: true } : { at: t.turn } };
     const d = next.dash;
     if (!d) return;
-    if (d.flag && d.flag.at + 1 === t.turn) t.events.push({ kind: "flag", turn: t.turn, move: d.flag.move });
+    if (d.flag && d.flag.at + 1 === t.turn) t.events.push({ kind: "flag", turn: t.turn, move: d.flag.move, ...(d.flag.no ? { count: d.flag.no } : {}) });
     if (d.slap && d.slap.at + 1 === t.turn) t.events.push({ kind: "slap", turn: t.turn, ms: d.slap.ms, bank: d.slap.bank });
     // His clock multi-hit: every 4 or 5 of his moves, always with a line (never dropped for another of his moves this turn).
     if (clockHitOn(t.seed, t.turn, t.s.dashClockFit, t.test)) t.events.push({ kind: "clockFit", turn: t.turn, count: t.s.dashClockFit.smacks });

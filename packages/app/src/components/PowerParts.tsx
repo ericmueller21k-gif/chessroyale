@@ -54,7 +54,7 @@ export interface Moment {
   prize?: string[];
   /** The hippo gardener's watering: what came up where, in the order it plays. */
   growth?: WaterGrowth[];
-  /** Dash's clock fit: how many smacks. */
+  /** Dash's clock fit: how many smacks; his flag on a time bank: its count toward the timeout limit (from 1). */
   count?: number;
   /** Don Dough's dough or gold piece: its kind (p, n, b, r, q). */
   shape?: string;
@@ -107,7 +107,7 @@ export interface MomentUi {
    * line under its name). Left out: the dock keeps the turn's own line (the boss's move). Never the power's name: the
    * banner names it, and the boss's bubble is his character (DECISIONS.md, "Nothing said twice").
    */
-  dock?: (m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed">) => string | null;
+  dock?: (m: Pick<Moment, "kind" | "squares" | "fizzled" | "shape" | "missed" | "count">) => string | null;
   /** When what it puts on a square appears there (ms, wall clock); undefined: it puts nothing on that square. */
   appearAt?: (m: Moment, square: string, orientation: "white" | "black") => number | undefined;
   /** It plays on a screen of its own (the funhouse, his extra move, the Big Bounce) when this says so. */
