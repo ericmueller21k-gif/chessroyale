@@ -617,6 +617,7 @@
       "paths": [
         "packages/app/src/screens/Crowd.tsx",
         "packages/app/src/components/Podium.tsx",
+        "packages/app/src/crowd-coach.ts",
         "packages/app/src/screens/Vote.tsx",
         "packages/app/src/screens/Reveal.tsx",
         "packages/app/src/components/CrowdGhosts.tsx",
