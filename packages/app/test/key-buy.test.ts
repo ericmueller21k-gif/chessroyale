@@ -1,0 +1,165 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * A crate key bought for coins (Dec 3, the Shop's Crate Key card; account.ts buyCrateKey, Shop.tsx KeyPop). A buy whose answers are lost
+ * on the way (the buy went through, the phone never heard) says so in a plain line, reads the coins again, and the next buy is asked under
+ * the same request id, so the server answers the first buy and charges nothing more (PR #1218's review, M1: the next tap was a second buy).
+ * The id is kept by buyCrateKey, not the pop-up, so a close and a reopen keep it too (the delta review, D1). Each test loads account.ts
+ * afresh: the kept id is the module's.
+ */
+
+const PROFILE = { user: { id: "u", name: "P", icon: "", signedIn: true, email: null, google: false }, stats: {}, rating: null, recent: [], shop: { coins: 300 }, locker: { items: [], equipped: {}, look: {}, crates: 0, keys: 0 } };
+
+type Answer = "lost" | "cut" | "gate" | { status: number; message?: string };
+
+/**
+ * The server: buys a key once per request id (the price 100). `answers`: what each send gets back in turn after the buy went through or
+ * was refused (`lost`: no answer; `cut`: a 200 cut off on the way; `gate`: the site's gate; a status: refused, nothing bought, with no
+ * message a bare page); past the list, the buy's answer. `meDown`: the profile's re-reads get no answer.
+ */
+function server(answers: Answer[] = []) {
+  const bought = new Set<string>();
+  const sent: string[] = [];
+  const me: string[] = [];
+  let coins = 300;
+  const s = { bought, sent, me, coins: () => coins, meDown: false };
+  vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+    const profile = () => Response.json({ ...PROFILE, shop: { coins }, locker: { ...PROFILE.locker, keys: bought.size } });
+    if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
+    if (path.startsWith("/api/me")) {
+      me.push(path);
+      if (s.meDown) throw new TypeError("Load failed");
+      return profile();
+    }
+    const { request } = JSON.parse(String(init?.body)) as { request: string };
+    sent.push(request);
+    const a = answers.shift();
+    if (a && typeof a === "object") return a.message ? Response.json({ message: a.message }, { status: a.status }) : new Response("Bad gateway", { status: a.status });
+    if (a === "gate") return new Response("", { status: 403, headers: { "www-authenticate": "Cloudflare-Access domain=example" } });
+    if (!bought.has(request)) (bought.add(request), (coins -= 100));
+    if (a === "lost") throw new TypeError("Load failed");
+    if (a === "cut") return new Response('{"shop":', { status: 200 });
+    return Response.json({ shop: { coins }, locker: { ...PROFILE.locker, keys: bought.size } });
+  });
+  return s;
+}
+
+let m: typeof import("../src/account.ts");
+beforeEach(async () => {
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
+  vi.stubEnv("DEV", false);
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.resetModules();
+  m = await import("../src/account.ts");
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+type Thrown = Error & { status?: number; lost?: boolean };
+const fails = () => m.buyCrateKey().then(() => null, (e: Thrown) => e);
+
+describe("a crate key buy", () => {
+  it("whose answers are both lost: a plain line, the coins read again, and the next buy asks under the same id, answered as the first", async () => {
+    const s = server(["lost", "lost"]);
+    await m.loadAccount();
+    // First tap: tried twice under one id, both answers lost. The line is ours, not the browser's "Load failed".
+    const first = await fails();
+    expect(first).toBeInstanceOf(Error);
+    expect(first?.message).toBe(m.KEY_LOST_LINE);
+    expect(first?.lost).toBe(true);
+    const id = s.sent[0]!;
+    expect(s.sent).toEqual([id, id]);
+    expect(s.bought.size).toBe(1);
+    // The coins are read again: the count on screen matches the server's (300 - 100).
+    await vi.waitFor(() => expect(m.account().profile?.shop?.coins).toBe(200));
+    expect(m.account().profile?.locker?.keys).toBe(1);
+    // The player taps Buy again: the same id, so the server answers the first buy and charges nothing more.
+    await m.buyCrateKey();
+    expect(s.sent).toEqual([id, id, id]);
+    expect(s.bought.size).toBe(1);
+    expect(s.coins()).toBe(200);
+    expect(m.account().profile?.shop?.coins).toBe(200);
+    expect(m.account().profile?.locker?.keys).toBe(1);
+    // A buy after that answer is a new buy, under a new id.
+    await m.buyCrateKey();
+    expect(s.sent[3]).not.toBe(id);
+    expect(s.bought.size).toBe(2);
+    expect(m.account().profile?.shop?.coins).toBe(100);
+    expect(m.account().profile?.locker?.keys).toBe(2);
+  });
+
+  it("D1: lost with the coins' re-read lost too (the pop-up closed, the count still old): the next buy, from a new pop-up, is the same buy, charged once", async () => {
+    const s = server(["lost", "lost"]);
+    await m.loadAccount();
+    s.meDown = true;
+    expect((await fails())?.lost).toBe(true);
+    await vi.waitFor(() => expect(s.me.length).toBeGreaterThan(1));
+    // The screen still says 300 coins and no key; the server has 200 and 1.
+    expect([m.account().profile?.shop?.coins, m.account().profile?.locker?.keys]).toEqual([300, 0]);
+    expect([s.coins(), s.bought.size]).toEqual([200, 1]);
+    // A new pop-up's Buy, with no id of its own: buyCrateKey asks about the kept one, and the server answers the first buy.
+    await m.buyCrateKey();
+    expect(s.sent).toHaveLength(3);
+    expect(new Set(s.sent).size).toBe(1);
+    expect([s.coins(), s.bought.size]).toEqual([200, 1]);
+    expect([m.account().profile?.shop?.coins, m.account().profile?.locker?.keys]).toEqual([200, 1]);
+  });
+
+  it("refused by the server: its own line, no `lost`, and the next buy is a new id; short of coins reads them again", async () => {
+    const short = { status: 402, message: "You need 100 coins. You have 40." };
+    const s = server([short, short]);
+    await m.loadAccount();
+    const before = s.me.length;
+    const e = await fails();
+    expect(e?.message).toBe("You need 100 coins. You have 40.");
+    expect(e?.status).toBe(402);
+    expect(e?.lost).toBeUndefined();
+    // (A refusal isn't asked again.)
+    expect(s.sent).toHaveLength(1);
+    await vi.waitFor(() => expect(s.me.length).toBe(before + 1));
+    await fails();
+    expect(s.sent).toHaveLength(2);
+    expect(s.sent[1]).not.toBe(s.sent[0]);
+    expect(s.bought.size).toBe(0);
+  });
+
+  it("the server's own error twice: marked `lost` (it may have bought) with our line (the delta review's N1), the coins read again, the id kept", async () => {
+    const oops = { status: 500, message: "Something went wrong. Try again." };
+    const s = server([oops, oops]);
+    await m.loadAccount();
+    const before = s.me.length;
+    const e = await fails();
+    expect(e?.message).toBe(m.KEY_LOST_LINE);
+    expect(e?.status).toBe(500);
+    expect(e?.lost).toBe(true);
+    const id = s.sent[0]!;
+    expect(s.sent).toEqual([id, id]);
+    await vi.waitFor(() => expect(s.me.length).toBe(before + 1));
+    await m.buyCrateKey();
+    expect(s.sent).toEqual([id, id, id]);
+    expect(s.bought.size).toBe(1);
+  });
+
+  it("N1: a 200 cut off on the way and a bare 502 say our line too; the gate and the shop resting keep their own; every one keeps the id", async () => {
+    const resting = { status: 503, message: "The shop is resting. Try again soon." };
+    const s = server(["cut", "cut", { status: 502 }, { status: 502 }, resting, "gate"]);
+    await m.loadAccount();
+    const cut = await fails();
+    expect([cut?.message, cut?.lost]).toEqual([m.KEY_LOST_LINE, true]);
+    const bare = await fails();
+    expect([bare?.message, bare?.lost]).toEqual([m.KEY_LOST_LINE, true]);
+    // (The resting shop isn't asked again: one send. Nothing is recorded under its id, so keeping it costs nothing.)
+    const rest = await fails();
+    expect([rest?.message, rest?.status, rest?.lost]).toEqual([resting.message, 503, true]);
+    const gate = await fails();
+    expect([gate?.message, gate?.status, gate?.lost]).toEqual(["You're signed out of the site.", 0, true]);
+    // One id for all six sends and the next buy; one key bought, at the first send.
+    await m.buyCrateKey();
+    expect(s.sent).toHaveLength(7);
+    expect(new Set(s.sent).size).toBe(1);
+    expect(s.bought.size).toBe(1);
+  });
+});

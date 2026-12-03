@@ -66,7 +66,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   })),
 ];
 
-/** While testing: every item costs nothing. */
+/** While testing: every catalog item above (God King effects, chat packs) costs nothing. Never a crate key (keyPrice). */
 export const SHOP_FREE = true;
 
 /**
@@ -108,6 +108,17 @@ export function equippedLook(state: Pick<ShopState, "equipped"> | null | undefin
  */
 export const shopPrice = (full: number, discount: number = SHOP.discount): number =>
   Math.max(0, Math.round(full * (1 - Math.min(1, Math.max(0, discount)))));
+
+/**
+ * A crate key's price in coins (Dec 3, the economy review's first change; docs/decisions/2026-12-03-keys-for-coins.md): the Shop's
+ * Crate Key card shows it, the server charges it (accounts.ts buyKey) and the Handbook says it. `SHOP_FREE` doesn't apply: a key always
+ * costs its coins.
+ */
+export const keyPrice = (): number => shopPrice(SHOP.prices.key);
+
+/** The line when a buy is short of coins: "You need 100 coins. You have 40." */
+export const shortOfCoins = (price: number, have: number): string =>
+  `You need ${price.toLocaleString("en-US")} coins. You have ${have.toLocaleString("en-US")}.`;
 
 /** The discount's ribbon ("50% OFF"), or null with no discount (no ribbons then). */
 export const discountLabel = (discount: number = SHOP.discount): string | null =>
