@@ -55,7 +55,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   identical (`JUDGES.tolerance` 0). The boss's reply to each move (what the Last Stand shows, and for Big Boy whether it
   comes) isn't compared: a job judges settle together (agreed, two of three, or the server's verdict) keeps only the replies
   both name alike, and a reply that isn't a legal move after its move is dropped (`sharedReplies`, `baseBoard`; the review of #791). A disagreement asks a third device and the engine server at once; strikes bench a
-  device. Fewer than two capable devices (or `JUDGES.on` false): the lobby's **host** scores every round (`pickHost`
+  device. A verdict that strikes nobody draws the bots' picks from its own numbers (`verdictBots`: its best moves as the top 8, a bot's
+  random move from its moves), never from either device's list; one that strikes a judge uses the other's (its delta review 4, m1: honest
+  numbers on a different top 8 started a dispute nobody was struck for, and the liar's bots were used whenever it came out closer). Fewer than two capable devices (or `JUDGES.on` false): the lobby's **host** scores every round (`pickHost`
   prefers a connected computer, then a fast tablet, over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
   0 to 1, every pick and bot scored), and one that doesn't hold together scores every pick the same. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone (or, in a friends' lobby or one
@@ -82,9 +84,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   An audit drawn during the rest, or the one that got no answer, is **owed** (`JudgesRecord.owed`, its delta review 2, S1): made after
   the rest (`owed:`, one at a time, on the audits' row) for blame only, as the job's numbers have scored. It fails closed if it's still
   unmade at the match's end, or once it has been asked `owedTries` (2) times with no answer (or lost: a minute with no word), so one the
-  server never answers can't hold up those behind it (its delta review 3, M1). The first owed audit goes as the next round locks, ahead of
-  that round's own audits and at the full node count (`boards` is counted before the round's jobs exist), so the first audited round after
-  a rest waits about one more search, 2.5 s (its delta review 3, N3). A blip the server recovers from marks nobody. In a lobby of about 6
+  server never answers can't hold up those behind it (its delta review 3, M1). Owed audits are asked only between rounds: once a round's
+  scores are in, and the next as each is answered while no round is being scored. Asked as the round locked, one went on the container
+  ahead of that round's own audit, and both could run out of time (its delta review 4, M1; it corrects delta review 3's N3). A blip the server recovers from marks nobody. In a lobby of about 6
   to 10 phones it still unvouches the match: the pairs that meet again inside the rest are benched until their audits are made, and the
   host scores some rounds (its delta review 3, N1; `judge-marks.ts`). A dispute with no third device still asks the server for a
   verdict during the rest, which costs one wait (14 s) a dispute: a device disagreeing every round in a 2-device lobby adds about 14 s a
@@ -93,16 +95,30 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   closed at once (an audit for its pair; an owed audit too, and the next is asked), with no rest and nothing owed. It's counted as
   `judges.rejected`; none should come (its delta review 3, M1). **The container's 8 moves** (`ENGINE_SERVER.movesMax`; `engine/server.mjs`
   keeps its own copy, checked in `engine-server.test.ts`): a verdict, an audit, a lone check or a late answer's check names the job's
-  picks, its boss power's escapes and offers, each board's best and bots' picks, and each report's top 8 as the bots see them
-  (`verdictMoves`). It never adds another move a report lists, so a padded report can't set the size. In a crowd that's often more than
-  8. `Lobby.serve` searches such a request in groups the container takes (`serverJudgeAt`; `judgeGroups`): the board's best, sent first
-  as the anchor, in every group, and the rest in near-equal shares, one group after another within 12 s, counted once. Each later group's
-  numbers are moved onto the first's through the anchor (`mergeGroups`). Up to `ENGINE_SERVER.fullGroups` (3, 22 moves) search at the full
-  node count; more share three searches' nodes. Each group past the first adds about 2.5 s. In the sim's timed rounds, 3% to 33% of the
-  judges' requests need 2 groups and at most 3% need 3. That's 0.1 to 0.9 s a request on average and at most about 7.5 s, inside the
-  lobby's 14 s (`judge-marks.ts`; its delta review 3, M1). Every
-  test's and sim's engine server answers through one shared fake that holds the same rule behind the same split (`test/engine-fake.ts`).
-  Four rounds of fakes that answered any number of moves let this go unseen. **A dispute whose verdict fails** (no answer, refused,
+  picks, its boss power's escapes and offers, and every move the judges' boards carry (`verdictMoves`). **One list of a job's moves**
+  (`jobMoves`, its delta review 4, B1): the job's picks, escapes and offers, a report's top 8 as the bots see them (`judgeCandidates`;
+  where a boss power left none of them open, every allowed move the report scored, which the job's `allowed` bounds: the engine lane's call, so fair play
+  keeps every allowed move), and its bots' picks, with and without the look past the Saw Swap. A judge's board carries only those
+  (`baseBoard` drops any other move a report lists, as junk), so padding neither starts a dispute nor sets a request's size, and every move
+  a board carries is asked. A verdict takes from a judge's board only a pick or a bot's pick the server left out (it answers every one it's
+  asked), never above the server's best (`verdictBoard`). Before, the request left a padded move out while the board kept it, and the
+  verdict took it from the first judge's board: a liar's inflated move got its honest partner struck, and a ring's passed every audit into
+  fair play's record. An honest report lists nothing else, so its board is unchanged. In a crowd a request is often more than 8 moves.
+  `Lobby.serve` searches such a request in groups the container takes (`serverJudgeAt`; `judgeGroups`): the board's best, sent first as
+  the anchor, in every group, and the rest in near-equal shares, all sent together so nothing queues between them, counted once. Each later
+  group's numbers are moved onto the first's through the anchor (`mergeGroups`). The groups share `ENGINE_SERVER.splitSearches` (1.5)
+  searches' nodes (2 groups at 1.5M each, 3 at 1M), so a split request takes about 4 s of the container, against 2.6 s for one search.
+  **The container is one queue** for every lobby (`engine/server.mjs`'s `serial`; solo's re-checks and the Hidden Boss share it), and
+  each request has `ENGINE_SERVER.requestMs` (12 s) from when it's sent, its wait in the queue included. Two split requests at once both
+  fit (about 8 s). A third behind them runs out, and that's a timeout: a rest (`engine-queue.test.ts`). Before, the groups went one after
+  another at the full count, up to three searches (7.8 s), and two at once both ran out (its delta review 4, M1). The worst case a count
+  costs is 1.5 searches of the container. At 1M nodes a move's loss moves a median 1.15 points from the 2M search's (90th percentile 5.2),
+  about as far as the 2M search's is from a 4M one's (0.8; 4.1); at 1.5M, as far (0.8; 3.45) (`packages/sim/scripts/group-nodes.ts`,
+  12 positions). In the sim's timed rounds, 3% to 33% of the judges' requests need 2 groups and at most 3% need 3, and on the clocked fake
+  the longest took 4.05 s, none near its 12 s (`judge-marks.ts`, one lobby's requests). Every test's and sim's engine server answers through one shared fake (`test/engine-fake.ts`) that holds
+  the container's rules: its 8 moves behind the same split, and its clock: one queue, each search's time by its nodes (2.5 s for 2M), a
+  request's 12 s, each answer given when the container would give it. Four rounds of fakes answered any number of moves, and the next
+  round's fake had no clock, so neither limit could be seen (.claude/LESSONS.md, "A fake engine container with no limits, twice"). **A dispute whose verdict fails** (no answer, refused,
   rejected or empty) while its third device is still out is settled by that device in its window (`refereeWaitMs` from when it was asked),
   two of three. Only if it doesn't settle comes the fallback: the judge with fewer strikes, then the judges' random draw (`jrng`), never
   the speed a device reports (its delta review 3, M2). **Two jobs unchecked at once**

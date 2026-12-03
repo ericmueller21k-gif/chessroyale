@@ -241,7 +241,12 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   `ENGINE_SERVER.soloDailySearches`, and only for accounts; the judges' checks (audits and lone checks) a third of the day on their own
   row `<day>:audit`, never starved by the rest ([engine.md](engine.md), "many judges"; past it an audit fails closed for its pair (one owed from a rest, too): `judges.auditRefused`,
   `lobby.unaudited` on the ops page, one a player; a judges' request the container won't search, which fails closed with no rest:
-  `judges.rejected`, none expected now that requests over its 8 moves go in groups); the Hidden Boss's moves never capped (phase 2's, and phase 1's no device
+  `judges.rejected`, none expected now that requests over its 8 moves go in groups). A judges' request counts once against the day's
+  budget, and its container time is at most 1.5 searches (a split request's groups share `ENGINE_SERVER.splitSearches` searches' nodes:
+  about 4 s, against 2.6 s for one search). The container is one queue for every lobby with 12 s a request (`ENGINE_SERVER.requestMs`,
+  its wait included): two split requests at once fit, and a third behind them times out and rests its lobby 5 minutes
+  ([engine.md](engine.md), "The container is one queue"; the delta review 4 of #1194, M1). So one `engine-1` answers about four plain
+  searches, or two split requests, in any 12 s, for every lobby at once: the judges' capacity on a busy day. The Hidden Boss's moves never capped (phase 2's, and phase 1's no device
   answered), bounded by the fights, about 1.5 cents a long fight: [engine.md](engine.md));
   fair play's deep re-checks by `FAIRPLAY.deep.dailySearches` (D1 `fairplay_budget`) on their own instance; the
   deep re-check's cron runs every 15 minutes (`triggers.crons`). Suggested budget alert: $20/month. The engine server

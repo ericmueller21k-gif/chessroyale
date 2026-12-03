@@ -179,5 +179,5 @@ export function ringMatch(o: {
   const serve = (answer: ServerMode | ((req: ServerScoreRequest) => ServerMode) = "honest") => void sent.push(...serveAll(core, serverAsks, truth, answer, server.clock));
   /** Ends the match now (its results to everyone): the private finishMatch, as other tests reach it. */
   const finish = () => (core as unknown as { finishMatch(): void }).finishMatch();
-  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent, queue: server.clock.queue, askedScoring };
+  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent, clock: server.clock, askedScoring };
 }

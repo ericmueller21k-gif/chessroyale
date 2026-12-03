@@ -1048,7 +1048,7 @@ describe("the delta review 4 of #1194: one list of a job's moves, the container'
     expect(sent.ms!).toBeLessThan(ENGINE_SERVER.requestMs / 2);
   });
 
-  it("T1 (M1): after a rest, owed audits are asked only between rounds, never ahead of a round's own audit, and every request is answered in time on the container's queue", async () => {
+  it("T1 (M1): after a rest, owed audits are asked only between rounds, never ahead of a round's own audit (even when one is answered mid-round), and every request is answered in time on the container's queue", async () => {
     const L = ringMatch({ k: 6, judges: { auditShare: 1, serverRestMs: 30_000 } });
     await L.judgeNext();
     L.serve("none");
@@ -1056,16 +1056,31 @@ describe("the delta review 4 of #1194: one list of a job's moves, the container'
     await L.playOn(restUntil - L.now + 1_000);
     const owed = Object.keys(L.core.record.judges!.owed ?? {}).length;
     expect(owed).toBeGreaterThan(1);
+    /** The engine server answers the requests `which` names (on the ring's clock), the rest left waiting. */
+    const serveSome = (which: (id: string) => boolean) => {
+      const now = L.serverAsks.filter((q) => which(q.id));
+      L.serverAsks.splice(0, L.serverAsks.length, ...L.serverAsks.filter((q) => !which(q.id)));
+      L.sent.push(...serveAll(L.core, now, truth, "honest", L.clock));
+    };
+    const isOwed = (id: string) => id.startsWith("owed:");
+    let midRound = 0;
     const start = L.now;
     while (L.now - start < 3 * 60_000 && Object.keys(L.core.record.judges!.owed ?? {}).length) {
       await L.playOn(500);
-      L.serve();
+      // (An owed audit is answered only while a round is being scored, ahead of that round's own audit: its answer comes mid-round, when the
+      // next owed audit must wait for the round's scores.)
+      if (L.core.record.scoreRequest && L.serverAsks.some((q) => isOwed(q.id))) {
+        midRound++;
+        serveSome(isOwed);
+      }
+      serveSome((id) => !isOwed(id));
       expect(L.core.record.judges!.restUntil ?? 0).toBeLessThanOrEqual(restUntil);
     }
     const after = L.sent.filter((x) => x.ms !== undefined);
-    console.log(`T1 (lobby): ${owed} owed; asked while a round was scored: ${JSON.stringify([...new Set(L.askedScoring.map((id) => id.split(":")[0]))])}; longest ${Math.max(...after.map((x) => x.ms!))} ms`);
+    console.log(`T1 (lobby): ${owed} owed, ${midRound} answered mid-round; asked while a round was scored: ${JSON.stringify([...new Set(L.askedScoring.map((id) => id.split(":")[0]))])}; longest ${Math.max(...after.map((x) => x.ms!))} ms`);
     expect(L.core.record.judges!.owed).toEqual({});
-    expect(L.askedScoring.filter((id) => id.startsWith("owed:"))).toEqual([]);
+    expect(midRound).toBeGreaterThan(1);
+    expect(L.askedScoring.filter(isOwed)).toEqual([]);
     expect(L.askedScoring.some((id) => id.startsWith("audit:"))).toBe(true);
     for (const x of after) expect(x.ms!).toBeLessThanOrEqual(ENGINE_SERVER.requestMs);
     L.finish();
