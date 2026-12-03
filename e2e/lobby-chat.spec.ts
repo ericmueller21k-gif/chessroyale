@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { asSignedIn, createLobbyFromHome, named, pickMode, soloFromHome, test } from "./helpers.ts";
+import { asSignedIn, createLobbyFromHome, named, pickMode, soloFromHome, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Quick chat in the lobby, before the match (DECISIONS.md, "Lobby chat"): one channel for everyone waiting, the same
@@ -105,7 +105,7 @@ test("two players in a Default queue chat before the match starts: each sees the
   });
   // Nothing in the queue moved for the chat, and the chat kept its size.
   const after = await queueBoxes(ann);
-  expect(after).toEqual(before);
+  expectSameBoxes(after, before);
 
   // Time's up: the bots fill the seats and one or two say hello in the lobby, before the votes begin.
   // (The page saw it: every seat filled and a bot's hello showing while the lobby still showed, never the votes first.)
@@ -114,7 +114,7 @@ test("two players in a Default queue chat before the match starts: each sees the
   // (The queue's own lines change as the bots fill in: "Unranked" appears and moves what's under it. The chat covers
   // nothing; on a phone it keeps its size, on a computer it gives up the room the new line takes in its column.)
   const filled = (seen as { boxes: QueueBoxes }).boxes;
-  if (test.info().project.name === "phone") expect([filled.chat.width, filled.chat.height]).toEqual([before.chat.width, before.chat.height]);
+  if (test.info().project.name === "phone") expectSameBoxes([filled.chat.width, filled.chat.height], [before.chat.width, before.chat.height]);
   else expect(filled.chat.height).toBeGreaterThanOrEqual(120);
   for (const k of ["count", "seats", "cancel"] as const) expect(overlaps(filled.chat, filled[k])).toBe(false);
   await expect.poll(() => phase(ann), { timeout: 20_000 }).toMatch(/vote|opening|play|watching/);

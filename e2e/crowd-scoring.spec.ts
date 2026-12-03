@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { CROWD_SCORING } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
-import { BOARD_SEL, named, settled, soloFromHome, submitMove, test, watchFor } from "./helpers.ts";
+import { BOARD_SEL, named, settled, soloFromHome, submitMove, test, watchFor, expectSameBoxes } from "./helpers.ts";
 
 /**
  * 50 v 50's scoring on screen (docs/decisions/2026-10-24-crowd-scoring.md): the scoreboard's fire from 3 strong moves
@@ -40,7 +40,7 @@ const rows = (page: Page, scope: string) =>
         id: row.querySelector(".t-name-text")?.textContent ?? "",
         you: row.classList.contains("you"),
         height: Math.round(r.height),
-        name: Math.round(n.width * 10) / 10,
+        name: n.width,
         fire:
           fire && f
             ? {
@@ -89,7 +89,7 @@ async function checkTower(page: Page, scope: string, label: string) {
   await streaks(page, false);
   await expect(page.locator(`${scope} .streak-fire`)).toHaveCount(0);
   const bare = (await settled(page, () => rows(page, scope))).list;
-  expect(bare.map((r) => r.name), `${label}: a name's room with and without the fire`).toEqual(list.map((r) => r.name));
+  expectSameBoxes(bare.map((r) => r.name), list.map((r) => r.name), `${label}: a name's room with and without the fire`);
   await streaks(page, true);
   await expect(page.locator(`${scope} .streak-fire`).first()).toBeVisible();
   return list;
@@ -196,5 +196,5 @@ test("a rare brilliant find: the shoutout names you, its bonus is in your score,
   if (banner) expect(banner.mark).toBeGreaterThan(0);
   if (shots && (await page.locator(".brilliant-line.shoutout").isVisible())) await page.locator(".poll").first().screenshot({ path: `${shots}/shoutout-${test.info().project.name}.png` }).catch(() => undefined);
   const after = await boardBox(page);
-  expect(after).toEqual(before);
+  expectSameBoxes(after, before);
 });

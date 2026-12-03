@@ -4,7 +4,7 @@ import { BOSS_POWERS } from "@chessroyale/core";
 import { rollSeed } from "@chessroyale/chess";
 import { GARDENER_LINES } from "../packages/app/src/characters/gardener-lines.ts";
 import { frontMs } from "../packages/app/src/garden-sweep.ts";
-import { test, bossAloneFromHome, createLobbyFromHome, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes } from "./helpers.ts";
 import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
@@ -556,7 +556,7 @@ test("the seed meter in the bar at 320, 360, 390 and 1280: under the rage meter,
       st.remove();
       return r;
     });
-    if (!desktop()) expect(withMeter, `${w}: the bar and the board stay put`).toEqual(without);
+    if (!desktop()) expectSameBoxes(withMeter, without, `${w}: the bar and the board stay put`);
     else expect(withMeter[0]!, `${w}: the bar holds the meter's row`).toBeGreaterThan(without[0]!);
     // The meter's own parts, whole. A phone (Eric, Nov 4: stacked): the icon and "Seeds N" on one row, its bar on its own row under
     // them, the bar's left edge at the label row's. A computer: icon, label and bar in one row.

@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { RANKED_1V1, rankView } from "@chessroyale/core";
-import { BOARD_SEL, REAL_SCREENS, asSignedIn, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans } from "./helpers.ts";
+import { BOARD_SEL, REAL_SCREENS, asSignedIn, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1 through the real server (docs/areas/ranked.md), two players on emulated phones (and computers): both
@@ -208,7 +208,7 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   await expect(a.locator(".dv-clock").first()).toHaveText("3:00");
   // The board never moved from the vote to the game.
   const boardAfter = (await a.locator(`.board-area ${BOARD_SEL.wrap}`).boundingBox())!;
-  expect(boardAfter).toEqual(boardBefore);
+  expectSameBoxes(boardAfter, boardBefore);
 
   // The fool's mate, by taps: White f3 and g4, Black e5 and Qh4#.
   const { white, black } = await bySide(a, b);
@@ -462,7 +462,7 @@ test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, 
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-name")).toHaveText("Bot");
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-pawn")).toBeVisible();
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-rank")).toHaveText("Unranked");
-  expect(await a.locator(".dv-st-you .dv-st-spot").boundingBox()).toEqual(yours);
+  expectSameBoxes(await a.locator(".dv-st-you .dv-st-spot").boundingBox(), yours);
   await expect(a.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
   await expect(a.locator(".dv-status")).toContainText(/first move/, { timeout: 15_000 });
   // Your first move (the bot's first, if it has White); the bot answers; then it's yours again: resign.
@@ -509,7 +509,7 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   const width = a.viewportSize()!.width;
   expect(before.you!.x + before.you!.w / 2).toBeLessThan(width / 2);
   expect(before.them!.x + before.them!.w / 2).toBeGreaterThan(width / 2);
-  expect(before.you!.y).toBe(before.them!.y);
+  expectSameBoxes(before.you!.y, before.them!.y);
   if (!isComputer()) expect(before.you!.w).toBeGreaterThan(width * 0.4);
   expect(before.sideways).toBe(0);
   // (Your pawn's element, marked: the same one must still be there when the opponent arrives, never drawn again.)
@@ -560,7 +560,7 @@ test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on
   for (const who of ["you", "them"] as const) {
     const box = (await strip(who).locator(".dv-strip-emblem").boundingBox())!;
     const s = (await strip(who).boundingBox())!;
-    expect([box.width, box.height, s.height]).toEqual([24, 24, 34]);
+    expectSameBoxes([box.width, box.height, s.height], [24, 24, 34]);
   }
   // Tap Bo's rank: every rank, the highest first, then Placement; Gold III marked with his name, in view.
   await strip("them").getByRole("button", { name: /^Bo Ranks: Gold III – 40/ }).click();

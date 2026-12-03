@@ -223,6 +223,27 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
  * The board's parts, as selectors (board/OwnBoard.tsx: docs/areas/board.md). Tests use these, so a change to the
  * board's elements is one change here.
  */
+/** True when `a` and `b` match, numbers within 0.05 px (`toBeCloseTo(v, 1)`), everything else exactly. */
+function sameBoxes(a: unknown, b: unknown): boolean {
+  if (typeof a === "number" && typeof b === "number") return a === b || Math.abs(a - b) < 0.05;
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameBoxes(v, b[i]));
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const ka = Object.keys(a).filter((k) => (a as any)[k] !== undefined), kb = Object.keys(b).filter((k) => (b as any)[k] !== undefined);
+    return ka.length === kb.length && ka.every((k) => sameBoxes((a as any)[k], (b as any)[k]));
+  }
+  return Object.is(a, b);
+}
+
+/**
+ * The one way a spec compares layout boxes (x, y, width, height, their differences, or arrays and objects of them) for "the same":
+ * to 0.1 px (each number within 0.05, as `toBeCloseTo(v, 1)`), the rest of the value exactly. Fractional layouts (a centered column,
+ * `zoom`) make boxes fractional, and exact `toBe`/`toEqual` then fails by float noise with nothing moved (341.1 vs 341.09999999999997,
+ * Dec 2-3). On a miss it fails as `toEqual`, with the whole diff. (One number in an `expect.poll`: `toBeCloseTo(v, 1)`, the same.)
+ */
+export function expectSameBoxes<T>(actual: T, expected: T, message?: string) {
+  if (!sameBoxes(actual, expected)) expect(actual as unknown, message).toEqual(expected);
+}
+
 export const BOARD_SEL = {
   /** The board element, with its `orientation-white` / `orientation-black` class. */
   wrap: ".hb",

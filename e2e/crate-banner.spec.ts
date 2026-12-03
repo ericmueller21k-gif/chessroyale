@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { CRATE_OPEN, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
-import { expectOpeningStart, giveCrates, named, test, watchOpening } from "./helpers.ts";
+import { expectOpeningStart, giveCrates, named, test, watchOpening, expectSameBoxes } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests are about the crates' pages, so the list shows every crate, held or not.)
 test.beforeEach(async ({ page }) => {
@@ -90,7 +90,7 @@ test("crates: the gambling warning's red ring is always at the top of the crate 
   const ring = page.getByRole("button", { name: "Gambling warning" });
   const message = page.getByRole("dialog", { name: "Gambling warning" });
   const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  const boxes = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Object.values(e.getBoundingClientRect().toJSON()).map((v) => Math.round(Number(v) * 10) / 10)));
+  const boxes = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Object.values(e.getBoundingClientRect().toJSON())));
   const near = async (name: string, content: string) => {
     // The ring is red, hollow in the middle with a solid red "!" in it, small, and in the page's top right corner area.
     await expect(ring, `${name}: always there`).toBeVisible();
@@ -120,13 +120,13 @@ test("crates: the gambling warning's red ring is always at the top of the crate 
     await expect(message, `${name}: the message box`).toBeVisible();
     await expect(message).toContainText("Crates are chance, like gambling. Only spend money you're okay losing.");
     await expect(message).toHaveText("Crates are chance, like gambling. Only spend money you're okay losing.▶ Close");
-    expect(await boxes(".crates > *:not(.gamble-ring):not(.locker-dialog-back), .crate-page > *:not(.gamble-ring):not(.locker-dialog-back), .shop-head, .area-tabs"), `${name}: nothing moved while it's open`).toEqual(before);
+    expectSameBoxes(await boxes(".crates > *:not(.gamble-ring):not(.locker-dialog-back), .crate-page > *:not(.gamble-ring):not(.locker-dialog-back), .shop-head, .area-tabs"), before, `${name}: nothing moved while it's open`);
     const m = (await message.boundingBox())!;
     expect(m.x, `${name}: inside the screen`).toBeGreaterThanOrEqual(0);
     expect(m.x + m.width, `${name}: inside the screen`).toBeLessThanOrEqual(vw);
     await message.getByRole("button", { name: "Close" }).click();
     await expect(message).toHaveCount(0);
-    expect(await boxes(".crates > *:not(.gamble-ring):not(.locker-dialog-back), .crate-page > *:not(.gamble-ring):not(.locker-dialog-back), .shop-head, .area-tabs"), `${name}: nothing moved after it closes`).toEqual(before);
+    expectSameBoxes(await boxes(".crates > *:not(.gamble-ring):not(.locker-dialog-back), .crate-page > *:not(.gamble-ring):not(.locker-dialog-back), .shop-head, .area-tabs"), before, `${name}: nothing moved after it closes`);
     // (Escape, and a tap outside the box, close it too.)
     await ring.click();
     await expect(message).toBeVisible();
@@ -275,7 +275,7 @@ test("crates: the opening covers the whole phone screen or the computer's middle
       wide,
     };
   });
-  expect(cover.rect, "the layer's box").toEqual(cover.want);
+  expectSameBoxes(cover.rect, cover.want, "the layer's box");
   if (cover.wide) expect(cover.want[0], "a side menu's width").toBeGreaterThan(100);
   expect(cover.inside, "the layer on top at its corners and middle").toEqual([true, true, true, true, true]);
   expect(cover.sides, "the side columns uncovered").toEqual(cover.wide ? [false, false] : []);
@@ -319,7 +319,7 @@ test("crates: the opening covers the whole phone screen or the computer's middle
   await card.getByRole("button", { name: "▶ Done" }).click();
   await expect(layer).toHaveCount(0);
   // The page under it as it was: in the same place, scrolled the same, its count gone down by the one opened.
-  expect(await where()).toEqual(before);
+  expectSameBoxes(await where(), before);
   await expect(page.getByRole("button", { name: /Open · 1 key/ })).toBeEnabled();
 });
 
