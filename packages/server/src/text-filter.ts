@@ -59,16 +59,54 @@ const LIKE: Record<string, string> = {
   y: "уʏγүɣ",
   z: "ᴢʐƶȥ",
 };
+/**
+ * Capitals that look like a Latin capital, by the letter they pass for, read before lower case: Greek's lower to letters of other shapes
+ * (Μ is "m", though its small μ passes for "u"), and Lisu's letters are all capitals. Greek, Armenian, Coptic and Cherokee capitals, the
+ * Lisu letters and the Cyrillic palochka, from Unicode's confusables (an I-shaped one as "i").
+ */
+const CAPS: Record<string, string> = {
+  a: "ΑᎪꓮ",
+  b: "ΒⲂᏏᏴꓐ",
+  c: "ϹⲤᏟꓚ",
+  d: "ᎠᏧꓒꓓ",
+  e: "ΕᎬꓰ",
+  f: "ꓝ",
+  g: "ᏀᏳꓖ",
+  h: "ΗⲎᎻᏂꓧ",
+  i: "ΙⲒᎥꓲӀ",
+  j: "ͿᎫꓙ",
+  k: "ΚⲔᏦꓗ",
+  l: "ⳐᏞꓡ",
+  m: "ΜϺⲘᎷꓟ",
+  n: "ΝⲚꓠ",
+  o: "ΟՕⲞꓳ",
+  p: "ΡⲢⳎᏢꓑ",
+  r: "ᎡᏒꓣ",
+  s: "ՏᏕᏚꓢ",
+  t: "ΤⲦᎢꓔ",
+  u: "Սꓴ",
+  v: "Ꮩꓦ",
+  w: "ᎳᏔꓪ",
+  x: "ΧⲬꓫ",
+  y: "ΥⲨᎩᎽꓬ",
+  z: "ΖⲌᏃꓜ",
+};
+const CAP: Record<string, string> = Object.fromEntries(Object.entries(CAPS).flatMap(([latin, caps]) => [...caps].map((c) => [c, latin])));
+const CAPS_RE = new RegExp(`[${Object.keys(CAP).join("")}]`, "gu");
 const LOOKALIKE: Record<string, string> = {
   ...Object.fromEntries(Object.entries(LIKE).flatMap(([latin, like]) => [...like].map((c) => [c, latin]))),
+  // (Coptic and Cherokee small letters are small capitals of the same shapes.)
+  ...Object.fromEntries(Object.entries(CAP).flatMap(([c, latin]) => (/[\p{Script=Coptic}\p{Script=Cherokee}]/u.test(c) && c.toLowerCase() !== c ? [[c.toLowerCase(), latin]] : []))),
   // (Letters that stand for two.)
   ß: "ss", æ: "ae", œ: "oe", þ: "th",
 };
 
 /** Fillers that show as nothing (Hangul fillers, the blank braille cell): taken out like invisible characters. */
 export const FILLERS = /[\u115F\u1160\u3164\uFFA0\u2800]/gu;
-/** Lower case, no accents, invisible characters or fillers. */
-const base = (text: string) => text.normalize("NFKD").replace(/[\p{M}\p{Cf}]/gu, "").replace(FILLERS, "").toLowerCase();
+/** No accents, invisible characters or fillers. */
+const strip = (text: string) => text.normalize("NFKD").replace(/[\p{M}\p{Cf}]/gu, "").replace(FILLERS, "");
+/** Lower case, no accents, invisible characters or fillers, and look-alike capitals as the Latin letter they pass for (CAPS). */
+const base = (text: string) => strip(text).replace(CAPS_RE, (c) => CAP[c]!).toLowerCase();
 /** Look-alikes and leetspeak as the letters they stand for; letters only. */
 const letters = (word: string) => word.replace(/./gsu, (c) => LOOKALIKE[c] ?? LEET[c] ?? c).replace(/[^a-z]/g, "");
 
@@ -118,6 +156,11 @@ function words(text: string, reading: (word: string) => string, pieces?: Pieces[
  * or underscored apart still run together as short words.
  */
 const splitCase = (text: string) => text.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").replace(/(?<=\S)[_.-]+(?=\S)/g, " ");
+/**
+ * For a name, any other marks between two characters part words too: a tag glued on ("[Mod]Joe", "(Staff)Bob", "Mod|Joe", "[KKK]Bob").
+ * Leetspeak symbols stay in the first reading, as typed ("Adm!n"). (Not chat: "she's hit" isn't two words and a piece.)
+ */
+const splitName = (text: string) => splitCase(text).replace(/(?<=\S)[^\p{L}\p{M}\p{N}\s]+(?=\S)/gu, " ");
 /** The text's words, one reading of its digits, each as letters only, with no short words run together: for phrases ("dm me on dc"). */
 const flat = (text: string, reading: (word: string) => string) =>
   base(text)
@@ -221,11 +264,13 @@ const SCRIPTS = ["Cyrillic", "Greek", "Armenian", "Cherokee", "Coptic", "Lisu", 
  * don't get this: real names still work.)
  */
 const mixedScript = (text: string) =>
-  base(text)
+  // (Capitals lowered as typed, not by CAPS: a Greek word in capitals is still wholly Greek.)
+  strip(text)
+    .toLowerCase()
     .split(/\s+/)
     .some((t) => {
       const chars = [...t];
-      if (!chars.some((c) => c > "\x7f" && /\p{L}/u.test(c) && LOOKALIKE_SCRIPTS.test(c) && LOOKALIKE[c] === undefined)) return false;
+      if (!chars.some((c) => c > "\x7f" && /\p{L}/u.test(c) && LOOKALIKE_SCRIPTS.test(c) && LOOKALIKE[c] === undefined && CAP[c] === undefined)) return false;
       if (/[a-z]/.test(t)) return true;
       return SCRIPTS.filter((re) => chars.some((c) => /\p{L}/u.test(c) && re.test(c))).length >= 2;
     });
@@ -255,6 +300,11 @@ const LINK_RE = new RegExp(
     `\\b[a-z0-9-]+(?:\\s+|\\s*[([{]\\s*)dot\\s*[)\\]}]?\\s*(?:${DOT_TLDS})\\b`, // example dot com, example (dot) io (never inside a word: "OrlandoTTV")
   ].join("|"),
 );
+/**
+ * A name reads only the link shapes no name has: "://", "www.", a ".com", ".net" or ".org", spelled or not, and a path ("x.tv/joe").
+ * Initials and name particles are not a site's ending ("P.de Jong", "Jo.Ly", "A.Co").
+ */
+const NAME_LINK_RE = /:\/\/|www\s*[.。｡]|(?:[.。｡]|\bdot)\s*[)\]}]?\s*(?:com|net|org)\b|\b[a-z0-9-]+(?:[.。｡][a-z0-9-]+)*[.。｡][a-z]{2,}\/\S/;
 /** Mail services. */
 const MAIL = "gmail|googlemail|hotmail|outlook|yahoo|ymail|icloud|aol|proton|protonmail|gmx|msn";
 /** An email address, a mail service's name ("my gmail"), or one spelled out ("at yahoo", "@ gmail"). */
@@ -269,10 +319,10 @@ const HANDLE_RE =
 /** Digits written as words ("five five five one two three four"): counted with the digits for a phone number. */
 const NUMBER_WORDS = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine)\b/g;
 /**
- * An age with "f" or "years old" after it ("13f", "14 yo", "12 years old"): a child saying how old they are, or someone asking a
- * child to. Ages 8 to 19, as a word of their own (a time control, "15m", a chess square, "f8", and a color, "#b2ac9f", aren't read).
+ * An age with "f" or "years old" after it ("13f", "14 yo", "12 years old", "Lily13f"): a child saying how old they are, or someone
+ * asking a child to. Ages 8 to 19, never inside a number or a color ("#b2ac9f"); a time control ("15m") and a chess square ("f8") aren't read.
  */
-const AGE_RE = /(?<![\p{L}\p{Nd}#])(?:[89]|1\d)\s?(?:f|yo|y\/o|yrs? old|years? old)(?![a-z0-9])/u;
+const AGE_RE = /(?<![\p{Nd}#])(?<!#[0-9a-f]+)(?:[89]|1\d)\s?(?:f|yo|y\/o|yrs? old|years? old)(?![a-z0-9])/u;
 
 /** What a refused chat message hears: anything on the list but contact details… */
 export const CHAT_NOT_ALLOWED = "That message isn't allowed.";
@@ -286,7 +336,7 @@ export const CHAT_NO_CONTACT = "No links or contact details in chat.";
 function refusal(text: string, max: number, chat: boolean): "list" | "contact" | null {
   // ("who're" is "who are", not a word inside it.)
   const said = text.slice(0, max).replace(/\bwho['’]re\b/gi, "who are");
-  const split = splitCase(said);
+  const split = chat ? splitCase(said) : splitName(said);
   let contact = false;
   for (const v of split === said ? [said] : [said, split]) {
     for (const reading of READINGS) {
@@ -302,7 +352,7 @@ function refusal(text: string, max: number, chat: boolean): "list" | "contact" |
   const digits = said.normalize("NFKC").replace(/\P{Nd}/gu, "");
   if (NUMBERS.some((n) => digits.includes(n)) || SYMBOLS.some((c) => said.includes(c)) || AGE_RE.test(plain) || (chat && mixedScript(said))) return "list";
   const numberWords = (plain.match(NUMBER_WORDS) ?? []).length;
-  if (contact || LINK_RE.test(plain) || EMAIL_RE.test(plain) || HANDLE_RE.test(plain) || digitCount(said) + numberWords >= PHONE_DIGITS) return "contact";
+  if (contact || (chat ? LINK_RE : NAME_LINK_RE).test(plain) || EMAIL_RE.test(plain) || HANDLE_RE.test(plain) || digitCount(said) + numberWords >= PHONE_DIGITS) return "contact";
   return null;
 }
 
@@ -322,14 +372,14 @@ export function chatRefusal(text: string): string | null {
 const HIDDEN = /[\u202A-\u202E\u2066-\u2069\u115F\u1160\u3164\uFFA0\u2800\u034F\u17B4\u17B5\u{1D159}\p{Co}\p{Cs}]/u;
 /**
  * Whether a name has a character that doesn't show or turns the line around (Eric, Dec 3: refused): HIDDEN's, and any invisible
- * format or control character but a joiner inside an emoji sequence (a woman and a laptop as one), a non-joiner between letters (Persian writes with it) and the
- * tags of a flag (🏴 England).
+ * format or control character but a joiner inside an emoji sequence (a woman and a laptop as one), a joiner or non-joiner between letters
+ * (Persian, Sinhala and Indic scripts write with them: "ශ්‍රී") and the tags of a flag (🏴 England).
  */
 export function hiddenCharacters(text: string): boolean {
   if (HIDDEN.test(text)) return true;
   const rest = text
     .replace(/(?<=\p{Extended_Pictographic}[\p{M}\p{Emoji_Modifier}]*)\u200D(?=\p{Extended_Pictographic})/gu, "")
-    .replace(/(?<=\p{L}\p{M}*)\u200C(?=\p{L})/gu, "")
+    .replace(/(?<=\p{L}\p{M}*)[\u200C\u200D](?=\p{L})/gu, "")
     .replace(/(?<=\u{1F3F4})[\u{E0020}-\u{E007F}]+/gu, "");
   return /[\p{Cf}\p{Cc}\u2028\u2029]/u.test(rest);
 }
@@ -355,12 +405,14 @@ export function isReservedName(text: string): boolean {
   if (typeof text !== "string" || !text) return false;
   const name = text.slice(0, MAX);
   if (STAFF_JOINED_RE.test(letters(base(name)).replace(STAFF_ALLOW_RE, ""))) return true;
-  const split = splitCase(name);
+  const split = splitName(name);
   return [name, split].some((v) => READINGS.some((reading) => words(v, reading).some((w) => STAFF_WORD_RE.test(w) || STAFF_IN_RE.test(w.replace(STAFF_ALLOW_RE, "")))));
 }
-const STAFF_JOINED_RE = new RegExp(STAFF.joined.map(repeats).join("|"));
-const STAFF_IN_RE = new RegExp(STAFF.anywhere.map(repeats).join("|"));
-const STAFF_ALLOW_RE = new RegExp(STAFF.allow.map(repeats).join("|"), "g");
+/** As `repeats`, with l for i too: a small L looks like a capital I ("ADMlN"). */
+const staffLetters = (word: string) => [...word].map((c) => (c === "u" ? "[uv]+" : c === "i" ? "[il]+" : `${c}+`)).join("");
+const STAFF_JOINED_RE = new RegExp(STAFF.joined.map(staffLetters).join("|"));
+const STAFF_IN_RE = new RegExp(STAFF.anywhere.map(staffLetters).join("|"));
+const STAFF_ALLOW_RE = new RegExp(STAFF.allow.map(staffLetters).join("|"), "g");
 const STAFF_WORD_RE = new RegExp(`^(?:${STAFF.words.join("|")})s?$`);
 
 /** What a profile hears when the name it asked for is refused by the list. */

@@ -589,9 +589,15 @@ export function isPixelIcon(icon: unknown): icon is string {
  */
 export function checkName(name: unknown, staff = false): { name: string } | { message: string } {
   const typed = typeof name === "string" ? name : "";
-  let n = typed.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "").replace(/\p{Zs}/gu, " ").trim().slice(0, 16);
-  if (/[\uD800-\uDBFF]$/.test(n)) n = n.slice(0, -1);
-  n = n.trim();
+  // (Cut at 16, then half a pair and a joiner left at the end go too: "Joanna Smith 👩‍💻" keeps the woman, not a joiner it shows nothing for.)
+  const n = typed
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "")
+    .replace(/\p{Zs}/gu, " ")
+    .trim()
+    .slice(0, 16)
+    .replace(/[\uD800-\uDBFF]$/, "")
+    .replace(/\u200D$/, "")
+    .trim();
   const why = nameRefusal(n, staff);
   return why ? { message: why } : { name: n };
 }
@@ -885,6 +891,8 @@ async function signInTo(
         ...socialDeletes(current.id),
         stmt("DELETE FROM users WHERE id = ?", current.id),
       ]);
+      // (A held guest's hold is the account's now, its name and icon reset: chatModMoves.)
+      if (current.name_held) Object.assign(owner, await sql.first<Pick<User, "name" | "icon" | "name_held">>("SELECT name, icon, name_held FROM users WHERE id = ?", owner.id));
     }
     if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
     return owner;

@@ -65,10 +65,10 @@ export const LIST: Record<"hate" | "selfHarm" | "threats" | "sexual" | "asks" | 
     ]),
     words: r([
       "cravf", "cravfrf", "frk", "frkl", "ahqr", "ahqrf", "ahqrm", "ubeal", "obbo", "obbovrf", "gvggl", "gvggvrf", "phz", "nany", "pyvg", "crqb", "gubg", "cnagvrf", "oqfz",
-      "yrjq", "frkg", "zvys", "afsj", "kkk", "cbea", "cbeab",
+      "yrjq", "frkg", "zvys", "afsj", "cbea", "cbeab",
     ]),
     phrases: r(["fraq cvpf", "fraq cvp", "fraq zr cvpf", "fraq zr n cvp", "fraq n cvp", "fraq cubgbf", "fraq n cubgb", "fraq zr n cubgb", "fraq zr cubgbf", "fhpx zl", "gbhpu lbhefrys"]),
-    allow: r(["qvyqben"]),
+    allow: r(["qvyqben", "uragnyy", "zbyrfgvan"]),
   },
   /** What someone grooming a child asks: age, boy or girl, where they live, keeping it secret, meeting (Dec 3). */
   asks: {

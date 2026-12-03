@@ -113,11 +113,18 @@ export async function chatNoticeSeen(sql: Sql, userId: string): Promise<void> {
  * A guest signing in to an account (accounts.ts, signInWithIdentity's one batch): the decisions about the guest's chat
  * become the account's, so nothing stays under the guest's id and a chat ban can't be shed by signing in, as fair
  * play's file (docs/decisions/2026-10-16-integrity-followups.md). They keep their actions (a ban in force stays in
- * force); a line "merged" says where they came from.
+ * force); a line "merged" says where they came from. A reset that holds moves too: the account's name and icon are reset
+ * and held, from the guest's time unless the account's own hold is older (the review of #1211, S2).
  */
 export function chatModMoves(from: string, to: string, now: number): Stmt[] {
   const s = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
   return [
+    s(
+      `UPDATE users SET name = 'Player', icon = '♟', name_held = COALESCE(name_held, (SELECT name_held FROM users WHERE id = ?2))
+       WHERE id = ?1 AND (SELECT name_held FROM users WHERE id = ?2) IS NOT NULL`,
+      to,
+      from,
+    ),
     s(
       `INSERT INTO chat_mod_log (user_id, at, action, by, reason) SELECT ?1, ?3, 'merged', 'sign-in', 'a guest account signed in to this account; its chat decisions moved here'
        WHERE EXISTS (SELECT 1 FROM chat_mod_log WHERE user_id = ?2)`,
