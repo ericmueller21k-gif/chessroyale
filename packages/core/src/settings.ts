@@ -5464,13 +5464,14 @@ export const XP = {
 } as const;
 
 /**
- * The day streak on home (a MOCKUP, Dec 3: notes/briefs/streak-mockup.md; Eric approves before it's built, and the prizes are his call).
- * A day counts when it paid the daily reward (the ledger's `daily:<XP day>:<ledger id>` op, XP.dailyBonus), so no new tracking: the
- * streak is the XP days in a row that have one (core's streak.ts). `forgivenPerWeek` missed days in any 7 are forgiven: the streak goes on
- * past them, and they add nothing to the count. Two missed days in a row always end it.
+ * The day streak on home (Dec 3; Eric picked the prizes, "A"; docs/decisions/2026-12-03-day-streak.md; core's streak.ts). A day counts
+ * when it paid the daily reward (the ledger's `daily:<XP day>:<ledger id>` op, XP.dailyBonus): the streak is the XP days in a row that
+ * have one, read from the ledger, so it keeps no table of its own. The day is XP's (XP.dayStartUtcHour UTC), the same for everyone.
+ * `forgivenPerWeek` missed days in any 7 are forgiven: the streak goes on past them, and they add nothing to the count. Two missed days
+ * in a row always end it.
  *   - `week`: the strip's days (1 to 7, then the next week's 1 to 7: day 8 is week 2's day 1).
- *   - `prizes`: what a day of the week pays besides the daily reward, every week (proposal: a crate key on day 3, a boss crate pick on
- *     day 7). Paid by the server with the daily reward, each once (an op `streak:<XP day>:<ledger id>`).
+ *   - `prizes`: what a day of the week pays besides the daily reward, every week: a crate key on day 3, a boss crate to choose on day 7.
+ *     Paid by the server in the same batch as the daily reward and only with it, once a day (op `streak:<XP day>:<ledger id>`).
  */
 export const STREAK = {
   week: 7,

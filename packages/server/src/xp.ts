@@ -6,7 +6,7 @@ import { cond, ledgerAccount, leg, opStatements, type Cond, type Op } from "./le
 import { coinDayOf, coinOps, coinsFor, settleCoins, type CoinPlan } from "./play-coins.ts";
 import { settleBoost } from "./coin-boost.ts";
 import { questStatements, questsPaidBy } from "./quests.ts";
-import { dailyOp, gameRewards, payLevels } from "./rewards.ts";
+import { dailyDays, dailyOp, gameRewards, payLevels, streakOp } from "./rewards.ts";
 
 /**
  * XP (Eric, Nov 9; core's xp.ts has the rules, XP in settings.ts; docs/decisions/2026-11-09-xp-*.md): the one place that decides a
@@ -431,6 +431,13 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   const coinsTried = coins0.none ? [] : coinOps(me, plan, coins0, coinDay, { won: g.win > 0 });
   const nonces = new Map<Op, string>();
   for (const op of [time, win, ...(daily ? [daily] : []), ...coinsTried]) if (op.legs.length) nonces.set(op, newId());
+  // (The day streak's prize, Dec 3: beside the daily reward, guarded to go in only if this attempt's daily does. A failure to read the
+  // days costs the prize, never the game's XP or the daily reward.)
+  if (daily && nonces.has(daily)) {
+    const days = await dailyDays(sql, me.account).catch((e: unknown) => (console.error("streak days", e), null));
+    const prize = days ? streakOp(me, days, game.key, game.now, daily, nonces.get(daily)!) : null;
+    if (prize) nonces.set(prize, newId());
+  }
   // (Quests, phase 3: this game's progress and any quest it completes, in the same batch, after the win op: a win quest moves only if
   // the win's XP went in. A failure to read them costs the quests, never the game's XP.)
   const quests = game.quest

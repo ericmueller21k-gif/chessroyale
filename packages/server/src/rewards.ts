@@ -1,4 +1,4 @@
-import { XP, bossCrateDef, isPickableBossCrate, levelOf, levelReward, type QuestPaid, type XpRewards } from "@chessroyale/core";
+import { XP, bestStreak, bossCrateDef, dayStreak, isPickableBossCrate, levelOf, levelReward, streakPrize, xpDayStart, type QuestPaid, type StreakView, type XpRewards } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStatements, type LedgerAccount, type Op } from "./ledger.ts";
 
@@ -21,6 +21,11 @@ import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStateme
  *     crates come twice (op `lvlbonus:<level>:<ledger id>`, reason "crate-bonus", beside the level's own; keys stay as they are).
  *   - **The boss crate pick** (op `pick:<ledger id>:<request>`): one pick spent, the chosen live boss's crate into your boss crates
  *     (unopened, opened as any boss crate: no tokens, no key).
+ *   - **The day streak's prize** (Dec 3; op `streak:<XP day>:<ledger id>`, reason "streak"; STREAK in settings.ts): a crate key on day
+ *     3 of each week of the streak, a boss crate to choose on day 7. In the same batch as the daily reward, and only if that batch's
+ *     attempt put the daily reward in (its guard: the daily op's row with this attempt's nonce), so it's paid once a day, never on a
+ *     replay, a second game or a retry on another day. The streak is read from the ledger's daily ops, this account's only: a deleted
+ *     account's ledger id goes with it, so an account made again starts at day 1.
  *   - **Old crates** (the wallet's `crates`, Squads' placements' before Nov 9): turned into crates of XP.rewardCrate as the locker is
  *     read (`seriesFromWallet`), so every crate you hold has a series.
  */
@@ -56,6 +61,57 @@ export function dailyOp(me: LedgerAccount, day: number, game: string, now: numbe
       ...(XP.dailyBonus ? [leg.xp(me.user, XP.dailyBonus, game)] : []),
       ...(XP.dailyCrates ? [leg.seriesCrates(me.user, XP.rewardCrate, XP.dailyCrates, game)] : []),
     ],
+  };
+}
+
+/** The day streak prize's op key: one a day per account. */
+export const streakOpId = (day: number, account: string) => `streak:${day}:${account}`;
+
+/** The XP days (their start) this account's daily reward was paid on, from its daily ops' keys (`daily:<day>:<ledger id>`). One read. */
+export async function dailyDays(sql: Sql, account: string): Promise<number[]> {
+  const rows = await sql.all<{ op_id: string }>("SELECT op_id FROM ledger WHERE account = ? AND reason = 'daily' AND leg = 0", account);
+  return rows.map((r) => Number(r.op_id.split(":")[1])).filter((d) => Number.isInteger(d) && d > 0);
+}
+
+/** Home's streak at `now` from the days the daily reward was paid on: today's and the longest. */
+export function streakView(days: readonly number[], now: number): StreakView {
+  const s = dayStreak(days, now);
+  return { ...s, best: Math.max(s.days, bestStreak(days, now)) };
+}
+
+/** A user's streak (GET /api/me), in one read beside the profile's others: their ledger id's daily ops (none yet: no streak). */
+export async function userStreak(sql: Sql, userId: string, now: number): Promise<StreakView> {
+  const rows = await sql.all<{ op_id: string }>(
+    "SELECT op_id FROM ledger WHERE account = (SELECT account FROM ledger_accounts WHERE user_id = ?) AND reason = 'daily' AND leg = 0",
+    userId,
+  );
+  return streakView(
+    rows.map((r) => Number(r.op_id.split(":")[1])).filter((d) => Number.isInteger(d) && d > 0),
+    now,
+  );
+}
+
+/**
+ * The streak's prize op for a game that would pay today's daily reward (`daily`, its op, put in by the attempt `nonce`): the day the
+ * streak reaches with today (from the days paid before today: `days`), and that day's prize. Null: that day pays nothing more. Its guard
+ * makes it go in only beside the daily reward this very attempt writes (a replay's or a second game's daily is refused, and so is this).
+ */
+export function streakOp(me: LedgerAccount, days: readonly number[], game: string, now: number, daily: Op, nonce: string): Op | null {
+  const today = xpDayStart(now);
+  const s = dayStreak(
+    days.filter((d) => d < today),
+    now,
+  );
+  const day = s.days + 1;
+  const p = streakPrize(day);
+  const legs = [...(p.keys ? [leg.keys(me.user, p.keys, game)] : []), ...(p.bossPicks ? [leg.bossPicks(me.user, p.bossPicks, game)] : [])];
+  if (!legs.length) return null;
+  return {
+    id: streakOpId(today, me.account),
+    reason: "streak",
+    now,
+    when: cond("EXISTS (SELECT 1 FROM ledger WHERE op_id = ? AND leg = 0 AND nonce = ?)", daily.id, nonce),
+    legs,
   };
 }
 
@@ -180,7 +236,7 @@ export async function payLevels(sql: Sql, me: LedgerAccount, xpNow: number, game
  */
 export async function gameRewards(sql: Sql, me: LedgerAccount, game: string, quests: readonly QuestPaid[] = []): Promise<XpRewards | undefined> {
   const rows = await sql.all<{ op_id: string; reason: string; asset_kind: string; n: number }>(
-    "SELECT op_id, reason, asset_kind, SUM(delta) AS n FROM ledger WHERE account = ? AND source_id = ? AND reason IN ('daily', 'level', 'crate-bonus') GROUP BY op_id, reason, asset_kind",
+    "SELECT op_id, reason, asset_kind, SUM(delta) AS n FROM ledger WHERE account = ? AND source_id = ? AND reason IN ('daily', 'level', 'crate-bonus', 'streak') GROUP BY op_id, reason, asset_kind",
     me.account,
     game,
   );
@@ -190,6 +246,20 @@ export async function gameRewards(sql: Sql, me: LedgerAccount, game: string, que
   for (const row of rows) {
     if (row.reason === "daily") {
       if (row.asset_kind === "series_crate") r.daily += row.n;
+      continue;
+    }
+    // (The day streak's prize, Dec 3: its day from the daily days as they were before it.)
+    if (row.reason === "streak") {
+      r.streak ??= { day: 0, keys: 0, bossPicks: 0 };
+      if (row.asset_kind === "keys") r.streak.keys += row.n;
+      else if (row.asset_kind === "boss_pick") r.streak.bossPicks += row.n;
+      if (!r.streak.day) {
+        const today = Number(row.op_id.split(":")[1]);
+        r.streak.day = dayStreak(
+          (await dailyDays(sql, me.account)).filter((d) => d < today),
+          today,
+        ).days + 1;
+      }
       continue;
     }
     const level = Number(row.op_id.split(":")[1]);
@@ -207,7 +277,7 @@ export async function gameRewards(sql: Sql, me: LedgerAccount, game: string, que
     else if (row.asset_kind === "boss_pick") r.bossPicks += row.n;
   }
   r.levels = [...levels].sort((a, b) => a - b);
-  return r.daily || r.crates || r.keys || r.bossPicks || r.quests ? r : undefined;
+  return r.daily || r.crates || r.keys || r.bossPicks || r.quests || r.streak ? r : undefined;
 }
 
 /**

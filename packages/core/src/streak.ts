@@ -2,7 +2,7 @@ import { STREAK, XP } from "./settings.ts";
 import { xpDayStart } from "./xp.ts";
 
 /**
- * The day streak (a MOCKUP, Dec 3; STREAK in settings.ts). Pure: the server reads the XP days that paid the daily reward from the ledger
+ * The day streak (Dec 3; STREAK in settings.ts; docs/decisions/2026-12-03-day-streak.md). Pure: the server reads the XP days that paid the daily reward from the ledger
  * (`daily:<XP day start>:<ledger id>` ops) and this says what home shows.
  */
 export interface Streak {
@@ -12,6 +12,8 @@ export interface Streak {
   today: boolean;
   /** A missed day the streak was forgiven within the last STREAK.week days (so a second miss now would end it). */
   forgivenRecently: boolean;
+  /** Yesterday was missed and forgiven: home says "You missed yesterday, and your streak was saved." */
+  savedYesterday: boolean;
   /** The strip's week (1: days 1 to 7) and how many of its days are played. */
   week: number;
   played: number;
@@ -51,7 +53,32 @@ export function dayStreak(paidDays: readonly number[], now: number): Streak {
   const n = todayPaid ? days : days + 1;
   const week = Math.floor((n - 1) / STREAK.week) + 1;
   const todayCell = ((n - 1) % STREAK.week) + 1;
-  return { days, today: todayPaid, forgivenRecently, week, played: todayPaid ? todayCell : todayCell - 1, todayCell };
+  const savedYesterday = days > 0 && newestForgiven === today - DAY;
+  return { days, today: todayPaid, forgivenRecently, savedYesterday, week, played: todayPaid ? todayCell : todayCell - 1, todayCell };
+}
+
+/** The longest streak in these XP days (by the same rule as dayStreak: one miss in any STREAK.week days forgiven), up to `now`. */
+export function bestStreak(paidDays: readonly number[], now: number): number {
+  const days = [...new Set(paidDays.map((d) => xpDayStart(d)))].filter((d) => d <= now).sort((a, b) => a - b);
+  let best = 0;
+  // (Each paid day as the streak's last: its count is dayStreak's on that day. One pass a day, each walking back: a few hundred days at most.)
+  for (const d of days) best = Math.max(best, dayStreak(days, d).days);
+  return best;
+}
+
+/** Home's streak, as /api/me sends it: today's (dayStreak) and the longest you've had. */
+export interface StreakView extends Streak {
+  best: number;
+}
+
+/** A StreakView from what the server sent, or null if it's unreadable (an older server sends none). */
+export function readStreak(x: unknown): StreakView | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const n = (k: string, min = 0) => (typeof o[k] === "number" && Number.isInteger(o[k]) && (o[k] as number) >= min ? (o[k] as number) : null);
+  const days = n("days"), week = n("week", 1), played = n("played"), todayCell = n("todayCell", 1), best = n("best");
+  if (days === null || week === null || played === null || todayCell === null || best === null || todayCell > STREAK.week || played > STREAK.week) return null;
+  return { days, today: o.today === true, forgivenRecently: o.forgivenRecently === true, savedYesterday: o.savedYesterday === true, week, played, todayCell, best: Math.max(best, days) };
 }
 
 /** What day `n` of a streak pays besides the daily reward (STREAK.prizes, by its day of the week). */

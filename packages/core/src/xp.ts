@@ -59,6 +59,11 @@ export interface XpRewards {
   doubled?: number;
   /** Quests this game completed (Nov 9, phase 3): each one's XP (also in the box's "Quest" part), crates and keys. Absent: none. */
   quests?: QuestPaid[];
+  /**
+   * The day streak's prize this game paid with the daily reward (Dec 3; STREAK, core's streak.ts): the streak's day and what it gave (a
+   * crate key on day 3 of each week, a boss crate to choose on day 7). Not in `keys` or `bossPicks`. Absent: none.
+   */
+  streak?: { day: number; keys: number; bossPicks: number };
 }
 
 /** A game's XP, as the result screen shows it: your XP before and after, the levels, its parts; or why there was none. */
@@ -92,7 +97,8 @@ export function everyLevel(n: number): string {
 }
 
 /** Whether a grant's rewards hold anything. */
-export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards => !!r && (r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || !!r.quests?.length);
+export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards =>
+  !!r && (r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || !!r.quests?.length || !!(r.streak && (r.streak.keys || r.streak.bossPicks)));
 
 /** "1 Winter Crate", "2 Winter Crates" (a crate's name without its series: "Winter Crate · Series 1" says "Winter Crate"). */
 export function crateCount(n: number, name: string): string {
@@ -105,17 +111,20 @@ export function crateCount(n: number, name: string): string {
  * daily's drop (Nov 26): "+1 Coin Boost Crate", "Crate Bonus: your next 5 level-ups that give crates give double crates" (only the
  * levels that pay crates use one: the review of #966's m3).
  */
-export function rewardLines(r: XpRewards, crateName: string): { daily: string | null; level: string | null; pick: string | null; quests: string[]; drops: string[] } {
+export function rewardLines(r: XpRewards, crateName: string): { daily: string | null; level: string | null; pick: string | null; quests: string[]; drops: string[]; streak: string | null } {
   const things = (crates: number, keys: number, doubled = 0) =>
     [crates ? `+${crateCount(crates, crateName)}${doubled > 0 ? " (Crate bonus)" : ""}` : "", keys ? `+${keys} crate ${keys === 1 ? "key" : "keys"}` : ""].filter(Boolean);
   const level = things(r.crates, r.keys, r.doubled).join(" · ");
   const done = r.quests ?? [];
   const boost = done.reduce((n, q) => n + (q.boost ?? 0), 0);
   const bonus = done.reduce((n, q) => n + (q.crateBonus ?? 0), 0);
+  const picks = r.bossPicks + (r.streak?.bossPicks ?? 0);
   return {
     daily: r.daily ? `+${crateCount(r.daily, crateName)}` : null,
     level: level || null,
-    pick: r.bossPicks ? (r.bossPicks === 1 ? "Choose your boss crate" : `Choose your ${r.bossPicks} boss crates`) : null,
+    pick: picks ? (picks === 1 ? "Choose your boss crate" : `Choose your ${picks} boss crates`) : null,
+    // (Dec 3: "Day 3 of your streak: +1 crate key"; day 7's boss crate is the pick line's.)
+    streak: r.streak && (r.streak.keys || r.streak.bossPicks) ? `Day ${r.streak.day} of your streak: ${[r.streak.keys ? `+${r.streak.keys} crate ${r.streak.keys === 1 ? "key" : "keys"}` : "", r.streak.bossPicks ? `+${r.streak.bossPicks} boss ${r.streak.bossPicks === 1 ? "crate" : "crates"}` : ""].filter(Boolean).join(" · ")}` : null,
     // (Phase 3: "Quest done: Boss Hunter +300 XP · +1 Winter Crate"; "+300 XP" never split over two lines.)
     quests: done.map((q) => [`Quest done: ${q.name} +${q.xp.toLocaleString("en-US")}\u00a0XP`, ...things(q.crates, q.keys)].join(" · ")),
     drops: [
@@ -165,6 +174,9 @@ export function readRewards(x: unknown): XpRewards | undefined {
     : [];
   if (quests.length) r.quests = quests;
   if (n("doubled")) r.doubled = n("doubled");
+  // (The day streak's prize, Dec 3: kept only when it gave something.)
+  const st = o.streak && typeof o.streak === "object" ? (o.streak as Record<string, unknown>) : null;
+  if (st && whole(st.day) > 0 && (whole(st.keys) || whole(st.bossPicks))) r.streak = { day: whole(st.day), keys: whole(st.keys), bossPicks: whole(st.bossPicks) };
   return hasRewards(r) ? r : undefined;
 }
 
