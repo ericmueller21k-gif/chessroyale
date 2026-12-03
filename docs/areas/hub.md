@@ -170,7 +170,13 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     boss's figure on a color of its own, all the same size with a small gap, six to a row on a phone (two rows on a wide computer, Nov 2:
     [docs/decisions/2026-11-02-boss-select-rows.md]), see also
     [docs/decisions/2026-10-23-boss-select-sf.md](../decisions/2026-10-23-boss-select-sf.md)), the Hidden Boss's dark
-    and locked, and "?" for a random boss; under them a stage (the 1 v 1 stage's
+    and locked, and "?" for a random boss. **Each boss's tile has a mark** (Dec 3, [boss marks](../decisions/2026-12-03-boss-marks.md);
+    `components/BossMark.tsx`): a small round check over its bottom-left corner, filled with the difficulty's own color (the picker's
+    `--bd`) once you've beaten him alone on it, gold when beaten another way, and a greyed ring until then; the tile's title says it
+    ("Beaten on Hard", "Beaten", "Not beaten yet"). Boss alone's menu puts the same mark on each portrait's corner. They come with GET
+    /api/tower's `beaten` (server `boss-marks.ts`, read with the unlocks by `unlocks.ts`): a boss is beaten by any win on his results rows,
+    and his difficulty is the hardest Boss alone win fair play's boss rows kept (their level is the difficulty's Maia rating), since a
+    results row carries no difficulty. Guard: `e2e/boss-select.spec.ts`, "each boss's tile shows whether you've beaten him". Under them a stage (the 1 v 1 stage's
     platform) with the picked boss in its idle, its name and its strength against you: skulls and Boss alone's level at
     your difficulty ("💀 Rating 1800 · Hard": the Maia rating it plays at, Oct 18; the difficulty named unless it's Normal), the same number Boss alone's menu
     shows, worked out by one function (`bossAloneElo`) and following the menu's difficulty as it changes. One number per
@@ -281,7 +287,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     viewer, opened by a tap on another player's name or face anywhere (`PlayerName`, the queue's pawns, the town card, a lobby; the
     address `/profile/<id>`). Back, "Player Profile", ••• (Block, Report); their dressed pawn in a circle over their icon (blurred and
     faded; the theme's light yellow with the default pawn) with a green dot while they're online; their name; "Online now · Joined
-    Oct 2026" (or "Last seen 2h ago · …", or just "Joined …" if they hide it); "Level 7" (everyone's, from their XP, since Nov 9; the line is there while the page loads); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
+    Oct 2026" (or "Last seen 2h ago · …", or just "Joined …" if they hide it); "Level 7" (everyone's, from their XP, since Nov 9; the line is there while the page loads), with their best Battle Tower floor once
+    they've won one, solo or party ("Level 7 · Battle Tower floor 12", Dec 3: `towerBest` from `tower_best`; none for a banned or
+    boss-flagged player, as the tower's leaderboards; guard: `e2e/public-profile.spec.ts`, "the best Battle Tower floor"); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
     own page, for a guest, while loading and for someone you blocked; then three cards: **Ranked Standing** (1v1 / 50 v 50 /
     Squads menu, "Season 1": the 1v1 emblem, tier and division, RP, peak rank, win rate, W / L, win streak; "Placement 2/5",
     "Unranked", "Banned" and "Coming soon" in the same room), **Recent Matches** (the last five games in any mode, a ranked 1 v 1's
