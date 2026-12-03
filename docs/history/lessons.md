@@ -1402,6 +1402,26 @@ live line and the local server forgot the room after about 10 s without a reques
 **The fix:** the page's date stands still (`setFixedTime`) while its timers run, and the test moves it, so the checks are exact (15, 12,
 1 second, then sent at 15 s). docs/decisions/2026-12-02-town-chat-wait-clock.md.
 
+## Don Dough's music that never started (Dec 2, 2026)
+
+**What happened:** main's run on 2e4c6caa went red on a retry-only pass of `zebra-home.spec.ts:285`: Don Dough's battle was on screen
+and his theme had neither started with his splash nor been carried into the battle (`music:splash`, `music:carry` both missing).
+
+**Why:** Eric's Nov 29 rule was that a boss's theme starts downloading the moment you challenge him. The street's door, the boss menu
+and the splash each did that, but Don's Challenge card in his back room did not: his theme was first fetched by his splash, about
+20 s later, after his beat and the walk-out. On a busy runner the 2 MB loop then decoded after the splash had gone (2 s at most), and
+the splash's music code dropped any theme decoded after its end, even with his battle already on. Silence lasted until the battle's
+"START!". A slow phone on a first visit got the same silent splash.
+
+**How it was found:** the failed attempt kept no trace, but the retry's showed the theme's two requests only at the splash, 32 s after
+the Challenge tap. The same spec with the loop's download held 4 s (the service worker blocked so the hold applied) failed 3 of 3 with
+CI's exact `[]`.
+
+**The fix:** the Challenge card starts the download as it's tapped (ShopRoom.tsx, `roomMusicLoad`), and a theme decoded after the splash
+is gone is carried on by its battle if that battle is on (`splashMusic`). The spec now checks both pieces are fetched by the end of his
+beat. The held-download copy passed 4 of 4 and the real spec 4 of 4 (plus the whole spec, both projects).
+docs/decisions/2026-12-02-don-theme-on-challenge-tap.md.
+
 ## The standings that scrolled back by themselves (Dec 3, 2026)
 
 **What happened:** Eric, Dec 2, scrolling the 50 v 50's standings on a wide computer: the list jumped back toward row 1 at every pick and

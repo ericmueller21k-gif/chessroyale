@@ -177,6 +177,18 @@ export const APPEAL_LIFTED = "A person lifted the ban on your account.";
 const strength = (status: string) => `CASE ${status} WHEN 'banned' THEN 4 WHEN 'pool' THEN 3 WHEN 'review' THEN 2 WHEN 'watch' THEN 1 ELSE 0 END`;
 
 /**
+ * A banned or pooled account's sign-in identities (`identities`, hashed: identityHashes), kept as they come to it: a guest's row merged into
+ * the account (fairPlayMoves), a pooled guest signing up in place, Google bringing an email (accounts.ts signInWithIdentity; the #1169
+ * review's S3). setCase keeps the ones it has as the case opens; nothing here for any other account.
+ */
+export function keepIdentities(userId: string, now: number, identities: readonly (readonly [string, string])[]): Stmt[] {
+  return identities.map(([kind, hash]) => ({
+    sql: "INSERT OR IGNORE INTO fairplay_identities (kind, hash, user_id, at) SELECT ?2, ?3, ?1, ?4 WHERE EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ?1 AND status IN ('banned', 'pool'))",
+    params: [userId, kind, hash, now],
+  }));
+}
+
+/**
  * A guest's fair-play file joins the account it signs in to: the statements, for the sign-in's one batch, run once the
  * guest's results are the account's and before its rating is worked out again. So signing in never sheds a case
  * (docs/decisions/2026-10-16-integrity-followups.md):
@@ -193,7 +205,8 @@ const strength = (status: string) => `CASE ${status} WHEN 'banned' THEN 4 WHEN '
  *     open (one at a time: the account's case is the one kept);
  *   - then what setCase does as a case opens: a guest's open case keeps the account's evidence the full time and queues
  *     it for the deep re-check; the account in review or banned has its online results of the last holdBackDays held,
- *     banned all of them, and a ban keeps its sign-in identities (`identities`, hashed: identityHashes).
+ *     banned all of them, and a ban or the pool keeps its sign-in identities (`identities`, hashed: identityHashes; the pool's since
+ *     Fable 1.4, fairplay.ts linkPooled).
  * A guest has no identities of its own (it has no email or Google account), so fair play keeps none for it.
  */
 export function fairPlayMoves(from: string, to: string, now: number, identities: readonly [string, string][]): Stmt[] {
@@ -256,9 +269,7 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
       to,
       now - FAIRPLAY.holdBackDays * DAY,
     ),
-    ...identities.map(([kind, hash]) =>
-      s(`INSERT OR IGNORE INTO fairplay_identities (kind, hash, user_id, at) SELECT ?2, ?3, ?1, ?4 WHERE ${hasCase("?1", "'banned'")}`, to, kind, hash, now),
-    ),
+    ...keepIdentities(to, now, identities),
     // The boss results guard's battles and flag (fairplay-bosses.ts): the account's, to weigh again with its own.
     ...bossMoves(from, to),
     // (A guest's 1 v 1 level, unless the account has its own: worked out again after its next check.)
