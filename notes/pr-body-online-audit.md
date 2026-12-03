@@ -79,3 +79,65 @@ None guards a rule in `docs/rules/eric.md`.
 Typecheck; the server, core and Handbook unit tests (2,554); the many-judges sim once (above); the e2e specs touched,
 `judges`, `crowd` and `lobby-chat` (it sends `chatPrefs`), phone and computer: 13 passed locally (the container's Chromium is build 1243
 and this repo's Playwright pins 1194, so the run pointed `PLAYWRIGHT_BROWSERS_PATH` at a map to it; nothing in the repo changed for it).
+
+## Review fixes (the review of this PR: `review/online-audit-fixes`)
+
+Helper's call on each, recorded in `docs/decisions/2026-12-03-judges-review-fixes.md`. Full lane.
+
+- **M1, a late honest answer unvouched the match:** when the engine server can't check a lone answer (none, `ENGINE_OFF`, the day's
+  checks spent, failing or resting), there's no grace now. The partner keeps its whole window (`SCORE_TIMEOUT_MS` 15 s) to answer and
+  match, as on main, and the round waits for it, so a fast liar's answer still can't score the job. Only an answer never matched is used
+  alone, and then that board's round keeps no fair-play evidence (`noteFair`'s `alone`). The match is never unvouched for it. The
+  review's probe-lone-refused cases are now tests in `judges.test.ts`.
+- **The budget:** audits and lone checks get their own third of `ENGINE_DAILY_SEARCHES` (`checksCap`, row `<day>:audit`, never the
+  day's row). Solo (still at most 1,000) and every other search share the other two thirds, so neither starves the other.
+  `auditDailySearches` is gone, so the one Worker variable scales both. **For Eric:** 3,000 is fine for playtests (1,000 checks, about
+  12 small public matches a day at worst). Before launch, set it to about 240 times the public 50 v 50s expected a day: at 100 a day that's
+  24,000, at most about $7 a day.
+- **S1, the quiet lie:** closed down to one round. From a pair of accounts' second job together in a public match on, every agreed job is
+  audited (`JUDGES.pairAudits` 2), so a pair's lie can stand only on its first job together each match (80% of the time). The cost lands
+  in small lobbies, which repeat pairs most: audits per 80 rounds are 79 with 2 devices, 68 with 6, 49 with 10, 21 with 30 and 17 with 60
+  (15 before). That's up to 2.4 cents a match, and a 2 to 3 s wait for the server on most rounds of a small lobby. `pairAudits` 3 trims
+  the mid-size lobbies (6 devices: 56) and allows two such lies. **Director's call to keep 2 or loosen it.** `MODE_RANKS_LIVE.crowd`
+  stays false.
+- **S2:** the three surviving mutations now fail tests: answer times recorded (`measuredNps`), last round's pair kept apart, and
+  `reportLive`'s same-lobby check. The draw still favors fast devices (27% together for a fast pair among 8 phones), but every job of
+  theirs after the first is audited, so it buys colluders nothing.
+- **S3:** no answer from the engine server (in time, or an error) rests it for the judges for `serverRestMs` (5 minutes), as with no
+  server, so a hung container costs one 14 s wait in that time. A refusal for the budget ends the match's checks only. **An audit it can't
+  make fails closed:** the match is `unaudited`, so it pays as a solo game and isn't ranked. It keeps its fair-play evidence, so spending
+  the day's checks hides nobody's. The results say "Our server couldn't check this match, so it pays as a solo game." Ops counters:
+  `judges.auditRefused`, `lobby.unaudited`. Audits are due once the engine server is set up (`LobbyIO.serverSetUp`), whether or not it
+  answered as the match began.
+- **Not done, for the director:** S3's load test of concurrent matches on the single `standard-2` (`engine-1`) is the `ops` delegate's
+  job before launch, and it matters more now: an overloaded server's timeouts make public matches pay as solo games. S4 (placing the
+  honest tail past `soloBlame` with a few thousand jobs) is deferred: strikes cost reviewer time only, and the run belongs to the
+  `engine` delegate. N2 is fixed in crowd.md. N3 (a no-op message's `activeAt` after an eviction) is left as is: the review calls it
+  harmless, and storing it again would undo the socket-limits fix.
+
+### Player-visible
+
+- A public match whose audit the server couldn't make now shows "Our server couldn't check this match, so it pays as a solo game." on
+  the results, in place of the unranked line.
+- A round whose judge is late while the engine server is out now waits for the judge, up to 15 s, instead of going on after 1 s.
+
+### Checks changed (old → new), review fixes
+
+None guards a rule in `docs/rules/eric.md`.
+
+- `judges.test.ts`: "a late judge with no engine server: the first answer is used alone, and the match pays as a solo game" → "…: it
+  keeps its whole window to match, and an answer never matched counts only for its own round" (agreed after 6 s; never answered: used
+  after 15 s, no fair-play rows from it, not unvouched). New: the lone check refused at once; measured speed; last round's pair apart.
+- `judges-audit.test.ts`: "an honest pair audited …; the server down: the agreed numbers stand" now expects one failure (the server rests,
+  so no re-check is asked) and `unaudited`. New: the budget refusal, the hung server's rest, and the pair rule over 30 matches.
+- `engine-server.test.ts`: new, the checks' own slice. `match-end-save.test.ts`: new, unaudited pays as solo and keeps fair play.
+  `lobby-do-stale-core.test.ts`: new, `reportLive` after a close (N1).
+
+### Tests (review fixes)
+
+Typecheck (server, core, chess, app). Server and core unit tests: 2,612 passed, plus the new ones. Each new check was proved by breaking
+it: no answer times, no partners, no pair rule, no rest, failing open, the `reportLive` check and the grace kept on with no lone check all
+fail a test (the last one hangs the alarm loop). The e2e specs `judges`, `crowd-scoring` and `crowd` on phone and computer (ENGINE_OFF,
+so they run M1's wait): 11 passed and 1 failed, twice. The failure is `crowd-scoring.spec.ts:107` on phone at 320 px, where the
+scoreboard's fire icon touches a bot's name. It's a solo game, which nothing in this diff reaches, and main's last full run passed it.
+The local Chromium is build 1243 mapped in for Playwright's pinned 1194, so text widths differ. CI's run on this PR decides it.
