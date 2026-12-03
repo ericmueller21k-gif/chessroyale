@@ -205,9 +205,10 @@ describe("the audit: two accounts that agree in a public 50 v 50 (the outside re
     expect(L.core.record.judges!.unchecked).toEqual({ u1: 2, u2: 2 });
     expect(await L.playOn(restUntil - L.now - 1_000)).toEqual([]);
     expect(L.serverAsks).toEqual([]);
-    // Once the rest is over, the owed audits go to the engine server one at a time as rounds are scored. Made, the pair judges again, and
-    // its job is audited.
+    // Once the rest is over, the owed audits go to the engine server one at a time as rounds are scored (none again while one is out).
+    // Made, the pair judges again, and its job is audited.
     for (let i = 0; i < 200 && !L.serverAsks.length; i++) await L.playOn(500);
+    await L.playOn(20_000);
     for (let n = 0; n < 2; n++) {
       expect(L.serverAsks.map((r) => [r.id.split(":")[0], r.audit])).toEqual([["owed", true]]);
       L.serve();
@@ -579,6 +580,41 @@ describe("the delta review 2 of #1194: a pair unchecked twice judges no more; a 
     expect(L.core.record.unaudited).toBeUndefined();
     expect(L.core.record.unvouched).toBeUndefined();
     expect(L.core.record.judges!.stats).toMatchObject({ auditMissed: 0, strikes: 0 });
+  });
+
+  it("S1: an owed audit made after the rest still strikes a gross lie; one refused for the day's budget fails closed at once", async () => {
+    /** The pair's gross lie: the top move scored far above everything else. */
+    const gross1 = (r: JudgeReport): JudgeReport => {
+      const top = r.top[0]!.move;
+      const fix = (list: MoveScore[]) => list.map((m) => ({ ...m, expected: m.move === top ? 0.99 : 0.2 }));
+      return { ...r, top: fix(r.top), extra: fix(r.extra) };
+    };
+    for (const answer of ["honest", "refused"] as const) {
+      const L = ringMatch({ k: 2, judges: { auditShare: 1 } });
+      await L.judgeNext();
+      L.serve("none");
+      // (Inside the rest the pair lies grossly: owed, and the pair is out until its audits are made.)
+      await L.judgeNext([], gross1);
+      expect(Object.keys(L.core.record.judges!.owed!)).toHaveLength(2);
+      for (let i = 0; i < 1_000 && !L.serverAsks.length; i++) await L.playOn(500);
+      expect(L.serverAsks.map((q) => q.id.split(":")[0])).toEqual(["owed"]);
+      const rec = L.core.record;
+      if (answer === "honest") {
+        L.serve();
+        L.serve();
+        expect(rec.judges!.stats).toMatchObject({ auditFailed: 1 });
+        expect([rec.judges!.devices.p1!.strikes, rec.judges!.devices.p2!.strikes]).toEqual([1, 1]);
+        expect(rec.unaudited).toBeUndefined();
+      } else {
+        L.serve("refused");
+        expect(rec.judges!.checksSpent).toBe(true);
+        for (const id of ["p1", "p2"]) expect(unauditedFor(rec, id)).toMatch(/checks on the engine server are spent/);
+        // (No more is asked: the checks are spent. The other, still owed, fails closed as the match ends.)
+        expect(Object.keys(rec.judges!.owed!)).toHaveLength(1);
+        await L.playOn(30_000);
+        expect(L.serverAsks).toEqual([]);
+      }
+    }
   });
 
   it("D3 (S2): during a rest, a dispute whose third device never answers fails closed for the job's three devices, the match staying vouched; in a friends' lobby it's unvouched as before", async () => {
