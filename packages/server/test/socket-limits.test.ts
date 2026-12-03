@@ -180,9 +180,11 @@ describe("the Lobby stores nothing for a message that changed nothing (as DuelGa
     }
     expect(t.writes.puts, "storage writes for 600 messages that changed nothing").toBe(0);
     expect(ann.closed).toBeNull();
-    // A pick for the round on (a new one, once the alarms have run: the old one's clock ran out meanwhile): stored.
+    // A pick for a round of her team's (a new one, once the alarms have run: the old one's clock ran out meanwhile; her side is the
+    // lobby's random draw, and on the other team's turn she only watches): stored.
     const seen = ann.sent.length;
-    for (let i = 0; i < 400 && !ann.sent.slice(seen).some((m) => m.t === "round" && (m as { key?: string }).key === t.rec().round?.key); i++) await t.tick();
+    const mine = (m: { t: string; [k: string]: unknown }) => m.t === "round" && !m.watching && m.key === t.rec().round?.key && t.rec().phase === "play";
+    for (let i = 0; i < 400 && !ann.sent.slice(seen).some(mine); i++) await t.tick();
     const round = [...ann.sent].reverse().find((m) => m.t === "round") as unknown as { key: string; board: { fen: string } };
     expect(t.rec().round?.key).toBe(round.key);
     t.writes.puts = 0;
