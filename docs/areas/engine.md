@@ -62,11 +62,18 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). **One answer alone** (its partner past the
   grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
   goes to the engine server (`lone:`), whose numbers score the job, the judge struck if `soloBlame` off; the late answer can still settle
-  it first by matching. With no engine server (or no answer) it's used alone and the match is unvouched. **The audit** (Dec 3, issue 2): in
-  a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three) also goes to the engine
-  server (`audit:`, on its own row of the day's searches, `ENGINE_SERVER.auditDailySearches` 1000 and at most a third of the day), the
+  it first by matching. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting) there's
+  no grace: the partner keeps its whole window (`SCORE_TIMEOUT_MS` 15 s) to answer and match, and only an answer never matched is used
+  alone, that board's round building no fair-play case; the match stays vouched (the review of #1194, M1). **The audit** (Dec 3, issue 2):
+  in a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three), and every job of a pair
+  of accounts already seen together that match (`pairAudits` 2: the review of #1194, S1), also goes to the engine server (`audit:`), the
   round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (50) or more off it are a failed audit, a strike on
-  both. **Strikes reach the account**: each is kept with why (`JudgeDevice.why`) and written with the match's results as a watch case
+  both. Audits and lone checks have their own slice of the day's searches (`ENGINE_SERVER.auditShare`, a third of
+  `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); every other search shares the rest. **An audit the server can't make fails
+  closed** (S3): the match is `unaudited` (pays as a solo game, unranked, its fair-play evidence kept; the results say "Our server couldn't
+  check this match"). **No answer** (in time, or an error; not a budget refusal) rests the engine server for the judges `serverRestMs`
+  (5 minutes), as if there were none, so a hung container costs one wait (14 s), not one a round; a refused check ends the match's checks.
+  Counters: `judges.auditRefused`, `lobby.unaudited`. **Strikes reach the account**: each is kept with why (`JudgeDevice.why`) and written with the match's results as a watch case
   by "judges" on the fair-play record (`recordJudgeStrikes`; [fairplay.md](fairplay.md)). Knocked-out players'
   devices keep judging while their page is open.
 - **Ranked 1 v 1's fair-play checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): once a ranked game ends, both players' devices
