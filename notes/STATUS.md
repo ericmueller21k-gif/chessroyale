@@ -1,4 +1,7 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 15:45: #1194 round 4 DONE and green (42e0dea5; M1 rule (b) out at 2nd unchecked job; rest audits owed; S2 fails closed for
+  its devices); body updated; helper archived. Delta review 3 started: session_01JuCWRsb5nuDhhGMUtG7DJZ -> review/online-audit-fixes-delta3
+  (watcher bmawieysx). ERIC: spent-day budget call (each 1,000 more audits/day ~30 cents/day; a spent day pays ~3/4 of a 30-phone lobby as solo).
 - Dec 3 15:40: Fable chat audit DONE (review/fable-chat; session archived): typed chat outside the town can't be reported or removed;
   filter passes "kys", contact handles; names unfiltered and dodge bans; staff impersonation; bans shed by a new account; block not on
   the server. Director: typed chat stays on pre-launch (Eric only), shared moderation path = LAUNCH BLOCKER; 5 PRs in
