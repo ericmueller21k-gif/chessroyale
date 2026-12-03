@@ -296,15 +296,16 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
  */
 function duels(throws = 0) {
   const made = new Map<string, { w: DuelPlayerView; b: DuelPlayerView; testSeconds: number | null }>();
-  const D = { made, ns: {} as unknown, calls: 0, told: [] as string[], over: new Set<string>(), phase: new Map<string, string>() };
+  const D = { made, ns: {} as unknown, calls: 0, told: [] as string[], over: new Set<string>(), phase: new Map<string, string>(), townTold: [] as string[][] };
   D.ns = {
     idFromName: (name: string) => name,
     get: (code: string) => ({
       async delivered(uid: string) {
         D.told.push(`${code}:${uid}`);
       },
-      async townSeated() {
+      async townSeated(told: string[] = []) {
         D.told.push(`${code}:town`);
+        D.townTold.push(told);
         return made.has(code);
       },
       async status() {
@@ -513,6 +514,8 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     expect(events).toEqual(["created", "town ann:black,bob:white", "code"]);
     // (The town seated it: the game hears so, and becomes a town game, DuelGame.townSeated.)
     expect(D.told.filter((t) => t.endsWith(":town"))).toHaveLength(1);
+    // (Only Ann, who searched from the table, counts as told: Bob, at home, still reads "Finding opponent…". #1195's review, S2.)
+    expect(D.townTold).toEqual([["ann"]]);
     expect("code" in (await mm.duelNext(ticketOf(first)))).toBe(true);
     // (Neither from a table: no flag, the town never asked.)
     const D2 = duels();
@@ -520,6 +523,42 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     await mm2.duelNext(null, info("cy", 1500));
     await mm2.duelNext(null, info("di", 1500));
     expect(D2.made.size).toBe(1);
+  });
+
+  it("the town seated the pair but the game can't take it (#1195's review, S3 and its probe D): a townSeated that throws, or answers no, frees the table", async () => {
+    for (const answer of ["throws", "false"] as const) {
+      const made = new Set<string>();
+      const freed: string[] = [];
+      const DUELS = {
+        idFromName: (n: string) => n,
+        get: (code: string) => ({
+          async delivered() {},
+          async status() {
+            return made.has(code) ? { phase: "play" } : null;
+          },
+          async create(c: string) {
+            if (made.has(c)) return false;
+            made.add(c);
+            return true;
+          },
+          async townSeated(): Promise<boolean> {
+            if (answer === "throws") throw new Error("Durable Object reset because its code was updated.");
+            return false;
+          },
+        }),
+      };
+      const LIVE = { idFromName: (n: string) => n, get: () => ({ players: async () => 2, townMatch: async () => true, townMatchOver: async (code: string) => void freed.push(code) }) };
+      const store = new Map<string, unknown>();
+      const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async () => new Map() }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
+      const mm = new TestMatchmaker(ctx as unknown as DurableObjectState, { DUELS, LIVE } as never);
+      const ann = await mm.duelNext(null, { ...info("ann", 1500), town: true });
+      const bob = await mm.duelNext(null, info("bob", 1500));
+      const code = "code" in bob ? bob.code : "";
+      expect(code).toBeTruthy();
+      await mm.duelNext(ticketOf(ann));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(freed).toEqual([code]);
+    }
   });
 
   it("each player's ask answered with the game's code tells the game, once (ranked's leave rules: a no-show is a dodge only then)", async () => {

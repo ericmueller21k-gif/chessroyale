@@ -311,12 +311,14 @@ export class DuelGame extends DurableObject<Env> {
 
   /**
    * The town seated this game at a park table (matchmaker.ts seatDuel, after the hub's townMatch said so; Dec 3): it becomes a town game
-   * (watchers; the town told when it ends) and both players count as told of it. False: no such game any more (the caller frees the table).
+   * (watchers; the town told when it ends), and the players who searched from the town (`told`, their accounts) count as told of it
+   * (#1195's review, S2). False: no such game any more (the caller frees the table).
    */
-  async townSeated(): Promise<boolean> {
+  async townSeated(told: readonly string[] = []): Promise<boolean> {
     if (!this.record || (await this.closeIfDue())) return false;
+    const players = this.record.players;
     const core = this.core();
-    await this.change(core, () => core.townSeated());
+    await this.change(core, () => core.townSeated((["w", "b"] as const).filter((c) => told.includes(players[c].uid))));
     return true;
   }
 

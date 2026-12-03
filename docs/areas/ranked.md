@@ -34,8 +34,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **From a town table** (Nov 27; [town-square.md](town-square.md), "Ranked at the tables"): the same queue with `town=1` on the first ask;
   paired, the matchmaker tells the hub before the code goes out (`townMatch`, until the batch's deadline: `seatWaitMs` from its start).
   The game is a town game only on the town's word (Dec 3, [decision](../decisions/2026-12-03-ranked-free-dodge.md); `town=1` is only the
-  app's hint): once the hub has seated the pair, `DuelGame.townSeated` marks it (both players then count as told of it: everyone in that
-  town sees them seated), and it tells the hub when it ends (its close's last try after the close, never awaited; a game already gone
+  app's hint): once the hub has seated the pair, `DuelGame.townSeated` marks it (whoever searched from the town then counts as told of it:
+  everyone there sees them seated; one who searched from home doesn't, #1195's review S2, and a `townSeated` that throws frees the table, S3), and it tells the hub when it ends (its close's last try after the close, never awaited; a game already gone
   frees its table at once). Only such a game takes watchers, signed in and never its own players (`/ws?watch=1`: the game's messages,
   never chat or outcomes; one hello, refusals as close codes, `WATCH_REFUSED`). Cancel while the pair is being seated waits for it and
   answers the game, which the Worker hands to the game (called off, or their dodge once they were told of it).

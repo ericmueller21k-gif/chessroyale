@@ -460,12 +460,13 @@ export class DuelCore {
   }
 
   /**
-   * The town seated the pair at a park table (the hub's word, after the queue's `townMatch`; Dec 3): a town game from now, and both
-   * players count as told of it, since everyone in that town sees them seated there.
+   * The town seated the pair at a park table (the hub's word, after the queue's `townMatch`; Dec 3): a town game from now. `told`: the
+   * sides that searched from the town, who count as told of it, since that town sees them seated (#1195's review, S2: one who searched
+   * from home still reads "Finding opponent…", so their Cancel then stays free).
    */
-  townSeated() {
+  townSeated(told: readonly Color[]) {
     this.r.town = true;
-    this.r.delivered = { w: true, b: true };
+    for (const c of told) this.r.delivered = { ...this.r.delivered, [c]: true };
   }
 
   // ---------------- What players send ----------------

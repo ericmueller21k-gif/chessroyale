@@ -92,6 +92,21 @@ describe("probe 2: Cancel after the code was delivered, having looked at the opp
     expect(core().toRecord()).toBe(true);
   });
 
+  it("the town seats the pair (#1195's review, S2 and its probe B): the one who searched from home, still searching, cancels for free; the one at the table is told", () => {
+    // White searched from a town table; Black from home. Neither has the code yet, neither connected.
+    const home = game(false);
+    home.core().townSeated(["w"]);
+    home.core().cancelled("b");
+    expect(home.record.town).toBe(true);
+    expect(home.record.excused).toBe(true);
+    expect(home.record.conduct).toEqual({});
+    const table = game(false);
+    table.core().townSeated(["w"]);
+    table.core().cancelled("w");
+    expect(table.record.excused).toBeUndefined();
+    expect(table.record.conduct).toEqual({ w: "dodge" });
+  });
+
   it("pressed before the code reached them (never told, never connected): called off, nobody's dodge, as before", () => {
     const { record, core, conn } = game(false);
     conn.b = true;

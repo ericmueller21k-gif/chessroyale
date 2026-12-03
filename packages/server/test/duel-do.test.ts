@@ -511,7 +511,7 @@ describe("a game found from a town's table (#1027's review: S1, S3, S5, S6, S7)"
     const sql = d1Sql(rt.d1);
     const players = { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player };
     expect(await game.create("ABCDE", players)).toBe(true);
-    if (town) expect(await game.townSeated()).toBe(true);
+    if (town) expect(await game.townSeated([rt.ann.id, rt.bob.id])).toBe(true);
     const closeAt = () => (rt.store.get("game") as { closeAt: number }).closeAt;
     const told = () => (rt.store.get("game") as { townTold?: boolean } | undefined)?.townTold === true;
     return { rt, game, players, closeAt, told };
@@ -622,12 +622,14 @@ describe("a game found from a town's table (#1027's review: S1, S3, S5, S6, S7)"
     expect(pair[1]!.closed).toBeNull();
   });
 
-  it("a town game only on the town's word (Dec 3): made plain, townSeated makes it one and both players told of it; a game gone answers false", async () => {
+  it("a town game only on the town's word (Dec 3): made plain, townSeated makes it one and its town searchers told of it (S2); a game gone answers false", async () => {
     const { rt, game } = await townGame({}, false);
     const rec = () => rt.store.get("game") as { town?: boolean; delivered?: Record<string, boolean> };
     expect(rec().town).toBeUndefined();
-    expect(await game.townSeated()).toBe(true);
-    expect(rec()).toMatchObject({ town: true, delivered: { w: true, b: true } });
+    // (Bob searched from the town's table; Ann from home.)
+    expect(await game.townSeated([rt.bob.id])).toBe(true);
+    expect(rec()).toMatchObject({ town: true, delivered: { b: true } });
+    expect(rec().delivered?.w).toBeUndefined();
     // Told of it and never connected: the queue's Cancel is their dodge.
     await game.abandon(rt.bob.id);
     expect(rt.store.get("game")).toMatchObject({ conduct: { b: "dodge" } });

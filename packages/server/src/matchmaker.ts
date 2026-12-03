@@ -455,10 +455,14 @@ export class Matchmaker extends DurableObject<Env> {
       const seat = (t: Ticket): TableSeat => ({ uid: view(t).uid, name: view(t).name, look: view(t).look ?? null, pawn: pawnColorOf(t.info?.pawn as string | undefined) });
       const fromTown = (t: Ticket) => (t.info?.town === true ? 0 : 1);
       const [first, second] = [...tickets].sort((x, y) => fromTown(x) - fromTown(y) || x.at - y.at);
+      // (Only who searched from the town counts as told: the other still reads "Finding opponent…", #1195's review, S2. A townSeated that
+      // fails, a deploy's reset say, frees the table as a game gone does: S3.)
+      const fromTable = tickets.filter((t) => t.info?.town === true).map((t) => view(t).uid);
       const told = hub
         .townMatch(code, [seat(first!), seat(second!)])
         .then(async (seated) => {
-          if (seated && !(await this.env.DUELS.get(this.env.DUELS.idFromName(code)).townSeated())) await hub.townMatchOver(code);
+          const game = this.env.DUELS.get(this.env.DUELS.idFromName(code));
+          if (seated && !(await game.townSeated(fromTable).catch(() => false))) await hub.townMatchOver(code);
         })
         .catch(() => undefined);
       const left = townBy - Date.now();
