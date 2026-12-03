@@ -11,7 +11,7 @@
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { BOARD_SEL, asAdmin, named, test } from "../../e2e/helpers.ts";
+import { BOARD_SEL, asAdmin, asSignedIn, named, test } from "../../e2e/helpers.ts";
 import { chooseMove } from "../../e2e/boss-battle.ts";
 
 const OUT = "reports/landing";
@@ -73,7 +73,7 @@ async function recorder(page: Page, scene: string) {
   };
 }
 
-/** A phone page in this project's theme, its name set and sound off. */
+/** A phone page in this project's theme, its name set, sound off and signed in with chat on. */
 async function phone(browser: Browser, name: string) {
   const ctx = await browser.newContext({ ...SCREEN, colorScheme: theme() });
   const page = await ctx.newPage();
@@ -102,10 +102,16 @@ async function phone(browser: Browser, name: string) {
   await page.addInitScript(() => {
     try {
       localStorage.setItem("brc.sound", "0");
+      localStorage.setItem("brc.chatNoticeSeen", "1");
     } catch {
       // No storage.
     }
   });
+  // A signed-in player of age with chat on, as a real player sees a match (Eric, Dec 3): the typed field and our emoji in the chat, not
+  // the guest's quick lines. (The account made by a first visit, its email put on it in the local database, chat turned on.)
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "lp");
+  expect((await page.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
   return page;
 }
 
@@ -157,6 +163,14 @@ test("crowd", async ({ browser }) => {
   if (await ok.isDisabled()) await box.getByRole("radio", { name: /^Medium/ }).click();
   await ok.click();
   await expect.poll(() => kind(page), { timeout: 60_000 }).toBe("play");
+  // (A computer's clip shows the chat: you type a line to your team, as a signed-in player does. The bots say their quick lines; in solo
+  // they never type.)
+  if (WIDE) {
+    const field = page.getByRole("textbox", { name: "Send a message" });
+    await field.fill("Center first, team");
+    await field.press("Enter");
+    await expect(page.locator(".qline.you", { hasText: "Center first, team" })).toBeVisible();
+  }
   const rec = await recorder(page, "crowd");
   const stopAt = Date.now() + 45_000;
   let last = "";
@@ -208,6 +222,16 @@ test("duel", async ({ browser }) => {
   const side = async (p: Page) => (await p.locator(".dv-strip.dv-you").getAttribute("data-side")) as "w" | "b";
   const white = (await side(a)) === "w" ? a : b;
   const black = white === a ? b : a;
+  // (The two of them say hello in the chat, typed, as signed-in players do.)
+  for (const [p, said] of [
+    [black, "gl hf"],
+    [white, "You too!"],
+  ] as const) {
+    const field = p.getByRole("textbox", { name: "Send a message" });
+    await field.fill(said);
+    await field.press("Enter");
+    for (const q of [a, b]) await expect(q.locator(".qline", { hasText: said })).toBeVisible();
+  }
   const rec = await recorder(white, "duel");
   const line = ["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4", "g8f6", "b1c3", "a7a6", "c1e3", "e7e5", "d4b3", "c8e6"];
   for (const [i, uci] of line.entries()) {
