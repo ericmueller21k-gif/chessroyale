@@ -9,6 +9,7 @@ import { lockerState, openCrate } from "../src/locker.ts";
 import { NO_PICK, levelOwed, paidLevels, pickBossCrate } from "../src/rewards.ts";
 import { gameXpOf, grantXp, setTestXp, xpOf, type XpGame } from "../src/xp.ts";
 import { memoryDb, stockCrates } from "./memory-db.ts";
+import { soloLog } from "./solo-log.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
@@ -255,11 +256,60 @@ describe("PAUSE_REWARDS (Nov 9): nothing granted while it's on; owed levels and 
     const env = { DB: d1, PAUSE_REWARDS: "1" };
     const post = async (path: string, body: unknown) =>
       (await (await handleAccountApi(new Request(`https://hunchess.com${path}`, { method: "POST", body: JSON.stringify(body), headers: { cookie } }), env as never))!.json()) as Record<string, unknown>;
-    const { game: id } = (await post("/api/xp/solo/start", {})) as { game: string };
+    const { game: id } = (await post("/api/xp/solo/start", { mode: "boss" })) as { game: string };
     await sql.run("UPDATE solo_games SET started_at = started_at - ? WHERE user_id = ?", 20 * MIN, ann.id);
-    const r = await post("/api/results", { placement: 1, players: 1, mode: "boss", game: id, moves: 30, won: true });
+    const r = await post("/api/results", { placement: 1, players: 1, mode: "boss", game: id, moves: 30, won: true, log: soloLog(30, "boss", true) });
     expect((r.xp as { none: string }).none).toBe("paused");
     expect(await xpOf(sql, ann.id)).toBe(0);
+  });
+});
+
+describe("solo pays nothing on the device's word alone (Dec 3, the money review's probe 1; SOLO_CHECK)", () => {
+  /** An account signed in through the API, and its posts (the start's time moved back in place of waiting). */
+  async function bot(email: string) {
+    const { sql, d1 } = await world();
+    const me = await signedIn(sql, email, Date.now());
+    const cookie = `hc_session=${await createSession(sql, me.id, Date.now())}`;
+    const post = async (path: string, body: unknown) =>
+      (await (await handleAccountApi(new Request(`https://hunchess.com${path}`, { method: "POST", body: JSON.stringify(body), headers: { cookie } }), { DB: d1 } as never))!.json()) as Record<string, unknown>;
+    const played = async (minutes: number, start: object, result: object) => {
+      const { game } = (await post("/api/xp/solo/start", start)) as { game: string };
+      await sql.run("UPDATE solo_games SET started_at = started_at - ? WHERE user_id = ?", minutes * MIN, me.id);
+      return (await post("/api/results", { placement: 1, players: 1, mode: "boss", game, moves: 30, won: true, teamWon: true, ...result })) as { xp: { none?: string; parts: { label: string }[] } | null };
+    };
+    const got = async () => {
+      const locker = await lockerState(sql, me.id);
+      const wallet = await sql.first<{ coins: number; xp: number }>("SELECT coins, xp FROM wallets WHERE user_id = ?", me.id);
+      return { coins: wallet?.coins ?? 0, xp: wallet?.xp ?? 0, crates: locker.crates, keys: locker.keys };
+    };
+    return { sql, me, post, played, got };
+  }
+
+  it("a script that only calls start, waits and posts a result earns nothing: no XP, coins, crates or keys", async () => {
+    const b = await bot("bot@example.com");
+    // Four "games" of 30 minutes: no board, no moves sent, no engine, only a number in the body (the probe's).
+    for (let i = 0; i < 4; i++) expect((await b.played(30, {}, {})).xp).toMatchObject({ none: "unchecked", parts: [] });
+    // The same with the mode named at its start: still no game to replay.
+    expect((await b.played(30, { mode: "boss" }, {})).xp).toMatchObject({ none: "unchecked" });
+    // A game in another mode than its start named, or with an illegal move: nothing either.
+    expect((await b.played(30, { mode: "classic" }, { log: soloLog(30, "boss", true) })).xp).toMatchObject({ none: "unchecked" });
+    const bad = soloLog(30, "boss", true);
+    bad.boards![0]!.history[5] = "e1e8";
+    expect((await b.played(30, { mode: "boss" }, { log: bad })).xp).toMatchObject({ none: "unchecked" });
+    expect(await b.got()).toEqual({ coins: 0, xp: 0, crates: 0, keys: 0 });
+  });
+
+  it("a game the server's replay takes pays as ever; a win its board doesn't show pays as a game, not a win", async () => {
+    const b = await bot("ann@example.com");
+    // Won by mate: the minutes and the win (and the day's reward, and a quest it completed).
+    expect((await b.played(12, { mode: "boss" }, { log: soloLog(30, "boss", true) })).xp?.parts.map((p) => p.label).slice(0, 3)).toEqual(["12 min", "Win", "Daily reward"]);
+    // A win claimed on a board with no mate (and short of the move cap): the minutes only.
+    expect((await b.played(12, { mode: "boss" }, { log: soloLog(30, "boss") })).xp?.parts.map((p) => p.label)).toEqual(["12 min"]);
+    // More moves claimed than the replay holds: counted as the replay's (here under XP.minMoves: no XP).
+    expect((await b.played(12, { mode: "boss" }, { log: soloLog(XP.minMoves - 1, "boss", true), moves: 30 })).xp).toMatchObject({ none: "short" });
+    const now = await b.got();
+    expect(now.xp).toBeGreaterThan(0);
+    expect(now.coins).toBeGreaterThan(0);
   });
 });
 

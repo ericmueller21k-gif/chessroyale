@@ -68,6 +68,7 @@ describe("XP and levels (Eric, Nov 9)", () => {
       banned: "No XP: this account is banned.",
       limit: "No XP: daily solo limit reached.",
       paused: "Rewards are paused for a moment.",
+      unchecked: "No XP: we couldn't check this game.",
     });
     expect(isXpNone("left")).toBe(true);
     expect(isXpNone("toString")).toBe(false);

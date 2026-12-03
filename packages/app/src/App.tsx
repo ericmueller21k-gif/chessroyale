@@ -162,6 +162,8 @@ function soloResult(solo: SoloMatch, phase: Results) {
     // (The boss's strength as he played: Boss alone's Maia, else his rating. Fair play's boss results guard weighs a win against it:
     // server fairplay-bosses.ts.)
     ...(raid && runner.boss ? { bossLevel: bossRatingShown(runner.boss.elo, solo.settings) } : {}),
+    // (The game itself, for the server to replay before it pays: Dec 3, SoloMatch.soloLog.)
+    log: solo.soloLog(),
   };
 }
 

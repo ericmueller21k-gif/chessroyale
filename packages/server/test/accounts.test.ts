@@ -24,6 +24,7 @@ import {
 import { handleAccountApi, isSignedIn, signInRequired } from "../src/api.ts";
 import { deleteLockerItems, equipLocker, lockerState, looksOf, openCrate } from "../src/locker.ts";
 import { stockCrates } from "./memory-db.ts";
+import { soloLog } from "./solo-log.ts";
 
 // node:sqlite through require (Vite doesn't know it as a built-in yet).
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
@@ -285,10 +286,11 @@ describe("account API", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(t);
     };
-    const result = (env: object, cookie: string | undefined, body: object) =>
-      call(env, "/api/results", { method: "POST", body: JSON.stringify({ mode: "classic", placement: 1, players: 64, ...body }), cookie });
+    // (With the game itself as the app sends it, its turns as many as the moves it says: the server replays it before it pays, Dec 3.)
+    const result = (env: object, cookie: string | undefined, body: { moves?: number } & Record<string, unknown>) =>
+      call(env, "/api/results", { method: "POST", body: JSON.stringify({ mode: "classic", placement: 1, players: 64, log: soloLog(body.moves ?? 0, "classic"), ...body }), cookie });
     const start = async (env: object, cookie: string | undefined, body: object = {}) =>
-      (await call(env, "/api/xp/solo/start", { method: "POST", body: JSON.stringify(body), cookie })).body.game as string;
+      (await call(env, "/api/xp/solo/start", { method: "POST", body: JSON.stringify({ mode: "classic", ...body }), cookie })).body.game as string;
 
     it("M1: no server-timed game earns nothing (time or win), however many times; a win needs XP.soloWinMinMinutes of the server's time", async () => {
       const env = { DB: memoryD1() };

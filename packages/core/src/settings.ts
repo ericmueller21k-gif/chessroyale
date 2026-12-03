@@ -5295,6 +5295,23 @@ export const XP = {
 } as const;
 
 /**
+ * A solo game's check before it pays (Dec 3, the money review's issue 1; chess's solo-check.ts, server xp.ts and boss-tokens.ts;
+ * docs/decisions/2026-12-03-solo-check.md). A solo result, and a solo boss battle's finish, carry the game: your turns (each position
+ * and your move) and, for a 50 v 50 or a boss battle, every board from its start. The server replays them with the chess rules and
+ * pays nothing (no XP, coins, crates, keys, quests or boss token) for a game that isn't one, or whose mode isn't the one it started.
+ *   - `minMsPerTurn`: the least time a turn of yours takes by the server's clock; more turns than the time allows isn't a game.
+ *   - `maxTurns`, `maxBoards`, `maxPlies`, `maxBases`: the most a game's record may hold (a real one holds far less: a boss battle is
+ *     capped at 60 of your moves), so a made-up record can't cost the server much to read.
+ */
+export const SOLO_CHECK = {
+  minMsPerTurn: 1000,
+  maxTurns: 400,
+  maxBoards: 12,
+  maxPlies: 1000,
+  maxBases: 200,
+} as const;
+
+/**
  * Play coins (Eric, Nov 18: "coins from every mode, time-based, capped ... but you can also continue to get more ... if you place
  * well"; the payments design, docs/decisions/2026-11-17-payments-design.md section 6; core's play-coins.ts has the rules, server
  * xp.ts pays them with the game's XP, in the same batch). Every counted game, by XP's rules (server-timed minutes, XP.maxMinutes a

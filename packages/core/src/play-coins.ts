@@ -215,6 +215,7 @@ export const COIN_NONE_LINES: Readonly<Record<CoinNone, string>> = {
   limit: "No coins: daily solo limit reached.",
   paused: "Rewards are paused for a moment.",
   held: "No coins while your account is in review.",
+  unchecked: "No coins: we couldn't check this game.",
 };
 
 /** What the coin strip shows for a game's grant: the total and its parts (in the order they're counted), the day's play, or why none. */

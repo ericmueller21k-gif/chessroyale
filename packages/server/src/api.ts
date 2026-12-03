@@ -16,7 +16,8 @@ import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcom
 import { requestId } from "./ledger.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
-import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
 import { towerResponse, type LobbyGone } from "./tower.ts";
@@ -903,14 +904,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return townPostResponse(request, sql, hub, { user: current, tooYoung: ageAnswer(request) === "under", paused: isPaused(env, "town-chat", now), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1" }, now, waitUntil);
   }
 
-  // Boss tokens (boss-tokens.ts). A solo boss battle is counted by the server's clock: POST /api/boss/solo/start as it begins
-  // ({battle}: its id, or null when this account can't earn tokens), POST /api/boss/solo/finish {battle} on its result screen
-  // ({counted, token}). An online battle's match room counts it; GET /api/boss/token?battle=CODE answers the token it dropped
+  // Boss tokens (boss-tokens.ts). A solo boss battle: POST /api/boss/solo/start as it begins ({battle}: its id, or null when this
+  // account can't earn tokens), POST /api/boss/solo/finish {battle, log} on its result screen ({counted, token}: counted by the
+  // server's clock and its replay of the game, `log`, Dec 3). An online battle's match room counts it; GET /api/boss/token?battle=CODE answers the token it dropped
   // you ({token}: a boss's id, or null).
   // A boss challenged from the town (Nov 2): its start carries {town: boss}, its finish {outcome: "won" | "lost" | "drew"} (none for
   // a resign); the server's line in the town's chat goes out from here (town-chat-api.ts townChallengeNote: the no-spam rule).
   if ((path === "/api/boss/solo/start" || path === "/api/boss/solo/finish") && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { battle?: unknown; town?: unknown; outcome?: unknown; moves?: unknown };
+    const b = (await request.json().catch(() => ({}))) as { battle?: unknown; town?: unknown; outcome?: unknown; moves?: unknown; log?: unknown };
     const asker = { user: current, tooYoung: ageAnswer(request) === "under", paused: isPaused(env, "town-chat", now) };
     const note = (boss: string, n: Parameters<typeof townChallengeNote>[4]) =>
       env.LIVE ? townChallengeNote(sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), asker, boss, n, now).catch(() => null) : null;
@@ -927,7 +928,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       if (typeof b?.town === "string" && bossDef(b.town) && !adminFirst(bossDef(b.town))) await note(b.town, { kind: "start", boss: b.town, battle });
       return json({ battle });
     }
-    const done = await endSoloBattle(sql, current.id, b?.battle, now, { off: pausedBosses(env, now), signedInOnly: signInRequired(env) });
+    const done = await endSoloBattle(sql, current.id, b?.battle, now, { off: pausedBosses(env, now), signedInOnly: signInRequired(env) }, b?.log);
     // (The outcome and your moves are the device's word: a solo battle is played there. The token is the server's own drop.)
     const outcome = b?.outcome === "won" || b?.outcome === "lost" || b?.outcome === "drew" || b?.outcome === "surrendered" ? b.outcome : null;
     const moves = typeof b?.moves === "number" && Number.isInteger(b.moves) && b.moves >= 0 && b.moves <= 999 ? b.moves : null;
@@ -937,17 +938,17 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
   if (path === "/api/boss/token" && request.method === "GET") return json({ token: await battleToken(sql, current.id, url.searchParams.get("battle"), now) });
 
-  // XP (Nov 9; xp.ts). POST /api/xp/solo/start as any solo game begins ({game}: its id; the server notes the time); its result's POST
-  // /api/results carries it back, and answers the game's XP. GET /api/xp?game=CODE: your XP from an online game, once its room has
+  // XP (Nov 9; xp.ts). POST /api/xp/solo/start {mode} as any solo game begins ({game}: its id; the server notes the time and the mode,
+  // which its result must say too, Dec 3); its result's POST /api/results carries it back, and answers the game's XP. GET /api/xp?game=CODE: your XP from an online game, once its room has
   // written it ({xp}: null until then). POST /api/xp/test {xp} (test switches only): sets your XP, for tests and stills.
   if (path === "/api/xp/solo/start" && request.method === "POST") {
     // (`unsent`: the device's finished game whose result it still has to send, never recorded as left by this start: SOLO_ABANDON.)
-    const b = (await request.json().catch(() => ({}))) as { xpgame?: unknown; unsent?: unknown } | null;
+    const b = (await request.json().catch(() => ({}))) as { xpgame?: unknown; unsent?: unknown; mode?: unknown } | null;
     // (?xpgame=MINUTES counts the game that long only where TEST_SWITCHES is "1" (local, e2e, staging). Anywhere else, an admin's
     // included, it's a test switch like the others: the game is a test game, no XP (SOLO_TESTED). Review m1, Nov 9.)
     const asked = typeof b?.xpgame === "number" && Number.isFinite(b.xpgame) && testSwitchesOn(env as AdminEnv, current);
     const minutes = !asked ? null : (env as AdminEnv).TEST_SWITCHES === "1" ? Math.max(0, Math.min(XP.maxMinutes, Math.floor(b!.xpgame as number))) : SOLO_TESTED;
-    return json({ game: await startSoloGame(sql, current.id, now, minutes, soloGameKey(b?.unsent)) });
+    return json({ game: await startSoloGame(sql, current.id, now, minutes, soloGameKey(b?.unsent), soloModeOf(b?.mode)) });
   }
   // POST /api/xp/solo/real {game, mode, players, team, bossId, bossElo}: sent once, at your SOLO_ABANDON.minMoves-th own move of a solo
   // game (never a Battle Tower floor's or a test game's): left from now on, the game is recorded as a loss (xp.ts markSoloGame). {ok}.
@@ -1016,24 +1017,36 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // and now by the server's clock (`game`: its id from /api/xp/solo/start); the moves, the win, a resign, leaving (`left`: removed
   // for idling) and a test switch are the device's word, so they can only lower it. A result the server never timed (no `game`, or
   // one already ended) earns no XP at all; a win needs XP.soloWinMinMinutes of the server's time and is capped (XP.soloWinsPerDay
-  // a day), and the time too (XP.soloMinutesPerDay a day). Review M1 and M2, Nov 9. Answers {ok, xp}.
+  // a day), and the time too (XP.soloMinutesPerDay a day). Review M1 and M2, Nov 9. Since Dec 3 (the money review's issue 1,
+  // SOLO_CHECK) it carries the game (`log`: chess's checkSoloLog) and pays only when the server's replay takes it, in the mode its
+  // start named: your moves are those the replay counts, and a win one its boards show. Else nothing ("No XP: we couldn't check
+  // this game."), and the result is kept with no moves (so it counts for no Welcome Crate). Answers {ok, xp}.
   if (path === "/api/results" && request.method === "POST") {
     const b = (await request.json().catch(() => null)) as
-      | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown; bossLevel?: unknown })
+      | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown; bossLevel?: unknown; log?: unknown })
       | null;
     if (!b || typeof b.placement !== "number" || typeof b.players !== "number") return json({ message: "Bad result" }, 400);
     // (A guest's Boss Battle against a boss beyond a guest's (Dec 2, guest.ts): never recorded, timed or counted. The battle itself is
     // played on the device; the app greys those bosses.)
     if (b.mode === "boss" && typeof b.bossId === "string" && limitedGuest(env, current) && !guestMayMeet(b.bossId)) return signUpFirst(GUEST_LINES.boss);
     const timed = await endSoloGame(sql, current.id, b.game, now);
+    const mode: SoloMode = b.mode === "crowd" || b.mode === "boss" ? b.mode : "classic";
     // (An app from before XP sends no moves: NULL, as for every result from before.)
-    const moves = typeof b.moves === "number" && Number.isFinite(b.moves) ? Math.max(0, Math.min(10_000, Math.round(b.moves))) : null;
+    const claimed = typeof b.moves === "number" && Number.isFinite(b.moves) ? Math.max(0, Math.min(10_000, Math.round(b.moves))) : null;
     const tested = timed?.testMinutes === SOLO_TESTED;
     const forced = tested ? null : (timed?.testMinutes ?? null);
     // (`resent`: a finished game's result the device kept and sends again (SOLO_ABANDON, Nov 22), the device's word, which can only
     // lower: the server's clock ran on after the game, so it pays no time, and so no win (XP.soloWinMinMinutes) nor the daily reward's
     // minutes. Airplane mode can't stretch a short game.)
     const ms = b.resent === true ? 0 : forced !== null ? forced * 60_000 : (timed?.ms ?? 0);
+    // (The game itself, replayed (Dec 3, SOLO_CHECK): in the mode its start named, every move legal, the time the server's clock
+    // allows, and the moves and the win it holds. A result sent again has no time of its own to check.)
+    const check = timed ? checkSoloLog(b.log, { mode, won: b.won === true, ms: b.resent === true ? null : ms }) : null;
+    const checked = check?.ok === true && timed?.mode === mode ? check : null;
+    // (Your moves: what the device says, never more than the replay counted; none for a game the check didn't take. A test server's
+    // ?xpgame game keeps what the device says, as it always counted "with enough moves" (TEST_SWITCHES only). Fair play's boss results
+    // guard below keeps what the device said: a made-up result is what it looks for.)
+    const moves = !timed || claimed === null ? claimed : !checked ? 0 : forced !== null ? claimed : Math.min(claimed, checked.turns);
     const xp = !timed
       ? null
       : await grantXp(sql, current.id, {
@@ -1041,10 +1054,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
           facts: {
             ms,
             moves: forced !== null ? Math.max(moves ?? 0, XP.minMoves) : (moves ?? 0),
-            won: b.won === true && ms >= XP.soloWinMinMinutes * 60_000,
+            won: !!checked?.won && ms >= XP.soloWinMinMinutes * 60_000,
             resigned: b.resigned === true,
             abandoned: b.left === true,
             test: tested || (forced === null && b.test === true),
+            unchecked: !checked,
           },
           cap: "solo",
           signedInOnly: signInRequired(env),
@@ -1057,7 +1071,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
           console.log(`xp for a solo game: ${String(e)}`);
           return null;
         });
-    const { game: _game, won: _won, resigned: _resigned, left: _left, test: _test, tower: _tower, resent: _resent, bossLevel: _bossLevel, ...result } = b;
+    const { game: _game, won: _won, resigned: _resigned, left: _left, test: _test, tower: _tower, resent: _resent, bossLevel: _bossLevel, log: _log, ...result } = b;
     // (`playMs`: the server's time, as XP counted it (a test server's ?xpgame minutes included); none for a game it never timed. The
     // Welcome Crate counts a solo game only with WELCOME_GIFT.soloMinSeconds of it and XP.minMoves moves: Nov 10.)
     // (Once per game (SOLO_ABANDON, Nov 22): a game already recorded, as left after its minMoves-th move or by an earlier post, writes nothing.)
@@ -1070,7 +1084,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (b.mode === "boss" && b.tower !== true && b.test !== true && !tested) {
       const outcome = outcomeOf(typeof b.teamWon === "boolean" ? b.teamWon : null);
       const level = bossLevelOf(b.bossLevel);
-      const said = `${typeof b.bossId === "string" && bossDef(b.bossId) ? b.bossId : "-"}:${level ?? "-"}:${outcome}:${moves ?? "-"}:${b.players}`;
+      const said = `${typeof b.bossId === "string" && bossDef(b.bossId) ? b.bossId : "-"}:${level ?? "-"}:${outcome}:${claimed ?? "-"}:${b.players}`;
       const untimed = (k: number) => `solo:untimed:${said}:${Math.floor(now / UNTIMED_MS) - k}`;
       await recordBossBattle(
         sql,
@@ -1082,7 +1096,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
           boss: typeof b.bossId === "string" ? b.bossId : null,
           level,
           outcome,
-          moves,
+          moves: claimed,
           ms: timed && b.resent !== true ? timed.ms : null,
         },
         now,

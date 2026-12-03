@@ -9,7 +9,7 @@ import { BOOST_CRATE_NAME, CRATE_BONUS_NAME } from "./coin-boost.ts";
  */
 
 /** Why a game earned no XP. */
-export type XpNone = "short" | "resigned" | "left" | "guest" | "test" | "banned" | "limit" | "paused";
+export type XpNone = "short" | "resigned" | "left" | "guest" | "test" | "banned" | "limit" | "paused" | "unchecked";
 
 /** What each reason says on the result screen, in plain words. */
 export const XP_NONE_LINES: Readonly<Record<XpNone, string>> = {
@@ -22,6 +22,9 @@ export const XP_NONE_LINES: Readonly<Record<XpNone, string>> = {
   limit: "No XP: daily solo limit reached.",
   // (The kill switch PAUSE_REWARDS, Nov 9: nothing is granted while it's on; the game still plays and its result is kept.)
   paused: "Rewards are paused for a moment.",
+  // (A solo result the server's check didn't take (Dec 3; SOLO_CHECK): no game came with it, or not a game of chess. An honest game on
+  // an app from before the check, the once.)
+  unchecked: "No XP: we couldn't check this game.",
 };
 /** The daily reward's part in the box ("Daily reward +200"; Nov 9, phase 2). */
 export const XP_DAILY = "Daily reward";
@@ -187,6 +190,8 @@ export interface XpFacts {
   /** A test switch or control touched the game. */
   test?: boolean;
   banned?: boolean;
+  /** A solo result the server's check didn't take (Dec 3, SOLO_CHECK: no game came with it, or not a game of chess): nothing at all. */
+  unchecked?: boolean;
 }
 
 /** One turn of yours as a game's record keeps it (the app's MoveRecord): your pick (null: none), and why there was none. */
@@ -217,6 +222,7 @@ export function gameXp(f: XpFacts): GameXp {
   if (f.guest) return { none: "guest" };
   if (f.banned) return { none: "banned" };
   if (f.test) return { none: "test" };
+  if (f.unchecked) return { none: "unchecked" };
   if (f.abandoned) return { none: "left" };
   if (!(f.moves >= XP.minMoves)) return { none: f.resigned ? "resigned" : "short" };
   const minutes = Math.min(XP.maxMinutes, Math.floor(Math.max(0, f.ms) / 60_000));
