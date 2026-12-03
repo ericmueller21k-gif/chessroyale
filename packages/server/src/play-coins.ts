@@ -1,4 +1,4 @@
-import { PLAY_COINS, XP, bonusMax, bonusStep, coinParts, gameCoins, type CoinDay, type CoinGame, type CoinResult, type GameXp, type PlayCoins } from "@chessroyale/core";
+import { PLAY_COINS, XP, bonusMax, bonusStep, coinParts, gameCoins, type CoinDay, type CoinGame, type CoinResult, type GameXp, type PlayCoins, type SoloPay } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, leg, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 
@@ -79,11 +79,13 @@ export interface CoinPlan {
   /** The XP ops: the time op (a solo game's coins count its minutes) and the win op (the bonus's win). */
   timeOp: string;
   winOp: string;
+  /** Its pay rests on one device's word (SOLO_PAY, Dec 3; XpGame.soloPay): no coins, this the reason. */
+  soloPay?: SoloPay;
 }
 
 /** The game's coins against `day`, with XP's time (`timeXp`, what its time op pays) and its win (`winPaid`) as given. */
 export function coinsFor(p: CoinPlan, day: CoinDay, timeXp: number, winPaid: boolean): PlayCoins {
-  const g: CoinGame = { xp: p.xp, solo: p.solo, held: p.held, result: { ...p.result, won: winPaid } };
+  const g: CoinGame = { xp: p.xp, solo: p.solo, held: p.held, result: { ...p.result, won: winPaid }, ...(p.soloPay ? { soloPay: p.soloPay } : {}) };
   if (p.solo) g.paidMinutes = Math.floor(Math.max(0, timeXp) / XP.perMinute);
   return gameCoins(g, day);
 }

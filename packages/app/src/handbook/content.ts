@@ -17,6 +17,7 @@
 import {
   WEEKLY_CUP,
   LADDER,
+  SOLO_PAY,
   BOSS_CLOCK,
   BOSS_CRATE_PRICE,
   BOSS_DIFFICULTY,
@@ -172,7 +173,7 @@ function chessFirst(): HandbookSection {
 Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.
 
 - **1 v 1 is just chess.** You play on a real clock for a real rating, with no power-ups, bosses or boosts.
-- **Team modes are real chess too.** Every move in 50 v 50 and Squads is a real chess move. Both are ranked, and our scoring is built so the strongest players rise to the top.
+- **Team modes are real chess too.** Every move in 50 v 50 and Squads is a real chess move. Neither mode is ranked yet.
 - **Bosses are fun and balanced on purpose.** Boss battles are where we play with the rules, and we tune every power so good chess still wins.
 - **We test everything before it ships.** Bots play each new mode and boss through hundreds of thousands of simulated moves, so its difficulty, balance and scoring hold up.
 - **Two engines work together.** One plays the strongest chess it can and the other plays the way a person would, so our bots and bosses feel like real opponents.
@@ -180,7 +181,7 @@ Everything in HunChess is built around chess. Every mode, even the fun ones, has
   - Our servers check every online move, so an illegal move can never stand.
   - We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.
   - A real person reviews the case before anyone is banned.
-  - A banned player can't come back with a new account.
+  - A ban covers the player's email or Google account too, so a new account made with it can't play.
   - Every ban can be appealed.
 - **Rank Protection.** ${RANK_PROTECTION_TEXT.promise}
   - ${RANK_PROTECTION_TEXT.cheaters}
@@ -286,6 +287,8 @@ function weeklyCup(): HandbookSection {
   const C = WEEKLY_CUP;
   const place = (i: number) => `${i}${i % 10 === 1 && i % 100 !== 11 ? "st" : i % 10 === 2 && i % 100 !== 12 ? "nd" : i % 10 === 3 && i % 100 !== 13 ? "rd" : "th"}`;
   const prizes = C.prizes.map((c, i) => `${place(i + 1)} ${num(c)}`).join(", ");
+  // (The break, then the wait to a whole minute at least roundStartSeconds on: about 3 minutes.)
+  const nextRoundMinutes = Math.max(1, Math.round((C.breakMs + C.roundStartSeconds * 1000 + 30_000) / 60_000));
   return {
     id: "weekly-cup",
     title: C.name,
@@ -294,19 +297,26 @@ function weeklyCup(): HandbookSection {
 
 - **It's ${n(C.rounds, "round")} of Blitz 3+2.** Each round pairs you with someone on the same score, and a win is 1 point and a draw ½. More players add a round or two.
 - **Sign up any time in the week before.** Check in during the last ${n(C.checkInMinutes, "minute")}, or join late until round ${num(C.lateJoinThrough)} begins.
+- **Each round starts at a set time,** about ${n(nextRoundMinutes, "minute")} after the last game of the round before ends. The event's page shows it.
 - **If you don't move in your first ${n(C.firstMoveSeconds, "second")}, you lose that game** and sit out until you tap I'm back.
+- **You can offer a draw from move ${num(C.drawFromMove)}.** A game can still end in a draw sooner by repetition, stalemate or too little material to mate.
 - **Your games earn XP and coins as usual,** and they don't change your rank.
 - **The top ${num(C.prizes.length)} win coins:** ${prizes}. With fewer players fewer places are paid, one for every ${num(C.paidPer)} who check in. 1st also wins a secret chest, once per account.
-- **Prizes are paid once the top games are checked for fair play,** usually within a day. A player found cheating is disqualified and the places move up.
+- **Prizes are paid once we've checked the results for fair play.** A player found cheating is disqualified and the places move up.
 - **To enter you need an account in the US or Canada** that's at least ${n(C.minAccountDays, "day")} old with ${n(C.minRatedGames, "ranked 1 v 1 game")}. Each person plays on one account.
 
 ### Weekly Cup rules {#weekly-cup-rules}
 This section is the ${C.name}'s official rules. Along with everything above:
 - **HunChess LLC runs the ${C.name}.**
+- **At least ${n(C.minEntrants, "player")} must check in,** or that week's event is called off.
+- **An event ends early when no pairing without a rematch is left.** The rounds played are its rounds, and its prizes are paid as usual.
 - **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them. Players level on all of these share the place and split the coins of the places they cover.
-- **Prizes are paid within ${n(C.holdHours, "hour")} of the end** once the fair-play checks are done. A prize a person needs to look at can take longer.
+- **To win a prize you must finish at least one game played over the board and score more than 0 points.** A paid place whose player doesn't meet this isn't paid, and nobody moves up into it.
+- **The prizes never go down once sign-up opens.**
+- **Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results.** The checks take up to ${n(C.holdHours, "hour")}.
+- **A player found cheating is disqualified,** and the places move up. Until the prizes are paid they follow the new places; once paid, they stay as they were paid.
 - **Coins and items have no cash value** and can't be exchanged for money.
-- **We may cancel or move a week's event,** and we say so on the Events card before it starts.
+- **We may cancel or move a week's event before it starts,** and we say so on the Events card. If something goes wrong while one runs, we may cancel it, and a cancelled event pays no prizes.
 - **Your name, look and results show publicly** on the event's standings and in Past winners.
 `,
   };
@@ -353,6 +363,7 @@ function fairPlay(src: HandbookSources): HandbookSection {
 - **An account under review is held off the rankings.** A person decides the close calls, and you can appeal a ban at ${SUPPORT_EMAIL}.
 - **To report a player, tap their name.** A report alone never bans anyone.
 - **Chat is off until you turn it on.** Slurs, swearing, links and contact details are blocked.
+- **If you stream, turn on Do Not Disturb (Streamer mode) in Settings.** Invites and friend requests stop reaching you, and the code of your lobby or party shows as dots until you tap it.
 - **To leave a match, resign from the gear.** Online, a bot takes your seat and it counts as a loss. If you come back within ${n(Math.round(src.leaving.awayMs / 60_000), "minute")}, your seat is still yours.
 `,
   };
@@ -400,7 +411,7 @@ function crates(src: HandbookSources): HandbookSection {
 **Everything here is cosmetic.** Items dress your pawn. Crates, keys and items cost coins, and only coins can be bought with real money (see [Coins and prices](#prices)).
 
 - **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads.
-- **Boss battles can give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
+- **Boss battles that earn coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
 - **Each item rolls a tier, a color and a purity.** Items with ${num(90)}% purity or more are shiny. Our server opens every crate.
 
@@ -439,7 +450,9 @@ function xp(src: HandbookSources): HandbookSection {
 - **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest** in the **Quests** window, and can reroll each daily once a day for free.
-- **Games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
+- **Most games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
+- **Games against bots, boss battles you fight alone and Battle Tower floors you climb alone earn XP and your daily crate, but no coins or boss tokens.** The same goes for boss battles with only your friends and boss raids nobody else joins.
+- **A level you reach in one of these games** gives its rewards in a later game that earns coins. Each game that earns coins gives the rewards of up to ${num(SOLO_PAY.waitingPerGame)} of these levels.
 - **A new day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC,** which is midnight Pacific.
 `,
   };

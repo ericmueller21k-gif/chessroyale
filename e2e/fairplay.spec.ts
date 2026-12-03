@@ -3,12 +3,16 @@ import { devices, expect, type Page } from "@playwright/test";
 import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
-import { asServerAdmin, asSignedIn, localSql, named, test, pickMode } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, localSql, named, test, pickMode, pageAccountId } from "./helpers.ts";
 
 /** The automated reviewer's token in the local Worker (playwright.config.ts). */
 const REVIEW = { authorization: "Bearer e2e-review-token-0123456789" };
 
-const myId = (page: Page) => page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { user: { id: string } }).user.id);
+/**
+ * This page's account id, once the page's own first /api/me has made its account (helpers.ts pageAccountId). A `/api/me` of the test's
+ * own right after a `goto` made a second guest, and when the app's answer landed last the page went on as the other one (#1204's CI run).
+ */
+const myId = pageAccountId;
 
 /** The ban screen and nothing else (Eric, Nov 13): only the line, its address a mailto link; no button, menu or board; no sideways scroll. */
 async function onlyTheBan(page: Page) {
@@ -248,13 +252,13 @@ test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts 
   const p3 = await player("Lone", "pooled");
   await localSql(p3, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak) VALUES (?, 1500, 60, 40, 20, 20, 0, 1000, ?, 1000, 0)", await myId(p3), Date.now());
   const res = await player("Rez", "resident");
-  const started = Date.now();
-  const [c, r] = [await ask(p3), await ask(res)];
-  const [cc, rc] = await Promise.all([search(p3, c, 40_000), search(res, r, 40_000)]);
-  expect(cc).toBeTruthy();
-  expect(rc).toBe(cc);
-  // (The matchmaker's next batch and the answer's way back: no wait of its own.)
-  expect(Date.now() - started).toBeLessThan(4_000);
+  const c = await ask(p3);
+  expect(c.code).toBeUndefined();
+  // No wait of its own: the resident's first ask is answered with the game, so the batch its arrival started paired them inside the
+  // server's hold (CAPACITY.queue.holdMs). The server's own measure, never the runner's clock (a loaded runner's round trips took 4.8 s).
+  const r = await ask(res);
+  expect(r.code).toBeTruthy();
+  expect(await search(p3, c, 10_000)).toBe(r.code);
 });
 
 test("the boss results guard (Nov 30): Boss alone results the server records, weighed from the review page, flagged on its bosses tab and cleared by a person; never a ban or the pool", async ({ page, browser }) => {

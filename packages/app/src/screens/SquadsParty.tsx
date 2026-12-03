@@ -3,6 +3,7 @@ import { SQUADS, pausedLine } from "@chessroyale/core";
 import { FdButton } from "../components/FrontDoor.tsx";
 import type { PartyClient } from "../squads.ts";
 import { InviteFriends } from "../components/Friends.tsx";
+import { JoinCode } from "../components/JoinCode.tsx";
 import { isPaused, useServerStatus } from "../status.ts";
 
 /**
@@ -69,7 +70,13 @@ export function PartySheet({
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet sq-party" role="dialog" aria-modal="true" aria-labelledby="party-title">
         <div class="fd-sheet-head">
-          <h2 id="party-title">{party ? `Party ${party.code}` : "Squads party"}</h2>
+          <h2 id="party-title">{party ? (
+            <>
+              Party <JoinCode code={party.code} />
+            </>
+          ) : (
+            "Squads party"
+          )}</h2>
           <button type="button" class="fd-icon-btn" aria-label={party ? "Leave the party" : "Close"} onClick={onClose}>
             ✕
           </button>
@@ -86,9 +93,9 @@ export function PartySheet({
             <p class="fd-sub">Up to {SQUADS.partyMax} friends play in one squad. Share the code or the link.</p>
             <div class="sq-invite">
               <span class="sq-invite-code" aria-label="Party code">
-                {party.code}
+                <JoinCode code={party.code} />
               </span>
-              <span class="sq-invite-link">{party.link.replace(/^https?:\/\//, "")}</span>
+              <JoinCode class="sq-invite-link" code={party.code} text={party.link.replace(/^https?:\/\//, "")} />
               <FdButton class="small" onClick={() => void copy()}>
                 {copied ? "Copied" : "Copy link"}
               </FdButton>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FRONT_DOOR, SQUADS, SQUADS_LOBBY, voteResultMs } from "@chessroyale/core";
 import { halfDuties, squadsVotes, type SquadsMatch } from "@chessroyale/chess/squads";
-import { SquadsCore, clearTopCache, parseTestClock, testLobbyOptions, type LiveMatch, type SquadsRecord } from "../src/squads-lobby.ts";
+import { SquadsCore, parseTestClock, testLobbyOptions, type LiveMatch, type SquadsRecord } from "../src/squads-lobby.ts";
 import { library, squadsLobby } from "./squads-fixture.ts";
 
 /**
@@ -12,8 +12,6 @@ import { library, squadsLobby } from "./squads-fixture.ts";
  */
 
 const VOTES_MS = (FRONT_DOOR.fillShowMs + SQUADS.firstVoteDelaySeconds * 1000) + squadsVotes().length * (SQUADS.voteSeconds * 1000 + voteResultMs(SQUADS));
-
-beforeEach(() => clearTopCache());
 
 /** A matchmade lobby with one person in it, run to its bracket: the Clock vote's result (its bots and non-voters decide). */
 function toBracket(seed: number) {

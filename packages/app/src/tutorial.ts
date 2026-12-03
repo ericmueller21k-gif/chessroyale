@@ -102,8 +102,8 @@ export function slideSpotId(slide: TutorialSlide): TutorialSpot["id"] | null {
 }
 
 /**
- * Whether the OK on the last slide saves "don't show again": only when the box is ticked. Unticked, the walkthrough closes for
- * now and shows again next visit. (Skip and Escape, on any slide, save only when the box is ticked too.)
+ * Whether the OK on the last slide saves "don't show again": when the box is ticked, as it starts (Dec 3). Unticked, the walkthrough
+ * closes for now and shows again next visit. (Skip always saves; Escape follows the box.)
  */
 export function shouldSaveSeen(dontShowAgain: boolean): boolean {
   return dontShowAgain;

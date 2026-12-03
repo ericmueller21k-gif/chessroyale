@@ -65,8 +65,12 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   app asks afresh. Cancel takes the ticket out (one still on its way back with the first ask is canceled when it
   comes); a ticket paired already ends that game for its player (`DuelGame.abandon`): called off and nobody's dodge if they
   never connected to it and weren't yet told of it (pressed before the code reached them), else their own Abort or Resign ("Leaving
-  early", below). After `fewPlayersSeconds` (45) the app offers "Expanding the search" with Keep waiting and
-  Play a bot (unranked).
+  early", below). From the start of PLAY's search the stage has its
+  box (Dec 3, the first-hour review; [2026-12-03-first-50v50.md](../decisions/2026-12-03-first-50v50.md)): "Your search keeps going if you
+  play a bot." with Keep waiting (greyed) and **Play a bot while you wait**; after `fewPlayersSeconds` (45) it says "Expanding the search"
+  and Keep waiting applies, the box never moving. The bot game keeps the search running (App's `botWhileWaiting`; no bar over the game):
+  a game found ends it with the found sound, its Play again is another bot game, its Home goes home with the search on. A town table's
+  search keeps the box at the widening only, with Play a bot (unranked), which ends the search.
 - **Colors** (Eric, Nov 25; [2026-11-25-duel-color-balance.md](../decisions/2026-11-25-duel-color-balance.md)): as a pair is seated, core's
   `firstGetsWhite` from each player's colors in their last ranked games (`recentColors`, read with the ticket): never a third in a row on one
   color when the other can take it (both stuck: the longer run switches), then more Black over the last `colors.recentGames` (10), then

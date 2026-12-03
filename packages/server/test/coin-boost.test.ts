@@ -346,10 +346,12 @@ describe("the Crate Bonus", () => {
     await setTestXp(sql, a.id, 900, T0);
     expect((await grantXp(sql, a.id, game("lobby:LEVEL:3", 12)))!.rewards).toBeUndefined();
     expect((await wallet(sql, a.id))!.crate_bonus).toBe(4);
-    // (Levels 4 to 12 in one game: 4, 6, 8 and 10 doubled, 12 plain.)
+    // (Levels 4 to 12 over two games (since Dec 3 a game pays the level it reaches and 2 from before it): 4, 6 and 12 doubled, then 8
+    // doubled and 10 plain.)
     await setTestXp(sql, a.id, 5490, T0);
     const many = await grantXp(sql, a.id, game("lobby:LEVEL:12", 12));
-    expect(many!.rewards).toMatchObject({ crates: 9, keys: 5, doubled: 4, levels: [4, 6, 8, 10, 12] });
+    expect(many!.rewards).toMatchObject({ crates: 6, keys: 3, doubled: 3, levels: [4, 6, 12] });
+    expect((await grantXp(sql, a.id, game("lobby:LEVEL:13", 12)))!.rewards).toMatchObject({ crates: 3, keys: 2, doubled: 1, levels: [8, 10] });
     expect(await winter(sql, a.id)).toBe(11);
     expect(await wallet(sql, a.id)).toMatchObject({ crate_bonus: 0, crate_keys: 6 });
     // (Another Crate Bonus adds 5 more.)

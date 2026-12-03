@@ -133,6 +133,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   rank points." once (per mode when more than one; the chat notice's sheet, OK: `PointsBackNotice`; `profile.pointsBack`,
   `POST /api/me/points-back` up to the notice's `upTo`). The case page shows the total given back and what waits. The download has each
   give-back's time, mode and points.
+- **A judge's strikes** (Dec 3, the online audit's issue 3; [2026-12-03-judges-audit.md](../decisions/2026-12-03-judges-audit.md)): a device
+  that judges a 50 v 50, Classic or raid round and is struck (a failed audit, its answer alone `soloBlame` off the engine server's, a
+  dispute it lost, a report that doesn't hold together) has each strike kept with why, and written with the match's results to its account
+  as a watch case by "judges" (`recordJudgeStrikes`, once a match; never more than a watch, never for a resident: "judges" is one of the
+  automatic sources). Before, a strike was a log line that reset each match.
 - **Signals come from the server's own judged data** (the judges' or the engine server's scores for each human pick),
   never numbers a browser makes up: strength, hard finds measured against the crowd, timing. The one exception is the
   look-away count (only the browser can see the page hidden), weak evidence that can add a few points, never ban.
@@ -222,11 +227,14 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   a JSON download (50 players a file, no emails). **Out** (Nov 30): a person's Release; "Looks human now: Release?" (the tab, the digest) once the newest 10 pooled, each deep-
   checked, average 2,200 or less with no more top-3 or engine-like picks than honest players that strong (`FAIRPLAY.release`), none at the bar, never on a second pooling; any person's decision out of the pool but a ban (`setCase`) starts 30 days of checks at once (`RELEASE_WATCH`) and is a decision, a Watch too, so the pooled matches don't count again.
 - **The Weekly Cup's prize hold** (Dec 3; [events.md](events.md)): its games are `ranked_1v1_games` rows (`event` set, never rated), so
-  1 v 1's checks read them. No prize is paid before the deep check (tier 0) reads each winner's games (`eventDeepCheck`, from the cron's
-  `advancePayouts`); 1st place, anyone in a case or linked, anyone reported on an event game, games the deep check gave up on, and checks
-  over 72 hours go to a person. Fair play never refuses a sign-up (a line only held accounts got would be a tell: the Weekly Cup review's
-  M5); only an account sharing a device with an entrant (30 days) is refused. Disqualify on `/admin/events` strikes the player, paid or
-  not, and pays whoever moves up the difference; taking back a banned player's paid prize is a follow-up.
+  1 v 1's checks read them. The deep check (tier 0) reads each winner's games (`eventDeepCheck`, from the cron's `advancePayouts`), and
+  then nothing is paid until a person signs the whole event off on `/admin/events` (the audit's look, then pay, Dec 3): its card shows
+  each prize player's case or link, reports on their event games, games the deep check gave up on or didn't finish in 72 hours, and
+  devices shared with other entrants. Fair play never refuses a sign-up (a line only held accounts got would be a tell: the Weekly Cup
+  review's M5); only an account sharing a device with an entrant (30 days) is refused. **A ban disqualifies** from any event running or
+  not yet signed off (setCase → events.ts `disqualifyBanned`, logged as `fairplay:<by>`); a lifted ban doesn't undo it (the events
+  page's Undo does). Disqualify on `/admin/events` strikes the player; after the sign-off the prizes stay as paid, and taking back a
+  banned player's paid prize is a follow-up.
 - **The boss results guard** (Nov 30; `fairplay-bosses.ts`, core `boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
   him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
   online strength (none counts as 1,800; one from under 5 judged matches 400 above its reading, up to 1,800 (a reading of 1,800 or more counts as read); quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`
@@ -421,13 +429,20 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       - **Timing** (anticheat `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
         more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
-        spread of think times, each against clean real players' (`timing.clean`, by speed), added up; a window of mixed speeds reads the
+        spread of think times, each against clean real players' (`timing.clean`, by speed; bullet, 1+1 and 2+1 alike, uses blitz's until
+        a new run measures bullet: the scale run's rule 4 was never read, since its count needed the run's private key, which is gone;
+        that run should read 2+1 players under any 1+1 numbers before they apply to 2+1), added up; a window of mixed speeds reads the
         games at the newest game's speed. Shown as a fact and never a flag (`timing.watch` null; the score has no ceiling, so a finite
         "never" could be reached: the #1155 review's S2): over ten games on our own numbers it told marked players from clean ones too
         weakly (AUC 0.58), though on Lichess's own evaluations over more games it adds to accuracy (the report's "Timing").
       - **The bars of the games and the fast path** were lowered on real players (Dec 2: `fast.one` 8 and `fast.two` 11, `levels` 10
         and 14): 236 clean real players over 30 games never came near the old ones (the highest one game 5.8, the highest run 7.3). Past
-        Maia's range they stay as set (#1126's N3).
+        Maia's range they stay as set (#1126's N3). At scale (Dec 3; [2026-12-02-anticheat-real-scale.md](../decisions/2026-12-02-anticheat-real-scale.md),
+        the report's "At scale") no bar moved: 3 of 5,125 random clean players were reviewed over 30 games (0.6 per 1,000, 95% range 0.2
+        to 1.7; the tail fit 0.48 to 0.91 within Maia's range, about 0.7 to 1.1 overall), and none of 600 in 1+1. Honest improvers miss
+        the definition of done under main's rules with #1157 and the slow total: 5.5 per 1,000 reviewed, rapid ones 11. Rule 2, read as
+        meant, passes the run's review at 12 alone; a call made after the numbers (it tests only the joint steps) kept it out, and it's a
+        proposal for Eric.
     **Facts for a person, never scored:** strength against what their rating shows, results against Elo's expectation, the climb (their
     rating `anchor.games` games before against now), mistakes made against those a person at their level makes (core `duelMistakes`;
     measured in the report, "Mistakes"), think time at critical moments against the rest, and page switches: each move's count of the
@@ -448,7 +463,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   - **Settling and the digest:** the schedule (`duelRun`) settles games past `programWaitHours` with what came, the oldest first, until
     it has spent `settleQueries` of D1's queries a run; the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
-    `alertHours` past its time.
+    `alertHours` past its time. A device's post costs the server about 30 ms of CPU (285 ms before `legalMoves` was fast, Dec 3);
+    re-reading the player's window and their level, about 5 ms a player.
   - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review plays and is rated like anyone
     (Dec 3: no hold), is left off the ladder (`LEFT_OUT`) and earns no play coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
     (purgeEvidence's rule).
@@ -477,10 +493,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   combine (the report's top 3 at random: reviewed 44% within 10 games, against 93% and 69% for each alone). A three-way mixture would read
   both (the #1155 review's nit; [2026-12-02-anticheat-real-games-fixes.md](../decisions/2026-12-02-anticheat-real-games-fixes.md)).
 - **1 v 1's gaps on real games** (the report's "What the numbers don't show"): Maia's levels read on Lichess's ratings, not our own
-  pool's; an active player's exposure over a year at the fitted rate.
+  pool's; an active player's exposure over a year at the fitted rate (at scale, 5.7% to 10.5% for ten ranked games a day).
 - **1 v 1 and engine preparation** (the director's and Eric's call): the judge's best planted on real players' first counted moves after
-  theory in every game is reviewed 942 per 1,000 at eight a game (874 at the old bars) and 602 at four (243 at the old bars): the check
-  can't tell memorized engine lines from engine use. Real players repeat their own lines past public theory for 0.05 to 0.21 moves a game.
+  theory in every game is reviewed 942 per 1,000 at eight a game (874 at the old bars) and 602 at four (243 at the old bars); at scale,
+  under today's rules with #1157 and the slow total, 988 at eight and 888 at four (1,100 improvers). The check can't tell memorized
+  engine lines from engine use. Real players repeat their own lines past public theory for 0.05 to 0.21 moves a game.
   If deep preparation is a kind of player to keep, leave out moves that repeat the player's own earlier games past theory (the report's
   "Anchored improvers"). The pool sim at the shipped bars: without the theory skip, the lock holds 128 of 525 prepared players
   (`reports/anticheat-pool.md`). The slow total reads more of it: on fresh real players four prepared moves a game are reviewed 838
@@ -501,7 +518,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     resident engine users playing ranked on production for a live catch rate in the digest.
   - 4.5: most numbers still stand on the sim's people (the crowd's evidence model, 1 v 1's cheat model, the bars past Maia's range, both
     releases), which the real-games report found more engine-like than any real player.
-  - 4.6: untested scales: bullet 1+1 is offered and no real game that fast was read; Maia's levels are Lichess ratings, not our own.
+  - 4.6: untested scales: bullet 1+1 is offered and no real game that fast was read (read at scale since Dec 3: none of 600 clean 1+1
+    players reviewed); Maia's levels are Lichess ratings, not our own.
 - **Mixed speeds under one rating** (the #1157 review's S4): the real improvers were read in their main speed alone, and our 1 v 1
   rating is one across every clock (bullet 1+1 to rapid). A player who climbs by moving from bullet to rapid is read for a review at
   the top of a bullet-made rating; before Fable's point 5 the watch-only anchor was their cushion. Not measured: Lichess keeps a rating

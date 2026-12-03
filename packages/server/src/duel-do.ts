@@ -15,6 +15,7 @@ import { countCall } from "./ops.ts";
 import { serverError } from "./problems.ts";
 import { liveHub } from "./live-hub.ts";
 import type { Env } from "./index.ts";
+import { socketAllows } from "./socket-limits.ts";
 
 /** What a socket carries: its player's side (null: not one of the two). */
 interface Attached {
@@ -379,6 +380,8 @@ export class DuelGame extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    // Each socket's size and rate (SOCKET_LIMITS), as the lobby's (a watcher's own limit is its one short hello: watcherMessage).
+    if (!socketAllows(ws, raw, "duel")) return;
     const attached = ws.deserializeAttachment() as Attached | null;
     if (attached?.watch) return this.watcherMessage(ws, attached, raw);
     if (!this.record || (await this.closeIfDue())) return;

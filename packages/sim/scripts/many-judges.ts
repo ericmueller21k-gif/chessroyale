@@ -38,6 +38,7 @@ import {
 } from "@chessroyale/chess";
 import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../../server/src/lobby.ts";
+import { serverAnswerAsync } from "../../server/test/engine-fake.ts";
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -223,9 +224,10 @@ async function playMatch(sc: Scenario, seed: number, mode: Mode, honest: Honest,
         serverAsks.push(req);
         serverCalls++;
         at(now + SERVER_MS / Math.max(1, req.boards) + LATENCY_MS, async () => {
-          const moves = await server.scoreMovesAt(req.fen, req.moves, 1_000_000);
-          verdicts.set(req.id, moves);
-          core.serverScored(req.id, moves);
+          // (Through the judges tests' shared fake: the container's 8-move rule behind lobby-do.ts serve's split.)
+          const moves = await serverAnswerAsync(req, (fen, group) => server.scoreMovesAt(fen, group, 1_000_000));
+          if (moves) verdicts.set(req.id, moves);
+          core.serverScored(req.id, moves, false, !moves);
         });
       },
       settled: (jobs) => {
@@ -467,6 +469,9 @@ async function playMatch(sc: Scenario, seed: number, mode: Mode, honest: Honest,
     core.message(id, { t: "speed", nps: CHEATS.includes(d.kind) ? 3_000_000 : d.nps });
   }
   core.message("p1", { t: "start" });
+  // (A public 50 v 50, as PLAY's, once it has begun: a share of its agreed jobs is audited on the engine server too, JUDGES.auditShare;
+  // Dec 3. Set on the record: the queue's own start isn't what's measured.)
+  core.record.auto = { fillAt: null };
   let guard = 0;
   while (!finished && guard++ < 200_000) {
     const alarm = core.nextAlarm;

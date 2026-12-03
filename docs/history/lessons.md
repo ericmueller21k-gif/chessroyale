@@ -1446,3 +1446,36 @@ that pick was on time and spent nothing. The game was right. The test acted on t
 **The fix:** the test waits in the page until `Date.now() > deadline + lateGraceMs`, then picks. It checks the same thing.
 docs/decisions/2026-12-03-main-flakes-crowd-extra-grex-char.md.
 
+## A fake engine container with no limits, twice (Dec 3, 2026)
+
+**What happened:** PR #1194 (the judges' online audit) went through five review rounds. Round 4 found that a verdict, an audit or a lone
+check often names more than the 8 moves the engine container searches, which it answers with a 400, so the lobby rested and audits failed
+closed in a healthy match. Round 5 split such requests into groups of 8, and the tests passed. Its review (round 6) found that two such
+requests at once, or an owed audit and the round's own, ran out of the container's 12 s, which is a timeout and a 5-minute rest. It also
+found that trimming the request had let a padded move a report listed ride from a judge's board into the verdict, getting an honest partner
+struck.
+
+**Why:** every test and sim answered the lobby's requests through fakes that had none of the container's limits. Four rounds of fakes
+answered any number of moves, so the 8-move rule went unseen. Round 5 put the 8 moves into one shared fake, but that fake answered every
+group at once, with no clock and no queue, so nothing could take too long. The container is one queue for every lobby, and each search
+takes about 2.5 s at 2M nodes. Separately, the board a judge's report makes and the request sent to check it were two lists of the job's
+moves, and the trim changed one of them. The unit test checked the request and not the board.
+
+**The fix:** the shared fake models the container's queue: each search costs time by its nodes, a request has 12 s from when it's sent,
+and the judges tests and the judges' sim serve on it. A split request's groups share 1.5 searches' nodes and go together, so two at once
+fit, and owed audits are asked between rounds. One function, `jobMoves`, now gives both what a board carries and what a request names.
+docs/decisions/2026-12-03-judges-delta4-fixes.md.
+
+## Two guests for one page (Dec 3, 2026)
+
+**What happened:** fairplay.spec's silent-pool test failed three ways in a week (a pooled player paired at once; no pair at all; a
+resident's pairing 4.8 s against `< 4 s`), and the boss results guard once found 0 of its 12 results on the case page.
+
+**Why:** the spec's own `myId` asked /api/me right after `goto`. When the app's first /api/me was still in flight, neither had a
+session cookie, so each made a guest, and the app's cookie landed last. The pool's row, the resident flag and the boss rating went on
+the other guest, so the page played as an honest, new account. helpers.ts already had the cookie-waiting `pageAccountId` (the town-chat
+story, 356dc03), but not exported, so specs kept writing their own. The 4.8 s was the test's own clock: a 2.5 s hold plus four round
+trips on a loaded runner; the server paired them in one batch.
+
+**The fix:** `pageAccountId` is exported and fairplay.spec uses it; the resident's pairing is checked by its first answer carrying the
+game. docs/decisions/2026-12-03-fairplay-two-guests.md.

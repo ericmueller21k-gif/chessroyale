@@ -25,6 +25,7 @@ import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
+import { disqualifyBanned } from "./events.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePool, lockPool, openPool, type PoolMode } from "./fairplay-pool.ts";
 import { forgetOwed, listOwed } from "./rank-protection.ts";
@@ -43,7 +44,7 @@ const signedIn = (u: Pick<User, "email" | "google_sub">) => !!(u.email || u.goog
  * The automatic sources of a case change (setCase's `by`; the automated reviewer's too): never one for a resident (residents.ts). A
  * person's ("admin:…") still is.
  */
-const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer", "anticheat"]);
+const AUTOMATIC: ReadonlySet<string> = new Set(["detection", "reports", "evasion", "reviewer", "anticheat", "judges"]);
 
 /** Whether this account is a resident (users.resident; residents.ts). */
 export async function isResident(sql: Sql, userId: string): Promise<boolean> {
@@ -146,6 +147,10 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     else await sql.run(insert.sql, ...insert.params);
   }
   await logCase(sql, userId, status, by, reason, now);
+  // (Banned: disqualified from any Weekly Cup they're in that's running or not yet signed off, the places worked out again: events.ts.
+  // Logged and left there if it fails: the ban itself stands.)
+  if (status === "banned" && before?.status !== "banned")
+    await disqualifyBanned(sql, userId, by, now).catch((e) => console.error(`fair play: the Weekly Cup's disqualification for ${userId} failed: ${String(e)}`));
   // HunChess AntiCheat's pool row (fairplay-pool.ts): opened as the case enters the pool, with the detection that pooled them (a second
   // pooling within againDays of a release: a person decides); closed as it leaves, any way but a ban undoing the pool's 1 v 1 rating
   // changes. (A ban: Rank Protection lists what they took from the games themselves, rank-protection.ts.)
@@ -676,6 +681,18 @@ export async function raiseCase(sql: Sql, userId: string, status: "watch" | "rev
   }
   await setCase(sql, userId, status, by, reason, now);
   return true;
+}
+
+/**
+ * A judge's strikes in an online match (lobby.ts: a failed audit, its answer alone far off the engine server's, a dispute it lost, a report
+ * that doesn't hold together), on the account's fair-play record: a watch case by "judges" (raiseCase), so a person looks and its matches
+ * are kept as evidence; never more than a watch (the outside review of Dec 3, issue 3: a strike was a log line that reset each match).
+ * Once per match (`match`: the lobby's code and start, in the reason), so a retry of the match's results writes no second note.
+ */
+export async function recordJudgeStrikes(sql: Sql, userId: string, match: string, why: readonly string[], now: number): Promise<void> {
+  const reason = `judge strikes in match ${match}: ${why.join("; ")}`.slice(0, 500);
+  if (await sql.first<{ x: number }>("SELECT 1 AS x FROM fairplay_log WHERE user_id = ? AND by = 'judges' AND reason = ?", userId, reason)) return;
+  await raiseCase(sql, userId, "watch", "judges", reason, now);
 }
 
 export type ReportOutcome = { ok: true; already?: boolean } | { ok: false; message: string };

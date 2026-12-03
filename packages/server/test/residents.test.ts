@@ -169,7 +169,7 @@ describe("residents: making one and signing in", () => {
   it("an admin on the site isn't signed in as it; a banned resident gets the ban answer, no session", async () => {
     const { sql, call, make } = await world();
     const admin = await signedIn(sql, ADMIN);
-    const made = (await call("POST", { cookie: admin.cookie, origin: "https://hunchess.test" }, { name: "Admin Made" }))!;
+    const made = (await call("POST", { cookie: admin.cookie, origin: "https://hunchess.test" }, { name: "Made On Site" }))!;
     expect(made.status).toBe(200);
     expect(made.headers.get("set-cookie")).toBeNull();
     const { body } = await make("Banned Bo");

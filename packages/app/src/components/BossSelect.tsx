@@ -11,7 +11,8 @@ import { BossArt, BossPortrait } from "./BossPortrait.tsx";
 import { game } from "../lazy-game.ts";
 import { portraitName } from "../characters/portraits.ts";
 import { useMedia } from "./QuickChat.tsx";
-import { unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
+import { markLabel, unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
+import { BossMark } from "./BossMark.tsx";
 
 /**
  * The Boss raid screen's character select (Eric, Oct 16: "old school Street Fighter 2 style… slanted squares… the current
@@ -235,10 +236,12 @@ export function BossSelect({
     obs[1]!.observe(stage, { childList: true, subtree: true });
     return () => obs.forEach((o) => o.disconnect());
   }, [value, drop.n]);
+  // (Each boss's tile has its mark in the bottom corner, beaten or greyed, and says it in its title: Dec 3, BossMark.tsx. Not "?".)
   const tile = (id: string, label: string, body: preact.ComponentChildren, cls = "", tint?: string) => (
-    <button type="button" role="radio" key={id || "random"} aria-checked={value === id} aria-label={label} class={`bs-tile${cls}${value === id ? " on" : ""}`} data-boss={hiddenIds.has(id) ? "hidden" : id || "random"} onClick={() => tap(id)}>
+    <button type="button" role="radio" key={id || "random"} aria-checked={value === id} aria-label={label} title={id ? markLabel(id) : undefined} class={`bs-tile${cls}${value === id ? " on" : ""}`} data-boss={hiddenIds.has(id) ? "hidden" : id || "random"} onClick={() => tap(id)}>
       <span class={`bs-tile-in${tint ? " bs-tinted" : ""}`} style={tint ? { "--bs-tint": tint } : undefined}>
         {body}
+        {id && <BossMark boss={id} />}
       </span>
     </button>
   );

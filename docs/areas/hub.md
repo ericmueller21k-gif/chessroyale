@@ -40,9 +40,16 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   for quests") for a guest where sign-in is set up. A game that finishes a quest says so in its result's toast ("Quest done: Boss Hunter +300 XP").
   Guards: `e2e/home-layout.spec.ts`, "quests (Nov 9, phase 3 …)", and `e2e/quests.spec.ts`, phone and computer.
 
+- **Home's pop-ups wait for a first game (Dec 3, the first-hour review; [2026-12-03-first-hour-fixes.md](../decisions/2026-12-03-first-hour-fixes.md)):**
+  the ones that open by themselves (the Welcome Crate's notice, Daily Quests, the Weekly Cup) never open before the player's first
+  finished game (`first-games.ts`: this device's count, `hunchess.gamesFinished`, or the account's `locker.welcome.games`), and after it at
+  most one opens by itself per home visit (each mount of home); the others stay due for a later visit. Taps (the Quests button, the
+  Events card) always open theirs. e2e starts every context past the first games (`newPlayer: false`). Guard: `e2e/quests.spec.ts`,
+  "a new player's first visits".
 - **The first-time walkthrough** (`components/Walkthrough.tsx`, slides in `tutorial.ts`): 13 slides; each lights every visible
-  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). Only the last slide has OK and "Don't show me this again";
-  `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
+  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). Only the last slide has OK and "Don't show me this again",
+  ticked from the start since Dec 3, so OK closes it for good unless you untick it; Skip closes it for good too (the first-hour review;
+  Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).
 
 - **Kill switches and the maintenance banner** ([ops.md](ops.md) "Kill switches"): a mode, Solo and Boss alone, or
@@ -53,6 +60,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   you aren't signed in: sign in, or play against bots as a guest (remembered on the device). An invite link shows it
   even to a guest. `?nolanding` skips it (tests). Guests play bots, the first 3 bosses and one 50 v 50 a day (Dec 2): the town, the shop,
   Party, ranked and the other bosses show greyed and open the sign-up prompt ([accounts.md](accounts.md), "What a guest may play").
+  Its questions (`FAQ` in `Landing.tsx`) say what's true (Dec 3): what a guest plays (from `GUEST`), that coins are earned and can be
+  bought (following `PAYMENTS.live`), and the emails we send (the two boxes at sign-up, as the privacy policy says). Check: `landing.spec.ts`.
   Its sign-in box (Nov 12, Eric: "put a sign in already [first], and then below that... a sign up button, and then... your age
   thing"): **Sign in** first, Google and the email code with no question; "New to HunChess?" **Sign up** below, which asks
   "Sign up: when were you born?" in the same box, then the same two ways ("Have an account? Sign in" goes back). The heading
@@ -170,7 +179,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     boss's figure on a color of its own, all the same size with a small gap, six to a row on a phone (two rows on a wide computer, Nov 2:
     [docs/decisions/2026-11-02-boss-select-rows.md]), see also
     [docs/decisions/2026-10-23-boss-select-sf.md](../decisions/2026-10-23-boss-select-sf.md)), the Hidden Boss's dark
-    and locked, and "?" for a random boss; under them a stage (the 1 v 1 stage's
+    and locked, and "?" for a random boss. Each boss's tile has a mark in its corner (`BossMark.tsx`; Boss alone's menu too): the difficulty's color once
+    beaten alone on it, gold beaten another way, a greyed ring until then, its title in words; from GET /api/tower's `beaten` (server
+    `boss-marks.ts`; [decision](../decisions/2026-12-03-boss-marks.md)). Under them a stage (the 1 v 1 stage's
     platform) with the picked boss in its idle, its name and its strength against you: skulls and Boss alone's level at
     your difficulty ("💀 Rating 1800 · Hard": the Maia rating it plays at, Oct 18; the difficulty named unless it's Normal), the same number Boss alone's menu
     shows, worked out by one function (`bossAloneElo`) and following the menu's difficulty as it changes. One number per
@@ -263,7 +274,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   within `onlineWindowMs`. The numbers come from the live hub (see [ops.md](ops.md)). Squads' lobbies report to the
   hub too (Oct 15) but stay off this line: they count for the overload limit and the ops health view only.
   **Games played today** (Eric, Nov 28, [decision](../decisions/2026-11-28-games-today.md)): the line is "● 34 online · 1,234 games
-  played today" (FrontDoor's `LiveLine`, the computer column's `.rc-online`; `liveLineParts` in `live.ts`), one line always (ellipsized
+  played today"; below `LIVE_LINE.minGames` (50) games the count gives way to "● You can start a game any time" in the same box (Dec 3,
+  the first-hour review: "0 games played today" said nobody was here; `LIVE_FEW_GAMES`; guard: `e2e/front-door.spec.ts`, the first test) (FrontDoor's `LiveLine`, the computer column's `.rc-online`; `liveLineParts` in `live.ts`), one line always (ellipsized
   if ever too long). The number is every match recorded in the last `GAMES_TODAY.windowHours` (24, rolling), counted from D1 by the
   hub at most every `GAMES_TODAY.refreshMinutes` (5) and kept in memory (server `live.ts` `gamesPlayed`/`gamesToday`); "matches
   running" and "in queue" left the line (still in `/api/live`).
@@ -281,7 +293,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     viewer, opened by a tap on another player's name or face anywhere (`PlayerName`, the queue's pawns, the town card, a lobby; the
     address `/profile/<id>`). Back, "Player Profile", ••• (Block, Report); their dressed pawn in a circle over their icon (blurred and
     faded; the theme's light yellow with the default pawn) with a green dot while they're online; their name; "Online now · Joined
-    Oct 2026" (or "Last seen 2h ago · …", or just "Joined …" if they hide it); "Level 7" (everyone's, from their XP, since Nov 9; the line is there while the page loads); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
+    Oct 2026" (or "Last seen 2h ago · …", or just "Joined …" if they hide it); "Level 7" (everyone's, from their XP, since Nov 9; the line is there while the page loads), with their best tower floor once won
+    ("Level 7 · Battle Tower floor 12", `towerBest`; none if banned or boss-flagged); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
     own page, for a guest, while loading and for someone you blocked; then three cards: **Ranked Standing** (1v1 / 50 v 50 /
     Squads menu, "Season 1": the 1v1 emblem, tier and division, RP, peak rank, win rate, W / L, win streak; "Placement 2/5",
     "Unranked", "Banned" and "Coming soon" in the same room), **Recent Matches** (the last five games in any mode, a ranked 1 v 1's
@@ -331,8 +344,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   - **A new invite** shows in a small box at the top right of a front-door page (never over a match or the queue; Eric, Nov 16; a
     phone's under its top bar), on top, pushing nothing, for `FRIENDS.toastMs`: "<Name> invited you", Accept (into the lobby or
     party; off your list) or Decline.
-  - **Settings → Friends:** "Invites from" (Everyone, Friends, No one), "Show when I'm online" and **Do Not Disturb** (no invites or
-    friend requests reach you, nor show, earlier ones too; senders get the "No one" words).
+  - **Settings → Friends:** **Do Not Disturb (Streamer mode)** first (Dec 3), then "Invites from" (Everyone, Friends, No one) and
+    "Show when I'm online". Do Not Disturb: no invites or friend requests reach you, nor show, earlier ones too; senders get the
+    "No one" words. While it's on, every join code of a private lobby or party you're in (the lobby's heading and big code, the
+    Squads and Boss Battle party sheets' code and link, the join sheet's heading) shows as dots until tapped, one tap showing that
+    code everywhere and another hiding it; the dots and the code share one cell, so nothing moves. Copy and share still give the
+    real link. `components/JoinCode.tsx`; docs/decisions/2026-12-03-streamer-mode.md.
   - **Fresh:** the list loads with your account and again when the live line's `inbox` grows (something new arrived
     for you). While a list is on screen (the phone's line, the computer's panel, the friends list, Invite friends) and
     you have a friend who shows when they're online, who's online in it refreshes every `FRIENDS.refreshMs`

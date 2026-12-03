@@ -750,7 +750,7 @@ export async function handleAdmin(
     const action = String(form.get("action") ?? "");
     let note: string;
     if (action.startsWith("chat:")) {
-      // Chat moderation (chat-mod.ts): chat:warn, chat:ban:<days|forever>, chat:lift, chat:reset.
+      // Chat moderation (chat-mod.ts): chat:warn, chat:ban:<days|forever>, chat:lift, chat:reset, chat:release.
       const [, chat, days] = action.split(":");
       const r = await decideChat(sql, m[1]!, { action: chat, days, reason: form.get("chat_reason"), note: form.get("chat_note") }, by, now);
       note = r.ok ? "Done." : r.message;
@@ -1021,23 +1021,30 @@ ${cases.length ? cases
 ${log.map((l) => `<tr><td>${when(l.at)}</td><td><a href="/admin/fairplay/case/${esc(l.user_id)}">${esc(l.name ?? DELETED_NAME)}</a></td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.reason)}</td></tr>`).join("")}</table></div>`;
 }
 
-const CHAT_ACTIONS: Record<string, string> = { warn: "warning", ban: "chat ban", lift: "chat ban lifted", reset: "name and icon reset", merged: "a guest's decisions merged in" };
+const CHAT_ACTIONS: Record<string, string> = {
+  warn: "warning",
+  ban: "chat ban",
+  lift: "chat ban lifted",
+  reset: "name and icon reset (held)",
+  release: "name and icon released",
+  merged: "a guest's decisions merged in",
+};
 const chatState = (b: ChatBlock | null) => (b ? `<b class="banned">chat ban</b> ${b.until ? `until ${when(b.until)}` : "with no end"}` : '<span class="cleared">open</span>');
 
 /** A player's chat (chat moderation, chat-mod.ts): any ban in force, the decisions, and the form to decide. */
-function chatSection(id: string, chat: { block: ChatBlock | null; log: ChatLogRow[] }): string {
+function chatSection(id: string, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }): string {
   const bans = [...CHAT_MOD.banDays.map((n) => [String(n), `Chat ban ${n} ${n === 1 ? "day" : "days"}`]), ["forever", "Chat ban, no end"]]
     .map(([v, label]) => `<button class="ban" name="action" value="chat:ban:${v}">${label}</button>`)
     .join("");
   const decision = (l: ChatLogRow) =>
     `${esc(CHAT_ACTIONS[l.action] ?? l.action)}${l.action === "ban" ? (l.until ? ` until ${when(l.until)}` : " (no end)") : ""}${l.action === "ban" && l.ended_at ? ` <span class="muted">(ended ${when(l.ended_at)})</span>` : ""}`;
   return `<h2>Chat</h2>
-<div class="card">Chat: ${chatState(chat.block)} · <a href="/profile/${esc(id)}">Their profile (name and icon)</a></div>
+<div class="card">Chat: ${chatState(chat.block)} · Name and icon: ${chat.nameHeld ? `<b class="banned">held</b> since ${when(chat.nameHeld)} (they can't change them)` : '<span class="cleared">theirs to change</span>'} · <a href="/profile/${esc(id)}">Their profile (name and icon)</a></div>
 <form class="row" method="post">
 <input type="text" name="chat_reason" placeholder="Reason (for the log)" maxlength="500">
 <input type="text" name="chat_note" placeholder="Note to the player (optional)" maxlength="500">
-<button name="action" value="chat:warn">Warn</button>${bans}<button name="action" value="chat:lift">Lift the chat ban</button><button name="action" value="chat:reset">Reset name and icon</button></form>
-<p class="muted">Every chat decision needs a reason. A chat ban only stops sending: they still read chat and play. A warning or a chat ban shows the player your note once, on their home screen.</p>
+<button name="action" value="chat:warn">Warn</button>${bans}<button name="action" value="chat:lift">Lift the chat ban</button><button name="action" value="chat:reset">Reset name and icon</button><button name="action" value="chat:release"${chat.nameHeld ? "" : " disabled"}>Let them change name and icon</button></form>
+<p class="muted">Every chat decision needs a reason. A chat ban only stops sending: they still read chat and play. A warning or a chat ban shows the player your note once, on their home screen. A reset holds the name and icon: the player can't change them until you let them.</p>
 <p class="muted">A reset or a chat ban doesn't close the report's watch case: click Clear (under Decide) for that.</p>
 ${chat.log.length ? `<div class="card scroll"><table><tr><th>When</th><th>Decision</th><th>By</th><th>Reason</th><th>Note to the player</th></tr>${chat.log
     .map((l) => `<tr><td>${when(l.at)}</td><td>${decision(l)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.reason)}</td><td class="wrap">${esc(l.note)}</td></tr>`)
@@ -1132,7 +1139,7 @@ function pointsBackCard(p: CaseDetail["pointsBack"]): string {
   return `<div class="card" data-points-back="${p.points}">Rank Protection: <b>${p.points} rank points</b> given back to ${p.players} ${p.players === 1 ? "player" : "players"} over ${p.matches} ${p.matches === 1 ? "match" : "matches"}${waiting}</div>`;
 }
 
-function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = ""): string {
+function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = ""): string {
   const c = d.case;
   const openAppeal = d.appeals.find((a) => a.status === "open");
   const decision = `<form class="row" method="post">

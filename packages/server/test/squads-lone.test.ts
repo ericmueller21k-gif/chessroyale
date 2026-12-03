@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FRONT_DOOR, SQUADS, SQUADS_LOBBY, XP, voteResultMs } from "@chessroyale/core";
 import { squadsVotes } from "@chessroyale/chess/squads";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
-import { clearTopCache, type SquadsReward } from "../src/squads-lobby.ts";
+import { type SquadsReward } from "../src/squads-lobby.ts";
 import { fallbackTop } from "../src/squads-bots.ts";
 import { memoryDb } from "./memory-db.ts";
 import { squadsLobby } from "./squads-fixture.ts";
@@ -19,8 +19,6 @@ const { writeReward } = await import("../src/squads-do.ts");
 const VOTES_MS = FRONT_DOOR.fillShowMs + SQUADS.firstVoteDelaySeconds * 1000 + squadsVotes().length * (SQUADS.voteSeconds * 1000 + voteResultMs(SQUADS));
 
 describe("Squads: a lobby that rests on one party's devices (noted, paid under the daily cap)", () => {
-  beforeEach(() => clearTopCache());
-  afterEach(() => clearTopCache());
 
   it("one person alone with bots: noted, and paid as any placement (Eric, Nov 10), XP as an online game's", () => {
     const L = squadsLobby({ seed: 3 });

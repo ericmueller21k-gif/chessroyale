@@ -190,11 +190,35 @@ describe("recording a ranked game", () => {
     const { sql, a, b } = await setup();
     const g = game(a.id, b.id, "1-0");
     await recordDuel(sql, g);
-    // (Each player hears their rank as it stands: the first answer was lost, say.)
+    // (Each player hears what the game did, from its row: the first answer was lost, say. A placement game: one of the five, no points.)
     const again = await recordDuel(sql, g);
-    expect(again!.w).toEqual({ change: { before: rankView({ games: 1, ladder: null }), after: rankView({ games: 1, ladder: null }), points: null, placed: false }, coins: 0 });
+    expect(again!.w).toEqual({ change: { before: rankView({ games: 0, ladder: null }), after: rankView({ games: 1, ladder: null }), points: null, placed: false }, coins: 0 });
     expect((await rankedRecordOf(sql, a.id)).record.games).toBe(1);
     expect(await sql.first("SELECT coins FROM wallets WHERE user_id = ?", a.id)).toBeNull();
+  });
+
+  it("a replayed recording (its answer lost: an eviction, a deploy) names the game's points from its row, so both result screens show the change (the outside review of Dec 3; ranked.md, \"loses nothing\")", async () => {
+    const { sql, a, b } = await setup();
+    // (A day and an hour apart: the same two accounts' games, each in a day of its own, past the pair's daily limit: RANKED_1V1.pair.)
+    const day = (n: number) => T0 + n * (RANKED_1V1.pair.windowHours + 1) * 60 * MIN + 6 * MIN;
+    for (let i = 0; i < RANKED_1V1.placements.games - 1; i++) await recordDuel(sql, game(a.id, b.id, i % 2 ? "0-1" : "1-0", { id: `p${i}`, endedAt: day(i) }));
+    // The game that finishes the placements, then a ranked one: each replayed answers as the first answer did.
+    const at = { placing: day(RANKED_1V1.placements.games - 1), ranked: day(RANKED_1V1.placements.games) };
+    for (const [id, result] of [["placing", "1-0"], ["ranked", "0-1"]] as const) {
+      const g = game(a.id, b.id, result, { id, endedAt: at[id] });
+      const first = await recordDuel(sql, g);
+      const again = await recordDuel(sql, g);
+      expect(again).toEqual(first);
+      if (id === "placing") expect(first!.w.change!.placed).toBe(true);
+    }
+    const ranked = (await recordDuel(sql, game(a.id, b.id, "0-1", { id: "ranked", endedAt: at.ranked })))!;
+    expect(ranked.w.change!.points).toBeLessThan(0);
+    expect(ranked.b.change!.points).toBeGreaterThan(0);
+    // A game of theirs since: their rank as it stands, no points named.
+    await recordDuel(sql, game(a.id, b.id, "1-0", { id: "later", endedAt: day(RANKED_1V1.placements.games + 1) }));
+    const late = (await recordDuel(sql, game(a.id, b.id, "0-1", { id: "ranked", endedAt: at.ranked })))!;
+    expect(late.w.change!.points).toBeNull();
+    expect(late.w.change!.before).toEqual(late.w.change!.after);
   });
 
   it("another game of the same player recorded in between: read again and retried, both counted", async () => {

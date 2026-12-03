@@ -133,10 +133,11 @@ describe("the 1 v 1 game object", () => {
     await game.webSocketMessage(w as never, hello);
     const [reads, writes, toBob] = [rt.slow.prepared, rt.writes.put, b.sent.length];
     expect(reads).toBeGreaterThan(0);
-    for (let i = 0; i < 200; i++) await game.webSocketMessage(w as never, hello);
+    // (50: under the socket's burst, SOCKET_LIMITS, #1194; more would be refused for the rate, not answered.)
+    for (let i = 0; i < 50; i++) await game.webSocketMessage(w as never, hello);
     expect([rt.slow.prepared, rt.writes.put]).toEqual([reads, writes]);
     // (Each was answered with the game as it is, to Ann's socket alone: Bob heard none of it.)
-    expect(w.sent.filter((m) => m.t === "welcome")).toHaveLength(201);
+    expect(w.sent.filter((m) => m.t === "welcome")).toHaveLength(51);
     expect(w.last("welcome")!.game.phase).toBe("versus");
     expect(b.sent.length).toBe(toBob);
     // A new socket of the same player (a reload) says hello as ever: its reads again.
