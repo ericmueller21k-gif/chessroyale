@@ -240,7 +240,8 @@ test("a boss's challenge from the town (Challenge alone, Leave) asks no 'Chess T
   await page.getByRole("dialog", { name: "Leave the town square?" }).getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.getByRole("radiogroup", { name: "Bosses" })).toBeVisible();
   await expect(leaveDialog(page)).toHaveCount(0);
-  expect(new URL(page.url()).pathname).toBe("/");
+  // (Boss Battle's own address since Dec 3, one history step per page: a reload stays on it. Eric, Dec 3: "yes, I give my okay".)
+  expect(new URL(page.url()).pathname).toBe("/boss");
 });
 
 test("the town's own settings and a home's card ask nothing", async ({ page }) => {

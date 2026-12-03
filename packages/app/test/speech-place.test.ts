@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUBBLE_GAP, choosePlace, type Box } from "../src/speech-place.ts";
+import { BUBBLE_DIP, BUBBLE_GAP, choosePlace, type Box } from "../src/speech-place.ts";
 
 /** The shared placement of a figure's words (Eric, Dec 2): above his head when the room is there, else beside it, never over it. */
 const screen: Box = { left: 4, top: 4, right: 1362, bottom: 764 };
@@ -43,6 +43,32 @@ describe("choosePlace", () => {
     expect(p.tail).toBe("right");
     expect(p.left + 192).toBeLessThanOrEqual(king.left);
     expect(p.top).toBeGreaterThanOrEqual(status.bottom);
+  });
+
+  it("rises over a party's teammates beside the God King, whatever frame his head is read in (a computer, 1280 x 800, Dec 3)", () => {
+    // (Measured on the Hidden Boss's fight: the board's right edge, the chat above the team, the two teammates above your pawn and their
+    // checks. His idle loop draws his top a sprite pixel (2 px) lower in 4 of its 24 frames: his words sat on the left teammate's head
+    // then, and dipped into it as they popped in.)
+    const desk: Box = { left: 4, top: 4, right: 1276, bottom: 796 };
+    const board: Box = { left: 450, top: 60, right: 962, bottom: 589 };
+    const chat: Box = { left: 990, top: 262, right: 1270, bottom: 375 };
+    const mates: Box[] = [
+      { left: 1106, top: 441, right: 1168, bottom: 503 },
+      { left: 1180, top: 441, right: 1242, bottom: 503 },
+      { left: 1123, top: 435, right: 1151, bottom: 451 },
+      { left: 1197, top: 435, right: 1225, bottom: 451 },
+    ];
+    const tops = [453, 455].map((top) => {
+      const p = choosePlace(252, 43, { left: 982, top, right: 1096, bottom: top + 36 }, desk, [board], [chat, ...mates])!;
+      expect(p.tail, `his head at ${top}`).toBe("down");
+      const b = box(p, 252, 43);
+      // (Clear of them all at rest, and of the teammates as its pop-in starts BUBBLE_DIP lower.)
+      for (const o of [board, chat, ...mates]) expect(overlaps(b, o), `his head at ${top}: ${JSON.stringify(b)} over ${JSON.stringify(o)}`).toBe(false);
+      for (const m of mates) expect(overlaps({ ...b, bottom: b.bottom + BUBBLE_DIP }, m), `his head at ${top}: its pop-in`).toBe(false);
+      expect(p.left + p.at, "its tail over his head").toBeGreaterThan(982);
+      return p.top;
+    });
+    expect(tops[0], "the same place for either frame").toBe(tops[1]);
   });
 
   it("stays on the screen and never over a hard panel; null when nothing fits", () => {

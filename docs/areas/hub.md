@@ -22,6 +22,10 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   worker precaches one file at a time at low priority and, after a deploy, copies what's unchanged from the old version's cache
   (same name under `/assets/`, else the same hash in `sw.js`'s `HASHES`) instead of downloading it again.
 
+- **Pages and the history (Dec 3, [decision](../decisions/2026-12-03-history-steps.md)):** each front-door page is one history step. `front-steps.ts` `syncStep` runs as App.tsx draws the front door: a new page pushes a step that stores the page (`front`) and the page under it (`under`), and a step with no page yet takes the current page in place, keeping its address unless the address belongs to another screen or page, or (after the app's first draw) a game or queue left it: then the page takes its own (the Weekly Cup's "Back to the event", the side menu out of a game).
+  A page's Back is `pageBack`: the step before, or else its old way out. App.tsx's popstate asks PageLayer's layers first, then the town, then `showView`. Home's Quests and Chat pop-ups use PageLayer's `BackStep`.
+  A reload stays on the page, keeping its shop tab, profile and Handbook way back. Boss Battle's address is `/boss`, and `?mode=raid` opens the full screen. Home's first step still leaves the site, and no step is added in a match, a queue, a game or the town. Settings from the town still leaves the town (Eric's guard in `town-leave.spec.ts`). Guard: `e2e/home-layout.spec.ts`, "every page is a step in the history".
+
 - **The daily quests overlay (Nov 9; the mockup [2026-11-09-quests-mock.md](../decisions/2026-11-09-quests-mock.md), on real quests since
   phase 3: [2026-11-09-quests-screens.md](../decisions/2026-11-09-quests-screens.md); the rules and server: [accounts.md](accounts.md), "Quests"):**
   `components/QuestsOverlay.tsx` (props: the quests, each with its `canReroll`, the two countdowns, paused, callbacks), fed by `quests.ts` (`useQuests`:
@@ -463,6 +467,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 | Friends' pieces (rows, the live panel's section, the toast, Invite friends, the settings, a profile's buttons) | `packages/app/src/components/Friends.tsx`; the list and actions `friends.ts` |
 | The computer's frame and menus | `components/FrontDoor.tsx`, `FrontMenu.tsx`, `LiveWindow.tsx`, `LiveNumber.tsx`, `MiniBoard.tsx`, `TinyBoard.tsx`, `LeaderboardSheet.tsx` |
 | The season ladder: the page, its answer and words | `screens/Ladder.tsx`, `ladder.ts`, `ladder.css` (`ld-`); home's LADDER in `screens/Home.tsx`; server `packages/server/src/ladder.ts` |
+| Pages in the history (each page's step, Back, the back gesture) | `packages/app/src/front-steps.ts`; App.tsx (`frontView`, `showView`, the popstate); pop-ups' steps: `components/PageLayer.tsx` (`useBackStep`, `BackStep`) |
 | Names and icons everywhere | `components/PlayerName.tsx`, `PixelIcon.tsx` (`UserIcon`), `profile-nav.ts` |
 | The public profile's words and numbers, shared pieces | `packages/app/src/public-profile.ts` (+ `test/public-profile.test.ts`), `components/ProfileParts.tsx` (what they wear, recent matches, the report sheet), `public-profile.css` |
 | The live line, app side | `packages/app/src/live.ts` |

@@ -40,7 +40,7 @@ let n = 0;
 async function play(sql: Sql, w: string, b: string, result: FinishedDuel["result"], at: number): Promise<string> {
   const id = `G${++n}`;
   const moves = Array.from({ length: 40 }, () => "e2e4");
-  await recordDuel(sql, { id, players: { w, b }, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 2000), startedAt: at - 5 * MIN, endedAt: at }, async () => false);
+  await recordDuel(sql, { id, players: { w, b }, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 2000), startedAt: at - 5 * MIN, endedAt: at });
   return id;
 }
 
@@ -254,7 +254,8 @@ describe("1 v 1: the review of #1143", () => {
       let theirs: RankedRecord = { rating, rd, games: 40, wins: 20, losses: 20, draws: 0, ladder: 900, lastAt: T0 };
       const games: string[] = [];
       for (let i = 0; i < RANKED_1V1.placements.games; i++) {
-        const at = T0 + (10 + i) * MIN;
+        // (A day apart: never past RANKED_1V1.pair.gamesPerDay between the two, Dec 3.)
+        const at = T0 + (10 + i) * MIN + i * 86_400_000;
         const id = i % 2 ? await play(sql, nia, cheat, "0-1", at) : await play(sql, cheat, nia, "1-0", at);
         games.push(id);
         if (!mine) {

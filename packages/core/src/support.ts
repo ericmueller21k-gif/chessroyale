@@ -18,7 +18,9 @@ export const BANNED_LINE = `Your account has been banned. For more information, 
  * RANK_PROTECTION; docs/decisions/2026-12-02-rank-protection.md.
  */
 export const RANK_PROTECTION_TEXT = {
-  cheaters: "If you lose rating to a player we later confirm was cheating, you get every point back.",
+  // (Dec 3, the ranked audit's section 2: what's true. Points come back when a person bans the player, which is the only way anyone is
+  // banned; the engine pool or a review alone gives nothing back yet, and the hidden rating isn't restored.)
+  cheaters: "If you lose rank points to a player who is later banned for cheating, you get every point back.",
   newPairs: "New accounts are paired with other new accounts whenever possible, even across a bigger rating gap",
   newLosses: "if you do lose to a new account, it costs you fewer points",
   promise: "Every ranked point you lose should be lost fairly, and if it wasn't, we give it back.",

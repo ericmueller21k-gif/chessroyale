@@ -21,7 +21,7 @@
  * FAIRPLAY.evidenceDaysUnflagged days, so a report made after a match still finds its games; for FAIRPLAY.evidenceDays
  * when the player was flagged or reported, and never deleted while their case is open (see purgeEvidence).
  */
-import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
+import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
@@ -794,9 +794,21 @@ export async function reportPlayer(
 }
 
 /**
- * Puts a player in review when enough different signed-in accounts reported them for cheating this week. Test accounts
- * (test-accounts.ts) never count: an admin's script can't put a real player in review (the PR #622 review, finding 2). Nor do
- * residents (residents.ts).
+ * SQL: the account `who` shared a match with `target` (Dec 3, the ranked audit's issue 1): a 1 v 1 game (ranked or a Weekly Cup's), or an
+ * online match of any other mode (both have a result with its lobby code within RANK_PROTECTION.crowdMatchMs of each other, as Rank
+ * Protection finds a match's players).
+ */
+const SHARED_MATCH = (who: string, target: string) =>
+  `(EXISTS (SELECT 1 FROM ranked_1v1_games g WHERE (g.white_id = ${who} AND g.black_id = ${target}) OR (g.black_id = ${who} AND g.white_id = ${target}))
+    OR EXISTS (SELECT 1 FROM results a JOIN results b ON b.user_id = ${target} AND b.online = 1 AND b.lobby = a.lobby AND b.played_at BETWEEN a.played_at - ${RANK_PROTECTION.crowdMatchMs} AND a.played_at + ${RANK_PROTECTION.crowdMatchMs}
+      WHERE a.user_id = ${who} AND a.online = 1 AND a.lobby IS NOT NULL))`;
+
+/**
+ * Puts a player in review when enough different signed-in accounts that shared a match with them reported them for cheating this week
+ * (Dec 3: a report from someone who never played them is kept for a person to read and opens a watch, but doesn't count toward a review;
+ * two throwaway accounts could freeze anyone's rank). A new account (fewer than `newAccountMatches` online matches and 1 v 1 games: a
+ * 1 v 1-only player isn't new forever) needs fewer. Test accounts (test-accounts.ts) never count: an admin's script can't put a real
+ * player in review (the PR #622 review, finding 2). Nor do residents (residents.ts).
  */
 async function reviewIfReported(sql: Sql, target: string, now: number): Promise<void> {
   const r = FAIRPLAY.reports;
@@ -806,12 +818,19 @@ async function reviewIfReported(sql: Sql, target: string, now: number): Promise<
   const reporters = (
     await sql.all<{ email: string | null; google_sub: string | null }>(
       `SELECT DISTINCT u.id, u.email, u.google_sub FROM reports p JOIN users u ON u.id = p.reporter
-       WHERE p.target = ? AND p.reason = 'Cheating' AND p.at > ? AND u.test IS NOT 1 AND u.resident IS NOT 1`,
+       WHERE p.target = ?1 AND p.reason = 'Cheating' AND p.at > ?2 AND u.test IS NOT 1 AND u.resident IS NOT 1 AND ${SHARED_MATCH("u.id", "?1")}`,
       target,
       since,
     )
   ).filter(signedIn).length;
-  const matches = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM results WHERE user_id = ? AND online = 1", target))?.n ?? 0;
+  const matches =
+    (
+      await sql.first<{ n: number }>(
+        `SELECT (SELECT COUNT(*) FROM results WHERE user_id = ?1 AND online = 1) + (SELECT COUNT(*) FROM ranked_1v1_games WHERE white_id = ?1)
+           + (SELECT COUNT(*) FROM ranked_1v1_games WHERE black_id = ?1) AS n`,
+        target,
+      )
+    )?.n ?? 0;
   const needed = matches < r.newAccountMatches ? r.newAccountReporters : r.reviewReporters;
   if (reporters >= needed) await raiseCase(sql, target, "review", "reports", `${reporters} players reported cheating within ${r.reviewDays} days`, now);
 }

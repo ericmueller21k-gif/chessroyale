@@ -586,5 +586,22 @@ describe("the review of #1211 (Dec 3)", () => {
     for (const n of ["\u0DC1\u0DCA\u200D\u0DBB\u0DD3", "\u0DC1\u0DCA\u200D\u0DBB\u0DD3\u0DB8\u0DAD\u0DD3", "\u0930\u094D\u200D\u092F"]) expect(nameRefusal(n), n).toBeNull();
     for (const n of ["\u200DAnn", "Ann\u200D", "Ann \u200D Bo"]) expect(nameRefusal(n), n).toBe(NAME_HIDDEN);
     expect(cleanName("Joanna Smith \u{1F469}\u200D\u{1F4BB}")).toBe("Joanna Smith \u{1F469}");
+    expect(seatName("Joanna Smith \u{1F469}\u200D\u{1F4BB}", "Player 3", false)).toBe("Joanna Smith \u{1F469}");
+    expect(seatName("Joanna Smithers\u{1F44D}", "Player 3", false)).toBe("Joanna Smithers");
+  });
+  it("the delta review of #1211: a face or a game word after an app's short name passes; a mark between or 'on ig' after doesn't hide a handle", () => {
+    for (const t of [
+      "dc T_T", "i dc T_T", "ig T_T", "ig o_o", "ig u_u", "ig x_x", "snap T_T", "dc T__T",
+      "ig game10 was close", "ig top10 player", "ig round12", "ig move20 was bad", "ig elo1500", "ig im2400 here", "ig mate10", "ig lvl50", "dc move30",
+      "play it on steam", "gg on tt", "e4 on ig", "game10 on ig", "ig. nice", "dc. again", "snap -- what", "ig - Nf3",
+    ]) {
+      expect(chatRefusal(t), t).toBeNull();
+    }
+    for (const t of [
+      "snap - joey_2011", "snap -> joey_2011", "ig\u2192joey_2011", "ig@joey_2011", "ig - joey99", "snap.joey_2011", "snap \u2014 joey_2011",
+      "joey_2011 on ig", "bob99 on psn", "@joey on snap", "ig joe_99",
+    ]) {
+      expect(chatRefusal(t), t).toBe(CHAT_NO_CONTACT);
+    }
   });
 });
