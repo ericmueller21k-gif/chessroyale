@@ -18,14 +18,21 @@ const soloGames = new WeakMap<object, Promise<string | null>>();
  */
 let posting: Promise<unknown> = Promise.resolve();
 export const postingSoloResult = (p: Promise<unknown>): void => void (posting = p.catch(() => undefined));
+/** A solo match's mode as its result names it (App.tsx soloResult): a boss battle, a 50 v 50, or Classic. */
+export const soloModeOf = (match: object): "classic" | "crowd" | "boss" => {
+  const s = (match as { settings?: { raid?: unknown; mode?: unknown } }).settings;
+  return s?.raid ? "boss" : s?.mode === "crowd" ? "crowd" : "classic";
+};
+
 /**
- * A solo game begins: the server times it. `?xpgame=MINUTES` (a test switch): it counts as a game that long. `watch`: the game to tell
- * the server about at your SOLO_ABANDON.minMoves-th own move (watchSoloGame); none for a Battle Tower floor or a test game.
+ * A solo game begins: the server times it, and notes its mode (Dec 3: its result must name the same to pay). `?xpgame=MINUTES` (a
+ * test switch): it counts as a game that long. `watch`: the game to tell the server about at your SOLO_ABANDON.minMoves-th own move
+ * (watchSoloGame); none for a Battle Tower floor or a test game.
  */
 export function noteSoloGame(match: object, watch?: SoloGameWatch): void {
   const minutes = Number(testParams().get("xpgame"));
   // (A START tapped the moment the app opens waits for your account, as boss tokens' does.)
-  const body = Number.isFinite(minutes) && testParams().has("xpgame") ? { xpgame: minutes } : {};
+  const body = { mode: soloModeOf(match), ...(Number.isFinite(minutes) && testParams().has("xpgame") ? { xpgame: minutes } : {}) };
   const before = posting;
   soloGames.set(
     match,

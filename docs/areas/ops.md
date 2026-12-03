@@ -255,6 +255,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     stay put; production always rolls its own and ignores it: shop.md, "The bonus crate"). One check,
     `testSwitchesOn` (`admin.ts`). And the Worker variable `CUTSCENE_HOLD_MS` (1 000 to 120 000, only with `TEST_SWITCHES` "1"; the e2e
     server's is 12 000): the Hidden Boss's cutscene's hold online instead of `RECLUSE_CUTSCENE.holdMs`, the scene sped up to fit it.
+    And the Worker variable `SALES_TEST` (Dec 3; the e2e server's, and local `wrangler dev --var SALES_TEST:1` to try the coin screen;
+    never production or staging): coin packs on sale whatever `PAYMENTS.live` says, so the stand-in checkout (`/api/buy/fake`, a
+    `TEST_SWITCHES` route) can sell. `TEST_SWITCHES` alone doesn't open sales ([payments.md](payments.md), "Coin packs on sale").
   - **The app's** (read only through `testParams()` in `packages/app/src/test-switches.ts`; `/api/auth/config` says
     `testSwitches` where the server has them on, `/api/me` says `admin`): all of the above, and `debug` (the match on
     `window`), `nolanding`, `boss=<id>` (skips the boss menu), `win`, `mate`, `phase`, `cutscene=SECONDS` (1 to 120: the Hidden Boss's
@@ -505,8 +508,10 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   (`pruneProblems`).
 - **The 15-minute cron's jobs**, in order, each failing apart (`scheduled()` in `index.ts`): old errors and reports
   (`pruneProblems`), sign-in code records an hour old (`purgeEmailCodes`), chat moderators' decisions past keeping
-  (`pruneChatMod`, [chat.md](chat.md)), once a day at `OPS.ledgerCheck.hourUtc` the item ledger's check (`ledgerCheck`: each account whose
-  balances and ledger disagree logged, one error on /admin/ops), then fair play's deep re-check. Beside them, the Weekly Cup's part
+  (`pruneChatMod`, [chat.md](chat.md)), refunds whose money failed sent again within 23 hours (`retryRefunds`, Dec 3), a deleted account's
+  sales records past 7 years erased (`eraseOldSales`, Dec 3), once a day at `OPS.ledgerCheck.hourUtc` the day's coins in one log line
+  (`coinsDay`, `"ops":"coins"`, Dec 3: [shop.md](shop.md)) and the item ledger's check (`ledgerCheck`: each account whose balances and
+  ledger disagree logged, one error on /admin/ops), then fair play's deep re-check. Beside them, the Weekly Cup's part
   (`eventsCron`, Dec 3; [events.md](events.md)): this week's and next week's events made if missing, the clock (`EventRoom`, binding
   `EVENTS`, migration tag `v8`) woken for an event in its last 30 minutes or running, and held prizes moved on (`advancePayouts`). The ledger's one-off backfill:
   an admin's `POST /api/admin/ledger/backfill` from the site (re-runnable: it adds nothing the second time; not run yet, shelved Nov 7).

@@ -42,6 +42,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   `applySpend` (purchases.ts), which takes earned coins and then the oldest bought coins in the same batch, guarded on what it read and
   planned again once if something changed meanwhile ("That didn't go through. Try again." if it changes twice). Coins bought with money
   (none yet: Stripe is PR 8) are a balance of their own in the ledger, beside the wallet's coins.
+- **The day's coins** (Dec 3, the money review's section 3; [2026-12-03-coins-day.md](../decisions/2026-12-03-coins-day.md); ledger.ts
+  `coinsDay`): with the daily ledger check, one line in the Workers logs, `"ops":"coins"`: the XP day just ended, its coins made by reason
+  (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, refunds' and chargebacks' take-backs, erases).
+  A guest's merge shows on both sides. A farm shows there within a day.
 - **The daily ledger check** (`ledgerCheck`, the 15-minute cron at 09:00 UTC, [ops.md](ops.md)): each account whose balances and ledger
   disagree, in full in the Workers logs (`"ops":"ledger"`: user, ledger id, each asset's difference), one error on /admin/ops and, since Nov 28,
   a line under ops:report's "Needs attention" ([2026-11-28-ledger-check-unseen.md](../decisions/2026-11-28-ledger-check-unseen.md)). Without the
@@ -192,8 +196,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     and the Durable Object's `writeResult` counts the battle (`countBossBattle`) as it saves their result (once). A **solo** battle runs on
     the device, so the server can't see its moves: it counts by **the server's clock alone**: `POST /api/boss/solo/start` as the battle
     begins (App.tsx's `startSolo`, `noteSoloBattle`: the server notes the time in `solo_battles`, one open per account, a new start
-    replacing it; each of the two asked once more a second later when it fails on the way or on the server: `askTwice`, account.ts), `POST /api/boss/solo/finish {battle}` from its result screen (taken off in one statement, so it's finished once): it
-    counts when 5 minutes or more passed between the two. Its 10-moves path isn't there (the device's word). The drop itself is one
+    replacing it; each of the two asked once more a second later when it fails on the way or on the server: `askTwice`, account.ts), `POST /api/boss/solo/finish {battle, log}` from its result screen (taken off in one statement, so it's finished once): since
+    Dec 3 it counts only when the server's replay takes the game (`log`, chess's `checkSoloLog`:
+    [2026-12-03-solo-check.md](../decisions/2026-12-03-solo-check.md)) and 5 minutes passed between the two by the server's clock; its
+    moves never count, being the device's word ([2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)). The drop itself is one
     transaction: the drop row goes in only while the window (counted in the same statement) has room, and the token with it.
   - **The result screen** (`components/TokenBox.tsx`, on `ResultsScreen` for any boss battle): when the server says the battle dropped
     you a token, a square box in the gambling warning's look (the locker's dialog), the token turning in it, **"You got a Babur token!"**
@@ -243,6 +249,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     counts the drops).
 - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
   token in, 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
+  Its odds are in the Handbook's Crates and items (Dec 3, the money review: the terms promise every crate's odds there; `clawWinChance`).
 - **A crate's page, the crate room** (Eric, Dec 2; [2026-12-02-crate-page-v2.md](../decisions/2026-12-02-crate-page-v2.md); before it
   Nov 27's [2026-11-27-crate-page-open.md](../decisions/2026-11-27-crate-page-open.md)): every crate's page (series, Mythic, boss, the
   Welcome Crate's) is a dark stage in the crate's own color (`ROOM_TINT`, `BOSS_ROOM_TINT` in Crates.tsx; the same in light mode): the
