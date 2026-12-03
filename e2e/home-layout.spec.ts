@@ -459,6 +459,30 @@ test("the shell (index.html: what shows before the app's script has run) is the 
   expect(Math.abs(logo!.y + logo!.height / 2 - vp.height / 2)).toBeLessThan(vp.height * 0.1);
 });
 
+test("the splash's logo (Eric, Dec 2): about half the window's width at 1920 × 1080, the bar under it, and the app's splash the same box", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.route(/\/assets\/.*\.js$/, (r) => r.abort());
+  await page.goto("/");
+  // (The script that won't load shows the bar at once, with "Try again".)
+  await expect(page.locator("#shell .hc-load.on")).toBeVisible();
+  const boxes = await page.evaluate(() => {
+    const box = (el: Element) => el.getBoundingClientRect().toJSON();
+    const logo = box(document.querySelector("#shell .fd-logo")!), track = box(document.querySelector("#shell .hc-load-track")!);
+    // The app's own splash (styles.css), drawn over the whole window as App draws it.
+    const app = document.createElement("div");
+    app.className = "fd-splash";
+    app.style.cssText = "position: fixed; inset: 0";
+    app.innerHTML = '<div class="fd-logo">Hun<span>Chess</span><sup class="fd-tm">™</sup></div>';
+    document.body.append(app);
+    return { logo, track, app: box(app.querySelector(".fd-logo")!) };
+  });
+  expect(boxes.logo.width / 1920, "about half the window's width").toBeGreaterThan(0.45);
+  expect(boxes.logo.width / 1920).toBeLessThan(0.55);
+  expect(boxes.track.top, "the bar under the logo").toBeGreaterThanOrEqual(boxes.logo.bottom + 8);
+  expect(boxes.track.top - boxes.logo.bottom, "the same small gap as before").toBeLessThan(30);
+  for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(boxes.app[k] - boxes.logo[k]), k).toBeLessThan(1);
+});
+
 test("the loading bar (Eric, Nov 10): only past a 2-second hang; then a bar and what's loading, under the logo, and nothing else moves", async ({ page }) => {
   // (Every class the bar takes and when, from the very start of each load, and when the shell went.)
   await page.addInitScript(() => {
