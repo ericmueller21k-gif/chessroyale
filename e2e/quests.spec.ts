@@ -140,7 +140,7 @@ test("a guest where sign-in is set up: the Quests entry is there, greyed, \"Sign
     await route.fulfill({ response: res, json: { ...((await res.json()) as object), onlineNeedsSignIn: true } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Play now as a guest" }).click();
+  await page.getByRole("button", { name: "Play as a guest" }).click();
   await expect(entry(page)).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".fd-top-quests, .fd-side [data-tour=quests]").first()).toHaveAttribute("title", "Sign in for quests");
   await expect(entry(page)).toBeDisabled();

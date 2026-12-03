@@ -1,3 +1,4 @@
+import { countFunnel } from "./funnel.ts";
 import { deleteLockerItems, equipLocker, lockerState, openCrate, type AdminCheck, type BonusMode } from "./locker.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
@@ -1210,6 +1211,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (A finished game: maybe the Welcome Crate, once ever. The app's next /api/me shows it.)
     await grantWelcomeCrate(sql, current.id, now).catch(() => false);
     return json({ ok: true, xp });
+  }
+
+  // POST /api/auth/guest-start (Eric, Dec 3): "Play as a guest" on the landing page, counted for the day (funnel.ts: a number, nothing about
+  // who). Only from a guest's own session, so a signed-in account or a request with no session counts nothing.
+  if (path === "/api/auth/guest-start" && request.method === "POST") {
+    if (current && !isSignedIn(current)) await countFunnel(sql, "guest", now);
+    return json({ ok: true });
   }
 
   // POST /api/auth/logout: a fresh guest account on this device. POST /api/auth/logout/everywhere (Settings' "Sign out everywhere", Dec 3):

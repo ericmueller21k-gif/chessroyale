@@ -1,6 +1,5 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { tooYoung } from "../account.ts";
 import { SignIn } from "../components/SignIn.tsx";
 import { Logo } from "../components/FrontDoor.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -176,7 +175,10 @@ function Promises() {
   );
 }
 
-/** The front door (Dec 3): the wordmark and the ways in, the modes, then what we promise. Signing in to play online, or playing as a guest. */
+/**
+ * The front door (Dec 3): the wordmark, the modes, the sign-in card (the one way in, Eric: "why is there 2 sign in buttons"), a quiet
+ * "Play as a guest" under it, then what we promise.
+ */
 export function LandingScreen({
   google,
   email,
@@ -196,12 +198,11 @@ export function LandingScreen({
   signUp?: boolean;
   onGuest: () => void;
 }) {
-  const young = tooYoung();
-  // "Sign in" at the top takes you to the sign-in box (on a phone it's under the modes; on a computer beside them) and its first button.
-  const toSignIn = () => {
-    const box = document.querySelector<HTMLElement>(".landing-signin");
-    box?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    box?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
+  // "Play as a guest" (Eric, Dec 3: "should not be encouraged ... it should be smaller option and we should capture how many click through
+  // go that route"): counted for the day on the server (a number only: server funnel.ts), then the guest's way in as before.
+  const guest = () => {
+    void fetch("/api/auth/guest-start", { method: "POST", keepalive: true }).catch(() => undefined);
+    onGuest();
   };
   return (
     <div class={`screen landing lp${joinCode ? " lp-invite" : ""}`}>
@@ -215,16 +216,6 @@ export function LandingScreen({
             {notice}
           </p>
         )}
-        <div class="lp-ways">
-          <button type="button" class="lp-btn lp-btn-gold" onClick={onGuest} aria-label="Play now as a guest">
-            Play now
-            <small>as a guest</small>
-          </button>
-          <button type="button" class="lp-btn lp-btn-line" onClick={toSignIn} aria-disabled={young || undefined} aria-label="Sign in or sign up">
-            Sign in
-            <small>or sign up</small>
-          </button>
-        </div>
       </header>
       <div class="lp-stage">
         <ModeCarousel />
@@ -236,7 +227,14 @@ export function LandingScreen({
                 an account", no sign-in.) */}
             <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : "play online"} start={signUp ? "up" : "in"} steady />
           </section>
-          <p class="muted small landing-note">As a guest you can play three bosses, bots and one 50 v 50 a day. Everything else needs an account.</p>
+          {/* (The one other way in, kept quiet: a plain link under the card, its note beside it. Its place is fixed under the card, whose
+              size never changes.) */}
+          <div class="lp-guest">
+            <button type="button" class="lp-guest-link" onClick={guest}>
+              Play as a guest
+            </button>
+            <p class="muted small landing-note">As a guest you can play three bosses, bots and one 50 v 50 a day. Everything else needs an account.</p>
+          </div>
         </div>
         <div class="lp-promises">
           <Promises />

@@ -6,6 +6,7 @@
  * so it can be tested with an in-memory SQLite.
  */
 
+import { funnelStmt } from "./funnel.ts";
 import { countD1 } from "./ops.ts";
 import {
   BOSS_TIERS,
@@ -873,14 +874,18 @@ async function signInTo(
     // computer is never the account's, not even until signInAs ends it (the review of #1193, S1). A guest has only the one session, and
     // signInAs gives the browser a new one. A signed-in account adding a way in keeps its other devices.)
     const guest = !current.email && !current.google_sub;
-    await sql.batch([stmt(`UPDATE users SET ${col} = ? WHERE id = ?`, value, current.id), ...(guest ? [stmt("DELETE FROM sessions WHERE user_id = ?", current.id)] : [])]);
+    // (A guest signing up is a sign-up, counted for the day; one that had already finished a game played as a guest first. Counts only:
+    // funnel.ts.)
+    const played = guest && !!(await sql.first("SELECT 1 AS one FROM results WHERE user_id = ? LIMIT 1", current.id));
+    const counts = guest ? [funnelStmt("signup", now), ...(played ? [funnelStmt("signupAfterGuest", now)] : [])] : [];
+    await sql.batch([stmt(`UPDATE users SET ${col} = ? WHERE id = ?`, value, current.id), ...(guest ? [stmt("DELETE FROM sessions WHERE user_id = ?", current.id)] : []), ...counts]);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email);
     return keptIdentities(sql, (await getUser(sql, current.id))!, now);
   }
   const id = randomToken(12);
   // A new account is "Player" until its owner picks a name: never their Google name or the start of their email,
   // which everyone would see (docs/decisions/2026-10-15-delete-my-account-and-download-my-data.md).
-  await sql.run(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now);
+  await sql.batch([stmt(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now), funnelStmt("signup", now)]);
   if (kind === "google") await adoptGoogleEmail(sql, id, extra.email);
   return (await getUser(sql, id))!;
 }

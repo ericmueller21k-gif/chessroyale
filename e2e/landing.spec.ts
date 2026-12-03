@@ -16,7 +16,7 @@ async function boxes(page: Page) {
   const read = () =>
     page.evaluate(() => {
       const box = document.querySelector(".landing-signin")!.getBoundingClientRect();
-      const guest = document.querySelector(".lp-signin > .landing-note")!.getBoundingClientRect();
+      const guest = document.querySelector(".lp-guest .landing-note")!.getBoundingClientRect();
       const r = Math.round;
       return JSON.stringify({ box: [r(box.width), r(box.height)], guest: [r(guest.x - box.x), r(guest.y - box.y), r(guest.width), r(guest.height)] });
     });
@@ -62,8 +62,8 @@ test("landing on a computer (Dec 3): everything in the window with no page scrol
     expect(slide.y + slide.height + 44, `${w}x${h}: the slide and its dots`).toBeLessThanOrEqual(h);
     const box = (await page.locator(".landing-signin").boundingBox())!;
     expect(slide.x + slide.width, `${w}x${h}`).toBeLessThan(box.x);
-    // The ways in are on screen: Play now and Sign in at the top, Google in the box.
-    for (const b of [page.getByRole("button", { name: "Play now as a guest" }), page.getByRole("button", { name: "Sign in or sign up" }), page.getByRole("button", { name: "Continue with Google" })]) {
+    // The ways in are on screen: Google in the card, and the guest link under it.
+    for (const b of [page.getByRole("button", { name: "Continue with Google" }), page.getByRole("button", { name: "Play as a guest" })]) {
       const r = (await b.boundingBox())!;
       expect(r.y + r.height, `${w}x${h}`).toBeLessThanOrEqual(h);
     }
@@ -99,13 +99,30 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
-  // Top to bottom (Eric, Dec 3): the wordmark, Play now and Sign in, the carousel, the sign-in box, Chess first, AntiCheat, Rank Protection,
-  // the links.
+  // Top to bottom (Eric, Dec 3): the wordmark, the carousel, the sign-in card and the guest link under it, Chess first, AntiCheat, Rank
+  // Protection, the links.
   const tops = await page.evaluate(() =>
-    [".lp-logo", ".lp-ways", ".lp-carousel", ".landing-signin", ".lp-chess", ".lp-anticheat", ".lp-rank", ".lp-foot"].map((s) => document.querySelector(s)!.getBoundingClientRect().top),
+    [".lp-logo", ".lp-carousel", ".landing-signin", ".lp-guest", ".lp-chess", ".lp-anticheat", ".lp-rank", ".lp-foot"].map((s) => document.querySelector(s)!.getBoundingClientRect().top),
   );
   expect(tops, "in order").toEqual([...tops].sort((a, b) => a - b));
   const vp = page.viewportSize()!;
+  // One way in (Eric, Dec 3: "why is there 2 sign in buttons"): the card's. Nothing else on the page signs in, and the head has no buttons.
+  await expect(page.locator(".lp-head").getByRole("button")).toHaveCount(0);
+  expect(await page.getByRole("button", { name: /sign in|sign up/i }).evaluateAll((b) => b.every((x) => !!x.closest(".landing-signin")))).toBe(true);
+  // On a 390 × 844 phone its Google button is on the first screen.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const g = (await page.getByRole("button", { name: "Continue with Google" }).boundingBox())!;
+  expect(g.y + g.height, "Google on a 390 × 844 phone's first screen").toBeLessThanOrEqual(844);
+  await page.setViewportSize(vp);
+  // "Play as a guest" is a quiet link under the card (Eric, Dec 3: "should not be encouraged ... it should be smaller option"): no fill,
+  // the muted color, 44 px tall to tap.
+  const guestLink = page.getByRole("button", { name: "Play as a guest" });
+  const look = await guestLink.evaluate((e) => {
+    const c = getComputedStyle(e);
+    return { fill: c.backgroundColor, tall: e.getBoundingClientRect().height };
+  });
+  expect(look.fill, "no fill").toBe("rgba(0, 0, 0, 0)");
+  expect(look.tall).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vp.width);
   // The carousel: five slides in Eric's order, 50 v 50 first; a square box; the slide's dots and blurb on the first screen.
   const dots = page.getByRole("tab");
@@ -170,9 +187,6 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   await expect(page.getByRole("heading", { name: "HunChess AntiCheat" })).toBeInViewport();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
-  // Sign in at the top takes you to the box.
-  await page.getByRole("button", { name: "Sign in or sign up" }).click();
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeInViewport();
   // Sign in first, with no question (Eric, Nov 12): Google and the email code at once; Sign up below them.
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Birth month")).toHaveCount(0);
@@ -210,8 +224,10 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
   // A guest gets bots, a few bosses and one 50 v 50 a day (Dec 2); the rest asks you to sign up. No mode is picked until you tap one
-  // (Eric, Oct 18).
-  await page.getByRole("button", { name: "Play now as a guest" }).click();
+  // (Eric, Oct 18). The tap is counted for the day on the server (funnel.ts).
+  const counted = page.waitForRequest((r) => r.url().endsWith("/api/auth/guest-start") && r.method() === "POST");
+  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await counted;
   await expect(page.getByRole("radiogroup", { name: "RANKED" }).locator('[aria-checked="true"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeDisabled();
   await pickMode(page, "50 v 50");
@@ -266,7 +282,7 @@ async function guestHome(page: Page, path = "/", me?: (body: Record<string, unkn
       }
     });
   await page.goto(path);
-  await page.getByRole("button", { name: "Play now as a guest" }).click();
+  await page.getByRole("button", { name: "Play as a guest" }).click();
   await pickMode(page);
 }
 
@@ -345,7 +361,7 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile
   await prompt(page).getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
   // Back as a guest, on the Boss Battle screen as it was: the locked boss on the stage, START greyed with its line (the prompt closed first).
-  await page.getByRole("button", { name: "Play now as a guest" }).click();
+  await page.getByRole("button", { name: "Play as a guest" }).click();
   await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
   await page.locator(`.bs-tile[data-boss="${beyond.id}"]`).click();
   await promptShown(page, "the locked boss again");

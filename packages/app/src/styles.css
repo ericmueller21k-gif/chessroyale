@@ -31386,44 +31386,6 @@ body:has(.lp) {
   line-height: 1.4;
   color: var(--fd-sub);
 }
-/* The ways in: Play now (a guest) and Sign in (to the sign-in box), the same size side by side. */
-.lp-ways {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  width: 100%;
-}
-.lp-btn {
-  min-height: 54px;
-  display: grid;
-  place-content: center;
-  gap: 2px;
-  border-radius: 14px;
-  font-family: "Archivo Black", Archivo, sans-serif;
-  font-size: 18px;
-  line-height: 1.1;
-  cursor: pointer;
-}
-.lp-btn small {
-  font-family: Archivo, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.8;
-}
-.lp-btn-gold {
-  border: 0;
-  background: var(--fd-gold);
-  color: var(--fd-gold-ink);
-  box-shadow: 0 4px 0 #b8892a;
-}
-.lp-btn-line {
-  border: 2px solid var(--fd-line);
-  background: var(--fd-panel);
-  color: var(--fd-text);
-}
-.lp-btn[aria-disabled] {
-  opacity: 0.45;
-}
 .lp-stage {
   order: 1;
 }
@@ -31610,8 +31572,29 @@ body:has(.lp) {
   --lp-accent: var(--lp-green);
   gap: 8px;
 }
+/* "Play as a guest" (Eric, Dec 3: "should not be encouraged ... it should be smaller option"): a plain link in the muted color, no fill,
+   44 px tall to tap, its note beside it. */
+.lp-guest {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+}
+.lp-guest-link {
+  flex: none;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--fd-sub);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .lp .landing-note {
   margin: 0;
+  text-align: left;
 }
 .lp-chess {
   --lp-accent: var(--lp-gold);
@@ -31657,9 +31640,6 @@ body:has(.lp) {
   }
   .lp-tag {
     max-width: none;
-  }
-  .lp-ways {
-    width: min(100%, 520px);
   }
   .lp-stage {
     grid-area: stage;
