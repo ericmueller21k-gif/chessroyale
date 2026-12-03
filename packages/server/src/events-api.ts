@@ -24,6 +24,7 @@ import {
   removePlayer,
   seenPrizes,
   setBoardResult,
+  cardOf,
   signOff,
   signOffFacts,
   signUpAtFor,
@@ -261,7 +262,8 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
           await logEvent(sql, id, by, "end early", f("note"), now);
         break;
       case "signoff":
-        said = (await signOff(sql, id, by, now)).message;
+        // (The prizes on the card the person read: paid only if they're still the ones waiting. The review's S1.)
+        said = (await signOff(sql, id, by, now, f("prizes"))).message;
         break;
       case "disqualify":
         said = (await disqualify(sql, id, f("user"), by, now, f("note"))).message;
@@ -302,6 +304,8 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
       checking.map(async (ev) => {
         const f = await signOffFacts(sql, ev, now);
         const total = f.prizes.reduce((a, x) => a + x.p.coins, 0);
+        // (What Sign off pays: the checked prizes, as this card shows them.)
+        const toPay = f.prizes.filter((x) => x.p.status === "checked").map((x) => x.p);
         const rows = f.prizes
           .map((x) => {
             const flags = [
@@ -320,10 +324,10 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
         const g = f.games;
         return `<div class="card"><b>${esc(ev.id)}</b> · ended ${esc(ev.ended_at ? ny(ev.ended_at) : "")} New York · <span class="pill">${f.prizes.length} prizes, ${coins(total)} coins</span>
   <p>Field: ${f.field.registered} registered, ${f.field.checkedIn} checked in, ${f.field.played} played at least one game over the board, ${f.field.withdrew} withdrew, ${f.field.struck} disqualified; ${f.field.paid} paid places.</p>
-  <p>Games: ${g.boards} boards, ${g.played} played over the board, ${g.forfeits} forfeits (${g.doubleForfeits} with neither player there), ${g.admin} set by a person; ${g.byes} byes.${g.plies ? ` Played games' length: shortest ${g.plies.shortest} plies, median ${g.plies.median}, ${g.plies.under20} under 20.` : ""}</p>
+  <p>Games: ${g.boards} boards, ${g.played} played over the board, ${g.forfeits} forfeits (${g.doubleForfeits} with neither player there), ${g.noAnswer ? `${g.noAnswer} lost by both because the game never answered, ` : ""}${g.admin} set by a person; ${g.byes} byes.${g.plies ? ` Played games' length: shortest ${g.plies.shortest} plies, median ${g.plies.median}, ${g.plies.under20} under 20.` : ""}</p>
   ${f.prizes.length ? `<div class="scroll"><table><tr><th>Place</th><th>Player</th><th>Coins</th><th>Chest</th><th>Checks</th><th>Account</th><th>Games (plies)</th><th>Shared devices</th><th></th></tr>${rows}</table></div>` : '<p class="muted">No prizes: no player in a paid place finished a played game with more than 0 points.</p>'}
   ${struckList(ev.id, f.struck)}
-  <form class="row" method="post" action="/admin/events/${esc(ev.id)}/signoff" data-confirm="Sign off ${esc(ev.id)} and pay ${f.prizes.length} prizes (${coins(total)} coins) now?"><button class="clear"${f.ready ? "" : " disabled"}>Sign off and pay all</button>${f.ready ? "" : ' <span class="muted">Fair play\'s checks are still running.</span>'}</form></div>`;
+  <form class="row" method="post" action="/admin/events/${esc(ev.id)}/signoff" data-confirm="Sign off ${esc(ev.id)} and pay ${toPay.length} prizes (${coins(toPay.reduce((a, p) => a + p.coins, 0))} coins) now?"><input type="hidden" name="prizes" value="${esc(cardOf(toPay))}"><button class="clear"${f.ready ? "" : " disabled"}>Sign off and pay all</button>${f.ready ? "" : ' <span class="muted">Fair play\'s checks are still running.</span>'}</form></div>`;
       }),
     )
   ).join("");

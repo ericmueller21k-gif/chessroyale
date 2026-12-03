@@ -666,8 +666,8 @@ function rules(ev: CupSummary): string[] {
     `Each round starts at the time shown here, about ${minutesToNextRound()} minutes after the last game of the round before ends.`,
     `If you don't move in your first ${c.firstMoveSeconds} seconds or don't show up, you lose that game and sit out until you tap I'm back.`,
     "Your games earn XP and coins as usual. They don't change your rank.",
-    `The top ${c.prizes.length} win coins (one paid place for every ${c.paidPer} players, so fewer with a small field), and 1st also wins a secret chest. A prize needs at least one game played over the board, and prizes are paid once we've checked the results for fair play.`,
-    `It's called off if fewer than ${c.minEntrants} players check in, and it ends early if everyone left has already played each other.`,
+    `The top ${c.prizes.length} win coins (one paid place for every ${c.paidPer} players, so fewer with a small field), and 1st also wins a secret chest. To win a prize you must finish at least one game played over the board and score more than 0 points. Prizes are paid once we've checked the results for fair play.`,
+    `It's called off if fewer than ${c.minEntrants} players check in, and it ends early when no pairing without a rematch is left.`,
     "Entry is free, and each person plays on one account.",
   ];
 }

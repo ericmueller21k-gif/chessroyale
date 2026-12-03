@@ -9,7 +9,7 @@
  *   - **DIGEST** (no ping): once a day in the Central morning, the last 24 hours from the health view, new kinds of error, the
  *     pages, and fair play's line (admin.ts fairPlayDigest: boss results flagged, pooled players who look human now).
  *   - **The Weekly Cup** (docs/areas/events.md): a PAGE when an event's clock fails its step twice in a row (players may be stuck
- *     between rounds: event-do.ts writes the line); a quiet note once when an event waits for a person's sign-off (nothing is paid
+ *     between rounds: event-do.ts writes the line), or a board's game hasn't answered by its check (its round waits); a quiet note once when an event waits for a person's sign-off (nothing is paid
  *     before it), and the digest's line every day it still waits.
  * Its state (each signal's last count, streaks, what's paging, the day's digest) is one JSON row in D1's `meta` ("alerts"). D1's
  * own page can't keep state in D1, so its repeat is held in this instance's memory only.
@@ -20,7 +20,7 @@ import type { Sql } from "./accounts.ts";
 import { health } from "./health.ts";
 import { fairPlayDigest } from "./admin.ts";
 import { ERASE_FAILED_OP } from "./account-data.ts";
-import { STEP_FAILED, awaitingSignOff } from "./events.ts";
+import { BOARD_STUCK, STEP_FAILED, awaitingSignOff } from "./events.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -284,14 +284,25 @@ export async function checkAlerts(env: AlertEnvFull, sql: Sql, now: number, opts
     }
   }
 
-  // The Weekly Cup: a clock failing (a page) and an event waiting for its sign-off (a note, once).
+  // The Weekly Cup: a clock failing or a board not answering (a page), and an event waiting for its sign-off (a note, once).
   const cup = (state.cup ??= { waiting: [], stepAt: now - ALERTS.checkMinutes * 60_000 });
   const fails = await sql
-    .all<{ at: number; event_id: string; detail: string | null }>("SELECT at, event_id, detail FROM event_log WHERE action = ? AND at > ? ORDER BY at LIMIT 5", STEP_FAILED, cup.stepAt)
+    .all<{ at: number; event_id: string; action: string; detail: string | null }>(
+      "SELECT at, event_id, action, detail FROM event_log WHERE action IN (?, ?) AND at > ? ORDER BY at LIMIT 5",
+      STEP_FAILED,
+      BOARD_STUCK,
+      cup.stepAt,
+    )
     .catch(() => []);
   if (fails.length) {
-    const ids = [...new Set(fails.map((f) => f.event_id))].join(", ");
-    const text = `🚨 **PAGE: the Weekly Cup's clock is failing** (${plain(ids, 60)}): its step failed twice in a row, so players may be stuck between rounds. <${new URL(ALERTS.opsPage).origin}/admin/events>${block(fails.map((f) => plain(f.detail ?? "", 160)))}`;
+    const ids = (action: string) => plain([...new Set(fails.filter((f) => f.action === action).map((f) => f.event_id))].join(", "), 60);
+    const lines = [
+      fails.some((f) => f.action === STEP_FAILED) ? `🚨 **PAGE: the Weekly Cup's clock is failing** (${ids(STEP_FAILED)}): its step failed twice in a row, so players may be stuck between rounds.` : "",
+      fails.some((f) => f.action === BOARD_STUCK)
+        ? `🚨 **PAGE: a Weekly Cup board isn't answering** (${ids(BOARD_STUCK)}): its game hasn't reported, so its round waits. Set the board's result, or both players lose it 2 hours after it started.`
+        : "",
+    ].filter(Boolean);
+    const text = `${lines.join("\n")} <${new URL(ALERTS.opsPage).origin}/admin/events>${block(fails.map((f) => plain(f.detail ?? "", 160)))}`;
     if (await send("page:events", loud(env, text))) {
       cup.stepAt = fails[fails.length - 1]!.at;
       state.log.push({ at: now, signal: "events", what: "page" });

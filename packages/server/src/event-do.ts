@@ -3,7 +3,7 @@ import { WEEKLY_CUP, WEEKLY_CUP_TEXT, roundStartAt, roundsFor } from "@chessroya
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, type Sql } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
-import { STEP_FAILED, applyResult, boardOrder, entriesOf, eventRow, finishEvent, gamesOf, logEvent, openGames, pairable, planRound, playersOf, pointsOf, startRound, type EventRow, type GameReport } from "./events.ts";
+import { BOARD_STUCK, NO_ANSWER, STEP_FAILED, applyResult, boardOrder, entriesOf, eventRow, finishEvent, gamesOf, logEvent, openGames, pairable, planRound, playersOf, pointsOf, startRound, type EventRow, type GameReport } from "./events.ts";
 import { isPaused } from "./kill-switches.ts";
 import { serverError } from "./problems.ts";
 import { countCall } from "./ops.ts";
@@ -188,8 +188,9 @@ async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnT
 
 /**
  * A game that's late reporting (its object reports as it ends; this is the fallback): its end as its object has it. A game whose object
- * has closed with nothing reported, or that answers only with an error (a stuck object, the Weekly Cup audit's issue 6), is written as a
- * double forfeit 2 hours on, so the event isn't held up forever; a person can set the board's result sooner (/admin/events).
+ * has closed with nothing reported, or that answers only with an error (a stuck object, the Weekly Cup audit's issue 6), gets one line in
+ * the event's log, which the alerts post (the review's N6), and is lost by both 2 hours on, with neither paused (NO_ANSWER), so the
+ * event isn't held up forever; a person can set the board's result sooner (/admin/events).
  */
 async function askGame(env: Env, sql: Sql, ev: EventRow, code: string, round: number, board: number, startedAt: number, now: number): Promise<void> {
   const end = await env.DUELS.get(env.DUELS.idFromName(code))
@@ -200,6 +201,19 @@ async function askGame(env: Env, sql: Sql, ev: EventRow, code: string, round: nu
     await applyResult(sql, ev.id, end);
     return;
   }
-  if (end === null && now - startedAt >= 2 * 3_600_000)
-    await applyResult(sql, ev.id, { round, board, code, result: "1-0", reason: "no_first_move", gameId: null, endedAt: now, seen: { w: false, b: false } });
+  if (end !== null) return;
+  const detail = `Round ${round}, board ${board}`;
+  await sql
+    .run(
+      "INSERT INTO event_log (at, event_id, by, action, detail) SELECT ?, ?, 'clock', ?, ? WHERE NOT EXISTS (SELECT 1 FROM event_log WHERE event_id = ? AND action = ? AND detail = ?)",
+      now,
+      ev.id,
+      BOARD_STUCK,
+      detail,
+      ev.id,
+      BOARD_STUCK,
+      detail,
+    )
+    .catch(() => undefined);
+  if (now - startedAt >= 2 * 3_600_000) await applyResult(sql, ev.id, { round, board, code, result: "1-0", reason: NO_ANSWER, gameId: null, endedAt: now, seen: { w: false, b: false } });
 }

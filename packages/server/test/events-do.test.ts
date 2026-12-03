@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { WEEKLY_CUP, WEEKLY_CUP_TEXT, cupId, startOnOrAfter } from "@chessroyale/core";
 import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { eventStep } from "../src/event-do.ts";
-import { applyResult, ensureEvents, eventRow, gamesOf, register } from "../src/events.ts";
+import { BOARD_STUCK, NO_ANSWER, applyResult, ensureEvents, eventRow, gamesOf, register } from "../src/events.ts";
 import type { Env } from "../src/index.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -158,16 +158,25 @@ describe("the Weekly Cup's clock", () => {
     await eventStep(env, sql, ID, at + WEEKLY_CUP.gameCheckMs + 1);
     expect((await gamesOf(sql, ID)).find((x) => x.code === g.code)?.result).toBe("1-0");
   });
-  it("a stuck game object that only errors: the board is a double forfeit 2 hours on, as one that answers nothing (the audit's issue 6)", async () => {
+  it("a stuck game object that only errors: one line in the log for the alerts at its check, and 2 hours on both lose it, neither paused (the audit's issue 6, the review's N6)", async () => {
     const sql = await setup(8);
     const { env, made, ends } = fakeEnv();
     await eventStep(env, sql, ID, START);
     const g = made[0]!;
     const at = (await eventRow(sql, ID))!.round_starts_at!;
     ends.set(g.code, new Error("Durable Object reset"));
+    const lines = () => sql.all("SELECT by, action, detail FROM event_log WHERE event_id = ?", ID);
     await eventStep(env, sql, ID, at + WEEKLY_CUP.gameCheckMs + 1);
     expect((await gamesOf(sql, ID)).find((x) => x.code === g.code)?.result).toBeNull();
+    expect(await lines()).toEqual([{ by: "clock", action: BOARD_STUCK, detail: `Round 1, board ${g.event.board}` }]);
+    // (Asked again each minute: still one line.)
+    await eventStep(env, sql, ID, at + WEEKLY_CUP.gameCheckMs + 60_001);
+    expect(await lines()).toHaveLength(1);
     await eventStep(env, sql, ID, at + 2 * 3_600_000);
-    expect((await gamesOf(sql, ID)).find((x) => x.code === g.code)).toMatchObject({ result: "0-0", forfeit: 1, reason: "no_show" });
+    const row = (await gamesOf(sql, ID)).find((x) => x.code === g.code)!;
+    expect(row).toMatchObject({ result: "0-0", forfeit: 1, reason: NO_ANSWER });
+    // (Neither missed a move: neither is paused, so both are paired in the next round.)
+    expect(await sql.all("SELECT user_id FROM event_entries WHERE event_id = ? AND paused = 1", ID)).toEqual([]);
+    expect(await lines()).toHaveLength(1);
   });
 });

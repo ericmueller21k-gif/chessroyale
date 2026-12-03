@@ -209,6 +209,14 @@ describe("alerts to Discord", () => {
     expect(posts[0]!.content).toContain("**PAGE: the Weekly Cup's clock is failing** (wc-2026-11-07)");
     expect(posts[0]!.content.split("```")[0]).not.toContain("D1_ERROR");
     expect(await check(NOW + 15 * MIN)).toEqual([]);
+    // (A board whose game hasn't answered by its check, event-do.ts askGame: a page of its own, once.)
+    await sql.run("INSERT INTO event_log (at, event_id, by, action, detail) VALUES (?, 'wc-2026-11-07', 'clock', 'board not answering', 'Round 2, board 7')", NOW + 16 * MIN);
+    expect(await check(NOW + 20 * MIN)).toEqual(["page:events"]);
+    expect(posts[1]!.content).toContain("**PAGE: a Weekly Cup board isn't answering** (wc-2026-11-07): its game hasn't reported, so its round waits.");
+    expect(posts[1]!.content).not.toContain("clock is failing");
+    expect(posts[1]!.content).toContain("Round 2, board 7");
+    expect(await check(NOW + 25 * MIN)).toEqual([]);
+    posts.splice(1, 1);
     // An event over with its prizes checked: one note, no ping.
     await sql.run("INSERT INTO events (id, kind, starts_at, status, ended_at, updated_at) VALUES ('wc-2026-11-07', 'weekly', ?, 'checking', ?, ?)", NOW - DAY, NOW - 20 * HOUR, NOW);
     await sql.run("INSERT INTO event_payouts (event_id, user_id, place, coins, chest, status) VALUES ('wc-2026-11-07', 'u1', 1, 24000, 1, 'checked'), ('wc-2026-11-07', 'u2', 2, 12000, 0, 'held')");

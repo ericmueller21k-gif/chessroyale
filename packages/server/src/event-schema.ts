@@ -5,7 +5,8 @@
  */
 export const EVENT_SCHEMA = [
   // One row per week's event (`id` "wc-2026-12-05", core's cupId). `status`: scheduled (sign-up and check-in), running, checking (over,
-  // prizes held for fair play's checks), done, cancelled (an admin's, `note` the line players read), called_off (too few checked in).
+  // prizes held for fair play's checks, then waiting for a person's sign-off), done (signed off), cancelled (an admin's, `note` the line
+  // players read), called_off (too few checked in).
   // `rounds`: set as it starts (core's roundsFor); `round`: the round being played (0 before); `prizes`: an admin's prize table for this
   // event only (JSON list of coins), else WEEKLY_CUP.prizes; `paid`: the paid places (core's paidPlaces, from `checked_in`); `paused`: an
   // admin paused pairing between rounds.
@@ -46,7 +47,8 @@ export const EVENT_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS event_entries_user ON event_entries (user_id, registered_at)`,
   // Every game (and bye: `black_id` NULL, `board` 0 and up past the last board) of every round. `code`: its 1 v 1 game object's code
   // while it's played; `game_id`: its row in ranked_1v1_games once recorded (fair play's checks read it there); `result` NULL while it's
-  // played, "0-0" a double forfeit; `forfeit` 1: decided without a game (a first move that never came).
+  // played, "0-0" a double forfeit; `forfeit` 1: decided without a game (a first move that never came, a result a person set, a removed
+  // player's game, or a board whose game never answered: `reason` no_show, admin or no_answer for those).
   `CREATE TABLE IF NOT EXISTS event_games (
     event_id TEXT NOT NULL,
     round INTEGER NOT NULL,
@@ -64,9 +66,10 @@ export const EVENT_SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS event_games_white ON event_games (white_id, event_id)`,
   `CREATE INDEX IF NOT EXISTS event_games_black ON event_games (black_id, event_id)`,
-  // The prizes, one row per paid place's player. `coins`: the prize for their place; `paid_coins`: how much of it is paid (a player a
-  // disqualification moved up is owed the difference). `status`: held (fair play's checks running), person (a person must decide: `why`),
-  // paid, void (struck). `asked_at`: the deep check was asked for their games; `seen_at`: they closed its notice.
+  // The prizes, one row per paid place's player. `coins`: the prize for their place; `paid_coins`: what was paid (the coins as signed off;
+  // a paid prize is final). `status`: held (fair play's checks running), checked (waiting for a person's sign-off of the whole event; `why`
+  // a note for them), paid, void (struck, or no longer in a paid place). `asked_at`: the deep check was first asked for their games (the
+  // hold counts from it); `seen_at`: they closed its notice.
   `CREATE TABLE IF NOT EXISTS event_payouts (
     event_id TEXT NOT NULL,
     user_id TEXT NOT NULL,
@@ -112,4 +115,16 @@ export const EVENT_COLUMNS: { table: string; column: string; type: string; then?
   // When the round being played starts (its games' clocks; core's roundStartAt, the Weekly Cup audit's issue 4): set with the round as
   // it's paired, shown on the page until then. `round_at` stays the pairing's own time (its claim).
   { table: "events", column: "round_starts_at", type: "INTEGER" },
+  // When a person first signed the event off: from then on its prizes are final, also while a cleared player's own sign-off is pending
+  // (the review's N1). With it, once: a prize left in the old `person` status (gone since the audit's fixes) waits for the sign-off like
+  // any checked prize, so it's never skipped (N4).
+  {
+    table: "events",
+    column: "signed_off_at",
+    type: "INTEGER",
+    then: ["UPDATE events SET signed_off_at = updated_at WHERE status = 'done'", "UPDATE event_payouts SET status = 'checked' WHERE status = 'person'"],
+  },
+  // A token every write the places and prizes are worked out from replaces (events.ts rework, payPrize, signOff, undoDisqualify): rework
+  // writes only while it's the one it read, so two disqualifications at once never write over each other (the review's M1).
+  { table: "events", column: "version", type: "TEXT" },
 ];

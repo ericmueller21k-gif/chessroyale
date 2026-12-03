@@ -8,8 +8,10 @@ import {
   applyResult,
   awaitingSignOff,
   boardOrder,
+  cardOf,
   checkIn,
   comeBack,
+  cupRecord,
   disqualify,
   ensureEvents,
   entriesOf,
@@ -34,6 +36,7 @@ import {
   undoDisqualify,
   unregister,
   withdraw,
+  PRIZES_CHANGED,
   type DeepCheck,
 } from "../src/events.ts";
 import { setCase } from "../src/fairplay.ts";
@@ -82,6 +85,12 @@ async function playRound(sql: Sql, now: number, result: (w: string, b: string) =
 
 async function startEvent(sql: Sql, rounds = 3) {
   await sql.run("UPDATE events SET status = 'running', rounds = ?, checked_in = (SELECT COUNT(*) FROM event_entries WHERE event_id = ? AND checked_in_at IS NOT NULL) WHERE id = ?", rounds, ID, ID);
+}
+
+/** The hidden fields of an admin page's form for `action` (as a browser would post them). */
+function hiddenOf(html: string, action: string): Record<string, string> {
+  const form = html.match(new RegExp(`<form[^>]*action="/admin/events/${ID}/${action}"[^>]*>([\\s\\S]*?)</form>`))![1]!;
+  return Object.fromEntries([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/g)].map((m) => [m[1]!, m[2]!.replace(/&quot;/g, '"').replace(/&amp;/g, "&")]));
 }
 
 describe("signing up for the Weekly Cup", () => {
@@ -533,24 +542,24 @@ describe("a small Weekly Cup played through", () => {
     const ps = await field(sql, 8);
     await startEvent(sql, 2);
     const a = ps[0]!.id;
-    expect(await inCupPlay(sql, "nobody")).toBe(false);
+    expect(await inCupPlay(sql, "nobody", START)).toBe(false);
     // (Started, round 1 not paired yet: rounds still to pair.)
-    expect(await inCupPlay(sql, a)).toBe(true);
+    expect(await inCupPlay(sql, a, START)).toBe(true);
     const plan = planRound(await entriesOf(sql, ID), await gamesOf(sql, ID))!;
     const boards = plan.pairs.map((p, i) => ({ board: i + 1, white: p.white, black: p.black, code: `C1${i}` }));
     await startRound(sql, ID, 1, boards, null, START);
-    expect(await inCupPlay(sql, a)).toBe(true);
+    expect(await inCupPlay(sql, a, START)).toBe(true);
     for (const b of boards) await applyResult(sql, ID, { round: 1, board: b.board, code: b.code, result: "1-0", reason: "resign", gameId: null, endedAt: START + 1000, seen: { w: true, b: true } });
     // (Between rounds: another is still to be paired.)
-    expect(await inCupPlay(sql, a)).toBe(true);
+    expect(await inCupPlay(sql, a, START)).toBe(true);
     await playRound(sql, START + 600_000);
     // (The last round's game over: free to play ranked.)
-    expect(await inCupPlay(sql, a)).toBe(false);
+    expect(await inCupPlay(sql, a, START)).toBe(false);
     await sql.run("UPDATE events SET round = 1 WHERE id = ?", ID);
     await sql.run("UPDATE event_entries SET paused = 1 WHERE event_id = ? AND user_id = ?", ID, a);
-    expect(await inCupPlay(sql, a)).toBe(false);
+    expect(await inCupPlay(sql, a, START)).toBe(false);
     await sql.run("UPDATE event_entries SET paused = 0, withdrawn_at = ? WHERE event_id = ? AND user_id = ?", START, ID, a);
-    expect(await inCupPlay(sql, a)).toBe(false);
+    expect(await inCupPlay(sql, a, START)).toBe(false);
   });
 
   it("boards go by points, at random among the same points: round 1's never in hidden-rating order (the audit's promises)", async () => {
@@ -633,7 +642,14 @@ describe("a small Weekly Cup played through", () => {
     expect((await call(`/admin/events/${ID}/undo`, form({ user: ps[0]!.id })))!.status).toBe(303);
     // (Their prize back goes through the checks once more, the cron's next run, before it can be signed off.)
     await advancePayouts(sql, START + 3_800_000, readDeep);
-    expect((await call(`/admin/events/${ID}/signoff`, form({})))!.headers.get("location")).toBe("https://hunchess.test/admin/events");
+    // (Sign off sends the card's prizes: a post without them pays nothing and says why. The review's S1.)
+    const bare = (await call(`/admin/events/${ID}/signoff`, form({})))!;
+    expect(new URL(bare.headers.get("location")!).searchParams.get("said")).toBe(PRIZES_CHANGED);
+    expect(await coinsOf(sql, ps[0]!.id)).toBe(0);
+    html = await (await call("/admin/events"))!.text();
+    card = section(html, "<h2>Waiting for sign-off</h2>", "<h2>This week and next</h2>");
+    expect(card).toContain(`data-confirm="Sign off ${ID} and pay 2 prizes (36,000 coins) now?"`);
+    expect((await call(`/admin/events/${ID}/signoff`, form(hiddenOf(card, "signoff"))))!.headers.get("location")).toBe("https://hunchess.test/admin/events");
     // Signed off: the paid list with Disqualify.
     html = await (await call("/admin/events"))!.text();
     const paid = section(html, "<h2>Signed off</h2>", "");
@@ -688,5 +704,255 @@ describe("the list's reads (the audit's issue 7)", () => {
     const guest = counting(sql);
     await eventsList(guest.wrap, null, "US", START + 1000, false);
     expect(guest.seen.length).toBe(1);
+  });
+});
+
+describe("the review of #1202: never pay a struck player, pay what the person saw (review/events-audit-fixes, its probes)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const readDeep: DeepCheck = async () => "read";
+  const coinsOf = async (sql: Sql, id: string) => (await sql.first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", id))?.coins ?? 0;
+  const paidIds = async (sql: Sql) => (await sql.all<{ user_id: string }>("SELECT user_id FROM event_payouts WHERE event_id = ? AND paid_at IS NOT NULL", ID)).map((r) => r.user_id);
+
+  /** A field of `n` played through `rounds` rounds (the higher seed always wins, every game over the board), finished at START + 1 h. */
+  async function played(n: number, rounds: number) {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql);
+    await ensureEvents(sql, BEFORE);
+    const ps: User[] = [];
+    for (let i = 0; i < n; i++) {
+      const u = await player(sql, `P${i + 1}`, { rating: 2000 - i * 50 });
+      expect((await register(sql, u, ID, "US", START - 5 * 60_000)).ok).toBe(true);
+      ps.push(u);
+    }
+    await sql.run("UPDATE events SET status = 'running', rounds = ?, checked_in = ? WHERE id = ?", rounds, n, ID);
+    const rank = (id: string) => ps.findIndex((p) => p.id === id);
+    for (let r = 1; r <= rounds; r++) {
+      const plan = planRound(await entriesOf(sql, ID), await gamesOf(sql, ID))!;
+      const boards = plan.pairs.map((p, i) => ({ board: i + 1, white: p.white, black: p.black, code: `C${r}-${i}` }));
+      const at = START + (r - 1) * 600_000;
+      expect(await startRound(sql, ID, r, boards, plan.bye, at)).toBe(true);
+      for (const b of boards)
+        await applyResult(sql, ID, { round: r, board: b.board, code: b.code, result: rank(b.white) < rank(b.black) ? "1-0" : "0-1", reason: "checkmate", gameId: null, endedAt: at + 1000, seen: { w: true, b: true } });
+    }
+    await finishEvent(sql, (await eventRow(sql, ID))!, START + 3_600_000);
+    return { sql, d1, ps };
+  }
+
+  it("S1: the sign-off pays only the prizes on the card the person signed off (a ban and the cron between the page and the tap)", async () => {
+    vi.setSystemTime(START + 4 * 3_600_000);
+    const { sql, d1 } = await played(16, 4);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    // The person opens /admin/events: the card lists these prizes, and its Sign off form is what they'll tap.
+    const eric = await signInWithIdentity(sql, (await createGuest(sql, START, "Eric")).user, "email", "eric@example.com", {}, START);
+    const env = { DB: d1, ADMIN_EMAILS: "eric@example.com" } as unknown as Env;
+    const cookie = `hc_session=${await createSession(sql, eric.id, START)}`;
+    const call = (path: string, init: RequestInit = {}) => {
+      const url = new URL(`https://hunchess.test${path}`);
+      return handleEventsApi(new Request(url, { ...init, headers: { cookie, ...(init.headers ?? {}) } }), env, url, () => undefined);
+    };
+    const post = (fields: Record<string, string>) => call(`/admin/events/${ID}/signoff`, { method: "POST", body: new URLSearchParams(fields), headers: { "content-type": "application/x-www-form-urlencoded" } });
+    const html = await (await call("/admin/events"))!.text();
+    const seen = (await signOffFacts(sql, (await eventRow(sql, ID))!, START + 3_750_000)).prizes.map((x) => x.p.user_id);
+    expect(seen).toHaveLength(4);
+    const fields = hiddenOf(html, "signoff");
+    expect(fields.prizes).toBe(cardOf(await sql.all("SELECT * FROM event_payouts WHERE event_id = ?", ID)));
+    // Meanwhile fair play bans 2nd (an evasion ban is automatic), and the next cron checks whoever moved into the paid places.
+    await setCase(sql, seen[1]!, "banned", "evasion", "probe", START + 3_800_000);
+    await advancePayouts(sql, START + 3_900_000, readDeep);
+    const waiting = (await sql.all<{ user_id: string }>("SELECT user_id FROM event_payouts WHERE event_id = ? AND status = 'checked'", ID)).map((r) => r.user_id);
+    // (Precondition: a player who wasn't on the card is now waiting to be paid.)
+    expect(waiting.filter((id) => !seen.includes(id)).length).toBeGreaterThan(0);
+    // The person taps Sign off on the card they read: refused, with the line, and nobody is paid.
+    const refused = (await post(fields))!;
+    expect(new URL(refused.headers.get("location")!).searchParams.get("said")).toBe(PRIZES_CHANGED);
+    expect(await paidIds(sql)).toEqual([]);
+    // They look again and sign off the card as it is now: exactly its prizes are paid.
+    const again = hiddenOf(await (await call("/admin/events"))!.text(), "signoff");
+    expect(new URL((await post(again))!.headers.get("location")!).searchParams.get("said")).toBeNull();
+    expect((await paidIds(sql)).sort()).toEqual([...waiting].sort());
+    expect((await eventRow(sql, ID))!.status).toBe("done");
+  });
+
+  it("M1a: a disqualification that lands during a sign-off never pays the struck player", async () => {
+    const { sql, ps } = await played(8, 3);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    // Admin A disqualifies 1st (or fair play bans them) while admin B's Sign off runs: B's sign-off runs between the strike and the
+    // places being worked out again.
+    let interleaved = false;
+    let during: Awaited<ReturnType<typeof signOff>> | null = null;
+    const a: Sql = {
+      ...sql,
+      first: async (q, ...p) => {
+        const r = await sql.first(q, ...p);
+        if (!interleaved && /^UPDATE event_entries SET struck = 1/.test(q.trim())) {
+          interleaved = true;
+          during = await signOff(sql, ID, "admin:b@x", START + 3_800_000);
+        }
+        return r as never;
+      },
+    } as Sql;
+    expect((await disqualify(a, ID, ps[0]!.id, "admin:a@x", START + 3_800_000, "engine")).ok).toBe(true);
+    expect(interleaved).toBe(true);
+    // (B's sign-off found the struck player's prize, worked the places out again and asked them to look again.)
+    expect(during).toEqual({ ok: false, message: PRIZES_CHANGED, paid: 0 });
+    expect((await entriesOf(sql, ID)).find((e) => e.user_id === ps[0]!.id)!.struck).toBe(1);
+    // The struck player got nothing: no coins, no chest.
+    expect(await coinsOf(sql, ps[0]!.id)).toBe(0);
+    expect(await sql.first("SELECT 1 AS x FROM event_chests WHERE user_id = ?", ps[0]!.id)).toBeNull();
+    // (2nd moved up to 1st's prize, held for its checks again only if it's new; the event still waits.)
+    expect(await sql.first<{ status: string }>("SELECT status FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, ps[0]!.id)).toEqual({ status: "void" });
+    expect((await eventRow(sql, ID))!.status).toBe("checking");
+  });
+
+  it("M1a, the payment itself: a prize whose player is struck after the sign-off read it isn't paid", async () => {
+    const { sql, ps } = await played(8, 3);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    // (The strike lands after the sign-off's checks and before 1st's payment: the payment's own statement refuses.)
+    let struck = false;
+    const b: Sql = {
+      ...sql,
+      first: async (q, ...p) => {
+        if (!struck && /FROM ledger_accounts/.test(q)) {
+          struck = true;
+          await sql.run("UPDATE event_entries SET struck = 1 WHERE event_id = ? AND user_id = ?", ID, ps[0]!.id);
+        }
+        return sql.first(q, ...p);
+      },
+    } as Sql;
+    const out = await signOff(b, ID, "admin:b@x", START + 3_800_000);
+    expect(struck).toBe(true);
+    expect(out.ok).toBe(false);
+    expect(await coinsOf(sql, ps[0]!.id)).toBe(0);
+    expect(await sql.first("SELECT 1 AS x FROM event_chests WHERE user_id = ?", ps[0]!.id)).toBeNull();
+    // (The next sign-off finds the struck player's prize, works the places out again and asks for another look.)
+    expect((await signOff(sql, ID, "admin:b@x", START + 3_900_000)).message).toBe(PRIZES_CHANGED);
+    expect(await sql.first<{ status: string }>("SELECT status FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, ps[0]!.id)).toEqual({ status: "void" });
+  });
+
+  it("M1b: two disqualifications at once never leave a struck player with a prize to pay", async () => {
+    const { sql, ps } = await played(8, 3);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    // Admin A disqualifies 1st while fair play bans 2nd: B's whole disqualification lands between A's reading the event and A's writing
+    // the places and prizes worked out from that read.
+    let interleaved = false;
+    const a: Sql = {
+      ...sql,
+      batch: async (statements) => {
+        if (!interleaved && statements.some((s) => /INSERT INTO event_payouts/.test(s.sql))) {
+          interleaved = true;
+          await disqualify(sql, ID, ps[1]!.id, "fairplay:detection", START + 3_800_000, "banned by fair play");
+        }
+        return sql.batch(statements);
+      },
+    } as Sql;
+    expect((await disqualify(a, ID, ps[0]!.id, "admin:a@x", START + 3_800_000, "engine")).ok).toBe(true);
+    expect(interleaved).toBe(true);
+    const struck = (await entriesOf(sql, ID)).filter((e) => e.struck).map((e) => e.user_id);
+    expect(struck.sort()).toEqual([ps[0]!.id, ps[1]!.id].sort());
+    // No struck player holds a prize that a sign-off would pay, and none is paid.
+    expect(await sql.all("SELECT user_id, status FROM event_payouts WHERE event_id = ? AND status != 'void' AND user_id IN (?, ?)", ID, ps[0]!.id, ps[1]!.id)).toEqual([]);
+    await advancePayouts(sql, START + 3_900_000, readDeep);
+    await signOff(sql, ID, "admin:e@x", START + 4_000_000);
+    expect([await coinsOf(sql, ps[0]!.id), await coinsOf(sql, ps[1]!.id)]).toEqual([0, 0]);
+    // (The places as if both were struck: the real 1st is the 3rd seed, paid 1st's full prize.)
+    expect(await coinsOf(sql, ps[2]!.id)).toBe(24_000);
+  });
+
+  it("S2: a checked-in entrant can't start a ranked search in the check-in minutes, when a ranked game would run into round 1", async () => {
+    const { sql } = await setup();
+    const u = await player(sql, "Ann");
+    expect((await register(sql, u, ID, "US", BEFORE)).ok).toBe(true);
+    // (Registered but not checked in: free.)
+    expect(await inCupPlay(sql, u.id, START - 5 * 60_000)).toBe(false);
+    expect((await checkIn(sql, u.id, ID, START - 5 * 60_000)).ok).toBe(true);
+    expect((await eventRow(sql, ID))!.status).toBe("scheduled");
+    // (Five minutes before the start: a ranked Blitz game begun now is still on when round 1's clocks start, and its 30 s first move
+    // then loses the Cup game and pauses them.)
+    expect(await inCupPlay(sql, u.id, START - 5 * 60_000)).toBe(true);
+    expect(await inCupPlay(sql, u.id, START + 60_000)).toBe(true);
+    // (Never stranded: an event moved later after check-in, or a clock that never started it, doesn't hold them.)
+    expect(await inCupPlay(sql, u.id, START + WEEKLY_CUP.checkInMinutes * 60_000)).toBe(false);
+    await sql.run("UPDATE events SET starts_at = ? WHERE id = ?", START + DAY, ID);
+    expect(await inCupPlay(sql, u.id, START - 5 * 60_000)).toBe(false);
+  });
+
+  it("N1: after the sign-off nobody is paid more, also while a cleared player's own sign-off is pending (the event back in checking)", async () => {
+    const { sql } = await played(16, 4);
+    const seen = (await signOffFacts(sql, (await eventRow(sql, ID))!, START + 3_650_000)).prizes.map((x) => x.p.user_id);
+    // 2nd is disqualified before the sign-off; the event is signed off; 2nd is cleared after it (owed their prize: the event checks again).
+    const x = seen[1]!;
+    await disqualify(sql, ID, x, "admin:e@x", START + 3_660_000);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    expect((await signOff(sql, ID, "admin:e@x", START + 3_800_000)).ok).toBe(true);
+    expect((await eventRow(sql, ID))!.signed_off_at).toBe(START + 3_800_000);
+    const firstPaid = await paidIds(sql);
+    expect((await undoDisqualify(sql, ID, x, "admin:e@x", START + 2 * DAY)).ok).toBe(true);
+    expect((await eventRow(sql, ID))!.status).toBe("checking");
+    // While it waits for that sign-off, two paid players are banned (the rules: once paid, the prizes stay as they were paid).
+    const paidOthers = firstPaid.filter((id) => id !== x);
+    for (const id of paidOthers.slice(0, 2)) await setCase(sql, id, "banned", "evasion", "probe", START + 2 * DAY + 1000);
+    await advancePayouts(sql, START + 2 * DAY + 2000, readDeep);
+    await signOff(sql, ID, "admin:e@x", START + 2 * DAY + 3000);
+    // Only the cleared player is paid now; nobody else is paid more after the event was signed off.
+    const newlyPaid = (await paidIds(sql)).filter((id) => !firstPaid.includes(id));
+    expect(newlyPaid).toEqual([x]);
+    expect((await eventRow(sql, ID))!).toMatchObject({ status: "done", signed_off_at: START + 3_800_000 });
+  });
+
+  it("N1: a cleared player struck again before their own sign-off: their prize goes void, and the sign-off pays nobody", async () => {
+    const { sql } = await played(16, 4);
+    const x = (await signOffFacts(sql, (await eventRow(sql, ID))!, START + 3_650_000)).prizes[1]!.p.user_id;
+    await disqualify(sql, ID, x, "admin:e@x", START + 3_660_000);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    expect((await signOff(sql, ID, "admin:e@x", START + 3_800_000)).ok).toBe(true);
+    const firstPaid = await paidIds(sql);
+    await undoDisqualify(sql, ID, x, "admin:e@x", START + 2 * DAY);
+    expect(await sql.first("SELECT status FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, x)).toEqual({ status: "held" });
+    await disqualify(sql, ID, x, "admin:e@x", START + 2 * DAY + 1000);
+    expect(await sql.first("SELECT status FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, x)).toEqual({ status: "void" });
+    expect((await signOff(sql, ID, "admin:e@x", START + 2 * DAY + 2000)).ok).toBe(true);
+    expect(await paidIds(sql)).toEqual(firstPaid);
+    expect(await coinsOf(sql, x)).toBe(0);
+  });
+
+  it("N2: a player cleared long after the end gets the whole hold for their checks, counted from the first ask", async () => {
+    const { sql } = await played(16, 4);
+    const x = (await signOffFacts(sql, (await eventRow(sql, ID))!, START + 3_650_000)).prizes[1]!.p.user_id;
+    await disqualify(sql, ID, x, "admin:e@x", START + 3_660_000);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    expect((await signOff(sql, ID, "admin:e@x", START + 3_800_000)).ok).toBe(true);
+    // Cleared 5 days after the end: their checks start now, and a check still running holds the prize.
+    const late = START + 5 * DAY;
+    await undoDisqualify(sql, ID, x, "admin:e@x", late);
+    const waiting: DeepCheck = async () => "waiting";
+    await advancePayouts(sql, late + 60_000, waiting);
+    expect(await sql.first("SELECT status, asked_at FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, x)).toEqual({ status: "held", asked_at: late + 60_000 });
+    await advancePayouts(sql, late + 60_000 + WEEKLY_CUP.holdHours * 3_600_000 - 1, waiting);
+    expect(await sql.first("SELECT status FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, x)).toEqual({ status: "held" });
+    // (The whole hold after the first ask: checked, with the note.)
+    await advancePayouts(sql, late + 60_000 + WEEKLY_CUP.holdHours * 3_600_000, waiting);
+    expect(await sql.first("SELECT status, why FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, x)).toEqual({
+      status: "checked",
+      why: `The checks didn't finish in ${WEEKLY_CUP.holdHours} hours.`,
+    });
+  });
+
+  it("N7: a 1st place with no prize (below the floor) isn't a Cup win on the profile; a paid 1st is", async () => {
+    const { sql, ps } = await played(8, 3);
+    expect(await cupRecord(sql, ps[0]!.id)).toEqual({ wins: 1, best: 1 });
+    // (The same 1st with their prize void, as for a 1st whose only win was a forfeit: their best place stays, the win doesn't count.)
+    await sql.run("UPDATE event_payouts SET status = 'void' WHERE event_id = ? AND user_id = ?", ID, ps[0]!.id);
+    expect(await cupRecord(sql, ps[0]!.id)).toEqual({ wins: 0, best: 1 });
+  });
+
+  it("Reference: a struck paid winner's notice and payout show nowhere", async () => {
+    const { sql, ps } = await played(8, 3);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    await signOff(sql, ID, "admin:e@x", START + 3_800_000);
+    await disqualify(sql, ID, ps[0]!.id, "admin:e@x", START + 4_000_000);
+    const page = await pagePublic(sql, (await eventRow(sql, ID))!, START + 4_000_001);
+    expect(page.payouts!.map((p) => p.uid)).not.toContain(ps[0]!.id);
   });
 });
