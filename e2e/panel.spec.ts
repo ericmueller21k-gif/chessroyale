@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { named, soloFromHome, test, pickMode, expectSameBoxes, youngDevice } from "./helpers.ts";
+import { chatTyper, named, soloFromHome, test, pickMode, expectSameBoxes } from "./helpers.ts";
 
 /**
  * The space under the board on a phone: the scoreboard and quick chat, side by side (split) or one of them full
@@ -86,10 +86,10 @@ test("the panel under the board is never empty: every tap, every remembered layo
   test.skip(test.info().project.name !== "phone", "a phone's layout");
   const p = await (await browser.newContext({ ...devices["iPhone 13"], browserName: undefined, colorScheme: "light" } as any)).newPage();
   await named(p, "Folder");
-  // (A device answered "too young": the one that still sends with the chips, Dec 3. A guest's chat is the typed field, greyed.)
-  await youngDevice(p);
   // (?afk=0: 50 v 50's AFK rule off, CrowdMisses: this player never picks, and the 4th miss would take them out of the match.)
   await p.goto("/?debug&pool=panel&afk=0");
+  // (Signed in with chat on: a guest sends nothing since Dec 3.)
+  await chatTyper(p);
   await pickMode(p);
   await p.getByRole("button", { name: "PLAY", exact: true }).click();
   await expect.poll(() => p.evaluate(() => (window as any).match?.chat?.enabled ?? false), { timeout: 90_000 }).toBe(true);
@@ -143,8 +143,10 @@ test("the panel under the board is never empty: every tap, every remembered layo
   await tap(p, CHAT);
   await expectShowing(p, { layout: "chat", open: true }, "Chat, then a reload");
   expectSameBoxes(await boardBox(), onBoardTab, "the board, the chat tab against the scoreboard");
-  await p.getByRole("button", { name: "Emoji", exact: true }).click();
-  await p.locator(".qchat-tab .qpop .qgroup-lines.emoji .qchip:not(:disabled)").first().click();
+  // (A line typed from T's field, our emoji in it.)
+  await p.getByRole("button", { name: "Type a message", exact: true }).click();
+  await p.locator(".qchat-tab .qpop").getByRole("textbox", { name: "Send a message" }).fill("hello :crown:");
+  await p.locator(".qchat-tab .qpop").getByRole("textbox", { name: "Send a message" }).press("Enter");
   await expect(p.locator(".qchat-tab .qfeed .qline").first()).toBeVisible();
   const lines = await p.evaluate(() => {
     const feed = document.querySelector(".qchat-tab .qfeed") as HTMLElement;

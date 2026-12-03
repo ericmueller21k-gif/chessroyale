@@ -343,19 +343,20 @@ describe("lobby: chat moderation", () => {
     expect(L.people(bo).at(-1)).toMatchObject({ from: again, say: "lets-go" });
   });
 
-  it("typed chat (Nov 7): only a seat that may type (signed in, chat on, not too young) types; the filter, 80 characters, one every 5 s; typed lines reach only those who turned chat on, never a device too young", () => {
+  it("typed chat (Nov 7): only a seat that may type (signed in, chat on, not too young) types; the filter, 80 characters, one every 5 s; typed lines reach only those who turned chat on, a device too young too (Dec 3: it reads as a guest does)", () => {
     const { L, ann, bo, cy } = queue();
     const type = (id: string, text: string, to?: "team" | "all") => L.core.message(id, { t: "chat", say: "", text, ...(to ? { to } : {}) } as never);
     L.core.chatTyping(ann, { may: true, young: false });
     L.core.chatTyping(bo, { may: false, young: false });
     L.core.chatTyping(cy, { may: false, young: true });
-    // Who reads: Ann and Bo turned chat on (their devices say so); Cy's device is too young, whatever it says.
+    // Who reads: whoever turned chat on (their devices say so), Cy's too-young device as well (Dec 3, Eric: "the underage can just read
+    // like guests").
     for (const id of [ann, bo, cy]) L.core.message(id, { t: "chatPrefs", typed: true } as never);
     L.clear();
     type(ann, "  hi   all :crown: ");
     expect(L.people(ann)).toEqual([expect.objectContaining({ from: ann, say: "", text: "hi all :crown:", to: "all", lobby: true })]);
     expect(L.people(bo).map((l) => l.text)).toEqual(["hi all :crown:"]);
-    expect(L.people(cy)).toEqual([]);
+    expect(L.people(cy).map((l) => l.text)).toEqual(["hi all :crown:"]);
     // One every 5 s (a refusal says why; it doesn't start the wait).
     type(ann, "again");
     expect(L.last(ann, "chatNo")).toMatchObject({ reason: "gap", message: "One message every 5 s." });
@@ -364,13 +365,14 @@ describe("lobby: chat moderation", () => {
     expect(L.last(ann, "chatNo")).toMatchObject({ reason: "text", message: "No links or contact details in chat." });
     type(ann, "x".repeat(81));
     expect(L.last(ann, "chatNo")).toMatchObject({ reason: "text", message: "Messages are at most 80 characters." });
-    // Bo hasn't turned chat on for his account; Cy's device is too young: neither types. Cy keeps the quick lines.
+    // Bo hasn't turned chat on for his account; Cy's device is too young: neither types. Cy sends nothing, a quick line neither.
     type(bo, "hello");
     expect(L.last(bo, "chatNo")).toMatchObject({ reason: "typed", message: "Turn on chat to type." });
     type(cy, "hello");
-    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: expect.stringMatching(/13 and older/) });
+    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only on this device." });
     L.say(cy, "have-fun");
-    expect(L.people(ann).map((l) => l.say)).toContain("have-fun");
+    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only on this device." });
+    expect(L.people(ann).map((l) => l.say)).not.toContain("have-fun");
     // Bo turns typed lines off: Ann's next one isn't sent to him; on again, the log brings it.
     L.core.message(bo, { t: "chatPrefs", typed: false } as never);
     L.clear();
@@ -378,10 +380,9 @@ describe("lobby: chat moderation", () => {
     expect(L.people(bo)).toEqual([]);
     L.core.message(bo, { t: "chatPrefs", typed: true } as never);
     expect(L.last(bo, "chatLog")!.lines.map((l) => l.text ?? l.say)).toContain("gg everyone");
-    expect(L.last(cy, "chatLog")?.lines.some((l) => l.text) ?? false).toBe(false);
   });
 
-  it("a guest (signed out, not too young) reads typed lines once chat is on and sends nothing, typed or a quick line (Dec 3); a device too young still sends the quick lines", () => {
+  it("a guest (signed out) or a device too young reads typed lines once chat is on and sends nothing, typed or a quick line (Dec 3)", () => {
     const { L, ann, bo, cy } = queue();
     L.core.chatTyping(ann, { may: true, young: false, guest: false });
     L.core.chatTyping(bo, { may: false, young: false, guest: true });
@@ -395,8 +396,8 @@ describe("lobby: chat moderation", () => {
       expect(L.last(bo, "chatNo")).toMatchObject({ reason: "typed", message: "Sign in to chat." });
     }
     expect(L.people(ann).filter((l) => l.from === bo)).toEqual([]);
-    L.say(cy, "have-fun");
-    expect(L.people(ann).map((l) => l.say)).toContain("have-fun");
+    L.core.message(cy, { t: "chat", say: "have-fun" } as never);
+    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only on this device." });
     // Signed in later (a new socket's hello): no longer a guest. A change of chat's switch alone leaves it as it was.
     L.core.chatTyping(bo, { may: false, young: false });
     L.core.message(bo, { t: "chat", say: "good-luck" } as never);

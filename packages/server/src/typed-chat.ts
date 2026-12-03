@@ -5,15 +5,21 @@ import { charCount, tidyMessage, TOWN_INPUT_MAX } from "./town-chat.ts";
 /**
  * Typed chat's checks, shared by the global chat (global-chat.ts) and a match's and its lobby's chat (lobby.ts, duel-room.ts):
  * the town square's tidy, the filter on every message, GLOBAL_CHAT.maxChars, one typed message per player every GLOBAL_CHAT.gapMs,
- * and who may type (signed in, chat on, not a device the age gate marked too young) and who reads typed lines (chat on, not too
- * young). docs/decisions/2026-11-07-typed-chat-column.md, 2026-11-07-typed-chat-everywhere.md.
+ * and who may type (signed in, chat on, not a device the age gate marked too young) and who reads typed lines (chat on; since Dec 3 a
+ * device too young too). Guests and devices too young read and send nothing. docs/decisions/2026-11-07-typed-chat-column.md,
+ * 2026-11-07-typed-chat-everywhere.md, 2026-12-03-guest-chat-view.md.
  */
 
-/** A device the age gate marked too young (signed in there all the same): the quick chips only. */
-export const TYPED_AGE = "Typing in chat is for players 13 and older. You can still send the quick chat lines.";
+/**
+ * A device the age gate marked too young (signed in there all the same): reads, sends nothing (Dec 3, Eric: "the underage can just read
+ * like guests"). The words never ask a child to sign in or to change their age.
+ */
+export const TYPED_AGE = "Chat is read-only on this device.";
 export const TYPED_EMPTY = "Type a message first.";
 /** A guest's send, typed or a quick line (Dec 3, Eric: guests "just aren't allowed to chat"; the app greys their field the same). */
 export const GUEST_SEND = "Sign in to chat.";
+/** Why a reader can't send: a device too young's words, else a guest's. */
+export const readerRefusal = (st: TypedSeats | undefined, who: string): string => (st?.young?.[who] ? TYPED_AGE : GUEST_SEND);
 export const TYPED_OFF = "Turn on chat to type.";
 export const typedTooLong = (max: number) => `Messages are at most ${max} characters.`;
 export const typedWait = (gapMs: number) => `One message every ${Math.round(gapMs / 1000)} s.`;
@@ -37,13 +43,13 @@ export function typedText(text: unknown, max: number = GLOBAL_CHAT.maxChars): { 
 export interface TypedSeats {
   /** May type: signed in, chat on (the account's, as the server read it), not too young. */
   may?: Record<string, true>;
-  /** Gets players' typed lines: chat on (this device says so), not too young. */
+  /** Gets players' typed lines: chat on (this device says so). */
   reads?: Record<string, true>;
-  /** A device the age gate marked too young: never reads or types. */
+  /** A device the age gate marked too young: reads, never types or sends a quick line (its refusal's words are its own). */
   young?: Record<string, true>;
   /**
-   * A guest (signed out, not too young): reads typed lines once chat is on, as anyone, and sends nothing, typed or a quick line (Dec 3,
-   * docs/decisions/2026-12-03-guest-chat-view.md). Only a device too young still sends the quick lines without an account.
+   * A reader (Dec 3, docs/decisions/2026-12-03-guest-chat-view.md): a guest or a device too young. Reads typed lines once chat is on, as
+   * anyone, and sends nothing, typed or a quick line.
    */
   guest?: Record<string, true>;
   /** When each (by its limit's key) last typed. */
@@ -53,26 +59,23 @@ export interface TypedSeats {
 /** A seat as the server found it joining (or turning chat on): may it type, is it too young. */
 export function typedSeat(st: TypedSeats, who: string, o: { may: boolean; young: boolean; guest?: boolean }) {
   // (`guest` only where the seat's socket says: a later change of chat's switch leaves it as it was.)
-  if (o.guest !== undefined) {
-    if (o.guest && !o.young) st.guest = { ...st.guest, [who]: true };
-    else if (st.guest?.[who]) delete st.guest[who];
-  }
+  if (o.young || o.guest) st.guest = { ...st.guest, [who]: true };
+  else if (o.guest === false && st.guest?.[who]) delete st.guest[who];
   if (o.young) st.young = { ...st.young, [who]: true };
   else if (st.young?.[who]) delete st.young[who];
   if (o.may && !o.young) st.may = { ...st.may, [who]: true };
   else if (st.may?.[who]) delete st.may[who];
-  if (o.young && st.reads?.[who]) delete st.reads[who];
 }
 
 /** This device turned typed lines on or off (its opt-in). Whether it newly reads them (send it the log again). */
 export function typedReads(st: TypedSeats, who: string, on: boolean): boolean {
   const had = !!st.reads?.[who];
-  if (on && !st.young?.[who]) st.reads = { ...st.reads, [who]: true };
+  if (on) st.reads = { ...st.reads, [who]: true };
   else if (st.reads?.[who]) delete st.reads[who];
   return !had && !!st.reads?.[who];
 }
 
-/** Whether `who` may send nothing at all here: a guest (Dec 3). */
+/** Whether `who` may send nothing at all here: a guest or a device too young (Dec 3). */
 export const guestSeat = (st: TypedSeats | undefined, who: string): boolean => !!st?.guest?.[who];
 
 /** Whether `who` is sent this line: anything but a typed line, their own, or a typed line when they read them. */

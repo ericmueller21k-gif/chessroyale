@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TYPED, chatSay, defaultChatPicks, homeChatButtons, type ChatSay } from "@chessroyale/core";
 import { account, onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
 import { chatBlockNow, chatBlockText } from "../chat-mod.ts";
-import { chatOn, onChatOn, setChatOn } from "../chat-on.ts";
+import { TYPE_LOCK_TEXT, chatOn, onChatOn, setChatOn } from "../chat-on.ts";
 import { ChatText, sayLabel, EmojiPicker } from "../chat-emoji.tsx";
 import { globalChat, lineText, type GlobalLine } from "../global-chat.ts";
 import { openProfile } from "../profile-nav.ts";
@@ -55,7 +55,7 @@ function Row({ line, you, onName }: { line: GlobalLine; you: boolean; onName: (l
   );
 }
 
-/** The quick chips (a device the age gate marked too young, or CHAT_TYPED off): the Lobby / Yours / Emoji tabs of before Nov 7. */
+/** The quick chips (CHAT_TYPED off; a device answered too young reads since Dec 3): the Lobby / Yours / Emoji tabs of before Nov 7. */
 type Tab = "lobby" | "lines" | "emoji";
 const TABS: { id: Tab; label: string }[] = [
   { id: "lobby", label: "Lobby" },
@@ -169,7 +169,8 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
   useEffect(() => void (banned && refreshChatStanding()), [!!banned]);
   const busy = waitS > 0 || globalChat.sending;
   const muted = globalChat.mutedCount();
-  const typing = CHAT_TYPED && !young;
+  // (The field for everyone since Dec 3; a device answered too young reads, as a guest does. The chips only with CHAT_TYPED off.)
+  const typing = CHAT_TYPED;
   const send = async () => {
     const text = draft.trim();
     if (!text || busy) return;
@@ -179,7 +180,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
     field.current?.focus();
   };
   // Why the field can't send, in its place (the band keeps its place and size whatever the state).
-  const why = !on ? "Chat is off" : guest ? "Sign in to chat. Guests can read." : banned ? chatBlockText(banned) : null;
+  const why = !on ? "Chat is off" : young ? TYPE_LOCK_TEXT.young : guest ? "Sign in to chat. Guests can read." : banned ? chatBlockText(banned) : null;
 
   return (
     <section class="gchat" aria-label="Global chat">
@@ -314,7 +315,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
             void send();
           }}
         >
-          {guest && on && onSignIn ? (
+          {guest && !young && on && onSignIn ? (
             <button type="button" class="gchat-field gchat-signin" onClick={onSignIn}>
               Sign in to chat. Guests can read.
             </button>

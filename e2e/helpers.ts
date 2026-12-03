@@ -392,13 +392,22 @@ export async function endBattle(page: Page, outcome: "win" | "loss" | "draw") {
  * account is made with (before the first visit).
  */
 /**
- * A device the age gate answered "too young" (its cookie and the app's flag), before the page's first load: since Dec 3 the one device
- * that still sends with the preset chips (everyone else's match chat is the typed field, a guest's greyed: docs/decisions/2026-12-03-
- * guest-chat-view.md). A test of the chips uses one.
+ * Signed in with chat on (the account's switch, saved), from a page that shows PLAY, which is then loaded again. Since Dec 3 a guest or a
+ * device answered too young reads a match's and a lobby's chat and sends nothing (docs/decisions/2026-12-03-guest-chat-view.md), so a
+ * test that sends there uses a player like this.
  */
-export async function youngDevice(page: Page) {
-  await page.context().addCookies([{ name: "hc_age", value: "under", url: test.info().project.use.baseURL! }]);
-  await page.addInitScript(() => localStorage.setItem("brc.tooYoung", "1"));
+export async function chatTyper(page: Page) {
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await asSignedIn(page);
+  expect((await page.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+}
+
+/** A quick line, sent from the typed field's quick chat button (Nov 8) in the chat at `root` (a selector). */
+export async function quickLine(page: Page, root: string, text: string) {
+  await page.locator(root).getByRole("button", { name: "Quick chat: your lines" }).click();
+  await page.locator(`${root} .qtype .qchip`, { hasText: text }).click();
 }
 
 export async function named(page: Page, name: string) {

@@ -519,7 +519,7 @@ describe("1 v 1's room: quick chat", () => {
     expect(r.last("w", "chatNo")).toMatchObject({ reason: "off" });
   });
 
-  it("typed chat (Nov 7): White may type (signed in, chat on); Black reads typed lines only with chat on, never on a device too young", () => {
+  it("typed chat (Nov 7): White may type (signed in, chat on); Black reads typed lines only with chat on, on a device too young too (Dec 3)", () => {
     const r = started();
     pack(r);
     r.core().chatTyping("w", { may: true, young: false });
@@ -551,13 +551,14 @@ describe("1 v 1's room: quick chat", () => {
     expect(r.last("w", "chat")).toMatchObject({ line: { text: "muted?" } });
     expect(r.last("w", "chat")?.note).toBeUndefined();
     r.send("b", { t: "chatPrefs", muted: [] });
-    // A device too young: never sent typed lines, whatever it asks.
+    // A device too young reads them as a guest does (Dec 3, Eric: "the underage can just read like guests") and sends nothing.
     r.core().chatTyping("b", { may: false, young: true });
     r.send("b", { t: "chatPrefs", typed: true });
-    const before = r.inbox.b.length;
     r.set(r.now() + 6_000);
     r.send("w", { t: "chat", say: "", text: "still there?" });
-    expect(r.inbox.b.slice(before).filter((m) => m.t === "chat")).toEqual([]);
+    expect(r.last("b", "chat")?.line.text).toBe("still there?");
+    r.send("b", { t: "chat", say: "good-luck" });
+    expect(r.last("b", "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only on this device." });
   });
 
   it("a guest (signed out, not too young) sends nothing, typed or a quick line (Dec 3)", () => {

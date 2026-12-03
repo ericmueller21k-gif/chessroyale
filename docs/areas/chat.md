@@ -7,11 +7,13 @@ Lane: `social`.
 - **Typed chat** in the town square (Oct 28), the global chat and, since Nov 7, every match's and lobby's chat for a player who may type
   (signed in, chat on, not too young; `typed-chat.ts`, [docs/decisions/2026-11-07-typed-chat-everywhere.md](../decisions/2026-11-07-typed-chat-everywhere.md)):
   the field and our `:name:` emoji replace their quick lines. **One chat for everyone** (Dec 3, [docs/decisions/2026-12-03-guest-chat-view.md](../decisions/2026-12-03-guest-chat-view.md);
-  Eric: guests "don't get some different chat version. They just aren't allowed to chat."): everyone else sees the same field, greyed
-  with why (`MatchChat.typeLock()`): a guest "Sign in to chat." (reading players' typed lines once chat is on, as in the global chat) or,
-  chat off, "Turn on chat to read."; a signed-in player with chat off "Turn on chat to type.", where a tap turns chat on (the notice
-  first, once). The Team / All switch is greyed with it. Only a device answered "too young" keeps the preset chips. Everywhere else a
-  message is the id of a line from a fixed list (a phrase or an emoji). The server
+  Eric: guests "don't get some different chat version. They just aren't allowed to chat."; "the underage can just read like guests"):
+  everyone else sees the same field, greyed with why (`MatchChat.typeLock()`). A guest sees "Sign in to chat." and a device answered
+  "too young" "Chat is read-only on this device." (never an invitation to sign in or change the age); both read players' typed lines
+  once chat is on, as in the global chat. With chat off the field says "Turn on chat to read." (or "Turn on chat to type." for a
+  signed-in player), and a tap on it turns chat on (the notice first, once). The Team / All switch is greyed with it. The server refuses
+  anything a guest or a too-young device sends, typed or a quick line (`TypedSeats.guest`). Typers' quick lines and picked emoji are
+  behind the field's quick chat button. Everywhere else a message is the id of a line from a fixed list (a phrase or an emoji). The server
   relays only known lines the sender owns, within the limits; names come from the lobby or the account, never from the
   message. What players can abuse is how they use the lines (spam, taunts), their name and their icon: see
   Moderation below. Squads has no chat. Ranked 1 v 1 has the match's quick chat, one channel for its two players
@@ -62,7 +64,8 @@ Lane: `social`.
 - **No system emoji in chat** (Dec 3). Quick chat's emoji are our 8 pixel emoji (`PIXEL_EMOJI`, the free pack `emoji-pixel`, ids `px-*`,
   each line's text its `:name:` code), drawn by `ChatText` wherever a line shows: the feed, the buttons, the profile's picks, the
   scoreboard's floats and the global chat. The Unicode emoji packs (Basics, Chess, Winter, Royal) are `retired`: their lines resolve
-  nowhere (a match refuses them as unknown), nobody owns the pack, and saved picks of them fall back to the defaults.
+  nowhere (a match refuses them as unknown), the packs count as nobody's, saved picks of them fall back to the defaults, and the server
+  refuses buying one. What anyone owns stays in stored data. The paid three are to be redrawn as pixel art (the item-builder lane).
 - **Limits** (the server enforces, the app mirrors): `minGapMs` between messages, a burst limit, no repeating a line
   within `repeatMs`. Sounds are quieter than a move and follow the mute switch.
 - **Blocked players** (a profile's Block button, [accounts.md](accounts.md)): their lines never show, in the
@@ -75,7 +78,8 @@ Lane: `social`.
 - **Global chat** (a computer's right column on every framed page; typed since Nov 7, [docs/decisions/2026-11-07-typed-chat-column.md](../decisions/2026-11-07-typed-chat-column.md)):
   one shared room. Off until you turn it on (the gear or Settings; "Turn on chat?" once; `users.chat_on`, a guest's on the device).
   Signed-in players type (the town square's tidy and filter, `GLOBAL_CHAT.maxChars`, `:name:` pixel emoji from `chat-emoji.tsx`); a device
-  answered "too young" keeps the quick chips and never gets typed lines; guests read. One message every `gapMs` (5 s), and server-wide
+  answered "too young" reads as a guest does, its field greyed with "Chat is read-only on this device." (the server refuses its posts,
+  Dec 3); guests read. One message every `gapMs` (5 s), and server-wide
   `capCount` a `capWindowMs` with a line up to `queueMs`, then "Chat is busy, try again." `CHAT_TYPED` false brings the chips back.
   The last `keep` lines kept for newcomers. Reading rides on the live line's poll
   (`/api/live?chat=N`): no socket or poll of its own. Posting is POST `/api/chat`; a line sent the moment chat was turned on waits for the

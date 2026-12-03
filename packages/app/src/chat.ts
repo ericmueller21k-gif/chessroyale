@@ -176,24 +176,26 @@ export class MatchChat {
 
   // ---------------- Typed chat (Nov 7, CHAT_TYPED) ----------------
 
-  /** This device gets players' typed lines: chat on (its opt-in), not a device the age gate marked too young. */
+  /** This device gets players' typed lines: chat on (its opt-in). A device answered too young too since Dec 3 (Eric: it reads as a guest). */
   readsTyped(): boolean {
-    return CHAT_TYPED && chatOn() && !tooYoung();
+    return CHAT_TYPED && chatOn();
   }
 
-  /** This player types instead of the quick lines: signed in, chat on, not too young (a guest reads; a young device keeps the chips). */
+  /** This player types: signed in, chat on, not too young (a guest or a device too young reads). */
   mayType(): boolean {
-    return this.readsTyped() && !!account().profile?.user.signedIn;
+    return this.readsTyped() && !tooYoung() && !!account().profile?.user.signedIn;
   }
 
   /**
-   * Why this player can't type here (Dec 3, Eric: "guests should be seeing the actual chat … They just aren't allowed to chat"): null when
-   * they can. "quick": a device answered too young (or typed chat off everywhere) keeps the preset lines; "off": chat's opt-in is off (a
-   * tap on the field turns it on); "guest": signed out, reads only. Everyone but "quick" sees the same field, greyed with why.
+   * Why this player can't type here (Dec 3, Eric: "guests should be seeing the actual chat … They just aren't allowed to chat", and "the
+   * underage can just read like guests"): null when they can. "off": chat's opt-in is off (a tap on the field turns it on); "young": a
+   * device answered too young, reads only; "guest": signed out, reads only. Each sees the same field, greyed with why. "quick": typed chat
+   * off everywhere (CHAT_TYPED), the preset lines for everyone.
    */
-  typeLock(): "quick" | "off" | "guest" | null {
-    if (!CHAT_TYPED || tooYoung()) return "quick";
+  typeLock(): "quick" | "off" | "young" | "guest" | null {
+    if (!CHAT_TYPED) return "quick";
     if (!chatOn()) return "off";
+    if (tooYoung()) return "young";
     if (!account().profile?.user.signedIn) return "guest";
     return null;
   }

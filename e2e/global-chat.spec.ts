@@ -5,8 +5,8 @@ import { asAdmin, asSignedIn, named, pickMode, tapInTown, test, expectSameBoxes 
  * The computer's right column and its typed global chat (Eric's approved mockup, Nov 7: docs/decisions/2026-11-07-typed-chat-column.md).
  * The column is in the same place and size on every front-door page (number checks, at three window sizes); chat is off until you
  * turn it on (the one-time notice); signed-in players type (the filter, one message every 5 s, our `:name:` emoji); the server's
- * cap ("Chat is busy, try again", a test's own chat with a cap of one every 3 s); a device the age gate marked too young keeps the
- * quick chips; guests read. Each test uses its own chat (`?chatroom=`, the test switches) so other tests' lines and the bots stay out.
+ * cap ("Chat is busy, try again", a test's own chat with a cap of one every 3 s); a device the age gate marked too young reads as a
+ * guest does (Dec 3); guests read. Each test uses its own chat (`?chatroom=`, the test switches) so other tests' lines and the bots stay out.
  * (Replaces the quick chips' spec of Oct 9: "post a line, everyone on the home page sees it, then the 30 s limit".)
  */
 
@@ -139,7 +139,7 @@ test("under load: past the server's line the sender sees \"Chat is busy, try aga
   for (const p of ps) await p.context().close();
 });
 
-test("a device the age gate marked too young keeps the quick chips (typed text refused by the server, players' typed lines never shown); a guest reads, and can't post", async ({ browser }) => {
+test("a device the age gate marked too young reads as a guest does (Dec 3: players' typed lines shown, the field greyed with its own words, the server refusing what it sends); a guest reads, and can't post", async ({ browser }) => {
   desktopOnly();
   test.setTimeout(180_000);
   const room = `t3${run}`;
@@ -153,21 +153,19 @@ test("a device the age gate marked too young keeps the quick chips (typed text r
   expect((await answered).status()).toBe(200);
   await expect(field(ann)).toHaveValue("");
 
+  // (Eric, Dec 3: "the underage can just read like guests… I don't care if they can see chat." Its words never ask a child to sign in.)
   const kid = await player(browser, `Kid${run}`, room, { young: true });
   const chat = kid.getByRole("region", { name: "Global chat" });
-  // The chips, not the field.
-  await expect(chat.getByRole("tab", { name: "Lobby" })).toHaveAttribute("aria-selected", "true");
-  await expect(chat.getByRole("textbox")).toHaveCount(0);
-  await chat.getByRole("button", { name: "Anyone up for a Boss Battle?" }).click();
-  // (It can wait its turn behind Ann's line, up to the test chat's 3 s, and a line that waited comes with the next live poll, every 5 s.)
-  await expect(chat.locator(".gline.you").filter({ hasText: "Anyone up for a Boss Battle?" })).toBeVisible({ timeout: 10_000 });
-  // Ann's typed line never reaches this device; the server refuses its typing whatever the app shows.
-  await expect(chat.locator(".gline").filter({ hasText: "typed hello" })).toHaveCount(0);
-  const typed = await kid.request.post("/api/chat", { data: { text: "hi", chatroom: room } });
-  expect(typed.status()).toBe(403);
-  expect(((await typed.json()) as { message: string }).message).toMatch(/13 and older/);
-  // Ann sees the chip's line.
-  await expect(ann.locator(".gline").filter({ hasText: "Anyone up for a Boss Battle?" })).toBeVisible({ timeout: 15_000 });
+  await expect(chat.locator(".gline").filter({ hasText: "typed hello" })).toBeVisible({ timeout: 15_000 });
+  await expect(chat.getByRole("tab")).toHaveCount(0);
+  const kidField = chat.getByRole("textbox", { name: "Send a message" });
+  await expect(kidField).toBeDisabled();
+  await expect(kidField).toHaveAttribute("placeholder", "Chat is read-only on this device.");
+  for (const data of [{ text: "hi", chatroom: room }, { say: "l-raid", chatroom: room }]) {
+    const sent = await kid.request.post("/api/chat", { data });
+    expect(sent.status()).toBe(403);
+    expect(((await sent.json()) as { message: string }).message).toBe("Chat is read-only on this device.");
+  }
 
   // A guest: reads (once chat is on, on this device), can't post.
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { named, test, pickMode, leaveQueue, expectSameBoxes, youngDevice } from "./helpers.ts";
+import { chatTyper, named, test, pickMode, leaveQueue, expectSameBoxes, quickLine } from "./helpers.ts";
 
 /**
  * Light or dark, and the computer's home with its queue in place (DECISIONS.md, "Light and dark, a switch", "A cleaner
@@ -345,8 +345,9 @@ test("computer: in the queue, your profile opens over it; another menu item goes
 test("phone: the queue takes the whole screen; the count, the grid and its way out (Keep me in the queue, Exit) are in view on common phones, the chat under them; back and Exit, unchecked, leave", async ({ page }) => {
   test.skip(desktop(), "the phone's layout");
   await named(page, "Pocket");
-  // (A device answered "too young": the one that still sends with the chips, Dec 3. A guest's chat is the typed field, greyed.)
-  await youngDevice(page);
+  // (Signed in with chat on: a guest sends nothing since Dec 3.)
+  await page.goto(`/?debug`);
+  await chatTyper(page);
   for (const [w, h] of [
     [390, 664],
     [375, 667],
@@ -371,7 +372,7 @@ test("phone: the queue takes the whole screen; the count, the grid and its way o
     expect(c.y + 26).toBeLessThanOrEqual(h);
     await chat.scrollIntoViewIfNeeded();
     await expect.poll(() => page.evaluate(() => (window as any).match.chat.enabled)).toBe(true);
-    await chat.locator(".qchip", { hasText: "Good luck!" }).click();
+    await quickLine(page, ".fd-queue .qchat-lobby", "Good luck!");
     await expect(chat.locator(".qline.you", { hasText: "Good luck!" })).toBeVisible();
     expect(await sideways(page)).toBe(0);
     // The back arrow leaves the queue too, "Keep me in the queue" unchecked (checked, it keeps you queued: search-home.spec.ts).

@@ -365,17 +365,20 @@ describe("global chat: the API", () => {
     expect((await call("/api/chat", cy.token, { text: "x".repeat(5000) })).status).toBe(400);
     expect((await call("/api/chat", cy.token, { say: "gk-crown" })).status).toBe(400);
     expect((await call("/api/chat", cy.token, {})).status).toBe(400);
-    // A device the age gate marked too young (signed in there all the same): the quick chips only; typed lines never reach it.
-    const young = await call("/api/chat", cy.token, { text: "hi" }, { under: true });
-    expect(young.status).toBe(403);
-    expect(await young.json()).toMatchObject({ message: TYPED_AGE });
-    expect((await call("/api/chat", cy.token, { say: "l-hey" }, { under: true })).status).toBe(200);
+    // A device the age gate marked too young (signed in there all the same) reads as a guest does and posts nothing, typed or a preset
+    // line, with words that never ask a child to sign in (Dec 3, Eric: "the underage can just read like guests").
+    for (const body of [{ text: "hi" }, { say: "l-hey" }]) {
+      const young = await call("/api/chat", cy.token, body, { under: true });
+      expect(young.status).toBe(403);
+      expect(await young.json()).toMatchObject({ message: TYPED_AGE });
+    }
+    expect(TYPED_AGE).toBe("Chat is read-only on this device.");
     forgetChatCache();
     const seen = (await (await call("/api/live?chat=0", cy.token, undefined, { under: true })).json()) as { chat: { lines: { say?: string; text?: string }[] } };
-    expect(seen.chat.lines.map((l) => l.say ?? l.text)).toEqual(["l-hey"]);
+    expect(seen.chat.lines.map((l) => l.say ?? l.text)).toEqual(["gg all"]);
     forgetChatCache();
     const all = (await (await call("/api/live?chat=0", cy.token)).json()) as { chat: { lines: { say?: string; text?: string }[] } };
-    expect(all.chat.lines.map((l) => l.say ?? l.text)).toEqual(["gg all", "l-hey"]);
+    expect(all.chat.lines.map((l) => l.say ?? l.text)).toEqual(["gg all"]);
     await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'banned', 'test', ?, ?)", cy.user.id, Date.now(), Date.now());
     vi.useFakeTimers({ now: Date.now() + 10_000, toFake: ["Date"] });
     const banned = await call("/api/chat", cy.token, { text: "hi" });

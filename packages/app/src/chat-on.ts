@@ -7,6 +7,15 @@ import { account, onAccountChange, updateChatOn } from "./account.ts";
  * account with it off. docs/decisions/2026-11-07-typed-chat-column.md.
  */
 
+/** What the field says when this player can't type (MatchChat.typeLock): a guest reads, and chat's opt-in off is a tap away. */
+export const TYPE_LOCK_TEXT = {
+  guest: "Sign in to chat.",
+  // (A device answered too young: never an invitation to sign in or to change the age, Dec 3.)
+  young: "Chat is read-only on this device.",
+  off: "Turn on chat to type.",
+  guestOff: "Turn on chat to read.",
+} as const;
+
 const GUEST_KEY = "brc.chatOn";
 /** This device has seen the notice and turned chat on once: later it turns on without asking again. */
 const SEEN_KEY = "brc.chatNoticeSeen";

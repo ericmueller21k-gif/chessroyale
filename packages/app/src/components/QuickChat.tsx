@@ -9,7 +9,7 @@ import { foldUnderBoard, onPrefsChange, showUnderBoard, underBoardView, type Und
 import { openProfile } from "../profile-nav.ts";
 import { MiniTower } from "./MiniTower.tsx";
 import { ChatText, EmojiPicker, sayLabel } from "../chat-emoji.tsx";
-import { chatOn, setChatOn } from "../chat-on.ts";
+import { TYPE_LOCK_TEXT, chatOn, setChatOn } from "../chat-on.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
 import { media } from "../media";
@@ -151,12 +151,6 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
   );
 }
 
-/** What the field says when this player can't type (MatchChat.typeLock): a guest reads, and chat's opt-in off is a tap away. */
-export const TYPE_LOCK_TEXT = {
-  guest: "Sign in to chat.",
-  off: "Turn on chat to type.",
-  guestOff: "Turn on chat to read.",
-} as const;
 
 /**
  * Typing (Nov 7, CHAT_TYPED): the field, our pixel emoji's button and Send, in the quick lines' place. A phone's chat tab opens it over
@@ -164,11 +158,12 @@ export const TYPE_LOCK_TEXT = {
  * team, or everyone with All. Since Dec 3 it's everyone's chat but a device answered too young: a guest, or a player with chat's opt-in
  * off, sees the same field greyed with why (`lock`); with the opt-in off a tap on it turns chat on (the notice first, once).
  */
-function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null }: { chat: MatchChat; focus?: boolean; emoji?: boolean; onSent?: () => void; lock?: "off" | "guest" | null }) {
+function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null }: { chat: MatchChat; focus?: boolean; emoji?: boolean; onSent?: () => void; lock?: "off" | "young" | "guest" | null }) {
   const turnOn = useTurnChatOn();
   const [draft, setDraft] = useState("");
   const [picker, setPicker] = useState(emoji);
-  // The quick chat button (Nov 8, Eric): the player's 10 quick lines, tapped to send (under the same limits as the chips).
+  // The quick chat button (Nov 8, Eric): the player's 10 quick lines, tapped to send (under the same limits as the chips). Their picked
+  // emoji too since Dec 3: everyone who sends is a typer now, and a quick emoji is what floats up from the scoreboard.
   const [quick, setQuick] = useState(false);
   const [wait, setWait] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -181,7 +176,7 @@ function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null }: { 
   const note = lock ? null : (chat.note ?? wait);
   const banned = lock ? null : chat.banned();
   const shut = !!banned || !!lock;
-  const why = lock === "guest" ? TYPE_LOCK_TEXT.guest : lock === "off" ? (account().profile?.user.signedIn ? TYPE_LOCK_TEXT.off : TYPE_LOCK_TEXT.guestOff) : banned ? chatBlockText(banned) : null;
+  const why = lock === "guest" || lock === "young" ? TYPE_LOCK_TEXT[lock] : lock === "off" ? (account().profile?.user.signedIn && !tooYoung() ? TYPE_LOCK_TEXT.off : TYPE_LOCK_TEXT.guestOff) : banned ? chatBlockText(banned) : null;
   const send = () => {
     if (!draft.trim()) return;
     if (chat.type(draft)) {
@@ -193,7 +188,7 @@ function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null }: { 
   };
   return (
     <div class="qtype" onClick={(e) => e.stopPropagation()}>
-      {quick && !shut && <ChatButtons chat={chat} layout="groups" fit={false} now={Date.now()} only="lines" onSent={() => setQuick(false)} />}
+      {quick && !shut && <ChatButtons chat={chat} layout="groups" fit={false} now={Date.now()} onSent={() => setQuick(false)} />}
       {picker && !shut && (
         <EmojiPicker
           onPick={(code) => {
@@ -464,7 +459,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   };
   const teams = chat.hasTeams();
   const now = Date.now();
-  // The field for everyone (Dec 3): greyed with why for a guest or chat's opt-in off; the quick lines only for a device answered too young.
+  // The field for everyone (Dec 3): greyed with why for a guest, a device too young or chat's opt-in off (the quick lines only with CHAT_TYPED off).
   const lockRaw = chat.typeLock();
   const typing = lockRaw !== "quick";
   const lock = lockRaw === "quick" ? null : lockRaw;
@@ -524,7 +519,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   const hint =
     waitS > 3
       ? `Easy: one message every ${QUICK_CHAT.minGapMs / 1000} s, ${QUICK_CHAT.burstMax} in ${QUICK_CHAT.burstWindowMs / 1000} s. Next in ${waitS} s.`
-      : !typing && teams && chat.to === "all"
+      : !lock && teams && chat.to === "all"
         ? "All: Hello and Sporting lines and emoji go to both teams. Plans and reactions stay in your team."
         : null;
   const target = menu ? sender(people, menu) : null;
@@ -672,7 +667,7 @@ function ChatOptions({ people, chat, onDone }: { people: ChatPeople; chat: Match
         <span>Chat off (no messages, on this device)</span>
       </label>
       {/* Typed chat's opt-in (Nov 7): players' typed messages here too; the notice once, as in the global chat and Settings. */}
-      {CHAT_TYPED && !tooYoung() && (
+      {CHAT_TYPED && (
         <label class="qopt">
           <input type="checkbox" checked={chatOn()} onChange={(e) => ((e.target as HTMLInputElement).checked ? turnOn.ask() : void setChatOn(false))} />
           <span>Typed chat (players' messages)</span>

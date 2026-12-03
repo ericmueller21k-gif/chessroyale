@@ -395,7 +395,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       chatSince !== null && env.LIVE
         ? await chatSlice(liveHub(env as Required<Pick<AccountEnv, "LIVE">>), Number(chatSince), now, {
             room: globalRoomOf(url.searchParams.get("chatroom"), (env as AdminEnv).TEST_SWITCHES === "1"),
-            typed: ageAnswer(request) !== "under",
           }).catch(() => null)
         : null;
     // ?town=N (the town square is open): the town chat's lines after N, for anyone (a guest reads it too: Eric, on #542, "they
