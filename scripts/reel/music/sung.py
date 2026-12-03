@@ -25,6 +25,9 @@ from synth import SR
 
 SOLO_VOX, CHOIR_AAH = 85, 52
 NOTES = {"C4": 60, "Eb4": 63, "Fs4": 66, "A4": 69, "C5": 72, "Eb5": 75, "Fs5": 78, "A5": 81, "C6": 84}
+# Her line alone at the start (until 17.2 s, Eric: "it needs just a bit of like a tiny bit of reverb or like a doubling effect"):
+# a double (cents, seconds late) and more of the hall (its length in s, how much).
+OPENING, DOUBLE, OPENING_ECHO = 17.2, (7.0, 0.022), (3.0, 0.22)
 LOOP = (0.45, 1.75)  # the steady middle of every take (s from its start), and each pass's crossfade
 FADE = 0.18
 # Each part's level against the bank's for the same notes (A-weighted energy over the song's own parts, as ours.py's LEVEL).
@@ -113,15 +116,25 @@ def stem(notes, program, secs, swell=None, bend=None, tail=6.0, **_):
     """As sampled.stem, for the two voices: (start s, length s, MIDI note, loudness 1-127) -> stereo, `secs + tail` long."""
     want = int(round((secs + tail) * SR))
     out = np.zeros((2, want))
+    alone = np.zeros((2, want))
     rng = np.random.default_rng(program * 7 + len(notes))
     for start, length, m, loud in notes:
         i = int(round(start * SR))
         if program == SOLO_VOX:
-            ooh = _note("ooh", m, length, loud, start, bend)
-            aah = _note("aah", m, length, loud, start, bend)
-            t = np.arange(len(ooh)) / SR
-            mix = 0.45 * np.clip((t - 0.15) / 0.9, 0, 1)  # "ooh", opening toward "aah" (to about half) over its first second
-            y = np.vstack([(1 - mix) * ooh + mix * aah] * 2)
+            def sing(cents=0.0, late=0.0):
+                ooh = _note("ooh", m, length, loud, start, bend, cents=cents, late=late)
+                aah = _note("aah", m, length, loud, start, bend, cents=cents, late=late)
+                t = np.arange(len(ooh)) / SR
+                mix = 0.45 * np.clip((t - 0.15) / 0.9, 0, 1)  # "ooh", opening toward "aah" (to about half) over its first second
+                return (1 - mix) * ooh + mix * aah
+            one = sing()
+            if start < OPENING:  # her line alone: doubled (a copy 7 cents up and 22 ms late), the two a little apart
+                two = sing(DOUBLE[0], DOUBLE[1])
+                y = np.vstack([one + 0.75 * two, 0.8 * one + 0.95 * two]) / np.sqrt(1 + 0.6**2) / 1.12
+                y = y[:, : max(0, want - i)]
+                alone[:, i : i + y.shape[1]] += y
+                continue
+            y = np.vstack([one] * 2)
         else:
             y = np.zeros((2, int((length + 0.35) * SR)))
             for s in range(6):
@@ -131,6 +144,16 @@ def stem(notes, program, secs, swell=None, bend=None, tail=6.0, **_):
                 y[1] += one[: y.shape[1]] * (1 + min(0.0, pan)) / np.sqrt(6)
         y = y[:, : max(0, want - i)]
         out[:, i : i + y.shape[1]] += y
+    if program == SOLO_VOX and alone.any():  # a little more of the stone hall on her line alone
+        k = int(OPENING_ECHO[0] * SR)
+        ir = np.random.default_rng(17).normal(0, 1, (2, k)) * np.exp(-np.arange(k) / SR / (OPENING_ECHO[0] / 6.9)) * np.minimum(1, np.arange(k) / SR / 0.03)
+        ir /= np.sqrt(np.sum(ir**2, axis=1, keepdims=True))
+        span = int((OPENING + 2) * SR) + k
+        n = 1 << int(np.ceil(np.log2(span + k)))
+        f = np.fft.rfftfreq(n, 1 / SR)
+        wet = np.fft.irfft(np.fft.rfft(alone[:, :span], n, axis=1) * np.fft.rfft(ir, n, axis=1) / (1 + (f / 4500) ** 2) * (f > 150), n, axis=1)[:, :span]
+        out += alone
+        out[:, :span] += OPENING_ECHO[1] * wet
     if swell:
         out *= (np.interp(np.arange(want) / SR, *zip(*sorted(swell))) / 127) ** 2
     return out * LEVEL[program]

@@ -59,19 +59,26 @@ VOICES = {
     STRINGS: dict(shape=lambda fh, h: (1 + 0.5 * _peak(fh, 450, 3) + 0.5 * _peak(fh, 2500, 2)) / h**0.85 / (1 + (fh / 4500) ** 4),
                   players=5, cents=9, waver=(0.003, 5.0), start=0.1, let_go=0.3, breath=0.0, vib=0.0),
     # A flute: mostly its first harmonic, a little second and third, breathy.
-    FLUTE: dict(shape=lambda fh, h: [1.0, 0.55, 0.15, 0.06, 0.02][h - 1] if h <= 5 else 0.0, air=(800, 12000),
-                players=1, cents=0, waver=(0.0, 5.0), start=0.06, let_go=0.08, breath=0.008, vib=0.006),
+    FLUTE: dict(shape=lambda fh, h: [1.0, 0.38, 0.09, 0.03, 0.01][h - 1] if h <= 5 else 0.0, air=(800, 14000), air_tilt=2500,
+                players=1, cents=0, waver=(0.0, 5.0), start=0.06, let_go=0.08, breath=0.006, vib=0.006),
     # An oboe: odd and even harmonics, a nasal peak near 1.2 kHz and another near 2.8.
-    OBOE: dict(shape=lambda fh, h: (0.25 + _peak(fh, 1150, 6) + 0.2 * _peak(fh, 2800, 8)) / h**0.7 / (1 + (fh / 3000) ** 4),
-               players=1, cents=0, waver=(0.0, 5.0), start=0.16, let_go=0.08, breath=0.01, vib=0.005),
+    OBOE: dict(shape=lambda fh, h: (0.25 + _peak(fh, 1150, 6) + 0.1 * _peak(fh, 2800, 8)) / h**0.8 / (1 + (fh / 3000) ** 4), air=(300, 4000),
+               players=1, cents=0, waver=(0.0, 5.0), start=0.16, let_go=0.08, breath=0.004, vib=0.005),
     # A violin: a bright bowed string through its body's resonances (about 280, 450 Hz, 3 kHz).
     VIOLIN: dict(shape=lambda fh, h: (0.4 + _peak(fh, 290, 6) + 0.8 * _peak(fh, 460, 6) + 2.0 * _peak(fh, 3000, 3)) / h**0.7 / (1 + (fh / 7000) ** 2),
                  players=1, cents=0, waver=(0.0, 5.0), start=0.04, let_go=0.12, breath=0.004, vib=0.0),
 }
 
-# Each program's level, set so that every part of song_ap.py sums to the bank's loudness for it (A-weighted energy, every
+# Each program's level, set so that every part of song_ap.py sums to the bank's loudness for it (the flute, oboe and violin then
+# 3 dB down: TRIM) (A-weighted energy, every
 # part played both ways, Dec 3; the "ooh" as the "aah": the theme doesn't use it): the song's own levels stay as they were.
-LEVEL = {SOLO_VOX: 0.593, CHOIR_AAH: 0.590, VOICE_OOH: 0.590, STRINGS: 0.173, FLUTE: 0.437, OBOE: 0.496, VIOLIN: 0.099, CHURCH_BELL: 0.516}
+LEVEL = {SOLO_VOX: 0.593, CHOIR_AAH: 0.590, VOICE_OOH: 0.590, STRINGS: 0.173, FLUTE: 0.338, OBOE: 0.384, VIOLIN: 0.070, CHURCH_BELL: 0.516}
+
+
+# Trims (program, from s, to s, dB) for song_ap.py, measured in the finished mix against the game's file (Dec 3): in the quiet bridge
+# (2:11 to 2:30) every made part sat about 2.5 to 3 dB over the bank's, though each matched it alone. The flute, oboe and violin play
+# only there (LEVEL has them 3 dB down); the strings play all through, so only their bridge notes are trimmed here.
+TRIM = [(STRINGS, 130.0, 160.0, -2.5)]
 
 
 def _note(m, length, loud, program, t0, bend, rng):
@@ -103,7 +110,7 @@ def _note(m, length, loud, program, t0, bend, rng):
         spec = np.fft.rfft(air)
         f = np.fft.rfftfreq(k, 1 / SR)
         lo, hi = v.get("air", (150, top))
-        shape = np.array([v["shape"](max(x, 40.0), 1) for x in f]) * (f > lo) * (f < hi)
+        shape = np.array([v["shape"](max(x, 40.0), 1) for x in f]) * (f > lo) * (f < hi) / (1 + (f / v.get("air_tilt", 1e9)) ** 2)
         out += v["breath"] * np.fft.irfft(spec * shape, n=k) * np.sqrt(len(gains))
     hold = int(length * SR)
     env = np.minimum(1, t / v["start"]) ** 1.5
@@ -139,6 +146,7 @@ def stem(notes, program, secs, swell=None, bend=None, tail=6.0, bank=0, bend_ran
     rng = np.random.default_rng(program * 101 + len(notes))
     for start, length, m, loud in notes:
         i = int(round(start * SR))
+        loud *= 10 ** (sum(db for p, t0, t1, db in TRIM if p == program and t0 <= start < t1) / 40)  # (loudness is squared)
         if program == CHURCH_BELL:
             x = _bell(m, length, loud, int(12 * SR))
         else:
