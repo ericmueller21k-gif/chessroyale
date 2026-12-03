@@ -57,6 +57,13 @@ Brief: `notes/briefs/fable-anchor-fixes-and-slow-total.md`. Each code fix has a 
   with no anchor) hold as far as they go. What they don't cover, and what this change costs, said plainly:
   - Real climbs are mild (the 103's median rise 192 over 80 games). The sim kind this change costs most climbs 500 in 50 games:
     reviewed within 100 games 244 → 590 per 1,000 of the sim's people.
+  - **Real steep improvers, read as this change reads them** (the cut by climb the review asked for, on fresh players: batch runs
+    46942359593, the month's scan, and 46959973709, the judging, sealed; `packages/sim/scripts/anticheat-real/slow.ts` on the slow
+    total's branch): 60 clean players who climbed 350 or more within 50 games (median 568, highest 978), their games 51 to 80, every
+    anchored game priced at the top of their rating too (1,800 games, 679 anchored). **None reviewed** (95% range 0 to 60 per 1,000);
+    their highest run over the games a review reads 5.4 against the bar of 14. And 40 who climbed past 150 and under 350 (1,200
+    games, 241 anchored): none reviewed (0 to 88 per 1,000), highest run 8.6. So on real players the steep kind doesn't read as the
+    sim's does; 60 players can't rule out a rate under about 60 per 1,000.
   - The pool sim now has that steep kind (500 over 50 games; its improvers before climbed 300 in 60), one batch run (46944142496,
     `reports/anticheat-pool.md`): 36.2 per 1,000 of them pooled in 21 days (19 of 525; 95% range 23.3 to 55.8), against 33.8 for the
     milder improvers and 25.2 for steady settled players; none locked, none pooled twice, 6 released after a median 29 pool games and

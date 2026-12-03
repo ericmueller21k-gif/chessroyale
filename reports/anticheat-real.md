@@ -290,6 +290,24 @@ The first run extracted at most 30 games a player, so every side's rating 50 gam
   check could leave out moves that repeat the player's own earlier games past theory (prepared lines recur; an engine user's don't).
   Not built: a named later item.
 
+### Steep improvers at the top of their rating (the #1157 review's S4, Dec 3)
+
+Since #1157 a review reads an anchored game at the top of the player's rating. The #1157 review asked for the real improvers cut by
+climb. Fresh players, the same month and sample (batch runs 46942359593, the scan, and 46959973709, the judging, from a throwaway
+branch and sealed; `slow.ts`, with the slow total's read): from the 1,688 improvers above, in the same fixed order, the first 60 clean
+players who climbed **350 or more within 50 games** somewhere in their games 51 to 80 (452 of the 1,688 did; these 60: median 568,
+highest 978) and the first 40 who climbed past 150 and under 350. Their games 51 to 80, each at the level the game reads it, every
+anchored game priced a second time at the top of their rating, read through today's `duelLevel`:
+
+| Clean improvers | Games (anchored) | Reviewed | 95% range per 1,000 | Highest run over the games a review reads (the bar 14) |
+| --- | --- | --- | --- | --- |
+| Climbed 350 or more in 50 games (60) | 1,800 (679) | 0 | 0 to 60 | 5.4 (median 1.2) |
+| Climbed past 150, under 350 (40) | 1,200 (241) | 0 | 0 to 88 | 8.6 (median 1.1) |
+
+The steep ones read lower than the mild ones, not higher. The sim's steep kind (Stockfish at a reduced skill climbing 500 in 50) is
+reviewed 590 per 1,000 within 100 games; real steep climbers aren't that player. Sixty players can't rule out a rate under about 60 per
+1,000, and all were read in their main speed alone (mixed speeds under one rating: an open item in `docs/areas/fairplay.md`).
+
 ## What the numbers don't show
 
 The #1155 review's evidence gaps (its should 4), each said here; the re-read above narrows two of them with fresh data.
