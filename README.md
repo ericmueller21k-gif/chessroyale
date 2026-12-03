@@ -70,3 +70,30 @@ Chess first, AntiCheat, Rank Protection) scrolls on its own. Three columns start
 - Today's `e2e/landing.spec.ts` checks the old page (the reel, the FAQ, the "Play vs 99 bots as a guest" button), so it needs updating:
   one focused check of the dots, the auto-advance and its stop, a swipe, and the texts against their sources.
 - `docs/areas/hub.md`, a decision note, an encode script for the slides (`scripts/encode-landing.sh`) and the PR body.
+
+## Phase 2 so far (Dec 3, the director's go-ahead for the parts that don't wait on Eric)
+
+Stills in `phase2/`. They're the same views as above, now with the real clips:
+
+- `clips-crowd-duel-squads-boss.png`: one frame a second of each loop.
+- `clips-town.png`: the town's loop.
+
+The director's calls:
+
+- Five slides, with no tower.
+- Square slides on a computer too.
+- The FAQ is off the landing.
+- The old reel's files are deleted (git history keeps them).
+
+The clips are recorded at real speed in both themes, square, about 6 s each. Each one loops by dissolving its end into its first frame.
+
+| Slide | What it shows | Size (MP4) |
+| --- | --- | --- |
+| 50 v 50 | The team's picks gather on the board, then the move plays | 100 KB |
+| 1 v 1 | An opening on the clock | 60 KB |
+| Squads | Pairs: your partner's arrow, your same pick, "Same move: d4 plays", the move lands | 70 KB |
+| Boss Battle | Ginger (a guest's first boss): her Blizzard banner, the snow, the frozen pieces | 300 KB |
+| Chess Town | A walk round the square at real speed | 780 KB |
+
+Still waiting on Eric: Q1 (Play now first; Sign in first for an invite link), Q6 (the Handbook gets the two AntiCheat points, which
+raises its 350-word cap) and the wording in Q9.
