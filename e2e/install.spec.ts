@@ -31,3 +31,42 @@ test("Settings' first section is THE APP (Eric, Nov 20: 'in the settings ... som
   await expect(install).toBeDisabled();
   await expect(page.locator(".install-card .install-text")).toContainText(info.project.name === "phone" ? "Add to Home Screen" : "Chrome or Edge");
 });
+
+test.describe("never waiting for good (Dec 3, the app audit: review/fable-app's load.cjs and chunk-fail.cjs)", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("a return visit on a connection that has stopped answering: the kept app opens, and home shows, saying it can't reach us", { tag: "@phone-only" }, async ({ page, context }) => {
+    await page.goto("/");
+    await page.locator(".fd-home").waitFor();
+    await expect.poll(() => page.evaluate(async () => !!navigator.serviceWorker.controller && !!(await caches.match("/"))), { timeout: 30_000 }).toBe(true);
+    // (Silence: the page and every API request are taken and never answered, the service worker's own request for the page included.)
+    await context.route((url) => url.pathname === "/" || url.pathname.startsWith("/api/"), () => undefined);
+    const t = Date.now();
+    await page.reload({ waitUntil: "commit", timeout: 20_000 });
+    await page.locator(".fd-home").waitFor({ timeout: 20_000 });
+    // (APP_CACHE.pageWaitMs, 3 s, then FRONT_DOOR.splashWaitMs, 4 s: home in about 8 s on a fast machine; before, nothing in 30 s.)
+    expect(Date.now() - t).toBeLessThan(15_000);
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("the match's screens that won't load say so, never reloading to home by themselves, and Try again brings them in", { tag: "@phone-only" }, async ({ page }) => {
+    let failing = true;
+    await page.route(/\/assets\/game-screens-.*\.js$/, (r) => (failing ? r.abort("connectionreset") : r.continue()));
+    let loads = 0;
+    page.on("framenavigated", (f) => void (f === page.mainFrame() && loads++));
+    await page.goto("/");
+    await page.locator(".fd-home").waitFor();
+    await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Bots/ }).click();
+    await page.getByRole("button", { name: "PLAY", exact: true }).click();
+    const box = page.getByRole("dialog", { name: "Bot level" });
+    await box.getByRole("radio", { name: /^Medium/ }).click();
+    await box.getByRole("button", { name: "OK", exact: true }).click();
+    const notice = page.getByRole("alert").filter({ hasText: "This screen didn't load" });
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    expect(loads, "no reload").toBe(1);
+    failing = false;
+    await notice.getByRole("button", { name: "Try again" }).click();
+    await expect(notice).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator("html[data-match-chunk]")).toBeAttached();
+  });
+});
