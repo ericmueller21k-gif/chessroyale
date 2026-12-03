@@ -5958,7 +5958,9 @@ export const FAIRPLAY = {
      *   - `anchor`: the level is who they were going in (core duelAnchorLevel): the lower of their rating now plus `rdTimes` deviations and
      *     their rating `games` ranked games before (plus its `rdTimes` deviations then) plus `growth` (what a person improves in that many
      *     games); between `levelMin` and `levelMax` (Maia's range). Fewer games: their rating now alone. A game anchored below the top of
-     *     their rating counts toward a watch only (the director's call, Dec 1: an honest improver's rating trails them). Past `levelMax`
+     *     their rating counts toward a watch at that level (the director's call, Dec 1: an honest improver's rating trails them), and a
+     *     review reads it at the top of their rating, as everyone else's games are read (Fable's point 5, Dec 2: our residents' program
+     *     prices an anchored game there too; core duelReviewTop). Past `levelMax`
      *     read with a settled deviation (RANKED_1V1.rating.minRd: a new account seeded high isn't past it from its first game), a game has
      *     only its own bars (`above`).
      *   - `floor`: no chance below this (Maia isn't every person). `critMistake`: a critical moment, where a person at the level makes a
