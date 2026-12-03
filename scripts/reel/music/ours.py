@@ -19,6 +19,8 @@ import numpy as np
 from synth import SR
 
 TAU = 2 * np.pi
+# The top every part runs up to (Hz), as the bank's recordings do (Eric, Dec 3, of a first round cut near 5 kHz: "muffled").
+TOP = 16000.0
 CHOIR_AAH, VOICE_OOH, SOLO_VOX = 52, 53, 85
 STRINGS, VIOLIN, FLUTE, OBOE, CHURCH_BELL = 48, 40, 73, 68, 14
 
@@ -47,28 +49,28 @@ def _vowel(f1, f2, f3, tilt=1.2):
 
 VOICES = {
     # The one-voice sample: one woman's "ooh" opening to "ah", soft and close.
-    SOLO_VOX: dict(shape=_vowel(600, 1000, 2700, 1.4), players=1, cents=0, waver=(0.004, 5.2), start=0.08, let_go=0.25, breath=0.02, vib=0.0),
+    SOLO_VOX: dict(shape=_vowel(600, 1000, 2700, 1.4), players=1, cents=0, waver=(0.004, 5.2), start=0.08, let_go=0.25, breath=0.03, vib=0.0),
     # The choir's women: "aah", six of them.
-    CHOIR_AAH: dict(shape=_vowel(800, 1200, 2800, 1.25), players=6, cents=12, waver=(0.004, 4.8), start=0.18, let_go=0.35, breath=0.025, vib=0.0),
+    CHOIR_AAH: dict(shape=lambda fh, h: _vowel(800, 1200, 2800, 1.25)(fh, h) / (1 + (fh / 5000) ** 4), air=(400, 6000), players=6, cents=12, waver=(0.004, 4.8), start=0.18, let_go=0.35, breath=0.025, vib=0.0),
     # "Ooh": a round, closed vowel, six singers.
     VOICE_OOH: dict(shape=_vowel(380, 850, 2600, 1.5), players=6, cents=10, waver=(0.003, 4.6), start=0.2, let_go=0.35, breath=0.02, vib=0.0),
     # A string section: a bowed string's harmonics (falling slowly) through a body's broad resonances, five players.
-    STRINGS: dict(shape=lambda fh, h: (1 + 0.5 * _peak(fh, 450, 3) + 0.5 * _peak(fh, 2500, 2)) / h**0.85 / (1 + (fh / 4500) ** 2),
+    STRINGS: dict(shape=lambda fh, h: (1 + 0.5 * _peak(fh, 450, 3) + 0.5 * _peak(fh, 2500, 2)) / h**0.85 / (1 + (fh / 4500) ** 4),
                   players=5, cents=9, waver=(0.003, 5.0), start=0.1, let_go=0.3, breath=0.0, vib=0.0),
     # A flute: mostly its first harmonic, a little second and third, breathy.
-    FLUTE: dict(shape=lambda fh, h: [1.0, 0.55, 0.15, 0.06, 0.02][h - 1] if h <= 5 else 0.0, air=(800, 5000),
-                players=1, cents=0, waver=(0.0, 5.0), start=0.06, let_go=0.08, breath=0.05, vib=0.006),
+    FLUTE: dict(shape=lambda fh, h: [1.0, 0.55, 0.15, 0.06, 0.02][h - 1] if h <= 5 else 0.0, air=(800, 12000),
+                players=1, cents=0, waver=(0.0, 5.0), start=0.06, let_go=0.08, breath=0.008, vib=0.006),
     # An oboe: odd and even harmonics, a nasal peak near 1.2 kHz and another near 2.8.
-    OBOE: dict(shape=lambda fh, h: (0.25 + _peak(fh, 1150, 6) + 0.2 * _peak(fh, 2800, 8)) / h**0.7 / (1 + (fh / 3500) ** 4),
+    OBOE: dict(shape=lambda fh, h: (0.25 + _peak(fh, 1150, 6) + 0.2 * _peak(fh, 2800, 8)) / h**0.7 / (1 + (fh / 3000) ** 4),
                players=1, cents=0, waver=(0.0, 5.0), start=0.16, let_go=0.08, breath=0.01, vib=0.005),
     # A violin: a bright bowed string through its body's resonances (about 280, 450 Hz, 3 kHz).
-    VIOLIN: dict(shape=lambda fh, h: (0.4 + _peak(fh, 290, 6) + 0.8 * _peak(fh, 460, 6) + 2.0 * _peak(fh, 3000, 3)) / h**0.7 / (1 + (fh / 5000) ** 4),
+    VIOLIN: dict(shape=lambda fh, h: (0.4 + _peak(fh, 290, 6) + 0.8 * _peak(fh, 460, 6) + 2.0 * _peak(fh, 3000, 3)) / h**0.7 / (1 + (fh / 7000) ** 2),
                  players=1, cents=0, waver=(0.0, 5.0), start=0.04, let_go=0.12, breath=0.004, vib=0.0),
 }
 
 # Each program's level, set so that every part of song_ap.py sums to the bank's loudness for it (A-weighted energy, every
 # part played both ways, Dec 3; the "ooh" as the "aah": the theme doesn't use it): the song's own levels stay as they were.
-LEVEL = {SOLO_VOX: 0.594, CHOIR_AAH: 0.578, VOICE_OOH: 0.578, STRINGS: 0.185, FLUTE: 0.437, OBOE: 0.482, VIOLIN: 0.098, CHURCH_BELL: 0.516}
+LEVEL = {SOLO_VOX: 0.593, CHOIR_AAH: 0.590, VOICE_OOH: 0.590, STRINGS: 0.173, FLUTE: 0.437, OBOE: 0.496, VIOLIN: 0.099, CHURCH_BELL: 0.516}
 
 
 def _note(m, length, loud, program, t0, bend, rng):
@@ -80,7 +82,7 @@ def _note(m, length, loud, program, t0, bend, rng):
     pitch = 2 ** (_curve(bend, t0 + t, 0.0) / 12) if bend else 1.0
     if v["vib"]:
         pitch = pitch * (1 + v["vib"] * np.sin(TAU * 5.4 * t) * np.clip((t - 0.25) / 0.3, 0, 1))
-    top = 4800.0
+    top = TOP
     gains = [(h, v["shape"](h * f0, h)) for h in range(1, int(top / f0) + 1)]
     out = np.zeros(k)
     depth, rate = v["waver"]
