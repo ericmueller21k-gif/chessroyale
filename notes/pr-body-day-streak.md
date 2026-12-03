@@ -9,23 +9,22 @@
 - A tap opens "Your day streak", a short note on how it works, with the new day shown in your own time.
 - The card's room comes from the pawn. Your name sits beside the pawn on phone cards of 200 to 300 px and on short computer cards (a 1024 px window).
   On cards under 200 px (360 × 640) the pawn steps aside. RANKED, PLAY and everything below stay exactly where they were.
-- Day 3 of each week of the streak pays a crate key and day 7 a boss crate pick, along with that day's daily reward. The reward card adds "Day 3 of your streak: +1 crate key".
-- Profiles get a "Longest streak: 12 days" line. The Handbook (XP section) gets one point.
+- Day 3 of each week of the streak pays a crate key and day 7 a boss crate pick, with that day's daily reward; the reward card adds "Day 3 of your streak: +1 crate key".
+  Profiles get a "Longest streak: 12 days" line. The Handbook (XP section) gets one point.
 
 ## With #1204 (solo pays little): the call
 - **A solo device game counts as the day's "one full game"** (it pays the daily reward), **but its key or boss crate pick waits**, paid as #1204 pays levels: games that earn coins pay the owed ones,
   oldest first, `SOLO_PAY.waitingPerGame` (2) a game beside their own. Why: a solo-only player or a script would otherwise get a boss crate pick a week with no checked game; all at once,
   a months-long device streak cashes in with one room game (#1204's S2); dropping it costs honest players who play solo on day 7. Days before `STREAK.prizesFrom` (Dec 3) owe nothing.
-- New text: the device game's card, "Day 7 of your streak: the boss crate comes with your next game that earns coins." (or "within your next 2 games that earn coins");
-  the room game's, "Days 3 and 7 of your streak: +1 crate key · +1 boss crate"; the note, "A game that earns no coins keeps your streak going, and its prize comes with a later game
-  that does."; the Handbook, "A streak day's key or boss crate from one of these games waits the same way." Decision: `docs/decisions/2026-12-03-streak-prizes-wait.md`.
+- New text: the device card's "Day 7 of your streak: the boss crate comes with your next game that earns coins." (or "within your next 2 games…"); the room card's "Days 3 and 7 of your
+  streak: +1 crate key · +1 boss crate"; the note's "A game that earns no coins keeps your streak going, and its prize comes with a later game that does."; the Handbook's "A streak
+  day's key or boss crate from one of these games waits the same way." Decision: `docs/decisions/2026-12-03-streak-prizes-wait.md`.
 
 ## How it works
 - The streak is the XP days in a row (08:00 UTC) with a `daily:` ledger op. One miss in any 7 is forgiven; two misses in a row end it. Core `streak.ts`, `STREAK` in settings. No table, no migration.
 - Prize op `streak:<day>:<ledger id>` (reason "streak"), paid right after the game that paid that day's daily reward (`payStreak`, one read, beside `payLevels`), with any owed. One op a day,
   so a replay, a second game, two rooms at once or a retry can't pay it twice; a failure leaves it owed. A deleted account's ledger id goes with it, so rejoining starts at day 1.
-- `/api/me` adds `streak` (one read beside the others; the round-trip test is still at 5 or fewer). Public profiles add `bestStreak`, and a result's rewards add `streak` (its days).
-- The owed scan and the longest streak reuse one day set and count on along a run of played days: about 0.04 ms for a year of days.
+- `/api/me` adds `streak` (one read; the round-trip test is still at 5 or fewer), public profiles `bestStreak`, a result's rewards `streak` (its days). Day counts reuse one set: 0.04 ms a year.
 
 ## Tests
 - New: `server/test/streak.test.ts` (10: the weekly prizes; once; two at once; the forgiven miss; delete and rejoin; `/api/me`; and, for #1204, 14 device-only days paying no key or pick,
