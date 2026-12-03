@@ -23,8 +23,8 @@ commit 94906003). Script: `packages/sim/scripts/anticheat-real/slow.ts` (how to 
 - **Who pays: players with engine-checked preparation.** The judge's best planted on a real player's first four counted moves past
   theory in every game is reviewed 706 per 1,000 today and 838 with the slow total (eight moves: 994 either way). That is the open
   item on engine preparation, and a longer run reads more of it.
-- **The lock** reads the same longer run at 2 times the review bar, so engine games played in the pool still lock after clean ones
-  follow.
+- **The slow total pools; it doesn't lock.** The lock still reads the newest ten pool games at 2 times the bars. With the lock on
+  the longer run the pool sim locked 306 of 525 engine-prepared players, from 118, for 3 points more of the engine users.
 
 ## The data
 

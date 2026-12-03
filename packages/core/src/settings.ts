@@ -6010,7 +6010,8 @@ export const FAIRPLAY = {
      * improvers, new accounts) had no one reviewed that today's rules don't review, and the engine on 30% of moves planted on real
      * positions is reviewed within 30 games 62% of the time, from 43% (40%: 91% from 84%; 20%: 8% from 3%). A step of 0.15 over 30 games
      * reviewed one honest improver in 40; 0.5 gives back most of the catch. Results as evidence were measured and left out: they added a
-     * reviewed honest improver wherever they added catch. `games` at `windowGames` or under: no slow total.
+     * reviewed honest improver wherever they added catch. The lock doesn't read it (anticheat duelLockSettings: the newest ten pool
+     * games, as before). `games` at `windowGames` or under: no slow total.
      */
     slow: { games: 30, days: 90, step: 0.3 } as { games: number; days: number; step: number },
     /**

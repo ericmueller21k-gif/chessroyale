@@ -31,8 +31,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     from (the side's `R`, core's `record`; the #1157 review's S2, the director's call, as the pool sim reads them). Against the live
     rating every pool game after a win there read as anchored, so the lock rested on the second pricing alone: with no prices at the
     top, a pooled climber on the engine every move was never locked in 30 pool games.
-  - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars, over the slow total's
-    longer run too (so engine games played in the pool still lock after clean ones follow), the 2nd/3rd check's too (the
+  - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars over the newest ten
+    (the slow total pools, it doesn't lock: `duelLockSettings` leaves it out, Dec 3), the 2nd/3rd check's too (the
     #1155 review's M1; core `duelLockSettings`,
     `poolRead`; past Maia's range only the starting bars double, the step per game doesn't, as the pool sim measured), or their crowd
     matches since the pooling at the ban level again (`crowdPoolAct`: playerLevel over those alone). Pooled until a person removes them
@@ -570,8 +570,8 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   once every side has its level's prices, the level held while the top waits and prices at another level not read, a pooled player
   whose rating rose locked, pooled while anchored) and `residents-human.test.ts` (the loop posting `topPrices`); the slow total:
   anticheat `duel-fairplay.test.ts` (the total and its allowance, engine help every other game a review only past the window, a
-  person's games and results never, a small surplus not adding up, the games and days read, the lock's bar), `decide.test.ts` (engine
-  games in the pool still lock after clean ones) and server `fairplay-duel-detection.test.ts` (never pooled over ten games alone,
+  person's games and results never, a small surplus not adding up, the games and days read), `decide.test.ts` (the lock reads the
+  newest ten pool games only) and server `fairplay-duel-detection.test.ts` (never pooled over ten games alone,
   pooled once the older games add up, the case page's level the same)),
   `ban-sign-in.test.ts` (sign-ins refused, evasion and
   its clearable account, the gate on a signed-in session and a marked browser, the whole device (the sister's tablet), the stale token, lifting, the pool
