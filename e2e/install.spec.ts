@@ -59,7 +59,9 @@ test.describe("never waiting for good, no service worker (a first visit, before 
     let failing = true;
     await page.route(/\/assets\/game-screens-.*\.js$/, (r) => (failing ? r.abort("connectionreset") : r.continue()));
     let loads = 0;
-    page.on("framenavigated", (f) => void (f === page.mainFrame() && loads++));
+    // (Documents only, as problems.spec's town check: since Dec 3 (#1216) the front door writes each page's history step as it draws, in
+    // place on the first one, and Playwright's framenavigated fires for a replaceState too. The check is the same: no reload.)
+    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
     await page.goto("/");
     await page.locator(".fd-home").waitFor();
     await pickMode(page);
