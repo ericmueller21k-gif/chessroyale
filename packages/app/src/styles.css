@@ -14414,10 +14414,13 @@ button.fd-seat {
   .fd-menu-crest {
     margin: -3px;
   }
-  /* (A short window, a laptop's: the menu's rows 40 px, not 48, so the column fits with the Handbook's row (Dec 1) and Events' (Dec 3); 48 px
-     is a phone's tap target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over with 48 px rows and ten items, and 9 px
-     over with 42 px rows and eleven; 40 px leaves it 13 px to spare.) */
+  /* (A short window, a laptop's: the menu's rows 40 px, not 48, and 16 px above and below the column, not 24, so it fits with the Handbook's
+     row (Dec 1) and Events' (Dec 3); 48 px is a phone's tap target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over
+     with 48 px rows and ten items, and 9 px over with 42 px rows and eleven; now it fits with 5 px to spare.) */
   @media (max-height: 700px) {
+    .fd-side {
+      padding-block: 16px;
+    }
     .fd-menu-item {
       min-height: 40px;
     }
