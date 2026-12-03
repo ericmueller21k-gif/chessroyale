@@ -660,7 +660,7 @@ A game's XP: finishing a game earns XP, more for a longer game, plus 50 XP for a
 - Wins that pay less often: in a lobby you make with friends, the win's XP comes once a day for each opponent: beat someone and wins against them pay nothing more that day (the game's own XP always counts). In games on your device, 5 wins a day, and a very quick win pays no win bonus.
 - Games on your device earn XP up to a daily limit (1,200 XP a day before win bonuses); past that the box says "Daily solo limit". Online games have no daily limit, except one that only one device checked (one device scoring a round alone, a boss move no second device played): it pays as a solo game, and its results say so. A day starts at 08:00 UTC (midnight Pacific), the same for everyone.
 
-The daily reward: your first game of the day that counts and has at least 15 of your own moves gives you +200 XP ("Daily reward +200") and 1 crate, once a day. In a game on your device it must also last a little while (our server times it). The day starts at 08:00 UTC.
+The daily reward: your first game of the day that counts and has at least 15 of your own moves gives you +200 XP ("Daily reward +200") and 1 crate, once a day. A new account's very first daily reward also gives 1 crate key, so its first crate opens (an account whose daily rewards began before December 3 gets none). In a game on your device it must also last a little while (our server times it). The day starts at 08:00 UTC.
 
 Level-up rewards: every other level you reach (2, 4, 6, …) gives you 1 crate and 1 crate key, and every 20th level (20, 40, 60, …) also a boss crate you choose: pick whose in the Crates tab ("Choose your boss crate"). It opens like any boss crate you hold, with nothing more to pay. Each level pays once, at the end of the game that reached it (a level reached some other way is paid at your next game that counts). The crates are from the newest series.
 
@@ -688,7 +688,7 @@ After each game the result screen's XP box fills from your old XP to the new, wi
 
 Everything here is cosmetic. Nothing you own changes how a match is played or scored. Items dress your pawn (head, face, skin and weapon) on the vote board, the cut screen and your profile.
 
-Crates and keys. Each crate in the Crates tab opens with one crate key: you need the crate and a key. You earn crates from leveling up and the daily reward (1 crate and 1 key every other level, and a crate for the day's first game), and from Squads placements. Crates come often; keys are scarcer, so you'll usually have a few crates waiting. A crate with a padlock is one you can't open yet: you have none, or no key. Crates and keys are never sold for now.
+Crates and keys. Each crate in the Crates tab opens with one crate key: you need the crate and a key. You earn crates from leveling up and the daily reward (1 crate and 1 key every other level, and a crate for the day's first game), and from Squads placements. Crates come often; keys are scarcer, so you'll usually have a few crates waiting. A crate with a padlock is one you can't open yet: you have none, or no key. The Shop's Crate Key card sells a key for 100 coins (earned coins first, then bought ones); crates aren't sold for coins yet.
 
 Every item from a crate rolls three things, each on its own:
 
