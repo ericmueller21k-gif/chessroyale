@@ -206,7 +206,7 @@ function ranked(src: HandbookSources): HandbookSection {
     id: "ranked",
     title: "1 v 1 · Ranked chess",
     body: `
-**1 v 1 is normal chess against one person, for rank.** You're matched with someone near your strength.
+**1 v 1 is normal chess against one opponent, for rank.** You're matched with someone near your strength. The queue also includes computer practice players we run, and they can move your rank like any opponent.
 
 - **You vote on the clock before move 1:** **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. No vote means ${controlLabel(def)}.
 - **Ranks go from ${tiers[0]} up to ${tiers.at(-1)}**, with ${n(R.divisions, "division")} each, and ${list(tops)} above them. Your first ${n(R.placements.games, "game")} place you.

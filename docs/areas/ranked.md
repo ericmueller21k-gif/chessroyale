@@ -585,9 +585,11 @@ kill switch `PAUSE_MODE_RANKS`.
 
 ## Rules for this area
 
-- Ranks are worked out on the server from the game object's own record, never from anything an app sends; bots never
-  move a rank (residents included since Dec 3: a resident's game with a person outside the engine pool is unranked for both,
-  `residentMeetsPerson`, and residents are off the ladder and the top tiers' counts, `LEFT_OUT`).
+- Ranks are worked out on the server from the game object's own record, never from anything an app sends. A game
+  against a bot never moves a rank. Residents are the exception, and players are told: the Handbook and the terms say the
+  ranked queue includes computer practice players we run, which move your rank like any opponent. A resident's game is rated for
+  everyone, so no result card or profile tells a resident from a person or shows who is pooled; residents are off the
+  ladder and the top tiers' counts (`LEFT_OUT`). [Decision](../decisions/2026-12-03-residents-rated.md) (Dec 3, the review's M1).
 - Every number in `RANKED_1V1`; the FAQ quotes them from there. A change to the rating, the points, placements or
   pairing is measured with the simulation first (the ranked lane's rule).
 - The search and the versus moment are the same `DuelStage` element under the same component (`DuelFront`), so Preact

@@ -97,6 +97,14 @@ describe("Rank Protection says what's true (Dec 3, the ranked audit's section 2)
   });
 });
 
+describe("1 v 1 says the queue includes our practice players (Dec 3, the review's M1: resident games stay rated)", () => {
+  it("the Handbook's 1 v 1 section says so, and no longer calls every opponent a person", () => {
+    const t = text("ranked");
+    expect(t).toContain("The queue also includes computer practice players we run, and they can move your rank like any opponent.");
+    expect(t).not.toContain("against one person");
+  });
+});
+
 describe("the Handbook's numbers come from the settings", () => {
   it("1 v 1's time controls, its default, the dodge's costs and lockouts", () => {
     const t = text("ranked");

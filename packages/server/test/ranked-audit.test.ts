@@ -5,6 +5,7 @@ import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/
 import { caseOf, reportPlayer, setCase } from "../src/fairplay.ts";
 import { PAIR_BY_RATING } from "../src/queue.ts";
 import { marksOf, rankedRecordOf, recordDuel, type FinishedDuel } from "../src/ranked.ts";
+import { rankedSummary } from "../src/ranked-schema.ts";
 import { DuelCore, newDuelRecord, type DuelIO } from "../src/duel-room.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -156,7 +157,7 @@ describe("issue 3: the same two accounts' day (RANKED_1V1.pair)", () => {
 });
 
 describe("section 2: promises the code keeps (Dec 3)", () => {
-  it("a resident never moves a person's rank: unranked for both; a pooled player's game with one counts as played (the silent pool)", async () => {
+  it("a resident's game is rated for everyone (Dec 3, the review's M1): a person's and a pooled player's alike, so the result says nothing", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const [res, ann, pooled] = [(await createGuest(sql, T0, "Res")).user, (await createGuest(sql, T0, "Ann")).user, (await createGuest(sql, T0, "Pia")).user];
@@ -164,13 +165,43 @@ describe("section 2: promises the code keeps (Dec 3)", () => {
     for (const u of [res, ann, pooled]) await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, 40, 20, 20, 0, 1225, ?)", u.id, T0);
     await setCase(sql, pooled.id, "pool", "detection", "test", T0);
     const g = (w: string, b: string, at: number): FinishedDuel => ({ id: `R${at}`, players: { w, b }, control: "blitz", result: "1-0", reason: "resign", moves: ["e2e4"], times: [1000], startedAt: at - 60_000, endedAt: at });
-    const out = await recordDuel(sql, g(res.id, ann.id, T0 + 1000));
-    expect(out!.b).toEqual({ change: null, coins: 0, unranked: true });
-    expect((await rankedRecordOf(sql, ann.id)).record).toMatchObject({ games: 40, ladder: 1225 });
-    expect((await rankedRecordOf(sql, res.id)).record).toMatchObject({ games: 40, ladder: 1225 });
+    const person = await recordDuel(sql, g(res.id, ann.id, T0 + 1000));
     const pool = await recordDuel(sql, g(res.id, pooled.id, T0 + 2000));
-    expect(pool!.b.change!.points).toBeLessThan(0);
-    expect(pool!.b.unranked).toBeUndefined();
+    for (const out of [person!, pool!]) {
+      expect(out.b.change!.points).toBeLessThan(0);
+      expect(out.b.unranked).toBeUndefined();
+    }
+    expect((await rankedRecordOf(sql, ann.id)).record).toMatchObject({ games: 41 });
+    expect((await rankedRecordOf(sql, res.id)).record).toMatchObject({ games: 42 });
+    expect((await sql.all<{ unrated: number | null }>("SELECT unrated FROM ranked_1v1_games")).map((r) => r.unrated)).toEqual([null, null]);
+  });
+
+  it("a resident's profile shows everyone it played, people and pooled players mixed (the review's probe E, which showed the pool alone)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const res = (await createGuest(sql, T0, "Kestrel")).user;
+    const ann = (await createGuest(sql, T0, "Ann")).user;
+    const pia = (await createGuest(sql, T0, "Pia")).user;
+    await sql.run("UPDATE users SET resident = 1 WHERE id = ?", res.id);
+    for (const u of [res, ann, pia]) await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, 40, 20, 20, 0, 1225, ?)", u.id, T0);
+    await setCase(sql, pia.id, "pool", "detection", "test", T0);
+    const g = (b: string, at: number): FinishedDuel => ({ id: `R${at}`, players: { w: res.id, b }, control: "blitz", result: "1-0", reason: "resign", moves: ["e2e4"], times: [1000], startedAt: at - 60_000, endedAt: at });
+    await recordDuel(sql, g(ann.id, T0 + 1000));
+    await recordDuel(sql, g(pia.id, T0 + 2000));
+    await recordDuel(sql, g(ann.id, T0 + 3000));
+    expect((await rankedSummary(sql, res.id)).recent.map((r) => r.opponent.name)).toEqual(["Ann", "Pia", "Ann"]);
+  });
+
+  it("a profile's recent games leave out the same pair's unranked games (S6: the filter had no test)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const [a, b] = [(await createGuest(sql, T0, "Ann")).user, (await createGuest(sql, T0, "Bo")).user];
+    for (const u of [a, b]) await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, 40, 20, 20, 0, 1225, ?)", u.id, T0);
+    const n = RANKED_1V1.pair.gamesPerDay + 1;
+    for (let i = 0; i < n; i++)
+      await recordDuel(sql, { id: `P${i}`, players: { w: a.id, b: b.id }, control: "blitz", result: "1/2-1/2", reason: "agreement", moves: ["e2e4"], times: [1000], startedAt: T0 + i * 600_000 - 60_000, endedAt: T0 + i * 600_000 });
+    expect((await sql.first<{ unrated: number | null }>("SELECT unrated FROM ranked_1v1_games WHERE id = ?", `P${n - 1}`))?.unrated).toBe(1);
+    expect((await rankedSummary(sql, a.id)).recent).toHaveLength(RANKED_1V1.pair.gamesPerDay);
   });
 
   it("a delayed ticket's wait counts from when its delay ends: it comes out at the narrow range, never the widest", () => {

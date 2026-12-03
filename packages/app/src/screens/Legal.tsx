@@ -454,6 +454,7 @@ export function Terms() {
           Don't let engines, bots, other devices or other people help pick your moves in online matches. Our testers' practice mode
           is allowed, because it's marked and never counts toward a ranking.
         </li>
+        <li>The ranked 1 v 1 queue includes computer practice players we run, and they can move your rank like any opponent.</li>
         <li>No second accounts to get around a ban, and no arranging results with other players.</li>
         <li>Don't exploit bugs. Report them.</li>
         <li>
@@ -470,7 +471,7 @@ export function Terms() {
           No slurs, hate, swearing, links or contact details in any chat. The filter refuses them, and a moderator can take a message
           down. To report a town square message, tap it; to report a player, tap their name.
         </li>
-        <li>Don't attack, overload or scrape the game, and don't play with bots or scripts.</li>
+        <li>Don't attack, overload or scrape the game, and don't use bots or scripts to play.</li>
         <li>
           We can turn off your chat for a while or for good, reset your name and icon, or suspend or remove an account that breaks
           these terms.

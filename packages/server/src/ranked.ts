@@ -157,22 +157,6 @@ export async function pairToday(sql: Sql, g: Pick<FinishedDuel, "id" | "players"
   return { w: { games: row?.games ?? 0, gained: row?.w ?? 0 }, b: { games: row?.games ?? 0, gained: row?.b ?? 0 } };
 }
 
-/**
- * Whether a resident (a program on an account, residents.ts) meets a person outside fair play's engine pool (Dec 3, the ranked audit's
- * section 2; ranked.md's rule, bots never move a rank): then the game is unranked for both. A pooled player's game with a resident counts
- * as played (the silent pool must look like any queue; the pool is off the ladder and a release undoes it), and so does one between two
- * residents (off the ladder: LEFT_OUT).
- */
-async function residentMeetsPerson(sql: Sql, g: Pick<FinishedDuel, "players">): Promise<boolean> {
-  const rows = await sql.all<{ resident: number | null; pooled: number }>(
-    "SELECT resident, EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = users.id AND c.status = 'pool') AS pooled FROM users WHERE id IN (?, ?)",
-    g.players.w,
-    g.players.b,
-  );
-  const residents = rows.filter((r) => r.resident === 1).length;
-  return residents === 1 && rows.some((r) => r.resident !== 1 && !r.pooled);
-}
-
 const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2" ? 0.5 : (result === "1-0") === (c === "w") ? 1 : 0);
 
 /**
@@ -183,8 +167,8 @@ const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2"
  *     both ranks, the ladder leaves them out (LEFT_OUT) while the case is open, a person's ban gives their victims their points back
  *     (rank-protection.ts), and a cleared player keeps the games they played;
  *   - no coins here since Nov 25: a ranked game pays PLAY_COINS with its XP (duel-do.ts withXp, server/xp.ts), keyed by the game;
- *   - the same two accounts (RANKED_1V1.pair, pairToday): past `gamesPerDay` rated games against each other in the window, or a resident
- *     meeting a person outside the engine pool (residentMeetsPerson), the game is unranked (its row kept with `unrated`, nothing of either rank moved, `unranked` on each outcome; a leave is marked, with no fee),
+ *   - the same two accounts (RANKED_1V1.pair, pairToday): past `gamesPerDay` rated games against each other in the window the game is
+ *     unranked (its row kept with `unrated`, nothing of either rank moved, `unranked` on each outcome; a leave is marked, with no fee),
  *     and neither gains more than `pointsPerDay` from the other (core pairCapped);
  *   - the game's row goes in only if neither player's record changed since it was read (another game of theirs ending
  *     at the same moment, or a dodge's fee off their ladder): then everything else in the batch applies only if that row is this recording's (its
@@ -199,7 +183,9 @@ const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2"
 export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { penalties = true }: { penalties?: boolean } = {}): Promise<Record<Color, DuelOutcome> | null> {
   if (g.result === "aborted") return penalties && g.conduct && Object.values(g.conduct).includes("dodge") ? recordDodges(sql, g) : null;
   const pair = await pairToday(sql, g);
-  const unranked = pairUnranked(pair.w) || (await residentMeetsPerson(sql, g));
+  // (A resident's game is rated for everyone, Dec 3: a game unranked only against residents would tell a resident from a person, and
+  // its profile would list fair play's silent pool by name. The Handbook and the terms say the queue includes computer practice players we run.)
+  const unranked = pairUnranked(pair.w);
   for (let attempt = 0; attempt < 4; attempt++) {
     const before = { w: await rankedRecordOf(sql, g.players.w), b: await rankedRecordOf(sql, g.players.b) };
     const nonce = randomToken(9);
@@ -317,7 +303,7 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
       ),
       ...writes,
     ]);
-    const row = await sql.first<{ nonce: string }>("SELECT nonce FROM ranked_1v1_games WHERE id = ?", g.id);
+    const row = await sql.first<{ nonce: string; unrated: number | null }>("SELECT nonce, unrated FROM ranked_1v1_games WHERE id = ?", g.id);
     if (row?.nonce === nonce) {
       for (const c of ["w", "b"] as const) {
         const ch = outcome[c].change;
@@ -326,13 +312,15 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
       }
       return outcome;
     }
-    // Recorded before (a try whose answer was lost): nothing more to do; each player hears their rank as it stands.
+    // Recorded before (a try whose answer was lost): nothing more to do; each player hears their rank as it stands, and whether the game
+    // was ranked as its row says (the review's nit 1: worked out again, the pair's count could differ from the first recording's).
     if (row) {
+      const was = row.unrated === 1;
       const now2 = { w: await rankedRecordOf(sql, g.players.w), b: await rankedRecordOf(sql, g.players.b) };
       const asItStands = async (c: Color): Promise<DuelOutcome> => {
         const v = await rankOf(sql, now2[c].record);
         const mark = await markOf(sql, g.players[c], g.id);
-        return { change: unranked ? null : { before: v, after: v, points: null, placed: false }, coins: 0, ...(unranked ? { unranked: true } : {}), ...(mark ? { conduct: mark } : {}) };
+        return { change: was ? null : { before: v, after: v, points: null, placed: false }, coins: 0, ...(was ? { unranked: true } : {}), ...(mark ? { conduct: mark } : {}) };
       };
       return { w: await asItStands("w"), b: await asItStands("b") };
     }
