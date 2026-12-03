@@ -527,3 +527,48 @@ describe("the list for names and chat (Dec 3)", () => {
     }
   });
 });
+
+/**
+ * The review of #1211 (review/chat-names, review-probes.test.ts) as passing tests: look-alike capitals read by their shape (M1), a tag
+ * glued on with marks parts a name (M2), an age straight after a letter (S1), initials and "xXx" in names (S3), a joiner in Indic names
+ * (S5) and a cut that never leaves a joiner (N4). Offensive words are written ROT13 here too.
+ */
+describe("the review of #1211 (Dec 3)", () => {
+  it("staff's words with look-alike capitals (Greek, Lisu, Cherokee) or a small L for a capital I are staff's", () => {
+    for (const n of ["\u0397unChess", "\u039COD", "\u039Coderator", "ADMI\u039D", "S\u03A5STEM", "ADMlN", "Admln", "\uA4E2\uA4D4\uA4EE\uA4DD\uA4DD", "\u13DAupport"]) {
+      expect(nameRefusal(n), n).toBe(NAME_RESERVED);
+    }
+  });
+  it("a slur or a swear in look-alike capitals is refused in chat and in a name; Greek in capitals still passes", () => {
+    for (const t of [`\u039D${rot13("VTTRE")}`, "\uA4E0\uA4F2\uA4D6\uA4D6\uA4F0\uA4E3", "\uA4E2\uA4E7\uA4F2\uA4D4"]) {
+      expect(chatRefusal(t), t).toBe(CHAT_NOT_ALLOWED);
+      expect(nameRefusal(t), t).toBe(NAME_NOT_ALLOWED);
+    }
+    for (const t of ["\u039A\u0391\u039B\u0397\u039C\u0395\u03A1\u0391", "\u039D\u0399\u039A\u039F\u03A3", "\u039C\u0391\u03A1\u0399\u0391"]) {
+      expect(chatRefusal(t), t).toBeNull();
+      expect(nameRefusal(t), t).toBeNull();
+    }
+  });
+  it("a tag glued on with brackets or other marks parts a name: staff's words and listed words are found in it", () => {
+    for (const n of ["[Mod]Joe", "[MOD]Joe", "(Staff)Bob", "Mod\u00B7Joe", "Mod/Joe", "Mod:Joe", "Mod|Joe", "Adm!n"]) expect(nameRefusal(n), n).toBe(NAME_RESERVED);
+    for (const n of [`[${rot13("XXX")}]Bob`, `${rot13("Anmv")}/Joe`]) expect(nameRefusal(n), n).toBe(NAME_NOT_ALLOWED);
+    for (const n of ["O'Neil", "N'Golo", "[TTV]Joe", "(JP)Kenji", "Ann/Bob", "Tom&Jerry", "Ann\u2665Bob", "Joe:)"]) expect(nameRefusal(n), n).toBeNull();
+    // (Chat isn't parted at marks: "she's" isn't "she" and a piece.)
+    expect(chatRefusal("she's hit the rook")).toBeNull();
+  });
+  it("an age straight after a letter is read; a color, a time control and a chess move aren't", () => {
+    for (const n of ["Lily13f", "Emma12yo", "mia14yo", "Ava13F"]) expect(nameRefusal(n), n).toBe(NAME_NOT_ALLOWED);
+    for (const t of ["im13f", "Im14yo", "iam12yo", "me13f lol", "u13f?"]) expect(chatRefusal(t), t).toBe(CHAT_NOT_ALLOWED);
+    for (const t of ["#b2ac9f", "#9f", "color #a19f", "15m", "f8", "Nf8", "R8f7", "gr8 f", "B9F"]) expect(chatRefusal(t), t).toBeNull();
+  });
+  it("a name reads only the link shapes no name has (initials pass); chat still reads every one", () => {
+    for (const n of ["Joe.com", "joe.tv/x", "www.joe", "Joe dot com", "Ann (.) com"]) expect(nameRefusal(n), n).toBe(NAME_NOT_ALLOWED);
+    for (const n of ["P.de Jong", "Jo.Ly", "A.Co", "xXx_Joe_xXx"]) expect(nameRefusal(n), n).toBeNull();
+    expect(chatRefusal("Jo.Ly")).toBe(CHAT_NO_CONTACT);
+  });
+  it("a joiner between letters is kept (Sinhala, Marathi); one alone, at an edge or in a cut is not", () => {
+    for (const n of ["\u0DC1\u0DCA\u200D\u0DBB\u0DD3", "\u0DC1\u0DCA\u200D\u0DBB\u0DD3\u0DB8\u0DAD\u0DD3", "\u0930\u094D\u200D\u092F"]) expect(nameRefusal(n), n).toBeNull();
+    for (const n of ["\u200DAnn", "Ann\u200D", "Ann \u200D Bo"]) expect(nameRefusal(n), n).toBe(NAME_HIDDEN);
+    expect(cleanName("Joanna Smith \u{1F469}\u200D\u{1F4BB}")).toBe("Joanna Smith \u{1F469}");
+  });
+});

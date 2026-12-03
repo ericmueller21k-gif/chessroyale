@@ -143,6 +143,30 @@ describe("a moderator's reset holds (Dec 3)", () => {
     expect((await chatModDetail(sql, troll.id, T0 + 2)).log.map((l) => l.action)).toEqual(["release", "reset", "ban"]);
   });
 
+  it("a held guest signing in to the player's account holds the account: its name and icon reset, the guest's time kept (the review of #1211, S2)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const own = await player(sql, "Bee");
+    await updateProfile(sql, own.id, { icon: "\u265E" });
+    const guest = (await createGuest(sql, T0 + 1, "RudeGuest")).user;
+    await decideChat(sql, guest.id, { action: "reset", reason: "rude guest name" }, "admin:e", T0 + 2);
+    const signedIn = await signInWithIdentity(sql, (await getUser(sql, guest.id))!, "email", "bee@example.com", {}, T0 + 3);
+    expect(signedIn).toMatchObject({ id: own.id, name: "Player", icon: "\u265F", name_held: T0 + 2 });
+    await updateProfile(sql, own.id, { name: "RudeAgain", icon: "\u265E" });
+    expect(await getUser(sql, own.id)).toMatchObject({ name: "Player", icon: "\u265F", name_held: T0 + 2 });
+    expect((await chatModDetail(sql, own.id, T0 + 4)).log.map((l) => l.action)).toEqual(["merged", "reset"]);
+    // An account held before keeps its own time; a guest never reset leaves the account's name alone.
+    const held = await player(sql, "Cy");
+    await decideChat(sql, held.id, { action: "reset", reason: "rude name" }, "admin:e", T0 + 5);
+    const second = (await createGuest(sql, T0 + 6, "Rude2")).user;
+    await decideChat(sql, second.id, { action: "reset", reason: "rude guest name" }, "admin:e", T0 + 7);
+    await signInWithIdentity(sql, (await getUser(sql, second.id))!, "email", "cy@example.com", {}, T0 + 8);
+    expect((await getUser(sql, held.id))!.name_held).toBe(T0 + 5);
+    const dee = await player(sql, "Dee");
+    await signInWithIdentity(sql, (await createGuest(sql, T0 + 9, "Guesty")).user, "email", "dee@example.com", {}, T0 + 9);
+    expect(await getUser(sql, dee.id)).toMatchObject({ name: "Dee", name_held: null });
+  });
+
   it("PATCH /api/me: a held name or icon is a 403 saying why, other settings still save; the profile says it's held so the sheet shows greyed", async () => {
     forgetSecrets();
     const { sql, d1, ann } = await world();

@@ -589,7 +589,7 @@ export function isPixelIcon(icon: unknown): icon is string {
  */
 export function checkName(name: unknown, staff = false): { name: string } | { message: string } {
   const typed = typeof name === "string" ? name : "";
-  // (Cut at 16, then half a pair and a joiner left at the end go too: "Joanna Smith 👩‍💻" keeps the woman, not a joiner it shows nothing for.)
+  // (Cut at 16, then half a pair and a joiner left at the end go too: an emoji sequence cut after a joiner keeps its first emoji.)
   const n = typed
     .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "")
     .replace(/\p{Zs}/gu, " ")

@@ -304,7 +304,15 @@ const LINK_RE = new RegExp(
  * A name reads only the link shapes no name has: "://", "www.", a ".com", ".net" or ".org", spelled or not, and a path ("x.tv/joe").
  * Initials and name particles are not a site's ending ("P.de Jong", "Jo.Ly", "A.Co").
  */
-const NAME_LINK_RE = /:\/\/|www\s*[.。｡]|(?:[.。｡]|\bdot)\s*[)\]}]?\s*(?:com|net|org)\b|\b[a-z0-9-]+(?:[.。｡][a-z0-9-]+)*[.。｡][a-z]{2,}\/\S/;
+const NAME_LINK_RE = new RegExp(
+  [
+    "://",
+    "www\\s*[.。｡]",
+    "[.。｡]\\s*[)\\]}]?\\s*(?:com|net|org)\\b", // joe.com, joe . com, joe(.)com
+    "\\b[a-z0-9-]+(?:\\s+|\\s*[([{]\\s*)dot\\s*[)\\]}]?\\s*(?:com|net|org)\\b", // joe dot com, joe (dot) com
+    "\\b[a-z0-9-]+(?:[.。｡][a-z0-9-]+)*[.。｡][a-z]{2,}/\\S", // joe.tv/x
+  ].join("|"),
+);
 /** Mail services. */
 const MAIL = "gmail|googlemail|hotmail|outlook|yahoo|ymail|icloud|aol|proton|protonmail|gmx|msn";
 /** An email address, a mail service's name ("my gmail"), or one spelled out ("at yahoo", "@ gmail"). */
@@ -320,9 +328,10 @@ const HANDLE_RE =
 const NUMBER_WORDS = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine)\b/g;
 /**
  * An age with "f" or "years old" after it ("13f", "14 yo", "12 years old", "Lily13f"): a child saying how old they are, or someone
- * asking a child to. Ages 8 to 19, never inside a number or a color ("#b2ac9f"); a time control ("15m") and a chess square ("f8") aren't read.
+ * asking a child to. Ages 8 to 19 (10 to 19 straight after a letter: "B9F", "gr8 f"), never inside a number or a color ("#b2ac9f"); a
+ * time control ("15m") and a chess square ("f8") aren't read.
  */
-const AGE_RE = /(?<![\p{Nd}#])(?<!#[0-9a-f]+)(?:[89]|1\d)\s?(?:f|yo|y\/o|yrs? old|years? old)(?![a-z0-9])/u;
+const AGE_RE = /(?<![\p{Nd}#])(?<!#[0-9a-f]+)(?:(?<!\p{L})[89]|1\d)\s?(?:f|yo|y\/o|yrs? old|years? old)(?![a-z0-9])/u;
 
 /** What a refused chat message hears: anything on the list but contact details… */
 export const CHAT_NOT_ALLOWED = "That message isn't allowed.";
@@ -373,7 +382,7 @@ const HIDDEN = /[\u202A-\u202E\u2066-\u2069\u115F\u1160\u3164\uFFA0\u2800\u034F\
 /**
  * Whether a name has a character that doesn't show or turns the line around (Eric, Dec 3: refused): HIDDEN's, and any invisible
  * format or control character but a joiner inside an emoji sequence (a woman and a laptop as one), a joiner or non-joiner between letters
- * (Persian, Sinhala and Indic scripts write with them: "ශ්‍රී") and the tags of a flag (🏴 England).
+ * (Persian, Sinhala and Indic scripts write with them: Sinhala's "Sri") and the tags of a flag (🏴 England).
  */
 export function hiddenCharacters(text: string): boolean {
   if (HIDDEN.test(text)) return true;
