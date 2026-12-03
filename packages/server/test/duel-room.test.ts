@@ -568,11 +568,11 @@ describe("1 v 1's room: quick chat", () => {
 });
 
 describe("a Weekly Cup game's room (DuelRecord.event: docs/areas/events.md)", () => {
-  function cupRoom() {
+  function cupRoom(startsAt?: number) {
     let now = T0;
     const conn: Record<Color, boolean> = { w: false, b: false };
     const io: DuelIO = { now: () => now, send: () => undefined, connected: (c) => conn[c] };
-    const record = newDuelRecord("CUPAB", now, { w: player("uw", "Wendy"), b: player("ub", "Bo") }, { event: { id: "wc-2026-12-05", round: 2, rounds: 7, board: 3 } });
+    const record = newDuelRecord("CUPAB", now, { w: player("uw", "Wendy"), b: player("ub", "Bo") }, { event: { id: "wc-2026-12-05", round: 2, rounds: 7, board: 3, ...(startsAt ? { startsAt } : {}) } });
     const core = () => new DuelCore(record, io);
     core().startEvent();
     return { record, core, at: (t: number) => ((now = t), core().alarm()), conn };
@@ -595,5 +595,18 @@ describe("a Weekly Cup game's room (DuelRecord.event: docs/areas/events.md)", ()
     expect(r.record.conduct).toEqual({});
     const f = r.core().takeFinished();
     expect(f).toMatchObject({ result: "0-1", event: { id: "wc-2026-12-05", round: 2, board: 3 }, seen: { w: false, b: false } });
+  });
+  it("its round's start shown in advance: the versus moment until then, the room's alarm at it, the first move due 30 s on (the audit's issue 4)", () => {
+    const start = T0 + 120_000;
+    const r = cupRoom(start);
+    expect(r.core().phase(T0 + 1000)).toBe("versus");
+    expect(r.core().view().voteAt).toBe(start);
+    expect(r.core().nextAlarm).toBe(start);
+    r.at(start - 1);
+    expect(r.core().phase()).toBe("versus");
+    r.at(start + OVERLAY + 29_000);
+    expect(r.core().end).toBeNull();
+    r.at(start + OVERLAY + 30_000);
+    expect(r.core().end).toMatchObject({ result: "0-1", reason: "no_first_move", by: "w" });
   });
 });
