@@ -29,7 +29,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   10th ends the live one. For the rest of that day every code emailed is **long** (10 of Crockford's 32 letters, emailed as `ABCDE-FGHJK`,
   `code_long`; the start answers `long: true` and the app's field takes it, pasted or typed), and a wrong code never ends a long one (it
   isn't even written). The 6-digit code the 10th ended is replaced at the next request whatever the hour's count. So nothing a stranger
-  does locks the owner out, and a guess stays about 1 in 100,000 a day per address. 5 requests a minute per caller's address at the
+  does locks the owner out. A guess at a 6-digit code is about 1 in 100,000 a day per address; a long code's guesses are bounded only by
+  the request rate (about 1 in 1.1×10^15 each), and each refused one is counted for ops (`signin.longWrong`, a log line per 1,000:
+  `longCodeRefused`). The code field takes either form (a letter, or more than 6 characters, reads as long), a refused check answers
+  `long: true` while the live code is long, and the code view has "Send a new code" (greyed for `resendSeconds` after a send). 5 requests a minute per caller's address at the
   edge (`SIGNIN_LIMIT`, never stored; staging has no sign-in, so none there); Turnstile on the start once `TURNSTILE_SITE_KEY` and
   `TURNSTILE_SECRET_KEY` are set (off until then; DEPLOY.md), its token solved on this site (siteverify's `hostname`); `PAUSE_SIGNIN`
   rests every way in. Codes are stored as an HMAC under `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only
