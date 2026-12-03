@@ -52,6 +52,7 @@ import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY } from "../home-art/town.ts";
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
 import { fetchTownAhead } from "../town/baked-files.ts";
 import { clockShown } from "../clock-text.ts";
+import { JoinCode } from "../components/JoinCode.tsx";
 
 const MODE_KEY = "brc.mode";
 
@@ -430,7 +431,13 @@ function FriendsSheet({
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="friends-title">
         <div class="fd-sheet-head">
-          <h2 id="friends-title">{initialCode ? `Join lobby ${initialCode}` : "Play with friends"}</h2>
+          <h2 id="friends-title">{initialCode ? (
+            <>
+              Join lobby <JoinCode code={initialCode} />
+            </>
+          ) : (
+            "Play with friends"
+          )}</h2>
           <button type="button" class="fd-icon-btn" aria-label="Close" onClick={onClose}>
             ✕
           </button>

@@ -21,6 +21,7 @@ import { account } from "../account.ts";
 import { abortNote, ranked1v1Rank, resignNote, yourLeaves, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
+import { clockTime } from "../events.ts";
 
 /**
  * Ranked 1 v 1's screens (docs/areas/ranked.md): the stage (components/DuelStage.tsx: the search, with Cancel and after
@@ -135,7 +136,10 @@ export function versusStage(snap: DuelSnapshot) {
       head={stageHead()}
       waiting={<span class="dv-st-finding">Opponent found…</span>}
     >
-      <p class={`dv-st-line${there ? "" : " dv-st-hold"}`}>You play {SIDE_NAME[you]}</p>
+      <p class={`dv-st-line${there ? "" : " dv-st-hold"}`}>
+        You play {SIDE_NAME[you]}
+        {snap.event && snap.voteAt !== null ? `. Round ${snap.event.round} starts at ${clockTime(snap.voteAt)}.` : ""}
+      </p>
     </DuelStage>
   );
 }

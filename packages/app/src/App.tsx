@@ -43,7 +43,7 @@ import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
 import { EventPage, PastPage } from "./events/EventsUI.tsx";
-import { currentEvent, useEvents, yourLiveGame } from "./events.ts";
+import { currentEvent, pullNow, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
@@ -1050,19 +1050,22 @@ export function App() {
   };
   /**
    * Your game is ready (Eric's design: it pulls you in wherever you are in the app, as a found 1 v 1 does): once per game, with the found
-   * sound and buzz, unless you're in another match or already in this game.
+   * sound and buzz, unless you're in another match or already in this game. Never out of another 1 v 1 game still being played, a ranked
+   * one or a bot's (the Weekly Cup audit's issue 2: the server refuses a ranked search while you play in the Cup, so this is the rare game
+   * begun before); asked again at each of the list's polls, so it pulls you in once that game is over. A ranked search still going is
+   * cancelled as it pulls you in, so a game it finds never replaces your Cup game.
    */
   const pulled = useRef(new Set<string>());
   const yourCupGame = yourLiveGame(eventsList);
   useEffect(() => {
     const g = yourCupGame;
-    if (!g || g.over || pulled.current.has(g.code)) return;
-    if (match || squads || (duel && duel.snapshot().code === g.code)) return;
+    if (!g || !pullNow(g, pulled.current, !!(match || squads), duel ? duel.snapshot() : null)) return;
     pulled.current.add(g.code);
+    duelQueue?.cancel();
     searchFoundAlert();
     setEventView(null);
     joinDuel(g.code);
-  }, [yourCupGame?.code, yourCupGame?.over]);
+  }, [yourCupGame?.code, yourCupGame?.over, eventsList]);
 
   // ---------------- A town bot's game (docs/areas/town-square.md, "Playing a bot") ----------------
 

@@ -113,11 +113,11 @@ export interface DuelRecord {
   /** Each side has connected at least once (it saw the game). */
   seen?: Partial<Record<Color, true>>;
   /**
-   * A Weekly Cup game (Dec 3; docs/areas/events.md): its event, round and board. It starts as it's made (no waiting for the players, no
-   * vote: Blitz 3+2), a first move that doesn't come loses it, nothing of ranked's leave rules applies, and it's recorded unrated and
-   * reported to its event (duel-do.ts). `eventTold`: its event has its result.
+   * A Weekly Cup game (Dec 3; docs/areas/events.md): its event, round and board. It starts at its round's start, `startsAt` (no waiting for
+   * the players, no vote: Blitz 3+2; as it's made when there's none), a first move that doesn't come loses it, nothing of ranked's leave
+   * rules applies, and it's recorded unrated and reported to its event (duel-do.ts). `eventTold`: its event has its result.
    */
-  event?: { id: string; round: number; rounds: number | null; board: number };
+  event?: { id: string; round: number; rounds: number | null; board: number; startsAt?: number };
   eventTold?: true;
   /**
    * Since when each side has had no socket (cleared as it connects): a side counts as gone for who left only once this is
@@ -258,14 +258,16 @@ export class DuelCore {
   }
 
   /**
-   * A Weekly Cup game starts as it's made (duel-do.ts create): the versus moment, then Blitz 3+2 with no vote, whoever is here yet. The
-   * clock is the event's: White's first move window opens after the overlay, and a first move that doesn't come loses the game.
+   * A Weekly Cup game is set up as it's made (duel-do.ts create): the versus moment until its round's start (`event.startsAt`, the
+   * Weekly Cup audit's issue 4; none: at once), then Blitz 3+2 with no vote, whoever is here yet. The clock is the event's: White's first
+   * move window opens after the overlay, and a first move that doesn't come loses the game.
    */
   startEvent() {
     if (!this.r.event || this.r.game) return;
     const now = this.io.now();
+    const at = Math.max(now + RANKED_1V1.versusMs, this.r.event.startsAt ?? 0);
     this.r.versusAt = now;
-    this.r.game = newDuel(now + RANKED_1V1.versusMs, { fixed: WEEKLY_CUP.control, event: { drawFrom: WEEKLY_CUP.drawFromMove, firstMoveMs: WEEKLY_CUP.firstMoveSeconds * 1000 } });
+    this.r.game = newDuel(at, { fixed: WEEKLY_CUP.control, event: { drawFrom: WEEKLY_CUP.drawFromMove, firstMoveMs: WEEKLY_CUP.firstMoveSeconds * 1000 } });
   }
 
   /** Both here, in time: the versus moment, then the vote. */
