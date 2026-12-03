@@ -59,6 +59,8 @@ export interface EventRow {
   rounds: number | null;
   round: number;
   round_at: number | null;
+  /** When the round being played starts (its clocks): event-schema.ts. */
+  round_starts_at: number | null;
   prizes: string | null;
   note: string | null;
   paid: number | null;
@@ -162,6 +164,7 @@ function summaryOf(ev: EventRow, entrants: number): CupSummary {
     status: ev.status,
     round: ev.round,
     rounds: ev.rounds,
+    roundStartsAt: ev.round > 0 ? (ev.round_starts_at ?? null) : null,
     entrants,
     signUpAt: signUpAtFor(ev),
     checkInAt: checkInOpensAt(ev.starts_at),
@@ -391,14 +394,15 @@ export function planRound(entries: readonly EntryRow[], games: readonly GameRow[
 
 /**
  * A round's rows (its games with their codes, and the bye), written only by the step that claims the round (`round` the one before, as
- * read: two steps at once write one round once). Answers whether this step wrote it.
+ * read, and `round_at` this step's own `now`: two steps at once write one round once). Its games start at `startsAt` (their clocks: core's
+ * roundStartAt, kept as the event's `round_starts_at` and each game's `started_at`). Answers whether this step wrote it.
  */
-export async function startRound(sql: Sql, id: string, round: number, boards: { board: number; white: string; black: string; code: string }[], bye: string | null, now: number): Promise<boolean> {
+export async function startRound(sql: Sql, id: string, round: number, boards: { board: number; white: string; black: string; code: string }[], bye: string | null, now: number, startsAt = now): Promise<boolean> {
   const claim = `EXISTS (SELECT 1 FROM events WHERE id = ? AND round = ? AND round_at = ?)`;
   await sql.batch([
-    stmt("UPDATE events SET round = ?, round_at = ?, updated_at = ? WHERE id = ? AND round = ? AND status = 'running'", round, now, now, id, round - 1),
-    ...boards.map((b) => stmt(`INSERT OR IGNORE INTO event_games (event_id, round, board, white_id, black_id, code, started_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${claim}`, id, round, b.board, b.white, b.black, b.code, now, id, round, now)),
-    ...(bye ? [stmt(`INSERT OR IGNORE INTO event_games (event_id, round, board, white_id, black_id, result, reason, started_at, ended_at) SELECT ?, ?, ?, ?, NULL, '1-0', 'bye', ?, ? WHERE ${claim}`, id, round, BYE_BOARD, bye, now, now, id, round, now)] : []),
+    stmt("UPDATE events SET round = ?, round_at = ?, round_starts_at = ?, updated_at = ? WHERE id = ? AND round = ? AND status = 'running'", round, now, startsAt, now, id, round - 1),
+    ...boards.map((b) => stmt(`INSERT OR IGNORE INTO event_games (event_id, round, board, white_id, black_id, code, started_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${claim}`, id, round, b.board, b.white, b.black, b.code, startsAt, id, round, now)),
+    ...(bye ? [stmt(`INSERT OR IGNORE INTO event_games (event_id, round, board, white_id, black_id, result, reason, started_at, ended_at) SELECT ?, ?, ?, ?, NULL, '1-0', 'bye', ?, ? WHERE ${claim}`, id, round, BYE_BOARD, bye, startsAt, startsAt, id, round, now)] : []),
   ]);
   return !!(await sql.first("SELECT 1 FROM events WHERE id = ? AND round = ? AND round_at = ?", id, round, now));
 }

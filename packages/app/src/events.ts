@@ -282,6 +282,22 @@ export function localStart(at: number): string {
   return `${day} · ${time}`;
 }
 
+/** A time of day in the player's own clock: "2:47 PM". */
+export function clockTime(at: number): string {
+  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(at);
+}
+
+/**
+ * The line that says when a round starts (the Weekly Cup audit's issue 4: its clocks start on a whole minute shown in advance), while it's
+ * still to come; null once it has started.
+ */
+export function roundStartLine(ev: Pick<CupSummary, "round" | "roundStartsAt">, now = serverNow()): string | null {
+  return ev.roundStartsAt !== null && now < ev.roundStartsAt ? `Round ${ev.round} starts at ${clockTime(ev.roundStartsAt)}.` : null;
+}
+
+/** About how long from the last game of a round to the next round's start (minutes): the break, then the wait to a whole minute. */
+export const minutesToNextRound = () => Math.max(1, Math.round((WEEKLY_CUP.breakMs + WEEKLY_CUP.roundStartSeconds * 1000 + 30_000) / 60_000));
+
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The card's short countdown: "2d 14h", "14h 05m", "42:15". */
 export function shortLeft(ms: number): string {

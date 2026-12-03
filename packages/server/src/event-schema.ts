@@ -93,7 +93,7 @@ export const EVENT_SCHEMA = [
     item_id TEXT,
     def TEXT
   )`,
-  // Every admin action on an event (who, when, what).
+  // Every admin action on an event (who, when, what), and the clock's line when its step failed twice in a row (`by` "clock").
   `CREATE TABLE IF NOT EXISTS event_log (
     at INTEGER NOT NULL,
     event_id TEXT NOT NULL,
@@ -109,4 +109,7 @@ export const EVENT_COLUMNS: { table: string; column: string; type: string; then?
   // An event game in ranked_1v1_games (its event's id; NULL: a ranked game): kept there so every fair-play check of 1 v 1 games reads it,
   // and left out of everything that reads ranks (it moves none: docs/areas/events.md).
   { table: "ranked_1v1_games", column: "event", type: "TEXT" },
+  // When the round being played starts (its games' clocks; core's roundStartAt, the Weekly Cup audit's issue 4): set with the round as
+  // it's paired, shown on the page until then. `round_at` stays the pairing's own time (its claim).
+  { table: "events", column: "round_starts_at", type: "INTEGER" },
 ];

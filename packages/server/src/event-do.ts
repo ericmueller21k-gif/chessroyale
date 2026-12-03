@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { WEEKLY_CUP, WEEKLY_CUP_TEXT, roundsFor } from "@chessroyale/core";
+import { WEEKLY_CUP, WEEKLY_CUP_TEXT, roundStartAt, roundsFor } from "@chessroyale/core";
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, type Sql } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
@@ -87,6 +87,8 @@ export class EventRoom extends DurableObject<Env> {
 
 /** How often a running round looks again while games are on (ms): late results, a paused event. */
 const LOOK_MS = 60_000;
+/** A test server's (TEST_SWITCHES) wait from a round's pairing to its start, instead of core's roundStartAt: the e2e plays at once. */
+const TEST_ROUND_START_MS = 2_000;
 
 /**
  * One step of an event at `now`, and when the next is due (null: nothing more, the event is over or gone):
@@ -125,7 +127,8 @@ export async function eventStep(env: Env, sql: Sql, id: string, now: number): Pr
       for (const g of open) if (now - g.started_at >= WEEKLY_CUP.gameCheckMs) await askGame(env, sql, ev, g.code!, g.round, g.board, g.started_at, now);
       return now + LOOK_MS;
     }
-    const lastEnd = Math.max(ev.round_at ?? 0, ...games.filter((g) => g.round === ev!.round).map((g) => g.ended_at ?? 0));
+    // (Never before the round's own start: a round whose games a person decided early still waits for it.)
+    const lastEnd = Math.max(ev.round_starts_at ?? ev.round_at ?? 0, ...games.filter((g) => g.round === ev!.round).map((g) => g.ended_at ?? 0));
     if (now < lastEnd + WEEKLY_CUP.breakMs) return lastEnd + WEEKLY_CUP.breakMs;
     if (ev.round >= (ev.rounds ?? WEEKLY_CUP.rounds)) {
       await finishEvent(sql, ev, now);
@@ -138,8 +141,10 @@ export async function eventStep(env: Env, sql: Sql, id: string, now: number): Pr
 
 /**
  * Pairs the next round and opens its games (each a 1 v 1 game object in the event's mode: duel-do.ts), then writes them, claiming the
- * round (a step that loses the claim leaves its games unused: nobody is sent to them, and they end by forfeit). With fewer than two
- * players left to pair, or no pairing without a rematch, the event finishes.
+ * round (a step that loses the claim leaves its games unused: nobody is sent to them, and they end by forfeit). Its games start at the
+ * round's start (core's roundStartAt: the first whole minute at least WEEKLY_CUP.roundStartSeconds on), shown on the page until then, so
+ * a player away from the screen has time to come back. With fewer than two players left to pair, or no pairing without a rematch, the
+ * event finishes.
  */
 async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnType<typeof gamesOf>>, now: number): Promise<number | null> {
   const entries = await entriesOf(sql, ev.id);
@@ -153,6 +158,7 @@ async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnT
     await finishEvent(sql, { ...ev, round: ev.round }, now);
     return null;
   }
+  const startsAt = env.TEST_SWITCHES === "1" ? now + TEST_ROUND_START_MS : roundStartAt(now);
   const people = await playersOf(sql, entries.filter(pairable), now);
   const view = (uid: string): DuelPlayerView => {
     const p = people.get(uid);
@@ -166,14 +172,14 @@ async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnT
       chunk.map(async (pr, k) => {
         const board = i + k + 1;
         const players: Record<Color, DuelPlayerView> = { w: view(pr.white), b: view(pr.black) };
-        const code = await openLobbyCode((c) => env.DUELS.get(env.DUELS.idFromName(c)).create(c, players, { event: { id: ev.id, round, rounds: ev.rounds, board } }));
+        const code = await openLobbyCode((c) => env.DUELS.get(env.DUELS.idFromName(c)).create(c, players, { event: { id: ev.id, round, rounds: ev.rounds, board, startsAt } }));
         if (!code) throw new Error(`event ${ev.id}: no game code for board ${board}`);
         return { board, white: pr.white, black: pr.black, code };
       }),
     );
     boards.push(...made);
   }
-  const mine = await startRound(sql, ev.id, round, boards, plan.bye, now);
+  const mine = await startRound(sql, ev.id, round, boards, plan.bye, now, startsAt);
   if (mine) countCall("events.round");
   return now + LOOK_MS;
 }

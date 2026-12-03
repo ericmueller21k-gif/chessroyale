@@ -79,6 +79,9 @@ export function cupStart(id: string, s: Cup = WEEKLY_CUP): number | null {
 export const signUpOpensAt = (start: number, s: Cup = WEEKLY_CUP) => startBefore(start, s) + s.signUpOpensAfterHours * 3_600_000;
 export const checkInOpensAt = (start: number, s: Cup = WEEKLY_CUP) => start - s.checkInMinutes * 60_000;
 
+/** When a round paired at `pairedAt` starts: the first whole minute at least `roundStartSeconds` later. */
+export const roundStartAt = (pairedAt: number, s: Cup = WEEKLY_CUP) => Math.ceil((pairedAt + s.roundStartSeconds * 1000) / 60_000) * 60_000;
+
 /**
  * Rounds for a field: `rounds`, and one more from each of `moreRoundsFrom` (so one player can still come out on top); never more than the
  * field can play without a rematch (everyone meeting everyone: one fewer than an even field, as many as an odd one, each sitting out once).
@@ -586,6 +589,8 @@ export interface CupSummary {
   /** The round being played (0 before it starts) and how many there are (null until it starts). */
   round: number;
   rounds: number | null;
+  /** When the round being played starts (its clocks; null before round 1 is paired): shown until then. */
+  roundStartsAt: number | null;
   /** Who's in (registered, not withdrawn); the screens show it only while PLAYER_COUNTS.show is on. */
   entrants: number;
   signUpAt: number;

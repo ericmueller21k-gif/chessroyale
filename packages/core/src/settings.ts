@@ -7419,6 +7419,11 @@ export const WEEKLY_CUP = {
    *  for its result (ms). */
   breakMs: 60_000,
   gameCheckMs: 20 * 60_000,
+  /**
+   * A round's clocks start on the first whole minute at least this long after it's paired (seconds; the Weekly Cup audit's issue 4), so
+   * the time can be shown before it comes ("Round 3 starts at 2:47 PM") and a hidden tab's ask (pollIdleMs) finds the game in time.
+   */
+  roundStartSeconds: 90,
   /** At least this many checked in, or the week is called off; at most this many registered. */
   minEntrants: 8,
   maxEntrants: 512,

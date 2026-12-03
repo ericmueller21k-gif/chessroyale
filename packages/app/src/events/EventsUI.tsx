@@ -26,6 +26,7 @@ import { ItemArt } from "../components/Items.tsx";
 import { account, api } from "../account.ts";
 import {
   chipState,
+  clockTime,
   countParts,
   currentEvent,
   eventAction,
@@ -33,8 +34,10 @@ import {
   fetchPast,
   localStart,
   longLeft,
+  minutesToNextRound,
   ordinal,
   refreshEvents,
+  roundStartLine,
   scoreText,
   seenPrizes,
   serverNow,
@@ -720,13 +723,14 @@ function waitLine(
   const on = games.some((g) => g.black && g.result === null);
   const mins = Math.max(1, Math.round(WEEKLY_CUP.breakMs / 60_000));
   const soon = mins === 1 ? "in a minute" : `in ${mins} minutes`;
+  const next = minutesToNextRound();
   if (on)
     return last
       ? "Your game is over. The results come when the last game ends."
-      : "Your game is over. The next round starts when the last game ends.";
+      : `Your game is over. Round ${ev.round + 1} starts about ${next} minutes after the last game of this round ends.`;
   return last
     ? `Every game is over. The results come ${soon}.`
-    : `Every game is over. Round ${ev.round + 1} starts ${soon}.`;
+    : `Every game is over. Round ${ev.round + 1} starts in about ${next} minutes.`;
 }
 
 /**
@@ -881,8 +885,8 @@ export function EventPage({
           Round {ev.round} of {ev.rounds ?? WEEKLY_CUP.rounds}
         </strong>
         <span class="ev-round-sub">
-          {page.games.filter((g) => g.black && g.result === null).length} games
-          still on
+          {roundStartLine(ev, now) ??
+            `${page.games.filter((g) => g.black && g.result === null).length} games still on`}
         </span>
       </div>
       {you?.registered && !you.withdrawn && you.checkedIn ? (
@@ -902,8 +906,9 @@ export function EventPage({
                 Play your game
               </button>
               <span class="ev-yours-sub">
-                If you don't move in your first {WEEKLY_CUP.firstMoveSeconds}{" "}
-                seconds, you lose this game.
+                {ev.roundStartsAt !== null && now < ev.roundStartsAt
+                  ? `Your game starts at ${clockTime(ev.roundStartsAt)}. If you don't move in your first ${WEEKLY_CUP.firstMoveSeconds} seconds, you lose it.`
+                  : `If you don't move in your first ${WEEKLY_CUP.firstMoveSeconds} seconds, you lose this game.`}
               </span>
             </>
           ) : you.paused ? (

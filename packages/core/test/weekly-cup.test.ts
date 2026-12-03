@@ -10,6 +10,7 @@ import {
   paidPlaces,
   pairRound,
   prizesFor,
+  roundStartAt,
   roundsFor,
   signUpOpensAt,
   startBefore,
@@ -92,6 +93,21 @@ function play(n: number, rounds: number, seed = 1) {
   }
   return { players, games, byes };
 }
+
+describe("a round's start (the audit's issue 4)", () => {
+  it("the first whole minute at least WEEKLY_CUP.roundStartSeconds after the pairing", () => {
+    const m = Date.UTC(2026, 11, 5, 19, 40);
+    expect(roundStartAt(m)).toBe(m + 2 * 60_000);
+    expect(roundStartAt(m + 1)).toBe(m + 2 * 60_000);
+    expect(roundStartAt(m + 30_000)).toBe(m + 2 * 60_000);
+    expect(roundStartAt(m + 30_001)).toBe(m + 3 * 60_000);
+    for (let t = m; t < m + 120_000; t += 7_001) {
+      expect(roundStartAt(t) % 60_000).toBe(0);
+      expect(roundStartAt(t) - t).toBeGreaterThanOrEqual(WEEKLY_CUP.roundStartSeconds * 1000);
+      expect(roundStartAt(t) - t).toBeLessThan(WEEKLY_CUP.roundStartSeconds * 1000 + 60_000);
+    }
+  });
+});
 
 describe("Swiss pairing (the Dutch system, simplified)", () => {
   it("round 1: the top half meets the bottom half (1 v 5 … 4 v 8), White alternating by board", () => {
