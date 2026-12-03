@@ -334,8 +334,8 @@ type KeyStep = { at: "ask" } | { at: "busy" } | { at: "done"; keys: number } | {
 
 /**
  * The Crate Key card's buy (Dec 3; docs/decisions/2026-12-03-keys-for-coins.md), in the shop's pop-up: "Buy a Crate Key for 100
- * coins?" with Buy and Cancel; short of coins, "You need 100 coins. You have 40." with Buy greyed. Buy sends one request (buyCrateKey:
- * the server buys once per tap, a retry included); while it's out both buttons are greyed, a second tap does nothing, and a close asked
+ * coins?" with Buy and Cancel; short of coins, "You need 100 coins. You have 40." with Buy grayed. Buy sends one request (buyCrateKey:
+ * the server buys once per tap, a retry included); while it's out both buttons are grayed, a second tap does nothing, and a close asked
  * for (Escape, a tap outside) waits for the answer. Bought: the coin count at the top drops, and the pop-up says how many keys you have,
  * with Go to Crates and Done. Refused: the server's line and nothing moved. The pop-up keeps its size: its words sit in a two-line box
  * and its two buttons change in place.

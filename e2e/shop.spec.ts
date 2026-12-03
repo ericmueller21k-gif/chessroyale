@@ -1880,8 +1880,8 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
  * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md): the line under the tabs, the special offer (its tab,
  * the bundle's words, the Mythic Crate's icon), the five cards in order, each (and the bundle) at its full price from SHOP with no ribbon,
  * struck price or clock (Dec 3: SHOP.discount 0, SHOP.limited none), a price's tap "Buying opens soon" (nothing moves), and the Crate Key
- * bought for coins (Dec 3, docs/decisions/2026-12-03-keys-for-coins.md): the server refusing a buy short of coins (Buy greyed, the coin
- * count read again, nothing moves), short before the tap (Buy greyed), then a key bought (the coin count drops by the price, the key in
+ * bought for coins (Dec 3, docs/decisions/2026-12-03-keys-for-coins.md): the server refusing a buy short of coins (Buy grayed, the coin
+ * count read again, nothing moves), short before the tap (Buy grayed), then a key bought (the coin count drops by the price, the key in
  * the Crates tab). Phone: 2 cards a row; computer: 4, or 5 where the cards' room allows (Dec 2).
  * SHOP_PAGE_SHOTS=<dir>: the PR's stills (Eric's phone, 428; phone 390 light and dark, top and scrolled; 320; the computer; each with the
  * key's pop-up too).
@@ -1976,7 +1976,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await page.mouse.click(5, 5);
   await expect(pop).toHaveCount(0);
   // The Crate Key sells for coins (Dec 3). The server refuses a buy short of coins (they went elsewhere after the pop-up opened): its
-  // line, Buy greyed, the coin count read again, no key, and nothing moves.
+  // line, Buy grayed, the coin count read again, no key, and nothing moves.
   const price = keyPrice();
   const coins = page.locator(".shop-coins-buy");
   const keyPill = page.locator('.shop-card[data-offer="key"] .shop-price');
@@ -1997,7 +1997,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   expect(await boxes()).toEqual(before);
   await pop.getByRole("button", { name: "Cancel" }).click();
   await expect(pop).toHaveCount(0);
-  // Short before the tap: the pop-up says so and Buy is greyed.
+  // Short before the tap: the pop-up says so and Buy is grayed.
   await keyPill.click();
   await expect(pop).toContainText(`You need ${price} coins. You have 40.`);
   await expect(pop.getByRole("button", { name: "Buy" })).toBeDisabled();

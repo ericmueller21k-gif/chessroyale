@@ -823,7 +823,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return r.ok ? json(r) : json({ message: r.message }, 400);
   }
   // POST /api/shop/key {request}: buys a crate key for coins (Dec 3; accounts.ts buyKey): one transaction, once per request id. Answers
-  // {shop, locker}; short of coins, a 402 with the line ("You need 100 coins. You have 40."), so the app can grey its Buy.
+  // {shop, locker}; short of coins, a 402 with the line ("You need 100 coins. You have 40."), so the app can gray its Buy.
   if (path === "/api/shop/key" && request.method === "POST") {
     const b = (await request.json().catch(() => ({}))) as { request?: unknown };
     const r = await buyKey(sql, current.id, requestId(b?.request), now, admin);
