@@ -693,6 +693,8 @@ interface Rec {
   secondRevMax: number | null;
   findsMax: number | null;
   timingMax: number;
+  /** The slow total's highest (the run past the window, less what it allows an honest player: #1190), null while no run went past it. */
+  slowMax: number | null;
   /** Each game's one-game evidence as a review reads it (12+ counted moves, within the range), and two in a row. */
   gameEv: number[];
   pairsRev: number[];
@@ -718,6 +720,7 @@ function readOne(set: SetName, list: Stored[], lab: Record<string, Label>, plant
   let secondRevMax: number | null = null;
   let findsMax: number | null = null;
   let timingMax = 0;
+  let slowMax: number | null = null;
   let watchBy: string | null = null;
   let reviewBy: string | null = null;
   for (let k = 0; k < inputs.length; k++) {
@@ -729,7 +732,10 @@ function readOne(set: SetName, list: Stored[], lab: Record<string, Label>, plant
       if (g.rareFinds.expected >= D.finds.minExpected && g.rareFinds.z !== null) findsMax = Math.max(findsMax ?? -Infinity, g.rareFinds.z);
     }
     timingMax = Math.max(timingMax, g.timing.score);
-    const by = (g as { strongest?: { by: string } | null }).strongest?.by ?? "other";
+    if (g.slow) slowMax = Math.max(slowMax ?? -Infinity, g.slow.total);
+    // (The slow total reads as "games", the run going on past the window: named here when the run went past it.)
+    const strong = (g as { strongest?: { by: string } | null }).strongest?.by ?? "other";
+    const by = strong === "games" && g.slow ? "the slow total" : strong;
     if (v.level !== "none" && watchBy === null) watchBy = by;
     if (v.level === "review" && reviewBy === null) reviewBy = by;
   }
@@ -784,6 +790,7 @@ function readOne(set: SetName, list: Stored[], lab: Record<string, Label>, plant
     secondRevMax,
     findsMax,
     timingMax,
+    slowMax,
     gameEv,
     pairsRev,
     pairsAll,
@@ -958,6 +965,7 @@ function tables(recs: Rec[], tag: string): void {
     hi(`Two in a row (a review's moves), ${name}`, rs.flatMap((r) => r.pairsRev), D.fast.two);
     hi(`Hard finds z, ${name}`, rs.map((r) => r.findsMax).filter((v): v is number => v !== null), "never");
     hi(`Timing score, ${name}`, rs.map((r) => r.timingMax), "never");
+    hi(`The slow total (the run past the window), ${name}`, rs.map((r) => r.slowMax).filter((v): v is number => v !== null), D.levels.review);
   }
   say();
   // The tail past what was seen: an exponential past the 90th percentile (the mean excess), as the first run fitted it; and the fit half's
