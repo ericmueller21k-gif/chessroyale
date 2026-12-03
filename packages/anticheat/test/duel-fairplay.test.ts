@@ -714,23 +714,6 @@ describe("the slow total (Fable's 1.1, Dec 2): the run over the games going on p
     expect(v.level).toBe(duelLevel(two, 1500, NOW, off).level);
   });
 
-  it("the lock doubles the bar the slow total reads too (its allowance stays)", () => {
-    const lock = duelLockSettings();
-    expect(lock.levels.review).toBe(FAIRPLAY.anticheat.lockTimes * d.levels.review);
-    expect(lock.slow).toEqual(d.slow);
-    // (Enough for a review, not for the lock.)
-    const games = career(d.slow.games, part);
-    const v = duelLevel(games, 1500, NOW);
-    expect(v.level).toBe("review");
-    expect(v.signals.reviewEvidence).toBeLessThan(lock.levels.review);
-    expect(duelLevel(games, 1500, NOW, lock).level).not.toBe("review");
-    // (Twice the dose, one such move a game: under the lock's bar over the newest ten, over it across the slow total's games.)
-    const more = career(d.slow.games, (k) => mixGame(k, 1));
-    expect(duelLevel(more.slice(-d.windowGames), 1500, NOW, lock).level).not.toBe("review");
-    const locked = duelLevel(more, 1500, NOW, lock);
-    expect(locked.level).toBe("review");
-    expect(locked.signals.slow!.games).toBeGreaterThan(d.windowGames);
-  });
 });
 
 describe("the deep check's order", () => {

@@ -22,7 +22,7 @@ export const pooledAgain = (lastRelease: number | null, now: number, s: AntiChea
  * pool games read that bar again), and past Maia's range the review's and the deep check's starting bars. Their steps per game stay as they
  * are, so past Maia's range the lock over k games is 2 × start + step × (k − 1): 1.43 times the review bar at 10 games, not 2 (the #1139
  * review's m3). That is the rule the pool sim measured (reports/anticheat-pool.md: 48% of engine users past Maia's range locked, 0 honest
- * players). The watch bars stay, and hard finds and timing never flag.
+ * players). The watch bars stay, and hard finds and timing never flag. The slow total isn't read (reports/anticheat-pool.md).
  */
 export function duelLockSettings(times: number = FAIRPLAY.anticheat.lockTimes, d: DuelSettings = FAIRPLAY.duel): DuelSettings {
   return {
@@ -31,6 +31,9 @@ export function duelLockSettings(times: number = FAIRPLAY.anticheat.lockTimes, d
     levels: { ...d.levels, review: d.levels.review * times },
     second: { ...d.second, review: d.second.review * times },
     above: { ...d.above, review: { ...d.above.review, start: d.above.review.start * times }, deep: { ...d.above.deep, start: d.above.deep.start * times } },
+    // (The lock reads the window only, as before the slow total: the pool sim with the lock on the longer run locked 306 of 525
+    // engine-prepared players, from 118, for 3 points more of the engine users. The slow total pools; it doesn't lock. Dec 3.)
+    slow: { ...d.slow, games: d.windowGames },
   } as DuelSettings;
 }
 

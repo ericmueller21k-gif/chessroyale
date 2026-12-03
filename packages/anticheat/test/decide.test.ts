@@ -44,7 +44,8 @@ describe("the lock's bars", () => {
     expect(L.above.review.start).toBe(d.above.review.start * s.lockTimes);
     expect(L.above.deep.start).toBe(d.above.deep.start * s.lockTimes);
     expect([L.levels.watch, L.second.watch, L.above.watch, L.above.review.step, L.fast.minCounted]).toEqual([d.levels.watch, d.second.watch, d.above.watch, d.above.review.step, d.fast.minCounted]);
-    expect(duelLockSettings(1)).toEqual(d);
+    // (At 1 times: today's settings, but for the slow total, which the lock doesn't read.)
+    expect(duelLockSettings(1)).toEqual({ ...d, slow: { ...d.slow, games: d.windowGames } });
   });
 });
 
@@ -155,15 +156,22 @@ describe("a pooled player's pool games", () => {
     expect(r).toMatchObject({ action: "none", lock: null, clean: null });
   });
 
-  it("engine games played in the pool still lock once clean ones follow: the slow total reads back past the newest ten (Eric: \"stuck there forever ... even if they turn it off\")", () => {
-    // (In play the lock reads each pool game as it's checked, so two such games lock at once. Read late, here, they still do. Before the
-    // slow total the lock read the newest ten only, and ten clean games after them were a release.)
+  it("an engine user who switches it off once pooled gets out after the clean games, as an honest player does (a second pooling then goes to a person)", () => {
     const games = [engineGame(1), engineGame(2), ...clean(s.release.games, 10)];
-    expect(poolRead(games, 1500, NOW, pooled).action).toBe("lock");
-    const before = { ...d, slow: { ...d.slow, games: d.windowGames } } as typeof d;
-    expect(poolRead(games, 1500, NOW, pooled, 0, s, before).action).toBe("release");
-    // (An engine user who switches it off as they're pooled, their pool games all a person's, gets out as an honest player does; a
-    // second pooling then goes to a person.)
-    expect(poolRead(clean(s.release.games, 10), 1500, NOW, pooled).action).toBe("release");
+    expect(poolRead(games, 1500, NOW, pooled).action).toBe("release");
+  });
+
+  it("the lock reads the newest ten pool games only: the slow total pools, it doesn't lock (Dec 3)", () => {
+    expect(duelLockSettings().slow.games).toBe(d.windowGames);
+    // (One move a game where a person almost never finds it: over the lock's bar across thirty games as the slow total adds them up,
+    // under it over any ten. Not locked.)
+    const part = (k: number) => {
+      const g = humanGame(k);
+      const moves = g.moves.map((m, i) => (i < 1 ? { ...m, loss: 0, rank: 1, best: m.move, ...rare } : m));
+      return { ...g, moves, deep: moves };
+    };
+    const games = Array.from({ length: d.slow.games }, (_, k) => part(k));
+    expect(duelLevel(games, 1500, NOW, { ...duelLockSettings(), slow: d.slow } as typeof d).level).toBe("review");
+    expect(poolRead(games, 1500, NOW, pooled).action).not.toBe("lock");
   });
 });
