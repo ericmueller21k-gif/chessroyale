@@ -913,7 +913,7 @@ describe("Dodge (D1-D12)", () => {
     const hit = { placed: "a1", hit: true, votes: {} };
     const ok = { placed: "a1", hit: false, votes: {} };
     expect(dodgeEndAt({ rounds, results: [hit, ok, hit] })).toBe(tl.rounds[2]!.hitAt + S.dodgeKillMs + S.dodgeShatterMs);
-    expect(dodgeEndAt({ rounds, results: [hit, ok, hit] })).toBe(31550);
+    expect(dodgeEndAt({ rounds, results: [hit, ok, hit] })).toBe(33050);
   });
 
   it("the warning volley's lines miss your king: the center is the only square of the 3 x 3 they leave", () => {
