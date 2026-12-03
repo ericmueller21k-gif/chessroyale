@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { XP, bossCrateOf, isPickableBossCrate, levelOf, pickableBossCrates, waitLine, xpDayStart, type XpGrant } from "@chessroyale/core";
+import { SOLO_PAY, XP, bossCrateOf, isPickableBossCrate, levelOf, pickableBossCrates, waitLine, xpDayStart, type XpGrant } from "@chessroyale/core";
 import { START_FEN, applyMove, type SoloLog } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -120,33 +120,47 @@ describe("level rewards: XP.levelCrates Winter Crates and XP.levelKeys keys ever
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
-  it("several levels at once (a test switch's jump, or levels from before): each paid once, the 20th's boss crate pick too", async () => {
+  it("levels from before a game (a test switch's jump, or a device's games: SOLO_PAY): it pays the level it reaches and SOLO_PAY.waitingPerGame more a game, lowest first; each once, the 20th's boss crate pick too", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
-    await setTestXp(sql, ann.id, 9_850, T0);
+    // (Until the review of #1204's S2, Dec 3, the one game paid all ten, 2 to 20.)
+    expect(SOLO_PAY.waitingPerGame).toBe(2);
+    await setTestXp(sql, ann.id, 9_400, T0);
+    // Level 19, then +120: level 20 (its pick too) and the two lowest owed, 2 and 4.
     const g = await grantXp(sql, ann.id, game("lobby:AAAAA:1", 14));
-    expect(g?.rewards).toEqual({ crate: "winter-1", daily: 0, crates: 10 * XP.levelCrates, keys: 10 * XP.levelKeys, bossPicks: 1, levels: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20] });
+    expect(g?.rewards).toEqual({ crate: "winter-1", daily: 0, crates: 3 * XP.levelCrates, keys: 3 * XP.levelKeys, bossPicks: 1, levels: [2, 4, 20] });
+    // The rest, two a game (no level reached: 9,520 to 10,000 XP); then none.
+    const rest: number[][] = [];
+    for (const k of ["B", "C", "D", "E", "F"]) rest.push((await grantXp(sql, ann.id, game(`lobby:${k.repeat(5)}:1`, 14)))?.rewards?.levels ?? []);
+    expect(rest).toEqual([[6, 8], [10, 12], [14, 16], [18], []]);
     expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 10 * XP.levelCrates }, keys: 10 * XP.levelKeys, picks: 1 });
     // Down and up again (the test switch): never paid twice.
     await setTestXp(sql, ann.id, 0, T0);
     await setTestXp(sql, ann.id, 9_850, T0);
-    expect((await grantXp(sql, ann.id, game("lobby:BBBBB:1", 14)))?.rewards).toBeUndefined();
+    expect((await grantXp(sql, ann.id, game("lobby:GGGGG:1", 14)))?.rewards).toBeUndefined();
     expect((await holdings(sql, ann.id)).picks).toBe(1);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
-  it("at most XP.levelsPerGame levels a game, the rest at the next; two games at once pay each level once", async () => {
+  it("at most SOLO_PAY.waitingPerGame levels from before a game, the rest at the next ones; two games at once pay each level once", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
     await setTestXp(sql, ann.id, 40_000, T0);
     const both = await Promise.all([grantXp(sql, ann.id, game("lobby:AAAAA:1", 14)), grantXp(sql, ann.id, game("lobby:BBBBB:1", 14))]);
     const paid = both.flatMap((g) => g?.rewards?.levels ?? []);
     expect(new Set(paid).size).toBe(paid.length);
-    const next = await grantXp(sql, ann.id, game("lobby:CCCCC:1", 14));
-    const all = [...paid, ...(next?.rewards?.levels ?? [])].sort((a, b) => a - b);
-    // (40,120 XP: level 81. Every 2nd level from 2 to 80, the 20th, 40th, 60th and 80th with a pick: the same as levels of 1,000.)
+    // (Until the review of #1204's S2, Dec 3, XP.levelsPerGame (20) a game: the next game paid the rest.)
+    // (Each from 40,000 XP again (the test switch): level 81, none reached.)
+    const games: number[][] = [];
+    for (let i = 0; i < 20; i++) {
+      await setTestXp(sql, ann.id, 40_000, T0);
+      games.push((await grantXp(sql, ann.id, game(`lobby:C${String(i).padStart(4, "0")}:1`, 14)))?.rewards?.levels ?? []);
+    }
+    const all = [...paid, ...games.flat()].sort((a, b) => a - b);
+    // (Level 81. Every 2nd level from 2 to 80, the 20th, 40th, 60th and 80th with a pick: the same as levels of 1,000.)
     expect(all).toEqual(Array.from({ length: 40 }, (_, i) => 2 * (i + 1)));
-    expect(both.every((g) => (g?.rewards?.levels.length ?? 0) <= XP.levelsPerGame)).toBe(true);
+    expect([...both.map((g) => g?.rewards?.levels ?? []), ...games].every((l) => l.length <= SOLO_PAY.waitingPerGame)).toBe(true);
+    expect(games.at(-1)).toEqual([]);
     expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 40 * XP.levelCrates }, keys: 40 * XP.levelKeys, picks: 4 });
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
@@ -170,7 +184,8 @@ describe("a level's boss crate: picked among the live bosses, once a pick", () =
     // (A boss in the game for admins first, Timber: not one to pick.)
     expect(isPickableBossCrate(bossCrateOf("timber")!.id)).toBe(false);
     expect(await pickBossCrate(sql, ann.id, babur.id, "pick-request-1", T0)).toEqual({ ok: false, message: NO_PICK });
-    await setTestXp(sql, ann.id, 9_990, T0);
+    // (From level 19, a game that reaches 20: its pick. Since Dec 3 a game pays the level it reaches and only 2 from before it.)
+    await setTestXp(sql, ann.id, 9_400, T0);
     await grantXp(sql, ann.id, game("lobby:AAAAA:1", 14));
     expect((await holdings(sql, ann.id)).picks).toBe(1);
     expect(await pickBossCrate(sql, ann.id, bossCrateOf("timber")!.id, "pick-request-2", T0)).toEqual({ ok: false, message: "No such crate." });
@@ -470,10 +485,15 @@ describe("levels reached in a game whose pay rests on one device's word wait for
   it("a Boss Battle party's room and a lone raid's the same; a 20th level's boss crate waits with its crate and key", async () => {
     const { sql } = await world();
     const bo = await signedIn(sql, "bo@example.com");
-    // 9,200 XP; a room game of 14 moves (120 XP, under the daily's 15) pays levels 2 to 18; then a party's game, 120 + the daily 200,
-    // reaches level 20.
+    // 9,200 XP; room games of 14 moves (120 XP, under the daily's 15), each from 9,200 (the test switch), pay levels 2 to 18, two a game;
+    // then a party's game, 120 + the daily 200, reaches level 20.
+    const paid: number[] = [];
+    for (const k of ["C", "G", "H", "I", "J"]) {
+      await setTestXp(sql, bo.id, 9_200, T0);
+      paid.push(...((await grantXp(sql, bo.id, game(`lobby:${k.repeat(5)}:1`, 14, { now: T0 })))?.rewards?.levels ?? []));
+    }
+    expect(paid).toEqual([2, 4, 6, 8, 10, 12, 14, 16, 18]);
     await setTestXp(sql, bo.id, 9_200, T0);
-    expect((await grantXp(sql, bo.id, game("lobby:CCCCC:1", 14, { now: T0 })))?.rewards?.levels).toEqual([2, 4, 6, 8, 10, 12, 14, 16, 18]);
     const party = await grantXp(sql, bo.id, device("lobby:DDDDD:1", T0 + MIN, "party"));
     expect(party?.levelAfter).toBe(20);
     expect(party?.coins?.none).toBe("party");
@@ -486,6 +506,57 @@ describe("levels reached in a game whose pay rests on one device's word wait for
     // A room's game: level 20 paid, its boss crate pick with it.
     expect((await grantXp(sql, bo.id, game("lobby:FFFFF:1", 14, { now: T0 + 3 * MIN })))?.rewards).toMatchObject({ levels: [20], bossPicks: 1 });
     expect((await holdings(sql, bo.id)).picks).toBe(1);
+  });
+
+  // The review of #1204 (Dec 3): its S2 measure and N1 probe, as tests of the cap that answers them (SOLO_PAY.waitingPerGame).
+  /** A device's game of `min` minutes by the server's clock, 30 own moves, maybe a win (POST /api/results' grant). */
+  const deviceGame = (key: string, now: number, min = 30, won = true): XpGame => ({ key, facts: { ms: min * MIN, moves: 30, won }, cap: "solo", soloPay: "device", signedInOnly: true, now });
+  const DAY = 86_400_000;
+
+  it("S2: 12 XP days of device games at the solo caps reach 20 paying levels; the next room game pays 2 of them, not all 20 (crates, keys and 2 boss crate picks before the cap); the rest 2 a game; a replay pays nothing more", async () => {
+    const { sql } = await world();
+    const bot = await signedIn(sql, "farm@example.com");
+    // Each XP day: four 30-minute device games and a fifth, all wins (the solo caps: 120 minutes, 5 wins), and the daily reward.
+    let waited = 0;
+    for (let d = 0; d < 12; d++) for (let g = 0; g < 5; g++) waited += (await grantXp(sql, bot.id, deviceGame(`solo:${d}:${g}`, T0 + d * DAY + g * 31 * MIN)))?.rewards?.wait?.levels.length ?? 0;
+    expect(await xpOf(sql, bot.id)).toBe(12 * (XP.soloMinutesPerDay * XP.perMinute + XP.soloWinsPerDay * XP.win + XP.dailyBonus));
+    expect(waited).toBe(20);
+    expect(await holdings(sql, bot.id)).toMatchObject({ keys: 0, picks: 0 });
+    // One 12-minute room game (level 40 to 41, which pays none): the two lowest. Its replay: the same, nothing more.
+    const at = T0 + 12 * DAY + 60 * MIN;
+    const cash = await grantXp(sql, bot.id, game("lobby:CASH1:1", 20, { now: at }));
+    expect(cash?.rewards).toMatchObject({ levels: [2, 4], crates: 2 * XP.levelCrates, keys: 2 * XP.levelKeys, bossPicks: 0 });
+    expect(cash?.coins?.play).toBeGreaterThan(0);
+    expect((await grantXp(sql, bot.id, game("lobby:CASH1:1", 20, { now: at })))?.rewards).toEqual(cash?.rewards);
+    expect(await holdings(sql, bot.id)).toEqual({ crates: { "winter-1": 12 * XP.dailyCrates + XP.dailyCrates + 2 * XP.levelCrates }, keys: 2 * XP.levelKeys, picks: 0 });
+    // The rest, 2 a game, beside the level a game reaches itself (42, at 20,500 XP).
+    const games: number[][] = [];
+    for (let i = 0; i < 10; i++) games.push((await grantXp(sql, bot.id, game(`lobby:CASH${i + 2}:1`, 20, { now: at + (i + 1) * MIN })))?.rewards?.levels ?? []);
+    const waitedPaid = games.map((l) => l.filter((n) => n <= 40));
+    expect(waitedPaid.every((l) => l.length <= SOLO_PAY.waitingPerGame)).toBe(true);
+    expect(waitedPaid.flat()).toEqual(Array.from({ length: 18 }, (_, i) => 6 + 2 * i));
+    expect(games.flat().filter((n) => n > 40)).toEqual([42]);
+    expect((await holdings(sql, bot.id)).picks).toBe(2);
+    expect(await ledgerMismatches(sql, bot.id)).toEqual([]);
+  });
+
+  it("N1: with more levels waiting than a game pays, the card says within how many games that earn coins they come, and they do", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    // Weeks of device play, never a room game: level 44, 22 paying levels owed. Her next device game reaches level 46.
+    await setTestXp(sql, ann.id, 44 * XP.perLevel - 10, T0);
+    const dev = await grantXp(sql, ann.id, deviceGame("solo:wk", T0));
+    expect(dev?.levelAfter).toBe(46);
+    // (23 owed, 2 a game: 12 games.)
+    expect(dev?.rewards?.wait).toEqual({ levels: [46], crates: XP.levelCrates, keys: XP.levelKeys, bossPicks: 0, games: 12 });
+    expect(waitLine(dev?.rewards?.wait)).toBe("The crate and key from leveling up come within your next 12 games that earn coins.");
+    const games: number[][] = [];
+    for (let i = 0; i < 12; i++) {
+      const r = await grantXp(sql, ann.id, game(`lobby:ROOM${String(i).padStart(2, "0")}:1`, 20, { now: T0 + (i + 2) * 60 * MIN }));
+      expect(r?.coins?.play).toBeGreaterThan(0);
+      games.push(r?.rewards?.levels ?? []);
+    }
+    expect(games.findIndex((l) => l.includes(46))).toBe(11);
   });
 });
 
@@ -579,8 +650,9 @@ describe("levels of 500 (Nov 20): what the levels of 1,000 paid is never paid ag
     const ann = await signedIn(sql, "ann@example.com");
     await oldLevels(sql, ann.id, [2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 9 }, keys: 9, picks: 1 });
-    const { paid, holdings: h } = await climb(sql, ann.id, [9_200, 9_450, 19_450]);
-    expect(paid).toEqual([[], [20], [22, 24, 26, 28, 30, 32, 34, 36, 38, 40]]);
+    // (The jump to level 39: the game reaching 40 pays it and the two lowest owed; the rest two a game, since Dec 3.)
+    const { paid, holdings: h } = await climb(sql, ann.id, [9_200, 9_450, 19_450, 19_450, 19_450, 19_450, 19_450]);
+    expect(paid).toEqual([[], [20], [22, 24, 40], [26, 28], [30, 32], [34, 36], [38]]);
     // (Level 40: 20 crates and keys and 2 picks, as a fresh account's.)
     expect(h).toEqual({ crates: { "winter-1": 20 }, keys: 20, picks: 2 });
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
@@ -615,8 +687,8 @@ describe("the account's data: the new rows through a merge, the download and del
     const { sql } = await world();
     const owner = await signedIn(sql, "owner@example.com");
     const guest = (await createGuest(sql, T0, "Guest")).user;
-    // (A guest earns where sign-in isn't set up: the local and e2e servers.)
-    await setTestXp(sql, guest.id, 9_990, T0);
+    // (A guest earns where sign-in isn't set up: the local and e2e servers. From level 19, a game reaching 20: its pick.)
+    await setTestXp(sql, guest.id, 9_400, T0);
     await grantXp(sql, guest.id, { ...game("lobby:AAAAA:1"), signedInOnly: false });
     const before = await holdings(sql, guest.id);
     expect(before.picks).toBe(1);

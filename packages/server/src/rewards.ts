@@ -1,4 +1,4 @@
-import { XP, bossCrateDef, isPickableBossCrate, levelOf, levelReward, type LevelsWaiting, type QuestPaid, type XpRewards } from "@chessroyale/core";
+import { SOLO_PAY, XP, bossCrateDef, isPickableBossCrate, levelOf, levelReward, type LevelsWaiting, type QuestPaid, type XpRewards } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStatements, type LedgerAccount, type Op } from "./ledger.ts";
 
@@ -13,8 +13,9 @@ import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStateme
  *     game pays at most one (its guard), even granted again on another XP day (the delta review's N1, Nov 25).
  *   - **Level rewards** (op `lvl:<level>:<ledger id>`, reason "level"): every XP.levelRewardEvery-th level reached, XP.levelCrates
  *     crates and XP.levelKeys keys, every XP.bossCrateEvery-th also a boss crate to pick (the wallet's `boss_picks`). Paid at a counted
- *     game for every paying level up to your level now that isn't paid yet (at most XP.levelsPerGame a game), so a level reached
- *     before phase 2, through a guest's merge or a test switch, or while rewards were paused, is paid at the next counted game; never
+ *     game for every paying level up to your level now that isn't paid yet (at most XP.levelsPerGame a game, and since Dec 3 at most
+ *     SOLO_PAY.waitingPerGame beyond those the game reached itself: payLevels), so a level reached in a game on one device's word
+ *     (SOLO_PAY), before phase 2, through a guest's merge or a test switch, or while rewards were paused, is paid by the next counted games; never
  *     twice (one op per level), never a level a guest merged into the account was paid already (Nov 10), and never one the levels of
  *     1,000 XP paid already (Nov 20: `level:<old level>:<ledger id>` ops, mapped onto today's levels by paidLevels).
  *   - **The Crate Bonus** (Nov 26; LEVEL_CRATE_BONUS, a daily quest's drop: coin-boost.ts): while it has level-ups left, a paying level's
@@ -78,9 +79,12 @@ export function levelOp(me: LedgerAccount, level: number, game: string, now: num
  * the levels that XP reached were paid already: the outside review of Nov 10 (a merge had them paid again). One row an op: whether it
  * paid a boss crate pick.
  */
-const PAID_LEVELS = `SELECT op_id, MAX(asset_kind = 'boss_pick') AS pick FROM ledger WHERE reason = 'level' AND account IN (
+const PAID_LEVELS_FROM = `FROM ledger WHERE reason = 'level' AND account IN (
   SELECT ?1 UNION SELECT substr(op_id, 7, instr(substr(op_id, 7), ':') - 1) FROM ledger WHERE account = ?1 AND reason = 'merge')
   GROUP BY op_id`;
+const PAID_LEVELS = `SELECT op_id, MAX(asset_kind = 'boss_pick') AS pick ${PAID_LEVELS_FROM}`;
+/** The same, with whether the game `?2` paid each (its legs' source): what a replay of that game's grant paid already. */
+const PAID_LEVELS_BY = `SELECT op_id, MAX(asset_kind = 'boss_pick') AS pick, MAX(source_id = ?2) AS mine ${PAID_LEVELS_FROM}`;
 
 /** What's paid of today's levels: `done`, levels whose op is in (all of it paid); `rewards`, `picks`: their crates and key, their pick. */
 export interface PaidLevels {
@@ -118,15 +122,21 @@ export function levelOwed(level: number, paid: PaidLevels): { crates: number; ke
   return { crates: rewards ? r.crates : 0, keys: rewards ? r.keys : 0, bossPicks: paid.picks.has(level) ? 0 : r.bossPicks };
 }
 
+/** A level owed, with what it owes. */
+export interface LevelOwed {
+  level: number;
+  crates: number;
+  keys: number;
+  bossPicks: number;
+}
+
 /**
- * The levels owed: every level from 2 to `level` that pays something not paid yet (by this account, or a guest merged into it, in
- * today's levels or the old ones: PAID_LEVELS, paidLevels), with what it owes, lowest first, at most XP.levelsPerGame. One read.
+ * The levels owed, from what's paid (paidLevels): every level from above `from` to `to` that pays something not paid yet, with what it
+ * owes, lowest first, at most `limit`.
  */
-export async function owedLevels(sql: Sql, me: LedgerAccount, level: number): Promise<{ level: number; crates: number; keys: number; bossPicks: number }[]> {
-  if (level < 2) return [];
-  const paid = paidLevels(await sql.all<{ op_id: string; pick: number }>(PAID_LEVELS, me.account));
-  const owed: { level: number; crates: number; keys: number; bossPicks: number }[] = [];
-  for (let l = 2; l <= level && owed.length < XP.levelsPerGame; l++) {
+export function owedOf(paid: PaidLevels, to: number, limit = Infinity, from = 1): LevelOwed[] {
+  const owed: LevelOwed[] = [];
+  for (let l = Math.max(2, from + 1); l <= to && owed.length < limit; l++) {
     const o = levelOwed(l, paid);
     if (o.crates || o.keys || o.bossPicks) owed.push({ level: l, ...o });
   }
@@ -134,22 +144,33 @@ export async function owedLevels(sql: Sql, me: LedgerAccount, level: number): Pr
 }
 
 /**
+ * The levels owed: every level from 2 to `level` that pays something not paid yet (by this account, or a guest merged into it, in
+ * today's levels or the old ones: PAID_LEVELS, paidLevels), with what it owes, lowest first, at most XP.levelsPerGame. One read.
+ */
+export async function owedLevels(sql: Sql, me: LedgerAccount, level: number): Promise<LevelOwed[]> {
+  if (level < 2) return [];
+  return owedOf(paidLevels(await sql.all<{ op_id: string; pick: number }>(PAID_LEVELS, me.account)), level, XP.levelsPerGame);
+}
+
+/**
  * The levels from above `from` up to `to` that owe something (SOLO_PAY.levelsWait, Dec 3: the levels a game reached whose pay rests on
- * one device's word, left owed), with what they owe together. One read; none when `to` isn't above `from`. Undefined: none owe anything.
+ * one device's word, left owed), with what they owe together, and (`games`, when more than one) how many games that earn coins paying
+ * every level owed up to `to` can take: each pays at least SOLO_PAY.waitingPerGame of them, lowest first (payLevels), and these are the
+ * highest (the review of #1204, N1). One read; none when `to` isn't above `from`. Undefined: none owe anything.
  */
 export async function waitingLevels(sql: Sql, me: LedgerAccount, from: number, to: number): Promise<LevelsWaiting | undefined> {
   if (to <= from || to < 2) return undefined;
   const paid = paidLevels(await sql.all<{ op_id: string; pick: number }>(PAID_LEVELS, me.account));
-  const w: LevelsWaiting = { levels: [], crates: 0, keys: 0, bossPicks: 0 };
-  for (let l = Math.max(2, from + 1); l <= to; l++) {
-    const o = levelOwed(l, paid);
-    if (!o.crates && !o.keys && !o.bossPicks) continue;
-    w.levels.push(l);
+  const mine = owedOf(paid, to, Infinity, from);
+  if (!mine.length) return undefined;
+  const w: LevelsWaiting = { levels: mine.map((o) => o.level), crates: 0, keys: 0, bossPicks: 0 };
+  for (const o of mine) {
     w.crates += o.crates;
     w.keys += o.keys;
     w.bossPicks += o.bossPicks;
   }
-  return w.levels.length ? w : undefined;
+  const games = Math.ceil(owedOf(paid, to).length / Math.max(1, SOLO_PAY.waitingPerGame));
+  return games > 1 ? { ...w, games } : w;
 }
 
 /** The Crate Bonus's op for a level (Nov 26): one a level per account. */
@@ -171,13 +192,25 @@ export function levelBonusOp(me: LedgerAccount, level: number, crates: number, g
 }
 
 /**
- * Pays every level owed at your XP now (one batch, each level once: a race or a retry pays nothing more). With the Crate Bonus (Nov 26),
- * as many of the levels that pay crates as it has level-ups left, lowest first, get theirs twice (levelBonusOp, right after each
- * level's op): its count is read only when a level here pays crates, so a game reaching none costs no read. A level-up the bonus's
- * guard refuses (another game used it meanwhile) pays its own crates as usual.
+ * Pays the levels owed at your XP now (one batch, each level once: a race or a retry pays nothing more): those the game reached itself
+ * (above `xpBefore`'s level) and SOLO_PAY.waitingPerGame of those owed from before it, lowest first; at most XP.levelsPerGame, less
+ * those this game paid already (a replay of its grant pays nothing more). So levels a game on one device's word left waiting (SOLO_PAY)
+ * are paid a few a game, at least that many by every game that earns coins (the review of #1204, S2). With the Crate Bonus (Nov 26), as
+ * many of the levels paid that pay crates as it has level-ups left, lowest first, get theirs twice (levelBonusOp, right after each
+ * level's op): its count is read only when a level here pays crates, so a game reaching none costs no read. A level-up the bonus's guard
+ * refuses (another game used it meanwhile) pays its own crates as usual.
  */
-export async function payLevels(sql: Sql, me: LedgerAccount, xpNow: number, game: string, now: number): Promise<void> {
-  const owed = await owedLevels(sql, me, levelOf(xpNow));
+export async function payLevels(sql: Sql, me: LedgerAccount, xpBefore: number, xpNow: number, game: string, now: number): Promise<void> {
+  const to = levelOf(xpNow);
+  if (to < 2) return;
+  const rows = await sql.all<{ op_id: string; pick: number; mine: number | null }>(PAID_LEVELS_BY, me.account, game);
+  const paid = paidLevels(rows);
+  const from = Math.min(levelOf(Math.max(0, xpBefore)), to);
+  const own = owedOf(paid, to, Infinity, from);
+  const limit = Math.min(XP.levelsPerGame, own.length + SOLO_PAY.waitingPerGame) - rows.filter((r) => r.mine).length;
+  if (limit <= 0) return;
+  const reached = own.slice(0, limit);
+  const owed = [...owedOf(paid, from, limit - reached.length), ...reached];
   let bonus = owed.some((o) => o.crates > 0) ? ((await sql.first<{ n: number | null }>("SELECT crate_bonus AS n FROM wallets WHERE user_id = ?", me.user))?.n ?? 0) : 0;
   const ops: Op[] = [];
   for (const o of owed) {

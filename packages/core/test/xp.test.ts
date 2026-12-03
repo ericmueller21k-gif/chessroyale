@@ -265,6 +265,14 @@ describe("phase 2's rewards (Nov 9): the words and the numbers", () => {
     expect(waitLine({ levels: [2, 4], crates: 2, keys: 2, bossPicks: 0 })).toBe("The 2 crates and 2 keys from leveling up come with your next game that earns coins.");
     expect(waitLine({ levels: [2], crates: 1, keys: 0, bossPicks: 0 })).toBe("The crate from leveling up comes with your next game that earns coins.");
     expect(waitLine(undefined)).toBeNull();
+    // More levels waiting than a game pays (SOLO_PAY.waitingPerGame; the review of #1204, N1): within how many games, kept as stored.
+    const many = { ...r, wait: { ...wait, levels: [46], games: 12 } };
+    expect(waitLine(many.wait)).toBe("The crate and key from leveling up come within your next 12 games that earn coins.");
+    expect(waitLine({ levels: [20], crates: 1, keys: 1, bossPicks: 1, games: 5 })).toBe("The crate, key and boss crate from leveling up come within your next 5 games that earn coins.");
+    expect(waitLine({ ...wait, games: 1 })).toBe("The crate and key from leveling up come with your next game that earns coins.");
+    expect(readRewards(JSON.stringify(many))).toEqual(many);
+    expect(readRewards({ ...r, wait: { ...wait, games: 1 } })).toEqual(r);
+    expect(readRewards({ ...r, wait: { ...wait, games: "x" } })).toEqual(r);
   });
 
   it("PAUSE_REWARDS says so in plain words", () => {

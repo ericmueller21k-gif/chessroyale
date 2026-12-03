@@ -47,9 +47,9 @@ describe("granting a game's XP", () => {
         { label: "12 min", xp: 120 },
         { label: "Win", xp: 50 },
       ],
-      // (Phase 2: a 12-move game is short of the daily reward's 15; the levels owed are paid, every 2nd from 2 to 14 (levels of 500
-      // since Nov 20): the test switch's six too.)
-      rewards: { crate: XP.rewardCrate, daily: 0, crates: 7 * XP.levelCrates, keys: 7 * XP.levelKeys, bossPicks: 0, levels: [2, 4, 6, 8, 10, 12, 14] },
+      // (Phase 2: a 12-move game is short of the daily reward's 15; the levels owed are paid, every 2nd (levels of 500 since Nov 20):
+      // level 15 pays none, and of the test switch's 2 to 14 the two lowest (SOLO_PAY.waitingPerGame from before a game, since Dec 3).)
+      rewards: { crate: XP.rewardCrate, daily: 0, crates: 2 * XP.levelCrates, keys: 2 * XP.levelKeys, bossPicks: 0, levels: [2, 4] },
       // (Its coins with it, Nov 25: 1.8 of its 12 minutes and the win's 15.)
       coins: { play: 22, bonus: 15, parts: [{ label: "Win", coins: 15 }], step: 0, today: { play: 22, bonus: 15 } },
     });

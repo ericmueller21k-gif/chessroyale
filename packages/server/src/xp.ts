@@ -25,8 +25,8 @@ import { dailyOp, gameRewards, payLevels, waitingLevels } from "./rewards.ts";
  *   - The coin boost (Nov 26; coin-boost.ts, COIN_BOOST): `boost:<game>:<ledger id>`, once the coins are settled, from what they paid.
  * They all go in one batch, with phase 2's daily reward (rewards.ts: `daily:<XP day>:<ledger id>`, once a day, for a game of
  * XP.dailyMinMoves of your own moves); then the level rewards owed at the XP it reached (rewards.ts payLevels: `lvl:<n>:<ledger id>`,
- * once per level; every 2nd level pays since Nov 20), except for a game whose pay rests on one device's word (`soloPay`, SOLO_PAY, Dec 3: no
- * coins, and its levels stay owed for the next game that earns coins). Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
+ * once per level; every 2nd level pays since Nov 20; those it reached and SOLO_PAY.waitingPerGame owed from before), except for a game whose
+ * pay rests on one device's word (`soloPay`, SOLO_PAY, Dec 3: no coins, and its levels stay owed for the next games that earn coins). Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
  * xp_parts, xp_none: `xpColumns`), so an online result screen can ask for it (GET /api/xp?game=CODE).
  * (Only types come from accounts.ts: it imports this file's helpers while it loads.)
  */
@@ -299,8 +299,8 @@ export interface XpGame {
    * The game's pay rests on one device's word (SOLO_PAY, Eric's option 2, Dec 3): a result the device reported (`device`: POST
    * /api/results), or a room with nobody to check the boss (`party`: a Boss Battle party; `alone`: a boss raid with one person in it;
    * lobby-do.ts soloPayRoom). XP, the daily reward and quests as ever; no play coins (none, with this as the reason), so no coin boost
-   * minutes spent; and, with SOLO_PAY.levelsWait, the levels it reaches aren't paid here: they stay owed, paid by the next game that
-   * earns coins (payLevels pays every owed level), and its rewards say which wait (`wait`) for the card.
+   * minutes spent; and, with SOLO_PAY.levelsWait, the levels it reaches aren't paid here: they stay owed, paid by the next games that
+   * earn coins (payLevels: SOLO_PAY.waitingPerGame a game beyond their own), and its rewards say which wait (`wait`) for the card.
    */
   soloPay?: SoloPay;
 }
@@ -502,12 +502,14 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   // (A failure here leaves the levels owed (paid at the next game, never twice) and must not cost the box this game's XP, already in:
   // review of #574, m4.)
   // (A game whose pay rests on one device's word (SOLO_PAY.levelsWait, Dec 3) pays none: they stay owed, and the levels it reached that
-  // owe something are told (`wait`), read as they stand, so a replay after a later game paid them tells none.)
+  // owe something are told (`wait`), read as they stand, so a replay after a later game paid them tells none. Any other pays those it
+  // reached and SOLO_PAY.waitingPerGame of those owed from before it: the review of #1204, S2.)
   const levelsWait = !!game.soloPay && SOLO_PAY.levelsWait;
+  const xpBefore = Math.max(0, (after?.xp ?? 0) - gained);
   let wait: Awaited<ReturnType<typeof waitingLevels>>;
   try {
-    if (levelsWait) wait = await waitingLevels(sql, me, levelOf(Math.max(0, (after?.xp ?? 0) - gained)), levelOf(after?.xp ?? 0));
-    else await payLevels(sql, me, after?.xp ?? 0, game.key, game.now);
+    if (levelsWait) wait = await waitingLevels(sql, me, levelOf(xpBefore), levelOf(after?.xp ?? 0));
+    else await payLevels(sql, me, xpBefore, after?.xp ?? 0, game.key, game.now);
   } catch (e) {
     console.error(levelsWait ? "waitingLevels" : "payLevels", e);
   }

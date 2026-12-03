@@ -72,6 +72,11 @@ export interface LevelsWaiting {
   crates: number;
   keys: number;
   bossPicks: number;
+  /**
+   * How many games that earn coins paying them can take, when more than one (each pays SOLO_PAY.waitingPerGame of the levels owed,
+   * lowest first, and these are the highest: server rewards.ts waitingLevels). Absent: the next one.
+   */
+  games?: number;
 }
 
 /** A game's XP, as the result screen shows it: your XP before and after, the levels, its parts; or why there was none. */
@@ -110,7 +115,8 @@ export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards =>
 
 /**
  * The card's line for levels whose rewards wait (XpRewards.wait; SOLO_PAY, Dec 3): "The crate and key from leveling up come with your next game
- * that earns coins." Null: none wait.
+ * that earns coins.", or "… come within your next 3 games that earn coins." when paying them can take more (`games`; the review of
+ * #1204, N1). Null: none wait.
  */
 export function waitLine(w: LevelsWaiting | undefined): string | null {
   if (!w?.levels.length) return null;
@@ -122,7 +128,8 @@ export function waitLine(w: LevelsWaiting | undefined): string | null {
   if (!things.length) return null;
   const list = things.length === 1 ? things[0]! : `${things.slice(0, -1).join(", ")} and ${things.at(-1)!}`;
   const one = things.length === 1 && w.crates + w.keys + w.bossPicks === 1;
-  return `The ${list} from leveling up ${one ? "comes" : "come"} with your next game that earns coins.`;
+  const when = (w.games ?? 1) > 1 ? `within your next ${w.games} games that earn coins` : "with your next game that earns coins";
+  return `The ${list} from leveling up ${one ? "comes" : "come"} ${when}.`;
 }
 
 /** "1 Winter Crate", "2 Winter Crates" (a crate's name without its series: "Winter Crate · Series 1" says "Winter Crate"). */
@@ -199,7 +206,10 @@ export function readRewards(x: unknown): XpRewards | undefined {
   // (Levels whose rewards wait, Dec 3: kept only when there are some.)
   const w = (o.wait ?? null) as Record<string, unknown> | null;
   const waiting = w && typeof w === "object" && Array.isArray(w.levels) ? w.levels.filter((l): l is number => typeof l === "number" && Number.isInteger(l) && l > 1) : [];
-  if (waiting.length) r.wait = { levels: waiting, crates: whole(w!.crates), keys: whole(w!.keys), bossPicks: whole(w!.bossPicks) };
+  if (waiting.length) {
+    r.wait = { levels: waiting, crates: whole(w!.crates), keys: whole(w!.keys), bossPicks: whole(w!.bossPicks) };
+    if (whole(w!.games) > 1) r.wait.games = whole(w!.games);
+  }
   return hasRewards(r) ? r : undefined;
 }
 
