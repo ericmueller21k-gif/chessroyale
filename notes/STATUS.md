@@ -1,4 +1,7 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 17:00: ERIC: Haiku+Opus key later ("keep going"). Started: chat PR 2 names/list (session_01JuCWRvNueZhKjvwzSnatoe, xhigh, full lane,
+  claude/chat-names), app PR 2 timeouts (session_01JuCWRvkAps9jW3WyHcFK6t, high, claude/app-timeouts). Running also: #1194 round 5, #1202 review,
+  solo-pay PR 1, verify-after design, perf-battle, perf-town, streamer mode, Fable first-hour.
 - Dec 3 16:50: ERIC on chat reports: Haiku flags sure/unsure lines -> Opus decides, no human; mutes by count 1 day, 30, 90, 180, indefinite;
   Discord post + admin history row with a small saved text of the lines; rest erased. In notes/briefs/chat-audit-fixes.md.
 - Dec 3 16:45: ERIC on chat: cheap model (24 h retention, report -> hold -> Claude scan -> recommendation, chat mutes 30/90/180/indef, no bans,
