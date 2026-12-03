@@ -24,8 +24,7 @@ Effort xhigh (rules, the judge, online sync). Boss lane plus the judges' rules: 
 Not now (note them in the PR body): the three ways to stop a move, piece ids in the layer, `asBoss` swapping.
 
 ## For Eric
-Chandy: a mate, then no input for the Dodge's three rounds, loses 193 of 200 (by his Nov 26 design). Should a won game need no further
-input to stay won (e.g. no input counts as a dodge)?
+Chandy: ANSWERED Dec 3: the Dodge stays mandatory; +0.5 s reaction (#1201). Leave Chandy out of this PR.
 
 Push at each step; `notes/pr-body-bosses-audit.md` on claude/director-notes; report in 5 lines. Commits end only with a
 `Claude-Session:` line (no Co-Authored-By).
