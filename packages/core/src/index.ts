@@ -29,6 +29,7 @@ export * from "./sign-in-code.ts";
 export * from "./guest.ts";
 export * from "./pawn-color.ts";
 export * from "./xp.ts";
+export * from "./streak.ts";
 export * from "./play-coins.ts";
 export * from "./quests.ts";
 export * from "./mode-ranks.ts";

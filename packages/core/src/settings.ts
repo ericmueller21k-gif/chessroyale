@@ -5448,6 +5448,21 @@ export const XP = {
 } as const;
 
 /**
+ * The day streak on home (a MOCKUP, Dec 3: notes/briefs/streak-mockup.md; Eric approves before it's built, and the prizes are his call).
+ * A day counts when it paid the daily reward (the ledger's `daily:<XP day>:<ledger id>` op, XP.dailyBonus), so no new tracking: the
+ * streak is the XP days in a row that have one (core's streak.ts). `forgivenPerWeek` missed days in any 7 are forgiven: the streak goes on
+ * past them, and they add nothing to the count. Two missed days in a row always end it.
+ *   - `week`: the strip's days (1 to 7, then the next week's 1 to 7: day 8 is week 2's day 1).
+ *   - `prizes`: what a day of the week pays besides the daily reward, every week (proposal: a crate key on day 3, a boss crate pick on
+ *     day 7). Paid by the server with the daily reward, each once (an op `streak:<XP day>:<ledger id>`).
+ */
+export const STREAK = {
+  week: 7,
+  forgivenPerWeek: 1,
+  prizes: { 3: { keys: 1 }, 7: { bossPicks: 1 } } as Readonly<Record<number, { keys?: number; bossPicks?: number }>>,
+} as const;
+
+/**
  * A solo game's check before it pays (Dec 3, the money review's issue 1; chess's solo-check.ts, server xp.ts and boss-tokens.ts;
  * docs/decisions/2026-12-03-solo-check.md, 2026-12-03-solo-check-tied.md). A solo result, and a solo boss battle's finish, carry the
  * game: your turns (each position and your move) and, for a 50 v 50 or a boss battle, every board from its start. The server replays

@@ -11903,6 +11903,253 @@ button.fd-logo {
     }
   }
 }
+/*
+ * Home's day streak (a MOCKUP, Dec 3: components/StreakStrip.tsx). At the top of your card: the flame and the days in a row on the
+ * left, today's reward on the right, and under them 7 days of one fixed size, greyed until played (the next week's 7 in the same
+ * places). It takes its room from your pawn, so nothing outside the card moves.
+ */
+.fd-streak {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 12px 0;
+  --fd-streak-cell: 40px;
+}
+.fd-streak-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 20px;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.fd-streak-count.streak-fire {
+  margin: 0;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 800;
+  vertical-align: 0;
+}
+.fd-streak-days {
+  color: var(--fd-text);
+}
+.fd-streak-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--fd-sub);
+}
+.fd-streak-today strong {
+  color: var(--fd-gold-text);
+  font-weight: 800;
+}
+.fd-streak-art {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+}
+.fd-streak-days-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fd-streak-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: var(--fd-streak-cell);
+  border-radius: 9px;
+  background: var(--fd-panel-2);
+  color: var(--fd-sub);
+}
+.fd-streak-label {
+  font: 700 9px/10px Archivo, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.fd-streak-pic {
+  width: 20px;
+  height: 20px;
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+/* (The key is drawn lying down, so it's shown a little bigger to read as big as a crate.) */
+.fd-streak-pic.key,
+.fd-streak-art.key {
+  transform: scale(1.35);
+}
+.fd-streak-day.done {
+  background: var(--fd-gold-soft);
+  color: var(--fd-gold-text);
+}
+.fd-streak-day.done .fd-streak-pic,
+.fd-streak-day.today .fd-streak-pic {
+  opacity: 1;
+  filter: none;
+}
+.fd-streak-day.today {
+  box-shadow: inset 0 0 0 2px var(--fd-gold);
+  color: var(--fd-gold-text);
+}
+.fd-streak-check {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 15px;
+  height: 15px;
+}
+.fd-streak-check circle {
+  fill: var(--fd-gold);
+}
+.fd-streak-check path {
+  fill: none;
+  stroke: var(--fd-gold-ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* (A guest's, or before your profile loads: the same box, greyed.) */
+.fd-streak.off .fd-streak-count svg {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.fd-streak.off .fd-streak-days {
+  color: var(--fd-sub);
+  font-weight: 600;
+  font-size: 13px;
+}
+@media (max-width: 1023px) {
+  /* (Your pawn gives the streak its room: the block's 66 px.) */
+  .fd-hero.has-streak .fd-pawn-hero {
+    height: clamp(48px, calc(100cqh - 72px - 66px), 270px);
+  }
+  /* (A card the streak leaves short, as the short-card rule's 189 px plus the block: the tag beside the pawn, which keeps the pawn bigger.) */
+  @container fd-hero (max-height: 255px) {
+    .fd-hero.has-streak .fd-hero-in,
+    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
+      flex-direction: row;
+      gap: 14px;
+      padding: 6px 8px 8px;
+    }
+    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
+      order: 0;
+      margin-bottom: 36px;
+    }
+    .fd-hero.has-streak .fd-pawn-hero {
+      height: clamp(48px, calc(100cqh - 14px - 66px), 130px);
+    }
+  }  /*
+   * A short card (under 200 px: a 360 × 640 phone's is about 100): the block is one row of 28 px, the flame and the count, then the 7
+   * days without their names (today's still ringed, its prize drawn). Today's reward in words is the tall card's only.
+   */
+  @container fd-hero (max-height: 199px) {
+    .fd-hero.has-streak .fd-streak {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px 0;
+      --fd-streak-cell: 28px;
+    }
+    .fd-hero.has-streak .fd-streak-head {
+      flex: none;
+      height: 28px;
+    }
+    .fd-hero.has-streak .fd-streak-today,
+    .fd-hero.has-streak .fd-streak-label,
+    .fd-hero.has-streak .fd-streak-days-long {
+      display: none;
+    }
+    .fd-hero.has-streak .fd-streak-days-row {
+      flex: 1;
+      gap: 4px;
+    }
+    .fd-hero.has-streak .fd-streak-pic {
+      width: 18px;
+      height: 18px;
+    }
+    .fd-hero.has-streak .fd-streak-check {
+      width: 12px;
+      height: 12px;
+    }
+    .fd-hero.has-streak .fd-pawn-hero {
+      height: clamp(40px, calc(100cqh - 22px - 36px), 130px);
+    }
+    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
+      padding: 4px 8px 6px;
+    }
+    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
+      margin-bottom: 0;
+    }
+  }
+
+}
+@media (min-width: 1024px) {
+  /* (A computer's card is tall: the block sits along its top, out of the centered pawn's way, with bigger days.) */
+  /* (In the card's flow at its top, your tag and pawn centered in the room under it; the pawn as tall as that room allows.) */
+  .fd-root.framed .fd-hero.has-streak {
+    container: fd-streak-hero / size;
+    justify-content: flex-start;
+    padding-top: 0;
+  }
+  .fd-root.framed .fd-hero.has-streak .fd-hero-id {
+    margin-top: auto;
+  }
+  .fd-root.framed .fd-hero.has-streak .fd-pawn-hero {
+    width: auto;
+    max-width: 100%;
+    height: min(calc((100cqh - 210px) * 1), 420px * 154 / 170);
+    margin-bottom: auto;
+  }
+  .fd-hero.has-streak .fd-streak {
+    order: -2;
+    margin: 0 -18px;
+    width: calc(100% + 36px);
+    padding: 20px 20px 0;
+    gap: 10px;
+    --fd-streak-cell: 62px;
+  }
+  .fd-hero.has-streak .fd-streak-head {
+    height: 24px;
+    font-size: 15px;
+  }
+  .fd-hero.has-streak .fd-streak-count.streak-fire {
+    font-size: 18px;
+  }
+  .fd-hero.has-streak .fd-streak-count svg {
+    width: 17px;
+    height: 23px;
+  }
+  .fd-hero.has-streak .fd-streak-art {
+    width: 24px;
+    height: 24px;
+  }
+  .fd-hero.has-streak .fd-streak-days-row {
+    gap: 8px;
+  }
+  .fd-hero.has-streak .fd-streak-label {
+    font-size: 11px;
+    line-height: 12px;
+  }
+  .fd-hero.has-streak .fd-streak-pic {
+    width: 30px;
+    height: 30px;
+  }
+  .fd-hero.has-streak .fd-streak-check {
+    width: 18px;
+    height: 18px;
+  }
+}
 /* The RANKED row (Eric, Oct 16): its small label right above the three ranked modes. */
 .fd-ranked {
   position: relative;

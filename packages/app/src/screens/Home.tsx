@@ -9,6 +9,7 @@ import { BossDifficulty } from "../components/BossDifficulty.tsx";
 import { isAdmin, maiaAllowed, maiaLikely } from "../boss-brain.ts";
 import { prefetchMaia } from "../maia.ts";
 import type { ComponentChildren } from "preact";
+import { StreakStrip, mockStreak } from "../components/StreakStrip.tsx";
 import { BackButton, ChatIcon, ChessFirst, DressedPawn, FdButton, FriendsIcon, GearIcon, LevelRing, LiveLine, Logo, RankLine, ShopIcon } from "../components/FrontDoor.tsx";
 import { ChatSheet } from "../components/ChatSheet.tsx";
 import { useLive } from "../live.ts";
@@ -983,8 +984,12 @@ export function HomeScreen({
   }, [intent?.n]);
   const computer = useMedia("(min-width: 1024px)");
   const questsLabel = questsOn === false ? "Sign in for quests" : "Quests";
+  // The day streak (a MOCKUP, Dec 3, behind the test switch `?streak=`: StreakStrip.tsx; built, it reads /api/me). Home's card only,
+  // never the queue's small one.
+  const streak = queueing ? undefined : mockStreak();
   const hero = (
-    <section class="fd-hero" aria-label="You">
+    <section class={`fd-hero${streak !== undefined ? " has-streak" : ""}`} aria-label="You">
+      {streak !== undefined && <StreakStrip streak={streak} />}
       {/* (A phone sizes your pawn to the room the card has. Home shows your tag above the pawn's head, centered (styles.css, `order`); the
           pawn comes first here, as the queue's small card has it beside the pawn.) */}
       <div class="fd-hero-in">
