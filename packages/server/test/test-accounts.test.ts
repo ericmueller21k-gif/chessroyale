@@ -4,7 +4,7 @@ import { createGuest, createSession, ensureSchema, getUser, publicProfile, recor
 import { caseOf, logCase, reportPlayer, setCase } from "../src/fairplay.ts";
 import { forgetTopPlaces, topPlace } from "../src/ranked-schema.ts";
 import { handleTestAccounts, testEmail } from "../src/test-accounts.ts";
-import { memoryDb } from "./memory-db.ts";
+import { memoryDb, sharedGame } from "./memory-db.ts";
 
 /**
  * Test accounts (docs/decisions/2026-11-10-cheater-demo.md): an admin's script makes named accounts with a dummy email
@@ -198,7 +198,11 @@ describe("test accounts: their reports", () => {
       expect((await reportPlayer(sql, (await getUser(sql, t.id))!, real.user.id, "Cheating", null, T0 + 1000)).ok).toBe(true);
     }
     expect((await caseOf(sql, real.user.id))?.status).not.toBe("review");
-    for (const email of ["a@example.com", "b@example.com"]) await reportPlayer(sql, (await signedIn(sql, email)).user, real.user.id, "Cheating", null, T0 + 2000);
+    for (const email of ["a@example.com", "b@example.com"]) {
+      const u = (await signedIn(sql, email)).user;
+      await sharedGame(sql, u.id, real.user.id);
+      await reportPlayer(sql, u, real.user.id, "Cheating", null, T0 + 2000);
+    }
     expect((await caseOf(sql, real.user.id))?.status).toBe("review");
   });
 });

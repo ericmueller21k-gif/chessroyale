@@ -161,8 +161,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   - **What it costs** (`recordDuel`, `recordDodges` in `server/src/ranked.ts`): a dodge: no hidden-rating change, the game
     still called off for both, and `dodgeRp` (5, then 10 from dodge level 2) off the dodger's ladder; a leave: the loss as
     ever, then `leaveRp` (10) more (its `points` on the result card and the game's row include it). Never below Wood 5 0; none
-    in placements (no ladder yet; the game that completes them included: a leave there is the mark only) or while fair play
-    holds them. A game's write is guarded on each player's ladder as read too, so a dodge's fee landing meanwhile is kept (the
+    in placements (no ladder yet; the game that completes them included: a leave there is the mark only). A game's write is guarded on each player's ladder as read too, so a dodge's fee landing meanwhile is kept (the
     game is read again). Each is a row in `ranked_conduct`, keyed by player and game:
     a dodge's fee applies only with its own row (its nonce), a leave's only with the game's own row, so a retry, a second
     recording or two at once charge once;
@@ -204,7 +203,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **Ranks** (core's `ranked.ts`; Eric, Oct 28: Puzzle Pirates' names, "each tier has numbers 1-5 within it wood 5 being
   the lowest", "80 per division"; [2026-10-28-ranked-tiers.md](../decisions/2026-10-28-ranked-tiers.md)):
   - **The hidden rating:** Glicko-1, each game its own period; a new player starts at their account's rating from
-    other modes (`users.rating`, clamped 800-2400) or 1500, deviation 350, down to 60 with games, back up with idle days.
+    1500, deviation 350, down to 60 with games, back up with idle days. Every new account starts there (Dec 3: no longer at its
+    `users.rating` from other modes, which made a rowless account up to 2400 a seed anyone could farm placements against).
   - **The ladder:** one integer per player: division index × 80 + rank points (Wood 5 0 = 0). Wood, Silver, Gold,
     Paragon, Illustrious, Sublime and Radiant, divisions 5 → 1 of 80 RP (0-2799; each tier 400 points, as the old
     Iron … Diamond were, so a stored ladder kept its meaning on Oct 28). Crossing 80 points is the next division (the
@@ -226,8 +226,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     The ladder's rating: 800 at Wood 5 0, +1600/2800 a point (2400 at the top tiers' floor).
   - **Placements:** the first 5 rated games show "Placement N/5"; the fifth places the player from the hidden rating,
     at most Radiant 5 0 (2400). Aborted games don't count.
-  - **Fair play's hold:** a player in review keeps their rank as it is (their games don't move it); their opponent's
-    game counts as usual.
+  - **A player in review** (Dec 3, [decision](../decisions/2026-12-03-ranked-no-hold.md); was a hold that froze their side): their games
+    move both ranks like anyone's; the ladder leaves them out (`LEFT_OUT`) while the case is open, a person's ban gives their victims
+    their points back (Rank Protection), and a cleared player keeps the games they played. Their dodges and leaves cost as anyone's.
   - **The rank shown everywhere** (Oct 28: `RATING_RANKS` retired): home's line under your name, the profile card's pill.
   - **Kept for the public profile** (Oct 28; `RankedSummary` in core: the decision file has its exact shape): the peak
     (`ranked_1v1.peak`, only ever up), the current win streak (`ranked_1v1.streak`), each game's points by side
@@ -316,7 +317,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   engine, nothing shown), each player's moves taken from the other's device and checked against their own's; against a resident
   neither app is asked: the residents' program scores the person's moves (`judgeAsks`), as it scores any ply two people's devices didn't
   agree on. The deep check on our residents' host reads reported and suspicious games. A player whose recent games, or one game, read as an
-  engine's goes to review (their rank held, as below); never a ban. Reports from the profile, as everywhere (opened from the game, a report names
+  engine's goes to review (off the ladder while it's open, as below); never a ban. Reports from the profile, as everywhere (opened from the game, a report names
   it). The game's row keeps each side's hidden rating, deviation and games before it (`pre`, written by `recordDuel`).
 - **The first-time vote hint** (`components/VoteHint.tsx`, shared by every pawn vote): "Drag your pawn into the speed
   you want" at the foot of the board, the first time a device meets a pawn vote (`brc.voteHintSeen`), until the pawn is
@@ -540,7 +541,7 @@ kill switch `PAUSE_MODE_RANKS`.
   `packages/chess/test/crowd.test.ts` (every person's windows at each cut and at the end), `packages/server/test/mode-ranks-store.test.ts`
   (the migration and the board index's plans, the gate, the join's read and seed, one write: a retry never counts twice, two matches
   close together in either order, `last_at` never back, a record that keeps changing; placements, the hold, nobody to compare with, a
-  deleted account; leaves, their fee and mark, placements, held, `PAUSE_LEAVE_PENALTIES`; the entrants; download, delete, a guest's
+  deleted account; leaves, their fee and mark, placements, a player in review rated as anyone, `PAUSE_LEAVE_PENALTIES`; the entrants; download, delete, a guest's
   merge; the ladder, the profile, the results screen's answer), `lobby-do-mode-ranks.test.ts` (the read at a seat, once, off, paused,
   private; `writeResult` with and without a rank), `resign.test.ts` (the leaver's bot at their level), `account-data.test.ts` and
   `purchases.test.ts` (the columns pinned; the live schema's migration).

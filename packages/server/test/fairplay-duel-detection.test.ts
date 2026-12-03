@@ -91,7 +91,7 @@ async function setup() {
   const play = async (moves: string[], endedAt: number, players = { w: ann.id, b: bob.id }, result: FinishedDuel["result"] = "1-0") => {
     // (Its code, the id's first 5 letters, as a report names it.)
     const id = `G${"ABCDEFGHJKLMNPQRSTUVWXYZ"[n++ % 24]}AAA-${endedAt}`;
-    await recordDuel(sql, { id, players, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 3000), startedAt: endedAt - 5 * MIN, endedAt } satisfies FinishedDuel, async () => false);
+    await recordDuel(sql, { id, players, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 3000), startedAt: endedAt - 5 * MIN, endedAt } satisfies FinishedDuel);
     return id;
   };
   return { sql, d1, ann, bob, play };
@@ -463,7 +463,7 @@ describe("a flag from the games, for a person", () => {
     // (Rapid, 10+5: White thinks 60 s a move for 10 moves, then 6 s, so the bank falls a second a move from 50 s; Black 3 s a move.)
     const times = moves.map((_, p) => (p % 2 ? 3000 : p / 2 < 10 ? 60_000 : 6_000));
     const id = "GRAPIDAAA-1";
-    await recordDuel(s.sql, { id, players: { w: s.ann.id, b: s.bob.id }, control: "rapid", result: "1-0", reason: "resign", moves, times, startedAt: T0 - 60 * MIN, endedAt: T0 }, async () => false);
+    await recordDuel(s.sql, { id, players: { w: s.ann.id, b: s.bob.id }, control: "rapid", result: "1-0", reason: "resign", moves, times, startedAt: T0 - 60 * MIN, endedAt: T0 });
     const r = reports(moves, { w: human, b: human });
     await post(s.sql, s.ann, id, r, T0 + MIN);
     await post(s.sql, s.bob, id, r, T0 + MIN);

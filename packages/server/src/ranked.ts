@@ -31,15 +31,16 @@ const DAY = 86_400_000;
 const fromRow = (r: RankedRow): RankedRecord => ({ rating: r.rating, rd: r.rd, games: r.games, wins: r.wins, losses: r.losses, draws: r.draws, ladder: r.ladder, lastAt: r.last_at });
 
 /**
- * A player's ranked record, or a new one (seeded from their account's rating from other modes) if they have none. (Its row's
+ * A player's ranked record, or a new one if they have none: every new account starts at the same seed (RANKED_1V1.rating.start, deviation
+ * startRd), never their account's rating from other modes (Dec 3, the ranked audit's issue 1: a rowless account read at its 50 v 50
+ * estimate, up to 2400, was a seed anyone could farm placements against; docs/decisions/2026-12-03-ranked-no-hold.md). (Its row's
  * `coin_day` and `coin_games`, ranked's own daily coin cap until Nov 25, are no longer read or moved: a ranked game pays PLAY_COINS
  * with its XP, server/xp.ts.)
  */
 export async function rankedRecordOf(sql: Sql, userId: string): Promise<{ record: RankedRecord; stored: boolean; peak: number | null; streak: number }> {
   const row = await sql.first<RankedRow>("SELECT rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak FROM ranked_1v1 WHERE user_id = ?", userId);
   if (row) return { record: fromRow(row), stored: true, peak: row.peak ?? row.ladder, streak: row.streak ?? 0 };
-  const u = await sql.first<{ rating: number | null }>("SELECT rating FROM users WHERE id = ?", userId);
-  return { record: newRankedRecord(u?.rating ?? null), stored: false, peak: null, streak: 0 };
+  return { record: newRankedRecord(null), stored: false, peak: null, streak: 0 };
 }
 
 /** The highest ladder reached after a game: the stored peak (or, from before peaks were kept, the ladder), or the new ladder if higher. */
@@ -141,8 +142,10 @@ const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2"
 /**
  * Records a finished game and moves both players' ranks, in one batch (one transaction), once:
  *   - an aborted game records nothing;
- *   - each player's new record from both records as they stand now (core's rankedGame), unless fair play is holding
- *     them (`held`: in review): their rank stays as it is and they earn nothing; the opponent's game counts;
+ *   - each player's new record from both records as they stand now (core's rankedGame). A player fair play has in review plays like
+ *     anyone (Dec 3, the ranked audit's issue 1: the hold that froze their side paid their opponents without limit): their games move
+ *     both ranks, the ladder leaves them out (LEFT_OUT) while the case is open, a person's ban gives their victims their points back
+ *     (rank-protection.ts), and a cleared player keeps the games they played;
  *   - no coins here since Nov 25: a ranked game pays PLAY_COINS with its XP (duel-do.ts withXp, server/xp.ts), keyed by the game;
  *   - the game's row goes in only if neither player's record changed since it was read (another game of theirs ending
  *     at the same moment, or a dodge's fee off their ladder): then everything else in the batch applies only if that row is this recording's (its
@@ -154,22 +157,15 @@ const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2"
  * Returns what it did for each player (null: an aborted game nobody dodged; its `coins` 0: the caller's XP grant fills them in). A
  * game recorded before (a try whose answer was lost) answers each player's rank as it stands, with no points named.
  */
-export async function recordDuel(
-  sql: Sql,
-  g: FinishedDuel,
-  held: (userId: string) => Promise<boolean>,
-  now = g.endedAt,
-  { penalties = true }: { penalties?: boolean } = {},
-): Promise<Record<Color, DuelOutcome> | null> {
-  if (g.result === "aborted") return penalties && g.conduct && Object.values(g.conduct).includes("dodge") ? recordDodges(sql, g, held) : null;
-  const isHeld: Record<Color, boolean> = { w: await held(g.players.w), b: await held(g.players.b) };
+export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { penalties = true }: { penalties?: boolean } = {}): Promise<Record<Color, DuelOutcome> | null> {
+  if (g.result === "aborted") return penalties && g.conduct && Object.values(g.conduct).includes("dodge") ? recordDodges(sql, g) : null;
   for (let attempt = 0; attempt < 4; attempt++) {
     const before = { w: await rankedRecordOf(sql, g.players.w), b: await rankedRecordOf(sql, g.players.b) };
     const nonce = randomToken(9);
     const outcome = {} as Record<Color, DuelOutcome>;
     const writes: Stmt[] = [];
     // (Each player's record after the game, for their rank's place among the top ladders once it's in.)
-    const after: Partial<Record<Color, RankedRecord>> = {};
+    const after = {} as Record<Color, RankedRecord>;
     // The top tiers go by place among the top ladders, which core's rankedGame can't know: before the game as it stands
     // now (counted before this game's write), after it once it's in.
     const shown = { w: await rankOf(sql, before.w.record), b: await rankOf(sql, before.b.record) };
@@ -178,47 +174,44 @@ export async function recordDuel(
       const me = before[c].record;
       const opp = before[c === "w" ? "b" : "w"].record;
       const score = scoreFor(g.result, c);
-      let change: RankChange | null = null;
       // Ranked's leave rules (L1): a leave is the loss, then LEAVES.leaveRp more rank points (none in placements, the game that
-      // completes them included: it only goes on the record; nor while held).
+      // completes them included: it only goes on the record).
       const leaving = penalties && g.conduct?.[c] === "leave";
       let fee = 0;
-      if (!isHeld[c]) {
-        const r = rankedGame(me, opp, score, now);
-        change = r.change;
-        let n = r.next;
-        if (leaving && n.ladder !== null && !change.placed) {
-          const ladder = ladderAfterFee(n.ladder, LEAVES.leaveRp)!;
-          fee = n.ladder - ladder;
-          n = { ...n, ladder };
-          if (change.points !== null) change = { ...change, points: change.points - fee };
-        }
-        after[c] = n;
-        writes.push(
-          stmt(
-            `INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, peak, streak)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${mine}
-             ON CONFLICT (user_id) DO UPDATE SET rating = excluded.rating, rd = excluded.rd, games = excluded.games, wins = excluded.wins,
-               losses = excluded.losses, draws = excluded.draws, ladder = excluded.ladder, last_game = excluded.last_game, last_at = excluded.last_at,
-               peak = excluded.peak, streak = excluded.streak`,
-            g.players[c],
-            n.rating,
-            n.rd,
-            n.games,
-            n.wins,
-            n.losses,
-            n.draws,
-            n.ladder,
-            g.id,
-            n.lastAt,
-            peakAfter(before[c].peak, n.ladder),
-            streakAfter(before[c].streak, score),
-            g.players[c],
-            g.id,
-            nonce,
-          ),
-        );
+      const r = rankedGame(me, opp, score, now);
+      let change: RankChange = r.change;
+      let n = r.next;
+      if (leaving && n.ladder !== null && !change.placed) {
+        const ladder = ladderAfterFee(n.ladder, LEAVES.leaveRp)!;
+        fee = n.ladder - ladder;
+        n = { ...n, ladder };
+        if (change.points !== null) change = { ...change, points: change.points - fee };
       }
+      after[c] = n;
+      writes.push(
+        stmt(
+          `INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, peak, streak)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${mine}
+           ON CONFLICT (user_id) DO UPDATE SET rating = excluded.rating, rd = excluded.rd, games = excluded.games, wins = excluded.wins,
+             losses = excluded.losses, draws = excluded.draws, ladder = excluded.ladder, last_game = excluded.last_game, last_at = excluded.last_at,
+             peak = excluded.peak, streak = excluded.streak`,
+          g.players[c],
+          n.rating,
+          n.rd,
+          n.games,
+          n.wins,
+          n.losses,
+          n.draws,
+          n.ladder,
+          g.id,
+          n.lastAt,
+          peakAfter(before[c].peak, n.ladder),
+          streakAfter(before[c].streak, score),
+          g.players[c],
+          g.id,
+          nonce,
+        ),
+      );
       if (leaving) {
         // (The mark, kept LEAVES.keepDays: the player's games after this one, so the last-20 window counts it. Only with this game's row.)
         writes.push(
@@ -228,7 +221,7 @@ export async function recordDuel(
             g.players[c],
             g.id,
             g.endedAt,
-            after[c]?.games ?? me.games,
+            after[c].games,
             fee,
             nonce,
             g.players[c],
@@ -263,7 +256,7 @@ export async function recordDuel(
         g.startedAt,
         g.endedAt,
         nonce,
-        // (Each side's rank points: null in placements and for a side fair play holds.)
+        // (Each side's rank points: null in placements.)
         outcome.w.change?.points ?? null,
         outcome.b.change?.points ?? null,
         // (Fair play's 1 v 1 checks: each side's hidden rating, deviation and games before it; fairplay-duel.ts.)
@@ -294,7 +287,7 @@ export async function recordDuel(
       const asItStands = async (c: Color): Promise<DuelOutcome> => {
         const v = await rankOf(sql, now2[c].record);
         const mark = await markOf(sql, g.players[c], g.id);
-        return { change: isHeld[c] ? null : { before: v, after: v, points: null, placed: false }, coins: 0, ...(mark ? { conduct: mark } : {}) };
+        return { change: { before: v, after: v, points: null, placed: false }, coins: 0, ...(mark ? { conduct: mark } : {}) };
       };
       return { w: await asItStands("w"), b: await asItStands("b") };
     }
@@ -313,11 +306,11 @@ async function markOf(sql: Sql, userId: string, matchId: string): Promise<{ kind
 /**
  * A dodge (the game called off before both first moves, by the one who left: duel rules' conductOf), recorded once per player
  * and game: the mark (ranked_conduct, keyed by player and game) and its fee off their ladder (LEAVES.dodgeRp by the dodge level
- * it brings; none in placements, nor while fair play holds them), in one batch: the fee only with this recording's own mark
+ * it brings; none in placements), in one batch: the fee only with this recording's own mark
  * (its nonce), so a retry, or a second recording of the same game, takes nothing more. No hidden-rating change: a game that
  * never happened says nothing about skill. The lockout it brings is read from the marks (leaveStanding), never stored.
  */
-async function recordDodges(sql: Sql, g: FinishedDuel, held: (userId: string) => Promise<boolean>): Promise<Record<Color, DuelOutcome>> {
+async function recordDodges(sql: Sql, g: FinishedDuel): Promise<Record<Color, DuelOutcome>> {
   const out: Record<Color, DuelOutcome> = { w: { change: null, coins: 0 }, b: { change: null, coins: 0 } };
   for (const c of ["w", "b"] as const) {
     if (g.conduct?.[c] !== "dodge") continue;
@@ -327,7 +320,7 @@ async function recordDodges(sql: Sql, g: FinishedDuel, held: (userId: string) =>
       const dodges = (await marksOf(sql, uid)).filter((m) => m.kind === "dodge").map((m) => m.at).reverse();
       const level = dodgeLevelAt(dodges, g.endedAt) + 1;
       const { record, stored } = await rankedRecordOf(sql, uid);
-      const fee = stored && !(await held(uid)) ? dodgeCost(level).rp : 0;
+      const fee = stored ? dodgeCost(level).rp : 0;
       const ladder = stored ? record.ladder : null;
       const rp = ladder === null ? 0 : ladder - ladderAfterFee(ladder, fee)!;
       const nonce = randomToken(9);

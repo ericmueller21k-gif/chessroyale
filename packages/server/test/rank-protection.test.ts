@@ -40,7 +40,7 @@ let n = 0;
 async function play(sql: Sql, w: string, b: string, result: FinishedDuel["result"], at: number): Promise<string> {
   const id = `G${++n}`;
   const moves = Array.from({ length: 40 }, () => "e2e4");
-  await recordDuel(sql, { id, players: { w, b }, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 2000), startedAt: at - 5 * MIN, endedAt: at }, async () => false);
+  await recordDuel(sql, { id, players: { w, b }, control: "blitz", result, reason: "resign", moves, times: moves.map(() => 2000), startedAt: at - 5 * MIN, endedAt: at });
   return id;
 }
 

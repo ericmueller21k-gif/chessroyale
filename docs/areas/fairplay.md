@@ -250,7 +250,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   the town square's chat ("Offensive chat", Oct 28: [chat.md](chat.md)) carries the line's text and time, read from the
   server's room, and the case page shows it under Reports. The automated reviewer's API gets that report without the
   words and refuses to let it clear such a case: a moderator reads the line first. A test account's reports
-  (`users.test`, [accounts.md](accounts.md)) never count toward the reporters that put a player in review.
+  (`users.test`, [accounts.md](accounts.md)) never count toward the reporters that put a player in review. Since Dec 3 (the ranked
+  audit; [decision](../decisions/2026-12-03-ranked-no-hold.md)) a cheating report counts toward a review only from an account that shared
+  a match with the player (`SHARED_MATCH`: a 1 v 1 game, or a result of the same lobby within `RANK_PROTECTION.crowdMatchMs`); a stranger's
+  is kept and opens a watch. A player's 1 v 1 games count toward `newAccountMatches` with their online results.
 - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd
@@ -445,8 +448,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     it has spent `settleQueries` of D1's queries a run; the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
     `alertHours` past its time.
-  - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review keeps their rank as it is and
-    earns no 1 v 1 coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
+  - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review plays and is rated like anyone
+    (Dec 3: no hold), is left off the ladder (`LEFT_OUT`) and earns no play coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
     (purgeEvidence's rule).
 - **The review page** `/admin/fairplay` (admins only, `ADMIN_EMAILS`; a tab bar on top since Dec 2 leads to the Payments tab beside it,
   [payments.md](payments.md)) and the reviewer's API `/api/admin/fairplay/*` (a bearer token, `FAIRPLAY_REVIEW_TOKEN`). Every decision goes in the case's log with who and why; the automated

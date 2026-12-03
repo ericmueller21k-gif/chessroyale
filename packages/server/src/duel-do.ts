@@ -4,7 +4,6 @@ import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type Du
 import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
 import { accountOf, ageAnswer, isSignedIn, signInRequired, withSecrets } from "./api.ts";
 import { d1Sql, ensureSchema, shopState } from "./accounts.ts";
-import { eligibleForRanked } from "./fairplay.ts";
 import { chatBlock } from "./chat-mod.ts";
 import { recordDuel, recordEventGame, type FinishedDuel } from "./ranked.ts";
 import type { GameReport } from "./events.ts";
@@ -152,13 +151,8 @@ export class DuelGame extends DurableObject<Env> {
         await ensureSchema(sql, this.env.DB);
         // (A recording that got this far before: its answer, kept, never asked of recordDuel again (its replay answers no rank-point change).)
         const kept = this.record?.ranks ?? null;
-        // (A player fair play is holding, in review, keeps their rank as it is, and earns nothing.)
         // (Ranked's leave rules, a dodge or a leave charged once: off while PAUSE_LEAVE_PENALTIES is on.)
-        outcomes =
-          kept ??
-          (await recordDuel(sql, finished, async (uid) => !(await eligibleForRanked(sql, uid).catch(() => true)), finished.endedAt, {
-            penalties: !isPaused(this.env, "leave-penalties"),
-          }));
+        outcomes = kept ?? (await recordDuel(sql, finished, finished.endedAt, { penalties: !isPaused(this.env, "leave-penalties") }));
         const played = finished.result !== "aborted";
         // (Ops' counts, /admin/ops: dodges and leaves charged.)
         if (outcomes && !kept) for (const o of [outcomes.w, outcomes.b]) if (o.conduct) countCall(`ranked.${o.conduct.kind}`);

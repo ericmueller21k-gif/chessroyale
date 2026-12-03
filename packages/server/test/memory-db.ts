@@ -60,3 +60,19 @@ export async function stockCrates(sql: Sql, userId: string, crate: string, n: nu
   if (!me || n <= 0) return;
   await applyOp(sql, me, { id: `test-stock:${me.account}:${crypto.randomUUID()}`, reason: "test", now, legs: [leg.seriesCrates(userId, crate, n), leg.keys(userId, n)] });
 }
+
+let shared = 0;
+/**
+ * A 1 v 1 game between two accounts, kept as a slim row (no moves): they shared a match, so a cheating report between them counts
+ * (fairplay.ts reviewIfReported, Dec 3).
+ */
+export async function sharedGame(sql: Sql, a: string, b: string, at = 1): Promise<void> {
+  await sql.run(
+    "INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce) VALUES (?, ?, ?, 'blitz', '1-0', 'resign', '', '', ?, ?, 'x')",
+    `shared${++shared}`,
+    a,
+    b,
+    at,
+    at,
+  );
+}
