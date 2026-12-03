@@ -20,6 +20,7 @@ import { FLY_MS, LAND_MS, colorLook, flyAnim, landAnim, landBeats, noteTiger, po
 import { SpriteAnim, prewarm, prewarmSprite } from "./BossEffect.tsx";
 import { figureBusy, figurePoint, figureRestBox, playInPlace, type FigureMove } from "./BossCharacter.tsx";
 import { casterPoint, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { media } from "../media";
 
 /**
  * Babur's, the circus tiger's, powers on screen (his rules: packages/chess/src/bosses/tiger.ts; docs/decisions/2026-10-23-tiger-rules.md
@@ -263,7 +264,7 @@ let lastPlace: PumpPlace = PHONE;
  */
 function pumpPlace(slot: HTMLElement, kit: BossKit | null): PumpPlace {
   if (slot.closest(".tw-part, .tw-side-body")) return TOWER;
-  if (!matchMedia(COMPUTER).matches) return PHONE;
+  if (!matchMedia(media(COMPUTER)).matches) return PHONE;
   const screen = slot.closest<HTMLElement>(".screen") ?? document.body;
   const board = screen.querySelector<HTMLElement>(".hb-board");
   slot.classList.remove("tg-tall");

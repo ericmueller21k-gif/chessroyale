@@ -3,6 +3,7 @@ import { tooYoung } from "../account.ts";
 import { SignIn } from "../components/SignIn.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS } from "@chessroyale/core";
+import { media } from "../media";
 
 /** The 50 v 50's numbers, from its settings: its seats, the cuts (the first, and the 1 v 1 after the last), the move limit. */
 const CROWD = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS };
@@ -28,7 +29,7 @@ const FAQ: [string, string][] = [
 
 /** Where the computer's reel and layout start (styles.css' `.landing` at 1024 px and up). */
 const WIDE_REEL = "(min-width: 1024px)";
-const wideNow = () => typeof matchMedia === "function" && matchMedia(WIDE_REEL).matches;
+const wideNow = () => typeof matchMedia === "function" && matchMedia(media(WIDE_REEL)).matches;
 
 /**
  * The demo reel (Nov 11): 50 v 50, the town and a boss, ranked 1 v 1 and the ranks, the Hidden Boss, 25 s on a loop
@@ -39,7 +40,7 @@ const wideNow = () => typeof matchMedia === "function" && matchMedia(WIDE_REEL).
 function DemoVideo() {
   const [wide, setWide] = useState(wideNow);
   useEffect(() => {
-    const mq = matchMedia(WIDE_REEL);
+    const mq = matchMedia(media(WIDE_REEL));
     const on = () => setWide(mq.matches);
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);

@@ -57,6 +57,7 @@ import { NAME_COLORS, nameColorIndex } from "./names.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { useChatBackground, useChatMode } from "./TownChatTools.tsx";
 import "./town-chat.css";
+import { media } from "../media";
 /**
  * A party line's "Go to the tower" (Eric, Nov 20: "wouldn't it make more sense to just say like go to the battle tower ... you should be
  * able to click on the clerk and see the parties and like which ones you could join"): into the Battle Tower's lobby by its clerk, his
@@ -93,7 +94,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   // (The handlers below are set up once and read the mode as it is when a press comes.)
   const modeNow = useRef(mode);
   modeNow.current = mode;
-  const [computer, setComputer] = useState(() => matchMedia(CHAT.computerQuery).matches);
+  const [computer, setComputer] = useState(() => matchMedia(media(CHAT.computerQuery)).matches);
   /** What of the town's lines this device reads: every one (an account here, a guest's too), the server's "entered the town" alone (a device marked too young), or none (no account yet). */
   const [hear, setHear] = useState(hearing);
   /** Typing is open: a tap on the box opened it; a send, a press on the map or Escape closes it. (`typingNow`: the same, for the handlers set up once.) */
@@ -165,7 +166,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   // The computer's size (a window crossing it) changes the box's size and type; the test switches can turn on late (the
   // account loads after the town opens), which is when the field appears.
   useEffect(() => {
-    const mq = matchMedia(CHAT.computerQuery);
+    const mq = matchMedia(media(CHAT.computerQuery));
     const on = () => setComputer(mq.matches);
     mq.addEventListener("change", on);
     const off = onAccountChange(() => setHear(hearing()));
