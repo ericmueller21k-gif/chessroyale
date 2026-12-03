@@ -19,3 +19,12 @@ either. Tap a link to play it. For the grunts and the groan there is a third cho
 
 The new 5 (cut-in), 8 (slashes) and 12 (START!) are less bright than the old ones, because the old ones' hiss sat mostly above
 6 kHz and the new ones stop there, like the warning you picked.
+
+# The Stranger's theme (Dec 3)
+
+The game's theme now plays its voice, choir, strings, flute, oboe, violin and bell through a borrowed sound bank. In the new one every
+part is made in code, with the same notes, timing and length and each part at the bank's loudness. The voice and the choir are built
+from a buzz shaped into an "ooh" and an "aah". Listen at 0:03 for the voice alone, at 0:51 and 1:49 for the voice with the choir and
+strings, at 2:11 for the flute and oboe, and at 2:23 for the violin.
+
+13. The Stranger's theme: [now](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-now.mp3) · [all ours](https://raw.githubusercontent.com/ericmueller21k-gif/chessroyale/stills/own-sounds-all/own-sounds-all/stranger/stranger-ours-a.mp3)
