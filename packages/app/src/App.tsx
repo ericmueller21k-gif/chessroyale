@@ -795,12 +795,18 @@ export function App() {
     duelAwayRef.current = v;
     setDuelAwayState(v);
   };
+  /**
+   * A bot game while the 1 v 1 search goes on (Dec 3, the first-hour review: the stage's "Play a bot while you wait"): the search keeps
+   * running, its bar over the game; a game found ends the bot game (nothing of a bot game is recorded) with the found sound.
+   */
+  const botWaitRef = useRef(false);
   /** Into a ranked game (from the queue, or a link to it). Found while you browse: a sound and a buzz, then the stage. */
   const joinDuel = (code: string) => {
     if (duelAwayRef.current) {
       searchFoundAlert();
       nav.home();
-    }
+    } else if (botWaitRef.current) searchFoundAlert();
+    botWaitRef.current = false;
     setDuelAway(false);
     const d = new NetDuel(code.toUpperCase());
     setDuel((old) => {
@@ -813,6 +819,7 @@ export function App() {
   };
   /** Out of the 1 v 1 queue or game: home. */
   const leaveDuel = () => {
+    botWaitRef.current = false;
     duelTown.current = null;
     setTownSearch(null);
     duelQueue?.cancel();
@@ -899,6 +906,34 @@ export function App() {
       return new BotDuel(rating);
     });
     if (location.pathname !== "/") history.replaceState(null, "", `/${location.search}`);
+  };
+  /** "Play a bot while you wait" (the search stage, Dec 3): the bot game, the search still running. */
+  const botWhileWaiting = () => {
+    const q = duelQueue;
+    if (!q || q.state.kind !== "searching") return botDuel();
+    const rating = q.botRating ?? account().profile?.rating ?? 1500;
+    botWaitRef.current = true;
+    setDuelAway(false);
+    setDuel((old) => {
+      old?.dispose();
+      return new BotDuel(rating);
+    });
+  };
+  /** A bot game over a search still running (botWhileWaiting). */
+  const botOverSearch = duel instanceof BotDuel && botWaitRef.current && duelQueue?.state.kind === "searching";
+  /** Out of that bot game, back to the search stage (the bar's tap, the game's Play again). */
+  const botBackToSearch = () => {
+    botWaitRef.current = false;
+    duel?.dispose();
+    setDuel(null);
+    duelBackToStage();
+  };
+  /** Out of that bot game home, the search going on (its Home). */
+  const botHomeSearching = () => {
+    botWaitRef.current = false;
+    duel?.dispose();
+    setDuel(null);
+    duelGoAway();
   };
   setRanked1v1Starter(() => startDuel());
 
@@ -1318,9 +1353,10 @@ export function App() {
 
   /** What's searching while you browse (home's rows; the bar elsewhere), with its three actions (search.ts). */
   const awaySearchNow = ((): AwaySearch | null => {
-    if (match || squads || duel) return null;
+    // (A bot game over the 1 v 1 search, Dec 3: the bar shows over it.)
+    if (match || squads || (duel && !botOverSearch)) return null;
     const st = duelQueue?.state;
-    if (duelQueue && duelAway && st?.kind === "searching") {
+    if (duelQueue && (duelAway || botOverSearch) && st?.kind === "searching") {
       const q = duelQueue;
       const few = (now: number) => !q.keepWaiting && now >= q.fewAt;
       return {
@@ -1333,7 +1369,7 @@ export function App() {
           return [delay > 0 ? `Delayed queue · ${clockShown(delay)}` : few(now) ? "Expanding search" : "Ranked · near your level"];
         },
         few,
-        back: duelBackToStage,
+        back: botOverSearch ? botBackToSearch : duelBackToStage,
         cancel: dropDuelSearch,
         slots: searchSlots({ cancel: dropDuelSearch, back: duelBackToStage, bots: botDuel, backLine: "back to search" }),
       };
@@ -2474,11 +2510,13 @@ export function App() {
           frame={(stage) => homeFrame(stage, undefined, false)}
           gameFrame={(board) => <GameFrame nav={duelNav}>{board}</GameFrame>}
           onCancel={leaveDuel}
-          onBot={botDuel}
+          onBot={botWhileWaiting}
           onAway={duelGoAway}
-          onHome={townGame.current ? () => backToTown() : duelTown.current ? () => backFromTownDuel(false) : leaveDuel}
+          onHome={townGame.current ? () => backToTown() : duelTown.current ? () => backFromTownDuel(false) : botOverSearch ? botHomeSearching : leaveDuel}
           onAgain={
-            duel?.snapshot().event
+            botOverSearch
+              ? botBackToSearch
+              : duel?.snapshot().event
               ? () => {
                   // (A Weekly Cup game's Back to the event: its page.)
                   const id = duel!.snapshot().event!.id;

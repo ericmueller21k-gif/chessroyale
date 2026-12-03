@@ -69,7 +69,7 @@ function youOnStage(): StageSide {
  * returning the stage, not a component of its own: the search and the versus moment must be the same `DuelStage`, so
  * Preact keeps it, and your pawn on it, from one to the other.)
  */
-function searchStage(queue: DuelQueue, now: number, few: boolean, onKeep: () => void, onCancel: () => void, onBot: () => void, onAway: (() => void) | null) {
+function searchStage(queue: DuelQueue, now: number, few: boolean, onKeep: () => void, onCancel: () => void, onBot: () => void, onAway: (() => void) | null, whileWaiting: boolean) {
   const s = queue.state;
   const waited = s.kind === "searching" ? Math.max(0, now - s.since) : 0;
   const delayLeft = s.kind === "searching" && s.delayUntil ? Math.max(0, s.delayUntil - now) : 0;
@@ -98,7 +98,21 @@ function searchStage(queue: DuelQueue, now: number, few: boolean, onKeep: () => 
         </>
       }
     >
-      {few && (
+      {/* (PLAY's search, Dec 3, the first-hour review: the box is there from the start, "Play a bot while you wait" keeping the search
+          going, and Keep waiting greyed until the search widens, so nothing moves when it does. At a town table, the box at the widening.) */}
+      {whileWaiting ? (
+        <div class="dv-few dv-few-wait" role="status">
+          <strong>{few ? "Expanding the search" : "Your search keeps going if you play a bot."}</strong>
+          <div class="dv-few-actions">
+            <button type="button" class="btn btn-secondary" disabled={!few} onClick={onKeep}>
+              Keep waiting
+            </button>
+            <button type="button" class="btn btn-primary" onClick={onBot}>
+              Play a bot while you wait
+            </button>
+          </div>
+        </div>
+      ) : few && (
         <div class="dv-few" role="status">
           <strong>Expanding the search</strong>
           <div class="dv-few-actions">
@@ -314,7 +328,7 @@ export function DuelFront({
       q.keepWaiting = true;
       redraw((n) => n + 1);
     };
-    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway));
+    return frame(searchStage(q, now, few, keep, onCancel, onBot, town ? null : onAway, !town));
   }
   const snap = session.snapshot();
   if (snap.gone && !snap.end)
