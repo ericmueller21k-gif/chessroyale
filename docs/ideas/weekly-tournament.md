@@ -1,8 +1,10 @@
 # The Weekly Cup: a weekly scheduled tournament (design, Dec 3, 2026)
 
-**Status:** Phase 1, a design and mockups for Eric. Nothing is built for players. The mockups are drawn in the real app from made-up
-data behind `?events=` (branch `claude/weekly-tournament`, `packages/app/src/events/`); the stills are on branch
-`stills/weekly-tournament`. Phase 2 builds it after Eric's OK, in the full lane (stored data, coins, fair play).
+**Status:** approved by Eric on Dec 3 (02:15 UTC) with his answers below, and built (Phase 2, the full lane). How it works now:
+[docs/areas/events.md](../areas/events.md); the build's own calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/2026-12-03-weekly-cup-build.md).
+The Phase 1 stills are on branch `stills/weekly-tournament`. This note keeps the design as proposed; where Eric's answers differ, they
+win: 7 rounds of Blitz 3+2, never rated; the 8-place table with paid places scaling with turnout (one per 4 checked in, 1st always);
+the chest is one random ride the winner doesn't own (normal colors, never tradeable, one per account ever); the US and Canada only.
 
 Eric, Dec 3, word for word: "a weekly scheduled tournament, same way chess.com does where it's just a certain number of rounds, fast
 games. Sign up via a popup maybe? With a running countdown of when it starts, we're sort of low on space on phone so I think we need to

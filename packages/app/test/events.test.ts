@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WEEKLY_CUP, type CupList, type CupSummary } from "@chessroyale/core";
 import { loadAccount } from "../src/account.ts";
-import { EVENTS_NO_POP_KEY, currentEvent, markPopSeen, popDue } from "../src/events.ts";
+import { EVENTS_NO_POP_KEY, currentEvent, markPopSeen, nextAsk, popDue } from "../src/events.ts";
 
 /**
  * The Weekly Cup's pop-up (Eric, Dec 3; docs/areas/events.md): it opens by itself once per event's week, on a signed-in account's
@@ -93,5 +93,21 @@ describe("the Weekly Cup pop-up: once a week", () => {
     expect(popDue(live, NOW)).toBe("wc-2026-12-05");
     markPopSeen("wc-2026-12-05");
     expect(popDue(live, NOW)).toBeNull();
+  });
+});
+
+describe("how often the app asks", () => {
+  const you = { registered: true, checkedIn: true, paused: false, withdrawn: false, points: 0, place: null, game: null, bye: false };
+
+  it("an entrant asks every few seconds from 2 minutes before the start (round 1's pull), and while it runs", () => {
+    const start = NOW + 60_000;
+    expect(nextAsk(list([week("wc-2026-12-05", start)], { you: { "wc-2026-12-05": you } }), NOW)).toBe(WEEKLY_CUP.pollLiveMs);
+    expect(nextAsk(list([week("wc-2026-12-05", NOW - 5_000)], { you: { "wc-2026-12-05": you } }), NOW)).toBe(WEEKLY_CUP.pollLiveMs);
+    expect(nextAsk(list([week("wc-2026-12-05", NOW, { status: "running", round: 1, rounds: 7 })], { you: { "wc-2026-12-05": you } }), NOW)).toBe(WEEKLY_CUP.pollLiveMs);
+  });
+
+  it("anyone else: less often in the last hour, rarely before", () => {
+    expect(nextAsk(list([week("wc-2026-12-05", NOW + 60_000)]), NOW)).toBe(WEEKLY_CUP.pollLiveMs * 4);
+    expect(nextAsk(list([week("wc-2026-12-05", NOW + 2 * DAY)], { you: { "wc-2026-12-05": you } }), NOW)).toBe(WEEKLY_CUP.pollIdleMs);
   });
 });

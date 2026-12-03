@@ -747,8 +747,7 @@
         "packages/server/src/events.ts",
         "packages/server/src/events-api.ts",
         "packages/server/src/events-cron.ts",
-        "packages/server/src/event-do.ts",
-        "packages/server/src/event-schema.ts"
+        "packages/server/src/event-do.ts"
       ],
       "specs": ["e2e/events.spec.ts", "e2e/home-layout.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },

@@ -17,6 +17,7 @@ import {
   type CupPast,
   type CupPlayer,
   type CupStandingRow,
+  type CupSummary,
 } from "@chessroyale/core";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -708,6 +709,17 @@ function Prizes({ page }: { page: CupPage }) {
   );
 }
 
+/** Your line between your game and the next round: who's still playing, or how soon the next round (or the results) come. */
+function waitLine(ev: CupSummary, games: readonly { black: unknown; result: string | null }[], bye: boolean): string {
+  if (bye) return "You have the bye this round: a point.";
+  const last = ev.round >= (ev.rounds ?? WEEKLY_CUP.rounds);
+  const on = games.some((g) => g.black && g.result === null);
+  const mins = Math.max(1, Math.round(WEEKLY_CUP.breakMs / 60_000));
+  const soon = mins === 1 ? "in a minute" : `in ${mins} minutes`;
+  if (on) return last ? "Your game is over. The results come when the last game ends." : "Your game is over. The next round starts when the last game ends.";
+  return last ? `Every game is over. The results come ${soon}.` : `Every game is over. Round ${ev.round + 1} starts ${soon}.`;
+}
+
 /**
  * The event's page (/events/ID): before it starts, the countdown, Sign up (or Check in, or You're in · Unregister), the prizes, how it
  * works and who's in; while it runs, your game (Play your game), the standings and the round's games with Watch (a phone: two tabs of one
@@ -890,13 +902,11 @@ export function EventPage({
             </>
           ) : (
             <>
-              <span class="ev-yours-line">
-                {you.bye
-                  ? "You have the bye this round: a point."
-                  : "Your game is over. The next round starts when the last game ends."}
-              </span>
+              <span class="ev-yours-line">{waitLine(ev, page.games, you.bye)}</span>
               <button type="button" class="fd-btn ev-big" disabled>
-                Waiting for round {ev.round + 1}
+                {ev.round >= (ev.rounds ?? WEEKLY_CUP.rounds)
+                  ? "Waiting for the results"
+                  : `Waiting for round ${ev.round + 1}`}
               </button>
             </>
           )}
@@ -1106,7 +1116,7 @@ export function EventPage({
                   onClick={() => setTab("standings")}
                 >
                   Standings
-                  <span>After round {Math.max(0, ev.round - 1)}</span>
+                  <span>Live, round {ev.round}</span>
                 </button>
                 <button
                   type="button"

@@ -46,13 +46,18 @@ export function youNow(l: CupList | null = list): CupYou | null {
   return e && l ? (l.you[e.id] ?? null) : null;
 }
 
-/** How soon to ask again: often while you're in a running event or its start is near, else rarely. */
-function nextAsk(l: CupList | null): number {
+/**
+ * How soon to ask again: often while you're in a running event or its start is near, else rarely. Round 1's games open at the start, and
+ * White's first move is due 30 s after the versus screen (WEEKLY_CUP.firstMoveSeconds), so an entrant asks as often from 2 minutes before
+ * the start as during the rounds: the pull into the game comes within seconds.
+ */
+export function nextAsk(l: CupList | null, now = serverNow()): number {
   const e = currentEvent(l);
   if (!e) return WEEKLY_CUP.pollIdleMs;
   const y = l?.you[e.id];
   if (e.status === "running" && y?.registered) return WEEKLY_CUP.pollLiveMs;
-  if (e.status === "scheduled" && e.startsAt - serverNow() < 3_600_000)
+  if (e.status === "scheduled" && y?.registered && e.startsAt - now < 120_000) return WEEKLY_CUP.pollLiveMs;
+  if (e.status === "scheduled" && e.startsAt - now < 3_600_000)
     return WEEKLY_CUP.pollLiveMs * 4;
   return WEEKLY_CUP.pollIdleMs;
 }
@@ -79,6 +84,12 @@ export async function refreshEvents(): Promise<void> {
       );
   }
 }
+
+// (Back to the page after a while away: asked at once, so a round that paired meanwhile pulls you in now, not at a hidden tab's next ask.)
+if (typeof document !== "undefined")
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && listeners.size) void refreshEvents();
+  });
 
 /** The shared list (null until the first answer). Any screen using it keeps the poll going. */
 export function useEvents(): CupList | null {
