@@ -4,9 +4,10 @@
  *   crowd, duel, squads, boss, town: a scene of the real game on a phone (390 × 844 at 2x), its top 390 × 700 recorded frame by frame to
  *     reports/landing/<scene>-<theme>/ (frames/, frames.txt, marks.json, board.json); scripts/encode-landing.sh cuts each slide's square
  *     loop from it.
+ *   whole: the whole page in the project's theme, a phone and a computer at 1440 × 900.
  *   stills: the landing on a phone (the top, then each section) and on computers, dark and light, to reports/landing/stills/ (the dark
  *     project only: it takes both themes itself).
- *   npx playwright test -c scripts/reel/landing.config.ts [-g crowd|duel|squads|boss|town|stills] [--project dark|light]
+ *   npx playwright test -c scripts/reel/landing.config.ts [-g crowd|duel|squads|boss|town|whole|stills] [--project dark|light]
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
@@ -375,4 +376,22 @@ test("stills", async ({ browser }) => {
     }
   }
   console.log(notes.join("\n"));
+});
+
+test("whole", async ({ browser }) => {
+  // The whole page in this project's theme: a phone (its full length) and a computer at 1440 × 900.
+  mkdirSync(`${OUT}/stills`, { recursive: true });
+  for (const [name, opts] of [
+    ["phone", { ...PHONE }],
+    ["computer", { viewport: { width: 1440, height: 900 } }],
+  ] as const) {
+    const ctx = await browser.newContext({ ...opts, colorScheme: theme() });
+    const page = await ctx.newPage();
+    await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+    await page.goto("/");
+    await expect(page.locator(".lp-carousel")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${OUT}/stills/whole-${name}-${theme()}.png`, fullPage: true });
+    await ctx.close();
+  }
 });

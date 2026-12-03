@@ -153,16 +153,23 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   }
   // 1 v 1's blurb says it's full, true chess (Eric, Dec 3).
   expect(LANDING_SLIDES[1]!.blurb).toContain("full, true chess");
-  // The promises, from their sources (one source: the Handbook's Chess first, RANK_PROTECTION_TEXT).
-  const said = (s: string) => page.locator(s).evaluate((e) => e.textContent!.replace(/\s+/g, " "));
-  const chess = await said(".lp-chess");
-  for (const p of [...CHESS_FIRST.points, CHESS_FIRST.last]) expect(chess).toContain(`${p.lead} ${p.text}`);
-  const ac = await said(".lp-anticheat");
-  expect(ac).toContain("HunChess AntiCheat");
-  for (const p of [...CHESS_FIRST.fairPlay.points, ...CHESS_FIRST.fairPlay.landing.extra]) expect(ac).toContain(p);
-  expect(ac.toLowerCase(), "never \"proprietary model\" (Maia-3 is open source)").not.toContain("proprietary");
-  const rank = await said(".lp-rank");
-  for (const p of [RANK_PROTECTION_TEXT.promise, RANK_PROTECTION_TEXT.cheaters, RANK_PROTECTION_TEXT.newPairs]) expect(rank).toContain(p);
+  // The promises (Eric, Dec 3: "boiled down"): each one line from its source (the Handbook's Chess first, RANK_PROTECTION_TEXT), and Read
+  // more, a link to its place in the Handbook (a link, not an expander, so nothing on the page grows).
+  for (const [sel, p] of [
+    [".lp-chess", CHESS_FIRST],
+    [".lp-anticheat", CHESS_FIRST.antiCheat],
+    [".lp-rank", CHESS_FIRST.rankProtection],
+  ] as const) {
+    await expect(page.locator(`${sel} .lp-lead`)).toHaveText(p.line);
+    await expect(page.locator(`${sel} .lp-more`)).toHaveAttribute("href", `/handbook#hb-${p.anchor}`);
+  }
+  expect(CHESS_FIRST.rankProtection.line).toBe(RANK_PROTECTION_TEXT.promise);
+  expect((await page.locator(".lp-anticheat").textContent())!.toLowerCase(), "never \"proprietary model\" (Maia-3 is open source)").not.toContain("proprietary");
+  // AntiCheat's Read more opens the Handbook at its heading, and Back comes home to the landing.
+  await page.getByRole("link", { name: "Read more about HunChess AntiCheat" }).click();
+  await expect(page.getByRole("heading", { name: "HunChess AntiCheat" })).toBeInViewport();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
   // Sign in at the top takes you to the box.
   await page.getByRole("button", { name: "Sign in or sign up" }).click();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeInViewport();

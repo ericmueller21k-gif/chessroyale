@@ -31546,11 +31546,11 @@ body:has(.lp) {
 }
 /* The cards: a panel, a band of the section's color on top, a header with its badge. */
 .lp-card {
-  --accent: var(--lp-gold);
+  --lp-accent: var(--lp-gold);
   padding: 14px 16px 16px;
   border-radius: 16px;
   border: 1px solid var(--fd-line);
-  border-top: 4px solid var(--accent);
+  border-top: 4px solid var(--lp-accent);
   background: var(--fd-panel);
 }
 .lp-card h2 {
@@ -31570,7 +31570,7 @@ body:has(.lp) {
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: var(--accent);
+  background: var(--lp-accent);
   color: var(--lp-ink);
   font-size: 22px;
   line-height: 1;
@@ -31580,27 +31580,23 @@ body:has(.lp) {
   margin: -8px -4px -8px -6px;
 }
 .lp-lead {
-  margin: 0 0 10px;
+  margin: 0 0 6px;
   line-height: 1.45;
   color: var(--fd-sub);
 }
-.lp-card ul {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-left: 18px;
+/* Read more: a link to the promise's place in the Handbook (a link, not an expander: nothing on the page grows). 44 px to tap, its
+   negative margins giving back what its padding adds. */
+.lp-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -6px 0 -12px;
+  color: var(--lp-accent);
+  font-weight: 700;
+  text-decoration: none;
 }
-.lp-card li {
-  font-size: 14.5px;
-  line-height: 1.42;
-  color: var(--fd-sub);
-}
-.lp-card li::marker {
-  color: var(--accent);
-}
-.lp-card li strong,
-.lp-lead strong {
-  color: var(--fd-text);
+.lp-more:hover {
+  text-decoration: underline;
 }
 /* The sign-in box and the guest line under it, one item of the page's layout. */
 .lp-signin {
@@ -31609,22 +31605,22 @@ body:has(.lp) {
   gap: 8px;
 }
 .lp .landing-signin {
-  --accent: var(--lp-green);
+  --lp-accent: var(--lp-green);
   gap: 8px;
 }
 .lp .landing-note {
   margin: 0;
 }
 .lp-chess {
-  --accent: var(--lp-gold);
+  --lp-accent: var(--lp-gold);
   order: 3;
 }
 .lp-anticheat {
-  --accent: var(--lp-blue);
+  --lp-accent: var(--lp-blue);
   order: 4;
 }
 .lp-rank {
-  --accent: var(--lp-violet);
+  --lp-accent: var(--lp-violet);
   order: 5;
 }
 .lp-foot {
@@ -31692,16 +31688,15 @@ body:has(.lp) {
     align-self: end;
   }
 }
-/* A wide computer (1360 px and up, as 1440 × 900): three columns, nothing scrolls. The head and the carousel; the sign-in box, Rank Protection
-   and the links; Chess first and AntiCheat. */
+/* A wide computer (1360 px and up, as 1440 × 900): three columns, nothing scrolls. The head and the carousel; the sign-in box and the
+   links; the three promises. */
 @media (min-width: 1360px) {
   .screen.landing.lp {
     grid-template-columns: minmax(0, 1fr) 340px 460px;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
       "head  signin prom"
       "stage signin prom"
-      "stage rank   prom"
       "stage foot   prom";
   }
   .lp-side {
@@ -31710,9 +31705,6 @@ body:has(.lp) {
   .lp-signin {
     grid-area: signin;
     align-self: start;
-  }
-  .lp-rank {
-    grid-area: rank;
   }
   .lp-promises {
     grid-area: prom;
@@ -31725,23 +31717,6 @@ body:has(.lp) {
   }
   .lp-promises {
     gap: 12px;
-  }
-  .lp-promises .lp-card {
-    padding: 12px 16px 14px;
-  }
-  .lp-promises .lp-card h2 {
-    margin-bottom: 6px;
-  }
-  .lp-promises .lp-lead {
-    font-size: 15px;
-    margin-bottom: 8px;
-  }
-  .lp-card li {
-    font-size: 14px;
-    line-height: 1.38;
-  }
-  .lp-card ul {
-    gap: 5px;
   }
 }
 /*

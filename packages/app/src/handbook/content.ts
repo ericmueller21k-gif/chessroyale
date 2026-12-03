@@ -162,6 +162,8 @@ export interface HandbookSection {
 /** Chess first (Eric, Dec 1): our commitment, the Handbook's first page and where the wordmark's "Chess first ⓘ" opens. */
 function chessFirst(): HandbookSection {
   const C = CHESS_FIRST;
+  const A = C.antiCheat;
+  const R = C.rankProtection;
   const point = (p: PledgePoint) => `- **${p.lead}** ${p.text}`;
   return {
     id: "chess-first",
@@ -170,11 +172,18 @@ function chessFirst(): HandbookSection {
 ${C.intro}
 
 ${C.points.map(point).join("\n")}
-- **${C.fairPlay.lead}**
-${C.fairPlay.points.map((p) => `  - ${p}`).join("\n")}
-- **${C.rankProtection.lead}** ${C.rankProtection.text}
-${C.rankProtection.points.map((p) => `  - ${p}`).join("\n")}
-${point(C.last)}
+
+### ${A.title} {#${A.anchor}}
+
+${A.lead}
+
+${A.points.map((p) => `- ${p}`).join("\n")}
+
+### ${R.title} {#${R.anchor}}
+
+${R.lead}
+
+${R.points.map((p) => `- ${p}`).join("\n")}
 
 See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
 `,

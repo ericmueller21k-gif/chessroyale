@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tooYoung } from "../account.ts";
 import { SignIn } from "../components/SignIn.tsx";
@@ -6,7 +7,7 @@ import { RankEmblem } from "../components/RankEmblem.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { useTheme, type Theme } from "../theme.ts";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, FRONT_DOOR } from "@chessroyale/core";
-import { CHESS_FIRST, type PledgePoint } from "../handbook/chess-first.ts";
+import { CHESS_FIRST } from "../handbook/chess-first.ts";
 import { LANDING_SLIDES, type LandingSlide } from "../landing-slides.ts";
 
 /** The 50 v 50's numbers, from its settings. */
@@ -90,7 +91,7 @@ function ModeCarousel() {
       <div class="lp-blurbs" aria-live={auto ? "off" : "polite"}>
         {LANDING_SLIDES.map((s, i) => (
           <p key={s.id} class={i === at ? "lp-blurb on" : "lp-blurb"} aria-hidden={i !== at}>
-            <strong>{s.title}.</strong> {s.blurb}
+            {s.blurb}
           </p>
         ))}
       </div>
@@ -120,80 +121,58 @@ function SlideClip({ slide, theme }: { slide: LandingSlide; theme: Theme }) {
   );
 }
 
-const Point = ({ p }: { p: PledgePoint }) => (
-  <li>
-    <strong>{p.lead}</strong> {p.text}
-  </li>
-);
-
-/** The pledge (the Handbook's Chess first: handbook/chess-first.ts, one source). */
-function ChessFirstSection() {
+/**
+ * One of the three promises (Eric, Dec 3: "boiled down ... one bullet point on each side and then just show like a read more"): its header,
+ * its one line and Read more, a link to its place in the Handbook (a link, not an expander: the page never grows or moves).
+ */
+function PromiseCard({ cls, icon, title, line, anchor }: { cls: string; icon: ComponentChildren; title: string; line: string; anchor: string }) {
   return (
-    <section class="lp-card lp-chess" aria-labelledby="lp-chess-h">
-      <h2 id="lp-chess-h">
-        <span class="lp-icon" aria-hidden="true">
-          ♚
-        </span>
-        Chess first
+    <section class={`lp-card ${cls}`} aria-labelledby={`${cls}-h`}>
+      <h2 id={`${cls}-h`}>
+        {icon}
+        {title}
       </h2>
-      <p class="lp-lead">{CHESS_FIRST.intro}</p>
-      <ul>
-        {CHESS_FIRST.points.map((p) => (
-          <Point key={p.lead} p={p} />
-        ))}
-        <Point p={CHESS_FIRST.last} />
-      </ul>
+      <p class="lp-lead">{line}</p>
+      <a class="lp-more" href={`/handbook#hb-${anchor}`} aria-label={`Read more about ${title}`}>
+        Read more
+        <span aria-hidden="true"> →</span>
+      </a>
     </section>
   );
 }
 
-/** HunChess AntiCheat: what it catches, never how (the same points as the Handbook's Chess first). */
-function AntiCheatSection() {
-  const F = CHESS_FIRST.fairPlay;
-  const L = F.landing;
-  // (The Handbook's points, the landing's two after the second: what it catches over many games and in 1 v 1.)
-  const points = [...F.points.slice(0, 2), ...L.extra, ...F.points.slice(2)];
+/** Chess first, HunChess AntiCheat and Rank Protection (handbook/chess-first.ts: one source with the Handbook). */
+function Promises() {
+  const C = CHESS_FIRST;
   return (
-    <section class="lp-card lp-anticheat" aria-labelledby="lp-ac-h">
-      <h2 id="lp-ac-h">
-        <span class="lp-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20">
-            <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="currentColor" />
-            <path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="var(--lp-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </span>
-        HunChess AntiCheat
-      </h2>
-      <p class="lp-lead">
-        <strong>{L.lead}</strong> {L.text}
-      </p>
-      <ul>
-        {points.map((p) => (
-          <li key={p}>{p}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** Rank Protection (Eric: "our ranked guarantee"), from RANK_PROTECTION_TEXT as the Handbook has it. */
-function RankProtectionSection() {
-  const R = CHESS_FIRST.rankProtection;
-  return (
-    <section class="lp-card lp-rank" aria-labelledby="lp-rank-h">
-      <h2 id="lp-rank-h">
-        <RankEmblem id="gold-d1" class="lp-emblem" />
-        Rank Protection
-      </h2>
-      <p class="lp-lead">
-        <strong>{R.text}</strong>
-      </p>
-      <ul>
-        {R.points.map((p) => (
-          <li key={p}>{p}</li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <PromiseCard
+        cls="lp-chess"
+        title="Chess first"
+        line={C.line}
+        anchor={C.anchor}
+        icon={
+          <span class="lp-icon" aria-hidden="true">
+            ♚
+          </span>
+        }
+      />
+      <PromiseCard
+        cls="lp-anticheat"
+        title={C.antiCheat.title}
+        line={C.antiCheat.line}
+        anchor={C.antiCheat.anchor}
+        icon={
+          <span class="lp-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20">
+              <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="currentColor" />
+              <path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="var(--lp-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        }
+      />
+      <PromiseCard cls="lp-rank" title={C.rankProtection.title} line={C.rankProtection.line} anchor={C.rankProtection.anchor} icon={<RankEmblem id="gold-d1" class="lp-emblem" />} />
+    </>
   );
 }
 
@@ -259,10 +238,8 @@ export function LandingScreen({
           </section>
           <p class="muted small landing-note">As a guest you can play three bosses, bots and one 50 v 50 a day. Everything else needs an account.</p>
         </div>
-        <RankProtectionSection />
         <div class="lp-promises">
-          <ChessFirstSection />
-          <AntiCheatSection />
+          <Promises />
         </div>
       </div>
       <footer class="landing-foot lp-foot">

@@ -1,10 +1,11 @@
 /**
  * Chess first, our commitment (Eric, Dec 1), in one place: the Handbook's first page (`content.ts`, `chessFirst`) and the landing page's
- * three sections (Eric, Dec 3: the pledge, HunChess AntiCheat and Rank Protection; `screens/Landing.tsx`) both read it, so the two never
- * drift. Each point is a bold lead and the sentences after it.
+ * three cards (`screens/Landing.tsx`) both read it, so the two never drift. The Handbook has the detail: the pledge's points, then HunChess
+ * AntiCheat and Rank Protection under their own headings. The landing shows each card's one line and a Read more link to its place in the
+ * Handbook (Eric, Dec 3: "boiled down ... one bullet point on each side and then just show like a read more").
  *
- * Fair play's points say what HunChess AntiCheat catches, never how (no thresholds or numbers a cheater could tune against): each is true
- * in today's code (docs/areas/fairplay.md).
+ * AntiCheat's points say what it catches, never how (no thresholds or numbers a cheater could tune against): each is true in today's code
+ * (docs/areas/fairplay.md). The 2nd/3rd check reads ranked 1 v 1 only, so its point says "In 1 v 1".
  */
 import { RANK_PROTECTION_TEXT } from "@chessroyale/core";
 
@@ -16,8 +17,11 @@ export interface PledgePoint {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const CHESS_FIRST = {
+  /** The Handbook's anchor (`/handbook#hb-chess-first`) and the landing card's one line. */
+  anchor: "chess-first",
+  line: "Every mode in HunChess is built around real chess, and nothing you can earn or buy changes a game.",
   intro: "Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.",
-  /** The pledge's own points, in the Handbook's order (fair play and Rank Protection follow them there). */
+  /** The pledge's own points, in the Handbook's order. */
   points: [
     { lead: "1 v 1 is just chess.", text: "You play on a real clock for a real rating, with no power-ups, bosses or boosts." },
     {
@@ -33,35 +37,30 @@ export const CHESS_FIRST = {
       lead: "Two engines work together.",
       text: "One plays the strongest chess it can and the other plays the way a person would, so our bots and bosses feel like real opponents.",
     },
+    { lead: "Nothing is pay-to-win.", text: "Everything you can earn or buy is cosmetic." },
   ] as PledgePoint[],
-  /** After Rank Protection in the Handbook; the pledge's last point on the landing. */
-  last: { lead: "Nothing is pay-to-win.", text: "Everything you can earn or buy is cosmetic." } as PledgePoint,
-  fairPlay: {
-    lead: "Fair play is protected in layers.",
+  /** HunChess AntiCheat (Eric, Dec 3: "how it even captures intermittent cheating and cheaters who intentionally play 2nd/3rd best moves"). */
+  antiCheat: {
+    anchor: "anticheat",
+    title: "HunChess AntiCheat",
+    line: "We built it ourselves to check every online game, and a real person reviews every case before anyone is banned.",
+    lead: "Fair play is protected in layers by HunChess AntiCheat, a system we built ourselves.",
     points: [
       "Our servers check every online move, so an illegal move can never stand.",
       "We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.",
+      "It reads your games together, so getting help only now and then still adds up.",
+      "In 1 v 1 it also watches for an engine's second and third choices, so a player who avoids the engine's top move still stands out.",
       "A real person reviews the case before anyone is banned.",
       "A banned player can't come back with a new account.",
       "Every ban can be appealed.",
     ],
-    /**
-     * The landing's HunChess AntiCheat section (Eric, Dec 3: "our own proprietary model ... how it even captures intermittent cheating and
-     * cheaters who intentionally play 2nd/3rd best moves"): its name and two more points, after the second above. Landing only for now: the
-     * Handbook's Chess first keeps to its 350 words (handbook.test.ts). The 2nd/3rd check reads ranked 1 v 1 (anticheat `duelSecond`).
-     */
-    landing: {
-      lead: "HunChess AntiCheat is our own system, built in-house.",
-      text: "It protects fair play in layers.",
-      extra: [
-        "It reads your games together, so getting help only now and then still adds up.",
-        "In 1 v 1 it also watches for an engine's second and third choices, so a player who avoids the engine's top move still stands out.",
-      ],
-    },
   },
+  /** Rank Protection (Eric: "our ranked guarantee"): RANK_PROTECTION_TEXT. */
   rankProtection: {
-    lead: "Rank Protection.",
-    text: RANK_PROTECTION_TEXT.promise,
+    anchor: "rank-protection",
+    title: "Rank Protection",
+    line: RANK_PROTECTION_TEXT.promise,
+    lead: RANK_PROTECTION_TEXT.promise,
     points: [RANK_PROTECTION_TEXT.cheaters, `${RANK_PROTECTION_TEXT.newPairs}.`, `${cap(RANK_PROTECTION_TEXT.newLosses)}.`],
   },
 };

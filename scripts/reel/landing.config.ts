@@ -4,7 +4,7 @@ import base from "../../playwright.config.ts";
 
 /**
  * The landing page's slides and stills (Dec 3; scripts/reel/landing-slides.ts) under the e2e's own local server. One worker, no retries.
- *   npx playwright test -c scripts/reel/landing.config.ts [-g crowd|duel|squads|boss|town|stills] [--project dark|light]
+ *   npx playwright test -c scripts/reel/landing.config.ts [-g crowd|duel|squads|boss|town|whole|stills] [--project dark|light]
  */
 export default defineConfig({
   ...base,
