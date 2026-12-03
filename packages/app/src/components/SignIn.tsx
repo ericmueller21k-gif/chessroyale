@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AGE_STEP_LINE, MONTHS, SIGN_IN, TOO_YOUNG_LINE, birthYears, cleanCode, pausedLine } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
 import { useServerStatus } from "../status.ts";
@@ -37,7 +37,7 @@ type SignInProps = {
    * Under the ways in, inside the view (the landing's "Play as a guest", Dec 3): it shares the kept room with the age question, so the
    * box has no empty space under the ways in and the step after moves nothing. Shown on the first step and to a device too young to sign in.
    */
-  after?: ComponentChildren;
+  after?: () => ComponentChildren;
 };
 
 /**
@@ -72,14 +72,25 @@ export function SignIn(props: SignInProps) {
   const boxes = { value: emails, set: setEmails };
   const { age, pending } = account();
   const Heading = props.title || props.oneWay ? "h2" : "h3";
+  // (`steady`: the box never gets shorter than it has been. The views on screen and the kept room take the tallest's height; with a
+  // view's `after` (the landing's guest link) the first step can be the tallest, so its height is kept for the steps after it.)
+  const stack = useRef<HTMLDivElement>(null);
+  const [floor, setFloor] = useState(0);
+  useLayoutEffect(() => {
+    const el = stack.current;
+    if (!props.steady || !el) return;
+    const ro = new ResizeObserver(() => setFloor((f) => Math.max(f, el.offsetHeight)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [props.steady, age === "under"]);
   if (age === "under") {
     return (
       <>
-        {props.title && <h2 class="signin-title">Online play needs an account</h2>}
+        {(props.title || props.oneWay) && <h2 class="signin-title">Online play needs an account</h2>}
         <p class="signin-young" role="status">
           {TOO_YOUNG_LINE}
         </p>
-        {props.after}
+        {props.after?.()}
       </>
     );
   }
@@ -107,7 +118,7 @@ export function SignIn(props: SignInProps) {
   // the tallest view falls below the switch, never between the ways in and it. Dec 3, Eric: no empty space inside the sign-in.)
   return (
     <div class="signin-box">
-      <div class="signin-stack">
+      <div class="signin-stack" ref={stack} style={floor ? { minHeight: `${floor}px` } : undefined}>
         <div class="signin-view">
           <Heading class="signin-title" id="signin-ask">
             {ask ?? `${heading}${props.title ? ` to ${props.title}` : ""}`}
@@ -117,10 +128,10 @@ export function SignIn(props: SignInProps) {
           ) : (
             <SignInOptions {...props} verb={verb} emails={age === "ok" ? boxes : undefined} />
           )}
-          {!ask && props.after}
+          {!ask && props.after?.()}
           {props.steady && !props.oneWay && switchRow}
         </div>
-        {props.steady && <Reserve Heading={Heading} oneWay={props.oneWay} />}
+        {props.steady && <Reserve Heading={Heading} oneWay={props.oneWay} after={props.after} heading={`${heading}${props.title ? ` to ${props.title}` : ""}`} />}
       </div>
       {!props.steady && !props.oneWay && switchRow}
     </div>
@@ -134,9 +145,38 @@ export function SignIn(props: SignInProps) {
  * boxes' words on four lines), the question's below that, where every view gets its room (measured: +15 px at 375, +73 at 360, +89 at
  * 320). Hidden from screen readers and taps; no labels, so nothing looks for them.
  */
-function Reserve({ Heading, oneWay }: { Heading: "h2" | "h3"; oneWay?: boolean }) {
+function Reserve({ Heading, oneWay, after, heading }: { Heading: "h2" | "h3"; oneWay?: boolean; after?: () => ComponentChildren; heading: string }) {
   return (
     <>
+      {/* (The ways in with what's under them (`after`), at their tallest: so a step that's shorter keeps the box's size from the start,
+          even on a load that opens at the question. No labels or names here, so nothing looks for it.) */}
+      {after && (
+        <div class="signin-view signin-reserve" aria-hidden="true" inert>
+          <Heading class="signin-title">{heading}</Heading>
+          {/* (As its tallest, the code's step: the code, its button, the two links and the line saying where it went.) */}
+          <div class="signin-options">
+            <button type="button" tabIndex={-1} class="btn btn-google">
+              <GoogleG /> Continue with Google
+            </button>
+            <div class="signin-row">
+              <input type="text" tabIndex={-1} placeholder="6-digit code" />
+              <button type="button" tabIndex={-1} class="btn btn-primary">
+                Sign in
+              </button>
+            </div>
+            <div class="signin-links">
+              <button type="button" tabIndex={-1} class="link-btn">
+                Send a new code
+              </button>
+              <button type="button" tabIndex={-1} class="link-btn">
+                Use a different email
+              </button>
+            </div>
+            <p class="muted small signin-msg">We sent a code to your.name@example.com. It works for {SIGN_IN.codeMinutes} minutes.</p>
+          </div>
+          {after()}
+        </div>
+      )}
       {/* (Sign up's question: never asked with one way in.) */}
       {!oneWay && (
         <div class="signin-view signin-reserve" aria-hidden="true" inert>

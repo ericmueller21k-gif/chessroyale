@@ -6,7 +6,8 @@ import { localSql, pickMode } from "./helpers.ts";
 
 /**
  * The age gate (docs/decisions/2026-10-16-age-gate-and-real-money.md; since Nov 12, 2026-11-12-signin-without-age.md), on a
- * phone: Sign in comes first, with no question; Sign up, below it, asks a neutral question (the birth month and year) before the
+ * phone: the landing has one way in since Dec 3 (Sign in or sign up: a new player's question after the way in, before any account);
+ * elsewhere (a guest's profile, Settings) Sign in comes first, with no question; Sign up, below it, asks a neutral question (the birth month and year) before the
  * account is made, and so does a sign-in into an account that never answered. Under 13: a friendly line, guest play, and no way
  * to sign in from this device, even after a reload, a retry or cleared cookies. 13 or older: the account made keeps when its
  * holder said so, and signs in on a fresh browser with no question. Sign-in isn't set up on the local server (no Google or email
@@ -63,20 +64,29 @@ test("under 13: a neutral question, a friendly line, guest play, and no sign-in 
   test.skip(test.info().project.name !== "phone", "one run is enough");
   await signInOn(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   // A name chosen before the question (a guest's).
   expect((await api(page, "/api/me", { method: "PATCH", body: { name: "Sam Lee" } })).body?.user.name).toBe("Sam Lee");
 
-  // Sign up's question: a birth month and year, nothing chosen, no age mentioned, and no way to sign up yet.
+  // One way in (Dec 3): a new player picks a way in (here the emailed code), and the question comes before any account is made: a birth
+  // month and year, nothing chosen, no age mentioned, and no way on yet.
   const box = page.locator(".landing-signin");
-  await page.getByRole("button", { name: "Sign up", exact: true }).click();
-  await expect(box.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
+  await page.route("**/api/auth/email/start", (route) => route.fulfill({ json: { ok: true } }));
+  // (Letters only: the question's words are checked for numbers below.)
+  const email = `young-${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 8)}@e.test`;
+  await codeFor(page, email, "246802");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByLabel("6-digit code").fill("246802");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(box.getByRole("heading", { name: AGE_STEP_LINE })).toBeVisible();
   await expect(page.getByLabel("Birth month")).toHaveValue("");
   await expect(page.getByLabel("Birth year")).toHaveValue("");
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   const words = await box.evaluate((el) => {
     const c = el.cloneNode(true) as HTMLElement;
-    c.querySelectorAll("select").forEach((s) => s.remove());
+    // (What's shown: the selects' options aside, and the room kept for the other steps, never seen.)
+    c.querySelectorAll("select, .signin-reserve").forEach((s) => s.remove());
     return c.textContent ?? "";
   });
   expect(words).not.toMatch(/\d|old|young|age\b|adult|child|kid/i);
@@ -144,33 +154,43 @@ test("under 13: a neutral question, a friendly line, guest play, and no sign-in 
   expect(await d1<{ kind: string; note: string }>(page, "SELECT kind, note FROM ops_reports WHERE id = ?", id)).toEqual([{ kind: "bug", note: "" }]);
 });
 
-test("Sign up: the question first, then the sign-up options; the account made keeps when its holder said so", async ({ page }) => {
+test("Sign up (a guest's profile) asks the question first, then shows the ways in; one way in on the landing makes the account, which keeps when its holder said so", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough");
   await signInOn(page);
   // (No email service here: the code goes into the local database instead of an inbox.)
   await page.route("**/api/auth/email/start", (route) => route.fulfill({ json: { ok: true } }));
   await page.goto("/");
+  await page.getByRole("button", { name: "Play as a guest" }).click();
+  // Sign up, where it still is (a guest's profile; the landing has one way in since Dec 3): the question first, no ways in yet.
+  await page.goto("/profile");
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
-
-  // 13 exactly.
+  // 13 exactly: then the ways in.
   await answer(page, thisMonth, now.getFullYear() - 13);
-  await expect(page.getByRole("heading", { name: "Sign up to play online" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign up", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   expect((await api(page, "/api/auth/config")).body?.age).toBe("ok");
 
+  // A new device on the landing (cookies and storage cleared): one way in, an email new to us, the question, 13 exactly: the account is
+  // made. (Not from the profile: a profile's own /api/me can overtake the sign-up and leave the browser a fresh guest, a separate bug.)
+  await page.context().clearCookies();
+  await page.evaluate(() => localStorage.clear());
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   const email = `age-${Date.now().toString(36)}@e2e.test`;
   const code = "424242";
   const at = await codeFor(page, email, code);
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("6-digit code").fill(code);
-  await page.getByRole("button", { name: "Sign up", exact: true }).click();
-
-  // Signed in: home, the account has the email and when its holder said they were old enough; the answer is used up.
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: AGE_STEP_LINE })).toBeVisible();
+  await answer(page, thisMonth, now.getFullYear() - 13);
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+
+  // Signed in: the account has the email and when its holder said they were old enough; the answer is used up.
   const me = (await api(page, "/api/me")).body!;
   expect(me.user).toMatchObject({ signedIn: true, email });
   const [row] = await d1<{ age_ok_at: number | null }>(page, "SELECT age_ok_at FROM users WHERE email = ?", email);
@@ -216,10 +236,10 @@ test("Sign in on a fresh browser (Eric, Nov 12): an account that answered signs 
   await page.goto("/");
   await d1Write(page, `INSERT INTO users (id, name, email, created_at, last_seen, age_ok_at) VALUES ('k${tag}', 'Kim', '${known}', 1, 1, 2), ('o${tag}', 'Olly', '${old}', 1, 1, NULL)`);
 
-  // The front door: Sign in first, its options at once; Sign up below.
-  await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
+  // The front door: one way in (Dec 3), its options at once.
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign up", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign up", exact: true })).toHaveCount(0);
   await codeFor(page, known, "135790");
   await page.getByLabel("Email", { exact: true }).fill(known);
   await page.getByRole("button", { name: "Email me a code" }).click();

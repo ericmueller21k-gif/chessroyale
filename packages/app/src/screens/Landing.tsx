@@ -261,14 +261,14 @@ export function LandingScreen({
                 an account", no sign-in.) */}
             <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : undefined} oneWay
               steady
-              after={
+              after={() => (
                 <div class="lp-guest">
                   <button type="button" class="lp-guest-link" onClick={guest}>
                     Play as a guest
                   </button>
                   <p class="muted small landing-note">As a guest you can play three bosses, bots and one 50 v 50 a day. Everything else needs an account.</p>
                 </div>
-              }
+              )}
             />
           </section>
         </div>

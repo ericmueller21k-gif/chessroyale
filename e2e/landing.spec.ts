@@ -43,7 +43,7 @@ async function carousel(page: Page) {
   });
 }
 
-test("landing on a computer (Dec 3): everything in the window with no page scroll; the square carousel on the left, the sign-in box and the promises beside it", async ({ page }) => {
+test("landing on a computer (Dec 3): everything in the window with no page scroll; the 16:9 demo on the left, the wordmark level with its top and the sign-in under it, the promises just under the caption, the clips the computer's", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's layout");
   await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
   for (const [w, h] of [
@@ -56,10 +56,19 @@ test("landing on a computer (Dec 3): everything in the window with no page scrol
     await expect(page.locator(".lp-carousel")).toBeVisible();
     // The page fills the window and never scrolls (Eric, Dec 3: "I think desktop can maybe fit it all?").
     expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), `${w}x${h}`).toEqual([w, h]);
-    // The slide: square (Dec 3, the director's call), at least 380 px, wholly on screen, left of the sign-in box.
+    // The slide: 16:9 (Eric, Dec 3: "a desktop size for desktop"), at least 600 px wide, wholly on screen, left of the sign-in box; its
+    // still and clip the computer's (`-wide`).
     const slide = (await page.locator(".lp-slides").boundingBox())!;
-    expect(Math.abs(slide.width - slide.height), `${w}x${h}`).toBeLessThanOrEqual(1);
-    expect(slide.width, `${w}x${h}`).toBeGreaterThanOrEqual(380);
+    expect(Math.abs(slide.width / slide.height - 16 / 9), `${w}x${h}`).toBeLessThan(0.01);
+    expect(slide.width, `${w}x${h}`).toBeGreaterThanOrEqual(600);
+    await expect(page.locator(".lp-slides video source").first()).toHaveAttribute("src", /\/media\/landing\/crowd-(dark|light)-wide\.mp4$/);
+    // The wordmark's top level with the demo's (Eric: "in line at the top with the video"), within a few pixels of its letters' inset; the
+    // promises' rule just under the mode's caption (Eric: "bring it up just a bit").
+    const logo = (await page.locator(".lp-logo").boundingBox())!;
+    expect(Math.abs(logo.y + 20 - slide.y), `${w}x${h}: the wordmark's letters at the demo's top`).toBeLessThanOrEqual(8);
+    const rule = (await page.locator(".lp-promises").boundingBox())!.y;
+    const caption = (await page.locator(".lp-blurbs").boundingBox())!;
+    expect(rule - (caption.y + caption.height), `${w}x${h}: the promises under the caption`).toBeLessThanOrEqual(30);
     expect(slide.y + slide.height + 44, `${w}x${h}: the slide and its dots`).toBeLessThanOrEqual(h);
     const box = (await page.locator(".landing-signin").boundingBox())!;
     expect(slide.x + slide.width, `${w}x${h}`).toBeLessThan(box.x);
@@ -71,13 +80,9 @@ test("landing on a computer (Dec 3): everything in the window with no page scrol
     // Nothing runs past the window (Dec 3: every layout fits): each section whole on screen.
     const past = await page.evaluate(() => [...document.querySelectorAll(".lp-head, .lp-carousel, .lp-signin, .lp-chess, .lp-anticheat, .lp-rank, .lp-foot")].filter((e) => e.getBoundingClientRect().bottom > innerHeight + 0.5).map((e) => e.className));
     expect(past, `${w}x${h}`).toEqual([]);
-    // Sign up and back move nothing (Nov 12).
-    const before = await boxes(page);
-    await page.getByRole("button", { name: "Sign up", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
-    expect(await boxes(page), `${w}x${h}: Sign up`).toEqual(before);
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    expect(await boxes(page), `${w}x${h}: back`).toEqual(before);
+    // One way in (Eric, Dec 3): no Sign up switch on the landing; the heading says both.
+    await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign up", exact: true })).toHaveCount(0);
   }
 });
 
@@ -91,7 +96,7 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
     return r.fulfill({ status: 200, contentType: "text/html", body: "<p>Google</p>" });
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   // Top to bottom (Eric, Dec 3): the wordmark, the carousel, the sign-in card and the guest link under it, Chess first, AntiCheat, Rank
   // Protection, the links.
   const tops = await page.evaluate(() =>
@@ -178,22 +183,14 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   await page.getByRole("link", { name: "Read more about HunChess AntiCheat" }).click();
   await expect(page.getByRole("heading", { name: "HunChess AntiCheat" })).toBeInViewport();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
-  // Sign in first, with no question (Eric, Nov 12): Google and the email code at once; Sign up below them.
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
+  // One way in (Eric, Dec 3): Google and the email code at once, with no question and no Sign up switch (they make an account for someone
+  // new, asking the question first: "Sign in's age question" below); nothing sideways at this phone's width, the 428 x 746 baseline and 320.
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Birth month")).toHaveCount(0);
-  const signUp = page.getByRole("button", { name: "Sign up", exact: true });
-  expect((await signUp.boundingBox())!.y).toBeGreaterThan((await page.getByLabel("Email", { exact: true }).boundingBox())!.y);
-  // Sign up asks the question in the same box, and back: nothing below moves, at this phone's width, the 428 x 746 baseline and 320.
+  await expect(page.getByRole("button", { name: "Sign up", exact: true })).toHaveCount(0);
   for (const size of [vp, { width: 428, height: 746 }, { width: 320, height: 640 }]) {
     await page.setViewportSize(size);
-    const before = await boxes(page);
-    await signUp.click();
-    await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
-    expect(await boxes(page), `${size.width}: Sign up`).toEqual(before);
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
-    expect(await boxes(page), `${size.width}: back to Sign in`).toEqual(before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${size.width}`).toBeLessThanOrEqual(0);
   }
   // An upright tablet, 1024 × 1366 (Dec 2, Eric: the phone's page "the same as mobile", just bigger, "not edge to edge"): the phone's column
@@ -217,7 +214,7 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   await expect(page.getByRole("heading", { level: 2, name: "Privacy policy" })).toBeInViewport();
   await expect(page.locator(".legal-draft").first()).toContainText("Draft");
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   // A guest gets bots, a few bosses and one 50 v 50 a day (Dec 2); the rest asks you to sign up. No mode is picked until you tap one
   // (Eric, Oct 18). The tap is counted for the day on the server (funnel.ts).
   const counted = page.waitForRequest((r) => r.url().endsWith("/api/auth/guest-start") && r.method() === "POST");
@@ -241,17 +238,17 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   // (Its link opens the sign-up prompt since Dec 2; "Have an account? Sign in" there opens the box at Sign in.)
   await page.getByRole("button", { name: "Sign in to play online" }).click();
   await page.getByRole("dialog", { name: SIGN_UP_PROMPT.title }).getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   // An old link to a lobby that has closed: the landing says so, and doesn't offer to join it.
   await page.goto("/lobby/ZZZZ9");
   await expect(page.getByRole("status").filter({ hasText: "That match has ended." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/");
   // An invite link (to a lobby that's open: the server's answer, faked) asks a guest to sign in to join, and Google
   // brings them back to the lobby.
   await page.route("**/api/lobby/ABCDE", (r) => r.fulfill({ json: { open: true, phase: "waiting" } }));
   await page.goto("/lobby/ABCDE");
-  await expect(page.getByRole("heading", { name: "Sign in to join lobby ABCDE" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or sign up to join lobby ABCDE" })).toBeVisible();
   await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect.poll(() => googleStart).toContain("next=%2Flobby%2FABCDE");
 });
@@ -290,7 +287,7 @@ async function promptShown(page: Page, why: string) {
   await expect(prompt(page)).toHaveCount(0);
 }
 
-test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile's coin line and Purchases, Party, ranked and the bosses past a guest's show greyed, each opening the sign-up prompt; its Sign up opens the box at Sign up", async ({ page }) => {
+test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile's coin line and Purchases, Party, ranked and the bosses past a guest's show greyed, each opening the sign-up prompt; its Sign up opens the landing's box (one way in, Dec 3)", async ({ page }) => {
   await guestHome(page);
   const computer = test.info().project.name === "desktop";
   // Chess Town (home's button, and a computer's side menu): greyed in place, the prompt.
@@ -352,9 +349,9 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile
   await expect(page.locator(".bs-tile.guest-locked")).toHaveCount(playableBosses().length - guestBosses().length);
   await tile.click();
   await expect(prompt(page)).toBeVisible();
-  // Sign up: the landing's box, at Sign up.
+  // Sign up: the landing's box (one way in since Dec 3).
   await prompt(page).getByRole("button", { name: "Sign up", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   // Back as a guest, on the Boss Battle screen as it was: the locked boss on the stage, START greyed with its line (the prompt closed first).
   await page.getByRole("button", { name: "Play as a guest" }).click();
   await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
@@ -404,7 +401,7 @@ test("Sign in's age question with the email boxes (an account new to us, by emai
   for (const size of sizes) {
     await page.setViewportSize(size);
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Sign in to play online" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
     const before = await boxes(page);
     // By email: the code's check asks the question, the boxes under it.
     await page.getByLabel("Email", { exact: true }).fill("new@example.com");
@@ -414,9 +411,9 @@ test("Sign in's age question with the email boxes (an account new to us, by emai
     await expect(asked).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(2);
     expect(await boxes(page), `${size.width}: by email`).toEqual(before);
-    // Its Continue, the boxes and the switch are the ones on top (the room kept for it is never in the way).
+    // Its Continue and the boxes are the ones on top (the room kept for it is never in the way).
     // (Each scrolled into view first: on a phone the box is under the carousel since Dec 3.)
-    for (const b of [page.getByRole("button", { name: "Continue" }), page.getByRole("checkbox").last(), page.getByRole("button", { name: "Sign up", exact: true })]) {
+    for (const b of [page.getByRole("button", { name: "Continue" }), page.getByRole("checkbox").last()]) {
       await b.scrollIntoViewIfNeeded();
       const r = (await b.boundingBox())!;
       expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest("button, label")?.textContent, [r.x + r.width / 2, r.y + r.height / 2]), `${size.width}`).toBe(await b.evaluate((e) => e.closest("button, label")!.textContent));
@@ -426,10 +423,6 @@ test("Sign in's age question with the email boxes (an account new to us, by emai
     await expect(asked).toBeVisible();
     await expect(page.getByText("Then pick your Google account again.").filter({ visible: true })).toBeVisible();
     expect(await boxes(page), `${size.width}: by Google`).toEqual(before);
-    // And Sign up's question from there, as from Sign in.
-    await page.getByRole("button", { name: "Sign up", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Sign up: when were you born?" })).toBeVisible();
-    expect(await boxes(page), `${size.width}: Sign up`).toEqual(before);
   }
 });
 
@@ -512,8 +505,11 @@ test("the email boxes (Dec 2): Sign up's under its ways in, and the age question
     await page.getByLabel("6-digit code").fill("123456");
     await page.getByRole("button", { name: button, exact: true }).click();
   };
-  // In the US: Sign in has none; Sign up asks the question, then shows them under its ways in, the first ticked.
+  // In the US: Sign in has none; Sign up asks the question, then shows them under its ways in, the first ticked. (A guest's profile: the
+  // landing has one way in since Dec 3, the boxes with its question.)
   await page.goto("/");
+  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await page.goto("/profile");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
