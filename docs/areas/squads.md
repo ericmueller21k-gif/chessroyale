@@ -84,6 +84,11 @@ move.
     exchange check), else plays one at random of the moves that leave nothing to be taken and allow no mate in one (`timeoutAllowed`,
     seeded as before; the board's `moves` give the last square, none right after an opening; docs/decisions/2026-12-02-timeout-move.md,
     2026-12-03-timeout-move-floor.md).
+  - **The timeout limit** (Eric, Dec 3; `TIMEOUT_MOVE.safeAllowed` 2; docs/decisions/2026-12-03-timeout-limit.md): a player's first 2
+    misses in a match get the timeout move, every one after a legal move at random (`SquadsMatch.misses`, counted in `take`; Relay's
+    event `anyMove`, Pairs' `anyMove` per slot); the final's vote nobody picked counts per squad (`voteTimeouts`; "Nobody picked: a
+    random move" from the 3rd). No removal: the no-show rule (`noShowsBeforeBot`) already hands a seat to a bot, and the result is the
+    squad's.
   - **Move replay's free time** (Eric, Nov 5; docs/decisions/2026-11-05-move-replay.md): coming back to a board
     (Relay's rotation, Pairs' slots; your board last turn was another), a move's free seconds grow by
     `replaySecondsPerMove` (0.5 s) for each move played there since you last played it (`movesSinceLastPlayed` in
@@ -760,7 +765,7 @@ No engine in the game: no move scoring, no God King, no power-ups. Playing to wi
 - Screen: tiny boards across the top for every board in the lobby (the old TinyBoard/MiniBoard), your squad's 4
   highlighted, YOU and NEXT marked; your board full size; « » keep stepping through that board's moves. The tiny
   boards become tappable only after you have moved: tap to watch one full size, "Back to my board".
-- Missed move: a random legal move is played (Eric: not playing must always hurt; since Dec 2 the timeout move), logged on the player's record;
+- Missed move: a random legal move is played (Eric: not playing must always hurt; since Dec 2 the timeout move, random again from a player's 3rd miss in a match), logged on the player's record;
   repeat no-shows are replaced by a bot.
 - Board win 1, draw ½. A squad that passes half the points (2 of 3) has clinched: the match ends at once.
 
@@ -768,7 +773,7 @@ No engine in the game: no move scoring, no God King, no power-ups. Playing to wi
 - The pair rule: both pick, each sees the other's pick, you can't pick the same move, a coin flip picks which plays
   (the existing reveal animation).
 - Partners change every turn (1+2 & 3+4, then 1+3 & 2+4, then 1+4 & 2+3) and your board alternates.
-- Missed pick: that slot becomes a random legal move, so the coin may play junk (since Dec 2 the timeout move).
+- Missed pick: that slot becomes a random legal move, so the coin may play junk (since Dec 2 the timeout move, random again from a player's 3rd miss in a match).
 - Clinch at 1.5 of 2.
 
 ### Final, Pick and Block (4 v 4 on one board, always to the end)

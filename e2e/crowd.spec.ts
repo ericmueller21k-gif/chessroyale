@@ -203,7 +203,7 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
   for (const k of ["spectate", "leave", "still"] as const) for (const d of ["x", "y", "w", "h"] as const) expect(Math.abs(later[k][d] - first[k][d]), `${k}.${d}`).toBeLessThanOrEqual(1);
 });
 
-test("50 v 50's AFK rule (Eric, Nov 4): each miss says a move was picked for you (1 of 3), whole on one line at 390 and 320 px, scores your team's lowest and never counts in the vote; the 4th removes you", async ({ page }) => {
+test("50 v 50's AFK rule (Eric, Nov 4): each miss says the move picked for you (a safe one (1 of 3), from the 3rd a random one: the timeout limit, Dec 3), whole on one line at 390 and 320 px, scores your team's lowest and never counts in the vote; the 4th removes you", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
   const stills = process.env.CROWD_AFK_STILLS;
@@ -254,7 +254,7 @@ test("50 v 50's AFK rule (Eric, Nov 4): each miss says a move was picked for you
   await expect.poll(async () => (await misses()).length, { timeout: 10_000 }).toBe(3);
   const seen = await misses();
   expect(seen.map((x) => x.n)).toEqual([1, 2, 3]);
-  expect(seen.map((x) => x.line)).toEqual(["Missed: a move was picked for you (1 of 3)", "Missed: picked for you (2 of 3)", "Missed: a move was picked for you (3 of 3)"]);
+  expect(seen.map((x) => x.line)).toEqual(["Missed: a safe move was picked (1 of 3)", "Missed: a safe pick (2 of 3)", "Missed: a random move was picked (3 of 3)"]);
   for (const x of seen) {
     // Whole on its one line.
     expect(x.clip, `${x.width} px: ${x.line}`).toBeLessThanOrEqual(0);

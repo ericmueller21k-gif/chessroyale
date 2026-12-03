@@ -137,6 +137,14 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   nothing drawn from the match's random source), kept in `defaultMove` with `move` still null, so it never counts in the
   tally, the draw, the average or the sure share; nobody on the team picked, the team plays the timeout move (drawn from the
   match's random source, as before).
+- **The timeout limit (Eric, Dec 3: "we have some allowance for it, but it can't be abused"; `TIMEOUT_MOVE.safeAllowed` 2,
+  `timeoutRandom`; docs/decisions/2026-12-03-timeout-limit.md).** The first `safeAllowed` timeouts in a game get the timeout
+  move; every one after that gets a legal move at random (`timeoutMove`'s `random`: no safety check, by the site's same single
+  draw). A miss's pick goes by your own `missNo`; a team turn nobody picked by the team's count (`MatchState.timeouts`, by side;
+  `BoardRound.timeoutNo`, set in `finishRound`, kept in the snapshot). Dash's flag on a time bank counts the same way (the
+  crowd's side) and past `CROWD_MISSES.allowed` removes everyone still in (`awayOut`: the battle lost; solo's `removeAway` gives
+  Boss alone the boss's win and a tower floor its leave). Not counted: a raid's crowd on a move timer, a final's mover (the old
+  endings), Classic (frozen), a turn where someone called the King who didn't come.
 - **The timeout move (Eric, Dec 2; `TIMEOUT_MOVE`, `timeoutMove` in `packages/chess/src/timeout-move.ts`; docs/decisions/2026-12-02-timeout-move.md,
   2026-12-03-timeout-move-floor.md).** Every turn nobody picked plays it (`resolveBoard`: 50 v 50's team turn, a raid, a final's
   mover, a boss battle, Classic; Dash's flag; Squads too), as does 50 v 50's pick made for a miss. Of the moves below the judge's
@@ -148,9 +156,9 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   when nobody picked) counts as none: a safe move at random. Chess960 (a freestyle start) is read by our own rules. Never a Last Stand on
   it. A turn where someone called the God King, who didn't come, plays it too, but isn't a boss's flag. Measured in
   reports/timeout-move.md. It scores the lowest round score of anyone in the group who
-  picked (`scoreGroup`; nobody picked: `missCaps` as before). The reveal's line says "Missed: a move was picked for you (1 of
-  3)" (`missLine` in `game.ts`; "Missed: picked for you (1 of 3)" under 380 px; the finals' "missed (2 of 3)"; `missNo` on
-  the result and `NetPick`). More than `allowed` (3) misses in the game (the 4th) and you're removed for being away
+  picked (`scoreGroup`; nobody picked: `missCaps` as before). The reveal's line says "Missed: a safe move was picked (1 of
+  3)", from the 3rd "a random move" (`missLine` in `game.ts`; "Missed: a safe pick (1 of 3)" under 380 px; the finals' "missed
+  (2 of 3)"; `missNo` on the result and `NetPick`). More than `allowed` (3) misses in the game (the 4th) and you're removed for being away
   (`MatchRunner.awayOut`, `RoundReport.away`): online `LobbyCore.leaveMatch(h, "afk")`, solo `SoloMatch.removeAway`, as
   resigning (a loss, out in the last place still open, a bot in the seat where one takes it); the results read "Removed for
   being away" and "You missed 4 moves. Out in Nth place of 100."; home's note if you come back. Bots never miss. Test switch

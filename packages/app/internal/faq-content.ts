@@ -80,6 +80,7 @@ import {
   SQUADS_LOBBY,
   TIERS,
   TIMEOUT_MOVE,
+  CROWD_MISSES,
   bossBrainFor,
   bossInText,
   bossStrength,
@@ -255,7 +256,13 @@ const timeoutWords = (t = TIMEOUT_MOVE) =>
   `a safe move outside the engine's top ${num(t.skipTop)} (it leaves nothing to be taken, allows no mate in one and keeps the game about level)`;
 /** How the timeout move is chosen, said once (50 v 50's section). */
 const timeoutDetail = (t = TIMEOUT_MOVE) =>
-  `It's one at random of those that lose ${num(t.minLoss)} to ${n(t.lossCap, "point")} against the best move, so letting your time run out costs you something whenever it can. If none does, it's the one nearest that, and if none keeps the game, the weakest of the top ${num(t.skipTop)} that does. Keeping the game means staying within ${n(t.keepMargin, "point")} of the best move or of level, whichever is lower, and never more than ${n(t.maxDrop, "point")} below the best unless the best takes material: a piece the other side just hung may be left, but a recapture you need is made and a won game isn't thrown away. The same rule plays a move whenever time runs out, in every mode.`;
+  `It's one at random of those that lose ${num(t.minLoss)} to ${n(t.lossCap, "point")} against the best move, so letting your time run out costs you something whenever it can. If none does, it's the one nearest that, and if none keeps the game, the weakest of the top ${num(t.skipTop)} that does. Keeping the game means staying within ${n(t.keepMargin, "point")} of the best move or of level, whichever is lower, and never more than ${n(t.maxDrop, "point")} below the best unless the best takes material: a piece the other side just hung may be left, but a recapture you need is made and a won game isn't thrown away. The same rule plays a move whenever time runs out, in every mode. ${timeoutLimit(t)}`;
+/**
+ * The timeout limit (TIMEOUT_MOVE.safeAllowed; Eric, Dec 3: "it can't be abused"), said once, after timeoutDetail: who it counts and
+ * what it plays after the allowance.
+ */
+const timeoutLimit = (t = TIMEOUT_MOVE) =>
+  `It can't be leaned on: only your first ${countWords(t.safeAllowed)} timeouts in a game get it, and every one after that gets a legal move at random, which may give a piece away. A pick made for you counts your own misses; a turn nobody on your team picked counts the team's (50 v 50's team turns, Squads' final vote, a Boss Battle against Dash on its clock). A raid's turns nobody picked always get the safe move.`;
 /** A small count in words ("three"), else digits. */
 const countWords = (x: number) => ["no", "one", "two", "three", "four", "five"][x] ?? num(x);
 /** "a to b" for a range. */
@@ -524,7 +531,7 @@ export function crowdScoringWords(cs: CrowdScoring, misses?: CrowdMisses | null)
 - **Rare brilliant finds:** a [brilliant move](#brilliant) that ${cs.brilliantMaxFound} or fewer of your team found (just one, when ${cs.brilliantFewLeft} or fewer are picking), while the rest gave away ${n(cs.brilliantMinGap, "point")} or more on average, earns +${num(cs.brilliantBonus)} and a shoutout naming who found it. It doesn't change the move played.
 ${
     misses
-      ? `- **A missed move** (no pick in time): a move is picked for you, ${timeoutWords()}, but it never counts in your team's vote. You score the lowest score anyone on your team who picked got that move, so missing is never better than the worst real pick (if nobody on your team picked, ${cs.missCaps} times the limit below zero). The reveal tells you each time ("Missed: a move was picked for you (1 of ${misses.allowed})"). **Miss more than ${n(misses.allowed, "move")} in a game and you're removed for being away**: it counts as resigning, a loss, out in the last place still open, and a bot takes your seat.`
+      ? `- **A missed move** (no pick in time): a move is picked for you, ${timeoutWords()} for your first ${countWords(TIMEOUT_MOVE.safeAllowed)} misses and a legal move at random after that, but it never counts in your team's vote. You score the lowest score anyone on your team who picked got that move, so missing is never better than the worst real pick (if nobody on your team picked, ${cs.missCaps} times the limit below zero). The reveal tells you each time ("Missed: a safe move was picked (1 of ${misses.allowed})", then "a random move"). **Miss more than ${n(misses.allowed, "move")} in a game and you're removed for being away**: it counts as resigning, a loss, out in the last place still open, and a bot takes your seat.`
       : `- **A missed move** scores ${cs.missCaps} times the limit below zero${firstCap === null ? "" : ` (${num(-cs.missCaps * firstCap)} before the first cut)`}.`
   }
 - **The bubble:** at a cut, anyone within ${n(cs.cutGrace, "point")} of the last player through goes through too, like a tie (except at the last cut, into the 1 v 1).`;
@@ -982,7 +989,7 @@ Your time is the clock at the right of the box under the board: alone or in a pa
 - **Clock Slap** (passive): every time he takes one of your pieces he slaps his clock and steals your time: ${n(p.slapBankSeconds, "second")} off your bank, or in a group Boss Battle your next move's timer ${n(p.slapMoveSeconds, "second")} shorter (never under ${n(p.slapMoveMin, "second")}). Tick, in his bar, keeps count of what he's stolen.
 - **Time Scramble** (ultimate, at most ${n(p.maxUltimates["dash"] ?? 0, "time")} a battle): after the warning, your next ${n(p.scrambleMoves, "move")} get ${n(p.scrambleSeconds[0]!, "second")} each the first time${p.scrambleSeconds.length > 1 ? `, ${n(p.scrambleSeconds[1]!, "second")} each the second` : ""}, counted down over the board. They still come out of your bank, which still gets its extra seconds.
 - **Scramble Rush** (once a battle, never before move ${num(p.dashScramble.from)}, warned a turn ahead: "Next turn: Scramble Rush"): "1.00" counts down to "0.00" over ${n(p.dashScramble.countdownMs / 1000, "second")} while his copies race across the board, moving ${n(p.dashScramble.pieces, "piece")} of yours and ${num(p.dashScramble.pieces)} of his (never a king). Then you have ${n(p.dashScramble.placeMs / 1000, "second")} to drag or tap them back, each piece at most ${n(p.dashScramble.movesPerPiece, "time")}: a green edge where one is right, a red edge where it isn't. Fewer than ${num(p.dashScramble.needCorrect)} of the ${num(p.dashScramble.pieces * 2)} back (solo, yours alone; online with a crowd, on average) and he plays an extra move at once: the move list shows both of his moves. Either way the board goes back exactly as it was: only the screen showed them moved.
-- **Out of time** against him is never a loss: ${timeoutWords()} is played for you instead (in a group Boss Battle, only if nobody picked in time). Your bank can run down to nothing; each move then has just its extra seconds.
+- **Out of time** against him isn't lost on time: ${timeoutWords()} is played for you instead (in a group Boss Battle, only if nobody picked in time). Your bank can run down to nothing; each move then has just its extra seconds. On Boss Battle's clock (alone, in a party or in the tower) only the first ${countWords(TIMEOUT_MOVE.safeAllowed)} get the safe move and later ones a move at random; the dock counts them ("Out of time: a safe move was played (1 of ${CROWD_MISSES.allowed})"), and running out more than ${n(CROWD_MISSES.allowed, "time")} removes you for being away, which loses the battle. In a raid every one gets the safe move.
 - **"Hang on"** (once a battle, just a joke): right after one of your moves he jumps onto the middle of the board, puts your piece back, smacks his clock faster and faster while your clock seems to run, then says sorry, gives your time back and puts your piece where you played it. Your move stands, and none of your time goes.`,
   // (Chandy is in the game for admins first, BOSS_ADMIN_FIRST: his block shows in the FAQ once he's live for everyone.)
   chandy: (p, b) => {
