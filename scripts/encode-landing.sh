@@ -13,19 +13,21 @@ SIZE=720
 FADE=0.5
 
 # A mark's time in a scene's marks.json (seconds from its first frame).
-mark() { node -e 'const m = require(process.argv[1]); const v = m[process.argv[2]]; if (v === undefined) { console.error(`no mark ${process.argv[2]} in ${process.argv[1]}`); process.exit(1); } console.log(v);' "$PWD/$1/marks.json" "$2"; }
+# (`name@n`: the nth mark whose name starts with `name`, as `ply@2`, your second turn, whichever side you played.)
+mark() { node -e 'const m = require(process.argv[1]); const [p, n] = process.argv[2].split("@"); const v = n ? m[Object.keys(m).filter((k) => k.startsWith(p))[n - 1]] : m[p]; if (v === undefined) { console.error(`no mark ${process.argv[2]} in ${process.argv[1]}`); process.exit(1); } console.log(v);' "$PWD/$1/marks.json" "$2"; }
 
 # slide <slide> <theme> <mark> <offset> <length> <top> [<speed>]: the loop from <mark> + <offset> seconds of the recording, <length> seconds
 # long as played, the square's top <top> CSS px down the phone's screen (its side is the screen's width, 390); <speed>: a scene recorded on
-# a slowed clock plays that many times as fast (the town's 5).
+# a slowed clock plays that many times as fast (the town's 5). `Q=n slide …`: n steps rougher than the rest (the town moves the whole
+# picture all the time, so the same quality cost five times the size).
 slide() {
   local id=$1 theme=$2 dir="$1-$2" start len=$5 top=$6 speed=${7:-1}
-  start=$(echo "$(mark "$dir" "$3") + $4" | bc -l)
+  start=$(awk -v m="$(mark "$dir" "$3")" -v o="$4" 'BEGIN { v = m + o; printf "%.3f", v < 0 ? 0 : v }')
   local crop="crop=780:780:0:$((top * 2)),scale=$SIZE:$SIZE:flags=lanczos,fps=30,format=yuv420p"
   # (The cut plus FADE: its body, then its head laid over the body's end.)
-  local loop="[0:v]trim=start=$start:duration=$(echo "($len + $FADE) * $speed" | bc -l),setpts=(PTS-STARTPTS)/$speed,$crop,split[a][b];[a]trim=start=$FADE,setpts=PTS-STARTPTS[body];[b]trim=duration=$FADE,setpts=PTS-STARTPTS[head];[body][head]xfade=transition=fade:duration=$FADE:offset=$(echo "$len - $FADE" | bc -l)[o]"
-  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libx264 -preset slow -crf 27 -profile:v high -movflags +faststart -an "$OUT/$id-$theme.mp4"
-  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libvpx-vp9 -b:v 0 -crf 40 -row-mt 1 -an "$OUT/$id-$theme.webm"
+  local loop="[0:v]trim=start=$start:duration=$(echo "($len + $FADE) * $speed" | bc -l),setpts=(PTS-STARTPTS)/$speed,$crop,split[a][b];[a]trim=start=$FADE,setpts=PTS-STARTPTS[body];[b]trim=duration=$FADE,setpts=PTS-STARTPTS[head];[body][head]xfade=transition=fade:duration=$FADE:offset=$(echo "$len - $FADE" | bc -l),format=yuv420p[o]"
+  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libx264 -preset slow -crf $((27 + ${Q:-0})) -profile:v high -movflags +faststart -an "$OUT/$id-$theme.mp4"
+  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libvpx-vp9 -b:v 0 -crf $((40 + ${Q:-0})) -row-mt 1 -an "$OUT/$id-$theme.webm"
   ffmpeg -y -v error -i "$OUT/$id-$theme.mp4" -frames:v 1 -q:v 4 "$OUT/$id-$theme.jpg"
   echo "$id-$theme: $(du -k "$OUT/$id-$theme.mp4" | cut -f1) KB mp4, $(du -k "$OUT/$id-$theme.webm" | cut -f1) KB webm"
 }
@@ -35,9 +37,9 @@ SLIDES=("$@")
 
 # Each slide's cut, per theme (retune after a new recording: its marks.json says when each moment happened).
 for t in dark light; do
-  want crowd && slide crowd $t ply3 0.15 6.5 42
+  want crowd && slide crowd $t ply@2 0.15 6.5 42
   want duel && slide duel $t move1 -0.4 6.5 62
   want squads && slide squads $t partner0 -0.5 6.5 143
-  want boss && slide boss $t ult 2.4 6.5 125
-  want town && slide town $t start 0 6.5 140 5
+  want boss && slide boss $t ult 2.4 6.5 150
+  want town && Q=6 slide town $t start 0 6 240 5
 done

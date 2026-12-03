@@ -300,6 +300,11 @@ test("town", async ({ browser }) => {
     [28, 12],
     [18, 12],
     [18, 16],
+    [24, 16],
+    [24, 12],
+    [28, 12],
+    [28, 17],
+    [17, 17],
   ] as const) {
     await page.evaluate((x) => (window as any).__townWalk?.(x), sq);
     await page.waitForTimeout(150);
