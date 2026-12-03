@@ -185,7 +185,9 @@ test("Sign up: the question first, then the sign-up options; the account made ke
   await page.goto("/settings");
   const everywhere = page.getByRole("button", { name: /^Sign out everywhere/ });
   await expect(everywhere).toBeEnabled();
-  await everywhere.click();
+  // Wait for the sign-out itself: the button greys as soon as it is tapped, before the request has finished (it sends the unsent result
+  // first), so counting the sessions then raced it (Dec 3, #1195's run).
+  await Promise.all([page.waitForResponse("**/api/auth/logout/everywhere"), everywhere.click()]);
   await expect(everywhere).toBeDisabled();
   expect((await d1<{ n: number }>(page, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", acct!.id))[0]!.n).toBe(0);
   expect((await api(page, "/api/me")).body!.user.signedIn).toBe(false);
