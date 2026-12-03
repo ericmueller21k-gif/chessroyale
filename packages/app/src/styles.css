@@ -17,6 +17,9 @@
   --good: #4cc38a;
   --bad: #ff6b6b;
   --danger: #ff5d5d;
+  /* Crowd 50 v 50's Extra time: the clock while it runs, and its status line. */
+  --extra-time: #f3b33d;
+  --extra-time-text: #f3b33d;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   --gutter: 14px;
   --col: min(100vw, 560px);
@@ -43,6 +46,8 @@
   --good: #198754;
   --bad: #d63939;
   --danger: #d63939;
+  --extra-time: #f3b33d;
+  --extra-time-text: #a96f00;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   color-scheme: light;
 }
@@ -2782,6 +2787,35 @@ button.history-label {
   color: var(--muted);
 }
 /* Your last 5 seconds. */
+/* Crowd 50 v 50's Extra time (CROWD_MIDGAME): a dot for each extra 30 s, filled while it's yours to use; one running turns the clock amber. */
+.bc-extra {
+  padding-left: 4px;
+  border-left: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: var(--extra-time);
+}
+.bc-extra i {
+  font-style: normal;
+  color: color-mix(in srgb, var(--text) 22%, transparent);
+}
+.board-clock.extra {
+  background: var(--extra-time);
+  color: #2a1d00;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--extra-time) 70%, #000);
+}
+.board-clock.extra .bc-turn small,
+.board-clock.extra .bc-bank,
+.board-clock.extra .bc-extra {
+  color: #4a3300;
+}
+.board-clock.extra .bc-extra i {
+  color: rgba(42, 29, 0, 0.3);
+}
+.waiting-banner.extra-time {
+  color: var(--extra-time-text);
+  font-weight: 700;
+}
 .board-clock.urgent {
   box-shadow: 0 0 0 1.5px var(--danger);
 }
@@ -4635,6 +4669,22 @@ button.history-label {
   from {
     opacity: 0;
     translate: 0 -38%;
+  }
+}
+/* A vote during a 50 v 50 (CROWD_MIDGAME): the game's position under the pawn board, blurred and faded so the vote reads (Eric, Dec 3:
+   "Just blur the board a bit more so it's clearer to see the voting"); one filter on the board, cleared as the pawns fade. */
+.vote-board-row .hb-board {
+  transition: filter 300ms ease-out;
+}
+.vote-board-row.vote-blur .hb-board {
+  filter: blur(1.6px) saturate(0.8);
+}
+.vote-board-row.vote-blur .hb-board piece {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vote-board-row .hb-board {
+    transition: none;
   }
 }
 
