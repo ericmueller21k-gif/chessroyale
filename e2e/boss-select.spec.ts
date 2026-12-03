@@ -841,8 +841,8 @@ test("each boss's tile shows whether you've beaten him and on which difficulty (
   await expect(clown).toHaveAttribute("title", "Beaten on Hard");
   await expect(mark("Boingo the Clown")).toHaveClass(/\bwon\b/);
   await expect(mark("Boingo the Clown")).toHaveAttribute("data-level", "hard");
-  // (Hard's own color, the difficulty picker's.)
-  await expect(mark("Boingo the Clown")).toHaveCSS("background-color", "rgb(239, 68, 68)");
+  // (Hard's own color, the difficulty picker's: its dark theme's or its light theme's.)
+  await expect(mark("Boingo the Clown")).toHaveCSS("background-color", /^rgb\((239, 68, 68|220, 38, 38)\)$/);
   await expect(tile(page, "Ginger")).toHaveAttribute("title", "Beaten");
   await expect(mark("Ginger")).toHaveCSS("background-color", "rgb(242, 193, 78)");
   await expect(tile(page, "Sawyer")).toHaveAttribute("title", "Not beaten yet");
