@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { STREAK, XP, dayStreak, readStreak, streakPrize, streakToday, xpDayStart, type StreakView } from "@chessroyale/core";
 import { BossCrateArt, KeyArt, WinterCrateArt } from "./Items.tsx";
 import { Flame } from "./StreakFire.tsx";
@@ -117,7 +117,8 @@ export function StreakStrip({ streak, onSignIn }: { streak: StreakView | null | 
 /** How the streak works (a tap on it): in the locker's dialog, as the reward card. OK, Escape or a tap outside close it. */
 function StreakNote({ onClose }: { onClose: () => void }) {
   const ok = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  // (A layout effect: an Escape pressed as it opens isn't lost. LESSONS.md.)
+  useLayoutEffect(() => {
     ok.current?.focus();
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", key);
