@@ -27,6 +27,11 @@ type SignInProps = {
    * question with the email boxes (`Reserve`), so the question coming up moves nothing (eric.md, "nothing shifts"; the #1130 delta review).
    */
   steady?: boolean;
+  /**
+   * One way in (the landing, Eric, Dec 3: "why is there 2 sign in buttons"): no Sign in / Sign up switch, the heading "Sign in or sign up".
+   * Google and the emailed code already make an account for someone new, asking the age question first (AGE_STEP_LINE).
+   */
+  oneWay?: boolean;
 };
 
 /**
@@ -55,12 +60,12 @@ export const SIGN_UP_ASK = "Sign up: when were you born?";
 export function SignIn(props: SignInProps) {
   const [, rerender] = useState(0);
   useEffect(() => onAccountChange(() => rerender((n) => n + 1)), []);
-  const [view, setView] = useState<"in" | "up">(props.start ?? "in");
+  const [view, setView] = useState<"in" | "up">(props.oneWay ? "in" : (props.start ?? "in"));
   // (The email boxes live here, so the question's and the ways in's are the same two.)
   const [emails, setEmails] = useState<EmailChoices>(() => ({ updates: !!account().config?.updatesTicked, offers: false }));
   const boxes = { value: emails, set: setEmails };
   const { age, pending } = account();
-  const Heading = props.title ? "h2" : "h3";
+  const Heading = props.title || props.oneWay ? "h2" : "h3";
   if (age === "under") {
     return (
       <>
@@ -75,6 +80,7 @@ export function SignIn(props: SignInProps) {
   // (A sign-in waiting for the answer asks first, whichever view; Sign up asks before anything else, until it's answered.)
   const ask = pending ? AGE_STEP_LINE : up && age !== "ok" ? SIGN_UP_ASK : null;
   const verb = up ? "Sign up" : "Sign in";
+  const heading = props.oneWay ? "Sign in or sign up" : verb;
   const switchRow = (
     <div class="signin-switch">
       <span class="muted">{up ? "Have an account?" : "New to HunChess?"}</span>
@@ -97,18 +103,18 @@ export function SignIn(props: SignInProps) {
       <div class="signin-stack">
         <div class="signin-view">
           <Heading class="signin-title" id="signin-ask">
-            {ask ?? `${verb}${props.title ? ` to ${props.title}` : ""}`}
+            {ask ?? `${heading}${props.title ? ` to ${props.title}` : ""}`}
           </Heading>
           {ask ? (
             <AgeQuestion key={pending ? pending.kind : "up"} again={pending?.kind === "google"} emails={pending ? boxes : undefined} />
           ) : (
             <SignInOptions {...props} verb={verb} emails={age === "ok" ? boxes : undefined} />
           )}
-          {props.steady && switchRow}
+          {props.steady && !props.oneWay && switchRow}
         </div>
-        {props.steady && <Reserve Heading={Heading} />}
+        {props.steady && <Reserve Heading={Heading} oneWay={props.oneWay} />}
       </div>
-      {!props.steady && switchRow}
+      {!props.steady && !props.oneWay && switchRow}
     </div>
   );
 }
@@ -120,18 +126,21 @@ export function SignIn(props: SignInProps) {
  * boxes' words on four lines), the question's below that, where every view gets its room (measured: +15 px at 375, +73 at 360, +89 at
  * 320). Hidden from screen readers and taps; no labels, so nothing looks for them.
  */
-function Reserve({ Heading }: { Heading: "h2" | "h3" }) {
+function Reserve({ Heading, oneWay }: { Heading: "h2" | "h3"; oneWay?: boolean }) {
   return (
     <>
-      <div class="signin-view signin-reserve" aria-hidden="true" inert>
-        <Heading class="signin-title">{SIGN_UP_ASK}</Heading>
-        <AgeQuestion again={false} reserve />
-        <ReserveSwitch />
-      </div>
+      {/* (Sign up's question: never asked with one way in.) */}
+      {!oneWay && (
+        <div class="signin-view signin-reserve" aria-hidden="true" inert>
+          <Heading class="signin-title">{SIGN_UP_ASK}</Heading>
+          <AgeQuestion again={false} reserve />
+          <ReserveSwitch />
+        </div>
+      )}
       <div class="signin-view signin-reserve" aria-hidden="true" inert>
         <Heading class="signin-title">{AGE_STEP_LINE}</Heading>
         <AgeQuestion again reserve emails={{ value: { updates: false, offers: false }, set: () => {} }} />
-        <ReserveSwitch />
+        {!oneWay && <ReserveSwitch />}
       </div>
     </>
   );

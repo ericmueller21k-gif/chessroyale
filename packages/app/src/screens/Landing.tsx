@@ -4,13 +4,10 @@ import { SignIn } from "../components/SignIn.tsx";
 import { Logo } from "../components/FrontDoor.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
-import { useTheme, type Theme } from "../theme.ts";
-import { CROWD_SETTINGS, DEFAULT_SETTINGS, FRONT_DOOR } from "@chessroyale/core";
+import { useTheme } from "../theme.ts";
+import { FRONT_DOOR } from "@chessroyale/core";
 import { CHESS_FIRST } from "../handbook/chess-first.ts";
 import { LANDING_SLIDES, SOUND_CREDIT, type LandingSlide } from "../landing-slides.ts";
-
-/** The 50 v 50's numbers, from its settings. */
-const CROWD = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS };
 
 /**
  * The mode carousel (Eric, Dec 3): one slide at a time, dots under it, a swipe or a dot to change slides, and on its own every
@@ -24,6 +21,9 @@ function ModeCarousel() {
   // (Reduced motion: which slide's clip the visitor started with a tap.)
   const [started, setStarted] = useState<string | null>(null);
   const { theme } = useTheme();
+  // (A computer's slides are 16:9 captures of the game's computer screens, a phone's square ones of its own: Eric, Dec 3.)
+  const wide = useMedia("(min-width: 1024px)");
+  const media = (id: string) => `/media/landing/${id}-${theme}${wide ? "-wide" : ""}`;
   const n = LANDING_SLIDES.length;
   const go = (i: number) => {
     setAuto(false);
@@ -63,9 +63,9 @@ function ModeCarousel() {
           {LANDING_SLIDES.map((s, i) => (
             <div key={s.id} class="lp-slide" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}: ${s.title}`} aria-hidden={i !== at}>
               {i === at && (!still || started === s.id) ? (
-                <SlideClip slide={s} theme={theme} />
+                <SlideClip slide={s} name={media(s.id)} />
               ) : (
-                <img class="lp-media" src={`/media/landing/${s.id}-${theme}.jpg`} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} draggable={false} />
+                <img class="lp-media" src={`${media(s.id)}.jpg`} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} draggable={false} />
               )}
               {i === at && still && started !== s.id && (
                 <button type="button" class="lp-play" onClick={() => setStarted(s.id)} aria-label={`Play the ${s.title} clip`}>
@@ -102,18 +102,20 @@ function ModeCarousel() {
 }
 
 /** The slide on show's clip: muted (set on the element too, as phones only autoplay muted video), inline, looping, its still first. */
-function SlideClip({ slide, theme }: { slide: LandingSlide; theme: Theme }) {
+function SlideClip({ slide, name }: { slide: LandingSlide; name: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
     v.muted = true;
     v.setAttribute("muted", "");
-    void v.play().catch(() => undefined);
-  }, [slide.id, theme]);
-  const name = `/media/landing/${slide.id}-${theme}`;
+    // (Nothing loads until the slide is on screen: preload none, then play while in view and pause when scrolled away.)
+    const io = new IntersectionObserver(([e]) => (e?.isIntersecting ? void v.play().catch(() => undefined) : v.pause()), { threshold: 0.25 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, [name]);
   return (
-    <video key={name} ref={ref} class="lp-media" poster={`${name}.jpg`} autoplay muted loop playsInline preload="auto" aria-label={slide.alt}>
+    <video key={name} ref={ref} class="lp-media" poster={`${name}.jpg`} muted loop playsInline preload="none" aria-label={slide.alt}>
       <source src={`${name}.mp4`} type="video/mp4" />
       <source src={`${name}.webm`} type="video/webm" />
     </video>
@@ -189,7 +191,6 @@ export function LandingScreen({
   joinCode,
   notice,
   failed,
-  signUp,
   onGuest,
 }: {
   google: boolean;
@@ -198,7 +199,7 @@ export function LandingScreen({
   /** An old link's lobby has closed ("That match has ended."). */
   notice?: string;
   failed?: boolean;
-  /** From the sign-up prompt's Sign up (Dec 2): the box opens at Sign up. */
+  /** From the sign-up prompt's Sign up (Dec 2). Since Dec 3 the landing has one way in, the same either way. */
   signUp?: boolean;
   onGuest: () => void;
 }) {
@@ -216,7 +217,6 @@ export function LandingScreen({
         <h1 class="lp-logo">
           <Logo />
         </h1>
-        <p class="lp-tag">Play chess with a crowd of {CROWD.lobbySize}, with your friends or against bosses.</p>
         {notice && (
           <p class="landing-notice" role="status">
             {notice}
@@ -231,7 +231,7 @@ export function LandingScreen({
           <section class="lp-card signin landing-signin">
             {/* (Sign in first, then Sign up below it (Eric, Nov 12); a device that answered the age question "too young": "Online play needs
                 an account", no sign-in.) */}
-            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : "play online"} start={signUp ? "up" : "in"} steady />
+            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : undefined} oneWay steady />
           </section>
           {/* (The one other way in, kept quiet: a plain link under the card, its note beside it. Its place is fixed under the card, whose
               size never changes.) */}

@@ -31376,15 +31376,8 @@ body:has(.lp) {
   line-height: 1;
 }
 .lp-logo .fd-logo {
-  font-size: 40px;
+  font-size: 48px;
   letter-spacing: -1px;
-}
-.lp-tag {
-  margin: 0;
-  max-width: 34ch;
-  font-size: 15px;
-  line-height: 1.4;
-  color: var(--fd-sub);
 }
 .lp-stage {
   order: 1;
@@ -31722,9 +31715,6 @@ body:has(.lp) {
   .lp-logo .fd-logo {
     font-size: 46px;
   }
-  .lp-tag {
-    max-width: none;
-  }
   .lp-stage {
     grid-area: stage;
     min-height: 0;
@@ -31732,9 +31722,16 @@ body:has(.lp) {
     display: grid;
     place-items: center;
   }
-  /* The square as big as the pane allows, less the dots and the blurb (about 110 px). */
+  /* A computer's slides are 16:9 (Eric, Dec 3: "a desktop size for desktop"), as big as the pane allows, less the dots and the blurb
+     (about 110 px). */
   .lp-carousel {
-    width: min(100cqw, 100cqh - 110px);
+    width: min(100cqw, (100cqh - 110px) * 16 / 9);
+  }
+  .lp-slides {
+    aspect-ratio: 16 / 9;
+  }
+  .lp-media {
+    object-position: center;
   }
   /* The promises in a row (A and B): three columns, each a heading, three one-line points and Read more; a rule above the row. */
   .lp-desk-a .lp-promises,
@@ -31772,7 +31769,7 @@ body:has(.lp) {
     justify-self: center;
   }
   .lp-desk-b {
-    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-columns: minmax(0, 1fr) 420px;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       "stage head"
@@ -31780,8 +31777,28 @@ body:has(.lp) {
       "stage foot"
       "prom  prom";
   }
+  /* B (Eric's pick, Dec 3): the wordmark much bigger ("Hun Chess be bigger no matter what"), it and the sign-in centered in their column. */
   .lp-desk-b .lp-head {
-    justify-items: start;
+    justify-items: center;
+    text-align: center;
+    padding: 8px 0 6px;
+  }
+  .lp-desk-b .lp-logo .fd-logo {
+    font-size: 66px;
+    letter-spacing: -2px;
+  }
+  .lp-desk-b .landing-signin .signin-title {
+    text-align: center;
+  }
+  .lp-desk-b .lp-signin,
+  .lp-desk-b .lp-foot {
+    text-align: center;
+  }
+  .lp-desk-b .lp-guest {
+    justify-content: center;
+  }
+  .lp-desk-b .lp .landing-note,
+  .lp-desk-b .landing-note {
     text-align: left;
   }
   .lp-desk-c {

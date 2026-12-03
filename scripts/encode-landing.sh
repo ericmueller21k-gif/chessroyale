@@ -10,6 +10,9 @@ cd "$(dirname "$0")/../reports/landing"
 OUT=../../packages/app/public/media/landing
 mkdir -p "$OUT"
 SIZE=720
+# (A computer's slides: 16:9, 1280 × 720.)
+WIDE_W=1280
+WIDE_H=720
 FADE=0.5
 
 # A mark's time in a scene's marks.json (seconds from its first frame).
@@ -24,12 +27,26 @@ slide() {
   local id=$1 theme=$2 dir="$1-$2" start len=$5 top=$6 speed=${7:-1}
   start=$(awk -v m="$(mark "$dir" "$3")" -v o="$4" 'BEGIN { v = m + o; printf "%.3f", v < 0 ? 0 : v }')
   local crop="crop=780:780:0:$((top * 2)),scale=$SIZE:$SIZE:flags=lanczos,fps=30,format=yuv420p"
+  encode "$id-$theme" "$dir" "$start" "$len" "$speed" "$crop"
+}
+
+# wide <slide> <theme> <mark> <offset> <length> [<speed>]: a computer's slide (Eric, Dec 3: "a desktop size for desktop"), 16:9, the
+# whole 1280 × 720 window LP_WIDE recorded (reports/landing/<scene>-<theme>-wide/), as <slide>-<theme>-wide.
+wide() {
+  local id=$1 theme=$2 dir="$1-$2-wide" start len=$5 speed=${6:-1}
+  start=$(awk -v m="$(mark "$dir" "$3")" -v o="$4" 'BEGIN { v = m + o; printf "%.3f", v < 0 ? 0 : v }')
+  encode "$id-$theme-wide" "$dir" "$start" "$len" "$speed" "scale=$WIDE_W:$WIDE_H:flags=lanczos,fps=30,format=yuv420p"
+}
+
+# encode <out> <dir> <start> <length> <speed> <filters>: the loop, its still, MP4 and WebM.
+encode() {
+  local out=$1 dir=$2 start=$3 len=$4 speed=$5 crop=$6
   # (The cut plus FADE: its body, then its head laid over the body's end.)
   local loop="[0:v]trim=start=$start:duration=$(echo "($len + $FADE) * $speed" | bc -l),setpts=(PTS-STARTPTS)/$speed,$crop,split[a][b];[a]trim=start=$FADE,setpts=PTS-STARTPTS[body];[b]trim=duration=$FADE,setpts=PTS-STARTPTS[head];[body][head]xfade=transition=fade:duration=$FADE:offset=$(echo "$len - $FADE" | bc -l),format=yuv420p[o]"
-  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libx264 -preset slow -crf $((27 + ${Q:-0})) -profile:v high -movflags +faststart -an "$OUT/$id-$theme.mp4"
-  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libvpx-vp9 -b:v 0 -crf $((40 + ${Q:-0})) -row-mt 1 -an "$OUT/$id-$theme.webm"
-  ffmpeg -y -v error -i "$OUT/$id-$theme.mp4" -frames:v 1 -q:v 4 "$OUT/$id-$theme.jpg"
-  echo "$id-$theme: $(du -k "$OUT/$id-$theme.mp4" | cut -f1) KB mp4, $(du -k "$OUT/$id-$theme.webm" | cut -f1) KB webm"
+  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libx264 -preset slow -crf $((27 + ${Q:-0})) -profile:v high -movflags +faststart -an "$OUT/$out.mp4"
+  ffmpeg -y -v error -f concat -safe 0 -i "$dir/frames.txt" -filter_complex "$loop" -map "[o]" -c:v libvpx-vp9 -b:v 0 -crf $((40 + ${Q:-0})) -row-mt 1 -an "$OUT/$out.webm"
+  ffmpeg -y -v error -i "$OUT/$out.mp4" -frames:v 1 -q:v 4 "$OUT/$out.jpg"
+  echo "$out: $(du -k "$OUT/$out.mp4" | cut -f1) KB mp4, $(du -k "$OUT/$out.webm" | cut -f1) KB webm"
 }
 
 want() { [ ${#SLIDES[@]} -eq 0 ] || [[ " ${SLIDES[*]} " == *" $1 "* ]]; }
@@ -42,4 +59,13 @@ for t in dark light; do
   want squads && slide squads $t partner0 -0.5 6.5 143
   want boss && slide boss $t ult 2.4 6.5 150
   want town && Q=6 slide town $t start 0 6 240 5
+done
+# A computer's (LP_WIDE's recordings), each theme recorded.
+for t in dark light; do
+  [ -d "crowd-$t-wide" ] || continue
+  want crowd && wide crowd $t ply@1 0.3 6.5
+  want duel && wide duel $t move1 -0.4 6.5
+  want squads && wide squads $t partner0 -0.5 6.5
+  want boss && wide boss $t ult 2.0 6.5
+  want town && Q=10 wide town $t start 0 6 5
 done

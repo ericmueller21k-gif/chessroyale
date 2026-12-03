@@ -19,10 +19,18 @@ const signInOn = { accounts: true, google: true, email: true, onlineNeedsSignIn:
 const theme = () => test.info().project.name as "dark" | "light";
 /** A phone, in this project's theme. */
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } as const;
+/**
+ * LP_WIDE=1: a computer's scenes instead (Eric, Dec 3: "a desktop size for desktop"): a 1280 × 720 window, its game screens' computer
+ * layouts, the whole window recorded at 1x, to reports/landing/<scene>-<theme>-wide/.
+ */
+const WIDE = !!process.env.LP_WIDE;
+const SCREEN = WIDE ? ({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } as const) : PHONE;
+const CLIP = WIDE ? { x: 0, y: 0, width: 1280, height: 720, scale: 1 } : { x: 0, y: 0, width: 390, height: 700, scale: 2 };
+const sfx = () => `${theme()}${WIDE ? "-wide" : ""}`;
 
 /** Frames of `page`'s top 390 × 700 from now until `stop()`, as JPEGs with their times; `mark(name)` notes a moment (as record-reel.ts). */
 async function recorder(page: Page, scene: string) {
-  const dir = `${OUT}/${scene}-${theme()}`;
+  const dir = `${OUT}/${scene}-${sfx()}`;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(`${dir}/frames`, { recursive: true });
   const cdp = await page.context().newCDPSession(page);
@@ -33,7 +41,7 @@ async function recorder(page: Page, scene: string) {
     while (on) {
       const t = Date.now() / 1000;
       const shot = await cdp
-        .send("Page.captureScreenshot", { format: "jpeg", quality: 92, optimizeForSpeed: true, clip: { x: 0, y: 0, width: 390, height: 700, scale: 2 } })
+        .send("Page.captureScreenshot", { format: "jpeg", quality: 92, optimizeForSpeed: true, clip: CLIP })
         .catch(() => null);
       if (!shot) continue;
       const file = `f${String(frames.length).padStart(5, "0")}.jpg`;
@@ -45,7 +53,7 @@ async function recorder(page: Page, scene: string) {
   return {
     mark(name: string) {
       marks[name] = Date.now() / 1000 - t0;
-      console.log(`${scene}-${theme()}: ${name} at ${marks[name]!.toFixed(2)} s`);
+      console.log(`${scene}-${sfx()}: ${name} at ${marks[name]!.toFixed(2)} s`);
     },
     async stop() {
       await page.waitForTimeout(300);
@@ -57,14 +65,14 @@ async function recorder(page: Page, scene: string) {
       frames.forEach((f, i) => lines.push(`file frames/${f.file}`, `duration ${((frames[i + 1]?.t ?? f.t + 0.04) - f.t).toFixed(4)}`));
       writeFileSync(`${dir}/frames.txt`, lines.join("\n") + "\n");
       writeFileSync(`${dir}/marks.json`, JSON.stringify(marks, null, 2));
-      console.log(`${scene}-${theme()}: ${frames.length} frames over ${((frames.at(-1)?.t ?? first) - first).toFixed(1)} s`);
+      console.log(`${scene}-${sfx()}: ${frames.length} frames over ${((frames.at(-1)?.t ?? first) - first).toFixed(1)} s`);
     },
   };
 }
 
 /** A phone page in this project's theme, its name set and sound off. */
 async function phone(browser: Browser, name: string) {
-  const ctx = await browser.newContext({ ...PHONE, colorScheme: theme() });
+  const ctx = await browser.newContext({ ...SCREEN, colorScheme: theme() });
   const page = await ctx.newPage();
   await named(page, name);
   await page.addInitScript(() => {
@@ -106,7 +114,7 @@ async function noteBoard(page: Page, scene: string) {
     .first()
     .boundingBox()
     .catch(() => null);
-  if (b) writeFileSync(`${OUT}/${scene}-${theme()}/board.json`, JSON.stringify({ x: b.x, y: b.y, w: b.width, h: b.height }));
+  if (b) writeFileSync(`${OUT}/${scene}-${sfx()}/board.json`, JSON.stringify({ x: b.x, y: b.y, w: b.width, h: b.height }));
 }
 
 const kind = (page: Page) => page.evaluate(() => (window as any).match?.phase?.kind ?? null).catch(() => null);
