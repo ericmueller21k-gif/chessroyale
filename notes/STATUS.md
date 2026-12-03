@@ -1,4 +1,8 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 14:38: Fable squads audit DONE in 12 min (review/fable-squads): worst = the lobby's 32-bit seed recoverable from bots' vote
+  times (predicts bracket and Pairs coins); a bot plays one fast device's answer; one socket stalls a lobby; party seats never lapse.
+  Brief squads-audit-fixes.md (xhigh, after #1194). For Eric: Mercenary and the Mode vote. Fable events audit started:
+  session_01JuCWRrXro9jKJvq271NPXX -> review/fable-events.
 - Dec 3 14:31: #1194 delta2 FIX FIRST (review/online-audit-fixes-delta2 eb1d10a: M1 a marked pair keeps judging unchecked while the
   checks are off; S1 a blip/spent day still marks many; S2 a dispute with no verdict unvouches all). Round 4 helper
   session_01JuCWRs2Uk9mvb7BhJCeG5S (brief online-fixes-round4.md). #1195 still waits for #1194 (it relies on #1194's socket limits).
