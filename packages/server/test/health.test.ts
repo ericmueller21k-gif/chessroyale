@@ -385,7 +385,8 @@ describe("the health view", () => {
     const t = await team();
     vi.stubGlobal("fetch", t.fetcher);
     const admin = await signInWithIdentity(sql, (await createGuest(sql, NOW, "Eric")).user, "email", "eric@example.com", {}, NOW);
-    const adminToken = await createSession(sql, admin.id, NOW);
+    // (Signed in just now: the admin pages take a session from the last ADMIN.sessionHours only, since Dec 3.)
+    const adminToken = await createSession(sql, admin.id, Date.now());
     const guest = await createGuest(sql, NOW, "Guest");
     const e = { DB: d1, ASSETS, ADMIN_EMAILS: "eric@example.com", ...env };
     const get = (headers: Record<string, string>) => handleOpsAdmin(new Request("https://hunchess.com/api/admin/health", { headers }), e);

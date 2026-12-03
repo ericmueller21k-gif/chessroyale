@@ -104,7 +104,7 @@ export interface AccountState {
    * server has TEST_SWITCHES on (local, e2e, staging), so the address's test switches work for everyone (test-switches.ts).
    * `updatesTicked`: the first email box starts ticked (the request is from the US; Dec 2, docs/decisions/2026-12-02-email-choices.md).
    */
-  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; age?: AgeAnswer; updatesTicked?: boolean } | null;
+  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; age?: AgeAnswer; updatesTicked?: boolean; turnstile?: string } | null;
   profile: Profile | null;
   /**
    * This device's answer to the age question, asked before any sign-in (AGE_GATE; null: not asked yet, or its "ok" was
@@ -216,7 +216,12 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     // A sign-in the age gate refused: ask the question again, saying why (the answer ran out), or too young after all.
     if (body.askAge) askAgeAgain(body.message ?? ASK_AGE_LINE);
     if (body.tooYoung) rememberTooYoung();
-    throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), { status: res.status, ...(body.askAge ? { askAge: true } : {}) });
+    // (`long`: a refused code check whose address's live code is a long one, so the code field takes that form: SignIn.tsx.)
+    throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), {
+      status: res.status,
+      ...(body.askAge ? { askAge: true } : {}),
+      ...((body as { long?: boolean }).long === true ? { long: true } : {}),
+    });
   }
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a
   // server error is), never `{}` taken for the answer. A profile with no `user` threw on every screen that reads it (Nov 11,
@@ -253,14 +258,14 @@ const ACTION_RETRY_MS = 800;
  * Your profile, asked a second time after a moment when the first try fails on the way (no answer, or the server's own
  * error): one hiccup shouldn't cost the page its account. A refusal (the age gate, a 4xx) isn't asked again.
  */
-async function profileFrom(path: string): Promise<Profile> {
+async function profileFrom(path: string, method: "GET" | "POST" = "GET"): Promise<Profile> {
   try {
-    return await api<Profile>(path, inTime());
+    return await api<Profile>(path, { ...inTime(), method });
   } catch (e) {
     const status = (e as { status?: number }).status;
     if (status !== undefined && status < 500) throw e;
     await new Promise((r) => setTimeout(r, PROFILE_RETRY_MS));
-    return api<Profile>(path, inTime());
+    return api<Profile>(path, { ...inTime(), method });
   }
 }
 /** A load request given up after FRONT_DOOR.accountTimeoutMs (an error with no status: "offline"), so no screen waits on it for good. */
@@ -323,7 +328,8 @@ export async function loadAccount(name?: string): Promise<void> {
   followOtherTabs();
   const kept = loadKeptSolo();
   if (kept && !keptStale(kept)) q.set("resume", kept.game);
-  const me = profileFrom(meUrl(q));
+  // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
+  const me = profileFrom(meUrl(q), q.has("settle") ? "POST" : "GET");
   me.catch(() => undefined);
   try {
     config = await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime());
@@ -950,8 +956,14 @@ export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> 
   }
 }
 
-export async function sendEmailCode(email: string): Promise<void> {
-  await api("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email }) });
+/**
+ * Emails a sign-in code (`turnstile`: the check's token, where Turnstile is on). Answers the server's line when it sent nothing new
+ * because the newest code it emailed still works (Dec 3, the accounts audit: server accounts.ts startEmailCode); null when it sent one.
+ */
+export async function sendEmailCode(email: string, turnstile?: string | null): Promise<{ kept: string | null; long: boolean }> {
+  const r = await api<{ sent?: boolean; message?: string; long?: boolean }>("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email, ...(turnstile ? { turnstile } : {}) }) });
+  // (`long`: the code is a long one, as the server makes past the address's wrong codes for the day: docs/decisions/2026-12-03-long-codes.md.)
+  return { kept: r.sent === false ? (r.message ?? null) : null, long: r.long === true };
 }
 
 /**
@@ -971,11 +983,12 @@ export async function verifyEmailCode(email: string, code: string, emails?: Emai
   }
 }
 
-export async function signOut(): Promise<void> {
+export async function signOut(everywhere = false): Promise<void> {
   // (A finished game's result still to be sent goes first: the next account's device would drop it as another's, and the game would
   // then be recorded as left.)
   await sendUnsentResult();
-  set({ profile: await api<Profile>("/api/auth/logout", { method: "POST" }), age: tooYoung() ? "under" : null });
+  // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
+  set({ profile: await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" }), age: tooYoung() ? "under" : null });
 }
 
 /** "Download my data" (Settings): everything the server keeps about your account, as a JSON file. */

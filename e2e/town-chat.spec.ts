@@ -2,7 +2,7 @@ import { devices, expect, request as apiRequest, type Browser, type Page, type R
 import { CHAT, tooSoonText } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
 import { TOWN_CHAT } from "@chessroyale/core";
-import { asServerAdmin, asSignedIn, test, townLetGo, expectSameBoxes } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, test, townLetGo, readsProfile, expectSameBoxes } from "./helpers.ts";
 
 /**
  * The town square's chat log (Oct 28; docs/areas/town-square.md, "The chat log"), on a phone and a computer. v2 (Eric, Oct 28): one
@@ -1468,7 +1468,7 @@ test("signing in a page whose own first /api/me answers after the town shows: th
   const api = await apiRequest.newContext({ baseURL });
   let first = true;
   await page.route("**/api/me*", async (route) => {
-    if (!first || route.request().method() !== "GET") return route.continue();
+    if (!first || !readsProfile(route.request())) return route.continue();
     first = false;
     await new Promise((ok) => setTimeout(ok, 1500));
     return route.fulfill({ response: await api.get("/api/me") });

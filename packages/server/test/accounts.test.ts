@@ -198,20 +198,20 @@ describe("accounts", () => {
   it("email codes: one use, expiry, attempts and rate limits", async () => {
     const sql = memorySql();
     await ensureSchema(sql);
-    const s = await startEmailCode(sql, "a@b.co", 0);
+    const s = await startEmailCode(sql, "a@b.co", 0, "re_test");
     expect(s.ok).toBe(true);
-    const code = s.ok ? s.code : "";
+    const code = (s.ok && s.code) || "";
     expect(code).toMatch(/^\d{6}$/);
-    expect((await startEmailCode(sql, "a@b.co", 10_000)).ok).toBe(false); // too soon
-    expect(await verifyEmailCode(sql, "a@b.co", code === "000000" ? "111111" : "000000", 20_000)).toBe(false);
-    expect(await verifyEmailCode(sql, "a@b.co", code, 20_000)).toBe(true);
-    expect(await verifyEmailCode(sql, "a@b.co", code, 21_000)).toBe(false); // used
-    const t = await startEmailCode(sql, "a@b.co", 60_000);
+    expect((await startEmailCode(sql, "a@b.co", 10_000, "re_test")).ok).toBe(false); // too soon
+    expect(await verifyEmailCode(sql, "a@b.co", code === "000000" ? "111111" : "000000", 20_000, "re_test")).toBe(false);
+    expect(await verifyEmailCode(sql, "a@b.co", code, 20_000, "re_test")).toBe(true);
+    expect(await verifyEmailCode(sql, "a@b.co", code, 21_000, "re_test")).toBe(false); // used
+    const t = await startEmailCode(sql, "a@b.co", 60_000, "re_test");
     expect(t.ok).toBe(true);
-    expect(await verifyEmailCode(sql, "a@b.co", t.ok ? t.code : "", 60_000 + 11 * 60_000)).toBe(false); // expired
-    // 5 a hour.
-    for (let i = 2; i < 5; i++) expect((await startEmailCode(sql, "a@b.co", 60_000 + i * 40_000)).ok).toBe(true);
-    expect((await startEmailCode(sql, "a@b.co", 60_000 + 6 * 40_000)).ok).toBe(false);
+    expect(await verifyEmailCode(sql, "a@b.co", (t.ok && t.code) || "", 60_000 + 11 * 60_000, "re_test")).toBe(false); // expired
+    // 5 a hour. (Dec 3: then no email, but the hour's last code still works, so the answer asks for it: no code to send.)
+    for (let i = 2; i < 5; i++) expect((await startEmailCode(sql, "a@b.co", 60_000 + i * 40_000, "re_test")).ok).toBe(true);
+    expect(await startEmailCode(sql, "a@b.co", 60_000 + 6 * 40_000, "re_test")).toEqual({ ok: true, code: null, again: true, long: false });
   });
 });
 

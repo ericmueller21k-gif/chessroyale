@@ -1071,7 +1071,8 @@ describe("the card's answers and the load (step 2)", () => {
       if (path.startsWith("/api/xp/solo/forfeit")) return Response.json({ lost: true });
       return Response.json({ ...PROFILE, ...(path.includes("resume=") ? { soloOpen: open } : {}) });
     });
-    return { calls, me: () => calls.find((c) => c.startsWith("GET /api/me"))!, held: () => store.has("brc.soloKept") };
+    // (The load's own /api/me: a POST when it settles, since Dec 3: server api.ts.)
+    return { calls, me: () => calls.find((c) => /^(GET|POST) \/api\/me/.test(c))!, held: () => store.has("brc.soloKept") };
   }
   beforeEach(() => vi.stubEnv("DEV", false));
   afterEach(() => {
@@ -1083,7 +1084,7 @@ describe("the card's answers and the load (step 2)", () => {
   it("the load's settle names the game it can resume, so it's never recorded as left; open, its card is offered (this account's)", async () => {
     const d = device(kept());
     await loadAccount();
-    expect(d.me()).toBe(`GET /api/me?settle=1&resume=${GAME}`);
+    expect(d.me()).toBe(`POST /api/me?settle=1&resume=${GAME}`);
     expect(account().soloKept).toMatchObject({ game: GAME, user: "u" });
     // (The answer's soloOpen never stays on the profile.)
     expect(account().profile).not.toHaveProperty("soloOpen");
@@ -1099,7 +1100,7 @@ describe("the card's answers and the load (step 2)", () => {
   it("stale (SOLO_ABANDON.staleHours since it began): not named, so the settle records it as left; dropped, no card", async () => {
     const d = device(kept({ at: Date.now() - SOLO_ABANDON.staleHours * 3_600_000 }));
     await loadAccount();
-    expect(d.me()).toBe("GET /api/me?settle=1");
+    expect(d.me()).toBe("POST /api/me?settle=1");
     expect(account().soloKept).toBeNull();
     expect(d.held()).toBe(false);
   });
@@ -1136,21 +1137,21 @@ describe("the card's answers and the load (step 2)", () => {
     q.answer(true);
     expect(await ask).toBe(true);
     expect(d.held()).toBe(false);
-    expect(d.calls.filter((c) => c.startsWith("POST"))).toEqual([`POST /api/xp/solo/forfeit ${JSON.stringify({ game: GAME, real: FACTS })}`]);
+    expect(d.calls.filter((c) => c.startsWith("POST") && !c.startsWith("POST /api/me"))).toEqual([`POST /api/xp/solo/forfeit ${JSON.stringify({ game: GAME, real: FACTS })}`]);
   });
 
   it(`Forfeit past ${SOLO_ABANDON.minMoves} moves: a loss now (its facts sent, in case its mark never landed); under it, just dropped, nothing sent`, async () => {
     let d = device(kept());
     await loadAccount();
     await forfeitKeptSolo(account().soloKept!);
-    expect(d.calls.filter((c) => c.startsWith("POST"))).toEqual([`POST /api/xp/solo/forfeit ${JSON.stringify({ game: GAME, real: FACTS })}`]);
+    expect(d.calls.filter((c) => c.startsWith("POST") && !c.startsWith("POST /api/me"))).toEqual([`POST /api/xp/solo/forfeit ${JSON.stringify({ game: GAME, real: FACTS })}`]);
     expect(d.held()).toBe(false);
     expect(account().soloKept).toBeNull();
     d = device(kept({}, SOLO_ABANDON.minMoves - 1));
     await loadAccount();
     expect(account().soloKept).not.toBeNull();
     await forfeitKeptSolo(account().soloKept!);
-    expect(d.calls.filter((c) => c.startsWith("POST"))).toEqual([]);
+    expect(d.calls.filter((c) => c.startsWith("POST") && !c.startsWith("POST /api/me"))).toEqual([]);
     expect(d.held()).toBe(false);
     expect(account().soloKept).toBeNull();
   });
@@ -1183,7 +1184,7 @@ describe("the card's answers and the load (step 2)", () => {
     await loadAccount();
     expect(account().soloKept).toBeNull();
     expect(d.held()).toBe(false);
-    await vi.waitFor(() => expect(d.calls.filter((c) => c.startsWith("POST"))).toEqual([`POST /api/results ${JSON.stringify({ placement: 1, players: 1, mode: "boss", won: true, game: GAME, resent: true })}`]));
+    await vi.waitFor(() => expect(d.calls.filter((c) => c.startsWith("POST") && !c.startsWith("POST /api/me"))).toEqual([`POST /api/results ${JSON.stringify({ placement: 1, players: 1, mode: "boss", won: true, game: GAME, resent: true })}`]));
   });
 
   it("its game ended after the card was offered (its result kept unsent): Forfeit posts no loss over it, sends the result; no ask, no Resume", async () => {
@@ -1250,13 +1251,13 @@ describe("the card's answers and the load (step 2)", () => {
     expect(loadKeptSolo()!.tab).not.toBe("tab-a");
     expect(await forfeitKeptSolo(card)).toBeNull();
     expect(d.held()).toBe(false);
-    expect(d.calls.filter((c) => c.startsWith("POST"))).toEqual([`POST /api/xp/solo/forfeit ${JSON.stringify({ game: GAME, real: FACTS })}`]);
+    expect(d.calls.filter((c) => c.startsWith("POST") && !c.startsWith("POST /api/me"))).toEqual([`POST /api/xp/solo/forfeit ${JSON.stringify({ game: GAME, real: FACTS })}`]);
     // (Gone or replaced since the card came: there's nothing of it to forfeit.)
     d.calls.length = 0;
     store.set("brc.soloKept", JSON.stringify(kept({ game: "another-game-0123" })));
     expect(await forfeitKeptSolo(card)).toBe(KEPT_ENDED);
     expect(takeKeptSolo(card)).toBe(KEPT_ENDED);
-    expect(d.calls.filter((c) => c.startsWith("POST"))).toEqual([]);
+    expect(d.calls.filter((c) => c.startsWith("POST") && !c.startsWith("POST /api/me"))).toEqual([]);
   });
 
   it("a card on screen follows another tab (a storage event): its move number as played on there; taken off once it's forfeited there", async () => {

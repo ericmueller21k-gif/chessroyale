@@ -29,7 +29,7 @@
  * report, a friend action, a shop or locker write) can still leave a row that points at nothing (the decision file's
  * known gaps).
  */
-import { PAYMENTS } from "@chessroyale/core";
+import { GUEST, PAYMENTS } from "@chessroyale/core";
 import { DELETED_ID, getUser, identityHashes, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { caseOf } from "./fairplay.ts";
 import { socialDeletes } from "./friends.ts";
@@ -486,7 +486,7 @@ function eraseGuard(userId: string, status: string | null, e: EraseBy, now: numb
  * one batch, so it's all or nothing. What stays and why: this file's header. `erasedBy`: an admin's or the schedule's erase (EraseBy),
  * refused (it throws, nothing changed) when the account no longer meets its guard.
  */
-export async function deleteAccount(sql: Sql, user: User, now: number, opts: { purgeFairPlay?: boolean; erasedBy?: EraseBy } = {}): Promise<{ keptFairPlay: boolean }> {
+export async function deleteAccount(sql: Sql, user: User, now: number, opts: { purgeFairPlay?: boolean; erasedBy?: EraseBy; guard?: Stmt; why?: string } = {}): Promise<{ keptFairPlay: boolean }> {
   const status = (await caseOf(sql, user.id))?.status ?? null;
   // (`purgeFairPlay`: a test account, deleted by an admin's call (test-accounts.ts): its case was never evidence about a person.)
   const keepFairPlay = !opts.purgeFairPlay && (status === "banned" || status === "review" || status === "pool");
@@ -497,16 +497,59 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
     keepFairPlay,
     identities: keepFairPlay ? signIn : [],
     signIn,
-    by: e?.by ?? "player",
-    why: e?.why ?? "the player deleted their account",
+    by: e?.by ?? (opts.guard ? "schedule" : "player"),
+    why: e?.why ?? opts.why ?? "the player deleted their account",
   };
   await sql.batch([
     ...(e ? [eraseGuard(user.id, status, e, now)] : []),
+    // (`guard`: a statement that fails, refusing the whole batch, unless the account still qualifies: the idle guests' purge, below.)
+    ...(opts.guard ? [opts.guard] : []),
     ...ACCOUNT_STORES.flatMap((s) => s.erase(user, ctx)),
     stmt("DELETE FROM users WHERE id = ?", user.id),
     stmt("DELETE FROM sessions WHERE user_id = ?", user.id),
   ]);
   return { keptFairPlay: keepFairPlay };
+}
+
+/**
+ * SQL on a users row: a guest (never signed in: no email, no Google) and not a test account, a resident or the shared `deleted` id. Its
+ * first two terms are users_guest_seen's WHERE (accounts.ts), so the purge reads that index.
+ */
+const IDLE_GUEST = `email IS NULL AND google_sub IS NULL AND COALESCE(test, 0) = 0 AND COALESCE(resident, 0) = 0 AND id <> '${DELETED_ID}'`;
+
+/**
+ * Idle guests erased (Dec 3, the accounts audit's issue 4: every cookieless first visit makes a guest account, and none was ever erased): a
+ * guest unused GUEST.idleDays days goes as "Delete account" erases an account (every store's part, its sessions and device links; its results
+ * stay without it, and a fair-play file only if banned or in review), at most GUEST.purgePerRun a run of the Worker's 15-minute schedule,
+ * the longest unused first, each in its own batch. Each batch starts with a guard that writes nothing and fails unless the guest is still
+ * an idle guest (it came back, or signed in, between the read and the batch): then nothing of it changes, and the run goes on.
+ */
+export async function purgeIdleGuests(sql: Sql, now: number, failed?: (e: unknown) => void): Promise<{ erased: number; kept: number }> {
+  const before = now - GUEST.idleDays * DAY;
+  const due = await sql.all<User>(
+    `SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE ${IDLE_GUEST} AND last_seen < ? ORDER BY last_seen LIMIT ?`,
+    before,
+    GUEST.purgePerRun,
+  );
+  let erased = 0;
+  let kept = 0;
+  for (const user of due) {
+    // (The guard: meta.value is NOT NULL, so this inserts nothing while the guest is still idle, and fails the batch once it isn't.)
+    const guard = stmt(`INSERT INTO meta (key, value) SELECT 'idle-guest-guard', NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = ? AND ${IDLE_GUEST} AND last_seen < ?)`, user.id, before);
+    try {
+      await deleteAccount(sql, user, now, { guard, why: `a guest unused for ${GUEST.idleDays} days` });
+      erased++;
+    } catch (e) {
+      const still = await sql.first<{ id: string }>(`SELECT id FROM users WHERE id = ? AND ${IDLE_GUEST} AND last_seen < ?`, user.id, before).catch(() => null);
+      if (still) {
+        failed?.(e);
+        // (Tried again a day later, behind the guests due by then, so a few that keep failing never hold up the rest: the review of #1193, N6.)
+        await sql.run("UPDATE users SET last_seen = ? WHERE id = ?", before + DAY, user.id).catch(() => undefined);
+      }
+      kept++;
+    }
+  }
+  return { erased, kept };
 }
 
 const KEEP_DAYS = PAYMENTS.closed.keepDays;

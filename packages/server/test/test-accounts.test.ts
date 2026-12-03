@@ -58,11 +58,8 @@ describe("test accounts: who may use the route", () => {
     expect((await call("GET", { "x-e2e-sql": "wrong".repeat(10) }, undefined, { e2e: E2E_KEY }))!.status).toBe(404);
     expect((await call("GET", { "x-e2e-sql": "short" }, undefined, { e2e: "short" }))!.status).toBe(404);
     expect((await call("GET", { "x-e2e-sql": E2E_KEY }))!.status).toBe(404);
-    // An admin's change only from the site itself (a page elsewhere can't make or delete accounts with their session).
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     const admin = await signedIn(sql, ADMIN);
-    expect((await call("POST", { cookie: admin.cookie }, { name: "Engine Eddie" }))!.status).toBe(404);
-    expect((await call("DELETE", { cookie: admin.cookie, origin: "https://elsewhere.example" }))!.status).toBe(404);
-    expect(await sql.first("SELECT id FROM users WHERE test = 1")).toBeNull();
     // Other paths aren't this route's.
     expect(await handleTestAccounts(new Request("https://hunchess.test/api/admin/fairplay/cases"), { DB: memoryDb().d1 })).toBeNull();
   });

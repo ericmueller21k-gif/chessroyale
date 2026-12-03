@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { ITEM_DEFS, RECLUSE_PHASE2, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, giveItems, pickMove, test, bossAloneFromHome, wearItem } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, giveItems, pickMove, test, bossAloneFromHome, wearItem, readsProfile } from "./helpers.ts";
 import { counts, frameStats, instrument } from "./perf-probe.js";
 import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts";
 import { START, walkable } from "../packages/app/src/town/world.ts";
@@ -427,7 +427,7 @@ test("the Hidden Boss's phase 2 on a slow phone: the phase change, four boards i
   await page.addInitScript(instrument);
   // (An admin, as /api/me says for an email in ADMIN_EMAILS: only an admin meets him.)
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     try {
       const res = await route.fetch();
       const body = await res.json().catch(() => null);
@@ -436,7 +436,8 @@ test("the Hidden Boss's phase 2 on a slow phone: the phase change, four boards i
       // The page is gone.
     }
   });
-  const me = page.waitForResponse((r) => r.url().includes("/api/me") && r.request().method() === "GET");
+  // (The load's /api/me: a POST when it settles a solo game left, since Dec 3; a GET otherwise.)
+  const me = page.waitForResponse((r) => r.url().includes("/api/me") && ["GET", "POST"].includes(r.request().method()));
   // (The hidden /bosses: the solo boss picker, where an admin meets him; the Boss raid screen's tile is locked.)
   await page.goto("/bosses?debug&nolanding&phase=2");
   await me;
@@ -921,7 +922,7 @@ test("an admin's locker on a slow phone: one of every item, shiny, opened from h
   // phone: 440 to 980 ms to the first paint, a 220 to 510 ms task, and every frame dropped while it was open (p95 230 to 330 ms), every
   // shine repainting. After: about 420 ms, 110 to 160 ms and p95 50 ms.)
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     const res = await route.fetch();
     const body = await res.json().catch(() => null);
     if (body?.locker) body.locker.items = ITEM_DEFS.map(adminCopy);

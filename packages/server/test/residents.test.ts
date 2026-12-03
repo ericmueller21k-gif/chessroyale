@@ -82,10 +82,8 @@ describe("residents: who may use the route", () => {
     // Another token Access issued (the health view's, say): not this route's.
     expect((await call("GET", {}, undefined, { access: "ops-client.access" }))!.status).toBe(404);
     expect((await call("GET", { "x-e2e-sql": "wrong".repeat(10) }, undefined, { e2e: E2E_KEY }))!.status).toBe(404);
-    // An admin's change only from the site itself.
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     const admin = await signedIn(sql, ADMIN);
-    expect((await call("POST", { cookie: admin.cookie }, { name: "Mossy" }))!.status).toBe(404);
-    expect(await sql.first("SELECT id FROM users WHERE resident = 1")).toBeNull();
     // Each that may: the residents' token, the test accounts' (the first runs), the e2e's key, an admin.
     expect((await call("GET", {}, undefined, { access: RESIDENTS_CLIENT }))!.status).toBe(200);
     expect((await call("GET", {}, undefined, { access: TEST_CLIENT }))!.status).toBe(200);

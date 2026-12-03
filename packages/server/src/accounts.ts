@@ -35,6 +35,9 @@ import {
   type StoredChatPicks,
   levelOf,
   XP,
+  SIGN_IN,
+  LONG_ALPHABET,
+  cleanCode,
   type XpGrant,
 } from "@chessroyale/core";
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerMoves, lockerState, type AdminCheck, type LockerState } from "./locker.ts";
@@ -120,6 +123,8 @@ const SCHEMA = [
     expires_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
+  // (Expired sessions, purged by the Worker's schedule: purgeSessions, Dec 3.)
+  `CREATE INDEX IF NOT EXISTS sessions_expires ON sessions (expires_at)`,
   `CREATE TABLE IF NOT EXISTS email_codes (
     email TEXT PRIMARY KEY,
     code_hash TEXT NOT NULL,
@@ -364,6 +369,14 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // Buying coins (Nov 26, payments PR 5; purchases.ts): the age band, refunds and chargebacks, the hold, closing. Defaults for every
   // account from before: never asked, none, not held, open.
   ...PURCHASES_COLUMNS,
+  // Sign-in codes (Dec 3, 2026, the accounts audit; docs/decisions/2026-12-03-signin-codes.md): the live code's seed (the code itself only
+  // with the Worker's key, so the same code can be emailed again), and the address's wrong codes today (when the day began, how many).
+  // NULL on a row from before: no live code (a new one is sent), no wrong codes.
+  { table: "email_codes", column: "code_seed", type: "TEXT" },
+  { table: "email_codes", column: "wrong_at", type: "INTEGER" },
+  { table: "email_codes", column: "wrong_n", type: "INTEGER" },
+  // (The live code is a long one, Dec 3, the review of #1193: emailed past the address's wrong codes for the day. NULL or 0: 6 digits.)
+  { table: "email_codes", column: "code_long", type: "INTEGER" },
 ];
 const AFTER_COLUMNS = [
   // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,
@@ -382,6 +395,8 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_closed ON users (closed_at, id) WHERE closed_at IS NOT NULL`,
   // (The residents (a few hundred at most), so their report and the purge never scan the table: residents.ts.)
   `CREATE INDEX IF NOT EXISTS users_resident ON users (id) WHERE resident = 1`,
+  // (Guests by when they were last seen, for the idle guests' purge: account-data.ts purgeIdleGuests, Dec 3. Its WHERE is IDLE_GUEST's.)
+  `CREATE INDEX IF NOT EXISTS users_guest_seen ON users (last_seen) WHERE email IS NULL AND google_sub IS NULL`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_matches_deep ON fairplay_matches (deep_queued) WHERE deep_queued = 1`,
   // (Rank Protection's 50 v 50 listing, Dec 2: a banned player's match's other results by its lobby code, only the rows that moved rank
@@ -628,6 +643,19 @@ export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
 }
 
+/**
+ * Expired sessions go (Dec 3, the accounts audit's issue 4: a sign-in is kept for a year, then nothing of it stays): the Worker's 15-minute
+ * schedule, at most SIGN_IN.sessionPurgePerRun a run, oldest first.
+ */
+export async function purgeSessions(sql: Sql, now: number): Promise<void> {
+  await sql.run("DELETE FROM sessions WHERE rowid IN (SELECT rowid FROM sessions WHERE expires_at < ? ORDER BY expires_at LIMIT ?)", now, SIGN_IN.sessionPurgePerRun);
+}
+
+/** "Sign out everywhere" (Dec 3): every session of the account ends, on every device. */
+export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
+  await sql.run("DELETE FROM sessions WHERE user_id = ?", userId);
+}
+
 export const getUser = (sql: Sql, id: string) =>
   sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", id);
 
@@ -841,7 +869,11 @@ async function signInTo(
     return owner;
   }
   if (current && !current[col]) {
-    await sql.run(`UPDATE users SET ${col} = ? WHERE id = ?`, value, current.id);
+    // (A guest signing up in place: its sessions end in the same batch that gives it the identity, so a guest token copied off a shared
+    // computer is never the account's, not even until signInAs ends it (the review of #1193, S1). A guest has only the one session, and
+    // signInAs gives the browser a new one. A signed-in account adding a way in keeps its other devices.)
+    const guest = !current.email && !current.google_sub;
+    await sql.batch([stmt(`UPDATE users SET ${col} = ? WHERE id = ?`, value, current.id), ...(guest ? [stmt("DELETE FROM sessions WHERE user_id = ?", current.id)] : [])]);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email);
     return keptIdentities(sql, (await getUser(sql, current.id))!, now);
   }
@@ -875,70 +907,174 @@ async function adoptGoogleEmail(sql: Sql, userId: string, email: string | null |
 
 // ---------------- Email codes ----------------
 
-const CODE_MINUTES = 10;
-const RESEND_SECONDS = 30;
-const SENDS_PER_HOUR = 5;
-const MAX_ATTEMPTS = 5;
+// (The numbers: SIGN_IN in settings.ts. The rules: docs/decisions/2026-12-03-signin-codes.md, the accounts audit's issues 2 and 3.)
+const HOUR = 3_600_000;
+const CODE_DAY = 86_400_000;
 
-export type CodeStart = { ok: true; code: string } | { ok: false; message: string };
+export type CodeStart =
+  /** Emailed: a new code, or (`again`) the live one sent again. `long`: a long code (past the address's wrong codes for the day). */
+  | { ok: true; code: string; again: boolean; long: boolean }
+  /** Not emailed (the hour's sends are used), but the newest code emailed to the address still works: the app asks for it. */
+  | { ok: true; code: null; again: true; long: boolean }
+  | { ok: false; message: string };
+
+/** The lines a refused code says (api.ts answers them). */
+export const CODE_LINES = {
+  justSent: "A code was just sent. Wait a few seconds and try again.",
+  hour: "Too many codes for this address. Try again in an hour.",
+  keep: "We've already emailed this address a code. Enter the code from the newest email; it still works.",
+  wrongDay: "Too many wrong codes were tried for this address today, so this code stopped working. Send a new one and we'll email you a longer code.",
+} as const;
+
+const keys = new Map<string, Promise<CryptoKey>>();
+/** HMAC-SHA256 of `text` under the Worker's key (codeKey in api.ts: never stored, never in D1), as hex. */
+async function hmac(key: string, text: string): Promise<Uint8Array> {
+  let k = keys.get(key);
+  if (!k) {
+    k = crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    if (keys.size > 8) keys.clear();
+    keys.set(key, k);
+  }
+  return new Uint8Array(await crypto.subtle.sign("HMAC", await k, new TextEncoder().encode(text)));
+}
+const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+/**
+ * A code as the row keeps it (Dec 3: keyed, so a copy of the database alone can't turn a hash back into its code; a plain sha256 of
+ * a 6-digit code reverses in a million tries). What was typed is cleaned first as core's cleanCode cleans a long code (a 6-digit one's
+ * digits stay as they are): a pasted code with its dash or spaces is the same code.
+ */
+export const codeHash = async (key: string, email: string, code: string) => hex(await hmac(key, `code:${email}:${cleanCode(String(code).slice(0, 64), true)}`));
+/**
+ * The code a row's seed stands for (only with the key): the same code can be emailed again without the row holding it. `long`:
+ * SIGN_IN.longLength characters of LONG_ALPHABET, 5 bits of the key's hash each (1 in about 10^15 for a guess); else 6 digits.
+ */
+async function codeOf(key: string, email: string, seed: string, long: boolean): Promise<string> {
+  const b = await hmac(key, `seed:${email}:${seed}`);
+  if (long) return Array.from({ length: SIGN_IN.longLength }, (_, i) => LONG_ALPHABET[b[i]! & 31]!).join("");
+  return String((((b[0]! << 24) | (b[1]! << 16) | (b[2]! << 8) | b[3]!) >>> 0) % 1_000_000).padStart(6, "0");
+}
 
 /**
- * Sign-in code records go an hour after their last code was sent (by then it has expired and its hour's count is
- * spent): the Worker's 15-minute schedule runs this (index.ts), so none stays much past the hour.
+ * Sign-in code records go once nothing in them is needed: an hour after their last code was sent (by then it has expired and its
+ * hour's count is spent), and not while the address's wrong codes today still count (a day from the first: until then its codes are
+ * long). The Worker's 15-minute schedule runs this (index.ts).
  */
 export async function purgeEmailCodes(sql: Sql, now: number): Promise<void> {
-  await sql.run("DELETE FROM email_codes WHERE sent_at < ?", now - 3_600_000);
+  await sql.run("DELETE FROM email_codes WHERE sent_at < ? AND (wrong_at IS NULL OR wrong_at < ?)", now - HOUR, now - CODE_DAY);
 }
 
-/** A fresh 6-digit sign-in code for an address (rate-limited). */
-export async function startEmailCode(sql: Sql, email: string, now: number): Promise<CodeStart> {
-  const n = crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
-  const code = String(n).padStart(6, "0");
-  // One statement checks the limits and records the send, so starts at once can't all pass them and send more emails
-  // (docs/decisions/2026-10-16-integrity-followups.md): it writes the code only if the last one went RESEND_SECONDS
-  // ago or more and the hour has sends left (a new hour starts the count again). Only the start that wrote it sends it.
-  const sent = await sql.first<{ sent: number }>(
-    `INSERT INTO email_codes (email, code_hash, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES (?1, ?2, ?3, 0, ?4, ?4, 1)
-     ON CONFLICT (email) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at,
-       hour_start = CASE WHEN ?4 - hour_start > ?7 THEN ?4 ELSE hour_start END,
-       sends_this_hour = CASE WHEN ?4 - hour_start > ?7 THEN 1 ELSE sends_this_hour + 1 END
-     WHERE ?4 - sent_at >= ?5 AND (?4 - hour_start > ?7 OR sends_this_hour < ?6)
-     RETURNING 1 AS sent`,
+/** Whether the address is past its wrong codes for the day (SQL over an email_codes row; `now` and `n` are the statement's parameters). */
+const pastWrongs = (now: string, n: string, day: string) => `(COALESCE(wrong_n, 0) >= ${n} AND wrong_at IS NOT NULL AND ${now} - wrong_at < ${day})`;
+
+/**
+ * A sign-in code for an address, to email (`key`: the Worker's, codeKey in api.ts). One statement checks the limits and records the
+ * send, so starts at once can't all pass them and send more emails (docs/decisions/2026-10-16-integrity-followups.md):
+ *   - one send per SIGN_IN.resendSeconds and SIGN_IN.sendsPerHour an hour (a new hour starts the count again);
+ *   - while the address has a live code, the send is that same code again, never a new one: a stranger asking for the owner's address
+ *     can't void the code the owner is about to type (and their request only emails the owner the owner's code);
+ *   - the hour's last send keeps its code working until the hour is up, so a stranger using up the hour never leaves the owner without
+ *     a code that works (nothing a stranger does ends it early: verifyEmailCode). Asked again then, the answer is `code: null`: no
+ *     email, and the app asks for the code already sent;
+ *   - past SIGN_IN.wrongPerDay wrong codes today, a new code is long (`long`). The 6-digit code the last of them ended is replaced at the
+ *     next request whatever the hour's count (once a day at most: the next is long, and no wrong code ends that), so the owner is never
+ *     left without a code (docs/decisions/2026-12-03-long-codes.md).
+ */
+export async function startEmailCode(sql: Sql, email: string, now: number, key: string): Promise<CodeStart> {
+  const seed = randomToken(12);
+  const [short, long] = await Promise.all([codeOf(key, email, seed, false), codeOf(key, email, seed, true)]);
+  const S = SIGN_IN;
+  // (?4 now, ?5 the resend gap, ?6 the hour's sends, ?7 an hour, ?8 a code's life, ?9 the long code's hash, ?10 wrong codes a day, ?11 a
+  // day. A 6-digit code is never live past the day's wrong codes: their last ends it.)
+  const live = "(code_seed IS NOT NULL AND expires_at >= ?4)";
+  const past = pastWrongs("?4", "?10", "?11");
+  const reset = "(?4 - hour_start > ?7)";
+  const count = `(CASE WHEN ${reset} THEN 1 ELSE sends_this_hour + 1 END)`;
+  const windowEnd = `((CASE WHEN ${reset} THEN ?4 ELSE hour_start END) + ?7)`;
+  const sent = await sql.first<{ seed: string; long: number }>(
+    `INSERT INTO email_codes (email, code_hash, code_seed, code_long, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES (?1, ?2, ?3, 0, ?4 + ?8, 0, ?4, ?4, 1)
+     ON CONFLICT (email) DO UPDATE SET
+       code_hash = CASE WHEN ${live} THEN code_hash WHEN ${past} THEN ?9 ELSE excluded.code_hash END,
+       code_seed = CASE WHEN ${live} THEN code_seed ELSE excluded.code_seed END,
+       code_long = CASE WHEN ${live} THEN code_long WHEN ${past} THEN 1 ELSE 0 END,
+       attempts = CASE WHEN ${live} THEN attempts ELSE 0 END,
+       expires_at = MAX(CASE WHEN ${live} THEN MAX(expires_at, ?4 + ?8) ELSE ?4 + ?8 END, CASE WHEN ${count} >= ?6 THEN ${windowEnd} ELSE 0 END),
+       sent_at = ?4,
+       hour_start = CASE WHEN ${reset} THEN ?4 ELSE hour_start END,
+       sends_this_hour = ${count}
+     WHERE ?4 - sent_at >= ?5 AND (${reset} OR sends_this_hour < ?6 OR (${past} AND COALESCE(code_long, 0) = 0))
+     RETURNING code_seed AS seed, code_long AS long`,
     email,
-    await sha256(`${email}:${code}`),
-    now + CODE_MINUTES * 60_000,
+    await codeHash(key, email, short),
+    seed,
     now,
-    RESEND_SECONDS * 1000,
-    SENDS_PER_HOUR,
-    3_600_000,
+    S.resendSeconds * 1000,
+    S.sendsPerHour,
+    HOUR,
+    S.codeMinutes * 60_000,
+    await codeHash(key, email, long),
+    S.wrongPerDay,
+    CODE_DAY,
   );
-  if (sent) return { ok: true, code };
-  // Refused: the resend gap, or the hour's limit (the read only picks the message).
-  const row = await sql.first<{ sent_at: number }>("SELECT sent_at FROM email_codes WHERE email = ?", email);
-  if (row && now - row.sent_at < RESEND_SECONDS * 1000) return { ok: false, message: "A code was just sent. Wait a few seconds and try again." };
-  return { ok: false, message: "Too many codes for this address. Try again in an hour." };
+  if (sent) {
+    const isLong = sent.long === 1;
+    if (sent.seed === seed) return { ok: true, code: isLong ? long : short, again: false, long: isLong };
+    return { ok: true, code: await codeOf(key, email, sent.seed, isLong), again: true, long: isLong };
+  }
+  // Refused (the read only picks the answer): the resend gap, or the hour's sends (with a code that still works, or none).
+  const row = await sql.first<{ sent_at: number; expires_at: number; code_seed: string | null; code_long: number | null }>(
+    "SELECT sent_at, expires_at, code_seed, code_long FROM email_codes WHERE email = ?",
+    email,
+  );
+  if (row && now - row.sent_at < S.resendSeconds * 1000) return { ok: false, message: CODE_LINES.justSent };
+  if (row && row.code_seed !== null && row.expires_at >= now) return { ok: true, code: null, again: true, long: row.code_long === 1 };
+  return { ok: false, message: CODE_LINES.hour };
 }
 
 /**
- * Checks a code; it works once, for 10 minutes, with 5 tries. `keep`: a right code is reported but left live, for a sign-in that
- * must ask the age question before it can finish (docs/decisions/2026-11-12-signin-without-age.md): the finish sends the same code
- * again, and that check uses it up. Every check counts a try either way.
+ * Checks a code (`key`: the Worker's, as startEmailCode); it works once, for SIGN_IN.codeMinutes (or until the hour is up: startEmailCode).
+ * `keep`: a right code is reported but left live, for a sign-in that must ask the age question before it can finish
+ * (docs/decisions/2026-11-12-signin-without-age.md): the finish sends the same code again, and that check uses it up. A wrong code never
+ * ends the code early, so a stranger's guesses can't take the owner's code away (the review of #1193, Dec 3), with one exception: a wrong
+ * 6-digit code counts toward the address's SIGN_IN.wrongPerDay, and the last of them ends it (more guesses at 6 digits would be too
+ * many). The codes emailed after it that day are long, and a wrong code against one is not even recorded.
  */
-export async function verifyEmailCode(sql: Sql, email: string, code: string, now: number, keep = false): Promise<boolean> {
-  // One statement, so checks at once can't share a code or a try (docs/decisions/2026-10-16-sign-in-races.md): it
-  // counts the try while the code is live with tries left, and uses the code up if it's right (unless kept). Only the check whose
-  // statement used it up gets in.
-  const hash = await sha256(`${email}:${String(code).trim()}`);
+export async function verifyEmailCode(sql: Sql, email: string, code: string, now: number, key: string, keep = false): Promise<boolean> {
+  // One statement, so checks at once can't share a code or a count (docs/decisions/2026-10-16-sign-in-races.md): it counts the check
+  // while the code is live, and uses the code up if it's right (unless kept). Only the check whose statement used it up gets in.
+  // (?3 now, ?4 keep, ?5 wrong codes a day, ?6 a day; `day`: the address's day is over, so its count starts again.)
+  const day = "(wrong_at IS NULL OR ?3 - wrong_at >= ?6)";
+  const wrongs = `(CASE WHEN ${day} THEN 1 ELSE COALESCE(wrong_n, 0) + 1 END)`;
   const row = await sql.first<{ ok: number }>(
-    `UPDATE email_codes SET attempts = attempts + 1, expires_at = CASE WHEN code_hash = ?1 AND ?5 = 0 THEN 0 ELSE expires_at END
-     WHERE email = ?2 AND expires_at >= ?3 AND attempts < ?4 RETURNING code_hash = ?1 AS ok`,
-    hash,
+    `UPDATE email_codes SET attempts = attempts + 1,
+       expires_at = CASE WHEN code_hash = ?1 THEN (CASE WHEN ?4 = 1 THEN expires_at ELSE 0 END) WHEN ${wrongs} >= ?5 THEN 0 ELSE expires_at END,
+       wrong_at = CASE WHEN code_hash = ?1 THEN wrong_at WHEN ${day} THEN ?3 ELSE wrong_at END,
+       wrong_n = CASE WHEN code_hash = ?1 THEN wrong_n ELSE ${wrongs} END
+     WHERE email = ?2 AND code_seed IS NOT NULL AND expires_at >= ?3 AND (COALESCE(code_long, 0) = 0 OR code_hash = ?1)
+     RETURNING code_hash = ?1 AS ok`,
+    await codeHash(key, email, code),
     email,
     now,
-    MAX_ATTEMPTS,
     keep ? 1 : 0,
+    SIGN_IN.wrongPerDay,
+    CODE_DAY,
   );
   return row?.ok === 1;
+}
+
+/**
+ * What a refused check says about the address's code: `ended`, its 6-digit code was ended by its wrong codes today (the next code is
+ * long; not once a long code is out, as a wrong code then is only wrong), and `long`, its live code is a long one (the app's field takes
+ * it, and the refusal is counted for ops: api.ts). The delta review of #1193, S1 and N2.
+ */
+export async function codeState(sql: Sql, email: string, now: number): Promise<{ ended: boolean; long: boolean }> {
+  const row = await sql.first<{ ended: number; long: number }>(
+    `SELECT ${pastWrongs("?2", "?3", "?4")} AND COALESCE(code_long, 0) = 0 AS ended, (code_long = 1 AND code_seed IS NOT NULL AND expires_at >= ?2) AS long FROM email_codes WHERE email = ?1`,
+    email,
+    now,
+    SIGN_IN.wrongPerDay,
+    CODE_DAY,
+  );
+  return { ended: row?.ended === 1, long: row?.long === 1 };
 }
 
 /** A code spent without signing in (a sign-in refused for a ban, api.ts): it can't be checked again. */

@@ -64,7 +64,8 @@ async function world() {
   const make = async (name: string, email: string) => {
     const g = await createGuest(sql, T0 - 60_000, name);
     const user = await signInWithIdentity(sql, g.user, "email", email, {}, T0 - 50_000);
-    return { user, token: g.token };
+    // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+    return { user, token: await createSession(sql, user.id, T0 - 50_000) };
   };
   const ann = await make("Ann", "ann@example.com");
   const bo = await make("Bo", "bo@example.com");
@@ -72,7 +73,7 @@ async function world() {
   const a = ann.user;
   // A second device, a sign-in code, results (online and solo).
   const phone = await createSession(sql, a.id, T0);
-  expect((await startEmailCode(sql, "ann@example.com", T0)).ok).toBe(true);
+  expect((await startEmailCode(sql, "ann@example.com", T0, "re_test")).ok).toBe(true);
   await recordResult(sql, a.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "ABCDE", ranked: true, rating: 1400, bestMove: "Nf3", evalBar: true }, T0 + 1);
   await recordResult(sql, a.id, { mode: "boss", online: false, placement: 1, players: 20 }, T0 + 2);
   await recordResult(sql, bo.user.id, { mode: "crowd", online: true, placement: 9, players: 100, lobby: "ABCDE" }, T0 + 1);
@@ -143,7 +144,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
   anticheat_pool: "user_id since again locked_at mode snap snap_at level above",
   claw_plays: "id user_id request boss won crate at",
-  email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour",
+  email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour code_seed wrong_at wrong_n code_long",
   engine_calls: "user_id day n",
   guest_crowd: "day who code at",
   equipped: "user_id slot item_id",
@@ -446,8 +447,8 @@ describe("delete my account", () => {
   it("sign-in code records go an hour after their code was sent (the Worker's schedule)", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
-    await startEmailCode(sql, "old@example.com", T0);
-    await startEmailCode(sql, "recent@example.com", T0 + 30 * 60_000);
+    await startEmailCode(sql, "old@example.com", T0, "re_test");
+    await startEmailCode(sql, "recent@example.com", T0 + 30 * 60_000, "re_test");
     await purgeEmailCodes(sql, T0 + 61 * 60_000);
     expect((await sql.all<{ email: string }>("SELECT email FROM email_codes")).map((r) => r.email)).toEqual(["recent@example.com"]);
   });
@@ -660,9 +661,8 @@ describe("the API: GET /api/me/data and POST /api/me/delete", () => {
     expect(body.account.id).toBe(a.id);
     expect(body.globalChat.map((l) => l.say)).toEqual(["gg"]);
     const confirm = JSON.stringify({ confirm: "delete" });
-    // From another site (or no origin), as a form's text, or unconfirmed: nothing happens.
-    expect((await call(env, "/api/me/delete", { method: "POST", cookie, headers: { "content-type": "application/json" }, body: confirm })).status).toBe(403);
-    expect((await call(env, "/api/me/delete", { method: "POST", cookie, headers: { ...json, origin: "https://www.hunchess.com" }, body: confirm })).status).toBe(403);
+    // As a form's text, or unconfirmed: nothing happens.
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect((await call(env, "/api/me/delete", { method: "POST", cookie, headers: { origin, "content-type": "text/plain" }, body: confirm })).status).toBe(415);
     expect((await call(env, "/api/me/delete", { method: "POST", cookie, headers: json, body: "{}" })).status).toBe(400);
     expect(await count(sql, "users WHERE id = ?", a.id)).toBe(1);

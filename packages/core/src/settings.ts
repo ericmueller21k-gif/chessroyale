@@ -4885,6 +4885,46 @@ export const AGE_GATE = {
 } as const;
 
 /**
+ * The admin pages (fair play's, payments', ops') and the admin APIs (Dec 3, the accounts audit): an admin's session counts as an admin's
+ * there only for `sessionHours` after its sign-in (server admin.ts adminSession); after that the pages ask them to sign in again. The game's
+ * own admin touches (the test switches, the boss's test trigger) keep the ordinary session.
+ */
+export const ADMIN = {
+  sessionHours: 12,
+} as const;
+
+/**
+ * Launch (Dec 3, the accounts audit): `launched` turns true in the PR that opens the game to players (ROADMAP.md, "Launch readiness"). While
+ * it's true, `server/test/launch-flags.test.ts` fails if wrangler.jsonc still lets a test's service token in (TEST_ACCOUNTS_CLIENT_ID,
+ * RESIDENTS_CLIENT_ID), the test switches are on, or the health view shares a test token: "back to empty before launch" stops being a
+ * comment to remember.
+ */
+export const LAUNCH = {
+  launched: false,
+} as const;
+
+/**
+ * Sign-in codes by email (server/accounts.ts; the accounts audit of Dec 3, docs/decisions/2026-12-03-signin-codes.md and, since its review,
+ * 2026-12-03-long-codes.md). A code works `codeMinutes` and once. While one is live, a new request for the address emails that same code
+ * again (never a new one, so a stranger's request never voids the owner's), at most `sendsPerHour` an hour and one per `resendSeconds`; the
+ * hour's last send keeps the code working until the hour is up. `wrongPerDay` wrong codes for one address in a day (24 hours from its
+ * first wrong code) are all a 6-digit code may be tried with: the last of them ends the live code, and every code emailed to the address
+ * for the rest of that day is `longLength` characters (core's sign-in-code.ts; a guess is about 1 in 10^15). A wrong code never ends a
+ * long one, so nothing a stranger does locks the owner out. `sendsPerIpMinute`: the most codes one caller's address may ask for in a
+ * minute, counted by Cloudflare at the edge (wrangler.jsonc's SIGNIN_LIMIT carries the same number; never stored).
+ */
+export const SIGN_IN = {
+  codeMinutes: 10,
+  resendSeconds: 30,
+  sendsPerHour: 5,
+  wrongPerDay: 10,
+  longLength: 10,
+  sendsPerIpMinute: 5,
+  /** Expired sessions deleted per run of the Worker's 15-minute schedule (accounts.ts purgeSessions; one statement). */
+  sessionPurgePerRun: 5000,
+} as const;
+
+/**
  * What a guest may play where sign-in is set up (Eric, Dec 2: "guests should be super limited"; guest.ts;
  * docs/decisions/2026-12-02-guest-limits.md). Everything else (ranked, Squads, the shop, the town, the Battle Tower, the other
  * bosses) shows greyed and opens the sign-up prompt; the server refuses each.
@@ -4895,6 +4935,13 @@ export const GUEST = {
   /** (A guest plays one public 50 v 50 game, PLAY's Solo queue, per device each XP day: xpDayStart, UTC. Not a number to tune: the
    *  claim is one row per device and account per day, server/guest-crowd.ts.) Guest 50 v 50 claims are kept this many days, then purged by the Worker's schedule (guest-crowd.ts). */
   keepDays: 2,
+  /**
+   * A guest account (no email, no Google: never signed in) unused this many days (its `last_seen`) is erased by the Worker's 15-minute
+   * schedule as "Delete account" erases one, with everything in it (Dec 3, the accounts audit's issue 4: server account-data.ts
+   * purgeIdleGuests), at most `purgePerRun` a run (about 2 D1 queries each). The privacy page says the days.
+   */
+  idleDays: 90,
+  purgePerRun: 100,
 } as const;
 
 /**
@@ -4955,6 +5002,13 @@ export const CAPACITY = {
     lastSeenWriteMs: 60_000,
     /** Each Worker instance tells the live hub who it has seen at most this often. */
     flushMs: 5_000,
+    /**
+     * How long a Worker instance trusts a session it read (server presence.ts cachedUserId: the heartbeat's presence, the town, the hidden
+     * room's door, friends online), so a heartbeat is usually no D1 read. A sign-out, Sign out everywhere or a deleted account reaches the
+     * other instances within this (the one that did it at once); every action as the account reads D1 and ends at once. 10 minutes until
+     * Dec 3 (the accounts audit): docs/decisions/2026-12-03-session-cache-minute.md.
+     */
+    sessionCacheMs: 60_000,
     /** A lobby tells the live hub about a change at most this often (and at least once a minute while it runs). */
     lobbyReportMs: 2_000,
   },

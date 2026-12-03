@@ -38,7 +38,8 @@ async function world() {
   const player = async (name: string): Promise<User & { cookie: string }> => {
     const g = await createGuest(sql, 1000, name);
     const u = await signInWithIdentity(sql, g.user, "email", `${name.toLowerCase()}@example.com`, {}, 1000);
-    return { ...u, cookie: `hc_session=${await createSession(sql, u.id, T0 - DAY)}` };
+    // (Signed in just now: an admin's session counts for the admin pages only ADMIN.sessionHours after its sign-in, since Dec 3.)
+    return { ...u, cookie: `hc_session=${await createSession(sql, u.id, Date.now())}` };
   };
   const battles = (id: string) => sql.all<Record<string, unknown>>("SELECT kind, battle, boss, level, floor, outcome, moves, ms, host, checked, why, strength, solid, duel, seen FROM fairplay_bosses WHERE user_id = ? ORDER BY id", id);
   return { sql, d1, player, battles };

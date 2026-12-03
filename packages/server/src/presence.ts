@@ -6,7 +6,7 @@ import type { Env } from "./index.ts";
 /**
  * Who's online, without a D1 write per request: each Worker instance (and each lobby object) collects the accounts
  * it has heard from and passes them to the live hub at most every CAPACITY.presence.flushMs, in one call. The
- * heartbeat's session lookup is cached here too (token → account, 10 minutes), so a heartbeat is usually no D1 call
+ * heartbeat's session lookup is cached here too (token → account, CAPACITY.presence.sessionCacheMs: a minute), so a heartbeat is usually no D1 call
  * at all. See DECISIONS.md, "Capacity: built".
  */
 
@@ -20,7 +20,7 @@ const doingPending = new Map<string, Activity>();
 let flushedAt = 0;
 let flushTimer = false;
 
-const TOKEN_CACHE_MS = 10 * 60_000;
+const TOKEN_CACHE_MS = CAPACITY.presence.sessionCacheMs;
 const TOKEN_CACHE_MAX = 50_000;
 const tokens = new Map<string, { userId: string; until: number }>();
 
@@ -101,9 +101,14 @@ export function firstSighting(userId: string, now: number): boolean {
   return true;
 }
 
-/** Signing out: this instance forgets the token at once (others within their 10 minutes; it only marks presence). */
+/** Signing out: this instance forgets the token at once (others within CAPACITY.presence.sessionCacheMs, a minute). */
 export function forgetToken(token: string) {
   tokens.delete(token);
+}
+
+/** Sign out everywhere, or a deleted account (Dec 3): this instance forgets every session of the account it holds, at once. */
+export function forgetUser(userId: string) {
+  for (const [token, hit] of tokens) if (hit.userId === userId) tokens.delete(token);
 }
 
 const inbox = new Map<string, number>();

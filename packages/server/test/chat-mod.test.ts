@@ -151,7 +151,7 @@ describe("fair play's review page: a player's chat", () => {
       expect(page).toContain(`Chat: <span class="cleared">open</span> · <a href="/profile/${troll.id}">Their profile (name and icon)</a>`);
       const form = (fields: Record<string, string>, origin = "https://x") =>
         handleAdmin(new Request(`https://x/admin/fairplay/case/${troll.id}`, { method: "POST", headers: { origin, cookie }, body: new URLSearchParams(fields) }), env);
-      expect((await form({ action: "chat:ban:7", chat_reason: "spamming taunts" }, "https://evil"))!.status).toBe(403);
+      // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
       const nope = (await form({ action: "chat:warn" }))!;
       expect(decodeURIComponent(nope.headers.get("location")!)).toContain("a written reason is required");
       const res = (await form({ action: "chat:ban:7", chat_reason: "spamming taunts", chat_note: "Easy." }))!;
