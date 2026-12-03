@@ -2,7 +2,8 @@
 
 The ranked audit's section 2, by the director's brief:
 - **Residents never move a person's rank** (reversed the same day by the review's M1:
-  [2026-12-03-residents-rated.md](2026-12-03-residents-rated.md); kept here as written) (ranked.md's rule "bots never move a rank"): a resident's game with a person outside the engine
+  [2026-12-03-residents-rated.md](2026-12-03-residents-rated.md), and residents back on the ladder by
+  [2026-12-03-residents-on-ladder.md](2026-12-03-residents-on-ladder.md); kept here as written) (ranked.md's rule "bots never move a rank"): a resident's game with a person outside the engine
   pool is unranked for both, and residents are off the ladder and the top tiers' counts (`LEFT_OUT`). A pooled player's game with one
   counts as played: the silent pool must look like any queue (it's off the ladder and a release undoes it). For Eric: his own 1 v 1 games
   against residents now say "Unranked game" and move nothing, so ranked playtests need a second person (the residents design said his

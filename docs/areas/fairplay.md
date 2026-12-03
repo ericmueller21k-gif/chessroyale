@@ -633,4 +633,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
 - **The ladder and a left-out player (Nov 25, the ladder's delta review D2):** a pooled or reviewed player's ladder is built "as ever" (as an
   honest player's in their spot), so near the Transcendent or Pearlescent line a row's tier there can differ from that player's own profile
   (counted without them). Accepted: the alternative is viewer-relative places on every screen with a tier. A third party can also notice a
-  pooled friend missing from the ladder. `docs/decisions/2026-11-25-ladder.md`.
+  pooled friend missing from the ladder, and a pooled player can notice that some of their own opponents (the pooled ones) are missing
+  from it while their profiles show placed ranks (Dec 3, #1195's second delta review, S1). Accepted: listing pooled players gives a
+  suspected cheater a place until the lock or release, and Rank Protection counts on pooled players staying off the leaderboards.
+  `docs/decisions/2026-11-25-ladder.md`.

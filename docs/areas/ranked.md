@@ -596,7 +596,8 @@ kill switch `PAUSE_MODE_RANKS`.
   against a bot never moves a rank. Residents are the exception, and players are told: the Handbook and the terms say the
   ranked queue includes computer practice players we run, which move your rank like any opponent and appear on the ladder. A
   resident's game is rated for everyone, and residents are on the ladder and in the top tiers' counts, so no result card, profile or
-  ladder tells a resident from a person or shows who is pooled. [Decision](../decisions/2026-12-03-residents-rated.md) (Dec 3, the
+  ladder tells a resident from a person. Pooled players are left off the board (`LEFT_OUT`), so a pooled player can find their pooled
+  opponents missing from it (fairplay.md, "The ladder and a left-out player"). [Decision](../decisions/2026-12-03-residents-rated.md) (Dec 3, the
   review's M1); [the ladder](../decisions/2026-12-03-residents-on-ladder.md) (its delta review's M1).
 - Every number in `RANKED_1V1`; the FAQ quotes them from there. A change to the rating, the points, placements or
   pairing is measured with the simulation first (the ranked lane's rule).
