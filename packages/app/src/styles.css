@@ -2478,6 +2478,12 @@ p {
 .crash .btn {
   flex: none;
 }
+/* (A screen that didn't load, lazy.tsx: its Try again a phone's width on a computer, not the whole screen's.) */
+.load-failed .btn {
+  width: 100%;
+  max-width: 360px;
+  align-self: center;
+}
 /* ---- The feedback sheet (components/Problems.tsx): over any screen, a match's included ---- */
 .rp-scrim {
   z-index: 75;
@@ -14406,6 +14412,10 @@ a.fd-row-link {
   padding: 0 12px;
   -webkit-user-select: text;
   user-select: text;
+}
+/* (A name a moderator reset and holds, Dec 3: greyed like a button that doesn't apply.) */
+.fd-field input:disabled {
+  opacity: 0.5;
 }
 .fd-icon-row {
   display: flex;

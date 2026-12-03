@@ -447,6 +447,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - Two lists that must name the same things are one function both use (`jobMoves`: what a judge's board carries and what the engine
     server is asked). A test of one list checks the other too.
 
+- **Two guests for one page** (Dec 3, [story](../docs/history/lessons.md#two-guests-for-one-page-dec-3-2026)):
+  - A page's account id comes from `pageAccountId` (`e2e/helpers.ts`), which waits for the page's session cookie. A bare /api/me just
+    after `goto` can race the app's first one: two guests, and the rows a test writes go on the one the page never plays as.
+  - A "no wait" promise is checked by the server's own measure (the first answer already has the game, within its hold), never the
+    test's wall clock: a loaded runner's round trips are not the server's wait.
+
 ## Eric's rules hold
 
 - **A God King move that moved the whole page** (Dec 2, [story](../docs/history/lessons.md#a-god-king-move-that-moved-the-whole-page-dec-2-2026)):

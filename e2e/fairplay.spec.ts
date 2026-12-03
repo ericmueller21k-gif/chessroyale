@@ -252,13 +252,13 @@ test("HunChess AntiCheat's silent pool in ranked 1 v 1 (Dec 2): pooled accounts 
   const p3 = await player("Lone", "pooled");
   await localSql(p3, "INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak) VALUES (?, 1500, 60, 40, 20, 20, 0, 1000, ?, 1000, 0)", await myId(p3), Date.now());
   const res = await player("Rez", "resident");
-  const started = Date.now();
-  const [c, r] = [await ask(p3), await ask(res)];
-  const [cc, rc] = await Promise.all([search(p3, c, 40_000), search(res, r, 40_000)]);
-  expect(cc).toBeTruthy();
-  expect(rc).toBe(cc);
-  // (The matchmaker's next batch and the answer's way back: no wait of its own.)
-  expect(Date.now() - started).toBeLessThan(4_000);
+  const c = await ask(p3);
+  expect(c.code).toBeUndefined();
+  // No wait of its own: the resident's first ask is answered with the game, so the batch its arrival started paired them inside the
+  // server's hold (CAPACITY.queue.holdMs). The server's own measure, never the runner's clock (a loaded runner's round trips took 4.8 s).
+  const r = await ask(res);
+  expect(r.code).toBeTruthy();
+  expect(await search(p3, c, 10_000)).toBe(r.code);
 });
 
 test("the boss results guard (Nov 30): Boss alone results the server records, weighed from the review page, flagged on its bosses tab and cleared by a person; never a ban or the pool", async ({ page, browser }) => {

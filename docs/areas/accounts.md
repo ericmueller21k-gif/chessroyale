@@ -217,11 +217,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   again; after the 90 days the button shows greyed with the closing's date.
 - **The default pawn color** (Nov 7; `users.pawn_color`, NULL: white): PATCH `/api/me` `{pawn}` (only "white" or "black"); shown on the profile and
   in the town's presence (`town-here.ts`). A guest keeps it on the device (`brc.pawnColor`, `prefs.ts`). See `core/src/pawn-color.ts`.
-- **Names** pass the server's name filter (slurs and hate: [chat.md](chat.md), "Moderation"): a profile can't take
-  such a name, and a lobby or Squads seat asked for with one is "Player N". A moderator can reset a name and icon from
-  the player's page on fair play's review page. A lobby seat takes its account's name as the player joins.
-  **"HunChess" in a name is staff's only** (Eric, Nov 27; `isReservedName`, read as the filter reads names): a non-admin's
-  profile change to it is refused, a new guest under it is "Player", a non-admin's lobby seat under it is "Player N". Admins keep it.
+- **Names** pass the server's name filter (since Dec 3 chat's list, and no invisible characters or direction overrides:
+  [chat.md](chat.md), "Moderation"; one check, `accounts.ts` `checkName`): a profile can't take such a name, and a lobby or Squads
+  seat asked for with one is "Player N". A moderator can reset a name and icon from the player's page on fair play's review page,
+  and the reset holds (`users.name_held`, Dec 3): the player can't change either until a moderator lets them. A lobby seat takes its
+  account's name as the player joins. A held guest signing in to an account holds the account, its name and icon reset (`chatModMoves`).
+  **"HunChess" and staff's words in a name are staff's only** (Eric, Nov 27 and Dec 3; `isReservedName`, read as the filter reads
+  names: Moderator, Admin, Mod, Staff, Support, System): a non-admin's profile change to one is refused, a new guest under one is
+  "Player", a non-admin's lobby seat under one is "Player N". Admins keep them.
 - **Download my data and Delete account** (Settings → ACCOUNT, for guests too;
   [docs/decisions/2026-10-15-delete-my-account-and-download-my-data.md](../decisions/2026-10-15-delete-my-account-and-download-my-data.md)):
   - **The download:** GET `/api/me/data` answers a JSON file of everything kept about the account (every store's rows,
@@ -309,7 +312,10 @@ index on `users.name` (`users_name`, any case: a prefix is a range, never a scan
 Who's online, who's in a match and what they're doing (`?doing=`) stay in the live hub's memory (never written).
 
 - **When your account doesn't load** (Nov 20, [decision](../decisions/2026-11-20-account-load-fail.md); Eric's Profile sat on "Loading…"):
-  the load (`loadAccount`) knows why, as `account().failed`: `"offline"` (no answer, or none within `FRONT_DOOR.accountTimeoutMs`),
+  the load (`loadAccount`) knows why, as `account().failed`: `"offline"` (no answer, or none within `FRONT_DOOR.accountTimeoutMs`; the
+  splash waits only `FRONT_DOOR.splashWaitMs`, 4 s, then shows home as offline while the load carries on and fills the account in if it
+  answers; every other `api()` request has `FRONT_DOOR.apiTimeoutMs`, 15 s, unless it passes its own `signal`: Dec 3,
+  [decision](../decisions/2026-12-03-never-wait-forever.md)),
   `"server"` (our error, after the profile's one retry), or `"gate"` (before launch, signed out of the site's Cloudflare Access: every
   `/api/*` answered by a 302 to its login). `api()` asks with `redirect: "manual"`, so the gate's redirect reads as the gate
   (`site-gate.ts`, `gateAnswered`; also a 401/403 naming `Cloudflare-Access`) instead of failing like offline. The app plays on without

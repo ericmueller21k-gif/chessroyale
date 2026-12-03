@@ -3536,6 +3536,12 @@ export const APP_CACHE = {
    * deploy (another build: the page loads again) from a dropped connection (the same build, or no answer: the load just fails).
    */
   staleCheckMs: 5_000,
+  /**
+   * The app's page on a return visit (app/sw-template.js): the service worker asks the network first, so an update shows on the next open,
+   * and answers with the copy it keeps when the network hasn't answered by now (ms). A connection that has stopped answering (between
+   * Wi-Fi and cell) drew nothing at all before (Dec 3, the app audit: no logo in 30 s). A first visit, with no copy kept, still waits.
+   */
+  pageWaitMs: 3_000,
 } as const;
 
 /**
@@ -3560,6 +3566,17 @@ export const FRONT_DOOR = {
    * it couldn't reach us, with Try again (Nov 20: a load that never ended left Profile on "Loading…" for good).
    */
   accountTimeoutMs: 20_000,
+  /**
+   * The splash waits this long for your account's load (the sign-in options, then your profile), then shows home as if offline, saying so
+   * where the account shows (Dec 3, the app audit: a silent connection held the splash for up to 20 s). The load carries on to its own time
+   * limit (`accountTimeoutMs`) and fills in the account if it answers.
+   */
+  splashWaitMs: 4_000,
+  /**
+   * Any other request to our API (account.ts `api()`): given up after this long, as no answer ("offline"), unless the caller sets its own
+   * limit (Dec 3, the app audit: most requests had none, and a button waited on a silent connection for good).
+   */
+  apiTimeoutMs: 15_000,
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */
