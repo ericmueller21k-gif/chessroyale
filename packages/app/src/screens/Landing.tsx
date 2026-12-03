@@ -1,9 +1,10 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SignIn } from "../components/SignIn.tsx";
 import { Logo } from "../components/FrontDoor.tsx";
-import { AntiCheatIcon, ChessFirstIcon, IconSheet, RankProtectionIcon } from "../components/LandingIcons.tsx";
+import { AntiCheatIcon, ChessFirstIcon, RankProtectionIcon } from "../components/LandingIcons.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
+import { media } from "../media";
 import { useTheme } from "../theme.ts";
 import { FRONT_DOOR } from "@chessroyale/core";
 import { CHESS_FIRST } from "../handbook/chess-first.ts";
@@ -171,6 +172,34 @@ function Promises() {
 }
 
 /**
+ * A computer's layout (styles.css, the landing at 1024 px and up; Eric, Dec 3: "just move the 3 things up, and I want everything above
+ * that to stay where it was"): the demo keeps its place, centered in the rows above the promises; this measures it and sets two lengths
+ * on the page: `--lp-top`, the room above the wordmark, so it starts level with the demo's top, and `--lp-lift`, how far the promises'
+ * row moves up to sit just under the mode's caption (a transform: nothing else moves). Measured again whenever the page changes size.
+ */
+const CAPTION_GAP = 24;
+function fitComputer(root: HTMLElement) {
+  const st = root.style;
+  if (!matchMedia(media("(min-width: 1024px)")).matches) {
+    st.removeProperty("--lp-top");
+    st.removeProperty("--lp-lift");
+    return;
+  }
+  const slides = root.querySelector(".lp-slides");
+  const caption = root.querySelector(".lp-blurbs");
+  const promises = root.querySelector<HTMLElement>(".lp-promises");
+  if (!slides || !caption || !promises) return;
+  const cs = getComputedStyle(root);
+  const gridTop = root.getBoundingClientRect().top + parseFloat(cs.paddingTop);
+  const gap = parseFloat(cs.rowGap) || 0;
+  st.setProperty("--lp-top", `${Math.max(0, Math.round(slides.getBoundingClientRect().top - gridTop - gap))}px`);
+  // (The promises' place before the lift: its box less the lift now on it.)
+  const lifted = parseFloat(st.getPropertyValue("--lp-lift")) || 0;
+  const top = promises.getBoundingClientRect().top + lifted;
+  st.setProperty("--lp-lift", `${Math.max(0, Math.round(top - caption.getBoundingClientRect().bottom - CAPTION_GAP))}px`);
+}
+
+/**
  * The front door (Dec 3): the wordmark, the modes, the sign-in card (the one way in, Eric: "why is there 2 sign in buttons"), a quiet
  * "Play as a guest" under it, then what we promise.
  */
@@ -194,21 +223,24 @@ export function LandingScreen({
 }) {
   // "Play as a guest" (Eric, Dec 3: "should not be encouraged ... it should be smaller option and we should capture how many click through
   // go that route"): counted for the day on the server (a number only: server funnel.ts), then the guest's way in as before.
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const fit = () => fitComputer(el);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    // (The demo's still or its wordmark's font arriving can move the caption: once more when everything has loaded.)
+    void document.fonts?.ready.then(fit);
+    return () => ro.disconnect();
+  }, []);
   const guest = () => {
     void fetch("/api/auth/guest-start", { method: "POST", keepalive: true }).catch(() => undefined);
     onGuest();
   };
-  // (A mockup's switch, Dec 3: the computer's three layouts, ?lpdesk=a|b|c; B, the recommended one, by default. Goes once one is chosen.)
-  const desk = /^[abc]$/.test(new URLSearchParams(location.search).get("lpdesk") ?? "") ? new URLSearchParams(location.search).get("lpdesk") : "b";
-  // (The mockup's icon options for Eric, ?lpicons, Dec 3: goes once he picks.)
-  if (new URLSearchParams(location.search).has("lpicons"))
-    return (
-      <div class="screen landing lp lp-sheet">
-        <IconSheet />
-      </div>
-    );
   return (
-    <div class={`screen landing lp lp-desk-${desk}${joinCode ? " lp-invite" : ""}`}>
+    <div ref={root} class={`screen landing lp${joinCode ? " lp-invite" : ""}`}>
       <header class="lp-head">
         <h1 class="lp-logo">
           <Logo />

@@ -31723,10 +31723,11 @@ body:has(.lp) {
   background: none;
   color: var(--fd-text);
 }
-/* A computer, 1024 px and up: everything in the window, no page scroll. Three layouts to choose from (Dec 3, a mockup: ?lpdesk=a|b|c,
-   B by default): A, the head across the top, the slides left and the sign-in right, the three promises in a row along the bottom; B, the
-   slides left the full height, the head and the sign-in right, the promises in a row under both; C, three columns: the slides, the head
-   and the sign-in, the promises stacked. */
+/* A computer, 1024 px and up (Eric's pick of the layouts, Dec 3): everything in the window, no page scroll. The demo's 16:9 slides on the
+   left; the wordmark, the sign-in and the links on the right, the wordmark level with the demo's top; the three promises in a row under
+   both, just under the mode's caption. The demo keeps the place it has filling the rows above the promises' (centered there; Eric: "I want
+   everything above that to stay where it was"); two lengths the page measures (Landing.tsx, `fitComputer`) start the right column at the
+   demo's top (`--lp-top`) and lift the promises to just under the caption (`--lp-lift`, a transform, so nothing above them moves). */
 @media (min-width: 1024px) {
   .screen.landing.lp {
     width: 100vw;
@@ -31736,27 +31737,41 @@ body:has(.lp) {
     padding: 22px 32px;
     display: grid;
     gap: 16px 40px;
+    grid-template-columns: minmax(0, 1fr) 460px;
+    grid-template-rows: var(--lp-top, 0px) auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "stage ."
+      "stage head"
+      "stage side"
+      "stage foot"
+      "stage ."
+      "prom  prom";
   }
   .lp-side {
     display: contents;
   }
   .lp-head {
     grid-area: head;
+    justify-items: center;
+    text-align: center;
+    /* (The wordmark's letters, not its line box, level with the demo's top edge; the gap row above is --lp-top.) */
+    margin-top: -20px;
+    padding: 0 0 6px;
+  }
+  .lp-logo .fd-logo {
+    font-size: 72px;
+    letter-spacing: -2px;
   }
   .lp-signin {
     grid-area: side;
     align-self: start;
-  }
-  .lp-promises {
-    grid-area: prom;
-    min-height: 0;
+    text-align: center;
   }
   .lp-foot {
     grid-area: foot;
-    align-self: end;
-  }
-  .lp-logo .fd-logo {
-    font-size: 46px;
+    align-self: start;
+    margin-top: 10px;
+    text-align: center;
   }
   .lp-stage {
     grid-area: stage;
@@ -31765,8 +31780,7 @@ body:has(.lp) {
     display: grid;
     place-items: center;
   }
-  /* A computer's slides are 16:9 (Eric, Dec 3: "a desktop size for desktop"), as big as the pane allows, less the dots and the blurb
-     (about 110 px). */
+  /* The slides 16:9 (Eric, Dec 3: "a desktop size for desktop"), as big as the pane allows, less the dots and the blurb (about 110 px). */
   .lp-carousel {
     width: min(100cqw, (100cqh - 110px) * 16 / 9);
   }
@@ -31776,122 +31790,41 @@ body:has(.lp) {
   .lp-media {
     object-position: center;
   }
-  /* The promises in a row (A and B): three columns, each a heading, three one-line points and Read more; a rule above the row. */
-  .lp-desk-a .lp-promises,
-  .lp-desk-b .lp-promises {
+  /* The promises: three columns, each a heading, three one-line points and Read more, a rule above the row. */
+  .lp-promises {
+    grid-area: prom;
+    min-height: 0;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 40px;
     padding-top: 14px;
     border-top: 1px solid var(--fd-line);
+    transform: translateY(calc(-1 * var(--lp-lift, 0px)));
   }
-  .lp-desk-a .lp-promises > *,
-  .lp-desk-b .lp-promises > * {
+  .lp-promises > * {
     padding-top: 0;
     border-top: 0;
   }
-  .lp-desk-a .lp-card h2,
-  .lp-desk-b .lp-card h2 {
+  .lp-card h2 {
     font-size: 18px;
     margin-bottom: 6px;
   }
-  .lp-desk-a .lp-points li,
-  .lp-desk-b .lp-points li {
+  .lp-points li {
     font-size: 14px;
   }
-  .lp-desk-a {
-    grid-template-columns: minmax(0, 1fr) 400px;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "head  head"
-      "stage side"
-      "prom  prom"
-      "foot  foot";
-  }
-  .lp-desk-a .lp-foot {
-    justify-self: center;
-  }
-  /* B (Eric's pick, Dec 3): the wordmark's top in line with the demo's top ("in line at the top with the video"), the sign-in and the
-     footer under it; the promises right under the taller of the two columns ("bring it up just a bit"), any room left at the page's foot.
-     The demo is sized from the window (its width, and the height left after the promises' row) rather than filling a stretched row. */
-  .lp-desk-b {
-    grid-template-columns: minmax(0, 1fr) 460px;
-    grid-template-rows: auto auto auto auto auto;
-    grid-template-areas:
-      "stage head"
-      "stage side"
-      "stage foot"
-      "stage ."
-      "prom  prom";
-    align-content: start;
-  }
-  .lp-desk-b .lp-stage {
-    container-type: inline-size;
-    place-items: start center;
-    min-height: auto;
-  }
-  .lp-desk-b .lp-carousel {
-    width: min(100cqw, (100vh - 380px) * 16 / 9);
-  }
-  .lp-desk-b .lp-foot {
-    align-self: start;
-    margin-top: 6px;
-  }
-  /* A short or narrower computer window (1280 × 720): the points a step smaller and the page's edges tighter, so the row of promises keeps
-     each point on one line and everything fits. */
+  /* A short or narrower computer window (1280 × 720): the points a step smaller and the page's edges tighter, so each point keeps to one
+     line and everything fits. */
   @media (max-height: 800px), (max-width: 1359px) {
-    .lp-desk-a .lp-points li,
-    .lp-desk-b .lp-points li {
+    .lp-points li {
       font-size: 13px;
     }
-    .lp-desk-a .lp-promises,
-    .lp-desk-b .lp-promises {
+    .lp-promises {
       gap: 28px;
     }
     .screen.landing.lp {
       padding-top: 14px;
       padding-bottom: 14px;
     }
-  }
-  /* B (Eric's pick, Dec 3): the wordmark much bigger ("Hun Chess be bigger no matter what"), it and the sign-in centered in their column. */
-  .lp-desk-b .lp-head {
-    justify-items: center;
-    text-align: center;
-    /* (The wordmark's letters, not its line box, level with the demo's top edge.) */
-    margin-top: -12px;
-    padding: 0 0 6px;
-  }
-  .lp-desk-b .lp-logo .fd-logo {
-    font-size: 72px;
-    letter-spacing: -2px;
-  }
-
-  .lp-desk-b .lp-signin,
-  .lp-desk-b .lp-foot {
-    text-align: center;
-  }
-
-  .lp-desk-c {
-    grid-template-columns: minmax(0, 1fr) 380px 380px;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    grid-template-areas:
-      "stage head prom"
-      "stage side prom"
-      "stage foot prom";
-  }
-  .lp-desk-c .lp-head {
-    justify-items: start;
-    text-align: left;
-  }
-  .lp-desk-c .lp-promises {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    overflow-y: auto;
-  }
-  .lp-desk-c .lp-chess {
-    padding-top: 0;
-    border-top: 0;
   }
 }
 /*

@@ -429,11 +429,11 @@ test("whole", async ({ browser }) => {
 });
 
 test("options", async ({ browser }) => {
-  // The computer's three layouts (Dec 3, a mockup: ?lpdesk=a|b|c) at 1440 × 900 and 1280 × 720, in this project's theme: a still each
-  // and whether it fits with no scroll.
+  // A computer at 1440 × 900 and 1280 × 720, in this project's theme: a still each, whether it fits with no scroll, and where the demo,
+  // the wordmark, the caption and the promises' rule are (to compare with an earlier version).
   mkdirSync(`${OUT}/stills/options`, { recursive: true });
   const notes: string[] = [];
-  for (const d of ["a", "b", "c"])
+  for (const d of ["b"])
     for (const [w, h] of [
       [1440, 900],
       [1280, 720],
@@ -441,13 +441,15 @@ test("options", async ({ browser }) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: theme() });
       const page = await ctx.newPage();
       await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
-      await page.goto(`/?lpdesk=${d}`);
+      await page.goto("/");
       await expect(page.locator(".lp-carousel")).toBeVisible();
       await page.waitForTimeout(1500);
       await page.screenshot({ path: `${OUT}/stills/options/${d}-${w}x${h}-${theme()}.png` });
       const fit = await page.evaluate(() => {
         const over = [...document.querySelectorAll<HTMLElement>(".lp > *, .lp-promises")].filter((e) => e.getBoundingClientRect().bottom > innerHeight + 0.5 || [...e.querySelectorAll("*")].some((c) => c.getBoundingClientRect().bottom > innerHeight + 0.5)).map((e) => e.className);
-        return { page: document.documentElement.scrollHeight - innerHeight, over, slide: Math.round(document.querySelector(".lp-slides")!.getBoundingClientRect().width) };
+        const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+        const at = { demo: [Math.round(r(".lp-slides").left), Math.round(r(".lp-slides").top), Math.round(r(".lp-slides").width)], logo: Math.round(r(".lp-logo").top), signin: Math.round(r(".landing-signin").top), caption: Math.round(r(".lp-blurbs").bottom), rule: Math.round(r(".lp-promises").top), bottom: Math.round(r(".lp-promises").bottom) };
+        return { page: document.documentElement.scrollHeight - innerHeight, over, ...at };
       });
       notes.push(`${d} ${w}x${h} ${theme()}: ${JSON.stringify(fit)}`);
       await ctx.close();
