@@ -220,8 +220,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   checked, average 2,200 or less with no more top-3 or engine-like picks than honest players that strong (`FAIRPLAY.release`), none at the bar, never on a second pooling; any person's decision out of the pool but a ban (`setCase`) starts 30 days of checks at once (`RELEASE_WATCH`) and is a decision, a Watch too, so the pooled matches don't count again.
 - **The Weekly Cup's prize hold** (Dec 3; [events.md](events.md)): its games are `ranked_1v1_games` rows (`event` set, never rated), so
   1 v 1's checks read them. No prize is paid before the deep check (tier 0) reads each winner's games (`eventDeepCheck`, from the cron's
-  `advancePayouts`); 1st place, anyone in a case or linked, and checks over 72 hours go to a person. Sign-up is refused, unnamed, to a
-  held account or one sharing a device with an entrant (30 days). Disqualify on `/admin/events` strikes the player.
+  `advancePayouts`); 1st place, anyone in a case or linked, anyone reported on an event game, games the deep check gave up on, and checks
+  over 72 hours go to a person. Fair play never refuses a sign-up (a line only held accounts got would be a tell: the Weekly Cup review's
+  M5); only an account sharing a device with an entrant (30 days) is refused. Disqualify on `/admin/events` strikes the player, paid or
+  not, and pays whoever moves up the difference; taking back a banned player's paid prize is a follow-up.
 - **The boss results guard** (Nov 30; `fairplay-bosses.ts`, core `boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
   him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
   online strength (none counts as 1,800; one from under 5 judged matches 400 above its reading, up to 1,800 (a reading of 1,800 or more counts as read); quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`

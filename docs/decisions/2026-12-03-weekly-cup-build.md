@@ -6,4 +6,5 @@ Eric approved the design Dec 3, 02:15 UTC ([the design](../ideas/weekly-tourname
 - **A missed first move loses** (ranked aborts): a Swiss round can't be replayed. The player is paused until I'm back.
 - **XP by the usual rules, forfeits too** (Eric: "Games still earn xp and coins"); no rank slot on the end screen.
 - **The chest opens from home's prize note,** not a crate page of its own; its ride is drawn at opening, from rides not owned then.
-- **Not yet:** the profile's Weekly Cup line (`cupRecord` is ready; the profile is `hub`'s). The wake route is test servers only.
+- **Not yet:** the profile's Weekly Cup line (`cupRecord` is ready; the profile is `hub`'s). The wake route is test servers only. Taking
+  back a banned player's paid prize (the review's S6; [the review fixes](2026-12-03-weekly-cup-review-fixes.md)).
