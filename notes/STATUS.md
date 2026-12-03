@@ -1,4 +1,6 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 16:30: ERIC: Home B for mode ranks (PR 5; overrides the mockup's A pick); director's calls on the other two: keep RP in both places,
+  ladder keeps 1st places. ERIC asked for a performance hunt (town, boss battles): notes/briefs/perf-hunt.md, two Opus high helpers (perf-battle, perf-town).
 - Dec 3 16:25: main 0a3ca68d (#1200 + #1201) full run GREEN (22 success, 1 skipped).
 - Dec 3 16:17: Fable app audit DONE (review/fable-app; archived): worst = a pick on a silent socket shows "Move in" and is lost, no
   connection word; the app doesn't open on a silent connection (SW network-first, no timeout); 55/59 api() calls never time out; boss battle
