@@ -173,21 +173,38 @@ test("home's bottom row: Boss Battle, Auto chess and Events side by side, the sa
   expect(await ms.textContent()).not.toBe(a);
 });
 
-test("the pop-up opens by itself on a signed-in account's first home visit of the week, and Sign up opens the event's page", async ({ page }) => {
+test("the pop-up opens by itself on a signed-in account's first home visit of the week, only if it can enter (Dec 3), and Enter opens the event's page", async ({ page }) => {
   await page.goto("/?nolanding");
   await asSignedIn(page, "cuppop");
+  // (A new account can't enter (too new, no rated games): the server's own answer, so the pop-up waits. Then the same answer with no
+  // refusal, as an account that can enter gets.)
+  let canEnter = false;
+  await page.route(
+    (u) => u.pathname === "/api/events",
+    async (r) => {
+      const res = await r.fetch();
+      const json = (await res.json()) as { refusal: string | null };
+      await r.fulfill({ response: res, json: canEnter ? { ...json, refusal: null } : json });
+    },
+  );
   // (Every test's browser has the pop-up's switch off, e2e/helpers.ts quietEvents: this one turns it back on, for its reloads too.)
   await page.evaluate(() => {
     localStorage.setItem("hunchess.events.test", "1");
     localStorage.removeItem("hunchess.events.quiet");
   });
-  await page.goto("/?nolanding");
   const card = page.locator(".ev-pop");
+  const listed = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/events");
+  await page.goto("/?nolanding");
+  await listed;
+  await page.waitForTimeout(1_000);
+  await expect(card).toHaveCount(0);
+  canEnter = true;
+  await page.goto("/?nolanding");
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card.locator(".qo-title")).toHaveText("Weekly Cup");
   await expect(card.locator(".ev-top-coins strong")).toHaveText("24,000");
-  const go = card.getByRole("button", { name: /^(Sign up|Watch games)$/ });
-  const signUp = (await go.textContent()) === "Sign up";
+  const go = card.getByRole("button", { name: /^(Enter|Watch games)$/ });
+  const signUp = (await go.textContent()) === "Enter";
   await go.click();
   await expect(page.locator(".ev-page h1")).toHaveText("Weekly Cup");
   if (signUp) await expect(page.getByRole("button", { name: "Register" })).toBeVisible();

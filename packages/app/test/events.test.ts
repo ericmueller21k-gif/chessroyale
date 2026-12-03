@@ -75,10 +75,12 @@ describe("the Weekly Cup pop-up: once a week", () => {
     expect(popDue(list([thisWeek]), NOW)).toBe("wc-2026-12-05");
   });
 
-  it("not before sign-up opens, not when you're in, not for a guest, not while events are paused, and not with the tests' switch", async () => {
+  it("not before sign-up opens, not when you're in, not when you can't enter, not for a guest, not while events are paused, and not with the tests' switch", async () => {
     expect(popDue(list([week("wc-2026-12-05", NOW + 2 * DAY, { signUpAt: NOW + DAY })]), NOW)).toBeNull();
     expect(popDue(list([thisWeek], { you: { [thisWeek.id]: { registered: true, checkedIn: false, paused: false, withdrawn: false, points: 0, place: null, game: null, bye: false } } }), NOW)).toBeNull();
     expect(popDue(list([thisWeek], { paused: true }), NOW)).toBeNull();
+    // (An account that can't enter (too new, too few rated games): never by itself, Dec 3.)
+    expect(popDue(list([thisWeek], { refusal: "Your account needs to be 7 days old." }), NOW)).toBeNull();
     expect(popDue(list([week("wc-2026-11-28", NOW - 4 * DAY, { status: "cancelled", note: "Called off" })]), NOW)).toBeNull();
     store.set(EVENTS_QUIET_KEY, "1");
     expect(popDue(list([thisWeek]), NOW)).toBeNull();

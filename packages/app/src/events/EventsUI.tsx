@@ -479,7 +479,7 @@ export function EventsPopup({
               title={paused ? WEEKLY_CUP_TEXT.paused : undefined}
               onClick={() => ev && onPage(ev.id)}
             >
-              Sign up
+              Enter
             </button>
           )}
           <button
