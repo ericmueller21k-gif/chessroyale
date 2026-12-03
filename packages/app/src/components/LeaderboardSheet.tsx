@@ -1,7 +1,10 @@
-import { cutLabel, roundLive, scoreDp, towerView, type GameView, type TeamPick } from "../game.ts";
+import { cutLabel, isCrowdFifty, roundLive, scoreDp, towerView, type GameView, type TeamPick } from "../game.ts";
 import { RaceTower } from "./RaceTower.tsx";
 
-/** The full leaderboard as a sheet over the game: the team picked on the scoreboard (`pick`), or your own team. */
+/**
+ * The full leaderboard as a sheet over the game: the team picked on the scoreboard (`pick`), or your own team. A 50 v 50's list with
+ * you in it pins your row over row 1 and scrolls its rows under it, as a computer's scoreboard does (Eric, Dec 2; RaceTower `pin`).
+ */
 export function LeaderboardSheet({ match, pick, onClose }: { match: GameView; pick?: TeamPick; onClose: () => void }) {
   const view = towerView(match, pick);
   return (
@@ -13,7 +16,7 @@ export function LeaderboardSheet({ match, pick, onClose }: { match: GameView; pi
             ✕
           </button>
         </div>
-        <RaceTower standings={view.standings} cutoff={view.cutoff} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} bank={!match.simul} dp={scoreDp(match.settings)} teams={view.teams} />
+        <RaceTower standings={view.standings} cutoff={view.cutoff} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} bank={!match.simul} dp={scoreDp(match.settings)} teams={view.teams} pin={isCrowdFifty(match) && view.standings.some((s) => s.isYou)} />
       </div>
     </div>
   );
