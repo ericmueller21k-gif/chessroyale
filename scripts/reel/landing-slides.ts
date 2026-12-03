@@ -395,3 +395,30 @@ test("whole", async ({ browser }) => {
     await ctx.close();
   }
 });
+
+test("options", async ({ browser }) => {
+  // The computer's three layouts (Dec 3, a mockup: ?lpdesk=a|b|c) at 1440 × 900 and 1280 × 720, in this project's theme: a still each
+  // and whether it fits with no scroll.
+  mkdirSync(`${OUT}/stills/options`, { recursive: true });
+  const notes: string[] = [];
+  for (const d of ["a", "b", "c"])
+    for (const [w, h] of [
+      [1440, 900],
+      [1280, 720],
+    ] as const) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: theme() });
+      const page = await ctx.newPage();
+      await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+      await page.goto(`/?lpdesk=${d}`);
+      await expect(page.locator(".lp-carousel")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `${OUT}/stills/options/${d}-${w}x${h}-${theme()}.png` });
+      const fit = await page.evaluate(() => {
+        const over = [...document.querySelectorAll<HTMLElement>(".lp > *, .lp-promises")].filter((e) => e.getBoundingClientRect().bottom > innerHeight + 0.5 || [...e.querySelectorAll("*")].some((c) => c.getBoundingClientRect().bottom > innerHeight + 0.5)).map((e) => e.className);
+        return { page: document.documentElement.scrollHeight - innerHeight, over, slide: Math.round(document.querySelector(".lp-slides")!.getBoundingClientRect().width) };
+      });
+      notes.push(`${d} ${w}x${h} ${theme()}: ${JSON.stringify(fit)}`);
+      await ctx.close();
+    }
+  console.log(notes.join("\n"));
+});

@@ -75,6 +75,23 @@ export function SignIn(props: SignInProps) {
   // (A sign-in waiting for the answer asks first, whichever view; Sign up asks before anything else, until it's answered.)
   const ask = pending ? AGE_STEP_LINE : up && age !== "ok" ? SIGN_UP_ASK : null;
   const verb = up ? "Sign up" : "Sign in";
+  const switchRow = (
+    <div class="signin-switch">
+      <span class="muted">{up ? "Have an account?" : "New to HunChess?"}</span>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        onClick={() => {
+          dropPendingSignIn();
+          setView(up ? "in" : "up");
+        }}
+      >
+        {up ? "Sign in" : "Sign up"}
+      </button>
+    </div>
+  );
+  // (`steady`, the landing: the switch sits right under the view on screen, and each unseen view keeps a copy of it, so the room kept for
+  // the tallest view falls below the switch, never between the ways in and it. Dec 3, Eric: no empty space inside the sign-in.)
   return (
     <div class="signin-box">
       <div class="signin-stack">
@@ -87,22 +104,11 @@ export function SignIn(props: SignInProps) {
           ) : (
             <SignInOptions {...props} verb={verb} emails={age === "ok" ? boxes : undefined} />
           )}
+          {props.steady && switchRow}
         </div>
         {props.steady && <Reserve Heading={Heading} />}
       </div>
-      <div class="signin-switch">
-        <span class="muted">{up ? "Have an account?" : "New to HunChess?"}</span>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          onClick={() => {
-            dropPendingSignIn();
-            setView(up ? "in" : "up");
-          }}
-        >
-          {up ? "Sign in" : "Sign up"}
-        </button>
-      </div>
+      {!props.steady && switchRow}
     </div>
   );
 }
@@ -120,12 +126,24 @@ function Reserve({ Heading }: { Heading: "h2" | "h3" }) {
       <div class="signin-view signin-reserve" aria-hidden="true" inert>
         <Heading class="signin-title">{SIGN_UP_ASK}</Heading>
         <AgeQuestion again={false} reserve />
+        <ReserveSwitch />
       </div>
       <div class="signin-view signin-reserve" aria-hidden="true" inert>
         <Heading class="signin-title">{AGE_STEP_LINE}</Heading>
         <AgeQuestion again reserve emails={{ value: { updates: false, offers: false }, set: () => {} }} />
+        <ReserveSwitch />
       </div>
     </>
+  );
+}
+
+/** The switch's room in an unseen view (its words and button, for their height; nothing to tap). */
+function ReserveSwitch() {
+  return (
+    <div class="signin-switch">
+      <span class="muted">Have an account?</span>
+      <span class="btn btn-secondary">Sign in</span>
+    </div>
   );
 }
 

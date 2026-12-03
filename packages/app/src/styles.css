@@ -31509,13 +31509,9 @@ body:has(.lp) {
   }
 }
 /* The cards: a panel, a band of the section's color on top, a header with its badge. */
+/* A section: no box, its color only in its badge, its points' markers and Read more. */
 .lp-card {
   --lp-accent: var(--lp-gold);
-  padding: 14px 16px 16px;
-  border-radius: 16px;
-  border: 1px solid var(--fd-line);
-  border-top: 4px solid var(--lp-accent);
-  background: var(--fd-panel);
 }
 .lp-card h2 {
   display: flex;
@@ -31569,8 +31565,10 @@ body:has(.lp) {
   gap: 8px;
 }
 .lp .landing-signin {
-  --lp-accent: var(--lp-green);
   gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
 }
 /* "Play as a guest" (Eric, Dec 3: "should not be encouraged ... it should be smaller option"): a plain link in the muted color, no fill,
    44 px tall to tap, its note beside it. */
@@ -31614,26 +31612,104 @@ body:has(.lp) {
 .lp-foot a {
   color: inherit;
 }
-/* A computer, 1024 px and up: the page fills the window and never scrolls. Left, the head over the carousel, as big as fits; right, one
-   column (the sign-in box, then the promises) that scrolls on its own. */
+/* No boxes (Eric, Dec 3: "I don't even think white backgrounds are needed for any layout period, it would be cleaner ... keeping the tan
+   background"): every section sits on the page's own ground, set apart by space, its heading and colored badge, and a thin rule. */
+.lp-points {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 2px;
+  padding-left: 18px;
+}
+.lp-points li {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--fd-sub);
+}
+.lp-points li::marker {
+  color: var(--lp-accent);
+}
+.lp-chess,
+.lp-anticheat,
+.lp-rank {
+  padding-top: 18px;
+  border-top: 1px solid var(--fd-line);
+}
+/* The sign-in on the ground (Eric, Dec 3: "The sign in looks ugly"): a clear heading, then Google, the email and "Email me a code" as one
+   group of the same width and corners, then the switch to Sign up and, under it all, the quiet guest link. */
+/* (Colors, borders, corners and the heading's face only: every size and gap stays the sign-in's own, so its kept room still holds the
+   tallest view and switching views moves nothing.) */
+.lp .landing-signin .signin-title {
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-weight: 400;
+}
+.lp .landing-signin .btn,
+.lp .landing-signin input[type="email"],
+.lp .landing-signin input[type="text"],
+.lp .landing-signin select {
+  border-radius: 12px;
+}
+.lp .landing-signin .btn-google {
+  border-color: var(--fd-line);
+  background: #fff;
+  color: #1d1f24;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.lp .landing-signin input[type="email"],
+.lp .landing-signin input[type="text"] {
+  border-color: var(--fd-line);
+  background: var(--fd-panel);
+  color: var(--fd-text);
+}
+.lp .landing-signin .signin-email .btn,
+.lp .landing-signin .btn-primary {
+  border: 0;
+  background: var(--fd-text);
+  color: var(--fd-bg);
+}
+.lp .landing-signin .signin-email .btn:disabled,
+.lp .landing-signin .btn-primary:disabled {
+  opacity: 0.35;
+}
+.lp .landing-signin .signin-switch {
+  border-top-color: var(--fd-line);
+}
+.lp .landing-signin .signin-switch .btn {
+  /* (An inset ring, not a border: the button keeps its size.) */
+  box-shadow: inset 0 0 0 1.5px var(--fd-text);
+  background: none;
+  color: var(--fd-text);
+}
+/* A computer, 1024 px and up: everything in the window, no page scroll. Three layouts to choose from (Dec 3, a mockup: ?lpdesk=a|b|c,
+   B by default): A, the head across the top, the slides left and the sign-in right, the three promises in a row along the bottom; B, the
+   slides left the full height, the head and the sign-in right, the promises in a row under both; C, three columns: the slides, the head
+   and the sign-in, the promises stacked. */
 @media (min-width: 1024px) {
   .screen.landing.lp {
     width: 100vw;
     height: var(--app-h);
     min-height: 0;
     overflow: hidden;
-    padding: 22px 28px;
+    padding: 22px 32px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 400px;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "head side"
-      "stage side"
-      "stage foot";
-    gap: 14px 28px;
+    gap: 16px 40px;
+  }
+  .lp-side {
+    display: contents;
   }
   .lp-head {
     grid-area: head;
+  }
+  .lp-signin {
+    grid-area: side;
+    align-self: start;
+  }
+  .lp-promises {
+    grid-area: prom;
+    min-height: 0;
+  }
+  .lp-foot {
+    grid-area: foot;
+    align-self: end;
   }
   .lp-logo .fd-logo {
     font-size: 46px;
@@ -31648,57 +31724,79 @@ body:has(.lp) {
     display: grid;
     place-items: center;
   }
-  /* The square as big as the pane allows, less the dots and the blurb (about 130 px). */
+  /* The square as big as the pane allows, less the dots and the blurb (about 110 px). */
   .lp-carousel {
-    width: min(100cqw, 100cqh - 130px);
+    width: min(100cqw, 100cqh - 110px);
   }
-  .lp-side {
-    grid-area: side;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 4px;
+  /* The promises in a row (A and B): three columns, each a heading, three one-line points and Read more; a rule above the row. */
+  .lp-desk-a .lp-promises,
+  .lp-desk-b .lp-promises {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px;
+    padding-top: 14px;
+    border-top: 1px solid var(--fd-line);
   }
-  .lp-side > * {
-    flex: none;
+  .lp-desk-a .lp-promises > *,
+  .lp-desk-b .lp-promises > * {
+    padding-top: 0;
+    border-top: 0;
   }
-  .lp-foot {
-    grid-area: foot;
-    align-self: end;
+  .lp-desk-a .lp-card h2,
+  .lp-desk-b .lp-card h2 {
+    font-size: 18px;
+    margin-bottom: 6px;
   }
-}
-/* A wide computer (1360 px and up, as 1440 × 900): three columns, nothing scrolls. The head and the carousel; the sign-in box and the
-   links; the three promises. */
-@media (min-width: 1360px) {
-  .screen.landing.lp {
-    grid-template-columns: minmax(0, 1fr) 340px 460px;
+  .lp-desk-a .lp-points li,
+  .lp-desk-b .lp-points li {
+    font-size: 14px;
+  }
+  .lp-desk-a {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "head  head"
+      "stage side"
+      "prom  prom"
+      "foot  foot";
+  }
+  .lp-desk-a .lp-foot {
+    justify-self: center;
+  }
+  .lp-desk-b {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "stage head"
+      "stage side"
+      "stage foot"
+      "prom  prom";
+  }
+  .lp-desk-b .lp-head {
+    justify-items: start;
+    text-align: left;
+  }
+  .lp-desk-c {
+    grid-template-columns: minmax(0, 1fr) 380px 380px;
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
-      "head  signin prom"
-      "stage signin prom"
-      "stage foot   prom";
+      "stage head prom"
+      "stage side prom"
+      "stage foot prom";
   }
-  .lp-side {
-    display: contents;
+  .lp-desk-c .lp-head {
+    justify-items: start;
+    text-align: left;
   }
-  .lp-signin {
-    grid-area: signin;
-    align-self: start;
-  }
-  .lp-promises {
-    grid-area: prom;
-    min-height: 0;
+  .lp-desk-c .lp-promises {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 18px;
     overflow-y: auto;
-    overscroll-behavior: contain;
   }
-  .lp-promises {
-    gap: 12px;
+  .lp-desk-c .lp-chess {
+    padding-top: 0;
+    border-top: 0;
   }
 }
 /*

@@ -121,17 +121,21 @@ function SlideClip({ slide, theme }: { slide: LandingSlide; theme: Theme }) {
 }
 
 /**
- * One of the three promises (Eric, Dec 3: "boiled down ... one bullet point on each side and then just show like a read more"): its header,
- * its one line and Read more, a link to its place in the Handbook (a link, not an expander: the page never grows or moves).
+ * One of the three promises (Eric, Dec 3: "each card ... should have 3 bullet points"): its heading, three short points and Read more, a
+ * link to its place in the Handbook (a link, not an expander: the page never grows or moves).
  */
-function PromiseCard({ cls, icon, title, line, anchor }: { cls: string; icon: ComponentChildren; title: string; line: string; anchor: string }) {
+function PromiseCard({ cls, icon, title, bullets, anchor }: { cls: string; icon: ComponentChildren; title: string; bullets: readonly string[]; anchor: string }) {
   return (
     <section class={`lp-card ${cls}`} aria-labelledby={`${cls}-h`}>
       <h2 id={`${cls}-h`}>
         {icon}
         {title}
       </h2>
-      <p class="lp-lead">{line}</p>
+      <ul class="lp-points">
+        {bullets.map((b) => (
+          <li key={b}>{b}</li>
+        ))}
+      </ul>
       <a class="lp-more" href={`/handbook#hb-${anchor}`} aria-label={`Read more about ${title}`}>
         Read more
         <span aria-hidden="true"> →</span>
@@ -148,7 +152,7 @@ function Promises() {
       <PromiseCard
         cls="lp-chess"
         title="Chess first"
-        line={C.line}
+        bullets={C.bullets}
         anchor={C.anchor}
         icon={
           <span class="lp-icon" aria-hidden="true">
@@ -159,7 +163,7 @@ function Promises() {
       <PromiseCard
         cls="lp-anticheat"
         title={C.antiCheat.title}
-        line={C.antiCheat.line}
+        bullets={C.antiCheat.bullets}
         anchor={C.antiCheat.anchor}
         icon={
           <span class="lp-icon" aria-hidden="true">
@@ -170,7 +174,7 @@ function Promises() {
           </span>
         }
       />
-      <PromiseCard cls="lp-rank" title={C.rankProtection.title} line={C.rankProtection.line} anchor={C.rankProtection.anchor} icon={<RankEmblem id="gold-d1" class="lp-emblem" />} />
+      <PromiseCard cls="lp-rank" title={C.rankProtection.title} bullets={C.rankProtection.bullets} anchor={C.rankProtection.anchor} icon={<RankEmblem id="gold-d1" class="lp-emblem" />} />
     </>
   );
 }
@@ -204,8 +208,10 @@ export function LandingScreen({
     void fetch("/api/auth/guest-start", { method: "POST", keepalive: true }).catch(() => undefined);
     onGuest();
   };
+  // (A mockup's switch, Dec 3: the computer's three layouts, ?lpdesk=a|b|c; B, the recommended one, by default. Goes once one is chosen.)
+  const desk = /^[abc]$/.test(new URLSearchParams(location.search).get("lpdesk") ?? "") ? new URLSearchParams(location.search).get("lpdesk") : "b";
   return (
-    <div class={`screen landing lp${joinCode ? " lp-invite" : ""}`}>
+    <div class={`screen landing lp lp-desk-${desk}${joinCode ? " lp-invite" : ""}`}>
       <header class="lp-head">
         <h1 class="lp-logo">
           <Logo />

@@ -1,8 +1,8 @@
 /**
  * Chess first, our commitment (Eric, Dec 1), in one place: the Handbook's first page (`content.ts`, `chessFirst`) and the landing page's
- * three cards (`screens/Landing.tsx`) both read it, so the two never drift. The Handbook has the detail: the pledge's points, then HunChess
- * AntiCheat and Rank Protection under their own headings. The landing shows each card's one line and a Read more link to its place in the
- * Handbook (Eric, Dec 3: "boiled down ... one bullet point on each side and then just show like a read more").
+ * three sections (`screens/Landing.tsx`) both read it, so the two never drift. The Handbook has the detail: the pledge's points, then
+ * HunChess AntiCheat and Rank Protection under their own headings. The landing shows three short points each and a Read more link to its
+ * place in the Handbook (Eric, Dec 3).
  *
  * AntiCheat's points say what it catches, never how (no thresholds or numbers a cheater could tune against): each is true in today's code
  * (docs/areas/fairplay.md). The 2nd/3rd check reads ranked 1 v 1 only, so its point says "In 1 v 1".
@@ -17,9 +17,10 @@ export interface PledgePoint {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const CHESS_FIRST = {
-  /** The Handbook's anchor (`/handbook#hb-chess-first`) and the landing card's one line. */
+  /** The Handbook's anchor (`/handbook#hb-chess-first`) and the landing card's three points (Eric, Dec 3: "3 bullet points, just not as
+   *  many as it had before"), each one line on a computer. */
   anchor: "chess-first",
-  line: "Every mode in HunChess is built around real chess, and nothing you can earn or buy changes a game.",
+  bullets: ["1 v 1 is plain chess on a real clock, for a real rating.", "Every move in 50 v 50 and Squads is a real chess move.", "Nothing you can earn or buy changes a game."],
   intro: "Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.",
   /** The pledge's own points, in the Handbook's order. */
   points: [
@@ -43,7 +44,7 @@ export const CHESS_FIRST = {
   antiCheat: {
     anchor: "anticheat",
     title: "HunChess AntiCheat",
-    line: "We built it ourselves to check every online game, and a real person reviews every case before anyone is banned.",
+    bullets: ["It catches players who cheat only now and then.", "In 1 v 1 it also catches the engine's 2nd and 3rd-best moves.", "A real person reviews every case before anyone is banned."],
     lead: "Fair play is protected in layers by HunChess AntiCheat, a system we built ourselves.",
     points: [
       "Our servers check every online move, so an illegal move can never stand.",
@@ -59,7 +60,7 @@ export const CHESS_FIRST = {
   rankProtection: {
     anchor: "rank-protection",
     title: "Rank Protection",
-    line: RANK_PROTECTION_TEXT.promise,
+    bullets: ["Lose to a confirmed cheater and you get every point back.", "New accounts play other new accounts whenever possible.", "A loss to a new account costs you fewer points."],
     lead: RANK_PROTECTION_TEXT.promise,
     points: [RANK_PROTECTION_TEXT.cheaters, `${RANK_PROTECTION_TEXT.newPairs}.`, `${cap(RANK_PROTECTION_TEXT.newLosses)}.`],
   },

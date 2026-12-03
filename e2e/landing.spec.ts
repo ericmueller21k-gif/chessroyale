@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test, readsProfile } from "./helpers.ts";
 import { asSignedIn, openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
-import { AGE_STEP_LINE, FRONT_DOOR, GUEST_LINES, RANK_PROTECTION_TEXT, SIGN_IN, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
+import { AGE_STEP_LINE, FRONT_DOOR, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
 import { CHESS_FIRST } from "../packages/app/src/handbook/chess-first.ts";
 import { LANDING_SLIDES } from "../packages/app/src/landing-slides.ts";
 
@@ -55,10 +55,10 @@ test("landing on a computer (Dec 3): everything in the window with no page scrol
     await expect(page.locator(".lp-carousel")).toBeVisible();
     // The page fills the window and never scrolls (Eric, Dec 3: "I think desktop can maybe fit it all?").
     expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), `${w}x${h}`).toEqual([w, h]);
-    // The slide: square (Dec 3, the director's call), at least 450 px, wholly on screen, left of the sign-in box.
+    // The slide: square (Dec 3, the director's call), at least 380 px, wholly on screen, left of the sign-in box.
     const slide = (await page.locator(".lp-slides").boundingBox())!;
     expect(Math.abs(slide.width - slide.height), `${w}x${h}`).toBeLessThanOrEqual(1);
-    expect(slide.width, `${w}x${h}`).toBeGreaterThanOrEqual(450);
+    expect(slide.width, `${w}x${h}`).toBeGreaterThanOrEqual(380);
     expect(slide.y + slide.height + 44, `${w}x${h}: the slide and its dots`).toBeLessThanOrEqual(h);
     const box = (await page.locator(".landing-signin").boundingBox())!;
     expect(slide.x + slide.width, `${w}x${h}`).toBeLessThan(box.x);
@@ -67,17 +67,9 @@ test("landing on a computer (Dec 3): everything in the window with no page scrol
       const r = (await b.boundingBox())!;
       expect(r.y + r.height, `${w}x${h}`).toBeLessThanOrEqual(h);
     }
-    // From 1360 px, three columns and nothing scrolls, Chess first and AntiCheat whole on screen; narrower, the right column scrolls on
-    // its own and the carousel stays where it was.
-    if (w >= 1360) {
-      expect(await page.locator(".lp-promises").evaluate((e) => e.scrollHeight - e.clientHeight), `${w}x${h}`).toBeLessThanOrEqual(0);
-      for (const c of [".lp-chess", ".lp-anticheat", ".lp-rank"]) expect((await page.locator(c).boundingBox())!.y + (await page.locator(c).boundingBox())!.height, `${w}x${h} ${c}`).toBeLessThanOrEqual(h);
-    } else {
-      const side = page.locator(".lp-side");
-      await side.evaluate((e) => (e.scrollTop = e.scrollHeight));
-      await expect.poll(() => side.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
-      expect(await page.locator(".lp-slides").boundingBox()).toEqual(slide);
-    }
+    // Nothing runs past the window (Dec 3: every layout fits): each section whole on screen.
+    const past = await page.evaluate(() => [...document.querySelectorAll(".lp-head, .lp-carousel, .lp-signin, .lp-chess, .lp-anticheat, .lp-rank, .lp-foot")].filter((e) => e.getBoundingClientRect().bottom > innerHeight + 0.5).map((e) => e.className));
+    expect(past, `${w}x${h}`).toEqual([]);
     // Sign up and back move nothing (Nov 12).
     const before = await boxes(page);
     await page.getByRole("button", { name: "Sign up", exact: true }).click();
@@ -170,17 +162,16 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   }
   // 1 v 1's blurb says it's full, true chess (Eric, Dec 3).
   expect(LANDING_SLIDES[1]!.blurb).toContain("full, true chess");
-  // The promises (Eric, Dec 3: "boiled down"): each one line from its source (the Handbook's Chess first, RANK_PROTECTION_TEXT), and Read
-  // more, a link to its place in the Handbook (a link, not an expander, so nothing on the page grows).
+  // The promises (Eric, Dec 3: "3 bullet points"): each three points from the one source (handbook/chess-first.ts), and Read more, a link
+  // to its place in the Handbook (a link, not an expander, so nothing on the page grows).
   for (const [sel, p] of [
     [".lp-chess", CHESS_FIRST],
     [".lp-anticheat", CHESS_FIRST.antiCheat],
     [".lp-rank", CHESS_FIRST.rankProtection],
   ] as const) {
-    await expect(page.locator(`${sel} .lp-lead`)).toHaveText(p.line);
+    await expect(page.locator(`${sel} .lp-points li`)).toHaveText([...p.bullets]);
     await expect(page.locator(`${sel} .lp-more`)).toHaveAttribute("href", `/handbook#hb-${p.anchor}`);
   }
-  expect(CHESS_FIRST.rankProtection.line).toBe(RANK_PROTECTION_TEXT.promise);
   expect((await page.locator(".lp-anticheat").textContent())!.toLowerCase(), "never \"proprietary model\" (Maia-3 is open source)").not.toContain("proprietary");
   // AntiCheat's Read more opens the Handbook at its heading, and Back comes home to the landing.
   await page.getByRole("link", { name: "Read more about HunChess AntiCheat" }).click();
