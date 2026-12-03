@@ -316,7 +316,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   `equipItem`, and shows them worn in `publicProfile`, `looksOf` and `duelEntrant` (a worn copy of an item they've since
   really got shows the purest real one). Deleting ignores them and buying goes by what's really owned. A new item in `ITEM_DEFS` or a new worn shop slot is covered with no change; a new catalog
   needs its line in `admin-copies.ts`. Chat packs are left out
-  ([2026-10-31-admin-owns-all.md](../decisions/2026-10-31-admin-owns-all.md)). Nov 7: the locker's preview is one pawn in your default color (W/B picker, bottom right, `Crates.tsx` `LockerPanel`), and the God King tab is gone (its effects stay under All).
+  ([2026-10-31-admin-owns-all.md](../decisions/2026-10-31-admin-owns-all.md)). Nov 7: the locker's preview is one pawn in your default color (W/B picker, bottom right, `Crates.tsx` `LockerPanel`), and the God King tab is gone (its effects stay under All). Dec 2: the six slot tabs stay on one row at 360 px (4 px side padding; check in `e2e/shop.spec.ts`, [2026-12-02-layout-sweep.md](../decisions/2026-12-02-layout-sweep.md)).
 - **Rare frames and the item preview** (Nov 27; [2026-11-27-rare-frames-preview.md](../decisions/2026-11-27-rare-frames-preview.md)):
   Legendary tiles wear a gold frame, Mythic a diamond one (`ITEM_FRAMES`, `frameClass` in settings.ts), in the locker and a crate's lists.
   A locker tile's magnifier (`.locker-peek`; the tile's tap still wears it) or a crate's item row opens `ItemPreview` (Crates.tsx): your
@@ -326,7 +326,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 
 - **The crate opening** (Nov 24; [2026-11-24-crate-open-build.md](../decisions/2026-11-24-crate-open-build.md); `crate-open/`): every
   crate opens the same way (its page's Open, the Welcome Crate, a boss crate's "Open now" in its shop, Boingo's claw machine), on its own
-  layer over the screen it came from (`OpenLayer`): the whole phone screen, or a computer's middle column, top to bottom, on a blue-black
+  layer over the screen it came from (`OpenLayer`): the whole phone screen (an upright tablet's too, its stage scaled up whole to the
+  window as a computer's is, up to 1.8: Dec 2), or a computer's middle column, top to bottom, on a blue-black
   background; the screen under it stays as it was, and draws nothing while it's up: the town and the shop rooms stop their frames
   (`crate-open/cover.ts`, Dec 2; [2026-12-02-boss-crate-open.md](../decisions/2026-12-02-boss-crate-open.md)), so a boss crate's opening
   over its shop or the claw machine runs as smoothly as one from the Crates tab. Every Open button is the same tap (`openTap`). A crate's

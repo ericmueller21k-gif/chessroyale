@@ -412,6 +412,31 @@ p {
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
   :root {
     --col: 100vw;
+    /* The phone's pages, scaled up (Eric, Dec 2: "the same as mobile", just bigger; "fill up a good chunk of the screen ... not edge to
+       edge"): the zoom that makes the phone's widest column (560 px) 78% of the window, or less where the window's height (as a 1000 px
+       phone: a 560 px column needs a phone's height for its width, or the 50 v 50's seats ran 56 px past the window) is the limit. 1.37 at
+       1024 × 1366 (the column 75% of the width), 1.02 at 768 × 1024. Boards already at the window's width aren't zoomed. */
+    --tz: clamp(1, min(tan(atan2(78vw, 560px)), tan(atan2(100dvh - var(--banner-h), 1000px))), 2);
+  }
+  /* What's zoomed: the front door's column (home, the shop, crates, the locker, profiles, the ladder, friends, settings, the Handbook, the
+     legal pages: every page and its pop-ups), and an end screen with no board on it (the 50 v 50's and Squads' "You resigned"). Inside a
+     zoom the browser multiplies vw and dvh by it too, so the column's width and the app's height are given back divided by it: the column
+     keeps its phone width (560 px, zoomed), the page the window's height. */
+  .fd-center,
+  .screen.landing,
+  .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
+    zoom: var(--tz);
+    --app-h: calc((100dvh - var(--banner-h)) / var(--tz));
+  }
+  /* (Sign-in, out of the front door's column: the phone's widest column too, centered.) */
+  .screen.landing {
+    --col: min(calc(100vw / var(--tz)), 560px);
+    margin-inline: auto;
+  }
+  .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
+    --col: calc(100vw / var(--tz));
+    /* (The end screen's stack 520 px, not the phone's 340, so zoomed it is about 70% of the window, as Eric asked for its card.) */
+    --es-col: 520px;
   }
 }
 
@@ -4286,6 +4311,17 @@ button.history-label {
   gap: 12px;
   align-content: start;
 }
+/* A phone and an upright tablet (Eric, Dec 2, the layout sweep's Q3: "the sign-in box first"): the title, then the sign-in box and the
+   guest button, then the demo reel, then the questions. (The panes are display: contents here, so `order` moves the screen's own items.) */
+@media (max-width: 899px) {
+  .demo-frame {
+    order: 1;
+  }
+  .landing .faq,
+  .landing-foot {
+    order: 2;
+  }
+}
 .landing-signin h2 {
   font-size: 18px;
 }
@@ -7713,8 +7749,10 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   gap: 6px;
   padding: 8px 0 4px;
 }
+/* A move's board in the list: as wide as the list, no taller than the window leaves room for its row and caption (Dec 2, the layout
+   sweep: it was 260 px at most, a third of a computer's list and two thirds of a phone's). docs/decisions/2026-12-02-layout-sweep.md. */
 .bm-board-wrap {
-  width: min(260px, 72vw);
+  width: min(100%, calc(var(--app-h, 100vh) - 150px));
   aspect-ratio: 1;
 }
 .bm-board p {
@@ -9356,6 +9394,12 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 }
 .locker-tabs {
   flex-wrap: wrap;
+}
+/* (The tabs share the row equally, so their side padding only counts toward their least width: 4 px keeps the six on one row at 360 px,
+   where 10 px wrapped "Ride" alone onto a second row. The layout sweep, Dec 2.) */
+.locker-tabs button {
+  padding-left: 4px;
+  padding-right: 4px;
 }
 /* With the secret Outfit tab (only once you own an outfit, Nov 10): seven tabs, two even rows of four on a phone, one row on a
    wider screen; never a lone stretched tab. Without it, the layout above, as before. */
@@ -13706,10 +13750,11 @@ a.fd-row-link {
   /* The review's board: as big as its column and the window's height allow (Eric, Dec 2: "that board should be noticeably bigger";
      it was capped at 680 px from when the page was 1100 px wide). The height leaves room for what's above and under the board, with
      no scroll: the heading, the stepper, Est. rating, two lines of caption and the page's padding (--bm-room, 200 px), plus the
-     brilliant line when the game had one. docs/decisions/2026-12-02-results-board-bigger.md. */
+     brilliant line when the game had one. docs/decisions/2026-12-02-results-board-bigger.md. The app's height (--app-h), not the
+     window's: a bar over the page (the queue's, a maintenance banner) takes its share (the layout sweep, Dec 2). */
   .breakdown.inline {
     --bm-room: 200px;
-    width: min(100%, calc(100vh - var(--bm-room)));
+    width: min(100%, calc(var(--app-h) - var(--bm-room)));
   }
   .breakdown.inline:has(> .brilliant-line) {
     --bm-room: 234px;
@@ -23012,6 +23057,8 @@ button.sq-tiny {
     height: 34px;
   }
   .dv-side > .dv-box {
+    /* (A tall window: the laptop's panel, scaled to the board: board-size.css `--dv-z`; 1 on a laptop.) */
+    zoom: var(--dv-z, 1);
     grid-row: 2;
     display: flex;
     flex-direction: column;
@@ -23029,7 +23076,9 @@ button.sq-tiny {
      took more room than the coins line it replaced; then 0.65 at 600, until Nov 28: the XP box is one height in every state now, the
      earned one's, which that scale had only been checked without.) */
   .screen.game.dv-ended .dv-box > .dv-end-col {
-    --es-u: clamp(0.6px, calc((var(--app-h) - 285px) / 525), 1px);
+    /* (A window taller than 768 px zooms the panel instead (board-size.css `--dv-z`): its column is the laptop's at 1366 × 768, 0.92,
+       scaled, so it sits as the laptop's does.) */
+    --es-u: clamp(0.6px, calc((min(var(--app-h), 768px) - 285px) / 525), 1px);
   }
   .dv-actions {
     flex: none;
