@@ -238,6 +238,11 @@ export interface MatchState {
    * still to come, spread evenly over them, in each pool (a team in Crowd 50 v 50, else "all"). See cutPlan.
    */
   cutCarry?: Partial<Record<CutPool, number>>;
+  /**
+   * The timeout limit (TIMEOUT_MOVE.safeAllowed; Eric, Dec 3): each side's turns nobody on it picked that count toward it, so far
+   * (50 v 50's team turns; Dash's flags on a time bank, the crowd's side). Unset: none yet.
+   */
+  timeouts?: Partial<Record<Side, number>>;
 }
 
 /** Who a cut is among: a team in Crowd 50 v 50 (the same number go from each), else everyone. */

@@ -358,9 +358,10 @@ export interface BossRules {
    * Nobody picked in time (every pick of the round empty, the God King not playing it): the move played for the crowd, drawn
    * with this boss's own seed (Dash's flag: the timeout move, TIMEOUT_MOVE; `allowed`, the moves the crowd may play; `ranked`,
    * the round's scored moves, best first). Null: the runner's timeout move as for any other turn nobody picked. The runner
-   * marks the round `flag`, and afterCrowdMove's `judged` says so.
+   * marks the round `flag`, and afterCrowdMove's `judged` says so. `random`: the timeout limit's random stage (past
+   * TIMEOUT_MOVE.safeAllowed of the battle's own timeouts: a legal move at random, by the same draw).
    */
-  outOfTime?(boss: BossState, fen: string, allowed: readonly string[], ranked: readonly ScoredMove[]): string | null;
+  outOfTime?(boss: BossState, fen: string, allowed: readonly string[], ranked: readonly ScoredMove[], random?: boolean): string | null;
   /** Beaten: the board holds this long for its fall before the result screen, solo and online (the Hidden Boss's collapse). */
   fallMs?: number;
   /**
@@ -746,6 +747,8 @@ export interface JudgedMove {
   king?: boolean;
   /** Nobody picked it in time: the boss's rules played it for the crowd (Dash's flag, BossRules.outOfTime). */
   flag?: boolean;
+  /** The flag counts toward the timeout limit (a time bank: BoardRound.timeoutNo): the battle's how-manyth, from 1. */
+  timeoutNo?: number;
 }
 
 /** A board's evaluation as the judge works it out: its best move, that move's expected score, and every move's. */

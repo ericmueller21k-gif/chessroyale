@@ -1007,9 +1007,18 @@ export const CROWD_MISSES: CrowdMisses = { allowed: 3 };
  * - Without them (Squads decides a half without an engine): the recapture on the square the other side's last move landed on,
  *   if one nets `materialPawns` or more and is safe; else one at random of the safe moves allowed; none, the move the
  *   exchange check rates best.
+ * **The limit** (Eric, Dec 3: "we have some allowance for it, but it can't be abused"; docs/decisions/2026-12-03-timeout-limit.md):
+ * the first `safeAllowed` timeouts in a game get the move above; every one after that gets a legal move at random, with no
+ * safety check (`timeoutRandom`). Counted per player for a pick made for a miss (50 v 50, Squads' Relay and Pairs), and per
+ * team for a turn nobody on it picked (50 v 50's team turn, Squads' final vote, Dash's flag on a time bank). Past
+ * CROWD_MISSES.allowed, a person is removed for being away (50 v 50 as before; Dash's flag on a time bank: the battle's
+ * flags). A raid's turn nobody picked (many people on a move timer), Classic and the old endings' final keep the move above.
  */
-export const TIMEOUT_MOVE = { skipTop: 3, minLoss: 6, lossCap: 15, materialPawns: 1, level: 0.5, keepMargin: 10, maxDrop: 30 };
+export const TIMEOUT_MOVE = { skipTop: 3, minLoss: 6, lossCap: 15, materialPawns: 1, level: 0.5, keepMargin: 10, maxDrop: 30, safeAllowed: 2 };
 export type TimeoutMoveSettings = typeof TIMEOUT_MOVE;
+
+/** The `n`th timeout in a game (this one counted, from 1) gets a random move: past TIMEOUT_MOVE.safeAllowed. */
+export const timeoutRandom = (n: number, s: Pick<TimeoutMoveSettings, "safeAllowed"> = TIMEOUT_MOVE): boolean => n > s.safeAllowed;
 
 export const CROWD_BOTS: CrowdBotSpread = {
   // (Eric, Nov 2, on the first tune: the plurality was the engine's best 39% of turns and the played move a top-3 line

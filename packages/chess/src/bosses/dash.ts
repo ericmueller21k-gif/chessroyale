@@ -134,10 +134,11 @@ function scrambleNext(p: BossPowerState, crowdMoves: number, s: DashSettings): b
 /**
  * The move played for you when your time ran out: the timeout move (TIMEOUT_MOVE: safe, never one of the judge's best) of the
  * moves allowed this turn (`ranked`: the round's scored moves, best first; none, by the exchange check alone), drawn with the
- * battle's seed and the turn: the same on every device.
+ * battle's seed and the turn: the same on every device. `random`: the timeout limit's random stage (on a time bank, past
+ * TIMEOUT_MOVE.safeAllowed of the battle's flags: any move allowed, by the same draw).
  */
-export function flagMove(seed: number, turn: number, fen: string, allowed: readonly string[], ranked: readonly ScoredMove[] = []): string | null {
-  return timeoutMove(fen, allowed, ranked, (n) => Math.floor(powerRoll(seed, "flag", turn) * n));
+export function flagMove(seed: number, turn: number, fen: string, allowed: readonly string[], ranked: readonly ScoredMove[] = [], random = false): string | null {
+  return timeoutMove(fen, allowed, ranked, (n) => Math.floor(powerRoll(seed, "flag", turn) * n), undefined, { random });
 }
 
 /** How many Time Scrambles a battle he has at most (BOSS_POWERS.maxUltimates.dash; none set: no cap). */
@@ -222,8 +223,8 @@ export const DASH: BossRules = {
   // (No powerTurn: his powers take time, never a square or a move, so every turn counts for fair play as ever and the God
   // King's Last Stand works as ever. A turn nobody picked has no picks to count, and its timeout move, unscored, is never one
   // he takes back.)
-  outOfTime(boss, fen, allowed, ranked) {
-    return boss.powers ? flagMove(boss.powers.seed, turnOf(boss), fen, allowed, ranked) : null;
+  outOfTime(boss, fen, allowed, ranked, random) {
+    return boss.powers ? flagMove(boss.powers.seed, turnOf(boss), fen, allowed, ranked, random) : null;
   },
   opening: {
     setUp() {
@@ -231,7 +232,7 @@ export const DASH: BossRules = {
     },
   },
   afterCrowdMove(b, move, judged) {
-    if (judged?.flag && move) dashBattle.flagged(b, move);
+    if (judged?.flag && move) dashBattle.flagged(b, move, judged.timeoutNo);
   },
   afterBossMove(b) {
     dashBattle.slap(b);
@@ -834,13 +835,16 @@ export const dashBattle = {
     return ms;
   },
 
-  /** Your time ran out on the crowd move just played (`move`, played for you): his jab as your next turn begins. */
-  flagged(b: Battle, move: string): void {
+  /**
+   * Your time ran out on the crowd move just played (`move`, played for you): his jab as your next turn begins. `no`: on a time
+   * bank, the flag's count toward the timeout limit (from 1), so the dock can say which stage it was.
+   */
+  flagged(b: Battle, move: string, no?: number): void {
     const boss = b.state.boss;
     const p = boss?.powers;
     if (!boss || !p || boss.id !== "dash") return;
     const d = dashOf(p);
-    const dash: DashState = { ...d, flag: { at: boss.crowdMoves, move }, flags: d.flags + 1 };
+    const dash: DashState = { ...d, flag: { at: boss.crowdMoves, move, ...(no !== undefined ? { no } : {}) }, flags: d.flags + 1 };
     b.state = { ...b.state, boss: { ...boss, powers: { ...p, dash } } };
   },
 

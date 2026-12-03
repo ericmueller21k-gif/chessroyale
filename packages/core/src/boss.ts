@@ -1338,14 +1338,16 @@ export interface WorkshopState {
  * - `slap`: his last Clock Slap (after crowd move `at`, his capture): `ms` taken from your clock (`bank`: from the battle's
  *   time bank, Boss alone and a Boss Battle party; else off your next move's clock, a raid's move timer).
  * - `slaps`: his slaps this battle; `stolen`: the ms they took in all.
- * - `flag`: the last crowd move your time ran out on (after crowd move `at`): the timeout move played for you (TIMEOUT_MOVE).
+ * - `flag`: the last crowd move your time ran out on (after crowd move `at`): the timeout move played for you (TIMEOUT_MOVE); `no`,
+ *   on a time bank, its count toward the timeout limit (from 1: past TIMEOUT_MOVE.safeAllowed a random move, past
+ *   CROWD_MISSES.allowed the battle is lost for being away).
  * - `flags`: how many this battle.
  */
 export interface DashState {
   slap?: { at: number; ms: number; bank: boolean } | null;
   slaps: number;
   stolen: number;
-  flag?: { at: number; move: string } | null;
+  flag?: { at: number; move: string; no?: number } | null;
   flags: number;
   /** His Scramble Rush (once a battle; Eric, Nov 6), once it has come. */
   rush?: DashRush | null;

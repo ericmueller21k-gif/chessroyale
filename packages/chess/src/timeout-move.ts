@@ -4,7 +4,9 @@
  * docs/decisions/2026-12-02-timeout-move.md and 2026-12-03-timeout-move-floor.md). One picker for every site: Dash's flag,
  * 50 v 50's miss (the pick made for you, the team's move when nobody on it picked), any other turn nobody picked (the runner's
  * resolveBoard: a raid, a final's mover, a boss battle, Classic) and Squads' missed moves, picks and votes. Each site draws with
- * its own seeded source, exactly once, so nothing drawn after it shifts.
+ * its own seeded source, exactly once, so nothing drawn after it shifts. Past TIMEOUT_MOVE.safeAllowed timeouts in a game, a site
+ * that counts them asks for the random stage (`random`: any move allowed; Eric, Dec 3: "it can't be abused";
+ * docs/decisions/2026-12-03-timeout-limit.md).
  */
 import { TIMEOUT_MOVE, type TimeoutMoveSettings } from "@chessroyale/core";
 import { exchangeNet, legalMoves } from "./rules.ts";
@@ -17,10 +19,15 @@ export interface ScoredMove {
   loss: number;
 }
 
-/** What else a site knows: `exclude`, moves left out unless nothing else may be played (Squads' Pairs: never the partner's pick); `lastTo`, the square the other side's last move landed on (Squads, for the recapture). */
+/**
+ * What else a site knows: `exclude`, moves left out unless nothing else may be played (Squads' Pairs: never the partner's pick);
+ * `lastTo`, the square the other side's last move landed on (Squads, for the recapture); `random`, the limit's random stage (past
+ * TIMEOUT_MOVE.safeAllowed timeouts: `timeoutRandom`): every move allowed, with no safety check, so it may blunder.
+ */
 export interface TimeoutContext {
   exclude?: readonly string[];
   lastTo?: string | null;
+  random?: boolean;
 }
 
 /**
@@ -47,12 +54,14 @@ function safeFor(fen: string, moves: readonly string[], s: TimeoutMoveSettings):
  * 3. none: the lowest-ranked move of the top that keeps the game (a forced move, a recapture you need); none, the best.
  * Without numbers (or none of them allowed: Squads decides a half without an engine): a capture on `lastTo` that nets
  * `materialPawns` or more (the recapture), if one is safe; else the safe moves at random; none, the one the exchange check rates best.
+ * The random stage (`ctx.random`): every move allowed (less `exclude`), before any of that.
  */
 export function timeoutChoices(fen: string, allowed: readonly string[] | null, scored: readonly ScoredMove[], s: TimeoutMoveSettings = TIMEOUT_MOVE, ctx: TimeoutContext = {}): string[] {
   const all = allowed ?? legalMoves(fen);
   const exclude = ctx.exclude ?? [];
   const open = exclude.length && all.some((m) => !exclude.includes(m)) ? all.filter((m) => !exclude.includes(m)) : all;
   if (!open.length) return [];
+  if (ctx.random) return [...open].sort();
   const safe = safeFor(fen, open, s);
   const ranked = scored.filter((m) => open.includes(m.move));
   if (ranked.length > 1) {

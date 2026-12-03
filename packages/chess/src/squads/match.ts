@@ -1,4 +1,4 @@
-import { SQUADS, TIMEOUT_MOVE, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
+import { SQUADS, TIMEOUT_MOVE, timeoutRandom, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
 import { START_FEN, fenAfter } from "../rules.ts";
 import { timeoutMove } from "../timeout-move.ts";
 import { pickOpenings, usableAt, type Opening } from "../openings.ts";
@@ -125,6 +125,13 @@ export interface SquadsMatch {
   assists: readonly AssistUse[];
   /** Mercenary: coins each side has earned in this match so far (its wallet holds the tournament's). */
   coins: readonly [number, number];
+  /**
+   * The timeout limit (TIMEOUT_MOVE.safeAllowed; Eric, Dec 3), this match so far: each player's missed moves, picks and votes
+   * (`misses`), and each squad's final votes nobody picked (`voteTimeouts`). Past safeAllowed, the timeout move played for one is a
+   * legal move at random. Unset (none yet, or a match stored before it): none.
+   */
+  misses?: Readonly<Record<string, number>>;
+  voteTimeouts?: readonly [number, number];
   result: MatchResult | null;
 }
 
@@ -800,6 +807,8 @@ export type SquadsEvent =
       player: string;
       move: string;
       missed: boolean;
+      /** Missed past TIMEOUT_MOVE.safeAllowed times this match: the move played is a legal move at random (the timeout limit). */
+      anyMove?: true;
       /** Mercenary: chosen with a Stockfish token's lines on screen. */
       assisted?: readonly string[];
     }
@@ -813,6 +822,8 @@ export type SquadsEvent =
       /** The two picks as played (a missed slot holds its timeout move); the same move twice when `same`. */
       picks: readonly [string, string];
       missed: readonly [boolean, boolean];
+      /** A missed slot whose player is past TIMEOUT_MOVE.safeAllowed misses this match: a legal move at random (the timeout limit). */
+      anyMove?: readonly [boolean, boolean];
       /** Both picked the same move: it played without a coin, and a token burned (`token`: its place in the log). */
       same: boolean;
       token: number | null;
@@ -839,6 +850,8 @@ export type SquadsEvent =
       coin: number | null;
       /** Nobody picked: the timeout move played (the field's name is older than the rule). */
       random: boolean;
+      /** Nobody picked, past TIMEOUT_MOVE.safeAllowed times this match for the squad: a legal move at random (the timeout limit). */
+      anyMove?: true;
       move: string;
       /** Mercenary: the players who voted with a Stockfish token's lines on screen. */
       assisted?: readonly string[];
@@ -918,6 +931,8 @@ export function resolveHalf(m: SquadsMatch, inputs: HalfInputs, thinkMs: Readonl
     shields: [m.shields[0], m.shields[1]],
     assistsNow,
     brilliant: [],
+    misses: { ...m.misses },
+    voteTimeouts: [m.voteTimeouts?.[0] ?? 0, m.voteTimeouts?.[1] ?? 0],
   };
   for (const side of [0, 1] as const) drainBank(ctx, side, duties.duties.filter((d) => d.side === side));
   for (const d of duties.scouts) ctx.events.push({ kind: "scout", turn: m.turn, half: m.half, board: d.board, side: d.side, players: d.players });
@@ -986,6 +1001,9 @@ interface Ctx {
   acted: string[];
   missed: string[];
   timeouts: string[];
+  /** The timeout limit's counts, this match so far (SquadsMatch's `misses` and `voteTimeouts`), with this half's added as they come. */
+  misses: Record<string, number>;
+  voteTimeouts: [number, number];
   /**
    * Each move this half (by board) counts only if made by this time (ms): its deadline (the cap, or the free seconds
    * in sudden death; Time chips push it later) or its squad's bank running out.
@@ -1060,6 +1078,7 @@ function take(c: Ctx, player: string, board: number, side: Side): string | null 
   if (inTime) c.acted.push(player);
   else {
     c.missed.push(player);
+    c.misses[player] = (c.misses[player] ?? 0) + 1;
     if (chose) c.timeouts.push(player);
     else if (c.m.banks[side] <= 0 || limit < c.m.capMs + chipsOn(c.inputs, board) * c.s.mercenary.chipSeconds * 1000) c.timeouts.push(player);
   }
@@ -1070,12 +1089,13 @@ function take(c: Ctx, player: string, board: number, side: Side): string | null 
  * The move played on a board this half for a missed move, pick or vote: the timeout move (TIMEOUT_MOVE; Eric, Dec 2: safe, never
  * a strong one; a random legal move until then), by the exchange check alone (a half is decided without an engine: the recapture
  * on the square the other side's last move landed on, else a safe move), drawn from its own seeded stream; never one of `exclude`
- * unless nothing else may be played.
+ * unless nothing else may be played. `random`: the timeout limit's random stage (Eric, Dec 3): a legal move at random, by the same
+ * draw.
  */
-function timeoutAllowed(c: Ctx, board: number, what: string, exclude: readonly string[] = []): string {
+function timeoutAllowed(c: Ctx, board: number, what: string, exclude: readonly string[] = [], random = false): string {
   const allowed = movesAllowed(c.m, board);
   const b = c.boards[board]!;
-  const move = timeoutMove(b.fen, allowed, [], (n) => Math.floor(rngFor(c, board, what)() * n), TIMEOUT_MOVE, { exclude, lastTo: b.moves.at(-1)?.slice(2, 4) ?? null });
+  const move = timeoutMove(b.fen, allowed, [], (n) => Math.floor(rngFor(c, board, what)() * n), TIMEOUT_MOVE, { exclude, lastTo: b.moves.at(-1)?.slice(2, 4) ?? null, random });
   if (!move) throw new Error(`No moves on board ${board}`);
   return move;
 }
@@ -1136,20 +1156,26 @@ const assistedField = (c: Ctx, board: number): { assisted?: readonly string[] } 
 function relayMove(c: Ctx, d: Duty) {
   const player = d.players[0]!;
   const chosen = take(c, player, d.board, d.side);
-  const move = chosen ?? timeoutAllowed(c, d.board, "miss");
-  c.events.push({ kind: "relay", turn: c.m.turn, half: c.m.half, board: d.board, side: d.side, player, move, missed: !chosen, ...assistedField(c, d.board) });
+  // (The timeout limit: past safeAllowed misses of theirs this match, a legal move at random.)
+  const anyMove = !chosen && timeoutRandom(c.misses[player] ?? 0);
+  const move = chosen ?? timeoutAllowed(c, d.board, "miss", [], anyMove);
+  c.events.push({ kind: "relay", turn: c.m.turn, half: c.m.half, board: d.board, side: d.side, player, move, missed: !chosen, ...(anyMove ? { anyMove: true as const } : {}), ...assistedField(c, d.board) });
   if (chosen || c.s.incrementOnMiss) c.earned[d.side]++;
   if (chosen) maybeBrilliant(c, d, move, [player]);
   play(c, d.board, move);
 }
 
-/** Two picks, different: a missed slot becomes the timeout move, never the partner's pick. */
-function twoPicks(c: Ctx, d: Duty, p0: string | null, p1In: string | null): { picks: [string, string]; missed: [boolean, boolean] } {
+/**
+ * Two picks, different: a missed slot becomes the timeout move, never the partner's pick (`anyMove`: the timeout limit's random
+ * stage, the slot's player past safeAllowed misses this match).
+ */
+function twoPicks(c: Ctx, d: Duty, p0: string | null, p1In: string | null): { picks: [string, string]; missed: [boolean, boolean]; anyMove: [boolean, boolean] } {
   // (Two equal picks stand only on a token, handled before this: here the second slot is then a miss.)
   const p1 = p1In !== null && p1In === p0 ? null : p1In;
-  const m0 = p0 ?? timeoutAllowed(c, d.board, "miss-0", p1 ? [p1] : []);
-  const m1 = p1 ?? timeoutAllowed(c, d.board, "miss-1", [m0]);
-  return { picks: [m0, m1], missed: [!p0, !p1] };
+  const anyMove: [boolean, boolean] = [!p0 && timeoutRandom(c.misses[d.players[0]!] ?? 0), !p1 && timeoutRandom(c.misses[d.players[1]!] ?? 0)];
+  const m0 = p0 ?? timeoutAllowed(c, d.board, "miss-0", p1 ? [p1] : [], anyMove[0]);
+  const m1 = p1 ?? timeoutAllowed(c, d.board, "miss-1", [m0], anyMove[1]);
+  return { picks: [m0, m1], missed: [!p0, !p1], anyMove };
 }
 
 /**
@@ -1171,10 +1197,10 @@ function pairMove(c: Ctx, d: Duty) {
     play(c, d.board, move);
     return;
   }
-  const { picks, missed } = twoPicks(c, d, chosen[0], chosen[1]);
+  const { picks, missed, anyMove } = twoPicks(c, d, chosen[0], chosen[1]);
   const flip = coin(rngFor(c, d.board, "coin"));
   const move = picks[flip];
-  c.events.push({ kind: "pair", ...base, picks, missed, same: false, token: null, coin: flip, move, ...assistedField(c, d.board) });
+  c.events.push({ kind: "pair", ...base, picks, missed, ...(anyMove.some(Boolean) ? { anyMove } : {}), same: false, token: null, coin: flip, move, ...assistedField(c, d.board) });
   if (!missed.some(Boolean) || c.s.incrementOnMiss) c.earned[d.side]++;
   if (!missed[flip]) maybeBrilliant(c, d, move, [d.players[flip]!]);
   play(c, d.board, move);
@@ -1196,12 +1222,15 @@ function voteMove(c: Ctx, d: Duty) {
   const tied = tally.filter((t) => t.votes === most).map((t) => t.move);
   let coinAt: number | null = null;
   let move: string;
-  if (random) move = timeoutAllowed(c, d.board, "vote-random");
+  // (Nobody picked: the squad's how-manyth this match; past safeAllowed, a legal move at random: the timeout limit.)
+  if (random) c.voteTimeouts[d.side]++;
+  const anyMove = random && timeoutRandom(c.voteTimeouts[d.side]);
+  if (random) move = timeoutAllowed(c, d.board, "vote-random", [], anyMove);
   else if (tied.length > 1) {
     coinAt = Math.floor(rngFor(c, d.board, "vote-tie")() * tied.length);
     move = tied[coinAt]!;
   } else move = tied[0]!;
-  c.events.push({ kind: "vote", turn: c.m.turn, half: c.m.half, board: d.board, side: d.side, players: d.players, picks, tally, tied: random ? [] : tied, coin: coinAt, random, move, ...assistedField(c, d.board) });
+  c.events.push({ kind: "vote", turn: c.m.turn, half: c.m.half, board: d.board, side: d.side, players: d.players, picks, tally, tied: random ? [] : tied, coin: coinAt, random, ...(anyMove ? { anyMove: true as const } : {}), move, ...assistedField(c, d.board) });
   if (!random || c.s.incrementOnMiss) c.earned[d.side]++;
   if (!random) maybeBrilliant(c, d, move, d.players.filter((_, i) => picks[i] === move));
   play(c, d.board, move);
@@ -1237,6 +1266,9 @@ function afterHalf(c: Ctx, stockfish: [number, number]): HalfOutcome {
     // (Time chips tapped this half are spent; the rest stay the squad's.)
     chips: [Math.max(0, chipsNow(m, c.inputs, 0)), Math.max(0, chipsNow(m, c.inputs, 1))],
     assists: c.assistsNow.length ? [...m.assists, ...c.assistsNow] : m.assists,
+    // (The timeout limit's counts: kept only once there are any, so a match without a miss reads as before.)
+    ...(Object.keys(c.misses).length ? { misses: c.misses } : {}),
+    ...(c.voteTimeouts[0] || c.voteTimeouts[1] ? { voteTimeouts: c.voteTimeouts } : {}),
     result,
   };
   return { match, events: c.events, tokensUsed: c.tokensUsed, acted: c.acted, missed: c.missed, timeouts: c.timeouts, brilliant: c.brilliant };
