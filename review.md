@@ -66,7 +66,7 @@ Probe: days 0–5 played; the day-6 lobby result is delayed (`now` 07:59 UTC); t
 
 Fix: in `streakOp`, return null when `days.some((d) => d > xpDayStart(now))`. A daily already paid for a later day means this one is late, and its streak number has already been used. Keep the probe as a test.
 
-**S2. The text says "one full game", which isn't the rule.** `packages/app/src/components/StreakStrip.tsx:91`, `:136`, `:139`, `:141`
+**S2. The text says "one full game", which isn't the rule.** `packages/app/src/components/StreakStrip.tsx:91`, `:136`, `:139`, `:142`
 - A solo or boss game alone also needs 3 minutes of our server's time (`XP.dailySoloMinMinutes`). A 20-move bot game won in 2 minutes keeps nothing, while the player believes they played "one full game".
 - After M1, a device game's prize day pays no prize, and the note must say so.
 - "Day 3 of each week" reads as a calendar week. The Handbook says "of your streak".
