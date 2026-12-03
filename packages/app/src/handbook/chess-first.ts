@@ -44,7 +44,9 @@ export const CHESS_FIRST = {
   antiCheat: {
     anchor: "anticheat",
     title: "HunChess AntiCheat",
-    bullets: ["It catches players who cheat only now and then.", "In 1 v 1 it also catches the engine's 2nd and 3rd-best moves.", "A real person reviews every case before anyone is banned."],
+    // (Each true of the code, Dec 3: the slow total and playerLevel read games together; the 2nd/3rd check is 1 v 1's (duel-fairplay.ts);
+    // the automated reviewer can never ban (409), a person bans, and only evasion bans by itself, a banned person's new account.)
+    bullets: ["Help used only now and then still adds up across your games.", "In 1 v 1 it also looks for the engine's 2nd and 3rd choices.", "Only a real person can ban a player for cheating."],
     lead: "Fair play is protected in layers by HunChess AntiCheat, a system we built ourselves.",
     points: [
       "Our servers check every online move, so an illegal move can never stand.",
@@ -60,7 +62,9 @@ export const CHESS_FIRST = {
   rankProtection: {
     anchor: "rank-protection",
     title: "Rank Protection",
-    bullets: ["Lose to a confirmed cheater and you get every point back.", "New accounts play other new accounts whenever possible.", "A loss to a new account costs you fewer points."],
+    // (Each true of the code, Dec 3: points come back in 1 v 1 and 50 v 50 once a person bans, Squads not yet (rank-protection.ts); new
+    // accounts meet each other first and cost a proven player less in 1 v 1 only (RANKED_1V1.newAccounts, core pairUp and lossToNew).)
+    bullets: ["In 1 v 1 and 50 v 50, points lost to a cheater come back.", "In 1 v 1, new accounts are matched with each other first.", "Losing to a new account in 1 v 1 costs a proven player less."],
     lead: RANK_PROTECTION_TEXT.promise,
     points: [RANK_PROTECTION_TEXT.cheaters, `${RANK_PROTECTION_TEXT.newPairs}.`, `${cap(RANK_PROTECTION_TEXT.newLosses)}.`],
   },
