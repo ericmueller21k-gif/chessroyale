@@ -182,7 +182,10 @@ export function InviteToast() {
   return (
     <div class="fr-toast" role="status" aria-label={`${inv.name} invited you`}>
       <div class="fr-toast-text">
-        <strong>{inv.name} invited you</strong> <span>to {inviteWhat(inv.kind)}</span>
+        <strong>
+          <PlayerName name={inv.name} uid={inv.from} /> invited you
+        </strong>{" "}
+        <span>to {inviteWhat(inv.kind)}</span>
       </div>
       <div class="fr-toast-actions">
         <FdButton class="small" onClick={() => void dismissInvite(inv).catch(hideToast)}>
@@ -203,7 +206,7 @@ export function InviteRow({ inv, onNote }: { inv: InviteEntry; onNote: (t: strin
       <span class="fr-dot" aria-hidden="true" />
       <span class="fr-row-text">
         <span>
-          <PlayerName name={inv.name} uid={inv.from} class="fr-name" /> invited you to {inviteWhat(inv.kind)}
+          <PlayerName name={inv.name} uid={inv.from} /> invited you to {inviteWhat(inv.kind)}
         </span>
         <span class="fr-status">{minutesLeft(inv)}</span>
       </span>

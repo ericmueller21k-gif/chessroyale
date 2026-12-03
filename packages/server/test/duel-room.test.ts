@@ -565,6 +565,20 @@ describe("1 v 1's room: quick chat", () => {
     r.send("w", { t: "chat", say: "good-luck" });
     expect(r.last("b", "chat")?.line.from).toBe("w");
   });
+
+  it("a chat report's lines (Dec 3, chat-report.ts): the other player's typed lines, for one of the two players only", () => {
+    const r = started();
+    pack(r);
+    r.core().chatTyping("w", { may: true, young: false });
+    r.send("w", { t: "chat", say: "", text: "you will lose" });
+    r.set(r.now() + 6_000);
+    r.send("w", { t: "chat", say: "good-luck" });
+    expect(r.core().typedLinesFor("uw", "ub", 0).map((l) => l.text)).toEqual(["you will lose"]);
+    // Not the reporter's own, nobody else's report, nothing before `since`.
+    expect(r.core().typedLinesFor("ub", "uw", 0)).toEqual([]);
+    expect(r.core().typedLinesFor("uw", "someone", 0)).toEqual([]);
+    expect(r.core().typedLinesFor("uw", "ub", r.now())).toEqual([]);
+  });
 });
 
 describe("a Weekly Cup game's room (DuelRecord.event: docs/areas/events.md)", () => {

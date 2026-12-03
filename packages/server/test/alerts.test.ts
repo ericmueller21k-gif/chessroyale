@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ALERTS } from "@chessroyale/core";
+import { ALERTS, FAIRPLAY } from "@chessroyale/core";
 
 // (The real container needs the Workers runtime; nothing here searches.)
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
@@ -262,5 +262,36 @@ describe("alerts to Discord", () => {
     await sql.run("INSERT INTO engine_usage (day, searches) VALUES ('2026-11-09:recluse-none', 2)");
     expect(await check(morning)).toEqual(["digest"]);
     expect(posts[0]!.content).toContain("the Hidden Boss's fights with no result (UTC days): yesterday 2, today so far 0.");
+  });
+});
+
+describe("alerts: chat reports (Dec 3, docs/decisions/2026-12-03-chat-report.md)", () => {
+  it("one quiet line when new chat reports came in: how many wait and the link, never the words; a person's decision clears it", async () => {
+    const { sql, posts, check } = await setup();
+    const report = (target: string, at: number, reason = FAIRPLAY.reports.typedReason) =>
+      sql.run("INSERT INTO reports (reporter, target, reason, at, lines) VALUES ('r', ?, ?, ?, ?)", target, reason, at, JSON.stringify([{ text: "secret words", at, where: "global" }]));
+    await check(NOW);
+    expect(posts).toEqual([]);
+    await report("t1", NOW + 1);
+    await report("t2", NOW + 2, FAIRPLAY.reports.chatReason);
+    await report("t3", NOW + 3, "Cheating");
+    await check(NOW + 15 * MIN);
+    expect(posts.map((p) => p.content)).toEqual([expect.stringContaining("**2 chat reports waiting** for a moderator.")]);
+    expect(posts[0]!.content).toContain("/admin/fairplay>");
+    expect(posts[0]!.content).not.toContain("secret words");
+    expect(posts[0]!.allowed_mentions).toEqual({ parse: [] });
+    // Nothing new: nothing posted. A person decides on t1's chat; a new report on t3: "2 waiting" again (t2 and t3).
+    await check(NOW + 30 * MIN);
+    expect(posts.length).toBe(1);
+    await sql.run("INSERT INTO chat_mod_log (user_id, at, action, by) VALUES ('t1', ?, 'warn', 'admin:mod@example.com')", NOW + 31 * MIN);
+    await report("t3", NOW + 32 * MIN);
+    await check(NOW + 45 * MIN);
+    expect(posts.at(-1)!.content).toContain("**2 chat reports waiting**");
+    // Both decided (a fair-play decision counts too): a new report after them is the only one waiting.
+    await sql.run("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES ('t2', ?, 'watch', 'admin:mod@example.com', 'read it')", NOW + 46 * MIN);
+    await sql.run("INSERT INTO chat_mod_log (user_id, at, action, by) VALUES ('t3', ?, 'warn', 'admin:mod@example.com')", NOW + 46 * MIN);
+    await report("t4", NOW + 47 * MIN);
+    await check(NOW + 60 * MIN);
+    expect(posts.at(-1)!.content).toContain("**1 chat report waiting**");
   });
 });

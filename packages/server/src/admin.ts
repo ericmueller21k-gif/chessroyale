@@ -19,6 +19,7 @@ import { LINK_LIVE, OLDER_REVIEW, caseOf, decide, decideAppeal, purgeEvidence, t
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
+import { parseHeld, type HeldLine } from "./chat-report.ts";
 import { liveHub } from "./live-hub.ts";
 import { dataActions } from "./payments-admin.ts";
 import { payPointsBackNow, pointsBackOf } from "./rank-protection.ts";
@@ -590,8 +591,11 @@ export interface CaseDetail {
   /** (joinedAt null: the account was deleted and its fair-play file kept.) */
   player: { id: string; name: string; joinedAt: number | null; signedIn: boolean; email: string | null; onlineMatches: number };
   case: Case | null;
-  /** `line`: a report of a line in the town's chat carries what was said and when (town-chat-api.ts). */
-  reports: { at: number; reason: string; match: string | null; line?: { text: string; at: number }; reporter: { id: string; name: string; signedIn: boolean } }[];
+  /**
+   * `line`: a report of a line in the town's chat carries what was said and when (town-chat-api.ts). `lines`: a chat report's typed
+   * lines the server held (chat-report.ts; empty: none held).
+   */
+  reports: { at: number; reason: string; match: string | null; line?: { text: string; at: number }; lines?: HeldLine[]; reporter: { id: string; name: string; signedIn: boolean } }[];
   matches: { lobby: string | null; mode: string; playedAt: number; counted: number; perf: number | null; score: number; level: string; summary: FairSummary; moves: EvidenceMove[] | null; keepUntil: number | null }[];
   log: { at: number; action: string; by: string; reason: string | null }[];
   appeals: Appeal[];
@@ -621,8 +625,8 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   if (!found && !kept) return null;
   const u = found ?? { id: userId, name: DELETED_NAME, created_at: null, email: null, google_sub: null };
   const online = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM results WHERE user_id = ? AND online = 1", userId))?.n ?? 0;
-  const reports = await sql.all<{ at: number; reason: string; match: string | null; line: string | null; line_at: number | null; id: string; name: string; email: string | null; google_sub: string | null }>(
-    `SELECT r.at, r.reason, r.match, r.line, r.line_at, u.id, u.name, u.email, u.google_sub FROM reports r JOIN users u ON u.id = r.reporter
+  const reports = await sql.all<{ at: number; reason: string; match: string | null; line: string | null; line_at: number | null; lines: string | null; id: string; name: string; email: string | null; google_sub: string | null }>(
+    `SELECT r.at, r.reason, r.match, r.line, r.line_at, r.lines, u.id, u.name, u.email, u.google_sub FROM reports r JOIN users u ON u.id = r.reporter
      WHERE r.target = ? ORDER BY r.at DESC LIMIT 100`,
     userId,
   );
@@ -659,6 +663,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
       reason: r.reason,
       match: r.match,
       ...(opts.lines && r.line !== null && r.line_at !== null ? { line: { text: r.line, at: r.line_at } } : {}),
+      ...(opts.lines && r.lines !== null ? { lines: parseHeld(r.lines) ?? [] } : {}),
       reporter: { id: r.id, name: r.name, signedIn: !!(r.email || r.google_sub) },
     })),
     matches: matches.map((m) => ({
@@ -760,6 +765,11 @@ export async function handleAdmin(
           .dropChatLines(m[1]!)
           .catch((e: unknown) => console.error(`name and icon reset, but the global chat kept their lines (${String(e)})`));
       }
+    } else if (action === "line:remove") {
+      // A reported line of the global chat taken out (chat-report.ts): it leaves the chat, and every reader's app drops it.
+      const n = Number(form.get("n"));
+      const removed = Number.isSafeInteger(n) && n > 0 && env.LIVE ? await liveHub(env as Required<Pick<AdminEnv, "LIVE">>).chatRemove(n).catch(() => false) : false;
+      note = removed ? "Line removed from the global chat." : "That line has already gone from the global chat.";
     } else if (action === "boss:clear") {
       // The boss results guard's flag (fairplay-bosses.ts), a person's to clear: battles until now were weighed.
       const r = await clearBossFlag(sql, m[1]!, by, form.get("boss_reason"), now);
@@ -891,7 +901,7 @@ form.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}input[type=text]
 button{font:inherit;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}button.ban{border-color:var(--bad);color:var(--bad)}button.clear{border-color:var(--ok);color:var(--ok)}
 nav a{margin-right:12px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin:6px 0 0}details summary{cursor:pointer}
 nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}nav.tabs a,nav.tabs b{padding:8px 14px;margin:0;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0}nav.tabs b{border-color:var(--line);background:var(--card)}
-button:disabled{opacity:.45;cursor:default}
+button:disabled{opacity:.45;cursor:default}form.inline{display:inline}form.inline button{min-height:28px;padding:2px 10px}
 </style></head><body><main>${tab ? adminTabs(tab) : ""}${body}</main><script nonce="${nonce}">document.addEventListener("submit",function(e){var m=e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()})</script></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": adminCsp(nonce) } },
   );
@@ -1125,6 +1135,20 @@ function duelCard(g: CaseDetail["duels"][number]): string {
   return `<div class="card">${head}<br>${by}${counts}${lies}${wait}${duelReadHtml("The judge's numbers", c)}${g.deep ? duelReadHtml("The deep check (the full network on our residents' host)", g.deep) : ""}</div>`;
 }
 
+/**
+ * A chat report's lines (chat-report.ts), oldest first, each with when and where it was said; a line of the global chat has Remove
+ * (it leaves the chat for everyone: live-hub.ts chatRemove). None held: says so.
+ */
+function heldLinesHtml(lines: HeldLine[], match: string | null): string {
+  if (!lines.length) return `<div class="muted">No typed lines held: the server had none of theirs from the last ${FAIRPLAY.reports.typedWindowMs / 60_000} minutes.</div>`;
+  const where = (l: HeldLine) => (l.where === "global" ? "in the global chat" : l.where === "town" ? "in the town square" : `in match ${esc(match ?? "")}`);
+  const remove = (l: HeldLine) =>
+    l.where === "global" && typeof l.n === "number"
+      ? ` <form class="inline" method="post" data-confirm="Remove this line from the global chat for everyone?"><input type="hidden" name="n" value="${l.n}"><button name="action" value="line:remove">Remove</button></form>`
+      : "";
+  return lines.map((l) => `<div>“${esc(l.text)}” <span class="muted">(said ${when(l.at)} ${where(l)})</span>${remove(l)}</div>`).join("");
+}
+
 /** Rank Protection's line on a case (rank-protection.ts): the points their ban gave back, and any still waiting (the next run pays them). */
 function pointsBackCard(p: CaseDetail["pointsBack"]): string {
   if (!p.matches && !p.waiting) return "";
@@ -1173,7 +1197,7 @@ ${data ? `<h2>Account data</h2><div class="card">${data}</div>` : ""}
 ${chatSection(d.player.id, chat)}
 ${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a href="/admin/fairplay/case/${esc(u.id)}">${esc(u.name)}</a> (${esc(u.status ?? "no case")})`).join(", ")}</p>` : ""}
 <h2>Reports (${d.reports.length})</h2>${d.reports.length ? `<div class="card scroll"><table><tr><th>When</th><th>Reason</th><th>Match</th><th>By</th></tr>${d.reports
-    .map((r) => `<tr><td>${when(r.at)}</td><td>${esc(r.reason)}${r.line ? `<div class="wrap">“${esc(r.line.text)}” <span class="muted">(said ${when(r.line.at)} in the town square)</span></div>` : ""}</td><td>${esc(r.match ?? (r.line ? "town chat" : "profile"))}</td><td><a href="/admin/fairplay/case/${esc(r.reporter.id)}">${esc(r.reporter.name)}</a>${r.reporter.signedIn ? "" : " (guest)"}</td></tr>`)
+    .map((r) => `<tr><td>${when(r.at)}</td><td${r.line || r.lines ? ' class="wrap"' : ""}>${esc(r.reason)}${r.line ? `<div class="wrap">“${esc(r.line.text)}” <span class="muted">(said ${when(r.line.at)} in the town square)</span></div>` : ""}${r.lines ? heldLinesHtml(r.lines, r.match) : ""}</td><td>${esc(r.match ?? (r.line ? "town chat" : "profile"))}</td><td><a href="/admin/fairplay/case/${esc(r.reporter.id)}">${esc(r.reporter.name)}</a>${r.reporter.signedIn ? "" : " (guest)"}</td></tr>`)
     .join("")}</table></div>` : '<p class="muted">None.</p>'}
 <h2>Matches (${d.matches.length})</h2>${d.matches.map(match).join("") || '<p class="muted">No online matches recorded.</p>'}
 <h2>1 v 1 games (${d.duels.length})</h2>${duelLevelCard(d.duel)}${d.duels.map(duelCard).join("") || '<p class="muted">None kept.</p>'}
