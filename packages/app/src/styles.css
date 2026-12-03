@@ -2786,7 +2786,6 @@ button.history-label {
 .board-clock.done .bc-turn {
   color: var(--muted);
 }
-/* Your last 5 seconds. */
 /* Crowd 50 v 50's Extra time (CROWD_MIDGAME): a dot for each extra 30 s, filled while it's yours to use; one running turns the clock amber. */
 .bc-extra {
   padding-left: 4px;
@@ -2816,6 +2815,7 @@ button.history-label {
   color: var(--extra-time-text);
   font-weight: 700;
 }
+/* Your last 5 seconds (after the Extra time block: the last extra's end turns the ring red). */
 .board-clock.urgent {
   box-shadow: 0 0 0 1.5px var(--danger);
 }

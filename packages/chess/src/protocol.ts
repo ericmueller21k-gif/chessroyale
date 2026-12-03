@@ -640,7 +640,9 @@ export interface NetVote {
   /**
    * A vote during a 50 v 50 (`id` "restart" or "time", CROWD_MIDGAME): the game's position under it, and once counted, the settings
    * the winner changed (MatchRunner.applyMidgame: a restart's stage count, the doubled clock, Extra time), so every app agrees. After
-   * a restart, `start` is the new game's start (the pieces that drop in). Optional: only these votes have them.
+   * a restart, `start` is the new game's start (the pieces that drop in). Only these votes have them, and they come in their own
+   * message, `midVote`, never `vote`: an app from before them doesn't know their ids and would show its first pre-game vote instead
+   * and take that vote's settings (the review of #1186, S3).
    */
   fen?: string;
   patch?: Partial<Settings>;
@@ -1034,6 +1036,11 @@ export type ServerMessage = { now: number } & (
   | { t: "final"; final: NetFinal; standings: NetStanding[]; slots: BoardSlot[] }
   /** A pre-game vote: sent when it opens (with the bots' votes and their moments) and with its result. */
   | { t: "vote"; vote: NetVote; standings: NetStanding[] }
+  /**
+   * A vote during a 50 v 50 (CROWD_MIDGAME), as `vote`: sent when it opens and with its result. Its own message, so an app from
+   * before these votes ignores it (it would read one as its first pre-game vote) and stays on the cut's screen until the next move.
+   */
+  | { t: "midVote"; vote: NetVote; standings: NetStanding[] }
   /** A human's vote in the open vote. */
   | { t: "voteCast"; key: string; playerId: string; option: number; at: number; side: "w" | "b" }
   /**

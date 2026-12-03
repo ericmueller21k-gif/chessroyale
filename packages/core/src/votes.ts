@@ -1,6 +1,6 @@
 import type { Rng } from "./rng.ts";
 import { BOSS_ROSTER, crowdFinalBoss, type BossDef } from "./boss.ts";
-import { CROWD_KNOCKOUTS, CROWD_MIDGAME, CROWD_PICK, CROWD_START, crowdFinalists, type Settings } from "./settings.ts";
+import { CROWD_KNOCKOUTS, CROWD_MIDGAME, CROWD_PICK, CROWD_SETTINGS, CROWD_START, crowdFinalists, type Settings } from "./settings.ts";
 
 /**
  * Crowd 50 v 50's pre-game votes. Before the first move, everyone (both teams) votes by dragging their own pawn into
@@ -377,9 +377,6 @@ export function botVotes(rng: Rng, ids: readonly string[], options: number, wind
 export const pregameVotes = (s: Pick<Settings, "mode" | "crowdTeams" | "augments"> & Partial<Pick<Settings, "crowdCuts">>): readonly PregameVote[] =>
   s.mode === "crowd" && s.crowdTeams && s.augments ? (s.crowdCuts?.length ? CROWD_VOTES : PREGAME_VOTES) : [];
 
-/** (A vote during the game read without the clock's settings: the 50 v 50's own cap, CROWD_SETTINGS.) */
-const DEFAULT_MOVE_CLOCK = 20;
-
 /** What the two votes during a 50 v 50 read from the settings (their words follow the clock and the start). */
 export type MidgameVoteSettings = Pick<Settings, "mode" | "crowdTeams" | "augments" | "moveClockSeconds"> &
   Partial<Pick<Settings, "crowdCuts" | "crowdMidgame" | "openingMoves" | "crowdStart">>;
@@ -461,7 +458,8 @@ export function midgameVoteAfter(s: MidgameVoteSettings, cut: number): MidgameVo
  */
 export function heldVotes(v: { index: number; id?: string }, s: Pick<Settings, "mode" | "crowdTeams" | "augments"> & Partial<Pick<Settings, "crowdCuts">> & Partial<MidgameVoteSettings>): readonly PregameVote[] {
   // (A vote during the game: the one vote, in words for these settings.)
-  if (isMidgameVote(v.id)) return [midgameVote(v.id, { moveClockSeconds: DEFAULT_MOVE_CLOCK, ...s })];
+  // (Read without the clock's settings: the 50 v 50's own cap, CROWD_SETTINGS. The review of #1186, N2.)
+  if (isMidgameVote(v.id)) return [midgameVote(v.id, { moveClockSeconds: CROWD_SETTINGS.moveClockSeconds!, ...s })];
   for (const list of [CROWD_VOTES, PREGAME_VOTES]) if (v.id !== undefined && list[v.index]?.id === v.id) return list;
   return pregameVotes(s);
 }

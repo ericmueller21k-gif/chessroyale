@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CROWD_MIDGAME, DEFAULT_SETTINGS, WEAK_BOTS, modeSettings, mulberry32, type Settings } from "@chessroyale/core";
-import { START_FEN, legalMoves, sanLineToUci, type BoardScore, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { START_FEN, legalMoves, sanLineToUci, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
 // The 50 v 50's two votes during the game online (Eric, Dec 3; docs/decisions/2026-12-03-crowd-midgame-votes.md): held after the
@@ -25,14 +25,14 @@ const library: Opening[] = Array.from({ length: 30 }, (_, i) => ({
 }));
 type Msg = ServerMessage;
 
-function setup(settings: Partial<Settings>) {
+function setup(settings: Partial<Settings>, seed = 7) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const core = new LobbyCore(
     newLobbyRecord("ABCDE", now),
     { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]) },
     library,
-    mulberry32(7),
+    mulberry32(seed),
     { ...DEFAULT_SETTINGS, boardIntroSeconds: 0, ...settings },
   );
   const all = <T extends Msg["t"]>(id: string, t: T) => (inbox.get(id) ?? []).filter((m) => m.t === t) as Extract<Msg, { t: T }>[];
@@ -69,7 +69,12 @@ function setup(settings: Partial<Settings>) {
     }
     expect(until()).toBe(true);
   };
-  return { core, all, last, advance, playUntil, get now() { return now; } };
+  const runner = () => (core as unknown as { runner: MatchRunner }).runner;
+  /** Time passes but the alarm is late (a Durable Object's alarm can run after its time). */
+  const late = (ms: number) => void (now += ms);
+  /** Everything sent to `id`, in order. */
+  const log = (id: string) => inbox.get(id) ?? [];
+  return { core, all, last, advance, playUntil, runner, late, log, get now() { return now; } };
 }
 
 describe("the 50 v 50's votes during the game online (CROWD_MIDGAME)", () => {
@@ -82,7 +87,7 @@ describe("the 50 v 50's votes during the game online (CROWD_MIDGAME)", () => {
     const midVote = () => L.core.record.phase === "vote" && !!L.core.record.vote?.mid;
     L.playUntil(midVote);
     // "Play on or start over?", held over the game's position after the first cut; no bot votes.
-    const v1 = L.last("p2", "vote")!.vote;
+    const v1 = L.last("p2", "midVote")!.vote;
     expect(L.core.save().runner!.state.stage).toBe(1);
     expect(v1).toMatchObject({ id: "restart", index: 0, count: 1, result: null });
     expect(v1.fen).toBe(L.core.save().runner!.boards[0]!.fen);
@@ -95,7 +100,7 @@ describe("the 50 v 50's votes during the game online (CROWD_MIDGAME)", () => {
     L.core.message("p1", { t: "vote", key: v1.key, option: 2 });
     L.core.message("p2", { t: "vote", key: v1.key, option: 2 });
     L.advance(CROWD_MIDGAME.voteSeconds * 1000);
-    const counted = L.last("p1", "vote")!.vote;
+    const counted = L.last("p1", "midVote")!.vote;
     expect(counted.result).toBe(2);
     expect(counted.patch).toEqual({ crowdStageFrom: { stage: 1, move: own.openingPlies / 2 } });
     // Everyone still in who didn't vote (the bots) joined the winner; nobody cut is there.
@@ -112,13 +117,15 @@ describe("the 50 v 50's votes during the game online (CROWD_MIDGAME)", () => {
 
     // "How much time from here?" after the 6th cut: Extra time wins.
     L.playUntil(midVote);
-    const v2 = L.last("p1", "vote")!.vote;
+    const v2 = L.last("p1", "midVote")!.vote;
     expect(v2.id).toBe("time");
     expect(L.core.save().runner!.state.stage).toBe(CROWD_MIDGAME.timeAfterCut);
     L.core.message("p1", { t: "vote", key: v2.key, option: 2 });
     L.advance(CROWD_MIDGAME.voteSeconds * 1000);
-    expect(L.last("p2", "vote")!.vote).toMatchObject({ result: 2, patch: { crowdExtraTime: true } });
+    expect(L.last("p2", "midVote")!.vote).toMatchObject({ result: 2, patch: { crowdExtraTime: true } });
     expect(L.core.save().runner!.state.players.filter((p) => p.alive).every((p) => p.extraTimes === CROWD_MIDGAME.extraTimes)).toBe(true);
+    // (Their own message: an app from before these votes never reads one as a pre-game vote. The review of #1186, S3.)
+    for (const id of ["p1", "p2"]) expect(L.all(id, "vote").filter((m) => m.vote.id === "restart" || m.vote.id === "time" || m.vote.fen)).toEqual([]);
   });
 
   it("Extra time: past the move's time with no pick, the board waits for that player's next extra 30 s (both on one move), then the timeout move", () => {
@@ -147,7 +154,7 @@ describe("the 50 v 50's votes during the game online (CROWD_MIDGAME)", () => {
     expect(L.core.record.round!.extra).toEqual({ p2: 2 });
     expect(L.last("p1", "extraTime")).toMatchObject({ playerId: "p2", until: base + 2 * extraMs, left: 0 });
     L.core.message("p2", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
-    expect(L.core.record.round?.picks.p2?.move ?? L.core.record.phase).toBeTruthy();
+    expect(L.core.record.round!.picks.p2).toBeDefined();
     expect(L.core.record.phase).toBe("scoring");
     expect(L.core.save().runner!.state.players.find((p) => p.id === "p2")!.extraTimes).toBe(0);
     // With none left, his next turn's time running out locks the board as before (the timeout move).
@@ -159,5 +166,210 @@ describe("the 50 v 50's votes during the game online (CROWD_MIDGAME)", () => {
     L.advance(next + DEFAULT_SETTINGS.lateGraceMs + 1 - L.now);
     expect(L.core.record.phase).toBe("scoring");
     expect(L.core.record.round?.extra).toBeUndefined();
+  });
+});
+
+// The review of #1186 (its probes, now tests): the turn ends once nobody who can still pick is left (M1), only a player of the turn
+// starts Extra time (S4), and the guards no test caught (S5).
+const S = { ...modeSettings("crowd", { augments: true }), ...WEAK_BOTS, stageRounds: [], firstStageRounds: 1, roundsPerStage: 1, crowdMoveLimit: 30 };
+
+/** A lobby with both people on one side (`same`) or on opposite sides, still in, and Extra time won at the time vote. */
+function withExtraTime(same: boolean) {
+  for (let seed = 1; seed < 200; seed++) {
+    const L = setup(S, seed);
+    L.core.connect(undefined, "Ann", "computer");
+    L.core.connect(undefined, "Bo", "phone");
+    L.core.message("p1", { t: "start" });
+    const r = L.runner();
+    if (!r || (r.player("p1").colour === r.player("p2").colour) !== same) continue;
+    L.playUntil(() => L.core.record.vote?.mid === "time" && L.core.record.vote.result === null);
+    L.core.message("p1", { t: "vote", key: L.core.record.vote!.key, option: 2 });
+    L.core.message("p2", { t: "vote", key: L.core.record.vote!.key, option: 2 });
+    L.advance(CROWD_MIDGAME.voteSeconds * 1000);
+    expect(L.last("p1", "midVote")!.vote.patch).toEqual({ crowdExtraTime: true });
+    if (!L.runner().player("p1").alive || !L.runner().player("p2").alive) continue;
+    return L;
+  }
+  throw new Error("no seed puts both people on the sides asked");
+}
+
+/** Both people's side to move, nobody picked yet. */
+const bothTurn = (L: ReturnType<typeof setup>) => () => L.core.record.phase === "play" && !!L.core.record.round?.deadlines.p1 && !!L.core.record.round?.deadlines.p2;
+
+/** Ann's side to move (Bo watching), nobody picked yet. */
+const annTurn = (L: ReturnType<typeof setup>) => () => L.core.record.phase === "play" && !!L.core.record.round?.deadlines.p1 && !L.core.record.round?.deadlines.p2;
+
+/** Both people's turn with Bo out of extras (an idle player who burned both): neither picks, the move's time runs out, Ann's first extra starts. */
+function annOnExtraBoOut() {
+  const L = withExtraTime(true);
+  L.runner().spendExtraTimes({ p2: CROWD_MIDGAME.extraTimes });
+  L.playUntil(bothTurn(L));
+  const r = L.last("p1", "round")!;
+  expect([r.extras, L.last("p2", "round")!.extras]).toEqual([CROWD_MIDGAME.extraTimes, 0]);
+  L.advance(Math.max(...Object.values(L.core.record.round!.deadlines)) + DEFAULT_SETTINGS.lateGraceMs + 1 - L.now);
+  expect(L.core.record.phase).toBe("play");
+  expect(L.core.record.round!.extra).toEqual({ p1: 1 });
+  // (Bo can't pick any more.)
+  L.core.message("p2", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+  expect(L.core.record.round!.picks.p2).toBeUndefined();
+  return { L, r };
+}
+
+describe("the review of #1186: Extra time ends the turn right, and only for the turn's own players", () => {
+  it("M1: the last pick on Extra time ends the turn at once, though a teammate out of time and extras is still here", () => {
+    const { L, r } = annOnExtraBoOut();
+    L.advance(5000);
+    L.core.message("p1", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+    expect(L.core.record.round!.picks.p1).toBeDefined();
+    // (Before the fix: "play", the board waiting the rest of Ann's 30 s for nobody.)
+    expect(L.core.record.phase).toBe("scoring");
+    expect(L.runner().extraTimesLeft("p1")).toBe(CROWD_MIDGAME.extraTimes - 1);
+  });
+
+  it("M1: so does the player on Extra time leaving", () => {
+    const { L } = annOnExtraBoOut();
+    L.advance(5000);
+    L.core.disconnect("p1");
+    expect(L.core.record.phase).toBe("scoring");
+  });
+
+  it("M1: an extra that's due but not started (the lock's alarm late) still counts as time left", () => {
+    const L = withExtraTime(true);
+    L.playUntil(bothTurn(L));
+    const r = L.last("p1", "round")!;
+    L.late(Math.max(...Object.values(L.core.record.round!.deadlines)) + DEFAULT_SETTINGS.lateGraceMs + 1 - L.now);
+    // (Bo picks late, his first extra starting with it; Ann has hers to come: the turn waits.)
+    L.core.message("p2", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+    expect(L.core.record.round!.picks.p2).toBeDefined();
+    expect(L.core.record.phase).toBe("play");
+  });
+
+  it("S4: a pick from the side not moving never starts Extra time, even before a late lock", () => {
+    const L = withExtraTime(false);
+    L.playUntil(annTurn(L));
+    const key = L.last("p1", "round")!.key;
+    // Ann doesn't pick: at the lock her extra starts. It runs out; the lock's alarm is late, and Bo (watching) sends a pick then.
+    L.advance(L.core.record.round!.deadline + DEFAULT_SETTINGS.lateGraceMs + 1 - L.now);
+    expect(L.core.record.round!.extra).toEqual({ p1: 1 });
+    L.late(L.core.record.round!.deadline + DEFAULT_SETTINGS.lateGraceMs + 50 - L.now);
+    const bo = L.last("p2", "round")!;
+    expect([bo.watching, bo.key]).toEqual([true, key]);
+    const told = L.all("p1", "extraTime").length;
+    L.core.message("p2", { t: "pick", key, move: legalMoves(bo.board!.fen)[0]! });
+    expect(L.core.record.round!.picks.p2).toBeUndefined();
+    expect(L.core.record.round!.extra?.p2).toBeUndefined();
+    expect(L.core.record.round!.deadlines.p2).toBeUndefined();
+    expect(L.all("p1", "extraTime").length).toBe(told);
+  });
+
+  it("a player on Extra time who leaves doesn't hold the board: it locks as they go, their extra spent", () => {
+    const L = withExtraTime(true);
+    L.playUntil(bothTurn(L));
+    const r = L.last("p2", "round")!;
+    L.core.message("p2", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+    L.advance(L.core.record.round!.deadline + DEFAULT_SETTINGS.lateGraceMs + 1 - L.now);
+    expect(L.core.record.round!.extra).toEqual({ p1: 1 });
+    expect(L.core.record.phase).toBe("play");
+    L.advance(3000);
+    L.core.disconnect("p1");
+    expect(L.core.record.phase).toBe("scoring");
+    expect(L.runner().extraTimesLeft("p1")).toBe(CROWD_MIDGAME.extraTimes - 1);
+  });
+
+  it("a player away never starts Extra time", () => {
+    const L = withExtraTime(true);
+    L.playUntil(bothTurn(L));
+    const r = L.last("p2", "round")!;
+    L.core.disconnect("p1");
+    L.advance(Math.max(...Object.values(L.core.record.round!.deadlines)) + DEFAULT_SETTINGS.lateGraceMs + 1 - L.now);
+    expect(L.core.record.round!.extra).toEqual({ p2: 1 });
+    L.core.message("p2", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+    expect(L.core.record.phase).toBe("scoring");
+    expect([L.runner().extraTimesLeft("p1"), L.runner().extraTimesLeft("p2")]).toEqual([CROWD_MIDGAME.extraTimes, CROWD_MIDGAME.extraTimes - 1]);
+  });
+
+  it("N7: back mid-turn, the Extra time running is told again after the round's message", () => {
+    const L = withExtraTime(false);
+    L.playUntil(annTurn(L));
+    L.advance(L.core.record.round!.deadline + DEFAULT_SETTINGS.lateGraceMs + 1 - L.now);
+    expect(L.core.record.round!.extra).toEqual({ p1: 1 });
+    const from = L.log("p2").length;
+    L.core.resendTo("p2");
+    const sent = L.log("p2").slice(from).map((m) => m.t);
+    expect(sent.indexOf("extraTime")).toBeGreaterThan(sent.indexOf("round"));
+    expect(L.last("p2", "extraTime")).toMatchObject({ key: L.core.record.round!.key, playerId: "p1", until: L.core.record.round!.deadlines.p1, left: CROWD_MIDGAME.extraTimes - 1 });
+  });
+
+  it("the lobby restored mid Extra time: the pick in it still counts, and the extra is spent", () => {
+    const L = withExtraTime(true);
+    L.playUntil(bothTurn(L));
+    const r = L.last("p2", "round")!;
+    L.core.message("p2", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+    L.advance(L.core.record.round!.deadline + DEFAULT_SETTINGS.lateGraceMs + 1 - L.now);
+    expect(L.core.record.round!.extra).toEqual({ p1: 1 });
+    const now = L.now + 5000;
+    const back = new LobbyCore(structuredClone(L.core.save()), { now: () => now, send: () => undefined }, library, mulberry32(3), { ...DEFAULT_SETTINGS, boardIntroSeconds: 0, ...S });
+    back.message("p1", { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
+    expect(back.record.round!.picks.p1).toBeDefined();
+    expect(back.record.phase).toBe("scoring");
+    expect(back.save().runner!.state.players.find((p) => p.id === "p1")!.extraTimes).toBe(CROWD_MIDGAME.extraTimes - 1);
+  });
+});
+
+describe("the review of #1186: who votes during the game", () => {
+  /** Played to the first cut's break, the vote to follow it: `out` are cut (as a cut leaves them on the runner). */
+  function atRestartBreak(out: string[]) {
+    const L = setup(S, 5);
+    L.core.connect(undefined, "Ann", "computer");
+    L.core.connect(undefined, "Bo", "phone");
+    L.core.message("p1", { t: "start" });
+    L.playUntil(() => L.core.record.phase === "stageBreak");
+    expect(L.core.record.timer?.kind).toBe("midVote");
+    const r = L.runner();
+    r.state = { ...r.state, players: r.state.players.map((p) => (out.includes(p.id) ? { ...p, alive: false } : p)) };
+    return L;
+  }
+
+  it("nobody still in is a person: no vote, the game goes on", () => {
+    const L = atRestartBreak(["p1", "p2"]);
+    L.advance(L.core.record.timer!.at - L.now);
+    expect(L.core.record.phase).toBe("play");
+    expect(L.core.record.vote?.mid).toBeUndefined();
+  });
+
+  it("N5: nobody still in is here: no vote either", () => {
+    const L = atRestartBreak(["p1"]);
+    L.core.disconnect("p2");
+    L.advance(L.core.record.timer!.at - L.now);
+    expect(L.core.record.phase).toBe("play");
+    expect(L.core.record.vote?.mid).toBeUndefined();
+  });
+
+  it("a cut player's vote isn't counted; a player still in's is", () => {
+    const L = atRestartBreak(["p2"]);
+    L.advance(L.core.record.timer!.at - L.now);
+    const v = L.last("p2", "midVote")!.vote;
+    expect(v.id).toBe("restart");
+    L.core.message("p2", { t: "vote", key: v.key, option: 2 });
+    L.core.message("p1", { t: "vote", key: v.key, option: 1 });
+    expect(Object.keys(L.core.record.vote!.votes)).toEqual(["p1"]);
+    expect(L.all("p1", "voteCast").map((m) => m.playerId)).toEqual(["p1"]);
+    L.advance(CROWD_MIDGAME.voteSeconds * 1000);
+    expect(L.last("p2", "midVote")!.vote.result).toBe(1);
+  });
+
+  it("Double time online: every clock doubled from the next move, in the message and on the board", () => {
+    const L = setup(S, 7);
+    L.core.connect(undefined, "Ann", "computer");
+    L.core.connect(undefined, "Bo", "phone");
+    L.core.message("p1", { t: "start" });
+    L.playUntil(() => L.core.record.vote?.mid === "time" && L.core.record.vote.result === null);
+    const clock = L.runner().moveClock();
+    L.core.message("p1", { t: "vote", key: L.core.record.vote!.key, option: 1 });
+    L.advance(CROWD_MIDGAME.voteSeconds * 1000);
+    const patch = L.last("p1", "midVote")!.vote.patch!;
+    expect(patch.moveClockSeconds).toBe(clock * CROWD_MIDGAME.doubleBy);
+    L.playUntil(() => L.core.record.phase === "play");
+    expect((L.last("p1", "round")!.moveClock)).toBe(clock * CROWD_MIDGAME.doubleBy);
   });
 });

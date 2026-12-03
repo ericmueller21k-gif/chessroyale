@@ -127,8 +127,9 @@ export function PlayScreen({
   // (Extra time: past your move's own time, your next extra 30 s runs by itself, both on one move if need be; the clock and the bar
   // count it down, and the 3-2-1 waits for the last.)
   const extraMs = (match.settings.crowdMidgame ?? CROWD_MIDGAME).extraSeconds * 1000;
-  // (From the moment a late pick would be refused, the move's time and its grace, as the lobby and solo count it.)
-  const extra = extras && deadline > 0 && !waiting ? extraTimeAt(deadline, extras, now - match.settings.lateGraceMs, extraMs) : null;
+  // (Shown from the move's own deadline, the same 30 s the lobby and solo give: they start it once a late pick would be refused, after
+  // the grace, and a pick within the grace still counts without spending one. The review of #1186, N6: no 0 on the clock in between.)
+  const extra = extras && deadline > 0 && !waiting ? extraTimeAt(deadline, extras, now, extraMs) : null;
   const onExtra = !!extra?.used;
   const ownDeadline = deadline;
   deadline = extra ? extra.until : deadline;

@@ -1285,6 +1285,7 @@ export class LobbyCore {
       this.broadcast(this.lobbyMessage(existing.id), false);
       const last = this.r.last[existing.id];
       if (last) this.send(existing.id, last, false);
+      this.resendExtraTime(existing.id);
       this.resendHostWork();
       this.resendJudgeWork(existing.id);
       // (Told to load Maia to check the boss's moves: told again, in case the reload lost it; not once his moves are over.)
@@ -1357,6 +1358,7 @@ export class LobbyCore {
     this.io.send(playerId, this.lobbyMessage("all"));
     const last = this.r.last[playerId];
     if (last) this.io.send(playerId, last);
+    this.resendExtraTime(playerId);
     if (playerId === this.r.hostId) this.resendHostWork();
     // (The Hidden Boss's phase 2: a host back from a reload is asked again what it was asked: bosses/recluse.ts resend.)
     recluseLobby.resend(this.phase2Lobby, playerId);
@@ -1679,7 +1681,7 @@ export class LobbyCore {
       if (v?.votes[id] && v.result === null) {
         delete v.votes[id];
         this.r.humans = this.r.humans.filter((x) => x.id !== id);
-        for (const o of this.r.humans) this.send(o.id, { t: "vote", vote: this.voteView(), standings: this.standings() });
+        for (const o of this.r.humans) this.send(o.id, this.voteMessage());
       }
     } else if (recluseLobby.onBoard(this.r, id)) {
       // (The Hidden Boss's phase 2: everyone's battle is over on the runner, but their board plays on. A loss for them; a bot plays it.)
@@ -1735,7 +1737,19 @@ export class LobbyCore {
   private roundDone(): boolean {
     const playing = this.roundHumans();
     const here = playing.filter((h) => h.connected);
-    return (here.length ? here : playing).every((h) => this.doneThisRound(h.id));
+    return (here.length ? here : playing).every((h) => this.doneThisRound(h.id) || this.pastExtraTime(h.id));
+  }
+
+  /**
+   * Crowd 50 v 50's Extra time: this player's own time and every extra 30 s of theirs are over, so they can't pick any more and the
+   * turn doesn't wait for them (the review of #1186, M1: the last pick on Extra time, or that player leaving, locks at once). An
+   * extra that's due but not started yet (a late alarm) still counts as time left. Only with Extra time on.
+   */
+  private pastExtraTime(playerId: string): boolean {
+    const round = this.r.round;
+    const own = round?.deadlines[playerId];
+    if (!this.settings.crowdExtraTime || !this.runner || own === undefined) return false;
+    return this.io.now() > own + this.settings.lateGraceMs && this.runner.extraTimesLeft(playerId) - (round!.extra?.[playerId] ?? 0) <= 0;
   }
 
   /** People gone from the match longer than LEAVING.awayMs have left it, as if they'd resigned (those already out just wait). */
@@ -2129,6 +2143,15 @@ export class LobbyCore {
 
   // ---------------- Pre-game votes ----------------
 
+  /**
+   * The vote's message. A vote during the game is its own message, `midVote` (the same fields), so an app from before those votes
+   * ignores it rather than showing one of its pre-game votes and taking that vote's settings (the review of #1186, S3).
+   */
+  private voteMessage(): Outgoing {
+    const msg = { vote: this.voteView(), standings: this.standings() };
+    return this.r.vote?.mid ? { t: "midVote", ...msg } : { t: "vote", ...msg };
+  }
+
   private voteView(): NetVote {
     const v = this.r.vote!;
     const side = (id: string) => this.runner?.player(id)?.colour ?? "w";
@@ -2175,7 +2198,7 @@ export class LobbyCore {
       result: null,
     };
     this.r.phase = "vote";
-    this.broadcast({ t: "vote", vote: this.voteView(), standings: this.standings() });
+    this.broadcast(this.voteMessage());
     this.setTimer("voteEnd", now + ms);
   }
 
@@ -2191,14 +2214,14 @@ export class LobbyCore {
     const board = runner.boards.get(runner.state.boards[0]!)!;
     this.r.vote = { index: 0, key: `mv-${id}-${++this.r.counter}`, startsAt: now, until: now + ms, votes: {}, bots: [], result: null, mid: id, fen: board.fen };
     this.r.phase = "vote";
-    this.broadcast({ t: "vote", vote: this.voteView(), standings: this.standings() });
+    this.broadcast(this.voteMessage());
     this.setTimer("voteEnd", now + ms);
   }
 
-  /** The vote that follows the `cut`th cut, if one does and a person is still in to vote (else nothing changes: no vote). */
+  /** The vote that follows the `cut`th cut, if one does and a person still in is here to vote (else nothing changes: no vote). */
   private midVoteAfter(cut: number): MidgameVoteId | null {
     const id = midgameVoteAfter(this.settings, cut);
-    return id && this.r.humans.some((h) => this.runner?.player(h.id)?.alive) ? id : null;
+    return id && this.r.humans.some((h) => h.connected && this.runner?.player(h.id)?.alive) ? id : null;
   }
 
   private castVote(playerId: string, key: string, option: number) {
@@ -2215,7 +2238,7 @@ export class LobbyCore {
     const side = this.runner.player(playerId).colour ?? "w";
     for (const h of this.r.humans) this.send(h.id, { t: "voteCast", key, playerId, option, at: now, side }, false);
     // Re-sent on reconnect with everyone's votes so far.
-    for (const h of this.r.humans) this.r.last[h.id] = { t: "vote", vote: this.voteView(), standings: this.standings() };
+    for (const h of this.r.humans) this.r.last[h.id] = this.voteMessage();
   }
 
   private endVote() {
@@ -2236,7 +2259,7 @@ export class LobbyCore {
     this.settings = { ...this.settings, ...patch };
     this.runner!.patchSettings(patch);
     v.nextAt = this.io.now() + voteResultMs(this.settings);
-    this.broadcast({ t: "vote", vote: this.voteView(), standings: this.standings() });
+    this.broadcast(this.voteMessage());
     this.setTimer("voteNext", v.nextAt);
   }
 
@@ -2258,7 +2281,7 @@ export class LobbyCore {
     this.settings = { ...this.settings, ...patch };
     v.patch = patch;
     v.nextAt = now + voteResultMs(this.settings);
-    this.broadcast({ t: "vote", vote: this.voteView(), standings: this.standings() });
+    this.broadcast(this.voteMessage());
     this.setTimer("voteNext", v.nextAt);
   }
 
@@ -3399,11 +3422,6 @@ export class LobbyCore {
   }
 
   /**
-   * Picks are locked: ask the host's browser to score every board. Not during Dash's fake move (his stall skit's last beat): a
-   * round done in its hold (its last pick landing then, or the last person it waits for leaving) locks as it ends, so the reveal
-   * never cuts "Nahh, jk bro" short (the review of #770, 5). The deadline is always after it (moved back by its length).
-   */
-  /**
    * Crowd 50 v 50's Extra time (CROWD_MIDGAME): the deadline `playerId` has by `now`, their extra 30 s that started since the move's
    * time ran out (extraTimeAt; both may go on one move) recorded on the round. Only someone here, who hasn't picked, with extras left.
    * Counted from the moment a late pick would be refused (their deadline and the grace), as everywhere else.
@@ -3411,9 +3429,13 @@ export class LobbyCore {
   private extraStarted(playerId: string, now: number): number {
     const round = this.r.round!;
     const runner = this.runner!;
+    const own = round.deadlines[playerId];
+    // (Only a player of this turn who's still in: a pick from anyone else (the side not moving, someone cut) never starts one, even
+    // when it comes in before a late lock: the review of #1186, S4.)
+    if (own === undefined || !runner.player(playerId)?.alive) return own ?? round.deadline;
     const had = round.extra?.[playerId] ?? 0;
     const extraMs = (this.settings.crowdMidgame?.extraSeconds ?? 30) * 1000;
-    const base = (round.deadlines[playerId] ?? round.deadline) - had * extraMs;
+    const base = own - had * extraMs;
     const left = runner.extraTimesLeft(playerId);
     if (!left || this.doneThisRound(playerId) || !this.r.humans.find((h) => h.id === playerId)?.connected) return base + had * extraMs;
     const { used, until } = extraTimeAt(base, left, now - this.settings.lateGraceMs, extraMs);
@@ -3423,6 +3445,18 @@ export class LobbyCore {
     round.deadline = Math.max(round.deadline, until);
     for (const h of this.r.humans) this.send(h.id, { t: "extraTime", key: round.key, playerId, until, left: left - used }, false);
     return until;
+  }
+
+  /**
+   * Back mid-turn: the Extra time already running on it, told again after the round's own message (which has the move's first
+   * deadline), so the board's timer and "Knightowl is on extra time" come back (the review of #1186, N7).
+   */
+  private resendExtraTime(playerId: string) {
+    const round = this.r.round;
+    if (this.r.phase !== "play" || !round?.extra || !this.runner) return;
+    for (const [id, used] of Object.entries(round.extra)) {
+      if (!this.doneThisRound(id)) this.send(playerId, { t: "extraTime", key: round.key, playerId: id, until: round.deadlines[id]!, left: this.runner.extraTimesLeft(id) - used }, false);
+    }
   }
 
   /** The round's lock came with someone still on (or starting) Extra time: the lock moves to the latest deadline. True if it did. */
@@ -3438,6 +3472,11 @@ export class LobbyCore {
     return true;
   }
 
+  /**
+   * Picks are locked: ask the host's browser to score every board. Not during Dash's fake move (his stall skit's last beat): a
+   * round done in its hold (its last pick landing then, or the last person it waits for leaving) locks as it ends, so the reveal
+   * never cuts "Nahh, jk bro" short (the review of #770, 5). The deadline is always after it (moved back by its length).
+   */
   private lock() {
     if (!this.runner || !this.r.round || this.r.phase !== "play") return;
     const fake = this.r.round.stall?.fake;

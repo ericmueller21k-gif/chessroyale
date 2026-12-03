@@ -3,7 +3,7 @@ import { LookAways } from "./lookaway.ts";
 import { engineSpeed, ownEngine } from "./engine.ts";
 import { lastBoss } from "./boss-history.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
-import { BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, LEAVING, heldVotes, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type Settings, type SlamPiece } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, LEAVING, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
   legalMoves,
   toSan,
@@ -316,7 +316,14 @@ export class NetMatch implements GameView {
   /** Top-move searches started while players think (the host's for every board, others' for their own). */
   private top = new TopMovesCache(DEFAULT_SETTINGS.botCandidateMoves);
   hint: Hint[] | null = null;
-  extraWait: { playerId: string; name: string; until: number; key: string } | null = null;
+  /** Crowd 50 v 50's Extra time on this move: each player of the side to move (not you) on it, until they move or the turn locks. */
+  private extraWaits = new Map<string, { playerId: string; name: string; until: number; key: string }>();
+  /** The one whose Extra time runs latest (the review of #1186, S2: gone once they've moved). */
+  get extraWait(): { playerId: string; name: string; until: number; key: string } | null {
+    let w: { playerId: string; name: string; until: number; key: string } | null = null;
+    for (const x of this.extraWaits.values()) if (x.key === this.key && (!w || x.until >= w.until)) w = x;
+    return w;
+  }
   readonly seen = new Map<string, number>();
   private progress = new RoundProgress(() => this.emit());
   get done(): ReadonlySet<string> {
@@ -758,7 +765,7 @@ export class NetMatch implements GameView {
       case "opening":
         return this.setPhase({ kind: "opening", boards: m.boards.map((b) => this.toView(b)) });
       case "round":
-        this.extraWait = null;
+        this.extraWaits.clear();
         this.begun = true;
         this.key = m.key;
         this.kingCalled = false;
@@ -800,7 +807,10 @@ export class NetMatch implements GameView {
         }
         return this.emit();
       case "moved":
-        if (m.key === this.key) this.progress.mark(m.playerId);
+        if (m.key !== this.key) return;
+        this.progress.mark(m.playerId);
+        // (Their move is in: no longer "on extra time".)
+        if (this.extraWaits.delete(m.playerId)) this.emit();
         return;
       case "extraTime": {
         // (Extra time: someone of the side to move went on past their move's time. Yours: your own clock shows it already.)
@@ -808,7 +818,7 @@ export class NetMatch implements GameView {
         const until = this.local(m.until);
         if (m.playerId !== this.myId) {
           const name = this.standingsList.find((s) => s.id === m.playerId)?.name ?? "a player";
-          if (!this.extraWait || this.extraWait.key !== m.key || until >= this.extraWait.until) this.extraWait = { playerId: m.playerId, name, until, key: m.key };
+          this.extraWaits.set(m.playerId, { playerId: m.playerId, name, until, key: m.key });
         }
         // (The board waits longer: the timer of anyone watching runs to the latest.)
         if (this.phase.kind === "watching" && until > this.phase.deadline) return this.setPhase({ ...this.phase, deadline: until });
@@ -816,6 +826,7 @@ export class NetMatch implements GameView {
       }
       case "locked":
         if (m.key !== this.key) return;
+        this.extraWaits.clear();
         // Everyone's in: anyone still shown as thinking (bots) finishes quickly while the host scores.
         void this.progress.finishAll(this.standingsList.filter((s) => !s.out).map((s) => s.id), 900);
         if (this.phase.kind === "play") this.setPhase({ kind: "scoring", board: this.phase.board, move: this.myPick, strike: this.phase.strike });
@@ -885,6 +896,8 @@ export class NetMatch implements GameView {
         // During your own turn the play screen stays up; otherwise watch the final.
         if (this.phase.kind === "play" && m.final.mover === this.myId) return this.emit();
         return this.setPhase({ kind: "final", final: this.final });
+      // (A vote during the game comes as its own message, so an app from before those votes ignores it: protocol.ts.)
+      case "midVote":
       case "vote": {
         this.standingsList = m.standings;
         const v = m.vote;
@@ -1592,6 +1605,9 @@ export class NetMatch implements GameView {
   castVote(option: number) {
     const v = this.voteState;
     if (this.phase.kind !== "vote" || !v || v.result !== null || !this.myId || Date.now() > v.until) return;
+    // (A vote during the game is the players still in: someone cut only watches it, as the server refuses their vote. The review of
+    // #1186, S1.)
+    if (isMidgameVote(v.id) && !this.standingsList.some((s) => s.id === this.myId && !s.out)) return;
     const side = this.standingsList.find((s) => s.id === this.myId)?.team ?? "w";
     const entry = { playerId: this.myId, option, at: Date.now(), side };
     // One vote each (a later one replaces it only when changing is allowed).

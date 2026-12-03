@@ -248,7 +248,8 @@ export function VoteScreen({
   // (but those who join the winner as they land).
   const landed = (v: VoteView["votes"][number]) => !animate || (!counting && !v.joined) || match.isYou(v.playerId) || v.at + GLIDE_MS <= now;
   const counts = def.options.map((_, i) => visible.filter((v) => v.option === i && landed(v)).length);
-  const canAct = open && (!mine || !!vote.changeAllowed);
+  // (A vote during the game is the players still in: someone cut watches, the cards greyed. The review of #1186, S1.)
+  const canAct = open && !(mid && !me) && (!mine || !!vote.changeAllowed);
 
   // Where each voter lands in their zone: the next free spot on their side's half, in the order the votes arrive.
   const landing = useRef<{ key: string; spot: Map<string, { option: number; k: number }>; next: Map<string, number> }>({ key: "", spot: new Map(), next: new Map() });
