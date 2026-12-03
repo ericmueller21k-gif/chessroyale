@@ -7,7 +7,8 @@ import { cachedUserId } from "../src/presence.ts";
 import { ADMIN, CAPACITY } from "@chessroyale/core";
 import { STALE_ADMIN, adminPage } from "../src/admin.ts";
 import { handlePaymentsAdmin } from "../src/payments-admin.ts";
-import { GOOGLE_ADDED, SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi, readCookie } from "../src/api.ts";
+import { GOOGLE_ADDED, SENDS_FROM_HERE, TURNSTILE_LINE, handleAccountApi, longCodeRefused, readCookie } from "../src/api.ts";
+import { opsStats } from "../src/ops.ts";
 import { GUEST, LONG_ALPHABET, SIGN_IN, pausedLine } from "@chessroyale/core";
 import { memoryDb } from "./memory-db.ts";
 import { wranglerConfig } from "./wrangler-config.ts";
@@ -262,6 +263,43 @@ describe("issues 2 and 3: guessing codes and sending them to anyone", () => {
     for (let i = 0; i < 200; i++) expect(await verifyEmailCode(sql, "o@example.com", i % 2 ? wrong : "ABCDEFGHJK", t + 180_001 + i, "k")).toBe(false);
     expect(db.prepare("SELECT * FROM email_codes").all(), "a wrong code against a long one writes nothing").toEqual(before);
     expect(await verifyEmailCode(sql, "o@example.com", (long.ok && long.code) || "", t + 240_000, "k")).toBe(true);
+  });
+
+  it("the delta review of #1193, S1: once the live code is long, a refused check says so (the app's field switches); the refusal is counted for ops", async () => {
+    const s = await setUp();
+    await signUp(s, sessionOf(await s.call("/api/me"))!, "owner@example.com");
+    await s.db.prepare("DELETE FROM email_codes").run();
+    // The owner's 6-digit field is open. A wrong code then is only wrong: no `long`.
+    expect(await (await s.call("/api/auth/email/start", { method: "POST", body: { email: "owner@example.com" } })).json()).toEqual({ ok: true });
+    const six = s.sent.at(-1)!.code;
+    const plain = await s.call("/api/auth/email/verify", { method: "POST", body: { email: "owner@example.com", code: six === "000000" ? "111111" : "000000" } });
+    expect(await plain.json()).toEqual({ message: "That code didn't work. Check it, or send a new one." });
+    // A stranger spends the day's wrong codes and asks again: a long code goes to the owner's inbox.
+    for (let i = 1; i < SIGN_IN.wrongPerDay; i++) await s.call("/api/auth/email/verify", { method: "POST", ip: "203.0.113.9", body: { email: "owner@example.com", code: "000000" } });
+    await s.db.prepare("UPDATE email_codes SET sent_at = sent_at - 31000").run();
+    await s.call("/api/auth/email/start", { method: "POST", ip: "203.0.113.9", body: { email: "owner@example.com" } });
+    const long = s.sent.at(-1)!.code;
+    expect(long).toMatch(new RegExp(`^[${LONG_ALPHABET}]{5}-[${LONG_ALPHABET}]{5}$`));
+    // The owner types the older email's 6-digit code: refused, with `long`, and the refusal counted.
+    const counted = opsStats().calls["signin.longWrong"] ?? 0;
+    const typed = await s.call("/api/auth/email/verify", { method: "POST", body: { email: "owner@example.com", code: six } });
+    expect([typed.status, await typed.json()]).toEqual([400, { message: "That code didn't work. Check it, or send a new one.", long: true }]);
+    expect(opsStats().calls["signin.longWrong"]).toBe(counted + 1);
+    // The newest email's code, pasted: signed in.
+    expect((await s.call("/api/auth/email/verify", { method: "POST", body: { email: "owner@example.com", code: long } })).status).toBe(200);
+  });
+
+  it("the delta review's N2: refused long-code checks are logged on the first and every 1,000th (per instance), never with an address", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    let n = 0;
+    for (let i = 0; i < 2001; i++) n = longCodeRefused();
+    const lines = log.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("signin-long-wrong"));
+    log.mockRestore();
+    // (Earlier tests in this file count too: the lines fall on the instance's 1st, 1,001st, 2,001st, ...)
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    expect(lines.length).toBeLessThanOrEqual(3);
+    for (const l of lines) expect(Object.keys(JSON.parse(l) as object)).toEqual(["ops", "n"]);
+    expect(n).toBeGreaterThanOrEqual(2001);
   });
 
   it("probe 4: one caller can't have codes emailed to hundreds of addresses (counted at the edge by their address, never stored)", async () => {
@@ -624,6 +662,21 @@ describe("the review of #1193 (Dec 3)", () => {
     const again = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${guest}; hc_oauth=st; hc_next=/settings` });
     expect((await userFromToken(s.sql, sessionOf(again), Date.now()))?.email).toBe("ivy@example.com");
     expect(s.sent).toHaveLength(1);
+  });
+
+  it("S3, the delta review's N1: an email account's browser switching to another account's Google sign-in emails no one", async () => {
+    const s = await setUp({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
+    // Another account already signs in with Google g-2.
+    s.google.sub = "g-2";
+    const first = sessionOf(await s.call("/api/me"))!;
+    await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${first}; hc_age=ok; hc_oauth=st; hc_next=/` });
+    // An email account's browser signs in with g-2: it lands on that account, and nothing was added to the email account.
+    const ivy = sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "ivy@example.com"))!;
+    s.sent.length = 0;
+    const res = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${ivy}; hc_oauth=st; hc_next=/` });
+    expect(res.status).toBe(302);
+    expect((await userFromToken(s.sql, sessionOf(res), Date.now()))?.google_sub).toBe("g-2");
+    expect(s.sent).toEqual([]);
   });
 
   it("S2: PAUSE_SIGNIN rests Google's callback too: nothing is asked of Google and no session is made", async () => {

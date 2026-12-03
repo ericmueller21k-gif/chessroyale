@@ -216,7 +216,12 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     // A sign-in the age gate refused: ask the question again, saying why (the answer ran out), or too young after all.
     if (body.askAge) askAgeAgain(body.message ?? ASK_AGE_LINE);
     if (body.tooYoung) rememberTooYoung();
-    throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), { status: res.status, ...(body.askAge ? { askAge: true } : {}) });
+    // (`long`: a refused code check whose address's live code is a long one, so the code field takes that form: SignIn.tsx.)
+    throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), {
+      status: res.status,
+      ...(body.askAge ? { askAge: true } : {}),
+      ...((body as { long?: boolean }).long === true ? { long: true } : {}),
+    });
   }
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a
   // server error is), never `{}` taken for the answer. A profile with no `user` threw on every screen that reads it (Nov 11,

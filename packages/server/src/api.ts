@@ -28,6 +28,7 @@ import { enterOnly } from "./town-chat.ts";
 import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
+import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
@@ -60,7 +61,7 @@ import {
   updateProfile,
   userFromToken,
   verifyEmailCode,
-  codeEnded,
+  codeState,
   CODE_LINES,
   type MatchResult,
   type Sql,
@@ -225,6 +226,19 @@ export const GOOGLE_ADDED = {
   subject: "A Google account can now sign in to your HunChess account",
   text: `A Google account was just added as a way to sign in to your HunChess account. If you did this, there's nothing to do. If you didn't, email ${SUPPORT_EMAIL} and we'll remove it.`,
 } as const;
+/**
+ * A wrong code checked against a long one (the delta review of #1193, N2): it isn't recorded in the row (a wrong code never ends a long
+ * one, so a stranger can't lock the owner out), so this is how ops sees guessing. Counted per Worker instance (ops.ts countCall, in the
+ * load-test counters) and logged on the first and every `LONG_WRONG_LOG_EVERY`th (`{ops: "signin-long-wrong", n}`, in the Worker's logs).
+ * Never the address. The real bound on guessing: docs/decisions/2026-12-03-long-codes.md.
+ */
+const LONG_WRONG_LOG_EVERY = 1000;
+let longWrongs = 0;
+export function longCodeRefused(): number {
+  countCall("signin.longWrong");
+  if (longWrongs++ % LONG_WRONG_LOG_EVERY === 0) console.log(JSON.stringify({ ops: "signin-long-wrong", n: longWrongs }));
+  return longWrongs;
+}
 /**
  * Codes asked for by one caller, by their address, counted by Cloudflare's rate limit at the edge (SIGNIN_LIMIT, SIGN_IN.sendsPerIpMinute a
  * minute in each Cloudflare location): the address is its key there and never stored by us (the privacy page). Without the binding (tests,
@@ -592,8 +606,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // again with the answer (no new code). The answer is the same for a wrong code either way.
     const answered = ageAnswer(request) === "ok";
     const finish = answered || (await answeredSignIn(sql, current, "email", address));
-    if (!(await verifyEmailCode(sql, address, b.code, now, key, !finish)))
-      return json({ message: (await codeEnded(sql, address, now)) ? CODE_LINES.wrongDay : "That code didn't work. Check it, or send a new one." }, 400);
+    if (!(await verifyEmailCode(sql, address, b.code, now, key, !finish))) {
+      // (`long`: the live code is a long one, so the app's field takes that form; and the refusal is counted, as nothing else records a
+      // wrong long code: longCodeRefused. The delta review of #1193, S1 and N2.)
+      const state = await codeState(sql, address, now);
+      if (state.long) longCodeRefused();
+      return json({ message: state.ended ? CODE_LINES.wrongDay : "That code didn't work. Check it, or send a new one.", ...(state.long ? { long: true } : {}) }, 400);
+    }
     // A ban means you can't sign in (Eric, Nov 13): once the code shows the address is theirs, a banned account (or ban evasion:
     // signInBan) gets the ban answer and nothing else: no session for it, this browser marked (ban-gate.ts), the code spent (so one
     // code can't be refused again and again). An account that exists is refused before the age question; an address new to us that's

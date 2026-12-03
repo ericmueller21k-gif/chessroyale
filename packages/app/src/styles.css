@@ -3640,6 +3640,17 @@ button.history-label {
   font-weight: 700;
   cursor: pointer;
 }
+.link-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* The code view's two links in one row: Send a new code (greyed during the resend gap) and Use a different email (Dec 3). */
+.signin-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
 /* ---- Mode picker (first screen) ---- */
 
 .mode-pick {

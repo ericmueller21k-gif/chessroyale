@@ -1062,12 +1062,19 @@ export async function verifyEmailCode(sql: Sql, email: string, code: string, now
 }
 
 /**
- * Whether the address's 6-digit code was ended by its wrong codes today (a refused check says so, and that the next code is long). Not
- * once a long code is out: a wrong code then is only wrong.
+ * What a refused check says about the address's code: `ended`, its 6-digit code was ended by its wrong codes today (the next code is
+ * long; not once a long code is out, as a wrong code then is only wrong), and `long`, its live code is a long one (the app's field takes
+ * it, and the refusal is counted for ops: api.ts). The delta review of #1193, S1 and N2.
  */
-export async function codeEnded(sql: Sql, email: string, now: number): Promise<boolean> {
-  const row = await sql.first<{ ended: number }>(`SELECT ${pastWrongs("?2", "?3", "?4")} AND COALESCE(code_long, 0) = 0 AS ended FROM email_codes WHERE email = ?1`, email, now, SIGN_IN.wrongPerDay, CODE_DAY);
-  return row?.ended === 1;
+export async function codeState(sql: Sql, email: string, now: number): Promise<{ ended: boolean; long: boolean }> {
+  const row = await sql.first<{ ended: number; long: number }>(
+    `SELECT ${pastWrongs("?2", "?3", "?4")} AND COALESCE(code_long, 0) = 0 AS ended, (code_long = 1 AND code_seed IS NOT NULL AND expires_at >= ?2) AS long FROM email_codes WHERE email = ?1`,
+    email,
+    now,
+    SIGN_IN.wrongPerDay,
+    CODE_DAY,
+  );
+  return { ended: row?.ended === 1, long: row?.long === 1 };
 }
 
 /** A code spent without signing in (a sign-in refused for a ban, api.ts): it can't be checked again. */
