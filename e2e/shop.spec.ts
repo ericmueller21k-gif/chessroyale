@@ -1883,7 +1883,8 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
  * bought for coins (Dec 3, docs/decisions/2026-12-03-keys-for-coins.md): the server refusing a buy short of coins (Buy greyed, the coin
  * count read again, nothing moves), short before the tap (Buy greyed), then a key bought (the coin count drops by the price, the key in
  * the Crates tab). Phone: 2 cards a row; computer: 4, or 5 where the cards' room allows (Dec 2).
- * SHOP_PAGE_SHOTS=<dir>: the PR's stills (phone 390 light and dark, top and scrolled; 320; the computer).
+ * SHOP_PAGE_SHOTS=<dir>: the PR's stills (Eric's phone, 428; phone 390 light and dark, top and scrolled; 320; the computer; each with the
+ * key's pop-up too).
  */
 test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards at their full prices with no ribbon or clock, \"Buying opens soon\", the Crate Key bought for coins (short refused, then coins drop and keys rise); 2 a row on a phone, 4 or 5 on a computer", async ({ page, browser }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
@@ -2019,8 +2020,12 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   // The stills, at deviceScaleFactor 2, in a context of their own (the same account), from the computer's run.
   const shots = process.env.SHOP_PAGE_SHOTS;
   if (shots && computer) {
+    // (Coins for the key's pop-up to ask, Dec 3: its still "-key".)
+    await setCoins(page, 250);
     const state = await page.context().storageState();
     const sizes = [
+      // (Eric's phone first: 428 × 746, his iPhone in Safari with its bars.)
+      ["phone-428", 428, 746, ["light"]],
       ["phone-390", 390, 844, ["light", "dark"]],
       ["phone-320", 320, 640, ["light"]],
       ["computer-1440", 1440, 900, ["light", "dark"]],
@@ -2038,6 +2043,10 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
           await p.waitForTimeout(300);
           await p.screenshot({ path: `${shots}/${name}-${colorScheme}-scrolled.png` });
         }
+        await p.locator('.shop-card[data-offer="key"] .shop-price').click();
+        await expect(p.getByRole("dialog")).toContainText("Buy a Crate Key for");
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: `${shots}/${name}-${colorScheme}-key.png` });
         await ctx.close();
       }
     }

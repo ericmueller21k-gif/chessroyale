@@ -348,7 +348,8 @@ function KeyPop({ onClose, onCrates }: { onClose: () => void; onCrates: () => vo
   const sending = useRef(false);
   const closeAfter = useRef(false);
   const busy = step.at === "busy";
-  const short = step.at === "refused" ? step.short : coins < price;
+  // (Short as the pop-up asks: once Buy is out, the coins the answer brings back don't change its words before they say it's bought.)
+  const short = step.at === "refused" ? step.short : step.at === "ask" && coins < price;
   const buy = async () => {
     if (sending.current || short) return;
     sending.current = true;
