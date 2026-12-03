@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_CLOCK, BOSS_POWERS, BOSS_ROSTER, DASH_HANG_ON, DASH_STALL, DASH_TAP, adminFirst, bossClockSettings, isPlayable, menuBosses, mulberry32, type BossPowerState, type PowerEvent, type Settings } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, BOSS_CLOCK, BOSS_POWERS, BOSS_ROSTER, CROWD_MISSES, DASH_HANG_ON, DASH_STALL, DASH_TAP, TIMEOUT_MOVE, adminFirst, bossClockSettings, isPlayable, menuBosses, mulberry32, type BossPowerState, type PowerEvent, type Settings } from "@chessroyale/core";
 import { DASH_ANIM, DASH_FX, MatchRunner, START_FEN, timeoutChoices, applyMove, inCheck, pieceAt, stallMove, stallPausedMs, stallPlan, stallTimeline, dashView, nextBeat, extraMoveCandidates, passTurn, POWER_FX, boardPieces, botRushCorrect, bossThinkMs, chooseRush, dashMoveClock, flagMove, legalMoves, rushFen, rushHeld, rushJudge, rushKeep, rushMovesLeft, rushTimeline, scrambleLeft, scrambleOn, scrambleSecondsOf, slappedClock, DASH, hangOnTimeline, popOffMs } from "../src/index.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 import { dashBattle } from "../src/bosses/dash.ts";
@@ -138,6 +138,48 @@ describe("Dash: in a battle", () => {
     expect(r.boss!.powers!.events.find((e) => e.kind === "flag")?.move).toBe(d.flag!.move);
     // (The bank stays at 0: the move has its increment.)
     expect(r.allowedMsFor("h0")).toBe(BOSS_CLOCK.incrementSeconds * 1000);
+  });
+
+  it("the timeout limit on a time bank (Eric, Dec 3): his 1st and 2nd flags safe, the 3rd a move at random, the 4th removes you (the battle lost); seeded", async () => {
+    const play = async () => {
+      const r = battle(5, { bank: true });
+      const out: { fen: string; allowed: string[]; report: Awaited<ReturnType<typeof crowdMove>>["report"] }[] = [];
+      for (let n = 1; n <= CROWD_MISSES.allowed + 1; n++) {
+        out.push(await crowdMove(r, false));
+        if (n <= CROWD_MISSES.allowed) await r.playBoss(fakeEngine());
+      }
+      return { r, out };
+    };
+    const { r, out } = await play();
+    out.forEach(({ fen, allowed, report }, i) => {
+      const n = i + 1;
+      const b = report.boards[0]!;
+      expect(b.flag).toBe(true);
+      expect(b.timeoutNo).toBe(n);
+      if (n <= TIMEOUT_MOVE.safeAllowed) expect(timeoutChoices(fen, allowed, b.scored)).toContain(b.result.playedMove);
+      else expect(allowed).toContain(b.result.playedMove);
+      expect(report.away ?? []).toEqual(n > CROWD_MISSES.allowed ? ["h0"] : []);
+    });
+    // (His flag says which it was, for the dock: "(n of 3)".)
+    expect(r.boss!.powers!.dash!).toMatchObject({ flags: 4, flag: { no: 4 } });
+    expect(r.state.timeouts).toEqual({ w: 4 });
+    expect((await play()).out.map((x) => x.report.boards[0]!.result.playedMove)).toEqual(out.map((x) => x.report.boards[0]!.result.playedMove));
+  });
+
+  it("a raid's move timer (a crowd, no bank) keeps his flag as it was: always the safe move, not counted, nobody removed", async () => {
+    const r = battle(5);
+    for (let n = 1; n <= CROWD_MISSES.allowed + 2; n++) {
+      const { fen, allowed, report } = await crowdMove(r, false);
+      const b = report.boards[0]!;
+      expect(b.flag).toBe(true);
+      expect(b.timeoutNo).toBeUndefined();
+      expect(timeoutChoices(fen, allowed, b.scored)).toContain(b.result.playedMove);
+      expect(report.away).toBeUndefined();
+      await r.playBoss(fakeEngine());
+    }
+    expect(r.boss!.powers!.dash!.flags).toBe(CROWD_MISSES.allowed + 2);
+    expect(r.boss!.powers!.dash!.flag!.no).toBeUndefined();
+    expect(r.state.timeouts).toBeUndefined();
   });
 
   it("someone called the God King, who didn't come, and nobody picked: the timeout move is played, but it's no flag (no jab: not everyone ran out of time)", async () => {

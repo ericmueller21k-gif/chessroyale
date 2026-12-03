@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, RAID_SETTINGS, TIMEOUT_MOVE, modeSettings, mulberry32, type Settings } from "@chessroyale/core";
-import { MatchRunner, START_FEN, chess960Fen, flagMove, isChess960Fen, sanLineToUci, legalMoves, materialSlips, timeoutChoices, timeoutMove, type EngineLike, type Opening, type ScoredMove } from "../src/index.ts";
+import { CROWD_MISSES, DEFAULT_SETTINGS, RAID_SETTINGS, TIMEOUT_MOVE, modeSettings, mulberry32, timeoutRandom, type Settings } from "@chessroyale/core";
+import { MatchRunner, START_FEN, chess960Fen, flagMove, isChess960Fen, sanLineToUci, legalMoves, materialSlips, sideToMove, timeoutChoices, timeoutMove, type EngineLike, type Opening, type ScoredMove } from "../src/index.ts";
 import { allowsMateInOne } from "../src/squads/board.ts";
 
 /**
@@ -27,7 +27,7 @@ const hangs = (fen: string, best: string, m: string) => materialSlips(fen, best,
 
 describe("the timeout move's rule", () => {
   it("is one settings block: skip the top 3, a loss of 6 to 15 points, no material given up, the game kept, a win never thrown", () => {
-    expect(TIMEOUT_MOVE).toEqual({ skipTop: 3, minLoss: 6, lossCap: 15, materialPawns: 1, level: 0.5, keepMargin: 10, maxDrop: 30 });
+    expect(TIMEOUT_MOVE).toEqual({ skipTop: 3, minLoss: 6, lossCap: 15, materialPawns: 1, level: 0.5, keepMargin: 10, maxDrop: 30, safeAllowed: 2 });
   });
 
   it("never one of the judge's top skipTop moves while one below them loses minLoss to lossCap; one at random of those, seeded, one draw", () => {
@@ -130,6 +130,46 @@ describe("the timeout move's rule", () => {
   });
 });
 
+describe("the timeout limit (Eric, Dec 3: \"we have some allowance for it, but it can't be abused\")", () => {
+  it("the first two timeouts in a game get the safe move, every one after a random one; past CROWD_MISSES.allowed (the 4th) you're removed", () => {
+    expect([1, 2, 3, 4, 5].map((n) => timeoutRandom(n))).toEqual([false, false, true, true, true]);
+    expect(CROWD_MISSES.allowed).toBe(3);
+  });
+
+  it("the random stage: every move allowed (never `exclude` unless nothing else may), with no safety check, by the site's one draw", () => {
+    // (The knight on d5 hangs to the c6 pawn: the safe stage plays only its four retreats, the random stage any legal move.)
+    expect(timeoutChoices(KNIGHT, null, [])).toEqual(RETREATS);
+    expect(timeoutChoices(KNIGHT, null, [], S, { random: true })).toEqual([...legalMoves(KNIGHT)].sort());
+    // (With the judge's numbers too: his top moves are no longer left out.)
+    const list = from(0.6, ["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["c2c4", 6], ["e2e3", 8], ["g2g3", 9]);
+    expect(timeoutChoices(START_FEN, null, list, S, { random: true })).toEqual([...legalMoves(START_FEN)].sort());
+    expect(timeoutChoices(KNIGHT, RETREATS, [], S, { random: true, exclude: ["d5b4"] })).toEqual(["d5c3", "d5e3", "d5f4"]);
+    expect(timeoutChoices(KNIGHT, ["d5b4"], [], S, { random: true, exclude: ["d5b4"] })).toEqual(["d5b4"]);
+    let draws = 0;
+    const hung = new Set<string>();
+    for (let n = 0; n < 40; n++) {
+      const m = timeoutMove(KNIGHT, null, [], (k) => (draws++, n % k), S, { random: true })!;
+      if (!RETREATS.includes(m)) hung.add(m);
+    }
+    expect(draws).toBe(40);
+    expect(hung.size).toBeGreaterThan(0);
+  });
+
+  it("Dash's flag in the random stage: any move allowed, drawn with his seed and the turn, the same every time", () => {
+    const list = from(0.6, ["e2e4", 0], ["d2d4", 1], ["g1f3", 2], ["c2c4", 6], ["e2e3", 8], ["g2g3", 9]);
+    const allowed = legalMoves(START_FEN);
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 100; seed++) {
+      const m = flagMove(seed, 7, START_FEN, allowed, list, true)!;
+      expect(allowed).toContain(m);
+      expect(flagMove(seed, 7, START_FEN, allowed, list, true)).toBe(m);
+      seen.add(m);
+    }
+    // (The safe stage drew from 3 moves here; the random stage from all 20.)
+    expect(seen.size).toBeGreaterThan(10);
+  });
+});
+
 /** The judge's stand-in: every legal move, a point apart by a hash, best first, so the top 8 all lie within lossCap. */
 const hash = (s: string) => {
   let h = 2166136261;
@@ -166,6 +206,55 @@ describe("the timeout move in a match (the runner: solo's and the lobby's)", () 
       }
     }
     expect(turns).toBe(18);
+  });
+
+  it("50 v 50's limit (Eric, Dec 3): each team's turns nobody picked, 2 safe then random; each miss's pick by your own misses; the 4th removes you; seeded, kept by a restore", async () => {
+    const settings: Settings = { ...DEFAULT_SETTINGS, ...modeSettings("crowd"), lobbySize: 6, groupSize: 6 };
+    const play = async (seed: number, rounds: number) => {
+      const runner = new MatchRunner({ settings, rng: mulberry32(seed), engines: [tight], library, entrants: humans(6) });
+      const out = [];
+      for (let i = 0; i < rounds; i++) {
+        runner.deal();
+        out.push(await runner.score(new Map()));
+      }
+      return { runner, out };
+    };
+    let unsafe = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const { runner, out } = await play(seed, 7);
+      out.forEach((report, i) => {
+        // (Team turns alternate: White's team on rounds 0, 2, 4, 6; Black's on 1, 3, 5. Each team's n-th is its n-th miss each.)
+        const b = report.boards[0]!;
+        const n = Math.floor(i / 2) + 1;
+        expect(b.timeoutNo, `round ${i}`).toBe(n);
+        const safe = timeoutChoices(b.fenBefore, null, b.scored);
+        if (n <= S.safeAllowed) expect(safe).toContain(b.result.playedMove);
+        else {
+          expect(legalMoves(b.fenBefore)).toContain(b.result.playedMove);
+          if (!safe.includes(b.result.playedMove)) unsafe++;
+        }
+        for (const p of b.result.players) {
+          expect(p.missNo).toBe(n);
+          expect(n <= S.safeAllowed ? safe : legalMoves(b.fenBefore)).toContain(p.defaultMove);
+          if (n > S.safeAllowed && !safe.includes(p.defaultMove!)) unsafe++;
+        }
+        // (The 4th miss: everyone on the team that missed it is removed for being away; before it, nobody.)
+        expect(report.away ?? [], `round ${i}`).toEqual(n > CROWD_MISSES.allowed ? b.playerIds : []);
+      });
+      expect(runner.state.timeouts).toEqual({ w: 4, b: 3 });
+      // (The same seed plays the same moves.)
+      const again = await play(seed, 7);
+      expect(again.out.map((r) => [r.boards[0]!.result.playedMove, r.boards[0]!.result.players.map((p) => p.defaultMove)])).toEqual(out.map((r) => [r.boards[0]!.result.playedMove, r.boards[0]!.result.players.map((p) => p.defaultMove)]));
+    }
+    // (Random means random: across the seeds, moves the safe stage would never play.)
+    expect(unsafe).toBeGreaterThan(0);
+    // A restore (the lobby's, between messages) keeps the count: White's 3rd turn nobody picked is its 3rd.
+    const { runner } = await play(1, 4);
+    const back = MatchRunner.restore(runner.snapshot(), { settings, rng: mulberry32(9), engines: [tight], library });
+    back.deal();
+    const b = (await back.score(new Map())).boards[0]!;
+    expect(sideToMove(b.fenBefore)).toBe("w");
+    expect(b.timeoutNo).toBe(3);
   });
 
   it("50 v 50 from a freestyle start (Chess960), nobody picks: the timeout move, no error (it threw on chess.js's reading of the castling field)", async () => {

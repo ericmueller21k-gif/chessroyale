@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { SQUADS, mulberry32, type SquadsSettings } from "@chessroyale/core";
-import { START_FEN, gameEnd, inCheck, legalMoves, type Opening } from "../src/index.ts";
+import { SQUADS, TIMEOUT_MOVE, mulberry32, timeoutRandom, type SquadsSettings } from "@chessroyale/core";
+import { START_FEN, gameEnd, inCheck, legalMoves, timeoutChoices, type Opening } from "../src/index.ts";
 import {
   NO_INPUTS,
   allowsMateInOne,
@@ -342,6 +342,45 @@ describe("Squads team clock: draining", () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const out = resolveHalf(relay(Array(4).fill(MERCY), { seed }), NO_INPUTS);
       expect(ofKind(out.events, "relay").map((e) => [e.missed, e.move])).toEqual(Array(4).fill([true, "a3c2"]));
+    }
+  });
+
+  it("the timeout limit (Eric, Dec 3): your first two misses in a match get the safe move, every one after a legal move at random; Relay and Pairs; counted in the match, seeded", () => {
+    const run = (format: "relay" | "pairs", seed: number) => {
+      let m = format === "relay" ? relay(undefined, { seed }) : pairs(undefined, { seed });
+      const counts: Record<string, number> = {};
+      let random = 0;
+      for (let h = 0; h < 10 && !m.result; h++) {
+        const before = m;
+        const out = resolveHalf(m, NO_INPUTS);
+        for (const e of out.events) {
+          if (e.kind !== "relay" && e.kind !== "pair") continue;
+          const b = before.boards[e.board]!;
+          const safe = timeoutChoices(b.fen, legalMoves(b.fen), [], TIMEOUT_MOVE, { lastTo: b.moves.at(-1)?.slice(2, 4) ?? null });
+          const slots = e.kind === "relay" ? [{ player: e.player, move: e.move, any: !!e.anyMove }] : e.players.map((player, i) => ({ player, move: e.picks[i]!, any: !!e.anyMove?.[i] }));
+          for (const x of slots) {
+            counts[x.player] = (counts[x.player] ?? 0) + 1;
+            expect(x.any, `${x.player}'s miss ${counts[x.player]}`).toBe(timeoutRandom(counts[x.player]!));
+            if (!x.any) expect(safe).toContain(x.move);
+            else {
+              expect(legalMoves(b.fen)).toContain(x.move);
+              random++;
+            }
+          }
+        }
+        m = out.match;
+      }
+      expect(m.misses).toEqual(counts);
+      return { m, random };
+    };
+    for (const format of ["relay", "pairs"] as const) {
+      let random = 0;
+      for (const seed of [1, 2, 3]) {
+        const a = run(format, seed);
+        random += a.random;
+        expect(run(format, seed).m).toEqual(a.m);
+      }
+      expect(random, format).toBeGreaterThan(0);
     }
   });
 

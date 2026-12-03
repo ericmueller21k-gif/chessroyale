@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SQUADS, mulberry32, type SquadsSettings } from "@chessroyale/core";
+import { SQUADS, mulberry32, timeoutRandom, type SquadsSettings } from "@chessroyale/core";
 import { START_FEN, legalMoves, type EngineLike } from "../src/index.ts";
 import {
   NO_INPUTS,
@@ -158,6 +158,28 @@ describe("Squads final: the majority vote", () => {
       seen.add(e.move);
     }
     expect(seen.size).toBeGreaterThan(3);
+  });
+
+  it("the timeout limit (Eric, Dec 3): a squad's votes nobody picked, the first two the safe move, every one after a legal move at random; counted in the match", () => {
+    let random = 0;
+    for (const seed of [1, 2, 3]) {
+      let m = final(START_FEN, seed);
+      const n: [number, number] = [0, 0];
+      for (let h = 0; h < 8 && !m.result; h++) {
+        const out = resolveHalf(m, NO_INPUTS);
+        const e = vote(out.events);
+        n[e.side]++;
+        expect(e.random).toBe(true);
+        expect(!!e.anyMove, `squad ${e.side}'s ${n[e.side]}`).toBe(timeoutRandom(n[e.side]));
+        expect(legalMoves(m.boards[0]!.fen)).toContain(e.move);
+        if (e.anyMove) random++;
+        m = out.match;
+      }
+      expect(m.voteTimeouts).toEqual(n);
+      // (And each voter's own misses: one a half their squad voted.)
+      expect(m.misses).toMatchObject({ a0: n[0], b0: n[1] });
+    }
+    expect(random).toBeGreaterThan(0);
   });
 
   it("castling and promotion as picks", () => {
