@@ -62,30 +62,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   room for its tallest view (`SignIn`'s `steady`, the landing only), so narrower than 390 px every view has some space under the ways
   in (Dec 2, [2026-12-02-signin-question-steady.md](../decisions/2026-12-02-signin-question-steady.md)). [accounts.md](accounts.md), "The age gate";
   [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md).
-  **The page (Dec 3, the overhaul; [2026-12-03-landing-overhaul.md](../decisions/2026-12-03-landing-overhaul.md); `screens/Landing.tsx`):**
-  top to bottom on a phone, one column that scrolls: the wordmark (`Logo`, ™) and a line; **Play now** (gold, as a guest) and **Sign in**
-  (it scrolls to the sign-in box and focuses it) side by side; **the mode carousel**; the sign-in box (with the guest line); **Chess first**,
-  **HunChess AntiCheat** and **Rank Protection**, each a card with a header, a badge and its color (gold, blue, violet; the sign-in box
-  green); the links (Handbook, Privacy, Terms, Copyright). The old FAQ and the 25 s demo reel are gone (the reel's files are in git history,
-  for the trailer).
-  - **The carousel** (`ModeCarousel`; slides in `landing-slides.ts`): 50 v 50, 1 v 1, Squads, Boss Battle, Chess Town, each a square
-    muted loop of the real game in the page's theme (`/media/landing/<id>-<theme>.mp4|webm`, its still `.jpg`) with a blurb under it.
-    Dots (44 px tall) under the square; a sideways drag of `FRONT_DOOR.landingSwipePx` (40) or more changes slides, an up or down one
-    scrolls (touch-action: pan-y). It moves on every `FRONT_DOOR.landingSlideMs` (5 s) until a dot is tapped or a swipe, and waits while the
-    page is hidden. Only the slide on show has a `<video>`; the others are lazy stills. Every blurb sits in one grid cell, so the box is the
-    tallest's and nothing moves. Reduced motion: no auto-advance and no slide animation; a clip plays once its ▶ is tapped.
-  - **The texts have one source:** Chess first's pledge and fair-play points and Rank Protection (`RANK_PROTECTION_TEXT`) are in
-    `handbook/chess-first.ts`, which the Handbook's Chess first and the landing both read. AntiCheat on the landing adds its name and two
-    points (`fairPlay.landing`): what adds up over many games, and the 2nd/3rd check (ranked 1 v 1 only, so the point says "In 1 v 1").
-    Never "proprietary model" (Maia-3, one of its parts, is open source).
-  - **A computer (1024 px and up):** the page fills the window and never scrolls. 1024 to 1359 px: two columns, the head and the square
-    carousel left, and a 400 px column right (the sign-in box, Chess first, AntiCheat, Rank Protection) that scrolls on its own. From 1360
-    px three columns, nothing scrolls (measured at 1440 × 900 and 1920 × 1080): the head and carousel; the sign-in box, Rank Protection and
-    the links; Chess first and AntiCheat.
-  - **The clips:** `npx playwright test -c scripts/reel/landing.config.ts -g "crowd|duel|squads|boss|town"` records each scene on a phone
-    in both themes (`reports/landing/<scene>-<theme>/`), then `scripts/encode-landing.sh` cuts each slide's 6.5 s square (its start from a
-    mark in the scene's `marks.json`) and makes it loop by dissolving its last half second into its first frame. The town records on a
-    clock slowed 5 times (its canvas is slow to screenshot) and plays back at speed. `-g stills` takes the review stills.
+  **The page (Dec 3; [2026-12-03-landing-overhaul.md](../decisions/2026-12-03-landing-overhaul.md)):** the wordmark, **Play now** (guest) beside **Sign in** (scrolls to the box), the mode carousel, the sign-in box, then Chess first, HunChess AntiCheat and Rank Protection as colored cards (their text one source, `handbook/chess-first.ts`, with the Handbook), the links (Handbook, Privacy, Terms, Copyright). No FAQ and no reel since Dec 3.
+  **The carousel** (`landing-slides.ts`): 50 v 50, 1 v 1, Squads, Boss Battle, Chess Town, each a square muted loop in the page's theme (`/media/landing/<id>-<theme>.*`) and a blurb in one box sized by the tallest. Dots, a swipe (`FRONT_DOOR.landingSwipePx`), and a move every `landingSlideMs` (5 s) until a tap or swipe, paused while hidden; only the slide on show has a video; reduced motion: no auto-advance, ▶ to play.
+  **A computer:** no page scroll; 1024–1359 px two columns (the right one scrolls), from 1360 px three. Remake the clips: `scripts/reel/landing.config.ts` records, `scripts/encode-landing.sh` cuts.
 - **Home** (built from the approved mockups in `docs/mockups/front-door/`; the RANKED row and the Boss raid card, Eric,
   Oct 16, [docs/decisions/2026-10-16-home-ranked-row-and-boss-raid.md](../decisions/2026-10-16-home-ranked-row-and-boss-raid.md)):
   - **The RANKED row:** a small "RANKED" label over three buttons, a radio group: **50 v 50** ("Crowd chess"), **1 v 1**
