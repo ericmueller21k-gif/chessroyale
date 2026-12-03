@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LEAVES, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -89,6 +89,22 @@ describe("the Handbook says what, never how (Eric, Dec 1)", () => {
   });
 });
 
+describe("Rank Protection says what's true (Dec 3, the ranked audit's section 2)", () => {
+  it("points come back from a player later banned for cheating, never a promise about every rating point", () => {
+    const t = text("chess-first");
+    expect(t).toContain("If you lose rank points to a player who is later banned for cheating, you get every point back.");
+    expect(t).not.toContain("we later confirm was cheating");
+  });
+});
+
+describe("1 v 1 says the queue includes our practice players (Dec 3, the review's M1: resident games stay rated; the delta's M1: on the ladder)", () => {
+  it("the Handbook's 1 v 1 section says so, and no longer calls every opponent a person", () => {
+    const t = text("ranked");
+    expect(t).toContain("The queue also includes computer practice players we run. They can move your rank like any opponent, and they appear on the ladder.");
+    expect(t).not.toContain("against one person");
+  });
+});
+
 describe("the Handbook's numbers come from the settings", () => {
   it("1 v 1's time controls, its default, the dodge's costs and lockouts", () => {
     const t = text("ranked");
@@ -98,6 +114,14 @@ describe("the Handbook's numbers come from the settings", () => {
     const o = plainText(other.sections.find((s) => s.id === "ranked")!.blocks);
     expect(o).toContain("a dodge: 7 RP, then 9 RP");
     expect(o).toContain("costs 12 RP on top of the loss");
+    // (Season 1 as it is today, Dec 3: no seasons are stored, nothing ends or fades yet.)
+    expect(t).toContain(`This is Season ${LADDER.season}. It has no end date yet`);
+    // (The same person's daily limit and new accounts' half, Dec 3: RANKED_1V1.pair, newAccounts.)
+    expect(t).toContain(`Only your first ${RANKED_1V1.pair.gamesPerDay} games a day against the same person are ranked`);
+    expect(t).toContain(`more than ${RANKED_1V1.pair.pointsPerDay} RP`);
+    // (All new accounts together, #1195's review S5: newAccounts.pointsPerDay; a net since its delta review's M2.)
+    expect(t).toContain(`Games against such accounts can earn you at most ${RANKED_1V1.newAccounts.pointsPerDay} RP a day, counting what you lose to them.`);
+    expect(t).toContain(`Once you've played ${RANKED_1V1.newAccounts.games} ranked games, a game against an account with fewer moves your rank half as much`);
   });
 
   it("50 v 50's three votes in the game's own words, with their defaults", () => {

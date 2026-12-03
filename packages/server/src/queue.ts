@@ -53,7 +53,9 @@ export const PAIR_BY_RATING: MatchRules = {
       .filter(duelTicketComplete)
       // (Ranked's delayed queue, L1: a ticket waits until its `notBefore` before it can be paired.)
       .filter((t) => !(Number(t.info?.notBefore) > now))
-      .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: t.at, pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
+      // (A delayed ticket's wait counts from when its delay ends, Dec 3: the ranked audit's section 2. Counted from its first press, it
+      // left its 2 to 5 minutes at the widest range, and the penalty landed on whoever met it.)
+      .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: Math.max(t.at, Number(t.info?.notBefore) || 0), pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
     return pairUp(entries, now, RANKED_1V1, poolMayMeet, residentTakes).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
   },
 };
@@ -109,6 +111,12 @@ export interface QueueConfig {
  */
 const SEATING_KEEP_MS = 60_000;
 
+/**
+ * Ranked 1 v 1: an account's latest game is remembered this long from its seating (`playingOf`), so a first ask while it's still open is
+ * refused (the matchmaker asks the game). Past it, no game is still running: the longest control's clocks run out well before.
+ */
+export const PLAYING_KEEP_MS = 3 * 3_600_000;
+
 export const queueConfig = (): QueueConfig => ({ ...CAPACITY.queue, maxPlayers: CAPACITY.overload.maxPlayers });
 
 export class QueueCore {
@@ -126,6 +134,10 @@ export class QueueCore {
    * been answered with the code yet (`told`: ranked's leave rules charge a no-show only then).
    */
   private placed = new Map<string, { code: string; until: number; uid?: string; told?: boolean }>();
+  /** Each account's latest game here and when it was seated (ranked 1 v 1: one game at a time, Dec 3). */
+  private playing = new Map<string, { code: string; at: number }>();
+  /** Accounts whose latest game `expire` let go of (PLAYING_KEEP_MS old), for the matchmaker to delete its stored copy. */
+  private forgottenPlaying: string[] = [];
   private tokens: number;
   private refilledAt: number;
   /** Recent admissions per second (for the wait estimate when the player cap, not the rate, holds the line). */
@@ -238,7 +250,31 @@ export class QueueCore {
       this.seating.delete(t.id);
       const uid = typeof t.info?.uid === "string" ? t.info.uid : undefined;
       this.placed.set(t.id, { code, until: now + this.cfg.placedKeepMs, ...(uid ? { uid } : {}) });
+      if (uid) this.playing.set(uid, { code, at: now });
     }
+  }
+
+  /**
+   * The account's latest game here (its code), if it was seated within PLAYING_KEEP_MS: ranked 1 v 1's one game at a time (Dec 3, the
+   * ranked audit's issue 4). Whether it's still open is the game's to say (matchmaker.ts duelNext).
+   */
+  playingOf(uid: string): string | undefined {
+    return this.playing.get(uid)?.code;
+  }
+
+  /** An account's latest game as the matchmaker's storage kept it (restored as the object starts; #1195's review, S1). */
+  rememberPlaying(uid: string, code: string, at: number): void {
+    if ((this.playing.get(uid)?.at ?? -Infinity) < at) this.playing.set(uid, { code, at });
+  }
+
+  /** The accounts whose latest game `expire` has let go of since the last call. */
+  takeForgottenPlaying(): string[] {
+    return this.forgottenPlaying.splice(0);
+  }
+
+  /** That game is over (or gone): the account may be paired again. */
+  forgetPlaying(uid: string, code: string): void {
+    if (this.playing.get(uid)?.code === code) this.playing.delete(uid);
   }
 
   /**
@@ -306,6 +342,11 @@ export class QueueCore {
       });
     }
     for (const [id, p] of this.placed) if (p.until < now) this.placed.delete(id);
+    for (const [uid, p] of this.playing)
+      if (now - p.at > PLAYING_KEEP_MS) {
+        this.playing.delete(uid);
+        this.forgottenPlaying.push(uid);
+      }
     for (const [id, s] of this.seating) if (now - s.since > SEATING_KEEP_MS) this.seating.delete(id);
     this.admittedLog = this.admittedLog.filter((a) => now - a.at < 60_000);
   }

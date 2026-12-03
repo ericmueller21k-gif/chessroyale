@@ -32,17 +32,21 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   devices can't queue there; banned players can't either. (A guest's one 50 v 50 a day, Dec 2, is never read into the mode ranks:
   [accounts.md](accounts.md), "What a guest may play".)
 - **From a town table** (Nov 27; [town-square.md](town-square.md), "Ranked at the tables"): the same queue with `town=1` on the first ask;
-  paired, the matchmaker tells the hub before the code goes out (`townMatch`, until the batch's deadline: `seatWaitMs` from its start), the
-  game is made with `town` and tells the hub when it ends (its close's last try after the close, never awaited); only such a game takes
-  watchers, signed in (`/ws?watch=1`: the game's messages, never chat or outcomes; one hello, refusals as close codes, `WATCH_REFUSED`).
-  Cancel while the pair is being seated waits for it and answers the game, so the Worker calls it off (never a dodge).
+  paired, the matchmaker tells the hub before the code goes out (`townMatch`, until the batch's deadline: `seatWaitMs` from its start).
+  The game is a town game only on the town's word (Dec 3, [decision](../decisions/2026-12-03-ranked-free-dodge.md); `town=1` is only the
+  app's hint): once the hub has seated the pair, `DuelGame.townSeated` marks it (whoever searched from the town then counts as told of it:
+  everyone there sees them seated; one who searched from home doesn't, #1195's review S2, and a `townSeated` that throws frees the table, S3), and it tells the hub when it ends (its close's last try after the close, never awaited; a game already gone
+  frees its table at once). Only such a game takes watchers, signed in and never its own players (`/ws?watch=1`: the game's messages,
+  never chat or outcomes; one hello, refusals as close codes, `WATCH_REFUSED`). Cancel while the pair is being seated waits for it and
+  answers the game, which the Worker hands to the game (called off, or their dodge once they were told of it).
 - **Its kill switch:** `PAUSE_RANKED1V1` ([ops.md](ops.md) "Kill switches"): the queue answers 503 with "1 v 1 is resting
   for a bit. Back soon."; games already running finish.
 - **The queue** (`matchmaker.ts`'s duel mode, `queue.ts` `PAIR_BY_RATING`, core's `pairUp`): the Matchmaker object for
   `ranked1v1-default` (and a test's `?pool=`). The first ask reads the player on the server (`duelEntrant`: the
   account's name through the name filter, the locker's look, the rank, the hidden rating) and makes a ticket; one ticket
   per account (a second tab or device is the same ticket, also while it's being seated, and an account never meets
-  itself). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
+  itself; Dec 3: while the account's last game is still open, a first ask is refused with "You're already in a 1 v 1 game. Finish it
+  before you start another one.", [matchmaking.md](matchmaking.md)). The app asks again at once with its ticket (each ask waits up to `CAPACITY.queue.holdMs`): `{ searching }`
   until paired, then `{ code }`. Pairs: the longest wait first, with the closest hidden rating within
   `startRange + perSecond × seconds waited` (the longer wait's) `+ perRd ×` the larger of the two deviations (as they
   stand that day), at most `maxRange` (`RANKED_1V1.match`: 100, +10 a second, +1 × deviation, 1000; so two players in
@@ -52,14 +56,16 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   established, and so is a resident's; a pooled ticket keeps its games). Two new accounts meet within the range plus `widen` (300); a new account and an established player meet only when
   neither has anyone of their own kind in range and the longer wait is `crossAfterMs` (20 s) or more. A resident takes a pooled new
   account after `crossAfterMs` too, whatever else the resident could do (queue.ts `residentTakes`, core pairUp's `anyKind`): the pooled
-  meet nobody else, so the usual test would strand them in a busy queue, and no wait would be a tell (#1139's delta 2 review). Never two accounts on one device (fair play's
-  device cookie, hashed, on the ticket). A ticket is only made with its player: one being seated (its game opening) is
+  meet nobody else, so the usual test would strand them in a busy queue, and no wait would be a tell (#1139's delta 2 review). Two accounts on one browser never meet (fair play's device
+  cookie, hashed, on the ticket); it's a cookie the browser sends, so another browser, a private window or cleared cookies get past it
+  (Dec 3: the page said "one device"). A ticket is only made with its player: one being seated (its game opening) is
   still known, so its ask waits for the game; a game that couldn't be opened (`create` answered no, or the call threw)
   puts the pair back at the front of the line at once, still searching, and the next batch tries again (a second later,
   or at their next ask); one the queue doesn't know (gone while the app slept, or made up) is answered `expired` and the
   app asks afresh. Cancel takes the ticket out (one still on its way back with the first ask is canceled when it
   comes); a ticket paired already ends that game for its player (`DuelGame.abandon`): called off and nobody's dodge if they
-  never connected to it (pressed the moment it was found), else their own Abort or Resign ("Leaving early", below). From the start of PLAY's search the stage has its
+  never connected to it and weren't yet told of it (pressed before the code reached them), else their own Abort or Resign ("Leaving
+  early", below). From the start of PLAY's search the stage has its
   box (Dec 3, the first-hour review; [2026-12-03-first-50v50.md](../decisions/2026-12-03-first-50v50.md)): "Your search keeps going if you
   play a bot." with Keep waiting (greyed) and **Play a bot while you wait**; after `fewPlayersSeconds` (45) it says "Expanding the search"
   and Keep waiting applies, the box never moving. The bot game keeps the search running (App's `botWhileWaiting`; no bar over the game):
@@ -137,6 +143,12 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     their own). A disconnected player's clock keeps running; back, they're in the same game;
   - **over:** recorded (below), each player told what it did for them (`outcome`), the results up
     `resultsKeepMinutes` (10), then the object deletes everything it stored and its code is free again.
+- **Sockets** (Dec 3, the ranked audit's issue 5; [decision](../decisions/2026-12-03-duel-socket-hello.md)): each socket's rate and size
+  limits arrive with the online audit's PR #1194 (`socket-limits.ts`, `SOCKET_LIMITS`, messages past them dropped unread), which merges
+  first; until then a game's socket has none. A player's first hello on a socket sets the socket's flag before anything is read (#1195's
+  review, S4: a burst all took the full path), reads their chat packs and standing and stores the room; a hello again on the same socket is
+  answered from the room alone (`rewelcome`): that socket only, nothing read or stored, so a flood reaches nobody and the other player's
+  clock doesn't pay for it.
 - **Timing** is the rules' own: `tick` moves the game on (the vote's close, the start, a first move that never came, a
   flag at the moment the clock reached zero), and the object's alarm is the next deadline. A move after the flag is
   never played. Moves carry their ply, so a move resent after a reconnect is never played twice; a refused move
@@ -159,14 +171,14 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
       nobody's). Abort or a missed first move with exactly one player gone: the one who's gone (they left first); neither
       gone (within the grace too): the one it's about; both gone: nobody (a server that dropped both looks the same). Before
       the game began (still waiting for both), Abort is the presser's. The queue's Cancel (`DuelGame.abandon` → the room's
-      `cancelled`) is nobody's only from a player who never connected to the game (`seen`); otherwise it's their Abort or Resign;
+      `cancelled`) is nobody's only from a player who never connected to the game (`seen`) and wasn't told of it (`delivered`: the code,
+      or the town seating them; Dec 3, as a no-show); otherwise it's their Abort or Resign;
     - a **leave** (after): resigning before your `quickResignMoves`th move (3), or a flag while you were gone and your
       opponent wasn't (abandoning: in 1 v 1 your clock is the hold). A flag that's a draw isn't one;
   - **What it costs** (`recordDuel`, `recordDodges` in `server/src/ranked.ts`): a dodge: no hidden-rating change, the game
     still called off for both, and `dodgeRp` (5, then 10 from dodge level 2) off the dodger's ladder; a leave: the loss as
     ever, then `leaveRp` (10) more (its `points` on the result card and the game's row include it). Never below Wood 5 0; none
-    in placements (no ladder yet; the game that completes them included: a leave there is the mark only) or while fair play
-    holds them. A game's write is guarded on each player's ladder as read too, so a dodge's fee landing meanwhile is kept (the
+    in placements (no ladder yet; the game that completes them included: a leave there is the mark only). A game's write is guarded on each player's ladder as read too, so a dodge's fee landing meanwhile is kept (the
     game is read again). Each is a row in `ranked_conduct`, keyed by player and game:
     a dodge's fee applies only with its own row (its nonce), a leave's only with the game's own row, so a retry, a second
     recording or two at once charge once;
@@ -175,7 +187,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     at most (`dodgeLockoutMin`), from that dodge;
   - **The last 20** (`marksInWindow`): marks among your latest `window` (20) ranked games and dodges (each mark keeps the
     player's game count then, so every clean game pushes the oldest out). 3-4: each search waits 2 minutes before it can be
-    paired; 5+: 5 minutes (`delayed`), and home's note says "Finish ranked games to clear your leaves."; 8+ (`lockAt`): 1 v 1 locked
+    paired (its wait for the range counts from when the delay ends, Dec 3: `PAIR_BY_RATING`); 5+: 5 minutes (`delayed`), and home's note says "Finish ranked games to clear your leaves."; 8+ (`lockAt`): 1 v 1 locked
     `lockHours` (24) from the latest mark. Not built yet: the second 8+ in a season (7 days and a fair-play case: phases S1
     and A1);
   - **The queue** (`index.ts`'s `/api/1v1/play`, first ask): a lockout is refused (403 `{ message, lockedUntil, lock }`); the
@@ -208,7 +220,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **Ranks** (core's `ranked.ts`; Eric, Oct 28: Puzzle Pirates' names, "each tier has numbers 1-5 within it wood 5 being
   the lowest", "80 per division"; [2026-10-28-ranked-tiers.md](../decisions/2026-10-28-ranked-tiers.md)):
   - **The hidden rating:** Glicko-1, each game its own period; a new player starts at their account's rating from
-    other modes (`users.rating`, clamped 800-2400) or 1500, deviation 350, down to 60 with games, back up with idle days.
+    1500, deviation 350, down to 60 with games, back up with idle days. Every new account starts there (Dec 3: no longer at its
+    `users.rating` from other modes, which made a rowless account up to 2400 a seed anyone could farm placements against).
   - **The ladder:** one integer per player: division index × 80 + rank points (Wood 5 0 = 0). Wood, Silver, Gold,
     Paragon, Illustrious, Sublime and Radiant, divisions 5 → 1 of 80 RP (0-2799; each tier 400 points, as the old
     Iron … Diamond were, so a stored ladder kept its meaning on Oct 28). Crossing 80 points is the next division (the
@@ -224,14 +237,26 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     equals, more for beating someone stronger, less for beating someone weaker; plus 0.05 × (hidden rating − the
     ladder's rating), that adjustment within ±10 (a draw: half). A win never takes points, a loss never gives them. An established
     player's loss to a new account (fewer than `newAccounts.games` rated games) costs `newAccounts.lossShare` (half) of its points,
-    rounded toward less; a new account's own losses cost in full (core `lossToNew`; Rank Protection, Dec 2); the hidden rating moves as
-    ever. Never below Wood 5 0: the points are the ladder's real change (a loss at 3 RP is −3), so what's stored, shown and given back is
+    rounded toward less, and since Dec 3 their win over one gains `newAccounts.winShare` (half), rounded down; a new account's own games
+    count in full (core `lossToNew`, `gainFromNew`; Rank Protection, Dec 2; the ranked audit's issue 3); the hidden rating moves as ever.
+    An established player nets at most `newAccounts.pointsPerDay` (80) from all new accounts together within the pair's `windowHours`
+    (`newCapped`; `server/ranked.ts newToday` sums their points, losses included, against opponents new at the time, from each game's
+    `pre`; #1195's review S5 and its delta review's M2, [decision](../decisions/2026-12-03-new-accounts-cap.md)). A farm of throwaway
+    accounts is bounded at 80 RP a day, not closed.
+    **The same two accounts** (Dec 3, `RANKED_1V1.pair`, [decision](../decisions/2026-12-03-ranked-farming.md)): past `gamesPerDay` (3)
+    rated games against each other within `windowHours` (24) their games are unranked (the row kept for fair play with `unrated` 1, nothing
+    of either rank moved, a leave marked with no fee, the outcome `unranked`: "Unranked game"), and neither gains more than `pointsPerDay`
+    (40) from the other in the window (`pairCapped`: the game that passes it gains up to it). `server/ranked.ts pairToday` reads the
+    pair's day; Weekly Cup and unranked games don't count, and Rank Protection, the pool's undo and the profile's recent games leave
+    unranked ones out. In an unranked game a leave is marked with no fee, since the game moves no rank points, while a dodge costs its fee
+    as in any game: it calls the game off before it starts, so its fee is for the other player's wasted wait (#1195's review, nit 3). An unranked game still pays XP and play coins, within XP's own caps: it's a game played (nit 5). Never below Wood 5 0: the points are the ladder's real change (a loss at 3 RP is −3), so what's stored, shown and given back is
     what moved (the same in 50 v 50's `modeMatch`).
     The ladder's rating: 800 at Wood 5 0, +1600/2800 a point (2400 at the top tiers' floor).
   - **Placements:** the first 5 rated games show "Placement N/5"; the fifth places the player from the hidden rating,
     at most Radiant 5 0 (2400). Aborted games don't count.
-  - **Fair play's hold:** a player in review keeps their rank as it is (their games don't move it); their opponent's
-    game counts as usual.
+  - **A player in review** (Dec 3, [decision](../decisions/2026-12-03-ranked-no-hold.md); was a hold that froze their side): their games
+    move both ranks like anyone's; the ladder leaves them out (`LEFT_OUT`) while the case is open, a person's ban gives their victims
+    their points back (Rank Protection), and a cleared player keeps the games they played. Their dodges and leaves cost as anyone's.
   - **The rank shown everywhere** (Oct 28: `RATING_RANKS` retired): home's line under your name, the profile card's pill.
   - **Kept for the public profile** (Oct 28; `RankedSummary` in core: the decision file has its exact shape): the peak
     (`ranked_1v1.peak`, only ever up), the current win streak (`ranked_1v1.streak`), each game's points by side
@@ -247,9 +272,11 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     emblem's main color, 4.5:1 or better on both themes.
 - **The season ladder** (Nov 25, [decision](../decisions/2026-11-25-ladder.md); the page: [hub.md](hub.md)): `GET /api/ladder?mode=1v1` (`server/src/ladder.ts`) answers `{ season, mode, total, rows, you }` (`total` not shown while `PLAYER_COUNTS.show` is off, Nov 29)
   (core's `LadderAnswer`, numbers in `LADDER`): the top 200 read in order from `ranked_1v1_board`, places shared by equal ladders, their looks in one read; `total` and your place from
-  `shownAbove` (the top tiers' count). `LEFT_OUT` (banned, under review, the engine pool, test accounts, closed accounts (Dec 2: seen as deleted ones); residents count) is left out of the list, the count and every place, the top tiers'
-  too. The rows and count are kept `LADDER.cacheSeconds` (60) in each Worker instance (a `Map`, as `topPlace`); `ladderFor` puts your fresh row in your copy, so a left-out player's answer is an honest player's in that spot. Someone newly banned, pooled or
-  in review stays in the kept list (and `topPlace`) up to that minute. 50 v 50 (`?mode=50v50`) and Squads (`?mode=squads`): their own ladders while each mode's rank is recorded (else 404; "Mode ranks" below). No seasons are stored: "Season 1" is all.
+  `shownAbove` (the top tiers' count). `LEFT_OUT` (banned, under review, the engine pool, test accounts and closed accounts (Dec 2: seen as deleted ones)) is left out of the list, the count and every place, the top tiers'
+  too. Residents are on the ladder like anyone ([decision](../decisions/2026-12-03-residents-on-ladder.md)). The rows and count are kept `LADDER.cacheSeconds` (60) in each Worker instance (a `Map`, as `topPlace`); `ladderFor` puts your fresh row in your copy, so a left-out player's answer is an honest player's in that spot. Someone newly banned, pooled or
+  in review stays in the kept list (and `topPlace`) up to that minute. 50 v 50 (`?mode=50v50`) and Squads (`?mode=squads`): their own ladders while each mode's rank is recorded (else 404; "Mode ranks" below). No seasons are stored: "Season 1" is all, and the Handbook says so ("It has no end date yet, and your rank stays where it is while
+  you're away"; Dec 3). A season's end and inactivity decay are Eric's design call (the ranked audit: today a top-100 place is kept by
+  never playing again).
 - **Mode ranks (50 v 50, Squads; designed Nov 27, recorded since PRs 3 and 4, Nov 30, off for players):** a rank each on these tiers,
   from placement and engine score against the lobby (Squads: placement alone); [docs/ideas/mode-ranks.md](../ideas/mode-ranks.md). The
   math is core `mode-ranks.ts` (`MODE_RANKS`); how it's stored: "Mode ranks" below; the screens are PR 5. Bots never count: a
@@ -320,7 +347,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   engine, nothing shown), each player's moves taken from the other's device and checked against their own's; against a resident
   neither app is asked: the residents' program scores the person's moves (`judgeAsks`), as it scores any ply two people's devices didn't
   agree on. The deep check on our residents' host reads reported and suspicious games. A player whose recent games, or one game, read as an
-  engine's goes to review (their rank held, as below); never a ban. Reports from the profile, as everywhere (opened from the game, a report names
+  engine's goes to review (off the ladder while it's open, as below); never a ban. Reports from the profile, as everywhere (opened from the game, a report names
   it). The game's row keeps each side's hidden rating, deviation and games before it (`pre`, written by `recordDuel`).
 - **The first-time vote hint** (`components/VoteHint.tsx`, shared by every pawn vote): "Drag your pawn into the speed
   you want" at the foot of the board, the first time a device meets a pawn vote (`brc.voteHintSeen`), until the pawn is
@@ -412,7 +439,7 @@ by the clock (`voteAt`); everything else comes as a message.
 | --- | --- | --- |
 | `ranked_1v1` (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, coin_day, coin_games, peak, streak; index `ranked_1v1_ladder` on ladder, Oct 28; partial index `ranked_1v1_board` (ladder DESC, user_id DESC) WHERE games >= 5, Nov 25) | A player's hidden rating, record and ladder place; the UTC day of their last paying game and how many paid that day (until Nov 25; no longer moved); the highest ladder reached and the current run of wins (from Oct 28) | With the account; deleted with it; in the download; a guest's moves to an account without one on sign-in |
 | `ranked_conduct` (user_id, match_id, at, mode, kind, games, rp, nonce; PK (user_id, match_id); indexes on (user_id, at) and at; Nov 9) | Each dodge and leave (ranked's leave rules): which game, when, the mode ("1v1"), which kind, the player's ranked games by then (the last-20 window), the rank points it cost, the recording that wrote it | `LEAVES.keepDays` (90), then the 15-minute cron (`purgeConduct`); deleted with the account; in the download (`leaves`: game, at, mode, kind, rp); a guest's move to the account on sign-in |
-| `ranked_1v1_games` (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, checked, nonce, white_points, black_points, pre, judged, fair_at, event (a Weekly Cup game's event id, Dec 3: never rated, no points; every rank reader skips these rows, `AND event IS NULL`; [events.md](events.md)), server_wait (0, or the waiting side's engine-server tier + 1); partial indexes `ranked_1v1_games_settle` and `ranked_1v1_games_wait`, Dec 1; `ranked_1v1_games_full` (ended_at) WHERE moves != '', Dec 2) | Each ranked game (never an aborted one): moves (UCI), think times (ms), how it ended; fair play's checks by side (both devices' or the engine server's); the rank points it moved for each side (from Oct 28); each side's hidden rating, deviation and games before it (from Dec 1); the devices' numbers until its check settles, when it settled, whether a side waits for the engine server | Its moves, times, page switches and fair play's checks `gamesKeepDays` (30) after it ends (the 15-minute cron, `purgeDuelGames`, which slims the row: `moves = ''`, settled, waiting for nothing); longer only while a player in it has a fair-play case open (watch or review) or an appeal of a ban waiting (`purgeEvidence`'s rule); the slim row (who, when, the result, the points, `pre`) stays with the account, so Rank Protection pays at any age; on account deletion that player becomes "deleted" in it, and their side's points and part of `pre` go as the row is slimmed (at once if it already is: `rankedErase`; the opponent's side stays theirs); the download has a player's games (opponent by name, not the check) |
+| `ranked_1v1_games` (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, checked, nonce, white_points, black_points, pre, judged, fair_at, event (a Weekly Cup game's event id, Dec 3: never rated, no points; every rank reader skips these rows, `AND event IS NULL`; [events.md](events.md)), unrated (1: the same pair's game past `RANKED_1V1.pair.gamesPerDay`, Dec 3: no points, nothing of either rank moved; Rank Protection, the pool's undo, the profile's recent games and the pair's count skip it, `AND unrated IS NULL`), server_wait (0, or the waiting side's engine-server tier + 1); partial indexes `ranked_1v1_games_settle` and `ranked_1v1_games_wait`, Dec 1; `ranked_1v1_games_full` (ended_at) WHERE moves != '', Dec 2) | Each ranked game (never an aborted one): moves (UCI), think times (ms), how it ended; fair play's checks by side (both devices' or the engine server's); the rank points it moved for each side (from Oct 28); each side's hidden rating, deviation and games before it (from Dec 1); the devices' numbers until its check settles, when it settled, whether a side waits for the engine server | Its moves, times, page switches and fair play's checks `gamesKeepDays` (30) after it ends (the 15-minute cron, `purgeDuelGames`, which slims the row: `moves = ''`, settled, waiting for nothing); longer only while a player in it has a fair-play case open (watch or review) or an appeal of a ban waiting (`purgeEvidence`'s rule); the slim row (who, when, the result, the points, `pre`) stays with the account, so Rank Protection pays at any age; on account deletion that player becomes "deleted" in it, and their side's points and part of `pre` go as the row is slimmed (at once if it already is: `rankedErase`; the opponent's side stays theirs); the download has a player's games (opponent by name, not the check) |
 
 | `ranked_modes` (user_id, mode, rating, rd, games, wins, ladder, peak, last_at, last_match; PK (user_id, mode); partial index `ranked_modes_board` (mode, ladder DESC, user_id DESC) WHERE ladder IS NOT NULL; Nov 30) | A player's rank in one mode ("crowd": 50 v 50; "squads": Squads, PR 4): the hidden rating, counted matches, 1st places, the ladder (null until placed), the peak, when and which match last moved it (`last_match`: lobby code and result time) | With the account; deleted with it; in the download (`modeRanks`); a guest's moves to an account without one in that mode on sign-in |
 | `rank_protection` (user_id, mode, match, cheater, points, listed_at, paid_at, nonce, seen_at; unique (user_id, mode, match, cheater); Dec 2) | Rank Protection's points back ([fairplay.md](fairplay.md)): each ranked match a player lost rank points in to a player a person banned (one row per banned player), the points, when it was paid and when its notice was read; the banned account (the case page's total; never shown to the player) | With the account; deleted with it; in the download (`rankProtection`: when, the mode, the points); a guest's moves to the account on sign-in |
@@ -544,7 +571,7 @@ kill switch `PAUSE_MODE_RANKS`.
   `packages/chess/test/crowd.test.ts` (every person's windows at each cut and at the end), `packages/server/test/mode-ranks-store.test.ts`
   (the migration and the board index's plans, the gate, the join's read and seed, one write: a retry never counts twice, two matches
   close together in either order, `last_at` never back, a record that keeps changing; placements, the hold, nobody to compare with, a
-  deleted account; leaves, their fee and mark, placements, held, `PAUSE_LEAVE_PENALTIES`; the entrants; download, delete, a guest's
+  deleted account; leaves, their fee and mark, placements, a player in review rated as anyone, `PAUSE_LEAVE_PENALTIES`; the entrants; download, delete, a guest's
   merge; the ladder, the profile, the results screen's answer), `lobby-do-mode-ranks.test.ts` (the read at a seat, once, off, paused,
   private; `writeResult` with and without a rank), `resign.test.ts` (the leaver's bot at their level), `account-data.test.ts` and
   `purchases.test.ts` (the columns pinned; the live schema's migration).
@@ -569,8 +596,13 @@ kill switch `PAUSE_MODE_RANKS`.
 
 ## Rules for this area
 
-- Ranks are worked out on the server from the game object's own record, never from anything an app sends; bots never
-  move a rank.
+- Ranks are worked out on the server from the game object's own record, never from anything an app sends. A game
+  against a bot never moves a rank. Residents are the exception, and players are told: the Handbook and the terms say the
+  ranked queue includes computer practice players we run, which move your rank like any opponent and appear on the ladder. A
+  resident's game is rated for everyone, and residents are on the ladder and in the top tiers' counts, so no result card, profile or
+  ladder tells a resident from a person. Pooled players are left off the board (`LEFT_OUT`), so a pooled player can find their pooled
+  opponents missing from it (fairplay.md, "The ladder and a left-out player"). [Decision](../decisions/2026-12-03-residents-rated.md) (Dec 3, the
+  review's M1); [the ladder](../decisions/2026-12-03-residents-on-ladder.md) (its delta review's M1).
 - Every number in `RANKED_1V1`; the FAQ quotes them from there. A change to the rating, the points, placements or
   pairing is measured with the simulation first (the ranked lane's rule).
 - The search and the versus moment are the same `DuelStage` element under the same component (`DuelFront`), so Preact
