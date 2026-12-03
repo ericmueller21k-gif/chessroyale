@@ -4447,14 +4447,32 @@ export const PAYMENTS = {
   /** The one currency (Stripe's code). A paid session in any other is never credited. */
   currency: "usd",
   /**
-   * Coin packs on sale (the design's PR 12: Eric turns it on after his own real purchase and refund). Today only the Handbook reads it:
-   * while it's off, its Prices section says coin packs aren't on sale yet (payments PR 11). PR 12 makes it the switch that opens buying.
+   * Coin packs on sale (the design's PR 12: Eric turns it on after his own real purchase and refund). The server's switch since Dec 3
+   * (the money review's first change; purchases.ts `salesOpen`): while it's off, every Buy is greyed with "Coin packs aren't on sale
+   * yet", no age band is asked or stored, and no checkout is recorded (core's buyAnswer, `onSale`), and the Handbook's Prices section
+   * says so. A test server (TEST_SWITCHES: local, the e2e, staging) sells through its stand-in checkout whatever this says.
    */
   live: false as boolean,
   /** A purchase's unspent coins can be refunded for this many days after it was paid (24-hour days from the payment). */
   refundDays: 14,
   /** A refund's optional comment (the refund message's box): at most this many characters, stored in `refunds.comment`. */
   commentMax: 500,
+  /**
+   * A refund whose money failed to send (its row `pending`) is sent again by the Worker's 15-minute schedule for this many hours after it
+   * was made (Dec 3, the money review's issue 5; purchases.ts retryRefunds): inside Stripe's 24 hours, while the same idempotency key
+   * still can't refund twice. After that it waits for support, and a chargeback on it doesn't count (the terms' carve-out).
+   */
+  refundRetryHours: 23,
+  /** At most this many pending refunds sent again a run. */
+  refundRetryPerRun: 20,
+  /**
+   * A deleted account's sales records (its purchases and refunds, kept as the shared deleted account's) and the admins' log of them are
+   * erased this many years after each sale (Dec 3, the money review: the privacy policy said 7 and nothing erased them; purchases.ts
+   * eraseOldSales, the Worker's schedule). Tax records; the privacy policy reads it.
+   */
+  salesKeepYears: 7,
+  /** At most this many of each erased a run (a delete by rowid, so a big backlog goes over several runs). */
+  salesErasePerRun: 500,
   /**
    * Item returns (Eric, Dec 2: "we'll just give everyone 2"; payments PR 9): an account may return this many coin shop items in all, for
    * its whole life, each for the coins it cost (back where they came from: a purchase still paid gets its share back, the rest is
@@ -5382,6 +5400,27 @@ export const XP = {
   levelsPerGame: 20,
   rewardCrate: "winter-1",
   rewardToastMs: 6000,
+} as const;
+
+/**
+ * A solo game's check before it pays (Dec 3, the money review's issue 1; chess's solo-check.ts, server xp.ts and boss-tokens.ts;
+ * docs/decisions/2026-12-03-solo-check.md, 2026-12-03-solo-check-tied.md). A solo result, and a solo boss battle's finish, carry the
+ * game: your turns (each position and your move) and, for a 50 v 50 or a boss battle, every board from its start. The server replays
+ * them with the chess rules and pays nothing (no XP, coins, crates, keys, quests or boss token) for a game that isn't one, or whose
+ * mode isn't the one it started.
+ *   - `minMsPerTurn`: the least time a turn of yours takes by the server's clock; more turns than the time allows isn't a game.
+ *   - `maxTurns`, `maxBoards`, `maxPlies` (a board), `maxAllPlies` (every board), `maxBases` (a board): the most a game's record may
+ *     hold, about twice a real one's (a boss battle: 60 turns of yours, one board of up to about 130 plies with up to about 55 of a
+ *     power's changes; the Hidden Boss: phase 1's board and phase 2's four). The review of #1192 (S2): a record past them is refused
+ *     before any chess is replayed, and the biggest within them costs the server about 100 ms (a real game's, 10 to 20 ms).
+ */
+export const SOLO_CHECK = {
+  minMsPerTurn: 1000,
+  maxTurns: 150,
+  maxBoards: 8,
+  maxPlies: 300,
+  maxAllPlies: 800,
+  maxBases: 150,
 } as const;
 
 /**

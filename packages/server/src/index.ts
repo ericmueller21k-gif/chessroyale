@@ -18,7 +18,8 @@ import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, sha256, type User } 
 import { guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed } from "./account-data.ts";
-import { ledgerCheck, ledgerCheckDue } from "./ledger.ts";
+import { eraseOldSales, retryRefunds } from "./purchases.ts";
+import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
@@ -161,9 +162,19 @@ export default {
         await eraseClosed(sql, Date.now(), forget, failed("closed"))
           .then((r) => r.erased && console.log(`closed accounts: ${r.erased} erased after ${PAYMENTS.closed.keepDays} days`))
           .catch(failed("closed"));
+        // Refunds whose money failed to send, sent again inside Stripe's 24 hours (purchases.ts retryRefunds, Dec 3).
+        await retryRefunds(sql, Date.now())
+          .then((n) => n && console.log(`refunds: ${n} sent on a retry`))
+          .catch(failed("refunds"));
+        // A deleted account's sales records past PAYMENTS.salesKeepYears (the privacy policy's years), erased (purchases.ts eraseOldSales).
+        await eraseOldSales(sql, Date.now()).catch(failed("sales"));
         // The item ledger's daily check (ledger.ts): every account whose balances and ledger disagree, logged with what differs, and
         // one error for /admin/ops saying how many.
         if (ledgerCheckDue(event.scheduledTime)) {
+          // The day's coins, one line (Dec 3, the money review: coins made by reason and coins taken away, from the ledger).
+          await coinsDay(sql, Date.now())
+            .then((d) => console.log({ ops: "coins", ...d }))
+            .catch(failed("coins"));
           await ledgerCheck(sql, OPS.ledgerCheck.accounts)
             .then((off) => {
               for (const d of off) console.error({ ops: "ledger", user: d.user, account: d.account, mismatches: d.mismatches });

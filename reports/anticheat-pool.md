@@ -66,6 +66,35 @@ is still the run without it** (46944142496), the pair's "before". The lock reads
 With the lock reading the slow total's longer run too (batch run 47025261042, not shipped) it locked 306 of 525 prepared players
 without the theory skip and no honest player; it was put back to the newest ten for that.
 
+### Sixty days, for the steep kind (Dec 3, the #1157 delta review's S2; batch run 47065614916)
+
+The 21 days below are too short for a steep improver's rating to trail their climb (a median 42 games). The two shipped-rule runs
+again at main 1327cd4b (the slow total in), over **60 days** and 24 seeds (3101 to 3124): 144,000 players, a median 120 games each,
+60% of them past 100.
+
+| Honest kind | Players | Pooled per 1,000 in 60 days (95% range) | Locked at 2 times | Released (median pool games) | Sent to a person on a second pooling | Still pooled at day 60 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Improving steeply (500 points over 50 games) | 4,200 | **136.0** (125.9 to 146.7) | **0** | 435 (32) | 37 | 138 |
+| Improving (300 points over 60 games) | 13,968 | 115.7 (110.5 to 121.1) | 0 | 1,240 (32) | 89 | 390 |
+| Returning 400 stronger than their rating | 8,376 | 137.2 (130.0 to 144.7) | 0 | 927 (32) | 83 | 227 |
+| Steady, settled | 76,824 | 93.2 (91.2 to 95.3) | **1** | 5,528 (32) | 436 | 1,669 |
+| Steady, new account | 20,952 | 103.0 (99.0 to 107.2) | 0 | 1,626 (32) | 165 | 547 |
+| Past Maia's range (2400 to 2700) | 2,784 | 2.2 (1.0 to 4.7) | 0 | 4 (34) | 0 | 2 |
+| All of these | 127,104 | 99.6 (98.0 to 101.3) | 1 | | 810 | |
+
+- **The steep kind over a career's length: 136 per 1,000 pooled in 60 days, none of 4,200 locked.** About one and a half times the
+  steady players' rate and the same as returning players'. The delta review's rough estimate from the 1 v 1 sim's 590 within 100
+  games was about 220; here they are released after a median 32 pool games and most are out by day 60.
+- **One honest player was locked at 2 times the bars**, a steady settled one, in the run that doesn't assume the theory skip (1 of
+  127,104; with the theory skip, 0 of 127,104, and 98.7 per 1,000 pooled). It is the first honest lock this sim has shown; the 21-day
+  runs' 0 of 15,888 couldn't see a rate that low. A lock is a person's review, not a ban. `FAIRPLAY.anticheat.lockTimes`' note
+  names 2.5 for this case; it is left at 2 here for the director and Eric.
+- **Sixty days pool about one honest sim player in ten** (99.6 per 1,000, from 33.4 in 21 days): every game is another read. 810
+  of them (6.4 per 1,000) went to a person on a second pooling. These are the sim's people, who read more like an engine than real
+  players do: an upper bound.
+- Prepared players (8 engine moves a game), without the theory skip: 997 per 1,000 pooled and 1,432 of 4,200 locked in 60 days; with
+  it 42 per 1,000 and none locked. Engine users: 881 per 1,000 pooled, 1,513 of 4,248 locked and 1,446 sent to a person.
+
 ### The fix round's run (the #1157 review's S4; batch run 46944142496)
 
 Rerun on this branch after the review's fixes, same seeds, with a **steep improver** added: 500 points over 50 games, 525 of them (the
@@ -83,7 +112,7 @@ Rerun on this branch after the review's fixes, same seeds, with a **steep improv
   to a person on a second pooling, 212 released after a median 30 pool games (7 days).
 - **The lock:** 0 of 15,888 honest players at 2 times the bars and at 1.5 times; 8 at the bars themselves. A pooled steep climber
   keeps improving in the pool while the top stays at the pooled record, so they can stay pooled past the 21 days this run sees; a
-  run long enough for the kind to reach 100 games (about 60 days) is still to do.
+  run long enough for the kind to reach 100 games is above ("Sixty days").
 - The server now anchors a pool game against the record when pooled, as this sim always did (S2), so these lock numbers are the
   server's rule.
 

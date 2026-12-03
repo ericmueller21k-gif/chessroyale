@@ -1,10 +1,29 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BUY_LINES, PAYMENTS } from "@chessroyale/core";
 import { DELETED_ID, createGuest, ensureSchema, signInWithIdentity, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { cleanOrder, findOrder, orderNumber } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
+
+// (Coin packs are on sale in these tests unless one turns them off: PAYMENTS.live is the server's switch, off until the design's PR 12;
+// purchases.ts salesOpen.)
+const sale = vi.hoisted(() => ({ live: true }));
+vi.mock("@chessroyale/core", async (orig) => {
+  const real = await orig<typeof import("@chessroyale/core")>();
+  return {
+    ...real,
+    PAYMENTS: {
+      ...real.PAYMENTS,
+      get live() {
+        return sale.live;
+      },
+    },
+  };
+});
+afterEach(() => {
+  sale.live = true;
+});
 
 /**
  * The coin screen's server pieces (payments PR 7, Dec 2; docs/decisions/2026-12-02-coin-screen.md): the heads-up's flag on the account,
@@ -82,7 +101,12 @@ describe("the stand-in checkout and the Purchases page", () => {
     await call(env, "/api/buy/band", { method: "POST", cookie: ann.cookie, country: "US", headers: asJson, body: JSON.stringify({ band: "16-17" }) });
     const abroad = await fake(env, p200.id, "FR");
     expect([abroad.status, await abroad.json()]).toEqual([409, { message: BUY_LINES.country }]);
+    // While packs aren't on sale (PAYMENTS.live off, the server's switch since Dec 3): refused with its line, TEST_SWITCHES or not.
+    sale.live = false;
+    const closed = await fake(env, p200.id);
+    expect([closed.status, await closed.json()]).toEqual([409, { message: BUY_LINES.notOnSale }]);
     expect(await sql.all("SELECT * FROM purchases")).toEqual([]);
+    sale.live = true;
 
     const first = await fake(env, p200.id);
     expect([first.status, await first.json()]).toEqual([200, { coins: 200, first: true }]);

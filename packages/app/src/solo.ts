@@ -1,5 +1,5 @@
-import { BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, type ItemLook, type MatchmakingType, botVotes, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
-import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type UciEngine } from "@chessroyale/chess";
+import { BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
+import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
 import { type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, VoteView } from "./game.ts";
 import { PHASE_CHANGE, Phase2Game, cueSlash, phase2Follows, phase2Mates, phaseChangeRun } from "./recluse-phase2.ts";
@@ -155,6 +155,35 @@ export class SoloMatch implements GameView {
     setGardenSource(null);
     // (A game on this device: a tester's ?bannerplus= counts.)
     timingOnDevice(true);
+  }
+
+  /**
+   * Every board this game was played on, the latest of each (`boardsSeen`, by id), and the ones a new form or phase replaced, kept as
+   * they were (`boardsDone`): the server's check of the game (soloLog). Noted after each of your turns and at the end.
+   */
+  private boardsSeen = new Map<number, BoardState>();
+  private boardsDone: BoardState[] = [];
+  private noteBoards(): void {
+    for (const [id, b] of this.runner?.boards ?? []) {
+      const was = this.boardsSeen.get(id);
+      // (A board that carries on from the one noted is the same game; any other replaced it.)
+      if (was && was !== b && !(b.history.length >= was.history.length && was.history.every((m, i) => b.history[i] === m))) this.boardsDone.push(was);
+      this.boardsSeen.set(id, b);
+    }
+  }
+
+  /**
+   * The game, sent with its result and its boss battle's finish so the server can replay it before it pays (Dec 3, the money review's
+   * issue 1; chess's checkSoloLog, SOLO_CHECK): each turn you took (its position and your move) and, for a 50 v 50 or a boss battle,
+   * every board it was played on (the Hidden Boss's phase 2 boards too) and the side you played.
+   */
+  soloLog(): SoloLog {
+    const turns = this.moves.filter(tookTurn).map((m): [string, string | null] => [m.fen, m.move]);
+    if (!this.settings.raid && this.settings.mode !== "crowd") return { turns };
+    this.noteBoards();
+    const boards = [...this.boardsDone, ...this.boardsSeen.values(), ...(this.phase2?.state.boards.map((b) => b.board) ?? [])];
+    const side = this.settings.raid ? this.runner?.boss?.crowdSide : this.standings().find((s) => s.isYou)?.team;
+    return { turns, boards: boards.map((b) => ({ history: b.history, ...(b.bases?.length ? { bases: b.bases } : {}) })), ...(side ? { side } : {}) };
   }
 
   /** The match's settings (the move clock can change with Crowd augment votes). */
@@ -2095,6 +2124,7 @@ export class SoloMatch implements GameView {
     const mine = report.boards.find((b) => b.playerIds.includes(HUMAN))!;
     const record = moveRecordFrom(report.stage, report.round, mine, (id) => id === HUMAN);
     if (record) this.moves.push(darkOut && record.move === null && !record.abstained ? { ...record, darkOut: true } : record);
+    this.noteBoards();
     // Crowd 50 v 50: your miss past CrowdMisses.allowed (the 4th in the game) removes you for being away, as resigning.
     if (report.away?.includes(HUMAN)) return this.removeAway();
     // (A boss battle kept on the device: kept with your move in by the next update (its reveal, or his thinking), so a reload before his
