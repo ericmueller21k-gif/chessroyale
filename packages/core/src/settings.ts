@@ -7423,6 +7423,11 @@ export const WEEKLY_CUP = {
    *  for its result (ms). */
   breakMs: 60_000,
   gameCheckMs: 20 * 60_000,
+  /**
+   * A round's clocks start on the first whole minute at least this long after it's paired (seconds; the Weekly Cup audit's issue 4), so
+   * the time can be shown before it comes ("Round 3 starts at 2:47 PM") and a hidden tab's ask (pollIdleMs) finds the game in time.
+   */
+  roundStartSeconds: 90,
   /** At least this many checked in, or the week is called off; at most this many registered. */
   minEntrants: 8,
   maxEntrants: 512,
@@ -7463,4 +7468,6 @@ export const WEEKLY_CUP_TEXT = {
   paused: "Events are resting for a bit. Back soon.",
   calledOff: "Not enough players checked in this week. See you next Saturday.",
   cancelled: "This week's Weekly Cup is cancelled.",
+  /** Ranked 1 v 1's queue while you're playing in a running event (the server refuses it: a Cup game and a ranked game never clash). */
+  inCup: "You're playing in the Weekly Cup until it ends. To play ranked now, withdraw on the event's page.",
 } as const;
