@@ -764,9 +764,11 @@ export async function reportPlayer(
     const kept = typed && dup.lines !== null ? parseHeld(dup.lines) : null;
     if (kept && now - (kept.readAt ?? -Infinity) >= FAIRPLAY.reports.rereadMs) {
       const claim = storedHeld({ ...kept, readAt: now });
-      await sql.run("UPDATE reports SET lines = ? WHERE id = ? AND lines = ?", claim, dup.id, dup.lines);
-      if ((await sql.first<{ lines: string | null }>("SELECT lines FROM reports WHERE id = ?", dup.id))?.lines === claim)
-        await sql.run("UPDATE reports SET lines = ? WHERE id = ?", storedHeld({ ...mergeHeld(kept, await read()), readAt: now }), dup.id);
+      // (The claim's own answer says whether it stuck: a burst sharing one `now` (a Worker's clock holds still between I/O) would all read
+      // the row back as theirs. The last write lands only over the claim, so a read slower than rereadMs can't overwrite a newer
+      // winner's lines: the second delta review of #1220, Should 1 and Nit 1.)
+      if (await sql.first("UPDATE reports SET lines = ? WHERE id = ? AND lines = ? RETURNING id", claim, dup.id, dup.lines))
+        await sql.run("UPDATE reports SET lines = ? WHERE id = ? AND lines = ?", storedHeld({ ...mergeHeld(kept, await read()), readAt: now }), dup.id, claim);
     }
     return { ok: true, already: true };
   }
