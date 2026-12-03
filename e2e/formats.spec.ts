@@ -165,7 +165,8 @@ test("the God King plays a move on a computer: the side menu, the board and the 
   });
   await king.click();
   await page.getByRole("menuitem", { name: /Play move/ }).click();
-  await expect(page.getByLabel(/^The God King plays /)).toBeVisible({ timeout: 10_000 });
+  // (His cut-in banner itself: his sword in the dock is labeled "The God King plays the move" too, and on a busy machine both show at once.)
+  await expect(page.getByRole("alert", { name: /^The God King plays / })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".king-cut")).toHaveCount(0, { timeout: 10_000 });
   // Through the boss's reply, back to your move.
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
