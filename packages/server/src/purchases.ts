@@ -136,6 +136,20 @@ export const PURCHASES_SCHEMA = [
     at INTEGER NOT NULL,
     PRIMARY KEY (kind, hash)
   )`,
+  // A deleted account's refunds and chargebacks counted and its hold's end (users.refund_count, chargebacks, hold_until), kept by its
+  // sign-in identities hashed as closed_identities' (Dec 3, the money review's issue 4; countRows, restoreCounts): Delete account writes
+  // them, and the next sign-in with either identity takes them back onto its account, so deleting and signing in again doesn't start
+  // the hold or the two chargebacks over. No account and no address; `at`: the delete's time. Kept PAYMENTS.closed.barYears years, as
+  // the sales records that hold those refunds and chargebacks (the schedule's eraseClosed deletes older rows; restoreCounts ignores them).
+  `CREATE TABLE IF NOT EXISTS payment_counts (
+    kind TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    refund_count INTEGER NOT NULL,
+    chargebacks INTEGER NOT NULL,
+    hold_until INTEGER,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (kind, hash)
+  )`,
 ];
 
 /**
@@ -214,6 +228,56 @@ export const closedIdentityRows = (signIn: [string, string][], userId: string, n
       ...when.params,
     ),
   );
+
+/**
+ * A deleted account's refund and chargeback counts and its hold kept by its sign-in identities (`signIn`, identityHashes) in
+ * payment_counts, written `at` now, in Delete account's batch (account-data.ts, the purchases store's erase) while its users row is
+ * still there: only when there's something to keep (a refund or a chargeback counted, or a hold). Two deleted accounts with one identity
+ * keep the larger of each (Dec 3, the money review's issue 4).
+ */
+export const countRows = (signIn: [string, string][], userId: string, now: number): Stmt[] =>
+  signIn.map(([kind, hash]) =>
+    stmt(
+      `INSERT INTO payment_counts (kind, hash, refund_count, chargebacks, hold_until, at)
+       SELECT ?, ?, refund_count, chargebacks, hold_until, ? FROM users WHERE id = ? AND (refund_count > 0 OR chargebacks > 0 OR hold_until IS NOT NULL)
+       ON CONFLICT (kind, hash) DO UPDATE SET refund_count = MAX(refund_count, excluded.refund_count), chargebacks = MAX(chargebacks, excluded.chargebacks),
+         hold_until = CASE WHEN excluded.hold_until IS NULL THEN hold_until ELSE MAX(COALESCE(hold_until, 0), excluded.hold_until) END, at = excluded.at`,
+      kind,
+      hash,
+      now,
+      userId,
+    ),
+  );
+
+/**
+ * A sign-in (accounts.ts signIn, every way): a deleted account's counts kept by this account's email or Google id (payment_counts, countRows)
+ * come back onto it, each the larger of the two, the hold's end the later; its chargeback message counts as seen (it was shown on the
+ * account that had it). Then they're taken off: the account holds them now. One read when there's nothing (almost every sign-in).
+ */
+export async function restoreCounts(sql: Sql, u: Pick<User, "id" | "email" | "google_sub">, now: number): Promise<void> {
+  const hashes = await identityHashes(u);
+  if (!hashes.length) return;
+  const each = hashes.map(() => "(kind = ? AND hash = ?)").join(" OR ");
+  const kept = await sql.first<{ refunds: number | null; chargebacks: number | null; hold: number | null; n: number }>(
+    `SELECT MAX(refund_count) AS refunds, MAX(chargebacks) AS chargebacks, MAX(hold_until) AS hold, COUNT(*) AS n FROM payment_counts WHERE at > ? AND (${each})`,
+    barCutoff(now),
+    ...hashes.flat(),
+  );
+  if (!kept?.n) return;
+  await sql.batch([
+    stmt(
+      `UPDATE users SET refund_count = MAX(refund_count, ?), chargebacks = MAX(chargebacks, ?), chargeback_seen = MAX(chargeback_seen, ?),
+         hold_until = CASE WHEN ? IS NULL THEN hold_until ELSE MAX(COALESCE(hold_until, 0), ?) END WHERE id = ?`,
+      kept.refunds ?? 0,
+      kept.chargebacks ?? 0,
+      kept.chargebacks ?? 0,
+      kept.hold,
+      kept.hold,
+      u.id,
+    ),
+    stmt(`DELETE FROM payment_counts WHERE ${each}`, ...hashes.flat()),
+  ]);
+}
 
 /** Is this sign-in (its email or Google id) a closed account's: closed now, or erased less than PAYMENTS.closed.barYears years ago? */
 export async function closedBefore(sql: Sql, u: { email: string | null; google_sub: string | null }, now: number): Promise<boolean> {

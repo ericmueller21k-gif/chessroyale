@@ -228,6 +228,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   read. For the profile's "Refundable N" (PR 7); each Refund button's own amount is core's `refundOffer` (PR 9). While the account is
   held, `purchaseList` answers 0 (every Refund is then greyed, so the profile's line, Purchases' line and Delete account's offer never
   point to a greyed button; the hold as its rows read it).
+- **The counts follow the person** (Dec 3, the money review's issue 4): Delete account keeps the account's refunds and chargebacks
+  counted and its hold's end by its hashed email and Google id (`payment_counts`), and the next sign-in with either takes them back, so
+  deleting and signing in again is still held, and the next chargeback is still the 2nd. The terms say so; the privacy policy's
+  Purchases item says what's kept and for how long.
 - **Deleting an account:** purchase and refund rows stay as the shared `deleted` account's (sales records, for tax; a later dispute
   still finds its row by its session or payment intent): their unspent coins closed in the ledger with every balance (`remaining` 0),
   then each purchase's `ref` set to NULL and its `paid_at` and `created_at` cut to their day (its credit legs follow its checkout's
@@ -248,6 +252,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard` with PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent (a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | For good, without the comment and under a random op id once the account goes |
 | `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`, or `schedule` for a closed account's erase after 90 days), when, the account, what (refund everything, refund in full, lift hold, reopen, download, erase) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), one that didn't count `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes, or when it went before the row's batch) |
 | `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"; index `users_closed` on (closed_at, id) where closed, Dec 2); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account (a closed one's: `PAYMENTS.closed.keepDays` days, then erased) |
+| `payment_counts` (kind, hash, refund_count, chargebacks, hold_until, at; PK (kind, hash)) | A deleted account's refunds and chargebacks counted and its hold's end, by its hashed email and Google id (Dec 3, `countRows` in Delete account's batch, only when there's something to keep); the next sign-in with either takes them back onto its account (the larger of each, the later hold; its chargeback message counted as seen) and deletes them (`restoreCounts`, accounts.ts `signIn`) | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `restoreCounts` ignores them) |
 | `closed_identities` (kind, hash, at; PK (kind, hash)) | A closed account's email and Google id, hashed as fair play's (`identityHashes`), written by the closing chargeback and again by its erase, deleted by a Reopen (Dec 2): no account, no address; `at` the latest write | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `closedBefore` ignores them) |
 
 ## Code
@@ -450,9 +455,9 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   reads `/api/buy` once and `checkout()` posts only the pack id, so a price changed while the screen is open leaves the old price on
   screen and on Pay while the server charges the new one. Post the cents shown with the pack id; `recordCheckout` refuses a mismatch
   (no session made), and the screen reads `/api/buy` again and shows the new price.
-- **Still open from PR 9's list (the director's call):** keep `refund_count`, `chargebacks` and `hold_until` against the hashed identity,
-  as `fairplay_identities` does, so deleting the account (or a stale guest's merge) doesn't start them over (the review's m2; not built).
-  Done in PR 9: a refund's op id names the purchase by its `ref`; a kept sale's refund or chargeback gets `deleted:<hex>`; partly spent
+- **Done Dec 3** (the money review's issue 4; [2026-12-03-counts-follow-identity.md](../decisions/2026-12-03-counts-follow-identity.md)):
+  `refund_count`, `chargebacks` and `hold_until` follow the hashed identity (`payment_counts`, above), so Delete account and signing in
+  again doesn't start them over. (A guest's merge needs nothing: a guest never buys.) Done in PR 9: a refund's op id names the purchase by its `ref`; a kept sale's refund or chargeback gets `deleted:<hex>`; partly spent
   purchases stay few (a refund always zeroes `remaining`). Left for PR 8: the refund webhook's dedupe on `stripe_ref`.
 - **Retention (the director's and Eric's call; touches the privacy page):** after Stripe can no longer open a dispute (up to 120 days),
   give a kept purchase row a random `session_id` and clear `payment_intent`, so nothing on it names the buyer (delta review D1, step 4).

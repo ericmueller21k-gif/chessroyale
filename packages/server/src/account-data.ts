@@ -36,7 +36,7 @@ import { socialDeletes } from "./friends.ts";
 import { rankedDownload, rankedErase } from "./ranked.ts";
 import { modeRanksDownload, modeRanksErase } from "./mode-ranks-schema.ts";
 import { cond, eraseMoves, ledgerDownload, type Cond } from "./ledger.ts";
-import { barCutoff, closedBefore, closedIdentityRows, purchasesDownload, refundsErase } from "./purchases.ts";
+import { barCutoff, closedBefore, closedIdentityRows, countRows, purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
 import { guestCrowdDeletes, guestCrowdDownload } from "./guest-crowd.ts";
@@ -233,10 +233,13 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // (the 2nd chargeback) also leaves its email and Google id hashed in closed_identities, with no account (Dec 2), so a new account made
     // with either can't buy; the download says whether this account's are there (`closedAccountBefore`), never another account's.
     name: "purchases",
-    tables: ["purchases", "refunds", "payments_log", "closed_identities"],
+    // (Dec 3, the money review's issue 4: its refunds and chargebacks counted and its hold, kept by its hashed email and Google id in
+    // payment_counts, so the next account made with either takes them back: deleting doesn't start them over. purchases.ts countRows.)
+    tables: ["purchases", "refunds", "payments_log", "closed_identities", "payment_counts"],
     export: async (sql, u) => ({ ...(await purchasesDownload(sql, u.id)), closedAccountBefore: await closedBefore(sql, u, Date.now()) }),
     erase: (u, { now, signIn }) => [
       ...refundsErase(u.id, DELETED_ID),
+      ...countRows(signIn, u.id, now),
       // (Only while it's closed as the batch runs: a Reopen meanwhile refuses an erase by its guard anyway. Its closing chargeback wrote
       // them already; this refreshes `at` to the erase's time, which the barYears count from.)
       ...closedIdentityRows(signIn, u.id, now),
@@ -553,10 +556,11 @@ export async function eraseClosed(sql: Sql, now: number, forget?: (id: string) =
     if (outcome === "erased") erased++;
     if (outcome === "erased" || outcome === "gone") await forgetIt(id);
   }
-  // (A closed account's hashed identities, kept PAYMENTS.closed.barYears years after its erase: older ones go. After the erases, and a
-  // failure is counted as theirs are, so the run's count shows it; the next run tries again.)
+  // (A closed account's hashed identities, kept PAYMENTS.closed.barYears years after its erase, and a deleted account's counts kept the
+  // same years (payment_counts, Dec 3): older ones go. After the erases, and a failure is counted as theirs are, so the run's count shows
+  // it; the next run tries again.)
   try {
-    await sql.run("DELETE FROM closed_identities WHERE at <= ?", barCutoff(now));
+    await sql.batch([stmt("DELETE FROM closed_identities WHERE at <= ?", barCutoff(now)), stmt("DELETE FROM payment_counts WHERE at <= ?", barCutoff(now))]);
   } catch (e) {
     fails++;
     failed?.(e);

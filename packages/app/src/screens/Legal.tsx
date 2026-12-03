@@ -205,7 +205,10 @@ export function Privacy() {
             chargeback can still be handled. If your account is closed after a second chargeback, everything is kept for{" "}
             {PAYMENTS.closed.keepDays} days in case it was a mistake, then deleted the way Delete account deletes it. From the closing
             until {PAYMENTS.closed.barYears} years after that deletion, we keep a hash of its email address and Google account id. A hash can't be turned back into the
-            address, and we use it only to stop a new account made with either from buying coins after those chargebacks.
+            address, and we use it only to stop a new account made with either from buying coins after those chargebacks. If you delete
+            an account that has had refunds or chargebacks, or where buying is paused, we keep those counts and when the pause ends for{" "}
+            {PAYMENTS.closed.barYears} years under the same kind of hash, so a new account made with that email address or Google account
+            carries them on.
           </>
         }
       />
@@ -512,6 +515,7 @@ export function Terms() {
           If you charged back because we didn't deliver your coins or didn't refund what we owed you, it doesn't count against you.
           Email <Mail /> and we'll reopen the account or lift the pause.
         </li>
+        <li>Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over.</li>
         <li>
           A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for{" "}
           {PAYMENTS.closed.keepDays} days in case the closing was a mistake, then delete it the way Delete account does. From the

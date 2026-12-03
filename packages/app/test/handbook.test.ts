@@ -183,6 +183,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain("A second closes the account.");
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);
     expect(t).toContain("it doesn't count against you");
+    expect(t).toContain("Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over.");
     expect(t).toContain(`A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for ${P.closed.keepDays} days`);
     expect(t).not.toContain("never bought with real money");
     // The numbers are read, never typed: change the settings and the words follow.
@@ -212,6 +213,8 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain(`everything is kept for ${P.closed.keepDays} days in case it was a mistake`);
     // (A closed account's email can't buy again, Dec 2: the hash, how long, and why.)
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that deletion, we keep a hash of its email address and Google account id.`);
+    // (Dec 3, the money review's issue 4: a deleted account's counts and pause, kept by the same hashes.)
+    expect(t).toContain(`If you delete an account that has had refunds or chargebacks, or where buying is paused, we keep those counts and when the pause ends for ${P.closed.barYears} years under the same kind of hash`);
     expect(t).toContain("we use it only to stop a new account made with either from buying coins after those chargebacks.");
     expect(t).toContain("Stripe takes payments for coins on its own page");
   });

@@ -501,6 +501,74 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
   });
 });
 
+describe("the hold and the chargebacks follow the person (Dec 3, the money review's issue 4 and its probes 3a and 3b)", () => {
+  const send: SendRefund = async () => ({ ok: true, ref: "re_1" });
+  const MIN = 60_000;
+  const HOUR = 3_600_000;
+  it("held after 3 refunds: Delete account, then the same email (any spelling) or its Google id, is still held, until the hold's own end", async () => {
+    const { sql } = await world();
+    let ann = await signedIn(sql, "ann@example.com");
+    ann = await signInWithIdentity(sql, ann, "google", "g-ann", {}, T0);
+    for (let i = 0; i < 3; i++) {
+      const order = await buy(sql, ann, 200, `cs_test_refund000${i}`, T0 + i * MIN);
+      expect(await refundCoins(sql, ann.id, order, T0 + i * MIN + 1, send)).toMatchObject({ ok: true });
+    }
+    const held = (await countsOf(sql, ann.id))!;
+    expect(held).toMatchObject({ refund_count: 3, chargebacks: 0 });
+    expect((await buyStatus(sql, ann.id, "US", T0 + HOUR)).held).toBe(true);
+    await deleteAccount(sql, ann, T0 + HOUR);
+    // (Kept hashed, with no account: the counts and the hold's end, once a kind.)
+    expect(await sql.all("SELECT kind, refund_count, chargebacks, hold_until, at FROM payment_counts ORDER BY kind")).toEqual([
+      { kind: "email", refund_count: 3, chargebacks: 0, hold_until: held.hold_until, at: T0 + HOUR },
+      { kind: "google", refund_count: 3, chargebacks: 0, hold_until: held.hold_until, at: T0 + HOUR },
+    ]);
+    // The same email, spelled another way: held again (so no age is asked), the count as it was, and the kept rows taken back.
+    const again = await signInWithIdentity(sql, (await createGuest(sql, T0 + 2 * HOUR, "Player")).user, "email", "Ann+new@Example.com", {}, T0 + 2 * HOUR);
+    expect(await countsOf(sql, again.id)).toMatchObject({ refund_count: 3, hold_until: held.hold_until });
+    expect(await buyStatus(sql, again.id, "US", T0 + 2 * HOUR)).toMatchObject({ held: true, line: BUY_LINES.held });
+    // (The Google id's row waits for a sign-in with it: this account has none.)
+    expect(await sql.all("SELECT kind FROM payment_counts")).toEqual([{ kind: "google" }]);
+    // Its next refund is the 4th: a new 90 days from it.
+    expect(await answerBand(sql, again.id, "18+", "US", held.hold_until!)).toMatchObject({ ok: true });
+    const order = await buy(sql, again, 200, "cs_test_refund0009", held.hold_until! + MIN);
+    expect(await refundCoins(sql, again.id, order, held.hold_until! + MIN + 1, send)).toMatchObject({ ok: true });
+    expect(await countsOf(sql, again.id)).toMatchObject({ refund_count: 4, hold_until: held.hold_until! + MIN + 1 + PAYMENTS.hold.days * 86_400_000 });
+    // (The Google id alone brings them back too, after this account is deleted in its turn.)
+    await deleteAccount(sql, again, held.hold_until! + 2 * HOUR);
+    const viaGoogle = await signInWithIdentity(sql, (await createGuest(sql, held.hold_until! + 3 * HOUR, "Player")).user, "google", "g-ann", {}, held.hold_until! + 3 * HOUR);
+    expect(await countsOf(sql, viaGoogle.id)).toMatchObject({ refund_count: 3 });
+  });
+
+  it("one chargeback, Delete account, the same email again: the next chargeback is the 2nd and closes; its message isn't shown again", async () => {
+    const { sql } = await world();
+    let ann = await signedIn(sql, "ann@example.com");
+    await buy(sql, ann, 6000, "cs_test_cb00000001");
+    expect(await chargeback(sql, { session: "cs_test_cb00000001" }, T0 + HOUR)).toMatchObject({ ok: true, taken: 6000 });
+    expect((await countsOf(sql, ann.id))?.chargebacks).toBe(1);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    ann = await signedIn(sql, "ann@example.com", T0 + 3 * HOUR);
+    expect(await countsOf(sql, ann.id)).toMatchObject({ chargebacks: 1, refund_count: 1, closed_at: null });
+    expect((await profile(sql, ann)).chargebackNotice).toBeFalsy();
+    await buy(sql, ann, 6000, "cs_test_cb00000002", T0 + 3 * HOUR);
+    expect(await chargeback(sql, { session: "cs_test_cb00000002" }, T0 + 4 * HOUR)).toMatchObject({ ok: true, closed: true });
+  });
+
+  it("nothing kept for an account with nothing to keep; kept rows go after PAYMENTS.closed.barYears and are then ignored", async () => {
+    const { sql } = await world();
+    const bo = await signedIn(sql, "bo@example.com");
+    await deleteAccount(sql, bo, T0);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM payment_counts")).toEqual({ n: 0 });
+    // (A kept row older than barYears: a new account doesn't take it back.)
+    let cy = await signedIn(sql, "cy@example.com");
+    const order = await buy(sql, cy, 200, "cs_test_old0000001");
+    expect(await refundCoins(sql, cy.id, order, T0 + 1, send)).toMatchObject({ ok: true });
+    await deleteAccount(sql, cy, T0 + HOUR);
+    const later = T0 + HOUR + PAYMENTS.closed.barYears * 365 * 86_400_000 + 1;
+    cy = await signedIn(sql, "cy@example.com", later);
+    expect(await countsOf(sql, cy.id)).toMatchObject({ refund_count: 0 });
+  });
+});
+
 describe("the email path: support refunds a purchase in full by the order number a player emailed", () => {
   it("at any age, spent coins too (below zero), refunded in full, one count toward the hold; once; typed any way; a deleted account's sale: the money and the record", async () => {
     const { sql, db } = await world();
