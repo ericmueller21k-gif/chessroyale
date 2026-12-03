@@ -2,11 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-<<<<<<< HEAD
-import { BOSS_ROSTER, BUY_LINES, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, adminFirst, controlLabel, dollars, isPlayable, zoneControl } from "@chessroyale/core";
-=======
-import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, shopPrice, zoneControl } from "@chessroyale/core";
->>>>>>> origin/main
+import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, shopPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
