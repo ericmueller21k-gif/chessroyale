@@ -1,4 +1,9 @@
-# Review: #1190, HunChess AntiCheat's slow total (`claude/anticheat-slow-total` at 96e42d40)
+# Review: #1190, HunChess AntiCheat's slow total (`claude/anticheat-slow-total`), with #1191 merged in
+
+The first pass read 96e42d40. The director then merged #1191 (`claude/anticheat-anchor-followup`, 49b2059) and main into the
+branch, and this review now covers head **a6402e60**. The slow total's code is unchanged since 96e42d40, so everything below the
+#1191 section still applies. #1191 has its own section at the end. At a6402e60: anticheat, `fairplay-duel-detection`,
+`fairplay-duel` and `fairplay-admin` pass, 209 of 209.
 
 Full lane (fair play), read-only, effort high. Read: the PR body, CLAUDE.md, `docs/areas/fairplay.md`, the diff against main, the
 decision, `reports/anticheat-slow.md`, `reports/fairplay-duel.md`, `reports/anticheat-pool.md`, and the batch runs' and branch pushes'
@@ -121,3 +126,46 @@ What holds up:
 Each new behavior's test fails without its change, except the two in S3. One count changed (`decide.test.ts`, "the lock's bars":
 `duelLockSettings(1)` equalled today's settings; it now equals them with the slow total left out), as the body lists. No guard test
 from `docs/rules/eric.md` is touched.
+
+## #1191: #1157's follow-up (pool before any ranked game), reviewed at a6402e60
+
+### Verdict: merge (no Musts)
+
+The S1 fix is right, and it can only lower the level a review reads at. Its test fails without the fix. The doc and report changes
+(S2, N1 to N3) say what is true, with one overstatement (see S7).
+
+- **The fix** (`packages/server/src/fairplay-duel.ts`, `settleGame`): a pooled side with no `snap` gets
+  `R = [level − 2 × minRd, minRd]`. Its top is then exactly the pool's level. `duelReviewTop` finds the game isn't anchored, so `T`
+  is gone and both reads use `pool.level`. `snap` is null only when the player had no `ranked_1v1` row when pooled (or the row's JSON
+  doesn't parse; `fairplay-pool.ts:66`). So this reaches exactly the players S1 named, plus a corrupt row, where a fixed record is
+  also the safe choice. Before the fix, a review read at the higher of the pool's level and the top of the live rating. Now it reads
+  at the pool's level. No honest player gets a new read from this.
+- **Its test fails without the fix (checked).** I deleted the `else if (pool) s.R = …` line. "pooled by the crowd before any ranked
+  1 v 1 game, then winning in the pool" then fails with `expected undefined to deeply equal [ 2080, 60 ]`. With the line back it
+  passes.
+- **The case page:** `pooled: true` follows `input.record`, which every pool game now has, so the "record when pooled" wording shows
+  for all of them. See N8.
+
+### Shoulds
+
+- **S6. A pooled player with no 1 v 1 record is read against the top of their placement range for their whole stay.**
+  `pool.level` is set once, on the first pool game, from `duelAnchor` at that game's rating (`fairplay-duel.ts`, `settleGame`:
+  `setPoolLevel` when `pool.level == null`). For an account's first ranked 1 v 1 game the deviation is the placement's 350, so the
+  level is 1500 + 2 × 350 = **2200**. The new test shows it: `R` = [2080, 60], so the level is 2200 for an account at 1500. Every
+  1 v 1 pool game of a crowd-pooled newcomer is then read against a 2200 player, and so is the lock at 2 times the bars, whatever
+  their real strength. A 1300-strength part-time engine user pooled by the crowd is very hard to lock in 1 v 1. That limit comes from
+  #1157 (the level is frozen when pooled), not from this PR. But S1's fix calls the stand-in "the settled record whose top is the
+  pool's level", and that "settled" record is really a placement top. Crowd matches still lock and release them by the crowd's rule,
+  so this is a gap in the 1 v 1 lock only. Suggested follow-up: while the side's deviation is wider than settled, don't fix
+  `pool.level`; or, for a no-record player, take it from the live rating at a settled deviation, as `above` already does
+  (`duelAnchor` reads `above` with `minRd`). Also add the kind to the pool sim, which has no crowd-pooled newcomers in 1 v 1.
+- **S7. One line claims too much.** The decision's new section says "With it, 'the sim's lock numbers are the server's rule' holds
+  for every pooled player." The pool sim has no player pooled before any ranked 1 v 1 game (S6), so the sim says nothing about them.
+  Narrow it to "every player pooled with a 1 v 1 record".
+
+### Nits
+
+- **N8.** "the top of their record when pooled" also shows for a no-record player, whose "record" is the stand-in. "the pool's
+  level" would read true for both.
+- **N9.** The 60-day pool-sim run (S2's ask) isn't done yet. The PR body says so, and the decision names it as the director's.
+  Track it in the notes' queue so it isn't lost.
