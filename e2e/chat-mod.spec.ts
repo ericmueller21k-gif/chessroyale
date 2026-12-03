@@ -184,6 +184,9 @@ test("a chat report from the profile (Dec 3): Ann reports what Bo typed in a lob
   await ann.getByRole("menuitem", { name: "Report", exact: true }).click();
   const sheet = ann.getByRole("dialog");
   await expect(sheet.getByRole("button")).toHaveText(["✕", "Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"]);
+  // (A still of the sheet once its slide-in is over.)
+  await ann.locator(".fd-sheet-scrim").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  await ann.screenshot({ path: info.outputPath("chat-report-sheet-phone.png") });
   await sheet.getByRole("button", { name: "Something they typed in chat", exact: true }).click();
   await expect(ann.getByText("Thanks, we'll look into it.")).toBeVisible();
 
@@ -196,6 +199,6 @@ test("a chat report from the profile (Dec 3): Ann reports what Bo typed in a lob
   const row = mod.getByRole("row").filter({ hasText: `“${said}”` });
   await expect(row).toContainText("Something they typed in chat");
   await expect(row).toContainText(`in match ${code}`);
-  await mod.screenshot({ path: info.outputPath("chat-report-review-phone.png"), fullPage: true });
+  await mod.locator(".card", { has: row }).screenshot({ path: info.outputPath("chat-report-review-phone.png") });
   expect(await mod.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
