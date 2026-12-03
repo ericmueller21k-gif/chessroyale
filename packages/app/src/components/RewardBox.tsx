@@ -72,7 +72,7 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   // (Phase 3: a quest's crates and keys join the counts, its line says which quest: "Quest done: Boss Hunter +300 XP".)
   const done = r.quests ?? [];
   const crates = r.daily + r.crates + done.reduce((n, q) => n + q.crates, 0);
-  const keys = r.keys + done.reduce((n, q) => n + q.keys, 0);
+  const keys = r.keys + (r.dailyKeys ?? 0) + done.reduce((n, q) => n + q.keys, 0);
   // (A daily's drop, Nov 26: the rarest thing here, so the title.)
   const drops = rewardDrops(r);
   const bonuses = drops.bonus ? Math.max(1, Math.round(drops.bonus / LEVEL_CRATE_BONUS.levels)) : 0;

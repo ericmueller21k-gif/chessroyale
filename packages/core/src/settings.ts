@@ -5440,6 +5440,12 @@ export const XP = {
   dailyMinMoves: 15,
   dailySoloMinMinutes: 3,
   dailyCrates: 1,
+  /**
+   * A new account's first daily reward also gives this many crate keys, so its first crate opens (Dec 3, the economy review, section
+   * 2: "The first reward should open"; docs/decisions/2026-12-03-keys-for-coins.md). Once per account, ever, with its first daily crate;
+   * an account that had a daily reward before Dec 3 gets none. 0: none.
+   */
+  firstDailyKeys: 1,
   /** 1 since Nov 18 (was 2; Eric: "One crate per level seems fine"; the payments design, section 6). */
   levelCrates: 1,
   levelKeys: 1,

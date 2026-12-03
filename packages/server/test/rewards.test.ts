@@ -47,7 +47,8 @@ describe("the daily reward: XP.dailyBonus XP and XP.dailyCrates Winter Crates fo
       { label: "12 min", xp: 120 },
       { label: "Daily reward", xp: XP.dailyBonus },
     ]);
-    expect(first?.rewards).toEqual({ crate: "winter-1", daily: XP.dailyCrates, crates: 0, keys: 0, bossPicks: 0, levels: [] });
+    // (A new account's first daily crate comes with its key, Dec 3: XP.firstDailyKeys.)
+    expect(first?.rewards).toEqual({ crate: "winter-1", daily: XP.dailyCrates, dailyKeys: XP.firstDailyKeys, crates: 0, keys: 0, bossPicks: 0, levels: [] });
     expect(first).toMatchObject({ before: 120, after: 120 + 120 + XP.dailyBonus });
     // The next game today: its own XP only, no daily reward (its 560 XP reach level 2: that level's crate and key, Nov 20's levels).
     const second = await grantXp(sql, ann.id, game("lobby:CCCCC:1", 20, { now: T0 + 60 * MIN }));
@@ -55,11 +56,13 @@ describe("the daily reward: XP.dailyBonus XP and XP.dailyCrates Winter Crates fo
     // A replay of the paying game: the same parts and rewards, nothing more.
     const again = await grantXp(sql, ann.id, game("lobby:BBBBB:1"));
     expect([again?.parts, again?.rewards]).toEqual([first?.parts, first?.rewards]);
-    expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 1 + XP.levelCrates }, keys: XP.levelKeys, picks: 0 });
-    // The next XP day (08:00 UTC): again.
+    expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 1 + XP.levelCrates }, keys: XP.levelKeys + XP.firstDailyKeys, picks: 0 });
+    // The next XP day (08:00 UTC): again, its crate without a key (only the first daily has one).
     const tomorrow = await grantXp(sql, ann.id, game("lobby:DDDDD:1", 20, { now: xpDayStart(T0) + DAY }));
     expect(tomorrow?.parts.at(-1)).toEqual({ label: "Daily reward", xp: XP.dailyBonus });
-    expect((await holdings(sql, ann.id)).crates).toEqual({ "winter-1": 2 + XP.levelCrates });
+    expect(tomorrow?.rewards).toMatchObject({ daily: XP.dailyCrates, keys: 0 });
+    expect(tomorrow?.rewards?.dailyKeys).toBeUndefined();
+    expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 2 + XP.levelCrates }, keys: XP.levelKeys + XP.firstDailyKeys, picks: 0 });
     expect(await xpOf(sql, ann.id)).toBe(120 * 4 + 2 * XP.dailyBonus);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
@@ -70,8 +73,9 @@ describe("the daily reward: XP.dailyBonus XP and XP.dailyCrates Winter Crates fo
     const both = await Promise.all(["lobby:AAAAA:1", "squads:BBBBB:1", "duel:CCCCC"].map((k) => grantXp(sql, ann.id, game(k))));
     expect(both.filter((g) => g?.parts.some((p) => p.label === "Daily reward")).length).toBe(1);
     expect(both.filter((g) => g?.rewards?.daily).length).toBe(1);
-    // (Their 560 XP reach level 2: its crate and key, once.)
-    expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 1 + XP.levelCrates }, keys: XP.levelKeys, picks: 0 });
+    expect(both.filter((g) => g?.rewards?.dailyKeys).map((g) => g?.rewards?.daily)).toEqual([XP.dailyCrates]);
+    // (Their 560 XP reach level 2: its crate and key, once; and the first daily's key, once.)
+    expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 1 + XP.levelCrates }, keys: XP.levelKeys + XP.firstDailyKeys, picks: 0 });
     expect(await xpOf(sql, ann.id)).toBe(3 * 120 + XP.dailyBonus);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
@@ -88,6 +92,34 @@ describe("the daily reward: XP.dailyBonus XP and XP.dailyCrates Winter Crates fo
     expect((await holdings(sql, guest.id)).crates).toEqual({});
     const timed = await grantXp(sql, ann.id, { ...game("solo:b"), cap: "solo", facts: { ms: XP.dailySoloMinMinutes * MIN, moves: 40, won: false } });
     expect(timed?.rewards?.daily).toBe(XP.dailyCrates);
+  });
+
+  it("a new account's first daily crate comes with XP.firstDailyKeys keys (Dec 3), once ever; an account with a daily reward before gets none", async () => {
+    expect(XP.firstDailyKeys).toBe(1);
+    const { sql, db } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const first = await grantXp(sql, ann.id, game("lobby:AAAAA:1"));
+    expect(first?.rewards).toMatchObject({ daily: XP.dailyCrates, dailyKeys: XP.firstDailyKeys, keys: 0 });
+    expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": XP.dailyCrates }, keys: XP.firstDailyKeys, picks: 0 });
+    // A replay of that game: the same rewards, nothing more; the next day's daily: a crate, no key.
+    expect((await grantXp(sql, ann.id, game("lobby:AAAAA:1")))?.rewards).toEqual(first?.rewards);
+    await setTestXp(sql, ann.id, 0, T0 + DAY);
+    const next = await grantXp(sql, ann.id, game("lobby:BBBBB:1", 20, { now: xpDayStart(T0) + DAY }));
+    expect(next?.rewards).toMatchObject({ daily: XP.dailyCrates, keys: 0 });
+    expect(next?.rewards?.dailyKeys).toBeUndefined();
+    expect((await holdings(sql, ann.id)).keys).toBe(XP.firstDailyKeys);
+    const account = (await ledgerAccount(sql, ann.id))!.account;
+    expect(db.prepare("SELECT op_id, delta, source_id FROM ledger WHERE reason = 'daily-key'").all()).toEqual([{ op_id: `dailykey:${account}`, delta: XP.firstDailyKeys, source_id: "lobby:AAAAA:1" }]);
+    // An account whose daily rewards began before Dec 3 (a daily crate in its ledger already): its next daily has no key.
+    const bo = await signedIn(sql, "bo@example.com");
+    const boMe = (await ledgerAccount(sql, bo.id))!;
+    await applyOp(sql, boMe, { id: `daily:1:${boMe.account}`, reason: "daily", now: T0 - 3 * DAY, legs: [leg.seriesCrates(bo.id, "winter-1", 1, "lobby:OLD:1")] });
+    const later = await grantXp(sql, bo.id, game("lobby:CCCCC:1"));
+    expect(later?.rewards).toMatchObject({ daily: XP.dailyCrates, keys: 0 });
+    expect(later?.rewards?.dailyKeys).toBeUndefined();
+    expect(await holdings(sql, bo.id)).toEqual({ crates: { "winter-1": 2 }, keys: 0, picks: 0 });
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+    expect(await ledgerMismatches(sql, bo.id)).toEqual([]);
   });
 
   it("kept on the result row: the result screen's GET /api/xp answers the parts and the rewards", async () => {
@@ -157,7 +189,7 @@ describe("level rewards: XP.levelCrates Winter Crates and XP.levelKeys keys ever
     await setTestXp(sql, ann.id, 350, T0);
     const g = await grantXp(sql, ann.id, game("lobby:AAAAA:1"));
     expect(g).toMatchObject({ before: 350, after: 350 + 120 + XP.dailyBonus, levelAfter: 2 });
-    expect(g?.rewards).toEqual({ crate: "winter-1", daily: XP.dailyCrates, crates: XP.levelCrates, keys: XP.levelKeys, bossPicks: 0, levels: [2] });
+    expect(g?.rewards).toEqual({ crate: "winter-1", daily: XP.dailyCrates, dailyKeys: XP.firstDailyKeys, crates: XP.levelCrates, keys: XP.levelKeys, bossPicks: 0, levels: [2] });
   });
 });
 
@@ -207,9 +239,14 @@ describe("crates need keys (Nov 9: for everyone)", () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
     expect((await openCrate(sql, ann.id, "winter-1", {}, T0)).ok).toBe(false);
-    // A crate and no key: refused, the crate stays.
+    // A new account's first daily crate comes with its key (Dec 3): it opens.
     await setTestXp(sql, ann.id, 0, T0);
     await grantXp(sql, ann.id, game("lobby:AAAAA:1"));
+    expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 1 }, keys: XP.firstDailyKeys, picks: 0 });
+    expect((await openCrate(sql, ann.id, "winter-1", {}, T0, false, "open-request-0")).ok).toBe(true);
+    // The next day's crate and no key: refused, the crate stays. (Its XP kept under level 2, so no level's key.)
+    await setTestXp(sql, ann.id, 0, T0 + DAY);
+    await grantXp(sql, ann.id, game("lobby:ZZZZZ:1", 20, { now: xpDayStart(T0) + DAY }));
     expect(await holdings(sql, ann.id)).toEqual({ crates: { "winter-1": 1 }, keys: 0, picks: 0 });
     expect(await openCrate(sql, ann.id, "winter-1", {}, T0)).toEqual({ ok: false, message: "You need a Winter Crate and a crate key to open it." });
     // A key and the wrong series: refused.
@@ -221,7 +258,7 @@ describe("crates need keys (Nov 9: for everyone)", () => {
     const both = await Promise.all([openCrate(sql, ann.id, "winter-1", {}, T0, false, "open-request-1"), openCrate(sql, ann.id, "winter-1", {}, T0, false, "open-request-2")]);
     expect(both.filter((o) => o.ok).length).toBe(1);
     expect(await holdings(sql, ann.id)).toEqual({ crates: {}, keys: 0, picks: 0 });
-    expect((await lockerState(sql, ann.id)).items).toHaveLength(1);
+    expect((await lockerState(sql, ann.id)).items).toHaveLength(2);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
@@ -247,7 +284,7 @@ describe("PAUSE_REWARDS (Nov 9): nothing granted while it's on; owed levels and 
     expect(paused).toEqual({ before: 490, after: 490, levelBefore: 1, levelAfter: 1, parts: [], none: "paused" });
     expect(await holdings(sql, ann.id)).toEqual({ crates: {}, keys: 0, picks: 0 });
     const on = await grantXp(sql, ann.id, game("lobby:BBBBB:1"));
-    expect(on?.rewards).toEqual({ crate: "winter-1", daily: XP.dailyCrates, crates: XP.levelCrates, keys: XP.levelKeys, bossPicks: 0, levels: [2] });
+    expect(on?.rewards).toEqual({ crate: "winter-1", daily: XP.dailyCrates, dailyKeys: XP.firstDailyKeys, crates: XP.levelCrates, keys: XP.levelKeys, bossPicks: 0, levels: [2] });
   });
 
   it("through the API: a solo result while PAUSE_REWARDS is on answers \"paused\"", async () => {

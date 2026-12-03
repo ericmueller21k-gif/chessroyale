@@ -129,6 +129,11 @@ describe("what's shown", () => {
     const r: XpRewards = { crate: "winter-1", daily: 0, crates: 2, keys: 1, bossPicks: 0, levels: [8], doubled: 1 };
     expect(rewardLines(r, "Winter Crate · Series 1").level).toBe("+2 Winter Crates (Crate bonus) · +1 crate key");
     expect(rewardLines({ ...r, crates: 1, doubled: undefined }, "Winter Crate · Series 1").level).toBe("+1 Winter Crate · +1 crate key");
+    // (A new account's first daily reward has its key too, Dec 3: on the daily line, read back from a result row.)
+    const daily: XpRewards = { crate: "winter-1", daily: 1, dailyKeys: 1, crates: 0, keys: 0, bossPicks: 0, levels: [] };
+    expect(rewardLines(daily, "Winter Crate · Series 1").daily).toBe("+1 Winter Crate · +1 crate key");
+    expect(rewardLines({ ...daily, dailyKeys: undefined }, "Winter Crate · Series 1").daily).toBe("+1 Winter Crate");
+    expect(readRewards(JSON.stringify(daily))).toEqual(daily);
     const q: XpRewards = {
       crate: "winter-1",
       daily: 0,
