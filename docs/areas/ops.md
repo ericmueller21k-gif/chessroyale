@@ -306,7 +306,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   ranks"), `PAUSE_POINTS_BACK` (Dec 2: Rank Protection's points back; a person's ban still lists what its opponents lost, nothing is
   paid while it's on, and the schedule pays it all once it's off: [fairplay.md](fairplay.md)), `PAUSE_PAYMENTS` (Nov 26: buying coins; every Buy greyed with "Buying is paused for a
   moment.", no new checkout or band answer; a session already paid is still credited and refunds work; `PAUSE_SHOP` doesn't stop it:
-  [payments.md](payments.md)),
+  [payments.md](payments.md)), `PAUSE_SIGNIN` (Dec 3, the accounts audit: every way to sign in; no code is emailed or checked and Google's
+  start and return go back with "Signing in is paused for a moment. You can keep playing as a guest."; everyone signed in stays signed in:
+  [accounts.md](accounts.md)),
   `PAUSE_BOSS_<ID>` (one boss by its roster id, e.g. `PAUSE_BOSS_PIG` for Wrangler; DEPLOY.md lists them all).
   `PAUSE_RESIDENTS` (Nov 25; `residents.ts`): the server's own, never in `/api/status`: a resident's session gets 503 "Residents are paused." on
   every `/api/*` route, every room (Lobby, DuelGame, SquadsLobby, SquadsParty) refuses its hello and closes its socket on its next message.

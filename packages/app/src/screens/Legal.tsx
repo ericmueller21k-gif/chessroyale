@@ -142,7 +142,7 @@ export function Privacy() {
         title="Signing in"
         what={<p>A sign-in cookie for each device, and the codes we email you.</p>}
         why="to sign you in and to stop abuse."
-        kept="a sign-in for a year or until you sign out on that device; a code for about an hour."
+        kept="a sign-in for a year or until you sign out on that device; a code for about an hour, or a day after a wrong code is tried for your address."
       />
       <Item
         title="A guest's 50 v 50"
@@ -329,7 +329,8 @@ export function Privacy() {
         <li>
           <strong>Cloudflare</strong> hosts the game and stores everything above, in the United States and other countries. Like any
           web host, it sees your IP address to deliver the game. We use your IP address only for a moment, to limit abuse, and never
-          store it.
+          store it. When you ask for a sign-in code, Cloudflare may also check that you're a person (Turnstile), which looks at your
+          browser and doesn't track you.
         </li>
         <li>
           <strong>Google</strong>, only if you choose "Continue with Google", tells us your account id and verified email.

@@ -4774,6 +4774,24 @@ export const AGE_GATE = {
 } as const;
 
 /**
+ * Sign-in codes by email (server/accounts.ts; the accounts audit of Dec 3, docs/decisions/2026-12-03-signin-codes.md). A code works
+ * `codeMinutes` and `triesPerCode` tries. While one is live, a new request for the address emails that same code again (never a new
+ * one, so a stranger's request never voids the owner's), at most `sendsPerHour` an hour and one per `resendSeconds`; the hour's last
+ * send keeps the code working until the hour is up, so the owner always holds a code that works. `wrongPerDay` wrong codes for one
+ * address in a day, and it waits until that day is over (24 hours from its first wrong code). `sendsPerIpMinute`: the most codes one
+ * caller's address may ask for in a minute, counted by Cloudflare at the edge (wrangler.jsonc's SIGNIN_LIMIT carries the same number;
+ * never stored).
+ */
+export const SIGN_IN = {
+  codeMinutes: 10,
+  triesPerCode: 5,
+  resendSeconds: 30,
+  sendsPerHour: 5,
+  wrongPerDay: 10,
+  sendsPerIpMinute: 5,
+} as const;
+
+/**
  * What a guest may play where sign-in is set up (Eric, Dec 2: "guests should be super limited"; guest.ts;
  * docs/decisions/2026-12-02-guest-limits.md). Everything else (ranked, Squads, the shop, the town, the Battle Tower, the other
  * bosses) shows greyed and opens the sign-up prompt; the server refuses each.

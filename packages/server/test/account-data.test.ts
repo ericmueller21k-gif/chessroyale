@@ -72,7 +72,7 @@ async function world() {
   const a = ann.user;
   // A second device, a sign-in code, results (online and solo).
   const phone = await createSession(sql, a.id, T0);
-  expect((await startEmailCode(sql, "ann@example.com", T0)).ok).toBe(true);
+  expect((await startEmailCode(sql, "ann@example.com", T0, "re_test")).ok).toBe(true);
   await recordResult(sql, a.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "ABCDE", ranked: true, rating: 1400, bestMove: "Nf3", evalBar: true }, T0 + 1);
   await recordResult(sql, a.id, { mode: "boss", online: false, placement: 1, players: 20 }, T0 + 2);
   await recordResult(sql, bo.user.id, { mode: "crowd", online: true, placement: 9, players: 100, lobby: "ABCDE" }, T0 + 1);
@@ -142,7 +142,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
   anticheat_pool: "user_id since again locked_at mode snap snap_at level above",
   claw_plays: "id user_id request boss won crate at",
-  email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour",
+  email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour code_seed wrong_at wrong_n",
   engine_calls: "user_id day n",
   guest_crowd: "day who code at",
   equipped: "user_id slot item_id",
@@ -439,8 +439,8 @@ describe("delete my account", () => {
   it("sign-in code records go an hour after their code was sent (the Worker's schedule)", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
-    await startEmailCode(sql, "old@example.com", T0);
-    await startEmailCode(sql, "recent@example.com", T0 + 30 * 60_000);
+    await startEmailCode(sql, "old@example.com", T0, "re_test");
+    await startEmailCode(sql, "recent@example.com", T0 + 30 * 60_000, "re_test");
     await purgeEmailCodes(sql, T0 + 61 * 60_000);
     expect((await sql.all<{ email: string }>("SELECT email FROM email_codes")).map((r) => r.email)).toEqual(["recent@example.com"]);
   });

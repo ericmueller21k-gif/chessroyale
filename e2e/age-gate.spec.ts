@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 import { AGE_STEP_LINE, TOO_YOUNG_LINE } from "@chessroyale/core";
@@ -40,10 +40,11 @@ const api = (page: Page, path: string, init?: { method: string; body?: unknown }
 /** A 6-digit code for `email` in the local database, as if it had been emailed (no email service here). */
 async function codeFor(page: Page, email: string, code: string) {
   const at = Date.now();
-  const hash = createHash("sha256").update(`${email}:${code}`).digest("hex");
+  // (Keyed as the local server keys it: SIGNIN_KEY, this run's E2E_SIGNIN_KEY in playwright.config.ts. Any seed marks the code live.)
+  const hash = createHmac("sha256", process.env.E2E_SIGNIN_KEY ?? "").update(`code:${email}:${code}`).digest("hex");
   await d1Write(
     page,
-    `INSERT OR REPLACE INTO email_codes (email, code_hash, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES ('${email}', '${hash}', ${at + 600_000}, 0, ${at}, ${at}, 1)`,
+    `INSERT OR REPLACE INTO email_codes (email, code_hash, code_seed, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES ('${email}', '${hash}', 'e2e', ${at + 600_000}, 0, ${at}, ${at}, 1)`,
   );
   return at;
 }

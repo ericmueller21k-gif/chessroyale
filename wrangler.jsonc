@@ -63,6 +63,10 @@
     { "pattern": "www.hunchess.com", "custom_domain": true }
   ],
   "observability": { "enabled": true },
+  // Sign-in codes asked for per caller's address, counted by Cloudflare at the edge (Dec 3, the accounts audit; server api.ts callerMaySend):
+  // in each of its locations, a minute at a time, with the address as the key and never kept by us. The limit is SIGN_IN.sendsPerIpMinute
+  // (core settings.ts): keep the two the same.
+  "ratelimits": [{ "name": "SIGNIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
   // Cloudflare Access, for the health view's scripts (packages/server/src/access.ts: npm run ops:report): the Zero Trust
   // team and the Access application whose service token they send. Both public (the login page shows them); no secret.
   // At launch, when Access leaves the rest of the site, ACCESS_AUD becomes the health path's own application's.

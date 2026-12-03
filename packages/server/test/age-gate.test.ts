@@ -415,7 +415,7 @@ describe("the age gate: too young", () => {
     const start = await p.post("/api/auth/email/start", { email: "kid@example.com" });
     expect([start.res.status, start.body]).toEqual([403, { message: TOO_YOUNG_LINE, tooYoung: true }]);
     expect(s.sent).toEqual([]);
-    const code = await startEmailCode(s.sql, "kid@example.com", Date.now());
+    const code = await startEmailCode(s.sql, "kid@example.com", Date.now(), "re_test");
     const verify = await p.post("/api/auth/email/verify", { email: "kid@example.com", code: code.ok ? code.code : "" });
     expect([verify.res.status, verify.body.tooYoung]).toEqual([403, true]);
     // Google: back to the page at the start (no state, no trip to Google), and the callback refuses.
@@ -445,7 +445,7 @@ describe("the age gate: too young", () => {
       const started = await p.post("/api/auth/email/start", { email });
       expect([started.res.status, started.body], email).toEqual([403, { message: TOO_YOUNG_LINE, tooYoung: true }]);
       // A code got some other way (another device) doesn't help either.
-      const code = await startEmailCode(s.sql, email, Date.now());
+      const code = await startEmailCode(s.sql, email, Date.now(), "re_test");
       const verify = await p.post("/api/auth/email/verify", { email, code: code.ok ? code.code : "" });
       expect([verify.res.status, verify.body.tooYoung], email).toEqual([403, true]);
     }

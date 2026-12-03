@@ -4375,6 +4375,11 @@ button.history-label {
   justify-content: center;
   gap: 10px;
 }
+/* Turnstile's check over the emailed code's start (components/TurnstileCheck.tsx), only while the server has it on: its room kept from the
+   first frame, so the check arriving moves nothing. */
+.signin-turnstile {
+  min-height: 65px;
+}
 .signin-msg {
   margin: 0;
 }

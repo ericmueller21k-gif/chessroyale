@@ -104,7 +104,7 @@ export interface AccountState {
    * server has TEST_SWITCHES on (local, e2e, staging), so the address's test switches work for everyone (test-switches.ts).
    * `updatesTicked`: the first email box starts ticked (the request is from the US; Dec 2, docs/decisions/2026-12-02-email-choices.md).
    */
-  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; age?: AgeAnswer; updatesTicked?: boolean } | null;
+  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; age?: AgeAnswer; updatesTicked?: boolean; turnstile?: string } | null;
   profile: Profile | null;
   /**
    * This device's answer to the age question, asked before any sign-in (AGE_GATE; null: not asked yet, or its "ok" was
@@ -945,8 +945,13 @@ export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> 
   }
 }
 
-export async function sendEmailCode(email: string): Promise<void> {
-  await api("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email }) });
+/**
+ * Emails a sign-in code (`turnstile`: the check's token, where Turnstile is on). Answers the server's line when it sent nothing new
+ * because the newest code it emailed still works (Dec 3, the accounts audit: server accounts.ts startEmailCode); null when it sent one.
+ */
+export async function sendEmailCode(email: string, turnstile?: string | null): Promise<string | null> {
+  const r = await api<{ sent?: boolean; message?: string }>("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email, ...(turnstile ? { turnstile } : {}) }) });
+  return r.sent === false ? (r.message ?? null) : null;
 }
 
 /**

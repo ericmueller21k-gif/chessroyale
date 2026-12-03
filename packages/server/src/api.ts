@@ -28,7 +28,7 @@ import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedL
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem } from "./purchases.ts";
-import { XP, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   buyItem,
   cleanEmail,
@@ -59,6 +59,8 @@ import {
   updateProfile,
   userFromToken,
   verifyEmailCode,
+  codeWait,
+  CODE_LINES,
   type MatchResult,
   type Sql,
   type User,
@@ -76,6 +78,16 @@ export interface AccountEnv {
   MATCH_FILL_SECONDS?: string;
   /** The live hub (live-hub.ts): presence and the live line in memory. Without it, both go through D1 as before. */
   LIVE?: DurableObjectNamespace<LiveHub>;
+  /**
+   * The key sign-in codes are hashed with (HMAC; accounts.ts codeHash), a Worker secret. Unset: RESEND_API_KEY, the secret every code's
+   * email needs anyway. Never stored or sent anywhere. (The e2e's local server sets its own.)
+   */
+  SIGNIN_KEY?: string;
+  /** Cloudflare's rate limit at the edge on sign-in codes per caller's address (wrangler.jsonc `ratelimits`; SIGN_IN.sendsPerIpMinute). */
+  SIGNIN_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  /** Turnstile on the emailed code's start (Dec 3): on only once both are set (Eric's Cloudflare account; DEPLOY.md, "Turnstile"). */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 /** Keeps background work (presence batches) running after the response: the Worker's or a Durable Object's. */
@@ -89,7 +101,7 @@ export const presenceTouch = (env: AccountEnv, waitUntil?: WaitUntil) =>
  * Values that may be a plain Worker variable or secret, or a binding to the account's Secrets Store: the sign-in
  * secrets, and fair play's admin emails and reviewer token (admin.ts).
  */
-const SECRET_KEYS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "FAIRPLAY_REVIEW_TOKEN"] as const;
+const SECRET_KEYS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "FAIRPLAY_REVIEW_TOKEN", "SIGNIN_KEY", "TURNSTILE_SECRET_KEY"] as const;
 let secretCache: { at: number; values: Partial<Record<(typeof SECRET_KEYS)[number], string>> } | null = null;
 /** Forgets the cached secrets (tests that change them). */
 export const forgetSecrets = () => void (secretCache = null);
@@ -181,6 +193,34 @@ function ageRefusal(request: Request): Response | null {
 /** A sign-in that can't finish until this device answers the age question: nothing was made, moved or signed in. */
 const askAgeFirst = () => json({ message: AGE_STEP_LINE, askAge: true }, 403);
 
+/** The key sign-in codes are hashed with (AccountEnv.SIGNIN_KEY, else RESEND_API_KEY), or null where neither is set. */
+const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND_API_KEY || null;
+/** Turnstile's site key where the check is on (both of its keys set), else null. */
+export const turnstileSiteKey = (env: AccountEnv): string | null => (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null);
+export const TURNSTILE_LINE = "Please finish the check above, then try again.";
+/** Whether Turnstile's token for this request passes (Cloudflare's siteverify; a token works once, for 5 minutes). */
+async function turnstilePassed(env: AccountEnv, token: unknown, fetcher: typeof fetch): Promise<boolean> {
+  if (typeof token !== "string" || !token || token.length > 4096) return false;
+  const res = await fetcher("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ secret: env.TURNSTILE_SECRET_KEY, response: token }),
+  }).catch(() => null);
+  const body = res?.ok ? ((await res.json().catch(() => null)) as { success?: unknown } | null) : null;
+  return body?.success === true;
+}
+export const SENDS_FROM_HERE = "Too many codes asked for from here. Wait a minute and try again.";
+/**
+ * Codes asked for by one caller, by their address, counted by Cloudflare's rate limit at the edge (SIGNIN_LIMIT, SIGN_IN.sendsPerIpMinute a
+ * minute in each Cloudflare location): the address is its key there and never stored by us (the privacy page). Without the binding (tests,
+ * a local server) or the address, nothing is counted; a binding that fails lets the request through (the per-address limits still hold).
+ */
+async function callerMaySend(env: AccountEnv, request: Request): Promise<boolean> {
+  const ip = request.headers.get("cf-connecting-ip");
+  if (!env.SIGNIN_LIMIT || !ip) return true;
+  return (await env.SIGNIN_LIMIT.limit({ key: `code:${ip}` }).catch(() => ({ success: true }))).success;
+}
+
 /** Online play needs a signed-in account once a way to sign in is set up (guests play solo against bots). */
 export const signInRequired = (env: AccountEnv) => !!((env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) || env.RESEND_API_KEY);
 export const isSignedIn = (user: User | null) => !!(user && (user.email || user.google_sub));
@@ -270,6 +310,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       ...((env as AdminEnv).TEST_SWITCHES === "1" ? { testSwitches: true } : {}),
       ...(age ? { age } : {}),
       ...(countryOf(request) === "US" ? { updatesTicked: true } : {}),
+      // (Turnstile's site key, public: the emailed code's start shows its check while it's on.)
+      ...(turnstileSiteKey(env) ? { turnstile: turnstileSiteKey(env) } : {}),
     });
   }
   if (!env.DB) return json({ message: "Accounts aren't set up yet." }, 503);
@@ -485,13 +527,21 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     if (!email) return json({ message: "Email sign-in isn't set up yet." }, 503);
+    // (PAUSE_SIGNIN, Dec 3: the kill switch for every way to sign in.)
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
-    const { email: raw } = (await request.json().catch(() => ({}))) as { email?: unknown };
+    const { email: raw, turnstile } = (await request.json().catch(() => ({}))) as { email?: unknown; turnstile?: unknown };
     const address = cleanEmail(raw);
     if (!address) return json({ message: "That doesn't look like an email address." }, 400);
-    const started = await startEmailCode(sql, address, now);
+    // (The accounts audit's issue 3, Dec 3: a cap on codes per caller, at the edge; then Turnstile where it's on; then the address's own
+    // limits, which a stranger can't turn against its owner: accounts.ts startEmailCode. docs/decisions/2026-12-03-signin-codes.md.)
+    if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
+    if (turnstileSiteKey(env) && !(await turnstilePassed(env, turnstile, fetcher))) return json({ message: TURNSTILE_LINE, turnstile: true }, 403);
+    const started = await startEmailCode(sql, address, now, codeKey(env)!);
     if (!started.ok) return json({ message: started.message }, 429);
+    // (The hour's emails are used, and the newest code still works: no email, and the app asks for that code.)
+    if (started.code === null) return json({ ok: true, sent: false, message: CODE_LINES.keep }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
     const sent = await fetcher("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
@@ -499,8 +549,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
         from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>",
         to: [address],
         subject: `${started.code} is your HunChess code`,
-        text: `Your HunChess sign-in code is ${started.code}. It works for 10 minutes. If you didn't ask for it, ignore this email.`,
-        html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:6px">${started.code}</p><p>It works for 10 minutes. If you didn't ask for it, ignore this email.</p>`,
+        text: `Your HunChess sign-in code is ${started.code}. It works for ${SIGN_IN.codeMinutes} minutes. If you didn't ask for it, ignore this email.`,
+        html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:6px">${started.code}</p><p>It works for ${SIGN_IN.codeMinutes} minutes. If you didn't ask for it, ignore this email.</p>`,
       }),
     });
     if (!sent.ok) return json({ message: "We couldn't send the email. Try again in a minute." }, 502);
@@ -510,6 +560,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/auth/email/verify" && request.method === "POST") {
     if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
+    const key = codeKey(env);
+    if (!key) return json({ message: "Email sign-in isn't set up yet." }, 503);
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
     const b = (await request.json().catch(() => ({}))) as { email?: unknown; code?: unknown; emails?: unknown };
@@ -520,7 +573,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // again with the answer (no new code). The answer is the same for a wrong code either way.
     const answered = ageAnswer(request) === "ok";
     const finish = answered || (await answeredSignIn(sql, current, "email", address));
-    if (!(await verifyEmailCode(sql, address, b.code, now, !finish))) return json({ message: "That code didn't work. Check it, or send a new one." }, 400);
+    if (!(await verifyEmailCode(sql, address, b.code, now, key, !finish)))
+      return json({ message: (await codeWait(sql, address, now)) ? CODE_LINES.wrongDay : "That code didn't work. Check it, or send a new one." }, 400);
     // A ban means you can't sign in (Eric, Nov 13): once the code shows the address is theirs, a banned account (or ban evasion:
     // signInBan) gets the ban answer and nothing else: no session for it, this browser marked (ban-gate.ts), the code spent (so one
     // code can't be refused again and again). An account that exists is refused before the age question; an address new to us that's
@@ -548,6 +602,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const redirectUri = `${url.origin}/api/auth/google/callback`;
   if (path === "/api/auth/google/start" && request.method === "GET") {
     if (!google) return json({ message: "Google sign-in isn't set up yet." }, 503);
+    // (PAUSE_SIGNIN: back to the page, which shows the line, as Settings and the landing grey the ways in.)
+    if (isPaused(env, "signin", now)) return Response.redirect(`${url.origin}${safeNext(url.searchParams.get("next"))}?signin=paused`, 302);
     // (?signin=age: the app shows the friendly line to a device that's too young.)
     if (ageRefusal(request)) return Response.redirect(`${url.origin}${safeNext(url.searchParams.get("next"))}?signin=age`, 302);
     const state = randomToken(16);
@@ -574,6 +630,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const state = url.searchParams.get("state");
     const code = url.searchParams.get("code");
     if (!state || state !== readCookie(request, STATE_COOKIE) || !code || ageRefusal(request)) return Response.redirect(`${url.origin}/?signin=failed`, 302);
+    if (isPaused(env, "signin", now)) return Response.redirect(`${url.origin}${safeNext(readCookie(request, NEXT_COOKIE))}?signin=paused`, 302);
     const res = await fetcher("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },

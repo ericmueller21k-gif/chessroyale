@@ -1,6 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import { AGE_STEP_LINE, MONTHS, TOO_YOUNG_LINE, birthYears } from "@chessroyale/core";
+import { AGE_STEP_LINE, MONTHS, SIGN_IN, TOO_YOUNG_LINE, birthYears, pausedLine } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
+import { useServerStatus } from "../status.ts";
+import { TurnstileCheck } from "./TurnstileCheck.tsx";
 
 const GoogleG = () => (
   <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
@@ -213,12 +215,19 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
   const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(note?.message ?? (failed ? "Google sign-in didn't work. Try again, or use your email." : null));
-  const run = async (fn: () => Promise<void>, ok?: string) => {
+  // (PAUSE_SIGNIN, Dec 3: the ways in show greyed with the line, nothing hidden. Turnstile's check, while the server has it on: its
+  // token goes with the code's start, and each try starts a new check.)
+  const paused = useServerStatus().paused.includes("signin");
+  const siteKey = account().config?.turnstile ?? null;
+  const [check, setCheck] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  // (`fn` may answer the line to show: the server's, when it sent nothing new; else `ok`.)
+  const run = async (fn: () => Promise<string | void>, ok?: string) => {
     setBusy(true);
     setMsg(null);
     try {
-      await fn();
-      if (ok) setMsg(ok);
+      const line = await fn();
+      if (line || ok) setMsg(line || ok!);
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
@@ -228,7 +237,7 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
   return (
     <div class="signin-options">
       {google && (
-        <button type="button" class="btn btn-google" onClick={() => signInWithGoogle(next, emails?.value)}>
+        <button type="button" class="btn btn-google" disabled={paused} onClick={() => signInWithGoogle(next, emails?.value)}>
           <GoogleG /> Continue with Google
         </button>
       )}
@@ -245,7 +254,7 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
                 value={code}
                 onInput={(e) => setCode(e.currentTarget.value.replace(/\D/g, ""))}
               />
-              <button type="button" class="btn btn-primary" disabled={busy || code.length !== 6} onClick={() => void run(() => verifyEmailCode(address, code, emails?.value))}>
+              <button type="button" class="btn btn-primary" disabled={busy || paused || code.length !== 6} onClick={() => void run(() => verifyEmailCode(address, code, emails?.value))}>
                 {verb}
               </button>
             </div>
@@ -254,23 +263,32 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
             </button>
           </>
         ) : (
-          <div class="signin-row signin-email">
-            <input type="email" autoComplete="email" placeholder="you@example.com" aria-label="Email" value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
-            <button
-              type="button"
-              class="btn btn-secondary"
-              disabled={busy || !address.includes("@")}
-              onClick={() =>
-                void run(async () => {
-                  await sendEmailCode(address);
-                  setCodeSent(true);
-                }, `We sent a code to ${address}. It works for 10 minutes.`)
-              }
-            >
-              Email me a code
-            </button>
-          </div>
+          <>
+            {siteKey && <TurnstileCheck siteKey={siteKey} round={round} onToken={setCheck} />}
+            <div class="signin-row signin-email">
+              <input type="email" autoComplete="email" placeholder="you@example.com" aria-label="Email" value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+              <button
+                type="button"
+                class="btn btn-secondary"
+                disabled={busy || paused || !address.includes("@") || (!!siteKey && !check)}
+                onClick={() =>
+                  void run(async () => {
+                    try {
+                      const kept = await sendEmailCode(address, check);
+                      setCodeSent(true);
+                      return kept ?? undefined;
+                    } finally {
+                      if (siteKey) setRound((r) => r + 1);
+                    }
+                  }, `We sent a code to ${address}. It works for ${SIGN_IN.codeMinutes} minutes.`)
+                }
+              >
+                Email me a code
+              </button>
+            </div>
+          </>
         ))}
+      {paused && <p class="muted small signin-msg">{pausedLine("signin")}</p>}
       {emails && <EmailBoxes {...emails} />}
       {msg && <p class="muted small signin-msg">{msg}</p>}
     </div>

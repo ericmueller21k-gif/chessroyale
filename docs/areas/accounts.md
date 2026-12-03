@@ -19,11 +19,17 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
   browser's too (it becomes a new guest); a guest sees it greyed.
 - **Two ways to sign in:** Google, and a 6-digit code sent by email (Resend). No passwords. A code works for 10 minutes
-  and once, allows 5 tries, needs 30 s between resends and 5 sends an hour per address. One statement counts a try and
+  and once, allows 5 tries, needs 30 s between resends and 5 sends an hour per address (`SIGN_IN`). One statement counts a try and
   uses a right code up, so checks at once can't share a code or get extra tries. Likewise one statement checks the
   resend gap and the hour's count and records the send, so starts at once send one email
-  ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)). Codes and session tokens are stored
-  hashed (SHA-256). Google's ID token comes straight from Google's token endpoint over TLS; `aud` is checked and the
+  ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)). **Since Dec 3** (the accounts audit,
+  [note](../decisions/2026-12-03-signin-codes.md)): while a code is live a request emails the same code again, never a new one, and the
+  hour's fifth send keeps it working until the hour is up (asked again, the answer is `{ok, sent: false, message}`: no email, the app asks
+  for the code), so a stranger can't lock the owner out; 10 wrong codes an address a day, then it waits out the day; 5 requests a minute
+  per caller's address at the edge (`SIGNIN_LIMIT`, never stored); Turnstile on the start once `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY` are set (off until then; DEPLOY.md); `PAUSE_SIGNIN` rests every way in. Codes are stored as an HMAC under
+  `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only with the key); session tokens as SHA-256 (random 32
+  bytes: nothing to guess). Google's ID token comes straight from Google's token endpoint over TLS; `aud` is checked and the
   email used only when Google marks it verified.
 - **The age gate** (Oct 16; [docs/decisions/2026-10-16-age-gate-and-real-money.md](../decisions/2026-10-16-age-gate-and-real-money.md);
   since Nov 12, [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md)): 13 or older for an account
@@ -219,7 +225,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     `NO_ACCOUNT_DATA`. `account-data.test.ts` fails on a table in neither, from the schema or any `CREATE TABLE` in
     the server. It also pins every table's columns (`SCHEMA_COLUMNS`), so any schema change means checking the two
     lists first.
-- **Sign-in code records** go an hour after their code was sent (the Worker's 15-minute schedule, `purgeEmailCodes`). A new account is called "Player" until its owner picks
+- **Sign-in code records** go an hour after their code was sent, or a day after the address's first wrong code (the Worker's 15-minute
+  schedule, `purgeEmailCodes`). A new account is called "Player" until its owner picks
   a name (never a Google name or the start of an email).
 - **The privacy policy, terms and copyright page** (`/privacy`, `/terms`, `/copyright`, `screens/Legal.tsx`) are drafts
   written from the code, with the decisions still to make at the top. They list every kind of personal data the game keeps, why and for how long:
@@ -291,7 +298,8 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 ## Settings
 
 Worker variables and secrets (see `DEPLOY.md`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`,
-`EMAIL_FROM`, `ADMIN_EMAILS`, `PAUSE_FRIENDS`; the D1 binding `DB`. Rate limits on the API: `CAPACITY.rateLimits` (its
+`EMAIL_FROM`, `ADMIN_EMAILS`, `PAUSE_FRIENDS`, `PAUSE_SIGNIN`, `SIGNIN_KEY` (optional), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`
+(both, or Turnstile stays off); the D1 binding `DB`; the rate limit binding `SIGNIN_LIMIT`. Sign-in codes: `SIGN_IN`. Rate limits on the API: `CAPACITY.rateLimits` (its
 `friends` burst limit); friends' caps and expiries: `FRIENDS`. The age gate: `AGE_GATE` (the minimum age, the years
 offered, how long each answer lasts).
 

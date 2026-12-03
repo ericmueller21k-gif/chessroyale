@@ -111,6 +111,22 @@ re-checked, and nobody is auto-banned (a ban needs the deep re-check).
 **Emails** about bans and clearings go through Resend with the sign-in key, from `fairplay@` the domain of `EMAIL_FROM`
 (default hunchess.com). Nothing to set up if sign-in codes already send.
 
+## Turnstile on sign-in codes (free; Eric's to switch on)
+
+The emailed code's start can ask Cloudflare Turnstile whether a person is asking (Dec 3, the accounts audit;
+docs/decisions/2026-12-03-signin-codes.md). It's built and off: it switches on by itself once both keys below are set, and off again if
+either is deleted. Turnstile is free (up to 20 widgets on the Free plan); nothing to buy.
+
+1. Cloudflare dashboard → **Turnstile** → **Add widget**. Name: `HunChess sign-in`. Hostnames: `hunchess.com` and `www.hunchess.com`
+   (add `localhost` only for trying it locally). Widget mode: **Managed**. Leave pre-clearance off. **Create**.
+2. Copy the **Site key** (public) and the **Secret key** (secret).
+3. Workers & Pages → **chessroyale** → **Settings** → **Variables and Secrets** → **Add**: name `TURNSTILE_SITE_KEY`, type **Text**,
+   the site key. **Add** again: name `TURNSTILE_SECRET_KEY`, type **Secret**, the secret key. **Deploy**.
+4. Check: open the site signed out, Sign in → the email box shows the check above "Email me a code". To turn it off, delete either one.
+
+(Optional, any time: a Worker secret `SIGNIN_KEY`, a long random string, makes the key sign-in codes are hashed with its own instead of
+the email key `RESEND_API_KEY`. Setting or changing it ends the codes out at that moment; nothing else changes.)
+
 ## Kill switches and the maintenance banner
 
 To rest one part of the game for a while (a bug in Squads, a boss misbehaving, the shop), or to show everyone a short
@@ -127,6 +143,8 @@ message, without a code change: each is a Worker variable (docs/areas/ops.md, "K
    - `PAUSE_PAYMENTS`: buying coins (every Buy says "Buying is paused for a moment."; no new checkout). A payment already made is
      still credited, and refunds keep working.
    - `PAUSE_FRIENDS`: friends and invites.
+   - `PAUSE_SIGNIN`: every way to sign in (no code is emailed or checked, Google's sign-in doesn't start or finish); everyone already
+     signed in stays signed in, and guests play on. For a flood of code emails or a sign-in bug.
    - `PAUSE_REWARDS`: XP, the daily reward and level rewards (games play on; the result's XP box says "Rewards are paused for
      a moment."; levels reached meanwhile are paid at the next game after it).
    - `PAUSE_LEAVE_PENALTIES`: ranked's leave rules (dodges and leaves: no rank points taken, nothing marked, and no lockout or
