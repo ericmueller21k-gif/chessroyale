@@ -82,7 +82,8 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
   `/api/1v1/`. Ranked's leave rules (L1, Nov 9; [ranked.md](ranked.md), "Leaving early"): a locked-out player's first ask is
   refused with when; one in the delayed queue gets a ticket with `notBefore` that `PAIR_BY_RATING` won't pair before (it
   keeps its place in line; the answers say `delayMs`; since Dec 3 its wait for the pairing range counts from `notBefore`). One game at a time (Dec 3, the ranked audit's issue 4): the queue remembers each
-  account's latest game (`QueueCore.playingOf`, three hours at most), and a first ask while that game is open (another tab or device;
+  account's latest game (`QueueCore.playingOf`, three hours at most; kept in the object's storage too, `playing:<uid>`, and read back as
+  it starts, so an eviction or a deploy forgets nothing: #1195's review, S1), and a first ask while that game is open (another tab or device;
   `DuelGame.status`, not "over") is answered `playing`, never put in line; the Worker answers 409 with `ALREADY_PLAYING`, which the app
   shows as the search's refusal.
 - **Ranking today** (other modes) is the rating on your profile (its rank, chart and "Top N%"). A match

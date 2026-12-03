@@ -296,7 +296,7 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
  */
 function duels(throws = 0) {
   const made = new Map<string, { w: DuelPlayerView; b: DuelPlayerView; testSeconds: number | null }>();
-  const D = { made, ns: {} as unknown, calls: 0, told: [] as string[], over: new Set<string>() };
+  const D = { made, ns: {} as unknown, calls: 0, told: [] as string[], over: new Set<string>(), phase: new Map<string, string>() };
   D.ns = {
     idFromName: (name: string) => name,
     get: (code: string) => ({
@@ -308,7 +308,7 @@ function duels(throws = 0) {
         return made.has(code);
       },
       async status() {
-        return made.has(code) ? { phase: D.over.has(code) ? "over" : "play" } : null;
+        return made.has(code) ? { phase: D.over.has(code) ? "over" : (D.phase.get(code) ?? "play") } : null;
       },
       async create(c: string, players: { w: DuelPlayerView; b: DuelPlayerView }, opts: { testSeconds?: number | null }) {
         if (++D.calls <= throws) throw new Error("Durable Object reset because its code was updated.");
@@ -333,16 +333,18 @@ class TestMatchmaker extends Matchmaker {
   }
 }
 
-function matchmaker(ns: unknown, q?: QueueCore) {
-  const store = new Map<string, unknown>();
+/** `store`: the object's storage, kept across instances as Cloudflare keeps it across an eviction or a deploy. */
+function matchmaker(ns: unknown, q?: QueueCore, store = new Map<string, unknown>()) {
   const ctx = {
-    storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v) },
+    storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([k]) => k.startsWith(prefix))) },
     blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn(),
   };
   return new TestMatchmaker(ctx as unknown as DurableObjectState, { DUELS: ns } as never, q);
 }
 
 const ticketOf = (a: DuelPlayAnswer) => ("ticket" in a ? a.ticket! : "");
+/** The constructor's storage read done (a new instance, as after an eviction). */
+const started = () => new Promise((r) => setTimeout(r, 0));
 
 describe("the Matchmaker's 1 v 1 queue", () => {
   it("one game at a time (Dec 3, the ranked audit's probe 3): a first ask from an account whose game is still open is answered `playing`, never put in line; once it's over, a search as ever", async () => {
@@ -363,6 +365,65 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     const again = await mm.duelNext(null, info("ann", 1500));
     expect("code" in again && again.code).toBeTruthy();
     expect(D.made.size).toBe(2);
+  });
+
+  it("one game at a time survives an eviction or a deploy (#1195's review, S1 and its probe A): the open game is in the object's storage", async () => {
+    const D = duels();
+    const store = new Map<string, unknown>();
+    const mm = matchmaker(D.ns, undefined, store);
+    const ann = await mm.duelNext(null, info("ann", 1500));
+    const bob = await mm.duelNext(null, info("bob", 1500));
+    const game = "code" in bob ? bob.code : "";
+    await mm.duelNext(ticketOf(ann));
+    // Two quiet minutes later the object was evicted (a new instance over the same storage); the game is still being played. (Cloudflare
+    // holds every ask until the constructor's read is done: blockConcurrencyWhile. The mock doesn't, so the test lets it finish.)
+    const again = matchmaker(D.ns, undefined, store);
+    await started();
+    expect(await again.duelNext(null, info("ann", 1500))).toEqual({ playing: game });
+    await again.duelNext(null, info("cy", 1500));
+    expect(D.made.size).toBe(1);
+    // It ends: the next ask finds it over, forgets it in storage too, and searches as ever.
+    D.over.add(game);
+    const third = matchmaker(D.ns, undefined, store);
+    await started();
+    expect("playing" in (await third.duelNext(null, info("ann", 1500)))).toBe(false);
+    expect(store.has("playing:ann")).toBe(false);
+    expect(store.get("playing:bob")).toMatchObject({ code: game });
+  });
+
+  it("one game at a time holds in every phase before the end: waiting, versus, the vote, the overlay (S1: `!== \"over\"` had no test)", async () => {
+    for (const phase of ["waiting", "versus", "vote", "overlay"]) {
+      const D = duels();
+      const mm = matchmaker(D.ns);
+      const ann = await mm.duelNext(null, info("ann", 1500));
+      const bob = await mm.duelNext(null, info("bob", 1500));
+      const game = "code" in bob ? bob.code : "";
+      await mm.duelNext(ticketOf(ann));
+      D.phase.set(game, phase);
+      expect(await mm.duelNext(null, info("ann", 1500))).toEqual({ playing: game });
+    }
+  });
+
+  it("a stored game older than three hours counts as gone, and its key is deleted", async () => {
+    const D = duels();
+    const store = new Map<string, unknown>([["playing:ann", { code: "OLD", at: Date.now() - 3 * 3_600_000 - 1 }]]);
+    D.made.set("OLD", { w: info("ann", 1500).player, b: info("bob", 1500).player, testSeconds: null });
+    const mm = matchmaker(D.ns, undefined, store);
+    await started();
+    expect(store.has("playing:ann")).toBe(false);
+    expect(await mm.duelNext(null, info("ann", 1500))).toMatchObject({ searching: true });
+    expect(store.has("playing:ann")).toBe(false);
+  });
+
+  it("the queue lets go of a game seated three hours ago and names the account once, for the matchmaker to delete its key", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    q.place([{ id: "t1", at: T0, seenAt: T0, info: info("ann", 1500) }], "G1", T0);
+    q.admit(T0 + 3 * 3_600_000, 0, PAIR_BY_RATING);
+    expect(q.playingOf("ann")).toBe("G1");
+    q.admit(T0 + 3 * 3_600_000 + 1, 0, PAIR_BY_RATING);
+    expect(q.playingOf("ann")).toBeUndefined();
+    expect(q.takeForgottenPlaying()).toEqual(["ann"]);
+    expect(q.takeForgottenPlaying()).toEqual([]);
   });
 
   it("alone: still looking (with the ticket); a second player close in rating: both get the same game, its players from the tickets", async () => {
@@ -442,7 +503,7 @@ describe("the Matchmaker's 1 v 1 queue", () => {
       }),
     };
     const store = new Map<string, unknown>();
-    const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v) }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
+    const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([k]) => k.startsWith(prefix))) }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
     const mm = new TestMatchmaker(ctx as unknown as DurableObjectState, { DUELS: ns, LIVE: live } as never);
     const first = await mm.duelNext(null, { ...info("ann", 1500), town: true, pawn: "black" });
     const bob = await mm.duelNext(null, info("bob", 1500));
@@ -650,7 +711,7 @@ describe("the town's tables in the 1 v 1 queue (#1027's review: S2, S4, N1)", ()
     };
     const LIVE = { idFromName: (n: string) => n, get: () => ({ players: async () => 2, townMatch }) };
     const store = new Map<string, unknown>();
-    const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v) }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
+    const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([k]) => k.startsWith(prefix))) }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
     return { D, made, mm: new TestMatchmaker(ctx as unknown as DurableObjectState, { DUELS: ns, LIVE } as never) };
   }
   const hung = () => new Promise<boolean>(() => {});

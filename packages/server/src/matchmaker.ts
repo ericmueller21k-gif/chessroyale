@@ -5,7 +5,7 @@ import { openLobbyCode } from "./codes.ts";
 import type { Env } from "./index.ts";
 import { countCall } from "./ops.ts";
 import { serverError } from "./problems.ts";
-import { FILL_IN_ORDER, PAIR_BY_RATING, QueueCore, duelTicketComplete, type MatchRules, type Ticket } from "./queue.ts";
+import { FILL_IN_ORDER, PAIR_BY_RATING, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, type MatchRules, type Ticket } from "./queue.ts";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import type { TableSeat } from "./town-tables.ts";
 
@@ -100,6 +100,14 @@ export class Matchmaker extends DurableObject<Env> {
       // (Before batches, one code was stored as a plain string.)
       if (typeof stored === "string") this.current.set("all", stored);
       else if (stored) for (const [k, v] of Object.entries(stored)) this.current.set(k, v);
+      // Ranked 1 v 1's open games (one game at a time; #1195's review, S1): an idle object is evicted, and every deploy resets it, while
+      // both players are busy in their game and nobody asks, so each account's latest game is kept in storage too, `playing:<uid>`
+      // (written as it's seated, deleted once an ask finds it over or it's PLAYING_KEEP_MS old), and read back here before any ask.
+      const now = Date.now();
+      for (const [key, p] of await ctx.storage.list<{ code: string; at: number }>({ prefix: PLAYING_PREFIX })) {
+        if (now - p.at <= PLAYING_KEEP_MS) this.q.rememberPlaying(key.slice(PLAYING_PREFIX.length), p.code, p.at);
+        else await ctx.storage.delete(key);
+      }
     });
   }
 
@@ -127,9 +135,19 @@ export class Matchmaker extends DurableObject<Env> {
         .status()
         .catch(() => null);
       if (status && status.phase !== "over") return { playing: open };
-      this.q.forgetPlaying(uid, open);
+      this.forgetPlaying(uid, open);
     }
     return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
+  }
+
+  /**
+   * That game is over (or gone): forgotten in memory and in storage (#1195's review, S1), unless the account was seated in a newer one
+   * while its status was asked (the newer one's key stays).
+   */
+  private forgetPlaying(uid: string, code: string): void {
+    if (this.q.playingOf(uid) !== code) return;
+    this.q.forgetPlaying(uid, code);
+    void this.ctx.storage.delete(playingKey(uid)).catch(() => undefined);
   }
 
   private async ask(overrides: LobbyRecord["overrides"], fillMs: number, opts: PlayOptions, ticketId?: string | null, info?: Record<string, unknown>): Promise<DuelPlayAnswer> {
@@ -446,6 +464,12 @@ export class Matchmaker extends DurableObject<Env> {
       const left = townBy - Date.now();
       if (left > 0) await Promise.race([told, sleep(left)]);
     }
+    // (Stored before anyone hears the code, so a second device's first ask finds it even after an eviction: S1. A failed write leaves the
+    // queue's memory alone to refuse it, as before.)
+    // (First the keys of games seated PLAYING_KEEP_MS ago, which the queue's memory has let go of, so a key written now is never deleted.)
+    for (const uid of this.q.takeForgottenPlaying()) if (!this.q.playingOf(uid)) await this.ctx.storage.delete(playingKey(uid)).catch(() => undefined);
+    const at = Date.now();
+    for (const t of tickets) await this.ctx.storage.put(playingKey(view(t).uid), { code, at }).catch(() => countCall("mm.playingNotStored"));
     this.placeAll(tickets, code);
     return true;
   }
@@ -463,6 +487,10 @@ export class Matchmaker extends DurableObject<Env> {
     return this.env.LOBBIES.get(this.env.LOBBIES.idFromName(code));
   }
 }
+
+/** The storage key of an account's latest ranked 1 v 1 game here (#1195's review, S1). */
+const PLAYING_PREFIX = "playing:";
+const playingKey = (uid: string) => PLAYING_PREFIX + uid;
 
 /** A 50 v 50 party's ticket (its Durable Object asks with `info` { size, pass }): its seats and pass, else null (one player). */
 function crowdParty(t: Ticket): { size: number; pass: string } | null {

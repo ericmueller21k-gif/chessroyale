@@ -115,7 +115,7 @@ const SEATING_KEEP_MS = 60_000;
  * Ranked 1 v 1: an account's latest game is remembered this long from its seating (`playingOf`), so a first ask while it's still open is
  * refused (the matchmaker asks the game). Past it, no game is still running: the longest control's clocks run out well before.
  */
-const PLAYING_KEEP_MS = 3 * 3_600_000;
+export const PLAYING_KEEP_MS = 3 * 3_600_000;
 
 export const queueConfig = (): QueueConfig => ({ ...CAPACITY.queue, maxPlayers: CAPACITY.overload.maxPlayers });
 
@@ -136,6 +136,8 @@ export class QueueCore {
   private placed = new Map<string, { code: string; until: number; uid?: string; told?: boolean }>();
   /** Each account's latest game here and when it was seated (ranked 1 v 1: one game at a time, Dec 3). */
   private playing = new Map<string, { code: string; at: number }>();
+  /** Accounts whose latest game `expire` let go of (PLAYING_KEEP_MS old), for the matchmaker to delete its stored copy. */
+  private forgottenPlaying: string[] = [];
   private tokens: number;
   private refilledAt: number;
   /** Recent admissions per second (for the wait estimate when the player cap, not the rate, holds the line). */
@@ -260,6 +262,16 @@ export class QueueCore {
     return this.playing.get(uid)?.code;
   }
 
+  /** An account's latest game as the matchmaker's storage kept it (restored as the object starts; #1195's review, S1). */
+  rememberPlaying(uid: string, code: string, at: number): void {
+    if ((this.playing.get(uid)?.at ?? -Infinity) < at) this.playing.set(uid, { code, at });
+  }
+
+  /** The accounts whose latest game `expire` has let go of since the last call. */
+  takeForgottenPlaying(): string[] {
+    return this.forgottenPlaying.splice(0);
+  }
+
   /** That game is over (or gone): the account may be paired again. */
   forgetPlaying(uid: string, code: string): void {
     if (this.playing.get(uid)?.code === code) this.playing.delete(uid);
@@ -330,7 +342,11 @@ export class QueueCore {
       });
     }
     for (const [id, p] of this.placed) if (p.until < now) this.placed.delete(id);
-    for (const [uid, p] of this.playing) if (now - p.at > PLAYING_KEEP_MS) this.playing.delete(uid);
+    for (const [uid, p] of this.playing)
+      if (now - p.at > PLAYING_KEEP_MS) {
+        this.playing.delete(uid);
+        this.forgottenPlaying.push(uid);
+      }
     for (const [id, s] of this.seating) if (now - s.since > SEATING_KEEP_MS) this.seating.delete(id);
     this.admittedLog = this.admittedLog.filter((a) => now - a.at < 60_000);
   }
