@@ -10,8 +10,8 @@ import { applyMove, gameEndWith, legalMoves, moveNumber, sideToMove, START_FEN, 
  * result to a game of chess that fits what it claims: every move legal, no move after the board's game ended (a mate, a stalemate,
  * the third repetition, fifty moves, too little material: the runner ends the battle there), each turn of yours a position your side
  * had to move in on one of the boards (one turn a position), the time the server's clock allows for your turns, and a win the boards
- * show. A power's change between moves (a base) is followed but never counts as a move of yours. Classic sends no boards: its turns
- * must each be a different position with your move legal there, and it never pays a win (its win is a placement by move quality).
+ * show. A power's change between moves (a base) is followed but never counts as a move of yours. Classic sends no boards: no position
+ * may come three times among its turns, each move must be legal there, and it never pays a win (its win is a placement by move quality).
  * Pure: the server runs it on what the device sends (xp.ts, boss-tokens.ts). It mirrors how the runner builds a board (boards.ts: each
  * move made from the position before it; a base replaces the position where a power changed it), so a real game always passes (the
  * boss kit plays every boss's battle through it, to his move cap).
@@ -226,12 +226,14 @@ export function checkSoloLog(raw: unknown, claim: SoloClaim): SoloCheck {
   if (claim.ms !== null && claim.ms < turns.length * SOLO_CHECK.minMsPerTurn) return { ok: false, why: "too fast" };
   const known = new Map<string, boolean>();
   if (claim.mode === "classic") {
-    // Classic: your turns, each a different position with your move legal there; never a win (its boards aren't sent).
-    const seen = new Set<string>();
+    // Classic: your turns, no position three times (the third repetition ends a board's game, so a real one has a position at most
+    // twice) and your move legal there; never a win (its boards aren't sent).
+    const seen = new Map<string, number>();
     for (const [fen, move] of turns) {
       const key = placeOf(fen);
-      if (seen.has(key)) return { ok: false, why: "a turn twice" };
-      seen.add(key);
+      const n = (seen.get(key) ?? 0) + 1;
+      if (n > 2) return { ok: false, why: "a position three times" };
+      seen.set(key, n);
       if (move !== null ? !legalHere(fen, move, known) : !readable(fen)) return { ok: false, why: "an illegal move" };
     }
     return { ok: true, turns: turns.length, won: false };

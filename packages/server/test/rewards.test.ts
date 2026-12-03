@@ -335,7 +335,7 @@ describe("solo pays nothing on the device's word alone (Dec 3, the money review'
     return { turns, boards: [{ history }], side: "w" };
   };
 
-  it("R1: Classic, one position and one move 30 times (no position twice in a real game's turns, and Classic never pays a win)", async () => {
+  it("R1: Classic, one position and one move 30 times (no real game has a position three times among its turns; and Classic never pays a win)", async () => {
     const b = await bot("classic@example.com");
     expect((await b.played(30, { mode: "classic" }, { mode: "classic", players: 64, log: oneMove(30) })).xp).toMatchObject({ none: "unchecked" });
     // (A real Classic game's turns: paid as a game, never as a win.)

@@ -76,12 +76,14 @@ describe("what the check takes", () => {
     expect(boss({ turns: [[START_FEN, "e1e2"]], boards: [{ history: ["e2e4"] }], side: "w" }, false)).toEqual({ ok: false, why: "an illegal move" });
   });
 
-  it("Classic: its turns, each a different position with your move legal there; never a win (its boards aren't sent)", () => {
+  it("Classic: its turns, no position three times, your move legal there; never a win (its boards aren't sent)", () => {
     expect(checkSoloLog({ turns: whiteTurns(SCHOLAR) }, { mode: "classic", won: true, ms: 10 * MIN })).toEqual({ ok: true, turns: 4, won: false });
     expect(checkSoloLog({ turns: [[START_FEN, "e2e5"]] }, { mode: "classic", won: true, ms: 10 * MIN })).toEqual({ ok: false, why: "an illegal move" });
     // (The review of #1192, R1: one position and one move, 30 times.)
     const oneMove = Array.from({ length: 30 }, () => [START_FEN, "e2e4"] as [string, string]);
-    expect(checkSoloLog({ turns: oneMove }, { mode: "classic", won: true, ms: 30 * MIN })).toEqual({ ok: false, why: "a turn twice" });
+    expect(checkSoloLog({ turns: oneMove }, { mode: "classic", won: true, ms: 30 * MIN })).toEqual({ ok: false, why: "a position three times" });
+    // (Twice is a real game's: a repetition, the third of which would have ended it.)
+    expect(checkSoloLog({ turns: oneMove.slice(0, 2) }, { mode: "classic", won: true, ms: 30 * MIN })).toEqual({ ok: true, turns: 2, won: false });
   });
 
   it("the tests' made-up games (solo-games.ts) pass, every length, with and without the mate", () => {
