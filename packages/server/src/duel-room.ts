@@ -255,6 +255,15 @@ export class DuelCore {
     this.io.watch?.(presence);
   }
 
+  /**
+   * A player's socket said hello again (Dec 3, the ranked audit's issue 5): the game as it is now, for that socket alone. Nothing is
+   * sent to anyone else (a flood of hellos reaches nobody), and the room only moves on to now.
+   */
+  rewelcome(c: Color): DuelOutgoing {
+    this.advance();
+    return { t: "welcome", you: c, game: this.view(), v: DUEL_PROTOCOL };
+  }
+
   /** Someone watching (the town's spectator view, Nov 27): the game as it is now; nothing of the chat. */
   welcomeWatcher(): DuelOutgoing {
     return { t: "welcome", you: "w", watch: true, game: this.view(), v: DUEL_PROTOCOL };

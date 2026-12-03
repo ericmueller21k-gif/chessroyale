@@ -27,7 +27,10 @@ interface Attached {
   resident?: boolean;
   /** Watching (`?watch=1`, the town's spectator view, Nov 27): hears the game as both players do, says nothing to it. */
   watch?: true;
-  /** A watcher's one hello has been answered (any message after it closes its socket: `watcherMessage`). */
+  /**
+   * A watcher's one hello has been answered (any message after it closes its socket: `watcherMessage`); a player's socket has said hello
+   * once (Dec 3, the ranked audit's issue 5: a hello again on it is answered from the room alone, with no reads and no write).
+   */
   hello?: true;
 }
 
@@ -401,6 +404,21 @@ export class DuelGame extends DurableObject<Env> {
         }
         return;
       }
+      // A hello again on a socket that said one (a flood, or an app's double send): the game as it is, from the room alone; nothing read
+      // and nothing stored unless it changed, so a flood costs the other player's clock nothing to speak of (Dec 3, the ranked audit's
+      // issue 5; each socket's rate and size: SOCKET_LIMITS).
+      if (attached.hello) {
+        if (!this.record) return;
+        const core = this.core();
+        let welcome: object = {};
+        await this.change(core, () => (welcome = core.rewelcome(color)));
+        try {
+          ws.send(JSON.stringify({ ...welcome, now: Date.now() }));
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
       // Their chat packs (shop items) and any chat ban, read as they connect: never per move. Each fails on its own.
       const [owned, block, chatOn] = sql
         ? await Promise.all([
@@ -419,6 +437,11 @@ export class DuelGame extends DurableObject<Env> {
       }
       core.connect(color);
       await this.persist(core);
+      try {
+        ws.serializeAttachment({ ...attached, hello: true } satisfies Attached);
+      } catch {
+        // Already gone.
+      }
       return;
     }
     // Chat turned on during the game (its opt-in): may they type now? The account's switch, read again.

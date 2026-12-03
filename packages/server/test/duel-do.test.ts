@@ -70,9 +70,11 @@ async function runtime(envExtra: Record<string, unknown> = {}) {
   await ensureSchema(sql);
   const ann = (await createGuest(sql, T0, "Ann")).user;
   const bob = (await createGuest(sql, T0, "Bob")).user;
-  const slow = { hang: false, fail: null as ((e: Error) => void) | null, down: false, xpFails: 0 };
+  const slow = { hang: false, fail: null as ((e: Error) => void) | null, down: false, xpFails: 0, prepared: 0 };
   const db = new Proxy(d1 as object, {
     get(t, k) {
+      // (Every D1 statement the game asks for, counted.)
+      if (k === "prepare") slow.prepared++;
       // (`down`: every batch fails at once, as in a D1 outage.)
       if (k === "batch" && slow.down) return () => Promise.reject(new Error("D1 is down"));
       // (`xpFails`: the next that many XP grants' batches (their ops keyed "xp:duel:…", "coins:duel:…" and so on) fail; the rest go in.)
@@ -119,6 +121,30 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("the 1 v 1 game object", () => {
+  it("a hello again on a socket that said one is answered from the room alone (Dec 3, the ranked audit's issue 5): no D1 reads, no storage write", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const players = { w: (await duelEntrant(d1Sql(rt.d1), rt.ann)).player, b: (await duelEntrant(d1Sql(rt.d1), rt.bob)).player };
+    expect(await game.create("ABCDE", players)).toBe(true);
+    const w = rt.socket("w", rt.ann.id);
+    const b = rt.socket("b", rt.bob.id);
+    const hello = JSON.stringify({ t: "hello", v: DUEL_PROTOCOL });
+    await game.webSocketMessage(b as never, hello);
+    await game.webSocketMessage(w as never, hello);
+    const [reads, writes, toBob] = [rt.slow.prepared, rt.writes.put, b.sent.length];
+    expect(reads).toBeGreaterThan(0);
+    for (let i = 0; i < 200; i++) await game.webSocketMessage(w as never, hello);
+    expect([rt.slow.prepared, rt.writes.put]).toEqual([reads, writes]);
+    // (Each was answered with the game as it is, to Ann's socket alone: Bob heard none of it.)
+    expect(w.sent.filter((m) => m.t === "welcome")).toHaveLength(201);
+    expect(w.last("welcome")!.game.phase).toBe("versus");
+    expect(b.sent.length).toBe(toBob);
+    // A new socket of the same player (a reload) says hello as ever: its reads again.
+    const again = rt.socket("w", rt.ann.id);
+    await game.webSocketMessage(again as never, hello);
+    expect(rt.slow.prepared).toBeGreaterThan(reads);
+  });
+
   it("a game to checkmate over its sockets: recorded once, each player told, then closed and forgotten", async () => {
     const rt = await runtime();
     const game = await rt.make();

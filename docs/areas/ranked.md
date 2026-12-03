@@ -138,6 +138,10 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     their own). A disconnected player's clock keeps running; back, they're in the same game;
   - **over:** recorded (below), each player told what it did for them (`outcome`), the results up
     `resultsKeepMinutes` (10), then the object deletes everything it stored and its code is free again.
+- **Sockets** (Dec 3, the ranked audit's issue 5; [decision](../decisions/2026-12-03-duel-socket-hello.md)): each socket's rate and size
+  are the shared `SOCKET_LIMITS` (the online audit's PR, `socket-limits.ts`, dropped unread past them). A player's first hello on a socket
+  reads their chat packs and standing and stores the room; a hello again on the same socket is answered from the room alone (`rewelcome`):
+  that socket only, nothing read or stored, so a flood reaches nobody and the other player's clock doesn't pay for it.
 - **Timing** is the rules' own: `tick` moves the game on (the vote's close, the start, a first move that never came, a
   flag at the moment the clock reached zero), and the object's alarm is the next deadline. A move after the flag is
   never played. Moves carry their ply, so a move resent after a reconnect is never played twice; a refused move
