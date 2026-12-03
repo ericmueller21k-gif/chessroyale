@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { ITEM_DEFS, RECLUSE_PHASE2, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, giveItems, pickMove, test, bossAloneFromHome, wearItem, readsProfile } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, giveItems, pickMove, showSoloCoins, test, bossAloneFromHome, wearItem, readsProfile } from "./helpers.ts";
 import { counts, frameStats, instrument } from "./perf-probe.js";
 import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts";
 import { START, walkable } from "../packages/app/src/town/world.ts";
@@ -511,7 +511,9 @@ test("the end screen on a slow phone: its frames through the count, the lob and 
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(3 * 60_000);
   await page.addInitScript(instrument);
-  // (490 XP, then a won game counted as 12 minutes: 170 XP, through a level-up (500 a level). e2e/xp.spec.ts has the fill's own checks.)
+  // (490 XP, then a won game counted as 12 minutes: 170 XP, through a level-up (500 a level). e2e/xp.spec.ts has the fill's own checks.
+  // Shown as paying 22 play coins, for the strip's frames: a game on your device pays none since Dec 3, showSoloCoins.)
+  await showSoloCoins(page, 22);
   await page.goto("/?debug&nolanding&pace=quick&win=1&boss=gingerbread&xp=490&xpgame=12");
   await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { timeout: 20_000 }).toBe(true);
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { xp?: number }).xp, { timeout: 20_000 }).toBe(490);

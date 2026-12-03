@@ -416,20 +416,20 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
 
 ## Open items
 
-- **Before PR 12 opens sales: solo play paid on a made-up game (the money review's issue 1, still open).** Since Dec 3 a solo result and
-  a solo boss finish pay only on a record the server replays, and a solo boss token waits for 5 minutes of the server's clock
+- **Closed Dec 3: solo play paid on a made-up game (the money review's issue 1).** Since Dec 3 a solo result and a solo boss finish pay
+  only on a record the server replays, and a solo boss token waits for 5 minutes of the server's clock
   ([2026-12-03-solo-check-tied.md](../decisions/2026-12-03-solo-check-tied.md),
   [2026-12-03-solo-check-delta.md](../decisions/2026-12-03-solo-check-delta.md),
-  [2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)). **The check stops a record that isn't shaped like a
-  game:** no record, an illegal move, one position sent over and over, a board put back by a power's change, a base that changes
-  nothing, a move after the board's game ended by the rules (a Chess960 game's too), or a move limit a base's move number claims. **Any
-  record that passes can be sent again**, whether a chess program made it up (the tests' own `solo-games.ts` makes one) or it was
-  recorded from a real game, so no stricter check can close this. Classic's check stays as it is until Classic's rework: its record is
-  any list of positions with a legal move in each and none three times, and its minutes pay on it. The day's solo caps are the only
-  limit, about 216 coins, 1,900 XP, 3 crates, 2 keys and 3 boss tokens a day for a script. What closes it
-  is Eric's call: the server plays the bosses' moves (solo boss battles run on the server, as online ones do), or solo pays no coins,
-  crates, keys or tokens past a small cap. Either closes every one of these records, and either must land before coins can be bought,
-  since bought coins and farmed ones buy the same things.
+  [2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)), but any record that passes can be sent again, whether
+  a chess program made it up (the tests' own `solo-games.ts` makes one) or it was recorded from a real game. Eric chose option 2 the same
+  day: **a game whose pay rests on one device's word pays no coins or boss tokens, and its level rewards wait** for the next game that
+  earns coins (`SOLO_PAY`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md); accounts.md, "Play coins" and
+  "The daily reward and level rewards"). That covers every result the device reports, a Boss Battle party's room and a boss raid on
+  your own. What's left a script can farm on a device a day: XP under the solo caps (about 1,650 to 1,900), the daily reward's crate, the
+  quests (Boss Hunter's crate when dealt, the weekly's crate and key once a week) and levels that pay only once a room game is played
+  (at most 20 at a time). The money review's probe 1 is now a passing test (`server/test/rewards.test.ts`). Next (the design
+  `notes/design-solo-pay-server-bosses.md` on `claude/director-notes`, PRs 2 to 7): the Battle Tower and the Hidden Boss played on our
+  server, which then pay by online rules with prizes.
 - **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
   Stripe setup, PR 8); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). No Quebec French and no postal
   address or phone in Contact before launch (Eric, Dec 2: [2026-12-02-canada-later.md](../decisions/2026-12-02-canada-later.md)). PR 12 turns `PAYMENTS.live` on, which opens buying (the server's switch since Dec 3).

@@ -768,6 +768,20 @@ export async function giveCrates(page: Page, crate: string, n: number, keys = n)
 }
 
 /**
+ * The coin strip's own checks (its look, count and sounds) on a game played on the device, which pays no coins since Dec 3 (SOLO_PAY,
+ * Eric's option 2): the server's real answer to the result, with `play` play coins put in its grant for the screen to show. The
+ * account's coins stay the server's (none).
+ */
+export async function showSoloCoins(page: Page, play: number) {
+  await page.route("**/api/results", async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { xp?: { coins?: unknown } | null };
+    if (body.xp) body.xp.coins = { play, bonus: 0, parts: [], step: null, today: { play, bonus: 0 } };
+    await route.fulfill({ response: res, json: body });
+  });
+}
+
+/**
  * Pushes this page's open solo boss battle's start back `ms` in the local database: the server times a solo battle by its own clock
  * (packages/server/src/boss-tokens.ts), so a test's short battle can count as one of 5 minutes or more.
  */
