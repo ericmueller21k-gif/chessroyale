@@ -69,3 +69,37 @@ describe("a page on a step with no page (front-steps.ts, syncStep)", () => {
     expect(path()).toBe("/?debug");
   });
 });
+
+describe("a reload on a page's own address (#1216's run 47190686658)", () => {
+  it("opening Boss Battle pushes its own address, the query kept: a same-page change, not a load (Playwright's framenavigated fires for it)", async () => {
+    const { appDrawn, syncStep } = await steps();
+    hist.replaceState(null, "", "/?debug&boss=gingerbread");
+    syncStep({ page: "home" });
+    appDrawn();
+    syncStep({ page: "boss" });
+    expect(path()).toBe("/boss?debug&boss=gingerbread");
+    expect(entry.state).toEqual({ front: { page: "boss" }, under: { page: "home" } });
+  });
+
+  it("the reloaded page (a battle's, or a dropped file's) finds Boss Battle in its step, home under it, and adds no step", async () => {
+    entry = { state: { front: { page: "boss" }, under: { page: "home" } }, url: new URL("https://hunchess.test/boss?debug") };
+    const { syncStep, viewOfStep, viewOfAddress, viewUnder } = await steps();
+    expect(viewOfStep()).toEqual({ page: "boss" });
+    expect(viewOfAddress("/boss")).toEqual({ page: "boss" });
+    expect(viewUnder()).toEqual({ page: "home" });
+    const before = entry;
+    syncStep({ page: "boss" });
+    expect(entry).toBe(before);
+  });
+
+  it("every page's own address opens that page on a reload with no step (a link): Ladder, Settings, the Weekly Cup, the shop, Friends, a profile", async () => {
+    const { viewOfAddress } = await steps();
+    expect(viewOfAddress("/ladder")).toEqual({ page: "ladder" });
+    expect(viewOfAddress("/settings")).toEqual({ page: "settings" });
+    expect(viewOfAddress("/events/wc-2026-12-05")).toEqual({ page: "events", event: { id: "wc-2026-12-05" } });
+    expect(viewOfAddress("/events/past")).toEqual({ page: "events", event: { past: true } });
+    expect(viewOfAddress("/shop")).toEqual({ page: "shop" });
+    expect(viewOfAddress("/friends")).toEqual({ page: "friends" });
+    expect(viewOfAddress("/profile")).toEqual({ page: "profile", target: { you: true, name: "" } });
+  });
+});
