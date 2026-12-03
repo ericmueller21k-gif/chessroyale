@@ -24,6 +24,20 @@ So PRs 1, 2 and 4 merge into: (1) the shared path with the 24 h store, report â†
 repeat rule, earned typing, team-only in 50 v 50; (2) the list for names and chat, staff words, characters, the moderator's reset.
 PR 3 keeps only block on the server and mute that survives deletion; PR 5 (promises) as before.
 
+## ERIC, Dec 3, later (replaces the report and mute lines above): no human in the loop
+- **A report:** the reported player's last day of lines (and the lines around them) go to **Claude Haiku 5.5** (`claude-haiku-5-5`), which
+  lists the lines it's very sure are abuse and the ones it isn't sure about. That list (with the lines) goes to **Claude Opus 5.5**
+  (`claude-opus-5-5`), which decides: clear, or a confirmed bad chat. No person decides.
+- **The mute is set by count, never by severity:** the 1st confirmed bad chat mutes typed chat for 1 day, the 2nd 30 days, then 90,
+  180, and indefinite (settings.ts, one list). A mute stops sending typed lines only; nothing else about the account changes.
+- **On a decision:** a Discord post (the alerts webhook), a row in a history log on the admin page (`/admin`): who, when, the count, the
+  mute, Opus's reason, and a small saved text file of the lines in question (R2 or a D1 text column, whichever is less code). Everything
+  else held for the report is erased.
+- **Director's calls around it:** the muted player sees the mute's length and the lines it rests on (Terms and Privacy say how chat is
+  judged); the admin row has an Undo (it also takes one off the count) and an "Appeal" from the player lands there for Eric. Reports are
+  rate-limited per reporter and per reported player, so false reports cost little. A model call that fails or refuses leaves the report
+  open and retries later; it never mutes. Both calls through the Anthropic SDK from the Worker (`ANTHROPIC_API_KEY`, Eric's).
+
 ## The director's calls
 - **Typed chat stays on before launch** (the review's "one change first" was to switch it off). `main` deploys to Eric alone, so nobody
   is exposed today, and typed chat everywhere is Eric's approved design (Nov 7). PR 1 is a launch blocker instead: typed chat outside
