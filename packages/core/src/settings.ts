@@ -4374,6 +4374,14 @@ export const PAYMENTS = {
   /** At most this many pending refunds sent again a run. */
   refundRetryPerRun: 20,
   /**
+   * A deleted account's sales records (its purchases and refunds, kept as the shared deleted account's) and the admins' log of them are
+   * erased this many years after each sale (Dec 3, the money review: the privacy policy said 7 and nothing erased them; purchases.ts
+   * eraseOldSales, the Worker's schedule). Tax records; the privacy policy reads it.
+   */
+  salesKeepYears: 7,
+  /** At most this many of each erased a run (a delete by rowid, so a big backlog goes over several runs). */
+  salesErasePerRun: 500,
+  /**
    * Item returns (Eric, Dec 2: "we'll just give everyone 2"; payments PR 9): an account may return this many coin shop items in all, for
    * its whole life, each for the coins it cost (back where they came from: a purchase still paid gets its share back, the rest is
    * earned). No time limit, and no money moves, so they don't count toward the hold.

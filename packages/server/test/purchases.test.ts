@@ -6,7 +6,7 @@ import { PAYMENTS, shopItem, type SpendPlan } from "@chessroyale/core";
 import { buyItem, createGuest, d1Sql, ensureSchema, grantReward, schemaParts, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, backfillLedger, cond, leg, ledgerAccount, ledgerCheck, ledgerMismatches, opStatements, spendLegs } from "../src/ledger.ts";
-import { answerBand, coinSplit, creditOpId, creditPurchase, recordCheckout, refundable, spendGuard, type PaidSession } from "../src/purchases.ts";
+import { answerBand, coinSplit, creditOpId, creditPurchase, eraseOldSales, recordCheckout, refundable, spendGuard, type PaidSession } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -575,6 +575,28 @@ describe("deleting the account, and Download my data", () => {
     expect(await rowOf(sql, "cs_test_A")).toMatchObject({ status: "paid", paid_at: T0 - (T0 % 86_400_000) });
     // (And of its checkout: PR 7's delta review D1.)
     expect(await sql.all("SELECT created_at FROM purchases WHERE user_id = 'deleted' ORDER BY session_id")).toEqual([{ created_at: T0 - (T0 % 86_400_000) }, { created_at: T0 - (T0 % 86_400_000) }]);
+  });
+
+  it("a deleted buyer's sales records are erased PAYMENTS.salesKeepYears after each sale, as the privacy policy says; a live account's never (Dec 3, the money review)", async () => {
+    const { sql } = await world();
+    const YEARS = PAYMENTS.salesKeepYears * 365 * DAY;
+    const ann = await signedIn(sql, "ann@example.com");
+    await buy(sql, ann, 200, "cs_test_old_1", T0);
+    await buy(sql, ann, 520, "cs_test_old_2", T0 + 30 * DAY);
+    await deleteAccount(sql, ann, T0 + 60 * DAY);
+    await sql.run("INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, status, created_at) VALUES ('deleted:x', 'cs_test_old_1', 'deleted', 'chargeback', 199, 0, 'lost', ?)", T0);
+    const bo = await signedIn(sql, "bo@example.com");
+    await buy(sql, bo, 200, "cs_test_live_1", T0);
+    const sessions = async () => (await sql.all<{ session_id: string }>("SELECT session_id FROM purchases ORDER BY session_id")).map((r) => r.session_id);
+    // The day before its 7 years: all kept.
+    await eraseOldSales(sql, T0 + YEARS - DAY);
+    expect(await sessions()).toEqual(["cs_test_live_1", "cs_test_old_1", "cs_test_old_2"]);
+    // 7 years after the first sale: it and its refund go; the later sale and the live account's stay.
+    await eraseOldSales(sql, T0 + YEARS + DAY);
+    expect(await sessions()).toEqual(["cs_test_live_1", "cs_test_old_2"]);
+    expect(await sql.all("SELECT op_id FROM refunds")).toEqual([]);
+    await eraseOldSales(sql, T0 + 30 * DAY + YEARS + DAY);
+    expect(await sessions()).toEqual(["cs_test_live_1"]);
   });
 
   it("a deleted buyer's kept purchase and refund rows lead to no ledger row, so not to the account's history (review M1)", async () => {

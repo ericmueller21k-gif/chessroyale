@@ -779,6 +779,27 @@ export const refundsErase = (userId: string, keptAs: string): Stmt[] => [
 const DELETED = "deleted";
 
 /**
+ * A deleted account's sales records erased once they're PAYMENTS.salesKeepYears old (Dec 3, the money review: the privacy policy says
+ * how long; the Worker's schedule, index.ts): the shared deleted account's purchases (never a live account's; each with no `ref` and
+ * nothing unspent, as deleting leaves them), refunds and the admins' log rows, each by its own day, at most
+ * PAYMENTS.salesErasePerRun of each a run. A Stripe dispute can't come years later, so nothing still needs them.
+ */
+export async function eraseOldSales(sql: Sql, now: number): Promise<void> {
+  const cutoff = now - PAYMENTS.salesKeepYears * 365 * DAY_MS;
+  const n = PAYMENTS.salesErasePerRun;
+  await sql.batch([
+    stmt("DELETE FROM refunds WHERE rowid IN (SELECT rowid FROM refunds WHERE user_id = ? AND created_at <= ? LIMIT ?)", DELETED, cutoff, n),
+    stmt(
+      "DELETE FROM purchases WHERE rowid IN (SELECT rowid FROM purchases WHERE user_id = ? AND ref IS NULL AND remaining = 0 AND COALESCE(paid_at, created_at) <= ? LIMIT ?)",
+      DELETED,
+      cutoff,
+      n,
+    ),
+    stmt("DELETE FROM payments_log WHERE rowid IN (SELECT rowid FROM payments_log WHERE user_id = ? AND at <= ? LIMIT ?)", DELETED, cutoff, n),
+  ]);
+}
+
+/**
  * An admin's row in payments_log (PR 10: payments-admin.ts's actions, and refundEverything's), for the batch of the change it records and
  * written only when `guard` holds (the change applies): who (`by`), when, the account, what, and what it did (`detail`: days, never a time
  * of day, since a kept row's time is cut to its day when the account goes; PR 10's review, finding 2). `opId`: a SQL value, to find the

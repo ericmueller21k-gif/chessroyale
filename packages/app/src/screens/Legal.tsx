@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SUPPORT_EMAIL, dollars } from "@chessroyale/core";
+import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SUPPORT_EMAIL, XP, dollars } from "@chessroyale/core";
 import { countryNames } from "../handbook/content.ts";
 
 /**
@@ -15,8 +15,8 @@ import { countryNames } from "../handbook/content.ts";
 export const CONTACT = SUPPORT_EMAIL;
 export const UPDATED = "December 2, 2026";
 
-/** How long a sale's record is kept after its account is deleted, in years (tax records; the decision of Dec 2, payments PR 11). */
-export const SALES_KEEP_YEARS = 7;
+/** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
+export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
 
 /** The report sheet's reason for a name or icon. */
 const OFFENSIVE = FAIRPLAY.reports.reasons.find((r) => r.startsWith("Offensive")) ?? "Offensive name or icon";
@@ -200,7 +200,7 @@ export function Privacy() {
         why="to sell you coins and refund them, keep to the monthly limit for players under 18, stop refunds and chargebacks from being abused, and keep the sales records tax law asks for."
         kept={
           <>
-            with your account. If you delete it, your purchases and refunds stay as sales records for {SALES_KEEP_YEARS} years, under
+            with your account. If you delete it, your purchases and refunds stay as sales records for {SALES_KEEP_YEARS} years from each sale, under
             one shared "deleted" account, with only the day and without your note, and with Stripe's reference so a late refund or
             chargeback can still be handled. If your account is closed after a second chargeback, everything is kept for{" "}
             {PAYMENTS.closed.keepDays} days in case it was a mistake, then deleted the way Delete account deletes it. From the closing
@@ -501,7 +501,7 @@ export function Terms() {
         <li>
           To buy coins, you must be signed in, {PAYMENTS.buyers.minAge} or older, and in {countryNames(PAYMENTS.buyers.countries)}. If
           you're {PAYMENTS.buyers.minAge} or {PAYMENTS.buyers.adultAge - 1}, you can spend up to {dollars(PAYMENTS.buyers.minorCapCents)}{" "}
-          before tax in each calendar month. The first time you buy, we ask your birth month and year and keep only which of these
+          before tax in each month, which starts at {XP.dayStartUtcHour}:00 UTC on the 1st. The first time you buy, we ask your birth month and year and keep only which of these
           groups you're in, and we ask again every {PAYMENTS.buyers.askAgainMonths} months until you're {PAYMENTS.buyers.adultAge}.
         </li>
         <li>You can have one checkout open at a time. Stripe takes the payment, and we never see your card number.</li>

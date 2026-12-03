@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, adminFirst, controlLabel, dollars, isPlayable, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_VOTES, LEAVES, PAYMENTS, RANKED_1V1, SHOP, SQUADS, SUPPORT_EMAIL, XP, adminFirst, controlLabel, dollars, isPlayable, shopPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -147,7 +147,9 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     const t = text("prices");
     const table = page.sections.find((s) => s.id === "prices")!.blocks.find((b) => b.kind === "table");
     expect(table?.kind === "table" && table.rows.map((r) => r.map(inlineText))).toEqual(P.packs.map((p) => [count(p.coins), price(p.cents), `about ${gamesOfPlay(p.coins)} games of play`]));
-    expect(t).toContain(`A crate key costs ${SHOP.prices.key} coins, about ${dollars(SHOP.prices.key)}.`);
+    // (The price the shop's card charges, its discount taken off: the two agree, Dec 3, the money review.)
+    expect(text("crates")).toContain(`Boingo's claw machine takes one boss token a play and wins that boss's crate ${Math.round(CLAW.winChance * 100)}% of the time.`);
+    expect(t).toContain(`A crate key costs ${shopPrice(SHOP.prices.key)} coins, about ${dollars(shopPrice(SHOP.prices.key))}.`);
     expect(t).toContain(COIN_WORDS.headsUp);
     expect(t).toContain("Prices are in US dollars, before tax.");
     expect(P.live).toBe(false);
@@ -177,7 +179,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     const t = legal(Terms);
     const B = P.buyers;
     expect(t).toContain(`To buy coins, you must be signed in, ${B.minAge} or older, and in the United States or Canada.`);
-    expect(t).toContain(`If you're ${B.minAge} or ${B.adultAge - 1}, you can spend up to ${dollars(B.minorCapCents)} before tax in each calendar month.`);
+    expect(t).toContain(`If you're ${B.minAge} or ${B.adultAge - 1}, you can spend up to ${dollars(B.minorCapCents)} before tax in each month, which starts at ${XP.dayStartUtcHour}:00 UTC on the 1st.`);
     expect(t).toContain(`we ask again every ${B.askAgainMonths} months until you're ${B.adultAge}.`);
     expect(t).toContain("We never contest a chargeback.");
     expect(t).toContain("A second closes the account.");
@@ -209,7 +211,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain("Purchases If you buy coins: each purchase");
     expect(t).toContain("never your card number");
     expect(t).toContain(`never your birth date`);
-    expect(t).toContain(`stay as sales records for ${SALES_KEEP_YEARS} years, under one shared "deleted" account, with only the day and without your note`);
+    expect(t).toContain(`stay as sales records for ${SALES_KEEP_YEARS} years from each sale, under one shared "deleted" account, with only the day and without your note`);
     expect(t).toContain(`everything is kept for ${P.closed.keepDays} days in case it was a mistake`);
     // (A closed account's email can't buy again, Dec 2: the hash, how long, and why.)
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that deletion, we keep a hash of its email address and Google account id.`);

@@ -15,7 +15,7 @@ import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, sha256, type User } 
 import { guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed } from "./account-data.ts";
-import { retryRefunds } from "./purchases.ts";
+import { eraseOldSales, retryRefunds } from "./purchases.ts";
 import { ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
@@ -157,6 +157,8 @@ export default {
         await retryRefunds(sql, Date.now())
           .then((n) => n && console.log(`refunds: ${n} sent on a retry`))
           .catch(failed("refunds"));
+        // A deleted account's sales records past PAYMENTS.salesKeepYears (the privacy policy's years), erased (purchases.ts eraseOldSales).
+        await eraseOldSales(sql, Date.now()).catch(failed("sales"));
         // The item ledger's daily check (ledger.ts): every account whose balances and ledger disagree, logged with what differs, and
         // one error for /admin/ops saying how many.
         if (ledgerCheckDue(event.scheduledTime)) {

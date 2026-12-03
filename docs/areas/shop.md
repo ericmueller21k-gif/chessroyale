@@ -245,6 +245,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     counts the drops).
 - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
   token in, 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
+  Its odds are in the Handbook's Crates and items (Dec 3, the money review: the terms promise every crate's odds there; `clawWinChance`).
 - **A crate's page, the crate room** (Eric, Dec 2; [2026-12-02-crate-page-v2.md](../decisions/2026-12-02-crate-page-v2.md); before it
   Nov 27's [2026-11-27-crate-page-open.md](../decisions/2026-11-27-crate-page-open.md)): every crate's page (series, Mythic, boss, the
   Welcome Crate's) is a dark stage in the crate's own color (`ROOM_TINT`, `BOSS_ROOM_TINT` in Crates.tsx; the same in light mode): the

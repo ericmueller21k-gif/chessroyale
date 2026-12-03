@@ -621,8 +621,8 @@ const NOT_YET: Record<string, Record<string, { n: number; why: string }>> = {
   // purchases.ts's writes to the table; it can't see which columns they set: review n5.)
   "purchases.ts": {
     purchases: {
-      n: 6,
-      why: "not a balance: the checkout's pending row (remaining 0), the payment and its status (paid, in the credit's op; or unclaimed), a pending checkout marked expired (PR 6: remaining stays 0), a refund's status and refunded_cents (PR 9, in the refund's op), a support refund's (PR 9, in its op) and a chargeback's status (PR 9, in its batch): their remaining goes to 0 through takeBackLegs",
+      n: 7,
+      why: "not a balance: the checkout's pending row (remaining 0), the payment and its status (paid, in the credit's op; or unclaimed), a pending checkout marked expired (PR 6: remaining stays 0), a refund's status and refunded_cents (PR 9, in the refund's op), a support refund's (PR 9, in its op) and a chargeback's status (PR 9, in its batch): their remaining goes to 0 through takeBackLegs; a deleted account's kept sale erased after PAYMENTS.salesKeepYears (Dec 3: remaining 0 and no ref, as deleting left it)",
     },
   },
 };

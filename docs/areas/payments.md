@@ -141,7 +141,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   Nothing calls the checkout or the credit yet but tests and the stand-in checkout.
 - **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
   Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
-  number from `PAYMENTS` and `SHOP.prices.key`; "Coin packs aren't on sale yet" while `PAYMENTS.live` is off), and in `screens/Legal.tsx`
+  number from `PAYMENTS` and the key's price as the shop's card charges it, `shopPrice(SHOP.prices.key)` since Dec 3; "Coin packs aren't on sale yet" while `PAYMENTS.live` is off), and in `screens/Legal.tsx`
   the terms' **Buying coins** (`#hb-buying`: who may buy, chargebacks never contested, the 2nd closing, the carve-out for a lawful
   chargeback, a closed account's `PAYMENTS.closed.keepDays`), the privacy policy's **Purchases** item (and Stripe among those who handle
   data; sales records kept `SALES_KEEP_YEARS` (7) after deleting) and **Contact**. /refunds, /prices and /contact open the Handbook at
@@ -189,7 +189,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   months. Not asked of an account that couldn't buy anyway (a guest, paused, closed, held, abroad). Two answers at once store one.
   Never a birth date.
 - **The buying month** (core's `buyMonthStart`): the 1st at `XP.dayStartUtcHour` UTC (08:00: midnight Pacific standard time; 1 am in
-  summer, 10 pm the evening before in Hawaii), turning with the XP day; never the device's clock, and no time zone is stored. **What
+  summer, 10 pm the evening before in Hawaii), turning with the XP day; never the device's clock, and no time zone is stored. The terms
+  say so ("each month, which starts at 8:00 UTC on the 1st", Dec 3; they said "calendar month" before). **What
   counts:** each checkout made in the month (by when it was made), at its price before tax, paid or pending (one paid but not yet
   credited counts) less `refunded_cents` (before tax too: what refunds returned of the price), each checkout never below 0 (so no slip
   in that convention frees more than a price; the review's M2); never `expired`, `unclaimed`, or the checkout still open (a new Buy
@@ -255,8 +256,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 
 | Table / columns | What | Kept |
 | --- | --- | --- |
-| `purchases` (session_id PK, ref UNIQUE, user_id, pack, coins, remaining, cents, tax_cents, payment_intent, card_country, status, refunded_cents, created_at, paid_at) | One row per Checkout Session: pending, then paid or unclaimed (expired, refunded, part_refunded, disputed later). `ref` the ledger reference (NULL once the account goes). `remaining` 0 to `coins` (CHECK) | For good (as `deleted`'s once the account goes, without `ref`) |
-| `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard` with PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent, or `void` when its purchase was disputed first (Dec 3; a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | For good, without the comment and under a random op id once the account goes |
+| `purchases` (session_id PK, ref UNIQUE, user_id, pack, coins, remaining, cents, tax_cents, payment_intent, card_country, status, refunded_cents, created_at, paid_at) | One row per Checkout Session: pending, then paid or unclaimed (expired, refunded, part_refunded, disputed later). `ref` the ledger reference (NULL once the account goes). `remaining` 0 to `coins` (CHECK) | With the account; as `deleted`'s once the account goes, without `ref`, until `PAYMENTS.salesKeepYears` (7) years after the sale (`eraseOldSales`, Dec 3) |
+| `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard` with PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent, or `void` when its purchase was disputed first (Dec 3; a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | With the account; once it goes, without the comment and under a random op id, until `PAYMENTS.salesKeepYears` (7) years after it (`eraseOldSales`) |
 | `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`, or `schedule` for a closed account's erase after 90 days), when, the account, what (refund everything, refund in full, lift hold, reopen, download, erase) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), one that didn't count `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes, or when it went before the row's batch) |
 | `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"; index `users_closed` on (closed_at, id) where closed, Dec 2); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account (a closed one's: `PAYMENTS.closed.keepDays` days, then erased) |
 | `payment_counts` (kind, hash, refund_count, chargebacks, hold_until, at; PK (kind, hash)) | A deleted account's refunds and chargebacks counted and its hold's end, by its hashed email and Google id (Dec 3, `countRows` in Delete account's batch, only when there's something to keep); the next sign-in with either takes them back onto its account (the larger of each, the later hold; its chargeback message counted as seen) and deletes them (`restoreCounts`, accounts.ts `signIn`) | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `restoreCounts` ignores them) |
@@ -409,8 +410,9 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
 - **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
   Stripe setup, PR 8); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). No Quebec French and no postal
   address or phone in Contact before launch (Eric, Dec 2: [2026-12-02-canada-later.md](../decisions/2026-12-02-canada-later.md)). PR 12 turns `PAYMENTS.live` on, which opens buying (the server's switch since Dec 3).
-  **Within 7 years of the first sale:** erase a deleted account's kept sales records after `SALES_KEEP_YEARS` (the privacy policy says 7;
-  today they stay for good).
+  **Done Dec 3:** a deleted account's kept sales records (purchases, refunds, the admins' log rows) are erased `PAYMENTS.salesKeepYears`
+  (7) years after each sale by the Worker's schedule (`eraseOldSales`, at most `salesErasePerRun` of each a run); the privacy policy says
+  "7 years from each sale".
 
 - **Done in PR 7 (kept for reference):** render `GET /api/buy` as it is: each pack's `line` greyed (a tap shows it; while `held`, a tap also
   posts `/api/buy/tap`, at most once a minute), `askBand` asks the band question first (a birth month and year, worked out with core's
