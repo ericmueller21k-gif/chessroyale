@@ -1099,6 +1099,7 @@ export function HomeScreen({
           from={quests.from}
           onReroll={quests.reroll}
           onClose={quests.close}
+          streak={homeStreak(profile?.streak, !!profile, false)}
         />
       )}
     </>

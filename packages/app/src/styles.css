@@ -32110,3 +32110,218 @@ html:has(.coins-scrim) {
 .jc.jc-hidden .jc-dots {
   visibility: visible;
 }
+/*
+ * MOCKUP (Eric, Dec 3: the day streak in the Quests pop-up, QuestsOverlay's StreakTrack): a panel under the title, the count and the week
+ * over 7 bubbles of 26 px joined by a 3 px line, gold up to the last day played (`--qo-reach`, a share of the six gaps, grown in as the
+ * pop-up opens), today's bubble ringed, the key and the boss crate in their bubbles; today's reward (or the saved streak) under it.
+ */
+.qo-streak {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px 7px;
+  background: var(--qo-row);
+  border: 1.5px solid var(--fd-line);
+  border-radius: 16px;
+}
+.qo-streak-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 18px;
+}
+.qo-streak-count.streak-fire {
+  margin: 0;
+  gap: 5px;
+  font: 800 14px/18px Archivo, system-ui, sans-serif;
+  color: var(--fd-text);
+}
+.qo-streak-week {
+  font: 800 11px Archivo, system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fd-gold-text);
+}
+.qo-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* (The line runs between the first and last bubbles' centers: half a column in from each side.) */
+  --qo-col: calc(100% / 7);
+}
+.qo-track::before,
+.qo-track::after {
+  content: "";
+  position: absolute;
+  top: 11.5px;
+  left: calc(var(--qo-col) / 2);
+  width: calc(100% - var(--qo-col));
+  height: 3px;
+  border-radius: 2px;
+  background: var(--qo-track);
+}
+.qo-track::after {
+  background: linear-gradient(90deg, #f8d77e, #e2a92c);
+  transform-origin: left center;
+  transform: scaleX(var(--qo-reach, 0));
+  animation: qo-reach 900ms ease-out;
+}
+@keyframes qo-reach {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qo-track::after {
+    animation: none;
+  }
+}
+.qo-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.qo-bub {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--qo-card);
+  border: 2px solid var(--fd-line);
+  color: var(--fd-gold-ink);
+}
+.qo-bub svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.qo-bub .item-art {
+  width: 20px;
+  height: 20px;
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.qo-step.prize .qo-bub .item-art {
+  opacity: 0.8;
+  filter: none;
+}
+.qo-step.done .qo-bub {
+  background: var(--fd-gold);
+  border-color: var(--fd-gold);
+}
+.qo-step.done .qo-bub .item-art {
+  opacity: 1;
+  filter: none;
+}
+.qo-step.today .qo-bub {
+  border-color: var(--fd-gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fd-gold) 30%, transparent);
+}
+.qo-bub-check {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--fd-green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.6 2.6 5.4-5.6' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 9px no-repeat;
+}
+.qo-step-day {
+  font: 700 9px/10px Archivo, system-ui, sans-serif;
+  white-space: nowrap;
+  color: var(--fd-sub);
+}
+.qo-step.done .qo-step-day,
+.qo-step.today .qo-step-day {
+  color: var(--fd-gold-text);
+}
+.qo-streak-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--fd-sub);
+}
+.qo-streak-line strong {
+  color: var(--fd-gold-text);
+  font-weight: 800;
+}
+.qo-streak-saved {
+  color: var(--fd-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qo-streak-art {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+}
+.qo-streak-art.key {
+  transform: scale(1.3);
+}
+/* (With the streak at its top, the quests shrink on a short screen so the card still fits a 360 × 640 phone with nothing scrolling.) */
+@media (max-height: 760px) {
+  .qo-card.has-streak {
+    gap: 7px;
+    padding-top: 36px;
+  }
+  .qo-card.has-streak .qo-rows {
+    gap: 7px;
+  }
+  .qo-card.has-streak .qo-row {
+    grid-template-columns: 42px minmax(0, 1fr) 76px;
+    gap: 8px;
+    min-height: 0;
+    padding: 7px 8px;
+  }
+  .qo-card.has-streak .qo-pic {
+    width: 42px;
+    height: 42px;
+  }
+  .qo-card.has-streak .hb-pieces.qo-pieces,
+  .qo-card.has-streak .hb-pieces.qo-board {
+    width: 36px;
+    height: 36px;
+  }
+  .qo-card.has-streak .qo-pic .qo-boss {
+    width: 38px;
+    height: 37px;
+  }
+  .qo-card.has-streak .qo-name {
+    font-size: 14px;
+  }
+  .qo-card.has-streak .qo-goal {
+    font-size: 12px;
+  }
+  .qo-card.has-streak .qo-progress {
+    margin-top: 3px;
+  }
+  .qo-card.has-streak .qo-thing .item-art {
+    width: 26px;
+    height: 26px;
+  }
+  .qo-card.has-streak .qo-title {
+    font-size: 20px;
+    padding: 3px 18px 7px;
+  }
+  .qo-card.has-streak .qo-ok {
+    min-height: 44px;
+    margin-top: 0;
+  }
+}

@@ -1,8 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BossPortrait } from "./BossPortrait.tsx";
-import { QUESTS, type QuestIcon, type QuestView } from "@chessroyale/core";
+import { QUESTS, STREAK, streakPrize, streakToday, type QuestIcon, type QuestView, type StreakView } from "@chessroyale/core";
 import { questSound, warmQuestSounds } from "../sound.ts";
-import { KeyArt, WinterCrateArt } from "./Items.tsx";
+import { BossCrateArt, KeyArt, WinterCrateArt } from "./Items.tsx";
+import { Flame } from "./StreakFire.tsx";
 import { questCountdowns, useQuests } from "../quests.ts";
 
 /**
@@ -38,6 +39,79 @@ export interface QuestsOverlayProps {
   from?: Readonly<Record<string, number>> | null;
   onReroll: (id: string) => void;
   onClose: () => void;
+  /** MOCKUP (Eric, Dec 3: the streak moves into this pop-up): the day streak, drawn as a track at the top. Absent: none. */
+  streak?: StreakView | null;
+}
+
+/**
+ * MOCKUP (Eric, Dec 3: "repurposing the quest pop-up and adding the daily streak there… a little line, and then the line goes into a
+ * little circle bubble that gets filled for day 1, a little line again, day 2, … and it sort of moves as it fills, showing what you're
+ * earning … keep it small"): the streak's week as 7 bubbles joined by a line, filled for days played, today's ringed, the day-3 key and
+ * the day-7 boss crate drawn in their bubbles; the count over it and today's reward (or the saved streak) under it. The line fills up to
+ * today's bubble as the pop-up opens.
+ */
+function StreakTrack({ s }: { s: StreakView }) {
+  const first = (s.week - 1) * STREAK.week;
+  const next = streakToday(s.today ? { ...s, today: false } : s);
+  // (The line's gold reaches the last day played, and today's when today is played: a share of the six gaps.)
+  const reach = Math.max(0, Math.min(STREAK.week - 1, s.played - 1)) / (STREAK.week - 1);
+  return (
+    <section class="qo-streak" aria-label={`${s.days}-day streak: ${s.played} of ${STREAK.week} days this week`}>
+      <div class="qo-streak-top">
+        <span class="qo-streak-count streak-fire">
+          <Flame width={13} height={17} />
+          {s.days ? `${s.days}-day streak` : "Start a streak today"}
+        </span>
+        <span class="qo-streak-week">Week {s.week}</span>
+      </div>
+      <ol class="qo-track" style={{ "--qo-reach": String(reach) }}>
+        {Array.from({ length: STREAK.week }, (_, i) => {
+          const n = first + i + 1;
+          const done = i < s.played;
+          const today = i + 1 === s.todayCell;
+          const p = streakPrize(n);
+          return (
+            <li key={i} class={`qo-step${done ? " done" : ""}${today ? " today" : ""}${p.keys || p.bossPicks ? " prize" : ""}`}>
+              <span class="qo-bub">
+                {p.bossPicks ? <BossCrateArt /> : p.keys ? <KeyArt /> : done ? (
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 8.4l2.6 2.6 5.4-5.6" />
+                  </svg>
+                ) : null}
+                {done && (p.keys || p.bossPicks) ? <span class="qo-bub-check" aria-hidden="true" /> : null}
+              </span>
+              <span class="qo-step-day">{today && !done ? "Today" : `Day ${n}`}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <div class="qo-streak-line">
+        {s.savedYesterday && !s.today ? (
+          <span class="qo-streak-saved">You missed yesterday, and your streak was saved.</span>
+        ) : (
+          <>
+            <span>{s.today ? "Tomorrow:" : "Play a game today:"}</span>
+            <strong>+{next.xp} XP</strong>
+            {next.crates > 0 && (
+              <span class="qo-streak-art">
+                <WinterCrateArt />
+              </span>
+            )}
+            {next.keys > 0 && (
+              <span class="qo-streak-art key">
+                <KeyArt />
+              </span>
+            )}
+            {next.bossPicks > 0 && (
+              <span class="qo-streak-art">
+                <BossCrateArt />
+              </span>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
 }
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -236,7 +310,7 @@ function QuestRow({ q, onReroll, from, go = false, onShown }: { q: QuestView; on
   );
 }
 
-export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, from, onReroll, onClose }: QuestsOverlayProps) {
+export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, from, onReroll, onClose, streak }: QuestsOverlayProps) {
   const ok = useRef<HTMLButtonElement>(null);
   // (The moved quests in the overlay's order, decided once as it opens; reduced motion: none, the new counts at once.)
   const [moved] = useState(() => (from && !reduced() ? quests.filter((q) => from[q.id] !== undefined).map((q) => q.id) : []));
@@ -266,7 +340,7 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
   const weekly = quests.filter((q) => q.period === "weekly");
   return (
     <div class="qo-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="qo-card" role="dialog" aria-modal="true" aria-labelledby="qo-title">
+      <div class={`qo-card${streak ? " has-streak" : ""}`} role="dialog" aria-modal="true" aria-labelledby="qo-title">
         <span class="qo-crest" aria-hidden="true">
           <img class="qo-crest-img" src="/icons/icon.svg" alt="" />
         </span>
@@ -284,6 +358,7 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
             {paused ? "Quests are paused for a moment." : `New quests in ${dailyResetIn}`}
           </span>
         </header>
+        {streak && <StreakTrack s={streak} />}
         <ul class="qo-rows">
           {dailies.map((q) => (
             <QuestRow key={q.id} q={q} onReroll={onReroll} {...rowProps(q)} />
