@@ -1,4 +1,9 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 14:40: #1200 delta FIX FIRST (review/anticheat-real-scale-delta: M1 keyed items "waiting" not "unread for good"; M2 first wording
+  still public on claude/anticheat-real-scale, refs/pull/1198/head, review/anticheat-real-scale (its M3 a recipe), claude/anticheat-scale-batch;
+  M3 improvers' highest rise exact). Text fix helper session_01JuCWRt7pjEY88q5zZitedf (high). ASKED ERIC: delete the three branches
+  (and claude/anticheat-slow-batch); GitHub Support purge of #1198's refs. Solo-pay design started: session_01JuCWRrP8SKHLrnoHjqXBq4
+  (xhigh) -> notes/design-solo-pay-server-bosses.md. Running Opus: #1194 r4 (xhigh), design (xhigh), #1200 text (high) + Fable events.
 - Dec 3 14:38: Fable squads audit DONE in 12 min (review/fable-squads): worst = the lobby's 32-bit seed recoverable from bots' vote
   times (predicts bracket and Pairs coins); a bot plays one fast device's answer; one socket stalls a lobby; party seats never lapse.
   Brief squads-audit-fixes.md (xhigh, after #1194). For Eric: Mercenary and the Mode vote. Fable events audit started:
