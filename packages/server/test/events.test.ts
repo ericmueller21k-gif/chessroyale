@@ -397,6 +397,26 @@ describe("a small Weekly Cup played through", () => {
     for (const p of ps.slice(0, 2)) expect(await ledgerMismatches(sql, p.id)).toEqual([]);
   });
 
+  it("disqualified before the sign-off, cleared after it: their prize goes through the checks and a sign-off of its own; the others stay as paid", async () => {
+    const { sql, ps } = await played(8, 3);
+    await disqualify(sql, ID, ps[0]!.id, "admin:e@x", START + 3_650_000);
+    await advancePayouts(sql, START + 3_700_000, readDeep);
+    expect((await signOff(sql, ID, "admin:e@x", START + 3_800_000)).ok).toBe(true);
+    const paidBefore = await sql.all<{ user_id: string; coins: number }>("SELECT user_id, coins FROM event_payouts WHERE event_id = ? AND status = 'paid' ORDER BY user_id", ID);
+    expect(paidBefore.map((r) => r.user_id)).not.toContain(ps[0]!.id);
+    // Cleared a week later: 1st again, owed 1st's prize and the chest, waiting for its checks and a sign-off.
+    expect((await undoDisqualify(sql, ID, ps[0]!.id, "admin:e@x", START + 7 * DAY)).ok).toBe(true);
+    expect((await eventRow(sql, ID))!.status).toBe("checking");
+    expect(await sql.first("SELECT place, coins, chest, status FROM event_payouts WHERE event_id = ? AND user_id = ?", ID, ps[0]!.id)).toEqual({ place: 1, coins: 24_000, chest: 1, status: "held" });
+    expect((await signOff(sql, ID, "admin:e@x", START + 7 * DAY + 1)).ok).toBe(false);
+    await advancePayouts(sql, START + 7 * DAY + 2, readDeep);
+    expect(await signOff(sql, ID, "admin:e@x", START + 7 * DAY + 3)).toEqual({ ok: true, paid: 1 });
+    expect(await coinsOf(sql, ps[0]!.id)).toBe(24_000);
+    // (The others keep what they were paid.)
+    for (const r of paidBefore) expect(await coinsOf(sql, r.user_id)).toBe(r.coins);
+    for (const p of ps) expect(await ledgerMismatches(sql, p.id)).toEqual([]);
+  });
+
   it("the review's probe 3: a player fair play bans after the event is disqualified from it, before the sign-off", async () => {
     const { sql } = await played(16, 3);
     const third = (await entriesOf(sql, ID)).find((e) => e.place === 3)!;

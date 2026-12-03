@@ -72,7 +72,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   wins for their opponents. Before the sign-off the places and prizes are worked out again (nothing is paid yet; a prize won again
   goes back through the checks once). **After it the prizes are final:** the places move up for the record and each paid prize's place
   follows its player, nobody is paid more, and the struck player's paid prize goes void (never listed as a winner or Paid anywhere;
-  the coins stay with them until the take-back follow-up). Undo puts it back as it was.
+  the coins stay with them until the take-back follow-up). Undo puts it back as it was; a player struck before the sign-off and cleared
+  after it gets their place's prize through the checks and a sign-off of its own, the paid prizes staying as paid.
 - **The secret chest.** 1st place wins one chest per account, ever (`event_chests`, keyed by account; a second win pays the coins only).
   It holds one ride drawn at random from the rides the winner doesn't own yet (any ride if they own them all), in its normal colors,
   never tradeable (`tradeable()` refuses the `weekly-chest` crate's items). Its contents stay hidden until it's opened from home's

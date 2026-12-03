@@ -9,6 +9,8 @@ building them, with the reasons. The area page is [events.md](../areas/events.md
 - **The cron pays nothing.** It runs fair play's checks (`advancePayouts`) and marks each prize `checked`; a person signs the whole event
   off on `/admin/events` and every prize is paid at once (`signOff`). Sign-off is greyed while any prize's checks run (72 hours at most:
   past that the prize is checked with a note). An event with no prizes waits for a sign-off too, so every event has the same end.
+  Per-prize Pay and Hold are gone: to keep one player's prize back while the others are paid, disqualify them (Undo if they're cleared),
+  or wait to sign off.
 - **The floor: a place whose player doesn't meet it isn't paid, and nobody moves up into it.** A prize needs one finished game played over
   the board (not a bye, a forfeit or a person's result) and more than 0 points. Moving the others up would reward the next account in a
   field of socks; a person can still disqualify a player, which does move everyone up. In a real 7-round event nearly every player has a
@@ -20,7 +22,9 @@ building them, with the reasons. The area page is [events.md](../areas/events.md
   with the 12,000 they were paid. If a late disqualification should pay the difference, that's a new sign-off of the differences, not
   the old automatic top-up.
 - **An undone disqualification sends that prize back through the checks once** (the cron's next run), so a sign-off never pays a row
-  the checks haven't marked since it changed.
+  the checks haven't marked since it changed. A player disqualified before the sign-off and cleared after it is owed their place's prize:
+  it gets the checks and a sign-off of its own (the event goes back to waiting for one), and the prizes already paid stay as paid, so a
+  wrongful disqualification costs us coins rather than the player.
 - **No network addresses.** The brief asked for devices and addresses shared among the paid places. The privacy page promises "We use your
   IP address only for a moment, to limit abuse, and never store it", so the sign-off card shows fair play's devices (shared with other
   paid places, and how many other entrants) and the account's age and rated games. Keeping a scrambled address per entry would mean

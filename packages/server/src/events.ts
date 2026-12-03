@@ -685,14 +685,37 @@ export async function disqualify(sql: Sql, eventId: string, userId: string, by: 
   return { ok: true };
 }
 
-/** Undoes a disqualification: the player is back in the standings (and paired again, while it runs), the places worked out again. Logged. */
+/**
+ * Undoes a disqualification: the player is back in the standings (and paired again, while it runs), the places worked out again. Logged.
+ * A player disqualified before the sign-off and cleared after it is owed the prize their place earns: it goes through the checks and a
+ * sign-off of its own (the event back to waiting for one), and the prizes already paid stay as paid.
+ */
 export async function undoDisqualify(sql: Sql, eventId: string, userId: string, by: string, now: number): Promise<{ ok: boolean; message?: string }> {
   const ev = await eventRow(sql, eventId);
   if (!ev || !["running", "checking", "done"].includes(ev.status)) return { ok: false, message: "That event isn't running or over." };
   const changed = await sql.first("UPDATE event_entries SET struck = 0 WHERE event_id = ? AND user_id = ? AND struck = 1 RETURNING user_id", eventId, userId);
   if (!changed) return { ok: false, message: "That player isn't disqualified." };
   await logEvent(sql, eventId, by, "undo disqualify", userId, now);
-  await rework(sql, (await eventRow(sql, eventId))!, now);
+  const after = (await eventRow(sql, eventId))!;
+  await rework(sql, after, now);
+  if (after.status === "done" && !(await sql.first("SELECT 1 FROM event_payouts WHERE event_id = ? AND user_id = ? AND paid_at IS NOT NULL", eventId, userId))) {
+    const [entries, games] = await Promise.all([entriesOf(sql, eventId), gamesOf(sql, eventId)]);
+    const owed = prizesNow(after, entries, games, after.paid ?? paidPlaces(after.checked_in ?? 0, { ...WEEKLY_CUP, prizes: prizeTable(after) })).prizes.find((p) => p.id === userId);
+    if (owed)
+      await sql.batch([
+        stmt(
+          `INSERT INTO event_payouts (event_id, user_id, place, coins, chest, status) VALUES (?1, ?2, ?3, ?4, ?5, 'held')
+           ON CONFLICT (event_id, user_id) DO UPDATE SET place = excluded.place, coins = excluded.coins, chest = excluded.chest, status = 'held', why = NULL
+           WHERE event_payouts.paid_at IS NULL`,
+          eventId,
+          userId,
+          owed.place,
+          owed.coins,
+          owed.chest ? 1 : 0,
+        ),
+        stmt("UPDATE events SET status = 'checking', updated_at = ? WHERE id = ? AND status = 'done'", now, eventId),
+      ]);
+  }
   return { ok: true };
 }
 
