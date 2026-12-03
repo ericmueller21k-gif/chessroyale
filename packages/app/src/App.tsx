@@ -21,7 +21,7 @@ import { QueueLine, QueueScreen } from "./screens/Queue.tsx";
 import { PlayerProfileScreen } from "./screens/PlayerProfile.tsx";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget, type ProfileTarget } from "./profile-nav.ts";
-import { pageBack, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
+import { appDrawn, pageBack, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-prompt.ts";
@@ -1118,6 +1118,8 @@ export function App() {
   };
   const showViewRef = useRef(showView);
   showViewRef.current = showView;
+  // (After the first draw, a page on a step with no page is one a game or a screen left: it takes its own address. front-steps.ts.)
+  useEffect(appDrawn, []);
 
   // ---------------- A town bot's game (docs/areas/town-square.md, "Playing a bot") ----------------
 

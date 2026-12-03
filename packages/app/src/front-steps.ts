@@ -107,11 +107,17 @@ export function viewOfAddress(path: string): FrontView {
 /** The page this step carries (the one a reload or the back gesture landed on), if it carries one. */
 export const viewOfStep = (): FrontView | undefined => stepState()?.front;
 
+/** The app has drawn once (`appDrawn`, App.tsx's first effect): from then on, a step with no page is one a game or a screen left. */
+let drawn = false;
+export function appDrawn(): void {
+  drawn = true;
+}
+
 /**
  * The address and the history follow the page on screen (App.tsx calls this as it draws a front-door page, before the page itself mounts,
  * so a page that reads its address (the Handbook's section) reads its own). Another page: a step pushed, the page under it kept in it.
  * Home from a first step (a page opened by its address, closed): in place, as before. The same page: nothing, or its details (a shop
- * tab) kept current. A step with no page yet (the first load, or one a game's address replaced): it takes this one, its address as it is.
+ * tab) kept current. A step with no page yet (the first load, or one a game's address replaced): it takes this one, in place.
  */
 export function syncStep(v: FrontView): void {
   const s = stepState();
@@ -124,12 +130,13 @@ export function syncStep(v: FrontView): void {
     // (A town's step it replaces isn't the town's any more: the town pushes its own again if it opens from here.)
     const { townStep: _, ...rest } = s ?? {};
     // (Its address as it is (a link's query a page reads as it opens, the Handbook's /terms, an invite's /lobby/CODE, home's "/" under a
-    // page opened in place), unless it's another screen's or another page's: back from the town, Auto chess or the Colosseum by the side
-    // menu, whose address the page takes.)
+    // page a link opens in place: ?mode=raid), unless it's another screen's or another page's: back from the town, Auto chess or the
+    // Colosseum by the side menu. And after the app's first draw, a page whose step a game or a queue left ("/", "/1v1/CODE": the Weekly
+    // Cup's "Back to the event", the side menu out of a game) takes its own, so a reload stays on it.)
     const own = viewUrl(v);
     const path = location.pathname;
     const at = viewOfAddress(path);
-    const stale = !!own && (SCREENS.test(path) || (at.page !== "home" && viewId(at) !== viewId(v)));
+    const stale = !!own && (SCREENS.test(path) || (viewId(at) !== viewId(v) && (at.page !== "home" || (drawn && v.page !== "home"))));
     history.replaceState({ ...rest, front: v }, "", stale ? own : location.href);
     return;
   }
