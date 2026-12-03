@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, FAIRPLAY, JUDGES, modeSettings, mulberry32, type Judg
 import { type FairMove } from "@chessroyale/anticheat";
 import { deepCheck, deepTargets, judgedBoard, legalMoves, runJudgeJob, runQuickJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
-import { assignJudges, cutBubble, drawJudges, seedFor } from "../src/judges.ts";
+import { assignJudges, cutBubble, drawJudges, measuredNps, seedFor } from "../src/judges.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -352,6 +352,44 @@ describe("many judges: the lobby", () => {
     expect(L.core.record.judges!.stats).toMatchObject({ single: 1 });
     expect(L.core.record.unvouched).toBeUndefined();
     expect(picks()).toBe(before);
+  });
+
+  it("the lobby measures each device's speed from its own answer times, never its claim (the review of #1194, S2)", async () => {
+    const L = setup({ server: false });
+    // (p1 claims the top speed; it buys nothing.)
+    L.begin(3, [3_000_000, 300_000, 300_000]);
+    L.pickAll(3);
+    const [a, b] = L.judgesOf() as [string, string];
+    L.advance(700);
+    await L.answer(a);
+    L.advance(500);
+    await L.answer(b);
+    const devices = L.core.record.judges!.devices;
+    expect(devices[a]!.ms).toEqual([700]);
+    expect(devices[b]!.ms).toEqual([1200]);
+    // (What the draw reads: JUDGES.jobNodes over the median time.)
+    expect(measuredNps(devices[a], JUDGES)).toBe(Math.round((JUDGES.jobNodes * 1000) / 700));
+    expect(measuredNps(devices[b], JUDGES)).toBeLessThan(measuredNps(devices[a], JUDGES));
+  });
+
+  it("the lobby keeps last round's pair apart: never the same two judges two rounds running while a third can judge (the review of #1194, S2)", async () => {
+    const L = setup({ server: false });
+    L.begin(3);
+    const pairs: string[] = [];
+    for (let round = 0; round < 10 && L.core.record.phase !== "results"; round++) {
+      for (let i = 0; i < 200 && L.core.record.phase !== "scoring"; i++) {
+        L.pickAll(3);
+        L.advance(250);
+      }
+      const [x, y] = [...L.judgesOf()].sort() as [string, string];
+      pairs.push(`${x}|${y}`);
+      // (Who judged beside whom, kept for the next round's draw.)
+      expect(L.core.record.judges!.partners).toEqual({ [x]: [y], [y]: [x] });
+      for (const id of ["p1", "p2", "p3"]) await L.answer(id);
+      L.serve();
+    }
+    expect(pairs.length).toBeGreaterThanOrEqual(6);
+    for (let i = 1; i < pairs.length; i++) expect(pairs[i], `round ${i + 1} drew round ${i}'s pair again`).not.toBe(pairs[i - 1]);
   });
 
   it("the engine server refusing a lone check at once (the day's checks spent): the partner's answer a moment late still settles the job (the review of #1194, M1)", async () => {

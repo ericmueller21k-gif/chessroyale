@@ -12,7 +12,7 @@ import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
-import { Lobby } from "../src/lobby-do.ts";
+import { Lobby, lobbyXpGame } from "../src/lobby-do.ts";
 
 /**
  * A match's end on players' profiles (the outside review of Nov 10, finding 9; its proof test, turned around): a raid played to its
@@ -219,6 +219,19 @@ describe("a match's end: saved once, a few players a wake, a failure kept and re
     w.lobby.queueResults(w.core, w.rec);
     for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
     expect({ results: w.count("results"), fair: w.count("fairplay_matches") }).toEqual({ results: 3, fair: 0 });
+  });
+
+  it("a match whose audit couldn't be made (unaudited) pays as a solo game but keeps its fair-play rows (the review of #1194, S3)", async () => {
+    const w = await world(3);
+    w.rec.unaudited = "the day's checks on the engine server are spent";
+    const [first] = w.ids as [string];
+    const game = lobbyXpGame(w.rec, { playerId: first, placement: 1, teamWon: true }, w.rec.accounts![first]!, { moves: 20, ms: 600_000 }, "boss", [], true, Date.now());
+    expect(game.cap).toBe("solo");
+    expect(lobbyXpGame({ ...w.rec, unaudited: undefined }, { playerId: first, placement: 1, teamWon: true }, w.rec.accounts![first]!, { moves: 20, ms: 600_000 }, "boss", [], true, Date.now()).cap).not.toBe("solo");
+    w.lobby.queueResults(w.core, w.rec);
+    for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
+    // (Spending the day's checks hides nobody's fair-play evidence: two devices agreed on the numbers.)
+    expect({ results: w.count("results"), fair: w.count("fairplay_matches") }).toEqual({ results: 3, fair: 3 });
   });
 
   it("at most MATCH_SAVE.perWake players a wake, so a wake's D1 calls stay far under D1's 1,000 a invocation", async () => {

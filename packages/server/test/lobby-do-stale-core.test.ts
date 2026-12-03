@@ -161,6 +161,23 @@ describe("a lobby's core is never held across a wait that isn't storage (the out
     });
   }
 
+  it("the live line's report never stores a lobby that closed while D1 answered (the review of #1194, N1)", async () => {
+    const t = await playing();
+    const inner = t.lobby as unknown as { record: LobbyRecord | null; core(code: string): object; reportLive(core: object): Promise<void>; ctx: { storage: { get(k: string): Promise<unknown>; deleteAll(): Promise<void> } } };
+    // (A matchmade lobby whose wait is due to be recorded: reportLive stores the record once the hub or D1 has it.)
+    inner.record!.auto = { fillAt: null, filledAt: Date.now(), waiters: 1, waitMs: 1000 } as LobbyRecord["auto"];
+    t.hold();
+    const pending = inner.reportLive(inner.core("RACEY"));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(t.heldReads(), "the report waits on D1").toBeGreaterThan(0);
+    // The lobby closes meanwhile (as close() leaves it: no record, its storage deleted).
+    inner.record = null;
+    await inner.ctx.storage.deleteAll();
+    t.letGo();
+    await pending;
+    expect(await inner.ctx.storage.get("lobby"), "the closed lobby isn't put back").toBeUndefined();
+  });
+
   it("persist() never stores a core built before the last store (lobby.staleCore): the match's board stands", async () => {
     const t = await playing();
     const inner = t.lobby as unknown as { core(code: string): object; persist(core: object): Promise<void> };
