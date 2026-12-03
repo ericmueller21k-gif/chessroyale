@@ -454,3 +454,16 @@ test("options", async ({ browser }) => {
     }
   console.log(notes.join("\n"));
 });
+
+test("icons", async ({ browser }) => {
+  // The badges' options for Eric (Dec 3, the mockup's ?lpicons), in this project's theme.
+  mkdirSync(`${OUT}/stills`, { recursive: true });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: theme() });
+  const page = await ctx.newPage();
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  await page.goto("/?lpicons");
+  await expect(page.locator(".lp-icon-sheet")).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.locator(".lp-icon-sheet").screenshot({ path: `${OUT}/stills/icons-v3-${theme()}.png` });
+  await ctx.close();
+});

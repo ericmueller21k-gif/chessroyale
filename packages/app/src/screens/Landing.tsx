@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SignIn } from "../components/SignIn.tsx";
 import { Logo } from "../components/FrontDoor.tsx";
-import { RankEmblem } from "../components/RankEmblem.tsx";
+import { AntiCheatIcon, ChessFirstIcon, IconSheet, RankProtectionIcon } from "../components/LandingIcons.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { useTheme } from "../theme.ts";
 import { FRONT_DOOR } from "@chessroyale/core";
@@ -156,27 +156,16 @@ function Promises() {
         title="Chess first"
         bullets={C.bullets}
         anchor={C.anchor}
-        icon={
-          <span class="lp-icon" aria-hidden="true">
-            ♚
-          </span>
-        }
+        icon={<ChessFirstIcon />}
       />
       <PromiseCard
         cls="lp-anticheat"
         title={C.antiCheat.title}
         bullets={C.antiCheat.bullets}
         anchor={C.antiCheat.anchor}
-        icon={
-          <span class="lp-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20">
-              <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="currentColor" />
-              <path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="var(--lp-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </span>
-        }
+        icon={<AntiCheatIcon />}
       />
-      <PromiseCard cls="lp-rank" title={C.rankProtection.title} bullets={C.rankProtection.bullets} anchor={C.rankProtection.anchor} icon={<RankEmblem id="gold-d1" class="lp-emblem" />} />
+      <PromiseCard cls="lp-rank" title={C.rankProtection.title} bullets={C.rankProtection.bullets} anchor={C.rankProtection.anchor} icon={<RankProtectionIcon />} />
     </>
   );
 }
@@ -211,6 +200,13 @@ export function LandingScreen({
   };
   // (A mockup's switch, Dec 3: the computer's three layouts, ?lpdesk=a|b|c; B, the recommended one, by default. Goes once one is chosen.)
   const desk = /^[abc]$/.test(new URLSearchParams(location.search).get("lpdesk") ?? "") ? new URLSearchParams(location.search).get("lpdesk") : "b";
+  // (The mockup's icon options for Eric, ?lpicons, Dec 3: goes once he picks.)
+  if (new URLSearchParams(location.search).has("lpicons"))
+    return (
+      <div class="screen landing lp lp-sheet">
+        <IconSheet />
+      </div>
+    );
   return (
     <div class={`screen landing lp lp-desk-${desk}${joinCode ? " lp-invite" : ""}`}>
       <header class="lp-head">

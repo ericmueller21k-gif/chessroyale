@@ -31516,17 +31516,53 @@ body:has(.lp) {
   font-weight: 400;
   letter-spacing: -0.2px;
 }
-.lp-icon {
+/* A section's badge (components/LandingIcons.tsx): a rounded square in its color, a white mark. */
+.lp-badge {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border-radius: 10px;
   background: var(--lp-accent);
-  color: var(--lp-ink);
-  font-size: 22px;
-  line-height: 1;
+}
+/* The mockup's icon options (?lpicons), bigger to judge. */
+.screen.landing.lp.lp-sheet {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+.lp-icon-sheet {
+  display: grid;
+  gap: 18px;
+  width: max-content;
+  padding: 24px;
+}
+.lp-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.lp-icon-row > strong {
+  width: 190px;
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-weight: 400;
+  font-size: 18px;
+}
+.lp-icon-opt {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--fd-sub);
+}
+.lp-icon-sheet .lp-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+}
+.lp-icon-sheet .lp-badge svg {
+  width: 42px;
+  height: 42px;
 }
 .lp-emblem {
   flex: none;
@@ -31775,22 +31811,31 @@ body:has(.lp) {
   .lp-desk-a .lp-foot {
     justify-self: center;
   }
-  /* The wordmark, the sign-in and the footer one block, centered against the demo's height (Eric: "we don't want any empty space where
-     the sign up is"): spacer rows above and below it. */
+  /* B (Eric's pick, Dec 3): the wordmark's top in line with the demo's top ("in line at the top with the video"), the sign-in and the
+     footer under it; the promises right under the taller of the two columns ("bring it up just a bit"), any room left at the page's foot.
+     The demo is sized from the window (its width, and the height left after the promises' row) rather than filling a stretched row. */
   .lp-desk-b {
     grid-template-columns: minmax(0, 1fr) 460px;
-    grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto auto auto;
     grid-template-areas:
-      "stage ."
       "stage head"
       "stage side"
       "stage foot"
       "stage ."
       "prom  prom";
+    align-content: start;
+  }
+  .lp-desk-b .lp-stage {
+    container-type: inline-size;
+    place-items: start center;
+    min-height: auto;
+  }
+  .lp-desk-b .lp-carousel {
+    width: min(100cqw, (100vh - 380px) * 16 / 9);
   }
   .lp-desk-b .lp-foot {
     align-self: start;
-    margin-top: 10px;
+    margin-top: 6px;
   }
   /* A short or narrower computer window (1280 × 720): the points a step smaller and the page's edges tighter, so the row of promises keeps
      each point on one line and everything fits. */
@@ -31812,7 +31857,9 @@ body:has(.lp) {
   .lp-desk-b .lp-head {
     justify-items: center;
     text-align: center;
-    padding: 8px 0 6px;
+    /* (The wordmark's letters, not its line box, level with the demo's top edge.) */
+    margin-top: -12px;
+    padding: 0 0 6px;
   }
   .lp-desk-b .lp-logo .fd-logo {
     font-size: 72px;
