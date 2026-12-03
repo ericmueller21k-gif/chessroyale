@@ -1,4 +1,8 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 14:05: #1198's keyed read is impossible (the scale run's key was on the archived scale helper's box; the Fable helper holds only
+  the slow total's key). Squashed #1198's final tree into one commit (ba269fd5) on claude/anticheat-real-scale-squashed -> #1200
+  (full-e2e); #1198 closed. #1200's delta review waits for the xhigh slot (online delta2 running). Lesson: a helper holding a sealing key
+  isn't archived until its keyed reads are done, or the key is handed on.
 - Dec 3 14:00: #1195 ranked delta2 SHIP (no Musts); director fixed S1 doc + nits 3/4 in ad0a8382, CI running; merges after #1194.
   #1194 online round 3 done (506bb1eb green), delta review 2 running: session_01JuCWRvH2SQzt1UJKdmJfG7 -> review/online-audit-fixes-delta2.
   #1198 real scale: fixes 73de141a green; Fable AntiCheat helper session_01JuCWRrtbDwKsPR9xMhhK6z asked to run the keyed `tables main`
