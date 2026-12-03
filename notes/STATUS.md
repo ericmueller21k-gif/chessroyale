@@ -1,4 +1,8 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 3 16:17: Fable app audit DONE (review/fable-app; archived): worst = a pick on a silent socket shows "Move in" and is lost, no
+  connection word; the app doesn't open on a silent connection (SW network-first, no timeout); 55/59 api() calls never time out; boss battle
+  lays out 61x/s at rest; one error boundary; up to 6 engine workers never ended. 5 PRs: notes/briefs/app-audit-fixes.md (PR 1 after #1194).
+  #1194 round 5 started: session_01JuCWRv6pGWFTBrLFhF3diW. Next Fable: first-hour (session_01JuCWRu6uCu5W9jgQVwykCE -> review/fable-first-hour).
 - Dec 3 16:10: #1194 delta review 3: FIX FIRST (M1: judges' engine requests break the container's 8-move rule, and an owed audit
   turns one refusal into a rest for the whole match; M2: a failed verdict picks by reported speed). Round 5 brief notes/briefs/online-fixes-round5.md.
 - Dec 3 16:01: #1202 OPENED (Weekly Cup audit fixes, full-e2e, subscribed); its review: session_01JuCWRtt7WQtwEQWGEaj8EU -> review/events-audit-fixes.
