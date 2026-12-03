@@ -231,8 +231,9 @@ export function Privacy() {
         kept={
           <>
             match chat is gone shortly after the match ends. The global chat keeps only recent messages, and town square messages aren't
-            stored. If someone reports your chat, the report keeps your recent messages and when you sent them, for a moderator to read. A
-            moderator's decision: {CHAT_MOD.keepDecisionsDays} days after it ends.
+            stored. If someone reports your chat, the report keeps your recent messages and when you sent them for{" "}
+            {CHAT_MOD.keepDecisionsDays} days, so a moderator can read them. A moderator's decision: {CHAT_MOD.keepDecisionsDays} days
+            after it ends.
           </>
         }
       />

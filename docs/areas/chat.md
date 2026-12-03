@@ -149,9 +149,11 @@ What can offend is what a player types, their name and their drawn icon.
   draws its own panel, and they stay open when the round moves on (Oct 16, `2026-10-16-flaky-e2e-batch-4.md`).
 - **Reporting** is fair play's report on a player's profile ("Offensive name or icon", [fairplay.md](fairplay.md)),
   reached from their name in a chat (Profile). It opens a watch case on fair play's review page. Its "Something they typed in chat"
-  (Dec 3, `chat-report.ts`; greyed for a guest or a young device) keeps their last `typedLines` typed lines of `typedWindowMs` from
-  the rooms' memory (global, town, and the profile's match: a lobby's that reached the reporter's channel, or a 1 v 1's), never the
-  request's words; none held saves "[]". Every shown name reaches it (the invite toast's since Dec 3). **A line in the town
+  (Dec 3, `chat-report.ts`; greyed for a guest or a young device) keeps their last `typedLines` typed lines of `typedWindowMs`, the
+  profile's match's first (a lobby's that went to the reporter's channel, or a 1 v 1's), then the global chat's and the town's, never
+  the request's words. Each room holds typed lines apart from its chat log (`typed-chat.ts holdTyped`: `typedLines` per account, at
+  most `roomHold`), so a busy chat doesn't push them out. A room it couldn't read is stored and shown; a repeat report adds the newer
+  lines; the words go `CHAT_MOD.keepDecisionsDays` after the report (`pruneChatMod`). Every shown name reaches it. **A line in the town
   square** is reported from its menu: fair play's report with the reason "Offensive chat"
   (`FAIRPLAY.reports.chatReason`, not one of the profile sheet's buttons) and the line's number; the server reads the
   line's text and time from the room (never from the reporter: a line that's gone, or isn't the player's, is refused,
@@ -161,7 +163,8 @@ What can offend is what a player types, their name and their drawn icon.
   gets the report without the words and can't clear a case with one ([docs/fairplay-reviewer.md](../fairplay-reviewer.md)).
 - **Moderators** take one town square line down from its menu in the town ("Remove", for an admin: `POST
   /api/town/chat/remove {n}`): it leaves the room and every reader's log (the room lists it as `gone` for `lineMs`, 5 minutes).
-  A reported global chat line has Remove on the review page (`LiveHub.chatRemove`): the chat's `gone` makes every app drop it.
+  A reported global chat line has Remove on the review page (`LiveHub.chatRemove`): only the case's player's line, logged in
+  `chat_mod_log` ("remove"); the chat's `gone` makes every app drop it.
   Nothing is logged or stored. A reset of a player's name and icon, and a deleted account, take their town lines out
   too.
 - **Moderators** (admins, `ADMIN_EMAILS`) act from a player's page on fair play's review page (`/admin/fairplay`,

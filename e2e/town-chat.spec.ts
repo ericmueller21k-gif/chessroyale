@@ -1,7 +1,7 @@
 import { devices, expect, request as apiRequest, type Browser, type Page, type Request } from "@playwright/test";
 import { CHAT, tooSoonText } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
-import { TOWN_CHAT } from "@chessroyale/core";
+import { CHAT_MOD, TOWN_CHAT } from "@chessroyale/core";
 import { asServerAdmin, asSignedIn, test, townLetGo, readsProfile, expectSameBoxes } from "./helpers.ts";
 
 /**
@@ -1635,7 +1635,7 @@ test("the privacy page and the terms say what the town square's chat is: filtere
   await expect(privacy).toContainText("Messages and names the filter refuses aren't kept.");
   await expect(privacy).toContainText("town square messages aren't stored.");
   await expect(privacy).not.toContainText("60 seconds");
-  await expect(privacy).toContainText("If someone reports your chat, the report keeps your recent messages and when you sent them, for a moderator to read.");
+  await expect(privacy).toContainText(`If someone reports your chat, the report keeps your recent messages and when you sent them for ${CHAT_MOD.keepDecisionsDays} days, so a moderator can read them.`);
   await expect(privacy).toContainText("A chat report you made is in it without the other player's words.");
   await page.goto("/terms");
   await expect(page.locator("body")).toContainText("No slurs, hate, swearing, links or contact details in any chat.");
