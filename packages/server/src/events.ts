@@ -517,15 +517,27 @@ function prizesNow(ev: Pick<EventRow, "round" | "prizes">, entries: readonly Ent
  * The event is over: each player's place, the paid places (one per WEEKLY_CUP.paidPer checked in, 1st always) and a prize row for each
  * prize that meets the floor, held for fair play's checks and then a person's sign-off (advancePayouts, signOff). Once (the status moves
  * from running). An event that ends early (no pairing left without a rematch) keeps the rounds it played as its rounds.
+ * Written only while the event's version is `ev`'s (read before the entries and games): a disqualification or its undo landing meanwhile
+ * bumps it, so nothing is written and the clock finishes it on its next step (the delta review's F1). Answers whether it's over now.
  */
-export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<void> {
+export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<boolean> {
   const [entries, games] = await Promise.all([entriesOf(sql, ev.id), gamesOf(sql, ev.id)]);
   const checkedIn = entries.filter((e) => e.checked_in_at !== null).length;
   const paid = paidPlaces(checkedIn, { ...WEEKLY_CUP, prizes: prizeTable(ev) });
   const { rows, prizes } = prizesNow(ev, entries, games, paid);
   const moved = "EXISTS (SELECT 1 FROM events WHERE id = ? AND status = 'checking' AND ended_at = ?)";
   await sql.batch([
-    stmt("UPDATE events SET status = 'checking', rounds = ?, paid = ?, checked_in = ?, ended_at = ?, updated_at = ? WHERE id = ? AND status = 'running'", ev.round, paid, checkedIn, now, now, ev.id),
+    stmt(
+      "UPDATE events SET status = 'checking', rounds = ?, paid = ?, checked_in = ?, ended_at = ?, version = ?, updated_at = ? WHERE id = ? AND status = 'running' AND version IS ?",
+      ev.round,
+      paid,
+      checkedIn,
+      now,
+      crypto.randomUUID(),
+      now,
+      ev.id,
+      ev.version,
+    ),
     ...rows.map((r) => stmt(`UPDATE event_entries SET place = ? WHERE event_id = ? AND user_id = ? AND ${moved}`, r.place, ev.id, r.id, ev.id, now)),
     ...prizes.map((p) =>
       stmt(
@@ -540,6 +552,7 @@ export async function finishEvent(sql: Sql, ev: EventRow, now: number): Promise<
       ),
     ),
   ]);
+  return (await eventRow(sql, ev.id))?.status !== "running";
 }
 
 // ---------------- Payouts: fair play's checks, then a person signs off ----------------
@@ -564,7 +577,8 @@ async function gameIdsOf(sql: Sql, eventId: string, userId: string): Promise<str
  * asked for (a player cleared or moved up late gets the whole hold: the review's N2), the prize is `checked`, with a note when the deep
  * check couldn't read some games or didn't finish. The players just below the paid places (to
  * WEEKLY_CUP.checkTop) are asked too, so a disqualification that moves them up finds them read. A prize whose check fails stays held and is
- * tried again; past the hold time it's checked with the error as its note. Nothing is paid until a person signs the whole event off.
+ * tried again; past the hold time from its first try it's checked with the error as its note. Nothing is paid until a person signs the
+ * whole event off.
  */
 export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Promise<{ checked: number }> {
   const out = { checked: 0 };
@@ -574,10 +588,12 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
     const rows = await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status = 'held' ORDER BY place", ev.id);
     for (const p of rows) {
       let note: string | null;
+      // (The first ask is written before the check, so a check that throws still counts the whole hold from it: the delta review's F2.)
+      const asked = p.asked_at ?? now;
       try {
+        if (!p.asked_at) await sql.run("UPDATE event_payouts SET asked_at = COALESCE(asked_at, ?) WHERE event_id = ? AND user_id = ?", now, ev.id, p.user_id);
         const state = await deep(sql, await gameIdsOf(sql, ev.id, p.user_id), p.user_id, !!p.asked_at);
-        if (!p.asked_at) await sql.run("UPDATE event_payouts SET asked_at = ? WHERE event_id = ? AND user_id = ?", now, ev.id, p.user_id);
-        if (state === "waiting" && now < (p.asked_at ?? now) + hold) continue;
+        if (state === "waiting" && now < asked + hold) continue;
         note =
           state === "waiting"
             ? `The checks didn't finish in ${WEEKLY_CUP.holdHours} hours.`
@@ -586,8 +602,8 @@ export async function advancePayouts(sql: Sql, now: number, deep: DeepCheck): Pr
               : null;
       } catch (e) {
         console.error(`weekly cup: ${ev.id} checks for ${p.user_id} failed: ${String(e)}`);
-        // (Never asked yet, a check that only fails: the hold counts from the end, so a broken check can't hold the event forever.)
-        if (now < (p.asked_at ?? ev.ended_at ?? now) + hold) continue;
+        // (A check that only fails is checked with its error once the hold from its first try is over: it can't hold the event forever.)
+        if (now < asked + hold) continue;
         note = `The checks failed: ${String(e).slice(0, 200)}`;
       }
       await sql.run("UPDATE event_payouts SET status = 'checked', why = ? WHERE event_id = ? AND user_id = ? AND status = 'held'", note, ev.id, p.user_id).catch(() => undefined);
@@ -644,8 +660,15 @@ export async function signOff(sql: Sql, eventId: string, by: string, now: number
   if (!ev || ev.status !== "checking") return { ok: false, message: "That event isn't waiting for sign-off.", paid: 0 };
   const rows = await sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ? AND status IN ('held', 'checked') ORDER BY place", eventId);
   if (rows.some((r) => r.status === "held")) return { ok: false, message: "Fair play's checks are still running.", paid: 0 };
-  if (await sql.first("SELECT 1 AS x FROM event_payouts p JOIN event_entries e ON e.event_id = p.event_id AND e.user_id = p.user_id WHERE p.event_id = ? AND e.struck = 1 AND p.status != 'void'", eventId)) {
-    await rework(sql, eventId, now);
+  // (A struck player with a prize that isn't void, or with a place: the places weren't worked out again after the strike. A backstop: the
+  // strike bumps the version every write of them is guarded on, the delta review's F1.)
+  if (
+    await sql.first(
+      "SELECT 1 AS x FROM event_entries e WHERE e.event_id = ? AND e.struck = 1 AND (e.place IS NOT NULL OR EXISTS (SELECT 1 FROM event_payouts p WHERE p.event_id = e.event_id AND p.user_id = e.user_id AND p.status != 'void'))",
+      eventId,
+    )
+  ) {
+    await rework(sql, eventId, by, now);
     return { ok: false, message: PRIZES_CHANGED, paid: 0 };
   }
   if (seen !== undefined && seen !== cardOf(rows)) return { ok: false, message: PRIZES_CHANGED, paid: 0 };
@@ -680,8 +703,9 @@ export async function signOff(sql: Sql, eventId: string, by: string, now: number
  * Pays one checked prize, once, as its event is signed off: its coins (earned coins, never refundable) and, for 1st, the secret chest unless
  * the account has had one (one per account, ever: a second win gets the coins). One ledger op (`event:<event>:<ledger id>`), applied only
  * while the prize is checked with the coins and chest the person signed off (`p`, as signOff read it), its event not yet done, and its
- * player not disqualified; the prize marked paid with it, and the event's version bumped (rework's guard). Answers whether this call paid
- * it. An account that's gone: the prize goes void.
+ * player not disqualified; the prize marked paid with it. Answers whether this call paid it. An account that's gone: the prize goes void.
+ * (It leaves the event's version alone: a payment that lands while rework works the places out changes nothing rework decides. Rework
+ * changes an unpaid prize only while it's held or checked and unpaid, and reads the paid ones in its own statements. The delta review's F3.)
  */
 async function payPrize(sql: Sql, eventId: string, p: PayoutRow, now: number, by: string): Promise<boolean> {
   const me = await ledgerAccount(sql, p.user_id);
@@ -716,7 +740,6 @@ async function payPrize(sql: Sql, eventId: string, p: PayoutRow, now: number, by
         p.user_id,
         ...ours.params,
       ),
-      stmt(`UPDATE events SET version = ? WHERE id = ? AND ${ours.sql}`, crypto.randomUUID(), eventId, ...ours.params),
     ],
   });
   return done === "applied";
@@ -733,11 +756,29 @@ async function payPrize(sql: Sql, eventId: string, p: PayoutRow, now: number, by
 export async function disqualify(sql: Sql, eventId: string, userId: string, by: string, now: number, note = ""): Promise<{ ok: boolean; message?: string }> {
   const ev = await eventRow(sql, eventId);
   if (!ev || !["running", "checking", "done"].includes(ev.status)) return { ok: false, message: "That event isn't running or over." };
-  const changed = await sql.first("UPDATE event_entries SET struck = 1 WHERE event_id = ? AND user_id = ? AND struck = 0 RETURNING user_id", eventId, userId);
-  if (!changed) return { ok: false, message: "That player isn't in the event, or is already disqualified." };
-  await logEvent(sql, eventId, by, "disqualify", `${userId}${note ? `: ${note}` : ""}`, now);
-  await rework(sql, eventId, now);
+  if (!(await setStruck(sql, eventId, userId, 1, by, "disqualify", `${userId}${note ? `: ${note}` : ""}`, now)))
+    return { ok: false, message: "That player isn't in the event, or is already disqualified." };
+  await rework(sql, eventId, by, now);
   return { ok: true };
+}
+
+/**
+ * Strikes a player (`struck` 1) or clears them (0), in one batch with the event's version bumped (every write the places are worked out
+ * from bumps it: finishEvent and rework write only on the version they read, the delta review's F1) and the action's log line, both only
+ * with the change. Answers whether the player was in the event and not already so, as read first: of two at once, both answer yes, and
+ * the change is written and logged once.
+ */
+async function setStruck(sql: Sql, eventId: string, userId: string, struck: 0 | 1, by: string, action: string, detail: string, now: number): Promise<boolean> {
+  const was = await sql.first<{ struck: number }>("SELECT struck FROM event_entries WHERE event_id = ? AND user_id = ?", eventId, userId);
+  if (!was || was.struck === struck) return false;
+  const token = crypto.randomUUID();
+  const ours = "EXISTS (SELECT 1 FROM events WHERE id = ? AND version = ?)";
+  await sql.batch([
+    stmt("UPDATE events SET version = ?, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM event_entries WHERE event_id = ? AND user_id = ? AND struck = ?)", token, now, eventId, eventId, userId, 1 - struck),
+    stmt(`UPDATE event_entries SET struck = ? WHERE event_id = ? AND user_id = ? AND struck = ? AND ${ours}`, struck, eventId, userId, 1 - struck, eventId, token),
+    stmt(`INSERT INTO event_log (at, event_id, by, action, detail) SELECT ?, ?, ?, ?, ? WHERE ${ours}`, now, eventId, by, action, detail, eventId, token),
+  ]);
+  return true;
 }
 
 /**
@@ -748,10 +789,8 @@ export async function disqualify(sql: Sql, eventId: string, userId: string, by: 
 export async function undoDisqualify(sql: Sql, eventId: string, userId: string, by: string, now: number): Promise<{ ok: boolean; message?: string }> {
   const ev = await eventRow(sql, eventId);
   if (!ev || !["running", "checking", "done"].includes(ev.status)) return { ok: false, message: "That event isn't running or over." };
-  const changed = await sql.first("UPDATE event_entries SET struck = 0 WHERE event_id = ? AND user_id = ? AND struck = 1 RETURNING user_id", eventId, userId);
-  if (!changed) return { ok: false, message: "That player isn't disqualified." };
-  await logEvent(sql, eventId, by, "undo disqualify", userId, now);
-  await rework(sql, eventId, now);
+  if (!(await setStruck(sql, eventId, userId, 0, by, "undo disqualify", userId, now))) return { ok: false, message: "That player isn't disqualified." };
+  await rework(sql, eventId, by, now);
   const after = (await eventRow(sql, eventId))!;
   if (signedOff(after) && !(await sql.first("SELECT 1 FROM event_payouts WHERE event_id = ? AND user_id = ? AND paid_at IS NOT NULL", eventId, userId))) {
     const [entries, games] = await Promise.all([entriesOf(sql, eventId), gamesOf(sql, eventId)]);
@@ -780,14 +819,17 @@ export async function undoDisqualify(sql: Sql, eventId: string, userId: string, 
 
 /**
  * Fair play's ban (fairplay.ts setCase) disqualifies the player from every open event they're in: one running, or over and not yet signed
- * off. A signed-off event's prizes are final; a person can still disqualify them there.
+ * off. A signed-off event's prizes are final; a person can still disqualify them there. One event that throws doesn't stop the others
+ * (the delta review's F3); the error is thrown after them all, for the ban's log line.
  */
 export async function disqualifyBanned(sql: Sql, userId: string, by: string, now: number): Promise<void> {
   const open = await sql.all<{ event_id: string }>(
     "SELECT e.event_id FROM event_entries e JOIN events v ON v.id = e.event_id WHERE e.user_id = ? AND e.struck = 0 AND v.status IN ('running', 'checking')",
     userId,
   );
-  for (const o of open) await disqualify(sql, o.event_id, userId, `fairplay:${by}`, now, "banned by fair play");
+  const failed: string[] = [];
+  for (const o of open) await disqualify(sql, o.event_id, userId, `fairplay:${by}`, now, "banned by fair play").catch((e: unknown) => failed.push(`${o.event_id}: ${String(e)}`));
+  if (failed.length) throw new Error(`weekly cup: the ban's disqualification failed in ${failed.join("; ")}`);
 }
 
 /** How many times rework reads and writes again when another write changed what it read (each miss means another write landed). */
@@ -801,16 +843,16 @@ const REWORK_TRIES = 5;
  * paid prize's place follows its player, its coins as paid; a struck player's paid prize goes void, and back to paid if the disqualification
  * is undone; a struck player's unpaid prize goes void; nobody else gets a prize.
  * Its writes are one batch, applied only while the event's version is the one read before everything else (every write they're worked out
- * from bumps it: this batch, a payment, the sign-off, a reopening), and read again and written again when it isn't (the review's M1). A
- * prize is never given to a struck player, whatever the read said.
+ * from bumps it: a strike or its undo, this batch, the sign-off, a reopening), and read again and written again when it isn't (the review's
+ * M1). The batch writes its own line in the event's log (`rework`, its token), so it knows it applied even when another write lands right
+ * after it (the delta review's F3). A prize is never given to a struck player, whatever the read said. `by`: who it's for (the log line).
  */
-async function rework(sql: Sql, eventId: string, now: number): Promise<void> {
+async function rework(sql: Sql, eventId: string, by: string, now: number): Promise<void> {
   for (let tries = 0; tries < REWORK_TRIES; tries++) {
     const ev = await eventRow(sql, eventId);
     if (!ev || (ev.status !== "checking" && ev.status !== "done")) return;
     const [entries, games, payouts] = await Promise.all([entriesOf(sql, ev.id), gamesOf(sql, ev.id), sql.all<PayoutRow>("SELECT * FROM event_payouts WHERE event_id = ?", ev.id)]);
     const { rows, prizes } = prizesNow(ev, entries, games, ev.paid ?? paidPlaces(ev.checked_in ?? 0, { ...WEEKLY_CUP, prizes: prizeTable(ev) }));
-    const place = new Map(rows.map((r) => [r.id, r.place]));
     const struck = new Set(entries.filter((e) => e.struck).map((e) => e.user_id));
     // (Every write only while the version is the one read; the last bumps it to this attempt's own.)
     const same = "EXISTS (SELECT 1 FROM events WHERE id = ? AND version IS ?)";
@@ -821,30 +863,32 @@ async function rework(sql: Sql, eventId: string, now: number): Promise<void> {
       ...[...struck].map((uid) => stmt(`UPDATE event_entries SET place = NULL WHERE event_id = ? AND user_id = ? AND ${same}`, ev.id, uid, ...at)),
     ];
     // (A paid prize, after the sign-off or one paid before a sign-off that stopped halfway: final. Its place follows its player, its coins
-    // as paid; a struck player's goes void, and back to paid if that's undone.)
-    const paidRows = payouts.filter((p) => p.paid_at !== null);
-    const paidIds = new Set(paidRows.map((p) => p.user_id));
-    const paidStmts = paidRows.map((p) =>
-      struck.has(p.user_id)
-        ? stmt(`UPDATE event_payouts SET status = 'void', why = 'Disqualified after it was paid.', decided_at = ? WHERE event_id = ? AND user_id = ? AND status = 'paid' AND ${same}`, now, ev.id, p.user_id, ...at)
-        : stmt(`UPDATE event_payouts SET status = 'paid', why = NULL, place = ? WHERE event_id = ? AND user_id = ? AND paid_at IS NOT NULL AND ${same}`, place.get(p.user_id) ?? p.place, ev.id, p.user_id, ...at),
-    );
+    // as paid; a struck player's goes void, and back to paid if that's undone. Read in the statements, after the places above: a payment
+    // landing after this read is still included.)
+    const isStruck = "user_id IN (SELECT user_id FROM event_entries WHERE event_id = ? AND struck = 1)";
+    const paidStmts = [
+      stmt(`UPDATE event_payouts SET status = 'void', why = 'Disqualified after it was paid.', decided_at = ? WHERE event_id = ? AND status = 'paid' AND ${isStruck} AND ${same}`, now, ev.id, ev.id, ...at),
+      stmt(
+        `UPDATE event_payouts SET status = 'paid', why = NULL,
+           place = COALESCE((SELECT e.place FROM event_entries e WHERE e.event_id = event_payouts.event_id AND e.user_id = event_payouts.user_id), place)
+         WHERE event_id = ? AND paid_at IS NOT NULL AND NOT ${isStruck} AND ${same}`,
+        ev.id,
+        ev.id,
+        ...at,
+      ),
+    ];
+    const mark = stmt(`INSERT INTO event_log (at, event_id, by, action, detail) SELECT ?, ?, ?, 'rework', ? WHERE ${same}`, now, ev.id, by, token, ...at);
     const bump = stmt("UPDATE events SET version = ?, updated_at = ? WHERE id = ? AND version IS ?", token, now, ev.id, ev.version);
     if (signedOff(ev)) {
       await sql.batch([
         ...places,
         ...paidStmts,
-        stmt(
-          `UPDATE event_payouts SET status = 'void', why = 'Disqualified.', decided_at = ? WHERE event_id = ? AND paid_at IS NULL AND status IN ('held', 'checked')
-             AND user_id IN (SELECT user_id FROM event_entries WHERE event_id = ? AND struck = 1) AND ${same}`,
-          now,
-          ev.id,
-          ev.id,
-          ...at,
-        ),
+        stmt(`UPDATE event_payouts SET status = 'void', why = 'Disqualified.', decided_at = ? WHERE event_id = ? AND paid_at IS NULL AND status IN ('held', 'checked') AND ${isStruck} AND ${same}`, now, ev.id, ev.id, ...at),
+        mark,
         bump,
       ]);
     } else {
+      const paidIds = new Set(payouts.filter((p) => p.paid_at !== null).map((p) => p.user_id));
       const open = prizes.filter((p) => !paidIds.has(p.id));
       const keep = new Set(open.map((p) => p.id));
       await sql.batch([
@@ -881,10 +925,11 @@ async function rework(sql: Sql, eventId: string, now: number): Promise<void> {
             ...at,
           ),
         ),
+        mark,
         bump,
       ]);
     }
-    if ((await eventRow(sql, eventId))?.version === token) return;
+    if (await sql.first("SELECT 1 AS x FROM event_log WHERE event_id = ? AND action = 'rework' AND detail = ?", eventId, token)) return;
   }
   throw new Error(`weekly cup: ${eventId}: the places kept changing while they were worked out again`);
 }

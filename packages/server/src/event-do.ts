@@ -131,7 +131,8 @@ export async function eventStep(env: Env, sql: Sql, id: string, now: number): Pr
     const lastEnd = Math.max(ev.round_starts_at ?? ev.round_at ?? 0, ...games.filter((g) => g.round === ev!.round).map((g) => g.ended_at ?? 0));
     if (now < lastEnd + WEEKLY_CUP.breakMs) return lastEnd + WEEKLY_CUP.breakMs;
     if (ev.round >= (ev.rounds ?? WEEKLY_CUP.rounds)) {
-      await finishEvent(sql, ev, now);
+      // (A disqualification or its undo landing while it finishes: nothing written, finished again on the next step.)
+      if (!(await finishEvent(sql, ev, now))) return now + LOOK_MS;
       countCall("events.finished");
       return null;
     }
@@ -155,8 +156,7 @@ async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnT
       await sql.run("UPDATE events SET status = 'called_off', note = ?, updated_at = ? WHERE id = ? AND status = 'running'", WEEKLY_CUP_TEXT.calledOff, now, ev.id);
       return null;
     }
-    await finishEvent(sql, { ...ev, round: ev.round }, now);
-    return null;
+    return (await finishEvent(sql, { ...ev, round: ev.round }, now)) ? null : now + LOOK_MS;
   }
   const startsAt = env.TEST_SWITCHES === "1" ? now + TEST_ROUND_START_MS : roundStartAt(now);
   const people = await playersOf(sql, entries.filter(pairable), now);
