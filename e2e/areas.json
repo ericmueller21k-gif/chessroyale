@@ -57,6 +57,7 @@
     "e2e/viewports.ts",
     "packages/core/src/**",
     "packages/chess/src/runner.ts",
+    "packages/chess/src/timeout-move.ts",
     "packages/chess/src/runner-tools.ts",
     "packages/app/src/lazy.tsx",
     "packages/app/src/lazy-game.ts",
