@@ -20,11 +20,11 @@
  *   (batch.yml) … args="judge <run>" env=SCALE_PUB=…, 40 runners × 4
  *   npx tsx packages/sim/scripts/anticheat-real/scale.ts collect <run> <dir> # pass 2's report artifact → the cache
  *   npx tsx packages/sim/scripts/anticheat-real/scale.ts read [tag]         # the numbers (tables-<tag>.md and read-<tag>.json in the cache)
- *   READ_PART=i/4 npx tsx …/scale.ts read <tag>, i = 0 to 3; then tables <tag>  # the same, one process a core
+ *   READ_PART=i/4 npx tsx …/scale.ts read <tag>, i = 0 to 3; then tables <tag>  # the same, one process a core (read-<tag>.p<i>of4.json)
  *   READ_BARS=7/11/14 … read <tag>                                       # the same at other bars (a proposal's catch)
  */
 import { spawnSync } from "node:child_process";
-import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
 import { createGunzip, createGzip, gunzipSync, gzipSync } from "node:zlib";
@@ -57,7 +57,9 @@ const D = FAIRPLAY.duel;
 // READ_BARS=one/two/run reads at other bars (the fast path's one game and two in a row, the run's review), for this process only: what a
 // proposed bar would catch. Every number the read writes is then at those bars.
 if (process.env.READ_BARS) {
-  const [one, two, review] = process.env.READ_BARS.split("/").map(Number);
+  const bars = process.env.READ_BARS.split("/").map(Number);
+  if (bars.length !== 3 || !bars.every(Number.isFinite)) throw new Error(`READ_BARS is one/two/run, three numbers: ${process.env.READ_BARS}`);
+  const [one, two, review] = bars as [number, number, number];
   Object.assign(D.fast as { one: number; two: number }, { one, two });
   Object.assign(D.levels as { review: number }, { review });
 }
@@ -881,19 +883,26 @@ function read(tag: string): void {
   }
   console.log(`\n${recs.length} player-sets read, ${incomplete} incomplete (not all sides collected)`);
   if (pn > 1) {
-    writeFileSync(DIR + `read-${tag}.p${pi}.json`, JSON.stringify(recs));
+    writeFileSync(DIR + `read-${tag}.p${pi}of${pn}.json`, JSON.stringify(recs));
     return;
   }
   writeFileSync(DIR + `read-${tag}.json`, JSON.stringify(recs));
   tables(recs, tag);
 }
 
-/** A read's records: read-<tag>.json, or its parts joined. */
+/** A read's records: the newest of read-<tag>.json and a whole set of parts from one split (read-<tag>.p<i>of<n>.json, every i). */
 function readRecs(tag: string): Rec[] {
-  if (existsSync(DIR + `read-${tag}.json`)) return JSON.parse(readFileSync(DIR + `read-${tag}.json`, "utf8")) as Rec[];
-  const parts = readdirSync(DIR).filter((f) => f.startsWith(`read-${tag}.p`) && f.endsWith(".json"));
-  if (!parts.length) throw new Error(`no read-${tag}`);
-  return parts.flatMap((f) => JSON.parse(readFileSync(DIR + f, "utf8")) as Rec[]);
+  const at = (f: string) => statSync(DIR + f).mtimeMs;
+  const whole = existsSync(DIR + `read-${tag}.json`) ? [`read-${tag}.json`] : [];
+  const bySplit = new Map<number, string[]>();
+  for (const f of readdirSync(DIR)) {
+    const m = new RegExp(`^read-${tag}\\.p(\\d+)of(\\d+)\\.json$`).exec(f);
+    if (m) bySplit.set(Number(m[2]), [...(bySplit.get(Number(m[2])) ?? []), f]);
+  }
+  const sets = [whole, ...[...bySplit].filter(([n, fs]) => fs.length === n).map(([, fs]) => fs)].filter((fs) => fs.length);
+  if (!sets.length) throw new Error(`no read-${tag} (nor a whole set of its parts from one split)`);
+  const newest = sets.sort((a, b) => Math.min(...b.map(at)) - Math.min(...a.map(at)))[0]!;
+  return newest.flatMap((f) => JSON.parse(readFileSync(DIR + f, "utf8")) as Rec[]);
 }
 
 // ---------------- The tables ----------------
@@ -969,12 +978,13 @@ function tables(recs: Rec[], tag: string): void {
   }
   say();
   // The tail past what was seen: an exponential past the 90th percentile (the mean excess), as the first run fitted it; and the fit half's
-  // fit checked against the held-out half's counts.
-  const tailFit = (x: number[]) => {
-    const x0 = quantile(x, 0.9);
+  // fit checked against the held-out half's counts. (`q` 0.99: the same past the 99th percentile, picked after the run's tail was seen to
+  // be heavier than the 90th's fit: a pessimistic bound.)
+  const tailFit = (x: number[], q = 0.9) => {
+    const x0 = quantile(x, q);
     const over = x.filter((v) => v > x0);
     const theta = over.length ? mean(over.map((v) => v - x0)) : 1;
-    return { x0, theta, at: (b: number) => (b <= x0 ? x.filter((v) => v >= b).length / x.length : 0.1 * Math.exp(-(b - x0) / Math.max(0.01, theta))) };
+    return { x0, theta, at: (b: number) => (b <= x0 ? x.filter((v) => v >= b).length / x.length : (1 - q) * Math.exp(-(b - x0) / Math.max(0.01, theta))) };
   };
   const ev = Rr.filter((r) => !r.allAbove).flatMap((r) => r.gameEv);
   const allGames = Rr.filter((r) => !r.allAbove).reduce((t, r) => t + r.games, 0);
@@ -1001,6 +1011,25 @@ function tables(recs: Rec[], tag: string): void {
     const pr = tr.at(run);
     const per = 1 - (1 - pg) ** (30 * eligible) * (1 - pp) ** pairsPer * (1 - pr);
     say(`| ${one} / ${two} / ${run} | ${(1e6 * pg).toFixed(1)} per million | ${ev.filter((v) => v >= one).length} of ${ev.length} | ${(1e6 * pp).toFixed(1)} per million | ${pairs.filter((v) => v >= two).length} of ${pairs.length} | ${(1000 * pr).toFixed(2)} per 1,000 | ${runs.filter((v) => v >= run).length} of ${runs.length} | ${(1000 * per).toFixed(2)} |`);
+  }
+  // Past the 99th percentile (the review's S4: the report's 0.76 and 0.91 and its run table come from here).
+  const [tg99, tp99, tr99] = [tailFit(ev, 0.99), tailFit(pairs, 0.99), tailFit(runs, 0.99)];
+  say();
+  say(`Past the 99th percentile: one game past ${tg99.x0.toFixed(2)} mean excess ${tg99.theta.toFixed(2)}; runs past ${tr99.x0.toFixed(2)} mean excess ${tr99.theta.toFixed(2)}; two in a row past ${tp99.x0.toFixed(2)} mean excess ${tp99.theta.toFixed(2)}.`);
+  say();
+  say("| A clean player's run at | " + [9, 10, 12, 14, 16].join(" | ") + " |");
+  say("| --- | --- | --- | --- | --- | --- |");
+  say(`| Measured, of ${runs.length} | ${[9, 10, 12, 14, 16].map((b) => runs.filter((v) => v >= b).length).join(" | ")} |`);
+  for (const [label, t] of [["Fitted past the 90th percentile", tr], ["Fitted past the 99th percentile", tr99]] as const)
+    say(`| ${label} | ${[9, 10, 12, 14, 16].map((b) => (t.at(b) * runs.length).toFixed(1)).join(" | ")} |`);
+  say();
+  say(`Pairs past the 99th: ${[8, 9, 10].map((b) => `at ${b}+ measured ${pairs.filter((v) => v >= b).length}, fitted ${(tp.at(b) * pairs.length).toFixed(1)} (90th) and ${(tp99.at(b) * pairs.length).toFixed(1)} (99th)`).join("; ")}.`);
+  say();
+  say("| Bars (one game / two / the run) | Reviewed over 30 games per 1,000: all three past the 90th | The run past the 99th | All three past the 99th |");
+  say("| --- | --- | --- | --- |");
+  for (const [one, two, run] of [[D.fast.one, D.fast.two, D.levels.review], [D.fast.one, D.fast.two, 12], [7, 10, 12]] as const) {
+    const per30 = (g: typeof tg, p: typeof tp, r: typeof tr) => (1000 * (1 - (1 - g.at(one)) ** (30 * eligible) * (1 - p.at(two)) ** pairsPer * (1 - r.at(run)))).toFixed(2);
+    say(`| ${one} / ${two} / ${run} | ${per30(tg, tp, tr)} | ${per30(tg, tp, tr99)} | ${per30(tg99, tp99, tr99)} |`);
   }
   // The fit half's tail against the held-out half's counts (does the fit hold out?).
   const evFit = Rr.filter((r) => r.split === 0 && !r.allAbove).flatMap((r) => r.gameEv);
@@ -1096,7 +1125,8 @@ function tables(recs: Rec[], tag: string): void {
   say();
   // Improvers: engine preparation.
   const I = of("I");
-  say(`Improvers (${I.length}; rise from 50 games before their first read game to their last: median ${median(I.map((r) => r.rise)).toFixed(0)}): engine preparation planted, reviewed per 1,000 (at watch or review):`);
+  const rises = I.map((r) => r.rise);
+  say(`Improvers (${I.length}; rise from 50 games before their first read game to their last: median ${median(rises).toFixed(0)}, 90th ${rises.length ? quantile(rises, 0.9).toFixed(0) : "–"}, highest ${rises.length ? Math.max(...rises).toFixed(0) : "–"}): engine preparation planted, reviewed per 1,000 (at watch or review):`);
   say();
   say("| Prepared moves a game | As read here | From their rating alone |");
   say("| --- | --- | --- |");
@@ -1105,7 +1135,10 @@ function tables(recs: Rec[], tag: string): void {
     say(`| ${p} | ${per1000(a.filter((x) => x.anchored.review !== null).length, a.length)} (${a.filter((x) => x.anchored.watch !== null).length}) | ${per1000(a.filter((x) => x.free.review !== null).length, a.length)} (${a.filter((x) => x.free.watch !== null).length}) |`);
   }
   say();
-  // Bullet's own timing numbers: the fit half's 1+1 players' first 10 games, against the setting (blitz's).
+  // Bullet's own timing numbers: the fit half's 1+1 players' first 10 games, against the setting. Each part's mean and spread is over the
+  // players who have it (duelTiming leaves a part null below its minMoves, minScored, minRecaptures or minSlow). Rule 4 counts the players
+  // with all seven (`all`); `each` is each part's own count, in DUEL_TIMING_PARTS' order (the review's M2).
+  const has = (r: Rec, k: string) => typeof r.t10?.[k] === "number";
   const tim = (rs: Rec[]) => {
     const meanv: number[] = [];
     const sdv: number[] = [];
@@ -1114,9 +1147,26 @@ function tables(recs: Rec[], tag: string): void {
       meanv.push(Math.round(1000 * (x.length ? mean(x) : 0)) / 1000);
       sdv.push(Math.round(1000 * (x.length > 1 ? sd(x) : 0)) / 1000);
     }
-    return { mean: meanv, sd: sdv, n: rs.length };
+    const all = rs.filter((r) => DUEL_TIMING_PARTS.every(([k]) => has(r, k))).length;
+    return { mean: meanv, sd: sdv, n: rs.length, all, each: DUEL_TIMING_PARTS.map(([k]) => rs.filter((r) => has(r, k)).length) };
   };
-  say(`Timing's clean parts (${DUEL_TIMING_PARTS.map(([k]) => k).join(", ")}), first 10 games, fit half: 1+1 bullet ${JSON.stringify(tim(of("B").filter((r) => r.split === 0)))}; random blitz ${JSON.stringify(tim(Rr.filter((r) => r.split === 0 && r.speed === "blitz")))}; random rapid ${JSON.stringify(tim(Rr.filter((r) => r.split === 0 && r.speed === "rapid")))}; the setting's bullet ${JSON.stringify(D.timing.clean.bullet)}.`);
+  const B0 = tim(of("B").filter((r) => r.split === 0));
+  say(`Timing's clean parts (${DUEL_TIMING_PARTS.map(([k]) => k).join(", ")}), first 10 games, fit half: 1+1 bullet ${JSON.stringify(B0)}; random blitz ${JSON.stringify(tim(Rr.filter((r) => r.split === 0 && r.speed === "blitz")))}; random rapid ${JSON.stringify(tim(Rr.filter((r) => r.split === 0 && r.speed === "rapid")))}; the setting's bullet ${JSON.stringify(D.timing.clean.bullet)}.`);
+  say(`Rule 4: ${B0.all} of the 1+1 fit half's ${B0.n} have all seven parts (300 or more replaces bullet's numbers).`);
+  // A player's timing score over their first 10 games against given clean numbers (duelTiming's sum), to compare readings: 1+1's held-out
+  // half and the random clean 2+1 players (whom duelSpeedOf reads as bullet too), against the setting's bullet and the 1+1 fit half's.
+  const score10 = (r: Rec, c: { mean: readonly number[]; sd: readonly number[] }) =>
+    DUEL_TIMING_PARTS.reduce((t, [k, sign], i) => (has(r, k) && c.sd[i]! > 0 ? t + (sign * (r.t10![k]! - c.mean[i]!)) / c.sd[i]! : t), 0);
+  say();
+  say("| Timing score over the first 10 games | Players | Median, the setting's bullet | 99th | Highest | Median, the 1+1 fit half's | 99th | Highest |");
+  say("| --- | --- | --- | --- | --- | --- | --- | --- |");
+  for (const [label, rs] of [["1+1, held-out half", of("B").filter((r) => r.split === 1)], ["1+1, fit half", of("B").filter((r) => r.split === 0)], ["Random clean, 2+1", Rr.filter((r) => r.speed === "bullet")]] as const) {
+    const cols = [D.timing.clean.bullet, B0].map((c) => {
+      const x = rs.map((r) => score10(r, c));
+      return x.length ? `${quantile(x, 0.5).toFixed(1)} | ${quantile(x, 0.99).toFixed(1)} | ${Math.max(...x).toFixed(1)}` : "– | – | –";
+    });
+    say(`| ${label} | ${rs.length} | ${cols.join(" | ")} |`);
+  }
   writeFileSync(DIR + `tables-${tag}.md`, lines.join("\n") + "\n");
   console.log(lines.join("\n"));
 }

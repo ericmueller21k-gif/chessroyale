@@ -52,17 +52,32 @@ The numbers are in `reports/anticheat-real.md`, "At scale". #1157 and the slow t
 bars" are main's with both. Every planned side was judged (261,955), and every set was read whole.
 
 1. **Up:** no. 3 of 5,125 random clean players were reviewed over 30 games (0.6 per 1,000, 95% range 0.2 to 1.7), and the fitted rate
-   is 0.48 per 1,000 (0.91 with every path fitted past the 99th percentile, where the run's tail is heavier).
-2. **Down:** no. The tables' step down (one game 7, two in a row 10 and the run 12 together) fails the first two conditions: five random
-   clean players within the range reach it, and the fit half's rate there is 1.34 per 1,000. The next step (6, 9 and 10) fails all three.
+   within Maia's range is 0.48 per 1,000 (0.91 with every path fitted past the 99th percentile, where the run's tail is heavier).
+2. **Down:** no joint step passes. Two random clean players with a game within the range already reach today's bars, so read word for
+   word the first condition fails every lowering; it was written when none of about 175 had been reviewed, so it means that no clean
+   player is newly reviewed, and it's read that way. The tables' step down (one game 7, two in a row 10 and the run 12 together) fails
+   the first two conditions: three more random clean players reach it, and the fit half's rate there is 1.34 per 1,000. The next step
+   (6, 9 and 10) fails the first two as well.
 3. **A bullet bar:** no. None of 600 clean 1+1 players was reviewed (0 to 6.4 per 1,000).
-4. **Timing's bullet numbers:** replaced. 301 clean 1+1 players in the fit half had the parts, and `timing.clean.bullet` is theirs.
+4. **Timing's bullet numbers:** unread, so `timing.clean.bullet` stays blitz's. The 1+1 fit half holds 301 players, but a part is
+   empty below its least number of moves, scored moves, recaptures or slow moves, and the rule needs 300 with all seven. That count
+   needs the sealed data. This branch first replaced the numbers on the 301 (the review's M2) and went back; `tables` now prints the
+   count and each part's.
 
-**A call made here:** rule 2 didn't name which lowered bars it tests. The tables it pointed to lower all three bars together, so those
-are the steps it tests. A bar lowered alone was picked after the numbers were seen, and among several such picks one can pass by chance,
-so those went to the director and Eric as proposals, with their catch. Read on rule 2's terms anyway, none would pass: the one game alone
-at 7 fails the first two conditions, two in a row alone at 10 the third (no planted kind gains more than a point), and the run alone at
-12 the first (on the two clean players today's bars already review). No bar changed in this PR.
+**A call made here, after the numbers were read:** rule 2 didn't name which lowered bars it tests. The steps the first run's report
+tabled lower all three bars together, so those are the steps it tests. A bar lowered alone was picked after the numbers were seen, and
+among several such picks one can pass by chance, so those went to the director and Eric as proposals, with their catch. That call is
+what kept a bar from moving here. On the reading the rule was written for, one game alone at 7 fails the first two conditions and two
+in a row alone at 10 the third (no planted kind gains more than a point), but **the run alone at 12 meets all three**: it reviews no new
+clean player or new account, the fit half's rate is 0.50 with every held-out count inside its range, and the catch within 10 games rises
+8, 6 and 7 points. The reasons to keep it out anyway:
+- honest improvers reviewed go from 5.5 to 9.1 per 1,000, and rapid improvers from 11 to 20, against the limit of 5;
+- the run's tail is heavier than the 90th-percentile fit rule 2 reads (at a run of 10 the held-out half had 7, against a range of 0
+  to 4);
+- with every path fitted past the 99th percentile the clean rate goes from 0.91 to 1.41 per 1,000.
+
+No bar changed in this PR, which is the safer side for honest players. The director and Eric should weigh the run at 12 (the report's
+proposal 3) knowing that the rule set beforehand, read as meant, says yes.
 
 **Privacy at the review (Dec 3, the review's M3).** Anyone can redo this run's sample. The eighth is a plain hash of the name with no
 salt (`common.ts`), each set's order is another hash of the name, and Lichess's May 2026 file and its account API are public. An exact
@@ -72,5 +87,7 @@ those players only by kind (their speed, a rating band 300 wide, or "a new accou
 stay in the sealed cache. No salt is added in code here: the runs are done, and the wording is what keeps the players out of reach. The
 branch's first wording held those figures; the director squashes the branch's own commits before merging so it never reaches main.
 
-The proposals (keep the bars; the run at 12 not recommended; timing's blitz and rapid numbers from this run; the improvers' cost; a wider
-read past Maia's range; an active player's year) are in the report.
+The proposals are in the report. First among them: honest improvers miss the definition of done (5.5 per 1,000 reviewed, rapid ones 11)
+on main's rules from #1157 and #1190, and #1190's "real clean players paid nothing in 320" doesn't hold at this scale (the slow total adds
+1 of 1,100 improvers reviewed). Then: keep the bars; the run at 12, not recommended; timing's blitz and rapid numbers from this run; a
+wider read past Maia's range; an active player's year.
