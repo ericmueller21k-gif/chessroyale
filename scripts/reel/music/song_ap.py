@@ -184,6 +184,12 @@ def voicings(chords, shift=0, top=(64, 67, 71), mid=59, floor=99):
     return out
 
 
+# The choir (her "aah" six times over, the CHOIR_AAH parts) 12 dB up, wherever it sings (Eric, Dec 4, hearing the parts alone:
+# "the choir sound ... that's the sound that's missing. We need that choir sound back"; of 6, 9 and 12 dB up: "go with the 12 and
+# then make sure that's the same for the other parts"). The master's fixed loudness brings the rest down to match.
+CHOIR_UP = 10 ** (12 / 20)
+
+
 def render(voice: str = "both", parts: dict | None = None) -> np.ndarray:
     """The song (stereo, at the mix's own level). `voice`: "both", the Stranger's theme as the game has it (her line
     and the chords on the bank's one-voice sample with the choir's women alongside, note for note, as loud as it:
@@ -546,7 +552,7 @@ def render(voice: str = "both", parts: dict | None = None) -> np.ndarray:
     else:
         real("pads", choir, sampled.SOLO_VOX, 0.18 * pair, swell=sorted(grow), wet=0.5, seed=6)
         if both:  # the choir's women on the same three notes, as loud as them
-            real("women-pads", women, sampled.CHOIR_AAH, 0.26 * pair, tune=True, swell=sorted(grow), seed=15)
+            real("women-pads", women, sampled.CHOIR_AAH, 0.26 * pair * CHOIR_UP, tune=True, swell=sorted(grow), seed=15)
     # Her line: the choir's women, or the one-voice sample (quieter under the breakbeat, fuller over the band).
     line = sorted((b, d, m + up) for start, text, up, _ in her for b, d, m in notes(start, text))
     if men:
@@ -560,7 +566,7 @@ def render(voice: str = "both", parts: dict | None = None) -> np.ndarray:
             made = []
             for start, text, up, loud in her:
                 made += part([(b, d, m + up) for b, d, m in notes(start, text)], loud)
-            real("women", made, sampled.CHOIR_AAH, 0.58 * pair, tune=True, swell=breath(line), bend=waver(line), wet=0.45, seed=14)
+            real("women", made, sampled.CHOIR_AAH, 0.58 * pair * CHOIR_UP, tune=True, swell=breath(line), bend=waver(line), wet=0.45, seed=14)
     # The strings: under the choir's chords, and the bridge's twelve bars (soft, then growing under the violin).
     real("strings", bows, sampled.STRINGS, 0.22, tune=True, swell=sorted(grow), wet=0.35, seed=8)
     bows, quiet = [], []
