@@ -95,6 +95,7 @@ import {
   allowedSearch,
   boardAltered,
   bossAllowed,
+  keptPieces,
   bossStopped,
   boardFlipped,
   crowdAllowed,
@@ -1424,6 +1425,9 @@ export class MatchRunner {
     const outcomes = results.flatMap((r) => outcomesFromGroup(r.result, think, used));
     const kingPlayed = results.some((r) => r.king);
     const stand = results.find((r) => r.lastStand)?.lastStand;
+    // (The held pieces' rule, Eric, Dec 4: the crowd's pieces a boss's power kept from moving this turn, as this turn's rules leave
+    // them, before the move counts. Safe from the bosses' next move once it lands: BossState.heldSafe, below.)
+    const kept = this.state.boss ? keptPieces(this.sideBosses(), this.boards.get(this.state.boards[0]!)!.fen, () => this.crowdAllowed()) : [];
     // (With this round's clock, worked out before the move count moves on.)
     this.state = applyRound(this.state, this.groups, outcomes, this.roundSettings());
     if (team) this.setTeamBank(team.before + team.inc - Math.min(teamMs!, team.before + team.inc));
@@ -1474,6 +1478,12 @@ export class MatchRunner {
         this.afterCrowdMove(r.result.playedMove, { best: Math.max(moverExpected, r.scored[0]?.expected ?? moverExpected), played: moverExpected, ...(r.king ? { king: true } : {}), ...(r.flag ? { flag: true, ...(r.timeoutNo !== undefined ? { timeoutNo: r.timeoutNo } : {}) } : {}) });
         if (this.several() ? this.sideBosses().some((b) => bossRules(b)?.crossedOut?.(b)) : bossRules(this.state.boss)?.crossedOut?.(this.state.boss!)) crossed.add(r.boardId);
       }
+    }
+    // (The held pieces' rule: set anew by each crowd move, none when the move didn't land (the Last Stand took it back, or time ran out).)
+    if (this.state.boss) {
+      const { heldSafe: _was, ...b } = this.state.boss;
+      const landed = !stand && !outOfTime && results.some((r) => r.boardId === this.state.boards[0]);
+      this.state = { ...this.state, boss: landed && kept.length ? { ...b, heldSafe: { at: b.crowdMoves, squares: kept } } : b };
     }
     // The timeout limit's count (Eric, Dec 3): each side's turns nobody picked that count, as their moves stand.
     for (const r of results) {

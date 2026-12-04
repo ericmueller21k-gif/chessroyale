@@ -187,6 +187,12 @@ export interface BossState {
   };
   /** The re-pick after his Last Stand: this move (the one he took back) can't be picked. Cleared once it's played. */
   barred?: string;
+  /**
+   * The crowd's pieces a boss's power kept from moving on its last turn (Eric, Dec 4): their squares after its move `at` (crowdMoves
+   * then). The bosses' move before the crowd's next can't take them, a pawn only with check (boss-powers.ts `heldSafe`). Each crowd
+   * move sets it anew.
+   */
+  heldSafe?: { at: number; squares: string[] };
   /** Which boss this is (a BOSS_ROSTER id), and its powers as they stand. */
   id?: string;
   /**

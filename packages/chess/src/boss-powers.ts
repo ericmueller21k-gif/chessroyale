@@ -15,8 +15,8 @@
  * Turns are the crowd's: turn N is the crowd's Nth move of the battle (crowdMoves + 1 while it's being picked).
  */
 import { BATTLE_TOWER, BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type PowerEvent, type StopReason } from "@chessroyale/core";
-import { bindsBosses, layerStop, mergeLayers } from "./board-layer.ts";
-import { legalMoves } from "./rules.ts";
+import { bindsBosses, layerStop, mergeLayers, movePaths, takesHeld } from "./board-layer.ts";
+import { legalMoves, pieceAt, sideToMove } from "./rules.ts";
 import type { EngineLike } from "./runner.ts";
 import type { MoveScore } from "./uci.ts";
 import {
@@ -235,15 +235,69 @@ function bossLimit(boss: BossState | null | undefined, fen: string): ((move: str
 }
 
 /**
- * The moves the boss may play (a pie stops it: nothing onto it; a toy block: nothing onto it or through it), or null
- * when every legal move is allowed. Never none: a restriction that would leave no move lifts.
+ * The held pieces' rule (Eric, Dec 4: "you can't just freeze your queen and then take it for free"): a crowd piece a boss's power
+ * kept from moving on the crowd's last turn (BossState.heldSafe, recorded as that move landed) can't be taken by the bosses' move
+ * before the crowd's next; a pawn can, unless the capture gives check (takesHeld). One rule for every boss and every hold on the
+ * board layer. Null: nothing is safe now (`fen`: the bosses to move).
+ */
+function heldSafe(boss: BossState | null | undefined, fen: string): ((move: string) => boolean) | null {
+  const h = boss?.heldSafe;
+  if (!h?.squares.length || h.at !== boss!.crowdMoves || sideToMove(fen) === boss!.crowdSide) return null;
+  return (m) => takesHeld(fen, m, h.squares);
+}
+
+/**
+ * The held pawns the bosses' move may still take now (`fen`: them to move): heldSafe's pawns, whose capture without check is
+ * allowed. His engine's pickers keep him off one whose capture swings the game by BOSS_POWERS.heldPawnSwing (runner-tools.ts
+ * `swingBarred`). Empty: none.
+ */
+export function heldPawns(boss: BossState | null | undefined, fen: string): string[] {
+  const h = boss?.heldSafe;
+  if (!h || h.at !== boss!.crowdMoves || sideToMove(fen) === boss!.crowdSide) return [];
+  return h.squares.filter((sq) => pieceAt(fen, sq)?.type === "p");
+}
+
+/**
+ * The crowd's pieces a boss's power kept from moving this turn, for BossState.heldSafe (`fen`: the crowd to move; `allowed`: its
+ * moves this turn, null for every legal move, asked only when a piece is held): each held mark on a crowd piece, any boss's on the side (`side`), whose piece has no
+ * move the turn allows. A hold the turn lifted kept nothing.
+ */
+export function keptPieces(side: readonly BossState[], fen: string, allowed: () => readonly string[] | null): string[] {
+  const crowd = side[0]?.crowdSide;
+  if (!crowd || sideToMove(fen) !== crowd) return [];
+  const held = new Set<string>();
+  for (const b of side) {
+    const rules = b.powers ? bossRules(b) : null;
+    for (const m of rules?.layer?.(b, fen)?.pieces ?? []) if (m.held && m.binds !== "bosses" && pieceAt(fen, m.square)?.color === crowd) held.add(m.square);
+  }
+  if (!held.size) return [];
+  const moved = new Set((allowed() ?? legalMoves(fen)).flatMap((m) => movePaths(m, fen).map((p) => p.from)));
+  return [...held].filter((sq) => !moved.has(sq));
+}
+
+/**
+ * His moves (`fen`: him to move) as his powers' stops (`stops`) leave them, a restriction that would leave none lifting; then the
+ * held pieces' rule (`safe`: heldSafe), lifting on its own when every move left takes such a piece. Null: every legal move.
+ */
+function bossMovesUnder(stops: ((move: string) => boolean) | null, safe: ((move: string) => boolean) | null, fen: string): string[] | null {
+  if (!stops && !safe) return null;
+  const legal = legalMoves(fen);
+  let allowed = stops ? legal.filter((m) => !stops(m)) : legal;
+  if (!allowed.length) allowed = legal;
+  if (safe) {
+    const open = allowed.filter((m) => !safe(m));
+    if (open.length) allowed = open;
+  }
+  return allowed.length < legal.length ? allowed : null;
+}
+
+/**
+ * The moves the boss may play (a pie stops it: nothing onto it; a toy block: nothing onto it or through it; a piece his power
+ * held on the crowd's last turn: not taken, heldSafe), or null when every legal move is allowed. Never none: a restriction that
+ * would leave no move lifts.
  */
 export function bossAllowed(boss: BossState | null | undefined, fen: string): string[] | null {
-  const stops = bossLimit(boss, fen);
-  if (!stops) return null;
-  const legal = legalMoves(fen);
-  const allowed = legal.filter((m) => !stops(m));
-  return allowed.length && allowed.length < legal.length ? allowed : null;
+  return bossMovesUnder(bossLimit(boss, fen), heldSafe(boss, fen), fen);
 }
 
 /** A power stops the boss's `move` now (`fen`: him to move): played anyway, it went through (his only move, the limit lifted). */
@@ -553,11 +607,8 @@ function sideBossLimit(side: readonly BossState[], fen: string): ((move: string)
 /** The moves the boss to move (`side[0]`) may play (bossAllowed's rules, every boss's guards), or null: any legal move. */
 export function sideBossAllowed(side: readonly BossState[], fen: string): string[] | null {
   if (side.length < 2) return bossAllowed(side[0], fen);
-  const stops = sideBossLimit(side, fen);
-  if (!stops) return null;
-  const legal = legalMoves(fen);
-  const allowed = legal.filter((m) => !stops(m));
-  return allowed.length && allowed.length < legal.length ? allowed : null;
+  // (The held pieces' rule: the battle's, so the side's whoever held them, BossState.heldSafe being shared.)
+  return bossMovesUnder(sideBossLimit(side, fen), heldSafe(side[0], fen), fen);
 }
 
 /** A power stops the move of the boss to move (`side[0]`) now: played anyway, it went through (bossStopped's rules). */

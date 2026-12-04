@@ -18,7 +18,7 @@
  * (Sawyer's saw cut and board saw, Folio's crease) and shields (Don Dough's gold, Chandy's shields): every family is on it.
  */
 import type { StopReason } from "@chessroyale/core";
-import { legalMoves, pieceAt, sideToMove } from "./rules.ts";
+import { applyMove, inCheck, legalMoves, pieceAt, sideToMove } from "./rules.ts";
 
 type Side = "w" | "b";
 
@@ -221,11 +221,22 @@ function crossesEdge(p: PiecePath, e: Pick<EdgeMark, "a" | "b">, straight: boole
 }
 
 /** The square of the piece a move takes (`fen`: before it), if any: where it lands, or en passant the pawn beside (a pawn's diagonal step onto an empty square). */
-function takenSquare(fen: string, move: string): string | null {
+export function takenSquare(fen: string, move: string): string | null {
   const mover = pieceAt(fen, from(move));
   const there = pieceAt(fen, to(move));
   if (there) return mover && there.color !== mover.color ? to(move) : null;
   return mover?.type === "p" && move[0] !== move[2] ? `${move[2]}${move[1]}` : null;
+}
+
+/**
+ * The held pieces' rule (Eric, Dec 4): `move` (legal in `fen`, the bosses to move) takes a piece on one of `squares`, the crowd's
+ * pieces a power kept from moving on its last turn (BossState.heldSafe), so the bosses' move may not play it: any piece but a pawn,
+ * and a pawn only when the capture gives check.
+ */
+export function takesHeld(fen: string, move: string, squares: readonly string[]): boolean {
+  const taken = takenSquare(fen, move);
+  if (!taken || !squares.includes(taken)) return false;
+  return pieceAt(fen, taken)?.type !== "p" || inCheck(applyMove(fen, move));
 }
 
 // ---------------- The rules ----------------

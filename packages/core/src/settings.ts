@@ -1543,6 +1543,12 @@ export const BATTLE_TOWER = {
 export const BOSS_POWERS = {
   /** The first passive comes as this crowd turn begins. */
   firstPassive: 2,
+  /**
+   * The held pieces' rule (Eric, Dec 4; docs/decisions/2026-12-04-held-piece-safe.md): a crowd piece a boss's power kept from moving
+   * on the crowd's last turn can't be taken by the bosses' next move. A pawn can, unless the capture gives check or gains him at
+   * least heldPawnSwing pawns (centipawns ÷ 100, cpFromExpected) over his best move that takes none, by his engine's own scores.
+   */
+  heldPawnSwing: 2.5,
   /** Freeze: a crowd piece (never the king) is iced for this many crowd turns, every 4 to 6 turns (from its start). */
   freezeTurns: 2,
   freezeEvery: [4, 6] as readonly [number, number],
