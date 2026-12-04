@@ -1181,6 +1181,12 @@ export type ServerMessage = { now: number } & (
        * on the top moves it searched). An older app ignores it: he plays his move unsteered, nothing breaks.
        */
       lock?: string[];
+      /**
+       * The held pieces' rule (Eric, Dec 4): the held pawns on the crowd's side he may take this move (heldPawns; `allowed` already
+       * keeps him off every other held piece and a capture with check). Play his move through the swing check (bossMoveFrom's `held`:
+       * swingBarred). An older app ignores it: he may take any of them, nothing breaks.
+       */
+      held?: string[];
     }
   /**
    * The boss's brain for this battle, to the host as the battle begins (on the Maia brain only): it starts loading

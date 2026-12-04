@@ -96,6 +96,7 @@ import {
   boardAltered,
   bossAllowed,
   keptPieces,
+  heldPawns,
   bossStopped,
   boardFlipped,
   crowdAllowed,
@@ -1633,7 +1634,7 @@ export class MatchRunner {
       mate ??
       paint ??
       grab ??
-      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks()));
+      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks(), this.bossHeldPawns()));
     const asks = this.bossAsks();
     if (asks) {
       // (His long pull, drag or showdown on every engine of this device; his ordinary move on `engine`, as ever.)
@@ -2020,6 +2021,15 @@ export class MatchRunner {
     const sq = this.sideBosses().find((b) => b.id === "smudgy")?.powers?.camo?.square;
     const held = sq ? (allowed ?? legalMoves(fen)).filter((m) => !m.startsWith(sq)) : [];
     return held.length ? held : allowed;
+  }
+
+  /**
+   * The held pawns the boss to move may take now (the held pieces' rule, heldPawns: the boss request's `held`, his move's swing check),
+   * or null: none.
+   */
+  bossHeldPawns(): string[] | null {
+    const held = heldPawns(this.state.boss, this.boards.get(this.state.boards[0]!)!.fen);
+    return held.length ? held : null;
   }
 
   /** Chandy's locked squares for his move now (the boss request's `lock`: his engine steered toward them), or null. */

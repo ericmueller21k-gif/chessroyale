@@ -2760,6 +2760,8 @@ export class LobbyCore {
     const race = kind === "elo" ? (runner.bossRace("elo")?.race ?? null) : null;
     // (Chandy's locks: his ordinary move steered toward them, the same on the host and a checker, as it decides the move.)
     const lock = kind === "elo" ? runner.bossLocks() : null;
+    // (The held pieces' rule: the held pawns he may take, for his move's swing check, the same on the host and a checker.)
+    const held = step ? null : runner.bossHeldPawns();
     const own = kind === "elo" || kind === "stumble" || kind === "stagger" || kind === "best";
     const bare = checker && !this.bossExtrasAsked();
     // (Moo's Moonbeam lands after this move: the host lists the crowd's top moves after it.)
@@ -2803,6 +2805,7 @@ export class LobbyCore {
       ...(land ? { land: land.map((x) => ({ ...x })) } : {}),
       ...(race ? { race } : {}),
       ...(lock ? { lock } : {}),
+      ...(held ? { held } : {}),
       ...(beam ? { beam } : {}),
       ...(balloon ? { balloon } : {}),
     });
