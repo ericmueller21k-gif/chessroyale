@@ -636,7 +636,20 @@ test("the layout: the stage under the tiles, the ways to play under the stage an
       await page.locator(".bs-spot:not(.bs-mine) .bs-fig").evaluateAll((es) =>
         Promise.all(es.flatMap((e) => e.getAnimations()).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)),
       );
-      const fig = (await page.locator(".bs-sprite").boundingBox())!;
+      // (What he draws, read from the canvas's painted pixels: its frame's empty room may hang off the spot since Dec 4, when he stands by
+      // his body's middle and is drawn smaller rather than slid aside where his drawing is wide.)
+      const fig = await page.locator(".bs-sprite").evaluate((c: HTMLCanvasElement) => {
+        const { data, width, height } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+        let a = width;
+        let b = -1;
+        for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]! > 0) (a = Math.min(a, x)), (b = Math.max(b, x));
+        const r = c.getBoundingClientRect();
+        const k = r.width / width;
+        // (A mirrored figure is drawn turned about its box's middle.)
+        const turned = getComputedStyle(c).transform.startsWith("matrix(-1");
+        const [l, rr] = turned ? [width - 1 - b, width - 1 - a] : [a, b];
+        return { x: r.left + l * k, width: (rr - l + 1) * k };
+      });
       expect(fig.x, `${w} ${name}`).toBeGreaterThanOrEqual(stage.x - 1);
       expect(fig.x + fig.width, `${w} ${name}`).toBeLessThanOrEqual(stage.x + stage.width + 1);
       expect(await sideways(page), `${w} ${name}`).toBe(0);
@@ -939,6 +952,57 @@ test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; fi
   await page.reload();
   await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
   await expect(page.locator(".bs-level")).toHaveText("Very hard");
+});
+
+// Every boss centered on his platform at every size, nothing overlapping (Eric, Dec 4: "we need to go through every fucking screen size and
+// make sure that these bosses are standing in the center"; "centered from their body ... they should all be down on the platform the same
+// amount"). Every tile an admin has, at the phones' and the computers' sizes and a 900 to 1100 px computer window whose grid goes four
+// rows (Eric's: START sat over the difficulty row). His body's middle (data-mid, measured from his drawing: characters/stand.ts) within
+// 2 px of the platform's middle, his soles (data-sole) on the platform's line within 1 px, START over neither the difficulty row nor the
+// stage, no page scroll. docs/decisions/2026-12-04-boss-stage-center.md.
+test("every boss stands on his platform's middle by his body, his soles on its line, at every size; START clear of the difficulty row and the stage, no scroll (Eric, Dec 4)", async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await named(page, "Selector");
+  await asAdmin(page);
+  const sizes = desktop() ? [[1024, 768], [1280, 800], [1366, 768], [1536, 864], [1920, 1080], [1100, 720], [900, 700]] : [[360, 640], [390, 844], [428, 746]];
+  for (const [w, h] of sizes as [number, number][]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/");
+    await openSoloBoss(page);
+    const names = (await page.locator(".bs-tile").evaluateAll((es) => es.map((e) => e.getAttribute("aria-label")!))).filter((n) => n !== "Random boss");
+    let last = "";
+    for (const name of names) {
+      const at = `${w}x${h} ${name}`;
+      await tile(page, name).first().click();
+      // (His figure comes with the match's screens: wait for this boss's paint, #759.)
+      await expect.poll(async () => (await figureDrawn(page)) && (await page.locator(".bs-stand canvas").getAttribute("data-fx")) !== last, { timeout: 15_000, message: `${at}: drawn` }).toBe(true);
+      last = (await page.locator(".bs-stand canvas").getAttribute("data-fx"))!;
+      const m = await page.evaluate(() => {
+        const cv = document.querySelector<HTMLCanvasElement>(".bs-spot:not(.bs-mine) .bs-stand canvas")!;
+        const stand = cv.closest<HTMLElement>(".bs-stand")!;
+        const r = cv.getBoundingClientRect();
+        const spot = document.querySelector(".bs-spot:not(.bs-mine)")!.getBoundingClientRect();
+        const plat = document.querySelector(".bs-spot:not(.bs-mine) > .dv-st-plat")!.getBoundingClientRect();
+        const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+        const over = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const start = box(".bs-start");
+        return {
+          mid: r.left + Number(stand.dataset.mid) * (r.width / cv.width) - (plat.left + plat.width / 2),
+          // (The platform's line: 12% up the spot, where `.bs-fig` stands the figure.)
+          sole: r.top + (Number(stand.dataset.sole) + 1) * (r.height / cv.height) - (spot.bottom - 0.12 * spot.height),
+          diff: over(start, box(".bs-diff")),
+          stage: over(start, box(".bs-stage")),
+          scroll: document.documentElement.scrollHeight - innerHeight,
+        };
+      });
+      expect(Math.abs(m.mid), `${at}: his body's middle from the platform's (px)`).toBeLessThanOrEqual(2);
+      expect(Math.abs(m.sole), `${at}: his soles from the platform's line (px)`).toBeLessThanOrEqual(1);
+      expect(m.diff, `${at}: START over the difficulty row`).toBe(false);
+      expect(m.stage, `${at}: START over the stage`).toBe(false);
+      expect(m.scroll, `${at}: no page scroll`).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test("Chandy stands as tall as the others on the stage, sized by his body, not his rifle's room (Eric, Nov 18: \"why is this mofo so SMALL\")", async ({ page }) => {

@@ -12335,6 +12335,9 @@ button.fd-logo {
 }
 .bs-spot .bs-fig {
   bottom: 12%;
+  /* (What a boss draws is on the spot (BossStage's placeOnStage); his frame's empty room may hang past it, so it's clipped there, sideways
+     only: it never makes a narrow phone scroll, and his head still rises over the spot. Dec 4.) */
+  overflow-x: clip;
   display: flex;
   justify-content: center;
   align-items: flex-end;
