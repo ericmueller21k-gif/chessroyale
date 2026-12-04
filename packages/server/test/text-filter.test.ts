@@ -693,3 +693,48 @@ describe("the town audit, M1 (Dec 4): the filter reads the whole message, for ev
     expect(nameRefusal(`${family}Ann`)).toBeNull();
   });
 });
+
+describe("the review of #1231, S-6 (Dec 4): letters in boxes, circles and flags are read as the letters they show", () => {
+  const swear = rot13("shpx");
+  /** `word` written in a block of 26 letters that starts at code point `a`. */
+  const boxed = (word: string, a: number) => [...word].map((c) => String.fromCodePoint(a + c.charCodeAt(0) - 97)).join("");
+  // The three blocks NFKD leaves as they are, so the filter read each letter as nothing.
+  const BLOCKS = { "negative circled": 0x1f150, "negative squared": 0x1f170, "regional indicators": 0x1f1e6 };
+
+  it("a listed word written in any of the three is refused in chat and as a name, whole, spaced out or mixed with plain letters", () => {
+    for (const [block, a] of Object.entries(BLOCKS)) {
+      for (const word of [swear, slur]) {
+        expect(chatRefusal(`you ${boxed(word, a)}`), block).toBe(CHAT_NOT_ALLOWED);
+        expect(chatRefusal([...boxed(word, a)].join(" ")), block).toBe(CHAT_NOT_ALLOWED);
+        expect(chatRefusal(`${word.slice(0, 2)}${boxed(word.slice(2), a)}`), block).toBe(CHAT_NOT_ALLOWED);
+        expect(nameRefusal(boxed(word, a)), block).toBe(NAME_NOT_ALLOWED);
+        expect(seatName(boxed(word, a), "Player 3", false), block).toBe("Player 3");
+      }
+    }
+    // (Squared and circled letters NFKD takes apart were read before, and still are.)
+    for (const a of [0x1f130, 0x24d0]) expect(chatRefusal(`you ${boxed(swear, a)}`)).toBe(CHAT_NOT_ALLOWED);
+  });
+
+  it("a link and staff's words written in them are read too", () => {
+    for (const [block, a] of Object.entries(BLOCKS)) {
+      expect(chatRefusal(`visit ${boxed("example", a)}.${boxed("com", a)}`), block).toBe(CHAT_NO_CONTACT);
+      expect(isReservedName(boxed("admin", a)), block).toBe(true);
+    }
+  });
+
+  it("flags and letter emoji in ordinary chat and names still pass, beside any alphabet", () => {
+    for (const ok of ["gg \u{1F1FA}\u{1F1F8}", "\u{1F1E9}\u{1F1EA} vs \u{1F1EB}\u{1F1F7} tonight", "hello from \u{1F1E8}\u{1F1E6}!", "\u{1F17F} parking lol", "Привет\u{1F1F7}\u{1F1FA}", "\u{1F1EF}\u{1F1F5} 楽しかった"]) {
+      expect(chatRefusal(ok), ok).toBeNull();
+    }
+    for (const ok of ["Ann \u{1F1FA}\u{1F1F8}", "\u{1F1E7}\u{1F1F7} Joao", "\u{1F170}nn", "\u{1F171}o"]) expect(nameRefusal(ok), ok).toBeNull();
+  });
+
+  it("every country's flag passes on its own, in a message and in a name, but the one whose two letters are a listed word", () => {
+    // (A flag is its country's two letters, and a computer without flag emoji shows them as letters: the Falkland Islands' reads "FK".)
+    const CODES =
+      "AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CP CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW";
+    const flag = (code: string) => boxed(code.toLowerCase(), 0x1f1e6);
+    const refused = CODES.split(" ").filter((code) => [flag(code), `gg ${flag(code)}`, `hello from ${flag(code)}!`].some((m) => chatRefusal(m)) || [flag(code), `Ann ${flag(code)}`, `${flag(code)} Ann`].some((n) => nameRefusal(n)));
+    expect(refused).toEqual(["FK"]);
+  });
+});

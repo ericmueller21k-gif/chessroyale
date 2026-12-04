@@ -110,8 +110,18 @@ const LOOKALIKE: Record<string, string> = {
 export const FILLERS = /[\u115F\u1160\u3164\uFFA0\u2800]/gu;
 /** No accents, invisible characters or fillers. */
 const strip = (text: string) => text.normalize("NFKD").replace(/[\p{M}\p{Cf}]/gu, "").replace(FILLERS, "");
-/** Lower case, no accents, invisible characters or fillers, and look-alike capitals as the Latin letter they pass for (CAPS). */
-const base = (text: string) => strip(text).replace(CAPS_RE, (c) => CAP[c]!).toLowerCase();
+/**
+ * Letters in boxes, circles and flags that NFKD leaves as they are, each read as the Latin letter it shows: negative circled (🅐),
+ * negative squared (🅰) and regional indicators (🇦, a flag's two letters). The review of #1231, S-6: the filter read them as nothing,
+ * so a word or a link written in them passed chat and names.
+ */
+const BOXED = /[\u{1F150}-\u{1F169}\u{1F170}-\u{1F189}\u{1F1E6}-\u{1F1FF}]/gu;
+const unbox = (c: string) => {
+  const p = c.codePointAt(0)!;
+  return String.fromCharCode(97 + p - (p >= 0x1f1e6 ? 0x1f1e6 : p >= 0x1f170 ? 0x1f170 : 0x1f150));
+};
+/** Lower case, no accents, invisible characters or fillers, and look-alike capitals (CAPS) and boxed letters (BOXED) as the Latin letter they pass for. */
+const base = (text: string) => strip(text).replace(BOXED, unbox).replace(CAPS_RE, (c) => CAP[c]!).toLowerCase();
 /** Look-alikes and leetspeak as the letters they stand for; letters only. */
 const letters = (word: string) => word.replace(/./gsu, (c) => LOOKALIKE[c] ?? LEET[c] ?? c).replace(/[^a-z]/g, "");
 
