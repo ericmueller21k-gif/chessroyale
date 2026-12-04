@@ -132,6 +132,22 @@ describe("a friend in your solo climb: the host's save is the climb", () => {
     expect((await towerState(sql, ann.id, POOL)).best).toEqual({ solo: 4, party: S10 + 2 });
   });
 
+  it("a squad climb that has just ended answers with the squad best, and so does its result sent again (the review of #1242, finding 11)", async () => {
+    const sql = await world();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com")];
+    const top = BATTLE_TOWER.floors;
+    await soloAt(sql, ann.id, top);
+    // (The top floor begun with Bo, which turns the climb squad, then left free in the room: Ann plays it alone.)
+    const { fight: room } = await begin(sql, [ann.id, bo.id], ann.id, T0 + 1);
+    await partyFloorWrite(sql, T0 + 2, room.id, { uid: ann.id, outcome: "left", moves: 0 }, { pool: POOL });
+    expect(await run(sql, ann.id)).toMatchObject({ floor: top, fight: null, squad: 1 });
+    const s = (await startTowerFloor(sql, ann.id, T0 + 3, { pool: POOL })).body as { fight: { id: string } };
+    const first = await finishTowerFloor(sql, ann.id, T0 + 4, { fight: s.fight.id, outcome: "won" }, { pool: POOL, minWinMs: 0 });
+    expect(first.body).toMatchObject({ status: "top", best: top, squad: true });
+    const again = await finishTowerFloor(sql, ann.id, T0 + 5, { fight: s.fight.id, outcome: "won" }, { pool: POOL, minWinMs: 0 });
+    expect(again).toMatchObject({ status: 200, body: { status: "top", best: top, squad: true } });
+  });
+
   it("party copies: a shared floor 1 to 10 leaves every copy solo, a shared floor 11 turns every copy squad; a copy gone back keeps what it won (peak)", async () => {
     const sql = await world();
     const [ann, bo] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com")];
@@ -293,5 +309,46 @@ describe("the squad heads-up's box, and the migration", () => {
     // (The bests as they were: the stored ones and the kept climbs, all solo till now: a party copy with no shared floor after 10 marked.)
     expect(await towerBests(sql, "ann")).toEqual({ solo: 20, party: 3 });
     expect((await towerState(sql, "ann", POOL)).notice).toBe(true);
+  });
+
+  it("on a copy of the schema as it was before: a party copy whose party began a floor after 10 is marked squad (its floors stay the squad best's); one that only reached 11, or went past 10 alone, stays solo (the review of #1242, finding 1)", async () => {
+    const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), "fixtures/schema-2026-11-26.json");
+    const before = JSON.parse(readFileSync(FIXTURE, "utf8")) as { version: string; statements: string[] };
+    const { sql, db } = memoryDb();
+    for (const s of before.statements) db.exec(s);
+    db.prepare("INSERT INTO meta (key, value) VALUES ('schema', ?)").run(before.version);
+    const copy = db.prepare("INSERT INTO tower_runs (id, user_id, kind, seed, floor, met, members, fight, last, status, started_at, updated_at) VALUES (?, ?, 'party', 1, ?, '{}', ?, ?, ?, ?, 1, 1)");
+    const m = (party: number, more: object = {}) => JSON.stringify({ run: "k", uids: ["bo", "cy"], party, ...more });
+    const room = (floor: number, outcome: string) => JSON.stringify({ id: "f1", outcome, floor, status: "open", party: true });
+    const cases: [user: string, floor: number, members: string | null, fight: string | null, last: string | null, status: string, squad: number][] = [
+      // (Bo's copy reached floor 25 with its party: his solo best 5, his party best 24 as stored.)
+      ["bo", 25, m(25), null, room(24, "won"), "open", 1],
+      // (Floor 11 reached by winning floor 10 together: nothing after 10 begun with others yet.)
+      ["cy", 11, m(11), null, room(10, "won"), "open", 0],
+      // (Floor 11's START under way in its room.)
+      ["di", 11, m(11), JSON.stringify({ id: "f2", startedAt: 1, lobby: "ROOMA" }), room(10, "won"), "open", 1],
+      // (Floor 11 left free in its room, so the climb stays on it.)
+      ["ed", 11, m(11), null, room(11, "left"), "open", 1],
+      // (Floor 11 played alone, under way on the device: no room.)
+      ["fa", 11, m(11, { alone: true }), JSON.stringify({ id: "f3", startedAt: 1, device: "0123456789abcdef" }), room(10, "won"), "open", 0],
+      // (A copy climbed alone from its party's floor 8 up to 25.)
+      ["gu", 25, m(8, { alone: true }), null, JSON.stringify({ id: "f4", outcome: "won", floor: 24, status: "open" }), "open", 0],
+      // (Out on floor 30 with its party, ended and kept.)
+      ["ha", 30, m(30), null, JSON.stringify({ id: "f5", outcome: "lost", floor: 30, status: "out", party: true }), "out", 1],
+      // (Members that aren't JSON, and none at all: left alone.)
+      ["ia", 20, "x", null, "x", "open", 0],
+      ["jo", 20, null, null, null, "open", 0],
+    ];
+    for (const [user, floor, members, fight, last, status] of cases) {
+      db.prepare("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, 1, 2)").run(user, user);
+      copy.run(`r-${user}`, user, floor, members, fight, last, status);
+    }
+    db.prepare("INSERT INTO tower_best (user_id, kind, floor, at) VALUES ('bo', 'solo', 5, 1), ('bo', 'party', 24, 1)").run();
+    await ensureSchema(sql);
+    const marked = db.prepare("SELECT user_id AS user, squad FROM tower_runs ORDER BY user_id").all() as { user: string; squad: number }[];
+    expect(marked).toEqual(cases.map(([user, , , , , , squad]) => ({ user, squad })));
+    expect(await towerBests(sql, "bo")).toEqual({ solo: 5, party: 24 });
+    expect(await towerBests(sql, "gu")).toEqual({ solo: 24, party: 0 });
+    expect(await towerBests(sql, "ha")).toEqual({ solo: 0, party: 29 });
   });
 });

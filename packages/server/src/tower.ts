@@ -74,14 +74,36 @@ export const TOWER_SCHEMA = [
 ];
 
 /**
+ * The party copies from before Dec 4 that are squad climbs (the review of #1242, finding 1), marked once as `squad` is added: those whose
+ * party began a floor after BATTLE_TOWER.soloFloors (S). Before Dec 4 only party copies were ever played with others, and a copy's
+ * `members.party` (PartyMembers; a copy without it: its floor) is the floor its party last reached: the floor a START began, or the
+ * floor after the one its room played (the same floor when the room left the climb on it: a free leave, or out). So a party floor past
+ * S + 1 means a floor after S was begun together. On S + 1 it was when that floor's START is under way (`fight` names a room: a floor
+ * played alone names none) or the room's result for it is the last one (`last.party`). Otherwise the party only reached S + 1 by winning
+ * floor S. Floors played alone never move `members.party`, so a copy climbed alone past S stays solo, as it would now. (CASE guards each
+ * json_extract: it fails on text that isn't JSON. A copy whose party went back below S + 1 can't be told: it keeps counting for the solo
+ * best, its floors now all at or below S.)
+ */
+const SQUAD_BEFORE = (() => {
+  const S = BATTLE_TOWER.soloFloors;
+  const partyFloor = "COALESCE(json_extract(members, '$.party'), floor)";
+  const roomUnderWay = "CASE WHEN json_valid(fight) THEN json_extract(fight, '$.lobby') IS NOT NULL ELSE 0 END";
+  const roomPlayed = `CASE WHEN json_valid(last) THEN json_extract(last, '$.party') = 1 AND json_extract(last, '$.floor') = ${S + 1} ELSE 0 END`;
+  return `UPDATE tower_runs SET squad = 1 WHERE kind = 'party' AND CASE WHEN json_valid(members) THEN ${partyFloor} > ${S + 1} OR (${partyFloor} = ${S + 1} AND (${roomUnderWay} OR ${roomPlayed})) ELSE 0 END`;
+})();
+
+/**
  * Solo and squad climbs (Eric, Dec 4; docs/decisions/2026-12-04-tower-squad-climbs.md): `tower_runs.squad`, 1 once a floor above
  * BATTLE_TOWER.soloFloors was begun with others (a party's START: friends or bots), for good; it decides which best the climb counts for
  * (towerBests). `tower_runs.peak`, the highest floor the climb ever won, kept when its floors are taken back (a party copy going back to
  * its party's floor, an admin's jump down), so "your best floors stay". `users.tower_notice_off`, 1 once the squad heads-up's "Don't
  * show this again" was ticked. Defaults for every row from before: solo, nothing kept beyond its floors, the heads-up on.
+ *
+ * Except the party copies from before (the review of #1242, finding 1): one whose party began a floor after BATTLE_TOWER.soloFloors is
+ * marked squad as the column is added (SQUAD_BEFORE), so its floors keep counting for the squad best they were stored under.
  */
-export const TOWER_COLUMNS: { table: string; column: string; type: string }[] = [
-  { table: "tower_runs", column: "squad", type: "INTEGER NOT NULL DEFAULT 0" },
+export const TOWER_COLUMNS: { table: string; column: string; type: string; then?: string[] }[] = [
+  { table: "tower_runs", column: "squad", type: "INTEGER NOT NULL DEFAULT 0", then: [SQUAD_BEFORE] },
   { table: "tower_runs", column: "peak", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "users", column: "tower_notice_off", type: "INTEGER" },
 ];
@@ -619,7 +641,7 @@ const livesNow = (status: unknown, lost: readonly number[]) => ({ lives: status 
  * own write was missed; any other is refused (409). Both with the run and best as they are now: a 409 means "read the run again".
  */
 async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorOutcome, pool: readonly string[], kind: TowerKind = "solo"): Promise<TowerAnswer> {
-  const lasts = await sql.all<{ last: string; seed: number; met: string; status: RunStatus }>("SELECT last, seed, met, status FROM tower_runs WHERE user_id = ? AND kind = ? AND last IS NOT NULL", userId, kind);
+  const lasts = await sql.all<{ last: string; seed: number; met: string; status: RunStatus; squad: number }>("SELECT last, seed, met, status, squad FROM tower_runs WHERE user_id = ? AND kind = ? AND last IS NOT NULL", userId, kind);
   // (A party's floor's result, which its room wrote, is never a device's to send again: `party` marks it.)
   const row = lasts.find((r) => {
     const l = parsed(r.last);
@@ -629,7 +651,8 @@ async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorO
   if (!row || !taken) return { status: 409, body: { message: TOWER_LINES.notUnderWay, ...(await soloNow(sql, userId, pool, kind)) } };
   // (Its unlocks written again, in case their own write was missed: the floor's bosses from the run's deal, still on its row.)
   if (typeof taken.floor === "number") await bestAfter(sql, userId, outcome, taken.floor, runOf(row).floors[taken.floor - 1] ?? [], Date.now());
-  return { status: 200, body: { outcome, floor: taken.floor, status: taken.status, ...livesNow(taken.status, floorsOf(taken.lost)), ...(await soloNow(sql, userId, pool, kind)) } };
+  // (Its climb's own mark, for one that has just ended: a squad climb's answer says the squad best, as its first did. The review of #1242, finding 11.)
+  return { status: 200, body: { outcome, floor: taken.floor, status: taken.status, ...livesNow(taken.status, floorsOf(taken.lost)), ...(await soloNow(sql, userId, pool, kind, row.squad === 1)) } };
 }
 
 /**
@@ -690,8 +713,9 @@ export function runToFloor(seed: number, floor: number, pool: readonly string[])
  * level"; docs/decisions/2026-11-28-tower-admin-floor.md). The admin's own open SOLO run is set to fight `floor` next, its deal that of a
  * climb from its own seed winning every floor below (runToFloor), its lives full and no floor under way; with no open solo run, one is
  * made (as newTowerRun writes one, leaving any ended run for the next new run to clear). A floor under way: refused (409), nothing set.
- * Only this row: never a best, an unlock, a crate, XP, a party copy or anyone else's run. The route checks the server's admin list
- * (towerResponse: `admin`); this function trusts its caller.
+ * Only this row: never an unlock, a crate, XP, a party copy or anyone else's run. Its floors do show as the admin's best at once, as
+ * any kept climb's do (towerBests reads the row; a jump down keeps the best it had in `peak`): admins only, pre-launch (the review of
+ * #1242, finding 8). The route checks the server's admin list (towerResponse: `admin`); this function trusts its caller.
  */
 export async function setTowerFloor(sql: Sql, userId: string, now: number, body: { floor?: unknown }, opts: { pool: readonly string[] }): Promise<TowerAnswer> {
   const floor = body.floor;
