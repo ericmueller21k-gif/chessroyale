@@ -6,11 +6,8 @@ const FILES = __FILES__;
 // The Maia box (/engine/maia/: the worker, its runtime and the model, about 40 MB): not precached, but kept once
 // fetched (a battle that uses it, or the boss menu's prefetch), in a cache named by its files' contents.
 const MAIA = "__MAIA__";
-// Media streamed by an <audio> element (the Colosseum's hour of ambience): never precached nor answered here, so the
-// browser's own Range requests go straight to the network (Safari won't stream media through a service worker's reply).
-const STREAMED = ["/sounds/colosseum/ambient.mp3"];
 // Pictures (not precached: vite.config.ts's LAZY_FILES, the same test): kept in this version's cache the first time they're
-// shown, then answered from it. The landing page's demo video (/media/) streams from the network like the ambience.
+// shown, then answered from it. The landing page's demo video (/media/) streams from the network.
 const LAZY = /\.(png|jpe?g|webp|gif|avif)$/;
 // The bosses' music (/music/, not precached: fetched after the town's first frame or when a battle needs it, music.ts): kept once
 // fetched in MUSIC_CACHE, which every version shares, each piece with its contents' hash (HASH_HEADER), and answered from it only
@@ -193,7 +190,7 @@ function openPage(request) {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || STREAMED.includes(url.pathname)) return;
+  if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   // (The landing page's demo video: streamed too, never cached.)
   if (url.pathname.startsWith("/media/")) return;
 

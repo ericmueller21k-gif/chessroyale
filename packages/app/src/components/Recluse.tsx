@@ -135,7 +135,7 @@ export function prewarmRecluse(side: "w" | "b"): void {
       ),
     ),
   );
-  warmSounds(["recluseSpark", "recluseArc"]);
+  warmSounds(["recluseSpark", "recluseArc", "bannerStart"]);
 }
 
 export const RECLUSE_UI = {

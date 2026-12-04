@@ -811,7 +811,7 @@
       "specs": ["e2e/boss-challenge.spec.ts"]
     },
     "the Colosseum (/colosseum, the first look)": {
-      "paths": ["packages/app/src/colosseum/**", "packages/server/src/ranged.ts"],
+      "paths": ["packages/app/src/colosseum/**"],
       "specs": ["e2e/colosseum.spec.ts"]
     },
     "Auto chess, the demo": {

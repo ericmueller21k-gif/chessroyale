@@ -420,6 +420,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     `e2e/helpers.ts` (win, loss or draw, through the battle's real end); only a test of playing a battle plays it to its end. A spec that
     plays real moves to reach a screen assumes how long the battle lasts, and any engine or boss change ends it a move early or late.
   - A test of playing that needs the battle to last N moves plays strong moves (the engine's best, as xp.spec's `playOwnMoves`), not quiet ones.
+  - Strong moves fill the boss's meter soonest too: a test that plays past about 10 turns takes his ultimate out (`?ult=0`, which isn't a
+    test game), or its ice can end the battle for it (xp.spec's kept game, Dec 4: Ginger's Blizzard a turn early, then mate). A wait for
+    your turn says how a battle ended (xp.spec's `yourTurn`), so a real mate isn't read as the app stopping early.
   - In a raid with bots, their votes pick the crowd's move, so no pick of the test's keeps the battle going. A test that needs the battle to
     reach a move plays another battle when one ends first (grex.spec's char test, Dec 3).
 

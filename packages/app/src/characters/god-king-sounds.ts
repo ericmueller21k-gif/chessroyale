@@ -4,13 +4,15 @@
  * - `cant`, tapping him with no charges left (Eric, Oct 15: "a short, soft 'can't' sound"): two quick, muffled low notes falling,
  *   like a soft "uh-uh", well under a move's loudness.
  * - `warn`, his Last Stand's warning as the blundered move lands (the red "??"): see WARN below.
+ * - His other moments and the boss battle's START! (`summon` … `lastGroan`, `start`): see MADE below.
  */
 import { GOD_KING_WARN } from "@chessroyale/core";
 import { lowpass, MOVE_PEAK, noise, osc, render, sine, soft, soundCache, type Voice } from "./synth.ts";
+import { MADE_SOUNDS, made, type MadeSound } from "./god-king-made.ts";
 
-export type GodKingSound = "cant" | "warn";
+export type GodKingSound = "cant" | "warn" | MadeSound;
 
-const SOUNDS: Record<Exclude<GodKingSound, "warn">, (rate: number) => Float32Array> = {
+const SOUNDS: Record<"cant", (rate: number) => Float32Array> = {
   // "Uh-uh": two short, round low notes, the second lower, each a soft swell that dies away (a little of its octave so
   // a phone's speaker carries it), muffled.
   cant: (rate) => {
@@ -27,7 +29,7 @@ const SOUNDS: Record<Exclude<GodKingSound, "warn">, (rate: number) => Float32Arr
 };
 
 /** Trims each to sit well under a move's loudness; a soft ceiling keeps the peaks under its. */
-const LEVEL: Record<Exclude<GodKingSound, "warn">, number> = { cant: 0.13 };
+const LEVEL: Record<"cant", number> = { cant: 0.13 };
 
 const cache = soundCache("godKing");
 /** The samples for one of his sounds at a sample rate (made once, then reused). */
@@ -35,13 +37,13 @@ export function godKingSound(name: GodKingSound, rate: number): Float32Array {
   const key = `${name}@${rate}`;
   let s = cache.get(key);
   if (!s) {
-    s = name === "warn" ? warn(rate) : SOUNDS[name](rate).map((v) => soft(v * LEVEL[name]));
+    s = name === "warn" ? warn(rate) : name === "cant" ? SOUNDS[name](rate).map((v) => soft(v * LEVEL[name])) : made(name, rate);
     cache.set(key, s);
   }
   return s;
 }
 
-export const GOD_KING_SOUNDS: readonly GodKingSound[] = [...(Object.keys(SOUNDS) as GodKingSound[]), "warn"];
+export const GOD_KING_SOUNDS: readonly GodKingSound[] = ["cant", "warn", ...MADE_SOUNDS];
 
 /**
  * His Last Stand's warning, ours, made here from nothing (Eric, Dec 2: "his like warning sound, I don't know if that's ours or not ...

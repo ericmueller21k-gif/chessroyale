@@ -520,14 +520,14 @@ export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): Hand
 
 /**
  * Credits and licenses (in the terms): three lines (Eric, Dec 1: "I'm so tired of all these giant paragraphs"). Every other required
- * notice (FluidR3, the fonts, Preact and chess.js) is in
+ * notice (the fonts, Preact and chess.js) is in
  * /licenses/third-party.txt, the file the last line opens.
  */
 export const CREDITS = `
 - **Stockfish**, the chess engine (GPL-3.0): [source](/engine/stockfish-source.tar.gz) · [license](/engine/COPYING.txt)
 - **Maia-3** by the CSSLab, University of Toronto (AGPL-3.0): [source](/engine/maia/maia-box-source.tar.gz)
-- **Everything else** (sounds, fonts, libraries): [licenses](/licenses/third-party.txt)
-- **Music and chess sounds:** all original, made for HunChess. Every theme is written note by note, and every chess sound is built from scratch in code. No AI music generators, and nothing copied from anyone else's music.
+- **Everything else** (fonts, libraries): [licenses](/licenses/third-party.txt)
+- **Music and sounds:** Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.
 `;
 
 /** The legal sections, drawn from `screens/Legal.tsx` after the Handbook's own (their ids are /privacy's, /terms' and /contact's). */
@@ -538,7 +538,7 @@ export const LEGAL_SECTIONS = [
 ] as const;
 
 /** The line under the title. */
-export const HANDBOOK_INTRO = "How HunChess works, what we stand for, and the rules.";
+export const HANDBOOK_INTRO = "How HunChess works, what we stand for, and the rules. Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
 
 export interface HandbookPage {
   sections: (HandbookSection & { blocks: Block[] })[];
