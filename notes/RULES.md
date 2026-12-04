@@ -273,3 +273,8 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 - **Conflict scripts start with `set -e` (Dec 3).** A Python resolve that failed on its own check was followed by `git add/commit/push` on the next line, which pushed conflict markers to claude/ranked-audit-fixes (fixed by 40897eb6). Run a resolve and its commit in one `set -e` script, and check with `git grep -nE "^(<<<<<<< |>>>>>>> )"` before pushing (plain `<<<<<<<` matches a real handbook test).
 
 - A helper that holds a sealing key (real-games data) is not archived until every keyed read its PR may need is done, or the key is handed on. Dec 3: archiving the scale helper lost the scale run's key, and rule 4 of #1198 stayed unread for good.
+
+- **Helpers at once (Eric, Dec 4 00:31; replaces the per-effort counts):** from the wind-down at 02:55 UTC Dec 4 on, at most ONE
+  Opus-or-Fable helper runs at a time: one in total across both models. Haiku helpers may run beside it when needed. CI runs and
+  batch jobs (up to 40) don't count, because they don't use the weekly usage. Before the wind-down (the last hours of a week), more
+  may run when Eric asks to use up the week.
