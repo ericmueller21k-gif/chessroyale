@@ -184,10 +184,12 @@ def voicings(chords, shift=0, top=(64, 67, 71), mid=59, floor=99):
     return out
 
 
-# The choir (her "aah" six times over, the CHOIR_AAH parts) 12 dB up, wherever it sings (Eric, Dec 4, hearing the parts alone:
-# "the choir sound ... that's the sound that's missing. We need that choir sound back"; of 6, 9 and 12 dB up: "go with the 12 and
-# then make sure that's the same for the other parts"). The master's fixed loudness brings the rest down to match.
-CHOIR_UP = 10 ** (12 / 20)
+# The choir (her "aah" six times over, the CHOIR_AAH parts) 5 dB up, wherever it sings (Eric, Dec 4, hearing the parts alone:
+# "the choir sound ... that's the sound that's missing. We need that choir sound back"). He first picked 12 dB, then heard the
+# rest sink under it (the master's fixed loudness brings everything else down to match; the quiet synth at 48-50 s went missing):
+# "do like 5 or 4 decibel up on the choir from where it was before... the other instruments in the background during the choir
+# are too quiet now". 5 dB.
+CHOIR_UP = 10 ** (5 / 20)
 
 
 def render(voice: str = "both", parts: dict | None = None) -> np.ndarray:
