@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
-import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
+import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
 import { OLD_FAQ_IDS, PAGE_PATHS, handbookPathOf, handbookTarget } from "../src/handbook/route.ts";
 import { powersLine } from "../src/power-words.ts";
 import { COIN_WORDS, count, gamesOfPlay, price } from "../src/payments.ts";
@@ -25,10 +25,13 @@ describe("the Handbook's contents", () => {
     expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
   });
 
-  it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2), at most 350 words, and names no engine or signal", () => {
+  it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2) and AntiCheat's two points under their own headings (Dec 3: the landing's Read more opens them), at most 410 words, and names no engine or signal", () => {
     const t = text("chess-first");
     expect(words(t)).toBeGreaterThanOrEqual(150);
-    expect(words(t)).toBeLessThanOrEqual(350);
+    // (350 until Dec 3: the landing's detail moved here, AntiCheat's two points with it.)
+    expect(words(t)).toBeLessThanOrEqual(410);
+    expect(anchorsOf(page.sections.find((s) => s.id === "chess-first")!.blocks)).toEqual(["anticheat", "rank-protection"]);
+    for (const claim of ["HunChess AntiCheat", "getting help only now and then still adds up", "an engine's second and third choices"]) expect(t).toContain(claim);
     for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "A ban covers the player's email or Google account too", "Neither mode is ranked yet"]) expect(t).toContain(claim);
     // (Eric, Dec 1: never which signals, nor where the checks run.)
     expect(t).not.toMatch(/timing|tab|device|browser|phone|computer/i);

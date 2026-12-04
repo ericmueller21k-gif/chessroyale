@@ -3550,6 +3550,12 @@ export const APP_CACHE = {
  * See DECISIONS.md, "The front door".
  */
 export const FRONT_DOOR = {
+  /**
+   * The landing page's mode carousel (Eric, Dec 3: "it auto moves every few seconds if you don't tap to move slides"): each slide shows
+   * this long, until the visitor taps a dot or swipes (then it waits for them). A swipe is a sideways drag at least `landingSwipePx` long.
+   */
+  landingSlideMs: 5_000,
+  landingSwipePx: 40,
   /** Online = seen (any request from the app) within this long. */
   onlineWindowMs: 60_000,
   /** The live line refreshes this often while a front-door screen is open… */

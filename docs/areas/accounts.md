@@ -58,6 +58,15 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     box asks; the answer finishes it: the same code sent again (nothing typed again), or Google once more (one more pick of the
     account; nothing about the Google account is kept before the answer). `signInIfAnswered`, `answeredSignIn` in
     `accounts.ts`; the app's `pending` sign-in in `account.ts`.
+  - **The landing's one box (Dec 4; [2026-12-04-landing-review-fixes.md](../decisions/2026-12-04-landing-review-fixes.md)):** on a
+    device that hasn't answered, a tap on Google or "Email me a code" shows the question before anything is sent (`SignIn`'s
+    `askFirst`; the ways in stay drawn, unseen, so the email typed is kept). Old enough: the code is sent or Google opens. "I already
+    have an account" under it goes on without the question, as Sign in does (the server asks later if there's no account). Settings
+    and a guest's profile keep Sign in and Sign up.
+  - **Too young with a code waiting** (the question the server asked after the code): the app posts `{oldEnough: false, email, code}`
+    and the server deletes that `email_codes` row at once, only when the code is the address's live one (`forgetEmailCode`); the
+    answer is the same whatever it finds. Tests: `server/test/age-gate.test.ts`, "too young with a sign-in by email waiting";
+    `e2e/age-gate.spec.ts`, "too young after …".
   - **Too young:** `hc_age=under` (HttpOnly, `AGE_GATE.tooYoungDays`) and the app's `brc.tooYoung` flag, each putting
     the other back. Every sign-in step refuses that device (email start and verify, Google start and callback), and no
     later answer replaces it. Any `hc_age=under` in a request counts (`ageAnswer`), however many `hc_age` it carries.

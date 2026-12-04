@@ -867,7 +867,7 @@
       "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
-      "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/public/media/**"],
+      "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/public/media/**"],
       "specs": ["e2e/account.spec.ts", "e2e/age-gate.spec.ts", "e2e/landing.spec.ts"]
     },
     "guests' limits and the sign-up prompt (Dec 2)": {

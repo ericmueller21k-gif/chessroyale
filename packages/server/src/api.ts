@@ -1,3 +1,4 @@
+import { countFunnel } from "./funnel.ts";
 import { deleteLockerItems, equipLocker, lockerState, openCrate, type AdminCheck, type BonusMode } from "./locker.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
@@ -58,6 +59,7 @@ import {
   signInIfAnswered,
   signInWithIdentity,
   spendEmailCode,
+  forgetEmailCode,
   startEmailCode,
   touchSession,
   updateProfile,
@@ -546,9 +548,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // doesn't change that, and its guest goes back to the default name and icon. From this site's own page, as JSON.
   if (path === "/api/auth/age" && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const b = (await request.json().catch(() => ({}))) as { oldEnough?: unknown };
+    const b = (await request.json().catch(() => ({}))) as { oldEnough?: unknown; email?: unknown; code?: unknown };
     if (typeof b?.oldEnough !== "boolean") return json({ message: "Answer the question." }, 400);
     if (b.oldEnough && ageAnswer(request) !== "under") return json({ age: "ok" }, 200, { "set-cookie": ageOk() });
+    // (Too young, with a sign-in by email waiting on the answer: the app sends that address and its code, and the code's record goes
+    // now instead of at the next purge: accounts.ts forgetEmailCode. The answer is the same whatever it finds.)
+    const key = codeKey(env);
+    const address = cleanEmail(b.email);
+    if (key && address && typeof b.code === "string") await forgetEmailCode(sql, address, b.code, now, key).catch((e: unknown) => console.log(`too young, code record: ${String(e)}`));
     if (current && !isSignedIn(current)) await resetNameAndIcon(sql, current.id);
     return json({ age: "under" }, 200, { "set-cookie": cookie(AGE_COOKIE, "under", AGE_GATE.tooYoungDays * 86_400) });
   }
@@ -1237,6 +1244,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (A finished game: maybe the Welcome Crate, once ever. The app's next /api/me shows it.)
     await grantWelcomeCrate(sql, current.id, now).catch(() => false);
     return json({ ok: true, xp });
+  }
+
+  // POST /api/auth/guest-start (Eric, Dec 3): "Play as a guest" on the landing page, counted for the day (funnel.ts: a number, nothing about
+  // who). Only from a guest's own session, so a signed-in account or a request with no session counts nothing.
+  if (path === "/api/auth/guest-start" && request.method === "POST") {
+    if (current && !isSignedIn(current)) await countFunnel(sql, "guest", now);
+    return json({ ok: true });
   }
 
   // POST /api/auth/logout: a fresh guest account on this device. POST /api/auth/logout/everywhere (Settings' "Sign out everywhere", Dec 3):
