@@ -5,7 +5,8 @@ import { questSound, warmQuestSounds } from "../sound.ts";
 import { KeyArt, WinterCrateArt } from "./Items.tsx";
 import { questCountdowns, useQuests } from "../quests.ts";
 import { StreakNote, StreakTrack, yourStreak } from "./StreakTrack.tsx";
-import { account } from "../account.ts";
+import { refreshProfile } from "../account.ts";
+import { useAccount } from "../screens/Profile.tsx";
 
 /**
  * The daily quests overlay (design: notes/briefs/design-xp-quests.md, section 5; Eric's reference of Nov 9): a framed card over
@@ -267,6 +268,9 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
     if (i < 0 || i < turn) return {};
     return { from: from![q.id], go: i === turn, onShown: () => setTurn(i + 1) };
   };
+  // (The streak is the profile's, read when the page loaded or a game was counted: read again as the pop-up opens, so a day that has
+  // turned since (08:00 UTC) shows as today to play. Once per opening; an answer that fails leaves what's drawn.)
+  useLayoutEffect(() => void refreshProfile().catch(() => undefined), []);
   // (A layout effect, as the other notices': Escape closes it from its first frame, and "Got it" has the focus.)
   useLayoutEffect(() => {
     ok.current?.focus({ preventScroll: true });
@@ -330,6 +334,8 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
  */
 export function QuestsLayer({ onClose }: { onClose: () => void }) {
   const q = useQuests(true, false, true);
+  // (Read as it changes: the card reads the profile again as it opens.)
+  const { profile } = useAccount();
   // (Closed here too, the 12 hours before it opens by itself start: Nov 24.)
   const close = useCallback(() => {
     q.close();
@@ -337,5 +343,5 @@ export function QuestsLayer({ onClose }: { onClose: () => void }) {
   }, [q.close, onClose]);
   if (!q.answer) return null;
   const left = questCountdowns(q.answer, q.receivedAt);
-  return <QuestsOverlay quests={q.answer.quests} dailyResetIn={left.daily} weeklyResetIn={left.weekly} paused={!!q.answer.paused} from={q.from} onReroll={q.reroll} onClose={close} streak={yourStreak(account().profile?.streak)} />;
+  return <QuestsOverlay quests={q.answer.quests} dailyResetIn={left.daily} weeklyResetIn={left.weekly} paused={!!q.answer.paused} from={q.from} onReroll={q.reroll} onClose={close} streak={yourStreak(profile?.streak)} />;
 }

@@ -15,6 +15,7 @@ import { play } from "../sound.ts";
  * boss crate's bubble always gold so the crate shows on it), and one line under them: today's reward before it's paid ("Play a game today: +200 XP" and its crate, key or boss crate),
  * tomorrow's once it is, or "You missed yesterday, and your streak was saved." The line's gold grows to the last day played as the
  * pop-up opens. The panel has one size whatever it shows. A tap on it opens a short note on how the streak works (`onAbout`).
+ * A screen reader hears each bubble's state and prize ("Day 3, played, crate key"; today's is `aria-current`) and the line's prizes by name.
  *
  * `streak`: the account's (/api/me's, yourStreak below); undefined until it's read (the same panel, greyed: "Day streak", no day filled, no line under it).
  */
@@ -55,8 +56,10 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
           const done = !off && i < s.played;
           const today = !off && i + 1 === s.todayCell;
           const p = streakPrize(n);
+          // (What a screen reader hears after the day's name, since the check and the drawings are pictures: "Day 3, played, crate key".)
+          const say = `${done ? ", played" : ""}${p.bossPicks ? ", boss crate" : p.keys ? ", crate key" : ""}`;
           return (
-            <li key={i} class={`qo-step${done ? " done" : ""}${today ? " today" : ""}${p.bossPicks ? " prize pick" : p.keys ? " prize key" : ""}`}>
+            <li key={i} class={`qo-step${done ? " done" : ""}${today ? " today" : ""}${p.bossPicks ? " prize pick" : p.keys ? " prize key" : ""}`} aria-current={today ? "date" : undefined}>
               <span class="qo-bub">
                 {p.bossPicks ? (
                   <BossCrateArt />
@@ -71,6 +74,7 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
               </span>
               {/* (Always the day's number (Eric, Dec 4: "It doesn't need to say today"): today is its ring.) */}
               <span class="qo-step-day">Day {n}</span>
+              {say && <span class="qo-say">{say}</span>}
             </li>
           );
         })}
@@ -84,18 +88,19 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
           <>
             <span>{s.today ? "Tomorrow:" : "Play a game today:"}</span>
             <strong>+{next.xp} XP</strong>
+            {/* (Each drawing is named for a screen reader, the last with "and": "+200 XP, a crate, and a crate key".) */}
             {next.crates > 0 && (
-              <span class="qo-streak-art">
+              <span class="qo-streak-art" role="img" aria-label={next.keys > 0 || next.bossPicks > 0 ? "a crate" : "and a crate"}>
                 <WinterCrateArt />
               </span>
             )}
             {next.keys > 0 && (
-              <span class="qo-streak-art key">
+              <span class="qo-streak-art key" role="img" aria-label={next.bossPicks > 0 ? "a crate key" : "and a crate key"}>
                 <KeyArt />
               </span>
             )}
             {next.bossPicks > 0 && (
-              <span class="qo-streak-art">
+              <span class="qo-streak-art" role="img" aria-label="and a boss crate">
                 <BossCrateArt />
               </span>
             )}

@@ -29123,9 +29123,15 @@ body.mo-on .mm-scrim {
 .qo-step.done .qo-bub {
   border-color: var(--fd-gold);
 }
+/*
+ * Today's ring: a solid ring set off from the bubble by a gap of the panel's own color, so it reads on day 7's gold bubble as on a
+ * plain one (a faint halo was lost on gold). In light mode the ring is the darker gold, which shows on the white panel.
+ */
 .qo-step.today .qo-bub {
   border-color: var(--fd-gold);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fd-gold) 30%, transparent);
+  box-shadow:
+    0 0 0 1.5px var(--qo-row),
+    0 0 0 3.5px var(--fd-gold-text);
 }
 .qo-bub-check {
   position: absolute;
@@ -29140,6 +29146,15 @@ body.mo-on .mm-scrim {
   font: 700 9px/10px Archivo, system-ui, sans-serif;
   white-space: nowrap;
   color: var(--fd-sub);
+}
+/* (A screen reader's words after the day's name, "played" and the prize: in the page, not drawn.) */
+.qo-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .qo-step.done .qo-step-day,
 .qo-step.today .qo-step-day {
@@ -29160,10 +29175,13 @@ body.mo-on .mm-scrim {
   color: var(--fd-gold-text);
   font-weight: 800;
 }
+/*
+ * The saved sentence is shown whole: on a card narrower than it needs at 12 px (under 360 px wide: the line is the card's width less
+ * 22 px, and the sentence is 21.9 times its font size wide), its letters shrink with the card (10.3 px at 320 px wide).
+ */
 .qo-streak-saved {
   color: var(--fd-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: min(12px, calc((100cqi - 22px) / 23));
 }
 .qo-streak-art {
   display: inline-block;

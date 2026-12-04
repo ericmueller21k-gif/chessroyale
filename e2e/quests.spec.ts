@@ -66,6 +66,16 @@ test("the Quests button opens the server's quests (names, goals, progress, rewar
 });
 
 test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line under the title, each named by its day, filled for the days played, today's ringed, the key filling its bubble and day 7's always gold, today's reward under it; one size whatever it shows; a tap opens how it works, and Escape closes that first", async ({ page }) => {
+  // (The ring's parts as the browser draws them: the gap's and the ring's colors and how far each reaches, the bubble's fill and border.)
+  const ring = (step: string) =>
+    dialog(page)
+      .locator(`${step} .qo-bub`)
+      .first()
+      .evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const shadows = cs.boxShadow === "none" ? [] : cs.boxShadow.split(/,(?![^(]*\))/).map((x) => ({ color: /(rgba?|color)\([^)]*\)/.exec(x)![0], reach: parseFloat(x.trim().split(" ").pop()!) }));
+        return { shadows, fill: cs.backgroundColor, border: cs.borderTopColor };
+      });
   const d = dialog(page);
   const open = async (streak: string) => {
     await homeWith(page, `squad-up:1,fifty-fifty,regular:3&streak=${streak}`, ["Squad Up", "Fifty-Fifty", "Regular"]);
@@ -78,12 +88,17 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
   let first: unknown = null;
   // (`?streak=` sets what the server would send: none yet, 4 days with today to play, 3 with today played, 2 with yesterday saved, not read.)
   // (Today is its ring alone: its name is its day's, never "Today". Eric, Dec 4.)
-  for (const [q, count, line, done, today] of [
-    ["0", "Start a streak today", /^Play a game today:\s*\+200 XP$/, 0, "Day 1"],
-    ["4", "4-day streak", /^Play a game today:\s*\+200 XP$/, 4, "Day 5"],
-    ["3t", "3-day streak", /^Tomorrow:\s*\+200 XP$/, 3, "Day 3"],
-    ["2s", "2-day streak", /^You missed yesterday, and your streak was saved\.$/, 2, "Day 3"],
-    ["none", "Day streak", /^\s*$/, 0, null],
+  // (`prizes`: the drawings in the line, as a screen reader names them. Day 3 and day 10 add the key and day 7 the boss crate, whose
+  // drawing has letters of its own, so its line is matched from its start. `9` is week 2: Day 8 to Day 14.)
+  for (const [q, count, line, done, today, prizes] of [
+    ["0", "Start a streak today", /^Play a game today:\s*\+200 XP$/, 0, "Day 1", ["and a crate"]],
+    ["2", "2-day streak", /^Play a game today:\s*\+200 XP$/, 2, "Day 3", ["a crate", "and a crate key"]],
+    ["4", "4-day streak", /^Play a game today:\s*\+200 XP$/, 4, "Day 5", ["and a crate"]],
+    ["6", "6-day streak", /^Play a game today:\s*\+200 XP/, 6, "Day 7", ["a crate", "and a boss crate"]],
+    ["3t", "3-day streak", /^Tomorrow:\s*\+200 XP$/, 3, "Day 3", ["and a crate"]],
+    ["2s", "2-day streak", /^You missed yesterday, and your streak was saved\.$/, 2, "Day 3", []],
+    ["9", "9-day streak", /^Play a game today:\s*\+200 XP$/, 2, "Day 10", ["a crate", "and a crate key"]],
+    ["none", "Day streak", /^\s*$/, 0, null, []],
   ] as const) {
     await open(q);
     await expect(d.locator(".qo-streak-count")).toHaveText(count);
@@ -91,6 +106,36 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
     await expect(d.locator(".qo-step.done")).toHaveCount(done);
     await expect(d.locator(".qo-step.today")).toHaveCount(today ? 1 : 0);
     if (today) await expect(d.locator(".qo-step.today .qo-step-day")).toHaveText(today);
+    // The line's prizes: each drawing once, with its name.
+    expect(await d.locator(".qo-streak-line [role=img]").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), `?streak=${q}: the line's prizes`).toEqual([...prizes]);
+    await expect(d.locator(".qo-streak-line .qo-streak-art.key")).toHaveCount(prizes.some((p) => p.endsWith("crate key")) ? 1 : 0);
+    await expect(d.locator(".qo-streak-line .boss-crate-art")).toHaveCount(prizes.some((p) => p.endsWith("boss crate")) ? 1 : 0);
+    // The sentence is shown whole (no "…"): its words inside the line's box.
+    if (q === "2s") expect(await d.locator(".qo-streak-saved").evaluate((el) => [el.scrollWidth <= el.clientWidth, el.getBoundingClientRect().width <= el.parentElement!.getBoundingClientRect().width, getComputedStyle(el).textOverflow])).toEqual([true, true, "clip"]);
+    // Today's ring itself, the only sign of today: a solid ring round a gap of the panel's color, on a plain bubble and on day 7's gold
+    // one alike, light and dark; no other bubble has one, and today is told to a screen reader too.
+    if (today) {
+      await expect(d.locator('.qo-step[aria-current="date"] .qo-step-day')).toHaveText(today);
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        const [r, panel] = [await ring(".qo-step.today"), await d.locator(".qo-streak").evaluate((el) => getComputedStyle(el).backgroundColor)];
+        expect(r.shadows.length, `?streak=${q}, ${scheme}: today's ring is a gap and a ring`).toBe(2);
+        const [gap, outer] = r.shadows as [(typeof r.shadows)[number], (typeof r.shadows)[number]];
+        expect([gap.color, gap.reach >= 1.5, outer.reach - gap.reach >= 2], `?streak=${q}, ${scheme}: the gap is the panel's color, the ring 2 px outside it`).toEqual([panel, true, true]);
+        expect(outer.color, `?streak=${q}, ${scheme}: the ring shows on the panel`).not.toBe(panel);
+        expect(r.fill, `?streak=${q}, ${scheme}: the gap sets the ring off from the bubble`).not.toBe(gap.color);
+      }
+      await page.emulateMedia({ colorScheme: null });
+      expect(await d.locator(".qo-step:not(.today) .qo-bub").evaluateAll((els) => els.filter((el) => getComputedStyle(el).boxShadow !== "none").length)).toBe(0);
+    } else await expect(d.locator(".qo-step[aria-current]")).toHaveCount(0);
+    if (q === "6") expect([(await ring(".qo-step.today")).fill, await d.locator(".qo-step.today.pick").count()], "day 7 today: its bubble gold, as a played day's").toEqual([(await ring(".qo-step.done:not(.prize)")).fill, 1]);
+    if (q === "9") {
+      // Week 2: the days go on from Day 8, the first two played, Day 10 today with the key in its bubble.
+      await expect(d.locator(".qo-streak-week")).toHaveText("Week 2");
+      await expect(d.locator(".qo-step-day")).toHaveText(["Day 8", "Day 9", "Day 10", "Day 11", "Day 12", "Day 13", "Day 14"]);
+      await expect(d.locator(".qo-step.today.key .key-art")).toHaveCount(1);
+      await expect(d.locator(".qo-step").last()).toHaveClass(/\bpick\b/);
+    }
     const boxes = await read();
     if (first) expect(boxes, `?streak=${q}: the same boxes`).toEqual(first);
     first ??= boxes;
@@ -100,6 +145,9 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
   await expect(d.locator(".qo-step-day")).toHaveText(["Day 1", "Day 2", "Day 3", "Day 4", "Day 5", "Day 6", "Day 7"]);
   expect(await d.locator(".qo-step").evaluateAll((els) => els.map((el) => `${el.classList.contains("done") ? "done" : ""}${el.classList.contains("today") ? "today" : ""}`))).toEqual(["done", "done", "done", "done", "today", "", ""]);
   await expect(d.locator(".qo-step").nth(2).locator(".qo-bub-check")).toHaveCount(1);
+  // Each bubble's name for a screen reader says its state and prize; today's ring differs from a day not yet played by its border too.
+  expect(await d.locator(".qo-step").evaluateAll((els) => els.map((el) => `${el.querySelector(".qo-step-day")!.textContent}${el.querySelector(".qo-say")?.textContent ?? ""}`))).toEqual(["Day 1, played", "Day 2, played", "Day 3, played, crate key", "Day 4, played", "Day 5", "Day 6", "Day 7, boss crate"]);
+  expect((await ring(".qo-step.today")).border, "today's border against an unplayed day's").not.toBe((await ring(".qo-step:not(.today):not(.done):not(.prize)")).border);
   // The prizes (Eric, Dec 4): the key nearly as wide as its bubble's ring holds, inside it; day 7's bubble a played day's gold, played or not.
   const prizes = await d.locator(".qo-track").evaluate((el) => {
     const box = (e: Element) => e.getBoundingClientRect();
@@ -129,6 +177,31 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
   await expect(note).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(d).toHaveCount(0);
+});
+
+test("the streak is read again as the pop-up opens: played yesterday and left open past the day's turn, it shows today as still to play", async ({ page }) => {
+  // (What the server says of the streak: 3 days with today played, then, once the day has turned, the same 3 with today to play.)
+  let turned = false;
+  await page.route(/\/api\/me(\?|$)/, async (route) => {
+    // (The page's first read is a POST, as it settles a game left open; a read again is a GET. A PATCH is a setting saved.)
+    if (!["GET", "POST"].includes(route.request().method())) return route.fallback();
+    const res = await route.fetch();
+    const me = (await res.json()) as Record<string, unknown>;
+    await route.fulfill({ response: res, json: { ...me, streak: { days: 3, today: !turned, forgivenRecently: false, savedYesterday: false, week: 1, played: 3, todayCell: turned ? 4 : 3, best: 3 } } });
+  });
+  const d = dialog(page);
+  await homeWith(page, "squad-up:1,fifty-fifty,regular:3", ["Squad Up", "Fifty-Fifty", "Regular"]);
+  await entry(page).click();
+  await expect(d.locator(".qo-streak-line")).toHaveText(/^Tomorrow:\s*\+200 XP$/);
+  await expect(d.locator(".qo-step.today .qo-step-day")).toHaveText("Day 3");
+  await d.getByRole("button", { name: "Got it" }).click();
+  await expect(d).toHaveCount(0);
+  // The day turns with the page still open: nothing is read until the pop-up opens again, and then it shows today's own state.
+  turned = true;
+  await entry(page).click();
+  await expect(d.locator(".qo-streak-line")).toHaveText(/^Play a game today:\s*\+200 XP$/);
+  await expect(d.locator(".qo-step.today .qo-step-day")).toHaveText("Day 4");
+  await expect(d.locator(".qo-step.done")).toHaveCount(3);
 });
 
 test.describe("the day's first home visit", () => {
