@@ -74,6 +74,11 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   both live in between; the dark "pressed" half is gone. Inside a building, whose camera has two steps, one of the pair is always greyed.
   The cost on a phone: the statue close-up fits above or beside a bigger corner, so it is a size smaller on short or narrow screens (its
   quote's letters 10 px at 390 × 664, 7.5 px at 320 × 568), and a figure standing just right of and below your pawn can be under a key.
+  **The first-time hint (Dec 4, the audit's S7; Eric: "the white's the way to go"; `town/hint.ts`):** a white bubble over your pawn,
+  "Tap where you want to go." (a computer: "Click where you want to go."), on a first visit. Your first walk takes it away and it never
+  comes back on that device (`brc.townMoved`). `.town-hint` is in the page only if you hadn't walked before this visit; the town's loop
+  places it over your pawn's head (`Renderer.headOf`) while it shows; `pointer-events: none`, so a tap goes through it. Test:
+  `e2e/town-controls.spec.ts`, the Dec 4 check.
 - **The camera** (`town/camera.ts`, pure math): a pitched pinhole camera over a ground that drops away from the focus
   point (a small round world), cut at a rim that forms the horizon. Two tuned sets, the phone's and the computer's,
   blended by the box's width / height (0.6 = all phone, 1.4 = all computer). Zooming out raises the camera, moves it back,
