@@ -348,12 +348,24 @@ test("Alfil's tile and stage, and his figure by the board: whole on a phone (320
   await expect(page.locator(".bs-name")).toHaveText("Alfil");
   await page.waitForTimeout(500);
   const stage = (await page.locator(".bs-spot:not(.bs-mine)").boundingBox())!;
-  const fig = (await page.locator(".bs-sprite").boundingBox())!;
+  // (What he draws, read from the canvas's painted pixels: the frame's empty room may hang off the spot since Dec 4, when every boss
+  // stands by his body's middle and is drawn smaller rather than slid aside where his drawing is wide; boss-select.spec's layout check.)
+  const fig = await page.locator(".bs-sprite").evaluate((c: HTMLCanvasElement) => {
+    const { data, width, height } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+    let a = width;
+    let b = -1;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]! > 0) (a = Math.min(a, x)), (b = Math.max(b, x));
+    const r = c.getBoundingClientRect();
+    const k = r.width / width;
+    const turned = getComputedStyle(c).transform.startsWith("matrix(-1");
+    const [l, rr] = turned ? [width - 1 - b, width - 1 - a] : [a, b];
+    return { x: r.left + l * k, width: (rr - l + 1) * k, box: r.width };
+  });
   expect(fig.x).toBeGreaterThanOrEqual(stage.x - 1);
   expect(fig.x + fig.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
   // (Full size: drawn at the stage's one pixel size, 0.8 of a frame pixel per cqi, as every boss up to 70 px tall.)
   // (Nov 11, Eric: bosses bigger on this stage: STAGE_SCALE, capped by the stage's room. At least the old full size, never past the stage.)
-  expect(fig.width).toBeGreaterThanOrEqual((81 * 0.8 * stage.width) / 100 - 1);
+  expect(fig.box).toBeGreaterThanOrEqual((81 * 0.8 * stage.width) / 100 - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   // In his battle: on a phone in the bar's wide box at its left, whole on the screen (his hops too: their room is in his
   // frame), never over the board; on a computer by the board's bottom-left corner.
