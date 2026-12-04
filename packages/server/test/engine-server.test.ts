@@ -37,6 +37,7 @@ import worker, { type Env } from "../src/index.ts";
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { SESSION_COOKIE } from "../src/api.ts";
 import { memoryDb } from "./memory-db.ts";
+import { JUDGE_BODY_MAX } from "../src/fairplay-duel.ts";
 import { checksCap, countRecluseNoResult, engineHealth, serverAllMovesAt, serverJudgeAt, serverScoreAt, soloCap } from "../src/engine.ts";
 failing.max = ENGINE_SERVER.movesMax;
 import { containerSearch } from "../src/fairplay-engine.ts";
@@ -452,5 +453,40 @@ describe("the judges' searches over the container's 8 moves (the delta review 3 
     // (Split, the same nine are searched.)
     expect(await serverJudgeAt(env, START_FEN, legalMoves(START_FEN).slice(0, 9), 2_000_000, "match", undefined, onRejected)).toHaveLength(9);
     expect(rejected).toBe(2);
+  });
+});
+
+describe("bodies read within their caps, never held whole first (the outside audit of Dec 4, pass 2a, finding 6)", () => {
+  /** A chunked body of `total` bytes (no content-length to refuse it by), counting the bytes the route pulled. */
+  const stream = (total: number) => {
+    let pulled = 0;
+    const chunk = new Uint8Array(16_384).fill(32);
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (pulled >= total) return c.close();
+        pulled += chunk.byteLength;
+        c.enqueue(chunk);
+      },
+    });
+    return { body, pulled: () => pulled };
+  };
+  const post = (path: string, body: ReadableStream<Uint8Array>, env: Partial<Env>, cookie?: string) =>
+    worker.fetch(new Request(`https://hunchess.test${path}`, { method: "POST", body, duplex: "half", headers: { "cf-connecting-ip": `10.0.2.${++ip}`, ...(cookie ? { cookie } : {}) } } as RequestInit), env as Env, ctx);
+
+  it("POST /api/engine/score: past 4 KB, 413 and no more read; nothing sent", async () => {
+    const s = stream(20_000_000);
+    const res = await post("/api/engine/score", s.body, { ENGINE: {} as never });
+    expect(res.status).toBe(413);
+    // (The stream fills one chunk ahead of the reader: the cap plus at most two chunks. Read whole, all 20 MB.)
+    expect(s.pulled()).toBeLessThanOrEqual(4_096 + 2 * 16_384);
+    expect(sent).toEqual([]);
+  });
+
+  it("POST /api/1v1/judge: past JUDGE_BODY_MAX, 413 and no more read", async () => {
+    const { d1, ann } = await accountsDb();
+    const s = stream(40_000_000);
+    const res = await post("/api/1v1/judge", s.body, { DB: d1 }, ann);
+    expect(res.status).toBe(413);
+    expect(s.pulled()).toBeLessThanOrEqual(JUDGE_BODY_MAX + 2 * 16_384);
   });
 });

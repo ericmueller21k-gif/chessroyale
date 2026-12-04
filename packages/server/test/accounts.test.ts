@@ -134,6 +134,23 @@ describe("accounts", () => {
     expect(p.rating).toBe(1712);
   });
 
+  it("a result keeps a side's letter and a finite average only (the outside audit of Dec 4, pass 2a, finding 3: they were bound raw)", async () => {
+    const sql = memorySql();
+    await ensureSchema(sql);
+    const { user } = await createGuest(sql, 1000);
+    const junk = { mode: "classic", online: false, placement: 1, players: 64 } as const;
+    await recordResult(sql, user.id, { ...junk, team: "x".repeat(200_000) as never, avgScore: "y".repeat(200_000) as never }, 2000);
+    await recordResult(sql, user.id, { ...junk, team: "b", avgScore: 1e300 }, 3000);
+    await recordResult(sql, user.id, { ...junk, team: "w", avgScore: 12.5 }, 4000);
+    await recordResult(sql, user.id, { ...junk, avgScore: Number.NaN }, 5000);
+    expect(await sql.all("SELECT team, avg_score AS avg FROM results WHERE user_id = ? ORDER BY played_at", user.id)).toEqual([
+      { team: null, avg: null },
+      { team: "b", avg: 1_000_000 },
+      { team: "w", avg: 12.5 },
+      { team: null, avg: null },
+    ]);
+  });
+
   it("keeps with each result whether the player had the eval bar on (unknown from older apps)", async () => {
     const sql = memorySql();
     await ensureSchema(sql);

@@ -17,3 +17,14 @@ The outside audit of Dec 4, findings 5, 6 and 9 (`notes/audit-pass1-triage.md` o
 
 Tests: `fairplay-admin.test.ts` (one query), `live.test.ts` (the plan uses `results_played`), `accounts.test.ts` (the rows a profile
 reads), `lobby-do-stale-core.test.ts` (the close mid-connect, which threw the audit's TypeError before).
+
+**Pass 2a (Dec 4), findings 3 and 6:**
+- **A result's `team` and `avgScore`** were bound raw: POST /api/results spreads the device's body into `recordResult`, so a row could
+  hold up to a body's 256 KB of text. Now `team` is "w", "b" or null, and `avgScore` a finite number held within ±1,000,000, else null.
+- **POST /api/engine/score** read its whole body with `request.json()`, from anyone, before any check. It now reads at most 4,096 bytes
+  (`ENGINE_SCORE_BODY_MAX`, the container's own limit) through body.ts and answers 413 past it. A position Stockfish refuses is still
+  turned away before the caller's daily call is spent, as the route promises.
+- **POST /api/1v1/judge** read all of `request.text()` before checking `JUDGE_BODY_MAX`; it now reads within the cap (`readCapped`).
+
+Tests: `accounts.test.ts` (the two fields), `engine-server.test.ts` (a 20 MB and a 40 MB chunked body: 413, and only the cap plus a
+chunk or two read; main read all of each).

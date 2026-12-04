@@ -1195,6 +1195,8 @@ const count = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Mat
 const flag = (b: unknown) => (b === true ? 1 : b === false ? 0 : null);
 /** A move in SAN (e.g. Nxe5, O-O-O, e8=Q+), or null. */
 export const cleanSan = (m: unknown) => (typeof m === "string" && /^(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?$/.test(m) ? m : null);
+/** The largest average move score a result keeps (either sign): far past any real one, so only a made-up value is held to it. */
+const AVG_SCORE_MAX = 1_000_000;
 
 /**
  * `once.since`: written only if this account has no result from this online lobby (`r.lobby`) since then (a lobby writing it again).
@@ -1257,9 +1259,11 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
       r.online ? 1 : 0,
       Math.max(1, Math.round(r.placement)),
       Math.max(1, Math.round(r.players)),
-      r.team ?? null,
+      // (A side's letter and a finite number only: POST /api/results spreads the device's body into this, and these two were bound raw,
+      // so a row could hold up to a body's 256 KB of text: the outside audit of Dec 4, pass 2a, finding 3.)
+      r.team === "w" || r.team === "b" ? r.team : null,
       teamWon,
-      r.avgScore ?? null,
+      typeof r.avgScore === "number" && Number.isFinite(r.avgScore) ? Math.max(-AVG_SCORE_MAX, Math.min(AVG_SCORE_MAX, r.avgScore)) : null,
       rating,
       now,
       count(r.brilliant),
