@@ -92,7 +92,7 @@ export type ReplayOutcome =
 /**
  * A replay's numbers (POST /api/admin/residents/replay: `{ id, answers }`, one list of scores a search, in the order listed). The groups
  * merged and judged as the live check is (mergeGroups, verdictBoard, distanceFrom); JUDGES.soloBlame or more off: each account struck,
- * once (recordJudgeStrikes). The row is deleted with its verdict, and a check past its keep, or gone already, strikes no one. Numbers no
+ * once (recordJudgeStrikes), then the row deleted; a check past its keep, or gone already, strikes no one. Numbers no
  * verdict can be built from: deleted, no strike (an empty answer is our engine's failing, never the judges').
  */
 export async function replayVerdict(sql: Sql, body: unknown, now: number): Promise<ReplayOutcome> {
@@ -115,14 +115,16 @@ export async function replayVerdict(sql: Sql, body: unknown, now: number): Promi
   const board = JSON.parse(row.board) as JudgedBoard;
   const merged = mergeGroups(searches[0]?.moves[0], answers as MoveScore[][]);
   const verdict = merged ? verdictBoard(job, merged, board) : null;
-  await sql.run("DELETE FROM judge_replays WHERE id = ?", row.id);
+  const done = () => sql.run("DELETE FROM judge_replays WHERE id = ?", row.id);
   if (!verdict) {
+    await done();
     countCall("judges.replayEmpty");
     return { ok: true, off: null, struck: 0 };
   }
   const off = distanceFrom(verdict, board);
   console.log(`judges: replay of ${row.id} (${row.kind}): ${off.toFixed(1)} points off the engine server's`);
   if (off < JUDGES.soloBlame) {
+    await done();
     countCall("judges.replayAlike");
     return { ok: true, off, struck: 0 };
   }
@@ -131,6 +133,8 @@ export async function replayVerdict(sql: Sql, body: unknown, now: number): Promi
     row.kind === "lone"
       ? `its answer alone on ${job.id}, replayed after the day's checks were spent: ${off.toFixed(1)} points off the engine server's`
       : `failed audit on ${job.id}, replayed after the day's checks were spent: the agreed numbers ${off.toFixed(1)} points off the engine server's`;
+  // (The strikes first, the row after: a write that fails leaves the check to be listed and replayed again, and a strike already written
+  // isn't written twice, as recordJudgeStrikes keeps one note per reason.)
   let struck = 0;
   for (const account of JSON.parse(row.accounts) as string[]) {
     // (An account deleted since the match is gone, its fair-play record with it: nothing to strike.)
@@ -138,6 +142,7 @@ export async function replayVerdict(sql: Sql, body: unknown, now: number): Promi
     await recordJudgeStrikes(sql, account, row.match, [why], now);
     struck++;
   }
+  await done();
   return { ok: true, off, struck };
 }
 
