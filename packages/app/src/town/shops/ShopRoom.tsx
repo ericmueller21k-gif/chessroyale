@@ -5027,10 +5027,18 @@ function startRoom(
       const b = cabHits.slot;
       return cab && b.on && clawE >= 0.5 ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : null;
     }
+    // (The keeper: a point on his box that a tap finds, low on him first, and not under the chat box, a card or the buttons over the room,
+    // as a door's picture is: at a tablet across the town chat covers the tower clerk's head and chest. The review of #1242, finding 6.)
     if (kind === "keeper") {
-      const x = (kidBox.x0 + kidBox.x1) / 2;
-      const y = kidBox.y0 + (kidBox.y1 - kidBox.y0) * 0.7;
-      return kidBox.on && x > 0 && x < W && y > 0 && y < H ? { x, y } : null;
+      if (!kidBox.on) return null;
+      const rc = cv.getBoundingClientRect();
+      for (const fy of [0.7, 0.85, 0.55, 0.4, 0.25])
+        for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+          const x = kidBox.x0 + (kidBox.x1 - kidBox.x0) * fx;
+          const y = kidBox.y0 + (kidBox.y1 - kidBox.y0) * fy;
+          if (x > 0 && x < W && y > 0 && y < H && document.elementFromPoint(rc.left + x, rc.top + y) === cv) return { x, y };
+        }
+      return null;
     }
     // (A door to another room: the first, or the one to the room named (the walk-up's landing: "front" down, "top" up).)
     const ps = kind === "pass" ? (typeof sq === "string" ? room.passes.find((q) => q.to === sq) : room.pass) : null;
