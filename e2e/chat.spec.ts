@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { legalMoves, pieceAt } from "@chessroyale/chess";
-import { BOARD_SEL, named, test, pickMode, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, chatTyper, named, test, pickMode, expectSameBoxes } from "./helpers.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
 const team = (p: Page) => p.evaluate(() => (window as any).match.standings().find((s: any) => s.isYou)?.team as "w" | "b");
@@ -87,6 +87,9 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   await named(phone, "Phoney");
   for (const p of [desk, phone]) {
     await p.goto("/");
+    // (Signed in with chat on: since Dec 3 a guest reads and sends nothing, and every sender types, with these quick lines behind the
+    // field's quick chat button. Eric's OK to change this guard, Dec 3: "yes, you can change that test guard".)
+    await chatTyper(p);
     // (Your profile: "View profile" on your card on a phone, the side menu's Profile on a computer.)
     await p.getByRole("button", { name: "View profile", exact: true }).or(p.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
     await expect(p.locator(".qp")).toBeVisible();
@@ -118,11 +121,11 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   // Big tap targets.
   for (const box of await qp.locator(".qp-opt").evaluateAll((els) => els.slice(0, 6).map((e) => e.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   await qp.getByRole("button", { name: "Done" }).first().click();
-  await qp.getByRole("button", { name: "Take out 💀 (skull)" }).click();
+  await qp.getByRole("button", { name: "Take out blunder" }).click();
   const phonePicks = ["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "Defend the king!", "Go for mate!", "GG", "Thanks!", "Push the pawns!"];
   await expect.poll(() => savedPicks(phone)).toEqual({
     lines: ["good-luck", "have-fun", "nice-move", "wow", "oops", "defend-king", "go-mate", "gg", "thanks", "push-pawns"],
-    emoji: ["e-thumbs", "e-clap", "e-laugh", "e-wow", "e-grimace", "e-fire", "e-party"],
+    emoji: ["px-happypawn", "px-crown", "px-knight", "px-rook", "px-trophy", "px-brilliant", "px-clock"],
   });
   expect(await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
@@ -149,15 +152,27 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   // into the match.
   for (const p of [desk, phone]) await expect(p.locator(".fd-home.queueing .qchat-lobby")).toBeVisible();
   for (const p of [desk, phone]) await expect.poll(() => p.evaluate(() => (window as any).match.chat.enabled), { timeout: 60_000 }).toBe(true);
-  // Exactly the lines picked in the profile there too.
-  await expect(phone.locator(".qchat-lobby .qrow:not(.emoji) .qchip")).toHaveText(phonePicks);
+  // Exactly the lines picked in the profile there too (behind the field's quick chat button).
+  await phone.locator(".qchat-lobby").getByRole("button", { name: "Quick chat: your lines" }).click();
+  await expect(phone.locator(".qchat-lobby .qtype .qgroup-lines:not(.emoji) .qchip")).toHaveText(phonePicks);
+  await phone.locator(".qchat-lobby").getByRole("button", { name: "Quick chat: your lines" }).click();
   for (const p of [desk, phone]) await expect.poll(() => phase(p), { timeout: 90_000 }).toMatch(/play|watching/);
   const same = (await team(desk)) === (await team(phone));
-  /** The phone's chat tab: open a picker ("Quick phrases" or "Emoji") and tap a line in it. */
-  const sayOnPhone = async (picker: string, text: string) => {
-    if (!(await phone.locator(".qchat-tab .qpop").count())) await phone.getByRole("button", { name: picker, exact: true }).click();
-    await phone.locator(".qchat-tab .qpop .qchip", { hasText: text }).click();
+  /** The phone's chat tab: T opens the field over the feed's foot; its quick chat button the lines and emoji picked. */
+  const phoneQuick = async () => {
+    if (!(await phone.locator(".qchat-tab .qpop").count())) await phone.getByRole("button", { name: "Type a message", exact: true }).click();
+    if (!(await phone.locator(".qchat-tab .qpop .qtype .qchip").count())) await phone.locator(".qchat-tab .qpop").getByRole("button", { name: "Quick chat: your lines" }).click();
   };
+  /** The phone sends a quick line (or, `emoji`, its first picked emoji) from there. */
+  const sayOnPhone = async (text: string) => {
+    await phoneQuick();
+    await phone.locator(".qchat-tab .qpop .qtype .qchip", { hasText: text }).click();
+  };
+  /** The computer's quick lines and emoji, open (its chat panel beside the board). */
+  const deskQuick = async () => {
+    if (!(await desk.locator(".qchat-side .qtype .qchip").count())) await desk.locator(".qchat-side").getByRole("button", { name: "Quick chat: your lines" }).click();
+  };
+  const phoneHead = phone.locator(".qchat-tab .qhead");
 
   // Phone (Nov 1): one box under the vote box, the scoreboard, with Chat as its tab. Chat replaces the scoreboard in the
   // same box (same place, same size); it never covers the board.
@@ -170,18 +185,20 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   await expect(phone.locator(".under-board .mini-tower")).toHaveCount(0);
   expectSameBoxes(await rect(phone, ".under-board.ub-tab"), boxBefore);
   expect(overlaps((await rect(phone, ".qchat-tab"))!, (await rect(phone, `.board-area ${BOARD_SEL.squares}`))!)).toBe(false);
-  // (Nov 1, Eric: no rows of buttons under the feed; "T" opens the phrases, the emoji button the emoji.) Exactly the lines
-  // picked in the profile, in that order; the emoji picked.
+  // (Nov 1, Eric: no rows of buttons under the feed; "T" opens the field, its quick chat button the picks.) Exactly the lines
+  // picked in the profile, in that order; the emoji picked (our pixel emoji, Dec 3).
   await expect(phone.locator(".qchat-tab .qbuttons")).toHaveCount(0);
-  await phone.getByRole("button", { name: "Quick phrases", exact: true }).click();
+  await phoneQuick();
   await expect(phone.locator(".qchat-tab .qpop .qgroup-lines:not(.emoji) .qchip")).toHaveText(phonePicks);
-  await phone.getByRole("button", { name: "Emoji", exact: true }).click();
-  await expect(phone.locator(".qchat-tab .qpop .qgroup-lines.emoji .qchip")).toHaveText(["👍", "👏", "😂", "😮", "😬", "🔥", "🎉"]);
-  await phone.getByRole("button", { name: "Emoji", exact: true }).click();
+  expect(await phone.locator(".qchat-tab .qpop .qgroup-lines.emoji .qchip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).toEqual(
+    ["happy pawn", "crown", "knight", "rook", "trophy", "brilliant", "clock"].map((n) => `Send ${n}`),
+  );
+  await phone.getByRole("button", { name: "Type a message", exact: true }).click();
   await expect(phone.locator(".qchat-tab .qpop")).toHaveCount(0);
   // Computer: the chat panel in the column beside the board (the leaderboard has the side of the screen).
   await expect(desk.locator(".under-board.side .qchat-side")).toBeVisible();
   await expect(desk.locator(".tower-side")).toBeVisible();
+  await deskQuick();
   await expect(desk.locator(".qchat-side .qgroup-lines:not(.emoji) .qchip")).toHaveText(deskPicks);
   await expect(desk.locator(".qchat-side .qgroup-lines.emoji .qchip")).toHaveCount(8);
 
@@ -191,14 +208,15 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   // In All, plans can't be sent; emoji can.
   await expect(desk.locator(".qchat-side .qchip", { hasText: "Defend the king!" })).toBeDisabled();
   await desk.locator(".qchat-side .qchip", { hasText: "Hi all!" }).click();
+  await expect(desk.locator(".qchat-side .qtype .qchip")).toHaveCount(0);
   await expect(phone.locator(".qchat-tab .qline", { hasText: "Hi all!" }).filter({ hasText: "Desky" })).toBeVisible();
   await desk.locator(".qto button", { hasText: "Team" }).click();
 
   // A plan goes to your team only. Sending closes the phrases; right after, the buttons gray out (one message every 3 s).
-  await sayOnPhone("Quick phrases", "Push the pawns!");
+  await sayOnPhone("Push the pawns!");
   await expect(phone.locator(".qchat-tab .qline.you", { hasText: "Push the pawns!" })).toBeVisible();
   await expect(phone.locator(".qchat-tab .qpop")).toHaveCount(0);
-  await phone.getByRole("button", { name: "Quick phrases", exact: true }).click();
+  await phoneQuick();
   await expect(phone.locator(".qchat-tab .qchip", { hasText: "Wow!" })).toBeDisabled();
   await desk.waitForTimeout(1000);
   expect(await desk.locator(".qchat-side .qline", { hasText: "Push the pawns!" }).count()).toBe(same ? 1 : 0);
@@ -222,14 +240,15 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   expect(await desk.evaluate(() => (window as any).match.chat.list.filter((l: any) => l.say === "hi-all" && !/^bot/.test(l.from)).length)).toBe(1);
 
   // An emoji to the team floats over its sender's row on the computer's leaderboard (when they're on the same team).
-  await phone.getByRole("button", { name: "Emoji", exact: true }).click();
+  await phoneQuick();
   await phone.locator(".qchat-tab .qpop .qchip.emoji").first().click();
   if (same) await expect(desk.locator(".tower-side .t-float")).toBeVisible();
 
   // An emoji to everyone: it reaches the phone whichever team it's on. On the other team's scoreboard (no row for
   // the sender) it floats from the header, with the sender's team chip.
   await desk.locator(".qto button", { hasText: "All" }).click();
-  const fire = desk.locator(".qchat-side .qgroup-lines.emoji .qchip", { hasText: "🔥" });
+  await deskQuick();
+  const fire = desk.locator(".qchat-side .qgroup-lines.emoji").getByRole("button", { name: "Send brilliant", exact: true });
   await expect(fire).toBeEnabled();
   // (The floats are on the scoreboard: the phone is on it while the emoji comes in, then its chat again.)
   await phone.getByRole("button", { name: "Back", exact: true }).click();
@@ -237,14 +256,14 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   await expect(phone.locator(".mini-tower .t-float").first()).toBeVisible();
   if (!same) await expect(phone.locator(".mini-tower .tower-floats .t-float.away .team-chip")).toBeVisible();
   await phone.getByRole("button", { name: "Chat", exact: true }).click();
-  await expect(phone.locator(".qchat-tab .qline.emoji", { hasText: "🔥" }).filter({ hasText: "Desky" })).toBeVisible();
-  expect(await phone.evaluate(() => (window as any).match.chat.list.find((l: any) => l.say === "e-fire")?.to)).toBe("all");
+  await expect(phone.locator(".qchat-tab .qline.emoji").filter({ hasText: "Desky" }).locator('svg[data-emoji="brilliant"]')).toBeVisible();
+  expect(await phone.evaluate(() => (window as any).match.chat.list.find((l: any) => l.say === "px-brilliant")?.to)).toBe("all");
   await desk.locator(".qto button", { hasText: "Team" }).click();
 
   // The computer mutes the phone (a tap on the name): their lines disappear, and the server stops sending them.
   await phone.waitForTimeout(3100);
   await phone.locator(".qto button", { hasText: "All" }).click();
-  await sayOnPhone("Quick phrases", "Have fun!");
+  await sayOnPhone("Have fun!");
   const line = desk.locator(".qchat-side .qline", { hasText: "Have fun!" }).filter({ hasText: "Phoney" });
   await expect(line).toBeVisible();
   await line.locator(".qline-name").click();
@@ -252,7 +271,7 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   await expect(line).toHaveCount(0);
   await expect(desk.locator(".qchat-side .qfeed-empty", { hasText: "Muted: Phoney" })).toBeVisible();
   await phone.waitForTimeout(3100);
-  await sayOnPhone("Quick phrases", "Good luck!");
+  await sayOnPhone("Good luck!");
   await expect(phone.locator(".qchat-tab .qline.you", { hasText: "Good luck!" })).toBeVisible();
   await desk.waitForTimeout(800);
   expect(await desk.evaluate(() => (window as any).match.chat.list.some((l: any) => l.say === "good-luck" && !/^bot/.test(l.from)))).toBe(false);
@@ -263,19 +282,19 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   const boardBefore = (await rect(phone, `.board-area ${BOARD_SEL.squares}`))!;
   await expect(phone.locator(".under-board.ub-tab .qchat-tab")).toBeVisible();
   await expect(phone.locator(".under-board .mini-tower")).toHaveCount(0);
-  await phone.getByRole("button", { name: "Emoji", exact: true }).click();
+  await phoneHead.getByRole("button", { name: "Emoji", exact: true }).click();
   const pop = phone.locator(".qchat-tab .qpop");
   expect(await pop.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   const inBox = (await rect(phone, ".qchat-tab"))!;
-  for (const b of await pop.locator(".qchip").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+  for (const b of await pop.locator(".chat-emo-pick").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
     expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(24);
     expect(b.left >= inBox.x - 0.5 && b.right <= inBox.x + inBox.width + 0.5).toBe(true);
   }
-  for (const name of ["Quick phrases", "Emoji"]) {
-    const b = (await phone.getByRole("button", { name, exact: true }).boundingBox())!;
+  for (const name of ["Type a message", "Emoji"]) {
+    const b = (await phoneHead.getByRole("button", { name, exact: true }).boundingBox())!;
     expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(24);
   }
-  await phone.getByRole("button", { name: "Emoji", exact: true }).click();
+  await phoneHead.getByRole("button", { name: "Emoji", exact: true }).click();
   await expect(pop).toHaveCount(0);
   await untilMyTurn(phone, desk);
   expect(overlaps((await rect(phone, ".qchat-tab"))!, (await rect(phone, `.board-area ${BOARD_SEL.squares}`))!)).toBe(false);
@@ -301,6 +320,7 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
     new MutationObserver((ms) => ms.forEach((m) => (m.type === "characterData" ? look(m.target) : m.addedNodes.forEach(look)))).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
   await desk.locator(".qto button", { hasText: "All" }).click();
+  await deskQuick();
   await desk.locator(".qchat-side .qchip", { hasText: "GG" }).click();
   const second = await tapMove(phone);
   await expect.poll(picked).toEqual([first, second]);

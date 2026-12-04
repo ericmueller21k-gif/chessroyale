@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from "preact";
+import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, keyPrice, pausedLine, shopItem, shopOffersPack, shopPrice, shortOfCoins, discountLabel, wornFromLocker, type ShopSlot } from "@chessroyale/core";
 import { account, buyCrateKey, buyShopItem } from "../account.ts";
@@ -110,18 +111,33 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
           {error && <p class="shop-error">{error}</p>}
           {slot === "chat" && gotPack && <GotPackNote got={gotPack} />}
           <div class="shop-grid">
-            {SHOP_ITEMS.filter((i) => shown && i.slot === slot && (i.slot !== "chat" || shopOffersPack(i.look.pack ?? ""))).map((item) => {
+            {/* (A paid chat pack retired from chat, Dec 3, shows greyed until it's redrawn: nothing hidden. The free Basics left for good.) */}
+            {SHOP_ITEMS.filter((i) => shown && i.slot === slot && (i.slot !== "chat" || shopOffersPack(i.look.pack ?? "") || !!chatPack(i.look.pack ?? "")?.retired && !chatPack(i.look.pack ?? "")?.free)).map((item) => {
               const owned = shop.owned.includes(item.id);
               const equipped = item.slot !== "chat" && shop.equipped[item.slot] === item.id;
               // Chat packs: their lines are the preview, and owning one is all it takes (nothing to equip).
               const pack = item.slot === "chat" ? chatPack(item.look.pack ?? "") : undefined;
+              if (pack?.retired) {
+                return (
+                  <div key={item.id} class="shop-item chat-pack retired" aria-disabled="true">
+                    <div class="shop-preview" />
+                    <strong>{item.name}</strong>
+                    <span class="muted small">{RETIRED_PACK}</span>
+                    <button type="button" class="btn btn-small" disabled>
+                      {owned ? "Yours" : "Not on sale"}
+                    </button>
+                  </div>
+                );
+              }
               return (
                 <div key={item.id} class={`shop-item${equipped ? " equipped" : ""}${pack ? " chat-pack" : ""}`}>
                   <div class="shop-preview">
                     {pack ? (
-                      <div class={`chat-pack-lines${pack.kind === "emoji" ? " emoji" : ""}`} aria-label={`${pack.name}: ${pack.lines.map((l) => l.text).join(", ")}`}>
+                      <div class={`chat-pack-lines${pack.kind === "emoji" ? " emoji" : ""}`} aria-label={`${pack.name}: ${pack.lines.map((l) => sayLabel({ ...l, kind: pack.kind === "emoji" ? "emoji" : "phrase" })).join(", ")}`}>
                         {pack.lines.slice(0, pack.kind === "emoji" ? 8 : 4).map((l) => (
-                          <span key={l.id}>{l.text}</span>
+                          <span key={l.id}>
+                            <ChatText text={l.text} />
+                          </span>
                         ))}
                         {pack.kind !== "emoji" && pack.lines.length > 4 && <span class="more">+{pack.lines.length - 4} more</span>}
                       </div>
@@ -155,7 +171,7 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
           </div>
           {slot === "chat" ? (
             <div class="shop-soon shop-chat-foot">
-              <p class="muted small">Quick chat is in online 50 v 50 matches and Boss Battles: preset lines only, no typing.</p>
+              <p class="muted small">Your quick lines and emoji are one tap away in every match's chat.</p>
               <button type="button" class="btn btn-small" onClick={pickInProfile}>
                 Choose your lines and emoji in your profile ›
               </button>
@@ -171,6 +187,9 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
     </div>
   );
 }
+
+/** A paid chat pack's card while it's off sale to be redrawn in our pixel art (Dec 3: no system emoji in chat). */
+const RETIRED_PACK = "This pack is being redrawn.";
 
 /** Your profile, at its Quick chat and emoji section (closing it comes back to the shop). */
 const pickInProfile = () => openProfile({ you: true, name: account().profile?.user.name ?? "", section: "chat" });

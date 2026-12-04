@@ -1,4 +1,5 @@
 import { useRef } from "preact/hooks";
+import { ChatText } from "../chat-emoji.tsx";
 import type { Standing } from "../game.ts";
 import type { ChatFloat } from "../chat.ts";
 import { PlayerName } from "./PlayerName.tsx";
@@ -210,7 +211,7 @@ export function RaceTower({
                 {cells(r)}
                 {floats?.get(r.id) && (
                   <span key={floats.get(r.id)!.key} class="t-float" aria-hidden="true">
-                    {floats.get(r.id)!.text}
+                    <ChatText text={floats.get(r.id)!.text} />
                   </span>
                 )}
               </div>
@@ -223,7 +224,7 @@ export function RaceTower({
           {away.map((f) => (
             <span key={f.key} class="t-float away">
               {f.team && <span class={`team-chip ${f.team}`} />}
-              {f.text}
+              <ChatText text={f.text} />
             </span>
           ))}
         </div>

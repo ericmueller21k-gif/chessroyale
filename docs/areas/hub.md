@@ -180,9 +180,15 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     boss's figure on a color of its own, all the same size with a small gap, six to a row on a phone (two rows on a wide computer, Nov 2:
     [docs/decisions/2026-11-02-boss-select-rows.md]), see also
     [docs/decisions/2026-10-23-boss-select-sf.md](../decisions/2026-10-23-boss-select-sf.md)), the Hidden Boss's dark
-    and locked, and "?" for a random boss. Each boss's tile has a mark in its corner (`BossMark.tsx`; Boss alone's menu too): the difficulty's color once
-    beaten alone on it, gold beaten another way, a greyed ring until then, its title in words; from GET /api/tower's `beaten` (server
-    `boss-marks.ts`; [decision](../decisions/2026-12-03-boss-marks.md)). Under them a stage (the 1 v 1 stage's
+    and locked, and "?" for a random boss. **Beaten bosses** (from GET /api/tower's `beaten`, server `boss-marks.ts`;
+    [decision](../decisions/2026-12-03-boss-marks.md)): each tile's title says it in words ("Beaten on Hard", "Beaten", "Not beaten yet":
+    `markLabel`), and the picked boss's platform wears a small green ribbon across the left of its top face (Eric, Dec 4:
+    `BossRibbon.tsx`, `.bs-ribbon`, drawn in the platform's own box so nothing moves; it replaced the tiles' round marks) at the picked
+    difficulty when you've beaten him alone on it or a harder one, and on every difficulty for a win with no difficulty kept (`ribbonAt`
+    in `unlocks.ts`; [decision](../decisions/2026-12-04-boss-ribbon.md); guard: `e2e/boss-select.spec.ts`, "a boss you've beaten wears a
+    green ribbon"). Boss alone's menu keeps a round mark on each portrait's corner (`BossMark.tsx`: the difficulty's color once beaten
+    alone on it, gold beaten another way, a greyed ring until then). The difficulty's name sits centered between its two arrows in one
+    width for every level (`.bs-level`, 6.2em; Dec 4). Under them a stage (the 1 v 1 stage's
     platform) with the picked boss in its idle, its name and its strength against you: skulls and Boss alone's level at
     your difficulty ("💀 Rating 1800 · Hard": the Maia rating it plays at, Oct 18; the difficulty named unless it's Normal), the same number Boss alone's menu
     shows, worked out by one function (`bossAloneElo`) and following the menu's difficulty as it changes. One number per

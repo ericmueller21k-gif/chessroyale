@@ -6,9 +6,9 @@ import { FdButton, WORN_ORDER } from "./FrontDoor.tsx";
 import { ItemArt } from "./Items.tsx";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { FINAL_FORM } from "../characters/portraits.ts";
-import { account, reportPlayer, type PublicProfile } from "../account.ts";
+import { reportPlayer, tooYoung, type PublicProfile } from "../account.ts";
 import { globalTestRoom } from "../global-chat.ts";
-import { chatTestRoom, mayTownChat } from "../town/chat-net.ts";
+import { REPORT_CHAT_YOUNG, chatTestRoom, mayTownChat } from "../town/chat-net.ts";
 import { nth, recluseFormsShown } from "../public-profile.ts";
 
 /**
@@ -163,7 +163,8 @@ export function ReportSheet({ p, match, onClose }: { p: Pick<PublicProfile, "id"
   const [busy, setBusy] = useState(false);
   const typed = FAIRPLAY.reports.typedReason;
   const mayTyped = mayTownChat();
-  const typedWhy = mayTyped ? null : account().profile?.user.signedIn ? "Reporting chat is for accounts 13 and older." : "Sign in to report something a player typed in chat.";
+  // (A device answered too young, signed in or not: words that never ask a child to sign in or to change their age. The review of #1228, S3.)
+  const typedWhy = mayTyped ? null : tooYoung() ? REPORT_CHAT_YOUNG : "Sign in to report something a player typed in chat.";
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title">

@@ -12179,9 +12179,9 @@ button.fd-logo {
   height: calc(var(--bs-h) * 0.5);
 }
 /*
- * A boss's mark (Dec 3, BossMark.tsx): a small round check over the tile's bottom-left corner (the slanted edge is nearly at the tile's
- * left there), the difficulty's color once he's beaten alone on it, gold when beaten another way, a greyed ring until then. Over the art,
- * so nothing moves. Boss alone's menu puts the same mark on the portrait's corner.
+ * A boss's mark (Dec 3, BossMark.tsx): a small round check, the difficulty's color once he's beaten alone on it, gold when beaten another
+ * way, a greyed ring until then. Over the art, so nothing moves. On his portrait's corner in Boss alone's menu (`.boss-row`, below); the
+ * Boss Battle screen's tiles had it until Dec 4, and his platform's ribbon shows it there now (`.bs-ribbon`).
  */
 .boss-mark {
   --mk: clamp(13px, calc(var(--bs-w, 80px) * 0.2), 19px);
@@ -12293,6 +12293,40 @@ button.fd-logo {
 }
 .bs-stage .dv-st-plat {
   box-shadow: 0 3px 7px rgba(0, 0, 0, 0.2);
+}
+/*
+ * A beaten boss's ribbon (Eric, Dec 4; BossRibbon.tsx): a small green band across the left of his platform's top face. In the platform's
+ * own box (the four numbers of `.bs-spot > .dv-st-plat`), under his figure, so nothing moves when it shows.
+ */
+.bs-ribbon {
+  --rb: #22c55e;
+  --rb-lo: #169c46;
+  --rb-hi: #86efac;
+  position: absolute;
+  left: 15%;
+  top: 80%;
+  width: 70%;
+  height: 15%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+}
+:root[data-theme="light"] .bs-ribbon {
+  --rb: #1faa4f;
+  --rb-lo: #15863c;
+  --rb-hi: #6fd896;
+}
+.bs-ribbon .rb {
+  fill: var(--rb);
+}
+.bs-ribbon .rb-lo {
+  fill: var(--rb-lo);
+}
+.bs-ribbon .rb-hi {
+  fill: none;
+  stroke: var(--rb-hi);
+  stroke-width: 0.9;
+  stroke-linecap: round;
 }
 .bs-spot .bs-fig {
   bottom: 12%;
@@ -12650,8 +12684,12 @@ button.fd-logo {
   cursor: default;
 }
 .bs-level {
-  /* (One width for every level's name, so stepping moves nothing; its text shrinks a little on a narrow phone.) */
-  width: 5.6em;
+  /* (One width for every level's name, so stepping moves nothing; its text shrinks a little on a narrow phone. Dec 4: the widest,
+     "VERY HARD", is 6.07em; at 5.6em it ran out to the right and sat 4 px off the arrows' middle. Centered as a flex line too, so a
+     name that ever ran over would run over both sides alike.) */
+  display: flex;
+  justify-content: center;
+  width: 6.2em;
   white-space: nowrap;
   text-align: center;
   font-size: clamp(13px, 4.6cqi, 16px);
@@ -15060,6 +15098,11 @@ button.fd-seat {
 .qto button.on {
   background: var(--accent);
   color: #1a1406;
+}
+/* (Greyed while you can't send: a guest, or chat's opt-in off. Dec 3.) */
+.qto button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 /* A phone's split is narrow: 133 px at 320 wide, 168 at 390, where the switch at its full size needs 171 with the header's
    two buttons. So in the split the switch leads (no title), tighter, a little taller, and the buttons beside it 28 px: it
@@ -27979,6 +28022,15 @@ body.mo-on .mm-scrim {
 }
 .qtype-field::placeholder {
   color: var(--qc-muted);
+}
+/* Chat's opt-in off (Dec 3): the field's place is a tap that turns chat on, in the placeholder's look. */
+.qtype-field.qtype-lock {
+  overflow: hidden;
+  color: var(--qc-muted);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
 }
 .qtype-emo,
 .qtype-quick,

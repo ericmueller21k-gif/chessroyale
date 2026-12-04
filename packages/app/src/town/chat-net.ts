@@ -5,6 +5,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { chatBlockNow, chatBlockText, mutes, setChatBlock } from "../chat-mod.ts";
 import { isBlocked, onFriendsChange } from "../friends.ts";
 import { rideLive, watchLive } from "../live.ts";
+import { TYPE_LOCK_TEXT, chatOn } from "../chat-on.ts";
 import { isPaused } from "../status.ts";
 import { pickNameColor } from "./names.ts";
 
@@ -14,8 +15,8 @@ import { pickNameColor } from "./names.ts";
  * FRONT_DOOR.livePollMs while the town is open and the tab is visible): no request, poll or socket of its own beyond
  * that. Sending is POST /api/town/chat; the server checks everything, and the app mirrors its numbers (TOWN_CHAT).
  *
- * Only a signed-in player on a device the age gate didn't mark too young asks for players' lines at all; anyone else's
- * log has the bosses' and kids' chatter alone. Muted and blocked players' lines never reach the log, and muting someone
+ * Anyone with an account here reads players' lines, a guest and (Dec 3) a device the age gate marked too young as well; only a
+ * signed-in player on a device not marked too young types. Muted and blocked players' lines never reach the log, and muting someone
  * takes their lines out of it. Parsing an answer happens in the request's callback, never in the town's frame loop.
  * docs/decisions/2026-10-28-town-chat-typing.md.
  */
@@ -76,12 +77,15 @@ export const chatTestRoom = (): string | null => (ROOM_ASKED && testSwitchesAllo
 export const mayTownChat = () => !!account().profile?.user.signedIn && !tooYoung();
 /**
  * Whether this device reads other players' lines (Eric, on #542: guests "should be able to see the chat. They just can't type in
- * it"): anyone with an account here, a guest's too, not on a device answered "too young".
+ * it"; Dec 3: "the underage can just read like guests"): anyone with an account here, a guest's or a too-young device's too, once chat
+ * is on (its opt-in, as every chat since Dec 3: the town audit's S3). With chat off the box keeps the bosses' and the server's lines.
  */
-export const mayReadTownChat = () => !!account().profile && !tooYoung();
+export const mayReadTownChat = () => !!account().profile && chatOn();
+/** Whether this device sees the other people in the town without being seen (a guest, Eric on #542): not on a device answered "too young". */
+export const mayWatchTown = () => !!account().profile && !tooYoung();
 /**
- * Whether the town's lines are asked for at all: anyone with an account here (Nov 12: a device marked too young gets the server's
- * "Ann has entered the town." lines alone, no one's typed words; the server sends it nothing else, and `take` keeps nothing else).
+ * Whether the town's lines are asked for at all: anyone with an account here. With chat off `take` keeps the server's own lines alone
+ * ("Ann has entered the town.", a challenge, a party); the server sends every line either way, so reading's opt-in is the app's.
  */
 export const mayHearTown = () => !!account().profile;
 /** A guest's typing line (greyed; a tap on it is the app's sign-in). */
@@ -123,8 +127,9 @@ class TownFeed {
       sink.drop((l) => gone.has(l.n));
     }
     const after = fresh ? 0 : this.last;
-    const young = !mayReadTownChat();
-    for (const l of slice.lines) if (isLine(l) && l.n > after && (!young || l.sys === "enter") && !mutes.has(l.from) && !isBlocked(l.from)) sink.line(l);
+    // (Players' lines only for a reader; the server's own lines, an arrival, a challenge, a party, for anyone here.)
+    const reads = mayReadTownChat();
+    for (const l of slice.lines) if (isLine(l) && l.n > after && (reads || !!l.sys) && !mutes.has(l.from) && !isBlocked(l.from)) sink.line(l);
     this.last = fresh ? slice.n : Math.max(this.last, slice.n);
   }
 
@@ -142,10 +147,18 @@ class TownFeed {
     // (Someone muted, here or in another chat, or blocked: their lines leave the log at once.)
     const unmute = mutes.on(() => sink.drop((l) => mutes.has(l.from)));
     const unblock = onFriendsChange(() => sink.drop((l) => isBlocked(l.from)));
-    // (Signed out, or the device marked too young: every line from the server leaves the log at once; the screen opens the feed
-    // again for what this device may still read: TownChat.tsx.)
+    // (Reading ended with an account change, its chat turned off elsewhere or the account gone: every line from the server leaves the
+    // log at once, and the next poll asks from the start, which brings back the server's own lines. Only on that change: an account
+    // changes with every coin, item and XP, and with chat off, as it is for a new account, each one emptied the log for good: the
+    // review of #1228, S2. TownChat.tsx opens the feed again too when what this device reads changes.)
+    let reads = mayReadTownChat();
     const unaccount = onAccountChange(() => {
-      if (!mayReadTownChat()) sink.drop(() => true);
+      const now = mayReadTownChat();
+      if (reads && !now) {
+        sink.drop(() => true);
+        this.last = 0;
+      }
+      reads = now;
     });
     return () => {
       unride();
@@ -179,8 +192,12 @@ export const takeTownSlice = (slice: unknown) => feed.take(slice);
  * switch, your chat ban.
  */
 export function townChatOff(now = Date.now()): string | null {
+  // (A guest: the way to an account first. Guests reach the town only where signing in isn't set up, Dec 2.)
   if (!account().profile?.user.signedIn && !tooYoung()) return GUEST_CHAT;
-  if (tooYoung()) return "Chat with other players is for accounts 13 and older.";
+  // (Chat's opt-in off, Dec 3: the same words as every chat's, and a tap on the field turns it on: TownChat.tsx.)
+  if (!chatOn()) return tooYoung() ? TYPE_LOCK_TEXT.guestOff : TYPE_LOCK_TEXT.off;
+  // (A device answered too young reads, as everywhere since Dec 3: words that never ask a child to sign in or change their age.)
+  if (tooYoung()) return TYPE_LOCK_TEXT.young;
   if (feed.pausedSaid || isPaused("town-chat")) return "Chat is paused.";
   const block = chatBlockNow(now);
   return block ? chatBlockText(block) : null;
@@ -264,8 +281,22 @@ export async function sendTownChat(raw: string, fetcher: typeof fetch = fetch): 
   }
 }
 
-/** Report on a player's line: fair play's report, reason "Offensive chat", with the line (the server reads its words). */
-export const reportTownLine = (l: Pick<TownLine, "from" | "n">) => reportPlayer(l.from, FAIRPLAY.reports.chatReason, undefined, l.n, chatTestRoom() ?? undefined);
+/** Why a device answered too young can't report chat: words that never ask a child to sign in or to change their age (Dec 3). */
+export const REPORT_CHAT_YOUNG = "You can't report chat on this device.";
+/**
+ * Why this device can't report what a player said in chat (null: it can), shown under the greyed Report (the review of #1228, S3): a
+ * guest's or a too-young device reads chat and reports none of it, as it sends none. The server refuses it the same (api.ts).
+ */
+export const chatReportOff = (): string | null => (mayTownChat() ? null : tooYoung() ? REPORT_CHAT_YOUNG : "Sign in to report chat.");
+
+/**
+ * Report on a player's line: fair play's report, reason "Offensive chat", with the line (the server reads its words). Never sent from a
+ * device that can't report chat (`chatReportOff`): its reason comes back as the error.
+ */
+export const reportTownLine = (l: Pick<TownLine, "from" | "n">): Promise<string> => {
+  const off = chatReportOff();
+  return off ? Promise.reject(new Error(off)) : reportPlayer(l.from, FAIRPLAY.reports.chatReason, undefined, l.n, chatTestRoom() ?? undefined);
+};
 
 /** A moderator takes a line out of everyone's log. Answers what to say. */
 export async function removeTownLine(n: number, fetcher: typeof fetch = fetch): Promise<string> {

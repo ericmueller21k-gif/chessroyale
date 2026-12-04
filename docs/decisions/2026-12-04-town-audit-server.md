@@ -17,7 +17,8 @@ Its review changed calls 2, 5, 6, 8 and 11: see [2026-12-04-town-audit-review-fi
   door is locked to them for `HIDDEN_ROOM.shutSec` (15 minutes).
 - **S1, `/api/town/here`.** A beat's square must be on the map (core's new `TOWN_MAP`), a seat is kept only on its stool's square, and
   each device is sent the 100 whose beat is newest.
-- **S2, `/api/live?town=`.** Where signing in is set up, players' lines go only to a signed-in session.
+- **S2, `/api/live?town=`.** Where signing in is set up, players' lines went only to a signed-in session. Dropped on Dec 4 when
+  main was merged in: Eric's rule from #1228 (Dec 3) is that guests and too-young devices read the town's chat, so they do.
 - **S4, body caps.** `body.ts` reads a body in pieces and stops at the cap. The town's routes, both chats and every body read in
   `api.ts` use it.
 

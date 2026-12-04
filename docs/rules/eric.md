@@ -115,7 +115,8 @@ removed (old → new) and says whether any of them guards a rule here.
 - **Chat never shows over or above the board (Eric, Nov 4: "delete it, chat stays in the chat box below, not above the board, never
   approved that").** No new-message bubble, in any mode, and no switch for one: a line shows only in the chat box or tab.
   - Guard: `e2e/chat.spec.ts`, "quick chat picks in the profile: … exactly those lines in a match" (with the scoreboard up, nothing
-    of a new line shows outside the box under the board, watched from before it's sent); `packages/app/test/chat.test.ts`, "while a
+    of a new line shows outside the box under the board, watched from before it's sent; its players are signed in and send from the
+    field's quick chat button since Dec 3, with Eric's OK: "yes, you can change that test guard"); `packages/app/test/chat.test.ts`, "while a
     panel is on screen nothing is unread; hidden, a new line counts as unread (no bubble: Eric, Nov 4)".
   - Decision: [2026-11-04-crowd-votes-afk.md](../decisions/2026-11-04-crowd-votes-afk.md).
 

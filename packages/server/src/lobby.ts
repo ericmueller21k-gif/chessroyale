@@ -5366,7 +5366,8 @@ export class LobbyCore {
     if (c.off[playerId]) return refuse("off");
     const block = this.chatBlockOf(playerId, now);
     if (block) return refuse("mod", block.until ?? now, block);
-    // Typed (CHAT_TYPED, typed-chat.ts): may they type, the filter, the length, one every 5 s. To their team, or everyone with the
+    // (A guest's socket, or a device too young's, never gets here: the lobby's object refuses its line first, per socket: socketRefusal.)
+    // Typed (CHAT_TYPED, typed-chat.ts): is their chat on, the filter, the length, one every 5 s. To their team, or everyone with the
     // switch on All (no teams before the match).
     if (typeof text === "string") {
       const t = typedSay((c.typed ??= {}), playerId, this.chatKey(playerId), text, now);
@@ -5432,11 +5433,11 @@ export class LobbyCore {
   }
 
   /**
-   * Typed chat for a player as they join (or turn chat on): may they type (signed in, the account's chat on, not too young: the
-   * Durable Object read them), and is their device too young (never sent typed lines).
+   * Typed chat for a player as one of their `typer` sockets joins (or turns chat on): is their account's chat on, as the Durable
+   * Object read it. Whether a socket may send at all is the socket's own (typed-chat.ts `socketRefusal`), asked before a line gets here.
    */
-  chatTyping(playerId: string, o: { may: boolean; young: boolean }) {
-    typedSeat((this.chat.typed ??= {}), playerId, o);
+  chatTyping(playerId: string, may: boolean) {
+    typedSeat((this.chat.typed ??= {}), playerId, may);
   }
 
   /** This device's chat choices: chat off, who it muted for the match (their lines aren't sent to it), and typed lines on or off. */

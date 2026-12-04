@@ -323,6 +323,7 @@
       "paths": [
         "packages/app/src/components/BossSelect.tsx",
         "packages/app/src/components/BossMark.tsx",
+        "packages/app/src/components/BossRibbon.tsx",
         "packages/app/src/unlocks.ts",
         "packages/app/src/components/BossStage.tsx",
         "packages/app/src/components/BossDifficulty.tsx",
