@@ -323,7 +323,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **Solo and squad climbs, a host's climb, bots (Dec 4, [2026-12-04-tower-squad-climbs.md](../decisions/2026-12-04-tower-squad-climbs.md)):** a
   party that isn't a run's own members climbing on plays its leader's open solo climb (plan `host`: `hostFloor`; only the host's run is written, no crate). A floor
   after `BATTLE_TOWER.soloFloors` begun with others sets `tower_runs.squad` for good; bests are worked out as read (`towerBests`: `tower_best` plus kept climbs by
-  `squad`, `peak` keeping floors won through going back). The clerk's heads-up (`squadHeadsUp`; `users.tower_notice_off`) comes before others join a solo climb
+  `squad`, `peak` keeping floors won through going back; party copies from before whose party began a floor after 10 were marked squad as
+  the column was added: `SQUAD_BEFORE`). The lobby's SOLO sign takes a result's best only for a climb that isn't squad. The clerk's heads-up (`squadHeadsUp`; `users.tower_notice_off`) comes before others join a solo climb
   past 10. Admins' **Add a bot** (first free seat; `TOWER_PARTY.botsForAll`): `botLook`, the room's bots under those names at the floor's strength, no copy.
 - Calls made: [2026-11-20-tower-party.md](../decisions/2026-11-20-tower-party.md).
 
