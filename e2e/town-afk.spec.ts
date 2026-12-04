@@ -1,6 +1,6 @@
 import { devices, expect, type Browser, type Page } from "@playwright/test";
 import { TOWN_AFK } from "@chessroyale/core";
-import { asSignedIn, giveItems, test, wearItem, townReady } from "./helpers.ts";
+import { asSignedIn, chatOnFor, giveItems, test, wearItem, townReady } from "./helpers.ts";
 
 /**
  * Away in the town square (Eric, Nov 7: "after a few min put zzz with no text box… then boot after 10 min of not moving or in the
@@ -44,6 +44,8 @@ async function openIn(page: Page, room: string, afk: string, before?: () => Prom
   // town opened first as a guest's, a whole town load for nothing. `before` fetches from the page: home first, no town.)
   if (before) await page.goto("/");
   const id = await asSignedIn(page, "afk");
+  // (With chat on: the town honors it since Dec 3, as every chat does.)
+  await chatOnFor(page, id);
   // (Before the town has a beat of theirs: what they wear is read once a minute.)
   await before?.();
   await page.goto(`/town?sky=day&townroom=${room}&townafk=${afk}`);
@@ -230,6 +232,8 @@ test("a guest watches (Eric, on #542): another player in their outfit, no name t
   // The guest, in Bo's town.
   const posts: string[] = [];
   page.on("request", (q) => void (q.url().includes("/api/town/here") && posts.push(q.postData() ?? "")));
+  // (The guest's chat on, on its device: players' lines are read once chat is on, Dec 3.)
+  await page.addInitScript(() => localStorage.setItem("brc.chatOn", "1"));
   await page.goto(`/town?sky=day&townroom=${r}&townafk=off`);
   await townReady(page);
   await page.waitForFunction(() => typeof (window as any).__townHere === "function");

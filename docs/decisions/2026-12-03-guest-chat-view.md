@@ -26,5 +26,9 @@ don't care if they can see chat."
 - **The town square:** guests can't enter it since Dec 2. A too-young device there now reads players' lines as it does everywhere else
   (it saw only the "entered the town" lines from Nov 12), and its field says "Chat is read-only." It still can't send or report, and the
   presence rule (seeing others in the town without being seen) is unchanged. The 1 v 1 needs an account since Dec 2.
+- **The town honors chat's opt-in** (the director's call on the town audit's S3, Dec 3): an account that never accepted "Turn on chat?"
+  read and sent typed lines in the town while the right column said "Chat is off." Now players' lines show only once chat is on (the
+  bosses' and the server's own lines always do), the field says "Turn on chat to type." with a tap that turns it on, and the server
+  refuses a post from an account with chat off. `mayTownChat` (presence, the hidden room, reporting) is unchanged.
 - The 1 v 1's note to a typer when the other player doesn't read typed lines is now "Bo hasn't turned on typed chat, so they won't see
   this." (it said "only the quick lines", which nobody gets now).

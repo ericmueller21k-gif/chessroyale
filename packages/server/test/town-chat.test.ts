@@ -349,8 +349,10 @@ describe("town chat: the API", () => {
       );
       return res!;
     };
-    const signedIn = async (name: string) => {
+    const signedIn = async (name: string, chatOn = true) => {
       const u = await player(sql, name);
+      // (Chat's opt-in on, as a player who chats has it: Dec 3, the town honors it as every chat does.)
+      if (chatOn) await sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", u.id);
       return { user: u, token: await createSession(sql, u.id, Date.now()) };
     };
     return { sql, d1, env, hub, call, signedIn };
@@ -444,6 +446,14 @@ describe("town chat: the API", () => {
     expect((await call("/api/town/chat", a.token, { text: "hello" })).status).toBe(200);
     expect((await live(await call("/api/live?town=0", guest.token))).town!.lines).toHaveLength(1);
     expect((await call("/api/town/chat", guest.token, { text: "hi" })).status).toBe(401);
+  });
+
+  it("an account with chat's opt-in off sends nothing (Dec 3, the town audit's S3: the town honors it as every chat does)", async () => {
+    const { call, signedIn } = await setup();
+    const a = await signedIn("Ann", false);
+    const r = await call("/api/town/chat", a.token, { text: "hello" });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ message: "Turn on chat first.", chatOff: true });
   });
 
   it("a device the age gate marked too young reads players' lines as a guest does (Dec 3, Eric: \"the underage can just read like guests\"; Nov 12 to Dec 3 it got the \"entered the town\" lines alone) and can't send, even signed in from before", async () => {
@@ -778,8 +788,10 @@ describe("town chat: the API after the review", () => {
         new Request(`https://hunchess.test${path}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", ...(token ? { cookie: `hc_session=${token}` } : {}), ...headers }, body }),
         env as never,
       ))!;
-    const signedIn = async (name: string) => {
+    const signedIn = async (name: string, chatOn = true) => {
       const u = await player(sql, name);
+      // (Chat's opt-in on, as a player who chats has it: Dec 3, the town honors it as every chat does.)
+      if (chatOn) await sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", u.id);
       return { user: u, token: await createSession(sql, u.id, Date.now()) };
     };
     return { sql, d1, env, call, signedIn, posted };

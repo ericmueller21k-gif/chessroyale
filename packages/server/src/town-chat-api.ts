@@ -4,7 +4,7 @@ import { caseOf } from "./fairplay.ts";
 import { CHAT_OFF, chatBlock } from "./chat-mod.ts";
 import { isBlockedText } from "./text-filter.ts";
 import { cachedUserId } from "./presence.ts";
-import { BANNED_FROM_CHAT } from "./global-chat-api.ts";
+import { BANNED_FROM_CHAT, CHAT_NOT_ON } from "./global-chat-api.ts";
 import { TOWN_CHAT_ROOM, TOWN_INPUT_MAX, TOWN_TOO_LONG, tidyColor, townSince, type ChallengeNote, type TownLine, type TownPost, type TownSender, type TownSlice, type TownSnapshot } from "./town-chat.ts";
 import type { LiveHub } from "./live-hub.ts";
 
@@ -194,7 +194,9 @@ export async function townPostResponse(request: Request, sql: Sql, hub: TownHub,
   // A moderator's chat ban (chat-mod.ts) stops the town's typing too.
   const block = await chatBlock(sql, a.user.id, now);
   if (block) return json({ message: CHAT_OFF, block }, 403);
-  const row = await sql.first<{ name: string }>("SELECT name FROM users WHERE id = ?", a.user.id);
+  const row = await sql.first<{ name: string; chat_on: number | null }>("SELECT name, chat_on FROM users WHERE id = ?", a.user.id);
+  // Chat's opt-in (users.chat_on), as every chat since Dec 3 (the town audit's S3): off, nothing goes.
+  if (row?.chat_on !== 1) return json({ message: CHAT_NOT_ON, chatOff: true }, 403);
   const name = row?.name ?? a.user.name;
   const color = tidyColor(body.color);
   const sender: TownSender = { id: a.user.id, name: isBlockedText(name) ? "Player" : name, ...(color !== undefined ? { color } : {}) };

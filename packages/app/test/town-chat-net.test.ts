@@ -8,7 +8,7 @@ import { TOWN_CHAT } from "@chessroyale/core";
  * server's numbers and shows its reasons.
  */
 
-const who = vi.hoisted(() => ({ signedIn: true, young: false, reports: [] as unknown[][], accountHeard: [] as (() => void)[], friendsHeard: new Set<() => void>(), blocked: new Set<string>() }));
+const who = vi.hoisted(() => ({ signedIn: true, young: false, chat: true, reports: [] as unknown[][], accountHeard: [] as (() => void)[], friendsHeard: new Set<() => void>(), blocked: new Set<string>() }));
 const live = vi.hoisted(() => ({ rider: null as null | { query(): string; take(b: unknown): void }, watching: 0 }));
 
 vi.mock("../src/account.ts", async (orig) => ({
@@ -23,6 +23,11 @@ vi.mock("../src/account.ts", async (orig) => ({
     who.reports.push(args);
     return "Thanks, we'll look into it.";
   },
+}));
+// (Chat's opt-in, as every chat since Dec 3: on in these tests unless one turns it off.)
+vi.mock("../src/chat-on.ts", async (orig) => ({
+  ...(await orig<typeof import("../src/chat-on.ts")>()),
+  chatOn: () => who.chat,
 }));
 vi.mock("../src/friends.ts", () => ({
   isBlocked: (uid: string | null | undefined) => !!uid && who.blocked.has(uid),
@@ -71,6 +76,7 @@ describe("town chat in the app", () => {
   beforeEach(() => {
     who.signedIn = true;
     who.young = false;
+    who.chat = true;
     who.reports = [];
     who.blocked.clear();
     mutes.clear();
@@ -233,6 +239,7 @@ describe("town chat in the app", () => {
 describe("town chat in the app, after the review", () => {
   let close: () => void = () => undefined;
   beforeEach(() => {
+    who.chat = true;
     who.signedIn = true;
     who.young = false;
     who.blocked.clear();
@@ -275,6 +282,23 @@ describe("town chat in the app, after the review", () => {
     who.young = true;
     who.accountHeard.at(-1)!();
     expect(lines).toHaveLength(4);
+  });
+
+  it("chat's opt-in off (Dec 3, the town audit's S3): a signed-in account reads the server's own lines alone, and its field says \"Turn on chat to type.\"", () => {
+    who.chat = false;
+    const { lines, sink } = log();
+    close = openTownFeed(sink);
+    expect(townChatOff()).toBe("Turn on chat to type.");
+    const enter: TownLine = { n: 2, at: T0, from: "", name: "", text: "Ann has entered the town.", sys: "enter" };
+    const challenge: TownLine = { n: 3, at: T0, from: "", name: "", text: "Ann challenged Alfil!", sys: "challenge" };
+    live.rider!.take({ town: { n: 3, lines: [line(1), enter, challenge] } });
+    expect(lines.map((l) => l.text)).toEqual(["Ann has entered the town.", "Ann challenged Alfil!"]);
+    // (A device too young with chat off: the tap turns it on to read. A guest's field keeps the way to an account.)
+    who.young = true;
+    expect(townChatOff()).toBe("Turn on chat to read.");
+    who.young = false;
+    who.signedIn = false;
+    expect(townChatOff()).toBe("Make a free account to chat.");
   });
 
   it("the field's reason for a guest and for a young device (a nit: the field shows to everyone, greyed)", () => {

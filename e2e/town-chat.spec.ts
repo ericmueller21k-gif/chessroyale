@@ -2,7 +2,7 @@ import { devices, expect, request as apiRequest, type Browser, type Page, type R
 import { CHAT, tooSoonText } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
 import { CHAT_MOD, TOWN_CHAT } from "@chessroyale/core";
-import { asServerAdmin, asSignedIn, test, townLetGo, readsProfile, expectSameBoxes } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, chatOnFor, test, townLetGo, readsProfile, expectSameBoxes } from "./helpers.ts";
 
 /**
  * The town square's chat log (Oct 28; docs/areas/town-square.md, "The chat log"), on a phone and a computer. v2 (Eric, Oct 28): one
@@ -162,6 +162,8 @@ async function open(page: Page, query = "", sky = "day") {
  */
 async function openSignedIn(page: Page, admin = false) {
   const id = admin ? await asServerAdmin(page, "chat") : await asSignedIn(page, "town");
+  // (With chat on, as a player who accepted "Turn on chat?": the town honors it since Dec 3, as every chat does.)
+  await chatOnFor(page, id);
   await open(page);
   // (Signed in: the typing line is enabled, not greyed. It isn't visible until a tap opens it.)
   await expect(page.locator(".tc-form input")).toBeEnabled();
@@ -1417,6 +1419,8 @@ test("two signed-in players see each other's lines within a few seconds; a guest
   const bo = await another(browser, phone);
   await openSignedIn(bo);
   const guest = await another(browser, phone);
+  // (The guest's chat on, on its device: players' lines are read once chat is on, Dec 3.)
+  await guest.addInitScript(() => localStorage.setItem("brc.chatOn", "1"));
   const asked: string[] = [];
   guest.on("request", (r: Request) => void (r.url().includes("town=") && asked.push(r.url())));
   await open(guest);
@@ -1476,10 +1480,37 @@ test("signing in a page whose own first /api/me answers after the town shows: th
   // (The town first, as a guest's: its first /api/me is the one held. Then the email, and the town again, signed in: openSignedIn's steps
   // before Nov 16, kept whole here as this race is this test's subject.)
   await open(page);
-  await asSignedIn(page, "town");
+  // (With chat on: the town honors it since Dec 3, so "Bo greyed" here means the email went astray, not chat off.)
+  await chatOnFor(page, await asSignedIn(page, "town"));
   await open(page);
   await expect(page.locator(".tc-form input")).toBeEnabled();
   await api.dispose();
+});
+
+test("chat off (Dec 3, the town audit's S3): a signed-in account that hasn't turned chat on reads no players' lines, only the server's and the bosses'; its typing line is greyed \"Turn on chat to type.\", and a tap on it turns chat on (the notice once), when the lines come", { tag: "@phone-only" }, async ({ page, browser }, info) => {
+  test.setTimeout(150_000);
+  await openSignedIn(page);
+  // Bo: signed in, chat never turned on.
+  const bo = await another(browser, info.project.name === "phone");
+  await asSignedIn(bo, "town");
+  await open(bo);
+  const asked: string[] = [];
+  bo.on("request", (r: Request) => void (r.url().includes("town=") && asked.push(r.url())));
+  await send(page, `chat off test ${run}`);
+  await expect(lineOf(page, `chat off test ${run}`)).toHaveCount(1);
+  // Two of Bo's live polls (every 5 s) after Ann's line: still none of it; a boss's line shows.
+  await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  await expect(lineOf(bo, `chat off test ${run}`)).toHaveCount(0);
+  await bo.evaluate(() => (window as any).__townSay("Hollow", "The park gets quiet after dark.", "boss"));
+  await expect(bo.locator(".tc-boss")).toHaveCount(1);
+  // The typing line: greyed with why; a tap on it is the notice, then chat on and the lines.
+  await openTyping(bo);
+  await expect(bo.locator(".tc-form input")).toBeDisabled();
+  await expect(bo.locator(".tc-form input")).toHaveAttribute("placeholder", "Turn on chat to type.");
+  await bo.getByRole("button", { name: "Turn on chat to type.", exact: true }).click();
+  await bo.getByRole("dialog", { name: "Turn on chat?" }).getByRole("button", { name: "Turn on chat", exact: true }).click();
+  await expect(lineOf(bo, `chat off test ${run}`)).toHaveCount(1, { timeout: 12_000 });
+  await expect(bo.locator(".tc-form input")).toBeEnabled();
 });
 
 test("the server decides: a refused message says why in a gray line only you see, in the stream (one at a time) and keeps your words; 80 characters; the 15 s wait is the server's too", { tag: "@phone-only" }, async ({ page }) => {

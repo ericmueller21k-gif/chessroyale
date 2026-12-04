@@ -5,7 +5,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { chatBlockNow, chatBlockText, mutes, setChatBlock } from "../chat-mod.ts";
 import { isBlocked, onFriendsChange } from "../friends.ts";
 import { rideLive, watchLive } from "../live.ts";
-import { TYPE_LOCK_TEXT } from "../chat-on.ts";
+import { TYPE_LOCK_TEXT, chatOn } from "../chat-on.ts";
 import { isPaused } from "../status.ts";
 import { pickNameColor } from "./names.ts";
 
@@ -77,9 +77,10 @@ export const chatTestRoom = (): string | null => (ROOM_ASKED && testSwitchesAllo
 export const mayTownChat = () => !!account().profile?.user.signedIn && !tooYoung();
 /**
  * Whether this device reads other players' lines (Eric, on #542: guests "should be able to see the chat. They just can't type in
- * it"; Dec 3: "the underage can just read like guests"): anyone with an account here, a guest's or a too-young device's too.
+ * it"; Dec 3: "the underage can just read like guests"): anyone with an account here, a guest's or a too-young device's too, once chat
+ * is on (its opt-in, as every chat since Dec 3: the town audit's S3). With chat off the box keeps the bosses' and the server's lines.
  */
-export const mayReadTownChat = () => !!account().profile;
+export const mayReadTownChat = () => !!account().profile && chatOn();
 /** Whether this device sees the other people in the town without being seen (a guest, Eric on #542): not on a device answered "too young". */
 export const mayWatchTown = () => !!account().profile && !tooYoung();
 /**
@@ -126,8 +127,9 @@ class TownFeed {
       sink.drop((l) => gone.has(l.n));
     }
     const after = fresh ? 0 : this.last;
-    const young = !mayReadTownChat();
-    for (const l of slice.lines) if (isLine(l) && l.n > after && (!young || l.sys === "enter") && !mutes.has(l.from) && !isBlocked(l.from)) sink.line(l);
+    // (Players' lines only for a reader; the server's own lines, an arrival, a challenge, a party, for anyone here.)
+    const reads = mayReadTownChat();
+    for (const l of slice.lines) if (isLine(l) && l.n > after && (reads || !!l.sys) && !mutes.has(l.from) && !isBlocked(l.from)) sink.line(l);
     this.last = fresh ? slice.n : Math.max(this.last, slice.n);
   }
 
@@ -182,7 +184,10 @@ export const takeTownSlice = (slice: unknown) => feed.take(slice);
  * switch, your chat ban.
  */
 export function townChatOff(now = Date.now()): string | null {
+  // (A guest: the way to an account first. Guests reach the town only where signing in isn't set up, Dec 2.)
   if (!account().profile?.user.signedIn && !tooYoung()) return GUEST_CHAT;
+  // (Chat's opt-in off, Dec 3: the same words as every chat's, and a tap on the field turns it on: TownChat.tsx.)
+  if (!chatOn()) return tooYoung() ? TYPE_LOCK_TEXT.guestOff : TYPE_LOCK_TEXT.off;
   // (A device answered too young reads, as everywhere since Dec 3: words that never ask a child to sign in or change their age.)
   if (tooYoung()) return TYPE_LOCK_TEXT.young;
   if (feed.pausedSaid || isPaused("town-chat")) return "Chat is paused.";

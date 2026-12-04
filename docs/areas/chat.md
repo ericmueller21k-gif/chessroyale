@@ -93,6 +93,9 @@ Lane: `social`.
   - **Who:** typing is for signed-in accounts only (an email or Google: accounts are 13 and older), always, even where signing in
     isn't set up (local runs), never from a device the age gate marked too young (`hc_age=under`, even with someone signed in).
     Guests (Eric, on #542) and, since Dec 3, too-young devices (Eric: "the underage can just read like guests") read players' lines.
+    Since Dec 3 (the town audit's S3) the town honors chat's opt-in as every chat does: until it's on, players' lines stay out of the
+    box (the bosses' and the server's own lines still show), the field says "Turn on chat to type." (a too-young device's "Turn on
+    chat to read."), a tap on it turns chat on (the notice once), and the server refuses a post (403, "Turn on chat first.").
   - **The room** (`server/src/town-chat.ts`, kept by the live hub beside the global chat, **in memory only**): each line
     `{n, at, from, name, text, color?}` for `TOWN_CHAT.lineMs` (**5 minutes** since Oct 28, Eric: "keep up to 5 minutes of chat actually"; it was 60 s: the app's
     log scrolls back that far, and Report and a moderator's Remove work on any line it shows), at most `holdMax` (300: kept

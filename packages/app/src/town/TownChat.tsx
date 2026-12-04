@@ -58,6 +58,8 @@ import { TOWN_FEEL } from "./feel.ts";
 import { useChatBackground, useChatMode } from "./TownChatTools.tsx";
 import "./town-chat.css";
 import { media } from "../media";
+import { TYPE_LOCK_TEXT, onChatOn } from "../chat-on.ts";
+import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 /**
  * A party line's "Go to the tower" (Eric, Nov 20: "wouldn't it make more sense to just say like go to the battle tower ... you should be
  * able to click on the clerk and see the parties and like which ones you could join"): into the Battle Tower's lobby by its clerk, his
@@ -95,8 +97,9 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   const modeNow = useRef(mode);
   modeNow.current = mode;
   const [computer, setComputer] = useState(() => matchMedia(media(CHAT.computerQuery)).matches);
-  /** What of the town's lines this device reads: every one (an account here, a guest's too), the server's "entered the town" alone (a device marked too young), or none (no account yet). */
+  /** What of the town's lines this device reads: every one (an account here with chat on, a guest's and a too-young device's too), the server's own lines alone (chat off, Dec 3), or none (no account yet). */
   const [hear, setHear] = useState(hearing);
+  const turnOn = useTurnChatOn();
   /** Typing is open: a tap on the box opened it; a send, a press on the map or Escape closes it. (`typingNow`: the same, for the handlers set up once.) */
   const [typing, setTyping] = useState(false);
   const typingNow = useRef(false);
@@ -170,9 +173,12 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
     const on = () => setComputer(mq.matches);
     mq.addEventListener("change", on);
     const off = onAccountChange(() => setHear(hearing()));
+    // (Chat turned on or off, here or anywhere: players' lines come, or go. Dec 3.)
+    const offChat = onChatOn(() => setHear(hearing()));
     return () => {
       mq.removeEventListener("change", on);
       off();
+      offChat();
     };
   }, []);
 
@@ -494,7 +500,10 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
         {left <= CHAT.nearEnd && !off && <span class="tc-left">{left} left</span>}
         {/* A guest (Eric, on #542): the greyed line says "Make a free account to chat." and a tap on it is the app's sign-in. */}
         {off === GUEST_CHAT && onSignIn && <button type="button" class="tc-signup" aria-label={GUEST_CHAT} onClick={onSignIn} />}
+        {/* Chat's opt-in off (Dec 3): a tap on the greyed line turns chat on, the notice first once, as in every chat. */}
+        {(off === TYPE_LOCK_TEXT.off || off === TYPE_LOCK_TEXT.guestOff) && <button type="button" class="tc-signup" aria-label={off} onClick={turnOn.ask} />}
       </form>
+      {turnOn.notice}
       {/* The hint (Eric, Nov 12: "in very faint, like gray… tap the box to type… it will disappear when the text box disappears as well"):
           on the typing line's strip, in line with the timestamps' "[", while the box shows and you aren't typing (the form's `data-open`
           hides it the instant a tap opens typing: town-chat.css); it fades and goes with the box. Not a line, not the field's placeholder. */}

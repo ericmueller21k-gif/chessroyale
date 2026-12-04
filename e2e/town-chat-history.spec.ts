@@ -1,5 +1,5 @@
 import { devices, expect, type Browser, type Page } from "@playwright/test";
-import { asServerAdmin, asSignedIn, test } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, chatOnFor, test } from "./helpers.ts";
 
 /**
  * The town chat's 5 minutes (Eric, Oct 28: "keep up to 5 minutes of chat actually, or 100 messages whichever it hits first";
@@ -32,6 +32,8 @@ async function openSignedIn(page: Page, admin = false) {
   };
   await open();
   const id = admin ? await asServerAdmin(page, "chat") : await asSignedIn(page, "town");
+  // (With chat on: the town honors it since Dec 3, as every chat does.)
+  await chatOnFor(page, id);
   await open();
   await expect(page.locator(".town-chat")).toHaveAttribute("data-on", "1");
   return id;
