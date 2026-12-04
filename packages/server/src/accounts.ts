@@ -1693,14 +1693,20 @@ async function storeChatPicks(sql: Sql, userId: string, kind: ChatPickKind, ids:
 
 /**
  * Quick chat: the lines and/or emoji a player picked in their profile, in their order. Each is cleaned (known lines
- * of that kind, from packs they own, no repeats, at most the cap); null puts that kind back to the defaults.
+ * of that kind, from packs they own, no repeats, at most the cap); null puts that kind back to the defaults, and so does a list with
+ * nothing left once cleaned.
  */
 export async function setChatPicks(sql: Sql, userId: string, body: { lines?: unknown; emoji?: unknown }, admin = false): Promise<ShopState> {
   const packs = ownedChatPacks((await shopState(sql, userId)).owned);
   for (const kind of ["lines", "emoji"] as const) {
     const v = body[kind];
     if (v === null) await storeChatPicks(sql, userId, kind, null);
-    else if (Array.isArray(v)) await storeChatPicks(sql, userId, kind, cleanChatPickList(v, kind, packs));
+    else if (Array.isArray(v)) {
+      // (Picks that were all lines since gone, as an app loaded before Dec 3 sends its Unicode emoji: back to the defaults, never an
+      // empty row nobody chose. The review of #1228, N4. An empty list sent stays empty: they cleared it.)
+      const clean = cleanChatPickList(v, kind, packs);
+      await storeChatPicks(sql, userId, kind, clean.length || !v.length ? clean : null);
+    }
   }
   return shopState(sql, userId, admin);
 }

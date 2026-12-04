@@ -49,7 +49,7 @@ vi.mock("../src/live.ts", async (orig) => ({
 }));
 
 import type { TownLine } from "../src/town/chat-net.ts";
-const { openTownFeed, takeTownSlice, sendTownChat, townColor, townSendWaitMs, townChatOff, reportTownLine, removeTownLine, townChars, cutTownText } = await import("../src/town/chat-net.ts");
+const { openTownFeed, takeTownSlice, sendTownChat, townColor, townSendWaitMs, townChatOff, chatReportOff, reportTownLine, removeTownLine, townChars, cutTownText } = await import("../src/town/chat-net.ts");
 const { NAME_COLORS } = await import("../src/town/names.ts");
 const { mutes, setChatBlock } = await import("../src/chat-mod.ts");
 
@@ -236,6 +236,32 @@ describe("town chat in the app", () => {
   });
 });
 
+describe("town chat in the app: who reports a line (the review of #1228, S3)", () => {
+  beforeEach(() => {
+    who.signedIn = true;
+    who.young = false;
+    who.reports = [];
+  });
+  afterEach(() => {
+    who.signedIn = true;
+    who.young = false;
+  });
+
+  it("a too-young device and a guest read chat and report none of it: Report's reason, and nothing is sent", async () => {
+    expect(chatReportOff()).toBeNull();
+    who.young = true;
+    expect(chatReportOff()).toBe("You can't report chat on this device.");
+    await expect(reportTownLine({ from: "troll", n: 1 })).rejects.toThrow("You can't report chat on this device.");
+    // (A guest on a too-young device: the same words, which never ask a child to sign in.)
+    who.signedIn = false;
+    expect(chatReportOff()).toBe("You can't report chat on this device.");
+    who.young = false;
+    expect(chatReportOff()).toBe("Sign in to report chat.");
+    await expect(reportTownLine({ from: "troll", n: 1 })).rejects.toThrow("Sign in to report chat.");
+    expect(who.reports).toEqual([]);
+  });
+});
+
 describe("town chat in the app, after the review", () => {
   let close: () => void = () => undefined;
   beforeEach(() => {
@@ -293,12 +319,37 @@ describe("town chat in the app, after the review", () => {
     const challenge: TownLine = { n: 3, at: T0, from: "", name: "", text: "Ann challenged Alfil!", sys: "challenge" };
     live.rider!.take({ town: { n: 3, lines: [line(1), enter, challenge] } });
     expect(lines.map((l) => l.text)).toEqual(["Ann has entered the town.", "Ann challenged Alfil!"]);
+    // An account change with chat still off (coins, an item, XP): the server's lines stay (the review of #1228, S2: each one emptied the
+    // log, and nothing brought them back).
+    for (const fn of who.accountHeard) fn();
+    expect(lines.map((l) => l.text)).toEqual(["Ann has entered the town.", "Ann challenged Alfil!"]);
+    expect(live.rider!.query()).toBe("town=3");
     // (A device too young with chat off: the tap turns it on to read. A guest's field keeps the way to an account.)
     who.young = true;
     expect(townChatOff()).toBe("Turn on chat to read.");
     who.young = false;
     who.signedIn = false;
     expect(townChatOff()).toBe("Make a free account to chat.");
+  });
+
+  it("reading ends with an account change (chat turned off elsewhere): every line leaves at once, and the next poll brings the server's own back (the review of #1228, S2)", () => {
+    const { lines, sink } = log();
+    close = openTownFeed(sink);
+    const enter: TownLine = { n: 2, at: T0, from: "", name: "", text: "Ann has entered the town.", sys: "enter" };
+    live.rider!.take({ town: { n: 3, lines: [line(1), enter, line(3)] } });
+    expect(lines).toHaveLength(3);
+    // (An account change that leaves reading as it was: nothing goes.)
+    for (const fn of who.accountHeard) fn();
+    expect(lines).toHaveLength(3);
+    who.chat = false;
+    for (const fn of who.accountHeard) fn();
+    expect(lines).toEqual([]);
+    expect(live.rider!.query()).toBe("town=0");
+    live.rider!.take({ town: { n: 3, lines: [line(1), enter, line(3)] } });
+    expect(lines.map((l) => l.text)).toEqual(["Ann has entered the town."]);
+    // (And again with chat still off: they stay.)
+    for (const fn of who.accountHeard) fn();
+    expect(lines.map((l) => l.text)).toEqual(["Ann has entered the town."]);
   });
 
   it("the field's reason for a guest and for a young device (a nit: the field shows to everyone, greyed)", () => {

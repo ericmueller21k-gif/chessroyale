@@ -52,7 +52,7 @@ import { useServerStatus } from "../status.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { CHAT, CHAT_BOX, ChatLog, Stick, chatBlurs, chatHint, chatShows, clampBox, loadChatPos, onTownChatLineTap, saveChatPos, say, setTownChatLineTap, startChatter, tooSoonText, townTone, type ChatKind, type ChatLine, type Rect } from "./chat.ts";
 import type { SkyTone } from "./sky.ts";
-import { GUEST_CHAT, cutTownText, mayHearTown, mayReadTownChat, openTownFeed, removeTownLine, reportTownLine, sendTownChat, townChars, townChatOff } from "./chat-net.ts";
+import { GUEST_CHAT, chatReportOff, cutTownText, mayHearTown, mayReadTownChat, openTownFeed, removeTownLine, reportTownLine, sendTownChat, townChars, townChatOff } from "./chat-net.ts";
 import { NAME_COLORS, nameColorIndex } from "./names.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { useChatBackground, useChatMode } from "./TownChatTools.tsx";
@@ -517,8 +517,9 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
 
 /**
  * A player's line's menu, opened by a tap on the name (or, with the chat always on, the text): Profile, Mute, Report, and Remove for a moderator.
- * Your own line's Mute and Report are greyed. Report is fair play's report with "Offensive chat" and the line (the server
- * reads its words); the answer shows in the menu, which then closes. A tap anywhere else, or Escape, closes it.
+ * Your own line's Mute and Report are greyed. Report is greyed too, with why under it, on a device that reads chat and can't report it
+ * (a too-young device, a guest: `chatReportOff`; the review of #1228, S3). Report is fair play's report with "Offensive chat" and the
+ * line (the server reads its words); the answer shows in the menu, which then closes. A tap anywhere else, or Escape, closes it.
  */
 function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: ChatLog }) {
   /** The line, and where its menu goes in the box's pixels (`above`: the line's top, should the menu not fit below it). */
@@ -582,6 +583,7 @@ function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: 
   const me = account().profile;
   const you = me?.user.id === uid;
   const act = async (what: () => Promise<string>) => setSaid(await what());
+  const noReport = chatReportOff();
   return (
     <div class="tc-menu" ref={menu} role="group" aria-label={`${line.name}'s message`} style={{ left: `${open.at.x}px`, top: `${open.at.y}px` }}>
       <strong>{you ? "You" : line.name}</strong>
@@ -612,9 +614,10 @@ function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: 
           >
             Mute
           </button>
-          <button type="button" class="town-btn" disabled={you} onClick={() => void act(() => reportTownLine({ from: uid, n: line.n! }).catch((e: Error) => e.message))}>
+          <button type="button" class="town-btn" disabled={you || !!noReport} onClick={() => void act(() => reportTownLine({ from: uid, n: line.n! }).catch((e: Error) => e.message))}>
             Report
           </button>
+          {noReport && <p class="tc-menu-why">{noReport}</p>}
           {me?.admin && (
             <button type="button" class="town-btn" onClick={() => void act(() => removeTownLine(line.n!))}>
               Remove

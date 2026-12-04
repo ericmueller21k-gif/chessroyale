@@ -7,8 +7,8 @@ import { CHAT_OFF, decideChat } from "../src/chat-mod.ts";
 import { LINE_GONE } from "../src/fairplay.ts";
 import { LiveHub } from "../src/live-hub.ts";
 import { CHAT_NOT_ALLOWED, CHAT_NO_CONTACT, rot13 } from "../src/text-filter.ts";
-import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, TOWN_CHAT_PAUSED, expireTownCache, forgetTownCache, townRemoveResponse, townSlice, type TownHub } from "../src/town-chat-api.ts";
-import { TOWN_COLOR_LIMIT, TOWN_EMPTY, TOWN_REPEAT, TOWN_TOO_LONG, TownChat, challengeText, charCount, endsChallenge, enterOnly, enterText, tidyColor, tidyMessage, townSince, townWait, type TownSender } from "../src/town-chat.ts";
+import { CHAT_REPORT_AGE, SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, TOWN_CHAT_PAUSED, expireTownCache, forgetTownCache, townRemoveResponse, townSlice, type TownHub } from "../src/town-chat-api.ts";
+import { TOWN_COLOR_LIMIT, TOWN_EMPTY, TOWN_REPEAT, TOWN_TOO_LONG, TownChat, challengeText, charCount, endsChallenge, enterText, tidyColor, tidyMessage, townSince, townWait, type TownSender } from "../src/town-chat.ts";
 import { caseDetail } from "../src/admin.ts";
 import { decide } from "../src/fairplay.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -241,13 +241,6 @@ describe("town chat: \"Ann has entered the town.\" (Eric, Nov 12: \"we have to w
     expect(c.empty).toBe(true);
   });
 
-  it("a device marked too young reads the \"entered\" lines alone: no one's typed words, no challenge lines", () => {
-    const c = new TownChat();
-    c.post(ann, "hello", T0);
-    c.arrive(bo, T0, true);
-    c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0);
-    expect(enterOnly(townSince(c.snapshot(T0), 0)).lines.map((l) => l.text)).toEqual(["Bo has entered the town."]);
-  });
 });
 
 describe("town chat: the live hub holds it in memory only", () => {
@@ -468,6 +461,7 @@ describe("town chat: the API", () => {
     const r = await call("/api/town/chat", b.token, { text: "hi" }, "; hc_age=under");
     expect(r.status).toBe(403);
     expect(await r.json()).toEqual({ message: TOWN_CHAT_AGE });
+    expect(TOWN_CHAT_AGE).toBe("Chat is read-only.");
   });
 
   it("the server's limits: the 15 s wait, 80 characters, the filter's reasons; names from the account, filtered", async () => {
@@ -830,7 +824,12 @@ describe("town chat: the API after the review", () => {
     expect(await g.json()).toEqual({ message: SIGN_IN_TO_TOWN_CHAT });
     const y = await call("/api/report", ann.token, JSON.stringify(report), { cookie: `hc_session=${ann.token}; hc_age=under` });
     expect(y.status).toBe(403);
-    expect(await y.json()).toEqual({ message: TOWN_CHAT_AGE });
+    // (A too-young device's words never state the age rule or ask a child to sign in: the review of #1228, S3.)
+    expect(await y.json()).toEqual({ message: CHAT_REPORT_AGE });
+    expect(CHAT_REPORT_AGE).toBe("You can't report chat on this device.");
+    // (A guest on a too-young device: the same words, never "Sign in…".)
+    const gy = await call("/api/report", guest.token, JSON.stringify(report), { cookie: `hc_session=${guest.token}; hc_age=under` });
+    expect([gy.status, await gy.json()]).toEqual([403, { message: CHAT_REPORT_AGE }]);
     expect((await call("/api/report", ann.token, JSON.stringify(report))).status).toBe(200);
     // The reviewer (its token): the report, without the words; an admin sees them.
     expect(JSON.stringify(await caseDetail(sql, troll.user.id, { email: false }))).not.toContain("potato");

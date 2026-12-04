@@ -7,6 +7,7 @@ import { cachedUserId } from "./presence.ts";
 import { BANNED_FROM_CHAT, CHAT_NOT_ON } from "./global-chat-api.ts";
 import { TOWN_CHAT_ROOM, TOWN_INPUT_MAX, TOWN_TOO_LONG, tidyColor, townSince, type ChallengeNote, type TownLine, type TownPost, type TownSender, type TownSlice, type TownSnapshot } from "./town-chat.ts";
 import type { LiveHub } from "./live-hub.ts";
+import { TYPED_AGE } from "./typed-chat.ts";
 
 /**
  * The town square's typed chat over HTTP (town-chat.ts is the room). Reading rides on the live line's poll
@@ -23,7 +24,10 @@ import type { LiveHub } from "./live-hub.ts";
 export type TownHub = Pick<LiveHub, "townRead" | "townPost" | "townLine" | "townRemove" | "townChallenge">;
 
 export const SIGN_IN_TO_TOWN_CHAT = "Sign in to chat with other players.";
-export const TOWN_CHAT_AGE = "Chat with other players is for accounts 13 and older.";
+/** A too-young device's send: every chat's words for it, which never ask a child to sign in or to change their age (Dec 3). */
+export const TOWN_CHAT_AGE = TYPED_AGE;
+/** A too-young device's report of chat (a town line, or what a player typed): it reads chat and reports none of it (the review of #1228, S3). */
+export const CHAT_REPORT_AGE = "You can't report chat on this device.";
 export const TOWN_CHAT_PAUSED = pausedLine("town-chat");
 
 /**
@@ -164,8 +168,9 @@ export interface TownAsker {
 
 /** Why this asker can't send or read players' lines (a response to give), or null when they may. */
 function refusal(a: TownAsker): Response | null {
-  if (!mayTownChat(a.user)) return json({ message: SIGN_IN_TO_TOWN_CHAT }, 401);
+  // (A device too young first, signed in or not, as the global chat's: its words never ask a child to sign in.)
   if (a.tooYoung) return json({ message: TOWN_CHAT_AGE }, 403);
+  if (!mayTownChat(a.user)) return json({ message: SIGN_IN_TO_TOWN_CHAT }, 401);
   if (a.paused) return json({ message: TOWN_CHAT_PAUSED, paused: "town-chat" }, 503);
   return null;
 }

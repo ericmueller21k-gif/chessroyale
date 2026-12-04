@@ -189,7 +189,7 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
 }
 
 /** A paid chat pack's card while it's off sale to be redrawn in our pixel art (Dec 3: no system emoji in chat). */
-const RETIRED_PACK = "Coming back redrawn.";
+const RETIRED_PACK = "This pack is being redrawn.";
 
 /** Your profile, at its Quick chat and emoji section (closing it comes back to the shop). */
 const pickInProfile = () => openProfile({ you: true, name: account().profile?.user.name ?? "", section: "chat" });

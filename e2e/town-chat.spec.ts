@@ -1565,6 +1565,12 @@ test("a tap on a player's name: Profile, Mute and Report (a moderator also Remov
   const boId = await openSignedIn(bo);
   const cy = await another(browser, phone);
   await openSignedIn(cy);
+  // Kid: a signed-in account on a device answered too young, with chat on. It reads the town's lines (Dec 3).
+  const kid = await another(browser, phone);
+  await kid.context().addCookies([{ name: "hc_age", value: "under", url: info.project.use.baseURL! }]);
+  await kid.addInitScript(() => localStorage.setItem("brc.tooYoung", "1"));
+  await chatOnFor(kid, await asSignedIn(kid, "town"));
+  await open(kid);
   await send(bo, `Bo says something rude ${run}`);
   await send(cy, `Cy says hello ${run}`);
   const cySaidAt = Date.now();
@@ -1572,6 +1578,18 @@ test("a tap on a player's name: Profile, Mute and Report (a moderator also Remov
   const cyLine = lineOf(page, `Cy says hello ${run}`);
   await expect(boLine).toHaveCount(1, { timeout: 10_000 });
   await expect(cyLine).toHaveCount(1, { timeout: 10_000 });
+
+  // A too-young device's menu: Report greyed with why under it (nothing hidden; it reads chat and reports none of it: the review of
+  // #1228, S3). It still mutes.
+  await expect(lineOf(kid, `Bo says something rude ${run}`)).toHaveCount(1, { timeout: 10_000 });
+  await lineOf(kid, `Bo says something rude ${run}`).locator(".tc-name").click();
+  const kids = kid.locator(".tc-menu");
+  await expect(kids.getByRole("button", { name: "Report" })).toBeDisabled();
+  await expect(kids.locator(".tc-menu-why")).toHaveText("You can't report chat on this device.");
+  await expect(kids.getByRole("button", { name: "Mute" })).toBeEnabled();
+  await kid.keyboard.press("Escape");
+  await expect(kids).toHaveCount(0);
+  await kid.context().close();
 
   // A player's own menu: Mute and Report greyed (nothing hidden), no Remove.
   await expect(lineOf(cy, `Cy says hello ${run}`)).toHaveCount(1);

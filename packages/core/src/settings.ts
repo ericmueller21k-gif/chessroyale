@@ -4732,7 +4732,11 @@ export const QUICK_CHAT = {
    * mid-game lines, "Good luck!" and "Defend the king!", after the game). The free pack's sporting lines; your emoji picks stay.
    */
   postGameLines: ["gg", "well-played", "thanks", "rematch"] as readonly string[],
-  /** Shop prices of the packs, in coins (everything is free while SHOP_FREE is on). Nov 18: halved, 200-300 to 100-150 (the payments design). */
+  /**
+   * Shop prices of the packs, in coins (everything is free while SHOP_FREE is on). Nov 18: halved, 200-300 to 100-150 (the payments design).
+   * The three emoji packs are retired since Dec 3 (off sale while they're redrawn in our pixel art: chat.ts `retired`); their prices stay
+   * here for when they come back.
+   */
   packPrices: {
     godking: 150,
     winter: 100,

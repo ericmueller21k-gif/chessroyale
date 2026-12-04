@@ -101,7 +101,7 @@ export const CHAT_PACKS: readonly ChatPack[] = [
     name: "Emoji",
     kind: "emoji",
     free: true,
-    blurb: "Our eight pixel emoji.",
+    blurb: "These are our eight pixel emoji.",
     lines: PIXEL_EMOJI.map((e) => ({ id: `px-${e.name}`, text: `:${e.name}:`, name: e.label })),
   },
   {

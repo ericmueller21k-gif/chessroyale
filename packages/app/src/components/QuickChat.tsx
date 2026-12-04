@@ -188,7 +188,20 @@ function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null }: { 
   };
   return (
     <div class="qtype" onClick={(e) => e.stopPropagation()}>
-      {quick && !shut && <ChatButtons chat={chat} layout="groups" fit={false} now={Date.now()} onSent={() => setQuick(false)} />}
+      {quick && !shut && (
+        <ChatButtons
+          chat={chat}
+          layout="groups"
+          fit={false}
+          now={Date.now()}
+          onSent={() => {
+            // (A quick line sent closes its lines, and on a phone the field's popover with them, as a typed line does: Eric's guard,
+            // "sending closes the phrases", chat.spec.ts; the review of #1228, S4.)
+            setQuick(false);
+            onSent?.();
+          }}
+        />
+      )}
       {picker && !shut && (
         <EmojiPicker
           onPick={(code) => {

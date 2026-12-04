@@ -11,8 +11,8 @@ don't care if they can see chat."
   Both read players' typed lines once chat is on, as in the global chat. With chat off the field says "Turn on chat to read." ("to type"
   for a signed-in player), and a tap turns chat on (the notice first, once). A guest gets no sign-in tap in a match, because it would
   leave the match. Typers' quick lines and picked emoji sit behind the field's quick chat button.
-- **The server refuses anything a guest or a too-young device sends**, typed or a quick line (`TypedSeats.guest`, from the socket:
-  not signed in, or too young), in a match, a lobby, the 1 v 1 and the global chat.
+- **The server refuses anything a guest or a too-young device sends**, typed or a quick line, in a match, a lobby, the 1 v 1 and the
+  global chat. Who may send is each socket's own mark (see "After the review" below).
 - **Why reading is fine for a too-young device:** reading other players' chat collects nothing from the child, and the child can't send
   anything, so no personal information leaves the device. Moderation (the filter, reports, bans) covers what they read as it covers
   everyone. This replaces the Nov 7 rule that kept typed lines from those devices.
@@ -32,3 +32,35 @@ don't care if they can see chat."
   refuses a post from an account with chat off. `mayTownChat` (presence, the hidden room, reporting) is unchanged.
 - The 1 v 1's note to a typer when the other player doesn't read typed lines is now "Bo hasn't turned on typed chat, so they won't see
   this." (it said "only the quick lines", which nobody gets now).
+
+## After the review (Dec 4, the review of #1228)
+
+- **Who may send is each socket's, not the seat's (M1, S1).** The first build kept a `guest` mark on the seat, set by the seat's last
+  hello. A 1 v 1 socket that never said hello had no mark, so a too-young device's hand-made client sent a quick line. Two sockets on
+  one seat overwrote each other: the same account's hello from a device without the age answer reopened the too-young socket to
+  typing, and a too-young device's hello stopped the other device typing. Now a lobby's and a 1 v 1's Durable Object mark each socket
+  as it opens (`typer`: a signed-in account on a device not too young; `young`), from the session and the age answer, never from a
+  message. Each `chat` message is checked against its own socket (`typed-chat.ts` `socketRefusal`) before anything is read and before
+  the room sees it, and the refusal goes to that socket alone. A socket with no `typer` mark sends nothing, so a mark that was never
+  set fails closed. The seat's `guest` and `young` marks are gone; the seat keeps only whether its account's chat is on, read from a
+  `typer` socket. Squads relays no chat and a raid is a lobby, so these two objects are every socket that relays chat.
+- **A reader doesn't report chat (S3; the director's call).** A too-young device reads the town's lines since Dec 3, which made the
+  menu's Report reachable there while the server refused it. A report is something the device sends about another player, and a reader
+  sends nothing in chat; what it reads is covered by the filter, other players' reports and the moderators, and it can still mute. So
+  Report is greyed for it with why under it, "You can't report chat on this device.", and the app sends nothing. The server's refusal
+  and the profile's report sheet use the same words, and a too-young device's refused town post now reads "Chat is read-only." The old
+  lines stated the age rule ("for accounts 13 and older"), which this note already kept out of a child's chat. A guest on a too-young
+  device gets the too-young words as well, on the server and in the app: the age answer is checked before the sign-in, as in the global
+  chat.
+- **The town's log keeps the server's lines on an account change (S2).** With chat off, every account change (coins, an item, XP)
+  emptied the log of "Ann has entered the town." and the challenge and party lines, and nothing brought them back. The feed now drops
+  lines only when reading ends, and then asks from the start, so the server's own lines return.
+- **A quick line sent closes the phone's field (S4).** Eric's guard "sending closes the phrases" (`e2e/chat.spec.ts`) had been loosened
+  to the chips alone. The quick button now closes the field's popover as a typed line does, and the guard checks the popover again.
+- **Small ones.** Picks that are all retired lines are stored as none chosen, so the defaults show (N4). Two fragments became
+  sentences ("These are our eight pixel emoji.", "This pack is being redrawn."), dead code went (`enterOnly`, `chatSlice`'s `typed`,
+  `typedSay`'s too-young branch), and the area pages say that reading's opt-in is the app's in the town and the global chat, and what
+  a retired pack is (N1, N5, N6, N7, N8).
+- **Left as they are.** A signed-in account with chat off can still send a quick line over a hand-made socket in a lobby or a 1 v 1
+  (N2): the sender is a signed-in account and the line a preset, and tying the seat's switch to one device's message would let one of
+  an account's two devices silence the other. The age mark is the device's cookie (N3), as strong as the age gate itself.

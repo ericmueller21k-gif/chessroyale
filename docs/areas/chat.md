@@ -12,8 +12,15 @@ Lane: `social`.
   "too young" "Chat is read-only." (never an invitation to sign in or change the age); both read players' typed lines
   once chat is on, as in the global chat. With chat off the field says "Turn on chat to read." (or "Turn on chat to type." for a
   signed-in player), and a tap on it turns chat on (the notice first, once). The Team / All switch is greyed with it. The server refuses
-  anything a guest or a too-young device sends, typed or a quick line (`TypedSeats.guest`). Typers' quick lines and picked emoji are
-  behind the field's quick chat button. Everywhere else a message is the id of a line from a fixed list (a phrase or an emoji). The server
+  anything a guest or a too-young device sends, typed or a quick line. **Who may send is each socket's own mark** (Dec 4, the review of
+  #1228; `typed-chat.ts` `socketRefusal`): a lobby's and a 1 v 1's Durable Object mark a socket as it opens, `typer` for a signed-in
+  account on a device not too young and `young` for a too-young device, from the session and the device's age answer and never from a
+  message. A `chat` message from a socket with no `typer` mark is refused before anything is read and before the room sees it, and the
+  answer goes to that socket alone. So a socket that never said hello sends nothing, and one account on two devices, one of them too
+  young, sends only from the other. The seat keeps only whether its account's chat is on (`TypedSeats.may`, read on a `typer` socket's
+  hello or chat switch). The mark is as strong as the age gate: a hand-made client that leaves the `hc_age` cookie out is a `typer`.
+  Squads relays no chat, and a raid is a lobby. Typers' quick lines and picked emoji are
+  behind the field's quick chat button; a quick line sent closes them, and on a phone the field's popover too. Everywhere else a message is the id of a line from a fixed list (a phrase or an emoji). The server
   relays only known lines the sender owns, within the limits; names come from the lobby or the account, never from the
   message. What players can abuse is how they use the lines (spam, taunts), their name and their icon: see
   Moderation below. Squads has no chat. Ranked 1 v 1 has the match's quick chat, one channel for its two players
@@ -96,6 +103,9 @@ Lane: `social`.
     Since Dec 3 (the town audit's S3) the town honors chat's opt-in as every chat does: until it's on, players' lines stay out of the
     box (the bosses' and the server's own lines still show), the field says "Turn on chat to type." (a too-young device's "Turn on
     chat to read."), a tap on it turns chat on (the notice once), and the server refuses a post (403, "Turn on chat first.").
+    Reading's opt-in is the app's here and in the global chat: the server sends every line to every poll and the app keeps players'
+    lines out while chat is off (the opt-in protects the reader on their own device). Sending is the server's to refuse. A lobby and
+    the 1 v 1 hold typed lines back on the server too.
   - **The room** (`server/src/town-chat.ts`, kept by the live hub beside the global chat, **in memory only**): each line
     `{n, at, from, name, text, color?}` for `TOWN_CHAT.lineMs` (**5 minutes** since Oct 28, Eric: "keep up to 5 minutes of chat actually"; it was 60 s: the app's
     log scrolls back that far, and Report and a moderator's Remove work on any line it shows), at most `holdMax` (300: kept
@@ -174,8 +184,10 @@ What can offend is what a player types, their name and their drawn icon.
   (`FAIRPLAY.reports.chatReason`, not one of the profile sheet's buttons) and the line's number; the server reads the
   line's text and time from the room (never from the reporter: a line that's gone, or isn't the player's, is refused,
   "That message has gone from the chat. You can still report the player from their profile."), one report per line,
-  and fair play's case page shows it under Reports. It opens a watch case as reports do. Only someone who may read the
-  town's chat can report a line of it (a guest or a young device can't probe who spoke). The automated reviewer's API
+  and fair play's case page shows it under Reports. It opens a watch case as reports do. Only someone who may chat in the
+  town can report a line of it: a guest or a too-young device reads the lines and reports none of them, as it sends none (Dec 4, the
+  review of #1228). Its menu's Report is greyed with why under it (`chatReportOff`: "You can't report chat on this device." for a
+  too-young device, which never states the age rule), and the server refuses the report with the same words. The automated reviewer's API
   gets the report without the words and can't clear a case with one ([docs/fairplay-reviewer.md](../fairplay-reviewer.md)).
 - **Moderators** take one town square line down from its menu in the town ("Remove", for an admin: `POST
   /api/town/chat/remove {n}`): it leaves the room and every reader's log (the room lists it as `gone` for `lineMs`, 5 minutes).

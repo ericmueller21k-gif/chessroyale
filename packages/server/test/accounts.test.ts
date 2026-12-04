@@ -600,6 +600,11 @@ describe("account API", () => {
     // A pack's lines can be picked once it's owned.
     shop = await setChatPicks(sql, guest.id, { lines: ["gk-crown", "gg"] });
     expect(shop.chat.lines).toEqual(["gk-crown", "gg"]);
+    // Picks that are all lines since gone (an app loaded before Dec 3 saving its Unicode emoji): stored as none chosen, so the defaults
+    // show, never an empty row nobody chose (the review of #1228, N4). An empty list sent stays empty; then back to their picks.
+    expect((await setChatPicks(sql, guest.id, { emoji: ["e-thumbs", "e-fire"] })).chat.emoji).toEqual(defaultChatPicks().emoji);
+    expect((await setChatPicks(sql, guest.id, { emoji: [] })).chat.emoji).toEqual([]);
+    expect((await setChatPicks(sql, guest.id, { emoji: ["px-brilliant", "px-blunder"] })).chat.emoji).toEqual(["px-brilliant", "px-blunder"]);
     // Full picks (the defaults are 10/10 and 8/8): getting a pack changes nothing in them.
     const { user: other } = await createGuest(sql, 1200, "Other");
     got = await buyItem(sql, other.id, "chat-winter", 1200);

@@ -215,7 +215,7 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   // A plan goes to your team only. Sending closes the phrases; right after, the buttons gray out (one message every 3 s).
   await sayOnPhone("Push the pawns!");
   await expect(phone.locator(".qchat-tab .qline.you", { hasText: "Push the pawns!" })).toBeVisible();
-  await expect(phone.locator(".qchat-tab .qpop .qtype .qchip")).toHaveCount(0);
+  await expect(phone.locator(".qchat-tab .qpop")).toHaveCount(0);
   await phoneQuick();
   await expect(phone.locator(".qchat-tab .qchip", { hasText: "Wow!" })).toBeDisabled();
   await desk.waitForTimeout(1000);
