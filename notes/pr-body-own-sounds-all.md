@@ -38,8 +38,7 @@ before (Eric approved each by ear), and so does the Stranger's theme, with a rea
 - `handbook.test.ts`: "Music and chess sounds … No AI music generators" → the line in the credits and the intro; FluidR3_GM expected →
   no FluidR3, CC0 or royalty-free text in the licenses file.
 
-**Tests:** typecheck green; the app's unit tests, 236 files and 3,376 tests, green before the Stranger commit; the touched ones (9
-files, 224 tests) green after it. Not run locally: e2e (the sound and Colosseum specs). This PR touches shared files, so CI should run
+**Tests:** typecheck green; the app's unit tests (237 files, 3,386 tests) green at the head, with main merged in. Not run locally: e2e (the sound and Colosseum specs). This PR touches shared files, so CI should run
 the whole suite.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
