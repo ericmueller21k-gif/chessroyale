@@ -391,6 +391,33 @@ export async function endBattle(page: Page, outcome: "win" | "loss" | "draw") {
  * The front door, as a player uses it. Your name is your profile's: `named` sets the one a fresh device's guest
  * account is made with (before the first visit).
  */
+/**
+ * Signed in with chat on (the account's switch, saved), from a page that shows PLAY, which is then loaded again. Since Dec 3 a guest or a
+ * device answered too young reads a match's and a lobby's chat and sends nothing (docs/decisions/2026-12-03-guest-chat-view.md), so a
+ * test that sends there uses a player like this.
+ */
+export async function chatTyper(page: Page) {
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await asSignedIn(page);
+  expect((await page.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+}
+
+/**
+ * This account's chat turned on (users.chat_on), as a player who accepted "Turn on chat?" has it, straight in the local database: for a
+ * page not yet loaded, or loaded again after. Since Dec 3 every chat honors it, the town's too (docs/decisions/2026-12-03-guest-chat-view.md).
+ */
+export async function chatOnFor(page: Page, accountId: string) {
+  await localSql(page, "UPDATE users SET chat_on = 1 WHERE id = ?", accountId);
+}
+
+/** A quick line, sent from the typed field's quick chat button (Nov 8) in the chat at `root` (a selector). */
+export async function quickLine(page: Page, root: string, text: string) {
+  await page.locator(root).getByRole("button", { name: "Quick chat: your lines" }).click();
+  await page.locator(`${root} .qtype .qchip`, { hasText: text }).click();
+}
+
 export async function named(page: Page, name: string) {
   await page.addInitScript((n) => {
     try {

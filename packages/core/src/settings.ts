@@ -1309,16 +1309,32 @@ export const TOWER_PARTY = { max: 4, closeCp: 0, crateFloors: [25, 50, 75, 99] a
  * The Hidden Boss's room challenge (Eric, Nov 12 and 13; docs/decisions/2026-11-13-hidden-boss-challenge.md): in the top-floor room
  * of his walk-up in the town, each player's Challenge counts toward one request per town instance ("1 of 4"…); at `players` the
  * summoning plays and they fight him together (one team on the party rule: hiddenRoomSettings).
- * - `players`: the request's size, and the most people in the room at once (a 5th finds "The door is locked.");
+ * - `players`: the request's size, and the most people in the room at once (a 5th is told a team is in it: HIDDEN_ROOM_LINES.full);
  * - `capSec`: a request without its four by then ends for everyone in it ("Sorry, not enough players."); not shown anywhere;
  * - `pollMs`: how often a device in his room asks the server (the count, the room's people, the start);
  * - `silentSec`: a device in the room that hasn't asked for this long has gone (a disconnect): out of the room and the request;
  * - `outcomeSec`: how long the start (or the end) waits for a device to read it;
  * - `bots`: the admin's test bots ("Fill with 3 bots": admins only, server-checked), and `botJoinMs`: each joins a challenge
  * *   on the admin's first look this long or more after the one before, as a player would (one a look: the admin sees each count);
- * - `joinWaitSec`: the fight waits this long for the four to arrive (the summoning plays first), then begins with those who came.
+ * - `joinWaitSec`: the fight waits this long for the four to arrive (the summoning plays first), then begins with those who came;
+ * - `shutSec`: while the room is full and someone waits on it (a request is open, or someone was turned away at the door within the
+ *   last `capSec`), the time a member spends out of the request is counted on their account;
+ *   at `capSec` of it they're put out (the town audit, M3, Dec 4: one scripted account held a place for good) and can't come back
+ *   for this long, so the place is free for a challenger. The count is forgotten this long after it last grew. 5 minutes since
+ *   Eric's answer of Dec 4 (it was 15): one whole request with the place free (docs/decisions/2026-12-04-town-audit-review-fixes.md).
  */
-export const HIDDEN_ROOM = { players: 4, capSec: 300, pollMs: 1500, silentSec: 20, outcomeSec: 60, bots: 3, botJoinMs: 2000, joinWaitSec: 60, boss: "recluse" } as const;
+export const HIDDEN_ROOM = { players: 4, capSec: 300, pollMs: 1500, silentSec: 20, outcomeSec: 60, bots: 3, botJoinMs: 2000, joinWaitSec: 60, shutSec: 300, boss: "recluse" } as const;
+
+/**
+ * What the Hidden Boss's room says at its door, with OK (Eric, Dec 4: "if it says it's locked, it says like there's … a team …
+ * currently playing in there"; it was "The door is locked." for both). `full`: four are in the room. `putOut`: you were put out for
+ * standing by while others waited, in the request or at the door (HIDDEN_ROOM.shutSec), with the whole minutes left before you may come back.
+ */
+export const HIDDEN_ROOM_LINES = {
+  full: "A team is in the room right now. Try again in a few minutes.",
+  putOut: (minutes: number) =>
+    `Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed for someone else. You can come back in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+} as const;
 
 /**
  * A Boss Battle party's battle's settings (docs/decisions/2026-10-30-boss-party.md), the server's and the app's alike: a
@@ -3550,6 +3566,12 @@ export const APP_CACHE = {
  * See DECISIONS.md, "The front door".
  */
 export const FRONT_DOOR = {
+  /**
+   * The landing page's mode carousel (Eric, Dec 3: "it auto moves every few seconds if you don't tap to move slides"): each slide shows
+   * this long, until the visitor taps a dot or swipes (then it waits for them). A swipe is a sideways drag at least `landingSwipePx` long.
+   */
+  landingSlideMs: 5_000,
+  landingSwipePx: 40,
   /** Online = seen (any request from the app) within this long. */
   onlineWindowMs: 60_000,
   /** The live line refreshes this often while a front-door screen is open… */
@@ -4714,7 +4736,7 @@ export const QUICK_CHAT = {
    * matches don't use it (their bots keep the moments above).
    */
   botChatterChance: 0.35,
-  botChatter: ["trust-crowd", "defend-king", "go-mate", "wow", "oops", "e-thumbs", "e-fire", "e-clap", "e-laugh", "e-wow"] as readonly string[],
+  botChatter: ["trust-crowd", "defend-king", "go-mate", "wow", "oops", "px-happypawn", "px-brilliant", "px-trophy", "px-crown", "px-blunder"] as readonly string[],
   /** The queue's lobby chat on a phone: the feed shows at least this many whole lines (more when there's room). */
   lobbyFeedLines: 2,
   /**
@@ -4725,13 +4747,18 @@ export const QUICK_CHAT = {
   maxEmoji: 8,
   /** Everyone's picks until they choose their own (new and existing players alike): free lines and emoji only. */
   defaultLines: ["good-luck", "have-fun", "nice-move", "wow", "oops", "trust-crowd", "defend-king", "go-mate", "gg", "thanks"] as readonly string[],
-  defaultEmoji: ["e-thumbs", "e-clap", "e-laugh", "e-wow", "e-grimace", "e-fire", "e-skull", "e-party"] as readonly string[],
+  /** Our pixel emoji (core/chat.ts PIXEL_EMOJI, since Dec 3: no system emoji in chat). */
+  defaultEmoji: ["px-happypawn", "px-crown", "px-knight", "px-rook", "px-trophy", "px-brilliant", "px-blunder", "px-clock"] as readonly string[],
   /**
    * The lines a finished game's chat offers (ranked 1 v 1's end page, Nov 25: Eric, "do you think this chat box makes any sense?", its
    * mid-game lines, "Good luck!" and "Defend the king!", after the game). The free pack's sporting lines; your emoji picks stay.
    */
   postGameLines: ["gg", "well-played", "thanks", "rematch"] as readonly string[],
-  /** Shop prices of the packs, in coins (everything is free while SHOP_FREE is on). Nov 18: halved, 200-300 to 100-150 (the payments design). */
+  /**
+   * Shop prices of the packs, in coins (everything is free while SHOP_FREE is on). Nov 18: halved, 200-300 to 100-150 (the payments design).
+   * The three emoji packs are retired since Dec 3 (off sale while they're redrawn in our pixel art: chat.ts `retired`); their prices stay
+   * here for when they come back.
+   */
   packPrices: {
     godking: 150,
     winter: 100,
@@ -4835,6 +4862,13 @@ export const TOWN_CHAT = {
    */
   challengeOpenMs: 86_400_000,
   /**
+   * An account's "Ann challenged Alfil!" lines are at least this far apart (the town audit, M2, Dec 4: a script's start and finish in a
+   * loop put 20 of the server's lines in the chat in 290 ms). A line's life in the room (`lineMs`), so an account never has two of them
+   * showing; a challenge begun sooner posts no start line. Its result line needs a battle the server counted (BOSS_TOKENS.minutes by its
+   * own clock: server boss-tokens.ts `endSoloBattle`), so that one can't come faster either.
+   */
+  challengeGapMs: 300_000,
+  /**
    * A town challenge's battle surrendered (resigned) after this many of your moves or more posts "Ann surrendered to Alfil after 15
    * moves." (Eric, Nov 2); fewer is a quit: no line, and the challenge stays unfinished (the no-spam rule).
    */
@@ -4879,6 +4913,28 @@ export const TOWN_AFK = {
 } as const;
 
 /**
+ * The town's map as the server checks a device's word against it (the town audit, S1, Dec 4: `/api/town/here` took any square from 0 to
+ * 999 and any seat). The app's plan is the truth (town/street-plan.json, read through town/plan.ts and world.ts TABLES); a test there
+ * checks these agree with it.
+ *   - `cols`, `rows`: the plan's squares west to east and south to north (a square is 0 to `cols` - 1, 0 to `rows` - 1);
+ *   - `tables`: the park's chess tables, [c, r] each, in the plan's order (a beat's seat names one by its place here). A table's two
+ *     stools are the squares west and east of it (`stoolSquare`).
+ */
+export const TOWN_MAP = {
+  cols: 54,
+  rows: 54,
+  tables: [
+    [19, 33], [26, 33], [15, 31], [19, 31], [26, 31], [30, 31],
+    [15, 26], [19, 26], [26, 26], [30, 26], [19, 24], [26, 24],
+  ] as readonly (readonly [number, number])[],
+} as const;
+/** The square of a park table's stool (0: west of the table, 1: east), or null for no such table. */
+export const stoolSquare = (table: number, stool: 0 | 1): { c: number; r: number } | null => {
+  const t = TOWN_MAP.tables[table];
+  return t ? { c: t[0] + (stool === 0 ? -1 : 1), r: t[1] } : null;
+};
+
+/**
  * Ranked at the park's tables (Eric, Nov 27; docs/areas/town-square.md, "Ranked at the tables"): a 1 v 1 found from a table is shown
  * at that table while it lasts, its two players seated there, and anyone in the town can watch it (server town-tables.ts).
  */
@@ -4896,7 +4952,7 @@ export const TOWN_TABLES = {
    */
   watchMessageMax: 100,
   /** The park's chess tables (the app's TABLES, town/world.ts; a test there checks they agree): a beat may name only these (N4). */
-  parkTables: 12,
+  parkTables: TOWN_MAP.tables.length,
   /** The longest a pair found from a table waits for the town to seat them before they hear their game's code (ms; matchmaker.ts). */
   seatWaitMs: 1500,
   /** How often a Cancel pressed while its pair is being seated looks again whether the seating is done (ms; matchmaker.ts, R1). */
@@ -4924,6 +4980,11 @@ export const CHAT_MOD = {
   recheckMs: 30_000,
   /** A moderator's decision about a player is deleted this many days after it ended (a chat ban with no end stays). */
   keepDecisionsDays: 180,
+  /**
+   * The scheduled prune of a chat report's words (chat-mod.ts pruneChatMod) looks back this many days past keepDecisionsDays, so it
+   * reads only the reports that just came due, never every old one again. It runs every 15 minutes; this is slack for an outage.
+   */
+  pruneReachDays: 30,
 } as const;
 
 /**
@@ -6086,7 +6147,33 @@ export const FAIRPLAY = {
   },
   reports: {
     /** What a report can be about (the sheet's buttons, in order). Only "cheating" counts toward an automatic review. */
-    reasons: ["Cheating", "Offensive name or icon", "Something else"] as const,
+    reasons: ["Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"] as const,
+    /**
+     * The sheet's chat reason (Eric, Dec 3: "add a report button there with chat as an option"): the server attaches the reported
+     * player's typed lines it still holds in the rooms the reporter reads (the global chat, the town's, and the match the profile was
+     * opened in), never words from the reporter. At most `typedLines` of them, none older than `typedWindowMs`. Only signed-in
+     * players on a device not marked too young may use it (those who may type). docs/decisions/2026-12-03-chat-report.md.
+     */
+    typedReason: "Something they typed in chat",
+    typedLines: 10,
+    typedWindowMs: 30 * 60_000,
+    /**
+     * Each room (a lobby or match, a 1 v 1, the global chat) holds typed lines for reports apart from its chat log, so other lines
+     * never push them out (the review of #1220, S1): each account's newest `typedLines` from the last `typedWindowMs`, and at most
+     * `roomHold` in a match's room (a lobby or a 1 v 1), the oldest going first past it. Server-only, in memory or the room's record;
+     * gone with the room. The global chat holds its whole window instead: GLOBAL_CHAT.capCount × typedWindowMs / capWindowMs lines
+     * (9,000; the most it can show in 30 minutes), in memory only, about 3 MB of ordinary lines and 12 MB at most (every line 240
+     * emoji), so a flood of new accounts can't push out a line typed earlier (the delta review of #1220, Should 2).
+     */
+    roomHold: 300,
+    /** A second chat report about the same player (same reporter, same match or day) adds the lines held then: at most this many, the newest. */
+    typedKeep: 30,
+    /**
+     * The same chat report again (same reporter, player and match or day) reads the rooms and saves what they hold at most once in
+     * this time; a repeat sooner is answered "already reported" and costs one D1 read (the delta review of #1220, Must 1: a repeat
+     * isn't counted against `perDay`, so each one was three room calls and a D1 write).
+     */
+    rereadMs: 60_000,
     /**
      * A report from a line in the town square's chat (its menu's Report): it carries the line's text and time, which the
      * server reads from the room itself. Not one of the profile sheet's buttons: a report of a line needs the line.

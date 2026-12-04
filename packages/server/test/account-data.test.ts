@@ -189,7 +189,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   ranked_1v1_games: "id white_id black_id control result reason moves times started_at ended_at checked nonce white_points black_points pre judged fair_at server_wait human_wait away unrated event",
   ranked_conduct: "user_id match_id at mode kind games rp nonce",
   ranked_modes: "user_id mode rating rd games wins ladder peak last_at last_match",
-  reports: "id reporter target reason at match line line_at",
+  reports: "id reporter target reason at match line line_at lines",
   refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at",
   results:
     "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party",

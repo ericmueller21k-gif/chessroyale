@@ -20,7 +20,8 @@ export const unlockTest = (): boolean => testParams().get("wip") === "1";
 
 /**
  * The bosses you've beaten, each with the hardest difficulty you beat him on alone where the server knows it (Dec 3; GET /api/tower's
- * `beaten`, server boss-marks.ts): the boss tiles' marks. Empty until the server answers (every mark's place shows greyed meanwhile).
+ * `beaten`, server boss-marks.ts): his platform's ribbon on the Boss Battle screen (`ribbonAt`, Dec 4) and Boss alone's menu's marks.
+ * Empty until the server answers (no ribbon meanwhile, and every mark's place greyed).
  */
 let beaten: ReadonlyMap<string, BossDifficultyId | null> = new Map();
 const marksKey = (m: ReadonlyMap<string, BossDifficultyId | null>) => [...m].map(([b, d]) => `${b}:${d ?? ""}`).join();
@@ -111,6 +112,18 @@ export function useUnlockNotice(): [string | null, () => void] {
     };
   }, []);
   return [notice, closeUnlockNotice];
+}
+
+/**
+ * Whether the picked boss's platform wears its ribbon at this difficulty (Eric, Dec 4; components/BossRibbon.tsx): you've beaten him
+ * alone on it or on a harder one (the server keeps only the hardest). A win where no difficulty is kept (a raid, a party, the tower, or
+ * before Nov 30) counts on every difficulty, so a beaten boss is never without his ribbon. docs/decisions/2026-12-04-boss-ribbon.md.
+ */
+export function ribbonAt(id: string, level: BossDifficultyId, marks: ReadonlyMap<string, BossDifficultyId | null> = beaten): boolean {
+  if (!marks.has(id)) return false;
+  const best = marks.get(id);
+  const rank = (d: BossDifficultyId) => BOSS_DIFFICULTY.findIndex((x) => x.id === d);
+  return !best || rank(level) <= rank(best);
 }
 
 /**

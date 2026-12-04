@@ -104,6 +104,8 @@ export class TownHere {
     const hiddenSince = b.hidden ? (was?.hiddenSince ?? now) : null;
     if (!was && this.here.size >= HOLD_MAX) this.sweep(now);
     if (!was && this.here.size >= HOLD_MAX) return false;
+    // (Taken out first, so the map's order is the beats': the newest beat last, which `view` reads from for a viewer with no pawn.)
+    this.here.delete(id);
     this.here.set(id, { id, name, room, c: b.c, r: b.r, shop: b.shop, idleSince: now - Math.max(0, b.idleMs), hiddenSince, beatAt: now, limits, look, pawn: pawnColorOf(pawn), seat: b.seat ?? null });
     return fresh;
   }
@@ -144,18 +146,25 @@ export class TownHere {
   }
 
   /**
-   * Everyone else in the town square of `room` (not in a shop), after the sweep: at most TOWN_AFK.maxShown. `names` false (a guest
-   * watching: Eric, on #542, "maybe nothing" over their heads): no names, their looks still. `away`: those not shown walking (playing
-   * at a table: town-tables.ts, where they're shown seated instead).
+   * Everyone else in the town square of `room` (not in a shop), after the sweep: at most TOWN_AFK.maxShown. When there are more, a
+   * device gets those nearest its own pawn's square (`except`: the asking account), counted as the app counts near: the larger of the
+   * columns and the rows apart. So another account takes a place in your view only by standing nearer to you than the player it
+   * hides (the review of #1231, S-5: it was the newest beats, and 100 accounts beating once a second emptied the town for everyone;
+   * before Dec 4 the first 100 to have come in, the town audit's S1). A viewer with no pawn there (a guest watching) gets those whose
+   * beat is newest. `names` false (a guest watching: Eric, on #542, "maybe nothing" over their heads): no names, their looks still.
+   * `away`: those not shown walking (playing at a table: town-tables.ts, where they're shown seated instead).
    */
   view(room: string, now: number, except: string | null, max: number = TOWN_AFK.maxShown, names = true, away?: (id: string) => boolean): HereOther[] {
     this.sweep(now);
-    const out: HereOther[] = [];
-    for (const e of this.here.values()) {
-      if (e.room !== room || e.id === except || e.shop || away?.(e.id)) continue;
-      out.push({ id: e.id, name: names ? e.name : "", c: e.c, r: e.r, zzz: now - e.idleSince >= e.limits.zzzMs, pawn: e.pawn, ...(e.look ? { look: e.look } : {}), ...(e.seat ? { sit: true as const } : {}) });
-      if (out.length >= max) break;
+    const shown: Entry[] = [];
+    for (const e of this.here.values()) if (e.room === room && e.id !== except && !e.shop && !away?.(e.id)) shown.push(e);
+    const me = except === null ? undefined : this.here.get(except);
+    if (me?.room === room && shown.length > max) {
+      const far = (e: Entry) => Math.max(Math.abs(e.c - me.c), Math.abs(e.r - me.r));
+      shown.sort((a, b) => far(a) - far(b));
+      shown.length = max;
     }
-    return out;
+    // (The map is in the beats' order, the oldest first: with no square to count from, the last `max` of those who show.)
+    return shown.slice(-max).map((e) => ({ id: e.id, name: names ? e.name : "", c: e.c, r: e.r, zzz: now - e.idleSince >= e.limits.zzzMs, pawn: e.pawn, ...(e.look ? { look: e.look } : {}), ...(e.seat ? { sit: true as const } : {}) }));
   }
 }

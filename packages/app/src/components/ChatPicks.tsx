@@ -1,3 +1,4 @@
+import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   CHAT_GROUPS,
@@ -174,8 +175,10 @@ function PickBlock({
         <ol class={`qp-picked${kind === "emoji" ? " emoji" : ""}`} aria-label={`Your ${k.title.toLowerCase()}, in order`} style={kind === "emoji" ? { "--n": cap } : undefined}>
           {says.map((s) => (
             <li key={s.id}>
-              <button type="button" class="qp-chip" aria-label={`Take out ${s.text}${s.name ? ` (${s.name})` : ""}`} onClick={() => onToggle(s.id)}>
-                <span class="qp-chip-text">{s.text}</span>
+              <button type="button" class="qp-chip" aria-label={`Take out ${sayLabel(s)}`} onClick={() => onToggle(s.id)}>
+                <span class="qp-chip-text">
+                  <ChatText text={s.text} />
+                </span>
                 <span class="qp-x" aria-hidden="true">
                   ✕
                 </span>
@@ -285,13 +288,15 @@ function PickMenu({
                       type="button"
                       class="qp-opt locked"
                       disabled={!onShop}
-                      aria-label={`${s.text}${s.name ? ` (${s.name})` : ""}: locked, in the ${pack.name}${onShop ? ". Open the shop" : ""}`}
+                      aria-label={`${sayLabel(s)}: locked, in the ${pack.name}${onShop ? ". Open the shop" : ""}`}
                       onClick={() => onShop?.()}
                     >
                       <span class="qp-mark" aria-hidden="true">
                         🔒
                       </span>
-                      <span class="qp-opt-text">{s.text}</span>
+                      <span class="qp-opt-text">
+                        <ChatText text={s.text} />
+                      </span>
                       {kind === "lines" && <span class="qp-opt-pack">{pack.name} ›</span>}
                     </button>
                   );
@@ -302,7 +307,7 @@ function PickMenu({
                     type="button"
                     role="checkbox"
                     aria-checked={on}
-                    aria-label={s.name ? `${s.text} ${s.name}` : s.text}
+                    aria-label={sayLabel(s)}
                     class={`qp-opt${on ? " on" : ""}`}
                     disabled={!on && full}
                     onClick={() => onToggle(s.id)}
@@ -310,7 +315,9 @@ function PickMenu({
                     <span class="qp-mark" aria-hidden="true">
                       {on ? "✓" : ""}
                     </span>
-                    <span class="qp-opt-text">{s.text}</span>
+                    <span class="qp-opt-text">
+                      <ChatText text={s.text} />
+                    </span>
                     {kind === "lines" && (
                       <span class="qp-opt-tag">
                         {groupName(s)}

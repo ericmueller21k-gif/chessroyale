@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { GLOBAL_CHAT, TOWN_CHAT } from "@chessroyale/core";
 import { cleanName } from "../src/accounts.ts";
-import { CHAT_NOT_ALLOWED, CHAT_NO_CONTACT, NAME_HIDDEN, NAME_NOT_ALLOWED, NAME_RESERVED, chatRefusal, isBlockedText, isReservedName, nameRefusal, rot13, seatName } from "../src/text-filter.ts";
-import { typedText } from "../src/typed-chat.ts";
+import { GlobalChat } from "../src/global-chat.ts";
+import { CHAT_NOT_ALLOWED, CHAT_NO_CONTACT, CHAT_READ, NAME_HIDDEN, NAME_NOT_ALLOWED, NAME_READ, NAME_RESERVED, chatRefusal, cut16, isBlockedText, isReservedName, nameRefusal, rot13, seatName } from "../src/text-filter.ts";
+import { TOWN_MAX_PARTS, TownChat, charCount } from "../src/town-chat.ts";
+import { typedSay, typedText, type TypedSeats } from "../src/typed-chat.ts";
 
 /**
  * The name filter (text-filter.ts). The words under test are written ROT13-encoded, as in the list, so no slur is
@@ -109,14 +112,15 @@ describe("the name filter", () => {
     }
   });
 
-  it("reads at most the start of a long input, fast (a name is 16 characters; nothing longer is ever shown)", () => {
+  it("reads the longest name it takes fast, and refuses a longer input unread (a name is 16 characters; nothing longer is ever shown)", () => {
     for (const c of ["n", "g", "w", "ni", "n i "]) {
       const t = performance.now();
-      expect(isBlockedText(c.repeat(160_000))).toBe(false);
+      expect(isBlockedText(c.repeat(NAME_READ).slice(0, NAME_READ))).toBe(false);
+      expect(isBlockedText(c.repeat(160_000))).toBe(true);
       expect(performance.now() - t).toBeLessThan(50);
     }
-    // What's past the start isn't read.
-    expect(isBlockedText(`${"x".repeat(80)} ${slur}`)).toBe(false);
+    // Nothing passes unread (the town audit, M1): it used to read the first 64 and answer by them.
+    expect(isBlockedText(`${"x".repeat(80)} ${slur}`)).toBe(true);
   });
 
   it("a seat's name: tidied, at most 16 characters, and \"Player N\" when it's empty or refused", () => {
@@ -251,11 +255,12 @@ describe("the chat filter", () => {
     }
   });
 
-  it("reads a message fast, whatever comes in", () => {
-    for (const c of ["n", "f", "5", "a.", "n i ", "1 "]) {
+  it("reads the longest message it takes fast, whatever comes in, and refuses a longer one unread", () => {
+    for (const c of ["n", "f", "5", "a.", "n i ", "1 ", "a-", "ab ", "a@", "ab_", "ig ", "x on ", "f u c "]) {
       const t = performance.now();
-      expect([null, CHAT_NO_CONTACT]).toContain(chatRefusal(c.repeat(160_000)));
-      expect(performance.now() - t).toBeLessThan(50);
+      expect([null, CHAT_NO_CONTACT, CHAT_NOT_ALLOWED]).toContain(chatRefusal(c.repeat(CHAT_READ).slice(0, CHAT_READ)));
+      expect(chatRefusal(c.repeat(160_000))).toBe(CHAT_NOT_ALLOWED);
+      expect(performance.now() - t, c).toBeLessThan(50);
     }
   });
 });
@@ -603,5 +608,133 @@ describe("the review of #1211 (Dec 3)", () => {
     ]) {
       expect(chatRefusal(t), t).toBe(CHAT_NO_CONTACT);
     }
+  });
+});
+
+describe("the town audit, M1 (Dec 4): the filter reads the whole message, for every caller", () => {
+  // (One character as people count it, 7 code points, 11 UTF-16 units: 24 of them are 264 units, past the 256 the filter used to read.)
+  const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
+  const pad = family.repeat(24);
+  const link = `${pad} visit example.com now`;
+  const slur = `${pad} ${rot13("avttre")}`;
+  const swear = `${pad} ${rot13("shpx")} you`;
+  const fine = `${pad} good game`;
+
+  it("the cases are legal messages: within the length limits, and longer than the 256 units once read", () => {
+    for (const t of [link, slur, swear, fine]) {
+      expect(charCount(t), t).toBeLessThanOrEqual(Math.min(TOWN_CHAT.maxChars, GLOBAL_CHAT.maxChars));
+      expect([...t].length).toBeLessThanOrEqual(TOWN_MAX_PARTS);
+      expect(t.indexOf(" ")).toBeGreaterThan(256);
+    }
+  });
+
+  it("what the filter reads covers the longest message any caller lets through (3 code points a character, 2 units each)", () => {
+    expect(CHAT_READ).toBeGreaterThanOrEqual(2 * TOWN_MAX_PARTS);
+    expect(CHAT_READ).toBeGreaterThanOrEqual(2 * 3 * TOWN_CHAT.maxChars);
+    expect(CHAT_READ).toBeGreaterThanOrEqual(2 * 3 * GLOBAL_CHAT.maxChars);
+    // The longest there is: every code point two units, the listed word at its very end.
+    const longest = `${"\u{1F44D}\u{1F3FD}".repeat(TOWN_CHAT.maxChars - 7)} t.me/x`;
+    expect(charCount(longest)).toBeLessThanOrEqual(TOWN_CHAT.maxChars);
+    expect(chatRefusal(longest)).toBe(CHAT_NO_CONTACT);
+  });
+
+  it("the filter itself: a link, a slur or a swear word after 24 family emoji is refused; a clean message of that shape passes", () => {
+    expect(chatRefusal(link)).toBe(CHAT_NO_CONTACT);
+    expect(chatRefusal(slur)).toBe(CHAT_NOT_ALLOWED);
+    expect(chatRefusal(swear)).toBe(CHAT_NOT_ALLOWED);
+    expect(chatRefusal(fine)).toBeNull();
+  });
+
+  it("a text longer than the filter reads is refused whole, never read in part (a caller that let one through would fail closed)", () => {
+    const long = "good game ".repeat(CHAT_READ / 10 + 1);
+    expect(long.length).toBeGreaterThan(CHAT_READ);
+    expect(chatRefusal(long.slice(0, CHAT_READ))).toBeNull();
+    expect(chatRefusal(long)).toBe(CHAT_NOT_ALLOWED);
+    const name = "Ann ".repeat(NAME_READ / 4 + 1);
+    expect(isBlockedText(name.slice(0, NAME_READ))).toBe(false);
+    expect(isBlockedText(name)).toBe(true);
+    expect(nameRefusal(name)).toBe(NAME_NOT_ALLOWED);
+  });
+
+  it("the town's chat (TownChat.post)", () => {
+    const room = new TownChat();
+    const ann = { id: "ann", name: "Ann" };
+    expect(room.post(ann, link, 1000)).toMatchObject({ ok: false, reason: "text", message: CHAT_NO_CONTACT });
+    expect(room.post(ann, slur, 1000)).toMatchObject({ ok: false, reason: "text", message: CHAT_NOT_ALLOWED });
+    expect(room.post(ann, swear, 1000)).toMatchObject({ ok: false, reason: "text", message: CHAT_NOT_ALLOWED });
+    expect(room.post(ann, fine, 1000)).toMatchObject({ ok: true });
+    expect(room.snapshot(1000).lines.map((l) => l.text)).toEqual([fine]);
+  });
+
+  it("typed chat's one check (typedText), the global chat (GlobalChat.postText) and a match's or a lobby's typed chat (typedSay)", () => {
+    expect(typedText(link)).toEqual({ ok: false, message: CHAT_NO_CONTACT });
+    expect(typedText(slur)).toEqual({ ok: false, message: CHAT_NOT_ALLOWED });
+    expect(typedText(swear)).toEqual({ ok: false, message: CHAT_NOT_ALLOWED });
+    expect(typedText(fine)).toEqual({ ok: true, text: fine });
+    const chat = new GlobalChat();
+    const sender = { id: "ann", name: "Ann", rating: null, icon: null, owned: [], typed: true };
+    expect(chat.postText(sender, link, 1000)).toMatchObject({ ok: false, reason: "text", message: CHAT_NO_CONTACT });
+    expect(chat.postText(sender, slur, 1000)).toMatchObject({ ok: false, reason: "text", message: CHAT_NOT_ALLOWED });
+    expect(chat.postText(sender, fine, 1000)).toMatchObject({ ok: true });
+    const seats: TypedSeats = { may: { p1: true } };
+    expect(typedSay(seats, "p1", "ann", link, 1000)).toMatchObject({ ok: false, reason: "text", message: CHAT_NO_CONTACT });
+    expect(typedSay(seats, "p1", "ann", slur, 1000)).toMatchObject({ ok: false, reason: "text", message: CHAT_NOT_ALLOWED });
+    expect(typedSay(seats, "p1", "ann", fine, 1000)).toMatchObject({ ok: true, text: fine });
+  });
+
+  it("names: every name that can be kept (16 units at most) is read whole, emoji in front or not", () => {
+    expect(cut16("x".repeat(200)).length).toBeLessThanOrEqual(NAME_READ);
+    const named = `${family}${rot13("shpx")}`;
+    expect(named.length).toBeLessThanOrEqual(16);
+    expect(nameRefusal(named)).toBe(NAME_NOT_ALLOWED);
+    expect(isBlockedText(named)).toBe(true);
+    expect(cleanName(named)).toBeNull();
+    expect(seatName(named, "Player 3", false)).toBe("Player 3");
+    expect(nameRefusal(`${family}Ann`)).toBeNull();
+  });
+});
+
+describe("the review of #1231, S-6 (Dec 4): letters in boxes, circles and flags are read as the letters they show", () => {
+  const swear = rot13("shpx");
+  /** `word` written in a block of 26 letters that starts at code point `a`. */
+  const boxed = (word: string, a: number) => [...word].map((c) => String.fromCodePoint(a + c.charCodeAt(0) - 97)).join("");
+  // The three blocks NFKD leaves as they are, so the filter read each letter as nothing.
+  const BLOCKS = { "negative circled": 0x1f150, "negative squared": 0x1f170, "regional indicators": 0x1f1e6 };
+
+  it("a listed word written in any of the three is refused in chat and as a name, whole, spaced out or mixed with plain letters", () => {
+    for (const [block, a] of Object.entries(BLOCKS)) {
+      for (const word of [swear, slur]) {
+        expect(chatRefusal(`you ${boxed(word, a)}`), block).toBe(CHAT_NOT_ALLOWED);
+        expect(chatRefusal([...boxed(word, a)].join(" ")), block).toBe(CHAT_NOT_ALLOWED);
+        expect(chatRefusal(`${word.slice(0, 2)}${boxed(word.slice(2), a)}`), block).toBe(CHAT_NOT_ALLOWED);
+        expect(nameRefusal(boxed(word, a)), block).toBe(NAME_NOT_ALLOWED);
+        expect(seatName(boxed(word, a), "Player 3", false), block).toBe("Player 3");
+      }
+    }
+    // (Squared and circled letters NFKD takes apart were read before, and still are.)
+    for (const a of [0x1f130, 0x24d0]) expect(chatRefusal(`you ${boxed(swear, a)}`)).toBe(CHAT_NOT_ALLOWED);
+  });
+
+  it("a link and staff's words written in them are read too", () => {
+    for (const [block, a] of Object.entries(BLOCKS)) {
+      expect(chatRefusal(`visit ${boxed("example", a)}.${boxed("com", a)}`), block).toBe(CHAT_NO_CONTACT);
+      expect(isReservedName(boxed("admin", a)), block).toBe(true);
+    }
+  });
+
+  it("flags and letter emoji in ordinary chat and names still pass, beside any alphabet", () => {
+    for (const ok of ["gg \u{1F1FA}\u{1F1F8}", "\u{1F1E9}\u{1F1EA} vs \u{1F1EB}\u{1F1F7} tonight", "hello from \u{1F1E8}\u{1F1E6}!", "\u{1F17F} parking lol", "Привет\u{1F1F7}\u{1F1FA}", "\u{1F1EF}\u{1F1F5} 楽しかった"]) {
+      expect(chatRefusal(ok), ok).toBeNull();
+    }
+    for (const ok of ["Ann \u{1F1FA}\u{1F1F8}", "\u{1F1E7}\u{1F1F7} Joao", "\u{1F170}nn", "\u{1F171}o"]) expect(nameRefusal(ok), ok).toBeNull();
+  });
+
+  it("every country's flag passes on its own, in a message and in a name, but the one whose two letters are a listed word", () => {
+    // (A flag is its country's two letters, and a computer without flag emoji shows them as letters: the Falkland Islands' reads "FK".)
+    const CODES =
+      "AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CP CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW";
+    const flag = (code: string) => boxed(code.toLowerCase(), 0x1f1e6);
+    const refused = CODES.split(" ").filter((code) => [flag(code), `gg ${flag(code)}`, `hello from ${flag(code)}!`].some((m) => chatRefusal(m)) || [flag(code), `Ann ${flag(code)}`, `${flag(code)} Ann`].some((n) => nameRefusal(n)));
+    expect(refused).toEqual(["FK"]);
   });
 });

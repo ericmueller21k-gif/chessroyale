@@ -67,6 +67,18 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   "Back to me" did (the camera comes back to you). `.town-controls` is the row's box: the edge chips, the statue close-up and the
   chat box (`clampBox`) keep clear of it (`keepClear`, `buttons()`), so they follow it to its new place; the town card has never
   been kept clear of them (the buttons draw over a card), and a row 36 px high covers less of it than the stack did.
+  **Since Dec 4 (the town audit's S5 and S6; [decision](../decisions/2026-12-04-town-controls.md)):** on a touch screen (`pointer: coarse`)
+  every control is 44 px, 4 px apart (the keys 140 px across, the −/+ pair 92 × 44, the focus button 44 × 44; the corner 140 × 142), in
+  the same layout and the same corner; a mouse's stay 27 px. One size lays the corner out (`--key`, `--key-gap`, `--key-icon` on
+  `.town-controls`, town.css). **− and + each grey at their end** (`disabled`): − at the farthest of the five steps, + at the closest,
+  both live in between; the dark "pressed" half is gone. Inside a building, whose camera has two steps, one of the pair is always greyed.
+  The cost on a phone: the statue close-up fits above or beside a bigger corner, so it is a size smaller on short or narrow screens (its
+  quote's letters 10 px at 390 × 664, 7.5 px at 320 × 568), and a figure standing just right of and below your pawn can be under a key.
+  **The first-time hint (Dec 4, the audit's S7; Eric: "the white's the way to go"; `town/hint.ts`):** a white bubble over your pawn,
+  "Tap where you want to go." (a computer: "Click where you want to go."), on a first visit. Your first walk takes it away and it never
+  comes back on that device (`brc.townMoved`). `.town-hint` is in the page only if you hadn't walked before this visit; the town's loop
+  places it over your pawn's head (`Renderer.headOf`) while it shows; `pointer-events: none`, so a tap goes through it. Test:
+  `e2e/town-controls.spec.ts`, the Dec 4 check.
 - **The camera** (`town/camera.ts`, pure math): a pitched pinhole camera over a ground that drops away from the focus
   point (a small round world), cut at a rim that forms the horizon. Two tuned sets, the phone's and the computer's,
   blended by the box's width / height (0.6 = all phone, 1.4 = all computer). Zooming out raises the camera, moves it back,
@@ -100,7 +112,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **No town for guests where sign-in is set up** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): Chess Town shows greyed and opens the sign-up
   prompt, `/town` and `/tower` go home, and `/api/town/here` refuses a guest (`guestsOut`). What follows about guests holds locally only.
 - **Away and guests (Nov 7, #542; [2026-11-07-town-afk.md](../decisions/2026-11-07-town-afk.md)).** No input for 1 min (`TOWN_AFK`): a pixel "zzz" by your pawn (`zzz.ts`), town and shops; 5 min idle or hidden: home, "You've been dropped from the town" (`afk.ts`, `here-net.ts`, `AwayNote.tsx`). A challenge and the claw machine hold the clock. The loading screen holds only the idle clock: in the background as the town loads still counts (Nov 14, `AwayClock.setLoading`; [2026-11-14-flaky-round5.md](../decisions/2026-11-14-flaky-round5.md)).
-  Signed-in devices beat `POST /api/town/here`: real players walk in each other's town in their outfits; the server drops away ones itself (`server/src/town-here.ts`). Guests watch (outfits, no names), read the chat (typing greyed: "Make a free account to chat."), and after 30 s get "Make an account to keep exploring" (their clock starts once the town is drawn, not under its loading screen, Nov 13). Switches `?townafk=`, `?townroom=`, `?townguest=`; hook `__townHere()`.
+  Signed-in devices beat `POST /api/town/here`: real players walk in each other's town in their outfits; the server drops away ones itself (`server/src/town-here.ts`). Since Dec 4 (the town audit, S1) a beat's square must be one of the map's (core's `TOWN_MAP`: 54 × 54; twice as wide for the doubled test town where the test switches are on; else 400 "Not a beat."), and each device is sent at most 100 others (`TOWN_AFK.maxShown`). When the town holds more, they are the 100 nearest the device's own pawn, by the larger of the columns and the rows apart (the review of #1231, S-5; [decision](../decisions/2026-12-04-town-audit-review-fixes.md)): another account takes a place in your view only by standing nearer to you than the player it hides. It was the first 100 to have come in, then for a day the 100 whose beat was newest, which 100 accounts beating once a second filled for everyone. A guest watching has no pawn and gets the newest beats. Guests watch (outfits, no names), read the chat (typing greyed: "Make a free account to chat."), and after 30 s get "Make an account to keep exploring" (their clock starts once the town is drawn, not under its loading screen, Nov 13). Switches `?townafk=`, `?townroom=`, `?townguest=`; hook `__townHere()`.
 - **The drawing** (`town/render.ts`): one canvas, one `requestAnimationFrame` loop (in `Town.tsx`), stopped when the screen
   closes or the tab is hidden; device pixel ratio capped at 2; nothing allocated per frame on the hot path (square colors,
   fonts, gradients, clouds, pawns and every boss and home frame are made once, the frames the first time they show).
@@ -302,7 +314,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   on the stool's seat (`sitSeat`), facing the board, with no shadow of its own. Closing the card (a tap elsewhere) or walking
   on stands you up. Bots head for a free stool now and then (`botSitChance`, `botSitReach`) and may stay a while
   (`botStaySeated`).
-- **Ranked at the tables** (Nov 27, [decision](../decisions/2026-11-27-town-ranked-tables.md)): Ranked sits you there and opens the 1 v 1 search over the town (App's `townSearch`, `.dv-town-search`; it holds the away clock and the keys); Cancel: still seated. A beat says your seat (`seat`: [table, stool]); others see you seated. Paired, the server seats the game at the table of the one who searched from the town (then the longer search; `server/src/town-tables.ts`, the hub's `townMatch`, before the pair hears the code, one deadline a batch: `seatWaitMs`), both players there for everyone (`applyTables`: `match:CODE:k`, named, their look) and walking nowhere else, until the game ends (`tellTown`; a late `townMatch` after that seats nothing) or `TOWN_TABLES.matchMaxMinutes` (90). Only the park's `TOWN_TABLES.parkTables` (12) are seats.
+- **Ranked at the tables** (Nov 27, [decision](../decisions/2026-11-27-town-ranked-tables.md)): Ranked sits you there and opens the 1 v 1 search over the town (App's `townSearch`, `.dv-town-search`; it holds the away clock and the keys); Cancel: still seated. A beat says your seat (`seat`: [table, stool]); others see you seated. The server keeps a seat only when its stool is the square the beat stands on (Dec 4, S1: core's `TOWN_MAP.tables` and `stoolSquare`, which `test/town-world.test.ts` checks against the plan; it was the device's word alone). Paired, the server seats the game at the table of the one who searched from the town (then the longer search; `server/src/town-tables.ts`, the hub's `townMatch`, before the pair hears the code, one deadline a batch: `seatWaitMs`), both players there for everyone (`applyTables`: `match:CODE:k`, named, their look) and walking nowhere else, until the game ends (`tellTown`; a late `townMatch` after that seats nothing) or `TOWN_TABLES.matchMaxMinutes` (90). Only the park's `TOWN_TABLES.parkTables` (12) are seats.
 - **Watching one** (Nov 27): a tap on the table or a player at it: "Ann vs Bo", **Spectate**: the game's spectator view (`DuelWatch`, `NetDuel(code, true)`, `/ws?watch=1`: a town table's game only, seated there on the town's word, never by its own
   players (Dec 3), `watchersMax`), Back to town where you stood (the same visit: no second "entered" line, beats' `floor`).
   Watching needs an account ([decision](../decisions/2026-11-28-town-watch-account.md)): a guest's Spectate is greyed, "Make a free account to watch.". A refused watch (a guest 4003, a full game 4029: `WATCH_REFUSED`) is a socket closed at once with why; the watch screen shows it and stops. A watcher's one short hello is answered; anything else closes its socket unread (`watchMessageMax`). The game's own end page reads **"Back to town"** (Play again: the search again from the stool): you sit on your stool (seat "6.0", nobody across). Tests: e2e `town-ranked.spec.ts`; unit `server/test/town-tables.test.ts`, `town-afk.test.ts`.
@@ -413,7 +425,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   - **Your own line** (Oct 28, Eric): the typing line in the strip at the box's foot, **opened by a tap on the box** (above), just your words
     on nothing (no box, no bar under it, no shadow, no send button, no placeholder), **for a signed-in player on a device the age
     gate didn't mark too young** (`mayTownChat`). Everyone else sees it greyed with why (nothing hidden): "Sign in to chat with
-    other players." for a guest, "Chat with other players is for accounts 13 and older." for a young device: at most `maxChars` (80) characters (a count, "7 left", only for the last `nearEnd` (10), shown whole), the keyboard's
+    other players." for a guest, "Chat is read-only." for a young device (it reads players' lines as a guest does since Dec 3): at most `maxChars` (80) characters (a count, "7 left", only for the last `nearEnd` (10), shown whole), the keyboard's
     Send or Enter sends (`enterkeyhint="send"`, no button), one message per `sendEveryMs` (15 s; **no "Wait 12 s" in the field any
     more**: the line stays as it is and a try inside the 15 s gets a line only you see, below), 16 px type so iPhone Safari doesn't zoom. The numbers are the server's (`TOWN_CHAT`), which
     decides. **The keyboard** opening must not resize or move the town: while the line has focus the screen keeps its
@@ -810,7 +822,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   drawn into canvases as the room loads, behind the black; animated pieces loop on one clock (the hoops, the pond, the palm, the fountain,
   the crate, the balloon cart). A piece nearer the camera than `nearFull` squares fades out (gone by `nearGone`): the front wall as you
   stand at the door. One loop on one Canvas 2D canvas; headless, 60 fps walking on a phone and a computer (Nov 2).
-- **The camera.** You start at **the town's zoomed-in camera** (`SHOP_FEEL.startZoom` 1, the − pressed; Eric, Nov 3: "the further out of
+- **The camera.** You start at **the town's zoomed-in camera** (`SHOP_FEEL.startZoom` 1, the − greyed since Dec 4; Eric, Nov 3: "the further out of
   the two by default"; it was Close until then: docs/decisions/2026-11-03-home-zoom-out.md). + goes to **Close** (`SHOP_FEEL.close`: h 3.2,
   back 2.4, pitch 24°, cy 0.3, in place of the town's numbers of those names; the box's shape blends the rest as in the town). The town's
   − / + switch between the two (the wheel
@@ -932,16 +944,37 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     "Sign in to challenge him."; the app asks nothing for them). An account banned for fair play can't go in or challenge: the same
     `banCheck` as PLAY (the account and the device cookie, at most once a minute), 403 with `banned` and the ban header, and the app shows only
     the ban screen (review M1; since Nov 13 a ban means you can't sign in: [fairplay.md](fairplay.md)). A rest (`boss:recluse` or `raid`) refuses a challenge and ends a request the bots fill with its line. Every number in core's `HIDDEN_ROOM`: `players` 4, `capSec` 300,
-    `pollMs` 1500, `silentSec` 20, `outcomeSec` 60, `bots` 3, `botJoinMs` 2000, `joinWaitSec` 60.
+    `pollMs` 1500, `silentSec` 20, `outcomeSec` 60, `bots` 3, `botJoinMs` 2000, `joinWaitSec` 60, `shutSec` 300.
+  - **A full room doesn't keep a challenger waiting** (Dec 4, the town audit, M3, and its review's M-1 and S-1;
+    [decision](../decisions/2026-12-04-town-audit-server.md), [the review's fixes](../decisions/2026-12-04-town-audit-review-fixes.md)):
+    while four are in the room and someone waits on it (a request is open, or someone was turned away at the door within the last
+    `capSec`), the time a member spends out of the request is counted on their account. At
+    `capSec` of it they're put out and can't come back for `shutSec` (5 minutes since Eric's answer of Dec 4; it was 15). The app
+    walks them to the landing with a note that says why and for how long, and the stairs say it again, with the minutes left, until
+    the wait is over: "Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed
+    for someone else. You can come back in 5 minutes." (core's `HIDDEN_ROOM_LINES.putOut`; it was "The door is locked."). The count is kept
+    `shutSec` after it last grew, so leaving and walking back in goes on from where it stopped, and a Challenge followed by a Cancel only pauses it. It
+    starts again when a request they were in ends, at its cap or in a fight. Walking about doesn't count as challenging. A room with
+    a place free, or one nobody waits on, keeps anyone, and so does the admin whose test bots fill it. A knock at the door lapses
+    after `capSec` (the review's S-1: one knock counted for as long as the room stayed full), so one alone never reaches the cap; the
+    door's line says to try again in a few minutes, and trying again knocks again, so four who never challenge can't hold the room
+    against someone who keeps trying. A knock from an account the room put out doesn't count. Before Dec 4, one account that came in
+    and never challenged held a place for good, so three challengers never reached four.
+  - **The room's idle clock is the server's** (Dec 4, M3): since your square last changed or you were last in the request. Past the
+    town's limit (`TOWN_AFK.bootAfterSec`) someone not in the request is out of the room, and the app walks them back in if there's a
+    place. A body's `idleMs` isn't read (the app still sends 0).
   - **The door:** the stairs up from the landing ask the server first (`enter`): with four people in the room (bots and those who haven't
-    challenged count), "The door is locked." with OK, and you stay on the landing.
+    challenged count), "A team is in the room right now. Try again in a few minutes." with OK (`HIDDEN_ROOM_LINES.full`; Eric, Dec 4:
+    "if it says it's locked, it says like there's … a team … currently playing in there"; it was "The door is locked."), and you stay
+    on the landing. Nothing says "locked", and a room with a place free keeps out only an account it put out. No wait list and no
+    second town for now.
   - **The count:** his card (`HiddenRoom.tsx`) has Challenge and Cancel (each greyed while it doesn't apply: nothing hidden) and a line,
     "Up to 4 fight him together." or "2 of 4: Ann, Bo"; over the room, **"Challengers 2 of 4"** for everyone in it, from "0 of 4" as you
     come in, so it never appears from nothing (`.hb-count`; greyed for a guest, a device too young or a banned account). The app asks every `pollMs` (`hidden-net.ts`, with where you stand), and the others in the room are drawn as pawns
     gliding to where they stand (`recluse-scene.ts` `people`; a newcomer from the door; each a mockup color by their id: `liveColor`).
   - **Leaving asks:** with your request in, the stairs down, back and the town's leaving (the side menu, the back gesture) ask **"Cancel
     your game request?"** (Stay / Leave and cancel; `LeaveTown.tsx`, `requestWaiting`). A disconnect (no ask for `silentSec`), the AFK
-    drop (the town's own away rule, `watchAway`, which runs in rooms too: the app sends no idle time) and a solo boss battle begun
+    drop (the town's own away rule, `watchAway`, which runs in rooms too) and a solo boss battle begun
     elsewhere (one request at a time: `/api/boss/solo/start` → the hub's `hiddenDrop`, after the answer) end your place too. The other
     ways into a game (PLAY, a party's START, Squads, 1v1) don't: a known gap, two tabs only.
   - **Too late to leave:** once the fourth has joined, the four are set. A Cancel or "Leave and cancel" racing the start keeps your seat,
@@ -950,7 +983,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     leaves its seat empty: the others start at `joinWaitSec`.
   - **The cap:** not four by `capSec` (shown nowhere): everyone waiting gets "Sorry, not enough players." with OK, and stays in the room.
   - **At four:** the hub makes the fight (a party battle's lobby: `hiddenRoomSettings`, `PartyLobby.room`, each person's own pass into
-    their seat) and posts the town's line, "Ann, Bo, Cy and Di are fighting the Hidden Boss." (the challenge lines' blue). Each of the four
+    their seat) and posts the town's line, "Ann, Bo, Cy and Di are fighting the Hidden Boss." (the challenge lines' blue; none when one
+    of the four had a "challenged" line in the last `TOWN_CHAT.challengeGapMs`, 5 minutes: the review of #1231, S-4). Each of the four
     reads their start on their next ask: the room's music stops, everyone freezes where they stand (you too: the scene's pawn), and the
     scene's summoning plays (`HIDDEN_ROOM_FEEL.summon`, about 7 s, to black); a black cover holds while his fight opens (the app's
     `hiddenFight` → `joinLobby`, `NetMatch.hiddenRoom`). Its result's "Back to town" brings you to his door.
@@ -962,8 +996,10 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     and the four boards online, to the result (bosses.md, "His child form", "Phase 2 online").
 - Tests: `test/recluse-building.test.ts`; server `test/hidden-room.test.ts` (the room count, the lock, the cap, leaving and disconnects,
   one request at a time, the bots' admin gate, the fight of four, the online 🏆's admin gate; a ban at the door, a cancel, a leave or a
-  swept device racing the start, the hub's wait, a rest); e2e `hidden-boss-room.spec.ts` (an admin up,
-  the count at 0 of 4, Challenge 1 of 4, leaving asks, 3 bots join to 4 of 4, the summoning, the fight, the 🏆; a 5th locked out); `town-street.spec.ts` ("the
+  swept device racing the start, the hub's wait, a rest; the room's own idle clock, and a full room not keeping a challenger waiting:
+  the count per account against a script that walks out and back or taps Challenge and Cancel, a knock at the door that lapses, and
+  the door's two lines); e2e `hidden-boss-room.spec.ts` (an admin up,
+  the count at 0 of 4, Challenge 1 of 4, leaving asks, 3 bots join to 4 of 4, the summoning, the fight, the 🏆; a 5th told a team is in the room; someone put out for standing by, with the note that says why and when); `town-street.spec.ts` ("the
   Hidden Boss's walk-up": the door, up two flights, his card,
   back down; `STILLS=<dir>` writes the stills).
 
@@ -1207,8 +1243,8 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   [2026-11-22-tower-polish.md](../decisions/2026-11-22-tower-polish.md)). A
   busy town doesn't flood: arrivals within `enterBurstMs` (6 s) of an "entered" line wait and go out as one line when it's up ("Ann and
   Bo entered the town.", "Ann, Bo and Cy entered the town.", "Ann, Bo and 3 others entered the town."), so at most one every 6 s.
-  Everyone in the town reads them (guests, chat off: they arrive and show when it's on), and a device marked too young reads these
-  alone (the server sends it nothing else: `enterOnly`). In the log: `sys: "enter"`, kind `arrival`, the system gray upright (a line only
+  Everyone in the town reads them (guests, chat off: they arrive and show when it's on), and a device marked too young reads them
+  with everyone's lines since Dec 3 (from Nov 12 it read these alone: `enterOnly`). In the log: `sys: "enter"`, kind `arrival`, the system gray upright (a line only
   you see is the italic one), no name, no menu, not reportable or mutable; a tap on it opens typing. They follow the room's rules (5
   minutes, a newcomer's last 12). A Worker instance's 2 s copy of the room means your own may show a moment after you arrive.
 - **The server's lines in the town's chat** (signed-in players; blue, `.tc-server`, no name and no menu): "Ann challenged Alfil!" as the
@@ -1216,6 +1252,12 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   "Ann surrendered to Alfil after 15 moves." (a resign after `TOWN_CHAT.challengeSurrenderMoves`, 10; before, it's a quit), and
   " + Alfil token" on the end when the battle dropped one. No spam: while one of your challenges is unfinished (a quit: a leave, an
   early resign), your next challenge posts no start line; its finish posts the outcome and closes it (`TownChat.challenge`, server).
+  Since Dec 4 (the town audit, M2; [decision](../decisions/2026-12-04-town-audit-server.md)): an account's start lines are at least
+  `TOWN_CHAT.challengeGapMs` (5 minutes) apart; a result line needs a battle the server counted (`BOSS_TOKENS.minutes`, 5, by its own
+  clock, and a record its replay takes), so a shorter battle posts no result, and it still ends the challenge (the review of #1231,
+  S-3: left unfinished, it kept every later start silent for a day); and each line carries the challenger's account
+  (`from`), so muting or blocking them hides it, a report can name it, and it leaves with their other lines. It still shows with no
+  name and no menu.
 - **Test hooks:** the room's canvas `data-intro` (its step); `__shopIntro()` (step, layout, where you and the boss stand and face, the
   line, the table and its stools; Timber's `wood`: his move, the log, the fog, the ring, the stumps; Hollow's `chant`, his channel line
   while it shows, and `dark`: his move, his strand, the lanterns out, the string's bulbs dark, the tree, your tag, the dark's level, the
@@ -1330,6 +1372,10 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     there (`streetSnapMs`) and is snapped; a tap's walk or a run next locks it in as the normal heading off a strip, which the arrows,
     the screen step and runs follow. Not snapped, or an arrow first: the first step eases back. The town opening and a building's in and
     out reset it to north (`freshView`); a home's strip turns the view but leaves the base alone.
+  - **A pinch steps the zoom** (Dec 4, `town/pinch.ts`, pure): two fingers on the map zoom in a step each time they spread by
+    `streetPinchRatio` (1.5) and out a step each time they close by it, measured from the last step, so a pinch lands on the same five
+    steps as − and +. Fingers closer than `streetPinchMinPx` (40) count as that far apart. The second finger drops the first one's tap,
+    look round or run, and neither finger walks you as it lifts.
   - **The opening zoom step** is the third (`streetZoomStart` 2, Eric: "number three"); the park's step out goes from there to the
     overview, never further (`streetZoomParkMax`). The rows' culling stays at the in and mockup steps (`zoom <= 1`).
   - **The minimap** (`town/minimap.ts`, `TownMap.tsx`), built from the plan's data (`street.ts`: ground, lots, walls, park,
@@ -1343,7 +1389,8 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     no card (Nov 11, `walkHome`; [2026-11-11-map-walk.md](../decisions/2026-11-11-map-walk.md)). The chips and `pick` keep off its box
     (`MAP_BOX`).
   - **Test hooks:** `__townCam()`'s `base`, `snapped`, `gesture`, `run` and `you` (your pawn's drawn box).
-  - **Tests:** `packages/app/test/town-controls.test.ts`, `e2e/town-controls.spec.ts`.
+  - **Tests:** `packages/app/test/town-controls.test.ts` ("a pinch steps the zoom"), `e2e/town-controls.spec.ts` ("the zoom pair greys
+    at each end, a phone's controls are 44 px, and a pinch steps the zoom", phone and computer; the pinch with real two-finger touches).
   - Decision: [2026-11-05-street-controls-map.md](../decisions/2026-11-05-street-controls-map.md). Stills:
     `docs/street-controls-map/`.
 
@@ -1681,7 +1728,7 @@ noted wherever a slice changed one.
   server's reasons, a try inside the 15 s never reaching the server, and the name color picked when the town opens (a new one
   each time) going out with each message; Report and Remove.
 - `e2e/town.spec.ts` (phone and desktop; `e2e/areas.json`, "the town square"): the page loads, the world is drawn and
-  fills its box, a tap ahead walks you there, the zoom pair works (it opens zoomed out) and sits in one row with the round focus
+  fills its box, a tap ahead walks you there, the zoom pair works (both live at the opening step) and sits in one row with the round focus
   button ("Back to me": no words, 14 px from the bottom right corner, bringing the camera back to you), back goes home; each statue (a
   tap walks you up, the camera zooms in close on it, its quote word for word in the live region, its letters at least 12
   pixels; a tap elsewhere glides back to the zoom you had, zoomed out or in, and clears it); `?sky=day` and

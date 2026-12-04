@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_BRAIN, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_ROSTER, BOSS_TIERS, CROWD_START, DEFAULT_SETTINGS, LEAVES, LEAVING, PLAY_COINS, RANKED_1V1, SOLO_ABANDON, RECLUSE_CHILD, RECLUSE_PHASE2, HIDDEN_ROOM, crowdFinalBoss, fixedLevel, isPlayable, lastStandBar, maiaRatingFor, maiaTopRating } from "@chessroyale/core";
+import { BOSS_BRAIN, FAIRPLAY, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_ROSTER, BOSS_TIERS, CROWD_START, DEFAULT_SETTINGS, LEAVES, LEAVING, PLAY_COINS, RANKED_1V1, SOLO_ABANDON, RECLUSE_CHILD, RECLUSE_PHASE2, HIDDEN_ROOM, crowdFinalBoss, fixedLevel, isPlayable, lastStandBar, maiaRatingFor, maiaTopRating } from "@chessroyale/core";
 import { BOSS_BLOCKS, FAQ_DEFAULTS, eloExpected, faqAnchors, faqPage, faqPlainText, faqSections, num, ranked1v1, rankedLeaving, type FaqSources } from "../internal/faq-content.ts";
 import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
 
@@ -840,9 +840,11 @@ describe("the FAQ's chat entry (the town square's typed chat, Oct 28; the global
     expect(s).toContain("Chat is typed in the global chat (a computer's right column), the town square, and match and lobby chat once you turn chat on");
     expect(s).toContain("Chat is off until you turn it on");
     expect(s).toContain("up to 80 characters, one message every 5 seconds in the global chat and in matches (15 in the town square)");
-    expect(s).toContain("a device that answered the age question \"too young\" keeps the preset lines");
+    // (Dec 3: it reads as a guest does. The line said "keeps the preset lines" until the handbook's text changed with #1228.)
+    expect(s).toContain("a device that answered the age question \"too young\" reads as a guest does (\"Chat is read-only.\")");
     expect(s).toContain("if someone reports a town square message, the report keeps its words and when it was said, for a moderator to read");
     expect(s).toContain("tap a message in the town square to report it");
+    expect(s).toContain(`The profile's "${FAIRPLAY.reports.typedReason}" keeps the player's last ${FAIRPLAY.reports.typedLines} typed messages`);
   });
 });
 

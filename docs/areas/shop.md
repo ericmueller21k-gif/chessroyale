@@ -471,3 +471,10 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 (its Shop tab reads "Nothing is for sale right now."). The quick-chat picker offers only the free default lines. Owned packs
 still send; no data is deleted. Guards: `packages/core/test/chat.test.ts`, "packs the shop stops offering"; `e2e/shop.spec.ts`,
 "the shop has no … title"; `e2e/chat.spec.ts`, "quick chat picks in the profile".
+
+**Retired chat packs (Dec 3, [2026-12-03-guest-chat-view.md](../decisions/2026-12-03-guest-chat-view.md)).** The four Unicode emoji
+packs are `retired` in `packages/core/src/chat.ts`: Emoji Basics for good, and the paid Chess, Winter and Royal until they are redrawn in
+our pixel art. A retired pack is off sale (the server refuses the buy with "That pack is off sale while it's redrawn." before the price
+is checked, and its card is greyed), owners keep it in their stored inventory, and its lines resolve nowhere: the server sends none
+of them and the app draws none. Saved picks of retired lines fall back to the defaults. The paid three keep their prices in
+`QUICK_CHAT.packPrices` for when they come back.

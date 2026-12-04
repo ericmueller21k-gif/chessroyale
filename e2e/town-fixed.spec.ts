@@ -525,6 +525,8 @@ test("stills: the north edge", async ({ page }) => {
   await walkTo(page, [36, 6]);
   await shot("7-meadow-street");
   await walkTo(page, [22, 41]);
-  for (let k = 0; k < 3; k++) await page.getByRole("button", { name: "Zoom out" }).click();
+  // (Dec 4: − greys at the farthest step, so it's pressed until it does.)
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  for (let k = 0; k < 3 && (await zoomOut.isEnabled()); k++) await zoomOut.click();
   await shot("8-overview");
 });

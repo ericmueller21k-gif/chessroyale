@@ -37,7 +37,7 @@ describe("quick chat in the app", () => {
   it("opens with the server's log; lines that came with it aren't news", () => {
     const { chat, line } = setup();
     expect(chat.enabled).toBe(false);
-    chat.onLog([line(1, "p2", "gg", { icon: "♞" })], ["basics", "emoji-basics", "godking"]);
+    chat.onLog([line(1, "p2", "gg", { icon: "♞" })], ["basics", "emoji-pixel", "godking"]);
     expect(chat.enabled).toBe(true);
     expect(chat.packs).toContain("godking");
     expect(chat.icons.get("p2")).toBe("♞");
@@ -51,7 +51,7 @@ describe("quick chat in the app", () => {
 
   it("while a panel is on screen nothing is unread; hidden, a new line counts as unread (no bubble: Eric, Nov 4)", () => {
     const { chat, line } = setup();
-    chat.onLog([], ["basics", "emoji-basics"]);
+    chat.onLog([], ["basics", "emoji-pixel"]);
     const panel = {};
     chat.shown(panel, true);
     chat.onLine(line(1, "p2", "nice-move"));
@@ -77,7 +77,7 @@ describe("quick chat in the app", () => {
 
   it("mirrors the limits: the buttons gray out after a send, the same line for longer; All allows only Hello and Sporting lines and emoji", () => {
     const { chat, sent } = setup();
-    chat.onLog([], ["basics", "emoji-basics"]);
+    chat.onLog([], ["basics", "emoji-pixel"]);
     expect(chat.canSay("gk-crown")).toBe(false); // a pack you don't own
     chat.say("push-pawns");
     expect(sent.at(-1)).toEqual({ t: "chat", say: "push-pawns", to: "team" });
@@ -99,7 +99,7 @@ describe("quick chat in the app", () => {
 
   it("without teams there's no All: everything goes to everyone as 'team'", () => {
     const { chat, sent } = setup(false);
-    chat.onLog([], ["basics", "emoji-basics"]);
+    chat.onLog([], ["basics", "emoji-pixel"]);
     chat.setTo("all");
     expect(chat.canSay("push-pawns")).toBe(true);
     chat.say("push-pawns");
@@ -108,9 +108,9 @@ describe("quick chat in the app", () => {
 
   it("muting hides a player's lines and emoji and tells the server", () => {
     const { chat, sent, line } = setup();
-    chat.onLog([], ["basics", "emoji-basics"]);
-    chat.onLine(line(1, "p2", "e-fire"));
-    expect(chat.floats().get("p2")?.text).toBe("🔥");
+    chat.onLog([], ["basics", "emoji-pixel"]);
+    chat.onLine(line(1, "p2", "px-brilliant"));
+    expect(chat.floats().get("p2")?.text).toBe(":brilliant:");
     chat.mute("p2", true);
     expect(sent.at(-1)).toEqual({ t: "chatPrefs", muted: ["p2"] });
     expect(chat.lines()).toEqual([]);
@@ -118,7 +118,7 @@ describe("quick chat in the app", () => {
     chat.mute("p1", true); // not yourself
     expect(chat.mutedIds()).toEqual(["p2"]);
     chat.mute("p2", false);
-    expect(chat.lines().map((l) => l.say)).toEqual(["e-fire"]);
+    expect(chat.lines().map((l) => l.say)).toEqual(["px-brilliant"]);
     // An emoji floats for a moment only.
     vi.advanceTimersByTime(QUICK_CHAT.emojiFloatMs);
     expect(chat.floats().size).toBe(0);
@@ -126,43 +126,43 @@ describe("quick chat in the app", () => {
 
   it("an emoji floats its whole time from when it arrives, even stamped seconds earlier (a late delivery, or this device's estimate of the server's clock off: Nov 18, chat.spec's emoji on a busy runner)", () => {
     const { chat, line } = setup();
-    chat.onLog([], ["basics", "emoji-basics"]);
-    chat.onLine(line(1, "p2", "e-fire", { at: Date.now() - QUICK_CHAT.emojiFloatMs - 500 }));
-    expect(chat.floats().get("p2")?.text).toBe("🔥");
+    chat.onLog([], ["basics", "emoji-pixel"]);
+    chat.onLine(line(1, "p2", "px-brilliant", { at: Date.now() - QUICK_CHAT.emojiFloatMs - 500 }));
+    expect(chat.floats().get("p2")?.text).toBe(":brilliant:");
     vi.advanceTimersByTime(QUICK_CHAT.emojiFloatMs - 100);
-    expect(chat.floats().get("p2")?.text).toBe("🔥");
+    expect(chat.floats().get("p2")?.text).toBe(":brilliant:");
     vi.advanceTimersByTime(200);
     expect(chat.floats().size).toBe(0);
   });
 
   it("emoji go to everyone with All on; one from the other team floats from the scoreboard's header with their chip", () => {
     const { chat, sent, line } = setup();
-    chat.onLog([], ["basics", "emoji-basics"]);
+    chat.onLog([], ["basics", "emoji-pixel"]);
     chat.setTo("all");
-    expect(chat.canSay("e-thumbs")).toBe(true);
-    chat.say("e-thumbs");
-    expect(sent.at(-1)).toEqual({ t: "chat", say: "e-thumbs", to: "all" });
+    expect(chat.canSay("px-happypawn")).toBe(true);
+    chat.say("px-happypawn");
+    expect(sent.at(-1)).toEqual({ t: "chat", say: "px-happypawn", to: "all" });
     // A pack's emoji still needs the pack.
     expect(chat.canSay("e-dragon")).toBe(false);
     // Their team's emoji to everyone carries their side (no row of theirs on this scoreboard); a team one doesn't.
-    chat.onLine(line(1, "p9", "e-fire", { to: "all", team: "b" }));
-    chat.onLine(line(2, "p2", "e-clap"));
-    expect(chat.floats().get("p9")).toEqual({ text: "🔥", key: 1, team: "b" });
-    expect(chat.floats().get("p2")).toEqual({ text: "👏", key: 2 });
+    chat.onLine(line(1, "p9", "px-brilliant", { to: "all", team: "b" }));
+    chat.onLine(line(2, "p2", "px-crown"));
+    expect(chat.floats().get("p9")).toEqual({ text: ":brilliant:", key: 1, team: "b" });
+    expect(chat.floats().get("p2")).toEqual({ text: ":crown:", key: 2 });
     expect(chat.lines().find((l) => l.from === "p9")).toMatchObject({ to: "all", team: "b" });
   });
 
   it("the buttons are the profile's picks, in the player's order, among the packs the server knows they own", () => {
     const { chat, host } = setup();
-    chat.onLog([], ["basics", "emoji-basics"]);
+    chat.onLog([], ["basics", "emoji-pixel"]);
     // Never chosen: the defaults.
     expect(chat.picked().lines.map((s) => s.id)).toEqual(defaultChatPicks().lines);
     expect(chat.picked().emoji.map((s) => s.id)).toEqual(defaultChatPicks().emoji);
     // Their own, in their order; a pack the server doesn't know they own doesn't show (yet).
-    host.picks = { lines: ["rematch", "gk-crown", "push-pawns"], emoji: ["e-skull", "e-dragon"] };
+    host.picks = { lines: ["rematch", "gk-crown", "push-pawns"], emoji: ["px-blunder", "e-dragon"] };
     expect(chat.picked().lines.map((s) => s.text)).toEqual(["Rematch?", "Push the pawns!"]);
-    expect(chat.picked().emoji.map((s) => s.text)).toEqual(["💀"]);
-    chat.onLog([], ["basics", "emoji-basics", "godking"]);
+    expect(chat.picked().emoji.map((s) => s.text)).toEqual([":blunder:"]);
+    chat.onLog([], ["basics", "emoji-pixel", "godking"]);
     expect(chat.picked().lines.map((s) => s.text)).toEqual(["Rematch?", "For the crown!", "Push the pawns!"]);
     // A line that isn't picked can still be said (picks are which buttons show; the server checks ownership).
     expect(chat.canSay("gg")).toBe(true);
@@ -191,13 +191,13 @@ describe("lobby chat in the app (before the match)", () => {
     expect(chat.canSay("hi-all")).toBe(false);
     chat.say("hi-all");
     expect(sent).toEqual([]);
-    chat.onLog([], ["basics", "emoji-basics"]);
+    chat.onLog([], ["basics", "emoji-pixel"]);
     expect(chat.canSay("hi-all")).toBe(true);
   });
 
   it("the lobby's lines from others don't tick (they go to everyone there); a team line in the match does", () => {
     const { chat, line } = setup(false);
-    chat.onLog([], ["basics", "emoji-basics"]);
+    chat.onLog([], ["basics", "emoji-pixel"]);
     chat.onLine(line(1, "p2", "hi-all", { to: "all", team: null, lobby: true }));
     expect(play).not.toHaveBeenCalled();
     expect(chat.lines().map((l) => [l.say, l.lobby])).toEqual([["hi-all", true]]);
@@ -229,8 +229,8 @@ describe("lobby chat in the app (before the match)", () => {
     send("gk-crown");
     send("good-luck");
     expect(chat.lines()).toHaveLength(1);
-    send("e-fire");
-    expect(chat.lines().map((l) => l.say)).toEqual(["good-luck", "e-fire"]);
+    send("px-brilliant");
+    expect(chat.lines().map((l) => l.say)).toEqual(["good-luck", "px-brilliant"]);
     // Owning the pack: its lines go.
     const owner = solo(["chat-godking"]);
     owner.chat.say("gk-crown");
@@ -359,7 +359,7 @@ describe("chat moderation in the app", () => {
     const m = new Map<string, string>();
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, String(v)), removeItem: (k: string) => void m.delete(k), keys: () => [...m.keys()] };
   };
-  const PACKS = ["basics", "emoji-basics"];
+  const PACKS = ["basics", "emoji-pixel"];
   let store = storage();
   beforeEach(() => {
     vi.useFakeTimers();

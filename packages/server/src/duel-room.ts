@@ -1,4 +1,4 @@
-import { hearsTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedSeats } from "./typed-chat.ts";
+import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { LEAVES, QUICK_CHAT, RANKED_1V1, WEEKLY_CUP, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
 import { START_FEN, type ChatBlock, type ChatRefusal, type NetChatLine } from "@chessroyale/chess";
 import {
@@ -65,6 +65,8 @@ interface DuelChat {
   blocked?: Partial<Record<Color, ChatBlock>>;
   /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, who's too young, when each last typed. */
   typed?: TypedSeats;
+  /** Typed lines held for chat reports (Dec 3, typed-chat.ts holdTyped), apart from `lines` so quick lines never push them out. */
+  held?: TypedHeld[];
 }
 
 export interface DuelRecord {
@@ -588,6 +590,18 @@ export class DuelCore {
   }
 
   /**
+   * A chat report's lines from this game (Dec 3, chat-report.ts): the typed lines account `target` sent here since `since` (the room's
+   * hold, `chat.held`), when `reporter` is the other player (a 1 v 1 has one channel for both). Nothing otherwise. The server's copy,
+   * never the reporter's.
+   */
+  typedLinesFor(target: string, reporter: string, since: number): { at: number; text: string }[] {
+    const p = this.r.players;
+    const theirs = (p.w.uid === target && p.b.uid === reporter) || (p.b.uid === target && p.w.uid === reporter);
+    if (!theirs) return [];
+    return (this.r.chat.held ?? []).filter((l) => l.by === target && l.at >= since).map((l) => ({ at: l.at, text: l.text }));
+  }
+
+  /**
    * A line from a player: only known lines they own, within the limits (QUICK_CHAT: one every 3 s, 5 in 30 s, no
    * repeats), and never from a player with a chat ban in force. There are no teams in a 1 v 1, so every line goes to
    * both (as the lobby's chat before a match).
@@ -600,10 +614,13 @@ export class DuelCore {
     if (ch.off[c]) return refuse("off");
     const block = ch.blocked?.[c];
     if (block && (block.until === null || block.until > now)) return refuse("mod", block.until ?? now, block);
-    // Typed (CHAT_TYPED, typed-chat.ts): may they type, the filter, the length, one every 5 s.
+    // (A guest's socket, or a device too young's, never gets here: the game's object refuses its line first, per socket: socketRefusal.)
+    // Typed (CHAT_TYPED, typed-chat.ts): is their chat on, the filter, the length, one every 5 s.
     if (typeof text === "string") {
       const t = typedSay((ch.typed ??= {}), c, c, text, now);
       if (!t.ok) return refuse(t.reason, t.retryAt, undefined, t.message);
+      const uid = this.r.players[c].uid;
+      if (uid) ch.held = holdTyped(ch.held, { by: uid, at: now, text: t.text }, now);
       return this.post({ n: ++ch.n, from: c, say: "", text: t.text, to: "all", team: null, at: now });
     }
     const line = chatSay(say);
@@ -627,9 +644,9 @@ export class DuelCore {
     for (const to of ["w", "b"] as const) if (this.hears(to, full)) this.io.send(to, { t: "chat", line: full, ...(note && to === full.from ? { note } : {}) });
   }
 
-  /** Typed chat for a side as it connects (or turns chat on): may it type, is its device too young (typed-chat.ts). */
-  chatTyping(c: Color, o: { may: boolean; young: boolean }) {
-    typedSeat((this.r.chat.typed ??= {}), c, o);
+  /** Typed chat for a side as one of its `typer` sockets connects (or turns chat on): is its account's chat on (typed-chat.ts). */
+  chatTyping(c: Color, may: boolean) {
+    typedSeat((this.r.chat.typed ??= {}), c, may);
   }
 
   /** This device's chat choices: chat off, and whether it muted the other player (by their side: "w" or "b"). */

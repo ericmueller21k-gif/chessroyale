@@ -52,6 +52,8 @@ interface Slice {
   n: number;
   lines: GlobalLine[];
   reset?: true;
+  /** Lines taken out (a moderator's Remove, a name reset, a deleted account), by number: dropped here too. */
+  gone?: number[];
 }
 
 const isSlice = (x: unknown): x is Slice => !!x && typeof x === "object" && typeof (x as Slice).n === "number" && Array.isArray((x as Slice).lines);
@@ -87,7 +89,9 @@ export class GlobalChatStore {
     if (!isSlice(slice)) return;
     this.loaded = true;
     if (slice.reset) this.list = [];
-    const fresh = slice.lines.filter((l) => l.n > (slice.reset ? 0 : this.last) && lineText(l) !== null);
+    const gone = new Set(Array.isArray(slice.gone) ? slice.gone : []);
+    if (gone.size && this.list.some((l) => gone.has(l.n))) this.list = this.list.filter((l) => !gone.has(l.n));
+    const fresh = slice.lines.filter((l) => l.n > (slice.reset ? 0 : this.last) && lineText(l) !== null && !gone.has(l.n));
     if (fresh.length) this.list = [...this.list, ...fresh].slice(-this.keep);
     this.last = slice.reset ? slice.n : Math.max(this.last, slice.n);
     this.emit();
