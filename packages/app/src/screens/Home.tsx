@@ -1162,7 +1162,7 @@ export function HomeScreen({
         {/* (Why you're here: a match that closed while this screen was where you'd come back to, as on home.) */}
         {notice ? <Notice notice={notice} /> : partyNotice && <Notice notice={partyNotice} />}
         {/* The character select (Eric, Oct 16): the tiles, the stage; the ways to play under it. */}
-        <BossSelect value={pick} difficulty={difficulty} name={name} look={look} onPick={pickTile} onDifficulty={pickDifficulty} onInvite={full || !bossParty ? undefined : invite} party={stage} />
+        <BossSelect value={pick} difficulty={difficulty} name={name} look={look} onPick={pickTile} onDifficulty={pickDifficulty} onInvite={full || !bossParty ? undefined : invite} party={stage} fit={!full} />
         <div class="rd-options">
           {/* (The public queues share their lobby: always a random boss.) */}
           {full && (

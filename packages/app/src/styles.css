@@ -12085,7 +12085,7 @@ button.fd-logo {
      full row, at most 96 px. cqi: the block's own width.) */
   --bs-per: 6;
   --bs-gap: 4px;
-  --bs-w: min(calc((100cqi - (var(--bs-per) - 1) * var(--bs-gap)) / (var(--bs-per) - 0.2 * (var(--bs-per) - 1))), 96px);
+  --bs-w: min(calc((100cqi - (var(--bs-per) - 1) * var(--bs-gap)) / (var(--bs-per) - 0.2 * (var(--bs-per) - 1))), 96px, var(--bs-cap, 96px));
   --bs-slant: calc(var(--bs-w) * 0.2);
   --bs-h: calc(var(--bs-w) * var(--bs-ratio, 1));
   container-type: inline-size;
@@ -12246,7 +12246,7 @@ button.fd-logo {
   /* (A platform's room: 156 px on a phone, less on a narrow one so the two sides never run past the screen. Nov 12: a shorter screen
      shrinks the stage, never the grid: 156 px at 746 px tall and up, 93 px at 640, so the admin's four rows fit. A custom property, so
      each use reads cqi from its own box.) --bs-rise: the band the speech bubble rises over a tall boss (BossSelect's --bs-rise-cqi). */
-  --bs-sw: min(156px, 46cqi, calc(100dvh - 547px));
+  --bs-sw: min(156px, 46cqi, var(--bs-fit, calc(100dvh - 547px)));
   --bs-rise: calc(var(--bs-rise-cqi, 0) * var(--bs-sw) / 100);
   display: flex;
   flex-direction: column;
@@ -12335,7 +12335,11 @@ button.fd-logo {
   align-items: flex-end;
   pointer-events: none;
 }
-/* (Its place and size from BossSelect's placeOnStage: one pixel size for all, its foot on the platform's middle.) */
+/* (Its box only carries the body's measures for tests, data-mid and data-sole: the figure is placed in the spot's box. Dec 4.) */
+.bs-stand {
+  display: contents;
+}
+/* (Its place and size from BossStage's placeOnStage: its body's middle on the platform's middle, its soles on the platform's line, Dec 4.) */
 .bs-sprite {
   position: absolute;
   bottom: 0;
@@ -14540,7 +14544,7 @@ button.fd-seat {
       display: contents;
     }
     .bs-tiles {
-      --bs-w: calc((100cqi - (var(--bs-two) - 1) * var(--bs-gap)) / (var(--bs-two) - 0.2 * (var(--bs-two) - 1)));
+      --bs-w: min(calc((100cqi - (var(--bs-two) - 1) * var(--bs-gap)) / (var(--bs-two) - 0.2 * (var(--bs-two) - 1))), var(--bs-cap, 9999px));
       flex-direction: row;
       flex-wrap: wrap;
       justify-content: center;
@@ -26466,7 +26470,7 @@ body.mo-on .mm-scrim {
 /* A computer (Eric, Oct 29: the stage and START a bit bigger). */
 @media (min-width: 1024px) {
   .bs-row-stage {
-    --bs-sw: min(200px, 46cqi);
+    --bs-sw: min(200px, 46cqi, var(--bs-fit, 200px));
   }
   .bs-start {
     width: 280px;
@@ -26487,7 +26491,7 @@ body.mo-on .mm-scrim {
 @container rd-page (min-width: 660px) {
   .bs-row-stage,
   .bs-say {
-    --bs-sw: max(200px, min(46cqi, calc((100dvh - 625px) / 1.034)));
+    --bs-sw: min(46cqi, var(--bs-fit, max(200px, calc((100dvh - 625px) / 1.034))));
   }
   .bs-say {
     --bs-rise: calc(var(--bs-rise-cqi, 0) * var(--bs-sw) / 100);

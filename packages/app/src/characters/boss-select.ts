@@ -138,6 +138,15 @@ export const STAGE_PAWN_FIGURE = 45;
 export const STAGE_RISE = 26;
 
 /**
+ * The smallest a platform on the stage is drawn where the tiles can give up room for it, px (Dec 4: a 900 px computer window's four rows
+ * of 90 px tiles left the stage no room, and it ran under START). The 640 px phone's platform (93 px) and a little more.
+ */
+export const STAGE_MIN_SW = 110;
+
+/** The smallest a tile shrinks to for the stage, px: a phone's (about 57 at 360 px wide). Smaller tiles never shrink. */
+export const STAGE_TILE_MIN = 60;
+
+/**
  * Tiles to a row, on a phone and a computer alike (Eric, Oct 23: "just 5 per row, and it doesn't matter if you're on a
  * desktop"; Nov 12: six, so the screen fits with no scroll). The CSS reads it as `--bs-per`.
  */

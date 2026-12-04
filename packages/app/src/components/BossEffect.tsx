@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { bossKit } from "../characters/kits.ts";
 import { SQUARE } from "../characters/effects.ts";
 import { EFFECTS, animLength, type EffectName } from "../characters/power-art.ts";
-import { renderFrame, type Anim, type Character, type Frame } from "../characters/sprite.ts";
+import { isOnPage, renderFrame, standing, type Anim, type Character, type Frame } from "../characters/sprite.ts";
 import { play, type SoundName } from "../sound.ts";
 import { cueHaptic } from "../haptics.ts";
 
@@ -73,7 +73,8 @@ export function frameImage(ch: Character, frame: Frame, look = ""): ImageData {
   const key = `${swap?.id ?? ""}|${look}`;
   let img = byLook.get(key);
   if (!img) {
-    const r = renderFrame(ch, frame, { look: look || undefined, swap });
+    // (A boss's figure stands on the page: drawn without its ground shadow, Dec 4. Effects keep what they draw.)
+    const r = renderFrame(ch, isOnPage(ch) ? standing(ch, frame) : frame, { look: look || undefined, swap });
     img = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h);
     if (swap) for (const k of [...byLook.keys()]) if (!k.startsWith("|") && !k.startsWith(`${swap.id}|`)) byLook.delete(k);
     byLook.set(key, img);

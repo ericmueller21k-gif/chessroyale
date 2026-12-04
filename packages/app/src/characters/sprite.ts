@@ -223,6 +223,34 @@ function placed(part: Part, layer: Layer): { cells: Cells; dx: number; dy: numbe
   return done;
 }
 
+/**
+ * A figure's ground shadow: a part named for it ("shadow", "shadow:50", Don Dough's "zshadow:stand", Moo's "shadowSmall") and drawn
+ * without an outline. Every boss's drawing names its own so (a test walks them: test/stand-on-page.test.ts).
+ */
+export const isGroundShadow = (ch: Character, part: string): boolean => /shadow/i.test(part) && ch.parts[part]?.outline === false;
+
+/** The figures that stand on the page (registered by kits.ts: every boss's drawings, by id; the God King's by GodKing.tsx). */
+const onPage = new Set<string>();
+export const standsOnPage = (...ids: string[]): void => ids.forEach((id) => onPage.add(id));
+export const isOnPage = (ch: Character): boolean => onPage.has(ch.id);
+
+/**
+ * A frame as a figure standing on the page draws it (Eric, Dec 4: "why do they have shadows on top of shadows? ... they don't need these
+ * black shadows"): its ground shadow's layers left out, in every frame, since nothing under it is ground: the page's plain background
+ * beside the board, a phone's bar, the select's platform (which has its own). Shadows drawn as loose specks stay: they mark where a boss
+ * dropping in from above will land, before he's in view (the shared drop-in, attack-frame.ts `groundShadow`; Alfil's, Boingo's, Big
+ * Boy's). Made once a frame. The town and its rooms draw their own ground and keep theirs (they don't come through here).
+ */
+const standingFrames = new WeakMap<Frame, Frame>();
+export function standing(ch: Character, frame: Frame): Frame {
+  let out = standingFrames.get(frame);
+  if (!out) {
+    const layers = frame.layers.filter((l) => !isGroundShadow(ch, l.part));
+    standingFrames.set(frame, (out = layers.length === frame.layers.length ? frame : { ...frame, layers }));
+  }
+  return out;
+}
+
 /** A frame as palette keys (null = transparent), before colors. */
 export function frameKeys(ch: Character, frame: Frame): Cells {
   const W = ch.w;
