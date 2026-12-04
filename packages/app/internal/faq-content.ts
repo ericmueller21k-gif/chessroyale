@@ -1383,7 +1383,7 @@ function credits(src: FaqSources): FaqSection {
 - **Maia-3**, the human-like model ${src.brain.forPlayers ? "behind [the bosses](#maia-brain)" : "[being tested](#maia-brain) for bosses"}: by the CSSLab, University of Toronto, under the AGPL-3.0 ([Maia-3](https://github.com/CSSLab/maia3)). It runs as its own separate program in your browser; our Maia box's [source code](/engine/maia/maia-box-source.tar.gz) is free to download ([notice](/engine/maia/NOTICE.txt), [license](/engine/maia/LICENSE.txt)).
 - **The chess pieces** are HunChess's own, drawn for the game (Alfil's elephant and Don Dough's gold pieces too).
 - **Classic piece sounds** and their variations: made by HunChess, in code, from nothing ([how each was made](/sounds/SOURCES.md)).
-- **The Stranger's music**: its voice, strings, flute, oboe, violin and bell are played through the FluidR3_GM sound bank by Frank Wen, under the MIT license ([licenses](/licenses/third-party.txt)).
+- **Sounds and music:** Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI. The Stranger's voice was sung for the game by a real singer; every instrument is made in code.
 - **The app** is built with Preact (MIT) and chess.js (BSD), in the Archivo, Archivo Black and Press Start 2P fonts (SIL Open Font License) ([licenses](/licenses/third-party.txt)). Its other sounds are free of rights (CC0), royalty free or the game's own.
 `,
   };
