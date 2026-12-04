@@ -94,3 +94,12 @@ a real singer's recordings, sung for the game, tuned and layered (`sung.py`; the
 never in the repository). Rendered by `song_ap.py <out> ours` through `handoff.py --stereo --kbps 128` with the master at
 -16.6 LUFS, on branch `claude/stranger-own`. Eric, Dec 4: "the last Stranger version you did was good. That one's good to go."
 Every theme here is now made without samples. docs/decisions/2026-12-04-every-sound-ours.md.
+
+## Dec 4: the Stranger's theme, the choir back up
+
+`stranger-loop` replaced in place (same name, the same 160 s loop and notes; `lufs` -16.6 → -16.0, `peakDb` stays -1.6). Her "aah" sung six
+times over (the choir: `women` and `women-pads`, CHOIR_AAH in `sung.py`) is 5 dB up wherever it sings. Eric, Dec 4, hearing the parts alone:
+"the choir sound ... that's the sound that's missing. We need that choir sound back". He first picked 12 dB, but the master's fixed loudness
+then brought the rest down too far: "the other instruments in the background during the choir are too quiet now", so "do like 5 or 4 decibel
+up". `CHOIR_UP` in `song_ap.py` on `claude/stranger-own`, rendered as before (`ours`, VOICE_DIR, `handoff.py --stereo --kbps 128`).
+docs/decisions/2026-12-04-stranger-choir-up.md.
