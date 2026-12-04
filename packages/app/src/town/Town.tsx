@@ -61,6 +61,7 @@ import { TownChat } from "./TownChat.tsx";
 import { TownChatTools } from "./TownChatTools.tsx";
 import { Press } from "./press.ts";
 import { Pinch } from "./pinch.ts";
+import { HINT, hasMoved, noteMoved } from "./hint.ts";
 import { anyHeld, hold, isHeld, keyWalk, listenKeys, onHeld, type Dir } from "./arrows.ts";
 import { LookAround, Turn, freshView, lockIn, nearestTurn, quarterOf, screenStep } from "./turn.ts";
 import { FingerRun } from "./run.ts";
@@ -269,6 +270,8 @@ export function TownScreen({
   const cardEl = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLDivElement>(null);
   const ctl = useRef<Ctl | null>(null);
+  // (The first-time hint is on the page only if you hadn't walked here before this visit: hint.ts.)
+  const [hinted] = useState(() => !hasMoved());
   // (The town's zoom step, 0 the closest: − greys at the last step and + at the first.)
   const [zoomStep, setZoomStep] = useState<number>(TOWN_FEEL.streetStartZoomedOut ? TOWN_FEEL.streetZoomStart + 1 : TOWN_FEEL.streetZoomStart);
   const [card, setCard] = useState<Card | null>(null);
@@ -1295,6 +1298,13 @@ export function TownScreen({
         <canvas class="town-canvas" ref={canvas} aria-label="The town square" />
         {/* A statue's quote, for screen readers, while you stand up close to it (it's drawn on its pedestal). */}
         <div class="town-sr" ref={live} aria-live="polite" />
+        {/* The first-time hint (Dec 4, hint.ts): a white bubble over your pawn until you first walk. The town's loop places it and takes it
+            away; a tap goes through it. */}
+        {hinted && (
+          <div class="town-hint" role="note">
+            {framed ? HINT.computer : HINT.phone}
+          </div>
+        )}
         {/* Inside a shop: the room over the town (the town waits, as you left it). */}
         {inside && (
           <inside.View
@@ -2267,6 +2277,28 @@ function startTown(
   ro.observe(box);
   resize();
 
+  // The first-time hint (hint.ts): over your pawn's head each frame while it shows; your first walk takes it away for good. (Null once
+  // it's gone, or on a device that has walked here before: one check a frame.)
+  let hintEl = box.querySelector<HTMLElement>(".town-hint");
+  const hintAt = { x: 0, y: 0 };
+  let hintX = NaN;
+  let hintY = NaN;
+  const hintTick = () => {
+    if (!hintEl) return;
+    if (town.you.walker.moving()) {
+      hintEl.style.display = "none";
+      hintEl = null;
+      noteMoved();
+      return;
+    }
+    if (!r.headOf(0, hintAt)) return;
+    const x = Math.round(hintAt.x);
+    const y = Math.round(hintAt.y - HINT.above);
+    if (x === hintX && y === hintY) return;
+    hintEl.style.transform = `translate(${(hintX = x)}px, ${(hintY = y)}px) translate(-50%, -100%)`;
+    hintEl.dataset.show = "1";
+  };
+
   const updateCamera = (dt: number, now: number) => {
     if (glide) {
       const k = 1 - Math.exp(-f.glideRate * dt);
@@ -2316,6 +2348,7 @@ function startTown(
     if (r.svc.busy || districts?.wants(glide?.x ?? camX, glide?.y ?? camY)) pumpSoon();
     placeChips();
     placeCard();
+    if (hintEl) hintTick();
     const h = town.you.walker.here();
     const key = `${h.c},${h.r}`;
     if (key !== youKey) cv.dataset.you = youKey = key;

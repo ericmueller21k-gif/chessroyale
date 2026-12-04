@@ -256,6 +256,39 @@
   pointer-events: none;
 }
 /*
+ * The first-time hint (Dec 4, hint.ts; Eric: "the white's the way to go"): a white bubble with a tail, over your pawn, the look of the
+ * bosses' speech bubble. Placed by the town's loop (its transform), hidden until then; a tap goes through it.
+ */
+.town-hint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  visibility: hidden;
+  pointer-events: none;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: #fff;
+  color: #1d1b19;
+  font: 500 13px/1.34 Archivo, system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+}
+.town-hint[data-show="1"] {
+  visibility: visible;
+}
+.town-hint::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: #fff;
+  border-bottom: 0;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.18));
+}
+/*
  * The map's bottom right corner (Eric, Nov 4, town-arrow-keys-v3): the arrow keys on top (up over the middle; left, down, right in a
  * row), and under them the zoom pill and the focus button, together as wide as the keys (3 keys and 2 gaps: 87 px), right-aligned.
  * A touch screen's are 44 px (Dec 4: a finger's size, as the bar's buttons; 3 keys and 2 gaps: 140 px), in the same places; a mouse's
