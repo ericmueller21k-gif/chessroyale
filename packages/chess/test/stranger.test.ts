@@ -198,17 +198,20 @@ describe("the strike in a battle: frozen a turn, thawed a turn, then the tile bu
     expect(pieceAt(fenOf(r), off[0]!.slice(2, 4))?.type).toBe(kind);
   });
 
-  it("his piece on the tile as it burns is spared (he took the frozen piece): shown as spared, no base, nothing he lost, no block", async () => {
+  it("his piece on the tile as it burns is spared (he took the frozen piece, his only move): shown as spared, no base, nothing he lost, no block", async () => {
     const r = battle(5, "w", "frostfire");
     await untilTurn(r, 2, opener);
     const st = strangerOf(r)!.strike!;
     expect([st.turn, st.square, st.burnAt]).toEqual([2, "d1", 3]);
     await crowdMove(r, opener);
-    // (His move: his knight takes your frozen queen on its tile, on a board set up for it.)
+    // (His move: his knight takes your frozen queen on its tile, on a board set up for it. A frozen piece is safe from his next move
+    // (the held pieces' rule, Eric, Dec 4), so here it checks him and taking it is his only move: the rule lifts.)
     const board = r.boards.get(r.state.boards[0]!)!;
-    const set = "4k3/8/8/8/8/4n3/6PP/3Q3K b - - 0 1";
+    const set = "8/8/6pp/7k/5P1p/8/1n5P/3Q3K b - - 0 1";
     r.boards.set(board.id, { ...board, fen: set, bases: [...(board.bases ?? []).filter((x) => x.ply !== board.history.length), { ply: board.history.length, fen: set }] });
-    r.applyBossMove("e3d1", false, {});
+    expect(legalMoves(set)).toEqual(["b2d1"]);
+    expect(r.boss!.heldSafe).toEqual({ at: 2, squares: ["d1"] });
+    r.applyBossMove("b2d1", false, {});
     r.deal();
     expect(pieceAt(fenOf(r), "d1")).toEqual({ color: "b", type: "n" });
     expect(r.boss!.crowdMoves + 1).toBe(st.burnAt);

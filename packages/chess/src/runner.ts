@@ -1426,9 +1426,8 @@ export class MatchRunner {
     const outcomes = results.flatMap((r) => outcomesFromGroup(r.result, think, used));
     const kingPlayed = results.some((r) => r.king);
     const stand = results.find((r) => r.lastStand)?.lastStand;
-    // (The held pieces' rule, Eric, Dec 4: the crowd's pieces a boss's power kept from moving this turn, as this turn's rules leave
-    // them, before the move counts. Safe from the bosses' next move once it lands: BossState.heldSafe, below.)
-    const kept = this.state.boss ? keptPieces(this.sideBosses(), this.boards.get(this.state.boards[0]!)!.fen, () => this.crowdAllowed()) : [];
+    // (The held pieces' rule: the crowd's pieces held this turn, before the move counts; safe from the bosses' next move once it lands.)
+    const kept = this.keptNow();
     // (With this round's clock, worked out before the move count moves on.)
     this.state = applyRound(this.state, this.groups, outcomes, this.roundSettings());
     if (team) this.setTeamBank(team.before + team.inc - Math.min(teamMs!, team.before + team.inc));
@@ -1480,12 +1479,8 @@ export class MatchRunner {
         if (this.several() ? this.sideBosses().some((b) => bossRules(b)?.crossedOut?.(b)) : bossRules(this.state.boss)?.crossedOut?.(this.state.boss!)) crossed.add(r.boardId);
       }
     }
-    // (The held pieces' rule: set anew by each crowd move, none when the move didn't land (the Last Stand took it back, or time ran out).)
-    if (this.state.boss) {
-      const { heldSafe: _was, ...b } = this.state.boss;
-      const landed = !stand && !outOfTime && results.some((r) => r.boardId === this.state.boards[0]);
-      this.state = { ...this.state, boss: landed && kept.length ? { ...b, heldSafe: { at: b.crowdMoves, squares: kept } } : b };
-    }
+    // (None when the move didn't land: the Last Stand took it back, or time ran out.)
+    this.heldAfter(kept, !stand && !outOfTime && results.some((r) => r.boardId === this.state.boards[0]));
     // The timeout limit's count (Eric, Dec 3): each side's turns nobody picked that count, as their moves stand.
     for (const r of results) {
       if (r.timeoutNo === undefined || r.lastStand || outOfTime) continue;
@@ -1493,6 +1488,21 @@ export class MatchRunner {
     }
     const away = this.awayOut();
     return { stage: this.state.stage, round: this.state.round - 1, boards: results.map((r) => (crossed.has(r.boardId) ? { ...r, power: true } : r)), retired: this.retiredThisRound, ...(away.length ? { away } : {}) };
+  }
+
+  /**
+   * The held pieces' rule (Eric, Dec 4): the crowd's pieces a boss's power keeps from moving this turn (keptPieces), asked before
+   * the crowd's move lands (finishRound; a step that's the crowd's move, the funhouse's: landStep).
+   */
+  private keptNow(): string[] {
+    return this.state.boss ? keptPieces(this.sideBosses(), this.boards.get(this.state.boards[0]!)!.fen, () => this.crowdAllowed()) : [];
+  }
+
+  /** After a crowd move: `kept` (keptNow's) safe from the bosses' next move (BossState.heldSafe), set anew; none when it didn't land. */
+  private heldAfter(kept: readonly string[], landed: boolean) {
+    if (!this.state.boss) return;
+    const { heldSafe: _was, ...b } = this.state.boss;
+    this.state = { ...this.state, boss: landed && kept.length ? { ...b, heldSafe: { at: b.crowdMoves, squares: [...kept] } } : b };
   }
 
   /** Records a bot's thinking time (when bot picks come from outside, e.g. the lobby host). */
@@ -1886,7 +1896,12 @@ export class MatchRunner {
   /** Lands a step due now with an answer (applyStep's), checked by the step. */
   private landStep(due: { step: BossStep; kind: string; owner: number }, answer: StepAnswer | null, kind: string, only?: string): StepDone {
     const fen = this.boards.get(this.state.boards[0]!)!.fen;
-    return this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind, only)), fen);
+    // (A step that's the crowd's move (the funhouse's): the held pieces' rule as for any crowd move, finishRound's.)
+    const kept = due.step.crowdMove ? this.keptNow() : null;
+    const moves = this.state.boss?.crowdMoves ?? 0;
+    const done = this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind, only)), fen);
+    if (kept) this.heldAfter(kept, (this.state.boss?.crowdMoves ?? 0) === moves + 1);
+    return done;
   }
 
   /**

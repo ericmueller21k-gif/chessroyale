@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
 import { BOSS_CHECK, BOSS_POWERS, DEFAULT_SETTINGS, JUDGES, RAID_SETTINGS, floorDraw, floorSettings, mulberry32, newRun, towerPartySettings, towerPool, type JudgeConfig, type Settings } from "@chessroyale/core";
-import { bossGuardFrom, bossMoveFrom, legalMoves, runJudgeJob, type BoardScore, type EngineLike, type HumanEngineLike, type MoveScore, type ServerMessage } from "@chessroyale/chess";
+import { bossGuardFrom, bossMoveFrom, legalMoves, pieceAt, runJudgeJob, type BoardScore, type EngineLike, type HumanEngineLike, type MatchRunner, type MoveScore, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import { library } from "./lobby-fixture.ts";
 import { serveAll } from "./engine-fake.ts";
@@ -277,6 +277,31 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
     L.advance(BOSS_CHECK.waitMs + 100);
     expect(L.last("p2", "boss")!.boss.lastMove!.move).toBe(move);
     expect(L.core.record.unvouched).toMatch(/no second device/);
+  });
+
+  it("the held pieces' rule (Eric, Dec 4): an answer taking a piece his power held on the crowd's last turn is junk (a strike); the other's plays", () => {
+    const L = raid();
+    twoPeople(L);
+    untilBoss(L);
+    const key = L.core.record.bossKey!;
+    // (The board as his turn stands, set up for it: his knight beside your queen, which his power held on your last turn.)
+    const runner = (L.core as unknown as { runner: MatchRunner }).runner;
+    const board = runner.boards.get(runner.state.boards[0]!)!;
+    const fen = runner.state.boss!.crowdSide === "w" ? "4k3/8/8/8/8/4n3/6PP/3Q3K b - - 0 1" : "3q3k/6pp/4N3/8/8/8/8/4K3 w - - 0 1";
+    const [take, queen] = runner.state.boss!.crowdSide === "w" ? ["e3d1", "d1"] : ["e6d8", "d8"];
+    runner.boards.set(board.id, { ...board, fen, bases: [...(board.bases ?? []).filter((x) => x.ply !== board.history.length), { ply: board.history.length, fen }] });
+    runner.state = { ...runner.state, boss: { ...runner.state.boss!, heldSafe: { at: runner.state.boss!.crowdMoves, squares: [queen] } } };
+    expect(legalMoves(fen)).toContain(take);
+    expect(runner.bossAllowed()).not.toContain(take);
+    L.core.record.unvouched = undefined;
+    L.core.message("p2", { t: "bossMove", key, move: take });
+    expect(L.core.record.judges!.devices.p2!.strikes).toBe(1);
+    expect(L.core.record.bossCheck!.answers).toEqual({});
+    const move = honestMove(fen, runner.bossAllowed()!);
+    L.core.message("p1", { t: "bossMove", key, move });
+    L.advance(BOSS_CHECK.waitMs + 100);
+    expect(L.last("p2", "boss")!.boss.lastMove!.move).toBe(move);
+    expect(pieceAt(runner.boards.get(board.id)!.fen, queen)?.type).toBe("q");
   });
 
   it("the checker silent: the host's move waits BOSS_CHECK.waitMs, then plays alone (unvouched); a stranger's answer counts for nothing", () => {
