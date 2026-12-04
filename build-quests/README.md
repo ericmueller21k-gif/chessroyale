@@ -9,3 +9,11 @@ The approved mockup (`../quests-popup/`) built for real on `claude/day-streak`. 
 5. `05-phone-390x844-dark-how-it-works.png`: a tap on the streak's panel opens how it works, over the pop-up.
 6. `06-computer-1440x900-dark-popup-day5.png`: a computer, dark. The flame and "4" are at the end of the side menu's Daily Quests row.
 7. `07-phone-360x640-dark-saved-yesterday.png`: the smallest phone, a streak saved after a missed day. The card fits with nothing scrolling.
+
+Eric's notes on the mockup (Dec 4) are built in, and 1, 2, 6 and 7 were retaken with them: the day-3 key fills its bubble, day 7's bubble is always gold so the
+boss crate shows, and every bubble is named "Day N" (today is its ring alone). Close-ups of the track on a phone:
+
+8. `08-track-phone-dark-day3-today.png`: dark, day 3 is today (the key not yet earned, ringed).
+9. `09-track-phone-dark-day7-today.png`: dark, day 7 is today (the key played with its green check, the boss crate on gold, ringed).
+10. `10-track-phone-light-day3-today.png`: light, day 3 is today.
+11. `11-track-phone-light-day7-today.png`: light, day 7 is today.
