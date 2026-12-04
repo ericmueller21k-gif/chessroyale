@@ -1498,6 +1498,17 @@ export class MatchRunner {
     return this.state.boss ? keptPieces(this.sideBosses(), this.boards.get(this.state.boards[0]!)!.fen, () => this.crowdAllowed()) : [];
   }
 
+  /**
+   * A step about to play: one that's the crowd's move (BossStep.crowdMove, the funhouse's) gets the held pieces' rule as any crowd move,
+   * its kept pieces counted now and set once it has played (call what this returns), none if no move landed. Null: any other step.
+   */
+  private heldBefore(step: BossStep): (() => void) | null {
+    if (!step.crowdMove) return null;
+    const kept = this.keptNow();
+    const moves = this.state.boss?.crowdMoves ?? 0;
+    return () => this.heldAfter(kept, (this.state.boss?.crowdMoves ?? 0) === moves + 1);
+  }
+
   /** After a crowd move: `kept` (keptNow's) safe from the bosses' next move (BossState.heldSafe), set anew; none when it didn't land. */
   private heldAfter(kept: readonly string[], landed: boolean) {
     if (!this.state.boss) return;
@@ -1864,7 +1875,12 @@ export class MatchRunner {
    */
   async playStep(engines: readonly EngineLike[] = this.opts.engines, when?: StepWhen): Promise<StepDone | null> {
     const due = this.dueStep(when);
-    return due ? this.runStep(due, engines) : null;
+    if (!due) return null;
+    // (A step that's the crowd's move (the funhouse's): the held pieces' rule as for any crowd move, finishRound's; landStep's too.)
+    const held = this.heldBefore(due.step);
+    const done = await this.runStep(due, engines);
+    held?.();
+    return done;
   }
 
   /** Plays a step due now (playStep's) on these engines. */
@@ -1896,11 +1912,10 @@ export class MatchRunner {
   /** Lands a step due now with an answer (applyStep's), checked by the step. */
   private landStep(due: { step: BossStep; kind: string; owner: number }, answer: StepAnswer | null, kind: string, only?: string): StepDone {
     const fen = this.boards.get(this.state.boards[0]!)!.fen;
-    // (A step that's the crowd's move (the funhouse's): the held pieces' rule as for any crowd move, finishRound's.)
-    const kept = due.step.crowdMove ? this.keptNow() : null;
-    const moves = this.state.boss?.crowdMoves ?? 0;
+    // (A step that's the crowd's move (the funhouse's): the held pieces' rule as for any crowd move, finishRound's; playStep's too.)
+    const held = this.heldBefore(due.step);
     const done = this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind, only)), fen);
-    if (kept) this.heldAfter(kept, (this.state.boss?.crowdMoves ?? 0) === moves + 1);
+    held?.();
     return done;
   }
 
