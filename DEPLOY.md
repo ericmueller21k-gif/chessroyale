@@ -15,8 +15,8 @@ Every push to `main` redeploys it. Everything runs on the free plan: the chess e
 
 ## The engine server (Workers Paid, from Oct 5, 2026)
 
-The account is on **Workers Paid** ($5/month), which Containers need. `wrangler.jsonc` declares the engine server: `engine/Dockerfile` (native Stockfish 17.1 behind a small Node API), class `EngineServer`, binding `ENGINE`. Its image is pinned by digest in `wrangler.jsonc` (the one built from `engine/Dockerfile` by the Oct 26, 17:20 UTC
-deploy), so a deploy needs no Docker: on Oct 26 Workers Builds stopped being able to start Docker, and every deploy that
+The account is on **Workers Paid** ($5/month), which Containers need. `wrangler.jsonc` declares the engine server: `engine/Dockerfile` (native Stockfish 17.1 behind a small Node API), class `EngineServer`, binding `ENGINE`. Its image is pinned by digest in `wrangler.jsonc` (built from `engine/Dockerfile` and pushed by hand, last on Dec 4
+for #1246), so a deploy needs no Docker: on Oct 26 Workers Builds stopped being able to start Docker, and every deploy that
 built the image failed (`docs/decisions/2026-10-26-deploy-pinned-engine-image.md`). Nothing to do by hand while the
 engine server doesn't change. **To change it:** edit `engine/`, build and push the image from a machine with Docker
 (`npx wrangler containers build ./engine -t chessroyale-engineserver:<new tag> --push`), then point `image` at what

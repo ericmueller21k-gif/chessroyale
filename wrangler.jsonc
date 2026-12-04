@@ -39,10 +39,10 @@
       { "name": "RESIDENTS_HOST", "class_name": "ResidentsHost" }
     ]
   },
-  // The engine server: one vCPU (Stockfish is single-threaded here), asleep after 3 idle minutes. Its image is the one
-  // built from engine/Dockerfile and pushed by the Oct 26, 17:20 UTC deploy, pinned by digest, so a deploy needs no
-  // Docker (Workers Builds stopped being able to start it that evening). To change the engine server: DEPLOY.md.
-  "containers": [{ "class_name": "EngineServer", "image": "registry.cloudflare.com/86dbf3bbeb8ae6e99afcc62ea1c80492/chessroyale-engineserver@sha256:7ebd716c0837096245ddb783fc8713c5aace7e7ae9b41715aef83dd5b464e3d0", "instance_type": "standard-2", "max_instances": 2 }, { "class_name": "ResidentsHost", "image": "registry.cloudflare.com/86dbf3bbeb8ae6e99afcc62ea1c80492/chessroyale-residents@sha256:6a79bb7605d22b5b90a5a88e1c10fc96847b05657c2521c2ee6586732d25293a", "instance_type": "standard-2", "max_instances": 1 }],
+  // The engine server: one vCPU (Stockfish is single-threaded here), asleep after 3 idle minutes. Its image is built
+  // from engine/Dockerfile and pushed by hand (last: Dec 4, with #1246's skip of searches nobody waits for), pinned by
+  // digest, so a deploy needs no Docker (Workers Builds stopped being able to start it on Oct 26). To change the engine server: DEPLOY.md.
+  "containers": [{ "class_name": "EngineServer", "image": "registry.cloudflare.com/86dbf3bbeb8ae6e99afcc62ea1c80492/chessroyale-engineserver@sha256:82b93cadd68e51b8f57aacc26be8b7e135f10ce29e6bdfde2444e6591c9de5ab", "instance_type": "standard-2", "max_instances": 2 }, { "class_name": "ResidentsHost", "image": "registry.cloudflare.com/86dbf3bbeb8ae6e99afcc62ea1c80492/chessroyale-residents@sha256:6a79bb7605d22b5b90a5a88e1c10fc96847b05657c2521c2ee6586732d25293a", "instance_type": "standard-2", "max_instances": 1 }],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Lobby"] },
     { "tag": "v2", "new_sqlite_classes": ["Matchmaker"] },
