@@ -5,6 +5,8 @@
     </filter>
   </defs>
   <rect width="512" height="512" fill="#1b1d22"/>
+  <!-- 20% bigger and centered (Eric, Dec 4): the piece fills more of the tile; inside the round mask's safe circle -->
+  <g transform="translate(256 256) scale(1.2) translate(-256 -244)">
   <g filter="url(#shadow)">
     <g fill="#f4b740">
       <!-- crown -->
@@ -23,5 +25,6 @@
       <path d="M256 300 H286 L300 360 H256 Z"/>
       <path d="M256 362 H326 a10 10 0 0 1 10 10 V386 a10 10 0 0 1 -10 10 H256 Z"/>
     </g>
+  </g>
   </g>
 </svg>
