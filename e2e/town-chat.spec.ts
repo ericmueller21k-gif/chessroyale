@@ -1309,6 +1309,11 @@ test("press and hold on the box and drag it anywhere on the map; it stays, is re
 test("the edge chips keep off the chat box (always on and new messages, shown or faded) wherever it's put; off, they may use its space", async ({ page }) => {
   // (Signed in, so the box has its field: faded and without one, the box can't be seen, and a press there is the map's.)
   await openSignedIn(page);
+  // (The town held still before the chips' own places are read, as it is for the log below: a bot's name tag passing an edge nudges a
+  // chip along it by 6 px a step, so a place read while the bots walk can be a nudged one. Dec 4, main 7956f56b: the chip "took its old
+  // place back" 18 px off, three steps, against a place read as the bots walked.)
+  await page.evaluate(() => (window as any).__townStill());
+  await expect.poll(() => page.evaluate(() => ((window as any).__townBots() as { moving: boolean; fading: string | null }[]).filter((b) => b.moving || b.fading).length), { timeout: 30_000 }).toBe(0);
   const quiet = await chips(page);
   expect(quiet.length, "some chips show").toBeGreaterThan(0);
   const box = await rectOf(page, ".town-chat");
