@@ -152,9 +152,11 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   too): the minutes XP paid under its solo cap, no minimum, no bonus. **A game whose pay rests on one device's word pays none** (Dec 3,
   Eric's option 2; `SOLO_PAY` in settings.ts, `XpGame.soloPay`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)):
   every result `POST /api/results` takes (`device`: Solo, a Solo raid, Boss alone, a boss in his home, a tower floor played alone), a
-  Boss Battle party's room (`party`) and a boss raid whose seats were all one account's (`alone`; lobby-do.ts `soloPayRoom`, keyed to the
-  room's kind, never to `unvouched` in general). Its coins answer `none` with that kind (the strip: "Games on your device don't earn
-  coins.", "Boss battles with friends don't earn coins.", "Boss raids on your own don't earn coins."), so no boost minutes go either;
+  Boss Battle party's room and a Battle Tower party's floor (`party`), the Hidden Boss's room (`room`, Dec 4: until our server plays his
+  first phase; the outside audit's finding 1, [2026-12-04-audit-party-pay.md](../decisions/2026-12-04-audit-party-pay.md)) and a boss raid
+  whose seats were all one account's (`alone`; lobby-do.ts `soloPayRoom`, keyed to the room's kind, never to `unvouched` in general). Its
+  coins answer `none` with that kind (the strip: "Games on your device don't earn coins.", "Boss battles with friends don't earn coins.",
+  "Boss raids on your own don't earn coins." and "This boss fight doesn't earn coins."), so no boost minutes go either;
   XP, the daily reward and quests as before. `SOLO_PAY.coinsPerDay` and `tokensPerDay` are 0 and only 0 is built (`satisfies 0` fails
   the typecheck on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so

@@ -295,7 +295,7 @@ describe("each match room's XP", () => {
     expect(x().facts.resigned).toBe(true);
   });
 
-  it("SOLO_PAY's rooms (the director's call 1, Dec 3): a Boss Battle party and a raid with one person pay as a device's game; a tower party, the Hidden Boss's room, a raid of two (one who left after move 1 too) and an honest room that lost its checker don't", async () => {
+  it("SOLO_PAY's rooms (the director's call 1, Dec 3): a Boss Battle party, a tower party's floor, the Hidden Boss's room and a raid with one person pay as a device's game; a raid of two (one who left after move 1 too) and an honest room that lost its checker don't", async () => {
     const { newLobbyRecord } = await import("../src/lobby.ts");
     const { lobbyXpGame, soloPayRoom } = await import("../src/lobby-do.ts");
     const human = (id: string) => ({ id, name: id, token: `t${id}`, connected: true, device: "phone" as const });
@@ -316,9 +316,12 @@ describe("each match room's XP", () => {
     // A Boss Battle party: its friends only, never a checker.
     expect(soloPayRoom(party())).toBe("party");
     expect(gameOf(party()).soloPay).toBe("party");
-    // Its Battle Tower floors and the Hidden Boss's room: not these (our server will play their bosses).
-    expect(soloPayRoom(party({ tower: { fight: "f1" } }))).toBeNull();
-    expect(soloPayRoom(party({ room: true, partyCode: "" }))).toBeNull();
+    // Its Battle Tower floors and the Hidden Boss's room too, until our server plays their bosses (the outside audit of Dec 4, finding
+    // 1): no checker is drawn from a party, so the host's device plays every boss move alone.
+    expect(soloPayRoom(party({ tower: { fight: "f1" } }))).toBe("party");
+    expect(gameOf(party({ tower: { fight: "f1" } })).soloPay).toBe("party");
+    expect(soloPayRoom(party({ room: true, partyCode: "" }))).toBe("room");
+    expect(gameOf(party({ room: true, partyCode: "" })).soloPay).toBe("room");
     // A raid of one person, one who left included, or one account on two devices: alone.
     expect(soloPayRoom(raid("p1"))).toBe("alone");
     expect(gameOf(raid("p1")).soloPay).toBe("alone");
