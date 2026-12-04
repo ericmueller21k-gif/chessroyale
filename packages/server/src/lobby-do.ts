@@ -991,8 +991,8 @@ export function lobbyXpGame(
 
 /**
  * A room whose pay rests on one device's word with nobody who could ever check the boss (SOLO_PAY; the director's call 1 on Eric's option
- * 2, Dec 3): a Boss Battle party (`party`: only its friends, and no checker is drawn from a party), a Battle Tower party's floor (`party`
- * too) and the Hidden Boss's room (`room`: his first phase), and a boss raid everyone who took a seat in is one person (`alone`: one
+ * 2, Dec 3): a Boss Battle party (`party`: only its friends, and no checker is drawn from a party), a Battle Tower party's floor
+ * (`tower`) and the Hidden Boss's room (`room`: his first phase), and a boss raid everyone who took a seat in is one person (`alone`: one
  * account, or one device for a guest; bots beside them). The tower's floors and his room were left out on Dec 3 because our server was to
  * play their bosses (the design's PR 3); until it does, their bosses' moves are the host's alone, the same farm as a Boss Battle party's
  * (the outside audit of Dec 4, finding 1). Its results pay no coins and drop no boss token, and the levels they reach wait (xp.ts

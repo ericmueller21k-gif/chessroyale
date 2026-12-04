@@ -10,9 +10,9 @@ import { boostTimes, type BoostPaid } from "./coin-boost.ts";
 
 /**
  * A game whose pay rests on one device's word (SOLO_PAY, Dec 3): a result the device reported (`device`), a Boss Battle party's room
- * (`party`: only friends, nobody to check the boss; a Battle Tower party's floor too, Dec 4), a boss raid's room with one person in it
- * (`alone`), or the Hidden Boss's room (`room`, Dec 4: four players from the town, his first phase on the host's device alone, until our
- * server plays it). No coins, no boss token, and the levels it reaches pay at the next game a room records.
+ * (`party`: only friends, nobody to check the boss), a Battle Tower party's floor (`tower`, Dec 4: its party can be strangers), a boss
+ * raid's room with one person in it (`alone`), or the Hidden Boss's room (`room`, Dec 4: four players from the town, his first phase on
+ * the host's device alone, until our server plays it). No coins, no boss token, and the levels it reaches pay at the next game a room records.
  */
 export type SoloPay = "device" | "party" | "alone" | "room" | "tower";
 export const isSoloPay = (x: unknown): x is SoloPay => x === "device" || x === "party" || x === "alone" || x === "room" || x === "tower";
