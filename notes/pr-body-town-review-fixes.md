@@ -134,8 +134,8 @@ New tests:
 ## Proof
 
 - `npm run typecheck`: clean.
-- `npx vitest run packages/server packages/core` with the app's `recluse-room`, `solo-forms`, `internal-handbook` and `handbook`
-  tests: 178 files, 3,013 tests, all pass.
+- `npx vitest run packages/server` on the final code: 138 files, 2,379 tests, all pass. `packages/core` and the app's `recluse-room`,
+  `internal-handbook` and `handbook` tests pass too.
 - The new tests against the code before each fix: M-1, the count over a visit, S-1, S-3 (API), S-5 (both) and S-6 (three) fail.
 - The review's eight proofs (`review-scripts/pr1231-review.test.ts`, copied in and not committed), run before S-2: M-1a, M-1b, S-1,
   S-4, S-5 and S-6 fail, as fixed. "The PR's own script" passes, as it should. S-3's still passes, because it models a room that is
@@ -144,17 +144,17 @@ New tests:
   pinned Playwright 1.56.1 looks for 1194:
   - Before S-2: `hidden-boss-room`, `town-afk`, `boss-challenge` and `town-chat`: 66 passed, 1 skipped (the spec skips its
     privacy-page test on the computer: "one run is enough"), 14.8 minutes.
-  - On the final code: `hidden-boss-room`: 6 passed, 3.7 minutes. I looked at its stills of both notes, phone and computer: the text
+  - On the final code: `hidden-boss-room`: 6 passed, 3.9 minutes. I looked at its stills of both notes, phone and computer: the text
     wraps inside the note and OK sits under it.
 - The review's scripts against a local `wrangler dev` on the final code (the test switches on; the scripts set the room's cap to
-  6 s and its wait to 900 s, so their put-out line says 15 minutes):
+  6 s and its wait to 900 s, so their put-out line says 15 minutes; the fifth knocks every round):
 
   ```
-  m3-api look   | eve put out at 6868 ms; her next enter: Other players were waiting to fight and you hadn't joined their game request, so your place was freed for someone else. You can come back in 15 minutes.
-  m3-api leave  | eve put out at 6828 ms; her next enter: (the same)   (was: still in the room after 30 s)
-  m3-api cancel | eve put out at 6871 ms; her next enter: (the same)   (was: still in the room after 30 s)
-  m2-hidden     | 10 rounds of 4 enters and 4 challenges in 359 ms: 6 fights made, 1 lines in the town's chat   (was 6 lines)
+  m3-api look   | eve put out at 6457 ms; her next enter: Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed for someone else. You can come back in 15 minutes.
+  m3-api leave  | eve put out at 6415 ms; her next enter: (the same)   (was: still in the room after 30 s)
+  m3-api cancel | eve put out at 6464 ms; her next enter: (the same)   (was: still in the room after 30 s)
+  m2-hidden     | 10 rounds of 4 enters and 4 challenges in 398 ms: 6 fights made, 1 lines in the town's chat   (was 6 lines)
   ```
 
-  In all three runs the fifth walked in as Eve was put out.
+  In all three runs the fifth walked in as Eve was put out, and the three challengers stayed.
 - Not run here: the rest of what `ci-select` picks for this PR, which is every spec.
