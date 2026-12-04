@@ -50,7 +50,7 @@
   - Dec 4 00:21-01:11: app icon variants he asked for: two-tone B with shadow or embossed, a white-background version, A with the 3D top only (beyond the 20% size change).
   - Dec 3 23:35: under-age players may READ chat like guests ("no legality issue"); they can't send.
   - Nov 28 01:20: Battle Tower solo: boss locked after level 10; profile shows best climb, solo and squad. (Verify built.)
-  - Dec 3 22:06/22:38: OPEN ASK: the list of notes for his partner to hum, and where the original woman's hum came from.
+  - Dec 3 22:06/22:38: his partner may re-sing the hum: answered Dec 3 ~22:40 (source FluidR3_GM, MIT; the notes list sent); the new hum was doubled in the Stranger theme.
   - Not a conflict: Weekly Cup crate "contains all riders and nothing else" = a crate whose pool is rides only; one opens to one ride (as built).
 - Dec 3 23:55: main green at ef6d2da8 (22 success, perf skipped). Eric OK'd START! round 4; Stranger f (breath removed entirely) rendering; sound helper wiring the rest. Landing clips re-recorded signed in; helper merging main, removing notes file, writing /profile bug handoff.
 - Dec 3 23:45: Eric asked to use the last ~3h20m of the week. Started Fable audits on the town square whole (session_01JuCWRrXuXSRjNpUmgXRhTS, review/fable-town) and server security (session_01JuCWRvWN7FwK5tFQrTmCau, review/fable-security), plus Opus medium on the main flake town-street-render:80 (session_01JuCWRtJyTJP5iRbyTW58DV, claude/flake-town-rest). Still running: sound, landing, guest chat helpers. Queued next: accounts /profile sign-up session bug (xhigh), H2, #1194 O1.
