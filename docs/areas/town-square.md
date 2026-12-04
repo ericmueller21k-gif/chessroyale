@@ -935,17 +935,19 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     `pollMs` 1500, `silentSec` 20, `outcomeSec` 60, `bots` 3, `botJoinMs` 2000, `joinWaitSec` 60, `shutSec` 300.
   - **A full room doesn't keep a challenger waiting** (Dec 4, the town audit, M3, and its review's M-1 and S-1;
     [decision](../decisions/2026-12-04-town-audit-server.md), [the review's fixes](../decisions/2026-12-04-town-audit-review-fixes.md)):
-    while four are in the room and a request is open, the time a member spends out of the request is counted on their account. At
+    while four are in the room and someone waits on it (a request is open, or someone was turned away at the door within the last
+    `capSec`), the time a member spends out of the request is counted on their account. At
     `capSec` of it they're put out and can't come back for `shutSec` (5 minutes since Eric's answer of Dec 4; it was 15). The app
     walks them to the landing with a note that says why and for how long, and the stairs say it again, with the minutes left, until
-    the wait is over: "Other players were waiting to fight and you hadn't joined their game request, so your place was freed for
-    someone else. You can come back in 5 minutes." (core's `HIDDEN_ROOM_LINES.putOut`; it was "The door is locked."). The count is kept
+    the wait is over: "Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed
+    for someone else. You can come back in 5 minutes." (core's `HIDDEN_ROOM_LINES.putOut`; it was "The door is locked."). The count is kept
     `shutSec` after it last grew, so leaving and walking back in goes on from where it stopped, and a Challenge followed by a Cancel only pauses it. It
     starts again when a request they were in ends, at its cap or in a fight. Walking about doesn't count as challenging. A room with
-    a place free, or one with no request open, keeps anyone, and so does the admin whose test bots fill it. Someone turned away at
-    the door doesn't count as waiting: the app asks once, so the server can't tell whether they stayed, and four who never challenge
-    can still hold the room, as before Dec 4. Before Dec 4, one account that came in and never challenged held a place for good, so
-    three challengers never reached four.
+    a place free, or one nobody waits on, keeps anyone, and so does the admin whose test bots fill it. A knock at the door lapses
+    after `capSec` (the review's S-1: one knock counted for as long as the room stayed full), so one alone never reaches the cap; the
+    door's line says to try again in a few minutes, and trying again knocks again, so four who never challenge can't hold the room
+    against someone who keeps trying. A knock from an account the room put out doesn't count. Before Dec 4, one account that came in
+    and never challenged held a place for good, so three challengers never reached four.
   - **The room's idle clock is the server's** (Dec 4, M3): since your square last changed or you were last in the request. Past the
     town's limit (`TOWN_AFK.bootAfterSec`) someone not in the request is out of the room, and the app walks them back in if there's a
     place. A body's `idleMs` isn't read (the app still sends 0).
@@ -983,7 +985,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 - Tests: `test/recluse-building.test.ts`; server `test/hidden-room.test.ts` (the room count, the lock, the cap, leaving and disconnects,
   one request at a time, the bots' admin gate, the fight of four, the online 🏆's admin gate; a ban at the door, a cancel, a leave or a
   swept device racing the start, the hub's wait, a rest; the room's own idle clock, and a full room not keeping a challenger waiting:
-  the count per account against a script that walks out and back or taps Challenge and Cancel, and a knock at the door that isn't a wait); e2e `hidden-boss-room.spec.ts` (an admin up,
+  the count per account against a script that walks out and back or taps Challenge and Cancel, a knock at the door that lapses, and
+  the door's two lines); e2e `hidden-boss-room.spec.ts` (an admin up,
   the count at 0 of 4, Challenge 1 of 4, leaving asks, 3 bots join to 4 of 4, the summoning, the fight, the 🏆; a 5th told a team is in the room; someone put out for standing by, with the note that says why and when); `town-street.spec.ts` ("the
   Hidden Boss's walk-up": the door, up two flights, his card,
   back down; `STILLS=<dir>` writes the stills).

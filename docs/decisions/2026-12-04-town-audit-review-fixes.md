@@ -8,8 +8,8 @@ that fails on the code before it.
 
 - **M-1, one scripted account still held a place in the Hidden Boss's room.** Leaving and walking straight back in, or a Challenge
   and a Cancel, each started the 5 minutes again. The room now counts, per account, the time spent out of the request while the room
-  is full and a request is open. At 5 minutes the account is put out. The count is kept `shutSec` after it last grew.
-- **S-1, one refused `enter` put four players out.** Someone turned away at the door no longer counts as waiting.
+  is full and someone waits on it. At 5 minutes the account is put out. The count is kept `shutSec` after it last grew.
+- **S-1, one refused `enter` put four players out.** A knock at the door now lapses: it counts as a wait for 5 minutes (`capSec`).
 - **S-2, the room's rule and its words.** Eric's answer is below. The put-out stays, the door has two new lines in place of "The door
   is locked.", and the wait after a put-out is 5 minutes, down from 15.
 - **S-3, a battle under 5 minutes silenced an account's challenge lines for a day.** Every finished battle now reaches the chat's
@@ -32,8 +32,8 @@ yet. … I don't think we're ever going to run into this issue."
 The rule is in `docs/rules/eric.md`, in the Hidden Boss's room entry. The words are core's `HIDDEN_ROOM_LINES`:
 
 - At the door of a full room: "A team is in the room right now. Try again in a few minutes."
-- To someone put out: "Other players were waiting to fight and you hadn't joined their game request, so your place was freed for
-  someone else. You can come back in 5 minutes."
+- To someone put out: "Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed
+  for someone else. You can come back in 5 minutes."
 
 ## The calls
 
@@ -41,12 +41,14 @@ The rule is in `docs/rules/eric.md`, in the Hidden Boss's room entry. The words 
    note's call 5. It starts again only when a request the account was in ends at its cap or in a fight, which a place-holder can't
    reach with three challengers waiting without becoming the fourth. A player who stands by through several short requests uses the
    same 5 minutes, so they have less time than before in that one case.
-2. **Only an open request is a wait.** The app asks at the door once, so the server can't tell whether the person stayed. A knock
-   that lapses after 30 seconds would be kept alive only by a script, which could then put out four players who haven't challenged
-   yet. The cost is that four accounts that never challenge can hold the room, as on main before this PR. If that matters, the app
-   can keep asking from the landing, and a fresh knock can count then.
+2. **A knock at the door is a wait for 5 minutes (`capSec`), the director's call.** I had dropped the knock, which let four
+   accounts that never challenge hold the room for good, the opposite of Eric's answer. One knock alone never reaches the cap, so
+   someone who is turned away and walks off puts nobody out. The door's line says to try again in a few minutes, and trying again
+   knocks again: then members who aren't in a request are put out 5 minutes after the first knock. A knock from an account the room
+   put out doesn't count, and neither does one once the room has a place free.
 3. **The put-out stays** (Eric: "we can just boot those people … if their team hasn't joined up yet"). With M-1 and S-1 fixed it
-   happens only to someone who was in a full room, out of the request, for 5 minutes in all while a challenger in the room waited.
+   happens only to someone who was in a full room, out of the request, for 5 minutes in all while a challenger in the room waited or
+   someone at the door kept trying. Its line says "waiting for the room" so that it is true of both.
 4. **Someone put out reads one line that says why and when.** The app shows it as it walks them to the landing, and the stairs say
    it again until the wait is over, with the whole minutes left. It uses the note with OK that showed "The door is locked.", so no
    screen changed.
@@ -68,7 +70,7 @@ The rule is in `docs/rules/eric.md`, in the Hidden Boss's room entry. The words 
     newest beats; where sign-in is set up a guest has no town.
 11. **A flag reads as its country's two letters**, which is how a computer without flag emoji shows it. The Falkland Islands' flag
     is refused for it in chat and in names ("FK" is on the list), and so are a few pairs of flags that spell a listed word, such as
-    Argentina's beside Sweden's. The letters are folded for the word and link checks only, so a flag straight after a Russian or
+    Argentina's beside Sweden's. The director accepted this cost. The letters are folded for the word and link checks only, so a flag straight after a Russian or
     Greek word doesn't make it a mixed-alphabet word.
 
 ## Not done

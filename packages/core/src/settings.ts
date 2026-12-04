@@ -1317,7 +1317,8 @@ export const TOWER_PARTY = { max: 4, closeCp: 0, crateFloors: [25, 50, 75, 99] a
  * - `bots`: the admin's test bots ("Fill with 3 bots": admins only, server-checked), and `botJoinMs`: each joins a challenge
  * *   on the admin's first look this long or more after the one before, as a player would (one a look: the admin sees each count);
  * - `joinWaitSec`: the fight waits this long for the four to arrive (the summoning plays first), then begins with those who came;
- * - `shutSec`: while the room is full and a request is open, the time a member spends out of the request is counted on their account;
+ * - `shutSec`: while the room is full and someone waits on it (a request is open, or someone was turned away at the door within the
+ *   last `capSec`), the time a member spends out of the request is counted on their account;
  *   at `capSec` of it they're put out (the town audit, M3, Dec 4: one scripted account held a place for good) and can't come back
  *   for this long, so the place is free for a challenger. The count is forgotten this long after it last grew. 5 minutes since
  *   Eric's answer of Dec 4 (it was 15): one whole request with the place free (docs/decisions/2026-12-04-town-audit-review-fixes.md).
@@ -1327,12 +1328,12 @@ export const HIDDEN_ROOM = { players: 4, capSec: 300, pollMs: 1500, silentSec: 2
 /**
  * What the Hidden Boss's room says at its door, with OK (Eric, Dec 4: "if it says it's locked, it says like there's … a team …
  * currently playing in there"; it was "The door is locked." for both). `full`: four are in the room. `putOut`: you were put out for
- * standing by other players' request (HIDDEN_ROOM.shutSec), with the whole minutes left before you may come back.
+ * standing by while others waited, in the request or at the door (HIDDEN_ROOM.shutSec), with the whole minutes left before you may come back.
  */
 export const HIDDEN_ROOM_LINES = {
   full: "A team is in the room right now. Try again in a few minutes.",
   putOut: (minutes: number) =>
-    `Other players were waiting to fight and you hadn't joined their game request, so your place was freed for someone else. You can come back in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+    `Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed for someone else. You can come back in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
 } as const;
 
 /**

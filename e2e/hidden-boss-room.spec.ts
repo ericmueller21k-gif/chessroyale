@@ -462,7 +462,7 @@ test("put out of his room for standing by a request (Eric, Dec 4): a note says w
     // Six seconds on you're out, with why and for how long, and back on the landing.
     const note = page.getByRole("alertdialog", { name: HIDDEN_ROOM_LINES.putOut(1) });
     await expect(note).toBeVisible({ timeout: 30_000 });
-    await expect(note).toHaveText(/^Other players were waiting to fight and you hadn't joined their game request, so your place was freed for someone else\. You can come back in 1 minute\.\s*OK$/);
+    await expect(note).toHaveText(/^Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed for someone else\. You can come back in 1 minute\.\s*OK$/);
     await expect(room(page)).toHaveAttribute("data-part", "landing", { timeout: 20_000 });
     await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await page.waitForTimeout(700);

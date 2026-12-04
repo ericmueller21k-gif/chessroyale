@@ -10,12 +10,14 @@ done by Eric's answer of Dec 4. The calls are in `docs/decisions/2026-12-04-town
 
 - **M-1. One scripted account can't hold a place in the Hidden Boss's room.** Leaving and walking straight back in, or a Challenge
   and a Cancel, each started the 5 minutes again (`hidden-room.ts`: `freeSince`, `fullSince`). The three clocks are gone. The room
-  counts, per account, the time spent out of the request while the room is full and a request is open (`stood`), and puts the
+  counts, per account, the time spent out of the request while the room is full and someone waits on it (`stood`), and puts the
   account out at `capSec`. The count is kept `shutSec` after it last grew, and starts again only when a request the account was in
   ends at its cap or in a fight. `leave` and `cancel` now sweep before they change anything, so no time is lost to a script that
   churns.
-- **S-1. A knock at the door is not a wait.** `knockedAt` is gone: only an open request counts. The app asks at the door once, so
-  the server can't tell whether the person stayed (call 2 in the note says why a lapsing knock would be worse).
+- **S-1. A knock at the door lapses** (the director's call, after I had dropped the knock). It counts as a wait for `capSec`
+  (5 minutes) after it, from someone the room hasn't put out, and is forgotten once the room has a place free. One knock alone
+  never reaches the cap, so someone who is turned away and walks off puts nobody out. Trying again, as the door's line says, knocks
+  again, and then members who aren't in a request are put out 5 minutes after the first knock.
 - **S-2. The room's rule and its words, by Eric's answer** ("if it says it's locked, it says like there's … a team … currently
   playing in there… after a certain amount of time we can just boot those people, I guess, if their team hasn't joined up yet").
   - The put-out stays.
@@ -44,10 +46,8 @@ done by Eric's answer of Dec 4. The calls are in `docs/decisions/2026-12-04-town
   global chat's typed lines to a request with no session, as `chat.md` says), **N-5** ("entered the town" lines reach a request
   with no session, by design): the director's calls.
 
-## Three costs to know about
+## Two costs to know about
 
-- **S-1:** four accounts that never challenge can hold the room, as on main before this PR. The app asking again from the landing
-  would let a fresh knock count.
 - **S-2:** with a 5-minute wait, one account can hold a place for 5 minutes in every 10, where it was every 20. It is one number in
   `settings.ts`.
 - **S-6:** the Falkland Islands' flag is refused in chat and in names, because its two letters are a listed word, and so are a few
@@ -64,7 +64,7 @@ Eric's new lines, word for word. Each shows in a small note with OK.
 - To someone put out of the room, as they're walked to the landing, and again at the stairs until the wait is over (it was "The door
   is locked."):
 
-  > Other players were waiting to fight and you hadn't joined their game request, so your place was freed for someone else. You can come back in 5 minutes.
+  > Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed for someone else. You can come back in 5 minutes.
 
   The number is the whole minutes left, so a later try reads "…in 4 minutes." and the last one "…in 1 minute."
 
@@ -74,7 +74,8 @@ Also:
   and coming back, or tapping Challenge and Cancel, no longer gives 5 new minutes. A player whose request ran out ("Sorry, not
   enough players.") or who fought has all 5 again.
 - Someone put out can come back after 5 minutes, where it was 15.
-- Someone turned away at the door no longer causes anyone inside to be put out.
+- Someone turned away at the door once, who doesn't try again, no longer causes anyone inside to be put out. Someone who tries
+  again within 5 minutes does: whoever in the room hasn't tapped Challenge is put out 5 minutes after the first try.
 - After a boss battle from the town that lasted under 5 minutes there is still no result line, but the player's next challenge
   shows "Ann challenged Alfil!" again once 5 minutes have passed since their last one. Before, it stayed silent for up to a day.
 - "Ann, Bo, Cy and Di are fighting the Hidden Boss." shows at most once in 5 minutes for any of the four.
@@ -91,8 +92,9 @@ Also:
     wait ends, and M-1's simulation) → the put-out's line with its minutes. Two titles say "told a team is in it" for "locked".
   - `HIDDEN_ROOM.shutSec` is 900 → 300. The tests read it from the settings, so their times follow.
   - "four of them lock nobody out for good: once someone is turned away at the door, each is out a cap later" (one knock put four who
-    never challenged out 5 minutes later, and the knocker walked in) → removed. In its place, "the review of #1231, S-1": after one
-    knock, and then a knock every 10 s for two caps, all four are still in and can leave and come back.
+    never challenged out 5 minutes later) → "four of them lock nobody out for good: someone turned away who tries again a few minutes
+    later…": a knock at 5 s and another at 3 minutes put the four out at 5 minutes and 5 seconds, each reads the put-out's line, and
+    the knocker walks in and is left alone.
   - "the town's line names the four": `fighting(text, 0)` → `fighting(["ann"], text, 0)`. The expectation is the same.
 - `server/test/town-chat.test.ts`
   - The `won` helper and two finish notes gain `counted: true` (the note's new field). The expectations are the same.
@@ -114,7 +116,10 @@ New tests:
   - "the review of #1231, M-1": an hour's simulation with three challengers, a fifth at the door, and a holder that only looks,
     walks out and back every 4 minutes or every second, or taps Challenge and Cancel. Each is out at 5 minutes and 3 seconds, reads
     the put-out's line, and the four fight within 10 seconds.
-  - "the count goes on over a visit and over requests", "the count is forgotten `HIDDEN_ROOM.shutSec` after it last grew", and S-1's.
+  - "the count goes on over a visit and over requests" and "the count is forgotten `HIDDEN_ROOM.shutSec` after it last grew".
+  - "the review of #1231, S-1: a knock at the door lapses": one knock from someone who never comes back, and three caps later all
+    four are still in. "someone in the request is never put out by a knock": three challenge, a fourth stands by, a knocker tries
+    every minute, and only the fourth is out.
   - "Eric's answer on the review's S-2": the two lines word for word, neither says "locked", the minutes count down to "1 minute",
     anyone else walks into the free place with no words, and after the wait the door is as anyone's.
 - `e2e/hidden-boss-room.spec.ts`, "put out of his room for standing by a request (Eric, Dec 4)": a player in the room, three other
