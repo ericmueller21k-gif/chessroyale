@@ -10,8 +10,9 @@ import { play } from "../sound.ts";
  * then the line goes into a little circle bubble that gets filled for day 1, a little line again, day 2, … and it sort of moves as it
  * fills, showing what you're earning … keep it small"; approved Dec 4; docs/decisions/2026-12-04-streak-in-quests.md; the rules: core's
  * streak.ts, the server's rewards.ts). A panel under the pop-up's title: the flame and the days in a row, the streak's week (STREAK.week
- * days) as bubbles joined by a line, filled for days played, today's ringed, the day-3 key and the day-7 boss crate drawn in their
- * bubbles, and one line under them: today's reward before it's paid ("Play a game today: +200 XP" and its crate, key or boss crate),
+ * days) as bubbles joined by a line, each named by its day ("Day 1" to "Day 7", the next week's "Day 8" on), filled for days played,
+ * today's ringed, the day-3 key and the day-7 boss crate drawn in their bubbles (Eric, Dec 4: the key as big as its bubble holds, the
+ * boss crate's bubble always gold so the crate shows on it), and one line under them: today's reward before it's paid ("Play a game today: +200 XP" and its crate, key or boss crate),
  * tomorrow's once it is, or "You missed yesterday, and your streak was saved." The line's gold grows to the last day played as the
  * pop-up opens. The panel has one size whatever it shows. A tap on it opens a short note on how the streak works (`onAbout`).
  *
@@ -55,7 +56,7 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
           const today = !off && i + 1 === s.todayCell;
           const p = streakPrize(n);
           return (
-            <li key={i} class={`qo-step${done ? " done" : ""}${today ? " today" : ""}${p.keys || p.bossPicks ? " prize" : ""}`}>
+            <li key={i} class={`qo-step${done ? " done" : ""}${today ? " today" : ""}${p.bossPicks ? " prize pick" : p.keys ? " prize key" : ""}`}>
               <span class="qo-bub">
                 {p.bossPicks ? (
                   <BossCrateArt />
@@ -68,7 +69,8 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
                 ) : null}
                 {done && (p.keys || p.bossPicks) ? <span class="qo-bub-check" aria-hidden="true" /> : null}
               </span>
-              <span class="qo-step-day">{today && !done ? "Today" : `Day ${n}`}</span>
+              {/* (Always the day's number (Eric, Dec 4: "It doesn't need to say today"): today is its ring.) */}
+              <span class="qo-step-day">Day {n}</span>
             </li>
           );
         })}

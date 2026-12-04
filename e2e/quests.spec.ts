@@ -65,7 +65,7 @@ test("the Quests button opens the server's quests (names, goals, progress, rewar
   await expect(dialog(page)).toHaveCount(0);
 });
 
-test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line under the title, filled for the days played, today's ringed, today's reward under it; one size whatever it shows; a tap opens how it works, and Escape closes that first", async ({ page }) => {
+test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line under the title, each named by its day, filled for the days played, today's ringed, the key filling its bubble and day 7's always gold, today's reward under it; one size whatever it shows; a tap opens how it works, and Escape closes that first", async ({ page }) => {
   const d = dialog(page);
   const open = async (streak: string) => {
     await homeWith(page, `squad-up:1,fifty-fifty,regular:3&streak=${streak}`, ["Squad Up", "Fifty-Fifty", "Regular"]);
@@ -77,11 +77,12 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
   const read = () => d.evaluate((el) => [".qo-streak", ".qo-track", ".qo-streak-line", ".qo-rows", ".qo-ok"].map((s) => { const b = el.querySelector(s)!.getBoundingClientRect(); return [s, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; }));
   let first: unknown = null;
   // (`?streak=` sets what the server would send: none yet, 4 days with today to play, 3 with today played, 2 with yesterday saved, not read.)
+  // (Today is its ring alone: its name is its day's, never "Today". Eric, Dec 4.)
   for (const [q, count, line, done, today] of [
-    ["0", "Start a streak today", /^Play a game today:\s*\+200 XP$/, 0, "Today"],
-    ["4", "4-day streak", /^Play a game today:\s*\+200 XP$/, 4, "Today"],
+    ["0", "Start a streak today", /^Play a game today:\s*\+200 XP$/, 0, "Day 1"],
+    ["4", "4-day streak", /^Play a game today:\s*\+200 XP$/, 4, "Day 5"],
     ["3t", "3-day streak", /^Tomorrow:\s*\+200 XP$/, 3, "Day 3"],
-    ["2s", "2-day streak", /^You missed yesterday, and your streak was saved\.$/, 2, "Today"],
+    ["2s", "2-day streak", /^You missed yesterday, and your streak was saved\.$/, 2, "Day 3"],
     ["none", "Day streak", /^\s*$/, 0, null],
   ] as const) {
     await open(q);
@@ -96,9 +97,21 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
   }
   // 4 days, today to play: days 1 to 4 filled (day 3's key ticked), the fifth ringed, the line's gold up to day 4 (3 of the 6 gaps).
   await open("4");
-  await expect(d.locator(".qo-step-day")).toHaveText(["Day 1", "Day 2", "Day 3", "Day 4", "Today", "Day 6", "Day 7"]);
+  await expect(d.locator(".qo-step-day")).toHaveText(["Day 1", "Day 2", "Day 3", "Day 4", "Day 5", "Day 6", "Day 7"]);
   expect(await d.locator(".qo-step").evaluateAll((els) => els.map((el) => `${el.classList.contains("done") ? "done" : ""}${el.classList.contains("today") ? "today" : ""}`))).toEqual(["done", "done", "done", "done", "today", "", ""]);
   await expect(d.locator(".qo-step").nth(2).locator(".qo-bub-check")).toHaveCount(1);
+  // The prizes (Eric, Dec 4): the key nearly as wide as its bubble's ring holds, inside it; day 7's bubble a played day's gold, played or not.
+  const prizes = await d.locator(".qo-track").evaluate((el) => {
+    const box = (e: Element) => e.getBoundingClientRect();
+    const [key, pick] = [el.querySelector(".qo-step.key .qo-bub")!, el.querySelector(".qo-step.pick .qo-bub")!];
+    // (The key's own drawing: its paths' box, not its square's.)
+    const drawn = [...key.querySelectorAll("svg > circle, svg > path")].map(box);
+    const [l, r] = [Math.min(...drawn.map((b) => b.left)), Math.max(...drawn.map((b) => b.right))];
+    return { key: r - l, inside: l >= box(key).left + 2 && r <= box(key).right - 2, pick: getComputedStyle(pick).backgroundColor, played: getComputedStyle(el.querySelector(".qo-step.done:not(.prize) .qo-bub")!).backgroundColor, pickDone: pick.parentElement!.classList.contains("done") };
+  });
+  expect(prizes.key, "the key's width in its 26 px bubble").toBeGreaterThanOrEqual(17);
+  expect(prizes.inside, "the key inside its bubble's ring").toBe(true);
+  expect([prizes.pickDone, prizes.pick], "day 7's bubble, not yet played: gold").toEqual([false, prizes.played]);
   expect(await d.locator(".qo-track").evaluate((el) => (el as HTMLElement).style.getPropertyValue("--qo-reach"))).toBe("0.5");
   // A tap anywhere on the panel (here on today's reward) opens how it works, over the pop-up; Escape closes it and leaves the pop-up.
   const line = (await d.locator(".qo-streak-line").boundingBox())!;

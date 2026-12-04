@@ -28972,8 +28972,8 @@ body.mo-on .mm-scrim {
 /*
  * The day streak in the Quests pop-up (StreakTrack.tsx; Eric's approved mockup, Dec 4): a panel under the title, the count and the week
  * over 7 bubbles of 26 px joined by a 3 px line, gold up to the last day played (`--qo-reach`, a share of the six gaps, grown in as the
- * pop-up opens: a transform, nothing else moves), today's bubble ringed, the key and the boss crate in their bubbles; today's reward (or
- * the saved streak) under it. One size whatever it shows; greyed until your streak is read. The ⓘ is the button, and its tap area is the
+ * pop-up opens: a transform, nothing else moves), today's bubble ringed, each named "Day N", the key and the boss crate in their
+ * bubbles; today's reward (or the saved streak) under it. One size whatever it shows; greyed until your streak is read. The ⓘ is the button, and its tap area is the
  * whole panel.
  */
 .qo-streak {
@@ -29091,7 +29091,7 @@ body.mo-on .mm-scrim {
   border: 2px solid var(--fd-line);
   color: var(--fd-gold-ink);
 }
-.qo-bub svg {
+.qo-bub > svg {
   width: 15px;
   height: 15px;
   fill: none;
@@ -29100,23 +29100,28 @@ body.mo-on .mm-scrim {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/*
+ * The prizes in their bubbles (Eric, Dec 4): the key as big as the ring holds with a little margin (it's drawn lying down, 71 of its
+ * square's 100 wide: 18 px here), the same not yet earned, today and played; the boss crate's bubble always gold, as a played day's, so
+ * the dark crate shows on it. A played prize day has the green check on its corner.
+ */
 .qo-bub .item-art {
-  width: 20px;
-  height: 20px;
-  opacity: 0.5;
-  filter: grayscale(1);
+  width: 22px;
+  height: 22px;
 }
-.qo-step.prize .qo-bub .item-art {
-  opacity: 0.8;
-  filter: none;
+.qo-bub .key-art svg {
+  transform: scale(1.15);
+}
+.qo-bub .boss-crate-art {
+  width: 19px;
+  height: 19px;
+}
+.qo-step.done .qo-bub,
+.qo-step.pick .qo-bub {
+  background: var(--fd-gold);
 }
 .qo-step.done .qo-bub {
-  background: var(--fd-gold);
   border-color: var(--fd-gold);
-}
-.qo-step.done .qo-bub .item-art {
-  opacity: 1;
-  filter: none;
 }
 .qo-step.today .qo-bub {
   border-color: var(--fd-gold);
@@ -29182,8 +29187,8 @@ body.mo-on .mm-scrim {
 .qo-streak.off .qo-step-day {
   color: var(--fd-sub);
 }
-.qo-streak.off .qo-step.prize .qo-bub .item-art {
-  opacity: 0.5;
+.qo-streak.off .qo-step.prize .qo-bub {
+  opacity: 0.55;
   filter: grayscale(1);
 }
 /* (With the streak at its top, the quests shrink on a short screen so the card still fits a 360 × 640 phone with nothing scrolling.) */

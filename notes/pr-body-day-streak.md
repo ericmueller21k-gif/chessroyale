@@ -13,8 +13,11 @@ Stills: `stills/day-streak`, `build-quests/` (7). Decision: `docs/decisions/2026
 **Player-visible changes**
 - Quests pop-up: the streak panel under the title, on a phone, a computer and over Chess Town. One size whatever it shows; greyed until the streak is read.
 - A tap on the panel opens "Your day streak" (the same note as before) over the pop-up; Escape closes the note first. The mockup had no ⓘ: it's added, small, beside the count.
-- Home: no strip. "🔥 4" on the Quests button, greyed with no number until you have a streak. Nothing on home moves with it.
+- Home: no strip. Our flame and "4" on the Quests button, greyed with no number until you have a streak. Nothing on home moves with it.
 - Short screens (under 760 px tall): the quest rows are a little smaller so the pop-up fits 360 × 640 with nothing scrolling, as the mockup had it.
+
+- Eric's notes on the mockup (Dec 4), built in: the day-3 key is as big as its bubble holds (18 px in the 26 px ring, was 11); day 7's bubble is always gold so the boss crate shows on it;
+  every bubble is named "Day N" and today is shown by its ring alone ("Today" is gone). Week 2 goes on as Day 8 to Day 14, as the mockup had it.
 
 **For the director**
 - The phone's badge is a still picture (CSS), not an svg in the button: the top bar's icons stay outlines (Eric, Nov 10) and that guard test (`home-layout`, "the top bar … fits") is unchanged.

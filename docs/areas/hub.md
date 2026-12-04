@@ -23,8 +23,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   (same name under `/assets/`, else the same hash in `sw.js`'s `HASHES`) instead of downloading it again.
 
 - **The day streak** (Dec 3; in the Quests pop-up since Dec 4, [decision](../decisions/2026-12-04-streak-in-quests.md); `components/StreakTrack.tsx`; the rules: [accounts.md](accounts.md), "The day streak"):
-  a panel under the pop-up's title (`StreakTrack`): the flame and "4-day streak", "Week 1", the week as 7 bubbles on a line, filled for the days played, today's ringed (day 3's key, day 7's
-  boss crate in theirs), and one line ("Play a game today: +200 XP", "Tomorrow:", or the saved streak). The line's gold grows to the last day played as the pop-up opens (a transform). One size
+  a panel under the pop-up's title (`StreakTrack`): the flame and "4-day streak", "Week 1", the week as 7 bubbles on a line, each named "Day N" (today is its ring alone), filled for the days played (day 3's key
+  as big as its bubble holds, day 7's boss crate on a bubble that is always gold: Eric, Dec 4), and one line ("Play a game today: +200 XP", "Tomorrow:", or the saved streak). The line's gold grows to the last day played as the pop-up opens (a transform). One size
   whatever it shows, greyed until the streak is read. A tap on the panel (its ⓘ is the button) opens how it works over the pop-up (`StreakNote`); Escape closes the note first. Home shows only
   the flame and the day count on the Quests entry (`StreakBadge`: a badge on the corner of a phone's top-bar button, at the end of a computer's Daily Quests row; greyed with no number until
   you have a streak; a still picture), and home's card is as it was before the streak. The profile's level line ends with the longest streak, "· 🔥 12" ("Longest streak: 12 days" read aloud).
