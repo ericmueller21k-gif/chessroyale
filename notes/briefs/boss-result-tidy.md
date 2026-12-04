@@ -23,7 +23,11 @@ Eric, Dec 4, a computer screenshot of the boss result after resigning to the Str
    I've asked for that change too."
    - He did, on the boss select stage (Nov 12: the pawn and the boss to scale, STAGE_PAWN / STAGE_PAWN_FIGURE in characters/boss-select.ts, BossStage.tsx).
    - The cause is that each screen sizes the pawn its own way. Fix that cause: one shared size rule, "your pawn beside a boss", used by the select stage AND the result screen (and any other screen that stands your pawn by a boss; list them).
-   - On the result screen, the pawn is then the boss's scale as on the stage.
+   - Eric, Dec 4, clarifying: "it's not that the pawn is the boss's size. The pawn is just supposed to have a size. Like every boss kind
+     of has a size. They're all roughly the same size, but they're all a little different. And the pawn should have a size as well."
+     So the pawn has ONE size of its own, drawn at the same pixel scale as the bosses on that screen (the stage's way: one size of
+     pixel for every figure), never scaled to match the boss in front of it. Beside a tall boss or a short one it is the same pawn,
+     and it never looks out of place next to any of them. Show it beside five bosses of different heights.
    - Keep docs/decisions/2026-11-11-result-pawn-center.md's rules: the pawn centered over its XP column, and the gap to the boss at least what it is now at 360-430 px. Re-measure with scripts/frames-boss-result.mjs.
 
 Lane: targeted (screens and shared components); effort high; Opus. Mockup stills for item 2 before building it. Items 1 and 3 build now.
