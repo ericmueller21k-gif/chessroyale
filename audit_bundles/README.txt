@@ -7,3 +7,5 @@ bundle-3-client-ui: not built yet (the web app, packages/app/src, is about 14 MB
 Each bundle part opens with a manifest of its files and line counts. Every file starts with a line "===== FILE: path =====".
 Left out: docs/, .claude/, notes/, reports/, e2e/, every test/ folder and *.test.* or *.spec.* file, lockfiles, dev scripts (scripts/ folders and the simulator), build output, minified and third-party vendor files, licenses and binary assets.
 Static data files over 50 KB are listed with their size in the manifest of bundle-2 part 1 instead of being included.
+
+Pass 2 (smaller files for upload one at a time, each under 350,000 bytes): pass2-auth-http, pass2-money-ledger, pass2-ranked-events-a and -b, pass2-squads-fairplay-a and -b. They hold only the named server files from packages/server/src, which also appear in bundle-1.

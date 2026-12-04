@@ -1,0 +1,3427 @@
+AUDIT BUNDLE: pass2-ranked-events (part a of 2)
+Source: ericmueller21k-gif/chessroyale, main at commit af8da7c91b21cf84f3992b8434732bc0041ec478
+Files: 7, total lines: 3400
+
+MANIFEST (path, line count)
+  packages/server/src/duel-do.ts  637
+  packages/server/src/duel-room.ts  667
+  packages/server/src/ranked.ts  516
+  packages/server/src/mode-ranks.ts  383
+  packages/server/src/rank-protection.ts  290
+  packages/server/src/matchmaker.ts  520
+  packages/server/src/queue.ts  387
+
+===== FILE: packages/server/src/duel-do.ts =====
+import { DurableObject } from "cloudflare:workers";
+import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid } from "@chessroyale/core";
+import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
+import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
+import { accountOf, ageAnswer, isSignedIn, signInRequired, withSecrets } from "./api.ts";
+import { d1Sql, ensureSchema, shopState } from "./accounts.ts";
+import { chatBlock } from "./chat-mod.ts";
+import { recordDuel, recordEventGame, type FinishedDuel } from "./ranked.ts";
+import type { GameReport } from "./events.ts";
+import { judgeAsks, judgeRequest } from "./fairplay-duel.ts";
+import { grantXp } from "./xp.ts";
+import { isPaused, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
+import { grantWelcomeCrate } from "./welcome.ts";
+import { countCall } from "./ops.ts";
+import { serverError } from "./problems.ts";
+import { liveHub } from "./live-hub.ts";
+import type { Env } from "./index.ts";
+import { socketAllows } from "./socket-limits.ts";
+import { socketChatNo, socketRefusal } from "./typed-chat.ts";
+
+/** What a socket carries: its player's side (null: not one of the two). */
+interface Attached {
+  color: Color | null;
+  uid?: string;
+  /**
+   * Chat's sender marks (typed-chat.ts `ChatSocket`), set as the socket opens and never from a message: a signed-in account on a device
+   * not too young (sends, and types once its chat is on), or a device the age gate marked too young. Neither: sends nothing.
+   */
+  typer?: boolean;
+  young?: boolean;
+  /** A resident's (residents.ts): refused while PAUSE_RESIDENTS is on. */
+  resident?: boolean;
+  /** Watching (`?watch=1`, the town's spectator view, Nov 27): hears the game as both players do, says nothing to it. */
+  watch?: true;
+  /**
+   * A watcher's one hello has been answered (any message after it closes its socket: `watcherMessage`); a player's socket has said hello
+   * once (Dec 3, the ranked audit's issue 5: a hello again on it is answered from the room alone, with no reads and no write).
+   */
+  hello?: true;
+}
+
+/**
+ * One ranked 1 v 1 game (duel-room.ts is its logic; docs/areas/ranked.md): two seats by account, over hibernating
+ * WebSockets, its record stored under "game" after every change and its timing on alarms. A player is known by the
+ * account they're signed in with, so a reload or another device of theirs comes straight back to their seat. The
+ * finished game is recorded in D1 (ranked.ts: ranks, coins, the kept game), and each player hears what it did for
+ * them. It closes RANKED_1V1.resultsKeepMinutes after the end, deleting everything it stored, so its code is free again.
+ */
+export class DuelGame extends DurableObject<Env> {
+  private record: DuelRecord | null = null;
+  /** A recording of the finished game is running (in memory only: a wake after an eviction or a deploy tries again). */
+  private recording = false;
+  /** Chat moderation: when each side's chat ban was last read (in memory: a wake reads it again). */
+  private chatChecked = new Map<Color, number>();
+  /** Telling the town its table is free is under way (`tellTown`; in memory: a wake tries again). */
+  private townTelling = false;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    void ctx.blockConcurrencyWhile(async () => {
+      this.record = (await ctx.storage.get<DuelRecord>("game")) ?? null;
+    });
+  }
+
+  private socketsOf(c: Color): WebSocket[] {
+    return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment() as Attached | null)?.color === c);
+  }
+
+  /** Everyone watching (the town's spectator view). */
+  private watchers(): WebSocket[] {
+    return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment() as Attached | null)?.watch === true);
+  }
+
+  private core(skip?: WebSocket): DuelCore {
+    const out = (to: WebSocket[], msg: object) => {
+      if (!to.length) return;
+      const text = JSON.stringify({ ...msg, now: Date.now() });
+      for (const ws of to) {
+        if (ws === skip) continue;
+        try {
+          ws.send(text);
+        } catch {
+          // Already closed.
+        }
+      }
+    };
+    return new DuelCore(this.record!, {
+      now: () => Date.now(),
+      send: (c, msg) => out(this.socketsOf(c), msg),
+      watch: (msg) => out(this.watchers(), msg),
+      connected: (c) => this.socketsOf(c).some((ws) => ws !== skip),
+    });
+  }
+
+  /**
+   * Stores the record and sets the alarm for whatever's next; a finished game whose recording is due (and none of
+   * ours running) starts recording. While one runs, nothing is due sooner than RECORD_RETRY_MS from now (a recording
+   * still running at its retry time or at closing never spins the alarm).
+   */
+  private async persist(core: DuelCore) {
+    const finished = this.recording ? null : core.takeFinished();
+    if (finished) this.recording = true;
+    this.record = core.r;
+    await this.ctx.storage.put("game", this.record);
+    countCall("duel.persist");
+    const at = core.nextAlarm;
+    if (at !== null) await this.ctx.storage.setAlarm(this.recording ? Math.max(at, Date.now() + RECORD_RETRY_MS) : at);
+    else await this.ctx.storage.deleteAlarm();
+    if (finished) this.ctx.waitUntil(this.recordFinished(finished));
+    this.tellTown(core);
+  }
+
+  /**
+   * A game found from a town's park table (the queue's `town`), now over: the town hears it (live-hub.ts townMatchOver), so its table
+   * is free and the two aren't shown seated there any more (Nov 27). Once; a call that fails is tried again at the next change, and as
+   * the room closes (the hub lets a match go after TOWN_TABLES.matchMaxMinutes whatever happens).
+   */
+  private tellTown(core: DuelCore) {
+    const r = this.record;
+    if (!r?.town || r.townTold || this.townTelling || !core.end || !this.env.LIVE) return;
+    this.townTelling = true;
+    this.ctx.waitUntil(
+      liveHub(this.env as Required<Pick<Env, "LIVE">>)
+        .townMatchOver(r.code)
+        .then(async () => {
+          if (this.record !== r) return;
+          r.townTold = true;
+          await this.ctx.storage.put("game", r);
+        })
+        .catch(() => undefined)
+        .finally(() => (this.townTelling = false)),
+    );
+  }
+
+  /** Runs `fn` on the room and stores it only if it changed something (a sync, or a refused move, changes nothing). */
+  private async change(core: DuelCore, fn: () => void) {
+    const before = JSON.stringify(core.r);
+    fn();
+    if (JSON.stringify(core.r) !== before || (!this.recording && core.takeFinishedDue())) await this.persist(core);
+  }
+
+  /**
+   * The finished game into D1 (ranks, coins, the kept game); each player then hears what it did for them. A game on a
+   * test's clock where test switches are off (an admin's on the live game) is unranked: nothing recorded, no coins.
+   * A try that fails is tried again on the alarm (takeFinished), for hours (RANKED_1V1.recordRetryHours).
+   */
+  private async recordFinished(finished: NonNullable<ReturnType<DuelCore["takeFinished"]>>) {
+    try {
+      let outcomes: Record<Color, DuelOutcome> | null = null;
+      if (finished.event && this.env.DB) {
+        await this.recordEvent(finished as FinishedDuel & { event: NonNullable<FinishedDuel["event"]> });
+        return;
+      }
+      if (finished.testSeconds && this.env.TEST_SWITCHES !== "1") {
+        const unranked: DuelOutcome = { change: null, coins: 0, unranked: true };
+        outcomes = { w: unranked, b: unranked };
+      } else if (this.env.DB) {
+        const sql = d1Sql(this.env.DB);
+        await ensureSchema(sql, this.env.DB);
+        // (A recording that got this far before: its answer, kept, never asked of recordDuel again (its replay answers no rank-point change).)
+        const kept = this.record?.ranks ?? null;
+        // (Ranked's leave rules, a dodge or a leave charged once: off while PAUSE_LEAVE_PENALTIES is on.)
+        outcomes = kept ?? (await recordDuel(sql, finished, finished.endedAt, { penalties: !isPaused(this.env, "leave-penalties") }));
+        const played = finished.result !== "aborted";
+        // (Ops' counts, /admin/ops: dodges and leaves charged.)
+        if (outcomes && !kept) for (const o of [outcomes.w, outcomes.b]) if (o.conduct) countCall(`ranked.${o.conduct.kind}`);
+        // XP (Nov 9; server/xp.ts): each side's moves and the game's length as this room kept them; once, keyed by the game. Its coins
+        // with it (Nov 25): a grant that still fails after withXp's tries throws, and recordDuel's answer is kept on the room's record
+        // (`ranks`), so the next try (the alarm: RECORD_RETRY_MS, then every recordRetrySeconds, for recordRetryHours) goes on from it:
+        // ranks are never recorded twice, and each grant is keyed by the game, so a side already granted pays nothing more and answers
+        // as before. The players hear their outcome once it's all in, as when recordDuel itself fails (the review's M1).
+        if (outcomes && played) {
+          const ranks = outcomes;
+          try {
+            outcomes = await withXp(sql, finished, ranks, signInRequired(await withSecrets(this.env)), isPaused(this.env, "rewards"));
+          } catch (e) {
+            if (this.record && !this.record.ranks) {
+              this.record.ranks = ranks;
+              await this.ctx.storage.put("game", this.record);
+            }
+            throw e;
+          }
+        }
+        // (A finished ranked game: maybe the Welcome Crate for either player, once ever: welcome.ts.)
+        if (outcomes && played) for (const uid of [finished.players.w, finished.players.b]) await grantWelcomeCrate(sql, uid, Date.now()).catch(() => false);
+        // (Fair play's check: both devices score the game's positions and post their numbers; fairplay-duel.ts.)
+        // (Against a resident, our residents' program scores the person's moves instead: neither device is asked. fairplay-duel.ts judgeAsks.)
+        const judge = outcomes && played ? await judgeAsks(sql, finished).catch(() => ({ w: judgeRequest(finished.id, finished.moves) ?? undefined, b: judgeRequest(finished.id, finished.moves) ?? undefined })) : null;
+        if (outcomes && judge) outcomes = { w: judge.w ? { ...outcomes.w, judge: judge.w } : outcomes.w, b: judge.b ? { ...outcomes.b, judge: judge.b } : outcomes.b };
+      }
+      if (!this.record) return;
+      const core = this.core();
+      core.recorded(outcomes);
+      await this.persist(core);
+    } catch (e) {
+      serverError(this.env, { kind: "DuelGame.record", route: "DuelGame.record", code: this.record?.code ?? null }, e, (p) => this.ctx.waitUntil(p));
+    } finally {
+      this.recording = false;
+    }
+  }
+
+  /**
+   * A finished Weekly Cup game (Dec 3; docs/areas/events.md): kept in ranked_1v1_games with its event and no rank points (fair play's
+   * checks read it: ranked.ts recordEventGame), its result told to its event (event-do.ts gameOver; first, so a round never waits on a
+   * slow XP grant), then XP and play coins as any counted game, the Welcome Crate's check and fair play's devices' check. A forfeit (a
+   * first move that never came) is no game: nothing kept, nothing earned, only the result told. Each part is once, keyed by the game; a
+   * try that fails is tried again on the alarm (as a ranked game's recording).
+   */
+  private async recordEvent(f: FinishedDuel & { event: NonNullable<FinishedDuel["event"]> }) {
+    const sql = d1Sql(this.env.DB!);
+    await ensureSchema(sql, this.env.DB!);
+    const forfeit = f.reason === "no_first_move";
+    if (!forfeit) await recordEventGame(sql, f);
+    if (!this.record?.eventTold) {
+      if (!this.env.EVENTS) throw new Error("DuelGame: no EVENTS binding for a Weekly Cup game");
+      await this.env.EVENTS.get(this.env.EVENTS.idFromName(f.event.id)).gameOver(f.event.id, eventReport(this.record!, { result: f.result, reason: f.reason, at: f.endedAt }, forfeit ? null : f.id));
+      if (this.record) {
+        this.record.eventTold = true;
+        await this.ctx.storage.put("game", this.record);
+      }
+    }
+    const none: DuelOutcome = { change: null, coins: 0, unranked: true };
+    let outcomes: Record<Color, DuelOutcome> = { w: none, b: none };
+    // (XP and coins by the usual rules, a forfeit's too: too short for any, and the end screen says so.)
+    outcomes = await withXp(sql, f, outcomes, signInRequired(await withSecrets(this.env)), isPaused(this.env, "rewards"));
+    if (!forfeit) {
+      for (const uid of [f.players.w, f.players.b]) await grantWelcomeCrate(sql, uid, Date.now()).catch(() => false);
+      const judge = await judgeAsks(sql, f).catch(() => ({ w: judgeRequest(f.id, f.moves) ?? undefined, b: judgeRequest(f.id, f.moves) ?? undefined }));
+      outcomes = { w: judge.w ? { ...outcomes.w, judge: judge.w } : outcomes.w, b: judge.b ? { ...outcomes.b, judge: judge.b } : outcomes.b };
+    }
+    if (!this.record) return;
+    const core = this.core();
+    core.recorded(outcomes);
+    await this.persist(core);
+  }
+
+  private async closeIfDue(): Promise<boolean> {
+    const r = this.record;
+    if (!r || r.closeAt === null || r.closeAt > Date.now() || this.recording) return false;
+    // A finished game not recorded yet (D1 failing): the room stays, trying again, up to RANKED_1V1.recordRetryHours (Nov 10).
+    const core = this.core();
+    if (core.toRecord()) return false;
+    if (core.recordGivenUp()) {
+      countCall("ranked.recordLost");
+      serverError(this.env, { kind: "DuelGame.recordLost", route: "DuelGame.close", code: r.code }, new Error(`closing with the game never recorded (${r.recordTries} tries)`), (p) => this.ctx.waitUntil(p));
+    }
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const text = JSON.stringify({ t: "closed", reason: "ended", now: Date.now() });
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.send(text);
+          ws.close(4000, "Game closed");
+        } catch {
+          // Already gone.
+        }
+      }
+      this.record = null;
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+    });
+    // (The town not told yet that the game is over (`tellTown` failing): a last try, after the close, never awaited before it (#1027's
+    // review, S3: a wait on the hub between the check and the close let this code's next game be made meanwhile, and the close then
+    // wiped it; and every call to a closing room waited on a hung hub).)
+    if (r.town && !r.townTold && this.env.LIVE) this.ctx.waitUntil(liveHub(this.env as Required<Pick<Env, "LIVE">>).townMatchOver(r.code).catch(() => undefined));
+    return true;
+  }
+
+  /**
+   * A new game under this code (false: the code is in use), between these two players (White first). Both must be
+   * there: a seat without a player is refused (an error, never a game nobody can open).
+   */
+  async create(code: string, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null; event?: DuelRecord["event"] } = {}): Promise<boolean> {
+    if (!validPlayer(players?.w) || !validPlayer(players?.b) || players.w.uid === players.b.uid) throw new Error("DuelGame.create: a seat without its player");
+    if (this.record && !(await this.closeIfDue())) return false;
+    this.record = newDuelRecord(code, Date.now(), players, opts);
+    const core = this.core();
+    // (A Weekly Cup game starts as it's made: no waiting for both players, no vote. duel-room.ts startEvent.)
+    if (opts.event) core.startEvent();
+    await this.persist(core);
+    return true;
+  }
+
+  /**
+   * A Weekly Cup game's end for its event (event-do.ts asks a game that's late reporting): the report, "playing" while it's on, or null
+   * (no such game here, or another event's).
+   */
+  async eventEnd(eventId: string, round: number, board: number): Promise<GameReport | "playing" | null> {
+    const r = this.record;
+    if (!r?.event || r.event.id !== eventId || r.event.round !== round || r.event.board !== board) return null;
+    const core = this.core();
+    core.advance();
+    const end = core.end;
+    if (!end) return "playing";
+    return eventReport(r, end);
+  }
+
+  /** The live window's look at a Weekly Cup board (the event's featured game): its position, last move, ply and result. */
+  async glance(): Promise<{ fen: string; lastMove: string | null; ply: number; result: string | null } | null> {
+    const g = this.record?.game;
+    if (!this.record?.event || !g) return null;
+    return { fen: g.fen, lastMove: g.moves[g.moves.length - 1] ?? null, ply: g.moves.length, result: g.end && g.end.result !== "aborted" ? g.end.result : null };
+  }
+
+  /**
+   * A player who pressed the queue's Cancel after they were paired (the queue's cancel answered this game): their own Abort or
+   * Resign (ranked's leave rules decide what it costs: DuelCore.cancelled), except for one who never connected to it, pressed
+   * the moment it was found: called off, nobody's dodge. The other player hears it at once.
+   */
+  async abandon(uid: string): Promise<void> {
+    if (!this.record || (await this.closeIfDue())) return;
+    const c = this.record.players.w.uid === uid ? "w" : this.record.players.b.uid === uid ? "b" : null;
+    if (!c) return;
+    const core = this.core();
+    await this.change(core, () => core.cancelled(c));
+  }
+
+  /**
+   * The town seated this game at a park table (matchmaker.ts seatDuel, after the hub's townMatch said so; Dec 3): it becomes a town game
+   * (watchers; the town told when it ends), and the players who searched from the town (`told`, their accounts) count as told of it
+   * (#1195's review, S2). False: no such game any more (the caller frees the table).
+   */
+  async townSeated(told: readonly string[] = []): Promise<boolean> {
+    if (!this.record || (await this.closeIfDue())) return false;
+    const players = this.record.players;
+    const core = this.core();
+    await this.change(core, () => core.townSeated((["w", "b"] as const).filter((c) => told.includes(players[c].uid))));
+    return true;
+  }
+
+  /** The queue handed this player the game's code (ranked's leave rules, L1: from then a no-show is their dodge). */
+  async delivered(uid: string): Promise<void> {
+    if (!this.record || (await this.closeIfDue())) return;
+    const c = this.record.players.w.uid === uid ? "w" : this.record.players.b.uid === uid ? "b" : null;
+    if (!c || this.record.delivered?.[c]) return;
+    const core = this.core();
+    await this.change(core, () => core.delivered(c));
+  }
+
+  async exists(): Promise<boolean> {
+    return !!this.record && !(await this.closeIfDue());
+  }
+
+  /** A chat report's lines from this game (DuelCore.typedLinesFor; read only): none once it has closed. */
+  async reportLines(target: string, reporter: string, since: number): Promise<{ at: number; text: string }[]> {
+    if (!this.record || (await this.closeIfDue())) return [];
+    return this.core().typedLinesFor(target, reporter, since);
+  }
+
+  /** Whether the game is open, and where it is (null: no such game, or it has closed). */
+  async status(): Promise<{ phase: string } | null> {
+    if (!this.record || (await this.closeIfDue())) return null;
+    return { phase: this.core().phase() };
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
+    if (!this.record || (await this.closeIfDue())) return new Response("No such game", { status: 404 });
+    // Watching (the town's spectator view, Nov 27): a game found from a town's table only (its players sat down in front of everyone),
+    // an account with the code (the Worker turns a guest away, S6), at most TOWN_TABLES.watchersMax at once; it hears the game as both
+    // players do and nothing it sends reaches the game (webSocketMessage answers only its one hello). Refused: the socket is opened and
+    // closed at once with why (#1027's review, S5: a refused upgrade says nothing, and the app tried again for as long as the game lasted).
+    const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
+    const players = this.record.players;
+    const color: Color | null = account?.id === players.w.uid ? "w" : account?.id === players.b.uid ? "b" : null;
+    if (new URL(request.url).searchParams.get("watch") === "1") {
+      // (A Weekly Cup game too, Dec 3: every one can be watched from its event's page.)
+      if (!this.record.town && !this.record.event) return refusedSocket(WATCH_REFUSED.notAllowed, "This game can't be watched.");
+      // (Never by its own players, Dec 3: the ranked audit's issue 2, a player reading their opponent before connecting.)
+      if (color) return refusedSocket(WATCH_REFUSED.notAllowed, "You're playing in this game.");
+      if (this.watchers().length >= TOWN_TABLES.watchersMax) return refusedSocket(WATCH_REFUSED.full, "Too many are watching this game.");
+      const pair = new WebSocketPair();
+      this.ctx.acceptWebSocket(pair[1]);
+      pair[1].serializeAttachment({ color: null, watch: true } satisfies Attached);
+      countCall("duel.watch");
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
+    if (!color) return new Response(JSON.stringify({ message: "This game is between two other players." }), { status: 403 });
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    this.ctx.acceptWebSocket(server);
+    const young = ageAnswer(request) === "under";
+    server.serializeAttachment({
+      color,
+      uid: account!.id,
+      ...(isSignedIn(account) && !young ? { typer: true } : {}),
+      ...(young ? { young } : {}),
+      ...(account!.resident === 1 ? { resident: true } : {}),
+    } satisfies Attached);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    // Each socket's size and rate (SOCKET_LIMITS), as the lobby's (a watcher's own limit is its one short hello: watcherMessage).
+    if (!socketAllows(ws, raw, "duel")) return;
+    const attached = ws.deserializeAttachment() as Attached | null;
+    if (attached?.watch) return this.watcherMessage(ws, attached, raw);
+    if (!this.record || (await this.closeIfDue())) return;
+    let msg: DuelClientMessage;
+    try {
+      msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== "object" || typeof msg.t !== "string") return;
+    const color = attached?.color;
+    if (!color) return;
+    // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs closes
+    // their socket, a disconnect as anyone's (their clock runs on, or the abort rule applies).
+    if (attached.resident && residentsPaused(this.env)) return this.refuseResident(ws, color, msg.t !== "hello");
+    const sql = this.env.DB && attached.uid ? d1Sql(this.env.DB) : null;
+    const now = Date.now();
+    // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): a
+    // device too young sends nothing, typed or a quick line, whether or not this socket said hello and whatever the same account's other
+    // sockets are. Refused here, before anything is read and before the room sees it, and answered on this socket alone.
+    if (msg.t === "chat") {
+      const no = socketRefusal(attached);
+      if (no) {
+        try {
+          ws.send(JSON.stringify(socketChatNo(msg.say, no, now)));
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
+    }
+    if (msg.t === "hello") {
+      // An app on another protocol: it reloads to get this one (DUEL_PROTOCOL).
+      if (msg.v !== DUEL_PROTOCOL) {
+        try {
+          ws.send(JSON.stringify({ t: "error", message: DUEL_UPDATE, reload: true, now }));
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
+      // A hello again on a socket that said one (a flood, or an app's double send): the game as it is, from the room alone; nothing read
+      // and nothing stored unless it changed, so a flood costs the other player's clock nothing to speak of (Dec 3, the ranked audit's
+      // issue 5; each socket's rate and size: SOCKET_LIMITS, with #1194).
+      // (The flag read again here, with no await between this check and the write below: #1195's review, S4.)
+      if ((ws.deserializeAttachment() as Attached | null)?.hello) {
+        if (!this.record) return;
+        const core = this.core();
+        let welcome: object = {};
+        await this.change(core, () => (welcome = core.rewelcome(color)));
+        try {
+          ws.send(JSON.stringify({ ...welcome, now: Date.now() }));
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
+      // (The socket's hello flag first, before any await (#1195's review, S4): D1's reads don't hold the object's input gate, so hellos sent
+      // together all arrived before a flag set after them, each taking this path's reads, write and presence message.)
+      try {
+        ws.serializeAttachment({ ...attached, hello: true } satisfies Attached);
+      } catch {
+        // Already gone.
+      }
+      // Their chat packs (shop items) and any chat ban, read as they connect: never per move. Each fails on its own.
+      const [owned, block, chatOn] = sql
+        ? await Promise.all([
+            shopState(sql, attached.uid!).then((s) => s.owned).catch(() => null),
+            chatBlock(sql, attached.uid!, now).catch(() => undefined),
+            attached.typer ? sql.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", attached.uid!).then((r) => r?.chat_on === 1).catch(() => false) : false,
+          ])
+        : [null, undefined, false];
+      if (!this.record) return;
+      const core = this.core();
+      // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
+      // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
+      if (attached.typer) core.chatTyping(color, chatOn);
+      if (owned) core.chatOwned(color, owned);
+      if (block !== undefined) {
+        this.chatChecked.set(color, now);
+        core.chatStanding(color, block);
+      }
+      core.connect(color);
+      await this.persist(core);
+      return;
+    }
+    // Chat turned on during the game (its opt-in): may they type now? The account's switch, read again.
+    const typing = msg.t === "chatPrefs" && msg.typed === true && attached.typer && sql ? (await sql.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", attached.uid!).catch(() => null))?.chat_on === 1 : null;
+    // A chatting player's chat ban, read again at most every CHAT_MOD.recheckMs.
+    const recheck = msg.t === "chat" && sql && now - (this.chatChecked.get(color) ?? -Infinity) >= CHAT_MOD.recheckMs;
+    const block = recheck ? await chatBlock(sql!, attached.uid!, now).catch(() => undefined) : undefined;
+    if (!this.record) return;
+    const core = this.core();
+    await this.change(core, () => {
+      if (typing !== null) core.chatTyping(color, typing);
+      if (block !== undefined) {
+        this.chatChecked.set(color, now);
+        core.chatStanding(color, block);
+      }
+      core.message(color, msg);
+    });
+  }
+
+  /**
+   * A watcher's message (#1027's review, S1: anyone signed in can watch a town game, so nothing a watcher sends may cost the players'
+   * clocks). Its one hello is answered with the game as it is now; anything else (a second hello, anything but a hello, a message
+   * longer than TOWN_TABLES.watchMessageMax, left unread) closes its socket. Its app sends nothing but that hello (NetDuel's `watch`).
+   */
+  private async watcherMessage(ws: WebSocket, a: Attached, raw: string | ArrayBuffer) {
+    const size = typeof raw === "string" ? raw.length : raw.byteLength;
+    let msg: { t?: unknown; v?: unknown } | null = null;
+    if (!a.hello && size <= TOWN_TABLES.watchMessageMax) {
+      try {
+        msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
+      } catch {
+        msg = null;
+      }
+    }
+    if (!msg || typeof msg !== "object" || msg.t !== "hello") {
+      try {
+        ws.close(1008, "Watching only.");
+      } catch {
+        // Already gone.
+      }
+      return;
+    }
+    ws.serializeAttachment({ ...a, hello: true } satisfies Attached);
+    if (!this.record || (await this.closeIfDue())) return;
+    const now = Date.now();
+    try {
+      ws.send(JSON.stringify(msg.v !== DUEL_PROTOCOL ? { t: "error", message: DUEL_UPDATE, reload: true, now } : { ...this.core().welcomeWatcher(), now }));
+    } catch {
+      // Already gone.
+    }
+  }
+
+  /**
+   * PAUSE_RESIDENTS (residents.ts): a resident's socket is told "Residents are paused." and closed; one that had said hello
+   * (`connected`) disconnects as anyone's does, unless another of its sockets is still here. Its attachment loses its side first, so
+   * its close does nothing more.
+   */
+  private async refuseResident(ws: WebSocket, color: Color, connected: boolean) {
+    try {
+      ws.send(JSON.stringify({ t: "error", message: RESIDENTS_PAUSED, now: Date.now() }));
+    } catch {
+      // Already gone.
+    }
+    ws.serializeAttachment({ color: null, resident: true } satisfies Attached);
+    try {
+      ws.close(1008, RESIDENTS_PAUSED);
+    } catch {
+      // Already gone.
+    }
+    if (!connected || !this.record || this.socketsOf(color).some((s) => s !== ws)) return;
+    const core = this.core(ws);
+    await this.change(core, () => core.disconnect(color));
+  }
+
+  async webSocketClose(ws: WebSocket) {
+    const color = (ws.deserializeAttachment() as Attached | null)?.color;
+    if (!color || !this.record) return;
+    if (this.socketsOf(color).some((s) => s !== ws)) return;
+    const core = this.core(ws);
+    await this.change(core, () => core.disconnect(color));
+  }
+
+  async alarm() {
+    if (!this.record || (await this.closeIfDue())) return;
+    const core = this.core();
+    core.alarm();
+    // (Always stored: the alarm is set again for whatever's next, a recording due included.)
+    await this.persist(core);
+  }
+}
+
+/** A WebSocket opened and closed at once with `code` and `reason`: a refusal the app can read (a refused upgrade carries no reason). */
+export function refusedSocket(code: number, reason: string): Response {
+  const pair = new WebSocketPair();
+  pair[1].accept();
+  pair[1].close(code, reason);
+  return new Response(null, { status: 101, webSocket: pair[0] });
+}
+
+/** A seat's player as the queue hands it over: their account and a name. */
+function validPlayer(p: DuelPlayerView | undefined): p is DuelPlayerView {
+  return !!p && typeof p.uid === "string" && !!p.uid && typeof p.name === "string";
+}
+
+/** How many times withXp tries a side's grant at once before it gives the try up to the room's retry. */
+const XP_TRIES = 3;
+
+/**
+ * Each side's XP for a finished ranked game (server/xp.ts): your own moves (White the odd plies, Black the even), the game's length
+ * by this room's clock, a win; a resign before the minimum says so; a test's clock earns none. Its play coins are paid with it (Nov 25):
+ * a grant that fails is tried again at once, XP_TRIES times in all (it's keyed by the game, so it pays once); still failing, this
+ * throws, and the room tries the recording again from its kept ranks (recordFinished; the review's M1).
+ */
+async function withXp(sql: ReturnType<typeof d1Sql>, f: FinishedDuel, outcomes: Record<Color, DuelOutcome>, signedInOnly: boolean, paused = false): Promise<Record<Color, DuelOutcome>> {
+  const out = { ...outcomes };
+  for (const c of ["w", "b"] as const) {
+    const won = f.result === (c === "w" ? "1-0" : "0-1");
+    const lost = f.result === (c === "w" ? "0-1" : "1-0");
+    const grant = () =>
+      grantXp(sql, f.players[c], {
+        key: `duel:${f.id}`,
+        facts: { ms: f.endedAt - f.startedAt, moves: c === "w" ? Math.ceil(f.moves.length / 2) : Math.floor(f.moves.length / 2), won, resigned: f.reason === "resign" && lost, test: !!f.testSeconds },
+        signedInOnly,
+        now: Date.now(),
+        paused,
+        quest: "duel",
+        // (Play coins, Nov 25: a draw's bonus; a win's comes from XP's own win.)
+        coin: { draw: f.result === "1/2-1/2" },
+      });
+    let xp: Awaited<ReturnType<typeof grantXp>> = null;
+    for (let i = 1; ; i++) {
+      try {
+        xp = await grant();
+        break;
+      } catch (e) {
+        console.log(`xp for duel ${f.id} (${c}), try ${i} of ${XP_TRIES}: ${String(e)}`);
+        if (i >= XP_TRIES) throw e;
+      }
+    }
+    // (The game's coins are its play coins and bonus, paid with its XP (PLAY_COINS since Nov 25; ranked's own coins are gone), and a
+    // coin boost's extra (Nov 26).)
+    if (xp) out[c] = { ...out[c], xp, coins: coinsPaid(xp.coins) };
+  }
+  return out;
+}
+
+/** A Weekly Cup game's result for its event (events.ts applyResult). `gameId`: its row in ranked_1v1_games (null: a forfeit). */
+function eventReport(r: DuelRecord, end: { result: string; reason: string; at: number }, gameId: string | null = end.reason === "no_first_move" ? null : r.id): GameReport {
+  return {
+    round: r.event!.round,
+    board: r.event!.board,
+    code: r.code,
+    result: end.result === "aborted" ? "1/2-1/2" : (end.result as GameReport["result"]),
+    reason: end.reason,
+    gameId,
+    endedAt: end.at,
+    seen: { w: !!r.seen?.w, b: !!r.seen?.b },
+  };
+}
+
+===== FILE: packages/server/src/duel-room.ts =====
+import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
+import { LEAVES, QUICK_CHAT, RANKED_1V1, WEEKLY_CUP, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
+import { START_FEN, type ChatBlock, type ChatRefusal, type NetChatLine } from "@chessroyale/chess";
+import {
+  DUEL_PROTOCOL,
+  callOff,
+  canOfferDraw,
+  clocksRun,
+  conductOf,
+  declineDraw,
+  firstMoveBy,
+  gameControl,
+  move,
+  newDuel,
+  nextDeadline,
+  offerDraw,
+  other,
+  pick,
+  resign,
+  tick,
+  type Color,
+  type DuelClientMessage,
+  type DuelConduct,
+  type DuelEnd,
+  type DuelGamePhase,
+  type DuelOutcome,
+  type DuelPlayerView,
+  type DuelServerMessage,
+  type DuelState,
+  type DuelView,
+} from "@chessroyale/chess/duel";
+import type { FinishedDuel } from "./ranked.ts";
+
+/**
+ * One ranked 1 v 1 game's room, as pure logic (duel-do.ts is its Durable Object; docs/areas/ranked.md): the two seats,
+ * who's connected, the game's timeline around the rules (@chessroyale/chess/duel), quick chat, and handing the
+ * finished game over to be recorded. Its life:
+ *   waiting (both players connect, within RANKED_1V1.joinSeconds, or it's called off) → versus (the "found" moment,
+ *   versusMs) → the vote → the overlay → play → over (results kept resultsKeepMinutes, then it closes).
+ * Every way it ends: a result, an abort (a first move that never came, Abort before both first moves), nobody turning
+ * up, a flag when nobody's there any more. Nothing here waits on anything but time and the two players.
+ */
+
+export type DuelOutgoing = DuelServerMessage extends infer M ? (M extends unknown ? Omit<M, "now"> : never) : never;
+
+export interface DuelIO {
+  now(): number;
+  send(c: Color, msg: DuelOutgoing): void;
+  /** To everyone watching (the town's spectator view, Nov 27): what both players hear of the game, never a chat or an outcome. */
+  watch?(msg: DuelOutgoing): void;
+  /** A socket of this side is open now. */
+  connected(c: Color): boolean;
+}
+
+interface DuelChat {
+  n: number;
+  lines: NetChatLine[];
+  sent: Partial<Record<Color, ChatSent>>;
+  /** Each player's shop items (their chat packs), read when they connect. */
+  owned: Partial<Record<Color, string[]>>;
+  off: Partial<Record<Color, true>>;
+  /** This side has muted the other (their lines aren't sent to it). */
+  muted: Partial<Record<Color, true>>;
+  /** Chat moderation: a side with a chat ban in force (it can't send), as the game's object last read it. */
+  blocked?: Partial<Record<Color, ChatBlock>>;
+  /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, who's too young, when each last typed. */
+  typed?: TypedSeats;
+  /** Typed lines held for chat reports (Dec 3, typed-chat.ts holdTyped), apart from `lines` so quick lines never push them out. */
+  held?: TypedHeld[];
+}
+
+export interface DuelRecord {
+  code: string;
+  /** Unique: the code and when it was made (a code is used again once its game has closed). */
+  id: string;
+  createdAt: number;
+  players: Record<Color, DuelPlayerView>;
+  /** Both players connected by then, or the game is called off. */
+  joinBy: number;
+  versusAt: number | null;
+  game: DuelState | null;
+  /** Called off before it began (nobody, or only one, turned up). */
+  noShow: DuelEnd | null;
+  /** A test's clock (seconds a side, no increment): the test switch `clock=`. */
+  testSeconds: number | null;
+  /**
+   * Recording the finished game: the tries started so far, and when the next may start if no outcome has come back
+   * (a try that failed, or one lost to an eviction or a deploy mid-way). Whether a try is running now is the object's
+   * own, in memory: a wake tries again.
+   */
+  recordTries: number;
+  recordAt: number | null;
+  /** What it did for each player (their rank, their coins), once recorded. */
+  outcomes: Partial<Record<Color, DuelOutcome>> | null;
+  /**
+   * recordDuel's answer (the ranks), kept when a recording got that far and failed after it (XP and its coins: duel-do.ts withXp), so
+   * the next try goes on from it and never replays recordDuel, whose replay answers no rank-point change (the review's M1, Nov 25).
+   */
+  ranks?: Record<Color, DuelOutcome>;
+  /** When the room closes (its results kept until then). */
+  closeAt: number | null;
+  /**
+   * Who left early (ranked's leave rules, L1: conductOf), decided once as the game ends, from who was there then. Missing or
+   * null: not decided yet (or a record from before Nov 9). `excused`: called off by the queue's Cancel by a player who never
+   * connected to it and wasn't yet told of it (no code, no town seating them): nobody's dodge.
+   */
+  conduct?: DuelConduct | null;
+  excused?: boolean;
+  /**
+   * Seated at a town's park table (Nov 27; since Dec 3 on the town's word, `townSeated`, never the player's: the ranked audit's issue 2):
+   * it takes watchers, and the town is told once it's over, so the table is free (duel-do.ts `tellTown`); `townTold` once it has been.
+   */
+  town?: true;
+  townTold?: true;
+  /** Each side has connected at least once (it saw the game). */
+  seen?: Partial<Record<Color, true>>;
+  /**
+   * A Weekly Cup game (Dec 3; docs/areas/events.md): its event, round and board. It starts at its round's start, `startsAt` (no waiting for
+   * the players, no vote: Blitz 3+2; as it's made when there's none), a first move that doesn't come loses it, nothing of ranked's leave
+   * rules applies, and it's recorded unrated and reported to its event (duel-do.ts). `eventTold`: its event has its result.
+   */
+  event?: { id: string; round: number; rounds: number | null; board: number; startsAt?: number };
+  eventTold?: true;
+  /**
+   * Since when each side has had no socket (cleared as it connects): a side counts as gone for who left only once this is
+   * LEAVES.goneGraceMs old. One whose close the room never heard (a deploy) is counted from when the room noticed.
+   */
+  goneAt?: Partial<Record<Color, number>>;
+  /**
+   * This side was told of the game: the queue handed it the code (an ask answered with it), or the town seated the pair at a table where
+   * everyone there sees them (Dec 3). A no-show or the queue's Cancel is a dodge only then (or once seen).
+   */
+  delivered?: Partial<Record<Color, true>>;
+  chat: DuelChat;
+}
+
+export function newDuelRecord(
+  code: string,
+  now: number,
+  players: Record<Color, DuelPlayerView>,
+  opts: { testSeconds?: number | null; town?: boolean; event?: DuelRecord["event"] } = {},
+): DuelRecord {
+  return {
+    ...(opts.town ? { town: true as const } : {}),
+    ...(opts.event ? { event: opts.event } : {}),
+    code,
+    id: `${code}-${now.toString(36)}`,
+    createdAt: now,
+    players,
+    joinBy: now + RANKED_1V1.joinSeconds * 1000,
+    versusAt: null,
+    game: null,
+    noShow: null,
+    testSeconds: opts.testSeconds && opts.testSeconds > 0 ? Math.min(3600, Math.round(opts.testSeconds)) : null,
+    recordTries: 0,
+    recordAt: null,
+    outcomes: null,
+    closeAt: null,
+    chat: { n: 0, lines: [], sent: {}, owned: {}, off: {}, muted: {} },
+  };
+}
+
+/**
+ * A recording with no outcome yet is tried again this long after its last try started, for the first RECORD_TRIES tries; then every
+ * RANKED_1V1.recordRetrySeconds, up to RANKED_1V1.recordRetryHours after the game ended (Nov 10: four tries in a minute lost every
+ * rating change of a short D1 outage).
+ */
+export const RECORD_RETRY_MS = 15_000;
+export const RECORD_TRIES = 4;
+
+export class DuelCore {
+  constructor(
+    readonly r: DuelRecord,
+    private readonly io: DuelIO,
+  ) {}
+
+  /** The game's end, if it has ended (a result, an abort, or called off). */
+  get end(): DuelEnd | null {
+    return this.r.noShow ?? this.r.game?.end ?? null;
+  }
+
+  phase(now = this.io.now()): DuelGamePhase {
+    if (this.end) return "over";
+    const g = this.r.game;
+    if (!g) return "waiting";
+    if (g.phase === "vote" && now < g.voteAt) return "versus";
+    return g.phase;
+  }
+
+  /** The game as both players see it. */
+  view(): DuelView {
+    const r = this.r;
+    const g = r.game;
+    const ctl = g?.control ? gameControl(g) : null;
+    return {
+      code: r.code,
+      phase: this.phase(),
+      players: r.players,
+      versusAt: r.versusAt,
+      voteAt: g?.voteAt ?? null,
+      voteEndsAt: g?.voteEndsAt ?? null,
+      picks: g?.picks ?? { w: null, b: null },
+      control: g?.control ?? null,
+      clock: ctl ? { baseSeconds: ctl.baseSeconds, incrementSeconds: ctl.incrementSeconds } : null,
+      startsAt: g?.startsAt ?? null,
+      fen: g?.fen ?? START_FEN,
+      moves: g?.moves ?? [],
+      sans: g?.sans ?? [],
+      clocks: g?.clocks ?? { w: 0, b: 0 },
+      turnAt: g?.turnAt ?? r.createdAt,
+      running: !!g && clocksRun(g),
+      firstMoveBy: g ? firstMoveBy(g) : null,
+      drawOffer: g?.drawOffer ?? null,
+      canOffer: { w: !!g && canOfferDraw(g, "w"), b: !!g && canOfferDraw(g, "b") },
+      connected: { w: this.io.connected("w"), b: this.io.connected("b") },
+      end: this.end,
+      ...(this.end && this.r.conduct && !r.event ? { left: this.r.conduct } : {}),
+      ...(r.event ? { event: { id: r.event.id, name: WEEKLY_CUP.name, round: r.event.round, rounds: r.event.rounds, board: r.event.board } } : {}),
+    };
+  }
+
+  private both(msg: DuelOutgoing) {
+    this.io.send("w", msg);
+    this.io.send("b", msg);
+    this.io.watch?.(msg);
+  }
+
+  /** The game in full to both: a phase changed, or the game ended. */
+  private broadcastGame() {
+    this.both({ t: "game", game: this.view() });
+  }
+
+  // ---------------- Coming and going ----------------
+
+  /** A player connected (or reconnected): the game as it is, the chat so far; when both are here, the versus moment. */
+  connect(c: Color) {
+    // (Moved on first with the time it went still kept: a flag that fell while it was gone was a flag while gone.)
+    this.advance();
+    this.r.seen = { ...this.r.seen, [c]: true };
+    if (this.r.goneAt?.[c] !== undefined) {
+      const { [c]: _back, ...rest } = this.r.goneAt;
+      this.r.goneAt = rest;
+    }
+    const outcome = this.r.outcomes?.[c];
+    this.io.send(c, { t: "welcome", you: c, game: this.view(), v: DUEL_PROTOCOL });
+    if (outcome) this.io.send(c, { t: "outcome", outcome });
+    this.sendChatLog(c);
+    this.both({ t: "presence", connected: { w: this.io.connected("w"), b: this.io.connected("b") } });
+    this.startIfBoth();
+  }
+
+  /** A player's last socket closed: the other sees them gone (their clock keeps running; they can come back). */
+  disconnect(c: Color) {
+    if (!this.io.connected(c)) this.r.goneAt = { ...this.r.goneAt, [c]: this.io.now() };
+    const presence: DuelOutgoing = { t: "presence", connected: { w: this.io.connected("w"), b: this.io.connected("b") } };
+    this.io.send(other(c), presence);
+    this.io.watch?.(presence);
+  }
+
+  /**
+   * A player's socket said hello again (Dec 3, the ranked audit's issue 5): the game as it is now, for that socket alone. Nothing is
+   * sent to anyone else (a flood of hellos reaches nobody), and the room only moves on to now.
+   */
+  rewelcome(c: Color): DuelOutgoing {
+    this.advance();
+    return { t: "welcome", you: c, game: this.view(), v: DUEL_PROTOCOL };
+  }
+
+  /** Someone watching (the town's spectator view, Nov 27): the game as it is now; nothing of the chat. */
+  welcomeWatcher(): DuelOutgoing {
+    return { t: "welcome", you: "w", watch: true, game: this.view(), v: DUEL_PROTOCOL };
+  }
+
+  /**
+   * A Weekly Cup game is set up as it's made (duel-do.ts create): the versus moment until its round's start (`event.startsAt`, the
+   * Weekly Cup audit's issue 4; none: at once), then Blitz 3+2 with no vote, whoever is here yet. The clock is the event's: White's first
+   * move window opens after the overlay, and a first move that doesn't come loses the game.
+   */
+  startEvent() {
+    if (!this.r.event || this.r.game) return;
+    const now = this.io.now();
+    const at = Math.max(now + RANKED_1V1.versusMs, this.r.event.startsAt ?? 0);
+    this.r.versusAt = now;
+    this.r.game = newDuel(at, { fixed: WEEKLY_CUP.control, event: { drawFrom: WEEKLY_CUP.drawFromMove, firstMoveMs: WEEKLY_CUP.firstMoveSeconds * 1000 } });
+  }
+
+  /** Both here, in time: the versus moment, then the vote. */
+  private startIfBoth() {
+    const now = this.io.now();
+    if (this.r.game || this.r.noShow || !this.io.connected("w") || !this.io.connected("b")) return;
+    this.r.versusAt = now;
+    this.r.game = newDuel(now + RANKED_1V1.versusMs, { testSeconds: this.r.testSeconds });
+    this.broadcastGame();
+  }
+
+  // ---------------- Time ----------------
+
+  /**
+   * Moves the room on to now: nobody (or one) turned up by joinBy, the vote closing, the start, a first move that
+   * never came, a flag. Tells both players when the phase changed.
+   */
+  advance() {
+    const now = this.io.now();
+    const before = `${this.phase(now)}:${!!this.end}`;
+    const noShowAt = this.noShowAt();
+    if (!this.r.game && !this.r.noShow && now >= noShowAt) {
+      const here = (["w", "b"] as const).filter((c) => this.io.connected(c));
+      // (The one who didn't turn up, when one did: never seen, or gone past the grace by now.)
+      const absent = here.length === 1 ? other(here[0]!) : null;
+      this.r.noShow = { result: "aborted", reason: "no_show", by: absent && this.away(absent, noShowAt) ? absent : null, at: noShowAt };
+    }
+    if (this.r.game) this.r.game = tick(this.r.game, now);
+    // (A side seen before with no socket now whose close the room never heard, a deploy's: gone from now.)
+    for (const c of ["w", "b"] as const) if (this.r.seen?.[c] && !this.io.connected(c) && this.r.goneAt?.[c] === undefined) this.r.goneAt = { ...this.r.goneAt, [c]: now };
+    this.ended();
+    if (`${this.phase(now)}:${!!this.end}` !== before) this.broadcastGame();
+  }
+
+  alarm() {
+    this.advance();
+  }
+
+  /** When the room next has something to do: join time, the game's next deadline, a retry, its closing. */
+  get nextAlarm(): number | null {
+    const r = this.r;
+    const times: number[] = [];
+    if (!r.game && !r.noShow && Number.isFinite(this.noShowAt())) times.push(this.noShowAt());
+    if (r.game && !r.game.end) {
+      const d = nextDeadline(r.game);
+      if (d !== null) times.push(d);
+      // (The vote opens after the versus moment: no event of its own.)
+    }
+    const recordAt = this.toRecord() ? r.recordAt : null;
+    if (recordAt !== null) times.push(recordAt);
+    // (A recording still to come: the closing waits for its try, so a closing that's due never spins the alarm.)
+    if (r.closeAt !== null) times.push(recordAt !== null ? Math.max(r.closeAt, recordAt) : r.closeAt);
+    return times.length ? Math.min(...times) : null;
+  }
+
+  /** The game has just ended: results are kept a while, then the room closes. */
+  private ended() {
+    const end = this.end;
+    if (end && this.r.closeAt === null) this.r.closeAt = this.io.now() + RANKED_1V1.resultsKeepMinutes * 60_000;
+    // (A Weekly Cup game: none of ranked's leave rules; its forfeits are its event's.)
+    if (end && !this.r.conduct && this.r.event) this.r.conduct = {};
+    if (end && !this.r.conduct) {
+      const present = { w: !this.away("w", end.at), b: !this.away("b", end.at) };
+      const knew = { w: !!(this.r.delivered?.w || this.r.seen?.w), b: !!(this.r.delivered?.b || this.r.seen?.b) };
+      this.r.conduct = this.r.excused ? {} : conductOf(end, this.r.game, present, { knew });
+    }
+  }
+
+  /**
+   * When a game that hasn't begun is called a no-show: at joinBy, unless one side is here and the other had connected and
+   * gone only a moment before (within LEAVES.goneGraceMs): then once that grace runs out, so a phone that blinked can still
+   * come back and play, and one that closed the app is still charged (the delta review of #582, D1).
+   */
+  private noShowAt(): number {
+    const r = this.r;
+    const here = (["w", "b"] as const).filter((c) => this.io.connected(c));
+    // (Both here: the game starts, startIfBoth, whatever the clock says.)
+    if (here.length === 2) return Infinity;
+    if (here.length !== 1) return r.joinBy;
+    const gone = r.goneAt?.[other(here[0]!)];
+    return gone !== undefined && r.joinBy - gone < LEAVES.goneGraceMs ? gone + LEAVES.goneGraceMs : r.joinBy;
+  }
+
+  /**
+   * Gone at `at`, for who left (conductOf): no socket for LEAVES.goneGraceMs by then. A side never seen is gone; one seen whose
+   * close the room never heard (a deploy) isn't yet.
+   */
+  private away(c: Color, at: number): boolean {
+    const since = this.r.goneAt?.[c];
+    if (since !== undefined) return at - since >= LEAVES.goneGraceMs;
+    return !this.io.connected(c) && !this.r.seen?.[c];
+  }
+
+  /** A dodge to record: an aborted game (or a no-show) that someone left early. */
+  private dodged(): boolean {
+    return Object.values(this.r.conduct ?? {}).includes("dodge");
+  }
+
+  // ---------------- Recording ----------------
+
+  /**
+   * A finished game (not aborted, or aborted by a dodge: ranked's leave rules) whose outcome hasn't come back, within
+   * RANKED_1V1.recordRetryHours of its end. The room stays open while this holds (DuelGame.closeIfDue).
+   */
+  toRecord(): boolean {
+    const end = this.end;
+    return this.recordable() && this.r.outcomes === null && !!end && this.io.now() < end.at + RANKED_1V1.recordRetryHours * 3_600_000;
+  }
+
+  /** A game to record whose outcome never came back in RANKED_1V1.recordRetryHours: given up on (the room closes and says so). */
+  recordGivenUp(): boolean {
+    return this.recordable() && this.r.outcomes === null && !this.toRecord();
+  }
+
+  /** A finished game that's recorded: not aborted, or aborted by a dodge (ranked's leave rules). */
+  private recordable(): boolean {
+    const end = this.end;
+    return !!end && (end.result !== "aborted" || this.dodged() || !!this.r.event);
+  }
+
+  /** Whether a recording try is due now (takeFinished would hand the game over). */
+  takeFinishedDue(): boolean {
+    const r = this.r;
+    return this.toRecord() && (r.recordAt === null || this.io.now() >= r.recordAt);
+  }
+
+  /**
+   * The finished game, to be recorded (ranks, coins, the kept game), when a try is due: at once when it ends, then
+   * again RECORD_RETRY_MS after each of the first RECORD_TRIES tries while no outcome has come back (recordDuel's nonce makes a
+   * repeat harmless), then every RANKED_1V1.recordRetrySeconds, for RANKED_1V1.recordRetryHours. The caller starts it only when
+   * none of its own is running. Null when nothing is due.
+   */
+  takeFinished(): FinishedDuel | null {
+    const r = this.r;
+    const g = r.game;
+    const end = this.end;
+    if (!this.takeFinishedDue() || !end) return null;
+    const now = this.io.now();
+    r.recordTries++;
+    r.recordAt = now + (r.recordTries < RECORD_TRIES ? RECORD_RETRY_MS : RANKED_1V1.recordRetrySeconds * 1000);
+    return {
+      id: r.id,
+      players: { w: r.players.w.uid, b: r.players.b.uid },
+      control: g?.control ?? RANKED_1V1.defaultControl,
+      result: end.result,
+      reason: end.reason,
+      moves: g?.moves ?? [],
+      times: g?.times ?? [],
+      away: g?.away ?? [],
+      startedAt: g?.startsAt ?? end.at,
+      endedAt: end.at,
+      testSeconds: r.testSeconds,
+      conduct: r.conduct ?? {},
+      ...(r.event ? { event: r.event, seen: { w: !!r.seen?.w, b: !!r.seen?.b } } : {}),
+    };
+  }
+
+  /** The recording's answer: each player hears what the game did for them (null: nothing changed). */
+  recorded(outcomes: Record<Color, DuelOutcome> | null) {
+    const o = outcomes ?? { w: { change: null, coins: 0 }, b: { change: null, coins: 0 } };
+    this.r.outcomes = o;
+    for (const c of ["w", "b"] as const) this.io.send(c, { t: "outcome", outcome: o[c] });
+  }
+
+  /**
+   * The queue's Cancel answered this game (DuelGame.abandon): the player's own Abort or Resign (conductOf decides), unless they never
+   * connected to it and weren't yet told of it (pressed before the code reached them): then called off, nobody's dodge. Told of it and
+   * never connected is a dodge, as a no-show is (Dec 3, the ranked audit's issue 2: a player who read the pairing elsewhere, a watcher's
+   * view or the town's table, and cancelled without connecting left for free, as often as they liked).
+   */
+  cancelled(c: Color) {
+    if (this.end) return;
+    if (!this.r.game && !this.r.seen?.[c] && !this.r.delivered?.[c]) this.r.excused = true;
+    this.message(c, { t: "resign" });
+  }
+
+  /** The queue handed this side the game's code (the matchmaker's answer to its ask): from now on a no-show is its dodge. */
+  delivered(c: Color) {
+    this.r.delivered = { ...this.r.delivered, [c]: true };
+  }
+
+  /**
+   * The town seated the pair at a park table (the hub's word, after the queue's `townMatch`; Dec 3): a town game from now. `told`: the
+   * sides that searched from the town, who count as told of it, since that town sees them seated (#1195's review, S2: one who searched
+   * from home still reads "Finding opponent…", so their Cancel then stays free).
+   */
+  townSeated(told: readonly Color[]) {
+    this.r.town = true;
+    for (const c of told) this.r.delivered = { ...this.r.delivered, [c]: true };
+  }
+
+  // ---------------- What players send ----------------
+
+  message(c: Color, msg: DuelClientMessage) {
+    this.advance();
+    const g = this.r.game;
+    const now = this.io.now();
+    switch (msg.t) {
+      case "sync":
+        this.io.send(c, { t: "game", game: this.view() });
+        return;
+      case "chat":
+        return this.chatSay(c, msg.say, msg.text);
+      case "chatPrefs":
+        return this.chatPrefs(c, msg.off, msg.muted, msg.typed);
+      case "pick": {
+        // (Before the vote opens, during the versus moment: nothing.)
+        if (!g || now < g.voteAt) return;
+        const r = pick(g, c, msg.zone, now);
+        if (!r.ok) return;
+        this.r.game = r.state;
+        // (Both picks in, the vote's close came forward, RANKED_1V1.voteBothPickedMs: the whole game, its new close in it. Else the picks.)
+        if (r.state.voteEndsAt !== g.voteEndsAt) this.broadcastGame();
+        else this.both({ t: "picks", picks: r.state.picks });
+        return;
+      }
+      case "move": {
+        if (!g || typeof msg.ply !== "number") return;
+        // A move resent after it was played (a reconnect): nothing. One for another ply than the game is at: out of step.
+        if (msg.ply < g.moves.length) return;
+        if (msg.ply > g.moves.length) return this.io.send(c, { t: "moveNo", ply: msg.ply, reason: "step", game: this.view() });
+        const r = move(g, c, msg.uci, now, undefined, typeof msg.away === "number" ? msg.away : 0);
+        this.r.game = r.state;
+        if (!r.ok) {
+          this.io.send(c, { t: "moveNo", ply: msg.ply, reason: r.reason, game: this.view() });
+          return;
+        }
+        const s = r.state;
+        this.both({
+          t: "move",
+          uci: msg.uci,
+          san: r.san!,
+          ply: s.moves.length - 1,
+          fen: s.fen,
+          clocks: s.clocks,
+          turnAt: s.turnAt,
+          running: clocksRun(s),
+          firstMoveBy: firstMoveBy(s),
+          drawOffer: s.drawOffer,
+          canOffer: { w: canOfferDraw(s, "w"), b: canOfferDraw(s, "b") },
+        });
+        this.ended();
+        if (s.end) this.broadcastGame();
+        return;
+      }
+      case "resign": {
+        // (Before both first moves, an abort: the vote and the versus moment included.)
+        if (!g) {
+          if (this.r.noShow) return;
+          this.r.noShow = { result: "aborted", reason: "abort", by: c, at: now };
+        } else {
+          const r = resign(g, c, now);
+          if (!r.ok) return;
+          this.r.game = r.state;
+        }
+        this.ended();
+        this.broadcastGame();
+        return;
+      }
+      case "draw":
+      case "drawNo": {
+        if (!g) return;
+        const r = msg.t === "draw" ? offerDraw(g, c, now) : declineDraw(g, c, now);
+        if (!r.ok) return;
+        this.r.game = r.state;
+        if (r.state.end) {
+          this.ended();
+          this.broadcastGame();
+        } else this.both({ t: "draw", drawOffer: r.state.drawOffer, canOffer: { w: canOfferDraw(r.state, "w"), b: canOfferDraw(r.state, "b") } });
+        return;
+      }
+    }
+  }
+
+  // ---------------- Quick chat ----------------
+
+  /** Who hears a line: chat on, and the sender not muted (their own lines always). */
+  private hears(c: Color, line: NetChatLine): boolean {
+    const ch = this.r.chat;
+    if (ch.off[c]) return false;
+    if (line.from === c) return true;
+    return !ch.muted[c] && hearsTyped(ch.typed ?? {}, c, line);
+  }
+
+  private sendChatLog(c: Color) {
+    const ch = this.r.chat;
+    this.io.send(c, { t: "chatLog", lines: ch.lines.filter((l) => this.hears(c, l)).slice(-QUICK_CHAT.feedSize), packs: ownedChatPacks(ch.owned[c]) });
+  }
+
+  /** A player's shop items (their chat packs), read as they connect. */
+  chatOwned(c: Color, owned: readonly string[]) {
+    this.r.chat.owned[c] = owned.filter((x) => typeof x === "string").slice(0, 200);
+  }
+
+  /**
+   * Chat moderation (chat-mod.ts): a side's chat ban as the game's object read it (as they connect, and again at most
+   * every CHAT_MOD.recheckMs as they chat). Null: none.
+   */
+  chatStanding(c: Color, block: ChatBlock | null) {
+    const ch = this.r.chat;
+    if (block) ch.blocked = { ...ch.blocked, [c]: block };
+    else if (ch.blocked?.[c]) {
+      const { [c]: _gone, ...rest } = ch.blocked;
+      ch.blocked = rest;
+    }
+  }
+
+  /**
+   * A chat report's lines from this game (Dec 3, chat-report.ts): the typed lines account `target` sent here since `since` (the room's
+   * hold, `chat.held`), when `reporter` is the other player (a 1 v 1 has one channel for both). Nothing otherwise. The server's copy,
+   * never the reporter's.
+   */
+  typedLinesFor(target: string, reporter: string, since: number): { at: number; text: string }[] {
+    const p = this.r.players;
+    const theirs = (p.w.uid === target && p.b.uid === reporter) || (p.b.uid === target && p.w.uid === reporter);
+    if (!theirs) return [];
+    return (this.r.chat.held ?? []).filter((l) => l.by === target && l.at >= since).map((l) => ({ at: l.at, text: l.text }));
+  }
+
+  /**
+   * A line from a player: only known lines they own, within the limits (QUICK_CHAT: one every 3 s, 5 in 30 s, no
+   * repeats), and never from a player with a chat ban in force. There are no teams in a 1 v 1, so every line goes to
+   * both (as the lobby's chat before a match).
+   */
+  private chatSay(c: Color, say: unknown, text?: unknown) {
+    const now = this.io.now();
+    const ch = this.r.chat;
+    const refuse = (reason: ChatRefusal, retryAt = now, block?: ChatBlock, message?: string) =>
+      this.io.send(c, { t: "chatNo", say: String(say ?? "").slice(0, 40), reason, retryAt, ...(block ? { block } : {}), ...(message ? { message } : {}) });
+    if (ch.off[c]) return refuse("off");
+    const block = ch.blocked?.[c];
+    if (block && (block.until === null || block.until > now)) return refuse("mod", block.until ?? now, block);
+    // (A guest's socket, or a device too young's, never gets here: the game's object refuses its line first, per socket: socketRefusal.)
+    // Typed (CHAT_TYPED, typed-chat.ts): is their chat on, the filter, the length, one every 5 s.
+    if (typeof text === "string") {
+      const t = typedSay((ch.typed ??= {}), c, c, text, now);
+      if (!t.ok) return refuse(t.reason, t.retryAt, undefined, t.message);
+      const uid = this.r.players[c].uid;
+      if (uid) ch.held = holdTyped(ch.held, { by: uid, at: now, text: t.text }, now);
+      return this.post({ n: ++ch.n, from: c, say: "", text: t.text, to: "all", team: null, at: now });
+    }
+    const line = chatSay(say);
+    if (!line) return refuse("unknown");
+    if (!canSay(line.id, ch.owned[c])) return refuse("locked");
+    const sent = ch.sent[c] ?? noChatSent();
+    const check = chatCheck(sent, line.id, now);
+    if (!check.ok) return refuse(check.limit, check.retryAt);
+    ch.sent[c] = chatSent(sent, line.id, now);
+    this.post({ n: ++ch.n, from: c, say: line.id, to: "all", team: null, at: now });
+  }
+
+  private post(full: NetChatLine) {
+    const ch = this.r.chat;
+    ch.lines = [...ch.lines, full].slice(-QUICK_CHAT.logSize);
+    // (Your own typed line always shows; when the other player won't see it, it says so: nothing hidden, Nov 25.)
+    // (A mute isn't told: the line just doesn't go.)
+    const them = other(full.from as Color);
+    const name = this.r.players[them].name;
+    const note = full.text === undefined || ch.muted[them] ? undefined : ch.off[them] ? typedUnseen(name, "off") : !this.hears(them, full) ? typedUnseen(name, "typed") : undefined;
+    for (const to of ["w", "b"] as const) if (this.hears(to, full)) this.io.send(to, { t: "chat", line: full, ...(note && to === full.from ? { note } : {}) });
+  }
+
+  /** Typed chat for a side as one of its `typer` sockets connects (or turns chat on): is its account's chat on (typed-chat.ts). */
+  chatTyping(c: Color, may: boolean) {
+    typedSeat((this.r.chat.typed ??= {}), c, may);
+  }
+
+  /** This device's chat choices: chat off, and whether it muted the other player (by their side: "w" or "b"). */
+  private chatPrefs(c: Color, off: unknown, muted: unknown, typed?: unknown) {
+    const ch = this.r.chat;
+    if (typeof typed === "boolean" && typedReads((ch.typed ??= {}), c, typed) && !ch.off[c] && off !== true) this.sendChatLog(c);
+    const wasOff = !!ch.off[c];
+    const wasMuted = !!ch.muted[c];
+    if (off === true) ch.off[c] = true;
+    else if (off === false) delete ch.off[c];
+    if (Array.isArray(muted)) {
+      if (muted.includes(other(c))) ch.muted[c] = true;
+      else delete ch.muted[c];
+    }
+    // Back on, or unmuted: the lines missed meanwhile.
+    if ((wasOff && !ch.off[c]) || (wasMuted && !ch.muted[c])) this.sendChatLog(c);
+  }
+}
+
+===== FILE: packages/server/src/ranked.ts =====
+/**
+ * Ranked 1 v 1's records in D1 (docs/areas/ranked.md): each player's rank (ranked_1v1: the hidden rating and the
+ * ladder) and each ranked game (ranked_1v1_games: its moves and times, kept RANKED_1V1.gamesKeepDays for fair play's
+ * engine check of a reported player). Ranks are worked out here, on the server, from the game object's own record of
+ * the game, never from anything an app sends. The tables, a guest's merge and the profile's read are in
+ * ranked-schema.ts (accounts.ts includes them; this file needs accounts.ts).
+ */
+import { LEAVES, RANKED_1V1, colorHistoryGames, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
+import type { Color, DuelConduct, DuelOutcome, DuelPlayerView, DuelResult, DuelReason } from "@chessroyale/chess/duel";
+import { DELETED_ID, randomToken, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
+import { lockerState } from "./locker.ts";
+import { marksOf, rankOf } from "./ranked-schema.ts";
+export { marksOf, rankedLeaves } from "./ranked-schema.ts";
+import { seatName } from "./text-filter.ts";
+
+export interface RankedRow {
+  rating: number;
+  rd: number;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  ladder: number | null;
+  last_at: number | null;
+  peak: number | null;
+  streak: number | null;
+}
+
+const DAY = 86_400_000;
+
+const fromRow = (r: RankedRow): RankedRecord => ({ rating: r.rating, rd: r.rd, games: r.games, wins: r.wins, losses: r.losses, draws: r.draws, ladder: r.ladder, lastAt: r.last_at });
+
+/**
+ * A player's ranked record, or a new one if they have none: every new account starts at the same seed (RANKED_1V1.rating.start, deviation
+ * startRd), never their account's rating from other modes (Dec 3, the ranked audit's issue 1: a rowless account read at its 50 v 50
+ * estimate, up to 2400, was a seed anyone could farm placements against; docs/decisions/2026-12-03-ranked-no-hold.md). (Its row's
+ * `coin_day` and `coin_games`, ranked's own daily coin cap until Nov 25, are no longer read or moved: a ranked game pays PLAY_COINS
+ * with its XP, server/xp.ts.)
+ */
+export async function rankedRecordOf(sql: Sql, userId: string): Promise<{ record: RankedRecord; stored: boolean; peak: number | null; streak: number }> {
+  const row = await sql.first<RankedRow>("SELECT rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak FROM ranked_1v1 WHERE user_id = ?", userId);
+  if (row) return { record: fromRow(row), stored: true, peak: row.peak ?? row.ladder, streak: row.streak ?? 0 };
+  return { record: newRankedRecord(null), stored: false, peak: null, streak: 0 };
+}
+
+/** The highest ladder reached after a game: the stored peak (or, from before peaks were kept, the ladder), or the new ladder if higher. */
+export const peakAfter = (peak: number | null, ladder: number | null): number | null => (ladder === null ? peak : peak === null ? ladder : Math.max(peak, ladder));
+
+/** The run of wins after a game: one more after a win; a loss or a draw ends it. */
+export const streakAfter = (streak: number, score: number): number => (score >= 1 ? streak + 1 : 0);
+
+/**
+ * A player joining the queue, as the server reads them (never the app's word): their account's name (filtered, as a
+ * lobby seat's), what they wear (the locker; `admin`: an admin's, admin copies included), their rank, their hidden
+ * rating (and its deviation now) and rated games (Rank Protection: a new account meets new accounts first) for pairing, and their colors in their last ranked games (`colors`, newest first: who
+ * gets White, core's firstGetsWhite; read with the ticket, so pairing reads nothing).
+ */
+export async function duelEntrant(
+  sql: Sql,
+  user: Pick<User, "id" | "name">,
+  now = Date.now(),
+  admin = false,
+): Promise<{ player: DuelPlayerView; rating: number; rd: number; games: number; colors: SeatColor[] }> {
+  // (The colors' read alongside the others; one that fails is no history: a coin flip, as before Nov 25.)
+  const colors = recentColors(sql, user.id).catch((): SeatColor[] => []);
+  const { record } = await rankedRecordOf(sql, user.id);
+  const look = await lockerState(sql, user.id, admin)
+    .then((l) => l.look)
+    .catch(() => ({}));
+  const { rating, rd } = ratingNow(record, now);
+  return { player: { uid: user.id, name: seatName(user.name, "Player"), look, rank: await rankOf(sql, record) }, rating, rd: Math.round(rd), games: record.games, colors: await colors };
+}
+
+/** A player's color in each of their last ranked games (colorHistoryGames), newest first: "w" where they had White. */
+export async function recentColors(sql: Sql, userId: string): Promise<SeatColor[]> {
+  const rows = await sql.all<{ white_id: string }>(
+    "SELECT white_id FROM ranked_1v1_games WHERE white_id = ?1 OR black_id = ?1 ORDER BY ended_at DESC, id DESC LIMIT ?2",
+    userId,
+    colorHistoryGames(),
+  );
+  return rows.map((r) => (r.white_id === userId ? "w" : "b"));
+}
+
+/** A finished game, as the game's object hands it over to be recorded. */
+export interface FinishedDuel {
+  /** Unique (its code and when it was made). */
+  id: string;
+  players: Record<Color, string>;
+  control: string;
+  result: DuelResult;
+  reason: DuelReason;
+  moves: readonly string[];
+  times: readonly number[];
+  /** Times each mover's page was switched away from during their move, by ply (fair play's case page only). */
+  away?: readonly number[];
+  startedAt: number;
+  endedAt: number;
+  /** A test's clock (seconds a side): unranked where test switches are off (duel-do.ts). */
+  testSeconds?: number | null;
+  /** Who left early (ranked's leave rules: duel rules' conductOf), as the game's room decided it. Missing: nobody. */
+  conduct?: DuelConduct;
+  /** A Weekly Cup game: its event, round and board, and whether each side came (duel-room.ts). */
+  event?: { id: string; round: number; rounds: number | null; board: number };
+  seen?: Record<Color, boolean>;
+}
+
+/**
+ * A Weekly Cup game kept (Dec 3; docs/areas/events.md): its row in ranked_1v1_games with its event, so every fair-play check of 1 v 1
+ * games reads it (and the prize hold waits for them), with no rank points and nothing of either player's rank moved. `pre` as a ranked
+ * game's (fair play reads each side against their rating then). Once (the id is the key).
+ */
+export async function recordEventGame(sql: Sql, g: FinishedDuel & { event: NonNullable<FinishedDuel["event"]> }): Promise<void> {
+  const [w, b] = await Promise.all([rankedRecordOf(sql, g.players.w), rankedRecordOf(sql, g.players.b)]);
+  const who = "CASE WHEN EXISTS (SELECT 1 FROM users WHERE id = ?) THEN ? ELSE '" + DELETED_ID + "' END";
+  await sql.run(
+    `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre, event)
+     SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?`,
+    g.id,
+    g.players.w,
+    g.players.w,
+    g.players.b,
+    g.players.b,
+    g.control,
+    g.result,
+    g.reason,
+    g.moves.join(" "),
+    g.times.map((t) => Math.round(t)).join(","),
+    g.away?.some((n) => n > 0) ? g.away.join(",") : null,
+    g.startedAt,
+    g.endedAt,
+    randomToken(9),
+    JSON.stringify({ w: preOf(w.record), b: preOf(b.record) }),
+    g.event.id,
+  );
+}
+
+/** A side's hidden rating, deviation and games before a game, as fair play's 1 v 1 checks keep them (`pre`). */
+const preOf = (r: RankedRecord) => ({ r: Math.round(r.rating), rd: Math.round(r.rd), g: r.games });
+
+/**
+ * The same two accounts' day so far (RANKED_1V1.pair; Dec 3, the ranked audit's issue 3): their rated games against each other in the
+ * window before this game ended (never this game itself), and the rank points each side gained from the other in them. A Weekly Cup game
+ * or an unranked one doesn't count.
+ */
+export async function pairToday(sql: Sql, g: Pick<FinishedDuel, "id" | "players" | "endedAt">): Promise<Record<Color, PairToday>> {
+  const gained = (uid: string) => `COALESCE(SUM(MAX(0, COALESCE(CASE WHEN white_id = ${uid} THEN white_points ELSE black_points END, 0))), 0)`;
+  const row = await sql.first<{ games: number; w: number; b: number }>(
+    `SELECT COUNT(*) AS games, ${gained("?1")} AS w, ${gained("?2")} AS b FROM ranked_1v1_games
+     WHERE ((white_id = ?1 AND black_id = ?2) OR (white_id = ?2 AND black_id = ?1)) AND ended_at > ?3 AND ended_at <= ?4 AND id != ?5
+       AND event IS NULL AND unrated IS NULL`,
+    g.players.w,
+    g.players.b,
+    g.endedAt - RANKED_1V1.pair.windowHours * 3_600_000,
+    g.endedAt,
+    g.id,
+  );
+  return { w: { games: row?.games ?? 0, gained: row?.w ?? 0 }, b: { games: row?.games ?? 0, gained: row?.b ?? 0 } };
+}
+
+/**
+ * The rank points this player netted from new accounts in the window before this game ended (#1195's review, S5; core newCapped,
+ * RANKED_1V1.newAccounts.pointsPerDay): their rated games' points, losses taken off (its delta review, M2: counting only gains, an honest
+ * player who kept meeting new accounts lost rank while winning most games), against an opponent with fewer than `newAccounts.games` games
+ * then (the game's `pre`), never this game itself, a Weekly Cup game or an unranked one. Two halves, so each uses its color's index.
+ */
+export async function newToday(sql: Sql, uid: string, g: Pick<FinishedDuel, "id" | "endedAt">): Promise<number> {
+  const half = (me: "white" | "black", opp: "w" | "b") =>
+    `SELECT COALESCE(${me}_points, 0) AS p FROM ranked_1v1_games WHERE ${me}_id = ?1 AND ended_at > ?2 AND ended_at <= ?3 AND id != ?4
+       AND event IS NULL AND unrated IS NULL AND json_extract(pre, '$.${opp}.g') < ?5`;
+  const row = await sql.first<{ net: number }>(
+    `SELECT COALESCE(SUM(p), 0) AS net FROM (${half("white", "b")} UNION ALL ${half("black", "w")})`,
+    uid,
+    g.endedAt - RANKED_1V1.pair.windowHours * 3_600_000,
+    g.endedAt,
+    g.id,
+    RANKED_1V1.newAccounts.games,
+  );
+  return row?.net ?? 0;
+}
+
+const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2" ? 0.5 : (result === "1-0") === (c === "w") ? 1 : 0);
+
+/**
+ * Records a finished game and moves both players' ranks, in one batch (one transaction), once:
+ *   - an aborted game records nothing;
+ *   - each player's new record from both records as they stand now (core's rankedGame). A player fair play has in review plays like
+ *     anyone (Dec 3, the ranked audit's issue 1: the hold that froze their side paid their opponents without limit): their games move
+ *     both ranks, the ladder leaves them out (LEFT_OUT) while the case is open, a person's ban gives their victims their points back
+ *     (rank-protection.ts), and a cleared player keeps the games they played;
+ *   - no coins here since Nov 25: a ranked game pays PLAY_COINS with its XP (duel-do.ts withXp, server/xp.ts), keyed by the game;
+ *   - the same two accounts (RANKED_1V1.pair, pairToday): past `gamesPerDay` rated games against each other in the window the game is
+ *     unranked (its row kept with `unrated`, nothing of either rank moved, `unranked` on each outcome; a leave is marked, with no fee),
+ *     and neither gains more than `pointsPerDay` from the other (core pairCapped); an established player nets at most
+ *     `newAccounts.pointsPerDay` from all new accounts together in that window, losses to them counted (newToday, core newCapped; #1195's
+ *     review, S5, and its delta review, M2);
+ *   - the game's row goes in only if neither player's record changed since it was read (another game of theirs ending
+ *     at the same moment, or a dodge's fee off their ladder): then everything else in the batch applies only if that row is this recording's (its
+ *     nonce), so a game recorded twice changes nothing the second time. A row that didn't go in is read again and
+ *     retried.
+ *   - ranked's leave rules (L1, `g.conduct`; off with `penalties: false`, the kill switch PAUSE_LEAVE_PENALTIES): a leaver's
+ *     loss counts as ever, then LEAVES.leaveRp more rank points, and a mark (ranked_conduct) in the same batch, only with this
+ *     recording's game row. An aborted game that someone dodged records the dodge (recordDodges); any other records nothing.
+ * Returns what it did for each player (null: an aborted game nobody dodged; its `coins` 0: the caller's XP grant fills them in). A
+ * game recorded before (a try whose answer was lost) answers each player's rank as it stands, with no points named.
+ */
+export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { penalties = true }: { penalties?: boolean } = {}): Promise<Record<Color, DuelOutcome> | null> {
+  if (g.result === "aborted") return penalties && g.conduct && Object.values(g.conduct).includes("dodge") ? recordDodges(sql, g) : null;
+  const pair = await pairToday(sql, g);
+  // (A resident's game is rated for everyone, Dec 3: a game unranked only against residents would tell a resident from a person, and
+  // its profile would list fair play's silent pool by name. The Handbook and the terms say the queue includes computer practice players we run.)
+  const unranked = pairUnranked(pair.w);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const before = { w: await rankedRecordOf(sql, g.players.w), b: await rankedRecordOf(sql, g.players.b) };
+    const nonce = randomToken(9);
+    const outcome = {} as Record<Color, DuelOutcome>;
+    const writes: Stmt[] = [];
+    // (Each player's record after the game, for their rank's place among the top ladders once it's in.)
+    const after: Partial<Record<Color, RankedRecord>> = {};
+    // The top tiers go by place among the top ladders, which core's rankedGame can't know: before the game as it stands
+    // now (counted before this game's write), after it once it's in.
+    const shown = { w: await rankOf(sql, before.w.record), b: await rankOf(sql, before.b.record) };
+    const mine = `EXISTS (SELECT 1 FROM ranked_1v1_games WHERE id = ? AND nonce = ?)`;
+    for (const c of ["w", "b"] as const) {
+      const me = before[c].record;
+      const opp = before[c === "w" ? "b" : "w"].record;
+      const score = scoreFor(g.result, c);
+      // (An established player's win or draw over a new account: what they netted from new accounts in the window, for the daily cap. S5;
+      // a loss is never capped, so it needs no count.)
+      const day = !unranked && score > 0 && !isNewAccount(me.games) && isNewAccount(opp.games) ? { ...pair[c], fromNew: await newToday(sql, g.players[c], g) } : pair[c];
+      // Ranked's leave rules (L1): a leave is the loss, then LEAVES.leaveRp more rank points (none in placements, the game that
+      // completes them included: it only goes on the record).
+      const leaving = penalties && g.conduct?.[c] === "leave";
+      let fee = 0;
+      let change: RankChange | null = null;
+      if (!unranked) {
+        const r = rankedGame(me, opp, score, now, RANKED_1V1, day);
+        change = r.change;
+        let n = r.next;
+        if (leaving && n.ladder !== null && !change.placed) {
+          const ladder = ladderAfterFee(n.ladder, LEAVES.leaveRp)!;
+          fee = n.ladder - ladder;
+          n = { ...n, ladder };
+          if (change.points !== null) change = { ...change, points: change.points - fee };
+        }
+        after[c] = n;
+        writes.push(
+          stmt(
+            `INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, peak, streak)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${mine}
+             ON CONFLICT (user_id) DO UPDATE SET rating = excluded.rating, rd = excluded.rd, games = excluded.games, wins = excluded.wins,
+               losses = excluded.losses, draws = excluded.draws, ladder = excluded.ladder, last_game = excluded.last_game, last_at = excluded.last_at,
+               peak = excluded.peak, streak = excluded.streak`,
+            g.players[c],
+            n.rating,
+            n.rd,
+            n.games,
+            n.wins,
+            n.losses,
+            n.draws,
+            n.ladder,
+            g.id,
+            n.lastAt,
+            peakAfter(before[c].peak, n.ladder),
+            streakAfter(before[c].streak, score),
+            g.players[c],
+            g.id,
+            nonce,
+          ),
+        );
+      }
+      if (leaving) {
+        // (The mark, kept LEAVES.keepDays: the player's games after this one, so the last-20 window counts it. Only with this game's row.)
+        writes.push(
+          stmt(
+            `INSERT OR IGNORE INTO ranked_conduct (user_id, match_id, at, mode, kind, games, rp, nonce)
+             SELECT ?, ?, ?, '1v1', 'leave', ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${mine}`,
+            g.players[c],
+            g.id,
+            g.endedAt,
+            after[c]?.games ?? me.games,
+            fee,
+            nonce,
+            g.players[c],
+            g.id,
+            nonce,
+          ),
+        );
+      }
+      outcome[c] = { change, coins: 0, ...(unranked ? { unranked: true } : {}), ...(leaving ? { conduct: { kind: "leave" as const, rp: fee } } : {}) };
+    }
+    // (A player whose account was deleted during the game is the shared id "deleted" in it, as in their other games.)
+    const who = "CASE WHEN EXISTS (SELECT 1 FROM users WHERE id = ?) THEN ? ELSE '" + DELETED_ID + "' END";
+    const gamesNow = "COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?), 0)";
+    // (And each ladder as read: a dodge's fee from another game landing meanwhile changes no games, only the ladder, which this
+    // batch's write would otherwise overwrite.)
+    const ladderNow = "(SELECT ladder FROM ranked_1v1 WHERE user_id = ?)";
+    await sql.batch([
+      stmt(
+        `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre, unrated)
+         SELECT ?, ${who}, ${who}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gamesNow} = ? AND ${gamesNow} = ? AND ${ladderNow} IS ? AND ${ladderNow} IS ?`,
+        g.id,
+        g.players.w,
+        g.players.w,
+        g.players.b,
+        g.players.b,
+        g.control,
+        g.result,
+        g.reason,
+        g.moves.join(" "),
+        g.times.map((t) => Math.round(t)).join(","),
+        g.away?.some((n) => n > 0) ? g.away.join(",") : null,
+        g.startedAt,
+        g.endedAt,
+        nonce,
+        // (Each side's rank points: null in placements.)
+        outcome.w.change?.points ?? null,
+        outcome.b.change?.points ?? null,
+        // (Fair play's 1 v 1 checks: each side's hidden rating, deviation and games before it; fairplay-duel.ts.)
+        JSON.stringify({ w: preOf(before.w.record), b: preOf(before.b.record) }),
+        unranked ? 1 : null,
+        g.players.w,
+        before.w.record.games,
+        g.players.b,
+        before.b.record.games,
+        g.players.w,
+        before.w.record.ladder,
+        g.players.b,
+        before.b.record.ladder,
+      ),
+      ...writes,
+    ]);
+    const row = await sql.first<{ nonce: string; unrated: number | null; white_points: number | null; black_points: number | null }>("SELECT nonce, unrated, white_points, black_points FROM ranked_1v1_games WHERE id = ?", g.id);
+    if (row?.nonce === nonce) {
+      for (const c of ["w", "b"] as const) {
+        const ch = outcome[c].change;
+        const n = after[c];
+        if (ch && n) outcome[c] = { ...outcome[c], change: { ...ch, before: shown[c], after: await rankOf(sql, n) } };
+      }
+      return outcome;
+    }
+    // Recorded before (a try whose answer was lost, an eviction, a deploy): nothing more to do. Whether the game was ranked is as its row
+    // says (the review's nit 1: worked out again, the pair's count could differ from the first recording's); an unranked one names no
+    // change. A ranked one: each player hears what the game did, from its own row (its points) while it's still their last game: the rank
+    // before it is their record then, less this game (the outside review of Dec 3: the replay named no points, so both result screens
+    // showed no change for a game that moved the rank; ranked.md, "loses nothing"). A game of theirs since: their rank as it stands, no
+    // points named.
+    if (row) {
+      const was = row.unrated === 1;
+      const now2 = { w: await rankedRecordOf(sql, g.players.w), b: await rankedRecordOf(sql, g.players.b) };
+      const asItStands = async (c: Color): Promise<DuelOutcome> => {
+        const r = now2[c].record;
+        const v = await rankOf(sql, r);
+        const mark = await markOf(sql, g.players[c], g.id);
+        const conduct = mark ? { conduct: mark } : {};
+        if (was) return { change: null, coins: 0, unranked: true, ...conduct };
+        const last = await sql.first<{ last_game: string | null }>("SELECT last_game FROM ranked_1v1 WHERE user_id = ?", g.players[c]);
+        if (last?.last_game !== g.id || r.games < 1) return { change: { before: v, after: v, points: null, placed: false }, coins: 0, ...conduct };
+        const points = c === "w" ? row.white_points : row.black_points;
+        // (The game that finished the placements names no points: before it, no ladder.)
+        const placed = points === null && r.ladder !== null && r.games === RANKED_1V1.placements.games;
+        const ladder = r.ladder === null || placed ? null : r.ladder - (points ?? 0);
+        return { change: { before: await rankOf(sql, { games: r.games - 1, ladder }), after: v, points, placed }, coins: 0, ...conduct };
+      };
+      return { w: await asItStands("w"), b: await asItStands("b") };
+    }
+  }
+  throw new Error(`ranked 1 v 1: game ${g.id} couldn't be recorded (its players' records kept changing)`);
+}
+
+// ---------------- Leaving early (ranked's leave rules, L1; docs/areas/ranked.md "Leaving") ----------------
+
+/** A player's mark for one game (its kind and the rank points it cost), or null. */
+async function markOf(sql: Sql, userId: string, matchId: string): Promise<{ kind: "dodge" | "leave"; rp: number } | null> {
+  const row = await sql.first<{ kind: string; rp: number }>("SELECT kind, rp FROM ranked_conduct WHERE user_id = ? AND match_id = ?", userId, matchId);
+  return row ? { kind: row.kind === "leave" ? "leave" : "dodge", rp: row.rp } : null;
+}
+
+/**
+ * A dodge (the game called off before both first moves, by the one who left: duel rules' conductOf), recorded once per player
+ * and game: the mark (ranked_conduct, keyed by player and game) and its fee off their ladder (LEAVES.dodgeRp by the dodge level
+ * it brings; none in placements), in one batch: the fee only with this recording's own mark
+ * (its nonce), so a retry, or a second recording of the same game, takes nothing more. No hidden-rating change: a game that
+ * never happened says nothing about skill. The lockout it brings is read from the marks (leaveStanding), never stored.
+ */
+async function recordDodges(sql: Sql, g: FinishedDuel): Promise<Record<Color, DuelOutcome>> {
+  const out: Record<Color, DuelOutcome> = { w: { change: null, coins: 0 }, b: { change: null, coins: 0 } };
+  for (const c of ["w", "b"] as const) {
+    if (g.conduct?.[c] !== "dodge") continue;
+    const uid = g.players[c];
+    const had = await markOf(sql, uid, g.id);
+    if (!had) {
+      const dodges = (await marksOf(sql, uid)).filter((m) => m.kind === "dodge").map((m) => m.at).reverse();
+      const level = dodgeLevelAt(dodges, g.endedAt) + 1;
+      const { record, stored } = await rankedRecordOf(sql, uid);
+      const fee = stored ? dodgeCost(level).rp : 0;
+      const ladder = stored ? record.ladder : null;
+      const rp = ladder === null ? 0 : ladder - ladderAfterFee(ladder, fee)!;
+      const nonce = randomToken(9);
+      await sql.batch([
+        stmt(
+          `INSERT OR IGNORE INTO ranked_conduct (user_id, match_id, at, mode, kind, games, rp, nonce)
+           SELECT ?, ?, ?, '1v1', 'dodge', ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)`,
+          uid,
+          g.id,
+          g.endedAt,
+          record.games,
+          rp,
+          nonce,
+          uid,
+        ),
+        stmt(
+          `UPDATE ranked_1v1 SET ladder = MAX(0, ladder - ?) WHERE user_id = ? AND ladder IS NOT NULL AND ? > 0
+             AND EXISTS (SELECT 1 FROM ranked_conduct WHERE user_id = ? AND match_id = ? AND nonce = ?)`,
+          rp,
+          uid,
+          rp,
+          uid,
+          g.id,
+          nonce,
+        ),
+      ]);
+    }
+    const mark = had ?? (await markOf(sql, uid, g.id));
+    if (mark) out[c] = { ...out[c], conduct: mark };
+  }
+  return out;
+}
+
+/** Marks past LEAVES.keepDays are deleted (the 15-minute cron). */
+export async function purgeConduct(sql: Sql, now: number): Promise<void> {
+  await sql.run("DELETE FROM ranked_conduct WHERE at < ?", now - LEAVES.keepDays * DAY);
+}
+
+/**
+ * Slims games older than RANKED_1V1.gamesKeepDays, except while a player in one has a fair-play case open (watch, review or the
+ * engine pool) or an appeal of a ban waiting: fair play's own rule for evidence (fairplay.ts, purgeEvidence). A banned player's games
+ * are slimmed like anyone's once no appeal is open. On the Worker's 15-minute schedule.
+ *
+ * Slimmed, a game keeps its row with who played, when, how it ended, the rank points it moved for each side and their hidden ratings
+ * before it (`pre`), so Rank Protection gives back every point at any age (the review of #1143, 1; rank-protection.ts) and the profile
+ * and the color history still see it. Its moves, think times and page switches go, and so do fair play's checks (`checked`, `judged`):
+ * fair play reads it as gone (settled, waiting for nothing; the case page lists only games with moves). `moves = ''` marks it, and
+ * ranked_1v1_games_full reads only the games not yet slimmed. A side whose account was deleted ("deleted") keeps nothing of its own:
+ * its rank points and its part of `pre` go as the game is slimmed (rankedErase clears them at once in a game already slim), as a
+ * deleted account's results lose their rating and rank points. The other side's stays theirs (the delta review of #1143, 1).
+ */
+export async function purgeDuelGames(sql: Sql, now: number): Promise<void> {
+  await sql.run(
+    `UPDATE ranked_1v1_games SET moves = '', times = '', away = NULL, checked = NULL, judged = NULL, fair_at = COALESCE(fair_at, ?1), server_wait = 0, human_wait = 0,
+       white_points = CASE WHEN white_id = '${DELETED_ID}' THEN NULL ELSE white_points END, black_points = CASE WHEN black_id = '${DELETED_ID}' THEN NULL ELSE black_points END,
+       pre = CASE WHEN white_id = '${DELETED_ID}' AND black_id = '${DELETED_ID}' THEN json_remove(pre, '$.w', '$.b') WHEN white_id = '${DELETED_ID}' THEN json_remove(pre, '$.w')
+         WHEN black_id = '${DELETED_ID}' THEN json_remove(pre, '$.b') ELSE pre END
+     WHERE moves != '' AND ended_at < ?2
+       AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND c.status IN ('watch', 'review', 'pool'))
+       AND NOT EXISTS (SELECT 1 FROM fairplay_appeals a WHERE a.user_id IN (ranked_1v1_games.white_id, ranked_1v1_games.black_id) AND a.status = 'open')`,
+    now,
+    now - RANKED_1V1.gamesKeepDays * DAY,
+  );
+}
+
+/** A player's kept games, newest first (fair play's case page, the download). */
+export interface DuelGameRow {
+  id: string;
+  white_id: string;
+  black_id: string;
+  control: string;
+  result: string;
+  reason: string;
+  moves: string;
+  times: string;
+  started_at: number;
+  ended_at: number;
+  checked: string | null;
+}
+
+export function duelGamesOf(sql: Sql, userId: string, limit = 50): Promise<DuelGameRow[]> {
+  return sql.all<DuelGameRow>(
+    `SELECT id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, checked FROM ranked_1v1_games
+     WHERE white_id = ?1 OR black_id = ?1 ORDER BY ended_at DESC LIMIT ?2`,
+    userId,
+    limit,
+  );
+}
+
+/** The account's part of "Download my data": its rank, its marks for leaving early, and its kept games (the opponent by name; not fair play's check). */
+export async function rankedDownload(sql: Sql, userId: string): Promise<unknown> {
+  return {
+    rank: await sql.first("SELECT rating, rd, games, wins, losses, draws, ladder, last_at, coin_day, coin_games, peak, streak FROM ranked_1v1 WHERE user_id = ?", userId),
+    // (Leaving ranked games early: each dodge and leave kept LEAVES.keepDays, the rank points it cost.)
+    leaves: await sql.all("SELECT match_id AS game, at, mode, kind, rp FROM ranked_conduct WHERE user_id = ? ORDER BY at", userId),
+    games: await sql.all(
+      `SELECT CASE WHEN g.white_id = ?1 THEN 'white' ELSE 'black' END AS color, u.name AS opponent, g.control, g.result, g.reason, g.moves, g.times,
+         g.started_at, g.ended_at, CASE WHEN g.white_id = ?1 THEN g.white_points ELSE g.black_points END AS points
+       FROM ranked_1v1_games g LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END AND u.closed_at IS NULL
+       WHERE g.white_id = ?1 OR g.black_id = ?1 ORDER BY g.ended_at`,
+      userId,
+    ),
+  };
+}
+
+/**
+ * Deleting the account: its rank and its marks go; in its games it becomes the shared id "deleted" (the opponent's games stay theirs).
+ * In a game already slim its rank points and its part of `pre` go now; in one still whole they go as it's slimmed (purgeDuelGames), so
+ * fair play's checks of the opponent keep the game they were played against until then. Rank Protection lists what a kept case's
+ * opponents lost before this (account-data.ts: rankProtection's erase comes first).
+ */
+export function rankedErase(userId: string): Stmt[] {
+  return [
+    stmt("DELETE FROM ranked_1v1 WHERE user_id = ?", userId),
+    stmt("DELETE FROM ranked_conduct WHERE user_id = ?", userId),
+    stmt("UPDATE ranked_1v1_games SET white_points = NULL, pre = json_remove(pre, '$.w') WHERE white_id = ? AND moves = ''", userId),
+    stmt("UPDATE ranked_1v1_games SET black_points = NULL, pre = json_remove(pre, '$.b') WHERE black_id = ? AND moves = ''", userId),
+    stmt("UPDATE ranked_1v1_games SET white_id = ? WHERE white_id = ?", DELETED_ID, userId),
+    stmt("UPDATE ranked_1v1_games SET black_id = ? WHERE black_id = ?", DELETED_ID, userId),
+  ];
+}
+
+===== FILE: packages/server/src/mode-ranks.ts =====
+/**
+ * The mode ranks recorded (PR 3, Nov 30: 50 v 50; docs/ideas/mode-ranks.md, sections 2 and 3; docs/areas/ranked.md, "Mode ranks"). The
+ * math is core's (mode-ranks.ts); this is when it runs and how it's stored:
+ *   - **Which matches:** a public 50 v 50 (matchmade, not a Boss Battle party's, not one a test switch made), while `modeRanksOn`
+ *     (MODE_RANKS_LIVE for players, always on a test server, never while PAUSE_MODE_RANKS rests it).
+ *   - **The join snapshot:** each person's 50 v 50 record is read as they take their seat (lobby-do.ts, `modeRecordOf`) and kept in the
+ *     lobby's record (LobbyRecord.modes): the other players' ratings as the match saw them, never an app's word.
+ *   - **One write:** each person's result row carries their rank's update in its own keyed batch (`recordCrowdResult`): their own row
+ *     read fresh, the update worked from it (core crowdRankOf: everyone else from the snapshot), written only if that row's `games` and
+ *     `ladder` are still what was read (compare-and-set, as ranked.ts recordDuel), and the result row only with it. On a miss it reads
+ *     again and works it out again. So a retry never counts a match twice, and two matches of one player ending close together both
+ *     count, in either order. Its time is the result's, never the retry's, and `last_at` never moves back.
+ *   - **Leaving:** a person who leaves mid-match (resigns, is removed for being away) is placed in the last place still open (lobby.ts),
+ *     their result the place part only (core), then LEAVES.leaveRp more (none in placements, the match that completes them included,
+ *     nor while held) and a mark (ranked_conduct, mode "crowd"), unless PAUSE_LEAVE_PENALTIES; the bot that takes their seat plays at
+ *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill).
+ */
+import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type RankMode, type SquadEntrant } from "@chessroyale/core";
+import { worstPlacement } from "@chessroyale/chess/squads";
+import { recordResult, stmt, type MatchResult, type Sql, type Stmt } from "./accounts.ts";
+import { isPaused } from "./kill-switches.ts";
+import type { LobbyRecord, ModeSeat } from "./lobby.ts";
+import type { SquadsRecord } from "./squads-lobby.ts";
+import { modeRankOf, modeRecordFromRow, type ModeRow } from "./mode-ranks-schema.ts";
+
+/**
+ * Whether a mode's rank is recorded here now: never while the kill switch PAUSE_MODE_RANKS rests it; else for players once the
+ * director turns it on (MODE_RANKS_LIVE), and always on a test server (TEST_SWITCHES "1"), so the e2e suite runs the whole path.
+ */
+export function modeRanksOn(env: object & { TEST_SWITCHES?: string }, mode: RankMode, now?: number): boolean {
+  return !isPaused(env, "mode-ranks", now) && (MODE_RANKS_LIVE[mode] || env.TEST_SWITCHES === "1");
+}
+
+/**
+ * A lobby whose 50 v 50 counts for the mode rank: matchmade (not a private lobby), a 50 v 50 (not a raid), not a Boss Battle party's,
+ * not one a test switch made. (Its people's records are read only here; a match resting on one device's word is left out at the end.)
+ */
+export const crowdRankedLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "overrides">): boolean =>
+  !!rec.auto && !rec.party && rec.overrides?.mode === "crowd" && !rec.overrides.raid && !rec.overrides.tested;
+
+/**
+ * A player's record in a mode, read for the lobby as they take their seat and again, fresh, as their result is written: their stored
+ * row, or a new one seeded from their other ratings (core seedModeRating: 50 v 50 from the account's Rating, else the 1 v 1 rating).
+ * One read. Null: no such account.
+ */
+export async function modeRecordOf(sql: Sql, userId: string, mode: RankMode): Promise<{ record: ModeRecord; stored: boolean } | null> {
+  const row = await sql.first<{ account: number | null; duel: number | null; crowd: number | null } & { [K in keyof ModeRow]: ModeRow[K] | null }>(
+    `SELECT u.rating AS account, d.rating AS duel, c.rating AS crowd, m.rating, m.rd, m.games, m.wins, m.ladder, m.peak, m.last_at, m.last_match
+     FROM users u LEFT JOIN ranked_1v1 d ON d.user_id = u.id LEFT JOIN ranked_modes c ON c.user_id = u.id AND c.mode = 'crowd'
+       LEFT JOIN ranked_modes m ON m.user_id = u.id AND m.mode = ?
+     WHERE u.id = ?`,
+    mode,
+    userId,
+  );
+  if (!row) return null;
+  if (row.rating !== null && row.rd !== null && row.games !== null && row.wins !== null) return { record: modeRecordFromRow(row as ModeRow), stored: true };
+  return { record: newModeRecord(mode, { account: row.account, duel: row.duel, crowd: row.crowd }), stored: false };
+}
+
+export type { ModeSeat };
+
+/** A person's 50 v 50 record as the lobby keeps it (LobbyRecord.modes): what the other players' expected results need, rounded. */
+export const modeSeatOf = (r: ModeRecord): ModeSeat => ({ rating: Math.round(r.rating * 100) / 100, rd: Math.round(r.rd * 100) / 100, lastAt: r.lastAt });
+
+/** How a person who left the match is placed for the rank: mid-match (a result was taken: the last place still open), or not at all. */
+const LEFT_MID_MATCH = new Set(["resigned", "away", "kicked", "afk"]);
+
+/**
+ * The entrants of a public 50 v 50 for the mode ranks, from the lobby's own record (core CrowdEntrant): every person whose record was
+ * read as they took their seat (LobbyRecord.modes; bots never), with
+ *   - their place: as placed (a leaver's: the last place still open when they left, their result's); a person not placed yet (a leaver's
+ *     write comes mid-match) is 0, ahead of every place there is, as they will be of the leaver's;
+ *   - their windows (the runner's PlayerState.perMoveAt; a leaver's don't count);
+ *   - their party (a matchmade party of 2 or more: its members aren't in each other's field);
+ *   - whether they left mid-match. A person who left before move 1 was never in it, and isn't here; one who left once out keeps their place.
+ * Their records carry only what the others' expected results need (each person's own is read fresh when their result is written).
+ */
+export function crowdEntrantsOf(rec: Pick<LobbyRecord, "modes" | "left" | "runner" | "placements" | "crowdParties">): CrowdEntrant[] {
+  const out: CrowdEntrant[] = [];
+  const players = new Map((rec.runner?.state.players ?? []).map((p) => [p.id, p]));
+  const parties = Object.entries(rec.crowdParties ?? {}).filter(([, p]) => p.ids.length >= 2);
+  for (const [id, seat] of Object.entries(rec.modes ?? {})) {
+    const record: ModeRecord = { rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt };
+    const party = parties.find(([, p]) => p.ids.includes(id))?.[0] ?? null;
+    const left = rec.left?.find((l) => l.id === id);
+    if (left?.how === "early") continue;
+    if (left?.result && LEFT_MID_MATCH.has(left.how)) {
+      // (Half a place behind their result's: behind anyone who stayed and was placed the same at a later cut, equal with another leaver
+      // there. The review of #1111, S2: a stayer cut last at the next cut would otherwise tie the one who quit.)
+      out.push({ id, record, party, place: left.result.placement + 0.5, perMoveAt: [], left: true });
+      continue;
+    }
+    const p = players.get(id);
+    if (!p || p.isBot) continue;
+    out.push({ id, record, party, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
+  }
+  return out;
+}
+
+/** What `recordCrowdResult` needs for one person's rank: their id in the match, everyone's entrants, and how they left. */
+export interface CrowdRankWork {
+  playerId: string;
+  entrants: readonly CrowdEntrant[];
+  /** Left mid-match: LEAVES.leaveRp more and a mark (unless `penalties` is off: PAUSE_LEAVE_PENALTIES). */
+  leave: boolean;
+  penalties: boolean;
+  /** Fair play holds their results (in review or banned): their rank doesn't move (a leave is still marked, as 1 v 1's). */
+  held: boolean;
+}
+
+/** What `recordModeResult` needs for one person's rank in any mode: their change from their own row read fresh, and how they left. */
+export interface ModeRankWork {
+  /** Their change from `fresh`, their own row as read at write time (core crowdRankOf / squadsRankOf; null: nobody to compare with). */
+  rankOf: (fresh: ModeRecord) => ModeDone | null;
+  /** Left mid-match: LEAVES.leaveRp more and a mark (unless `penalties` is off: PAUSE_LEAVE_PENALTIES). */
+  leave: boolean;
+  penalties: boolean;
+  /** Fair play holds their results (in review or banned): their rank doesn't move (a leave is still marked, as 1 v 1's). */
+  held: boolean;
+  /** Their matchmade party in the lobby (a 50 v 50's, kept on the result for Rank Protection; null or left out: none). */
+  party?: string | null;
+}
+
+/** The key of one person's mode result: its lobby code and its time (results.lobby and played_at), stored as their row's last_match. */
+export const matchKey = (lobby: string, at: number): string => `${lobby}:${at}`;
+
+/**
+ * A lobby's code as results.lobby keeps it (accounts.ts recordResult's own test). Every 50 v 50 and Squads code passes (codes.ts: five
+ * of A-Z less I, L, O, and 2-9); a write whose code didn't would have no key to guard it (#1111's review, N1).
+ */
+export const LOBBY_CODE = /^[A-Z2-9]{5}$/;
+
+const isMine = (mode: RankMode) => `EXISTS (SELECT 1 FROM ranked_modes WHERE user_id = ? AND mode = '${mode}' AND last_match = ?)`;
+const RESULT_IN = "EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?)";
+/** Their result from this lobby is in and its rank still to be written (results.rank_wait; recordModeRank). */
+const RANK_WAITS = "EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ? AND rank_wait = 1)";
+
+/** A leave's mark (ranked_conduct, this mode; no fee: rp 0), keyed by the match: only for an account, and only where `guard` holds. */
+const leaveMark = (mode: RankMode, userId: string, key: string, at: number, games: number, rp: number, guard: string, ...params: unknown[]): Stmt =>
+  stmt(
+    `INSERT OR IGNORE INTO ranked_conduct (user_id, match_id, at, mode, kind, games, rp, nonce)
+     SELECT ?, ?, ?, '${mode}', 'leave', ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${guard}`,
+    userId,
+    key,
+    at,
+    games,
+    rp,
+    key,
+    userId,
+    ...params,
+  );
+
+/**
+ * Their rank's write, naming this match its last_match: only for an account, only where `guard` holds, and only if their row's games
+ * and ladder are still `before`'s (compare-and-set, as ranked.ts recordDuel).
+ */
+const rankWrite = (mode: RankMode, userId: string, key: string, next: ModeRecord, before: ModeRecord, guard: string, ...params: unknown[]): Stmt =>
+  stmt(
+    `INSERT INTO ranked_modes (user_id, mode, rating, rd, games, wins, ladder, peak, last_at, last_match)
+     SELECT ?, '${mode}', ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${guard}
+       AND COALESCE((SELECT games FROM ranked_modes WHERE user_id = ? AND mode = '${mode}'), 0) = ?
+       AND (SELECT ladder FROM ranked_modes WHERE user_id = ? AND mode = '${mode}') IS ?
+     ON CONFLICT (user_id, mode) DO UPDATE SET rating = excluded.rating, rd = excluded.rd, games = excluded.games, wins = excluded.wins,
+       ladder = excluded.ladder, peak = excluded.peak, last_at = excluded.last_at, last_match = excluded.last_match`,
+    userId,
+    next.rating,
+    next.rd,
+    next.games,
+    next.wins,
+    next.ladder,
+    next.peak,
+    next.lastAt,
+    key,
+    userId,
+    ...params,
+    userId,
+    before.games,
+    userId,
+    before.ladder,
+  );
+
+/** A change with a leave's fee (LEAVES.leaveRp more off the ladder; none in placements, the match that completes them included). */
+function withLeaveFee(mode: RankMode, fresh: ModeRecord, done: ModeDone, leaving: boolean): ModeDone & { fee: number } {
+  let { next, change } = done;
+  let fee = 0;
+  if (leaving && next.ladder !== null && !change.placed) {
+    const ladder = ladderAfterFee(next.ladder, LEAVES.leaveRp)!;
+    fee = next.ladder - ladder;
+    next = { ...next, ladder, peak: Math.max(fresh.peak ?? 0, ladder) };
+    change = { ...change, points: change.points === null ? null : change.points - fee, after: rankView(next, modeRankSettings(mode)) };
+  }
+  return { next, change, fee };
+}
+
+/** One person's 50 v 50 result with its rank (recordModeResult, mode "crowd"; core crowdRankOf from the entrants). */
+export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { lobby: string }, at: number, since: number, work: CrowdRankWork, tries = 4): Promise<ModeDone | null> =>
+  recordModeResult(
+    sql,
+    userId,
+    "crowd",
+    r,
+    at,
+    since,
+    {
+      rankOf: (fresh) => crowdRankOf(work.playerId, fresh, work.entrants, at),
+      leave: work.leave,
+      penalties: work.penalties,
+      held: work.held,
+      // (Their matchmade party in this lobby, kept on the result: Rank Protection never pays a banned player's own party.)
+      party: work.entrants.find((e) => e.id === work.playerId)?.party ?? null,
+    },
+    tries,
+  );
+
+/**
+ * One person's mode result (50 v 50 or Squads), with their rank's update in the same batch (docs/ideas/mode-ranks.md 3, "One write";
+ * as ranked.ts recordDuel). Each try reads their own row fresh, works out their change from it (`work.rankOf`; null: nobody to compare
+ * with), and writes, in one batch: their rank, only if their row's games and ladder are still what was read and their result isn't in
+ * yet (it then names this match as its last_match); a leave's mark, only with that write; their result row (recordResult, keyed by the
+ * lobby since `since`), only with that write, carrying the rank points it moved. A try whose rank didn't go in (another match of theirs
+ * landed in between) wrote nothing: read again, worked out again, `tries` times. Held, or nobody to compare with: their result alone
+ * (and a leave's mark, rp 0, only with it). Once the result is in it returns the change this try worked out (null: nothing to move); a
+ * call after one whose answer was lost finds the result in and writes nothing more. A lobby code that fails LOBBY_CODE: the result
+ * alone, once, unranked (it has no key to guard a rank or a retry: #1111's review, N1).
+ */
+export async function recordModeResult(sql: Sql, userId: string, mode: RankMode, r: MatchResult & { lobby: string }, at: number, since: number, work: ModeRankWork, tries = 4): Promise<ModeDone | null> {
+  if (!LOBBY_CODE.test(r.lobby)) {
+    console.log(`mode ranks: ${userId}'s result in "${r.lobby}" has no lobby code to key it: written unranked`);
+    // (Not "Ranked" on the profile: nothing moved. The review of #1116, N2.)
+    await recordResult(sql, userId, { ...r, ranked: false }, at, { since });
+    return null;
+  }
+  const key = matchKey(r.lobby, at);
+  const IS_MINE = isMine(mode);
+  const resultIn = () => sql.first<{ n: number }>(`SELECT 1 AS n FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?`, userId, r.lobby, since);
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const fresh = await modeRecordOf(sql, userId, mode);
+    // (No account: recordResult writes nothing for it either.)
+    const done = fresh && !work.held ? work.rankOf(fresh.record) : null;
+    const leaving = work.leave && work.penalties;
+    if (!done || !fresh) {
+      // Nothing to move: the result alone, and a leave's mark (no fee) only with it.
+      const pre = leaving && fresh ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
+      await recordResult(sql, userId, r, at, { since }, { pre, rp: null, party: work.party ?? null });
+      return null;
+    }
+    const { next, change, fee } = withLeaveFee(mode, fresh.record, done, leaving);
+    const write = rankWrite(mode, userId, key, next, fresh.record, `NOT ${RESULT_IN}`, userId, r.lobby, since);
+    const pre = [write, ...(leaving ? [leaveMark(mode, userId, key, at, next.games, fee, IS_MINE, userId, key)] : [])];
+    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null });
+    // In: this try's (or, its answer lost, an earlier one's: nothing more to do either way).
+    if (await resultIn()) return { next, change };
+    // (The account went meanwhile: nothing will go in.)
+    if (!(await sql.first("SELECT 1 AS n FROM users WHERE id = ?", userId))) return null;
+  }
+  throw new Error(`mode ranks: ${userId}'s result in ${r.lobby} couldn't be written (their record kept changing)`);
+}
+
+/**
+ * One person's mode rank written after its result (Squads; the review of #1116, S1): the result row went in already, its XP and coins
+ * with it, waiting for its rank (results.rank_wait 1: ResultRankPart's `waits`), because its place couldn't be compared yet. As
+ * recordModeResult's write, from their own row read fresh, in one batch: their rank, only if their row's games and ladder are still
+ * what was read and that result still waits (it then names this match as its last_match); a leave's mark, only with that write; and
+ * the result row's rank points and `ranked`, its wait over, only with that write. Held, or nobody to compare with: the row's wait over
+ * (`ranked` as given, rp null), and a leave's mark (rp 0) only with it. A try whose rank didn't go in (another match of theirs landed in
+ * between) wrote nothing: read again, `tries` times. Nothing waits (a call after one whose answer was lost, or the row gone with its
+ * account): nothing more is written. `ranked`: the row's label on the profile once its rank is written (core: another squad with a
+ * person to compare with, and not held).
+ */
+export async function recordModeRank(sql: Sql, userId: string, mode: RankMode, lobby: string, at: number, since: number, ranked: boolean, work: ModeRankWork, tries = 4): Promise<ModeDone | null> {
+  const key = matchKey(lobby, at);
+  const IS_MINE = isMine(mode);
+  const waits = async () => !!(await sql.first<{ n: number }>(`SELECT 1 AS n WHERE ${RANK_WAITS}`, userId, lobby, since));
+  /** The row's rank points and label, its wait over: only while it waits, and where `guard` holds. */
+  const settle = (rp: number | null, guard: string, ...params: unknown[]): Stmt =>
+    stmt(
+      `UPDATE results SET rp = ?, ranked = ?, rank_wait = NULL WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ? AND rank_wait = 1 AND ${guard}`,
+      rp,
+      ranked ? 1 : 0,
+      userId,
+      lobby,
+      since,
+      ...params,
+    );
+  for (let attempt = 0; attempt < tries; attempt++) {
+    if (!(await waits())) return null;
+    const fresh = await modeRecordOf(sql, userId, mode);
+    const done = fresh && !work.held ? work.rankOf(fresh.record) : null;
+    const leaving = work.leave && work.penalties;
+    if (!done || !fresh) {
+      // Nothing to move: the wait over, and a leave's mark (no fee) only with it (both only while it waits).
+      const mark = leaving && fresh ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, RANK_WAITS, userId, lobby, since)] : [];
+      await sql.batch([...mark, settle(null, "1")]);
+      return null;
+    }
+    const { next, change, fee } = withLeaveFee(mode, fresh.record, done, leaving);
+    await sql.batch([
+      rankWrite(mode, userId, key, next, fresh.record, RANK_WAITS, userId, lobby, since),
+      ...(leaving ? [leaveMark(mode, userId, key, at, next.games, fee, IS_MINE, userId, key)] : []),
+      settle(change.points, IS_MINE, userId, key),
+    ]);
+    // Written: this try's (or, its answer lost, an earlier one's).
+    if (!(await waits())) return { next, change };
+    if (!(await sql.first("SELECT 1 AS n FROM users WHERE id = ?", userId))) return null;
+  }
+  throw new Error(`mode ranks: ${userId}'s rank in ${lobby} couldn't be written (their record kept changing)`);
+}
+
+/** A result waiting for its rank, written without one (the ranks paused or turned off meanwhile, or the rank failing for good). */
+export const endRankWait = (sql: Sql, userId: string, lobby: string, since: number): Promise<unknown> =>
+  sql.run("UPDATE results SET ranked = 0, rank_wait = NULL WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ? AND rank_wait = 1", userId, lobby, since);
+
+/**
+ * Your 50 v 50 or Squads match's rank for its results screen (core ModeRankResult; `GET /api/xp?game=CODE`'s `rank`, beside the XP):
+ * null unless that result is a mode rank's (`on`: whose ranks are recorded now) and written. `counted`: the match is the one your rank
+ * in that mode last counted (its last_match), so it reads true from the write until your next counted match; `rp` the result's own.
+ * `waiting`: the result is in and its rank still to come (results.rank_wait: Squads, until its place can be compared).
+ */
+export async function gameRankOf(sql: Sql, userId: string, code: unknown, since: number, now = Date.now(), on: (mode: RankMode) => boolean = () => true): Promise<ModeRankResult | null> {
+  if (typeof code !== "string" || !LOBBY_CODE.test(code)) return null;
+  const res = await sql.first<{ mode: string; played_at: number; rp: number | null; rank_wait: number | null }>(
+    "SELECT mode, played_at, rp, rank_wait FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1",
+    userId,
+    code,
+    since,
+  );
+  const mode = res?.mode === "crowd" || res?.mode === "squads" ? res.mode : null;
+  if (!res || !mode || !on(mode)) return null;
+  const row = await sql.first<{ games: number; ladder: number | null; last_match: string | null }>("SELECT games, ladder, last_match FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode);
+  const counted = row?.last_match === matchKey(code, res.played_at);
+  return { mode: MODE_API_NAMES[mode], counted, rp: counted ? res.rp : null, rank: await modeRankOf(sql, mode, row, now), ...(res.rank_wait === 1 ? { waiting: true as const } : {}) };
+}
+
+// ---------------- Squads (PR 4) ----------------
+
+/**
+ * A Squads lobby whose placements count for the mode rank: matchmade (the queue, `auto`), not a test lobby, no test control used. (Its
+ * people's records are read only here, as they take their seats: squads-do.ts.)
+ */
+export const squadsRankedLobby = (rec: Pick<SquadsRecord, "auto" | "test" | "testUsed">): boolean => !!rec.auto && !rec.test && !rec.testUsed;
+
+/** A kept seat as a record for the others' expected results (each person's own is read fresh when their result is written). */
+const seatRecord = (seat: ModeSeat): ModeRecord => ({ rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt });
+
+/**
+ * The squads of a ranked Squads lobby for the mode ranks (core SquadEntrant), from the lobby's own record: each squad's place (as
+ * placed; one not placed yet: the worst it can still finish, worstPlacement, which is final once the lobby is over and, before then,
+ * only ever used where it's certain: squadsSettled), and its people: every person whose Squads record was read as they took their
+ * seat (SquadsRecord.modes; bots never), a leaver with their own place (the worst the squad could still finish when they left: their
+ * `leftAs` result), everyone else the squad's. A squad whose own match rested on its own party's devices (`unvouched`, by squad) has no
+ * people here: it isn't compared with, and its people's ranks don't move (as a 50 v 50 resting on one device's word). Nor does a squad
+ * whose every person left before the bracket (`leftAs` "early"): it played as bots alone (the review of #1116, S3). A person who left
+ * early from a squad that still has someone stays in its strength, since their seat's bot plays at their level.
+ */
+export function squadsEntrantsOf(rec: Pick<SquadsRecord, "squads" | "modes" | "placed" | "bracket" | "humans" | "unvouched">): SquadEntrant[] {
+  return rec.squads.map((sq) => {
+    const people = rec.unvouched?.[sq.id]
+      ? []
+      : sq.players.flatMap((p) => {
+          const seat = p.isBot ? undefined : rec.modes?.[p.id];
+          if (!seat) return [];
+          const left = rec.humans.find((h) => h.id === p.id)?.leftAs;
+          const place = left?.how === "resigned" ? left.result?.placement : undefined;
+          return [{ id: p.id, record: seatRecord(seat), early: left?.how === "early", ...(place !== undefined ? { place } : {}) }];
+        });
+    return {
+      id: String(sq.id),
+      place: rec.placed[sq.id] ?? (rec.bracket ? worstPlacement(rec.bracket, sq.id) : 5),
+      people: people.every((p) => p.early) ? [] : people.map(({ early: _, ...p }) => p),
+    };
+  });
+}
+
+/**
+ * Whether a person's Squads result can be worked out now: every other squad with people is either placed, or still in the bracket
+ * beyond the place being written (so certainly ahead of it), or the lobby is over. Squads' places are decided match by match, not in
+ * order: a squad out in round 1 while another round-1 match is still on can't yet tell whether that squad finishes level with it or
+ * ahead, so its result (and its reward, which carries it) waits for the rest of its round. Nothing to compare with: ready at once.
+ */
+export function squadsSettled(rec: Pick<SquadsRecord, "phase" | "placed">, entrants: readonly SquadEntrant[], squadId: number, place: number): boolean {
+  if (rec.phase === "results") return true;
+  return entrants.every((q) => q.id === String(squadId) || !q.people.length || rec.placed[Number(q.id)] !== undefined || q.place < place);
+}
+
+===== FILE: packages/server/src/rank-protection.ts =====
+/**
+ * Rank Protection's points back (Eric, Dec 1: "If a cheater was detected ... we need to give back points lost to players"; Dec 2: "we
+ * promise all points lost through ill ways will be rewarded back"; docs/decisions/2026-12-02-rank-protection.md; docs/areas/fairplay.md).
+ *
+ *   - **When:** a person bans a player (fairplay.ts setCase, `by` "admin:…"; never a flag, the pool or an automatic ban). The list of what
+ *     each opponent lost goes in the ban's own write (`listOwed`), so it's never lost; the 15-minute schedule lists it again for every ban
+ *     a person decided in the last RANK_PROTECTION.relistHours (`relistRecentBans`: a game or a result written late is listed too), then
+ *     pays (`payPointsBack`), as the ban's own request does, until it's done. A ban lifted takes back nothing paid; what wasn't paid yet
+ *     goes (`forgetOwed`).
+ *   - **Which matches:** every ranked match of theirs, at any age (1 v 1's games keep a slim row after their moves go: ranked.ts
+ *     purgeDuelGames; 50 v 50's results with their rank points; not Squads yet: a named follow-up, ranked.md's open items). An account
+ *     deleted while its case is open lists its opponents as it goes (account-data.ts), paid if a person bans it later.
+ *   - **What comes back:** 1 v 1: exactly the points the game's own row says the opponent lost (`white_points` / `black_points`, never
+ *     below Wood 5 0: core rankedGame), and for a placement game they lost, core placementBack from the game's odds (a placement moves
+ *     no points: it lowers the placed rank through the hidden rating; RANK_PROTECTION.placementLoss at even, less against a stronger
+ *     player, so losing placements to a strong partner can't be farmed). 50 v 50: a result is the average of one pair per opponent, so the banned
+ *     player cost each player behind them one pair: ceil(the result's lost points ÷ its opponents), never to the banned player's own
+ *     party (never measured against them). Each row is one player, one match and one banned player, paid once, so two banned players
+ *     in one match each give back their own share, and a second ban decision or a retry pays nothing more. Not to a banned opponent,
+ *     nor, in 1 v 1, for a game they played while in the silent pool after their row's record was taken (a 1 v 1 release puts their 1 v 1
+ *     rank back to that record, and a ban means they're a cheater too; a game before it is paid: the delta 3 review's R1). 50 v 50 pays
+ *     a player pooled then as anyone (the #1139 delta review): no release puts crowd rank points back (a pooled player's crowd results
+ *     move their points as anyone's). The crowd's release is one look, which frees few part-time engine users (87 and 91 in 1,000 in
+ *     the sim; a look after every match freed 465 and 554), so most stay pooled, unbanned, until a person decides, as do players
+ *     pooled from a review. Most of a pool match's victims are such engine users, and `honest` pays them too, as a banned player's
+ *     pool-match victims: harmless while pooled players stay off the leaderboards and a later ban holds their results (the #1139
+ *     delta 2 review). Their hidden rating, record and placements stay as played. A pooled player
+ *     paid for an earlier 1 v 1 game keeps it through a release (the pool's saved rank gains it too). A row waits while its player has
+ *     no rank in that mode yet (still in placements).
+ *   - **The notice:** the player's next visit, once (`pointsBackNotice`, with the profile; `pointsBackSeen`).
+ * PAUSE_POINTS_BACK rests the paying (index.ts, admin.ts).
+ */
+import { GLICKO_Q, RANK_PROTECTION, RANKED_1V1 } from "@chessroyale/core";
+import type { Sql, Stmt } from "./accounts.ts";
+import { isPaused } from "./kill-switches.ts";
+
+// (Nothing of accounts.ts at run time, so its profile can read the notice here without a cycle, as ranked-schema.ts.)
+const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
+/** A deleted account in its games (accounts.ts DELETED_ID). */
+const DELETED_ID = "deleted";
+const HOUR = 3_600_000;
+
+/** A mode with rank points, as rank_protection stores it (the same names as ranked_modes and ranked_conduct). */
+export type PointsMode = "1v1" | "crowd" | "squads";
+
+/**
+ * SQL: the 1 v 1 opponent `opp` was in the silent pool when the game ending at `at` was played, with their record already saved (after
+ * MAX(since, snap_at), the bound closePool undoes from), or a release undid it: a 1 v 1 release puts that game back itself. A game
+ * between `since` and a later `snap_at` (a row adopted from before Dec 2, or a guest's row carried into an account at sign-in) is one no
+ * release gives back, so a ban pays it as any (the delta 3 review's R1). 1 v 1 only: no release puts 50 v 50 rank points back.
+ */
+const pooledThen = (opp: string, at: string, game: string) =>
+  `(EXISTS (SELECT 1 FROM anticheat_pool p WHERE p.user_id = ${opp} AND MAX(p.since, COALESCE(p.snap_at, p.since)) < ${at})
+    OR EXISTS (SELECT 1 FROM anticheat_events e WHERE e.user_id = ${opp} AND e.kind = 'undone' AND e.game = ${game}))`;
+/** SQL: `who` is an account now and not banned. */
+const honest = (who: string) =>
+  `EXISTS (SELECT 1 FROM users WHERE id = ${who}) AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = ${who} AND c.status = 'banned')`;
+
+/**
+ * The statements that list what a banned player's opponents lost to them (INSERT OR IGNORE: a row already listed stays as it is), for
+ * the ban's own write and the schedule's re-listing. 1 v 1: each game where the other side's stored points are below 0, or a placement
+ * game they lost (no points, fewer than RANKED_1V1.placements.games before it: `pre`), for core placementBack of its odds; never one the
+ * opponent played in the silent pool (`pooledThen`). 50 v 50: each result of the same match (its lobby code, within
+ * RANK_PROTECTION.crowdMatchMs of theirs) outside their party that finished behind them and moved its player's rank points down: the
+ * pair's share, ceil(−rp ÷ opponents), pooled then or not (no release gives crowd points back). A tie in place is left out (half the
+ * place part either way: the pair is near even). Not Squads yet: its victims get nothing until this lists Squads (a named follow-up).
+ */
+export function listOwed(cheater: string, now: number): Stmt[] {
+  // (A placement game: core placementBack, 2 × placementLoss × E at most placementLoss, E the loser's expected score from the game's
+  // `pre` as core expectedScore has it: 1 ÷ (1 + 10^(−g(their rd) × (mine − theirs) ÷ 400)), g(rd) = 1 ÷ √(1 + 3q²rd² ÷ π²). SQLite's
+  // math functions, which D1 has. A row that would give back 0 isn't listed.)
+  return [
+    stmt(
+      `INSERT OR IGNORE INTO rank_protection (user_id, mode, match, cheater, points, listed_at)
+       SELECT opp, '1v1', id, ?1, points, ?2 FROM (
+         SELECT o.opp, o.id, CASE WHEN o.pts IS NOT NULL THEN -o.pts
+           ELSE MIN(?3, CAST(round(2.0 * ?3 * (1.0 / (1 + pow(10.0, (-(1.0 / sqrt(1 + ?5 * o.crd * o.crd)) * (o.mr - o.cr)) / 400.0)))) AS INTEGER)) END AS points
+         FROM (
+           SELECT id, ended_at, CASE WHEN white_id = ?1 THEN black_id ELSE white_id END AS opp, CASE WHEN white_id = ?1 THEN black_points ELSE white_points END AS pts,
+             CASE WHEN white_id = ?1 THEN result = '1-0' ELSE result = '0-1' END AS lost, json_extract(pre, CASE WHEN white_id = ?1 THEN '$.b.g' ELSE '$.w.g' END) AS g,
+             json_extract(pre, CASE WHEN white_id = ?1 THEN '$.b.r' ELSE '$.w.r' END) AS mr, json_extract(pre, CASE WHEN white_id = ?1 THEN '$.w.r' ELSE '$.b.r' END) AS cr,
+             json_extract(pre, CASE WHEN white_id = ?1 THEN '$.w.rd' ELSE '$.b.rd' END) AS crd
+           FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND white_id != black_id AND event IS NULL AND unrated IS NULL
+         ) o
+         WHERE (o.pts < 0 OR (o.pts IS NULL AND o.lost AND o.g < ?4)) AND o.opp != ?1 AND o.opp != '${DELETED_ID}' AND ${honest("o.opp")} AND NOT ${pooledThen("o.opp", "o.ended_at", "o.id")}
+       ) WHERE points > 0`,
+      cheater,
+      now,
+      RANK_PROTECTION.placementLoss,
+      RANKED_1V1.placements.games,
+      (3 * GLICKO_Q * GLICKO_Q) / (Math.PI * Math.PI),
+    ),
+    stmt(
+      `INSERT OR IGNORE INTO rank_protection (user_id, mode, match, cheater, points, listed_at)
+       SELECT r.user_id, 'crowd', r.lobby || ':' || r.played_at, ?1, (r.rp_opponents - r.rp - 1) / r.rp_opponents, ?2
+       FROM results c JOIN results r ON r.lobby = c.lobby AND r.rp IS NOT NULL AND r.played_at BETWEEN c.played_at - ?3 AND c.played_at + ?3
+       WHERE c.user_id = ?1 AND c.mode = 'crowd' AND c.online = 1 AND c.lobby IS NOT NULL
+         AND r.mode = 'crowd' AND r.online = 1 AND r.user_id != ?1 AND r.rp < 0 AND r.rp_opponents > 0 AND r.placement > c.placement
+         AND (c.rp_party IS NULL OR r.rp_party IS NOT c.rp_party)
+         AND ${honest("r.user_id")}`,
+      cheater,
+      now,
+      RANK_PROTECTION.crowdMatchMs,
+    ),
+  ];
+}
+
+/** The statement that forgets what a player's ban listed and hasn't paid yet (the ban lifted, or a kept case decided their way). */
+export const forgetOwed = (cheater: string): Stmt => stmt("DELETE FROM rank_protection WHERE cheater = ? AND paid_at IS NULL", cheater);
+
+/**
+ * Lists again what every ban a person decided in the last RANK_PROTECTION.relistHours owes (the schedule, before paying): a 1 v 1 game
+ * whose record was retried past the ban, or a 50 v 50 result written later, is listed then. INSERT OR IGNORE: nothing listed or paid
+ * before changes. At most RANK_PROTECTION.relistMax bans a run, the newest first, in one batch. Answers how many bans were read.
+ */
+export async function relistRecentBans(sql: Sql, now: number): Promise<number> {
+  const since = now - RANK_PROTECTION.relistHours * HOUR;
+  const bans = await sql.all<{ user_id: string }>(
+    "SELECT user_id FROM fairplay_cases WHERE status = 'banned' AND updated_at > ?1 AND decided_at > ?1 AND decided_by LIKE 'admin:%' ORDER BY decided_at DESC LIMIT ?2",
+    since,
+    RANK_PROTECTION.relistMax,
+  );
+  if (bans.length) await sql.batch(bans.flatMap((b) => listOwed(b.user_id, now)));
+  return bans.length;
+}
+
+/** SQL: the ladder table and row for a mode's rank. */
+const ladderOf = (mode: PointsMode): { table: string; where: string } =>
+  mode === "1v1" ? { table: "ranked_1v1", where: "user_id = ?" } : { table: "ranked_modes", where: `user_id = ? AND mode = '${mode}'` };
+
+/** SQL: the row `p`'s player has a rank in its mode now (placed), so there's a ladder to give the points to. */
+const HAS_LADDER = `(CASE WHEN p.mode = '1v1' THEN EXISTS (SELECT 1 FROM ranked_1v1 l WHERE l.user_id = p.user_id AND l.ladder IS NOT NULL)
+  ELSE EXISTS (SELECT 1 FROM ranked_modes m WHERE m.user_id = p.user_id AND m.mode = p.mode AND m.ladder IS NOT NULL) END)`;
+
+/** One row owed: the player, the mode, the match, the banned player, the points. */
+interface Owed {
+  user_id: string;
+  mode: PointsMode;
+  match: string;
+  cheater: string;
+  points: number;
+}
+
+/**
+ * One give-back's statements, each guarded on its own (so many go in one batch): the row marked paid by this try (its `nonce`; its points
+ * 0 if the player has no ladder to give them to), then, only with that, the ladder up by the points (the peak too, if it passes it) and,
+ * for 1 v 1, the rank the silent pool saved for them if they're pooled now (a release puts that back: it keeps the points). A row paid
+ * before changes nothing.
+ */
+function payStatements(r: Owed, now: number, nonce: string): Stmt[] {
+  const { table, where } = ladderOf(r.mode);
+  const key = "user_id = ? AND mode = ? AND match = ? AND cheater = ?";
+  const mine = `EXISTS (SELECT 1 FROM rank_protection WHERE ${key} AND nonce = ? AND points > 0)`;
+  const k = [r.user_id, r.mode, r.match, r.cheater] as const;
+  const out = [
+    stmt(
+      `UPDATE rank_protection SET paid_at = ?, nonce = ?, points = CASE WHEN EXISTS (SELECT 1 FROM ${table} WHERE ${where} AND ladder IS NOT NULL) THEN points ELSE 0 END
+       WHERE ${key} AND paid_at IS NULL`,
+      now,
+      nonce,
+      r.user_id,
+      ...k,
+    ),
+    stmt(`UPDATE ${table} SET ladder = ladder + ?, peak = MAX(COALESCE(peak, ladder), ladder + ?) WHERE ${where} AND ladder IS NOT NULL AND ${mine}`, r.points, r.points, r.user_id, ...k, nonce),
+  ];
+  if (r.mode === "1v1")
+    out.push(
+      stmt(
+        `UPDATE anticheat_pool SET snap = json_set(snap, '$.ladder', json_extract(snap, '$.ladder') + ?,
+           '$.peak', MAX(COALESCE(json_extract(snap, '$.peak'), json_extract(snap, '$.ladder')), json_extract(snap, '$.ladder') + ?))
+         WHERE user_id = ? AND snap IS NOT NULL AND json_extract(snap, '$.ladder') IS NOT NULL AND ${mine}`,
+        r.points,
+        r.points,
+        r.user_id,
+        ...k,
+        nonce,
+      ),
+    );
+  return out;
+}
+
+/** Pays `rows` in one batch under one nonce and reads back, in one read, what this try paid. */
+async function payTogether(sql: Sql, rows: readonly Owed[], now: number): Promise<{ paid: number; points: number }> {
+  const nonce = crypto.randomUUID();
+  await sql.batch(rows.flatMap((r) => payStatements(r, now, nonce)));
+  const users = [...new Set(rows.map((r) => r.user_id))];
+  const got = await sql.first<{ n: number; points: number | null }>(
+    `SELECT COUNT(*) AS n, SUM(points) AS points FROM rank_protection WHERE user_id IN (${users.map(() => "?").join(", ")}) AND nonce = ? AND points > 0`,
+    ...users,
+    nonce,
+  );
+  return { paid: got?.n ?? 0, points: got?.points ?? 0 };
+}
+
+/**
+ * Pays what's owed for every ban that stands (the banned player's case still `banned`), oldest first, at most RANK_PROTECTION.payBatch
+ * give-backs a run, RANK_PROTECTION.payChunk to a batch (each statement guards itself: a row another run paid meanwhile changes nothing).
+ * A batch that fails is tried a row at a time, so one row can't hold the rest; what still fails waits for the next run. Rows whose player
+ * has no rank in the mode yet wait (HAS_LADDER). Answers how many were paid and how many points. The caller checks PAUSE_POINTS_BACK.
+ */
+export async function payPointsBack(sql: Sql, now: number, limit: number = RANK_PROTECTION.payBatch): Promise<{ paid: number; points: number; failed: number }> {
+  const due = await sql.all<Owed>(
+    `SELECT p.user_id, p.mode, p.match, p.cheater, p.points FROM rank_protection p JOIN fairplay_cases c ON c.user_id = p.cheater AND c.status = 'banned'
+     WHERE p.paid_at IS NULL AND ${HAS_LADDER} ORDER BY p.listed_at, p.user_id LIMIT ?`,
+    limit,
+  );
+  const out = { paid: 0, points: 0, failed: 0 };
+  const add = (r: { paid: number; points: number }) => ((out.paid += r.paid), (out.points += r.points));
+  for (let i = 0; i < due.length; i += RANK_PROTECTION.payChunk) {
+    const chunk = due.slice(i, i + RANK_PROTECTION.payChunk);
+    try {
+      add(await payTogether(sql, chunk, now));
+    } catch (e) {
+      console.log(`rank protection: a batch of ${chunk.length} failed (${String(e)}); paying them one at a time`);
+      for (const r of chunk)
+        try {
+          add(await payTogether(sql, [r], now));
+        } catch (e2) {
+          out.failed++;
+          console.log(`rank protection: paying ${r.user_id} for ${r.mode} ${r.match} failed (${String(e2)}); the next run tries again`);
+        }
+    }
+  }
+  return out;
+}
+
+/**
+ * Pays what's owed now unless PAUSE_POINTS_BACK rests it (a person's ban on the review page; the 15-minute schedule, which first lists
+ * again what the last day's bans owe: `relist`). Never throws: what isn't listed or paid now waits for the next run.
+ */
+export async function payPointsBackNow(sql: Sql, env: object, now: number, opts: { relist?: boolean } = {}): Promise<void> {
+  if (opts.relist) await relistRecentBans(sql, now).catch((e: unknown) => console.log(`rank protection: listing again failed (${String(e)}); the next run tries again`));
+  if (isPaused(env, "points-back", now)) return;
+  const r = await payPointsBack(sql, now).catch((e: unknown) => (console.log(`rank protection: the run failed (${String(e)}); the next one tries again`), null));
+  if (r?.paid) console.log(`rank protection: ${r.points} points given back in ${r.paid} matches`);
+}
+
+/** What a player was given back and hasn't been told yet: the points by mode (1 v 1 first), and the newest give-back's time. */
+export interface PointsBackNotice {
+  modes: { mode: PointsMode; points: number }[];
+  /** The newest give-back shown (POST /api/me/points-back marks up to it, so one paid meanwhile still shows next time). */
+  upTo: number;
+}
+
+const ORDER: Record<PointsMode, number> = { "1v1": 0, crowd: 1, squads: 2 };
+
+/** The player's notice, or null: their give-backs paid and not yet shown, summed by mode. */
+export async function pointsBackNotice(sql: Sql, userId: string): Promise<PointsBackNotice | null> {
+  const rows = await sql.all<{ mode: PointsMode; points: number; up_to: number }>(
+    "SELECT mode, SUM(points) AS points, MAX(paid_at) AS up_to FROM rank_protection WHERE user_id = ? AND paid_at IS NOT NULL AND seen_at IS NULL AND points > 0 GROUP BY mode",
+    userId,
+  );
+  if (!rows.length) return null;
+  return { modes: rows.map((r) => ({ mode: r.mode, points: r.points })).sort((a, b) => ORDER[a.mode] - ORDER[b.mode]), upTo: Math.max(...rows.map((r) => r.up_to)) };
+}
+
+/** The player read their notice (its OK): every give-back paid by `upTo` is shown. */
+export async function pointsBackSeen(sql: Sql, userId: string, upTo: number, now: number): Promise<void> {
+  await sql.run("UPDATE rank_protection SET seen_at = ? WHERE user_id = ? AND paid_at IS NOT NULL AND paid_at <= ? AND seen_at IS NULL", now, userId, upTo);
+}
+
+/** A case's points back, for its page on /admin/fairplay: what's been given back and to how many players, and what waits. */
+export async function pointsBackOf(sql: Sql, cheater: string): Promise<{ points: number; players: number; matches: number; waiting: number }> {
+  const r = await sql.first<{ points: number | null; players: number; matches: number; waiting: number | null }>(
+    `SELECT SUM(CASE WHEN paid_at IS NOT NULL THEN points ELSE 0 END) AS points, COUNT(DISTINCT CASE WHEN paid_at IS NOT NULL AND points > 0 THEN user_id END) AS players,
+       SUM(CASE WHEN paid_at IS NOT NULL AND points > 0 THEN 1 ELSE 0 END) AS matches, SUM(CASE WHEN paid_at IS NULL THEN points ELSE 0 END) AS waiting
+     FROM rank_protection WHERE cheater = ?`,
+    cheater,
+  );
+  return { points: r?.points ?? 0, players: r?.players ?? 0, matches: r?.matches ?? 0, waiting: r?.waiting ?? 0 };
+}
+
+/** The player's give-backs for their download: when, which mode, how many points (never the match or who it was). */
+export const pointsBackDownload = (sql: Sql, userId: string) =>
+  sql.all<{ at: number; mode: PointsMode; points: number }>(
+    "SELECT paid_at AS at, mode, points FROM rank_protection WHERE user_id = ? AND paid_at IS NOT NULL AND points > 0 ORDER BY paid_at, mode, match",
+    userId,
+  );
+
+/**
+ * Deleting an account (account-data.ts, before the ranked games and results lose its name): its own give-backs go. If fair play keeps
+ * its case (banned, in review or pooled), what its opponents lost to it is listed first, paid if a person bans it; otherwise what it
+ * owed and wasn't paid goes, and the give-backs paid already stop naming it.
+ */
+export function pointsBackErase(userId: string, keepCase: boolean, now: number): Stmt[] {
+  return [
+    ...(keepCase ? listOwed(userId, now) : [forgetOwed(userId), stmt("UPDATE rank_protection SET cheater = NULL WHERE cheater = ?", userId)]),
+    stmt("DELETE FROM rank_protection WHERE user_id = ?", userId),
+  ];
+}
+
+===== FILE: packages/server/src/matchmaker.ts =====
+import { DurableObject } from "cloudflare:workers";
+import { CAPACITY, CROWD_PARTY_MAX, DEFAULT_SETTINGS, MATCHMAKING, TOWN_TABLES, firstGetsWhite, pawnColorOf, type SeatColor } from "@chessroyale/core";
+import type { LobbyRecord } from "./lobby.ts";
+import { openLobbyCode } from "./codes.ts";
+import type { Env } from "./index.ts";
+import { countCall } from "./ops.ts";
+import { serverError } from "./problems.ts";
+import { FILL_IN_ORDER, PAIR_BY_RATING, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, type MatchRules, type Ticket } from "./queue.ts";
+import type { DuelPlayerView } from "@chessroyale/chess/duel";
+import type { TableSeat } from "./town-tables.ts";
+
+export { queueName } from "./queue.ts";
+import { liveHub } from "./live-hub.ts";
+
+/** What POST /api/play answers: a lobby, or "busy, you're in line" with the ticket to ask again with. */
+export type PlayAnswer =
+  | { code: string; ticket?: string }
+  | { busy: true; ticket: string; position: number; waitSeconds: number; retryMs: number; message: string };
+
+/**
+ * Ranked 1 v 1's answer: a game, busy, or still looking for an opponent (ask again with the ticket at once: each ask
+ * waits up to holdMs); or `expired`: the queue doesn't know that ticket (it went while the app was asleep, or it never
+ * was one): ask again without it.
+ */
+/** `delayMs`: ranked's delayed queue (L1): how long until this ticket can be paired (missing: it can be now). */
+export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true } | { playing: string };
+
+/** The Worker's answer to a search while the account's last ranked game is still open (Dec 3, the ranked audit's issue 4). */
+export const ALREADY_PLAYING = "You're already in a 1 v 1 game. Finish it before you start another one.";
+
+/** Ranked's leave rules read again as a ticket asks (L1; queue.ts restrict): the asking account, a lockout, the delayed queue's time. */
+export type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null; pool?: boolean };
+
+export const busyMessage = (seconds: number) => `Servers are busy, you're in line: about ${seconds} s`;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** How a queue's lobbies start (the same for every press to one queue), and a switcher's wait so far. */
+export interface PlayOptions {
+  /** Bots off: people only (a raid may begin after the fill time with enough people; a 50 v 50 waits until full). */
+  botsOff?: boolean;
+  crowdWaitsForFull?: boolean;
+  /** Bots off → Default: waiting since then, so bots fill a minute after that at the latest (never sooner than switchMinWaitMs). */
+  since?: number;
+  /**
+   * Squads: this queue's lobbies are Squads lobbies (SquadsLobby objects, 32 seats in squads of 4). Each ticket is a
+   * group, `info` { size, pass }: a party of `size` under its pass (a solo player: size 1, no pass), seated whole.
+   */
+  squads?: boolean;
+  /**
+   * Ranked 1 v 1: tickets are single players, `info` { uid, rating, rd, player, colors, testSeconds } (read by the
+   * server), paired by rating (PAIR_BY_RATING); each pair gets a game of its own (a DuelGame object), White by their
+   * colors in their last ranked games (core's firstGetsWhite).
+   */
+  duel?: boolean;
+  /**
+   * The engine pool's queue (an account fair play pooled: set by the Worker from the account, never the browser): its lobbies say so, and
+   * seat no one else who has their code (lobby-do.ts, squads-do.ts). The #618 review, m4.
+   */
+  engine?: boolean;
+}
+
+/**
+ * PLAY: one Durable Object per queue (mode and matchmaking type, and region when CAPACITY.queue.byRegion is on).
+ * Default: players join the lobby that's filling until it's full or a minute has passed since it opened, then it
+ * starts with bots in the empty seats and the next players get a new lobby. Bots off: it waits until full (a raid: see
+ * MATCHMAKING). Solo never comes here. Unranked; ranked queues plug their rules into `rules` (queue.ts).
+ *
+ * Built for surges (DECISIONS.md, "Capacity: built"): PLAY presses are tickets in memory, seated in batches with one
+ * seat reservation per lobby per batch, never one cross-object call per player inside a lock. A surge past the
+ * admission rate, or past the overload limit, waits in line and is told about how long.
+ */
+export class Matchmaker extends DurableObject<Env> {
+  protected q = new QueueCore();
+  /** How long a PLAY request waits for a seat before "busy" (CAPACITY.queue.holdMs; tests shorten it). */
+  protected holdMs: number = CAPACITY.queue.holdMs;
+  /** Players whose request is waiting for a seat. */
+  private waiters = new Map<string, (code: string) => void>();
+  /** The lobby filling up, per group of the rules ("all" for unranked). */
+  private current = new Map<string, string>();
+  private forming: Promise<void> | null = null;
+  private again: ReturnType<typeof setTimeout> | null = null;
+  private lobbyOptions: { overrides: LobbyRecord["overrides"]; fillMs: number; botsOff: boolean; crowdWaitsForFull: boolean; squads: boolean; duel: boolean; engine: boolean } = {
+    overrides: {},
+    fillMs: 60_000,
+    botsOff: false,
+    crowdWaitsForFull: false,
+    squads: false,
+    duel: false,
+    engine: false,
+  };
+  private players: { at: number; n: number } = { at: 0, n: 0 };
+  /** The matching rules (ranked replaces these). */
+  protected rules: MatchRules = FILL_IN_ORDER;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    void ctx.blockConcurrencyWhile(async () => {
+      const stored = await ctx.storage.get<Record<string, string> | string>("current");
+      // (Before batches, one code was stored as a plain string.)
+      if (typeof stored === "string") this.current.set("all", stored);
+      else if (stored) for (const [k, v] of Object.entries(stored)) this.current.set(k, v);
+      // Ranked 1 v 1's open games (one game at a time; #1195's review, S1): an idle object is evicted, and every deploy resets it, while
+      // both players are busy in their game and nobody asks, so each account's latest game is kept in storage too, `playing:<uid>`
+      // (written as it's seated, deleted once an ask finds it over or it's PLAYING_KEEP_MS old), and read back here before any ask.
+      const now = Date.now();
+      for (const [key, p] of await ctx.storage.list<{ code: string; at: number }>({ prefix: PLAYING_PREFIX })) {
+        if (now - p.at <= PLAYING_KEEP_MS) this.q.rememberPlaying(key.slice(PLAYING_PREFIX.length), p.code, p.at);
+        else await ctx.storage.delete(key);
+      }
+    });
+  }
+
+  /** PLAY (or a player in line asking again with their ticket). `info`: for matching rules (ranked). */
+  async next(overrides: LobbyRecord["overrides"], fillMs: number, opts: PlayOptions = {}, ticketId?: string | null, info?: Record<string, unknown>): Promise<PlayAnswer> {
+    return (await this.ask(overrides, fillMs, { ...opts, duel: false }, ticketId, info)) as PlayAnswer;
+  }
+
+  /**
+   * Ranked 1 v 1's PLAY (or a player still looking asking again with their ticket): `info` as PlayOptions.duel says.
+   * A ticket is only ever made with its player: an ask with a ticket this queue doesn't know is `expired` (never a new,
+   * empty ticket), and a first ask without the player is refused.
+   */
+  async duelNext(ticketId: string | null, info?: Record<string, unknown>, recheck?: DuelRecheck): Promise<DuelPlayAnswer> {
+    if (ticketId ? !this.q.known(ticketId) : !info || !duelTicketComplete({ id: "", at: 0, seenAt: 0, info })) return { expired: true };
+    // (Ranked's leave rules read again for a ticket already in line, L1: a lockout takes it out; the delayed queue holds it.)
+    if (ticketId && recheck && this.q.restrict(ticketId, recheck.uid, recheck)) return { expired: true };
+    // One ranked game at a time (Dec 3, the ranked audit's issue 4): a first ask from an account whose last game here is still open (a
+    // second tab or device) is answered `playing`, its code, and never put in line. The game says whether it's over; one that can't be
+    // asked counts as over (the game's own writes stay safe).
+    const uid = !ticketId && typeof info?.uid === "string" ? info.uid : null;
+    const open = uid ? this.q.playingOf(uid) : undefined;
+    if (uid && open) {
+      const status = await this.env.DUELS.get(this.env.DUELS.idFromName(open))
+        .status()
+        .catch(() => null);
+      if (status && status.phase !== "over") return { playing: open };
+      this.forgetPlaying(uid, open);
+      // (Seated in a newer game while the old one was asked, from a ticket still in line on another device: that game, just made, is open.
+      // #1195's delta review, nit 1.)
+      const newer = this.q.playingOf(uid);
+      if (newer) return { playing: newer };
+    }
+    return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
+  }
+
+  /**
+   * That game is over (or gone): forgotten in memory and in storage (#1195's review, S1), unless the account was seated in a newer one
+   * while its status was asked (the newer one's key stays).
+   */
+  private forgetPlaying(uid: string, code: string): void {
+    if (this.q.playingOf(uid) !== code) return;
+    this.q.forgetPlaying(uid, code);
+    void this.ctx.storage.delete(playingKey(uid)).catch(() => undefined);
+  }
+
+  private async ask(overrides: LobbyRecord["overrides"], fillMs: number, opts: PlayOptions, ticketId?: string | null, info?: Record<string, unknown>): Promise<DuelPlayAnswer> {
+    countCall("mm.next");
+    this.lobbyOptions = { overrides, fillMs, botsOff: !!opts.botsOff, crowdWaitsForFull: !!opts.crowdWaitsForFull, squads: !!opts.squads, duel: !!opts.duel, engine: !!opts.engine };
+    const now = Date.now();
+    const t = this.q.enqueue(ticketId, now, opts.since !== undefined ? { ...info, since: opts.since } : info);
+    const done = this.q.placedIn(t.id);
+    if (done) return { code: await this.told(t.id, done, opts), ticket: t.id };
+    const seated = new Promise<string>((resolve) => this.waiters.set(t.id, resolve));
+    this.kick();
+    const code = await Promise.race([seated, sleep(this.holdMs).then(() => null)]);
+    this.waiters.delete(t.id);
+    if (code) return { code: await this.told(t.id, code, opts), ticket: t.id };
+    // Placed just now, after the wait ran out?
+    const late = this.q.placedIn(t.id);
+    if (late) return { code: await this.told(t.id, late, opts), ticket: t.id };
+    // Ranked 1 v 1: no opponent yet (unless the servers are full: then busy, as every queue).
+    if (opts.duel && this.players.n < this.q.cfg.maxPlayers && this.q.position(t.id) > 0) {
+      const delayMs = Math.max(0, Number(t.info?.notBefore ?? 0) - Date.now());
+      return { searching: true, ticket: t.id, waitedMs: Math.max(0, Date.now() - t.at), ...(delayMs > 0 ? { delayMs } : {}) };
+    }
+    countCall("mm.busy");
+    const waitSeconds = this.q.estimateSeconds(t.id, Date.now(), this.players.n);
+    return { busy: true, ticket: t.id, position: this.q.position(t.id), waitSeconds, retryMs: CAPACITY.queue.retryMs, message: busyMessage(waitSeconds) };
+  }
+
+  /**
+   * An ask is answered with its game's code: ranked 1 v 1's game hears (once) that this player was told (ranked's leave rules,
+   * L1: a no-show is a dodge only then). A call that fails leaves it untold: the player is never charged for the server's slip.
+   */
+  private async told(ticketId: string, code: string, opts: PlayOptions): Promise<string> {
+    const d = opts.duel ? this.q.deliver(ticketId) : null;
+    if (d?.uid) {
+      try {
+        await this.env.DUELS.get(this.env.DUELS.idFromName(d.code)).delivered(d.uid);
+      } catch {
+        countCall("mm.toldFailed");
+      }
+    }
+    return code;
+  }
+
+  /**
+   * Ranked 1 v 1's Cancel: the ticket leaves the line. Answers its game if it was paired already (the app then leaves it). A ticket being
+   * seated this moment (its game being opened, the town seating it) waits for its batch first (#1027's review, S4): placed, its game is
+   * answered and the Worker calls it off for them (never connected: excused, nobody's dodge); put back, it leaves the line. Before, it
+   * answered nothing, and the held ask was still handed the game: a no-show charged as a dodge for pressing Cancel. It waits for this
+   * ticket's seating only, never the whole run (`forming` lasts while batches keep finding pairs: under load the answer came after the
+   * game's join window, and the dodge was back; the re-review's R1), so it looks again every TOWN_TABLES.cancelPollMs.
+   */
+  async cancel(ticketId: string): Promise<{ code?: string }> {
+    while (this.forming && this.q.seatingNow(ticketId)) await Promise.race([this.forming, new Promise((r) => setTimeout(r, TOWN_TABLES.cancelPollMs))]);
+    const code = this.q.cancel(ticketId);
+    return code ? { code } : {};
+  }
+
+  /** Starts a batch now, unless one is running (it picks up whoever arrived meanwhile when it's done). */
+  private kick() {
+    if (this.forming) return;
+    let held = false;
+    this.forming = this.form()
+      .then((h) => void (held = h))
+      .catch((e: unknown) => {
+        // (Anything that escapes a batch waits like one held back, never a retry at once: it can't spin.)
+        held = true;
+        this.formFailed(e);
+      })
+      .finally(() => {
+        this.forming = null;
+        if (!this.q.waiting) return;
+        // Arrived as the batch finished: at once. Held back by the rate or the player cap: again shortly.
+        if (!held) return this.kick();
+        if (!this.again) {
+          this.again = setTimeout(() => {
+            this.again = null;
+            this.kick();
+          }, CAPACITY.queue.formEveryMs);
+        }
+      });
+  }
+
+  /** People in lobbies now (for the overload limit), from the live hub, at most every 2 s. */
+  private async playersNow(now: number): Promise<number> {
+    if (this.env.LIVE && now - this.players.at > 2_000) {
+      this.players = { at: now, n: await liveHub(this.env).players().catch(() => this.players.n) };
+    }
+    return this.players.n;
+  }
+
+  /**
+   * Seats everyone admissible, in batches, until the line is empty (false) or held back (true). A seating that fails
+   * (a lobby or game that couldn't be opened, or a call that threw) stops the batch: everyone in it still being seated
+   * goes back to the front of the line, in order (anyone placed already keeps their seat), and the next batch tries
+   * again after formEveryMs, or sooner if someone asks (docs/decisions/2026-10-17-seating-throw-puts-back.md).
+   */
+  private async form(): Promise<boolean> {
+    for (;;) {
+      const now = Date.now();
+      const groups = this.q.admit(now, await this.playersNow(now), this.lobbyOptions.duel ? PAIR_BY_RATING : this.rules);
+      if (!groups.length) return this.q.waiting > 0;
+      countCall("mm.batch");
+      // (One deadline for the whole batch's town seating (#1027's review, S2): a slow hub holds it up at most seatWaitMs, never that for
+      // each town pair in it, with every pair behind them waiting too.)
+      const townBy = Date.now() + TOWN_TABLES.seatWaitMs;
+      for (const g of groups) {
+        const seated = await this.seat(g.key, g.tickets, townBy).catch((e: unknown) => {
+          countCall("mm.seatThrew");
+          this.formFailed(e);
+          return false;
+        });
+        if (!seated) {
+          this.q.putBack(groups.flatMap((x) => x.tickets));
+          return true;
+        }
+      }
+    }
+  }
+
+  private formFailed(e: unknown) {
+    serverError(this.env, { kind: "Matchmaker.form", route: "Matchmaker.form" }, e, (p) => this.ctx.waitUntil(p));
+  }
+
+  /**
+   * Seats a group: the seats left in its filling lobby first, then new lobbies. False: not all of them (form puts the
+   * rest back).
+   */
+  private async seat(key: string, tickets: Ticket[], townBy: number): Promise<boolean> {
+    if (this.lobbyOptions.squads) return this.seatSquads(key, tickets);
+    if (this.lobbyOptions.duel) return this.seatDuel(tickets, townBy);
+    // A 50 v 50 party's ticket is seated whole (seatParty); the players between parties as before, in the order they pressed.
+    if (!tickets.some(crowdParty)) return this.seatSingles(key, tickets);
+    let run: Ticket[] = [];
+    for (const t of tickets) {
+      if (!crowdParty(t)) {
+        run.push(t);
+        continue;
+      }
+      if (run.length && !(await this.seatSingles(key, run))) return false;
+      run = [];
+      if (!(await this.seatParty(key, t))) return false;
+    }
+    return run.length ? this.seatSingles(key, run) : true;
+  }
+
+  /**
+   * A 50 v 50 party (docs/decisions/2026-11-16-crowd-party.md): all its seats in one lobby under its pass, so its members play on
+   * one team: the filling lobby if they fit there (with every party in it still whole on a team), else a new one. False: not
+   * seated (form puts it back in line).
+   */
+  private async seatParty(key: string, t: Ticket): Promise<boolean> {
+    const party = crowdParty(t)!;
+    const code = this.current.get(key);
+    if (code) {
+      countCall("mm.reserve");
+      if (await this.lobby(code).reserveParty(party.size, party.pass, CAPACITY.queue.reservationMs).catch(() => false)) {
+        this.placeAll([t], code);
+        return true;
+      }
+    }
+    const { overrides, fillMs, botsOff, crowdWaitsForFull, engine } = this.lobbyOptions;
+    countCall("mm.create");
+    const fillAt = botsOff && crowdWaitsForFull ? null : Date.now() + fillMs;
+    const made = { held: false as boolean | number };
+    const fresh = await openLobbyCode(async (c) => {
+      made.held = await this.lobby(c).create(c, overrides, { fillAt, botsOff, party, reserveMs: CAPACITY.queue.reservationMs, ...(engine ? { engine } : {}) });
+      return made.held !== false;
+    });
+    if (!fresh || made.held !== true) {
+      countCall("mm.createFailed");
+      return false;
+    }
+    this.current.set(key, fresh);
+    await this.ctx.storage.put("current", Object.fromEntries(this.current));
+    this.placeAll([t], fresh);
+    return true;
+  }
+
+  /** Single players (a 50 v 50's or a raid's): the seats left in the group's filling lobby first, then new lobbies. */
+  private async seatSingles(key: string, tickets: Ticket[]): Promise<boolean> {
+    let rest = tickets;
+    const code = this.current.get(key);
+    if (code) {
+      countCall("mm.reserve");
+      const got = await this.lobby(code)
+        .reserve(rest.length, CAPACITY.queue.reservationMs)
+        .catch(() => 0);
+      if (got > 0) {
+        const placed = rest.slice(0, got);
+        // Someone switching from Bots off: bots fill a minute after they first joined, at the latest.
+        const since = earliestSince(placed);
+        if (since !== undefined) await this.lobby(code).hurry(since + this.lobbyOptions.fillMs).catch(() => undefined);
+        this.placeAll(placed, code);
+        rest = rest.slice(got);
+      }
+    }
+    while (rest.length) {
+      const { overrides, fillMs, botsOff, crowdWaitsForFull, engine } = this.lobbyOptions;
+      let granted: number | boolean = false;
+      countCall("mm.create");
+      const want = rest.length;
+      // When bots fill (Default), or when a raid may begin with fewer (Bots off); a Bots off 50 v 50 waits until full.
+      // A switcher among those it will seat brings the fill time forward (their wait counts).
+      const now = Date.now();
+      const since = earliestSince(rest.slice(0, Number(overrides?.lobbySize ?? DEFAULT_SETTINGS.lobbySize)));
+      const fillAt = botsOff
+        ? crowdWaitsForFull
+          ? null
+          : now + fillMs
+        : since !== undefined
+          ? Math.min(now + fillMs, Math.max(now + MATCHMAKING.switchMinWaitMs, since + fillMs))
+          : now + fillMs;
+      // A fresh code: one whose lobby is still open (a match, or its results) is never handed out.
+      const fresh = await openLobbyCode(async (c) => {
+        granted = await this.lobby(c).create(c, overrides, { fillAt, botsOff, reserve: want, reserveMs: CAPACITY.queue.reservationMs, ...(engine ? { engine } : {}) });
+        return granted !== false;
+      });
+      if (!fresh || !granted) {
+        // Couldn't open one: they wait in line for the next batch.
+        countCall("mm.createFailed");
+        return false;
+      }
+      this.current.set(key, fresh);
+      await this.ctx.storage.put("current", Object.fromEntries(this.current));
+      const n = granted === true ? want : granted;
+      this.placeAll(rest.slice(0, n), fresh);
+      rest = rest.slice(n);
+    }
+    return true;
+  }
+
+  /**
+   * Squads: each ticket is a party (or one player) seated whole. The filling lobby takes the ones that still fit its
+   * squads (one call for the batch); the rest open new lobbies.
+   */
+  private async seatSquads(key: string, tickets: Ticket[]): Promise<boolean> {
+    const groups = (ts: Ticket[]) => ts.map((t) => ({ size: Math.max(1, Math.round(Number(t.info?.size) || 1)), pass: typeof t.info?.pass === "string" ? t.info.pass : "" }));
+    let rest = tickets;
+    const code = this.current.get(key);
+    if (code) {
+      countCall("mm.reserve");
+      const took = new Set(await this.squadsLobby(code).reserve(groups(rest), CAPACITY.queue.reservationMs).catch(() => [] as number[]));
+      if (took.size) {
+        this.placeAll(rest.filter((_, i) => took.has(i)), code);
+        rest = rest.filter((_, i) => !took.has(i));
+      }
+    }
+    while (rest.length) {
+      countCall("mm.create");
+      const fillAt = Date.now() + this.lobbyOptions.fillMs;
+      let took: number[] | false = false;
+      const fresh = await openLobbyCode(async (c) => {
+        took = await this.squadsLobby(c).create(c, { fillAt, reserve: groups(rest), reserveMs: CAPACITY.queue.reservationMs, ...(this.lobbyOptions.engine ? { engine: true } : {}) });
+        return took !== false;
+      });
+      const placed = fresh && took ? rest.filter((_, i) => (took as number[]).includes(i)) : [];
+      if (!fresh || !placed.length) {
+        countCall("mm.createFailed");
+        return false;
+      }
+      this.current.set(key, fresh);
+      await this.ctx.storage.put("current", Object.fromEntries(this.current));
+      this.placeAll(placed, fresh);
+      rest = rest.filter((t) => !placed.includes(t));
+    }
+    return true;
+  }
+
+  /**
+   * Ranked 1 v 1: a pair gets a game of its own, White by each player's colors in their last ranked games, read with the
+   * ticket (core's firstGetsWhite: never a third game in a row on one color when it can be helped, then whoever had Black
+   * more, then whoever had Black last, then a coin flip). A game that couldn't be opened puts them back in line for the
+   * next batch (form does). `townBy`: the batch's deadline for the town's seating (form).
+   */
+  private async seatDuel(tickets: Ticket[], townBy: number): Promise<boolean> {
+    // (Never a game with a seat nobody can take: a ticket without its player is dropped, its partner back in line.)
+    const whole = tickets.filter(duelTicketComplete);
+    if (whole.length !== tickets.length) {
+      this.q.forget(tickets.filter((t) => !whole.includes(t)));
+      this.q.putBack(whole);
+      return true;
+    }
+    if (tickets.length !== 2) return false;
+    const view = (t: Ticket): DuelPlayerView => t.info?.player as DuelPlayerView;
+    const coin = () => (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) === 1;
+    const [w, b] = firstGetsWhite(colorsOf(tickets[0]!), colorsOf(tickets[1]!), coin) ? [tickets[0]!, tickets[1]!] : [tickets[1]!, tickets[0]!];
+    const testSeconds = [w, b].map((t) => Number(t.info?.testSeconds)).find((x) => Number.isFinite(x) && x > 0) ?? null;
+    // (A search begun at a town's table, either of them, as the app says: only the town's own word makes it a town game, below.)
+    const town = tickets.some((t) => t.info?.town === true);
+    countCall("mm.duel");
+    const code = await openLobbyCode(async (c) => this.env.DUELS.get(this.env.DUELS.idFromName(c)).create(c, { w: view(w), b: view(b) }, { testSeconds }));
+    if (!code) {
+      countCall("mm.createFailed");
+      return false;
+    }
+    // Ranked at the park's tables (Eric, Nov 27): the town seats the pair at a table, the first's if they still sit there (live-hub.ts
+    // townMatch, town-tables.ts found): the one who searched from the town (#1027's review, N1: never the table of a device left sitting
+    // there while its player searched from home), then the one who searched longer. Before they hear the code: once they do, their towns
+    // close and say they've left, and a table is seated only where the town still has one of them sitting. Until the batch's deadline at
+    // most (`townBy`, TOWN_TABLES.seatWaitMs from its start): the game is theirs whatever the town says. The game is a town game only once
+    // the town has seated it (Dec 3, the ranked audit's issue 2: `town=1` was the app's word alone, and a town game takes watchers): then
+    // DuelGame.townSeated, even after the deadline; a game already gone frees its table at once.
+    if (town && this.env.LIVE) {
+      const hub = liveHub(this.env);
+      const seat = (t: Ticket): TableSeat => ({ uid: view(t).uid, name: view(t).name, look: view(t).look ?? null, pawn: pawnColorOf(t.info?.pawn as string | undefined) });
+      const fromTown = (t: Ticket) => (t.info?.town === true ? 0 : 1);
+      const [first, second] = [...tickets].sort((x, y) => fromTown(x) - fromTown(y) || x.at - y.at);
+      // (Only who searched from the town counts as told: the other still reads "Finding opponent…", #1195's review, S2. A townSeated that
+      // fails, a deploy's reset say, frees the table as a game gone does: S3.)
+      const fromTable = tickets.filter((t) => t.info?.town === true).map((t) => view(t).uid);
+      const told = hub
+        .townMatch(code, [seat(first!), seat(second!)])
+        .then(async (seated) => {
+          const game = this.env.DUELS.get(this.env.DUELS.idFromName(code));
+          if (seated && !(await game.townSeated(fromTable).catch(() => false))) await hub.townMatchOver(code);
+        })
+        .catch(() => undefined);
+      const left = townBy - Date.now();
+      if (left > 0) await Promise.race([told, sleep(left)]);
+    }
+    // (Stored before anyone hears the code, so a second device's first ask finds it even after an eviction: S1. A failed write leaves the
+    // queue's memory alone to refuse it, as before.)
+    // (First the keys of games seated PLAYING_KEEP_MS ago, which the queue's memory has let go of, so a key written now is never deleted.)
+    for (const uid of this.q.takeForgottenPlaying()) if (!this.q.playingOf(uid)) await this.ctx.storage.delete(playingKey(uid)).catch(() => undefined);
+    const at = Date.now();
+    for (const t of tickets) await this.ctx.storage.put(playingKey(view(t).uid), { code, at }).catch(() => countCall("mm.playingNotStored"));
+    this.placeAll(tickets, code);
+    return true;
+  }
+
+  private squadsLobby(code: string) {
+    return this.env.SQUADS.get(this.env.SQUADS.idFromName(code));
+  }
+
+  private placeAll(tickets: Ticket[], code: string) {
+    this.q.place(tickets, code, Date.now());
+    for (const t of tickets) this.waiters.get(t.id)?.(code);
+  }
+
+  private lobby(code: string) {
+    return this.env.LOBBIES.get(this.env.LOBBIES.idFromName(code));
+  }
+}
+
+/** The storage key of an account's latest ranked 1 v 1 game here (#1195's review, S1). */
+const PLAYING_PREFIX = "playing:";
+const playingKey = (uid: string) => PLAYING_PREFIX + uid;
+
+/** A 50 v 50 party's ticket (its Durable Object asks with `info` { size, pass }): its seats and pass, else null (one player). */
+function crowdParty(t: Ticket): { size: number; pass: string } | null {
+  const pass = t.info?.pass;
+  if (typeof pass !== "string" || !pass) return null;
+  return { size: Math.max(1, Math.min(CROWD_PARTY_MAX, Math.round(Number(t.info?.size) || 1))), pass };
+}
+
+/** A ranked 1 v 1 ticket's colors in its player's last ranked games, newest first (none, or anything else: no history). */
+function colorsOf(t: Ticket): SeatColor[] {
+  const xs = t.info?.colors;
+  return Array.isArray(xs) ? xs.filter((c): c is SeatColor => c === "w" || c === "b") : [];
+}
+
+/** The earliest Bots-off wait among these tickets (players switching to Default), if any. */
+function earliestSince(tickets: Ticket[]): number | undefined {
+  const xs = tickets.map((t) => t.info?.since).filter((x): x is number => typeof x === "number");
+  return xs.length ? Math.min(...xs) : undefined;
+}
+
+===== FILE: packages/server/src/queue.ts =====
+import { CAPACITY, RANKED_1V1, pairUp } from "@chessroyale/core";
+
+/**
+ * The matchmaker's queue, as pure logic (the Durable Object in matchmaker.ts does the calls). See DECISIONS.md,
+ * "Capacity: built".
+ *
+ * - A PLAY press is a ticket, held in memory. Tickets are placed in lobbies in batches: one seat reservation call per
+ *   lobby per batch, not one call per player, and nothing waits on another object while holding the queue.
+ * - Admission: at most `admitPerSecond` tickets a second (with a burst), and none while the servers hold more than
+ *   `maxPlayers` people. The rest wait in line, in order, and are told about how long.
+ * - Matching rules: `MatchRules.group` splits a batch into groups that must not share a lobby (ranked: skill bands).
+ *   The default puts everyone together in the order they pressed PLAY.
+ */
+
+export interface Ticket {
+  id: string;
+  /** When PLAY was first pressed (a ticket keeps its place when its player asks again). */
+  at: number;
+  /** Last time its player asked (tickets nobody asks about expire). */
+  seenAt: number;
+  /** For matching rules (ranked): anything the rules want, e.g. a skill estimate. Unused by the default rules. */
+  info?: Record<string, unknown>;
+}
+
+/** A group of tickets to seat together, in lobbies of their own (`key`: the group's lobby line, e.g. a skill band). */
+export interface TicketGroup {
+  key: string;
+  tickets: Ticket[];
+}
+
+/**
+ * The matching rules hook (the `ranked` delegate's): given the tickets admitted this batch, oldest first, and the
+ * time, which go together. Tickets left out stay in line, in order, for the next batch (a window that widens with
+ * waiting can hold a ticket back until it finds company).
+ */
+export interface MatchRules {
+  group(tickets: Ticket[], now: number): TicketGroup[];
+}
+
+/** Unranked "Play now": everyone together, in the order they pressed PLAY. */
+export const FILL_IN_ORDER: MatchRules = { group: (tickets) => (tickets.length ? [{ key: "all", tickets }] : []) };
+
+/**
+ * Ranked 1 v 1: pairs by the hidden rating (each ticket's `info.uid`, `info.rating`, `info.rd` and `info.device`, read
+ * by the server), the range widening with the wait and the ratings' uncertainty (core's pairUp): each pair is a group
+ * of its own (a game). Tickets without a partner yet stay in line, in order, for the next batch, and so do tickets in ranked's
+ * delayed queue (`info.notBefore`, L1) until their wait is over. A ticket without its
+ * player (`info.uid`, `info.player`) is never paired (the matchmaker never makes one: duelNext).
+ */
+export const PAIR_BY_RATING: MatchRules = {
+  group(tickets, now) {
+    const entries = tickets
+      .filter(duelTicketComplete)
+      // (Ranked's delayed queue, L1: a ticket waits until its `notBefore` before it can be paired.)
+      .filter((t) => !(Number(t.info?.notBefore) > now))
+      // (A delayed ticket's wait counts from when its delay ends, Dec 3: the ranked audit's section 2. Counted from its first press, it
+      // left its 2 to 5 minutes at the widest range, and the penalty landed on whoever met it.)
+      .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: Math.max(t.at, Number(t.info?.notBefore) || 0), pool: t.info?.pool === true, resident: t.info?.resident === true, t }));
+    return pairUp(entries, now, RANKED_1V1, poolMayMeet, residentTakes).map(([a, b]) => ({ key: `duel:${a.id}`, tickets: [a.t, b.t] }));
+  },
+};
+
+/**
+ * A ticket's rated games (Rank Protection's new accounts, core pairUp); a ticket from before Dec 2 has none: established. A resident's
+ * counts none (a resident is established, whoever it meets). A pooled ticket keeps its games, so a pooled new account waits for a
+ * resident as an honest new account does (the #1139 delta 2 review: counting none paired it at once, where an honest one waits
+ * `crossAfterMs`, a tell), and `residentTakes` keeps a busy queue from stranding it.
+ */
+const ticketGames = (g: unknown): number | undefined => (typeof g === "number" && Number.isFinite(g) && g >= 0 ? g : undefined);
+
+/**
+ * HunChess AntiCheat's silent pool in ranked 1 v 1 (Eric, Dec 2): a pooled player (the ticket's `pool`, set by the server from the account
+ * on every ask, never the browser) meets only another pooled player or a resident (`resident`), with no wait of its own: a resident in
+ * range takes a pooled ticket as it would anyone's (pairUp: the longest-waiting first, the closest rating; a pooled new account after
+ * `crossAfterMs`, as an honest one meets an established player: residentTakes), and two pooled players in line meet as any two players
+ * do. Any wait of the pool's own would be slower than an honest player's, a tell (the #1139 delta review's D3). Everyone else meets
+ * everyone else, residents included.
+ */
+export function poolMayMeet(a: { pool: boolean; resident: boolean }, b: { pool: boolean; resident: boolean }): boolean {
+  return a.pool === b.pool || (a.pool ? b.resident : a.resident);
+}
+
+/**
+ * A resident takes a pooled player across Rank Protection's kinds (a pooled new account, core pairUp) after `crossAfterMs` as it takes
+ * an honest new account, but whatever else the resident could do: a pooled player meets nobody but the pooled and residents, so the
+ * usual test (the resident has nobody of its own kind in range) would strand them in any busy queue (the #1139 delta 2 review).
+ */
+export const residentTakes = (a: { pool: boolean }, b: { resident: boolean }): boolean => a.pool && b.resident;
+
+/** A ranked 1 v 1 ticket that carries its player (an account id and the player as the game shows them). */
+export function duelTicketComplete(t: Ticket): boolean {
+  const p = t.info?.player as { uid?: unknown } | undefined;
+  return typeof t.info?.uid === "string" && !!t.info.uid && !!p && p.uid === t.info.uid;
+}
+
+export interface QueueConfig {
+  admitPerSecond: number;
+  admitBurst: number;
+  ticketTtlMs: number;
+  placedKeepMs: number;
+  retryMs: number;
+  maxPlayers: number;
+}
+
+/**
+ * A ticket still marked as being seated this long after its batch began is forgotten: a backstop only. Every seating
+ * ends with its tickets placed or put back (the matchmaker's form() catches a seating that throws), and this is checked
+ * only as a batch begins, never while one is running, so it can't cut a slow seating short. Kept at a minute: no call
+ * a seating makes has a time limit, so a healthy one can't be bounded
+ * (docs/decisions/2026-10-17-seating-throw-puts-back.md).
+ */
+const SEATING_KEEP_MS = 60_000;
+
+/**
+ * Ranked 1 v 1: an account's latest game is remembered this long from its seating (`playingOf`), so a first ask while it's still open is
+ * refused (the matchmaker asks the game). Past it, no game is still running: the longest control's clocks run out well before.
+ */
+export const PLAYING_KEEP_MS = 3 * 3_600_000;
+
+export const queueConfig = (): QueueConfig => ({ ...CAPACITY.queue, maxPlayers: CAPACITY.overload.maxPlayers });
+
+export class QueueCore {
+  /** Waiting to be placed, oldest first. */
+  private line: Ticket[] = [];
+  private byId = new Map<string, Ticket>();
+  /**
+   * Tickets taken from the line and being seated now (their lobby or game being opened): known, so an ask in that
+   * moment waits for the seat (the matchmaker's waiter) instead of starting afresh, until placed or put back (or, as
+   * a backstop, forgotten after SEATING_KEEP_MS).
+   */
+  private seating = new Map<string, { t: Ticket; since: number }>();
+  /**
+   * Placed tickets: their lobby, until when it's remembered; ranked 1 v 1's also their account (`uid`) and whether an ask has
+   * been answered with the code yet (`told`: ranked's leave rules charge a no-show only then).
+   */
+  private placed = new Map<string, { code: string; until: number; uid?: string; told?: boolean }>();
+  /** Each account's latest game here and when it was seated (ranked 1 v 1: one game at a time, Dec 3). */
+  private playing = new Map<string, { code: string; at: number }>();
+  /** Accounts whose latest game `expire` let go of (PLAYING_KEEP_MS old), for the matchmaker to delete its stored copy. */
+  private forgottenPlaying: string[] = [];
+  private tokens: number;
+  private refilledAt: number;
+  /** Recent admissions per second (for the wait estimate when the player cap, not the rate, holds the line). */
+  private admittedLog: { at: number; n: number }[] = [];
+
+  constructor(
+    readonly cfg: QueueConfig = queueConfig(),
+    now = Date.now(),
+    private newId: () => string = () => crypto.randomUUID(),
+  ) {
+    this.tokens = cfg.admitBurst;
+    this.refilledAt = now;
+  }
+
+  /**
+   * A PLAY press (or a player in line asking again with their ticket: it keeps its place). A press from an account
+   * already in line or being seated (`info.uid`: ranked 1 v 1, a second tab or device) is that account's ticket, so an
+   * account is in line once.
+   */
+  enqueue(ticketId: string | null | undefined, now: number, info?: Record<string, unknown>): Ticket {
+    const uid = typeof info?.uid === "string" ? info.uid : null;
+    const known = (ticketId ? this.byId.get(ticketId) : undefined) ?? (uid ? this.line.find((t) => t.info?.uid === uid) : undefined);
+    if (known) {
+      known.seenAt = now;
+      return known;
+    }
+    // Being seated this moment: the same ticket (not back in line), so its ask waits for the seat. So is the account's
+    // (its other device): two tickets of one account could be paired into two games once a failed seating puts it back.
+    const seating = (ticketId ? this.seating.get(ticketId)?.t : undefined) ?? (uid ? this.seatingOf(uid) : undefined);
+    if (seating) {
+      seating.seenAt = now;
+      return seating;
+    }
+    if (ticketId && this.placed.has(ticketId)) return { id: ticketId, at: now, seenAt: now };
+    const t: Ticket = { id: this.newId(), at: now, seenAt: now, ...(info ? { info } : {}) };
+    this.line.push(t);
+    this.byId.set(t.id, t);
+    return t;
+  }
+
+  /** Whether this queue knows the ticket: in line (even past its time, until it's dropped), being seated, or placed. */
+  known(ticketId: string): boolean {
+    return this.byId.has(ticketId) || this.seating.has(ticketId) || this.placed.has(ticketId);
+  }
+
+  /** Whether this ticket is being seated this moment (taken from the line, its lobby or game being opened). */
+  seatingNow(ticketId: string): boolean {
+    return this.seating.has(ticketId);
+  }
+
+  /** The lobby a ticket was placed in (undefined while it waits). */
+  placedIn(ticketId: string): string | undefined {
+    return this.placed.get(ticketId)?.code;
+  }
+
+  get waiting(): number {
+    return this.line.length;
+  }
+
+  /** 1 for the next ticket to be placed. */
+  position(ticketId: string): number {
+    const i = this.line.findIndex((t) => t.id === ticketId);
+    return i < 0 ? 0 : i + 1;
+  }
+
+  private refill(now: number) {
+    this.tokens = Math.min(this.cfg.admitBurst, this.tokens + ((now - this.refilledAt) / 1000) * this.cfg.admitPerSecond);
+    this.refilledAt = now;
+  }
+
+  /**
+   * Takes the tickets that may be placed now, oldest first: within the admission rate, and none while `players`
+   * (people in lobbies now) is at the cap. Returns them grouped by the matching rules; tickets the rules leave out go
+   * back to the front of the line.
+   */
+  admit(now: number, players: number, rules: MatchRules = FILL_IN_ORDER): TicketGroup[] {
+    this.expire(now);
+    this.refill(now);
+    const room = Math.max(0, this.cfg.maxPlayers - players);
+    const n = Math.min(this.line.length, Math.floor(this.tokens), room);
+    if (n <= 0) return [];
+    const taken = this.line.splice(0, n);
+    const groups = rules.group(taken, now).filter((g) => g.tickets.length);
+    const used = new Set(groups.flatMap((g) => g.tickets.map((t) => t.id)));
+    const back = taken.filter((t) => !used.has(t.id));
+    this.line.unshift(...back);
+    this.tokens -= used.size;
+    for (const t of taken)
+      if (used.has(t.id)) {
+        this.byId.delete(t.id);
+        this.seating.set(t.id, { t, since: now });
+      }
+    if (used.size) this.admittedLog.push({ at: now, n: used.size });
+    return groups;
+  }
+
+  /** The player stopped looking (Cancel): their ticket leaves the line. Answers the lobby it was placed in, if it was. */
+  cancel(ticketId: string): string | undefined {
+    const t = this.byId.get(ticketId);
+    if (t) {
+      this.line = this.line.filter((x) => x !== t);
+      this.byId.delete(ticketId);
+    }
+    return this.placedIn(ticketId);
+  }
+
+  /** These tickets have seats in `code`. */
+  place(tickets: Ticket[], code: string, now: number) {
+    for (const t of tickets) {
+      this.seating.delete(t.id);
+      const uid = typeof t.info?.uid === "string" ? t.info.uid : undefined;
+      this.placed.set(t.id, { code, until: now + this.cfg.placedKeepMs, ...(uid ? { uid } : {}) });
+      if (uid) this.playing.set(uid, { code, at: now });
+    }
+  }
+
+  /**
+   * The account's latest game here (its code), if it was seated within PLAYING_KEEP_MS: ranked 1 v 1's one game at a time (Dec 3, the
+   * ranked audit's issue 4). Whether it's still open is the game's to say (matchmaker.ts duelNext).
+   */
+  playingOf(uid: string): string | undefined {
+    return this.playing.get(uid)?.code;
+  }
+
+  /** An account's latest game as the matchmaker's storage kept it (restored as the object starts; #1195's review, S1). */
+  rememberPlaying(uid: string, code: string, at: number): void {
+    if ((this.playing.get(uid)?.at ?? -Infinity) < at) this.playing.set(uid, { code, at });
+  }
+
+  /** The accounts whose latest game `expire` has let go of since the last call. */
+  takeForgottenPlaying(): string[] {
+    return this.forgottenPlaying.splice(0);
+  }
+
+  /** That game is over (or gone): the account may be paired again. */
+  forgetPlaying(uid: string, code: string): void {
+    if (this.playing.get(uid)?.code === code) this.playing.delete(uid);
+  }
+
+  /**
+   * An ask is being answered with this ticket's code: its placement, the first time only (null after, or if it isn't placed),
+   * so the game can be told its player now knows of it (ranked's leave rules: a no-show is a dodge only then).
+   */
+  deliver(ticketId: string): { code: string; uid?: string } | null {
+    const p = this.placed.get(ticketId);
+    if (!p || p.told) return null;
+    p.told = true;
+    return { code: p.code, ...(p.uid ? { uid: p.uid } : {}) };
+  }
+
+  /**
+   * Ranked's leave rules, read again as a ticket already in line asks (L1: it may have been made before a dodge elsewhere, a
+   * second tab or device): `drop` takes it out of line (a lockout); `notBefore` holds it from pairing until then (the delayed
+   * queue), set once: a later ask never pushes it further. `pool` (fair play's silent pool, read from the account on every ask): a
+   * ticket made before the account was pooled or released is dropped, so the app's next ask makes one with the account as it is now.
+   * Only the account's own ticket, and only while in line (one being seated or placed keeps its game). Answers whether it was dropped.
+   */
+  restrict(ticketId: string, uid: string, o: { drop: boolean; notBefore: number | null; pool?: boolean }): boolean {
+    const t = this.byId.get(ticketId);
+    if (!t || t.info?.uid !== uid) return false;
+    if (o.drop || (o.pool !== undefined && (t.info.pool === true) !== o.pool)) {
+      this.line = this.line.filter((x) => x !== t);
+      this.byId.delete(ticketId);
+      return true;
+    }
+    if (o.notBefore !== null && t.info.notBefore === undefined) t.info = { ...t.info, notBefore: o.notBefore };
+    return false;
+  }
+
+  private seatingOf(uid: string): Ticket | undefined {
+    for (const s of this.seating.values()) if (s.t.info?.uid === uid) return s.t;
+    return undefined;
+  }
+
+  /**
+   * Couldn't seat these (a lobby couldn't be opened, or a call threw): those still being seated go back to the front of
+   * the line, in order, with their rate back. One placed meanwhile keeps its seat (putting it back would seat it
+   * twice), and one already back in line or dropped is left as it is.
+   */
+  putBack(tickets: Ticket[]) {
+    const back = tickets.filter((t) => this.seating.has(t.id));
+    this.line.unshift(...back);
+    for (const t of back) {
+      this.seating.delete(t.id);
+      this.byId.set(t.id, t);
+    }
+    this.tokens += back.length;
+  }
+
+  /** Tickets taken to be seated that never will be (dropped): forgotten, so an ask with one starts afresh. */
+  forget(tickets: Ticket[]) {
+    for (const t of tickets) this.seating.delete(t.id);
+  }
+
+  /** Drops tickets whose players stopped asking, and placements old enough to forget. */
+  expire(now: number) {
+    if (this.line.some((t) => now - t.seenAt > this.cfg.ticketTtlMs)) {
+      this.line = this.line.filter((t) => {
+        const keep = now - t.seenAt <= this.cfg.ticketTtlMs;
+        if (!keep) this.byId.delete(t.id);
+        return keep;
+      });
+    }
+    for (const [id, p] of this.placed) if (p.until < now) this.placed.delete(id);
+    for (const [uid, p] of this.playing)
+      if (now - p.at > PLAYING_KEEP_MS) {
+        this.playing.delete(uid);
+        this.forgottenPlaying.push(uid);
+      }
+    for (const [id, s] of this.seating) if (now - s.since > SEATING_KEEP_MS) this.seating.delete(id);
+    this.admittedLog = this.admittedLog.filter((a) => now - a.at < 60_000);
+  }
+
+  /**
+   * About how long until a ticket in line is placed (seconds, rounded up to 5): its place in line over the rate
+   * tickets are let in (the admission rate, or the last minute's actual rate when the player cap holds the line).
+   */
+  estimateSeconds(ticketId: string, now: number, players: number): number {
+    const pos = Math.max(1, this.position(ticketId));
+    const capped = players >= this.cfg.maxPlayers;
+    const recent = this.admittedLog.filter((a) => now - a.at < 60_000).reduce((s, a) => s + a.n, 0) / 60;
+    const rate = capped ? Math.max(recent, 1 / 60) : this.cfg.admitPerSecond;
+    return Math.min(600, Math.max(5, Math.ceil(pos / rate / 5) * 5));
+  }
+}
+
+/**
+ * Which matchmaker a PLAY press goes to: one per mode and matchmaking type ("crowd-default", "raid-botsoff"), so
+ * Default and Bots off never share a lobby; a test's own pool (?pool=NAME); the engine pool's own (`engine`: an account fair play
+ * pooled, set by the server from the account, never the browser: "crowd-default.engine", a name no test's pool can make); and, with
+ * CAPACITY.queue.byRegion on, one per continent ("crowd-default@EU"), created near its players. Squads has its own ("squads-default":
+ * parties and solo players, squads-lobby.ts), and so does ranked 1 v 1 ("ranked1v1-default": PAIR_BY_RATING, duel-room.ts).
+ */
+export function queueName(mode: "crowd" | "raid" | "squads" | "ranked1v1", type: "default" | "botsoff", pool?: string | null, region?: string | null, engine = false): string {
+  const base = `${mode}-${type}${pool && /^[a-z0-9-]{1,24}$/.test(pool) ? `-${pool}` : ""}${engine ? ".engine" : ""}`;
+  return region ? `${base}@${region}` : base;
+}
+
+/** The region a request's queue is in (its continent), or null while queues aren't split by region. */
+export function regionOf(cf: { continent?: unknown } | undefined, byRegion: boolean = CAPACITY.queue.byRegion): string | null {
+  if (!byRegion) return null;
+  const c = typeof cf?.continent === "string" ? cf.continent : "";
+  return /^(AF|AN|AS|EU|NA|OC|SA)$/.test(c) ? c : null;
+}
+
+/** Where to create a region's matchmaker (Durable Object location hints). */
+export const REGION_HINT: Record<string, DurableObjectLocationHint> = { AF: "afr", AN: "oc", AS: "apac", EU: "weur", NA: "enam", OC: "oc", SA: "sam" };
+
