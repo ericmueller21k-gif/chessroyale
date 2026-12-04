@@ -49,7 +49,10 @@ Lane: `social`.
   checks first (not banned, no moderator's chat ban, the chat not paused: `townPartyPoster`) and the line carries their account's name;
   a deleted account's or a name reset's party line goes with their other lines ([battle-tower.md](battle-tower.md), "The party").
   Since the delta review of #835 the party line carries its leader's account (`from`; still no name to tap): muting or blocking the leader
-  hides it, and the leader's profile reports them. "Go to the tower" is greyed on the street while a boss's challenge plays.
+  hides it, and the leader's profile reports them. "Go to the tower" is greyed on the street while a boss's challenge plays. A boss
+  challenge's lines ("Ann challenged Alfil!" and its result) carry the challenger's account the same way since Dec 4, at most one start
+  line an account every `TOWN_CHAT.challengeGapMs`, and a result only for a battle the server counted
+  ([town-square.md](town-square.md), "The server's lines in the town's chat").
 - **Your picks.** Each player's profile chooses which lines they see in their games: up to `QUICK_CHAT.maxLines`
   phrases and `maxEmoji` emoji (the defaults until they choose). Bots use the whole list.
 - **Packs.** Free packs everyone has; more are sold in the shop (`QUICK_CHAT.packPrices`; `core/shop.ts` lists them
@@ -91,23 +94,31 @@ Lane: `social`.
     that player's visit. Cosmetic: nothing is decided by it.
     The hub's alarm rings when the next line is due to go and sweeps it (`sweep`, `nextExpiry`), so nothing outlives its
     5 minutes even in an empty town; for the wait and the repeat it keeps when and a hash of the words, never the words, for a
-    minute (`repeatMs`, which is why the alarm rings at the minute too). A restart forgets it and gives the room a new id (`room`): an app seeing a new room drops its players' lines
+    minute (`repeatMs`, which is why the alarm rings at the minute too), and when an account's last "challenged" line went out, for
+    `challengeGapMs`. A restart forgets it and gives the room a new id (`room`): an app seeing a new room drops its players' lines
     before taking the new ones, so a Remove or a Report never reaches another line by an old number. The name comes from
     the account (one the name filter refuses goes out as "Player").
   - **Reading** rides on the live line's poll: `GET /api/live?town=N&room=R` (`town-chat-api.ts`: a signed-in reader,
-    checked with this instance's caches; `{paused: true}` while the switch is off). While the town is open (and the tab
+    checked with this instance's caches; `{paused: true}` while the switch is off). Where signing in is set up, the server gives
+    players' lines only to a request with a signed-in session (Dec 4, the town audit, S2: `signedInReader` in api.ts; a request with
+    no session read them all); anyone else, and a young device, gets the "entered the town" lines alone (`enterOnly`). Where it isn't
+    set up (local runs), a guest's request still reads them. While the town is open (and the tab
     visible) the app polls every `FRONT_DOOR.livePollMs` (5 s) instead of the 30 s heartbeat; each Worker instance asks
     the hub at most every `TOWN_CHAT.readCacheMs` (2 s) whoever reads, and at once when the reader is ahead of its copy
     (it saw a newer line in its own send's answer), so a stale copy never tells a reader to start over. The copy goes
     from the instance's memory on its next request after those 2 s (`expireTownCache`). No socket.
   - **Sending:** `POST /api/town/chat {text, since, room, color?}` → the line and the room after it, or why not. A body over 8 KB
-    is refused in the Worker and the text cut to 1,024 characters before it goes to the shared hub. The server's limits
+    is refused in the Worker (read in pieces and stopped at the cap, never held whole: `body.ts`, Dec 4) and the text cut to 1,024
+    characters before it goes to the shared hub. The server's limits
     (the app mirrors them): at most `maxChars` (80) characters after tidying (invisible and control characters and
     fillers that show as nothing out, a joiner kept only inside an emoji, a pile of accents cut to two, spaces run
     together, trimmed; what shows as one character is one, an emoji with its skin tone or 👩‍💻, up to 8 code points, and a
     longer one counts its code points; at most 240 code points in all), one message per account every `gapMs`
     (15 s; "One message every 15 s."), not the same message again (case, spaces and punctuation aside) within `repeatMs`
     (60 s; "You said that a moment ago."). A refused message doesn't start the wait.
+  - **The filter reads the whole message** (Dec 4, the town audit, M1): `CHAT_READ` is the longest message any caller lets through
+    (480 UTF-16 units: 80 characters of up to 3 code points, 2 units each), and a text longer than it is refused unread, as a name
+    longer than `NAME_READ` (64) is. It read the first 256 units, so 24 family emoji in front carried a link or a slur past it.
   - **The filter** (`chatRefusal` in `text-filter.ts`; one list for names and chat since Dec 3, `text-filter-list.ts`): slurs and
     hate, swearing, telling someone to hurt themselves, threats, sexual words, the questions someone grooming a child asks, and
     pretending to be staff, refused alike ("That message isn't allowed."; Eric, Oct 28: family-friendly, so not masked;
@@ -265,7 +276,9 @@ turn chat off on their device.
   `global-chat.test.ts`, `packages/server/test/lobby-chat.test.ts`, `global-chat.test.ts`, `chat-mod.test.ts`
   (decisions, the notice, keeping, the routes, fair play's page), `lobby-do-chat.test.ts` (the lobby's reads),
   `text-filter.test.ts` (names, the chat filter, the list, and the common names it never refuses), `account-data.test.ts` (the download, deleting, a guest's merge),
-  `town-chat.test.ts` (the town's room, the hub, the routes, the switch, a ban, a moderator's removal, a report's line), `chat-report.test.ts`,
+  `town-chat.test.ts` (the town's room, the hub, the routes, the switch, a ban, a moderator's removal, a report's line; the challenge
+  lines' wait, their account and the counted finish; no player's line without a signed-in session), `body.test.ts` (bodies read within
+  a cap), `chat-report.test.ts`,
   `packages/app/test/town-chat-net.test.ts`.
 - e2e: `e2e/chat.spec.ts`, `lobby-chat.spec.ts`, `global-chat.spec.ts`, `panel.spec.ts`, `chat-mod.spec.ts` (mute, a
   profile report, a moderator's chat ban, the notice, the name filter).
