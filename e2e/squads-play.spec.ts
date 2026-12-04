@@ -312,6 +312,41 @@ test("sounds: ticks in the last free seconds, a sting at sudden death, quieter t
   expect(await page.evaluate(() => (window as any).__soundLog.every((l: string) => l.endsWith(":muted")))).toBe(true);
 });
 
+test("the clock line never moves (Dec 4): both squads' boxes keep their edges while the free pill shows a number, then runs out, and the drain arrows come and go", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  await testLobby(page, "pairs");
+  await nextDuty(page, null);
+  // Every 40 ms: each squad's box edges and the free pill's text, from here on.
+  await page.evaluate(() => {
+    const seen: { xs: number[]; pill: string }[] = [];
+    (window as any).__clockLine = seen;
+    const t = setInterval(() => {
+      const sides = [...document.querySelectorAll<HTMLElement>(".sq-clockline > .sq-clockline-side")];
+      const pill = document.querySelector(".sq-clockline .sq-free")?.textContent ?? "";
+      if (sides.length === 2) seen.push({ xs: sides.flatMap((el) => [el.getBoundingClientRect().left, el.getBoundingClientRect().right]), pill });
+    }, 40);
+    (window as any).__stopClockLine = () => clearInterval(t);
+  });
+  // The free seconds show as a number, and later the pill is empty again (the team clock runs): both states are seen.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const seen = (window as any).__clockLine as { pill: string }[];
+          const at = seen.findIndex((s) => /^free \d\.\d$/.test(s.pill));
+          return at >= 0 && seen.slice(at).some((s) => s.pill === "");
+        }),
+      { timeout: 90_000, intervals: [500] },
+    )
+    .toBe(true);
+  await page.evaluate(() => (window as any).__stopClockLine());
+  const seen = (await page.evaluate(() => (window as any).__clockLine)) as { xs: number[]; pill: string }[];
+  expect(seen.some((s) => /^free \d\.\d$/.test(s.pill))).toBe(true);
+  // Each edge stays where it was first placed, within 1 px, whatever the pill and the arrows show.
+  const first = seen[0]!.xs;
+  for (const s of seen) s.xs.forEach((x, i) => expect(Math.abs(x - first[i]!)).toBeLessThanOrEqual(1));
+});
+
 /** A second player's browser, the same kind of device as the project's. */
 async function newPlayer(browser: Browser, project: string) {
   const { devices } = await import("@playwright/test");

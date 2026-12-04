@@ -269,7 +269,7 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
   const myDuty = live && client.myId ? m.current!.duties.find((d) => d.players.includes(client.myId!)) : undefined;
   const canChip = merc && !!myDuty && myDuty.board === board && canTapChip(m, client.myId, now);
   return (
-    <span class="sq-clockline">
+    <span class={`sq-clockline${merc ? " merc" : ""}`}>
       {order.map((side, i) => (
         <>
           {i === 1 && (

@@ -19573,6 +19573,27 @@ img.qicon {
 .sq-clock.low {
   color: var(--danger);
 }
+/* On the team clock line, the drain arrow keeps its box whether it shows ▼, ▼▼ or nothing (Dec 4): the arrows sit in a
+   second column over a hidden "▼▼", so the box is as wide as two arrows in whatever font the phone draws them with. */
+.sq-clockline .sq-clock:not(.sd) {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+}
+.sq-clockline .sq-clock:not(.sd) b,
+.sq-clockline .sq-clock:not(.sd)::after {
+  grid-area: 1 / 2;
+  justify-self: start;
+  white-space: nowrap;
+  font-weight: 900;
+}
+.sq-clockline .sq-clock:not(.sd)::after {
+  content: "▼▼";
+  visibility: hidden;
+  margin-left: 2px;
+  font-size: 0.7em;
+  letter-spacing: -1px;
+}
 .sq-clock.sd {
   padding: 2px 6px;
   border-radius: 6px;
@@ -20145,11 +20166,30 @@ button.sq-tiny {
   }
 }
 .sq-clockline {
-  display: inline-flex;
+  /* (Nov 4/Dec 4, Eric: names and clocks never move once placed: the sides sit outward of a middle slot that keeps its box,
+     and the variable bits inside them, the drain arrows and the Time chip, keep theirs too.) */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
+  width: 100%;
   font-size: 12px;
   color: var(--text);
+}
+.sq-clockline {
+  --chip-w: 58px;
+}
+.sq-clockline > .sq-clockline-side:first-child {
+  justify-self: end;
+}
+.sq-clockline > .sq-clockline-side:last-child {
+  justify-self: start;
+}
+/* The line sits in the middle of the board's controls, as wide as they leave it. */
+.history-label:has(> .sq-clockline) {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
 }
 /* Each squad: its tag and clock, and under them its block bank and (Pairs) its same-move tokens. */
 .sq-clockline-side {
@@ -20164,18 +20204,16 @@ button.sq-tiny {
   gap: 5px;
   line-height: 1.15;
 }
-/* (A narrow phone: under the board each squad is its color; its name is in the score line above.) */
-@media (max-width: 374px) {
+/* (A phone: under the board each squad is its color; its name is in the score line above. Up to 440 px since Dec 4: with
+   the arrows' boxes kept on both sides, two names didn't fit between the board's buttons under 430 px.) */
+@media (max-width: 440px) {
   .sq-clockline {
-    gap: 5px;
+    gap: 4px;
+    --chip-w: 24px;
   }
   .sq-clockline-side .sq-tag {
     font-size: 0;
     gap: 0;
-  }
-  .sq-free {
-    min-width: 44px;
-    padding: 2px 4px;
   }
   /* (Mercenary: the Time chip button is its icon alone; a squad's counts sit closer.) */
   .sq-clockline .sq-res {
@@ -20242,6 +20280,43 @@ button.sq-tiny {
 }
 .sq-clockline .sq-clock {
   font-size: 15px;
+}
+.sq-clockline .mc-chip-btn {
+  box-sizing: border-box;
+  width: var(--chip-w);
+  justify-content: center;
+}
+/* Mercenary: your side keeps the Time chip's box when there's no chip to tap (the line never moves). */
+.sq-clockline.merc .sq-clockline-side.you .sq-clockline-top:not(:has(.mc-chip-btn))::after {
+  content: "";
+  flex: none;
+  width: var(--chip-w);
+}
+.sq-clockline .sq-free {
+  box-sizing: border-box;
+  flex: none;
+  width: 66px;
+}
+/* (A phone: the line is 262 px between the board's buttons at 390 px and 192 px at 320 px, so the pill, the arrows' boxes
+   and the gaps are a little smaller, and under 375 px the clocks too: the line fits with "9:59 ▼▼" on both sides, Dec 4.) */
+@media (max-width: 440px) {
+  .sq-clockline .sq-clock b,
+  .sq-clockline .sq-clock:not(.sd)::after {
+    margin-left: 1px;
+    font-size: 0.6em;
+  }
+  .sq-clockline .sq-clockline-top {
+    gap: 3px;
+  }
+  .sq-clockline .sq-free {
+    width: 52px;
+    padding: 2px 4px;
+  }
+}
+@media (max-width: 374px) {
+  .sq-clockline .sq-clock {
+    font-size: 14px;
+  }
 }
 .sq-free {
   min-width: 52px;
