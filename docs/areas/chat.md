@@ -18,8 +18,8 @@ Lane: `social`.
   message. What players can abuse is how they use the lines (spam, taunts), their name and their icon: see
   Moderation below. Squads has no chat. Ranked 1 v 1 has the match's quick chat, one channel for its two players
   (no teams), with mute by account and the chat ban read as each player connects ([ranked.md](ranked.md)); typed as everywhere
-  (Nov 25: its bridge dropped the typed text, fixed), and a typer is told when the other player won't see the line ("Bo doesn't see
-  typed messages, only the quick lines." / "Bo has chat off, so they won't see this."; never for a mute).
+  (Nov 25: its bridge dropped the typed text, fixed), and a typer is told when the other player won't see the line ("Bo hasn't
+  turned on typed chat, so they won't see this." / "Bo has chat off, so they won't see this."; never for a mute).
 - **Chat turned on mid-match** (the chat options' "Typed chat"): the match tells the server only once the account's `chat_on` is
   saved (`chatOnSaved`, set before the switch shows), since the server reads it to let you type (Nov 25: told before the save, typing
   stayed refused for the rest of the match). [docs/decisions/2026-11-25-duel-vote-and-chat.md](../decisions/2026-11-25-duel-vote-and-chat.md).
@@ -46,7 +46,7 @@ Lane: `social`.
 - **The town square's chat log** is its own thing (a fading log in the top left of `/town`: the bosses' and kids' chatter,
   and signed-in players' typed messages, below): its look in [town-square.md](town-square.md), "The chat log". Since Nov 12 the
   server also says "Ann has entered the town." when a player comes in (once per visit, a quick reconnect skipped, a burst as one
-  line; a device marked too young reads these lines alone), and the box's foot shows a faint "Tap here to type" / "Click here to
+  line; a device marked too young read these lines alone from Nov 12 to Dec 3, and reads every line as a guest does since), and the box's foot shows a faint "Tap here to type" / "Click here to
   type" while you aren't typing (`docs/decisions/2026-11-12-town-chat-hints.md`). Since Nov 20 a Battle Tower party open to the town
   posts "Ann is looking for 3 more to climb the Battle Tower" (`sys` "party", its code in `party`), with **Go to the tower** after its
   words (Eric, Nov 20: a press there is the button's, never the box's, his exception to the typing rule; it takes you to the tower's
@@ -90,9 +90,9 @@ Lane: `social`.
   in their data download ([accounts.md](accounts.md)).
 - **The town square's typed chat** (Oct 28; [docs/decisions/2026-10-28-town-chat-typing.md](../decisions/2026-10-28-town-chat-typing.md);
   the log's look: [town-square.md](town-square.md)). The one chat with free text.
-  - **Who:** signed-in accounts only (an email or Google: accounts are 13 and older), always, even where signing in
-    isn't set up (local runs). Guests, and any device the age gate marked too young (`hc_age=under`, even with someone
-    signed in), never ask for or get players' lines, and can't send: their log has the bosses' and kids' chatter alone.
+  - **Who:** typing is for signed-in accounts only (an email or Google: accounts are 13 and older), always, even where signing in
+    isn't set up (local runs), never from a device the age gate marked too young (`hc_age=under`, even with someone signed in).
+    Guests (Eric, on #542) and, since Dec 3, too-young devices (Eric: "the underage can just read like guests") read players' lines.
   - **The room** (`server/src/town-chat.ts`, kept by the live hub beside the global chat, **in memory only**): each line
     `{n, at, from, name, text, color?}` for `TOWN_CHAT.lineMs` (**5 minutes** since Oct 28, Eric: "keep up to 5 minutes of chat actually"; it was 60 s: the app's
     log scrolls back that far, and Report and a moderator's Remove work on any line it shows), at most `holdMax` (300: kept
@@ -137,14 +137,13 @@ Lane: `social`.
   - **The kill switch** `PAUSE_TOWN_CHAT` (core's `pauses.ts`, "town-chat"; on unless set): nobody sends (503,
     "Chat is paused."), readers get `{paused: true}` and no players' lines; the field says "Chat is paused." and the
     log keeps the bosses' chatter.
-  - **In the app** (`packages/app/src/town/chat-net.ts`): `openTownFeed(sink)` (nothing for a guest or a young device),
+  - **In the app** (`packages/app/src/town/chat-net.ts`): `openTownFeed(sink)` (anyone with an account here reads),
     `sendTownChat(text)` (async: the field waits for the answer and shows a refusal's reason over it for 4 s),
     `townChatOff()` (why the field can't send), `reportTownLine`, `removeTownLine`. Lines go into the log through
     `say(name, text, "player", {uid, n})` and out through `unsay` (by number or by player). Muted and blocked players' lines
     never reach the log; muting or blocking someone takes theirs out, and every player's line leaves at once when you may
-    no longer see them (signed out, the device marked too young, the chat paused). The field is there for everyone,
-    greyed with why for a guest ("Sign in to chat with other players."), a young device ("Chat with other players is
-    for accounts 13 and older."), the switch or a chat ban. A tap on a player's line opens its menu (Profile / Mute /
+    no longer see them (the chat paused). The field is there for everyone, greyed with why for a guest ("Make a free account to
+    chat."), a young device ("Chat is read-only."), the switch or a chat ban. A tap on a player's line opens its menu (Profile / Mute /
     Report, Remove for a moderator).
 
 ## Moderation

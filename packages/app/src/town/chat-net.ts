@@ -5,6 +5,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { chatBlockNow, chatBlockText, mutes, setChatBlock } from "../chat-mod.ts";
 import { isBlocked, onFriendsChange } from "../friends.ts";
 import { rideLive, watchLive } from "../live.ts";
+import { TYPE_LOCK_TEXT } from "../chat-on.ts";
 import { isPaused } from "../status.ts";
 import { pickNameColor } from "./names.ts";
 
@@ -14,8 +15,8 @@ import { pickNameColor } from "./names.ts";
  * FRONT_DOOR.livePollMs while the town is open and the tab is visible): no request, poll or socket of its own beyond
  * that. Sending is POST /api/town/chat; the server checks everything, and the app mirrors its numbers (TOWN_CHAT).
  *
- * Only a signed-in player on a device the age gate didn't mark too young asks for players' lines at all; anyone else's
- * log has the bosses' and kids' chatter alone. Muted and blocked players' lines never reach the log, and muting someone
+ * Anyone with an account here reads players' lines, a guest and (Dec 3) a device the age gate marked too young as well; only a
+ * signed-in player on a device not marked too young types. Muted and blocked players' lines never reach the log, and muting someone
  * takes their lines out of it. Parsing an answer happens in the request's callback, never in the town's frame loop.
  * docs/decisions/2026-10-28-town-chat-typing.md.
  */
@@ -76,9 +77,11 @@ export const chatTestRoom = (): string | null => (ROOM_ASKED && testSwitchesAllo
 export const mayTownChat = () => !!account().profile?.user.signedIn && !tooYoung();
 /**
  * Whether this device reads other players' lines (Eric, on #542: guests "should be able to see the chat. They just can't type in
- * it"): anyone with an account here, a guest's too, not on a device answered "too young".
+ * it"; Dec 3: "the underage can just read like guests"): anyone with an account here, a guest's or a too-young device's too.
  */
-export const mayReadTownChat = () => !!account().profile && !tooYoung();
+export const mayReadTownChat = () => !!account().profile;
+/** Whether this device sees the other people in the town without being seen (a guest, Eric on #542): not on a device answered "too young". */
+export const mayWatchTown = () => !!account().profile && !tooYoung();
 /**
  * Whether the town's lines are asked for at all: anyone with an account here (Nov 12: a device marked too young gets the server's
  * "Ann has entered the town." lines alone, no one's typed words; the server sends it nothing else, and `take` keeps nothing else).
@@ -180,7 +183,8 @@ export const takeTownSlice = (slice: unknown) => feed.take(slice);
  */
 export function townChatOff(now = Date.now()): string | null {
   if (!account().profile?.user.signedIn && !tooYoung()) return GUEST_CHAT;
-  if (tooYoung()) return "Chat with other players is for accounts 13 and older.";
+  // (A device answered too young reads, as everywhere since Dec 3: words that never ask a child to sign in or change their age.)
+  if (tooYoung()) return TYPE_LOCK_TEXT.young;
   if (feed.pausedSaid || isPaused("town-chat")) return "Chat is paused.";
   const block = chatBlockNow(now);
   return block ? chatBlockText(block) : null;

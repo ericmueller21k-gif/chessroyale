@@ -23,5 +23,8 @@ don't care if they can see chat."
   shop's chat tab is off since Nov 8, so nothing shows there. What anyone owns is unchanged in stored data, with nothing deleted or
   refunded.
 - **Team / All** stays and reads in the field: "Message your team" or "Message everyone". It's greyed while you can't send.
-- The town square and the 1 v 1 need an account since Dec 2, so guests never reach them. A too-young device in the town still sees
-  only the bosses' chatter there; that wasn't changed here.
+- **The town square:** guests can't enter it since Dec 2. A too-young device there now reads players' lines as it does everywhere else
+  (it saw only the "entered the town" lines from Nov 12), and its field says "Chat is read-only." It still can't send or report, and the
+  presence rule (seeing others in the town without being seen) is unchanged. The 1 v 1 needs an account since Dec 2.
+- The 1 v 1's note to a typer when the other player doesn't read typed lines is now "Bo hasn't turned on typed chat, so they won't see
+  this." (it said "only the quick lines", which nobody gets now).

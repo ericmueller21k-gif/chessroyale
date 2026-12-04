@@ -81,7 +81,7 @@ describe("town chat in the app", () => {
     vi.useRealTimers();
   });
 
-  it("a guest reads players' lines but can't type (Eric, on #542); a device marked too young reads the server's \"entered the town\" lines alone (Nov 12: no one's typed words) and can't type", () => {
+  it("a guest reads players' lines but can't type (Eric, on #542); a device marked too young the same (Dec 3, Eric: \"the underage can just read like guests\"), its field \"Chat is read-only.\"", () => {
     who.signedIn = false;
     close = openTownFeed(log().sink);
     expect(live.rider).not.toBeNull();
@@ -92,12 +92,12 @@ describe("town chat in the app", () => {
     const { lines, sink } = log();
     close = openTownFeed(sink);
     expect(live.rider).not.toBeNull();
-    expect(townChatOff()).toBe("Chat with other players is for accounts 13 and older.");
-    // (The server sends such a device the "entered" lines alone; the app keeps nothing else should anything else come.)
+    expect(townChatOff()).toBe("Chat is read-only.");
+    // (Players' lines, the server's "entered" and challenge lines: all of them, as a guest reads them.)
     const enter: TownLine = { n: 2, at: T0, from: "", name: "", text: "Ann has entered the town.", sys: "enter" };
     const challenge: TownLine = { n: 3, at: T0, from: "", name: "", text: "Ann challenged Alfil!", sys: "challenge" };
     live.rider!.take({ town: { n: 3, lines: [line(1), enter, challenge] } });
-    expect(lines.map((l) => l.text)).toEqual(["Ann has entered the town."]);
+    expect(lines.map((l) => l.text)).toEqual([line(1).text, "Ann has entered the town.", "Ann challenged Alfil!"]);
   });
 
   it("everyone else gets the \"entered\" lines with the rest, the server's (no one behind them: muting no one hides them)", () => {
@@ -252,7 +252,7 @@ describe("town chat in the app, after the review", () => {
     expect(lines.map((l) => l.from)).toEqual(["cy", "di"]);
   });
 
-  it("players' lines leave at once when access ends: a device marked too young, the chat paused, or a block (a nit); signed out they stay (a guest reads them: Eric, on #542)", () => {
+  it("players' lines leave at once when access ends: the chat paused, or a block (a nit); signed out or marked too young they stay (both read them: Eric, on #542 and Dec 3)", () => {
     const { lines, sink } = log();
     close = openTownFeed(sink);
     const fill = (from: number) => takeTownSlice({ room: "r", n: from + 1, lines: [line(from, "ann"), line(from + 1, "troll")] });
@@ -274,7 +274,7 @@ describe("town chat in the app, after the review", () => {
     fill(7);
     who.young = true;
     who.accountHeard.at(-1)!();
-    expect(lines).toEqual([]);
+    expect(lines).toHaveLength(4);
   });
 
   it("the field's reason for a guest and for a young device (a nit: the field shows to everyone, greyed)", () => {
@@ -282,7 +282,7 @@ describe("town chat in the app, after the review", () => {
     expect(townChatOff()).toBe("Make a free account to chat.");
     who.signedIn = true;
     who.young = true;
-    expect(townChatOff()).toBe("Chat with other players is for accounts 13 and older.");
+    expect(townChatOff()).toBe("Chat is read-only.");
   });
 });
 

@@ -245,7 +245,7 @@ test("typed chat in a 1 v 1 (Eric, Nov 25: \"i said hello, it never appeared, tw
   await field(a).fill("hello");
   await field(a).press("Enter");
   await expect(a.locator(".dv-chat .qline.you", { hasText: "hello" })).toBeVisible();
-  await expect(a.locator(".dv-chat .qtype-note")).toHaveText("Bo Typed doesn't see typed messages, only the quick lines.");
+  await expect(a.locator(".dv-chat .qtype-note")).toHaveText("Bo Typed hasn't turned on typed chat, so they won't see this.");
   // Bo turns typed chat on in the match's chat options (the notice once): Ann's line comes, and he can type back.
   await expect(field(b)).toHaveCount(0);
   await b.locator(".dv-chat").getByRole("button", { name: "Chat options" }).click();

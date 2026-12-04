@@ -446,7 +446,7 @@ describe("town chat: the API", () => {
     expect((await call("/api/town/chat", guest.token, { text: "hi" })).status).toBe(401);
   });
 
-  it("a device the age gate marked too young gets no one's typed words (only the server's \"entered the town\" lines: Nov 12) and can't send, even signed in from before", async () => {
+  it("a device the age gate marked too young reads players' lines as a guest does (Dec 3, Eric: \"the underage can just read like guests\"; Nov 12 to Dec 3 it got the \"entered the town\" lines alone) and can't send, even signed in from before", async () => {
     const { call, signedIn } = await setup();
     const a = await signedIn("Ann");
     const b = await signedIn("Bo");
@@ -454,7 +454,7 @@ describe("town chat: the API", () => {
     expect((await call("/api/town/here", a.token, { c: 3, r: 4, idleMs: 0, hidden: false })).status).toBe(200);
     forgetTownCache(); // (this Worker's copy of the room is up to TOWN_CHAT.readCacheMs old: the line shows on the next read)
     expect((await live(await call("/api/live?town=0", b.token))).town!.lines.map((l) => l.text)).toEqual(["hello", "Ann has entered the town."]);
-    expect((await live(await call("/api/live?town=0", b.token, undefined, "; hc_age=under"))).town!.lines).toMatchObject([{ text: "Ann has entered the town.", sys: "enter", from: "", name: "" }]);
+    expect((await live(await call("/api/live?town=0", b.token, undefined, "; hc_age=under"))).town!.lines.map((l) => l.text)).toEqual(["hello", "Ann has entered the town."]);
     const r = await call("/api/town/chat", b.token, { text: "hi" }, "; hc_age=under");
     expect(r.status).toBe(403);
     expect(await r.json()).toEqual({ message: TOWN_CHAT_AGE });

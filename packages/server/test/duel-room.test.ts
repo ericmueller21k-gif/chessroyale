@@ -527,7 +527,7 @@ describe("1 v 1's room: quick chat", () => {
     r.send("w", { t: "chat", say: "", text: "good luck  :knight:" });
     // Black hasn't turned chat on: not sent; on, the log brings it. White's own line shows, and says Black won't see it (Nov 25).
     expect(r.last("b", "chat")).toBeUndefined();
-    expect(r.last("w", "chat")).toMatchObject({ line: { from: "w", say: "", text: "good luck :knight:" }, note: "Bo doesn't see typed messages, only the quick lines." });
+    expect(r.last("w", "chat")).toMatchObject({ line: { from: "w", say: "", text: "good luck :knight:" }, note: "Bo hasn't turned on typed chat, so they won't see this." });
     r.send("b", { t: "chatPrefs", typed: true });
     expect(r.last("b", "chatLog")?.lines.map((l) => l.text)).toEqual(["good luck :knight:"]);
     r.send("b", { t: "chat", say: "", text: "thanks" });
