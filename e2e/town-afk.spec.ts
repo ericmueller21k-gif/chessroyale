@@ -163,13 +163,16 @@ test("in the background for the limit: the server drops your pawn for another pl
   await page.clock.install();
   const annId = await openIn(page, r, "600,600,4");
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 15_000 }).toBe(true);
-  await setHidden(page, true);
-  // (Her hidden beat went as she hid; from now on her page runs nothing.)
-  await page.waitForTimeout(500);
-  // (Paused 1 s on from her page's time as read: the read and the pause are two round trips, and on a busy runner they took over 100 ms,
-  // the margin until Nov 16, so the pause fell in her past: "Cannot fast-forward to the past", main's run 43743117092, desktop. Her page
-  // runs that second's timers at once as it pauses, still well inside the 4 s.)
+  // (Her page's clock stopped first, then she hides: from then on her page runs nothing, and her time in the background is exactly the
+  // 5 s the clock is moved on below. The other way round failed on #1250 (Dec 4): Playwright's running clock ends each batch of the
+  // page's timers at the time it began, however long they ran (clockSource `_runTo`), so after a long frame the page's Date.now() steps
+  // back. Locally, the CPU slowed 6x, by up to 0.8 s; that run had a 2.9 s stall as she hid. She was hidden at a time seconds ahead of
+  // the clock read for the pause, so the 5 s on left her under 4 s hidden: not out, and back on the page the hidden time was forgotten.
+  // Her hidden beat isn't a timer: it goes as she hides, with the clock stopped. Paused 1 s on from her page's time as read: the read
+  // and the pause are two round trips, and on a busy runner they took over 100 ms, the margin until Nov 16, so the pause fell in her
+  // past: "Cannot fast-forward to the past", main's run 43743117092, desktop. Her page runs that second's timers at once as it pauses.)
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await setHidden(page, true);
   // The server drops her pawn by itself after 4 s in the background.
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 15_000, message: "the server drops Ann for Bo" }).toBe(false);
   // Ann still shows the town (nothing ran) until she's back.

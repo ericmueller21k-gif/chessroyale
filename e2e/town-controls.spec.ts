@@ -557,7 +557,13 @@ test("the zoom pair greys at each end, a phone's controls are 44 px, a pinch ste
   if (phone) await pinches();
   // Your first walk takes the hint away, and it doesn't come back on this device.
   await expect(hint, "still there after the pinches").toBeVisible();
-  await walkTo(page, [22, 27]);
+  // (A walk toward 22,27, two squares from where you start: a bot standing there or on its way sends you to the free square beside it
+  // (world.ts destFor), so the walk is waited for wherever it ends. Dec 4, main 93676b24: you stopped at 22,26 and the exact square was
+  // waited for.)
+  const from = await you(page);
+  expect(await page.evaluate((s) => (window as unknown as W).__townWalk(s), [22, 27] as const), "a walk starts").toBe(true);
+  await expect.poll(async () => (await you(page)).join(","), { message: "you walked", timeout: 60_000 }).not.toBe(from.join(","));
+  await settle(page);
   await expect(hint, "gone at your first walk").toBeHidden();
   await page.reload();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
