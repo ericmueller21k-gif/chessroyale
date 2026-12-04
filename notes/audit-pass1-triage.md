@@ -142,5 +142,5 @@ For the director:
 - **Finding 2's budget:** size `ENGINE_DAILY_SEARCHES` before launch, or decide that a spent day stops auditing instead of failing
   closed. Eric's or the director's call; no branch.
 - **The engine container** needs a redeploy for finding 3's half (the Worker's `within` is harmless to an old container).
-- The accounts branch and the server-reads branch both touch `accounts.ts` in different functions; whichever merges second may need a
-  plain merge of main first.
+- The four branches merge together with no conflicts, and the merged tree typechecks. `e2e/tower-party.spec.ts` passed (4 of 4, phone)
+  on the party-pay branch.
