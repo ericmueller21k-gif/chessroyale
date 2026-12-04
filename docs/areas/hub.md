@@ -293,8 +293,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   played today"; below `LIVE_LINE.minGames` (50) games the count gives way to "● You can start a game any time" in the same box (Dec 3,
   the first-hour review: "0 games played today" said nobody was here; `LIVE_FEW_GAMES`; guard: `e2e/front-door.spec.ts`, the first test) (FrontDoor's `LiveLine`, the computer column's `.rc-online`; `liveLineParts` in `live.ts`), one line always (ellipsized
   if ever too long). The number is every match recorded in the last `GAMES_TODAY.windowHours` (24, rolling), counted from D1 by the
-  hub at most every `GAMES_TODAY.refreshMinutes` (5) and kept in memory (server `live.ts` `gamesPlayed`/`gamesToday`); "matches
-  running" and "in queue" left the line (still in `/api/live`).
+  hub at most every `GAMES_TODAY.refreshMinutes` (5) and kept in memory (server `live.ts` `gamesPlayed`/`gamesToday`), by time through
+  `results_played` (Dec 4: before, a scan of every result); "matches running" and "in queue" left the line (still in `/api/live`).
 - **The queue screen:** the lobby's seats fill on screen (people, then bots popping in after the fill time), the wait
   so far, "Switch to Default" in Bots off. The match starts in place. On a phone under 800 px tall the seats are 4:3, so the lobby's chat
   is on screen without scrolling (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)).

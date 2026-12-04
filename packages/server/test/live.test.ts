@@ -118,7 +118,7 @@ describe("the live line", () => {
   });
 
   it("games played today: every kind of recorded match in the last 24 hours, an online match once; older ones not; kept 5 minutes", async () => {
-    const { sql } = memoryDb();
+    const { sql, db } = memoryDb();
     await ensureSchema(sql);
     const now = 100 * 86_400_000;
     const day = GAMES_TODAY.windowHours * 3_600_000;
@@ -152,6 +152,12 @@ describe("the live line", () => {
     await recordResult(sql, a.user.id, { mode: "crowd", online: true, lobby: "OLDER", placement: 1, players: 100 }, now - day - 60_000);
     await game("g0", now - day - 1);
     await mark(c.user.id, "g9", "dodge", now - day - 1);
+    // (By time, through results (played_at), never a scan of every result: the outside audit of Dec 4, finding 6.)
+    let counted = "";
+    await gamesPlayed({ ...sql, first: (q: string, ...p: unknown[]) => ((counted = q), sql.first(q, ...p)) } as Sql, now - day);
+    const plan = (db.prepare(`EXPLAIN QUERY PLAN ${counted}`).all(now - day) as { detail: string }[]).map((r) => r.detail);
+    expect(plan.filter((d) => /\bresults\b/.test(d))).toEqual(expect.arrayContaining([expect.stringContaining("USING INDEX results_played")]));
+    expect(plan.filter((d) => /^SCAN results\b/.test(d))).toEqual([]);
     expect(await gamesPlayed(sql, now - day)).toBe(5 + 3 + 3);
     // Served from memory: a new game shows only after GAMES_TODAY.refreshMinutes.
     forgetGamesToday();

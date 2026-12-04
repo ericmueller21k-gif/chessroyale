@@ -152,6 +152,9 @@ const SCHEMA = [
     played_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS results_user ON results (user_id, played_at)`,
+  // (The games played today, every 5 minutes: live.ts gamesPlayed, by time alone. Without it, a scan of every result: the outside audit
+  // of Dec 4, finding 6.)
+  `CREATE INDEX IF NOT EXISTS results_played ON results (played_at)`,
   // The shop: what each player owns and has equipped, and their coins.
   `CREATE TABLE IF NOT EXISTS inventory (
     user_id TEXT NOT NULL,
@@ -1314,6 +1317,17 @@ export async function lobbyResult(sql: Sql, userId: string, code: string): Promi
   return row ? { mode: row.mode, placement: row.placement, players: row.players, playedAt: row.played_at } : null;
 }
 
+/** One mode's results added up for an account (profile's stats): SQL's sums, null over no rows. */
+interface ModeSums {
+  mode: string;
+  matches: number;
+  wins: number | null;
+  finals: number | null;
+  total: number | null;
+  best: number | null;
+  team_wins: number | null;
+}
+
 export interface ModeStats {
   matches: number;
   wins: number;
@@ -1366,12 +1380,21 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
   const welcome = grantWelcomeCrate(sql, user.id, Date.now()).catch((e: unknown) => console.log(`welcome crate for ${user.id}: ${String(e)}`));
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
-  const [rows, chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak] = await Promise.all([
+  // (The results: each mode's numbers added up, the latest rating that counts and the 10 latest games, never every row of the account: the
+  // outside audit of Dec 4, finding 6, as GET /api/me runs this on every app load.)
+  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak] = await Promise.all([
     (opts.after ?? Promise.resolve()).then(() =>
-      sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; rating: number | null; played_at: number; ranked: number | null; held: number | null }>(
-        "SELECT mode, online, placement, players, team_won, rating, played_at, ranked, held FROM results WHERE user_id = ? ORDER BY played_at DESC",
-        user.id,
-      ),
+      Promise.all([
+        sql.all<ModeSums>(
+          "SELECT mode, COUNT(*) AS matches, SUM(placement = 1) AS wins, SUM(placement <= 4) AS finals, SUM(placement) AS total, MIN(placement) AS best, SUM(team_won = 1) AS team_wins FROM results WHERE user_id = ? GROUP BY mode",
+          user.id,
+        ),
+        sql.first<{ rating: number | null }>(`SELECT ${LATEST_RATING("?")} AS rating`, user.id),
+        sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; played_at: number }>(
+          "SELECT mode, online, placement, players, team_won, played_at FROM results WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT 10",
+          user.id,
+        ),
+      ]),
     ),
     chatStanding(sql, user.id, Date.now()).catch(() => null),
     sql
@@ -1388,14 +1411,19 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     pointsBackNotice(sql, user.id).catch(() => null),
     userStreak(sql, user.id, Date.now()).catch(() => null),
   ]);
-  const stats = (rs: typeof rows): ModeStats => ({
-    matches: rs.length,
-    wins: rs.filter((r) => r.placement === 1).length,
-    finals: rs.filter((r) => r.placement <= 4).length,
-    avgPlacement: rs.length ? Math.round((rs.reduce((s, r) => s + r.placement, 0) / rs.length) * 10) / 10 : null,
-    best: rs.length ? Math.min(...rs.map((r) => r.placement)) : null,
-    teamWins: rs.filter((r) => r.team_won === 1).length,
-  });
+  const stats = (ms: readonly ModeSums[]): ModeStats => {
+    const sum = (k: "matches" | "wins" | "finals" | "total" | "team_wins") => ms.reduce((s, m) => s + (m[k] ?? 0), 0);
+    const matches = sum("matches");
+    const bests = ms.flatMap((m) => (m.best === null ? [] : [m.best]));
+    return {
+      matches,
+      wins: sum("wins"),
+      finals: sum("finals"),
+      avgPlacement: matches ? Math.round((sum("total") / matches) * 10) / 10 : null,
+      best: bests.length ? Math.min(...bests) : null,
+      teamWins: sum("team_wins"),
+    };
+  };
   const chatOn = chatOnRow?.chat_on === 1;
   return {
     user: {
@@ -1411,12 +1439,12 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     },
     shop,
     locker,
-    stats: { all: stats(rows), classic: stats(rows.filter((r) => r.mode === "classic")), crowd: stats(rows.filter((r) => r.mode === "crowd")), boss: stats(rows.filter((r) => r.mode === "boss")) },
-    rating: rows.find((r) => r.rating !== null && countsForRanking(r))?.rating ?? null,
+    stats: { all: stats(byMode), classic: stats(byMode.filter((m) => m.mode === "classic")), crowd: stats(byMode.filter((m) => m.mode === "crowd")), boss: stats(byMode.filter((m) => m.mode === "boss")) },
+    rating: ratingRow?.rating ?? null,
     ranked1v1,
     xp,
     leaves,
-    recent: rows.slice(0, 10).map((r) => ({
+    recent: rows.map((r) => ({
       mode: r.mode,
       online: !!r.online,
       placement: r.placement,

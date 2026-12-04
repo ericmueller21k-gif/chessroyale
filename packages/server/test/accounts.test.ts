@@ -92,6 +92,48 @@ describe("accounts", () => {
     expect(p.rating).toBe(1650);
   });
 
+  it("profile reads each mode's sums, the latest rating and the 10 latest results, never every result (the outside audit of Dec 4, finding 6)", async () => {
+    const sql = memorySql();
+    await ensureSchema(sql);
+    const { user } = await createGuest(sql, 1000);
+    const modes = ["classic", "crowd", "boss", "squads"] as const;
+    const made: { mode: string; placement: number; teamWon: boolean | null }[] = [];
+    for (let i = 0; i < 300; i++) {
+      const r = { mode: modes[i % 4]!, placement: 1 + ((i * 7) % 40), teamWon: i % 3 === 0 ? true : i % 3 === 1 ? false : null };
+      made.push(r);
+      await recordResult(sql, user.id, { mode: r.mode, online: i % 2 === 0, placement: r.placement, players: 64, ...(r.teamWon === null ? {} : { teamWon: r.teamWon }), ...(i === 290 ? { rating: 1712, ranked: true } : {}) }, 2000 + i);
+    }
+    let rowsRead = 0;
+    const counted: Sql = {
+      ...sql,
+      first: async (q, ...p) => {
+        const r = await sql.first(q, ...p);
+        if (/FROM results/.test(q) && r) rowsRead++;
+        return r as never;
+      },
+      all: async (q, ...p) => {
+        const rs = await sql.all(q, ...p);
+        if (/FROM results/.test(q)) rowsRead += rs.length;
+        return rs as never;
+      },
+    };
+    const p = await profile(counted, user);
+    // (Each mode's sums, the rating, the 10 latest; and the Welcome Crate's one count: welcome.ts FINISHED_GAMES_SQL.)
+    expect(rowsRead).toBeLessThanOrEqual(4 + 1 + 10 + 1);
+    const expected = (rs: typeof made) => ({
+      matches: rs.length,
+      wins: rs.filter((r) => r.placement === 1).length,
+      finals: rs.filter((r) => r.placement <= 4).length,
+      avgPlacement: Math.round((rs.reduce((s, r) => s + r.placement, 0) / rs.length) * 10) / 10,
+      best: Math.min(...rs.map((r) => r.placement)),
+      teamWins: rs.filter((r) => r.teamWon === true).length,
+    });
+    expect(p.stats.all).toEqual(expected(made));
+    expect(p.stats.crowd).toEqual(expected(made.filter((r) => r.mode === "crowd")));
+    expect(p.recent.map((r) => r.playedAt)).toEqual(Array.from({ length: 10 }, (_, i) => 2299 - i));
+    expect(p.rating).toBe(1712);
+  });
+
   it("keeps with each result whether the player had the eval bar on (unknown from older apps)", async () => {
     const sql = memorySql();
     await ensureSchema(sql);
