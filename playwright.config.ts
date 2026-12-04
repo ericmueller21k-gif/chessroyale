@@ -23,6 +23,15 @@ const E2E_SQL_KEY = (process.env.E2E_SQL_KEY ||= randomBytes(24).toString("hex")
  */
 const E2E_SIGNIN_KEY = (process.env.E2E_SIGNIN_KEY ||= randomBytes(24).toString("hex"));
 /**
+ * The local server's `request.cf` is the same wherever the run is (Dec 4, docs/decisions/2026-12-04-e2e-fixed-country.md): wrangler dev
+ * (Miniflare) otherwise fills it from workers.cloudflare.com/cf.json, which reports the machine's own country and continent. GitHub sent
+ * shard 2 of PR #1221's run to a runner in Chile (Azure chilecentral): the Weekly Cup read country CL, refused sign-up ("open to players in
+ * the US and Canada for now") and events.spec failed on both projects and both tries, though nothing in the PR touched it. Off, Miniflare
+ * uses its fixed fallback (country US, continent NA). Set here, in the main process, so the webServer and the specs that start their own
+ * wrangler (kill-switches.spec.ts) inherit it.
+ */
+process.env.CLOUDFLARE_CF_FETCH_ENABLED = "false";
+/**
  * Where that server keeps its D1 and Durable Objects: a fresh temp folder each run (removed when it ends), as the schema is made at run time
  * and an old `.wrangler` keeps old rows and columns. E2E_KEEP_STATE=1 keeps `.wrangler/state` across runs instead; with
  * E2E_REUSE, set E2E_STATE_DIR to the reused server's folder for the specs that read D1. Set here once, in the main
