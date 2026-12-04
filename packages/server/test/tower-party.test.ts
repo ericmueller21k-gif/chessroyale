@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { BATTLE_TOWER, DEFAULT_SETTINGS, TOWER_PARTY, TOWN_CHAT, finishFloor, floorSettings, mulberry32, newRun, towerPartySettings, towerPool, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, DEFAULT_SETTINGS, TOWER_PARTY, TOWN_CHAT, botLook, finishFloor, floorSettings, mulberry32, newRun, towerPartySettings, towerPool, type Settings } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
-import { legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
+import { BOT_NAMES, legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
-import { commitPartyFloor, finishTowerFloor, holdsPartyCopy, membersOf, partyFloorWrite, partyPlan, preparePartyFloor, startTowerFloor, stopTower, towerMoves, towerState, towerUnlocks, type Fight, type PartyFloorPrep } from "../src/tower.ts";
+import { commitPartyFloor, finishTowerFloor, holdsPartyCopy, membersOf, partyFloorWrite, partyPlan, preparePartyFloor, startTowerFloor, stopTower, towerBests, towerMoves, towerState, towerUnlocks, type Fight, type PartyFloorPrep } from "../src/tower.ts";
 import { TownChat } from "../src/town-chat.ts";
 import { forgetTownCache, partyCodesOf, townOpenParties } from "../src/town-chat-api.ts";
-import { PartyCore, TOWER_PARTY_LINES, newPartyRecord } from "../src/squads-party.ts";
+import { PartyCore, TOWER_PARTY_LINES, newPartyRecord, towerPlanKey } from "../src/squads-party.ts";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 import { partyLobby } from "../src/boss-party.ts";
 import { library } from "./lobby-fixture.ts";
@@ -36,7 +36,8 @@ const copyOf = (sql: Sql, uid: string) =>
     "SELECT id, floor, status, fight, members, seed, met, last FROM tower_runs WHERE user_id = ? AND kind = 'party' AND status = 'open'",
     uid,
   );
-const best = async (sql: Sql, uid: string, kind: string) => (await sql.first<{ floor: number }>("SELECT floor FROM tower_best WHERE user_id = ? AND kind = ?", uid, kind))?.floor ?? 0;
+/** The best as shown (Dec 4: towerBests), of a kind ("party": the squad best). */
+const best = async (sql: Sql, uid: string, kind: "solo" | "party") => (await towerBests(sql, uid))[kind];
 
 let fights = 0;
 /** A party floor begun for `uids` (prepare, then commit; `ended`: who agreed to end their own climb). */
@@ -74,8 +75,9 @@ describe("one run, a copy each", () => {
       const c = await copyOf(sql, uid);
       expect(c).toMatchObject({ floor: 2, status: "open", fight: null });
       expect(JSON.parse(c!.last!)).toMatchObject({ id: fight.id, outcome: "won", floor: 1, party: true });
-      expect(await best(sql, uid, "party")).toBe(1);
-      expect(await best(sql, uid, "solo")).toBe(0);
+      // (Dec 4: floors 1 to 10 played with others leave the climb solo, so it counts for the solo best.)
+      expect(await best(sql, uid, "solo")).toBe(1);
+      expect(await best(sql, uid, "party")).toBe(0);
     }
     expect((await copyOf(sql, ann.id))!.met).toBe((await copyOf(sql, bo.id))!.met);
     // (The room's write again (its retry) changes nothing.)
@@ -84,7 +86,7 @@ describe("one run, a copy each", () => {
     // (GET: the copy with its mates by name.)
     const st = await towerState(sql, ann.id, POOL);
     expect(st.runs.party).toMatchObject({ kind: "party", floor: 2, mates: [{ uid: bo.id, name: expect.any(String) }], alone: false });
-    expect(st.best.party).toBe(1);
+    expect(st.best).toEqual({ solo: 1, party: 0 });
   });
 
   it("a loss or a draw costs a life and the copy climbs on (Nov 20); a member who left: free before the party's 2nd move, else a loss (a life); one who never came: free", async () => {
@@ -124,7 +126,7 @@ describe("one run, a copy each", () => {
     await partyFloorWrite(sql, now, f.fight.id, { uid: ann.id, outcome: "won" }, { pool: POOL });
     expect((await towerState(sql, ann.id, POOL)).runs.party).toMatchObject({ floor: 4, lives: 1, lost: [2] });
     expect((await towerState(sql, bo.id, POOL)).runs.party).toMatchObject({ floor: 4, lives: 0, lost: [2, 3] });
-    expect([await best(sql, ann.id, "party"), await best(sql, bo.id, "party")]).toEqual([3, 1]);
+    expect([await best(sql, ann.id, "solo"), await best(sql, bo.id, "solo")]).toEqual([3, 1]);
     // Together again on floor 4: the fewest lives (Bo's: nobody is given back a life they spent), whoever sits first.
     for (const order of [uids, [bo.id, ann.id]]) {
       const read = await preparePartyFloor(sql, order, now, { pool: POOL });
@@ -164,7 +166,7 @@ describe("one run, a copy each", () => {
     // (Floor 2 won this time: on to 3 with the one life; the party best is the floor won.)
     await end(sql, f.fight, uids, "won", T0 + 210_000);
     for (const uid of uids) expect((await towerState(sql, uid, POOL)).runs.party).toMatchObject({ floor: 3, lives: 1, lost: [2] });
-    expect([await best(sql, ann.id, "party"), await best(sql, bo.id, "party")]).toEqual([2, 2]);
+    expect([await best(sql, ann.id, "solo"), await best(sql, bo.id, "solo")]).toEqual([2, 2]);
   });
 
   it("a party of three: one sits a floor out (free), one leaves it after the party's 2nd move, one's party wins it; together again on the floor sat out, the counted leave's life stays spent", async () => {
@@ -292,7 +294,7 @@ describe("teaming up again (Eric: \"how can they all team up again later from th
     expect(three.prep.plan).toEqual({ kind: "continue", run: membersOf((await copyOf(sql, cy.id))!.members)!.run, floor: 3, back: [{ uid: ann.id, floor: 4 }, { uid: bo.id, floor: 4 }] });
     expect(three.ok).toBe(true);
     for (const u of [ann.id, bo.id, cy.id]) expect(await copyOf(sql, u)).toMatchObject({ floor: 3, fight: JSON.stringify(three.fight) });
-    expect(await best(sql, ann.id, "party")).toBe(3);
+    expect(await best(sql, ann.id, "solo")).toBe(3);
   });
 
   it("nobody new joins a run already climbed: with someone new it's a new run from floor 1, only once each member whose climb it ends agreed", async () => {
@@ -311,13 +313,15 @@ describe("teaming up again (Eric: \"how can they all team up again later from th
     expect(read.ok && (await commitPartyFloor(sql, read.prep, fight, T0 + 1e6, new Set([ann.id, bo.id])))).toBe(true);
     for (const u of [ann.id, bo.id, di.id]) expect(await copyOf(sql, u)).toMatchObject({ floor: 1, seed: 99 });
     expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM tower_runs WHERE kind = 'party'"))!.n).toBe(3);
-    expect(await best(sql, ann.id, "party")).toBe(2);
+    expect(await best(sql, ann.id, "solo")).toBe(2);
   });
 
-  it("partyPlan: one person, a member with no copy, or copies of two runs: a new run; the plan reads the lowest floor", () => {
+  it("partyPlan: a member with no copy, or copies of two runs: a new run; one person (and bots) climbs on; the plan reads the lowest floor", () => {
     const copy = (run: string, uids: string[], floor: number) => ({ floor, members: JSON.stringify({ run, uids }) });
     const ab = ["a", "b"];
-    expect(partyPlan(["a"], new Map([["a", copy("r", ab, 4)]]))).toEqual({ kind: "new", ends: [{ uid: "a", floor: 4 }] });
+    // (One person with bots climbs their copy on (Dec 4); with nobody, a new run.)
+    expect(partyPlan(["a"], new Map([["a", copy("r", ab, 4)]]))).toEqual({ kind: "continue", run: "r", floor: 4, back: [] });
+    expect(partyPlan([], new Map())).toEqual({ kind: "new", ends: [] });
     expect(partyPlan(ab, new Map([["a", copy("r", ab, 4)]]))).toEqual({ kind: "new", ends: [{ uid: "a", floor: 4 }] });
     expect(partyPlan(ab, new Map([["a", copy("r", ab, 4)], ["b", copy("s", ab, 4)]]))).toMatchObject({ kind: "new" });
     expect(partyPlan(ab, new Map([["a", copy("r", ab, 6)], ["b", copy("r", ab, 4)]]))).toEqual({ kind: "continue", run: "r", floor: 4, back: [{ uid: "a", floor: 6 }] });
@@ -357,8 +361,8 @@ describe("alone after disbanding", () => {
     const won = await finishTowerFloor(sql, ann.id, T0 + 200_000, { fight: f, outcome: "won" }, { pool: POOL, minWinMs: BATTLE_TOWER.soloWinMinSeconds * 1000, kind: "party" });
     expect(won.status).toBe(200);
     expect(won.body).toMatchObject({ outcome: "won", floor: 2, status: "open", run: { kind: "party", floor: 3, alone: true }, best: 2 });
-    // (Its floors won together stay the party best's; the one won alone is the solo best's. Bo's copy didn't move.)
-    expect([await best(sql, ann.id, "party"), await best(sql, ann.id, "solo")]).toEqual([1, 2]);
+    // (Floors 1 to 10 together leave the climb solo (Dec 4): the floors won together and the one won alone are all its solo best's. Bo's copy didn't move.)
+    expect([await best(sql, ann.id, "party"), await best(sql, ann.id, "solo")]).toEqual([0, 2]);
     expect(await copyOf(sql, bo.id)).toMatchObject({ floor: 2 });
     // (The same result again: answered the same.)
     expect((await finishTowerFloor(sql, ann.id, T0 + 201_000, { fight: f, outcome: "won" }, { pool: POOL, minWinMs: 0, kind: "party" })).status).toBe(200);
@@ -403,7 +407,10 @@ describe("the party's own floor (the review of #835, finding 1: floors won alone
     const paid: string[] = [];
     for (const u of [ann.id, bo.id]) await partyFloorWrite(sql, t + 70_000, fight.id, { uid: u, outcome: "won" }, { pool: POOL, crate: async (uid, floor) => void paid.push(`${uid}:${floor}`) });
     expect(paid).toEqual([]);
-    expect([await best(sql, ann.id, "party"), await best(sql, bo.id, "party")]).toEqual([1, 1]);
+    // (No squad best from it: floors 1 to 10 together leave the climb solo (Dec 4); the floors each won alone are its solo best's, kept
+    // through the copy's going back.)
+    expect([await best(sql, ann.id, "party"), await best(sql, bo.id, "party")]).toEqual([0, 0]);
+    expect([await best(sql, ann.id, "solo"), await best(sql, bo.id, "solo")]).toEqual([24, 24]);
     expect(membersOf((await copyOf(sql, ann.id))!.members)!.party).toBe(2);
   });
 
@@ -471,7 +478,7 @@ describe("the sign-in merge and deleting an account", () => {
     expect(await holdsPartyCopy(sql, guest.id)).toBe(true);
     await sql.batch(towerMoves(guest.id, acct, T0 + 1, { party: true }));
     for (const u of [bo.id, cy.id, acct]) expect(membersOf((await copyOf(sql, u))!.members)!.uids).toEqual([acct, bo.id, cy.id]);
-    expect(await best(sql, acct, "party")).toBe(1);
+    expect(await best(sql, acct, "solo")).toBe(1);
     // (Bo deletes their account: their copy and best go, and their id from Cy's copy.)
     await deleteAccount(sql, bo, T0 + 2);
     expect(await copyOf(sql, bo.id)).toBeNull();
@@ -495,16 +502,29 @@ describe("the party (squads-party.ts, kind \"tower\")", () => {
     return { core, join, view, sent, tick: (ms: number) => (now += ms) };
   }
 
-  it("up to TOWER_PARTY.max, one seat an account, accounts only, no bots; the plan waits for two", () => {
+  it("up to TOWER_PARTY.max, one seat an account, accounts only; bots only for admins (Dec 4); the plan waits for two", () => {
     const P = party();
     const a = P.join("ua", "Ann");
     expect(a.ok).toBe(true);
     expect(P.join("ua", "Ann")).toEqual(a);
     expect(P.core.connect(undefined, { name: "Guest", device: "phone", v: SQUADS_PROTOCOL })).toMatchObject({ ok: false });
     const lead = (a as { memberId: string }).memberId;
-    P.core.message(lead, { t: "bot", add: true }, { test: true });
-    expect(P.core.record.members.length).toBe(1);
     expect(P.view(lead).tower).toEqual({ plan: { kind: "wait", message: TOWER_PARTY_LINES.needTwo }, open: false });
+    // (A leader who isn't an admin (no test controls) is told why; TOWER_PARTY.botsForAll would open it.)
+    expect(TOWER_PARTY.botsForAll).toBe(false);
+    P.core.message(lead, { t: "bot", add: true }, { test: false });
+    expect(P.core.record.members.length).toBe(1);
+    expect(P.sent.at(-1)).toEqual({ to: lead, msg: { t: "error", message: TOWER_PARTY_LINES.noBots } });
+    // (An admin's bot: a seat with a bot's name and look, ready; it counts toward the two a climb needs, so the plan is read.)
+    P.core.message(lead, { t: "bot", add: true }, { test: true });
+    const bot = P.core.record.members[1]!;
+    expect(bot).toMatchObject({ bot: true, ready: true, seat: 1, connected: true, look: botLook(bot.name).look });
+    expect(BOT_NAMES).toContain(bot.name);
+    expect(P.core.towerSeats()).toBe(2);
+    expect(P.view(lead).tower!.plan).toEqual({ kind: "wait", message: TOWER_PARTY_LINES.reading });
+    // (Its Kick, as anyone's: the seat is free again.)
+    P.core.message(lead, { t: "kick", id: bot.id });
+    expect(P.core.record.members.length).toBe(1);
     for (const [u, nm] of [["ub", "Bo"], ["uc", "Cy"], ["ud", "Di"]]) expect(P.join(u!, nm!).ok).toBe(true);
     expect(P.join("ue", "Ed")).toEqual({ ok: false, message: "This party is full." });
     expect(P.view(lead)).toMatchObject({ kind: "tower", max: TOWER_PARTY.max });
@@ -520,7 +540,7 @@ describe("the party (squads-party.ts, kind \"tower\")", () => {
     P.core.message(lead, { t: "start" });
     expect(P.core.takeStart()).toBeNull();
     // (The plan read: a new run that ends Ann's own climb on floor 6. Bo un-readied by the new plan.)
-    P.core.setTowerPlan({ key: "ua,ub", plan: { kind: "new", ends: [{ uid: "ua", floor: 6 }] } });
+    P.core.setTowerPlan({ key: towerPlanKey(["ua", "ub"], "ua", 2), plan: { kind: "new", ends: [{ uid: "ua", floor: 6 }] } });
     expect(P.view(bo).tower!.plan).toEqual({ kind: "new", ends: [{ id: lead, floor: 6 }] });
     expect(P.core.record.members.find((m) => m.id === bo)!.ready).toBe(false);
     P.core.message(bo, { t: "ready", on: true });
@@ -532,7 +552,7 @@ describe("the party (squads-party.ts, kind \"tower\")", () => {
     const Q = party();
     const ql = (Q.join("ua", "Ann") as { memberId: string }).memberId;
     Q.join("ub", "Bo");
-    Q.core.setTowerPlan({ key: "ua,uc", plan: { kind: "continue", floor: 3 } });
+    Q.core.setTowerPlan({ key: towerPlanKey(["ua", "uc"], "ua", 2), plan: { kind: "continue", floor: 3 } });
     expect(Q.view(ql).tower!.plan).toEqual({ kind: "wait", message: TOWER_PARTY_LINES.reading });
   });
 
@@ -618,7 +638,7 @@ describe("the party, after the review of #835", () => {
     const lead = P.join("ua", "Ann");
     const bo = P.join("ub", "Bo");
     const cy = P.join("uc", "Cy");
-    const s = started(P, lead, [bo, cy], "ua,ub,uc");
+    const s = started(P, lead, [bo, cy], towerPlanKey(["ua", "ub", "uc"], "ua", 3));
     expect(P.core.view(lead).tower!.floor).toBe(true);
     P.core.message(lead, { t: "kick", id: bo });
     expect(P.core.record.members.map((m) => m.userId)).toEqual(["ua", "ub", "uc"]);
@@ -640,7 +660,7 @@ describe("the party, after the review of #835", () => {
     const P = party();
     const lead = P.join("ua", "Ann");
     const bo = P.join("ub", "Bo");
-    P.core.setTowerPlan({ key: "ua,ub", plan: { kind: "continue", floor: 5, back: [{ uid: "ua", floor: 30 }], lives: 1 } });
+    P.core.setTowerPlan({ key: towerPlanKey(["ua", "ub"], "ua", 2), plan: { kind: "continue", floor: 5, back: [{ uid: "ua", floor: 30 }], lives: 1 } });
     // (With the climb's lives left: Nov 20.)
     expect(P.core.view(bo).tower!.plan).toEqual({ kind: "continue", floor: 5, back: [{ id: lead, floor: 30 }], lives: 1 });
     P.core.message(bo, { t: "ready", on: true });
@@ -671,14 +691,14 @@ describe("the clerk's list of open parties (Eric, Nov 20: \"click on the clerk a
     expect(P.core.towerListing()).toEqual({ leader: "Ann", members: 2, max: TOWER_PARTY.max });
     // (Ann and Bo turn out to be a run's own members: their climb on together. Nobody new is looked for: the line lapses, the party is
     // closed to the town and Open party refused.)
-    P.core.setTowerPlan({ key: "ua,ub", plan: { kind: "continue", floor: 4, back: [] } });
+    P.core.setTowerPlan({ key: towerPlanKey(["ua", "ub"], "ua", 2), plan: { kind: "continue", floor: 4, back: [] } });
     expect(P.core.towerListing()).toBeNull();
     expect(P.core.takeLapsedOpen()).toEqual({ line: 3, room: "town" });
     expect(P.core.view(lead).tower).toMatchObject({ open: false, closed: true });
     P.core.message(lead, { t: "open" });
     expect(P.core.takeOpen()).toBeNull();
     // (A new climb's plan again: open to newcomers.)
-    P.core.setTowerPlan({ key: "ua,ub", plan: { kind: "new", ends: [] } });
+    P.core.setTowerPlan({ key: towerPlanKey(["ua", "ub"], "ua", 2), plan: { kind: "new", ends: [] } });
     P.core.message(lead, { t: "open" });
     expect(P.core.takeOpen()).toMatchObject({ uid: "ua", free: 2 });
     P.core.openPosted(4);

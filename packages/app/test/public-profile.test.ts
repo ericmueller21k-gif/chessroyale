@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RANKED_1V1, rankView, type ItemLook, type RankedRecentGame } from "@chessroyale/core";
 import type { PublicProfile } from "../src/account.ts";
 import { WORN_ORDER } from "../src/components/FrontDoor.tsx";
-import { RANKED_MODES, RECENT_SHOWN, ago, hasOwnIcon, joinedText, levelLine, nth, peakLine, rankedState, recentRows, recluseFormsShown, recordText, rpChange, seenLine, streakText, tierTitle, tileWeight, winRate, wornTiles } from "../src/public-profile.ts";
+import { RANKED_MODES, RECENT_SHOWN, ago, hasOwnIcon, joinedText, levelLine, nth, towerBestsLine, peakLine, rankedState, recentRows, recluseFormsShown, recordText, rpChange, seenLine, streakText, tierTitle, tileWeight, winRate, wornTiles } from "../src/public-profile.ts";
 
 /** The public profile's words and numbers (docs/decisions/2026-10-28-public-profile.md). */
 
@@ -49,11 +49,12 @@ describe("the line under the name", () => {
     expect(levelLine(1)).toBe("Level 1");
     expect(levelLine(undefined)).toBe("");
   });
-  it("the level line names their best Battle Tower floor once they've won one (Dec 3)", () => {
-    expect(levelLine(7, 12)).toBe("Level 7 · Battle Tower floor 12");
-    expect(levelLine(7, null)).toBe("Level 7");
-    expect(levelLine(7, 0)).toBe("Level 7");
-    expect(levelLine(undefined, 12)).toBe("");
+  it("the Battle Tower line: the best solo floor and the best squad floor, a dash for none (Dec 4; on the level line Dec 3)", () => {
+    expect(towerBestsLine({ solo: 12, squad: 30 })).toBe("Battle Tower: best solo floor 12 · best squad floor 30");
+    expect(towerBestsLine({ solo: 12, squad: null })).toBe("Battle Tower: best solo floor 12 · best squad floor —");
+    expect(towerBestsLine({ solo: 0, squad: 4 })).toBe("Battle Tower: best solo floor — · best squad floor 4");
+    expect(towerBestsLine(null)).toBe("Battle Tower: best solo floor — · best squad floor —");
+    expect(towerBestsLine(undefined)).toBe("Battle Tower: best solo floor — · best squad floor —");
   });
   it("an icon of their own goes behind their pawn; the default pawn, or none, gets the theme's yellow", () => {
     expect(hasOwnIcon("data:image/png;base64,AAAA")).toBe(true);

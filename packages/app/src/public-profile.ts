@@ -50,14 +50,24 @@ export function seenLine(p: Pick<PublicProfile, "online" | "hidden" | "lastSeen"
  */
 export const streakLine = (best: number | null | undefined): string => (typeof best === "number" && best >= 1 ? `Longest streak: ${best} ${best === 1 ? "day" : "days"}` : "");
 
+/** The level line (Nov 9: real, from their XP): "Level 7"; empty from an older server (the line keeps its height either way). */
+export const levelLine = (level: number | undefined): string => (typeof level !== "number" || level < 1 ? "" : `Level ${level}`);
+
 /**
- * The level line (Nov 9: real, from their XP): "Level 7"; empty from an older server (the line keeps its height either way). With their
- * best Battle Tower floor once they've won one (Dec 3, docs/decisions/2026-12-03-boss-marks.md): "Level 7 · Battle Tower floor 12".
+ * Their best Battle Tower floors (Eric, Nov 28: "on your actual profile we want to add your best climb in solo and your best climb in
+ * squad"; docs/decisions/2026-12-04-tower-squad-climbs.md): "Battle Tower: best solo floor 12 · best squad floor —", a dash for none (or
+ * hidden: banned or boss-flagged). On their profile and yours, its own line under the level, there while the page loads too.
  */
-export const levelLine = (level: number | undefined, towerBest?: number | null): string => {
-  if (typeof level !== "number" || level < 1) return "";
-  return typeof towerBest === "number" && towerBest >= 1 ? `Level ${level} · Battle Tower floor ${towerBest}` : `Level ${level}`;
+export const towerBestsLine = (bests: TowerBests | null | undefined): string => {
+  const { solo, squad } = towerBestsParts(bests);
+  return `${solo} · ${squad}`;
 };
+/** Its two halves ("Battle Tower: best solo floor 12", "best squad floor —"): a phone shows them on two lines, the second capitalized. */
+export const towerBestsParts = (bests: TowerBests | null | undefined): { solo: string; squad: string } => {
+  const floor = (n: number | null | undefined) => (typeof n === "number" && n >= 1 ? `floor ${n}` : "floor —");
+  return { solo: `Battle Tower: best solo ${floor(bests?.solo)}`, squad: `best squad ${floor(bests?.squad)}` };
+};
+type TowerBests = { solo: number | null; squad: number | null };
 
 /** An icon of their own (a drawing, or an older account's emoji), as opposed to the default pawn: it goes behind their pawn; the default gets the theme's light yellow. */
 export const hasOwnIcon = (icon: string | undefined): icon is string => !!icon && icon !== "♟";

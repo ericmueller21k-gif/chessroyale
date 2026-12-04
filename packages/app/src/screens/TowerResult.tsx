@@ -80,7 +80,7 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
           ? `Floor ${floor} cleared!`
           : shortNotWon(outcome, floor, lives)
         : `Run over on floor ${floor}`;
-  const best = end ? `Best solo: ${end.best ? `floor ${end.best}` : "none yet"}` : "";
+  const best = end ? `Best ${end.squad ? "squad" : "solo"}: ${end.best ? `floor ${end.best}` : "none yet"}` : "";
   const sub = !end ? "Saving your run…" : (end.error ?? (status === "open" ? nextLine(free ? floor : n) : [lostWords(end.lost), best].filter(Boolean).join(". ")));
   return {
     line,
@@ -116,7 +116,10 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
         : lives >= 0
           ? shortNotWon(outcome, floor, lives)
           : `Climb over on floor ${floor}`;
-  const sub = !left && !top && lives >= 0 ? nextLine(floor + 1) : "Every member's climb is saved with the party's result.";
+  // (Whose climb it saves: everyone's copy, or a host's solo climb (Dec 4).)
+  const tp = match.towerParty!;
+  const saved = tp.mine === "solo" ? "Your climb is saved with the party's result." : tp.mine === "none" ? `${tp.host ?? "The host"}'s climb is saved with the party's result.` : "Every member's climb is saved with the party's result.";
+  const sub = !left && !top && lives >= 0 ? nextLine(floor + 1) : saved;
   return {
     line,
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",

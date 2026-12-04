@@ -229,8 +229,9 @@ test("the blocks' sizes and spaces are the mockup's: each card's height, the gap
     });
     const at = (s: string) => `${vp.width}, ${s}`;
     if (isComputer()) {
-      // (The level line is everyone's since Nov 9: the mockup's own 281 with it; docs/decisions/2026-10-29-public-profile-fit.md.)
-      near(at("the header card's height (with the level line)"), m.card.h, 281, 3);
+      // (The level line is everyone's since Nov 9: the mockup's own 281 with it; docs/decisions/2026-10-29-public-profile-fit.md. The Battle
+      // Tower line under it since Dec 4: one 20 px line and its 2.6 px gap more.)
+      near(at("the header card's height (with the level line and the Battle Tower line)"), m.card.h, 281 + 22.6, 3);
       near(at("Ranked's height"), m.ranked.h, 312.7, 4);
       near(at("Recent's height"), m.recent.h, 312.7, 4);
       near(at("Cosmetics' height"), m.cos.h, 175.1, 4);
@@ -280,7 +281,8 @@ test("the blocks' sizes and spaces are the mockup's: each card's height, the gap
       near("the gap between tiles", m.tileGap, 5.8, 2);
       near("the last tile to Cosmetics' bottom", m.tilesToBottom, 4.5, 2);
       // The whole page at 390 × 844 with five matches and three items: about 950 (the director's), and no more.
-      near("the page's height", m.pageH, 950, 20);
+      // (The Battle Tower line under the level since Dec 4: two 20 px lines and its 2.6 px gap more on a phone.)
+      near("the page's height (with the Battle Tower line)", m.pageH, 950 + 42.6, 20);
     }
   }
 });
@@ -690,20 +692,28 @@ test("the level (Nov 9: real, from their XP): everyone's page reads it, admin or
   await player2.context().close();
 });
 
-test("the best Battle Tower floor (Dec 3): the level's line names it, solo or party, once one is won; whole on one line at 320 px", { tag: "@phone-only" }, async ({ page }) => {
+test("the Battle Tower line (Dec 4; on the level line Dec 3): best solo floor and best squad floor, a dash for none; two whole lines at 320 px", { tag: "@phone-only" }, async ({ page }) => {
   await named(page, "Climber");
   await page.goto("/");
   const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
   await page.goto(`/profile/${id}?nolanding`);
   await expect(page.locator(".pp-level")).toHaveText(/^Level \d+$/);
+  await expect(page.locator(".pp-tower")).toHaveAttribute("aria-label", "Battle Tower: best solo floor — · best squad floor —");
   await localSql(page, "INSERT INTO tower_best (user_id, kind, floor, at) VALUES (?, 'solo', 12, 1), (?, 'party', 99, 1)", id, id);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.reload();
-  await expect(page.locator(".pp-level")).toHaveText(/^Level \d+ · Battle Tower floor 99$/);
-  const line = await box(page, ".pp-level");
-  expect(line.x).toBeGreaterThanOrEqual(0);
-  expect(line.x + line.width).toBeLessThanOrEqual(320);
-  expect(line.height).toBeLessThan(28);
+  const line = page.locator(".pp-tower");
+  await expect(line).toHaveAttribute("aria-label", "Battle Tower: best solo floor 12 · best squad floor 99");
+  await expect(page.locator(".pp-level")).toHaveText(/^Level \d+$/);
+  // (Two lines on a phone, each whole: the solo half, then the squad half capitalized.)
+  const halves = await line.locator(":scope > span").evaluateAll((els) => els.map((e) => ({ text: (e as HTMLElement).innerText, r: e.getBoundingClientRect().toJSON() as DOMRect })));
+  expect(halves.map((h) => h.text)).toEqual(["Battle Tower: best solo floor 12", "Best squad floor 99"]);
+  for (const h of halves) {
+    expect(h.r.left).toBeGreaterThanOrEqual(0);
+    expect(h.r.right).toBeLessThanOrEqual(320);
+    expect(h.r.height).toBeLessThan(28);
+  }
+  expect(halves[1]!.r.top).toBeGreaterThan(halves[0]!.r.top);
   expect(await noSideScroll(page)).toBe(0);
 });
 

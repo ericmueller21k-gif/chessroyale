@@ -1,7 +1,7 @@
-import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, cleanLook, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
-import type { LobbyCloseReason } from "@chessroyale/chess";
+import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
+import { BOT_NAMES, type LobbyCloseReason } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
-import { SQUADS_PROTOCOL, type NetParty, type NetTowerPlan, type PartyClientMessage, type PartyServerMessage } from "@chessroyale/chess/squads";
+import { SQUADS_PROTOCOL, type NetParty, type NetTowerFloorAt, type NetTowerPlan, type PartyClientMessage, type PartyServerMessage } from "@chessroyale/chess/squads";
 
 /**
  * A Squads party, as pure logic (docs/areas/squads.md, "Parties"): the smallest party that works. Up to
@@ -49,6 +49,8 @@ export interface BossStart {
   /** The people (bots aside): each with their own pass into their own seat, from their own account. */
   members: { id: string; seat: number; pass: string; userId?: string }[];
   bots: number;
+  /** A Battle Tower party's bots' names, in seat order (Dec 4): the floor's room seats them under these. */
+  botNames?: string[];
   leaderSeat: number;
   boss: string;
   difficulty: BossDifficultyId;
@@ -60,6 +62,8 @@ export const KICKED = "You were removed from the party.";
 /** A Battle Tower party's plan's words while it can't start (docs/decisions/2026-11-20-tower-party.md). */
 export const TOWER_PARTY_LINES = {
   needTwo: "A party climbs with two or more. Invite a friend, or open the party to the town.",
+  /** A tower party's Add a bot from someone who may not (Dec 4: admins first; TOWER_PARTY.botsForAll opens it). */
+  noBots: "Only admins can add bots for now.",
   reading: "Reading everyone's climbs…",
   /** A party's seat is an account's (its run copy): a guest where signing in is set up (connect; the clerk's list of open parties). */
   signIn: "Sign in to climb with a party.",
@@ -73,8 +77,18 @@ export const TOWER_PARTY_LINES = {
  */
 export type TowerPartyPlan = {
   key: string;
-  plan: { kind: "continue"; floor: number; back?: { uid: string; floor: number }[]; lives?: number } | { kind: "new"; ends: { uid: string; floor: number }[] } | { kind: "wait"; message: string };
+  plan:
+    | { kind: "continue"; floor: number; back?: { uid: string; floor: number }[]; lives?: number }
+    | { kind: "new"; ends: { uid: string; floor: number }[] }
+    | { kind: "host"; uid: string; floor: number; lives?: number; turns?: true }
+    | { kind: "wait"; message: string };
 };
+
+/**
+ * The key a tower party's plan is read for (Dec 4): its people's accounts in seat order, its leader's account (the host whose solo climb it
+ * may play) and whether it has the two seats a climb needs (bots count). The plan is read again whenever one of them changes.
+ */
+export const towerPlanKey = (people: readonly string[], host: string | null, seats: number): string => `${people.join(",")}|${host ?? ""}|${Math.min(seats, 2)}`;
 
 /** A 50 v 50 party's refusals (docs/decisions/2026-11-16-crowd-party.md): it's friends only, by invite. */
 export const CROWD_PARTY_LINES = {
@@ -118,6 +132,8 @@ export interface PartyRecord {
     /** While its floor is under way: when the party next asks the floor's room whether it's over (TOWER_PARTY.floorCheckMs). */
     floorCheckAt?: number;
     win?: true;
+    /** The floor its last START began (Dec 4): shown to a member whose own climb it isn't (NetTowerFloorAt). */
+    at?: NetTowerFloorAt;
   };
   /**
    * A 50 v 50 party (Nov 16): the account that made it (the first in), and its open invites (each friend's account, name, who
@@ -228,7 +244,7 @@ export class PartyCore {
       max: this.max,
       ...(boss && this.r.boss ? { boss: { ...this.r.boss } } : {}),
       ...(crowd ? { kind: "crowd" as const, invited: this.openInvites().map(({ uid, name, expiresAt }) => ({ uid, name, expiresAt })) } : {}),
-      ...(tower ? { kind: "tower" as const, tower: { plan: this.towerPlanView(), open: !!this.r.tower?.open, ...(this.towerFloorOn ? { floor: true as const } : {}), ...(this.towerContinues ? { closed: true as const } : {}) } } : {}),
+      ...(tower ? { kind: "tower" as const, tower: { plan: this.towerPlanView(), open: !!this.r.tower?.open, ...(this.towerFloorOn ? { floor: true as const } : {}), ...(this.towerContinues ? { closed: true as const } : {}), ...(this.r.tower?.at ? { at: this.r.tower.at } : {}) } } : {}),
       state: this.r.state,
       ...(placed ? { placed } : {}),
       ...(this.r.state === "queueing" && this.r.busy ? { busy: { ...this.r.busy } } : {}),
@@ -396,6 +412,13 @@ export class PartyCore {
     this.broadcast();
   }
 
+  /** A tower bot's name (Dec 4): one of the town's bot names no one here has, picked by the party's code and count. */
+  private botName(): string {
+    const taken = new Set(this.r.members.map((m) => m.name));
+    const free = BOT_NAMES.filter((n) => !taken.has(n));
+    return free[idHash(`${this.r.code}:${this.r.counter}`) % Math.max(1, free.length)] ?? `Bot ${this.r.counter}`;
+  }
+
   /** The lowest seat nobody has (a Boss Battle party: seat 0 stands in front on the leader's stage, the others behind). */
   private freeSeat(): number {
     const taken = new Set(this.r.members.map((m) => m.seat));
@@ -469,12 +492,19 @@ export class PartyCore {
         return this.broadcast();
       }
       case "bot": {
-        // (A Battle Tower party's seats are accounts' copies of the climb: no bots.)
-        if (!test || id !== leader || this.r.kind === "tower") return;
+        // (A Battle Tower party: admins first, Dec 4 (TOWER_PARTY.botsForAll opens it to every leader), never while a floor is under way.
+        // Its bot has a bot's name and the look the town's bots wear (core botLook), and holds no copy of the climb.)
+        const tower = this.r.kind === "tower";
+        if (id !== leader || !(test || (tower && TOWER_PARTY.botsForAll))) {
+          if (tower && id === leader && msg.add) this.io.send(id, { t: "error", message: TOWER_PARTY_LINES.noBots });
+          return;
+        }
+        if (tower && this.towerFloorOn) return;
         if (msg.add) {
           if (this.r.members.length >= this.max) return;
           const n = this.r.members.filter((m) => m.bot).length + 1;
-          this.r.members.push({ id: `m${++this.r.counter}`, name: `Bot ${n}`, token: this.random(), connected: true, device: "computer", joinedAt: this.io.now(), seat: this.freeSeat(), ready: true, bot: true });
+          const name = tower ? this.botName() : `Bot ${n}`;
+          this.r.members.push({ id: `m${++this.r.counter}`, name, token: this.random(), connected: true, device: "computer", joinedAt: this.io.now(), seat: this.freeSeat(), ready: true, bot: true, ...(tower ? { look: botLook(name).look } : {}) });
         } else {
           const last = [...this.r.members].reverse().find((m) => m.bot);
           if (last) this.r.members = this.r.members.filter((m) => m !== last);
@@ -562,16 +592,18 @@ export class PartyCore {
       if (!plan || plan.key !== this.towerKey() || plan.plan.kind === "wait") return;
       const lead = this.r.members.find((m) => m.id === id);
       // (A plan that ends the leader's own climb, or takes it back floors (the review of #835, finding 10), needs their yes.)
-      const mine = plan.plan.kind === "new" ? plan.plan.ends : (plan.plan.back ?? []);
+      const mine = plan.plan.kind === "new" ? plan.plan.ends : plan.plan.kind === "continue" ? (plan.plan.back ?? []) : [];
       if (mine.some((e) => e.uid === lead?.userId) && !confirm) return;
     }
     const people = this.r.members.filter((m) => m.connected && !m.bot);
     const lead = this.r.members.find((m) => m.id === id)!;
+    const bots = this.r.members.filter((m) => m.bot).sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0));
     this.r.starts = (this.r.starts ?? 0) + 1;
     this.r.starting = {
       id: this.r.starts,
       members: people.map((m) => ({ id: m.id, seat: m.seat ?? 0, pass: this.random(), ...(m.userId ? { userId: m.userId } : {}) })),
-      bots: this.r.members.filter((m) => m.bot).length,
+      bots: bots.length,
+      ...(this.r.kind === "tower" && bots.length ? { botNames: bots.map((m) => m.name) } : {}),
       leaderSeat: lead.seat ?? 0,
       boss: this.r.boss?.id ?? "",
       difficulty: this.r.boss?.difficulty ?? "normal",
@@ -586,9 +618,27 @@ export class PartyCore {
       .map((m) => m.userId!);
   }
 
-  /** The key a plan is read for: the people, in seat order. */
+  /** The floor a START just began (Dec 4), for everyone's view: set as it's placed (placedIn broadcasts it). */
+  setTowerAt(at: Omit<NetTowerFloorAt, "host"> & { hostUid?: string }) {
+    if (this.r.kind !== "tower" || !this.r.tower) return;
+    const { hostUid, ...rest } = at;
+    const host = hostUid ? this.r.members.find((m) => m.userId === hostUid)?.name : undefined;
+    this.r.tower.at = { ...rest, ...(host ? { host } : {}) };
+  }
+
+  /** Its seats taken: its people and its bots (Dec 4: bots count toward the two a climb needs). */
+  towerSeats(): number {
+    return this.towerPeople().length + this.r.members.filter((m) => m.bot).length;
+  }
+
+  /** Its leader's account: the host whose solo climb the party plays when it isn't a run's own members climbing on (Dec 4). */
+  towerHost(): string | null {
+    return this.r.members.find((m) => m.id === this.leaderNow())?.userId ?? null;
+  }
+
+  /** The key a plan is read for (towerPlanKey): the people in seat order, the host and the seats. */
   towerKey(): string {
-    return this.towerPeople().join(",");
+    return towerPlanKey(this.towerPeople(), this.towerHost(), this.towerSeats());
   }
 
   /** Whether the Durable Object should read the plan again: the people changed since it was read (or it never was). */
@@ -604,20 +654,26 @@ export class PartyCore {
     if (this.r.kind !== "tower" || p.key !== this.towerKey()) return;
     const was = this.r.tower?.plan;
     this.r.tower = { ...(this.r.tower ?? {}), plan: p };
-    if (!was || JSON.stringify(was.plan) !== JSON.stringify(p.plan)) for (const m of this.r.members) m.ready = false;
+    // (Bots stay ready: Dec 4, as a Boss Battle party's change of boss leaves them.)
+    if (!was || JSON.stringify(was.plan) !== JSON.stringify(p.plan)) for (const m of this.r.members) if (!m.bot) m.ready = false;
     this.broadcast();
   }
 
   /** The plan as everyone sees it (members by their ids here); two or more people first. */
   private towerPlanView(): NetTowerPlan {
     const people = this.towerPeople();
-    if (people.length < 2) return { kind: "wait", message: TOWER_PARTY_LINES.needTwo };
+    if (!people.length || this.towerSeats() < 2) return { kind: "wait", message: TOWER_PARTY_LINES.needTwo };
     const p = this.r.tower?.plan;
-    if (!p || p.key !== people.join(",")) return { kind: "wait", message: TOWER_PARTY_LINES.reading };
+    if (!p || p.key !== this.towerKey()) return { kind: "wait", message: TOWER_PARTY_LINES.reading };
     if (p.plan.kind === "wait") return p.plan;
     const idOf = (uid: string) => this.r.members.find((m) => m.userId === uid)?.id ?? "";
     const byId = (xs: { uid: string; floor: number }[]) => xs.map((e) => ({ id: idOf(e.uid), floor: e.floor })).filter((e) => e.id);
-    return p.plan.kind === "new" ? { kind: "new", ends: byId(p.plan.ends) } : { kind: "continue", floor: p.plan.floor, back: byId(p.plan.back ?? []), ...(p.plan.lives !== undefined ? { lives: p.plan.lives } : {}) };
+    const lives = p.plan.kind !== "new" && p.plan.lives !== undefined ? { lives: p.plan.lives } : {};
+    if (p.plan.kind === "host") {
+      const host = this.r.members.find((m) => m.userId === (p.plan as { uid: string }).uid);
+      return { kind: "host", host: host?.id ?? "", name: host?.name ?? "", floor: p.plan.floor, ...lives, ...(p.plan.turns ? { turns: true as const } : {}) };
+    }
+    return p.plan.kind === "new" ? { kind: "new", ends: byId(p.plan.ends) } : { kind: "continue", floor: p.plan.floor, back: byId(p.plan.back ?? []), ...lives };
   }
 
   /**

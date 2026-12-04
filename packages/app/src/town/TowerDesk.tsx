@@ -4,9 +4,10 @@ import { BATTLE_TOWER, TOWER_PARTY } from "@chessroyale/core";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { InviteSheet } from "../components/Friends.tsx";
 import { PARTY_COLORS } from "../board/logic.ts";
-import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, towerApi, type RunKind, type TowerState } from "../tower.ts";
+import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, towerApi, type RunKind, type TowerState } from "../tower.ts";
+import { account } from "../account.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
-import { joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
+import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
 import { chatTestRoom } from "./chat-net.ts";
 import "../tower.css";
 
@@ -35,8 +36,11 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   const [st, setSt] = useState<TowerState | null>(null);
   const [busy, setBusy] = useState(true);
   const [note, setNote] = useState<string | null>(null);
-  const [ask, setAsk] = useState<{ kind: "over"; floor: number } | { kind: "ready" | "start"; heading: string; note: string } | { kind: "kick"; id: string; name: string } | null>(null);
+  const [ask, setAsk] = useState<{ kind: "over"; floor: number } | { kind: "ready" | "start"; heading: string; note: string; headsUp?: true } | { kind: "kick"; id: string; name: string } | null>(null);
   const [inviting, setInviting] = useState(false);
+  /** The squad heads-up (Dec 4: squadHeadsUp), with what its go button does, and its "Don't show this again" box. */
+  const [heads, setHeads] = useState<{ go: string; then: () => void } | null>(null);
+  const [never, setNever] = useState(false);
   const [, redraw] = useState(0);
   /**
    * The parties open to newcomers (null: not read yet), read as the card opens and every TOWER_PARTY.listPollMs while it shows; `message`,
@@ -103,14 +107,33 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
     const live = towerParty();
     if (live) live.error = null;
   };
-  const invite = async () => {
-    fresh();
-    if (await party()) setInviting(true);
+  /**
+   * Others into your climb (Invite friends, Open your own party, Add a bot): first the squad heads-up when it's due (your solo climb past
+   * floor 10, still solo, and the party would be yours to lead: Dec 4).
+   */
+  const headsUpFirst = (go: string, then: () => void) => {
+    if ((!towerParty() || towerParty()!.isLeader) && squadHeadsUp.due(st?.runs.solo)) {
+      setNever(false);
+      return setHeads({ go, then });
+    }
+    then();
   };
-  const open = async () => {
-    fresh();
-    if (await party()) openTowerParty(chatTestRoom() ?? undefined);
-  };
+  const invite = () =>
+    headsUpFirst("Invite anyway", async () => {
+      fresh();
+      if (await party()) setInviting(true);
+    });
+  const open = () =>
+    headsUpFirst("Invite anyway", async () => {
+      fresh();
+      if (await party()) openTowerParty(chatTestRoom() ?? undefined);
+    });
+  /** An admin's bot in the next free seat (Dec 4, for playtests): the party made first if there isn't one. */
+  const addBot = () =>
+    headsUpFirst("Invite anyway", async () => {
+      fresh();
+      if (await party()) addTowerBot();
+    });
   /** Join from the list: seated once the party welcomes you; turned away, its words on the line. */
   const joinOpen = async (code: string) => {
     setBusy(true);
@@ -135,11 +158,19 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   const seats = Array.from({ length: TOWER_PARTY.max }, (_, seat) => view?.members.find((m) => m.seat === seat) ?? null);
   // (A floor of the party's under way: no Kick until it ends (the director's call on the review of #835, finding 6).)
   const floorOn = !!view?.tower?.floor;
+  // (Admins' bots, Dec 4: TOWER_PARTY.botsForAll opens them to everyone; the server checks it again.)
+  const botsHere = TOWER_PARTY.botsForAll || !!account().profile?.admin;
+  const firstFree = seats.findIndex((m) => !m);
   const readyOrStart = (confirmed = false) => {
     if (!p) return;
     fresh();
     if (leading) {
-      if (plan.ask && !confirmed) return setAsk({ kind: "start", ...plan.ask });
+      // (The squad heads-up only while it's due for your climb: Dec 4, squadHeadsUp.)
+      const asks = plan.ask && (!plan.ask.headsUp || (st ? squadHeadsUp.due(st.runs.solo) : squadHeadsUp.on()));
+      if (asks && !confirmed) {
+        setNever(false);
+        return setAsk({ kind: "start", ...plan.ask! });
+      }
       return p.start(confirmed);
     }
     if (!me?.ready && plan.ask && !confirmed) return setAsk({ kind: "ready", ...plan.ask });
@@ -197,9 +228,16 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
       <div class={`tw-desk-panel${p ? " in-party" : " solo"}`}>
         <ul class="tw-seats" aria-label="Your party">
           {seats.map((m, seat) => (
-            <li key={seat} class={`tw-seat${m ? "" : " free"}${m && !m.connected ? " away" : ""}`} style={{ "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] }}>
+            <li key={seat} class={`tw-seat${m ? "" : " free"}${m && !m.connected ? " away" : ""}${!m && botsHere && seat === firstFree ? " botable" : ""}`} style={{ "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] }}>
               <span class="tw-seat-dot" aria-hidden="true" />
-              <span class="tw-seat-name">{m ? `${m.name}${m.id === p?.memberId ? " (you)" : ""}` : "Open seat"}</span>
+              {/* (An admin's first free seat is their Add a bot: Dec 4. Everyone else's reads "Open seat".) */}
+              {!m && botsHere && seat === firstFree ? (
+                <button type="button" class="tw-seat-bot" disabled={busy || (!!p && !leading) || floorOn} onClick={() => addBot()}>
+                  Add a bot
+                </button>
+              ) : (
+                <span class="tw-seat-name">{m ? `${m.name}${m.id === p?.memberId ? " (you)" : ""}` : "Open seat"}</span>
+              )}
               {m && (m.id === view?.leaderId ? <span class="tw-seat-mark" aria-label="leader">★</span> : m.ready ? <span class="tw-seat-mark" aria-label="ready">✓</span> : null)}
               {/* (Kick: on each other member's seat, the leader's to press, greyed during a floor; asked first: they never come back in.) */}
               {m && p && m.id !== p.memberId && m.id !== view?.leaderId && (
@@ -247,14 +285,49 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
       {/* (Over the whole page, not inside the card: the card is placed by a transform.) */}
       {ask &&
         createPortal(
-          <div class="mm-scrim" onClick={() => setAsk(null)}>
+          // (A tap outside the squad heads-up is its Cancel, keeping a ticked "Don't show this again" as the invite's does: the review of
+          // #1242, finding 9.)
+          <div
+            class="mm-scrim"
+            onClick={() => {
+              if ("headsUp" in ask && ask.headsUp) squadHeadsUp.no(never);
+              setAsk(null);
+            }}
+          >
             {ask.kind === "over" ? (
               <Confirm heading="Start over from floor 1?" note={TOWER_WORDS.replace(ask.floor)} go="Start over" onCancel={() => setAsk(null)} onGo={() => (setAsk(null), void start(true))} />
             ) : ask.kind === "kick" ? (
               <Confirm heading={`Kick ${ask.name}?`} note="They leave the party and can't come back into it." go="Kick" onCancel={() => setAsk(null)} onGo={() => (setAsk(null), fresh(), p?.kick(ask.id))} />
+            ) : ask.headsUp ? (
+              <Confirm
+                heading={ask.heading}
+                note={ask.note}
+                go="Start anyway"
+                never={{ on: never, set: setNever }}
+                onCancel={() => (squadHeadsUp.no(never), setAsk(null))}
+                onGo={() => (squadHeadsUp.yes(st?.runs.solo, never), setAsk(null), readyOrStart(true))}
+              />
             ) : (
               <Confirm heading={ask.heading} note={ask.note} go={ask.kind === "start" ? "Start" : "Ready"} onCancel={() => setAsk(null)} onGo={() => (setAsk(null), readyOrStart(true))} />
             )}
+          </div>,
+          document.body,
+        )}
+      {heads &&
+        createPortal(
+          <div class="mm-scrim" onClick={() => (squadHeadsUp.no(never), setHeads(null))}>
+            <Confirm
+              heading={TOWER_WORDS.squadHeading}
+              note={TOWER_WORDS.squadNote}
+              go={heads.go}
+              never={{ on: never, set: setNever }}
+              onCancel={() => (squadHeadsUp.no(never), setHeads(null))}
+              onGo={() => {
+                squadHeadsUp.yes(st?.runs.solo, never);
+                setHeads(null);
+                heads.then();
+              }}
+            />
           </div>,
           document.body,
         )}
@@ -278,7 +351,8 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
  */
 export function TowerPartyUp() {
   const [, redraw] = useState(0);
-  const [ask, setAsk] = useState<{ kind: "ready" | "start"; heading: string; note: string } | null>(null);
+  const [ask, setAsk] = useState<{ kind: "ready" | "start"; heading: string; note: string; headsUp?: true } | null>(null);
+  const [never, setNever] = useState(false);
   useEffect(() => onTowerParty(() => redraw((n) => n + 1)), []);
   const p = towerParty();
   const view = p?.party ?? null;
@@ -289,7 +363,11 @@ export function TowerPartyUp() {
   const go = (confirmed = false) => {
     if (!p) return;
     p.error = null;
-    if (plan.ask && !confirmed && (leading || !me?.ready)) return setAsk({ kind: leading ? "start" : "ready", ...plan.ask });
+    // (The squad heads-up while it shows for this account: Dec 4. Your climb won here with others is still solo, or it wouldn't ask.)
+    if (plan.ask && !confirmed && (leading || !me?.ready) && (!plan.ask.headsUp || squadHeadsUp.on())) {
+      setNever(false);
+      return setAsk({ kind: leading ? "start" : "ready", ...plan.ask });
+    }
     if (leading) p.start(confirmed);
     else p.ready(!me?.ready);
   };
@@ -304,8 +382,26 @@ export function TowerPartyUp() {
       </p>
       {ask &&
         createPortal(
-          <div class="mm-scrim" onClick={() => setAsk(null)}>
-            <Confirm heading={ask.heading} note={ask.note} go={ask.kind === "start" ? "Start" : "Ready"} onCancel={() => setAsk(null)} onGo={() => (setAsk(null), go(true))} />
+          // (A tap outside the squad heads-up is its Cancel, as above.)
+          <div
+            class="mm-scrim"
+            onClick={() => {
+              if (ask.headsUp) squadHeadsUp.no(never);
+              setAsk(null);
+            }}
+          >
+            {ask.headsUp ? (
+              <Confirm
+                heading={ask.heading}
+                note={ask.note}
+                go="Start anyway"
+                never={{ on: never, set: setNever }}
+                onCancel={() => (squadHeadsUp.no(never), setAsk(null))}
+                onGo={() => (squadHeadsUp.yes(null, never), setAsk(null), go(true))}
+              />
+            ) : (
+              <Confirm heading={ask.heading} note={ask.note} go={ask.kind === "start" ? "Start" : "Ready"} onCancel={() => setAsk(null)} onGo={() => (setAsk(null), go(true))} />
+            )}
           </div>,
           document.body,
         )}

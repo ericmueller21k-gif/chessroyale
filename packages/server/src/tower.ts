@@ -73,6 +73,41 @@ export const TOWER_SCHEMA = [
   )`,
 ];
 
+/**
+ * The party copies from before Dec 4 that are squad climbs (the review of #1242, finding 1), marked once as `squad` is added: those whose
+ * party began a floor after BATTLE_TOWER.soloFloors (S). Before Dec 4 only party copies were ever played with others, and a copy's
+ * `members.party` (PartyMembers; a copy without it: its floor) is the floor its party last reached: the floor a START began, or the
+ * floor after the one its room played (the same floor when the room left the climb on it: a free leave, or out). So a party floor past
+ * S + 1 means a floor after S was begun together. On S + 1 it was when that floor's START is under way (`fight` names a room: a floor
+ * played alone names none) or the room's result for it is the last one (`last.party`). Otherwise the party only reached S + 1 by winning
+ * floor S. Floors played alone never move `members.party`, so a copy climbed alone past S stays solo, as it would now. (CASE guards each
+ * json_extract: it fails on text that isn't JSON. A copy whose party went back below S + 1 can't be told: it keeps counting for the solo
+ * best, its floors now all at or below S.)
+ */
+const SQUAD_BEFORE = (() => {
+  const S = BATTLE_TOWER.soloFloors;
+  const partyFloor = "COALESCE(json_extract(members, '$.party'), floor)";
+  const roomUnderWay = "CASE WHEN json_valid(fight) THEN json_extract(fight, '$.lobby') IS NOT NULL ELSE 0 END";
+  const roomPlayed = `CASE WHEN json_valid(last) THEN json_extract(last, '$.party') = 1 AND json_extract(last, '$.floor') = ${S + 1} ELSE 0 END`;
+  return `UPDATE tower_runs SET squad = 1 WHERE kind = 'party' AND CASE WHEN json_valid(members) THEN ${partyFloor} > ${S + 1} OR (${partyFloor} = ${S + 1} AND (${roomUnderWay} OR ${roomPlayed})) ELSE 0 END`;
+})();
+
+/**
+ * Solo and squad climbs (Eric, Dec 4; docs/decisions/2026-12-04-tower-squad-climbs.md): `tower_runs.squad`, 1 once a floor above
+ * BATTLE_TOWER.soloFloors was begun with others (a party's START: friends or bots), for good; it decides which best the climb counts for
+ * (towerBests). `tower_runs.peak`, the highest floor the climb ever won, kept when its floors are taken back (a party copy going back to
+ * its party's floor, an admin's jump down), so "your best floors stay". `users.tower_notice_off`, 1 once the squad heads-up's "Don't
+ * show this again" was ticked. Defaults for every row from before: solo, nothing kept beyond its floors, the heads-up on.
+ *
+ * Except the party copies from before (the review of #1242, finding 1): one whose party began a floor after BATTLE_TOWER.soloFloors is
+ * marked squad as the column is added (SQUAD_BEFORE), so its floors keep counting for the squad best they were stored under.
+ */
+export const TOWER_COLUMNS: { table: string; column: string; type: string; then?: string[] }[] = [
+  { table: "tower_runs", column: "squad", type: "INTEGER NOT NULL DEFAULT 0", then: [SQUAD_BEFORE] },
+  { table: "tower_runs", column: "peak", type: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "users", column: "tower_notice_off", type: "INTEGER" },
+];
+
 export type TowerKind = "solo" | "party";
 export type RunStatus = "open" | "top" | "out" | "abandoned";
 
@@ -90,6 +125,10 @@ interface RunRow {
   status: RunStatus;
   started_at: number;
   updated_at: number;
+  /** A squad climb (TOWER_COLUMNS): 1, else 0. */
+  squad: number;
+  /** The highest floor it ever won, kept through floors taken back (TOWER_COLUMNS); 0: none beyond its floors. */
+  peak: number;
 }
 
 /**
@@ -155,6 +194,8 @@ export interface TowerRunView {
   /** A party copy's: the others who climbed it (their names now, in GET's answer only; an account deleted or closed since isn't listed), and whether it's played on alone. */
   mates?: { uid: string; name: string }[];
   alone?: boolean;
+  /** A squad climb (Dec 4: TOWER_COLUMNS): it counts for the squad best. */
+  squad: boolean;
 }
 
 /**
@@ -201,6 +242,8 @@ export interface TowerState {
   unlocked: string[];
   /** The bosses unlocked whose farewell in the floor room is still to play (seenFarewell): the first unlock's, once. */
   farewell: string[];
+  /** Whether the squad heads-up still shows (Dec 4): until its "Don't show this again" is ticked (towerNoticeOff). */
+  notice: boolean;
 }
 
 /** An answer: its HTTP status and body. */
@@ -234,6 +277,8 @@ const randomHex = (bytes: number) => [...crypto.getRandomValues(new Uint8Array(b
 /** A floor's id: 18 hex characters (as a solo battle's). */
 const FIGHT_ID = /^[0-9a-f]{18}$/;
 const RUN_COLUMNS = "id, user_id, kind, seed, floor, met, members, fight, last, status, started_at, updated_at";
+/** A run as read: its columns, and since Dec 4 its squad mark and kept best (TOWER_COLUMNS; a new row takes their defaults). */
+const READ_COLUMNS = `${RUN_COLUMNS}, squad, peak`;
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 const parsed = (text: string | null): Record<string, unknown> | null => {
@@ -263,7 +308,7 @@ const floorsOf = (v: unknown): number[] => (Array.isArray(v) ? v.filter((f): f i
 
 /**
  * A run's deal as stored (`met`). Once a floor is lost (Nov 20), its `lost` floors and `won`, the highest floor won (core floorsWonBest),
- * which the best reads (soloBest): a run with none lost is stored as before, its best its floor less one (or 99 at the top).
+ * which the best reads (RUN_BEST): a run with none lost is stored as before, its best its floor less one (or 99 at the top).
  */
 const metOf = (run: TowerRun) => JSON.stringify({ floors: run.floors, deck: run.deck, decks: run.decks, ...(run.lost.length ? { lost: run.lost, won: floorsWonBest(run) } : {}) });
 
@@ -297,52 +342,64 @@ function viewOf(row: RunRow, pool: readonly string[], names?: ReadonlyMap<string
     lives: livesLeft(shown),
     lost: [...shown.lost],
     ...party,
+    squad: row.squad === 1,
   };
 }
 
-const openRow = (sql: Sql, userId: string, kind: TowerKind) => sql.first<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE user_id = ? AND kind = ? AND status = 'open'`, userId, kind);
+const openRow = (sql: Sql, userId: string, kind: TowerKind) => sql.first<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE user_id = ? AND kind = ? AND status = 'open'`, userId, kind);
 
 /**
- * The account's solo best, worked out again from its solo runs (each run's highest floor won: `met.won` once a floor is lost (Nov 20:
- * a floor lost with a life spent never counts to a best), else its floor less one, or 99 for the top; never above BATTLE_TOWER.floors,
- * should a run be saved above it), and only ever raised. Run after a floor's result (and its retry) and before a run's rows go, so a
- * best the result's own write didn't reach (the Worker stopped between the two) is set right on the next one. (A party's best is each
- * member's, from their own floors: its match room's, PR 12.)
+ * A climb's best floor won, in SQL over a tower_runs row (Nov 20: a floor lost with a life spent never counts): `met.won` once a floor is
+ * lost, else its floor less one, or its floor at the top; and since Dec 4 never below `peak`, what it won before floors were taken back.
+ * Never above BATTLE_TOWER.floors, should a run be saved above it.
  */
-const soloBest = (userId: string): Stmt =>
-  stmt(
-    `INSERT INTO tower_best (user_id, kind, floor, at)
-     SELECT user_id, kind, won, updated_at FROM (
-       SELECT user_id, kind, MIN(COALESCE(CASE WHEN json_valid(met) THEN json_extract(met, '$.won') END, CASE WHEN status = 'top' THEN floor ELSE floor - 1 END), ?) AS won, updated_at
-       FROM tower_runs WHERE user_id = ? AND kind = 'solo'
-     ) WHERE won > 0
-     ON CONFLICT (user_id, kind) DO UPDATE SET floor = excluded.floor, at = excluded.at WHERE excluded.floor > tower_best.floor`,
-    BATTLE_TOWER.floors,
+const RUN_BEST = `MIN(MAX(peak, COALESCE(CASE WHEN json_valid(met) THEN json_extract(met, '$.won') END, CASE WHEN status = 'top' THEN floor ELSE floor - 1 END)), ${BATTLE_TOWER.floors})`;
+/** The best a climb counts for, in SQL (Dec 4): a squad climb's the squad best (stored kind 'party'), any other the solo best. */
+const RUN_BEST_KIND = "CASE WHEN squad = 1 THEN 'party' ELSE 'solo' END";
+
+/**
+ * The account's best floors (Dec 4; docs/decisions/2026-12-04-tower-squad-climbs.md), worked out as they're read: for each kind, the
+ * higher of `tower_best` (the climbs no longer kept: towerFold, as their rows go; and every best from before) and the account's kept
+ * climbs of that kind now (RUN_BEST, by RUN_BEST_KIND). So a climb that turns squad stops counting for the solo best at once, its earlier
+ * floors too (Eric: "it still counts as a squad"). `party` is the squad best. 0: none.
+ */
+export async function towerBests(sql: Sql, userId: string): Promise<Record<TowerKind, number>> {
+  const found = await sql.all<{ kind: string; floor: number | null }>(
+    `SELECT kind, MAX(floor) AS floor FROM (
+       SELECT kind, floor FROM tower_best WHERE user_id = ?
+       UNION ALL SELECT ${RUN_BEST_KIND} AS kind, ${RUN_BEST} AS floor FROM tower_runs WHERE user_id = ?
+     ) GROUP BY kind`,
+    userId,
     userId,
   );
-const runStmt = (sql: Sql, s: Stmt) => sql.run(s.sql, ...s.params);
-
-/**
- * The open run's view (solo, or the party copy played alone) and the solo best: what an answer that refuses a result carries, for the
- * app to read the run again. (A party copy played alone is solo from then on: its floors won alone count to the solo best.)
- */
-async function soloNow(sql: Sql, userId: string, pool: readonly string[], kind: TowerKind = "solo"): Promise<{ run: TowerRunView | null; best: number }> {
-  const state = await towerState(sql, userId, pool);
-  return { run: state.runs[kind], best: state.best.solo };
+  const best = (kind: TowerKind) => Math.max(0, found.find((b) => b.kind === kind)?.floor ?? 0);
+  return { solo: best("solo"), party: best("party") };
 }
 
 /**
- * A floor won alone on a party copy (`floor`, the floor won; 99 the top): the solo best, only ever raised. A party copy's floors climbed
- * together are the party best's (partyFloorWrite), so this is written for each floor won alone, as it's taken (and again for its retry).
+ * The climbs a statement is about to delete (`where`, over tower_runs, with its `params`) folded into `tower_best` first, each into the
+ * best its kind counts for (RUN_BEST_KIND): only ever raised. In the same batch as the delete, before it.
  */
-const aloneBest = (userId: string, floor: number, now: number): Stmt =>
+const towerFold = (where: string, ...params: unknown[]): Stmt =>
   stmt(
-    `INSERT INTO tower_best (user_id, kind, floor, at) VALUES (?, 'solo', ?, ?)
+    `INSERT INTO tower_best (user_id, kind, floor, at)
+     SELECT user_id, k, f, at FROM (
+       SELECT user_id, ${RUN_BEST_KIND} AS k, MAX(${RUN_BEST}) AS f, MAX(updated_at) AS at FROM tower_runs WHERE ${where} GROUP BY user_id, k
+     ) WHERE f > 0
      ON CONFLICT (user_id, kind) DO UPDATE SET floor = excluded.floor, at = excluded.at WHERE excluded.floor > tower_best.floor`,
-    userId,
-    Math.min(floor, BATTLE_TOWER.floors),
-    now,
+    ...params,
   );
+
+/**
+ * The open run's view (solo, or the party copy played alone) and the best it counts for (Dec 4: the squad best for a squad climb, else the
+ * solo best): what an answer that refuses a result carries, for the app to read the run again.
+ */
+async function soloNow(sql: Sql, userId: string, pool: readonly string[], kind: TowerKind = "solo", was?: boolean): Promise<{ run: TowerRunView | null; best: number; squad: boolean }> {
+  const state = await towerState(sql, userId, pool);
+  // (`was`: the climb's own mark as it was read, for one that has just ended and isn't open any more.)
+  const squad = state.runs[kind] ? !!state.runs[kind]!.squad : !!was;
+  return { run: state.runs[kind], best: squad ? state.best.party : state.best.solo, squad };
+}
 
 /**
  * The names of these accounts now (a party copy's mates), by id: open accounts only. A closed one is seen as a deleted one (Dec 2,
@@ -366,10 +423,11 @@ const floorResting = (run: TowerRun, pool: readonly string[]) => sideRefusal(run
 
 /** GET /api/tower: your open runs (between floors, the next floor's bosses as dealt now) and your bests. */
 export async function towerState(sql: Sql, userId: string, pool: readonly string[]): Promise<TowerState> {
-  const [rows, bests, marks] = await Promise.all([
-    sql.all<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE user_id = ? AND status = 'open'`, userId),
-    sql.all<{ kind: string; floor: number }>("SELECT kind, floor FROM tower_best WHERE user_id = ?", userId),
+  const [rows, best, marks, notice] = await Promise.all([
+    sql.all<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE user_id = ? AND status = 'open'`, userId),
+    towerBests(sql, userId),
     unlockRows(sql, userId),
+    sql.first<{ off: number | null }>("SELECT tower_notice_off AS off FROM users WHERE id = ?", userId),
   ]);
   const unlocked = marks.filter((b) => !b.startsWith(FAREWELL));
   const names = await namesOf(sql, rows.flatMap((r) => (r.kind === "party" ? (membersOf(r.members)?.uids ?? []) : [])));
@@ -377,8 +435,12 @@ export async function towerState(sql: Sql, userId: string, pool: readonly string
     const row = rows.find((r) => r.kind === kind);
     return row ? viewOf(row, pool, names) : null;
   };
-  const best = (kind: TowerKind) => bests.find((b) => b.kind === kind)?.floor ?? 0;
-  return { runs: { solo: run("solo"), party: run("party") }, best: { solo: best("solo"), party: best("party") }, unlocked, farewell: pendingFarewells(marks) };
+  return { runs: { solo: run("solo"), party: run("party") }, best, unlocked, farewell: pendingFarewells(marks), notice: notice?.off !== 1 };
+}
+
+/** POST /api/tower/notice: the squad heads-up's "Don't show this again", ticked (Dec 4): never shown to this account again. */
+export async function towerNoticeOff(sql: Sql, userId: string): Promise<void> {
+  await sql.run("UPDATE users SET tower_notice_off = 1 WHERE id = ?", userId);
 }
 
 /**
@@ -391,9 +453,10 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
   const run = newRun(opts.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]!, opts.pool);
   if (!run.floors[0]?.length) return { status: 503, body: { message: TOWER_LINES.resting } };
   const id = randomHex(12);
+  const gone = `user_id = ? AND kind = 'solo'${opts.confirm ? "" : " AND status <> 'open'"}`;
   const statements = [
-    soloBest(userId),
-    stmt(`DELETE FROM tower_runs WHERE user_id = ? AND kind = 'solo'${opts.confirm ? "" : " AND status <> 'open'"}`, userId),
+    towerFold(gone, userId),
+    stmt(`DELETE FROM tower_runs WHERE ${gone}`, userId),
     stmt(
       `INSERT INTO tower_runs (${RUN_COLUMNS}) VALUES (?, ?, 'solo', ?, 1, ?, NULL, NULL, NULL, 'open', ?, ?)`,
       id,
@@ -420,7 +483,7 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
     if (raced) return raced;
     throw e;
   }
-  const row = await sql.first<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE id = ?`, id);
+  const row = await sql.first<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE id = ?`, id);
   return { status: 200, body: { run: viewOf(row!, opts.pool) } };
 }
 
@@ -508,7 +571,7 @@ const isOutcome = (v: unknown): v is FloorOutcome => v === "won" || v === "lost"
  * next floor dealt (finishFloor, the pool now), or the top on floor 99; refused while sooner than `minWinMs` after the start (the
  * floor stays under way). Lost or drawn (Nov 20): a life spent and the climb on, the next floor dealt as after a win; with none left,
  * the run is out. The answer carries the lives left and the floors lost (the result screen's words). The best is worked out again
- * after (soloBest).
+ * as it's read (towerBests).
  */
 export async function finishTowerFloor(sql: Sql, userId: string, now: number, body: { fight?: unknown; outcome?: unknown; moves?: unknown }, opts: { pool: readonly string[]; minWinMs: number; kind?: TowerKind }): Promise<TowerAnswer> {
   if (typeof body.fight !== "string" || !FIGHT_ID.test(body.fight) || !isOutcome(body.outcome)) return { status: 400, body: { message: TOWER_LINES.bad } };
@@ -524,29 +587,31 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   if (outcome === "won" && now - fight.startedAt < opts.minWinMs) return { status: 409, body: { message: TOWER_LINES.tooSoon, fight, ...(await soloNow(sql, userId, opts.pool, kind)) } };
   const after = finishFloor(before, outcome, opts.pool);
   const floor = before.floors.length;
+  // (A win raises the climb's kept best to its floor (`peak`, Dec 4): a floor won after it was lost once (a party gone back below it)
+  // counts, though core's `won` skips floors on `lost`.)
   const applied = await sql.first(
-    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, last = ?, updated_at = ? WHERE id = ? AND status = 'open' AND fight = ? RETURNING id",
+    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, last = ?, updated_at = ?, peak = MAX(peak, ?) WHERE id = ? AND status = 'open' AND fight = ? RETURNING id",
     after.floors.length,
     metOf(after),
     after.status,
     JSON.stringify({ id: body.fight, outcome, floor, status: after.status, ...(after.lost.length ? { lost: after.lost } : {}) }),
     now,
+    outcome === "won" ? Math.min(floor, BATTLE_TOWER.floors) : 0,
     row.id,
     row.fight,
   );
   if (!applied) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind);
-  await bestAfter(sql, userId, kind, outcome, floor, before.floors[floor - 1] ?? [], now);
+  await bestAfter(sql, userId, outcome, floor, before.floors[floor - 1] ?? [], now);
   await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now), now);
-  return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(await soloNow(sql, userId, opts.pool, kind)) } };
+  return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(await soloNow(sql, userId, opts.pool, kind, row.squad === 1)) } };
 }
 
 /**
- * After a result taken alone (and again for its retry): the solo best worked out again (a solo run), or a party copy's floor won alone
- * as the solo best (aloneBest); and a won floor's unlocks (unlockStmts: `bosses`, that floor's as dealt). One batch.
+ * After a result taken alone (and again for its retry): a won floor's unlocks (unlockStmts: `bosses`, that floor's as dealt). One batch.
+ * (The bests are worked out as they're read, Dec 4: towerBests.)
  */
-async function bestAfter(sql: Sql, userId: string, kind: TowerKind, outcome: FloorOutcome, floor: number, bosses: readonly string[], now: number): Promise<void> {
-  const won = outcome === "won";
-  const writes = [...(kind === "solo" ? [soloBest(userId)] : won ? [aloneBest(userId, floor, now)] : []), ...(won ? unlockStmts(userId, floor, bosses, now) : [])];
+async function bestAfter(sql: Sql, userId: string, outcome: FloorOutcome, floor: number, bosses: readonly string[], now: number): Promise<void> {
+  const writes = outcome === "won" ? unlockStmts(userId, floor, bosses, now) : [];
   if (writes.length) await sql.batch(writes);
 }
 
@@ -576,7 +641,7 @@ const livesNow = (status: unknown, lost: readonly number[]) => ({ lives: status 
  * own write was missed; any other is refused (409). Both with the run and best as they are now: a 409 means "read the run again".
  */
 async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorOutcome, pool: readonly string[], kind: TowerKind = "solo"): Promise<TowerAnswer> {
-  const lasts = await sql.all<{ last: string; seed: number; met: string; status: RunStatus }>("SELECT last, seed, met, status FROM tower_runs WHERE user_id = ? AND kind = ? AND last IS NOT NULL", userId, kind);
+  const lasts = await sql.all<{ last: string; seed: number; met: string; status: RunStatus; squad: number }>("SELECT last, seed, met, status, squad FROM tower_runs WHERE user_id = ? AND kind = ? AND last IS NOT NULL", userId, kind);
   // (A party's floor's result, which its room wrote, is never a device's to send again: `party` marks it.)
   const row = lasts.find((r) => {
     const l = parsed(r.last);
@@ -584,10 +649,10 @@ async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorO
   });
   const taken = row ? parsed(row.last)! : null;
   if (!row || !taken) return { status: 409, body: { message: TOWER_LINES.notUnderWay, ...(await soloNow(sql, userId, pool, kind)) } };
-  // (Its best and unlocks written again, in case their own write was missed: the floor's bosses from the run's deal, still on its row.)
-  if (typeof taken.floor === "number") await bestAfter(sql, userId, kind, outcome, taken.floor, runOf(row).floors[taken.floor - 1] ?? [], Date.now());
-  else if (kind === "solo") await runStmt(sql, soloBest(userId));
-  return { status: 200, body: { outcome, floor: taken.floor, status: taken.status, ...livesNow(taken.status, floorsOf(taken.lost)), ...(await soloNow(sql, userId, pool, kind)) } };
+  // (Its unlocks written again, in case their own write was missed: the floor's bosses from the run's deal, still on its row.)
+  if (typeof taken.floor === "number") await bestAfter(sql, userId, outcome, taken.floor, runOf(row).floors[taken.floor - 1] ?? [], Date.now());
+  // (Its climb's own mark, for one that has just ended: a squad climb's answer says the squad best, as its first did. The review of #1242, finding 11.)
+  return { status: 200, body: { outcome, floor: taken.floor, status: taken.status, ...livesNow(taken.status, floorsOf(taken.lost)), ...(await soloNow(sql, userId, pool, kind, row.squad === 1)) } };
 }
 
 /**
@@ -629,7 +694,7 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
   // (A counted leave is a floor lost: fair play's boss results guard records it as one.)
   if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now), now);
   const open = after.status === "open" ? viewOf({ ...row, floor: after.floors.length, met: metOf(after), fight: null, updated_at: now }, opts.pool) : null;
-  return { status: 200, body: { stopped: free ? "free" : "lost", floor: before.floors.length, status: after.status, ...livesNow(after.status, after.lost), run: open } };
+  return { status: 200, body: { stopped: free ? "free" : "lost", floor: before.floors.length, status: after.status, ...livesNow(after.status, after.lost), run: open, squad: row.squad === 1 } };
 }
 
 /**
@@ -648,8 +713,9 @@ export function runToFloor(seed: number, floor: number, pool: readonly string[])
  * level"; docs/decisions/2026-11-28-tower-admin-floor.md). The admin's own open SOLO run is set to fight `floor` next, its deal that of a
  * climb from its own seed winning every floor below (runToFloor), its lives full and no floor under way; with no open solo run, one is
  * made (as newTowerRun writes one, leaving any ended run for the next new run to clear). A floor under way: refused (409), nothing set.
- * Only this row: never a best, an unlock, a crate, XP, a party copy or anyone else's run. The route checks the server's admin list
- * (towerResponse: `admin`); this function trusts its caller.
+ * Only this row: never an unlock, a crate, XP, a party copy or anyone else's run. Its floors do show as the admin's best at once, as
+ * any kept climb's do (towerBests reads the row; a jump down keeps the best it had in `peak`): admins only, pre-launch (the review of
+ * #1242, finding 8). The route checks the server's admin list (towerResponse: `admin`); this function trusts its caller.
  */
 export async function setTowerFloor(sql: Sql, userId: string, now: number, body: { floor?: unknown }, opts: { pool: readonly string[] }): Promise<TowerAnswer> {
   const floor = body.floor;
@@ -664,12 +730,12 @@ export async function setTowerFloor(sql: Sql, userId: string, now: number, body:
     const id = row?.id ?? randomHex(12);
     // (Over the run as it was read only: a start in between, and this one reads it again. A new run: the unique index keeps it one.)
     const done = row
-      ? await sql.first("UPDATE tower_runs SET floor = ?, met = ?, updated_at = ? WHERE id = ? AND status = 'open' AND fight IS NULL AND met = ? RETURNING id", floor, metOf(run), now, row.id, row.met)
+      ? await sql.first(`UPDATE tower_runs SET floor = ?, met = ?, updated_at = ?, peak = MAX(peak, ${RUN_BEST}) WHERE id = ? AND status = 'open' AND fight IS NULL AND met = ? RETURNING id`, floor, metOf(run), now, row.id, row.met)
       : await sql
           .first(`INSERT INTO tower_runs (${RUN_COLUMNS}) VALUES (?, ?, 'solo', ?, ?, ?, NULL, NULL, NULL, 'open', ?, ?) RETURNING id`, id, userId, run.seed, floor, metOf(run), now, now)
           .catch(() => null);
     if (!done) continue;
-    const saved = await sql.first<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE id = ?`, id);
+    const saved = await sql.first<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE id = ?`, id);
     return { status: 200, body: { message: TOWER_LINES.floorNext(floor), floor, run: saved ? viewOf(saved, opts.pool) : null } };
   }
   return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
@@ -698,7 +764,7 @@ export interface TowerEnv {
 /** An admin's jump to a floor (setTowerFloor): admins only, by the server's own list (ADMIN_EMAILS); anyone else is answered 404. */
 const ADMIN_FLOOR = "/api/tower/admin/floor";
 /** The routes under /api/tower whose body is JSON (POST). */
-const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/floor/finish", "/api/tower/stop", "/api/tower/farewell", ADMIN_FLOOR]);
+const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/floor/finish", "/api/tower/stop", "/api/tower/farewell", "/api/tower/notice", ADMIN_FLOOR]);
 
 /**
  * The tower's routes, for the account behind the request (api.ts, after its session: a guest's cookie as anyone's; the API's rate
@@ -713,6 +779,7 @@ const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/f
  *   POST /api/tower/stop {fight?, moves?} → {stopped: "between" | "free" | "lost", run, status?, lives?, lost?, …} | 409
  *   POST /api/tower/admin/floor {floor} → {message, floor, run} | 400 | 404 (not an admin) | 409 {message, fight, run} (a floor under way)
  *   POST /api/tower/farewell {boss} → {farewell} (seenFarewell)
+ *   POST /api/tower/notice → {notice: false} (the squad heads-up's "Don't show this again": towerNoticeOff)
  */
 export async function towerResponse(request: Request, sql: Sql, userId: string, env: TowerEnv, now: number): Promise<Response | null> {
   const path = new URL(request.url).pathname;
@@ -731,6 +798,7 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   }
   const b = ((await request.json().catch(() => null)) ?? {}) as { kind?: unknown; confirm?: unknown; fight?: unknown; outcome?: unknown; moves?: unknown; free?: unknown; device?: unknown; boss?: unknown };
   if (path === "/api/tower/farewell") return json(await seenFarewell(sql, userId, b.boss, now));
+  if (path === "/api/tower/notice") return (await towerNoticeOff(sql, userId), json({ notice: false }));
   if (b.kind !== undefined && b.kind !== "solo" && b.kind !== "party") return json({ message: TOWER_LINES.bad }, 400);
   const kind: TowerKind = b.kind === "party" ? "party" : "solo";
   if (path === "/api/tower/run") return kind === "party" ? json({ message: TOWER_LINES.partyStart }, 400) : answer(env.soloPaused ? SOLO_RESTING : await newTowerRun(sql, userId, now, { confirm: b.confirm === true, pool }));
@@ -803,8 +871,8 @@ function lastResult(text: string | null) {
 }
 
 /** The account's part of "Download my data": its climbs (each one's floors met, never the seed or the deck still to deal), bests and unlocks. */
-export async function towerDownload(sql: Sql, userId: string): Promise<{ runs: unknown[]; best: unknown[]; unlocked: unknown[]; farewellSeen: unknown[] }> {
-  const rows = await sql.all<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE user_id = ? ORDER BY started_at, id`, userId);
+export async function towerDownload(sql: Sql, userId: string): Promise<{ runs: unknown[]; best: unknown[]; bests: unknown; unlocked: unknown[]; farewellSeen: unknown[] }> {
+  const rows = await sql.all<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE user_id = ? ORDER BY started_at, id`, userId);
   // (`boss_unlocks` keeps both: the bosses unlocked, and each farewell seen as its `farewell:<boss>` row (seenFarewell), listed apart.)
   const marks = await sql.all<{ boss: string; at: number }>("SELECT boss, at FROM boss_unlocks WHERE user_id = ? ORDER BY boss", userId);
   return {
@@ -817,12 +885,17 @@ export async function towerDownload(sql: Sql, userId: string): Promise<{ runs: u
       lost: runOf(r).lost,
       // (A party copy: how many climbed it, never who: the others' accounts are theirs.)
       ...(r.kind === "party" ? { climbers: membersOf(r.members)?.uids.length ?? null, alone: !!membersOf(r.members)?.alone } : {}),
+      // (Dec 4: a squad climb, and the highest floor it won before floors were taken back.)
+      squad: r.squad === 1,
+      peak: r.peak,
       last_result: lastResult(r.last),
       fight_at: fightOf(r.fight)?.startedAt ?? null,
       started_at: r.started_at,
       updated_at: r.updated_at,
     })),
     best: await sql.all("SELECT kind, floor, at FROM tower_best WHERE user_id = ? ORDER BY kind", userId),
+    // (The bests as shown, Dec 4: the stored ones and the climbs kept, by solo and squad: towerBests.)
+    bests: await towerBests(sql, userId).then((b) => ({ solo: b.solo, squad: b.party })),
     unlocked: marks.filter((m) => !m.boss.startsWith(FAREWELL)),
     farewellSeen: marks.filter((m) => m.boss.startsWith(FAREWELL)).map((m) => ({ boss: m.boss.slice(FAREWELL.length), at: m.at })),
   };
@@ -848,7 +921,10 @@ export const towerDeletes = (userId: string): Stmt[] => [
  * What a party's START does, from its people's copies now: their run on together from the party's floor (`back`: each copy above it,
  * played on alone, and its floor now: it goes back), or a new one (`ends`: the open copies it replaces).
  */
-export type PartyPlan = { kind: "continue"; run: string; floor: number; back: { uid: string; floor: number }[] } | { kind: "new"; ends: { uid: string; floor: number }[] };
+export type PartyPlan =
+  | { kind: "continue"; run: string; floor: number; back: { uid: string; floor: number }[] }
+  | { kind: "new"; ends: { uid: string; floor: number }[] }
+  | { kind: "host"; uid: string; floor: number; turns: boolean };
 
 /**
  * What a party's START does (Eric, Nov 20: "how can they all team up again later from the same starting spot?"): when its people (two
@@ -861,7 +937,8 @@ export type PartyPlan = { kind: "continue"; run: string; floor: number; back: { 
 export function partyPlan(uids: readonly string[], copies: ReadonlyMap<string, Pick<RunRow, "floor" | "members">>): PartyPlan {
   const held = uids.map((u) => ({ uid: u, row: copies.get(u), m: membersOf(copies.get(u)?.members ?? null) }));
   const ends = held.flatMap((h) => (h.row ? [{ uid: h.uid, floor: h.row.floor }] : []));
-  if (uids.length < 2 || held.some((h) => !h.m)) return { kind: "new", ends };
+  // (One person and their bots climb on as a party too: Dec 4. Bots hold no copy, so they're never in `uids`.)
+  if (!uids.length || held.some((h) => !h.m)) return { kind: "new", ends };
   const run = held[0]!.m!.run;
   const same = held.every((h) => h.m!.run === run && uids.every((u) => h.m!.uids.includes(u)));
   if (!same) return { kind: "new", ends };
@@ -874,8 +951,9 @@ export interface PartyFloorPrep {
   plan: PartyPlan;
   uids: string[];
   run: TowerRun;
-  members: PartyMembers;
-  /** The copies as read (by account): the commit writes over them only while they're still so. */
+  /** The party copies' `members` (null for a host's solo climb: Dec 4). */
+  members: PartyMembers | null;
+  /** The copies as read (by account): the commit writes over them only while they're still so (a host's plan: their solo climb). */
   copies: Map<string, RunRow>;
   /** The floor's match room's settings (towerPartySettings), its number and its bosses in turn order. */
   settings: Partial<Settings>;
@@ -893,7 +971,7 @@ export type PartyRefusal = { busy: string; party: boolean } | { gone: string } |
 /** The open party copies of these accounts, by account. */
 async function partyCopies(sql: Sql, uids: readonly string[]): Promise<Map<string, RunRow>> {
   if (!uids.length) return new Map();
-  const found = await sql.all<RunRow>(`SELECT ${RUN_COLUMNS} FROM tower_runs WHERE kind = 'party' AND status = 'open' AND user_id IN (${uids.map(() => "?").join(", ")})`, ...uids);
+  const found = await sql.all<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE kind = 'party' AND status = 'open' AND user_id IN (${uids.map(() => "?").join(", ")})`, ...uids);
   return new Map(found.map((r) => [r.user_id, r]));
 }
 
@@ -902,7 +980,7 @@ async function partyCopies(sql: Sql, uids: readonly string[]): Promise<Map<strin
  * in seat order), lets go any whose party floor's room has gone without a result (settleStale), and works out the plan (partyPlan) and
  * the floor: the lowest copy's run on, or a new run from the server's seed. Refused while a copy's floor is under way.
  */
-export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: number, opts: { pool: readonly string[]; lobbyGone?: LobbyGone; seed?: number }): Promise<{ ok: true; prep: PartyFloorPrep } | ({ ok: false } & PartyRefusal)> {
+export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: number, opts: { pool: readonly string[]; lobbyGone?: LobbyGone; seed?: number; host?: string | null }): Promise<{ ok: true; prep: PartyFloorPrep } | ({ ok: false } & PartyRefusal)> {
   // (A seat whose account has been deleted since (its socket still open): no copy is made for it, nor its id written into the others'.)
   const known = uids.length ? await sql.all<{ id: string }>(`SELECT id FROM users WHERE id IN (${uids.map(() => "?").join(", ")})`, ...uids) : [];
   const gone = uids.find((u) => !known.some((k) => k.id === u));
@@ -920,6 +998,11 @@ export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: 
     return { ok: false, busy: uid, party: !!f.lobby };
   }
   const plan = partyPlan(uids, copies);
+  // (Not a run's own members climbing on: the party plays its leader's solo climb, when they have one open (Dec 4: hostFloor).)
+  if (plan.kind !== "continue" && opts.host && uids.includes(opts.host)) {
+    const hosted = await hostFloor(sql, opts.host, uids, now, opts);
+    if (hosted) return hosted;
+  }
   let run: TowerRun;
   let members: PartyMembers;
   if (plan.kind === "continue") {
@@ -958,7 +1041,42 @@ export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: 
   const floor = run.floors.length;
   // (The floor the party begins: its own, on every copy.)
   members.party = floor;
-  return { ok: true, prep: { plan, uids: [...uids], run, members, copies, settings: towerPartySettings(floorSettings(run)), floor, bosses: [...(run.floors[floor - 1] ?? [])] } };
+  return { ok: true, prep: { plan, uids: [...uids], run, members, copies, settings: partyFloorSettings(run), floor, bosses: [...(run.floors[floor - 1] ?? [])] } };
+}
+
+/**
+ * A party floor's match room's settings (towerPartySettings: the party rule, ties to the engine's best, the floor's bosses at its
+ * strength), and its bots' level the floor's (Dec 4: an admin's bots play about as strong as the floor's bosses; botStrength).
+ */
+const partyFloorSettings = (run: TowerRun): Partial<Settings> => {
+  const floor = run.floors.length;
+  return { ...towerPartySettings(floorSettings(run)), botLevel: floorStrength(floor, run.floors[floor - 1]?.length || floorBossCount(floor)).rating };
+};
+
+/**
+ * A party playing its leader's solo climb (Eric, Dec 4: "You could play 20 levels by yourself and then invite a friend for one game and then
+ * do 10 more by yourself"; docs/decisions/2026-12-04-tower-squad-climbs.md): the host's open solo run, its floor dealt as its start would
+ * deal it now. The host's save is the climb: nobody else's copy or run is touched, and bots hold none. `turns`: the floor is after
+ * BATTLE_TOWER.soloFloors and the climb still solo, so this START makes it a squad climb (commitPartyFloor). Null: no open solo climb
+ * (the plan is as before). Refused while one of its floors is under way (one whose room has gone without a result let go first).
+ */
+async function hostFloor(sql: Sql, host: string, uids: readonly string[], now: number, opts: { pool: readonly string[]; lobbyGone?: LobbyGone }): Promise<{ ok: true; prep: PartyFloorPrep } | ({ ok: false } & PartyRefusal) | null> {
+  let row = await openRow(sql, host, "solo");
+  const f = row ? fightOf(row.fight) : null;
+  if (row && f && (await settleStale(sql, row, f, now, opts.lobbyGone))) row = await openRow(sql, host, "solo");
+  if (!row) return null;
+  const under = fightOf(row.fight);
+  if (under) return { ok: false, busy: host, party: !!under.lobby };
+  const before = runOf(row);
+  if (!before.floors.length) return { ok: false, broken: true };
+  const started = startFloor(before, opts.pool);
+  const floor = before.floors.length;
+  if (!started || !started.run.floors[floor - 1]?.length) return { ok: false, resting: true };
+  const turns = floor > BATTLE_TOWER.soloFloors && row.squad !== 1;
+  return {
+    ok: true,
+    prep: { plan: { kind: "host", uid: host, floor, turns }, uids: [...uids], run: started.run, members: null, copies: new Map([[host, row]]), settings: partyFloorSettings(started.run), floor, bosses: [...(started.run.floors[floor - 1] ?? [])] },
+  };
 }
 
 /**
@@ -971,11 +1089,34 @@ export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: 
 export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fight, now: number, ended: ReadonlySet<string>): Promise<boolean> {
   const fightText = JSON.stringify(fight);
   const met = metOf(prep.run);
-  const members = membersText(prep.members);
   const floor = prep.run.floors.length;
+  // (Dec 4: a floor after BATTLE_TOWER.soloFloors begun with others (a party is always two or more seats, bots counted) makes the climb
+  // a squad climb, for good, on every copy it begins on.)
+  const squad = floor > BATTLE_TOWER.soloFloors ? 1 : 0;
+  if (prep.plan.kind === "host") {
+    // (The host's solo climb, only while it's still as read: its floor, deal and nothing under way.)
+    const row = prep.copies.get(prep.plan.uid);
+    if (!row) return false;
+    return !!(await sql.first(
+      "UPDATE tower_runs SET met = ?, fight = ?, squad = MAX(squad, ?), updated_at = ? WHERE id = ? AND kind = 'solo' AND status = 'open' AND fight IS NULL AND met = ? AND floor = ? RETURNING id",
+      met,
+      fightText,
+      squad,
+      now,
+      row.id,
+      row.met,
+      row.floor,
+    ));
+  }
+  const members = membersText(prep.members!);
   if (prep.plan.kind === "new") {
+    const gone = (u: string): [string, unknown[]] => ["user_id = ? AND kind = 'party' AND (status <> 'open' OR (? = 1 AND fight IS NULL))", [u, ended.has(u) ? 1 : 0]];
     const statements = [
-      ...prep.uids.map((u) => stmt("DELETE FROM tower_runs WHERE user_id = ? AND kind = 'party' AND (status <> 'open' OR (? = 1 AND fight IS NULL))", u, ended.has(u) ? 1 : 0)),
+      // (Each copy that goes counts for its best first: towerFold.)
+      ...prep.uids.flatMap((u) => {
+        const [where, params] = gone(u);
+        return [towerFold(where, ...params), stmt(`DELETE FROM tower_runs WHERE ${where}`, ...params)];
+      }),
       // (Each copy only for an account still there: one deleted since the plan was read makes its user_id NULL, which the table
       // refuses, so the whole batch is refused and nobody's copy changes: the review of #835, finding 5.)
       ...prep.uids.map((u) =>
@@ -994,7 +1135,9 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
   if (rows.length !== prep.uids.length) return false;
   const [first, ...rest] = rows;
   const asRead = rows.map(() => "(id = ? AND met = ? AND floor = ? AND members IS ?)").join(" OR ");
-  const set = "floor = ?, met = ?, members = ?, fight = ?, updated_at = ?";
+  // (A copy going back keeps what it won above the party's floor (`peak`: "your best floors stay"); the squad mark only ever set. SQLite
+  // reads the row's old values on the right of SET, so `peak` takes the best before the floors go back.)
+  const set = `floor = ?, met = ?, members = ?, fight = ?, updated_at = ?, peak = MAX(peak, ${RUN_BEST}), squad = MAX(squad, ?)`;
   await sql.batch([
     stmt(
       `UPDATE tower_runs SET ${set} WHERE id = ? AND (SELECT COUNT(*) FROM tower_runs WHERE kind = 'party' AND status = 'open' AND fight IS NULL AND (${asRead})) = ?`,
@@ -1003,28 +1146,18 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
       members,
       fightText,
       now,
+      squad,
       first!.id,
       ...rows.flatMap((r) => [r.id, r.met, r.floor, r.members]),
       rows.length,
     ),
-    ...rest.map((r) => stmt(`UPDATE tower_runs SET ${set} WHERE id = ? AND EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND fight = ?)`, floor, met, members, fightText, now, r.id, first!.id, fightText)),
+    ...rest.map((r) => stmt(`UPDATE tower_runs SET ${set} WHERE id = ? AND EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND fight = ?)`, floor, met, members, fightText, now, squad, r.id, first!.id, fightText)),
   ]);
   return (await sql.first<{ fight: string | null }>("SELECT fight FROM tower_runs WHERE id = ?", first!.id))?.fight === fightText;
 }
 
 /** A party floor's end for one member's copy, as its match room counted it (lobby.ts's type). */
 export type { PartyFloorEnd };
-
-/** A best floor, only ever raised (`floor`: floors won; 99 the top). */
-const bestStmt = (userId: string, kind: TowerKind, floor: number, now: number): Stmt =>
-  stmt(
-    `INSERT INTO tower_best (user_id, kind, floor, at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (user_id, kind) DO UPDATE SET floor = excluded.floor, at = excluded.at WHERE excluded.floor > tower_best.floor`,
-    userId,
-    kind,
-    Math.min(floor, BATTLE_TOWER.floors),
-    now,
-  );
 
 /**
  * A party floor's result, written to one member's copy by its match room (lobby-do.ts; never a device): only while that copy's floor
@@ -1036,7 +1169,10 @@ const bestStmt = (userId: string, kind: TowerKind, floor: number, now: number): 
  * (`crate`: once an account, the ledger's key), so a retry after a failure pays it at most once and never loses it.
  */
 export async function partyFloorWrite(sql: Sql, now: number, fightId: string, end: PartyFloorEnd, opts: { pool: readonly string[]; crate?: (uid: string, floor: number) => Promise<unknown> }): Promise<void> {
-  const row = await openRow(sql, end.uid, "party");
+  // (The member's climb this floor is under way on: their party copy, or (Dec 4) the host's solo climb the party plays. Someone in a host's
+  // party holds nothing of it: nothing is written for them.)
+  const open = await sql.all<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE user_id = ? AND status = 'open'`, end.uid);
+  const row = open.find((r) => fightOf(r.fight)?.id === fightId) ?? null;
   const fight = row ? fightOf(row.fight) : null;
   if (!row || !fight || fight.id !== fightId) return;
   const before = runOf(row);
@@ -1047,11 +1183,13 @@ export async function partyFloorWrite(sql: Sql, now: number, fightId: string, en
   }
   const after = end.outcome === "left" ? leaveFloor(before, end.moves, opts.pool) : finishFloor(before, end.outcome, opts.pool);
   const won = end.outcome === "won";
-  if (won && TOWER_PARTY.crateFloors.includes(floor) && opts.crate) await opts.crate(end.uid, floor);
+  // (A crate only on a party copy, whose floors were all climbed in its rooms: a host's solo climb got there on its device's word, Dec 4.)
+  if (won && row.kind === "party" && TOWER_PARTY.crateFloors.includes(floor) && opts.crate) await opts.crate(end.uid, floor);
   const m = membersOf(row.members);
   await sql.batch([
     stmt(
-      "UPDATE tower_runs SET floor = ?, met = ?, members = ?, status = ?, fight = NULL, last = ?, updated_at = ? WHERE id = ? AND fight = ?",
+      // (A floor after BATTLE_TOWER.soloFloors played in the room is a floor played with others: the climb is squad, as its START made it.)
+      "UPDATE tower_runs SET floor = ?, met = ?, members = ?, status = ?, fight = NULL, last = ?, updated_at = ?, squad = MAX(squad, ?), peak = MAX(peak, ?) WHERE id = ? AND fight = ?",
       after.floors.length,
       metOf(after),
       // (The party's floor now: the floor after, the party's own (PartyMembers.party); played alone no more.)
@@ -1059,11 +1197,14 @@ export async function partyFloorWrite(sql: Sql, now: number, fightId: string, en
       after.status,
       JSON.stringify({ id: fightId, outcome: end.outcome, floor, status: after.status, ...(after.lost.length ? { lost: after.lost } : {}), party: true }),
       now,
+      floor > BATTLE_TOWER.soloFloors ? 1 : 0,
+      // (A win: the climb's kept best at least this floor, Dec 4; finishTowerFloor says why.)
+      won ? Math.min(floor, BATTLE_TOWER.floors) : 0,
       row.id,
       row.fight,
     ),
-    // (And a won floor's unlocks, for this member: the floor's bosses as the party met them. Nov 27.)
-    ...(won ? [bestStmt(end.uid, "party", floor, now), ...unlockStmts(end.uid, floor, before.floors[floor - 1] ?? [], now)] : []),
+    // (And a won floor's unlocks, for this member: the floor's bosses as the party met them. Nov 27. Its best is worked out as it's read: towerBests.)
+    ...(won ? unlockStmts(end.uid, floor, before.floors[floor - 1] ?? [], now) : []),
   ]);
 }
 

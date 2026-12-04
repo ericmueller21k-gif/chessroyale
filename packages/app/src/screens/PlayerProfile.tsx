@@ -8,7 +8,7 @@ import { IconEditor, UserIcon } from "../components/PixelIcon.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { QuickChatPicks } from "../components/ChatPicks.tsx";
 import { FriendsBadge } from "../components/Friends.tsx";
-import { Recent, Wearing } from "../components/ProfileParts.tsx";
+import { Recent, TowerBests, Wearing } from "../components/ProfileParts.tsx";
 import { friendsBadge, useFriends } from "../friends.ts";
 import { account, failureOf, fetchProfile, limitedGuest, onAccountChange, tooYoung, updateProfile, youngGuest, type AccountFailure, type PublicProfile } from "../account.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
@@ -418,6 +418,8 @@ function OwnProfileScreen({
           {p.topPercent !== null && <span class="fd-pill">Top {p.topPercent}%</span>}
           {/* (No coins pill since Nov 17, Eric: "a random coin thing in the profile… just remove that"; the shop shows them.) */}
         </div>
+        {/* (Their best Battle Tower floors, solo and squad: Dec 4.) */}
+        <TowerBests bests={p.towerBests} class="fd-tower" />
         {/* (Your own coins, and how many are refundable: Eric, Nov 17; payments PR 7. A tap opens Purchases.) */}
         {own && <ProfileCoinLine />}
         {own && (
