@@ -84,3 +84,13 @@ played through the FluidR3_GM sound bank (Frank Wen, MIT license), credited in t
 `stills/trailer-v2` (commit `efeade008`). Wherever the one sampled voice sang, the same bank's choir's women now sing the same notes at
 the same level; nothing else changed. Eric, Nov 28, to the music helper: "this should be the new one ... replace the old one" (the full
 song, both voices equal). Re-encoded to 128 kbps as above and lined up with the handoff. The Nov 27 version stays at `61f81d07a`.
+
+## Dec 4: the Stranger's theme, all ours
+
+`stranger-loop` replaced in place (same name, the same 160 s loop and notes; `lufs` -16.6, `peakDb` -1.2 → -1.6). It no longer
+plays through the FluidR3_GM sound bank. Its strings, flute, oboe, violin and bell are made in code (`scripts/reel/music/ours.py`,
+each leveled to the bank's loudness for the song's own notes, no breath or noise layers), and its voice and the choir's women are
+a real singer's recordings, sung for the game, tuned and layered (`sung.py`; the recordings are private, read from `VOICE_DIR`,
+never in the repository). Rendered by `song_ap.py <out> ours` through `handoff.py --stereo --kbps 128` with the master at
+-16.6 LUFS, on branch `claude/stranger-own`. Eric, Dec 4: "the last Stranger version you did was good. That one's good to go."
+Every theme here is now made without samples. docs/decisions/2026-12-04-every-sound-ours.md.

@@ -143,12 +143,11 @@ function serviceWorker(): Plugin {
         .map((f) => "/" + relative(outDir, f).split("\\").join("/"))
         // (Not the live window's bot replays: only a computer's home fetches them, so phones never download them. Nor
         // the Maia box: about 40 MB, fetched only for a battle that uses it, then kept in its own cache: MAIA below.
-        // Nor the engines' source archives: for whoever downloads them, never for the game. Nor the Colosseum's hour of
-        // ambience, about 18 MB, streamed by an <audio> element only while it plays: see STREAMED in sw-template.js. (The rides'
-        // baked sheets were left out here until Nov 1; the town now draws its riders from the rides' own drawings: town/rides.ts.)
-        .filter((f) => f !== "/sw.js" && f !== "/version.json" && !f.endsWith(".webmanifest") && !f.endsWith(".txt") && !f.endsWith(".tar.gz") && !f.startsWith("/replays/") && !f.startsWith("/engine/maia/") && f !== "/sounds/colosseum/ambient.mp3")
+        // Nor the engines' source archives: for whoever downloads them, never for the game. (The rides' baked sheets were
+        // left out here until Nov 1; the town now draws its riders from the rides' own drawings: town/rides.ts.)
+        .filter((f) => f !== "/sw.js" && f !== "/version.json" && !f.endsWith(".webmanifest") && !f.endsWith(".txt") && !f.endsWith(".tar.gz") && !f.startsWith("/replays/") && !f.startsWith("/engine/maia/"))
         // Nor pictures and video (Nov 10, phone load): the service worker keeps a picture the first time it's shown (LAZY in
-        // sw-template.js), and the landing page's demo video (one format, MP4) streams like the ambience.
+        // sw-template.js), and the landing page's demo video (one format, MP4) streams.
         .filter((f) => !LAZY_FILES.test(f) && !f.startsWith("/media/"))
         // Nor the bosses' music (Nov 11, 1 to 2 MB a piece): fetched after the town's first frame or when its battle needs it
         // (music.ts), then kept in a cache of its own, piece by piece (MUSIC_HASHES below, MUSIC in sw-template.js).

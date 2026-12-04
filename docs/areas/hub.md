@@ -426,7 +426,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - **Coming back from another app** (Eric, Nov 3, iPhone: the sound was gone after switching apps): the page coming back
   (visibilitychange, pageshow, focus) tries `resume()`; the first tap or key after it (`wakeAudio`, a capture listener ahead of
   the page's) makes a new audio context if the old one isn't running with its clock moving (iOS: suspended, interrupted, closed,
-  or "running" but stopped), warms the boss sounds again and moves the Colosseum's ambience to a new element
+  or "running" but stopped), warms the boss sounds again and tells the music and the rides
   (`onAudioRebuilt`). That tap's own sound plays as the new context wakes; nothing plays while the page is hidden. The old
   context is closed at once, unless a listener still needs it: the boss music fades out on it once the new one has taken over (Nov 14,
   at most 2 s; [bosses.md](bosses.md) "Music").

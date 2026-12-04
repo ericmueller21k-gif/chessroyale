@@ -13,6 +13,7 @@ import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 import { timeline } from "../packages/app/src/crate-open/timeline.ts";
 import { crateSound } from "../packages/app/src/crate-open/sounds.ts";
+import { godKingSound } from "../packages/app/src/characters/god-king-sounds.ts";
 
 const [dir = "crate-open", ...args] = process.argv.slice(2);
 const arg = (k: string) => args.find((a) => a.startsWith(`${k}=`))?.slice(k.length + 1);
@@ -101,7 +102,7 @@ if (arg("video") === "1") {
   renameSync(join(vdir, webm), join(vdir, "picture.webm"));
   const out = join(dir, `${tier}${size.width >= 1024 ? "-computer" : ""}.mp4`);
   // From just before the tap to the end. The sound made offline the way the page played it: every cue list at its time, and the
-  // banner's sample (FISCHER RANDOM!) where it played, all at 48 kHz on the page's clock, placed on the video's.
+  // banner's START! (made in code: god-king-made.ts) where it played, all at 48 kHz on the page's clock, placed on the video's.
   const from = Math.max(0, (tap - videoStart) / 1000 - 0.4);
   const rate = 48000;
   const toVideo = (pageMs: number) => (played.origin + pageMs - videoStart) / 1000;
@@ -114,8 +115,7 @@ if (arg("video") === "1") {
   for (const c of played.cues) for (const q of c.list) add(crateSound(q.sound, rate), toVideo(c.at + q.at));
   for (const [name, at] of played.sounds) {
     if (!name.startsWith("bannerStart")) continue;
-    const raw = execFileSync("ffmpeg", ["-loglevel", "error", "-i", "packages/app/public/sounds/banner/start.mp3", "-f", "f32le", "-ac", "1", "-ar", String(rate), "-"]);
-    add(new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4), toVideo(at), 0.9);
+    add(godKingSound("start", rate), toVideo(at));
   }
   writeFileSync(join(vdir, "sound.f32"), Buffer.from(mixd.buffer));
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", join(vdir, "picture.webm"), "-f", "f32le", "-ar", String(rate), "-ac", "1", "-i", join(vdir, "sound.f32"), "-ss", from.toFixed(3), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "30", "-c:a", "aac", "-b:a", "160k", "-shortest", out]);
