@@ -815,18 +815,23 @@ test("the stage shows no number (Eric, Oct 25), the difficulty's name (Medium by
   expect(await sideways(page)).toBe(0);
 });
 
-test("each boss's tile shows whether you've beaten him and on which difficulty (Dec 3): the difficulty's color once won alone on it, gold won another way, a greyed ring until then; in the tile's corner, so nothing moves; Boss alone's menu marks him the same", async ({ page }) => {
+test("a boss you've beaten wears a green ribbon on his platform (Eric, Dec 4): at the difficulties you've beaten him on alone, on every one for a win with no difficulty kept, none for a boss not beaten; in the platform's own box, so nothing moves; the tiles have no marks and their titles still say it; Boss alone's menu keeps its mark", async ({ page }) => {
   test.skip(desktop(), "one run is enough: a phone");
   await named(page, "Marker");
   await page.goto("/?mode=raid");
   const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
   const clown = tile(page, "Boingo the Clown");
-  const mark = (name: string) => tile(page, name).locator(".boss-mark");
-  // Not beaten yet: the mark's place, greyed (nothing hidden).
-  await expect(mark("Boingo the Clown")).toBeVisible();
-  await expect(mark("Boingo the Clown")).not.toHaveClass(/\bwon\b/);
+  const ribbon = page.locator(".bs-spot:not(.bs-mine) .bs-ribbon");
+  const harder = page.getByRole("button", { name: "Harder" });
+  // (Boxes on the page: his spot, his platform, his name, the difficulty and what's under them.)
+  const frame = () => page.evaluate(() => [".bs-spot:not(.bs-mine)", ".bs-spot:not(.bs-mine) > .dv-st-plat", ".bs-name", ".bs-diff", ".bs-dots", ".bs-stage"].map((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.x + scrollX, r.y + scrollY, r.width, r.height]; }));
+  // Not beaten yet: no ribbon, and no mark on any tile (Dec 4); the tile's title says it.
+  await clown.click();
+  await expect(page.locator(".bs-name")).toHaveText("Boingo the Clown");
   await expect(clown).toHaveAttribute("title", "Not beaten yet");
-  const before = (await clown.boundingBox())!;
+  await expect(ribbon).toHaveCount(0);
+  await expect(page.locator(".bs-tile .boss-mark")).toHaveCount(0);
+  const before = await frame();
   // What the server keeps: a Boss alone win on Hard (its result, and fair play's row with Hard's Maia rating), an online raid's win
   // (no difficulty), a loss on Very hard.
   await localSql(
@@ -838,25 +843,41 @@ test("each boss's tile shows whether you've beaten him and on which difficulty (
   );
   await localSql(page, "INSERT INTO fairplay_bosses (user_id, at, kind, battle, boss, level, outcome) VALUES (?, 1, 'alone', 'e2e:a', 'clown', 2050, 'won'), (?, 3, 'alone', 'e2e:b', 'sawyer', 2500, 'lost')", id, id);
   await page.reload();
+  await clown.click();
   await expect(clown).toHaveAttribute("title", "Beaten on Hard");
-  await expect(mark("Boingo the Clown")).toHaveClass(/\bwon\b/);
-  await expect(mark("Boingo the Clown")).toHaveAttribute("data-level", "hard");
-  // (Hard's own color, the difficulty picker's: its dark theme's or its light theme's.)
-  await expect(mark("Boingo the Clown")).toHaveCSS("background-color", /^rgb\((239, 68, 68|220, 38, 38)\)$/);
+  await expect(page.locator(".bs-tile .boss-mark")).toHaveCount(0);
+  // Beaten on Hard: the ribbon on Medium (the default) and on Hard, none on Very hard; nothing moves as it comes and goes.
+  await expect(page.locator(".bs-level")).toHaveText("Medium");
+  await expect(ribbon).toBeVisible();
+  expect(await frame(), "the ribbon on: nothing moved").toEqual(before);
+  // (In the platform's own box, its band inside the platform's left half, in our green: the dark theme's or the light theme's.)
+  const boxes = await page.evaluate(() => {
+    const box = (q: string) => { const r = document.querySelector(`.bs-spot:not(.bs-mine) ${q}`)!.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+    return { plat: box("> .dv-st-plat"), svg: box(".bs-ribbon"), band: box(".bs-ribbon .rb") };
+  });
+  expect(boxGap(boxes.plat, boxes.svg)).toBeLessThan(0.5);
+  expect(boxes.band.width).toBeGreaterThanOrEqual(10);
+  expect(boxes.band.x).toBeGreaterThanOrEqual(boxes.plat.x);
+  expect(boxes.band.x + boxes.band.width).toBeLessThanOrEqual(boxes.plat.x + boxes.plat.width / 2);
+  expect(boxes.band.y).toBeGreaterThanOrEqual(boxes.plat.y - 0.5);
+  expect(boxes.band.y + boxes.band.height).toBeLessThanOrEqual(boxes.plat.y + boxes.plat.height + 0.5);
+  await expect(ribbon.locator(".rb")).toHaveCSS("fill", /^rgb\((34, 197, 94|31, 170, 79)\)$/);
+  await harder.click();
+  await expect(page.locator(".bs-level")).toHaveText("Hard");
+  await expect(ribbon).toBeVisible();
+  await harder.click();
+  await expect(page.locator(".bs-level")).toHaveText("Very hard");
+  await expect(ribbon).toHaveCount(0);
+  expect(await frame(), "the ribbon off: nothing moved").toEqual(before);
+  // A raid's win keeps no difficulty: his ribbon on every difficulty. A boss you only lost to: none.
+  await tile(page, "Ginger").click();
   await expect(tile(page, "Ginger")).toHaveAttribute("title", "Beaten");
-  await expect(mark("Ginger")).toHaveCSS("background-color", "rgb(242, 193, 78)");
+  await expect(ribbon).toBeVisible();
+  await tile(page, "Sawyer").click();
   await expect(tile(page, "Sawyer")).toHaveAttribute("title", "Not beaten yet");
-  await expect(mark("Sawyer")).not.toHaveClass(/\bwon\b/);
-  // Nothing moved, and the mark is inside its tile's bottom-left corner.
-  const after = (await clown.boundingBox())!;
-  expect(boxGap(before, after)).toBeLessThan(0.5);
-  const m = (await mark("Boingo the Clown").boundingBox())!;
-  expect(m.width).toBeGreaterThanOrEqual(12);
-  expect(m.x).toBeGreaterThanOrEqual(after.x);
-  expect(m.x + m.width).toBeLessThanOrEqual(after.x + after.width / 2);
-  expect(m.y + m.height).toBeLessThanOrEqual(after.y + after.height);
-  expect(m.y).toBeGreaterThanOrEqual(after.y + after.height / 2);
-  // Boss alone's menu: the same mark on his portrait's corner, the same words.
+  await expect(page.locator(".bs-name")).toHaveText("Sawyer");
+  await expect(ribbon).toHaveCount(0);
+  // Boss alone's menu keeps its mark on his portrait's corner, and the same words.
   await clown.click();
   await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
   const row = page.getByRole("dialog", { name: "Boss alone" }).locator(".boss-row:not(.match)");

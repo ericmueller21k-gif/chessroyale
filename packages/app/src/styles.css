@@ -12363,9 +12363,9 @@ button.fd-logo {
   height: calc(var(--bs-h) * 0.5);
 }
 /*
- * A boss's mark (Dec 3, BossMark.tsx): a small round check over the tile's bottom-left corner (the slanted edge is nearly at the tile's
- * left there), the difficulty's color once he's beaten alone on it, gold when beaten another way, a greyed ring until then. Over the art,
- * so nothing moves. Boss alone's menu puts the same mark on the portrait's corner.
+ * A boss's mark (Dec 3, BossMark.tsx): a small round check, the difficulty's color once he's beaten alone on it, gold when beaten another
+ * way, a greyed ring until then. Over the art, so nothing moves. On his portrait's corner in Boss alone's menu (`.boss-row`, below); the
+ * Boss Battle screen's tiles had it until Dec 4, and his platform's ribbon shows it there now (`.bs-ribbon`).
  */
 .boss-mark {
   --mk: clamp(13px, calc(var(--bs-w, 80px) * 0.2), 19px);
@@ -12477,6 +12477,40 @@ button.fd-logo {
 }
 .bs-stage .dv-st-plat {
   box-shadow: 0 3px 7px rgba(0, 0, 0, 0.2);
+}
+/*
+ * A beaten boss's ribbon (Eric, Dec 4; BossRibbon.tsx): a small green band across the left of his platform's top face. In the platform's
+ * own box (the four numbers of `.bs-spot > .dv-st-plat`), under his figure, so nothing moves when it shows.
+ */
+.bs-ribbon {
+  --rb: #22c55e;
+  --rb-lo: #169c46;
+  --rb-hi: #86efac;
+  position: absolute;
+  left: 15%;
+  top: 80%;
+  width: 70%;
+  height: 15%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+}
+:root[data-theme="light"] .bs-ribbon {
+  --rb: #1faa4f;
+  --rb-lo: #15863c;
+  --rb-hi: #6fd896;
+}
+.bs-ribbon .rb {
+  fill: var(--rb);
+}
+.bs-ribbon .rb-lo {
+  fill: var(--rb-lo);
+}
+.bs-ribbon .rb-hi {
+  fill: none;
+  stroke: var(--rb-hi);
+  stroke-width: 0.9;
+  stroke-linecap: round;
 }
 .bs-spot .bs-fig {
   bottom: 12%;
