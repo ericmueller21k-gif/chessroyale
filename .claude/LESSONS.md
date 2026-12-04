@@ -157,6 +157,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   check text that must fit by measuring it in the real font and box, with some room for other fonts (an iPhone's runs
   wider than headless Chrome's), not by counting characters. (The same lesson's rule about seeds is under "Tests".)
 
+- **Bosses off their platform's middle, one at a time** (Dec 4, [story](../docs/history/lessons.md#bosses-off-their-platforms-middle-one-at-a-time-dec-4-2026)):
+  - A figure's place comes from its drawing, measured (characters/stand.ts `bodyOf`), never from a number per character: a fix for one
+    boss is the sign of a rule that's missing for all.
+  - A layout that sizes one thing from "the window less N px" holds only where N was measured: measure the room the rest leaves instead.
+  - Check a placement at every key size for every boss (one sweep), not the boss and size in the report.
+
 ## Performance: nothing may grow with the match
 
 - **Uploads that waited for the GPU, and an atlas that never gave room back** (Nov 11, [story](../docs/history/lessons.md#uploads-that-waited-for-the-gpu-and-an-atlas-that-never-gave-room-back-nov-11-2026)):

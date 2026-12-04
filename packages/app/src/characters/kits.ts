@@ -55,7 +55,7 @@ import { RECLUSE_CHILD_LINES, RECLUSE_LINES } from "./recluse-lines.ts";
 import { GROWING_HEADS, RECLUSE_GROWING, RECLUSE_GROWING_BUST } from "./recluse-ages.ts";
 import { growUpExchange } from "../components/RecluseChild.ts";
 import type { BossView } from "../game.ts";
-import { mapFrames, type Character } from "./sprite.ts";
+import { mapFrames, standsOnPage, type Character } from "./sprite.ts";
 import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, STRANGER_ATTACK } from "./king-strikes.ts";
 import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
@@ -206,6 +206,13 @@ export interface BossKit extends BeatLines {
    * Babur's balloons, Oct 24); a prop may rise over the bar's top, never off the screen. Undefined: every part is its body.
    */
   barProps?: readonly string[];
+  /**
+   * What it holds or carries that isn't its body (Big Boy's lollipop, Wrangler's lasso, Moo's moon), by part-name prefix: left out of where
+   * its body's middle is (characters/stand.ts `bodyOf`), so the select's stage stands its body over the platform's middle, not its drawing's
+   * (Eric, Dec 4: "centered from their body, not from their character drawn model"). Data about the drawing, never a place: a test
+   * checks each prefix names a part its idle draws. Undefined: every part is its body.
+   */
+  props?: readonly string[];
   /** A recolor (one of the character's `looks`) from the battle's state: Big Boy's black pawn. */
   lookOf?: (boss: BossView) => string | undefined;
   /** Its attack on a king (the God King's Last Stand, its mate), if it has one: see KingAttackKit. */
@@ -338,6 +345,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     kingAttack: { ch: CLOWN_ATTACK, anim: "kingAttack", perSquare: 36, stand: 1.8, hit: pieItem },
   },
   "Ginger": {
+    // (What he holds isn't his body: his candy cane. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["cane:"],
     barScale: 1.45,
     barShift: 19,
     barName: 21,
@@ -353,6 +362,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     kingAttack: { ch: GINGER_ATTACK, anim: "kingAttack", perSquare: 36, stand: 1, hit: frostItem },
   },
   "Jefferson": {
+    // (What he holds isn't his body: his sparkler's wire. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["wire:"],
     barScale: 0.97,
     barShift: 9,
     barName: 11,
@@ -381,6 +392,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     kingAttack: { ch: GREX_ATTACK, anim: "kingAttack", perSquare: 36, stand: 1.8, hit: popItem },
   },
   "Hollow": {
+    // (What he holds isn't his body: his string of lights. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["strand:", "glow:strand"],
     barScale: 1.2,
     barShift: 14,
     barName: 22,
@@ -411,6 +424,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     kingAttack: { ch: HOLLOW_ATTACK, anim: "kingAttack", perSquare: 36, stand: 1.8, hit: lashItem, mateMark: (square, since) => darkItem(square, "new", since), glow: "#9c6cff" },
   },
   "Big Boy": {
+    // (What he holds isn't his body: his lollipop. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["stick:", "candy:"],
     barScale: 1.26,
     barShift: 6,
     barName: 4,
@@ -461,6 +476,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     kingAttack: { ch: BIGBOY_ATTACK, anim: "kingAttack", perSquare: 36, stand: 1, facesLeft: true, hit: bonkItem },
   },
   "Sawyer": {
+    // (What he holds isn't his body: his saw. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["saw:"],
     barScale: 1.34,
     barShift: 18,
     barName: 32,
@@ -501,6 +518,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     kingAttack: { ch: SAWYER_ATTACK, anim: "kingAttack", perSquare: 36, stand: 1.45, facesLeft: true, hit: sawItem },
   },
   "Wrangler": {
+    // (What he holds isn't his body: his lasso. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["loop:", "line:", "slack:"],
     barScale: 1.28,
     barShift: 41,
     barName: 52,
@@ -556,6 +575,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
   },
   // Alfil, the woolly mammoth (Eric, Oct 17): docs/decisions/2026-10-17-alfil-wired.md.
   "Alfil": {
+    // (What he holds isn't his body: his ankus. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["ankus:"],
     barScale: 1.13,
     barShift: 5,
     barName: 17,
@@ -658,6 +679,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
   },
   // Smudgy, the chameleon painter (Eric, Oct 19): docs/decisions/2026-10-19-smudgy-wired.md.
   "Smudgy": {
+    // (What he holds isn't his body: his brush and palette. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["brush:", "paintGlob", "palette", "dabs"],
     barScale: 1.18,
     // (Facing the board, his tail is on our left: 37 px of him left of his feet, 50 right. Size, shift and name: bar-fit, Nov 12.)
     barShift: 12,
@@ -710,6 +733,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
   },
   // Moo & Moon, a cow and his friend the Moon (Eric, Oct 20): docs/decisions/2026-10-20-moo-wired.md.
   "Moo": {
+    // (What he holds isn't his body: the moon he holds (Eric, Dec 4: Moo's moon is a prop). The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["moon"],
     barScale: 0.96,
     barShift: 1,
     ch: MOO,
@@ -782,6 +807,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
   },
   // Puddles, the hippo gardener (Eric, Oct 20-21): docs/decisions/2026-10-23-gardener-wired.md.
   "Gardener": {
+    // (What he holds isn't his body: his hose and its spray. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["hose", "nozzle:", "spray:"],
     barScale: 1.15,
     barShift: 1,
     ch: GARDENER,
@@ -841,6 +868,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
   },
   // Babur, the circus tiger (Eric, Oct 23-24): docs/decisions/2026-10-24-tiger-wired.md.
   "Tiger": {
+    // (What he holds isn't his body: his balloons. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["balloon:", "strings:"],
     barScale: 1.26,
     barShift: 8,
     barName: 9,
@@ -1034,6 +1063,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
   // art branch's boss-blitz, as drawn (characters/boss-blitz.ts). His sounds are his own: sneakers and a chess clock
   // (characters/dash-sounds.ts); Tick's ding, chomp and step too.
   "Dash": {
+    // (What he holds isn't his body: his chess clock. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["clock", "flag:"],
     barScale: 0.98,
     barShift: 15,
     barName: 14,
@@ -1094,6 +1125,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
   // the art branch's boss-zebra, as drawn (characters/zebra.ts, on its rig zebra-rig.ts). His sounds are his own: a bread rifle's
   // little pops, crust and flour, a bakery's oven timer and gold glaze (characters/zebra-sounds.ts).
   "Don Dough": {
+    // (What he holds isn't his body: his slung bread rifle. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["zk:slung"],
     barScale: 1.21,
     barShift: 8,
     barName: 31,
@@ -1146,6 +1179,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     kingAttack: { ch: ZEBRA_ATTACK, anim: "kingAttack", perSquare: 37, stand: 1.1, hit: flourItem },
   },
   "Hidden Boss": {
+    // (What he holds isn't his body: his book. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["book:"],
     barScale: 1.34,
     barShift: -2,
     ch: RECLUSE,
@@ -1216,6 +1251,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
   // locked pieces taken, 0-5: `stageOf`, each animation's `_sN` twin); he points at what he locks, every shot a fire. His sounds are
   // his own (chandy-sounds.ts, Nov 18); his lines are placeholders for Eric.
   Chandy: {
+    // (What he holds isn't his body: his rifle. The select's stage stands him by his body's middle: BossStage.tsx.)
+    props: ["rifle:"],
     // (His phone bar's fit: npx tsx scripts/bar-fit.ts. In the bar his rifle comes out tipped down at the board (CHANDY_BAR), under his name
     // column's meters, which end 51 px under the bar's top (e2e/boss-bar-same.spec.ts), so his name sits where his rested figure puts it.)
     barScale: 1.19,
@@ -1401,6 +1438,10 @@ export const RECLUSE_CHILD_KIT: BossKit = {
 /** A boss's kit for the form it's in: the Hidden Boss's child (RECLUSE_CHILD_KIT), else its own (bossKit). */
 export const bossKitOf = (boss: { name: string; form?: string } | null | undefined): BossKit | null =>
   boss?.form === "child" && bossKit(boss.name) === ADULT ? RECLUSE_CHILD_KIT : bossKit(boss?.name);
+
+// Every boss's drawings stand on the page (Eric, Dec 4): drawn without their ground shadows wherever the page draws a boss (sprite.ts
+// `standing`, BossEffect.tsx `frameImage`): beside the board, a phone's bar, casting, the result, the select's stage.
+for (const k of [...Object.values(BOSS_KITS), ...Object.values(ART_KITS), RECLUSE_CHILD_KIT]) standsOnPage(...[k.ch, k.sprite?.ch, k.bar].filter((c) => !!c).map((c) => c!.id));
 
 // Folio's voice (Eric, Oct 27): each of its lines heard as it starts, its chirp (speech.tsx, `lineSounds`).
 for (const lines of Object.values(FOLIO_LINES)) for (const line of lines ?? []) lineSounds.set(line, "folioVoice");

@@ -5,7 +5,7 @@ import { moverOf, onSide, partOf, partsOf, plyMoverOf, sideOf } from "../src/bos
 import { drawnBox, speakerOf } from "../src/screens/TowerBar.tsx";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { artOf, bossKit } from "../src/characters/kits.ts";
-import { renderFrame } from "../src/characters/sprite.ts";
+import { renderFrame, standing } from "../src/characters/sprite.ts";
 import type { BossView } from "../src/game.ts";
 import { KIT_OPENING, runBattle } from "../../chess/test/boss-kit-lib.ts";
 
@@ -77,7 +77,8 @@ describe("a figure's box holds every frame it draws (Eric, Nov 21: Folio's wing 
       const idle = kit.anims.idle ?? "idle";
       const b = drawnBox(def.name, art, idle);
       (art.anims[idle]?.frames ?? []).forEach((frame, i) => {
-        const r = renderFrame(art, frame);
+        // (As the page draws it: a boss stands on the page, his ground shadow left out, Dec 4: sprite.ts `standing`.)
+        const r = renderFrame(art, standing(art, frame));
         for (let y = 0; y < r.h; y++)
           for (let x = 0; x < r.w; x++)
             if (r.data[(y * r.w + x) * 4 + 3] && (x < b.left || x >= b.right || y < b.top || y >= b.bottom)) {
