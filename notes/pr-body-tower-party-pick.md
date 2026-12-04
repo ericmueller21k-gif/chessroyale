@@ -32,3 +32,7 @@ is `notes/briefs/tower-party-pick-lost.md`; the flake was `e2e/tower-party.spec.
 
 **Run here:** e2e typecheck; `tower-party.spec.ts` "friends in your solo climb" 30 of 30 passed (27.7 min) with `--repeat-each 30 --retries 0 --workers 1`
 (phone). Head 191c5999.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRuPpvjpkJLcU3sM3cR
