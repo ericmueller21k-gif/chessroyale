@@ -89,15 +89,16 @@ test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, p
   // phone at a round reach; fewer since the reach took the rim's shape), and nothing missed.
   // At rest (Dec 3, the performance hunt): the camera standing still, the frames keep the boxes' plans the last one worked out, none
   // works them out again (2.6 ms of a slowed phone's frame); the plans still cover what's in reach (`missed`, below).
+  // (Counted over six drawn frames, however long they take: CI's phone draws 4 to 5 a second, and half a second of wall time
+  // often held 3 or fewer, so the check waited 20 s for frames and failed on main, Dec 3: docs/decisions/2026-12-03-flake-town-rest.md.)
   await expect
     .poll(
       async () => {
         const a = await grid();
-        await page.waitForTimeout(500);
-        const b = await grid();
-        return b.frame > a.frame + 3 ? b.planned - a.planned : -1;
+        await page.waitForFunction((n) => (window as unknown as W).__townGrid()!.frame >= n, a.frame + 6, { polling: 250, timeout: 30_000 });
+        return (await grid()).planned - a.planned;
       },
-      { timeout: 20_000, intervals: [250], message: "frames that worked the boxes' plans out again over half a second, the camera still" },
+      { timeout: 60_000, intervals: [250], message: "frames that worked the boxes' plans out again over six drawn frames, the camera still" },
     )
     .toBe(0);
   const start = await grid();
