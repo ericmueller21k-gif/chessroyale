@@ -160,11 +160,11 @@ test("a device the age gate marked too young reads as a guest does (Dec 3: playe
   await expect(chat.getByRole("tab")).toHaveCount(0);
   const kidField = chat.getByRole("textbox", { name: "Send a message" });
   await expect(kidField).toBeDisabled();
-  await expect(kidField).toHaveAttribute("placeholder", "Chat is read-only on this device.");
+  await expect(kidField).toHaveAttribute("placeholder", "Chat is read-only.");
   for (const data of [{ text: "hi", chatroom: room }, { say: "l-raid", chatroom: room }]) {
     const sent = await kid.request.post("/api/chat", { data });
     expect(sent.status()).toBe(403);
-    expect(((await sent.json()) as { message: string }).message).toBe("Chat is read-only on this device.");
+    expect(((await sent.json()) as { message: string }).message).toBe("Chat is read-only.");
   }
 
   // A guest: reads (once chat is on, on this device), can't post.

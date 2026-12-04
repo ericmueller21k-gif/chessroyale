@@ -7,7 +7,7 @@ devices answered "too young", which kept the preset lines: "the underage can jus
 don't care if they can see chat."
 
 - **Every match and lobby chat shows the typed field** (`ChatPanel`, `MatchChat.typeLock()`). A guest sees it greyed with "Sign in to
-  chat." A device answered too young sees "Chat is read-only on this device.", which never asks a child to sign in or change their age.
+  chat." A device answered too young sees "Chat is read-only.", which never asks a child to sign in or change their age.
   Both read players' typed lines once chat is on, as in the global chat. With chat off the field says "Turn on chat to read." ("to type"
   for a signed-in player), and a tap turns chat on (the notice first, once). A guest gets no sign-in tap in a match, because it would
   leave the match. Typers' quick lines and picked emoji sit behind the field's quick chat button.

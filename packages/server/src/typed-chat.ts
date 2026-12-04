@@ -14,7 +14,7 @@ import { charCount, tidyMessage, TOWN_INPUT_MAX } from "./town-chat.ts";
  * A device the age gate marked too young (signed in there all the same): reads, sends nothing (Dec 3, Eric: "the underage can just read
  * like guests"). The words never ask a child to sign in or to change their age.
  */
-export const TYPED_AGE = "Chat is read-only on this device.";
+export const TYPED_AGE = "Chat is read-only.";
 export const TYPED_EMPTY = "Type a message first.";
 /** A guest's send, typed or a quick line (Dec 3, Eric: guests "just aren't allowed to chat"; the app greys their field the same). */
 export const GUEST_SEND = "Sign in to chat.";

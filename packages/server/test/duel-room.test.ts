@@ -558,7 +558,7 @@ describe("1 v 1's room: quick chat", () => {
     r.send("w", { t: "chat", say: "", text: "still there?" });
     expect(r.last("b", "chat")?.line.text).toBe("still there?");
     r.send("b", { t: "chat", say: "good-luck" });
-    expect(r.last("b", "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only on this device." });
+    expect(r.last("b", "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only." });
   });
 
   it("a guest (signed out, not too young) sends nothing, typed or a quick line (Dec 3)", () => {

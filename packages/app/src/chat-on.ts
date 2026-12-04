@@ -11,7 +11,7 @@ import { account, onAccountChange, updateChatOn } from "./account.ts";
 export const TYPE_LOCK_TEXT = {
   guest: "Sign in to chat.",
   // (A device answered too young: never an invitation to sign in or to change the age, Dec 3.)
-  young: "Chat is read-only on this device.",
+  young: "Chat is read-only.",
   off: "Turn on chat to type.",
   guestOff: "Turn on chat to read.",
 } as const;

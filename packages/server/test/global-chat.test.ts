@@ -372,7 +372,7 @@ describe("global chat: the API", () => {
       expect(young.status).toBe(403);
       expect(await young.json()).toMatchObject({ message: TYPED_AGE });
     }
-    expect(TYPED_AGE).toBe("Chat is read-only on this device.");
+    expect(TYPED_AGE).toBe("Chat is read-only.");
     forgetChatCache();
     const seen = (await (await call("/api/live?chat=0", cy.token, undefined, { under: true })).json()) as { chat: { lines: { say?: string; text?: string }[] } };
     expect(seen.chat.lines.map((l) => l.say ?? l.text)).toEqual(["gg all"]);

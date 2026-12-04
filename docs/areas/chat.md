@@ -9,7 +9,7 @@ Lane: `social`.
   the field and our `:name:` emoji replace their quick lines. **One chat for everyone** (Dec 3, [docs/decisions/2026-12-03-guest-chat-view.md](../decisions/2026-12-03-guest-chat-view.md);
   Eric: guests "don't get some different chat version. They just aren't allowed to chat."; "the underage can just read like guests"):
   everyone else sees the same field, greyed with why (`MatchChat.typeLock()`). A guest sees "Sign in to chat." and a device answered
-  "too young" "Chat is read-only on this device." (never an invitation to sign in or change the age); both read players' typed lines
+  "too young" "Chat is read-only." (never an invitation to sign in or change the age); both read players' typed lines
   once chat is on, as in the global chat. With chat off the field says "Turn on chat to read." (or "Turn on chat to type." for a
   signed-in player), and a tap on it turns chat on (the notice first, once). The Team / All switch is greyed with it. The server refuses
   anything a guest or a too-young device sends, typed or a quick line (`TypedSeats.guest`). Typers' quick lines and picked emoji are
@@ -78,7 +78,7 @@ Lane: `social`.
 - **Global chat** (a computer's right column on every framed page; typed since Nov 7, [docs/decisions/2026-11-07-typed-chat-column.md](../decisions/2026-11-07-typed-chat-column.md)):
   one shared room. Off until you turn it on (the gear or Settings; "Turn on chat?" once; `users.chat_on`, a guest's on the device).
   Signed-in players type (the town square's tidy and filter, `GLOBAL_CHAT.maxChars`, `:name:` pixel emoji from `chat-emoji.tsx`); a device
-  answered "too young" reads as a guest does, its field greyed with "Chat is read-only on this device." (the server refuses its posts,
+  answered "too young" reads as a guest does, its field greyed with "Chat is read-only." (the server refuses its posts,
   Dec 3); guests read. One message every `gapMs` (5 s), and server-wide
   `capCount` a `capWindowMs` with a line up to `queueMs`, then "Chat is busy, try again." `CHAT_TYPED` false brings the chips back.
   The last `keep` lines kept for newcomers. Reading rides on the live line's poll

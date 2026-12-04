@@ -369,9 +369,9 @@ describe("lobby: chat moderation", () => {
     type(bo, "hello");
     expect(L.last(bo, "chatNo")).toMatchObject({ reason: "typed", message: "Turn on chat to type." });
     type(cy, "hello");
-    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only on this device." });
+    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only." });
     L.say(cy, "have-fun");
-    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only on this device." });
+    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only." });
     expect(L.people(ann).map((l) => l.say)).not.toContain("have-fun");
     // Bo turns typed lines off: Ann's next one isn't sent to him; on again, the log brings it.
     L.core.message(bo, { t: "chatPrefs", typed: false } as never);
@@ -397,7 +397,7 @@ describe("lobby: chat moderation", () => {
     }
     expect(L.people(ann).filter((l) => l.from === bo)).toEqual([]);
     L.core.message(cy, { t: "chat", say: "have-fun" } as never);
-    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only on this device." });
+    expect(L.last(cy, "chatNo")).toMatchObject({ reason: "typed", message: "Chat is read-only." });
     // Signed in later (a new socket's hello): no longer a guest. A change of chat's switch alone leaves it as it was.
     L.core.chatTyping(bo, { may: false, young: false });
     L.core.message(bo, { t: "chat", say: "good-luck" } as never);
