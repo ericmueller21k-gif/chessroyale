@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SIGN_IN, shopItem } from "@chessroyale/core";
-import { buyItem, createGuest, ensureSchema, grantReward, shopState, signInWithIdentity, startEmailCode, stmt, verifyEmailCode, type Sql } from "../src/accounts.ts";
+import { buyItem, createGuest, ensureSchema, getUser, grantReward, recordResult, shopState, signInIfAnswered, signInWithIdentity, startEmailCode, stmt, verifyEmailCode, type Sql } from "../src/accounts.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -106,6 +106,76 @@ describe("a guest signing in to an existing account", () => {
     expect((await shopState(sql, guest.id)).owned).toContain("king-storm");
     expect((await shopState(sql, owner.id)).owned).not.toContain("king-storm");
     expect(db.prepare("SELECT COUNT(*) AS n FROM users WHERE id = ?").get(guest.id)).toEqual({ n: 1 });
+  });
+});
+
+describe("Google after an email sign-up, and two tabs signing in (the outside audit of Dec 4, finding 4)", () => {
+  it("signed up by email, then Google with the same verified address, signed out or as a guest: the same account, Google linked to it", async () => {
+    const { sql, db } = await setup();
+    const ann = await signInWithIdentity(sql, null, "email", "ann@gmail.com", {}, 1000);
+    // A guest on another device plays a game, then picks Google: Ann's account, with the guest's game.
+    const { user: guest } = await createGuest(sql, 1100, "Guest");
+    await recordResult(sql, guest.id, { mode: "classic", online: false, placement: 2, players: 64 }, 1150);
+    const viaGuest = await signInWithIdentity(sql, guest, "google", "sub-ann", { email: "Ann@Gmail.com" }, 1200);
+    expect(viaGuest.id).toBe(ann.id);
+    expect((await getUser(sql, ann.id))!.google_sub).toBe("sub-ann");
+    expect(await getUser(sql, guest.id)).toBeNull();
+    expect(db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(ann.id)).toEqual({ n: 1 });
+    // Google again from a signed-out device: the same account.
+    expect((await signInWithIdentity(sql, null, "google", "sub-ann", {}, 1300)).id).toBe(ann.id);
+    // Signed out with no guest: Bo's email account, linked too.
+    const bo = await signInWithIdentity(sql, null, "email", "bo@example.com", {}, 1400);
+    expect((await signInWithIdentity(sql, null, "google", "sub-bo", { email: "bo@example.com" }, 1500)).id).toBe(bo.id);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM users WHERE email IS NOT NULL OR google_sub IS NOT NULL").get()).toEqual({ n: 2 });
+  });
+
+  it("no link without a verified address, to an account that has a Google account, or when you're signed in and adding Google", async () => {
+    const { sql } = await setup();
+    const cy = await signInWithIdentity(sql, null, "email", "cy@example.com", {}, 1000);
+    // Unverified (the callback passes null): its own account.
+    expect((await signInWithIdentity(sql, null, "google", "sub-1", { email: null }, 1100)).id).not.toBe(cy.id);
+    // An account with a Google account already keeps it; another Google account with its address is its own.
+    const dee = await signInWithIdentity(sql, null, "google", "sub-dee", { email: "dee@example.com" }, 1200);
+    const other = await signInWithIdentity(sql, null, "google", "sub-2", { email: "dee@example.com" }, 1300);
+    expect(other.id).not.toBe(dee.id);
+    expect((await getUser(sql, dee.id))!.google_sub).toBe("sub-dee");
+    // Signed in to Ed's account, adding a Google account whose address is Cy's: it's added to Ed's, as before.
+    const ed = await signInWithIdentity(sql, null, "email", "ed@example.com", {}, 1400);
+    expect((await signInWithIdentity(sql, ed, "google", "sub-3", { email: "cy@example.com" }, 1500)).id).toBe(ed.id);
+    expect((await getUser(sql, cy.id))!.google_sub).toBeNull();
+  });
+
+  it("from a device that hasn't answered the age question: only into an account that has, and nothing is linked before that", async () => {
+    const { sql, db } = await setup();
+    const fay = await signInWithIdentity(sql, null, "email", "fay@example.com", {}, 1000);
+    expect(await signInIfAnswered(sql, null, "google", "sub-fay", { email: "fay@example.com" }, 1100)).toBeNull();
+    expect((await getUser(sql, fay.id))!.google_sub).toBeNull();
+    db.prepare("UPDATE users SET age_ok_at = 1 WHERE id = ?").run(fay.id);
+    expect((await signInIfAnswered(sql, null, "google", "sub-fay", { email: "fay@example.com" }, 1200))!.id).toBe(fay.id);
+  });
+
+  it("a guest another tab just signed up isn't merged away: the sign-in goes to the account, and the new account stays", async () => {
+    const { sql, db } = await setup();
+    const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, 1000);
+    const { user: guest } = await createGuest(sql, 1100, "Guest");
+    await recordResult(sql, guest.id, { mode: "classic", online: false, placement: 2, players: 64 }, 1150);
+    // Tab 1 signs the guest up in place; tab 2 read it as a guest before that, and signs in to the owner's account after.
+    const signedUp = await signInWithIdentity(sql, guest, "email", "new@example.com", {}, 1200);
+    expect(signedUp.id).toBe(guest.id);
+    expect((await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, 1300)).id).toBe(owner.id);
+    expect((await getUser(sql, guest.id))!.email).toBe("new@example.com");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(guest.id)).toEqual({ n: 1 });
+  });
+
+  it("two tabs adding two different Google accounts: the first stays, and the second is its own account", async () => {
+    const { sql } = await setup();
+    const sam = await signInWithIdentity(sql, null, "email", "sam@example.com", {}, 1000);
+    // Both tabs read Sam's account before either added one.
+    const [a, b] = await Promise.all([signInWithIdentity(sql, sam, "google", "sub-a", {}, 1100), signInWithIdentity(sql, sam, "google", "sub-b", {}, 1100)]);
+    expect(a.id).toBe(sam.id);
+    expect(b.id).not.toBe(sam.id);
+    expect((await getUser(sql, sam.id))!.google_sub).toBe("sub-a");
+    expect((await getUser(sql, b.id))!.google_sub).toBe("sub-b");
   });
 });
 

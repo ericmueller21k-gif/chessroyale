@@ -39,8 +39,16 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   with the key); session tokens as SHA-256 (random 32 bytes: nothing to guess). Google's ID token comes straight from Google's token
   endpoint over TLS; `aud` is checked and the email used only when Google marks it verified. **A Google account added** to an account
   that signs in by email emails its owner (`GOOGLE_ADDED`); Sign out everywhere doesn't remove it (removing a way in from Settings is
-  still to come). **A guest signing up in place** loses its session in the batch that gives it the email or Google id, so a copied guest
-  token is never the account's.
+  still to come). **Google after an email sign-up** (Dec 4, the outside audit's finding 4,
+  [note](../decisions/2026-12-04-audit-accounts.md)): a Google account new to us whose verified email is an account's with no Google
+  account yet, signing in signed out or as a guest, signs in to that account and is linked to it (`googleLink`; the owner is emailed as
+  above). Before, it made a second account. Signed in to an account without Google, adding one still attaches it to that account, and an
+  account that has a Google account keeps it (another Google account with its address is its own account). `signInBan` checks the
+  account a link would reach as the one signing in. **A guest signing up in place** loses its session in the batch that gives it the
+  email or Google id, so a copied guest token is never the account's. **Two tabs at once** (Dec 4): a guest's merge into an account
+  fails as a whole if another tab signed the guest up meanwhile, and adding an email or Google account only fills an empty one (each
+  batch starts with a guard on the row, `stillSo`); a sign-in whose batch fails runs once more on the row as it is now, as if it had
+  come second.
 - **The age gate** (Oct 16; [docs/decisions/2026-10-16-age-gate-and-real-money.md](../decisions/2026-10-16-age-gate-and-real-money.md);
   since Nov 12, [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md)): 13 or older for an account
   (Eric). The sign-in box has **Sign in** first, with no question, and **Sign up** below it, which asks "when were you born?"

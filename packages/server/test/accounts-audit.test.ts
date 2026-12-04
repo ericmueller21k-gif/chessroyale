@@ -664,6 +664,17 @@ describe("the review of #1193 (Dec 3)", () => {
     expect(s.sent).toHaveLength(1);
   });
 
+  it("a Google account linked to an email account by its verified address (the outside audit of Dec 4, finding 4), from a guest's browser: the same account, and its owner is emailed", async () => {
+    const s = await setUp({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
+    const ivy = (await userFromToken(s.sql, sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "ivy@example.com"))!, Date.now()))!;
+    s.sent.length = 0;
+    Object.assign(s.google, { sub: "g-ivy", email: "ivy@example.com" });
+    const guest = sessionOf(await s.call("/api/me"))!;
+    const linked = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${guest}; hc_oauth=st; hc_next=/settings` });
+    expect((await userFromToken(s.sql, sessionOf(linked), Date.now()))?.id).toBe(ivy.id);
+    expect(s.sent).toEqual([{ to: "ivy@example.com", code: "", subject: GOOGLE_ADDED.subject }]);
+  });
+
   it("S3, the delta review's N1: an email account's browser switching to another account's Google sign-in emails no one", async () => {
     const s = await setUp({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
     // Another account already signs in with Google g-2.

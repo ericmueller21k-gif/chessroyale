@@ -208,6 +208,19 @@ describe("signing in to a banned account (Eric, Nov 13)", () => {
     expect(c.jar.has("hc_session")).toBe(false);
   });
 
+  it("by Google whose verified address is a banned email account's own (the outside audit of Dec 4, finding 4: the sign-in would link the two): refused as that account, its case as it was, nothing linked", async () => {
+    const w = await setUp();
+    const cleo = await account(w.sql, "email", "cleo@gmail.com");
+    await setCase(w.sql, cleo.id, "banned", "admin:eric@example.com", "engine moves", 1600);
+    Object.assign(w.google, { sub: "g-cleo", email: "cleo@gmail.com" });
+    const c = browser(w);
+    await c.call("/api/me");
+    expect(await c.googleSignIn()).toBe(`${origin}/town?signin=banned`);
+    expect(c.jar.get("hc_banned")).toBe(cleo.id);
+    expect(await caseOf(w.sql, cleo.id)).toMatchObject({ status: "banned", decided_by: "admin:eric@example.com" });
+    expect(await w.sql.first("SELECT id FROM users WHERE google_sub = ?", "g-cleo")).toBeNull();
+  });
+
   it("ban evasion: an account with a banned account's identity is banned by evasion as it signs in; one new to us (a +tag, or the account deleted while banned) gets its own account, banned by evasion, which a person can clear", async () => {
     const w = await setUp();
     const cheat = await account(w.sql, "email", "a.b@gmail.com");

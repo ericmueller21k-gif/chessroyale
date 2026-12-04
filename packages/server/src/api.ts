@@ -46,6 +46,7 @@ import {
   equipItem,
   markAgeOk,
   answeredSignIn,
+  googleLink,
   emailChoicesOf,
   setEmailChoices,
   profile,
@@ -692,7 +693,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // request there shows the ban screen (ban-gate.ts). As for the emailed code: an account that exists is refused before the age
     // question; a Google account new to us that's a banned account's (or brings its address) makes its own account, banned by evasion,
     // once it can finish.
-    const ban = await signInBan(sql, "google", claims.sub, extra.email, now);
+    // (An email account this Google account will be linked to by its verified address, for the owner's email below: accounts.ts
+    // googleLink, the outside audit of Dec 4, finding 4.)
+    const linking = await googleLink(sql, current, claims.sub, extra.email);
+    const ban = await signInBan(sql, "google", claims.sub, extra.email, now, current);
     const refuse = async (id: string) => {
       const refused = await banRedirect(sql, token, id, `${back}?signin=banned`);
       refused.headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
@@ -719,11 +723,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // A Google account just added to an account that signs in by email: its owner hears of it by email, so one added on a shared computer
     // they stayed signed in on doesn't go unnoticed (the review of #1193, S3: Sign out everywhere doesn't remove it; removing a way in from
     // Settings is the follow-up).
-    if (current?.email && !current.google_sub && user.id === current.id && env.RESEND_API_KEY) {
+    // (Linked from a signed-out device or a guest by its verified address too: Dec 4.)
+    const owner = current?.email && !current.google_sub && user.id === current.id ? current.email : linking?.email && user.id === linking.id ? linking.email : null;
+    if (owner && env.RESEND_API_KEY) {
       const told = fetcher("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [current.email], subject: GOOGLE_ADDED.subject, text: GOOGLE_ADDED.text }),
+        body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [owner], subject: GOOGLE_ADDED.subject, text: GOOGLE_ADDED.text }),
       }).catch((e: unknown) => console.log(`google added: the owner's email failed: ${String(e)}`));
       if (waitUntil) waitUntil(told);
       else await told;
