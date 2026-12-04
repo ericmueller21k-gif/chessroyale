@@ -1,4 +1,17 @@
-# Town controls: mockup stills (Dec 4, 2026)
+# Town controls: stills (Dec 4, 2026)
+
+## As built (`claude/town-controls` at `700730d4`)
+
+Eric picked hint option A, the white bubble ("the white's the way to go"). These are the real app, nothing laid over it.
+
+| File | What it shows |
+| --- | --- |
+| `built-phone-light.png` | A phone, 390 × 844, light: the hint over your pawn on a first visit, the 44 px controls, both zoom halves live. |
+| `built-phone-dark.png` | The same in dark. Only the bar differs. |
+| `built-computer.png` | A computer, 1440 × 900: "Click where you want to go.", the controls still 27 px. |
+| `built-statue-360x740.png` | The statue close-up on a 360 × 740 phone with the 44 px controls: its quote's letters are 10 px (they were 12.5 px with the 27 px controls). |
+
+## The mockup (before Eric's choice)
 
 For the town audit's S5, S6 and S7 (`review/fable-town`, `review.md`). The controls in these stills are the real app, built from
 `claude/town-controls` at `030c6934`. **The first-time hint is a mock laid over the page**: it isn't built until Eric picks one.
