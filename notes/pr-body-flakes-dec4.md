@@ -1,7 +1,7 @@
-Title: Flakes Dec 4: a boss battle's column clips below the window; a town card set again keeps its place; three test timings
+Title: Flakes Dec 4: a boss battle's column clips below the window; a town card set again keeps its place; four test timings
 
 **Lane: targeted** (a CSS rule, one change in the town's card placing, test timing). The PR's e2e runs the touched areas' specs: formats, the
-boss specs that share `.gm-main` (boss-side, desktop-board), town, town-controls, town-chat.
+boss specs that share `.gm-main` (boss-side, desktop-board), town, town-controls, town-chat, town-afk.
 
 ## Common cause?
 None found. Main's shard times today (788 to 1,328 s) match the clean runs before 17:34, and nothing merged at 15:00 to 17:00 adds load or a
@@ -42,6 +42,20 @@ and two of the tests were new today (town-controls:514 from #1234, tower-party:2
    the pick log in, it passed 20 of 20.
 6. town.spec:539 and fairplay.spec:74 (older): not looked at in this job.
 
+7. **town-afk.spec.ts:157 [phone] (round 2), the test's clock.** Ann's page stayed in the town after the clock resumed. What moves her
+   home is her own page: the away check (`watchAway`, here-net.ts) finds her hidden for 4 s or more, either on the check timer that
+   `fastForward` runs or on the visibilitychange as she comes back, and calls `onAway` (one `replaceState` to `/`). Neither saw 4 s.
+   Cause: Playwright's running clock ends each batch of the page's timers at the time the batch began, however long its callbacks ran
+   (clockSource `_runTo` ends with `_advanceNow(to)`), so after a long frame the page's `Date.now()` steps back. In a bare page, a 3 s
+   timer left `Date.now()` 3 s behind, and a read made in the gap after that timer came out 3 s ahead of the reads after it. In the town
+   at 6x throttle, a non-timer sampler measured steps back of up to 0.8 s within seconds. The failing run had a 2.9 s stall as Ann hid
+   (the hide's evaluate took 2,904 ms), so her `hiddenAt` was read ahead of the time the pause was later read from. Then
+   `pause + 1 s + 5 s - hiddenAt` came to under 4 s, so she wasn't out, and coming back cleared the hidden time. Stepping her clock
+   back 3 s just after she hides reproduces CI's failure 3 of 3 (stays on `/town?…townafk=600,600,4`).
+   Fix: her clock is paused before she hides instead of after. Her hidden beat is a fetch, not a timer, so it still goes as she hides.
+   She is then hidden for exactly the 5 s the test jumps. The app is unchanged: a real phone's wall clock doesn't step back after a busy
+   frame. The CI clue in the passing retry (her town took 9 s to load) was the same load, but the load itself wasn't the cause.
+
 ## Player-visible changes
 - None intended. On a computer, an effect drawn past the window's bottom in a boss battle is cut at the window's edge instead of adding a
   page scrollbar (it was off screen anyway).
@@ -52,12 +66,15 @@ and two of the tests were new today (town-controls:514 from #1234, tower-party:2
 - town.spec.ts `openBotCard`: waits for the camera to settle after the card opens too (no check changed).
 - town-controls.spec.ts:514: "walked to 22,27" (the exact square) → "you walked" (left the start square), then settled.
 - town-chat.spec.ts:1309: the town held still before the chips' own places are read. The `< 15` check is unchanged.
+- town-afk.spec.ts:157: Ann's clock is paused before she hides (it was after, with a 500 ms wait between). The checks are unchanged.
 - No guard test in docs/rules/eric.md was edited, and no check was removed or loosened.
 
 ## Proof
 20 repeats each, local, `--retries 0`: formats:136 desktop 20/20; town "tables full" 20/20; town-controls:514 20/20; town-chat:1309
 20/20. Also "tables full"'s flow at 4x CPU throttle: 20/20 with no move (before: 1 of 8 moved, and 4 of 16 with the app fix alone).
 Typecheck (app, e2e) clean.
+Round 2, town-afk:157 after the fix, `--retries 0`: phone 20/20, desktop 20/20, and phone at 6x CPU throttle 20/20 (a temporary copy, not
+committed). Before the fix: 20/20 locally unthrottled, and 3/3 failing when her clock steps back 3 s after she hides.
 
 Decision: docs/decisions/2026-12-04-flakes-dec4-evening.md.
 
