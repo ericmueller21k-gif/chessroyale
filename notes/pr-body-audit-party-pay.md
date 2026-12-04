@@ -23,3 +23,5 @@ coins." or "This boss fight doesn't earn coins.", and no boss token. The Handboo
 guard test in `docs/rules/eric.md` touched.
 
 **Run here:** typecheck; core and server unit tests (177 files, 2,954 tests); `e2e/tower-party.spec.ts` (phone).
+
+**After the delta review (D2, D3):** `docs/areas/accounts.md` and the comments on `SoloPay` and `soloPayRoom` name the tower floor's own kind, `tower`, and the page lists the strip's fifth line. Docs and comments only. Head 1f7c6b77.
