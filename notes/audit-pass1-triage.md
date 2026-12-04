@@ -144,3 +144,71 @@ For the director:
 - **The engine container** needs a redeploy for finding 3's half (the Worker's `within` is harmless to an old container).
 - The four branches merge together with no conflicts, and the merged tree typechecks. `e2e/tower-party.spec.ts` passed (4 of 4, phone)
   on the party-pay branch.
+
+# Pass 2a: auth, HTTP routing and gates (Dec 4)
+
+The brief is `notes/briefs/audit-pass2a.md`. Checked against main at ec334540.
+
+| # | Finding | Verdict | Branch |
+|---|---------|---------|--------|
+| 1 | The residents' deep route is 404 | Real, fixed at its cause | claude/audit-residents-deep |
+| 2 | A failed Secrets Store read is cached over good values | Real, rare; a short fix for the director | none |
+| 3 | `team` and `avgScore` bound raw | Real | claude/audit-server-reads |
+| 4 | Cookieless /api/me makes a guest each time; the limiter's prune | Real, needs a tunable | none |
+| 5 | The Squads party route takes another mode's party code | Real, small | none |
+| 6 | Engine score and 1 v 1 judge bodies read whole | Real | claude/audit-server-reads |
+
+## 1. The deep check's route (real; fixed)
+
+`residents.ts` `handleResidents` kept a hand-written list of its paths apart from the branches that serve them, and
+`/api/admin/residents/deep` wasn't on it, so its GET and POST were 404. The residents' program (`scripts/residents/human.ts`) counted
+`deep-list-404` in its heartbeat's errors and went on, so no 1 v 1 deep check ran, and 1 v 1's pool release, which waits on deep checks,
+couldn't release anyone.
+
+**Why no test caught it:** the server's tests call `residentsDeepList` and `residentDeep` directly, the program's tests
+(`residents-human.test.ts`) fake the server's answers, and the admin routes' gate test (`accounts-audit.test.ts`) lists its paths by hand
+and left this one out too. Nothing ran the program's own paths through the real router.
+
+**The fix** (`claude/audit-residents-deep`, fc89329a): one list, `RESIDENT_ROUTES`, read by the router; a test reads every
+`/api/admin/residents…` path in `scripts/residents/` and checks each is on the list and answered; GET and POST tests on `/deep`; the gate
+test lists it. A rule in `docs/areas/fairplay.md`: a route a program calls is tested through the real router from the program's own
+paths. The heartbeat's `deep-list-404` was there to see; a heartbeat error that keeps counting could be an alert (ops), a follow-up.
+
+## 2. withSecrets (real, rare)
+
+`withSecrets` reads each Secrets Store binding with `.get().catch(() => undefined)` and caches the whole set for 5 minutes, so one failed
+read replaces a good value with nothing for 5 minutes on that instance. With the Google and Resend keys gone, `signInRequired` is false
+there: guests pass the guest limits and `mayPlay`; with `ADMIN_EMAILS` gone, admins are locked out. It needs a Secrets Store failure, so
+it's rare, but it fails open. The short fix: on a failed read keep the last good value for that key, and when any read failed, read again
+after about 10 s instead of 5 minutes. A cold instance whose first read fails still has nothing; failing closed there (a 503 on the gates
+while a configured secret is unread) is a bigger change. Not built: it touches sign-in for every route, so it should be its own reviewed
+change; the director decides.
+
+## 3. team and avgScore (real; fixed in claude/audit-server-reads)
+
+`recordResult` bound `r.team` and `r.avgScore` raw, and POST /api/results spreads the device's body into it, so a row could hold up to a
+body's 256 KB. Now `team` is "w", "b" or null, and `avgScore` a finite number held within ±1,000,000, else null.
+
+## 4. Guests from cookieless requests, and the limiter's prune (real; needs a tunable)
+
+A GET /api/me with no session makes a guest and a session and reads its profile, limited only by `CAPACITY.rateLimits.perIp` (10,000 a
+minute an address, per instance), while the purge erases at most 100 idle guests every 15 minutes after 90 days. A script can add rows far
+faster than they go. And `RateLimiter.hit` calls `prune()` on every new key once more than 100,000 keys are live, a full scan each time,
+so a flood from many addresses costs a scan per request. Fixes: a per-address limit on new guests (a new setting in `CAPACITY`, about 30
+a minute), and a prune at most once a second. Both are small, but the first is a tunable: the director's.
+
+## 5. Squads' party route (real, small)
+
+All parties are one Durable Object class (`PARTIES` is `SquadsParty`). The boss, crowd and tower routes open a party only when its
+`status().kind` is theirs (`index.ts` near line 483); a Squads party has no `kind`, and `squadsRoute` checks none, so a boss, crowd or
+tower party's code opens there, its socket included. It's the same object either way, and none of those routes checks a pause on the
+socket, so I found no pause it gets past. The fix is two lines in `squadsRoute` (open a party only when its `kind` is unset).
+
+## 6. Bodies read whole (real; fixed in claude/audit-server-reads)
+
+POST /api/engine/score parsed `request.json()` whole, from anyone, before any check; POST /api/1v1/judge read all of `request.text()`
+before checking `JUDGE_BODY_MAX`. Both now read through `body.ts` within their caps (4,096 bytes, the container's own limit, and
+`JUDGE_BODY_MAX`), 413 past them. The engine route keeps its order: a position Stockfish refuses is turned away before the caller's daily
+call is spent, as the route promises, which with the cap costs at most a 4 KB parse.
+
+**Also flagged for pass 2c** (`duelRoute`'s `notBefore` on every poll): not looked at here.
