@@ -506,6 +506,75 @@ test("the minimap: on by default at the top right, your dot moving with you and 
   expect(off(inPark[1], parkSq[1]!), `in the park along (${inPark} vs ${parkSq})`).toBeLessThanOrEqual(3);
 });
 
+/**
+ * The town audit's S5 and S6 (Dec 4, docs/decisions/2026-12-04-town-controls.md): the zoom pair is − and + over five steps, each greyed
+ * (disabled) at its end; a touch screen's controls are 44 px, a mouse's 27; a pinch steps the zoom through the same steps.
+ */
+test("the zoom pair greys at each end, a phone's controls are 44 px, and a pinch steps the zoom (Dec 4): − and + both live at the opening step; − greyed at the farthest, + at the closest; two fingers closing step out and spreading step in, and neither walks you", async ({ page }) => {
+  const phone = test.info().project.name === "phone";
+  await open(page);
+  await page.waitForTimeout(800); // (the first walk settles)
+  const out = page.getByRole("button", { name: "Zoom out" });
+  const zin = page.getByRole("button", { name: "Zoom in" });
+  const step = (n: number, message: string) => expect.poll(async () => (await cam(page)).zoom, { message, timeout: 5000 }).toBe(n);
+  await step(2, "opens at the third of five steps");
+  await expect(out, "− live at the opening step").toBeEnabled();
+  await expect(zin, "+ live at the opening step").toBeEnabled();
+
+  // Tap size: a finger's 44 px on a touch screen, 27 px for a mouse; the same row and corner either way (e2e/town.spec.ts).
+  const least = phone ? 44 : 27;
+  for (const sel of [".town-key-up", ".town-key-left", ".town-key-down", ".town-key-right", ".town-zoom button:first-child", ".town-zoom button:last-child", ".town-recenter"]) {
+    const b = (await rect(page, sel))!;
+    expect(Math.min(b.width, b.height), `${sel} is at least ${least} px`).toBeGreaterThanOrEqual(least - 0.5);
+    expect(Math.max(b.width, b.height), `${sel} is no more than a few px over`).toBeLessThanOrEqual(least + 3);
+  }
+
+  // Out to the farthest step: − greys there and a press does nothing; + stays live.
+  for (let k = 0; k < 2; k++) await out.click();
+  await step(4, "the farthest step");
+  await expect(out, "− greyed at the farthest step").toBeDisabled();
+  await expect(zin).toBeEnabled();
+  await out.click({ force: true });
+  await page.waitForTimeout(500);
+  expect((await cam(page)).zoom, "a press on the greyed − does nothing").toBe(4);
+  // In to the closest: + greys there; − is live again.
+  for (let k = 0; k < 4; k++) await zin.click();
+  await step(0, "the closest step");
+  await expect(zin, "+ greyed at the closest step").toBeDisabled();
+  await expect(out).toBeEnabled();
+  if (!phone) return;
+
+  // A pinch (real touches, two fingers down together): closing them by the ratio (1.5) is one step out; spreading them by four times is
+  // three steps' worth, but only as far as the closest. Neither finger walks you or turns the view, and the page itself never zooms.
+  const cv = (await rect(page, "canvas.town-canvas"))!;
+  const cx = cv.x + cv.width / 2;
+  const y = cv.y + cv.height * 0.45;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", d?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: d === undefined ? [] : [{ x: cx - d / 2, y, id: 1 }, { x: cx + d / 2, y, id: 2 }] });
+  const pinch = async (from: number, to: number) => {
+    await touch("touchStart", from);
+    for (let i = 1; i <= 10; i++) {
+      await touch("touchMove", from + ((to - from) * i) / 10);
+      await page.waitForTimeout(16);
+    }
+    await touch("touchEnd");
+  };
+  const at = await you(page);
+  await pinch(200, 120);
+  await step(1, "closing the fingers steps out once");
+  await expect(zin, "+ live again").toBeEnabled();
+  await pinch(60, 240);
+  await step(0, "spreading them steps in, no further than the closest");
+  await expect(zin).toBeDisabled();
+  await pinch(240, 60);
+  await step(3, "a long pinch goes on stepping: three steps out");
+  await page.waitForTimeout(600);
+  expect(await you(page), "no finger of a pinch walks you").toEqual(at);
+  const c = await cam(page);
+  expect([c.look, c.gesture, c.run], "nor turns the view, nor runs").toEqual([0, "idle", null]);
+  expect(await page.evaluate(() => window.visualViewport!.scale), "the page itself never zooms").toBe(1);
+});
+
 test("the minimap never covers the arrows, the zoom pair, the focus button or the chat, at every phone size and on computers", async ({ browser }) => {
   test.setTimeout(400_000);
   const phone = test.info().project.name === "phone";
