@@ -13,6 +13,7 @@ import { countCall } from "./ops.ts";
 import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
+import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
 import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, towerPool } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
@@ -157,6 +158,9 @@ export class Lobby extends DurableObject<Env> {
       serverSetUp: !!this.env.ENGINE && this.env.ENGINE_OFF !== "1",
       icon: (playerId) => this.icons.get(playerId),
       serverScore: (req) => void this.serverQueue.push(req),
+      // (Verify after, Dec 4: a check the day's budget refused goes on the residents' host's queue (judge-replays.ts), in the background;
+      // a write that fails is counted, and the job's numbers have scored it either way. No database: no queue, so it fails closed.)
+      ...(this.env.DB ? { replay: (r: JudgeReplay) => this.ctx.waitUntil(this.queueReplay(r)) } : {}),
       // (Only where the engine server is set up (engine.ts engineOn, as squads-do.ts checks it): with none (local runs, the e2e suite,
       // staging), phase 2 knows it has none.)
       ...(this.env.ENGINE && this.env.ENGINE_OFF !== "1" ? { phase2Search: (req: Phase2SearchRequest) => void this.phase2Queue.push(req) } : {}),
@@ -187,6 +191,19 @@ export class Lobby extends DurableObject<Env> {
     }, library, undefined, { ...DEFAULT_SETTINGS, bossesOff: pausedBosses(this.env), ...cutsceneHold(this.env) });
     this.built.set(core, this.stores);
     return core;
+  }
+
+  /** A judges' check put on the replay queue (verify after; judge-replays.ts). Never throws: a write that fails is counted. */
+  private async queueReplay(r: JudgeReplay): Promise<void> {
+    try {
+      const sql = d1Sql(this.env.DB!);
+      await ensureSchema(sql, this.env.DB!);
+      await queueReplay(sql, r, Date.now());
+      countCall("judges.replayQueued");
+    } catch (e) {
+      console.log(`lobby ${r.match}: a judges' replay (${r.id}) couldn't be queued: ${String(e)}`);
+      countCall("judges.replayLost");
+    }
   }
 
   /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't). */

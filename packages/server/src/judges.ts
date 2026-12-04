@@ -96,6 +96,8 @@ export interface JudgeStats {
    * used alone. Each fails closed for the job's judges (LobbyRecord.unaudited).
    */
   auditMissed: number;
+  /** Checks put on the residents' host's replay queue because the day's checks were spent (lobby.ts verifyAfter, Dec 4). */
+  replayQueued: number;
   serverLone: number;
   serverFailed: number;
   /** Disputes settled by two of three devices (no engine server). */
@@ -129,6 +131,7 @@ export const emptyStats = (): JudgeStats => ({
   serverAudit: 0,
   auditFailed: 0,
   auditMissed: 0,
+  replayQueued: 0,
   serverLone: 0,
   serverFailed: 0,
   majority: 0,
@@ -338,4 +341,24 @@ export const SERVER_NODES = 2_000_000;
 /** A judges' request's node count (lobby-do.ts serve): the server's search shared among the round's boards, at least 400k. */
 export function serveNodes(boards: number): number {
   return Math.max(400_000, Math.round(SERVER_NODES / Math.max(1, boards)));
+}
+
+/** One judges' check to replay after the day's checks were spent (lobby.ts verifyAfter; the queue: judge-replays.ts). */
+export interface JudgeReplay {
+  /** The match's id and the job's: "<code>:<lobby created>:<job id>". */
+  id: string;
+  /** An audit of two devices' agreed numbers (both accounts struck), or one device's answer used alone (its account). */
+  kind: "audit" | "lone";
+  /** The match, as its own strikes name it (lobby-do.ts writeResult: "<code>:<created>"). */
+  match: string;
+  /** The judges' accounts a failed replay strikes. */
+  accounts: string[];
+  fen: string;
+  /** The request's moves, the board's best first (the groups' anchor), as the live check would have sent them. */
+  moves: string[];
+  /** The live check's node count (judges.ts serveNodes): split among the groups as the live one is (groupNodes). */
+  nodes: number;
+  job: JudgeJob;
+  /** The numbers that scored the job: the agreed board, or the lone answer's. */
+  board: JudgedBoard;
 }

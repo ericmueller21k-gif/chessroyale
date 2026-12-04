@@ -1,0 +1,183 @@
+/**
+ * Verify after for the judges' checks (Dec 4; server judge-replays.ts, docs/decisions/2026-12-04-judge-verify-after.md): once the day's
+ * checks on the engine server are spent, a public match's audit (or one judge's answer used alone) goes on a queue, and this loop replays
+ * it with the engine server's own program and Stockfish: `engine/server.mjs` on the same native Stockfish 17.1 file the engine container
+ * runs (engine/Dockerfile), in a local process at low priority (`nice`), so the residents' moves never wait on it. The same file, the same
+ * program, the same node count: the replay's numbers are the engine server's (reports/judge-replay-parity.md). The server works out the
+ * verdict (a strike if the judges were JUDGES.soloBlame or more off); this loop only searches.
+ *
+ * It asks the server for the oldest checks (GET /api/admin/residents/replay), runs each one's searches and posts them (POST). The
+ * Stockfish file is fetched on the first job (about 80 MB, from Stockfish's release page, checked against its SHA-256) and kept under the
+ * home directory, so the image stays Node and git; nothing is fetched while the queue is empty. A job it can't search is left to the
+ * server, which lists it again later and drops it unreplayed past JUDGE_REPLAY.keepHours: a host that's down or behind strikes no one.
+ */
+import { spawn, execFile, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync, chmodSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { JUDGE_REPLAY } from "@chessroyale/core";
+import type { MoveScore } from "@chessroyale/chess";
+import { isPausedAnswer, type Api } from "./client.ts";
+import type { JudgeWorld } from "./judge.ts";
+
+/**
+ * The engine container's Stockfish (engine/Dockerfile's ADD: a test holds the two the same), and its SHA-256, so a changed download is
+ * refused. The file inside the release's tar.
+ */
+export const STOCKFISH_RELEASE = "https://github.com/official-stockfish/Stockfish/releases/download/sf_17.1/stockfish-ubuntu-x86-64-avx2.tar";
+export const STOCKFISH_SHA256 = "09e953222dbe80aaea5c33dab265413b295cb8376418445c877708c61e31987d";
+const MEMBER = "stockfish/stockfish-ubuntu-x86-64-avx2";
+
+/**
+ * The local engine server's port (inside the container: nothing outside reaches it); the wait when nothing is queued, after an engine
+ * that wouldn't start (no 80 MB fetch every minute), and the longest a search may take (one is about 3 s) (ms).
+ */
+const PORT = 18_080;
+const IDLE_MS = 60_000;
+const START_RETRY_MS = 15 * 60_000;
+const SEARCH_MS = 60_000;
+
+/** The replays' counts for the log. */
+export const replayStats = { jobs: 0, searches: 0, ms: 0 };
+
+/** One check the server lists: its position and searches (judge-replays.ts ReplayAsk). */
+export interface ReplayJob {
+  id: string;
+  fen: string;
+  searches: { moves: string[]; nodes: number }[];
+}
+
+/** What answers a search: the engine server's own program, or a test's stand-in. */
+export interface ReplayEngine {
+  score(fen: string, moves: string[], nodes: number): Promise<MoveScore[]>;
+  stop(): void;
+}
+
+/**
+ * One pass: the oldest checks waiting, each searched and posted. Whether it replayed any. `start` makes the engine on the first job (and
+ * after a failure); an engine that fails drops it (`engine.stop`) and ends the pass, the job left to the server to list again.
+ */
+export async function replayPass(api: Pick<Api, "request">, world: JudgeWorld, engine: { get(): Promise<ReplayEngine>; reset(): void }): Promise<boolean> {
+  const r = await api.request("GET", `/api/admin/residents/replay?limit=${JUDGE_REPLAY.listMax}`, { admin: true });
+  if (r.status !== 200) world.error(`replay-list-${r.status}`);
+  const jobs = r.status === 200 ? ((r.body as { jobs?: ReplayJob[] } | null)?.jobs ?? []) : [];
+  let did = false;
+  for (const job of jobs) {
+    if (world.stopping()) break;
+    const t = Date.now();
+    let answers: MoveScore[][];
+    try {
+      const e = await engine.get();
+      answers = [];
+      for (const s of job.searches) answers.push(await e.score(job.fen, s.moves, s.nodes));
+    } catch (e) {
+      world.error("replay-engine");
+      world.log(`replay: ${job.id}: ${String(e)}`);
+      engine.reset();
+      break;
+    }
+    const p = await api.request("POST", "/api/admin/residents/replay", { admin: true, body: { id: job.id, answers } });
+    if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/replay");
+    if (p.status !== 200) world.error(`replay-${p.status}`);
+    replayStats.jobs++;
+    replayStats.searches += job.searches.length;
+    replayStats.ms += Date.now() - t;
+    did = true;
+  }
+  return did;
+}
+
+/** The Stockfish file under the home directory: fetched and checked the first time, then kept. */
+async function stockfishFile(log: (line: string) => void): Promise<string> {
+  const dir = join(homedir(), ".cache", "hunchess");
+  const file = join(dir, `stockfish-17.1-${STOCKFISH_SHA256.slice(0, 12)}`);
+  if (existsSync(file)) return file;
+  mkdirSync(dir, { recursive: true });
+  log("replay: fetching the engine server's Stockfish 17.1");
+  const res = await fetch(STOCKFISH_RELEASE);
+  if (!res.ok) throw new Error(`Stockfish's release answered ${res.status}`);
+  const tar = Buffer.from(await res.arrayBuffer());
+  const sha = createHash("sha256").update(tar).digest("hex");
+  if (sha !== STOCKFISH_SHA256) throw new Error(`Stockfish's release isn't the engine server's (SHA-256 ${sha})`);
+  const work = join(dir, "sf-unpack");
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work);
+  writeFileSync(join(work, "sf.tar"), tar);
+  await promisify(execFile)("tar", ["-xf", join(work, "sf.tar"), "-C", work, MEMBER]);
+  chmodSync(join(work, MEMBER), 0o755);
+  renameSync(join(work, MEMBER), file);
+  rmSync(work, { recursive: true, force: true });
+  return file;
+}
+
+/** The engine container's own program on a local port, at low priority (nice 10: the residents' engines first), its Stockfish `file`. */
+async function engineServer(file: string): Promise<ReplayEngine> {
+  const program = fileURLToPath(new URL("../../engine/server.mjs", import.meta.url));
+  const env = { PATH: process.env.PATH ?? "", STOCKFISH: file, ENGINE_PORT: String(PORT) };
+  const child: ChildProcess = spawn("nice", ["-n", "10", process.execPath, program], { env, stdio: ["ignore", "pipe", "inherit"] });
+  await new Promise<void>((ready, failed) => {
+    const timer = setTimeout(() => failed(new Error("the engine server didn't start in 30 s")), 30_000);
+    child.once("error", failed);
+    child.once("exit", (code) => failed(new Error(`the engine server exited (${code})`)));
+    child.stdout!.on("data", (c: Buffer) => {
+      if (!c.toString().includes("ready")) return;
+      clearTimeout(timer);
+      ready();
+    });
+  }).catch((e: unknown) => {
+    child.kill();
+    throw e;
+  });
+  return {
+    score: async (fen, moves, nodes) => {
+      const r = await fetch(`http://127.0.0.1:${PORT}/score`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ fen, moves, nodes }),
+        signal: AbortSignal.timeout(SEARCH_MS),
+      });
+      if (r.status !== 200) throw new Error(`the engine server answered ${r.status}`);
+      return ((await r.json()) as { moves: MoveScore[] }).moves;
+    },
+    stop: () => void child.kill(),
+  };
+}
+
+/** The replay loop: until the program stops. The engine starts on the first job, and again after it fails (not for START_RETRY_MS after a start that failed). */
+export async function replayLoop(api: Api, world: JudgeWorld): Promise<void> {
+  let engine: ReplayEngine | null = null;
+  let startFailedAt = -Infinity;
+  const slot = {
+    get: async () => {
+      if (engine) return engine;
+      try {
+        return (engine = await engineServer(await stockfishFile(world.log)));
+      } catch (e) {
+        startFailedAt = Date.now();
+        throw e;
+      }
+    },
+    reset: () => {
+      engine?.stop();
+      engine = null;
+    },
+  };
+  while (!world.stopping()) {
+    if (Date.now() - startFailedAt < START_RETRY_MS) {
+      await new Promise((r) => setTimeout(r, IDLE_MS));
+      continue;
+    }
+    let did = false;
+    try {
+      did = await replayPass(api, world, slot);
+    } catch (e) {
+      world.error("replay");
+      world.log(`replay: ${String(e)}`);
+    }
+    if (!did) await new Promise((r) => setTimeout(r, IDLE_MS));
+  }
+  slot.reset();
+}

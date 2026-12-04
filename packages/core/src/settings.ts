@@ -5179,6 +5179,25 @@ export const ENGINE_SERVER = {
 } as const;
 
 /**
+ * Verify after for the judges' checks (Dec 4; docs/decisions/2026-12-04-judge-verify-after.md): once the day's checks are spent
+ * (ENGINE_SERVER.auditShare), an audit or a lone answer is no longer failed closed: its job settles on the devices' numbers and goes on a
+ * queue in D1 (`judge_replays`, server judge-replays.ts) that the residents' host replays with the engine server's own Stockfish 17.1 and
+ * node count (scripts/residents/replay.ts). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
+ * account (recordJudgeStrikes), and nothing else.
+ */
+export const JUDGE_REPLAY = {
+  /**
+   * A job waits for the host at most this long, then it's deleted unreplayed and strikes no one (the Worker's 15-minute schedule; a late
+   * answer for it is refused). A day: the host's evening backlog drains overnight, and a host that's off or down can't grow the queue
+   * past one day's jobs (about 2 KB each).
+   */
+  keepHours: 24,
+  /** The most jobs the host takes at once; a job it took is listed again only after `retryMinutes` (its answer never came). */
+  listMax: 10,
+  retryMinutes: 10,
+} as const;
+
+/**
  * Each socket's limits in every room that reads players' messages (the Lobby, Squads' lobby and party, the 1 v 1 room; server
  * socket-limits.ts): the outside review of Dec 3, issue 4 (docs/decisions/2026-12-03-socket-limits.md). A message past either limit is
  * dropped unread; a socket that keeps flooding is closed. The app never comes near them: its busiest moment is a judge answering a few
