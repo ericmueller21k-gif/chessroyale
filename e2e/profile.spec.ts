@@ -525,10 +525,22 @@ test("the coin heads-up: centered in the window, the shop under it locked, scale
   for (const v of [VIEWPORTS.smallPhone, VIEWPORTS.tablet]) {
     const page = await (await viewportContext(browser, v)).newPage();
     await named(page, "Heads Up");
+    // (The small phone: the coin count tapped before this new device's account is in, its load held until the pop-up is up. The pop-up
+    // asks once the account is in: main's run on Dec 4 had the tap win that race, the server's "No account on this device yet." for
+    // good and no heads-up.)
+    const early = v === VIEWPORTS.smallPhone;
+    let letIn = () => {};
+    if (early) {
+      const held = new Promise<void>((f) => (letIn = f));
+      await page.route(/\/api\/me\?/, async (r) => (await held, r.continue()));
+    }
     await page.goto("/shop");
     await page.locator(".shop-coins-buy").click();
+    await expect(page.locator(".coins-pop")).toBeVisible();
+    letIn();
     const box = page.locator(".coin-heads-up");
     await expect(box).toBeVisible();
+    await expect(page.locator(".coins-lead")).not.toHaveText(/No account/);
     await box.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
     const b = (await box.boundingBox())!;
     expect(Math.abs(b.x + b.width / 2 - v.width / 2), v.id).toBeLessThan(2);
