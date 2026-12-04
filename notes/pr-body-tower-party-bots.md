@@ -24,6 +24,8 @@
 
 **For the director.** Mockups and stills are in `notes/briefs/assets/tower-*`. The heads-up sheet covers phones and the tablet. At tablet across and on computers, the test harness can't reach the clerk (the town chat panel covers him at 1024, and the street walk fails at computer sizes), so I couldn't take those stills. The pop-up is the same confirm used at every size. The profile line is checked at all 8 key sizes.
 
+**Director's fix after the first run** (`e2e/account-delete.spec.ts:67`, the data export): old `best: [{ kind: "solo", floor: 1 }]` → new `best: []`, `bests: { solo: 1, squad: 0 }`, and the run's `squad: false, peak: 1`. A live climb's best is worked out as it's read (`bests`); `best` keeps only stored rows. The export itself was already right.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRt8Aq4V6r7a9w9YAcG
