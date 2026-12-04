@@ -80,7 +80,7 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
           ? `Floor ${floor} cleared!`
           : shortNotWon(outcome, floor, lives)
         : `Run over on floor ${floor}`;
-  const best = end ? `Best solo: ${end.best ? `floor ${end.best}` : "none yet"}` : "";
+  const best = end ? `Best ${end.squad ? "squad" : "solo"}: ${end.best ? `floor ${end.best}` : "none yet"}` : "";
   const sub = !end ? "Saving your run…" : (end.error ?? (status === "open" ? nextLine(free ? floor : n) : [lostWords(end.lost), best].filter(Boolean).join(". ")));
   return {
     line,

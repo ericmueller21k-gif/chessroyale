@@ -221,9 +221,9 @@ export const towerApi = {
   newRun: (confirm: boolean) => ask<{ run: TowerRun }>("/api/tower/run", confirm ? { confirm: true } : {}),
   start: (kind?: RunKind) => ask<FloorStart>("/api/tower/floor/start", { device: deviceId(), ...kindOf(kind) }),
   finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number) =>
-    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number }>("/api/tower/floor/finish", { fight, outcome, ...kindOf(kind), ...(moves !== undefined ? { moves } : {}) }),
+    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number; squad?: boolean }>("/api/tower/floor/finish", { fight, outcome, ...kindOf(kind), ...(moves !== undefined ? { moves } : {}) }),
   stop: (fight: string, moves: number | undefined, free = false, kind?: RunKind) =>
-    ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind) }),
+    ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null; squad?: boolean }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind) }),
   /** An admin's jump (Settings, "For testers"): their solo run's next floor set to `floor`, lives full (server tower.ts setTowerFloor). */
   adminFloor: (floor: number) => ask<{ message: string; floor: number; run: TowerRun | null }>("/api/tower/admin/floor", { floor }),
   /** His farewell played to its end (server tower.ts seenFarewell): the server's pending ones after. */
@@ -460,7 +460,9 @@ export interface TowerEnd {
   floor: number;
   status: "open" | "top" | "out";
   run: TowerRun | null;
+  /** The best the climb counts for: the squad best for a squad climb (`squad`, Dec 4), else the solo best. */
   best: number;
+  squad?: boolean;
   lives: number;
   lost: number[];
   /** A leave before your 2nd move: free, the same floor waiting (back to the lobby, no result). */
@@ -487,8 +489,10 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     if (!a.ok && a.status !== 409) return { ...base, status: "open", run: null, best: 0, ...lives("open", null), error: a.body.message ?? TOWER_WORDS.offline };
     clearKept();
     const s = await towerApi.state();
-    const best = s.ok ? s.body.best.solo : 0;
     const run = s.ok ? s.body.runs[k.kind ?? "solo"] : null;
+    // (The best the climb counts for: a squad climb's the squad best, Dec 4.)
+    const squad = run ? !!run.squad : a.ok && !!a.body.squad;
+    const best = s.ok ? (squad ? s.body.best.party : s.body.best.solo) : 0;
     // (The stop's own word on the run, else (refused: the floor ended elsewhere) the run now: open, or over.)
     const said = a.ok ? a.body.status : undefined;
     const status = said === "open" || said === "top" || said === "out" ? said : run ? "open" : "out";
@@ -496,7 +500,7 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     // after a reload), with the run still on this floor: a counted leave always moves the floor on or ends the run (the review of #839,
     // finding 3).)
     const free = a.ok && (a.body.stopped === "free" || (a.body.stopped === "between" && run?.floor === k.floor));
-    return { ...base, status, run, best, ...lives(status, run, a.ok ? a.body : undefined), ...(free ? { free } : {}) };
+    return { ...base, status, run, best, squad, ...lives(status, run, a.ok ? a.body : undefined), ...(free ? { free } : {}) };
   }
   // (Your moves on it: fair play's boss results guard records them with the floor, the device's word: server fairplay-bosses.ts.)
   const a = await towerApi.finish(k.fight, done, k.kind, k.moves);
@@ -505,7 +509,7 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
   if (a.ok) {
     clearKept();
     const status = a.body.status === "top" ? "top" : a.body.status === "open" ? "open" : "out";
-    return { ...base, status, run: a.body.run, best: a.body.best, ...lives(status, a.body.run, a.body) };
+    return { ...base, status, run: a.body.run, best: a.body.best, squad: !!a.body.squad, ...lives(status, a.body.run, a.body) };
   }
   if (a.status === 409 && !a.body.confirm && "run" in a.body) {
     clearKept();

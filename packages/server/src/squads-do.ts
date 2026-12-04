@@ -5,7 +5,7 @@ import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
 import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@chessroyale/chess/squads";
 import openings from "@chessroyale/chess/data/openings.json";
 import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
-import { CROWD_PARTY_LINES, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newPartyRecord, partyClosing, type BossStart, type PartyRecord, type TowerPartyPlan } from "./squads-party.ts";
+import { CROWD_PARTY_LINES, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newPartyRecord, partyClosing, towerPlanKey, type BossStart, type PartyRecord, type TowerPartyPlan } from "./squads-party.ts";
 import { crowdInviteOpen } from "./friends.ts";
 import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
 import { openLobbyCode } from "./codes.ts";
@@ -41,7 +41,11 @@ const lobbyValue = ({ fair: _, ...rest }: SquadsRecord): Omit<SquadsRecord, "fai
  * together, its lives left (Nov 20: the fewest any copy holds there), so a change of them changes the plan (everyone readies again).
  */
 const planOf = (prep: PartyFloorPrep): TowerPartyPlan["plan"] =>
-  prep.plan.kind === "continue" ? { kind: "continue", floor: prep.floor, back: prep.plan.back, lives: livesLeft(prep.run) } : prep.plan;
+  prep.plan.kind === "continue"
+    ? { kind: "continue", floor: prep.floor, back: prep.plan.back, lives: livesLeft(prep.run) }
+    : prep.plan.kind === "host"
+      ? { kind: "host", uid: prep.plan.uid, floor: prep.floor, lives: livesLeft(prep.run), ...(prep.plan.turns ? { turns: true as const } : {}) }
+      : prep.plan;
 
 /** What a socket carries: who it is once they've said hello, and what the request said about them. */
 interface Attached {
@@ -796,13 +800,15 @@ export class SquadsParty extends DurableObject<Env> {
   private async towerUpkeep() {
     if (!this.record || this.record.kind !== "tower") return;
     for (let tries = 0; tries < 3 && this.record?.kind === "tower" && this.core().towerPlanStale(); tries++) {
-      const people = this.core().towerPeople();
-      const plan = people.length < 2 ? { kind: "wait" as const, message: TOWER_PARTY_LINES.needTwo } : await this.readTowerPlan(people);
+      const was = this.core();
+      const [people, host, key] = [was.towerPeople(), was.towerHost(), was.towerKey()];
+      // (Two seats or more, bots counted (Dec 4), with at least one person.)
+      const plan = !people.length || was.towerSeats() < 2 ? { kind: "wait" as const, message: TOWER_PARTY_LINES.needTwo } : await this.readTowerPlan(people, host);
       if (!this.record) return;
       const core = this.core();
       const recheck = plan.kind === "wait" && "recheck" in plan;
       core.towerRecheck(recheck ? Date.now() + 3000 : null);
-      core.setTowerPlan({ key: people.join(","), plan: plan.kind === "wait" ? { kind: "wait", message: plan.message } : plan });
+      core.setTowerPlan({ key, plan: plan.kind === "wait" ? { kind: "wait", message: plan.message } : plan });
       await this.persist(core);
     }
     const hub = this.env.LIVE ? liveHub(this.env) : null;
@@ -859,12 +865,12 @@ export class SquadsParty extends DurableObject<Env> {
   }
 
   /** The plan for these people, from their copies (tower.ts preparePartyFloor); while one's floor is under way, why it waits (and a recheck soon). */
-  private async readTowerPlan(people: string[]): Promise<TowerPartyPlan["plan"] | { kind: "wait"; message: string; recheck: true }> {
+  private async readTowerPlan(people: string[], host: string | null): Promise<TowerPartyPlan["plan"] | { kind: "wait"; message: string; recheck: true }> {
     if (!this.env.DB) return { kind: "wait", message: TOWER_LINES.noRun };
     const sql = d1Sql(this.env.DB);
     const read = await (async () => {
       await ensureSchema(sql, this.env.DB);
-      return preparePartyFloor(sql, people, Date.now(), { pool: this.towerPoolNow(), lobbyGone: this.lobbyGone });
+      return preparePartyFloor(sql, people, Date.now(), { pool: this.towerPoolNow(), lobbyGone: this.lobbyGone, host });
     })().catch(() => null);
     if (!read) return { kind: "wait", message: TOWER_PARTY_LINES.reading, recheck: true };
     if (read.ok) return planOf(read.prep);
@@ -901,9 +907,11 @@ export class SquadsParty extends DurableObject<Env> {
     if (isPaused(this.env, "raid")) return fail(pausedLine("raid"));
     const sql = d1Sql(this.env.DB);
     const uids = [...want.members].sort((a, b) => a.seat - b.seat).flatMap((m) => (m.userId ? [m.userId] : []));
+    // (Its leader, the host whose solo climb it may play: Dec 4.)
+    const host = want.members.find((m) => m.seat === want.leaderSeat)?.userId ?? null;
     const read = await (async () => {
       await ensureSchema(sql, this.env.DB);
-      return preparePartyFloor(sql, uids, Date.now(), { pool: this.towerPoolNow(), lobbyGone: this.lobbyGone });
+      return preparePartyFloor(sql, uids, Date.now(), { pool: this.towerPoolNow(), lobbyGone: this.lobbyGone, host });
     })().catch(() => null);
     if (!this.record) return;
     if (!read) return fail("Couldn't reach the tower. Try again.");
@@ -911,7 +919,7 @@ export class SquadsParty extends DurableObject<Env> {
     const prep: PartyFloorPrep = read.prep;
     const shown = this.record.tower?.plan;
     const now = planOf(prep);
-    if (!shown || shown.key !== uids.join(",") || JSON.stringify(shown.plan) !== JSON.stringify(now)) return fail(TOWER_LINES.changed, true);
+    if (!shown || shown.key !== towerPlanKey(uids, host, uids.length + want.bots) || JSON.stringify(shown.plan) !== JSON.stringify(now)) return fail(TOWER_LINES.changed, true);
     const code = this.record.code;
     const fight = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(16).padStart(2, "0")).join("");
     const overrides = JSON.parse(JSON.stringify({ ...prep.settings, ...(this.record.tower?.win ? { bossWinTest: true } : {}) })) as NonNullable<Parameters<ReturnType<Env["LOBBIES"]["get"]>["create"]>[1]>;

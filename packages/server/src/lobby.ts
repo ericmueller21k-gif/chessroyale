@@ -6,7 +6,7 @@ import type { BossLobby } from "./bosses/base.ts";
 import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
-import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, leaverBotSkill, packParties } from "@chessroyale/core";
+import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, botStrength, leaverBotSkill, packParties } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
 import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
@@ -778,6 +778,8 @@ export interface PartyLobby {
   admits: Record<string, { seat: number; member: string; userId?: string }>;
   size: number;
   bots: number;
+  /** A Battle Tower party's bots' names, in seat order (Dec 4): its bots sit under the names their seats showed, at those names' strength. */
+  botNames?: string[];
   leaderSeat: number;
   startBy: number;
   /** Each person's seat in the party (player id → seat), and each bot member's. */
@@ -2070,6 +2072,11 @@ export class LobbyCore {
     // (A party's battle: its bot members, admins' tests, in the seats nobody took.)
     const empty = this.r.party ? this.r.party.bots : this.r.auto?.botsOff || (this.settings.raid && !this.r.auto) ? 0 : this.settings.lobbySize - this.r.humans.length;
     const bots = botRoster(this.rng, empty, this.settings);
+    // (A tower party's bots keep the names their seats showed: Dec 4.)
+    this.r.party?.botNames?.forEach((name, i) => {
+      const b = bots[i];
+      if (b) Object.assign(b, { name, skill: botStrength(name, this.settings).skill });
+    });
     if (this.r.party) {
       // (Seats 0 to 2 in a party; 0 to 3 in the Hidden Boss's room's fight of four.)
       const seats = Math.max(BOSS_PARTY.max, this.settings.lobbySize);

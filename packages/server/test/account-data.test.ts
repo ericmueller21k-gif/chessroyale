@@ -198,9 +198,9 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   solo_battles: "user_id id started_at",
   solo_games: "user_id id started_at test_minutes real_at mode players team boss_id boss_elo boss_level",
   tower_best: "user_id kind floor at",
-  tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at",
+  tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at squad peak",
   users:
-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers name_held buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen",
+    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers name_held buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };
@@ -276,7 +276,9 @@ describe("download my data", () => {
     // The Battle Tower: her climb (floor 2 under way, floor 1's bosses met) and her best, never the run's seed or deck.
     expect(d.tower.runs).toMatchObject([{ kind: "solo", floor: 2, status: "open", fight_at: new Date(T0 + 60_001).toISOString(), started_at: new Date(T0 + 16).toISOString() }]);
     expect(d.tower.runs[0].floors).toHaveLength(2);
-    expect(d.tower.best).toEqual([{ kind: "solo", floor: 1, at: new Date(T0 + 60_000).toISOString() }]);
+    // (Dec 4: nothing stored for a climb still kept; the bests as shown, worked out from it.)
+    expect(d.tower.best).toEqual([]);
+    expect(d.tower.bests).toEqual({ solo: 1, squad: 0 });
     // (The unlocks are bosses only; his farewell seen is listed apart, never as a boss unlocked: the review of #1079, 2.)
     expect(d.tower.unlocked).toEqual([{ boss: "stranger", at: new Date(T0 + 18).toISOString() }]);
     expect(d.tower.farewellSeen).toEqual([{ boss: "stranger", at: new Date(T0 + 19).toISOString() }]);

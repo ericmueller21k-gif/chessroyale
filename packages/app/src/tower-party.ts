@@ -214,10 +214,10 @@ export function enterPartyFloor(e: PartyFloorEntry): void {
   enterHandler?.(e);
 }
 
-/** The others in a party (bots aside), in seat order: their seats (their colors in the floor room). */
+/** The others in a party (an admin's bots too, Dec 4: they take seats), in seat order: their seats (their colors in the floor room). */
 const matesOf = (p: PartyClient | null): { seat: number }[] =>
   (p?.party?.members ?? [])
-    .filter((m) => m.id !== p?.memberId && !m.bot)
+    .filter((m) => m.id !== p?.memberId)
     .map((m) => ({ seat: m.seat ?? 0 }))
     .sort((a, b) => a.seat - b.seat);
 /** The others as the party's last floor began (its socket closed while it's played, and is opened again after). */
