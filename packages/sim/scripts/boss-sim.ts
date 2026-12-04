@@ -75,6 +75,10 @@
  * best move landing on it costs at most that share of the lump's value in pawns against its best move (the bots' own picks read
  * the judge, which doesn't know about the dough: a crowd that knows the rule squashes when it's cheap enough).
  *
+ * Every boss's row logs the held pieces' rule (Eric, Dec 4): his moves with a held piece safe, what was safe, each held piece he took and
+ * each held pawn's swing (`held`); `{"noHeld": true}` runs without the rule. On the batch runners (`SHARD=i/N`, docs/areas/ops.md) a
+ * shard plays the games g with g % N = i, each as in the whole run: reports/boss-sim/raid-held-{before,after}.jsonl (Dec 4).
+ *
  * Results go to reports/boss-sim/*.jsonl; `summary` writes reports/boss-calibration.md.
  */
 import { BOSS_ALONE_SCORING, BOSS_CLOCK, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, bossElo, cpFromExpected, bossStumbleChance, botPick, estimateRating, mulberry32, shuffle, type RepaintResult, type Rng, type Settings, type WaterResult } from "@chessroyale/core";

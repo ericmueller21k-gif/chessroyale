@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOSS_POWERS, type BossState } from "@chessroyale/core";
-import { MatchRunner, bossAllowed, bestReplyFrom, heldPawns, kingAttacked, legalMoves, pieceAt, swingBarred, takesHeld, withPiece, type EngineLike, type MoveScore } from "../src/index.ts";
+import { MatchRunner, bossAllowed, bestReplyFrom, bossMoveFrom, heldPawns, kingAttacked, legalMoves, pieceAt, swingBarred, takesHeld, withPiece, type EngineLike, type MoveScore } from "../src/index.ts";
 import { KIT_OPENING, copyOf, fakeEngine, kitSettings, runBattle, type KitBattle } from "./boss-kit-lib.ts";
 
 /**
@@ -84,6 +84,24 @@ describe("the held pawn's swing (his engine's own scores)", () => {
     };
     expect(await bestReplyFrom(engine, FEN, 1000, null, ["g2"])).toBe("e8e7");
     expect(await bestReplyFrom(engine, FEN, 1000, null, null)).toBe("e3g2");
+  });
+
+  it("every kind of his move keeps off it: his strength's pick (held back or seeded), a slip, the King's strike, his best", async () => {
+    // (An engine that wants the capture at every turn: its best line, its held-back pick, and close to it every other move.)
+    const engine: EngineLike = {
+      topMoves: async (fen, n) => legalMoves(fen).map((m) => score(m, m === "e3g2" ? big : m === "e8e7" ? 0.5 : 0.49)).sort((a, b) => b.expected - a.expected).slice(0, n),
+      topMovesAt: async (_fen, n) => [score("e3g2", big)].slice(0, n),
+      scoreMoves: async (_fen, moves) => moves.map((m) => score(m, m === "e3g2" ? big : m === "e8e7" ? 0.5 : 0.49)),
+      playAtElo: async () => "e3g2",
+    };
+    for (const kind of ["elo", "stumble", "stagger", "best"] as const) {
+      for (const seeded of [false, true]) {
+        const move = await bossMoveFrom(engine, FEN, 1500, 1000, kind, () => 0.01, [5, 15], undefined, null, undefined, null, null, seeded, null, ["g2"]);
+        expect(move, `${kind}${seeded ? ", seeded" : ""}`).not.toBe("e3g2");
+      }
+    }
+    // (Without the held pawn, his pick is the capture: the check above is the swing's.)
+    expect(await bossMoveFrom(engine, FEN, 1500, 1000, "elo", () => 0.01, [5, 15], undefined, null, undefined, null, null, false, null, null)).toBe("e3g2");
   });
 });
 
