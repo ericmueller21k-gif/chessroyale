@@ -6159,6 +6159,11 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   }
 }
 .gk-unit-charges {
+  /* (Over his figure, Dec 4: his frame's rows under his feet hang into this row (its box is his frame's, about 10 px past his button on a
+     computer), and they drew his ground shadow over the crowns' top half, Eric's "covered up". His shadow's gone (sprite.ts `standing`), and
+     the crowns sit in front of anything his frame draws there.) */
+  position: relative;
+  z-index: 1;
   font-size: 9px;
   letter-spacing: -2px;
   line-height: 12px;
@@ -16695,6 +16700,10 @@ img.qicon {
   border-right: 3px solid #1a1406;
   border-bottom: 3px solid #1a1406;
   transform: rotate(45deg);
+}
+/* (Its speaker away on the board with no room by him there: the line waits, hidden, never shown where he isn't. speech.tsx, Dec 4.) */
+.bc-bubble.speech-wait {
+  visibility: hidden;
 }
 .bc-bubble.fresh {
   animation: gk-bubble-in 160ms steps(3, end) both;

@@ -38,7 +38,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { drawnHead, placeBubble, stillFits, type Place } from "./speech-place.ts";
+import { awayFigure, drawnHead, placeBubble, stillFits, type Place } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -389,6 +389,10 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       e.classList.toggle("fit1", !!next.small || ownSmall.current);
       setPlaced(next);
     };
+    const wait = (on: boolean) => {
+      const e = el.current;
+      if (e && e.classList.contains("speech-wait") !== on) e.classList.toggle("speech-wait", on);
+    };
     const run = () => {
       const e = el.current;
       if (!e || !e.getClientRects().length) return;
@@ -404,17 +408,23 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       // checked against his head once he has.)
       const kept = !placedRef.current && lineKey ? placings.get(lineKey) : undefined;
       if (kept?.place && kept.w === w && kept.h === h) apply(kept, e);
-      const cv = e.parentElement?.querySelector<HTMLCanvasElement>(speaker);
+      const home = e.parentElement?.querySelector<HTMLCanvasElement>(speaker);
+      // (Away from his spot, a moment drawing him on the board: his words follow him there, Dec 4 (speech-place.ts `awayFigure`).)
+      const away = home ? awayFigure(home) : null;
+      const cv = away ?? home;
       const head = cv && drawnHead(cv);
       if (!head) return;
       const cur = placedRef.current;
       if (cur?.place && cur.w === w && cur.h === h) {
         // (Where it stands now, its own box as drawn: its entrance's small lift aside.)
         const r = e.getBoundingClientRect();
-        if (stillFits(e, { left: r.left, top: r.top, right: r.left + e.offsetWidth, bottom: r.top + e.offsetHeight }, head, cur.place.tail)) return;
+        if (stillFits(e, { left: r.left, top: r.top, right: r.left + e.offsetWidth, bottom: r.top + e.offsetHeight }, head, cur.place.tail, !!away)) return wait(false);
       }
-      const res = placeBubble(e, head, ownSmall.current);
+      const res = placeBubble(e, head, ownSmall.current, !!away);
       if (!res) return;
+      // (Never where he isn't: away, with no room by him there, his words wait hidden until he's back or there's room.)
+      wait(!!away && !res.place);
+      if (away && !res.place) return;
       // (Its box as placed: a narrower width's height measured with that width.)
       const wasW2 = e.style.width;
       const wasSmall2 = e.classList.contains("fit1");

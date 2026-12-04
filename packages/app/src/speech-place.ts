@@ -43,6 +43,25 @@ export const HEAD_SHARE = 0.3;
 
 /** Things a bubble never covers (the board's squares, the bars, your clock's row, the top tools). */
 export const HARD_SEL = ".hb-board, .boss-bar, .boss-dock-main, .hud-row, .gm-tools";
+/** The same while its speaker stands on the board (`awayFigure`): over the squares by him is where his words go then. */
+export const HARD_AWAY_SEL = ".boss-bar, .boss-dock-main, .hud-row, .gm-tools";
+const hardSel = (away: boolean) => (away ? HARD_AWAY_SEL : HARD_SEL);
+
+/**
+ * Where a speaker stands while a moment draws him away from his spot (Eric, Dec 4: the Stranger struck at e4 and his words stayed by his
+ * empty place: "it ... needs to follow him"): his figure at home hidden (a computer's `.boss-char-sprite` while `.boss-moment` draws him
+ * elsewhere, styles.css) and his drawing shown by a moment (`.boss-moment`, BossEffect.tsx `BossMoment`: any boss's, any move onto the
+ * board), by his drawing's id (`data-fx`, his box's `data-ch`). Null at home. One rule for every boss: his words are placed by this
+ * figure's head as by his own (placeBubble), and where that can't be done they wait, hidden, until he's back (SpeechBox).
+ */
+export function awayFigure(home: HTMLCanvasElement): HTMLCanvasElement | null {
+  if (getComputedStyle(home).visibility !== "hidden") return null;
+  const id = home.closest<HTMLElement>("[data-ch]")?.dataset.ch;
+  if (!id) return null;
+  for (const c of document.querySelectorAll<HTMLCanvasElement>(`canvas.boss-moment[data-fx="${CSS.escape(id)}"]`))
+    if (c.getClientRects().length && getComputedStyle(c).visibility !== "hidden") return c;
+  return null;
+}
 /**
  * Things a bubble keeps off when it stands above a head, but may cover beside one: the side panels and the chat, your pawn, and a
  * party's teammates and their checks (Dec 3: on a computer they stand taller than the God King beside them, and his words sat on their
@@ -183,7 +202,7 @@ export const TAIL_REACH = 40;
  * and a tail's length around it, inside its room, and over none of the things it never covers (nor, above him, those it keeps off
  * there). A line keeps its place while it does (SpeechBox).
  */
-export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail): boolean {
+export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away = false): boolean {
   const far = BUBBLE_GAP + TAIL_REACH;
   const reaches =
     tail === "down"
@@ -194,7 +213,7 @@ export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail): bool
   const reach = 8;
   const near = { left: head.left - reach, top: head.top - reach, right: head.right + reach, bottom: head.bottom + reach };
   const inside = box.left >= b.left - 0.5 && box.top >= b.top - 0.5 && box.right <= b.right + 0.5 && box.bottom <= b.bottom + 0.5;
-  if (!inside || hits(box, near) || visibleBoxes(HARD_SEL, e).some((o) => hits(box, o))) return false;
+  if (!inside || hits(box, near) || visibleBoxes(hardSel(away), e).some((o) => hits(box, o))) return false;
   // (Above him, clear of what it keeps off there too, as placed (placeBubble: what stands on his head aside): a teammate or the chat
   // come in under a line carried from a screen without them.)
   return tail !== "down" || visibleBoxes(SOFT_SEL, e).every((o) => !hits(box, o) || hits(o, head));
@@ -209,7 +228,7 @@ export const BUBBLE_MIN_W = 96;
  * own size (`w`, `h`: its width set by its CSS, not by a placement), so a caller can tell when its words or font changed. Undefined when
  * it isn't laid out.
  */
-export function placeBubble(e: HTMLElement, head: Box, ownSmall = false): { place: Place | null; w: number; h: number } | undefined {
+export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = false): { place: Place | null; w: number; h: number } | undefined {
   if (!e.getClientRects().length) return undefined;
   // (Its own size, a placement's width and font taken off for the measure (`ownSmall`: its own fit step made it small): offsetWidth and
   // offsetHeight, not its box, which its entrance moves.)
@@ -224,7 +243,7 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false): { plac
     e.classList.toggle("fit1", wasSmall);
     return undefined;
   }
-  const hard = visibleBoxes(HARD_SEL, e);
+  const hard = visibleBoxes(hardSel(away), e);
   const soft = visibleBoxes(SOFT_SEL, e).filter((b) => !hits(b, head));
   const bounds = bubbleBounds(e);
   let place = choosePlace(w, h, head, bounds, hard, soft);
