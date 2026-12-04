@@ -15,6 +15,7 @@ before replying.** No secret values, account numbers, his home or parents' addre
 - **Discord alerts**: `ALERT_WEBHOOK` set Nov 30 (health view: "posting to Discord").
 - **Uptime check** (Dec 4): repo Actions secrets `UPTIME_WEBHOOK`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`
   (claude-token-2's secret rotated Dec 4; this environment's `CF_ACCESS_CLIENT_SECRET2` updated by Eric).
+- **Private repo `hunchessclaudetext`** (Dec 4): the director's word-for-word conversation log (see RULES.md).
 - **GitHub Pro**: since Nov 9, with $0 "usage blocked" budgets on every product.
 - **Cloudflare token**: claude_cf_token has Containers Edit (Nov 25).
 

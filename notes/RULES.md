@@ -12,8 +12,14 @@ notes to a private place or strip them). Never put a secret value here or anywhe
 - **Check the notes before answering** anything about what Eric did, said or still has to do (ERIC-SETUP.md, a grep of
   STATUS.md). Not a search per message (Eric, Dec 4: usage): only when the question is about the past.
 - `notes/tools/recall.sh '<words>'` searches his own messages in the transcript: only when the notes don't answer it.
-  The transcript is wiped on a restart, so the notes are what lasts. (An automatic copy of his raw messages to this
-  public repo was refused by the safety check on Dec 4; revisit once the repo is private.)
+  The transcript is wiped on a restart, so the notes are what lasts.
+- **The full conversation, word for word, is in the PRIVATE repo `ericmueller21k-gif/hunchessclaudetext`** (Eric, Dec 4:
+  "a big dump there... for a restart for later"): `log/<YYYY-MM-DD>.md`, Eric's messages and the director's replies, from
+  Nov 8. Not read day to day: only after a restart or when the notes don't answer (`grep -ri <words> log/`). A
+  UserPromptSubmit hook in `~/.claude/settings.json` runs its `tools/save.sh` on each message (shell only, no AI usage).
+  **After a restart:** `add_repo` it (push), clone to /home/user/hunchessclaudetext, re-add the hook (command
+  `nohup sh /home/user/hunchessclaudetext/tools/save.sh >/dev/null 2>&1 &`), then run `tools/export.py --new` on the
+  new transcript. A new container starts a new transcript, so the offsets file starts empty: that's right.
 
 ## What a restart wipes, and what survives
 - Wiped: everything on the container's disk that isn't pushed (the scratchpad, worktrees, unpushed commits, background
