@@ -74,7 +74,7 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
       .evaluate((el) => {
         const cs = getComputedStyle(el);
         const shadows = cs.boxShadow === "none" ? [] : cs.boxShadow.split(/,(?![^(]*\))/).map((x) => ({ color: /(rgba?|color)\([^)]*\)/.exec(x)![0], reach: parseFloat(x.trim().split(" ").pop()!) }));
-        return { shadows, fill: cs.backgroundColor, border: cs.borderTopColor };
+        return { shadows, fill: cs.backgroundColor, border: cs.borderTopColor, panel: getComputedStyle(el.closest(".qo-streak")!).backgroundColor };
       });
   const d = dialog(page);
   const open = async (streak: string) => {
@@ -118,7 +118,10 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
       await expect(d.locator('.qo-step[aria-current="date"] .qo-step-day')).toHaveText(today);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
-        const [r, panel] = [await ring(".qo-step.today"), await d.locator(".qo-streak").evaluate((el) => getComputedStyle(el).backgroundColor)];
+        // (The page takes the device's theme a moment after it changes: every color is read in one look, once it has.)
+        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBe(scheme);
+        const r = await ring(".qo-step.today");
+        const panel = r.panel;
         expect(r.shadows.length, `?streak=${q}, ${scheme}: today's ring is a gap and a ring`).toBe(2);
         const [gap, outer] = r.shadows as [(typeof r.shadows)[number], (typeof r.shadows)[number]];
         expect([gap.color, gap.reach >= 1.5, outer.reach - gap.reach >= 2], `?streak=${q}, ${scheme}: the gap is the panel's color, the ring 2 px outside it`).toEqual([panel, true, true]);
