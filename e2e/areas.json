@@ -255,6 +255,7 @@
       "paths": [
         "packages/app/src/characters/index.ts",
         "packages/app/src/characters/side-size.ts",
+        "packages/app/src/characters/stand.ts",
         "packages/app/src/characters/kits.ts",
         "packages/app/src/characters/power-art.ts",
         "packages/app/src/characters/effects.ts",
