@@ -89,7 +89,7 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
   // (`?streak=` sets what the server would send: none yet, 4 days with today to play, 3 with today played, 2 with yesterday saved, not read.)
   // (Today is its ring alone: its name is its day's, never "Today". Eric, Dec 4.)
   // (`prizes`: the drawings in the line, as a screen reader names them. Day 3 and day 10 add the key and day 7 the boss crate, whose
-  // drawing has letters of its own, so its line is matched from its start. `9` is week 2: Day 8 to Day 14.)
+  // drawing has letters of its own, so its line is matched from its start. `9` is week 2, named Day 1 to Day 7 again: Eric, Dec 4.)
   for (const [q, count, line, done, today, prizes] of [
     ["0", "Start a streak today", /^Play a game today:\s*\+200 XP$/, 0, "Day 1", ["and a crate"]],
     ["2", "2-day streak", /^Play a game today:\s*\+200 XP$/, 2, "Day 3", ["a crate", "and a crate key"]],
@@ -97,7 +97,7 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
     ["6", "6-day streak", /^Play a game today:\s*\+200 XP/, 6, "Day 7", ["a crate", "and a boss crate"]],
     ["3t", "3-day streak", /^Tomorrow:\s*\+200 XP$/, 3, "Day 3", ["and a crate"]],
     ["2s", "2-day streak", /^You missed yesterday, and your streak was saved\.$/, 2, "Day 3", []],
-    ["9", "9-day streak", /^Play a game today:\s*\+200 XP$/, 2, "Day 10", ["a crate", "and a crate key"]],
+    ["9", "9-day streak", /^Play a game today:\s*\+200 XP$/, 2, "Day 3", ["a crate", "and a crate key"]],
     ["none", "Day streak", /^\s*$/, 0, null, []],
   ] as const) {
     await open(q);
@@ -133,9 +133,11 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
     } else await expect(d.locator(".qo-step[aria-current]")).toHaveCount(0);
     if (q === "6") expect([(await ring(".qo-step.today")).fill, await d.locator(".qo-step.today.pick").count()], "day 7 today: its bubble gold, as a played day's").toEqual([(await ring(".qo-step.done:not(.prize)")).fill, 1]);
     if (q === "9") {
-      // Week 2: the days go on from Day 8, the first two played, Day 10 today with the key in its bubble.
-      await expect(d.locator(".qo-streak-week")).toHaveText("Week 2");
-      await expect(d.locator(".qo-step-day")).toHaveText(["Day 8", "Day 9", "Day 10", "Day 11", "Day 12", "Day 13", "Day 14"]);
+      // Week 2 starts fresh (Eric, Dec 4: "There's 7 days in a week."): Day 1 to Day 7 again, no week tag, the first two played, Day 3
+      // today with the key in its bubble; the count above stays the days in a row.
+      await expect(d.locator(".qo-step-day")).toHaveText(["Day 1", "Day 2", "Day 3", "Day 4", "Day 5", "Day 6", "Day 7"]);
+      await expect(d.locator(".qo-track")).toHaveAttribute("aria-label", "2 of 7 days played");
+      await expect(d.locator(".qo-streak")).not.toContainText("Week");
       await expect(d.locator(".qo-step.today.key .key-art")).toHaveCount(1);
       await expect(d.locator(".qo-step").last()).toHaveClass(/\bpick\b/);
     }

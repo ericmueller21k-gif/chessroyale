@@ -23,7 +23,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   (same name under `/assets/`, else the same hash in `sw.js`'s `HASHES`) instead of downloading it again.
 
 - **The day streak** (Dec 3; in the Quests pop-up since Dec 4, [decision](../decisions/2026-12-04-streak-in-quests.md); `components/StreakTrack.tsx`; the rules: [accounts.md](accounts.md), "The day streak"):
-  a panel under the pop-up's title (`StreakTrack`): the flame and "4-day streak", "Week 1", the week as 7 bubbles on a line, each named "Day N" (today is its ring alone), filled for the days played (day 3's key
+  a panel under the pop-up's title (`StreakTrack`): the flame and "4-day streak" (the days in a row), this week as 7 bubbles on a line, each named "Day 1" to "Day 7" and every week fresh at Day 1 again, with no week tag (Eric, Dec 4, [decision](../decisions/2026-12-04-streak-fresh-week.md)) (today is its ring alone), filled for the days played (day 3's key
   as big as its bubble holds, day 7's boss crate on a bubble that is always gold: Eric, Dec 4), and one line ("Play a game today: +200 XP", "Tomorrow:", or the saved streak). The line's gold grows to the last day played as the pop-up opens (a transform). One size
   whatever it shows, greyed until the streak is read. The pop-up reads the profile again each time it opens (`refreshProfile`), so a day that turned with the page open shows as today to play.
   Today's ring is a solid ring round a gap of the panel's color (the darker gold in light mode), so it reads on day 7's gold bubble. The saved sentence is always whole: under 360 px wide its

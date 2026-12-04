@@ -29028,13 +29028,6 @@ body.mo-on .mm-scrim {
   stroke-width: 1.8;
   stroke-linecap: round;
 }
-.qo-streak-week {
-  margin-left: auto;
-  font: 800 11px Archivo, system-ui, sans-serif;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--fd-gold-text);
-}
 .qo-track {
   position: relative;
   display: grid;
@@ -29201,7 +29194,6 @@ body.mo-on .mm-scrim {
   opacity: 0.5;
   animation: none;
 }
-.qo-streak.off .qo-streak-week,
 .qo-streak.off .qo-step-day {
   color: var(--fd-sub);
 }

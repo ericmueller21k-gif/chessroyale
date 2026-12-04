@@ -9,8 +9,9 @@ import { play } from "../sound.ts";
  * The day streak in the Quests pop-up (Eric, Dec 3: "repurposing the quest pop-up and adding the daily streak there… a little line, and
  * then the line goes into a little circle bubble that gets filled for day 1, a little line again, day 2, … and it sort of moves as it
  * fills, showing what you're earning … keep it small"; approved Dec 4; docs/decisions/2026-12-04-streak-in-quests.md; the rules: core's
- * streak.ts, the server's rewards.ts). A panel under the pop-up's title: the flame and the days in a row, the streak's week (STREAK.week
- * days) as bubbles joined by a line, each named by its day ("Day 1" to "Day 7", the next week's "Day 8" on), filled for days played,
+ * streak.ts, the server's rewards.ts). A panel under the pop-up's title: the flame and the days in a row, this week of the streak (STREAK.week
+ * days) as bubbles joined by a line, each named by its day ("Day 1" to "Day 7"; every week starts fresh at Day 1, Eric, Dec 4: "There's 7
+ * days in a week."; the count above stays the days in a row), filled for days played,
  * today's ringed, the day-3 key and the day-7 boss crate drawn in their bubbles (Eric, Dec 4: the key as big as its bubble holds, the
  * boss crate's bubble always gold so the crate shows on it), and one line under them: today's reward before it's paid ("Play a game today: +200 XP" and its crate, key or boss crate),
  * tomorrow's once it is, or "You missed yesterday, and your streak was saved." The line's gold grows to the last day played as the
@@ -22,7 +23,6 @@ import { play } from "../sound.ts";
 export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefined; onAbout: () => void }) {
   const s = streak ?? dayStreak([], Date.now());
   const off = !streak;
-  const first = (s.week - 1) * STREAK.week;
   const next = streakToday(s.today ? { ...s, today: false } : s);
   // (The line's gold reaches the last day played, today's once today is played: a share of the gaps between the bubbles.)
   const reach = off ? 0 : Math.max(0, Math.min(STREAK.week - 1, s.played - 1)) / (STREAK.week - 1);
@@ -48,11 +48,10 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
             <path d="M10 9v5M10 6.2v.1" />
           </svg>
         </button>
-        <span class="qo-streak-week">Week {s.week}</span>
       </div>
-      <ol class="qo-track" style={{ "--qo-reach": String(reach) }} aria-label={`Week ${s.week} of your streak: ${off ? 0 : s.played} of ${STREAK.week} days played`}>
+      <ol class="qo-track" style={{ "--qo-reach": String(reach) }} aria-label={`${off ? 0 : s.played} of ${STREAK.week} days played`}>
         {Array.from({ length: STREAK.week }, (_, i) => {
-          const n = first + i + 1;
+          const n = i + 1;
           const done = !off && i < s.played;
           const today = !off && i + 1 === s.todayCell;
           const p = streakPrize(n);
