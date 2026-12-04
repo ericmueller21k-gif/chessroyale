@@ -173,33 +173,34 @@ export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[nu
       : status === "all"
         ? "1 = 1"
         : "c.status = ?";
-  const rows = await sql.all<Case & { name: string; since: number; long: number; linked: number }>(
+  const window = now - FAIRPLAY.levels.windowDays * DAY;
+  const rows = await sql.all<Case & { name: string; since: number; long: number; linked: number; cheating: number; reports: number; maxScore: number | null; matches: number; latestPerf: number | null; appeal: number }>(
     // (A ban outlives a deleted account: it's listed as a deleted player. The priority's order by appeal, then review, then watch, before
     // the limit: 500 watches updated since never push a review or an appeal off the list, the #1169 delta review's S2.)
+    // (Each case's reports, fair-play matches and open appeal in this one query, each by its own index (the outside audit of Dec 4, finding
+    // 5): four queries a case passed D1's 1,000 a request at about 250 cases.)
     `SELECT c.user_id, c.status, c.reason, c.opened_at, c.updated_at, c.decided_at, c.decided_by, COALESCE(u.name, ?) AS name, ${POOLED_SINCE("c")} AS since, ${long} AS long,
-       ${LINK_LIVE("c", now)} AS linked
+       ${LINK_LIVE("c", now)} AS linked,
+       (SELECT COUNT(DISTINCT CASE WHEN r.reason = 'Cheating' AND r.at > ? THEN r.reporter END) FROM reports r WHERE r.target = c.user_id) AS cheating,
+       (SELECT COUNT(*) FROM reports r WHERE r.target = c.user_id) AS reports,
+       (SELECT MAX(m.score) FROM fairplay_matches m WHERE m.user_id = c.user_id AND m.played_at > ?) AS maxScore,
+       (SELECT COUNT(*) FROM fairplay_matches m WHERE m.user_id = c.user_id AND m.played_at > ?) AS matches,
+       (SELECT m.perf FROM fairplay_matches m WHERE m.user_id = c.user_id ORDER BY m.played_at DESC LIMIT 1) AS latestPerf,
+       EXISTS (SELECT 1 FROM fairplay_appeals a WHERE a.user_id = c.user_id AND a.status = 'open') AS appeal
      FROM fairplay_cases c LEFT JOIN users u ON u.id = c.user_id WHERE ${where}
      ORDER BY long DESC, c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open') DESC,
        CASE c.status WHEN 'review' THEN 2 WHEN 'watch' THEN 1 ELSE 0 END DESC, c.updated_at DESC LIMIT 500`,
     DELETED_NAME,
+    now - 7 * DAY,
+    window,
+    window,
     ...(status === "open" || status === "all" ? [] : [status]),
   );
   const out: CaseRow[] = [];
   for (const c of rows) {
-    const rep = await sql.first<{ cheating: number; total: number }>(
-      `SELECT COUNT(DISTINCT CASE WHEN reason = 'Cheating' AND at > ? THEN reporter END) AS cheating, COUNT(*) AS total FROM reports WHERE target = ?`,
-      now - 7 * DAY,
-      c.user_id,
-    );
-    const m = await sql.first<{ maxScore: number | null; n: number }>(
-      "SELECT MAX(score) AS maxScore, COUNT(*) AS n FROM fairplay_matches WHERE user_id = ? AND played_at > ?",
-      c.user_id,
-      now - FAIRPLAY.levels.windowDays * DAY,
-    );
-    const latest = await sql.first<{ perf: number | null }>("SELECT perf FROM fairplay_matches WHERE user_id = ? ORDER BY played_at DESC LIMIT 1", c.user_id);
-    const appeal = await sql.first<{ id: number }>("SELECT id FROM fairplay_appeals WHERE user_id = ? AND status = 'open'", c.user_id);
-    const cheating = rep?.cheating ?? 0;
-    const maxScore = m?.maxScore ?? null;
+    const appeal = c.appeal === 1;
+    const cheating = c.cheating ?? 0;
+    const maxScore = c.maxScore ?? null;
     out.push({
       userId: c.user_id,
       name: c.name,
@@ -207,11 +208,11 @@ export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[nu
       reason: c.reason,
       updatedAt: c.updated_at,
       cheatingReports: cheating,
-      reports: rep?.total ?? 0,
+      reports: c.reports ?? 0,
       maxScore,
-      latestPerf: latest?.perf ?? null,
-      matches: m?.n ?? 0,
-      openAppeal: !!appeal,
+      latestPerf: c.latestPerf ?? null,
+      matches: c.matches ?? 0,
+      openAppeal: appeal,
       priority: (appeal ? 300 : 0) + (c.status === "review" ? 200 : c.status === "watch" ? 100 : 0) + 5 * cheating + (maxScore ?? 0),
       pooledDays: c.long ? Math.floor((now - c.since) / DAY) : null,
       linked: !!c.linked,
