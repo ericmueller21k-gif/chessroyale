@@ -22,7 +22,8 @@ import { InventoryLayer } from "./PageLayer.tsx";
  *
  * A level reached in a game whose pay rests on one device's word (SOLO_PAY, Dec 3; core's XpRewards.wait) is the card's title too, with
  * the line that its crate and key come with your next game that earns coins (or within your next N games, when more wait than a game
- * pays: the review of #1204, N1); "Already in your inventory." only when something is.
+ * pays: the review of #1204, N1); "Already in your inventory." only when something is. The day streak's key or boss crate such a game
+ * made waits the same way, and its line says so (core's streakLine).
  */
 
 /** The grants whose toast has shown: the same game's next screen (Squads' card, then its results) doesn't show it again. */
@@ -39,7 +40,7 @@ function forEndScreen(r: XpRewards): XpRewards | null {
   const quests = (r.quests ?? []).filter((q) => q.crates > 0 || q.keys > 0 || !!q.boost || !!q.crateBonus);
   const out: XpRewards = { ...r, quests: quests.length ? quests : undefined };
   if (!out.quests) delete out.quests;
-  return out.daily > 0 || out.crates > 0 || out.keys > 0 || out.bossPicks > 0 || !!out.quests || !!out.wait ? out : null;
+  return out.daily > 0 || out.crates > 0 || out.keys > 0 || out.bossPicks > 0 || !!out.quests || !!out.wait || !!out.streak ? out : null;
 }
 
 export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: boolean }) {
@@ -76,7 +77,9 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   // (Phase 3: a quest's crates and keys join the counts, its line says which quest: "Quest done: Boss Hunter +300 XP".)
   const done = r.quests ?? [];
   const crates = r.daily + r.crates + done.reduce((n, q) => n + q.crates, 0);
-  const keys = r.keys + (r.dailyKeys ?? 0) + done.reduce((n, q) => n + q.keys, 0);
+  // (A new account's first daily's key (#1218) and the day streak's keys (Dec 3) join the others: one key balance. The streak's line says
+  // which days; one that waits (SOLO_PAY) isn't in your inventory yet.)
+  const keys = r.keys + (r.dailyKeys ?? 0) + done.reduce((n, q) => n + q.keys, 0) + (r.streak && !r.streak.wait ? r.streak.keys : 0);
   // (A daily's drop, Nov 26: the rarest thing here, so the title.)
   const drops = rewardDrops(r);
   const bonuses = drops.bonus ? Math.max(1, Math.round(drops.bonus / LEVEL_CRATE_BONUS.levels)) : 0;
@@ -145,6 +148,7 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
         <span class="reward-text">
           {lines.level && <span class="reward-line">{lines.level}</span>}
           {lines.daily && <span class="reward-line">Daily reward: {lines.daily}</span>}
+          {lines.streak && <span class="reward-line reward-streak">{lines.streak}</span>}
           {lines.quests.map((q) => (
             <span key={q} class="reward-line reward-quest">
               {q}

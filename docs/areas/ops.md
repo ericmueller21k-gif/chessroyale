@@ -163,6 +163,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     ratio held at 4x and 2x slowing (`docs/decisions/2026-11-23-town-load-bound.md`).
   - **Caches:** npm (`setup-node`) and Playwright's Chromium (headless shell only, the browser headless runs use;
     `~/.cache/ms-playwright`, keyed by Playwright's version).
+  - **The same country on every runner** (Dec 4, `docs/decisions/2026-12-04-e2e-fixed-country.md`): `playwright.config.ts` sets
+    `CLOUDFLARE_CF_FETCH_ENABLED=false`, so the local server's `request.cf` is Miniflare's fixed one (country US, continent NA), not the
+    runner's own. A runner in Chile read CL and the Weekly Cup refused sign-up (events.spec on PR #1221).
   - **Concurrency:** a new push to a PR (or a label added to it) cancels that PR's run still going; pushes to `main`
     each get their own run. A full run takes 7 jobs (plan, 5 shards, result), a PR's fast check 3 to 7: the account's
     limit on jobs at once (20 on GitHub Free) queues the rest.

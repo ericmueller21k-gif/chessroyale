@@ -210,7 +210,7 @@
       "specs": ["e2e/tower-party.spec.ts", "e2e/battle-tower.spec.ts"]
     },
     "Quests (Nov 9, XP phase 3): dealt, counted and paid by the server, the overlay on home and its entry in the top bar, a quest's line in the result's toast": {
-      "paths": ["packages/server/src/quests.ts", "packages/app/src/quests.ts", "packages/app/src/components/QuestsOverlay.tsx"],
+      "paths": ["packages/server/src/quests.ts", "packages/app/src/quests.ts", "packages/app/src/components/QuestsOverlay.tsx", "packages/app/src/components/StreakTrack.tsx"],
       "specs": ["e2e/quests.spec.ts", "e2e/home-layout.spec.ts", "e2e/xp.spec.ts", "e2e/xp-rewards.spec.ts"]
     },
     "CI's e2e plan, shards and summary (the smoke set proves a shard still plans, runs and reports; ci-select's unit tests run in check; main runs everything)": {

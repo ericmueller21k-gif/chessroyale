@@ -52,6 +52,8 @@ export interface Profile {
   chatOn?: boolean;
   /** Your XP (Nov 9): your level and its ring come from it (core's levelOf). Missing from an older server. */
   xp?: number;
+  /** The day streak (Dec 3; core's StreakView, read with readStreak): today's and the longest. Missing from an older server. */
+  streak?: unknown;
   /** Only when the read named the game this device keeps (`resume`, step 2): whether it's still your open solo game. */
   soloOpen?: boolean;
   /** A signed-in account's email choices (Dec 2; Settings shows them): account, fair play and game updates; events, sponsors and offers. */
@@ -1400,6 +1402,8 @@ export interface PublicProfile {
   bossesBeaten: number[];
   /** Their best Battle Tower floor won, solo or party (Dec 3); null: none (or hidden for fair play); missing from an older server. */
   towerBest?: number | null;
+  /** Their longest day streak (Dec 3): 0 for none; missing from an older server. */
+  bestStreak?: number | null;
   recent: {
     mode: string;
     online: boolean;

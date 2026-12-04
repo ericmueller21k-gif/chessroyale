@@ -10596,6 +10596,49 @@ button.fd-logo {
   text-align: center;
   box-shadow: 0 0 0 2px var(--fd-bg);
 }
+/*
+ * Your day streak on the Quests entry (StreakTrack.tsx's StreakBadge, Dec 4): a small flame and the day count, a badge on the corner of
+ * a phone's top-bar button (as Friends' count is; the button's icon stays an outline) and at the end of a computer's Daily Quests row.
+ * Always there, so nothing moves: greyed, with no number, until you have a streak. A still picture: nothing animates in the top bar.
+ */
+.fd-top-quests {
+  position: relative;
+}
+.fd-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 5px 0 4px;
+  border-radius: 999px;
+  background: var(--fd-panel);
+  color: var(--fd-text);
+  font: 800 11px/18px Archivo, system-ui, sans-serif;
+}
+.fd-streak-badge::before {
+  content: "";
+  width: 9px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16'%3E%3Cpath fill='%23ff8a1f' d='M6 .6c1 3 4.6 4.9 4.6 9.4a4.6 4.6 0 0 1-9.2 0c0-2.2 1.2-3.7 2.3-4.7.3 1.6 1 2.5 1.8 2.7C5.4 6 5.1 3.1 6 .6Z'/%3E%3Cpath fill='%23ffd34d' d='M6 7.4c.9 1.4 2.5 2.4 2.5 4.4a2.5 2.5 0 0 1-5 0c0-1.3.7-2.1 1.4-2.7.2.8.6 1.2 1 1.3C5.7 9.4 5.6 8.4 6 7.4Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.fd-streak-badge.off {
+  padding-right: 4px;
+}
+.fd-streak-badge.off::before {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.fd-top-quests .fd-streak-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  box-shadow: 0 0 0 2px var(--fd-bg);
+}
+.fd-menu-item .fd-streak-badge {
+  margin-left: auto;
+  background: var(--fd-panel-2);
+}
 .fd-back,
 .fd-icon-btn {
   width: 44px;
@@ -11751,6 +11794,15 @@ button.fd-logo {
       font-size: 13px;
     }
   }
+}
+/* How the day streak works (StreakTrack.tsx's note, opened from the Quests pop-up, so over it). */
+.streak-note-back {
+  z-index: 80;
+}
+.streak-note-card p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.4;
 }
 /* The RANKED row (Eric, Oct 16): its small label right above the three ranked modes. */
 .fd-ranked {
@@ -28915,6 +28967,288 @@ body.mo-on .mm-scrim {
   .qo-title {
     font-size: 21px;
     padding: 5px 16px 8px;
+  }
+}
+/*
+ * The day streak in the Quests pop-up (StreakTrack.tsx; Eric's approved mockup, Dec 4): a panel under the title, the count and the week
+ * over 7 bubbles of 26 px joined by a 3 px line, gold up to the last day played (`--qo-reach`, a share of the six gaps, grown in as the
+ * pop-up opens: a transform, nothing else moves), today's bubble ringed, each named "Day N", the key and the boss crate in their
+ * bubbles; today's reward (or the saved streak) under it. One size whatever it shows; greyed until your streak is read. The ⓘ is the button, and its tap area is the
+ * whole panel.
+ */
+.qo-streak {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px 7px;
+  background: var(--qo-row);
+  border: 1.5px solid var(--fd-line);
+  border-radius: 16px;
+}
+.qo-streak:has(.qo-streak-info:focus-visible) {
+  outline: 2px solid var(--fd-gold);
+  outline-offset: 2px;
+}
+.qo-streak-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+}
+.qo-streak-count.streak-fire {
+  margin: 0;
+  gap: 5px;
+  font: 800 14px/18px Archivo, system-ui, sans-serif;
+  color: var(--fd-text);
+}
+.qo-streak-info {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fd-sub);
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.qo-streak-info::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 16px;
+}
+.qo-streak-info svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.qo-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* (The line runs between the first and last bubbles' centers: half a column in from each side.) */
+  --qo-col: calc(100% / 7);
+}
+.qo-track::before,
+.qo-track::after {
+  content: "";
+  position: absolute;
+  top: 11.5px;
+  left: calc(var(--qo-col) / 2);
+  width: calc(100% - var(--qo-col));
+  height: 3px;
+  border-radius: 2px;
+  background: var(--qo-track);
+}
+.qo-track::after {
+  background: linear-gradient(90deg, #f8d77e, #e2a92c);
+  transform-origin: left center;
+  transform: scaleX(var(--qo-reach, 0));
+  animation: qo-reach 900ms ease-out;
+}
+@keyframes qo-reach {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qo-track::after {
+    animation: none;
+  }
+}
+.qo-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.qo-bub {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--qo-card);
+  border: 2px solid var(--fd-line);
+  color: var(--fd-gold-ink);
+}
+.qo-bub > svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/*
+ * The prizes in their bubbles (Eric, Dec 4): the key as big as the ring holds with a little margin (it's drawn lying down, 71 of its
+ * square's 100 wide: 18 px here), the same not yet earned, today and played; the boss crate's bubble always gold, as a played day's, so
+ * the dark crate shows on it. A played prize day has the green check on its corner.
+ */
+.qo-bub .item-art {
+  width: 22px;
+  height: 22px;
+}
+.qo-bub .key-art svg {
+  transform: scale(1.15);
+}
+.qo-bub .boss-crate-art {
+  width: 19px;
+  height: 19px;
+}
+.qo-step.done .qo-bub,
+.qo-step.pick .qo-bub {
+  background: var(--fd-gold);
+}
+.qo-step.done .qo-bub {
+  border-color: var(--fd-gold);
+}
+/*
+ * Today's ring: a solid ring set off from the bubble by a gap of the panel's own color, so it reads on day 7's gold bubble as on a
+ * plain one (a faint halo was lost on gold). In light mode the ring is the darker gold, which shows on the white panel.
+ */
+.qo-step.today .qo-bub {
+  border-color: var(--fd-gold);
+  box-shadow:
+    0 0 0 1.5px var(--qo-row),
+    0 0 0 3.5px var(--fd-gold-text);
+}
+.qo-bub-check {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--fd-green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.6 2.6 5.4-5.6' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 9px no-repeat;
+}
+.qo-step-day {
+  font: 700 9px/10px Archivo, system-ui, sans-serif;
+  white-space: nowrap;
+  color: var(--fd-sub);
+}
+/* (A screen reader's words after the day's name, "played" and the prize: in the page, not drawn.) */
+.qo-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.qo-step.done .qo-step-day,
+.qo-step.today .qo-step-day {
+  color: var(--fd-gold-text);
+}
+.qo-streak-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--fd-sub);
+}
+.qo-streak-line strong {
+  color: var(--fd-gold-text);
+  font-weight: 800;
+}
+/*
+ * The saved sentence is shown whole: on a card narrower than it needs at 12 px (under 360 px wide: the line is the card's width less
+ * 22 px, and the sentence is 21.9 times its font size wide), its letters shrink with the card (10.3 px at 320 px wide).
+ */
+.qo-streak-saved {
+  color: var(--fd-text);
+  font-size: min(12px, calc((100cqi - 22px) / 23));
+}
+.qo-streak-art {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+}
+/* (The key is drawn lying down, so it's shown a little bigger to read as big as a crate.) */
+.qo-streak-art.key {
+  transform: scale(1.3);
+}
+/* (Until your streak is read: the same panel, greyed, the prizes too.) */
+.qo-streak.off .qo-streak-count {
+  color: var(--fd-sub);
+}
+.qo-streak.off .qo-streak-count svg {
+  filter: grayscale(1);
+  opacity: 0.5;
+  animation: none;
+}
+.qo-streak.off .qo-step-day {
+  color: var(--fd-sub);
+}
+.qo-streak.off .qo-step.prize .qo-bub {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+/* (With the streak at its top, the quests shrink on a short screen so the card still fits a 360 × 640 phone with nothing scrolling.) */
+@media (max-height: 760px) {
+  .qo-card.qo-quests {
+    gap: 7px;
+    padding-top: 36px;
+  }
+  .qo-card.qo-quests .qo-rows {
+    gap: 7px;
+  }
+  .qo-card.qo-quests .qo-row {
+    grid-template-columns: 42px minmax(0, 1fr) 76px;
+    gap: 8px;
+    min-height: 0;
+    padding: 7px 8px;
+  }
+  .qo-card.qo-quests .qo-pic {
+    width: 42px;
+    height: 42px;
+  }
+  .qo-card.qo-quests .hb-pieces.qo-pieces,
+  .qo-card.qo-quests .hb-pieces.qo-board {
+    width: 36px;
+    height: 36px;
+  }
+  .qo-card.qo-quests .qo-pic .qo-boss {
+    width: 38px;
+    height: 37px;
+  }
+  .qo-card.qo-quests .qo-name {
+    font-size: 14px;
+  }
+  .qo-card.qo-quests .qo-goal {
+    font-size: 12px;
+  }
+  .qo-card.qo-quests .qo-progress {
+    margin-top: 3px;
+  }
+  .qo-card.qo-quests .qo-thing .item-art {
+    width: 26px;
+    height: 26px;
+  }
+  .qo-card.qo-quests .qo-title {
+    font-size: 20px;
+    padding: 3px 18px 7px;
+  }
+  .qo-card.qo-quests .qo-ok {
+    min-height: 44px;
+    margin-top: 0;
   }
 }
 /* ---------------- The friends page (Nov 11; screens/Friends.tsx) ----------------

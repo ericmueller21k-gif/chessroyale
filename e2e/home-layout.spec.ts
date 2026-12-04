@@ -599,6 +599,31 @@ test("computer: no pawn and no chat button in the top area (the side menu has Pr
   await expect(page.locator(".fd-ring, .fd-top-right, .fd-top-chat")).toHaveCount(0);
 });
 
+test("the day streak on home (Dec 4): the flame and the day count on the Quests entry, greyed with no number until you have a streak, and nothing on home moves with it", async ({ page }) => {
+  await named(page, "Streaker");
+  await page.setViewportSize(desktop() ? { width: 1440, height: 900 } : { width: 390, height: 844 });
+  // (A phone's top-bar button; a computer's side-menu row.)
+  const entry = desktop() ? ".fd-side [data-tour=quests]" : ".fd-top-quests";
+  const read = () =>
+    page.evaluate((entry) => [".fd-hero", ".fd-ranked", ".fd-play", entry].map((s) => { const b = document.querySelector(s)!.getBoundingClientRect(); return [s, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; }), entry);
+  let first: unknown = null;
+  // (`?streak=` sets what the server would send: none yet, 4 days, 12 with today played, a streak not read; "" is home without the switch.)
+  for (const [q, days] of [["", ""], ["0", ""], ["4", "4"], ["12t", "12"], ["none", ""]] as const) {
+    await page.goto(q ? `/?streak=${q}` : "/");
+    await expect(page.getByRole("main").getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+    const badge = page.locator(entry).locator(".fd-streak-badge");
+    await expect(badge).toHaveText(days);
+    await expect(badge).toHaveClass(days ? "fd-streak-badge" : "fd-streak-badge off");
+    // (The badge is inside its entry: a phone's on the button's corner, a computer's at the row's end.)
+    const [e, b] = [(await page.locator(entry).boundingBox())!, (await badge.boundingBox())!];
+    expect(b.x + b.width, `?streak=${q}: the badge's right edge`).toBeLessThanOrEqual(e.x + e.width + 5.5);
+    expect(b.x, `?streak=${q}: the badge's left edge`).toBeGreaterThanOrEqual(e.x);
+    const boxes = await read();
+    if (first) expect(boxes, `?streak=${q}: the same boxes`).toEqual(first);
+    first ??= boxes;
+  }
+});
+
 test("the card's View profile sits in its bottom-right corner, its chevron 16 px from the edge, 44 px tall, and opens your profile", async ({ page }) => {
   await named(page, "Columned");
   await page.setViewportSize(desktop() ? { width: 1440, height: 900 } : { width: 390, height: 844 });

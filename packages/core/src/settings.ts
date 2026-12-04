@@ -5684,6 +5684,28 @@ export const XP = {
 } as const;
 
 /**
+ * The day streak on home (Dec 3; Eric picked the prizes, "A"; docs/decisions/2026-12-03-day-streak.md; core's streak.ts). A day counts
+ * when it paid the daily reward (the ledger's `daily:<XP day>:<ledger id>` op, XP.dailyBonus): the streak is the XP days in a row that
+ * have one, read from the ledger, so it keeps no table of its own. The day is XP's (XP.dayStartUtcHour UTC), the same for everyone.
+ * `forgivenPerWeek` missed days in any 7 are forgiven: the streak goes on past them, and they add nothing to the count. Two missed days
+ * in a row always end it.
+ *   - `week`: the strip's days (1 to 7, then the next week's 1 to 7: day 8 is week 2's day 1).
+ *   - `prizes`: what a day of the week pays besides the daily reward, every week: a crate key on day 3, a boss crate to choose on day 7.
+ *     Paid by the server right after the game that paid that day's daily reward, once a day (op `streak:<XP day>:<ledger id>`). A day
+ *     whose daily reward a game on one device's word paid (SOLO_PAY) still counts, but its prize waits as that game's levels do
+ *     (SOLO_PAY.levelsWait): the games that earn coins pay those owed, oldest first, SOLO_PAY.waitingPerGame a game (server rewards.ts
+ *     payStreak; docs/decisions/2026-12-03-streak-prizes-wait.md).
+ *   - `prizesFrom`: the first XP day whose prize can be owed (Dec 3, 2026: the prizes began then). The streak counts older days, but
+ *     they never paid a prize, so none is owed for them.
+ */
+export const STREAK = {
+  week: 7,
+  forgivenPerWeek: 1,
+  prizes: { 3: { keys: 1 }, 7: { bossPicks: 1 } } as Readonly<Record<number, { keys?: number; bossPicks?: number }>>,
+  prizesFrom: Date.UTC(2026, 11, 3, XP.dayStartUtcHour),
+} as const;
+
+/**
  * A solo game's check before it pays (Dec 3, the money review's issue 1; chess's solo-check.ts, server xp.ts and boss-tokens.ts;
  * docs/decisions/2026-12-03-solo-check.md, 2026-12-03-solo-check-tied.md). A solo result, and a solo boss battle's finish, carry the
  * game: your turns (each position and your move) and, for a 50 v 50 or a boss battle, every board from its start. The server replays
@@ -5741,8 +5763,8 @@ export const PLAY_COINS = {
  *   - **Two kinds of room with nobody to check the boss** (the director's call 1): a Boss Battle party (only friends) and a boss raid with
  *     one person in it (bots beside them). Other rooms that ended on one device's word (a checker lost to a blip) keep XP's "solo" cap.
  * They keep XP (its solo caps), the daily reward, quests and the Welcome Crate's count, and pay `coinsPerDay` play coins and
- * `tokensPerDay` boss tokens at most a day (no coin boost minutes spent on them); the level rewards they reach wait for the games a
- * room records that aren't one of them (`levelsWait`): each such game pays the levels it reached itself and at most `waitingPerGame`
+ * `tokensPerDay` boss tokens at most a day (no coin boost minutes spent on them); the level rewards they reach, and the day streak's
+ * prize (STREAK.prizes) of a day whose daily reward they paid, wait for the games a room records that aren't one of them (`levelsWait`): each such game pays the levels it reached itself and at most `waitingPerGame`
  * levels owed from before it, lowest first (server rewards.ts payLevels; the review of #1204, S2: uncapped, 12 device days then one room
  * game paid 20 crates, 20 keys and 2 boss crate picks at once). 2 is about what a day of device games reaches at XP's solo caps (1.65),
  * so an honest player who plays one online game a day never falls behind, while cashing in takes a room game per two paying levels.

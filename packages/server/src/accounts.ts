@@ -52,12 +52,13 @@ import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
-import type { ModeSummary, RankMode, RankedLeaves } from "@chessroyale/core";
+import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
 import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
 import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
+import { userStreak } from "./rewards.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
@@ -1348,6 +1349,8 @@ export interface Profile {
    * note after a dodge. Null while PAUSE_LEAVE_PENALTIES is on (nothing applies).
    */
   leaves: RankedLeaves | null;
+  /** The day streak (Dec 3; rewards.ts userStreak, core's streak.ts): today's and the longest. Missing if it couldn't be read. */
+  streak?: StreakView;
 }
 
 /**
@@ -1361,7 +1364,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
   const welcome = grantWelcomeCrate(sql, user.id, Date.now()).catch((e: unknown) => console.log(`welcome crate for ${user.id}: ${String(e)}`));
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
-  const [rows, chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack] = await Promise.all([
+  const [rows, chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak] = await Promise.all([
     (opts.after ?? Promise.resolve()).then(() =>
       sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; rating: number | null; played_at: number; ranked: number | null; held: number | null }>(
         "SELECT mode, online, placement, players, team_won, rating, played_at, ranked, held FROM results WHERE user_id = ? ORDER BY played_at DESC",
@@ -1381,6 +1384,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     xpOf(sql, user.id),
     opts.leaves === false ? null : rankedLeaves(sql, user.id, Date.now()).catch(() => null),
     pointsBackNotice(sql, user.id).catch(() => null),
+    userStreak(sql, user.id, Date.now()).catch(() => null),
   ]);
   const stats = (rs: typeof rows): ModeStats => ({
     matches: rs.length,
@@ -1420,6 +1424,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     })),
     ...(chatMod ? { chatMod } : {}),
     ...(pointsBack ? { pointsBack } : {}),
+    ...(streak ? { streak } : {}),
     chatOn,
     // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
     ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
@@ -1500,6 +1505,8 @@ export interface PublicProfile {
    * or flagged by the boss results guard (left out as the tower's leaderboards leave them out: NOT_BOSS_FLAGGED).
    */
   towerBest: number | null;
+  /** Their longest day streak (Dec 3; rewards.ts userStreak): 0 for none. Null if it couldn't be read, or banned. */
+  bestStreak: number | null;
   recent: {
     mode: string;
     online: boolean;
@@ -1643,6 +1650,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       .reverse(),
     bossesBeaten: [...new Set(raids.filter((r) => r.online === 1 && r.team_won === 1 && r.boss_elo !== null).map((r) => r.boss_elo!))].sort((a, b) => a - b),
     towerBest: banned ? null : ((await sql.first<{ floor: number | null }>(`SELECT MAX(floor) AS floor FROM tower_best WHERE user_id = ? AND ${NOT_BOSS_FLAGGED("user_id")}`, u.id))?.floor || null),
+    bestStreak: banned ? null : await userStreak(sql, u.id, Date.now()).then((s) => s.best, () => null),
     recent: rows.slice(0, 10).map((r) => ({
       mode: r.mode,
       online: !!r.online,

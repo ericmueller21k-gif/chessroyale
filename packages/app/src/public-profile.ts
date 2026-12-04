@@ -45,6 +45,12 @@ export function seenLine(p: Pick<PublicProfile, "online" | "hidden" | "lastSeen"
 }
 
 /**
+ * Their longest day streak (Dec 3), or nothing for none: "Longest streak: 9 days". The level line shows it as a flame and the number
+ * (PublicProfile.tsx), with these words read aloud and on hover.
+ */
+export const streakLine = (best: number | null | undefined): string => (typeof best === "number" && best >= 1 ? `Longest streak: ${best} ${best === 1 ? "day" : "days"}` : "");
+
+/**
  * The level line (Nov 9: real, from their XP): "Level 7"; empty from an older server (the line keeps its height either way). With their
  * best Battle Tower floor once they've won one (Dec 3, docs/decisions/2026-12-03-boss-marks.md): "Level 7 · Battle Tower floor 12".
  */
