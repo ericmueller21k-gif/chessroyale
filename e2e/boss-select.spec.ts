@@ -881,12 +881,23 @@ test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; fi
   await expect(level).toHaveText("Medium");
   const still = await frame();
   const colors = new Set<string>();
+  let arrowsMid: number | undefined;
   const seen = async (name: string, dotAt: number) => {
     await expect(level).toHaveText(name);
     colors.add(await level.evaluate((e) => getComputedStyle(e).color));
     await expect(page.locator(".bs-dot").nth(dotAt)).toHaveClass(/\bon\b/);
     expect(await page.locator(".bs-dot.on").count()).toBe(1);
     expect(await frame(), `${name}: nothing moves`).toEqual(still);
+    // Its name sits in the middle between the two arrows, which stay where they are (Eric, Dec 4: "VERY HARD" sat 4 px to the right).
+    const mid = await page.evaluate(() => {
+      const [l, r] = [...document.querySelectorAll(".bs-diff .bs-arrow")].map((e) => e.getBoundingClientRect());
+      const text = document.createRange();
+      text.selectNodeContents(document.querySelector(".bs-level")!);
+      const t = text.getBoundingClientRect();
+      return { arrows: (l!.right + r!.left) / 2, text: t.x + t.width / 2 };
+    });
+    expect(Math.abs(mid.text - mid.arrows), `${name}: centered between the arrows`).toBeLessThanOrEqual(1);
+    expect(mid.arrows, `${name}: the arrows stay in place`).toBe((arrowsMid ??= mid.arrows));
   };
   await easier.click();
   await seen("Easy", 1);

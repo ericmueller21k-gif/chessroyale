@@ -12834,8 +12834,12 @@ button.fd-logo {
   cursor: default;
 }
 .bs-level {
-  /* (One width for every level's name, so stepping moves nothing; its text shrinks a little on a narrow phone.) */
-  width: 5.6em;
+  /* (One width for every level's name, so stepping moves nothing; its text shrinks a little on a narrow phone. Dec 4: the widest,
+     "VERY HARD", is 6.07em; at 5.6em it ran out to the right and sat 4 px off the arrows' middle. Centered as a flex line too, so a
+     name that ever ran over would run over both sides alike.) */
+  display: flex;
+  justify-content: center;
+  width: 6.2em;
   white-space: nowrap;
   text-align: center;
   font-size: clamp(13px, 4.6cqi, 16px);
