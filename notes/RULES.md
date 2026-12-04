@@ -5,11 +5,15 @@ killing us… it can be public in the GitHub"). The repo is public by Eric's cho
 notes to a private place or strip them). Never put a secret value here or anywhere in the repo.
 
 ## Remembering what Eric said (Eric, Dec 4: "I'm the human... that's what I'm leaning on you for")
-- **Search before answering.** Any question or to-do list about what Eric did, said, decided, bought, filed or still has
-  to do: run `notes/tools/recall.sh '<words>'` first (his own messages in every transcript, the saved log, the notes) and
-  answer from what it finds. Never from the summary alone. Dec 4: asked him to get an EIN he'd told us he had on Dec 1.
-- **Write it down the same turn.** When Eric says he did or got something: `notes/ERIC-SETUP.md`, before replying.
-- **His words are saved word for word** off the container (the transcript is wiped on restart): see ERIC-SETUP.md, "Log".
+- **The notes are the memory, written as it happens.** Anything Eric says that might matter later (something he did, got,
+  paid for or filed; a decision, rule or preference; something he'll do later): into the notes the same turn, before
+  replying. His accounts and paperwork: `notes/ERIC-SETUP.md`. Dec 4: he'd said on Dec 1 that he had the EIN; it was
+  never written down, and the director asked him to get it.
+- **Check the notes before answering** anything about what Eric did, said or still has to do (ERIC-SETUP.md, a grep of
+  STATUS.md). Not a search per message (Eric, Dec 4: usage): only when the question is about the past.
+- `notes/tools/recall.sh '<words>'` searches his own messages in the transcript: only when the notes don't answer it.
+  The transcript is wiped on a restart, so the notes are what lasts. (An automatic copy of his raw messages to this
+  public repo was refused by the safety check on Dec 4; revisit once the repo is private.)
 
 ## What a restart wipes, and what survives
 - Wiped: everything on the container's disk that isn't pushed (the scratchpad, worktrees, unpushed commits, background
