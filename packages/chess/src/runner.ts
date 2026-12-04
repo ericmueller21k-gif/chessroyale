@@ -2318,7 +2318,7 @@ export class MatchRunner {
     const win = !!this.settings.bossWinTest;
     this.boards.set(id, win ? newBoard(id, { ...BOSS_OPENING, moves: [...WIN_TEST_MOVES] }, WIN_TEST_MOVES.length, generation) : { ...newBoard(id, BOSS_OPENING, 0, generation), opening: BOSS_OPENING });
     const fen = this.boards.get(id)!.fen;
-    const { form: _form, result: _result, lastStand: _stand, barred: _barred, staggerNext: _stagger, ...rest } = b;
+    const { form: _form, result: _result, lastStand: _stand, barred: _barred, staggerNext: _stagger, heldSafe: _held, ...rest } = b;
     const next: BossState = { ...rest, startPly: this.boards.get(id)!.history.length, crowdMoves: 0, sinceKill: 0, kills: [], kingMoves: [], kingStrikes: [], powers: initPowers(b.powers?.seed ?? 0, fen, b.crowdSide) };
     this.state = { ...startBanks(this.state, this.settings), boss: next };
     this.bossLast = null;

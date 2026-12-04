@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOSS_POWERS, type BossState } from "@chessroyale/core";
-import { MatchRunner, bossAllowed, bestReplyFrom, bossMoveFrom, heldPawns, kingAttacked, legalMoves, pieceAt, swingBarred, takesHeld, withPiece, type EngineLike, type MoveScore } from "../src/index.ts";
+import { MatchRunner, bossAllowed, bestReplyFrom, bossMoveFrom, heldPawns, kingAttacked, legalMoves, pieceAt, swingBarred, takenSquare, takesHeld, withPiece, type EngineLike, type MoveScore } from "../src/index.ts";
 import { KIT_OPENING, copyOf, fakeEngine, kitSettings, runBattle, type KitBattle } from "./boss-kit-lib.ts";
 
 /**
@@ -36,10 +36,14 @@ describe("the held pieces' rule, on a board", () => {
     const check = "4k3/8/8/8/7K/4n3/6P1/8 b - - 0 1";
     expect(takesHeld(check, "e3g2", ["g2"])).toBe(true);
     expect(bossAllowed(held(["g2"]), check)).not.toContain("e3g2");
-    // (En passant takes a pawn too: your held pawn on e4, just pushed, taken by his pawn on d4 without check.)
-    const ep = "4k3/8/8/8/3pP3/8/8/7K b - e3 0 1";
-    expect(takesHeld(ep, "d4e3", ["e4"])).toBe(false);
-    expect(takesHeld(ep, "d4e3", ["d1"])).toBe(false);
+    // (The square a capture empties: en passant's is the pawn's, not where his pawn lands. In play a held pawn is never taken that way,
+    // since the pawn that just double-stepped moved; the rule reads the square all the same: with check, it's off.)
+    expect(takenSquare(FEN, "e3d1")).toBe("d1");
+    expect(takenSquare(FEN, "e3f5")).toBeNull();
+    const ep = "4k3/8/8/8/3pP3/8/5K2/8 b - e3 0 1";
+    expect(takenSquare(ep, "d4e3")).toBe("e4");
+    expect(takesHeld(ep, "d4e3", ["e4"])).toBe(true);
+    expect(takesHeld(ep, "d4e3", ["e3"])).toBe(false);
   });
 
   it("his only move takes a held piece: he may (a held queen checking him, nothing else answers it)", () => {
