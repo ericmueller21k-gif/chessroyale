@@ -1317,8 +1317,9 @@ export const TOWER_PARTY = { max: 4, closeCp: 0, crateFloors: [25, 50, 75, 99] a
  * - `bots`: the admin's test bots ("Fill with 3 bots": admins only, server-checked), and `botJoinMs`: each joins a challenge
  * *   on the admin's first look this long or more after the one before, as a player would (one a look: the admin sees each count);
  * - `joinWaitSec`: the fight waits this long for the four to arrive (the summoning plays first), then begins with those who came;
- * - `shutSec`: while the room is full, someone in it who hasn't challenged for `capSec` is put out (the town audit, M3, Dec 4: one
- *   scripted account held a place for good), and the door stays locked to them this long, so the place is free for a challenger.
+ * - `shutSec`: while the room is full and someone waits on it (a request is open, or someone was turned away at the door), a member
+ *   who hasn't challenged for `capSec` is put out (the town audit, M3, Dec 4: one scripted account held a place for good), and the
+ *   door stays locked to them this long, so the place is free for a challenger.
  */
 export const HIDDEN_ROOM = { players: 4, capSec: 300, pollMs: 1500, silentSec: 20, outcomeSec: 60, bots: 3, botJoinMs: 2000, joinWaitSec: 60, shutSec: 900, boss: "recluse" } as const;
 

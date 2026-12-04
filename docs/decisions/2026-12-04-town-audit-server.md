@@ -11,8 +11,8 @@ and the calls made. Each fix has a unit test that fails on the old code.
 - **M2, one account flooded the town's chat with the server's lines.** An account's "challenged" lines are `TOWN_CHAT.challengeGapMs`
   (5 minutes) apart. A result line needs a battle the server counted. Both lines carry the challenger's account in `from`.
 - **M3, one account held a place in the Hidden Boss's room for good.** The room keeps its own idle clock and no longer reads the
-  device's `idleMs`. While the room is full, someone who hasn't challenged for `capSec` is put out, and the door is locked to them for
-  `HIDDEN_ROOM.shutSec` (15 minutes).
+  device's `idleMs`. While the room is full and someone waits on it, a member who hasn't challenged for `capSec` is put out, and the
+  door is locked to them for `HIDDEN_ROOM.shutSec` (15 minutes).
 - **S1, `/api/town/here`.** A beat's square must be on the map (core's new `TOWN_MAP`), a seat is kept only on its stool's square, and
   each device is sent the 100 whose beat is newest.
 - **S2, `/api/live?town=`.** Where signing in is set up, players' lines go only to a signed-in session.
@@ -32,8 +32,11 @@ and the calls made. Each fix has a unit test that fails on the old code.
    start line on its own, whatever the counted rule becomes.
 4. **The line's outcome and move count are still the device's word.** A solo battle is played on the device. The record could supply
    the move count; left as a follow-up.
-5. **The room's rule applies only while the room is full.** Putting out anyone who stands for 5 minutes would lock a lone player out
-   of an empty room. The clock starts when the room fills, so someone already inside gets the whole 5 minutes once a fourth walks in.
+5. **The room's rule applies only while the room is full and someone waits on it:** a request is open, or someone was turned away at
+   the door. Putting out anyone who stands for 5 minutes would lock a lone player out of an empty room, and four friends talking in a
+   full room nobody else wants would all be locked out. The 5 minutes start when the wait does, so someone long in the room gets all
+   of them once a challenger is waiting. In the worst case the three challengers hear "Sorry, not enough players." once, at the same
+   moment the fourth is put out, and reach four on their next request.
 6. **The door stays locked for 15 minutes after that.** The app walks a dropped player straight back in, so a put-out without a lock
    changes nothing against a script. The lock reuses "The door is locked." so no new words are needed; a line that says why is a
    follow-up for the director.

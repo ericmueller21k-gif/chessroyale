@@ -933,11 +933,12 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     `banCheck` as PLAY (the account and the device cookie, at most once a minute), 403 with `banned` and the ban header, and the app shows only
     the ban screen (review M1; since Nov 13 a ban means you can't sign in: [fairplay.md](fairplay.md)). A rest (`boss:recluse` or `raid`) refuses a challenge and ends a request the bots fill with its line. Every number in core's `HIDDEN_ROOM`: `players` 4, `capSec` 300,
     `pollMs` 1500, `silentSec` 20, `outcomeSec` 60, `bots` 3, `botJoinMs` 2000, `joinWaitSec` 60, `shutSec` 900.
-  - **A full room keeps only challengers** (Dec 4, the town audit, M3; [decision](../decisions/2026-12-04-town-audit-server.md)):
-    while four are in the room, someone not in the request for `capSec` (counted from when the room filled, they came in, or they were
-    last in a request) is put out, and "The door is locked." to them for `shutSec` (15 minutes). Walking about doesn't count as
-    challenging. A room with a place free keeps anyone, and so does the admin whose test bots fill it. Before, one account that came
-    in and never challenged held a place for good, so three challengers never reached four.
+  - **A full room doesn't keep a challenger waiting** (Dec 4, the town audit, M3; [decision](../decisions/2026-12-04-town-audit-server.md)):
+    while four are in the room and someone waits on it (a request is open, or someone was turned away at the door), a member not in
+    the request for `capSec` is put out, and "The door is locked." to them for `shutSec` (15 minutes). The 5 minutes count from the
+    latest of: the room filled, the wait began, they came in, they were last in a request. Walking about doesn't count as challenging.
+    A room with a place free, or one nobody waits on, keeps anyone, and so does the admin whose test bots fill it. Before, one account
+    that came in and never challenged held a place for good, so three challengers never reached four.
   - **The room's idle clock is the server's** (Dec 4, M3): since your square last changed or you were last in the request. Past the
     town's limit (`TOWN_AFK.bootAfterSec`) someone not in the request is out of the room, and the app walks them back in if there's a
     place. A body's `idleMs` isn't read (the app still sends 0).
@@ -970,7 +971,7 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     and the four boards online, to the result (bosses.md, "His child form", "Phase 2 online").
 - Tests: `test/recluse-building.test.ts`; server `test/hidden-room.test.ts` (the room count, the lock, the cap, leaving and disconnects,
   one request at a time, the bots' admin gate, the fight of four, the online 🏆's admin gate; a ban at the door, a cancel, a leave or a
-  swept device racing the start, the hub's wait, a rest; the room's own idle clock, and a full room keeping only challengers); e2e `hidden-boss-room.spec.ts` (an admin up,
+  swept device racing the start, the hub's wait, a rest; the room's own idle clock, and a full room not keeping a challenger waiting); e2e `hidden-boss-room.spec.ts` (an admin up,
   the count at 0 of 4, Challenge 1 of 4, leaving asks, 3 bots join to 4 of 4, the summoning, the fight, the 🏆; a 5th locked out); `town-street.spec.ts` ("the
   Hidden Boss's walk-up": the door, up two flights, his card,
   back down; `STILLS=<dir>` writes the stills).
