@@ -1,4 +1,16 @@
-# The beaten ribbon on the boss's platform: mockups (Dec 4, 2026)
+# The beaten ribbon on the boss's platform (Dec 4, 2026)
+
+## As built (Eric's pick: (a) without its hanging end, plain green)
+
+Eric, of the mockups below: "I do like A… I don't think with A it actually needs the thing that hangs over. I think just the 3D on
+top part is going to look better."
+
+- `final-phone-light.png`, `final-phone-dark.png` (390 × 844) and `final-computer.png` (1440 × 900), all at 2x: the Stranger picked
+  on Very hard and beaten on it. The tiles have no marks, and "VERY HARD" sits centered between its arrows.
+- Built on `claude/boss-ribbon`.
+
+## The mockups Eric picked from
+
 
 Eric, Dec 4: "I don't like those check marks… put it on that little pedestal that they sit on… wrapped almost like a banner or like a
 ribbon, and it's just a green like little thing on the corner."
