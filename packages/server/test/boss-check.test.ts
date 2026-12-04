@@ -304,6 +304,43 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
     expect(pieceAt(runner.boards.get(board.id)!.fen, queen)?.type).toBe("q");
   });
 
+  it("the held pieces' rule's swing (the review of #1241, finding 1): two answers differ and the better takes a held pawn for too big a swing: the other plays, nobody is struck", () => {
+    const L = raid({ server: true, settings: { bossId: "gingerbread" } });
+    twoPeople(L);
+    untilBoss(L);
+    const key = L.core.record.bossKey!;
+    // (The reviewer's board: his queen can take your pawn on d4, which Ginger held on your last turn, or step aside; the pawn then
+    // takes his rook. The same board turned around when the crowd plays black.)
+    const runner = (L.core as unknown as { runner: MatchRunner }).runner;
+    const board = runner.boards.get(runner.state.boards[0]!)!;
+    const white = runner.state.boss!.crowdSide === "w";
+    const fen = white ? "2k5/8/8/2q1r3/3P4/8/8/7K b - - 0 1" : "7k/8/8/3p4/2Q1R3/8/8/2K5 w - - 0 1";
+    const [rule, take, pawn] = white ? ["c5a7", "c5d4", "d4"] : ["c4a2", "c4d5", "d5"];
+    runner.boards.set(board.id, { ...board, fen, bases: [...(board.bases ?? []).filter((x) => x.ply !== board.history.length), { ply: board.history.length, fen }] });
+    runner.state = { ...runner.state, boss: { ...runner.state.boss!, heldSafe: { at: runner.state.boss!.crowdMoves, squares: [pawn] } } };
+    // (A held pawn taken without check: the hard rule allows it; only the swing bars it.)
+    expect(runner.bossAllowed() ?? legalMoves(fen)).toContain(take);
+    expect(runner.bossHeldPawns()).toEqual([pawn]);
+    // (The checker drops and comes back: both asked again, on this board.) The request carries the held pawns, for his move's swing check.
+    const token = L.core.record.humans.find((h) => h.id === "p2")!.token;
+    L.core.disconnect("p2");
+    L.core.connect(token, "Friend", "phone", false, 1500, undefined, undefined, null, null, false, {}, true);
+    for (const id of ["p1", "p2"]) expect(L.last(id, "bossRequest")).toMatchObject({ key, fen, held: [pawn] });
+    L.core.record.unvouched = undefined;
+    // The host followed the rule; the checker (an older app, which ignores `held`) took the pawn.
+    L.core.message("p1", { t: "bossMove", key, move: rule });
+    L.core.message("p2", { t: "bossMove", key, move: take });
+    expect(L.asks.map((a) => [...a.moves].sort())).toEqual([[rule, take].sort()]);
+    // The engine server scores the capture far better for him (as the reviewer's 0.95 and 0.1): a throw-sized gap.
+    expect(0.95 - 0.1).toBeGreaterThanOrEqual(BOSS_CHECK.throwLoss);
+    serveAll(L.core, L.asks, (_fen, m) => (m === take ? 0.95 : 0.1));
+    L.advance(20_000);
+    expect(L.last("p2", "boss")!.boss.lastMove!.move).toBe(rule);
+    expect(pieceAt(runner.boards.get(board.id)!.fen, pawn)?.type).toBe("p");
+    expect(L.core.record.judges?.devices.p1?.strikes ?? 0).toBe(0);
+    expect(L.core.record.judges?.devices.p2?.strikes ?? 0).toBe(0);
+  });
+
   it("the checker silent: the host's move waits BOSS_CHECK.waitMs, then plays alone (unvouched); a stranger's answer counts for nothing", () => {
     const L = raid();
     twoPeople(L);
