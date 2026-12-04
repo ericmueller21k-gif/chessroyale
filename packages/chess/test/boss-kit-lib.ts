@@ -32,6 +32,9 @@
  *     (Revision): the trackers follow every move, so a let-go there is a tracker that missed a move or followed a crossed-out one.
  *  9. Several bosses on one side: the boss to move is never held to another boss's own forced move (his own part only: not a
  *     stop that binds the whole side, `sideStops`, nor any of a boss with no `sideStops`).
+ * 10. The held pieces' rule (Eric, Dec 4): the crowd's pieces a power kept from moving on its last turn, as the kit counts them there
+ *     (`kitKept`: every held mark on the board on a crowd piece with no move the turn allowed), are the ones the battle keeps safe
+ *     (BossState.heldSafe), and his move takes none of them (a pawn only with check) unless every move he was allowed does.
  */
 import { vi } from "vitest";
 import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings } from "@chessroyale/core";
@@ -39,10 +42,13 @@ import {
   KIT_TURN_STEPS,
   MatchRunner,
   SAW_SWAP_TEST_CHECK,
+  applyMove,
   boardEnd,
   bossAllowed,
   bossRules,
+  capturedSquare,
   fenAtPly,
+  inCheck,
   legalMoves,
   pieceAt,
   prepareTurn,
@@ -586,6 +592,21 @@ export class Checker {
   }
 
   /** Invariant 3's last part: the boss's move was one he was allowed (or any legal one when the limit lifted). */
+  /** Invariant 10: the held pieces' rule at his move (`kept`: the kit's count on the crowd's last turn; `allowed`: his moves before it). */
+  heldSafe(r: MatchRunner, fenBefore: string, kept: readonly string[], allowed: readonly string[] | null, step: string) {
+    const hs = r.boss!.heldSafe;
+    const safe = hs && hs.at === r.boss!.crowdMoves ? [...hs.squares].sort() : [];
+    if (safe.join() !== [...kept].sort().join()) this.fail(`the pieces safe from his move are [${safe}], but his powers kept [${[...kept].sort()}] from moving on the crowd's turn`, r, step);
+    if (!kept.length) return;
+    this.count("held pieces safe from his move");
+    const takes = (m: string) => {
+      const sq = capturedSquare(fenBefore, m);
+      return !!sq && kept.includes(sq) && (pieceAt(fenBefore, sq)?.type !== "p" || inCheck(applyMove(fenBefore, m)));
+    };
+    const played = this.board(r).history.at(-1);
+    if (played && takes(played) && (allowed ?? legalMoves(fenBefore)).some((m) => !takes(m))) this.fail(`his move ${played} took a piece his power held on the crowd's turn, with other moves allowed`, r, step);
+  }
+
   bossMove(r: MatchRunner, fenBefore: string, allowed: readonly string[] | null, played: string, step: string) {
     this.count("his move allowed");
     const b = this.board(r);
@@ -689,6 +710,17 @@ export interface KitRun {
  * (the board layer's twin tests read it). `picked`: the crowd's pick each turn, and the position it was picked in (solo-check.test.ts
  * sends them as a solo game's turns).
  */
+/**
+ * Invariant 10's count, the kit's own: the crowd's pieces a held mark (any boss's on the side) is on, none of whose moves the turn
+ * allows (`allowed`: the crowd's moves this turn, in `fen`).
+ */
+export function kitKept(r: MatchRunner, fen: string, allowed: readonly string[]): string[] {
+  const crowd = r.boss!.crowdSide;
+  const marks = r.sideBosses().flatMap((b) => (b.powers ? (bossRules(b)?.layer?.(b, fen)?.pieces ?? []) : []));
+  const held = new Set(marks.filter((m) => m.held && m.binds !== "bosses" && pieceAt(fen, m.square)?.color === crowd).map((m) => m.square));
+  return [...held].filter((sq) => !allowed.some((m) => m.slice(0, 2) === sq));
+}
+
 export async function runBattle(
   k: KitBattle,
   sf: StockfishMoves | null,
@@ -728,6 +760,11 @@ export async function runBattle(
   const mark = (step: DueStep): Mark => ({ kind: step.kind, step: step.step, at: step.step.timed ? JSON.stringify(r.snapshot()) : null });
   let crowdLast: Mark | null = null;
   let crowdRun = 0;
+  // (Invariant 10: the crowd's pieces kept from moving on its last turn, by the kit's count, and after which crowd move.)
+  let keptLast: { at: number; squares: string[] } | null = null;
+  const keptAfter = (kept: string[], before: number) => {
+    keptLast = r.boss!.crowdMoves === before + 1 ? { at: r.boss!.crowdMoves, squares: kept } : null;
+  };
   await c.position(r, "the start");
   for (let i = 0; i < 400 && !r.isOver(); i++) {
     if (r.stageComplete()) {
@@ -759,10 +796,12 @@ export async function runBattle(
         watch?.(r, fen, "boss");
         const allowed = r.bossAllowed();
         const pre = copyOf(r, settings, engines);
+        const kept: string[] = keptLast && (keptLast as { at: number }).at === r.boss!.crowdMoves ? (keptLast as { squares: string[] }).squares : [];
         const move = await r.playBoss(engines[0]);
         note("boss");
         await c.position(r, `his move ${move}`);
         c.bossMove(r, fen, allowed, move, `his move ${move}`);
+        c.heldSafe(r, fen, kept, allowed, `his move ${move}`);
         c.endsTooProbe(pre, r, `his move ${move}`);
       }
       seen();
@@ -780,7 +819,11 @@ export async function runBattle(
       crowdLast = mark(step);
       crowdRun++;
       const before = r.boards.get(r.state.boards[0]!)!.fen;
+      // (A step that's the crowd's move, the funhouse's: invariant 10 counts it as any crowd move.)
+      const crowdBefore = r.boss!.crowdMoves;
+      const keptNow = step.step.crowdMove ? kitKept(r, before, r.crowdAllowed() ?? legalMoves(before)) : null;
       await r.playStep(engines);
+      if (keptNow) keptAfter(keptNow, crowdBefore);
       note(step.kind);
       if (!step.step.timed) await c.position(r, `the ${step.kind} step`);
       else if (r.boards.get(r.state.boards[0]!)!.fen !== before) c.failures.push(`${where}: the ${step.kind} step changed the board`);
@@ -803,7 +846,10 @@ export async function runBattle(
     // (A step as the crowd picks (Hollow's dark): its pick is the crowd's move.)
     const darkPick = r.nextStep("crowdPick") ? ((await r.playStep(engines, "crowdPick"))?.result as string) : null;
     const move = darkPick ?? (first && allowed.includes(first) ? first : crowdPick(fen, kingOut.length ? kingOut : allowed, rng));
+    const kept = kitKept(r, fen, allowed);
+    const crowdBefore = r.boss!.crowdMoves;
     const report = await r.score(new Map([[r.alive()[0]!.id, { move, thinkMs: 1000 }]]));
+    keptAfter(kept, crowdBefore);
     // (As the app's MoveRecord keeps your turn: the reveal's position and your pick.)
     const mine = picked && report.boards.find((b) => b.playerIds.includes("h0"));
     const mineMove = mine?.result.players.find((p) => p.playerId === "h0")?.move;

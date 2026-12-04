@@ -75,9 +75,13 @@
  * best move landing on it costs at most that share of the lump's value in pawns against its best move (the bots' own picks read
  * the judge, which doesn't know about the dough: a crowd that knows the rule squashes when it's cheap enough).
  *
+ * Every boss's row logs the held pieces' rule (Eric, Dec 4): his moves with a held piece safe, what was safe, each held piece he took and
+ * each held pawn's swing (`held`); `{"noHeld": true}` runs without the rule. On the batch runners (`SHARD=i/N`, docs/areas/ops.md) a
+ * shard plays the games g with g % N = i, each as in the whole run: reports/boss-sim/raid-held-{before,after}.jsonl (Dec 4).
+ *
  * Results go to reports/boss-sim/*.jsonl; `summary` writes reports/boss-calibration.md.
  */
-import { BOSS_ALONE_SCORING, BOSS_CLOCK, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, bossElo, bossStumbleChance, botPick, estimateRating, mulberry32, shuffle, type RepaintResult, type Rng, type Settings, type WaterResult } from "@chessroyale/core";
+import { BOSS_ALONE_SCORING, BOSS_CLOCK, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, bossElo, cpFromExpected, bossStumbleChance, botPick, estimateRating, mulberry32, shuffle, type RepaintResult, type Rng, type Settings, type WaterResult } from "@chessroyale/core";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { KIT_TURN_STEPS, MatchRunner, PASS_WAIT, attackedSquares, capturedSquare, exchangeNet, fenAtPly, lockAge, locksAfter, shotTarget, darkSquares, touchesDark, scrambleOn, creaseCost, powerMomentMs, waterAnswer, inCheck, materialOf, applyMove, bossMoveFrom, passScores, repaintPick, botRoster, carrotSpots, carrotsOf, carrotsOpen, castAnswer, chooseSplit, fenAfter, fuseFrom, gameEndWith, hopFrom, hopOptions, hopperStepKind, isHop, legalMoves, turfCount, passAnswer, passTurn, pickSlam, pieceAt, raceOn, slamPawnsLost, slamScores, splitRoom, START_FEN, withPiece, withoutPiece, type Base, type EngineLike, type HopperStep, type Opening, type StepPick, type WaterAsk } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
@@ -281,6 +285,8 @@ const stockfishClock = (seed: number, game: number) => ((seed * 7919 + game) * 2
 interface RaidPatch {
   /** Wall-clock timings (`ms`, `secs`) written as 0: rows that compare byte for byte run to run (npx tsx packages/sim/scripts/boss-sim-repeat.ts). */
   noTimes?: boolean;
+  /** The held pieces' rule off (Eric, Dec 4): his power's held pieces aren't safe from his next move (BossState.heldSafe cleared before it). The run before it. */
+  noHeld?: boolean;
   powers?: Record<string, unknown>;
   offset?: Record<string, number>;
   counter?: number;
@@ -484,6 +490,9 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
   mkdirSync(root + "reports/boss-sim", { recursive: true });
   for (const bossId of bosses) {
     for (let g = patch.skip ?? 0; g < games; g++) {
+      // (A batch runner's shard, SHARD=i/N: its games are those with g % N = i, each played as in the whole run.)
+      const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
+      if (g % shards !== shard) continue;
       engines.forEach((e) => e.close());
       engines = [await createNodeEngine({ nodes: RAID_NODES, hashMb: 16 }, undefined, stockfishClock(seed, g))];
       const rng = mulberry32(seed * 7919 + g);
@@ -552,6 +561,10 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
       };
       look();
       let struck = 0;
+      // (The held pieces' rule, every boss: his moves with a held piece safe from them (`turns`), each safe piece by kind (`safe`), each
+      // held piece he took (patch.noHeld, or a pawn: `took`), and each held pawn's best capture among his top moves against his best
+      // other, in centipawns (`swings`: whether he took it).)
+      const held = { turns: 0, safe: {} as Record<string, number>, took: [] as { at: number; piece: string; check: boolean }[], swings: [] as { at: number; cp: number; took: boolean }[] };
       let result: string | null = null;
       // (Alfil: his casts, the fusions they came to (or the crowd's counters), his slams: each lift's swing and the ones weighed.)
       // (And the landing guard: each move of his it judged with the Slam's pieces down, and each fusion weighed that way.)
@@ -902,7 +915,35 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
               turf.holdTurns[t0.holdsAt === runner.boss!.crowdMoves ? t0.holds : 0]!++;
               turf.mostHis = Math.max(turf.mostHis, turfCount(t0.owner, "b"));
             }
+            const hs = runner.boss!.heldSafe;
+            const safe = hs && hs.at === runner.boss!.crowdMoves ? hs.squares : [];
+            let swing: (typeof held.swings)[number] | null = null;
+            if (safe.length) {
+              held.turns++;
+              for (const sq of safe) held.safe[pieceAt(fen0, sq)?.type ?? "?"] = (held.safe[pieceAt(fen0, sq)?.type ?? "?"] ?? 0) + 1;
+              const pawns = runner.bossHeldPawns();
+              if (pawns) {
+                const ok = runner.bossAllowed() ?? legalMoves(fen0);
+                const top = (await engines[0]!.topMoves(fen0, 8)).filter((m) => ok.includes(m.move));
+                const caps = top.filter((m) => pawns.includes(capturedSquare(fen0, m.move) ?? ""));
+                const others = top.filter((m) => !caps.includes(m));
+                const cp = (xs: typeof top) => Math.max(...xs.map((m) => cpFromExpected(m.expected)));
+                if (caps.length && others.length) held.swings.push((swing = { at: runner.boss!.crowdMoves, cp: Math.round(cp(caps) - cp(others)), took: false }));
+              }
+              if (patch.noHeld) {
+                const { heldSafe: _off, ...b } = runner.boss!;
+                runner.state = { ...runner.state, boss: b };
+              }
+            }
             await runner.playBoss(engines[0], bossId === "chandy" ? async () => chandyLook() : undefined);
+            if (safe.length) {
+              const mv = runner.boards.get(runner.state.boards[0]!)!.history[ply0];
+              const took = mv ? capturedSquare(fen0, mv) : null;
+              if (mv && took && safe.includes(took)) {
+                held.took.push({ at: runner.boss!.crowdMoves, piece: pieceAt(fen0, took)?.type ?? "?", check: inCheck(applyMove(fen0, mv)) });
+                if (swing && pieceAt(fen0, took)?.type === "p") swing.took = true;
+              }
+            }
             if (t0) {
               const bd = runner.boards.get(runner.state.boards[0]!)!;
               if (bd.lastMove && bd.lastMove !== bd.history.at(-1)) turf.legs++;
@@ -1115,7 +1156,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           }
         : null;
       if (zs) for (const g of zs.gilds) ults.push({ kind: "goldPlate", turn: g.at });
-      const row = { boss: bossId, tag, seed, game: g, strikes: struck, tier: b.tier, elo: b.elo, result: result ?? b.result ?? null, moves: b.crowdMoves, ults: ults.length, ultTurns: ults.map((u) => u.turn), kinds: [...new Set(ults.map((u) => u.kind))], secs: Math.round((Date.now() - t0) / 1000), ...(bossId === "alfil" ? { alfil } : {}), ...(bossId === "hopper" ? { hopper, carrots, turf: turfEnd(b, turf) } : {}), ...(bossId === "bigboy" ? { bigboy } : {}), ...(bossId === "grex" ? { grex: { ...grex, hitsToBurn: BOSS_POWERS.candleHitsToBurn } } : {}), ...(bossId === "smudgy" ? { camo: camoRow, ...smudgy } : {}), ...(bossId === "moo" ? { moo } : {}), ...(bossId === "gingerbread" ? { superFreeze: { used: b.powers?.superFreeze?.used ?? 0, last: b.powers?.superFreeze?.hit ? { after: b.powers.superFreeze.hit.at, squares: b.powers.superFreeze.hit.squares.length, held: b.powers.superFreeze.hit.held?.length ?? null } : null } } : {}), ...(bossId === "gardener" ? { garden } : {}), ...(bossId === "tiger" ? { tiger: { ...tiger, placed: b.powers?.balloon?.placed ?? 0 } } : {}), ...(bossId === "folio" ? { folio: folioRow } : {}), ...(bossId === "timber" ? { timber: { ...timber, scraps: b.powers?.workshop?.n ?? 0, pickSec } } : {}), ...(bossId === "dash" ? { dash: { ...dash, slapSeen: undefined } } : {}), ...(bossId === "zebra" ? { zebra: zebraRow } : {}), ...(bossId === "birdie" ? { birdie } : {}), ...(bossId === "stranger" ? { stranger } : {}), ...(bossId === "chandy" ? { chandy: { ...chandy, fifthAt: chandy.upgrades[BOSS_POWERS.chandy.upgradesMax - 1] ?? null, unlocked: b.powers?.chandy?.unlocked ?? [] } } : {}), ...(bossId === "hollow" ? { alone: !!patch.alone, bulbs: !!patch.alone && patch.bulbs !== false, difficulty: patch.difficulty ?? 0, darkMiss: patch.darkMiss ?? 0, hollow } : {}) };
+      const row = { boss: bossId, tag, seed, game: g, strikes: struck, tier: b.tier, elo: b.elo, result: result ?? b.result ?? null, moves: b.crowdMoves, ults: ults.length, ultTurns: ults.map((u) => u.turn), kinds: [...new Set(ults.map((u) => u.kind))], secs: Math.round((Date.now() - t0) / 1000), held: { ...held, off: !!patch.noHeld }, ...(bossId === "alfil" ? { alfil } : {}), ...(bossId === "hopper" ? { hopper, carrots, turf: turfEnd(b, turf) } : {}), ...(bossId === "bigboy" ? { bigboy } : {}), ...(bossId === "grex" ? { grex: { ...grex, hitsToBurn: BOSS_POWERS.candleHitsToBurn } } : {}), ...(bossId === "smudgy" ? { camo: camoRow, ...smudgy } : {}), ...(bossId === "moo" ? { moo } : {}), ...(bossId === "gingerbread" ? { superFreeze: { used: b.powers?.superFreeze?.used ?? 0, last: b.powers?.superFreeze?.hit ? { after: b.powers.superFreeze.hit.at, squares: b.powers.superFreeze.hit.squares.length, held: b.powers.superFreeze.hit.held?.length ?? null } : null } } : {}), ...(bossId === "gardener" ? { garden } : {}), ...(bossId === "tiger" ? { tiger: { ...tiger, placed: b.powers?.balloon?.placed ?? 0 } } : {}), ...(bossId === "folio" ? { folio: folioRow } : {}), ...(bossId === "timber" ? { timber: { ...timber, scraps: b.powers?.workshop?.n ?? 0, pickSec } } : {}), ...(bossId === "dash" ? { dash: { ...dash, slapSeen: undefined } } : {}), ...(bossId === "zebra" ? { zebra: zebraRow } : {}), ...(bossId === "birdie" ? { birdie } : {}), ...(bossId === "stranger" ? { stranger } : {}), ...(bossId === "chandy" ? { chandy: { ...chandy, fifthAt: chandy.upgrades[BOSS_POWERS.chandy.upgradesMax - 1] ?? null, unlocked: b.powers?.chandy?.unlocked ?? [] } } : {}), ...(bossId === "hollow" ? { alone: !!patch.alone, bulbs: !!patch.alone && patch.bulbs !== false, difficulty: patch.difficulty ?? 0, darkMiss: patch.darkMiss ?? 0, hollow } : {}) };
       // (patch.noTimes: the wall-clock timings (`ms`, `secs`) as 0, so two runs' rows compare byte for byte: npx tsx packages/sim/scripts/boss-sim-repeat.ts.)
       const line = JSON.stringify(row, patch.noTimes ? (k, v: unknown) => (k === "ms" || k === "secs" ? 0 : v) : undefined);
       appendFileSync(root + `reports/boss-sim/raid-${tag}.jsonl`, line + "\n");

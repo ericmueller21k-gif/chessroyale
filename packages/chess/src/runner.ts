@@ -95,6 +95,8 @@ import {
   allowedSearch,
   boardAltered,
   bossAllowed,
+  keptPieces,
+  heldPawns,
   bossStopped,
   boardFlipped,
   crowdAllowed,
@@ -1424,6 +1426,8 @@ export class MatchRunner {
     const outcomes = results.flatMap((r) => outcomesFromGroup(r.result, think, used));
     const kingPlayed = results.some((r) => r.king);
     const stand = results.find((r) => r.lastStand)?.lastStand;
+    // (The held pieces' rule: the crowd's pieces held this turn, before the move counts; safe from the bosses' next move once it lands.)
+    const kept = this.keptNow();
     // (With this round's clock, worked out before the move count moves on.)
     this.state = applyRound(this.state, this.groups, outcomes, this.roundSettings());
     if (team) this.setTeamBank(team.before + team.inc - Math.min(teamMs!, team.before + team.inc));
@@ -1475,6 +1479,8 @@ export class MatchRunner {
         if (this.several() ? this.sideBosses().some((b) => bossRules(b)?.crossedOut?.(b)) : bossRules(this.state.boss)?.crossedOut?.(this.state.boss!)) crossed.add(r.boardId);
       }
     }
+    // (None when the move didn't land: the Last Stand took it back, or time ran out.)
+    this.heldAfter(kept, !stand && !outOfTime && results.some((r) => r.boardId === this.state.boards[0]));
     // The timeout limit's count (Eric, Dec 3): each side's turns nobody picked that count, as their moves stand.
     for (const r of results) {
       if (r.timeoutNo === undefined || r.lastStand || outOfTime) continue;
@@ -1482,6 +1488,32 @@ export class MatchRunner {
     }
     const away = this.awayOut();
     return { stage: this.state.stage, round: this.state.round - 1, boards: results.map((r) => (crossed.has(r.boardId) ? { ...r, power: true } : r)), retired: this.retiredThisRound, ...(away.length ? { away } : {}) };
+  }
+
+  /**
+   * The held pieces' rule (Eric, Dec 4): the crowd's pieces a boss's power keeps from moving this turn (keptPieces), asked before
+   * the crowd's move lands (finishRound; a step that's the crowd's move, the funhouse's: landStep).
+   */
+  private keptNow(): string[] {
+    return this.state.boss ? keptPieces(this.sideBosses(), this.boards.get(this.state.boards[0]!)!.fen, () => this.crowdAllowed()) : [];
+  }
+
+  /**
+   * A step about to play: one that's the crowd's move (BossStep.crowdMove, the funhouse's) gets the held pieces' rule as any crowd move,
+   * its kept pieces counted now and set once it has played (call what this returns), none if no move landed. Null: any other step.
+   */
+  private heldBefore(step: BossStep): (() => void) | null {
+    if (!step.crowdMove) return null;
+    const kept = this.keptNow();
+    const moves = this.state.boss?.crowdMoves ?? 0;
+    return () => this.heldAfter(kept, (this.state.boss?.crowdMoves ?? 0) === moves + 1);
+  }
+
+  /** After a crowd move: `kept` (keptNow's) safe from the bosses' next move (BossState.heldSafe), set anew; none when it didn't land. */
+  private heldAfter(kept: readonly string[], landed: boolean) {
+    if (!this.state.boss) return;
+    const { heldSafe: _was, ...b } = this.state.boss;
+    this.state = { ...this.state, boss: landed && kept.length ? { ...b, heldSafe: { at: b.crowdMoves, squares: [...kept] } } : b };
   }
 
   /** Records a bot's thinking time (when bot picks come from outside, e.g. the lobby host). */
@@ -1623,7 +1655,7 @@ export class MatchRunner {
       mate ??
       paint ??
       grab ??
-      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks()));
+      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks(), this.bossHeldPawns()));
     const asks = this.bossAsks();
     if (asks) {
       // (His long pull, drag or showdown on every engine of this device; his ordinary move on `engine`, as ever.)
@@ -1843,7 +1875,12 @@ export class MatchRunner {
    */
   async playStep(engines: readonly EngineLike[] = this.opts.engines, when?: StepWhen): Promise<StepDone | null> {
     const due = this.dueStep(when);
-    return due ? this.runStep(due, engines) : null;
+    if (!due) return null;
+    // (A step that's the crowd's move (the funhouse's): the held pieces' rule as for any crowd move, finishRound's; landStep's too.)
+    const held = this.heldBefore(due.step);
+    const done = await this.runStep(due, engines);
+    held?.();
+    return done;
   }
 
   /** Plays a step due now (playStep's) on these engines. */
@@ -1875,7 +1912,11 @@ export class MatchRunner {
   /** Lands a step due now with an answer (applyStep's), checked by the step. */
   private landStep(due: { step: BossStep; kind: string; owner: number }, answer: StepAnswer | null, kind: string, only?: string): StepDone {
     const fen = this.boards.get(this.state.boards[0]!)!.fen;
-    return this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind, only)), fen);
+    // (A step that's the crowd's move (the funhouse's): the held pieces' rule as for any crowd move, finishRound's; playStep's too.)
+    const held = this.heldBefore(due.step);
+    const done = this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind, only)), fen);
+    held?.();
+    return done;
   }
 
   /**
@@ -2010,6 +2051,15 @@ export class MatchRunner {
     const sq = this.sideBosses().find((b) => b.id === "smudgy")?.powers?.camo?.square;
     const held = sq ? (allowed ?? legalMoves(fen)).filter((m) => !m.startsWith(sq)) : [];
     return held.length ? held : allowed;
+  }
+
+  /**
+   * The held pawns the boss to move may take now (the held pieces' rule, heldPawns: the boss request's `held`, his move's swing check),
+   * or null: none.
+   */
+  bossHeldPawns(): string[] | null {
+    const held = heldPawns(this.state.boss, this.boards.get(this.state.boards[0]!)!.fen);
+    return held.length ? held : null;
   }
 
   /** Chandy's locked squares for his move now (the boss request's `lock`: his engine steered toward them), or null. */
@@ -2268,7 +2318,7 @@ export class MatchRunner {
     const win = !!this.settings.bossWinTest;
     this.boards.set(id, win ? newBoard(id, { ...BOSS_OPENING, moves: [...WIN_TEST_MOVES] }, WIN_TEST_MOVES.length, generation) : { ...newBoard(id, BOSS_OPENING, 0, generation), opening: BOSS_OPENING });
     const fen = this.boards.get(id)!.fen;
-    const { form: _form, result: _result, lastStand: _stand, barred: _barred, staggerNext: _stagger, ...rest } = b;
+    const { form: _form, result: _result, lastStand: _stand, barred: _barred, staggerNext: _stagger, heldSafe: _held, ...rest } = b;
     const next: BossState = { ...rest, startPly: this.boards.get(id)!.history.length, crowdMoves: 0, sinceKill: 0, kills: [], kingMoves: [], kingStrikes: [], powers: initPowers(b.powers?.seed ?? 0, fen, b.crowdSide) };
     this.state = { ...startBanks(this.state, this.settings), boss: next };
     this.bossLast = null;

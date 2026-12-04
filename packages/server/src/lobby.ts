@@ -91,6 +91,7 @@ import {
   type MoveScore,
   type NetBossBrain,
   type NetBoss,
+  swingBarred,
 } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
 
@@ -2663,7 +2664,9 @@ export class LobbyCore {
    * move, the funhouse's, played for the crowd: the lower of the crowd's). The better for him plays, but for Maia's move against a fallback to Stockfish (a Maia
    * move, one device's Maia late, not ready or failed: honest devices differ so): it plays, the battle's own brain, if it's within
    * BOSS_CHECK.maiaGap of the other (as four honest Maia moves in five; D1). A move BOSS_CHECK.throwLoss or more worse than the other
-   * is a throw: its device gets a strike (not on a battle drawn looser: drawLooser). No answer: bossDefault's, unvouched.
+   * is a throw: its device gets a strike (not on a battle drawn looser: drawLooser). But a held pawn's capture that the held pieces'
+   * rule's swing bars against the other (swingBarred: his own move only) never plays: the other does, and nobody is struck. No answer:
+   * bossDefault's, unvouched.
    */
   private bossServerScored(moves: MoveScore[] | null) {
     const c = this.r.bossCheck!;
@@ -2680,6 +2683,16 @@ export class LobbyCore {
     const better = sign * sa >= sign * sb ? ia : ib;
     const worse = better === ia ? ib : ia;
     const gap = Math.abs(sa - sb);
+    // (The held pieces' rule's swing (Eric, Dec 4; the review of #1241, finding 1): the better a capture of a held pawn that gains him
+    // BOSS_POWERS.heldPawnSwing or more over the other, as the devices' pickers weigh it (swingBarred), the other plays, and nobody is
+    // struck: its device followed the rule, and the capture's may be an older app, which doesn't know the held pawns. These two
+    // scores alone, no engine call more. His own move only: a step has no held pawns, as its request (sendBossRequest).)
+    const held = this.r.step ? null : this.runner!.bossHeldPawns();
+    const barred = held ? swingBarred(this.bossFen(), [{ move: a.move, expected: sa }, { move: b.move, expected: sb }], held) : [];
+    if (barred.includes(c.answers[better]!.move)) {
+      console.log(`boss move in ${this.r.code}: the engine server's scores ${ia} ${sa.toFixed(3)}, ${ib} ${sb.toFixed(3)}: ${worse}'s plays (${better}'s takes a held pawn for too big a swing)`);
+      return this.playChecked(worse);
+    }
     // (Not on a battle drawn looser than BOSS_BRAIN (a tower floor's first floors, drawLooser) when a Maia answer is one of the two:
     // throwLoss was set above an honest Maia's worst at BOSS_BRAIN's draw, and an older app draws that way, not the floor's. The better
     // still plays; only the strike goes. Two fallbacks (no Maia) are struck as ever. Today an online floor is a party room, which has
@@ -2760,6 +2773,8 @@ export class LobbyCore {
     const race = kind === "elo" ? (runner.bossRace("elo")?.race ?? null) : null;
     // (Chandy's locks: his ordinary move steered toward them, the same on the host and a checker, as it decides the move.)
     const lock = kind === "elo" ? runner.bossLocks() : null;
+    // (The held pieces' rule: the held pawns he may take, for his move's swing check, the same on the host and a checker.)
+    const held = step ? null : runner.bossHeldPawns();
     const own = kind === "elo" || kind === "stumble" || kind === "stagger" || kind === "best";
     const bare = checker && !this.bossExtrasAsked();
     // (Moo's Moonbeam lands after this move: the host lists the crowd's top moves after it.)
@@ -2803,6 +2818,7 @@ export class LobbyCore {
       ...(land ? { land: land.map((x) => ({ ...x })) } : {}),
       ...(race ? { race } : {}),
       ...(lock ? { lock } : {}),
+      ...(held ? { held } : {}),
       ...(beam ? { beam } : {}),
       ...(balloon ? { balloon } : {}),
     });

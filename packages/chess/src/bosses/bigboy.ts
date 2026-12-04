@@ -17,7 +17,7 @@ import { applyMove, legalMoves, pieceAt, withoutPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
 import { bossPowers, crowdHalf, logit, meterFull, other, pickOf, powerRoll, testSwitch, to, topEach, unleashed, type Battle, type BossRules, type Side, type StepPick } from "./base.ts";
-import { marksStop, type Binds, type SquareMark } from "../board-layer.ts";
+import { heldNow, marksStop, type Binds, type SquareMark } from "../board-layer.ts";
 import { gridHanging, gridKingAttacked, gridOf, isLight, placementOf, type Grid } from "./grid.ts";
 
 /**
@@ -309,12 +309,13 @@ function landings(sq: string, type: string, g: Grid, blocks: readonly string[], 
 }
 
 /** One random try at a bounced position (a seeded random source), or null when it doesn't hold together. */
-function bounceTry(fen: string, crowd: Side, rnd: () => number, blocks: readonly string[], s: Pick<BossPowerSettings, "bouncePieces" | "bounceReach">): (BounceCandidate & { grid: Grid }) | null {
+function bounceTry(fen: string, crowd: Side, rnd: () => number, blocks: readonly string[], held: readonly string[], s: Pick<BossPowerSettings, "bouncePieces" | "bounceReach">): (BounceCandidate & { grid: Grid }) | null {
   const [lo, hi] = s.bouncePieces;
   const want = lo + Math.floor(rnd() * (hi - lo + 1));
   const g = gridOf(fen);
   const mine = (c: string) => (c === c.toUpperCase()) === (crowd === "w");
-  const pieces = [...g].filter(([, c]) => mine(c) && c.toLowerCase() !== "k").map(([sq]) => sq).sort();
+  // (Never a piece held on the crowd's last turn (`held`, the held pieces' rule): it stays on the square its safety is kept for.)
+  const pieces = [...g].filter(([sq, c]) => mine(c) && c.toLowerCase() !== "k" && !held.includes(sq)).map(([sq]) => sq).sort();
   // A seeded shuffle.
   for (let i = pieces.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
@@ -350,7 +351,8 @@ function bounceTry(fen: string, crowd: Side, rnd: () => number, blocks: readonly
 
 /**
  * The Big Bounce's candidates, from the seed: up to bounceCandidates positions with him to move, each moving
- * bouncePieces of the crowd's pieces (never the king, no captures: each to an empty square within bounceReach, a pawn
+ * bouncePieces of the crowd's pieces (never the king, nor a piece on `held`: the held pieces' rule's squares, kept safe from his
+ * move after it; no captures: each to an empty square within bounceReach, a pawn
  * only sideways, never onto a toy block), the crowd's king not in check, his neither, castling rights gone with a
  * moved rook, en passant cleared. A try that leaves more of the crowd's material hanging than before is dropped (he'd
  * simply take it: far past a pawn and a half). Pure: the server, the host and solo work out the same list.
@@ -361,6 +363,7 @@ export function bounceCandidates(
   seed: number,
   at: number,
   blocks: readonly string[] = [],
+  held: readonly string[] = [],
   s: Pick<BossPowerSettings, "bouncePieces" | "bounceReach" | "bounceCandidates"> = BOSS_POWERS,
 ): BounceCandidate[] {
   const out: BounceCandidate[] = [];
@@ -374,7 +377,7 @@ export function bounceCandidates(
     promos = new Set();
   }
   for (let a = 0; out.length < s.bounceCandidates && a < s.bounceCandidates * 30; a++) {
-    const c = bounceTry(fen, crowd, mulberry32(Math.floor(powerRoll(seed, "bounce", at, a) * 2 ** 32)), blocks, s);
+    const c = bounceTry(fen, crowd, mulberry32(Math.floor(powerRoll(seed, "bounce", at, a) * 2 ** 32)), blocks, held, s);
     if (!c) continue;
     const key = c.fen.split(" ")[0]!;
     if (seen.has(key) || gridHanging(c.grid, crowd) > hanging) continue;
@@ -611,10 +614,12 @@ function bounceList(b: Battle): BounceCandidate[] {
   const boss = b.state.boss!;
   const fen = b.boards.get(b.state.boards[0]!)!.fen;
   const blocks = toyBlockSquares(boss.powers);
-  const key = `${fen}|${boss.crowdMoves}|${boss.powers!.seed}|${blocks.join(",")}`;
+  // (The held pieces' rule's squares (BossState.heldSafe, shared by every boss on the floor): those pieces never bounce.)
+  const held = heldNow(boss, fen);
+  const key = `${fen}|${boss.crowdMoves}|${boss.powers!.seed}|${blocks.join(",")}|${held.join(",")}`;
   const memo = b.memo.get("bounce") as { key: string; list: BounceCandidate[] } | undefined;
   if (memo?.key === key) return memo.list;
-  const list = bounceCandidates(fen, boss.crowdSide, boss.powers!.seed, boss.crowdMoves, blocks);
+  const list = bounceCandidates(fen, boss.crowdSide, boss.powers!.seed, boss.crowdMoves, blocks, held);
   b.memo.set("bounce", { key, list });
   return list;
 }

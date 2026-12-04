@@ -300,6 +300,7 @@ A boss at 2800 or more plays with Stockfish, and so do some of the moves in the 
 - The blunder guard. Held-back Stockfish now and then simply hangs a piece. It's boss mode, not idiot mode: no boss move may give away more than 10 points against the best move, nor more than 1 in log-odds. A move that would is swapped for a small slip.
 - Slips for weaker bosses. Stockfish can't play below 1320, which is still too strong for a boss meant to be beatable at 1400. So below 2100 a boss sometimes slips on purpose: a small inaccuracy of 2 to 7 points from its best few moves, never a blunder.
 - Powers. When a power stops some of the boss's moves (a pie, a toy block), it plays the best move that's allowed. And Alfil sees his Mammoth Slam's pieces coming: on his move just before they land, his moves are weighed with them back down.
+- A piece his power held is safe from his next move (Eric, Dec 4). A piece of yours that a power kept from moving on your last turn (frozen, stunned, folded, iced or dizzy) can't be taken by his next move. A pawn can, unless taking it gives check or gains him 2.5 pawns or more over his best other move by his own search. If every move he has takes such a piece, he may take one. Big Boy's bounce never throws a held piece either.
 
     slip chance = min(25%, (2100 − strength) / 1000)
 

@@ -1,6 +1,7 @@
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_POWERS, lossForRating, openingPlies, type BossBrain, type BossPowerSettings, type MaiaDraw, type Rng } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_CHECK, BOSS_POWERS, cpFromExpected, lossForRating, openingPlies, type BossBrain, type BossPowerSettings, type MaiaDraw, type Rng } from "@chessroyale/core";
 import type { BoardSlot, NetBoard } from "./protocol.ts";
 import { recentMoves, type BoardState } from "./boards.ts";
+import { takenSquare } from "./board-layer.ts";
 import { applyMove, gameEnd, legalMoves, sideToMove } from "./rules.ts";
 import type { MoveScore } from "./uci.ts";
 import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
@@ -475,9 +476,12 @@ export async function bossMoveFrom(
   race: BossRace | null = null,
   seeded = false,
   locks: readonly string[] | null = null,
+  held: readonly string[] | null = null,
 ): Promise<string> {
-  const searched: { top: readonly MoveScore[] } = { top: [] };
-  let move = await pickBossMove(engine, fen, elo, nodes, kind, rng, strikeLoss, guard, allowed, brain, searched, seeded);
+  const searched: { top: readonly MoveScore[]; allowed?: string[] } = { top: [] };
+  let move = await pickBossMove(engine, fen, elo, nodes, kind, rng, strikeLoss, guard, allowed, brain, searched, seeded, held);
+  // (A held pawn whose capture swings the game by heldPawnSwing is off his moves from here on: swingBarred.)
+  if (searched.allowed) allowed = searched.allowed;
   const k: BossMoveKind = kind === true ? "stumble" : kind === false ? "elo" : kind;
   // (Chandy's locks: his ordinary move steered toward them within the margins, from the top moves this search already scored, and the
   // hunt's trades for a locked piece outside them scored in one search with his best (Nov 24): steerPick.)
@@ -546,14 +550,15 @@ async function pickBossMove(
   guard: BossGuard,
   allowed: readonly string[] | null,
   brain: BossBrainCall | undefined,
-  searched: { top: readonly MoveScore[] },
+  searched: { top: readonly MoveScore[]; allowed?: string[] },
   seeded = false,
+  held: readonly string[] | null = null,
 ): Promise<string> {
   const k: BossMoveKind = kind === true ? "stumble" : kind === false ? "elo" : kind;
   if (k === "best") {
     // (Maia isn't asked. The admins' debug line says whose move it was.)
     if (brain && brain.brain !== "stockfish") brain.onNote?.({ brain: brain.brain, rating: brain.rating, ...(brain.stockfishShare ? { share: brain.stockfishShare } : {}), by: "stockfish", why: "power" });
-    return bestReplyFrom(engine, fen, nodes, allowed);
+    return bestReplyFrom(engine, fen, nodes, allowed, held);
   }
   // A human-like brain (Maia, BOSS_BRAIN) is asked at once, alongside the top-8 search: never waited on to load,
   // never longer than its timeout. The King's strike stays Stockfish's (its own step back), and so does the bridge
@@ -567,10 +572,18 @@ async function pickBossMove(
   const ask = human && k !== "stagger" && !share && human.engine.ready() ? human.engine.candidates(fen, human.rating, allowed, { temperature, topP, multipv: human.settings?.multipv ?? BOSS_BRAIN.multipv, ...(human.seed ? { seed: human.seed } : {}) }) : null;
   // A boss power can stop the boss too (nobody moves onto a pie): it plays the best of what's allowed.
   const all = await engine.topMoves(fen, 8);
-  const ok = allowed ? new Set(allowed) : null;
-  let top = ok ? all.filter((m) => ok.has(m.move)) : all;
+  let ok = allowed ? new Set(allowed) : null;
+  let top = ok ? all.filter((m) => ok!.has(m.move)) : all;
   if (ok && !top.length) top = await engine.scoreMoves(fen, [...ok]);
   if (!top.length) return allowed?.[0] ?? legalMoves(fen)[0]!;
+  // (The held pieces' rule: a held pawn whose capture swings the game by heldPawnSwing is off his moves, from this search's scores.)
+  const barred = swingBarred(fen, top, held);
+  if (barred.length) {
+    top = top.filter((m) => !barred.includes(m.move));
+    const narrowed = (allowed ?? legalMoves(fen)).filter((m) => !barred.includes(m));
+    allowed = searched.allowed = narrowed;
+    ok = new Set(narrowed);
+  }
   searched.top = top;
   if (human) {
     const note = { brain: human.brain, rating: human.rating, ...(human.stockfishShare ? { share: human.stockfishShare } : {}) } as const;
@@ -692,13 +705,34 @@ export function eloDrawT(elo: number): number {
  * scoring), so the move is the one the search assumed. A power that limits his moves (`allowed`) and that line's move
  * not one of them, or no line: the best scored of those he may play.
  */
-export async function bestReplyFrom(engine: EngineLike, fen: string, nodes: number, allowed: readonly string[] | null = null): Promise<string> {
+export async function bestReplyFrom(engine: EngineLike, fen: string, nodes: number, allowed: readonly string[] | null = null, held: readonly string[] | null = null): Promise<string> {
   const [line] = await (engine.topMovesAt ? engine.topMovesAt(fen, 1, nodes) : engine.topMoves(fen, 1));
-  if (line && (!allowed || allowed.includes(line.move))) return line.move;
+  // (A held pawn's capture (the held pieces' rule) is scored against the rest first, for the swing: swingBarred.)
+  if (line && (!allowed || allowed.includes(line.move)) && !takesOn(fen, line.move, held)) return line.move;
   const options = allowed ?? legalMoves(fen);
   if (options.length <= 1) return options[0]!;
   const scored = await engine.scoreMoves(fen, options);
-  return [...scored].sort((a, b) => b.expected - a.expected)[0]?.move ?? options[0]!;
+  const barred = swingBarred(fen, scored, held);
+  return [...scored].filter((m) => !barred.includes(m.move)).sort((a, b) => b.expected - a.expected)[0]?.move ?? options[0]!;
+}
+
+/** `move` (legal in `fen`) takes a piece on one of `squares`. */
+const takesOn = (fen: string, move: string, squares: readonly string[] | null): boolean => {
+  const sq = squares?.length ? takenSquare(fen, move) : null;
+  return !!sq && squares!.includes(sq);
+};
+
+/**
+ * The held pieces' rule's swing (Eric, Dec 4: a held pawn may be taken, unless "that's like a crazy winning position"): of the moves
+ * scored (`scores`, the mover's: his), those taking a held pawn (`held`: heldPawns) that gain him `swing` pawns or more (centipawns ÷
+ * 100, cpFromExpected) over the best scored move taking none. None scored that takes none: none barred (nothing to weigh it against).
+ */
+export function swingBarred(fen: string, scores: readonly MoveScore[], held: readonly string[] | null, swing: number = BOSS_POWERS.heldPawnSwing): string[] {
+  if (!held?.length) return [];
+  const others = scores.filter((m) => !takesOn(fen, m.move, held));
+  if (!others.length || others.length === scores.length) return [];
+  const best = Math.max(...others.map((m) => cpFromExpected(m.expected)));
+  return scores.filter((m) => takesOn(fen, m.move, held) && cpFromExpected(m.expected) - best >= swing * 100).map((m) => m.move);
 }
 
 /** A board as sent to (and shown in) the app. */
