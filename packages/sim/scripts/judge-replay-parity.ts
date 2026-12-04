@@ -178,7 +178,9 @@ function summary() {
 \`packages/sim/scripts/judge-replay-parity.ts\` (docs/decisions/2026-12-04-judge-verify-after.md). ${ids.length} recorded jobs (the job
 builder of \`judge-determinism.ts\`; an honest device's quick part on the app's Stockfish 19 lite at ${DEFAULT_SETTINGS.engineNodes.toLocaleString("en")} nodes), each with
 the audit request the lobby sends (verdictMoves anchored on the agreed best; ${serveNodes(1).toLocaleString("en")} nodes for one board, split into
-the container's groups of 8: ${groups.filter((g) => g > 1).length} of ${ids.length} jobs in 2 or more groups, ${searches} searches).
+the container's groups of 8: ${groups.filter((g) => g > 1).length} of ${ids.length} jobs in 2 or more groups, ${searches} searches). Recorded as
+\`record 50 1\`, \`record 50 2\`, \`record 50 3\`, \`record 75 4\`, \`record 75 5\` (seeded: the same jobs again); the raw files
+(\`reports/judge-replay-parity/\`, 1.3 MB) stay out of the repository. The WebAssembly run covers the first 150.
 
 ## The host's copy of the engine server against the engine server
 
@@ -205,7 +207,7 @@ And the two references against each other (the worst difference between their ve
 |---|---:|---:|---:|---:|---:|---:|
 ${row("Native 17.1 against WebAssembly 19, both 2M", apart)}
 
-## Time a job (this box: ${"Xeon, one core each"})
+## Time a job (this box: Xeon 2.3 GHz, three runs at once on its 4 cores)
 
 Native: median ${pct(ms(a), 0.5)} ms, 90th ${pct(ms(a), 0.9)} ms. WebAssembly: median ${pct(ms(w), 0.5)} ms, 90th ${pct(ms(w), 0.9)} ms.
 `;

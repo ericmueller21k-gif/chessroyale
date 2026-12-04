@@ -17,7 +17,7 @@ does. Rests, the container's 400 and disputes with no verdict fail closed as bef
 - **The host runs the engine server's own program and file:** `engine/server.mjs` on the native Stockfish 17.1 release `engine/Dockerfile`
   names, fetched on the first job and checked by SHA-256 (a test holds the two URLs the same), at `nice` 10. Measured on 300 recorded jobs:
   identical numbers to a separate engine server process taking them in another order (`reports/judge-replay-parity.md`). The host's own
-  WebAssembly full-network build differs from native 17.1 by up to 23 points on a job and is about 3 times slower, so it can't stand in for
+  WebAssembly full-network build differs from native 17.1 by up to 36 points on a job and is about 3 times slower, so it can't stand in for
   the 50-point line. Fetching the file at run time keeps the image as Node and git: no image push, nothing for Eric.
 - **The host only searches; the Worker judges.** The queue keeps the job, the board that scored it and the live request's moves and nodes;
   `GET` hands the host the same groups `serverJudgeAt` would send, and `POST` merges, judges and strikes. A replay means exactly what the
@@ -41,8 +41,8 @@ points or more off reaches both accounts' records within hours. Draining the day
 pay.
 
 **Found while measuring (for the director, not changed here):** against native 17.1 an honest phone's numbers were 50.3 points off on 1 of
-the first 150 jobs, over the line. `reports/judge-determinism.md`'s worst honest 47.5 was measured against the WebAssembly full network as
-a stand-in, never native 17.1. Live audits strike honest pairs at that rate today, and replays inherit it.
+300 jobs, over the line. `reports/judge-determinism.md`'s worst honest 47.5 was measured against the WebAssembly full network as
+a stand-in, never native 17.1. Live audits strike honest pairs at that rate today (about 1 in 300), and replays inherit it.
 
 Tests: `judges-audit.test.ts` ("verify after"), `judge-replays.test.ts`, `lobby-do-judges.test.ts`. Changed: `lobby-do-judges.test.ts`'s
 spent-day test now expects the audit queued and nobody marked (was: both judges unaudited).
