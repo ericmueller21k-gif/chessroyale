@@ -574,7 +574,10 @@ for (const st of [
     expect(close.box![1] - close.box![0], `the statue fills the box (${close.box})`).toBeGreaterThan(0.7);
     expect(close.box![0], "its head in view").toBeGreaterThanOrEqual(0);
     expect(close.box![1], "its pedestal's foot in view").toBeLessThanOrEqual(1);
-    expect(close.cap, "the quote's letters readable on a phone (12 px or more, on a pedestal of normal size)").toBeGreaterThanOrEqual(12);
+    // (Dec 4: a touch screen's controls are 44 px, and the close-up fits above or beside them, so on this phone (390 × 664) the letters are
+    // 10 px, a size down from 12. A computer's are unchanged. docs/decisions/2026-12-04-town-controls.md.)
+    const floor = test.info().project.name === "phone" ? 10 : 12;
+    expect(close.cap, `the quote's letters readable (${floor} px or more, on a pedestal of normal size)`).toBeGreaterThanOrEqual(floor);
     expect(Math.abs(close.focus[0] - st.sq[0]) + Math.abs(close.focus[1] - st.sq[1]), "the camera looks at the statue's square").toBeLessThan(0.1);
     expect(close.zoom, "the − / + zoom itself is untouched").toBe(before.zoom);
     await expect(live).toHaveText(st.quote, { useInnerText: true });
@@ -1082,7 +1085,17 @@ async function openBotCard(p: Page, name: string) {
   await p.evaluate((i) => (window as unknown as { __townCall: (i: number) => void }).__townCall(i), i);
   await expect.poll(async () => (await bots(p))[i]!.moving, { timeout: 10_000 }).toBe(false);
   await p.waitForTimeout(400);
-  await tapAt(p, "bot", i);
+  // (Dec 4: on a phone a bot standing just right of and below you can be under an arrow key, which is 44 px now. The camera glides two
+  // squares east first, so the bot is drawn left of the keys, and the tap reaches it.)
+  if (!(await townTap(p, "bot", i, 2000))) {
+    await p.evaluate(() => {
+      const w = window as unknown as { __townYou: () => { c: number; r: number }; __townGlide: (to: readonly [number, number]) => void };
+      const me = w.__townYou();
+      w.__townGlide([me.c + 2, me.r]);
+    });
+    await p.waitForTimeout(1200);
+    await tapAt(p, "bot", i);
+  }
   const card = p.getByRole("dialog", { name: `${name} (bot)`, exact: true });
   await expect(card).toBeVisible();
   return card;
