@@ -38,6 +38,20 @@
 - Dec 4 06:03: #1221 helper done + archived (fresh week e29c030e; key-size sheets clean; full run going, watcher bpc0bcvb9). Boss-stage helper session_01JuCWRryTRo2CNHKHQUajdi started (Opus high, branch claude/boss-stage-center). Eric: held PAWNS may be taken (brief updated). Queue add: home page scrolls at tablet across 1024x768 (.fd-play-col to 851 px; home's layout, not #1221); age-gate:309 test race (director, 1 line).
 - Dec 4 06:35: merged #1237 key sizes (e20abbef) and #1221 day streak (cf8a2f1d; full run clean, no flaky). Main full-run watcher for cf8a2f1d. #1238 age-gate race fix open (light), watcher bgbd2v3h7. Boss-stage helper running.
 - Dec 4: #1203 uptime check merged (d68668f5). Eric rotated claude-token-2's secret and set repo secrets CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET, UPTIME_WEBHOOK; test run posted (Discord 204, health 200). CF_ACCESS_CLIENT_SECRET2 env var updated by Eric (takes effect next container start). Left: Cloudflare Notifications (billing).
+- Dec 4 07:10: AUDIT of Eric's messages Nov 28 to Dec 4 against the notes (after the lost EIN). Missing from the notes until now; each holds unless Eric changes it (full words: private repo hunchessclaudetext, log/<day>.md):
+  - Dec 2 08:10: NO 14-day grace for Delete account: "permanent closure with no grace period" (the 14-day build was dropped; Delete stays immediate).
+  - Dec 1 01:09: never say 50v50 or Squads "bend the rules": both are ranked, real chess; only boss battles play with the rules.
+  - Dec 1 02:38: an engine-every-move cheater must be flagged in about 25 moves, not 10 games. (Check the AntiCheat meets it next time fairplay is touched.)
+  - Nov 28 04:14: item clicks and the magnifier sound: half as loud ("literally 50%").
+  - Dec 2 16:54/16:59: the open-and-close sound must not stay as is; he wants variations closer to the original from the other author to try.
+  - Dec 2 17:03: buying coins: a big pop-up with an X, best-value packs marked, a bottom line linking to the Handbook.
+  - Dec 1 01:21-01:23 + Dec 3 21:31-21:34: wording: no music or sound in the game was made by AI; all made from scratch by us; Colosseum crowd removed completely.
+  - Dec 3 22:37: front-door icons: Rank Protection = option 1, AntiCheat = option 3, Chess first = the pawn.
+  - Dec 4 00:21-01:11: app icon variants he asked for: two-tone B with shadow or embossed, a white-background version, A with the 3D top only (beyond the 20% size change).
+  - Dec 3 23:35: under-age players may READ chat like guests ("no legality issue"); they can't send.
+  - Nov 28 01:20: Battle Tower solo: boss locked after level 10; profile shows best climb, solo and squad. (Verify built.)
+  - Dec 3 22:06/22:38: OPEN ASK: the list of notes for his partner to hum, and where the original woman's hum came from.
+  - Not a conflict: Weekly Cup crate "contains all riders and nothing else" = a crate whose pool is rides only; one opens to one ride (as built).
 - Dec 3 23:55: main green at ef6d2da8 (22 success, perf skipped). Eric OK'd START! round 4; Stranger f (breath removed entirely) rendering; sound helper wiring the rest. Landing clips re-recorded signed in; helper merging main, removing notes file, writing /profile bug handoff.
 - Dec 3 23:45: Eric asked to use the last ~3h20m of the week. Started Fable audits on the town square whole (session_01JuCWRrXuXSRjNpUmgXRhTS, review/fable-town) and server security (session_01JuCWRvWN7FwK5tFQrTmCau, review/fable-security), plus Opus medium on the main flake town-street-render:80 (session_01JuCWRtJyTJP5iRbyTW58DV, claude/flake-town-rest). Still running: sound, landing, guest chat helpers. Queued next: accounts /profile sign-up session bug (xhigh), H2, #1194 O1.
 - Dec 3 23:35: main 32b3c182 red by a flake: town-street-render.spec:80 (phone), the at-rest replanning poll got -1 for 20 s (fewer than 4 frames per 500 ms; the loop stops when held, away, hidden or squeezed). From 0e72104c (Dec 3 perf hunt). Fix at cause: next free helper slot (Opus medium), ahead of the accounts bug and H2. ef6d2da8's run pending.
