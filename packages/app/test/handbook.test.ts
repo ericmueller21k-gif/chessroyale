@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
-import { CREDITS, HANDBOOK_DEFAULTS, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
-import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
+import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
+import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
 import { OLD_FAQ_IDS, PAGE_PATHS, handbookPathOf, handbookTarget } from "../src/handbook/route.ts";
 import { powersLine } from "../src/power-words.ts";
 import { COIN_WORDS, count, gamesOfPlay, price } from "../src/payments.ts";
@@ -25,10 +25,13 @@ describe("the Handbook's contents", () => {
     expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", "xp", "prices", "refunds", "privacy", "terms", "contact"]);
   });
 
-  it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2), at most 350 words, and names no engine or signal", () => {
+  it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2) and AntiCheat's two points under their own headings (Dec 3: the landing's Read more opens them), at most 410 words, and names no engine or signal", () => {
     const t = text("chess-first");
     expect(words(t)).toBeGreaterThanOrEqual(150);
-    expect(words(t)).toBeLessThanOrEqual(350);
+    // (350 until Dec 3: the landing's detail moved here, AntiCheat's two points with it.)
+    expect(words(t)).toBeLessThanOrEqual(410);
+    expect(anchorsOf(page.sections.find((s) => s.id === "chess-first")!.blocks)).toEqual(["anticheat", "rank-protection"]);
+    for (const claim of ["HunChess AntiCheat", "getting help only now and then still adds up", "an engine's second and third choices"]) expect(t).toContain(claim);
     for (const claim of ["Rank Protection", "you get every point back", "1 v 1 is just chess", "Team modes are real chess too", "Bosses are fun and balanced on purpose", "We test everything before it ships", "Two engines work together", "Fair play is protected in layers", "We know how real players at every level play, from millions of games", "Play that falls far outside that, in one game or over many, is flagged for review automatically", "Nothing is pay-to-win", "Every ban can be appealed", "A real person reviews the case before anyone is banned", "A ban covers the player's email or Google account too", "Neither mode is ranked yet"]) expect(t).toContain(claim);
     // (Eric, Dec 1: never which signals, nor where the checks run.)
     expect(t).not.toMatch(/timing|tab|device|browser|phone|computer/i);
@@ -306,17 +309,21 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
 });
 
 describe("the credits (in the terms)", () => {
-  it("four lines (Eric, Dec 1): Stockfish and Maia with their source, everything else one link to the licenses file, and no AI-generated music or sounds", () => {
+  it("four lines (Eric, Dec 1): Stockfish and Maia with their source, everything else one link to the licenses file, and every sound ours, none made with AI", () => {
     const blocks = parse(CREDITS);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]!.kind === "list" && blocks[0]!.items.length).toBe(4);
     // (Eric, Dec 1: "none of the music, in fact none of the sounds in the game, were generated with AI... it's too important to leave out.")
-    expect(CREDITS).toContain("**Music and chess sounds:** all original, made for HunChess.");
-    expect(CREDITS).toContain("No AI music generators, and nothing copied from anyone else's music.");
+    // (Eric, Dec 3–4, word for word, in the credits and under the Handbook's title: docs/decisions/2026-12-04-every-sound-ours.md.)
+    const LINE = "Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
+    expect(CREDITS).toContain(`**Music and sounds:** ${LINE}`);
+    expect(HANDBOOK_INTRO).toContain(LINE);
     expect(linksOf(blocks)).toEqual(["/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "/engine/maia/maia-box-source.tar.gz", "/licenses/third-party.txt"]);
     // Every other credit's notice is in that file.
     const file = readFileSync(new URL("../public/licenses/third-party.txt", import.meta.url), "utf8");
-    for (const x of ["FluidR3_GM", "SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
+    for (const x of ["SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
+    // No one else's sounds or music, so no notice for any (FluidR3_GM's went with the Stranger's sampled parts, Dec 4).
+    expect(file).not.toMatch(/FluidR3|Frank Wen|CC0|royalty free/);
     // (The chess pieces are HunChess's own since Dec 1, 2026: no one else's notice for them, here or in the credits.)
     for (const x of ["Burnett", "/licenses/pieces.txt"]) {
       expect(file, x).not.toContain(x);

@@ -5,6 +5,7 @@ test-results/
 playwright-report/
 *.log
 reports/demo/
+reports/landing/
 items-preview.png
 characters-preview/
 wrangler.staging.jsonc

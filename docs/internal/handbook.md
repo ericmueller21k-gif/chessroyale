@@ -769,6 +769,6 @@ Shiny comes about 1 time in 250. Crates are opened by the game's server, never b
 - Maia-3, the human-like model behind the bosses: by the CSSLab, University of Toronto, under the AGPL-3.0 (Maia-3). It runs as its own separate program in your browser; our Maia box's source code is free to download (notice, license).
 - The chess pieces are HunChess's own, drawn for the game (Alfil's elephant and Don Dough's gold pieces too).
 - Classic piece sounds and their variations: made by HunChess, in code, from nothing (how each was made).
-- The Stranger's music: its voice, strings, flute, oboe, violin and bell are played through the FluidR3_GM sound bank by Frank Wen, under the MIT license (licenses).
+- Sounds and music: Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI. The Stranger's voice was sung for the game by a real singer; every instrument is made in code.
 - The app is built with Preact (MIT) and chess.js (BSD), in the Archivo, Archivo Black and Press Start 2P fonts (SIL Open Font License) (licenses). Its other sounds are free of rights (CC0), royalty free or the game's own.
 ```

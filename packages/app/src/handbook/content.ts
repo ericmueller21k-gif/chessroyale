@@ -14,6 +14,7 @@
  *   admins first, ranks not shown yet).
  * - **Never name the Hidden Boss.**
  */
+import { CHESS_FIRST, type PledgePoint } from "./chess-first.ts";
 import {
   WEEKLY_CUP,
   LADDER,
@@ -49,7 +50,6 @@ import {
   RAID_SETTINGS,
   RANKED_1V1,
   SQUADS,
-  RANK_PROTECTION_TEXT,
   SUPPORT_EMAIL,
   TIERS,
   XP,
@@ -165,28 +165,29 @@ export interface HandbookSection {
 
 /** Chess first (Eric, Dec 1): our commitment, the Handbook's first page and where the wordmark's "Chess first ⓘ" opens. */
 function chessFirst(): HandbookSection {
+  const C = CHESS_FIRST;
+  const A = C.antiCheat;
+  const R = C.rankProtection;
+  const point = (p: PledgePoint) => `- **${p.lead}** ${p.text}`;
   return {
     id: "chess-first",
     title: "Chess first",
     body: `
-Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.
+${C.intro}
 
-- **1 v 1 is just chess.** You play on a real clock for a real rating, with no power-ups, bosses or boosts.
-- **Team modes are real chess too.** Every move in 50 v 50 and Squads is a real chess move. Neither mode is ranked yet.
-- **Bosses are fun and balanced on purpose.** Boss battles are where we play with the rules, and we tune every power so good chess still wins.
-- **We test everything before it ships.** Bots play each new mode and boss through hundreds of thousands of simulated moves, so its difficulty, balance and scoring hold up.
-- **Two engines work together.** One plays the strongest chess it can and the other plays the way a person would, so our bots and bosses feel like real opponents.
-- **Fair play is protected in layers.**
-  - Our servers check every online move, so an illegal move can never stand.
-  - We know how real players at every level play, from millions of games. Play that falls far outside that, in one game or over many, is flagged for review automatically.
-  - A real person reviews the case before anyone is banned.
-  - A ban covers the player's email or Google account too, so a new account made with it can't play.
-  - Every ban can be appealed.
-- **Rank Protection.** ${RANK_PROTECTION_TEXT.promise}
-  - ${RANK_PROTECTION_TEXT.cheaters}
-  - ${RANK_PROTECTION_TEXT.newPairs}.
-  - ${RANK_PROTECTION_TEXT.newLosses.charAt(0).toUpperCase()}${RANK_PROTECTION_TEXT.newLosses.slice(1)}.
-- **Nothing is pay-to-win.** Everything you can earn or buy is cosmetic.
+${C.points.map(point).join("\n")}
+
+### ${A.title} {#${A.anchor}}
+
+${A.lead}
+
+${A.points.map((p) => `- ${p}`).join("\n")}
+
+### ${R.title} {#${R.anchor}}
+
+${R.lead}
+
+${R.points.map((p) => `- ${p}`).join("\n")}
 
 See something that doesn't look right? Report the player by tapping their name, or email ${SUPPORT_EMAIL}. More in [Fair play](#fair-play).
 `,
@@ -519,14 +520,14 @@ export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): Hand
 
 /**
  * Credits and licenses (in the terms): three lines (Eric, Dec 1: "I'm so tired of all these giant paragraphs"). Every other required
- * notice (FluidR3, the fonts, Preact and chess.js) is in
+ * notice (the fonts, Preact and chess.js) is in
  * /licenses/third-party.txt, the file the last line opens.
  */
 export const CREDITS = `
 - **Stockfish**, the chess engine (GPL-3.0): [source](/engine/stockfish-source.tar.gz) · [license](/engine/COPYING.txt)
 - **Maia-3** by the CSSLab, University of Toronto (AGPL-3.0): [source](/engine/maia/maia-box-source.tar.gz)
-- **Everything else** (sounds, fonts, libraries): [licenses](/licenses/third-party.txt)
-- **Music and chess sounds:** all original, made for HunChess. Every theme is written note by note, and every chess sound is built from scratch in code. No AI music generators, and nothing copied from anyone else's music.
+- **Everything else** (fonts, libraries): [licenses](/licenses/third-party.txt)
+- **Music and sounds:** Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.
 `;
 
 /** The legal sections, drawn from `screens/Legal.tsx` after the Handbook's own (their ids are /privacy's, /terms' and /contact's). */
@@ -537,7 +538,7 @@ export const LEGAL_SECTIONS = [
 ] as const;
 
 /** The line under the title. */
-export const HANDBOOK_INTRO = "How HunChess works, what we stand for, and the rules.";
+export const HANDBOOK_INTRO = "How HunChess works, what we stand for, and the rules. Every sound and every note of music in HunChess was made for the game by us, built in code or recorded ourselves. None of it was made with AI.";
 
 export interface HandbookPage {
   sections: (HandbookSection & { blocks: Block[] })[];

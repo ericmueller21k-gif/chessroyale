@@ -8,7 +8,7 @@ import { account } from "../account.ts";
 import { bossAlone, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
-import { play, warmSounds } from "../sound.ts";
+import { GOD_KING_MADE, play, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
 import { GodKingFallen, GodKingSprite, kingCommandAct } from "./GodKing.tsx";
 import { Avatar } from "./Items.tsx";
@@ -168,7 +168,8 @@ export function BossDock({
   const stacks = strip && pawn && !match.party;
   useLayoutEffect(() => lineUpWithBoard(dockRef.current!, strip ? undefined : setBeside, stacks ? setStack : undefined), [strip, stacks]);
   // (His "can't" made ahead in the sound worker, so its first tap never stalls a slow phone.)
-  useEffect(() => warmSounds(["kingCant"]), []);
+  // (His sounds and the battle's START!, made in code: made ahead in the sound worker, never on a frame that plays one.)
+  useEffect(() => warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE]), []);
   return (
     <>
     <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? " dk-party" : ""}${stacks && stack ? " dk-stack" : ""}`} ref={dockRef}>
