@@ -124,3 +124,23 @@ Fix: plies 0 and 1 leave the clocks alone, and the clamp at 0 comes before the i
 `lobby-do.ts` `fetch` checks `this.record`, awaits `accountOf` (D1), accepts the socket, awaits `withSecrets` and `banCheck`, then reads
 `this.record.accounts`. A close in between (`close` sets `this.record = null`) throws a TypeError after the socket was accepted. Fix:
 every await first, then check the record again (404 if it's gone), then accept the socket.
+
+## Branches pushed (Dec 4, about 16:00 UTC)
+
+Each from main at ec334540, with its PR body in `notes/pr-body-audit-<name>.md`. All four are full lane (money, fair play, sign-in or
+stored data). Each new test fails on main and passes on its branch.
+
+| Branch | Head | Run here |
+|--------|------|----------|
+| claude/audit-party-pay | 6ad71b8a | typecheck; core and server units (2,954); e2e tower-party.spec (phone) |
+| claude/audit-accounts | 374f6bab | typecheck; server units (2,419) |
+| claude/audit-server-reads | 50df5396 | typecheck; server units (2,415) |
+| claude/audit-engine-small | f9b48b4b | typecheck; server and anticheat units (2,545) |
+
+For the director:
+- **Finding 1's crates** (the options above): kept for now; holding them until a run is checked pays none at all today.
+- **Finding 2's budget:** size `ENGINE_DAILY_SEARCHES` before launch, or decide that a spent day stops auditing instead of failing
+  closed. Eric's or the director's call; no branch.
+- **The engine container** needs a redeploy for finding 3's half (the Worker's `within` is harmless to an old container).
+- The accounts branch and the server-reads branch both touch `accounts.ts` in different functions; whichever merges second may need a
+  plain merge of main first.
