@@ -54,3 +54,7 @@ nothing); its Stockfish the Dockerfile's.
 
 **Run locally.** Typecheck (all packages, e2e). Unit: server and core (2,986 pass), the new and changed judges tests among them. The real loop end to
 end (fetch, SHA-256, unpack, `nice`d engine server, two searches, post). e2e: none run locally (no screen changed); CI runs everything.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRuPpvjpkJLcU3sM3cR
