@@ -29,3 +29,23 @@ The director's spot checks on main (Dec 4):
    inside a party, and an open party keeps launching battles after PAUSE_RAID. Fix: check both before `openLobbyCode()`.
 4. Low. `SquadsCore.lateTop()` changes `job.late` and `job.answers[id]` without `this.touch(lm)`, so the match may not be saved, and a
    replayed late message after an eviction can re-trigger `serverTop` / `lateChecks`. Fix: touch it; bound `r.lateChecks`.
+
+The director's spot checks on part b (Dec 4):
+- b1: `fairplay-duel.ts:1476` has `if (asked) continue;` as described. Real if a game unsettled at the first tick can settle without `want`.
+- b2: `PoolSnap` (`fairplay-pool.ts:24`) holds rating, rd, ladder, peak and streak only, and `closePool` (`:145`) restores just those. Real
+  if a placement-time pool can see games past 5; check what the pool does to games/wins/losses and Rank Protection.
+
+## Part b (fair play, town)
+1. High. `fairplay-duel.ts` `eventDeepCheck()`: on the first cron tick after a Weekly Cup, `advancePayouts()` stamps `asked_at` and calls
+   it with `asked = false`; a game not yet settled (`fair_at` null, common for the final round) only counts as waiting, without `want`.
+   When it settles later with no flag of its own, `s.want` stays unset, and the next tick (`asked = true`) hits `if (asked) continue;`,
+   reads it as already dropped and returns "read": the winner's last game is never deep-checked, and /admin/events shows "checked".
+   Fix: drop the payout-level `asked` shortcut; for a settled game with countable plies (`deepPlies`) and no `s.dm`, always `want` it.
+2. High. `fairplay-pool.ts`: `PoolSnap` keeps only rating, rd, ladder, peak and streak. A player pooled during placements (ladder NULL)
+   who plays to 5+ games in the pool and is released gets `ladder = NULL` back with games ≥ 5 and the pool games' W/L/D kept: an
+   impossible row. And Rank Protection paid while pooled (`HAS_LADDER` passes on the pool's ladder) updates the snap only where
+   `snap.ladder` is not NULL, so the release wipes points already paid. Fix: snapshot and restore games, wins, losses, draws, last_game
+   and last_at; keep pooled players whose snap ladder is NULL out of `HAS_LADDER` until release.
+3. Medium. `fairplay-duel.ts`: `residentDeep()` replaces `$.<side>` whole from a stale read, erasing `h`/`ht` that `residentHuman()`
+   wrote meanwhile (with `human_wait` already 0); `lateNumbers()` rewrites the whole `checked` column. Fix: json_set only the keys each
+   one owns.
