@@ -31440,6 +31440,11 @@ html:has(.coins-scrim) {
   --lp-blue: #2563eb;
   --lp-violet: #7c3aed;
   --lp-ink: #ffffff;
+  /* (On the tan ground, the review of #1225, S8: Chess first's Read more 5.0:1 (the badge keeps its gold), the credit 6.0:1, an idle
+     dot 3.3:1.) */
+  --lp-gold-link: #8a5f05;
+  --lp-credit: var(--fd-sub);
+  --lp-dot: #80868f;
 }
 body:has(.lp) {
   background: var(--fd-bg);
@@ -31549,7 +31554,7 @@ body:has(.lp) {
   width: 10px;
   height: 10px;
   border-radius: 999px;
-  background: var(--fd-dim);
+  background: var(--lp-dot, var(--fd-dim));
   transition: width 220ms ease, background-color 220ms ease;
 }
 .lp-dot[aria-selected="true"] span {
@@ -31721,6 +31726,9 @@ body:has(.lp) {
   --lp-accent: var(--lp-gold);
   order: 3;
 }
+.lp-chess .lp-more {
+  color: var(--lp-gold-link, var(--lp-accent));
+}
 .lp-anticheat {
   --lp-accent: var(--lp-blue);
   order: 4;
@@ -31741,7 +31749,7 @@ body:has(.lp) {
   margin: 6px auto 0;
   font-size: 12px;
   line-height: 1.4;
-  color: var(--fd-muted);
+  color: var(--lp-credit, var(--fd-muted));
 }
 /* No boxes (Eric, Dec 3: "I don't even think white backgrounds are needed for any layout period, it would be cleaner ... keeping the tan
    background"): every section sits on the page's own ground, set apart by space, its heading and colored badge, and a thin rule. */
@@ -31810,17 +31818,19 @@ body:has(.lp) {
   background: none;
   color: var(--fd-text);
 }
-/* A computer, 1024 px and up (Eric's pick of the layouts, Dec 3): everything in the window, no page scroll. The demo's 16:9 slides on the
+/* A computer, 1024 px and up (Eric's pick of the layouts, Dec 3): everything in the window, no page scroll, down to the height it all
+   needs (about 720 px); a shorter window scrolls the page, laid out as at that height. The demo's 16:9 slides on the
    left; the wordmark, the sign-in and the links on the right, the wordmark level with the demo's top; the three promises in a row under
    both, just under the mode's caption. The demo keeps the place it has filling the rows above the promises' (centered there; Eric: "I want
    everything above that to stay where it was"); two lengths the page measures (Landing.tsx, `fitComputer`) start the right column at the
    demo's top (`--lp-top`) and lift the promises to just under the caption (`--lp-lift`, a transform, so nothing above them moves). */
 @media (min-width: 1024px) {
   .screen.landing.lp {
-    width: 100vw;
-    height: var(--app-h);
+    /* (The window's height, or what the page needs where that's more (`--lp-h`): then the page scrolls and nothing is cut off. 100%,
+       as 100vw would run under a scrollbar.) */
+    width: 100%;
+    height: max(var(--app-h), var(--lp-h, 0px));
     min-height: 0;
-    overflow: hidden;
     padding: 22px 32px;
     display: grid;
     gap: 16px 40px;

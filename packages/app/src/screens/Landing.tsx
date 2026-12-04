@@ -14,6 +14,9 @@ import { LANDING_SLIDES, SOUND_CREDIT, type LandingSlide } from "../landing-slid
  * The mode carousel (Eric, Dec 3): one slide at a time, dots under it, a swipe or a dot to change slides, and on its own every
  * `landingSlideMs` until the visitor taps a dot or swipes, while the page is visible. Only the slide on show plays its clip; the others
  * show their still and load nothing more. Reduced motion: it never moves on its own, and a clip plays only once its slide is tapped.
+ * A slow connection (the review of #1225, S3): a clip asked to play that hasn't started when its slide's time is up is dropped (its
+ * download stops), and the slides after it show their stills, so each new slide doesn't start another download; a tap on a dot or a
+ * swipe asks for that slide's clip again.
  */
 function ModeCarousel() {
   const [at, setAt] = useState(0);
@@ -26,16 +29,26 @@ function ModeCarousel() {
   const wide = useMedia("(min-width: 1024px)");
   const media = (id: string) => `/media/landing/${id}-${theme}${wide ? "-wide" : ""}`;
   const n = LANDING_SLIDES.length;
+  // (The slide on show's clip: asked to play, and playing. `slow`: one didn't start in its slide's time, so stills from then on.)
+  const clip = useRef({ asked: false, playing: false });
+  const [slow, setSlow] = useState(false);
   const go = (i: number) => {
     setAuto(false);
+    setSlow(false);
+    clip.current = { asked: false, playing: false };
     setAt(((i % n) + n) % n);
   };
   useEffect(() => {
     if (!auto || still) return;
     let timer = 0;
+    const next = () => {
+      if (clip.current.asked && !clip.current.playing) setSlow(true);
+      clip.current = { asked: false, playing: false };
+      setAt((a) => (a + 1) % n);
+    };
     const arm = () => {
       clearTimeout(timer);
-      if (!document.hidden) timer = window.setTimeout(() => setAt((a) => (a + 1) % n), FRONT_DOOR.landingSlideMs);
+      if (!document.hidden) timer = window.setTimeout(next, FRONT_DOOR.landingSlideMs);
     };
     arm();
     document.addEventListener("visibilitychange", arm);
@@ -63,8 +76,8 @@ function ModeCarousel() {
         <div class="lp-track" style={{ transform: `translateX(${-100 * at}%)` }}>
           {LANDING_SLIDES.map((s, i) => (
             <div key={s.id} class="lp-slide" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}: ${s.title}`} aria-hidden={i !== at}>
-              {i === at && (!still || started === s.id) ? (
-                <SlideClip slide={s} name={media(s.id)} />
+              {i === at && !slow && (!still || started === s.id) ? (
+                <SlideClip slide={s} name={media(s.id)} state={clip} />
               ) : (
                 <img class="lp-media" src={`${media(s.id)}.jpg`} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} draggable={false} />
               )}
@@ -103,7 +116,7 @@ function ModeCarousel() {
 }
 
 /** The slide on show's clip: muted (set on the element too, as phones only autoplay muted video), inline, looping, its still first. */
-function SlideClip({ slide, name }: { slide: LandingSlide; name: string }) {
+function SlideClip({ slide, name, state }: { slide: LandingSlide; name: string; state: { current: { asked: boolean; playing: boolean } } }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
@@ -111,12 +124,25 @@ function SlideClip({ slide, name }: { slide: LandingSlide; name: string }) {
     v.muted = true;
     v.setAttribute("muted", "");
     // (Nothing loads until the slide is on screen: preload none, then play while in view and pause when scrolled away.)
-    const io = new IntersectionObserver(([e]) => (e?.isIntersecting ? void v.play().catch(() => undefined) : v.pause()), { threshold: 0.25 });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e?.isIntersecting) return v.pause();
+        state.current.asked = true;
+        void v.play().catch(() => undefined);
+      },
+      { threshold: 0.25 },
+    );
     io.observe(v);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      // (A clip dropped stops loading: with no source left, the browser ends its download.)
+      v.pause();
+      for (const src of v.querySelectorAll("source")) src.removeAttribute("src");
+      v.load();
+    };
   }, [name]);
   return (
-    <video key={name} ref={ref} class="lp-media" poster={`${name}.jpg`} muted loop playsInline preload="none" aria-label={slide.alt}>
+    <video key={name} ref={ref} class="lp-media" poster={`${name}.jpg`} muted loop playsInline preload="none" aria-label={slide.alt} onPlaying={() => (state.current.playing = true)}>
       <source src={`${name}.mp4`} type="video/mp4" />
       <source src={`${name}.webm`} type="video/webm" />
     </video>
@@ -173,30 +199,46 @@ function Promises() {
 
 /**
  * A computer's layout (styles.css, the landing at 1024 px and up; Eric, Dec 3: "just move the 3 things up, and I want everything above
- * that to stay where it was"): the demo keeps its place, centered in the rows above the promises; this measures it and sets two lengths
- * on the page: `--lp-top`, the room above the wordmark, so it starts level with the demo's top, and `--lp-lift`, how far the promises'
- * row moves up to sit just under the mode's caption (a transform: nothing else moves). Measured again whenever the page changes size.
+ * that to stay where it was"): the demo keeps its place, centered in the rows above the promises; this measures it and sets three lengths
+ * on the page. `--lp-h`: the height everything needs, so a window shorter than that scrolls the page and cuts nothing off (the review of
+ * #1225, M1); a window that fits is laid out as before. `--lp-top`: the room above the wordmark, so it starts level with the demo's top,
+ * and never more than the room under the links (the right column stays inside its rows). `--lp-lift`: how far the promises' row moves up
+ * to sit just under the mode's caption, and never onto the links and the credit above it (M2). A transform, so nothing else moves.
+ * Measured again whenever the page or one of its parts changes size.
  */
 const CAPTION_GAP = 24;
+/** The least room between the links and credit and the promises' rule, where the right column reaches lower than the caption. */
+const FOOT_GAP = 12;
 function fitComputer(root: HTMLElement) {
   const st = root.style;
   if (!matchMedia(media("(min-width: 1024px)")).matches) {
-    st.removeProperty("--lp-top");
-    st.removeProperty("--lp-lift");
+    for (const v of ["--lp-top", "--lp-lift", "--lp-h"]) st.removeProperty(v);
     return;
   }
   const slides = root.querySelector(".lp-slides");
   const caption = root.querySelector(".lp-blurbs");
+  const stage = root.querySelector(".lp-stage");
+  const foot = root.querySelector(".lp-foot");
   const promises = root.querySelector<HTMLElement>(".lp-promises");
-  if (!slides || !caption || !promises) return;
+  if (!slides || !caption || !stage || !foot || !promises) return;
+  // (What the page needs: its rows' own height with no room above the wordmark. Read with the height let go, then set, in one pass.)
+  st.setProperty("--lp-top", "0px");
+  st.height = "auto";
+  const need = Math.ceil(root.getBoundingClientRect().height);
+  st.removeProperty("height");
+  st.setProperty("--lp-h", `${need}px`);
   const cs = getComputedStyle(root);
   const gridTop = root.getBoundingClientRect().top + parseFloat(cs.paddingTop);
   const gap = parseFloat(cs.rowGap) || 0;
-  st.setProperty("--lp-top", `${Math.max(0, Math.round(slides.getBoundingClientRect().top - gridTop - gap))}px`);
+  const level = Math.max(0, Math.round(slides.getBoundingClientRect().top - gridTop - gap));
+  // (The room under the links, inside the demo's rows: the spare row's height.)
+  const room = Math.max(0, stage.getBoundingClientRect().bottom - foot.getBoundingClientRect().bottom - gap);
+  st.setProperty("--lp-top", `${level > room + 1 ? Math.floor(room) : level}px`);
   // (The promises' place before the lift: its box less the lift now on it.)
   const lifted = parseFloat(st.getPropertyValue("--lp-lift")) || 0;
   const top = promises.getBoundingClientRect().top + lifted;
-  st.setProperty("--lp-lift", `${Math.max(0, Math.round(top - caption.getBoundingClientRect().bottom - CAPTION_GAP))}px`);
+  const under = Math.max(caption.getBoundingClientRect().bottom + CAPTION_GAP, foot.getBoundingClientRect().bottom + FOOT_GAP);
+  st.setProperty("--lp-lift", `${Math.max(0, Math.round(top - under))}px`);
 }
 
 /**
@@ -231,6 +273,8 @@ export function LandingScreen({
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
+    // (The parts whose height the page's own depends on.)
+    for (const part of el.querySelectorAll(".lp-signin, .lp-promises, .lp-foot")) ro.observe(part);
     // (The demo's still or its wordmark's font arriving can move the caption: once more when everything has loaded.)
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();

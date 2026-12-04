@@ -65,8 +65,10 @@ async function emailSignIn(page: Page, email: string, code: string) {
   await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
+  // (Dec 4: the landing asks the age question before it sends; "I already have an account" goes on without it, as Sign in does.)
+  await page.getByRole("button", { name: "I already have an account" }).click();
   await page.getByLabel("6-digit code").fill(code);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
 }
 
 test("a ban means you can't sign in (Eric, Nov 13): a tab open drops to the ban line; every URL and API route answers only it; signing in again is refused with no session; a lifted ban signs in as before", async ({ page, browser }) => {

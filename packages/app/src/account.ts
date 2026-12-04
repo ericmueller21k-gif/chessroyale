@@ -526,8 +526,13 @@ function retryOnReturn() {
   onSiteGate(() => void (!siteSignedOut() && state.failed === "gate" && retryAccount()));
 }
 
-async function sendAgeAnswer(ok: boolean): Promise<AgeAnswer> {
-  const { age } = await api<{ age: AgeAnswer }>("/api/auth/age", { method: "POST", body: JSON.stringify({ oldEnough: ok }) });
+/**
+ * `waiting`: a sign-in by email that waits on the answer. Too young, its address and code go with the answer, so the server deletes
+ * that code's record at once (the review of #1225, S5); an "old enough" answer is sent alone, as before.
+ */
+async function sendAgeAnswer(ok: boolean, waiting?: PendingSignIn | null): Promise<AgeAnswer> {
+  const code = !ok && waiting?.kind === "email" ? { email: waiting.email, code: waiting.code } : {};
+  const { age } = await api<{ age: AgeAnswer }>("/api/auth/age", { method: "POST", body: JSON.stringify({ oldEnough: ok, ...code }) });
   if (age === "under") set({ profile: await api<Profile>(meUrl()) });
   return age;
 }
@@ -540,13 +545,19 @@ async function sendAgeAnswer(ok: boolean): Promise<AgeAnswer> {
  */
 export async function answerAge(month: number, year: number, emails?: EmailChoices): Promise<AgeAnswer> {
   const ok = oldEnough(month, year, new Date());
+  // (Read before "too young" drops it.)
+  const waiting = state.pending;
   if (!ok) {
     rememberTooYoung();
-    await sendAgeAnswer(false).catch(() => undefined);
+    await sendAgeAnswer(false, waiting).catch(() => undefined);
     return "under";
   }
   const age = await sendAgeAnswer(true);
-  if (age === "under") rememberTooYoung();
+  if (age === "under") {
+    // (The server holds an earlier "too young" for this device: remembered here, and the waiting code's record goes too.)
+    rememberTooYoung();
+    if (waiting?.kind === "email") await sendAgeAnswer(false, waiting).catch(() => undefined);
+  }
   else {
     set({ age, ageNote: null });
     await finishPendingSignIn(emails);

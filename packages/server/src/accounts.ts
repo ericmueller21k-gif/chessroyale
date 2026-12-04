@@ -1117,6 +1117,22 @@ export async function codeState(sql: Sql, email: string, now: number): Promise<{
   return { ended: row?.ended === 1, long: row?.long === 1 };
 }
 
+/**
+ * A too-young answer to the question a sign-in by email waited on (api.ts, POST /api/auth/age; the review of #1225, S5): the address's
+ * code record goes at once, so nothing of an address typed on that device stays with us. Only with the address's live code (one
+ * statement), so nobody can delete a record that isn't theirs; a wrong code changes nothing and the caller is told nothing either way.
+ * docs/decisions/2026-12-04-landing-review-fixes.md.
+ */
+export async function forgetEmailCode(sql: Sql, email: string, code: string, now: number, key: string): Promise<boolean> {
+  const row = await sql.first<{ email: string }>(
+    "DELETE FROM email_codes WHERE email = ?1 AND code_seed IS NOT NULL AND expires_at >= ?3 AND code_hash = ?2 RETURNING email",
+    email,
+    await codeHash(key, email, code),
+    now,
+  );
+  return !!row;
+}
+
 /** A code spent without signing in (a sign-in refused for a ban, api.ts): it can't be checked again. */
 export async function spendEmailCode(sql: Sql, email: string): Promise<void> {
   await sql.run("UPDATE email_codes SET expires_at = 0 WHERE email = ?", email);

@@ -27,7 +27,8 @@ export const LANDING_SLIDES: LandingSlide[] = [
   {
     id: "duel",
     title: "1 v 1",
-    blurb: "Ranked 1 v 1 is full, true chess on a real clock, with no power-ups, bosses or boosts.",
+    // (Eric, Dec 3: "emphasizing 1v1 is a full fledged true chess". One plain sentence, without the list the Chess first point already makes.)
+    blurb: "Ranked 1 v 1 is a full game of true chess against one opponent on a real clock.",
     alt: "A ranked 1 v 1 game on a real clock",
   },
   {

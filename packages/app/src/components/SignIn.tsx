@@ -30,12 +30,15 @@ type SignInProps = {
   steady?: boolean;
   /**
    * One way in (the landing, Eric, Dec 3: "why is there 2 sign in buttons"): no Sign in / Sign up switch, the heading "Sign in or sign up".
-   * Google and the emailed code already make an account for someone new, asking the age question first (AGE_STEP_LINE).
+   * Google and the emailed code already make an account for someone new. On a device that hasn't answered the age question, a tap on
+   * either asks it before anything is sent (AGE_STEP_LINE; Dec 4, the review of #1225, S5), so a too-young answer leaves us no email.
+   * "I already have an account" under the question goes on without it, as Sign in has since Nov 12; the server then asks only if the
+   * email or Google account turns out to have no account. docs/decisions/2026-12-04-landing-review-fixes.md.
    */
   oneWay?: boolean;
   /**
    * Under the ways in, inside the view (the landing's "Play as a guest", Dec 3): it shares the kept room with the age question, so the
-   * box has no empty space under the ways in and the step after moves nothing. Shown on the first step and to a device too young to sign in.
+   * box has no empty space under the ways in and the step after moves nothing. Shown on every step, the question's and a too-young device's too.
    */
   after?: () => ComponentChildren;
 };
@@ -71,9 +74,15 @@ export function SignIn(props: SignInProps) {
   const [emails, setEmails] = useState<EmailChoices>(() => ({ updates: !!account().config?.updatesTicked, offers: false }));
   const boxes = { value: emails, set: setEmails };
   const { age, pending } = account();
+  // (One way in: the way tapped on a device that hasn't answered, held while the question shows; `skip`: "I already have an account";
+  // `asked`: the question has shown here, with the email boxes under it, so the ways in don't show them again once it's answered.)
+  const [first, setFirst] = useState<FirstWay | null>(null);
+  const [skip, setSkip] = useState(false);
+  const [asked, setAsked] = useState(false);
   const Heading = props.title || props.oneWay ? "h2" : "h3";
   // (`steady`: the box never gets shorter than it has been. The views on screen and the kept room take the tallest's height; with a
-  // view's `after` (the landing's guest link) the first step can be the tallest, so its height is kept for the steps after it.)
+  // view's `after` (the landing's guest link) the first step can be the tallest, so its height is kept for the steps after it, a
+  // too-young answer's line included.)
   const stack = useRef<HTMLDivElement>(null);
   const [floor, setFloor] = useState(0);
   useLayoutEffect(() => {
@@ -82,23 +91,60 @@ export function SignIn(props: SignInProps) {
     const ro = new ResizeObserver(() => setFloor((f) => Math.max(f, el.offsetHeight)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [props.steady, age === "under"]);
-  if (age === "under") {
-    return (
-      <>
-        {(props.title || props.oneWay) && <h2 class="signin-title">Online play needs an account</h2>}
-        <p class="signin-young" role="status">
-          {TOO_YOUNG_LINE}
-        </p>
-        {props.after?.()}
-      </>
-    );
-  }
+  }, [props.steady]);
+  const young = (
+    <>
+      {(props.title || props.oneWay) && <h2 class="signin-title">Online play needs an account</h2>}
+      <p class="signin-young" role="status">
+        {TOO_YOUNG_LINE}
+      </p>
+      {props.after?.()}
+    </>
+  );
+  if (age === "under" && !props.steady) return young;
   const up = view === "up";
-  // (A sign-in waiting for the answer asks first, whichever view; Sign up asks before anything else, until it's answered.)
-  const ask = pending ? AGE_STEP_LINE : up && age !== "ok" ? SIGN_UP_ASK : null;
+  // (A sign-in waiting for the answer asks first, whichever view; Sign up asks before anything else, until it's answered; one way in
+  // asks as a way is tapped.)
+  const waiting = age === "ok" ? null : first;
+  const ask = pending || waiting ? AGE_STEP_LINE : up && age !== "ok" ? SIGN_UP_ASK : null;
   const verb = up ? "Sign up" : "Sign in";
   const heading = props.oneWay ? "Sign in or sign up" : verb;
+  const title = `${heading}${props.title ? ` to ${props.title}` : ""}`;
+  // (The way held goes on: Google with the boxes as they are now, or the email's send.)
+  const goOn = (way: FirstWay, choices?: EmailChoices) => {
+    setFirst(null);
+    if (way.kind === "google") signInWithGoogle(props.next, choices);
+    else way.send();
+  };
+  // (One way in's links under the question: the way out it lacked (the review of #1225, S1). Google's "pick your account again" sits
+  // in the same row, so the question is no taller than the code's step and the box keeps the size Eric approved.)
+  const links = props.oneWay && (
+    <div class="signin-links">
+      {pending?.kind === "google" && <span class="muted small">{GOOGLE_AGAIN}</span>}
+      {waiting && !pending && (
+        <button
+          type="button"
+          class="link-btn"
+          onClick={() => {
+            setSkip(true);
+            goOn(waiting);
+          }}
+        >
+          {HAVE_ACCOUNT}
+        </button>
+      )}
+      <button
+        type="button"
+        class="link-btn"
+        onClick={() => {
+          dropPendingSignIn();
+          setFirst(null);
+        }}
+      >
+        {pending?.kind === "email" ? "Use a different email" : "Back"}
+      </button>
+    </div>
+  );
   const switchRow = (
     <div class="signin-switch">
       <span class="muted">{up ? "Have an account?" : "New to HunChess?"}</span>
@@ -114,38 +160,76 @@ export function SignIn(props: SignInProps) {
       </button>
     </div>
   );
+  // (The ways in stay drawn, unseen, under the question a tapped way waits on, so the address typed is still there after the answer.)
+  const options = !(ask && !waiting) && (
+    <div key="ways" class={`signin-view${waiting ? " signin-reserve" : ""}`} aria-hidden={waiting ? "true" : undefined} inert={!!waiting}>
+      <Heading class="signin-title">{title}</Heading>
+      <SignInOptions
+        {...props}
+        verb={props.oneWay ? "Continue" : verb}
+        emails={age === "ok" ? boxes : undefined}
+        boxesShown={!asked}
+        askFirst={props.oneWay && age !== "ok" && !skip ? (way) => (setAsked(true), setFirst(way)) : undefined}
+      />
+      {props.after?.()}
+      {props.steady && !props.oneWay && switchRow}
+    </div>
+  );
   // (`steady`, the landing: the switch sits right under the view on screen, and each unseen view keeps a copy of it, so the room kept for
   // the tallest view falls below the switch, never between the ways in and it. Dec 3, Eric: no empty space inside the sign-in.)
   return (
     <div class="signin-box">
       <div class="signin-stack" ref={stack} style={floor ? { minHeight: `${floor}px` } : undefined}>
-        <div class="signin-view">
-          <Heading class="signin-title" id="signin-ask">
-            {ask ?? `${heading}${props.title ? ` to ${props.title}` : ""}`}
-          </Heading>
-          {ask ? (
-            <AgeQuestion key={pending ? pending.kind : "up"} again={pending?.kind === "google"} emails={pending ? boxes : undefined} />
-          ) : (
-            <SignInOptions {...props} verb={verb} emails={age === "ok" ? boxes : undefined} />
-          )}
-          {!ask && props.after?.()}
-          {props.steady && !props.oneWay && switchRow}
-        </div>
-        {props.steady && <Reserve Heading={Heading} oneWay={props.oneWay} after={props.after} heading={`${heading}${props.title ? ` to ${props.title}` : ""}`} />}
+        {age === "under" ? (
+          <div key="young" class="signin-view">
+            {young}
+          </div>
+        ) : (
+          <>
+            {ask && (
+              <div key="ask" class="signin-view">
+                <Heading class="signin-title" id="signin-ask">
+                  {ask}
+                </Heading>
+                <AgeQuestion
+                  key={pending ? pending.kind : waiting ? "first" : "up"}
+                  again={pending?.kind === "google" && !props.oneWay}
+                  emails={pending || waiting ? boxes : undefined}
+                  onOk={waiting && !pending ? () => goOn(waiting, emails) : undefined}
+                />
+                {links}
+                {props.oneWay && props.after?.()}
+                {props.steady && !props.oneWay && switchRow}
+              </div>
+            )}
+            {options}
+            {props.steady && <Reserve Heading={Heading} oneWay={props.oneWay} after={props.after} heading={title} boxes={age === "ok" && !asked} />}
+          </>
+        )}
       </div>
       {!props.steady && !props.oneWay && switchRow}
     </div>
   );
 }
 
+/** One way in's link under the question a tapped way waits on: on without the question, as Sign in (Nov 12). */
+export const HAVE_ACCOUNT = "I already have an account";
+/** Under the question a Google sign-in waits on: the answer goes back to Google. */
+const GOOGLE_AGAIN = "Then pick your Google account again.";
+
+/** The way in tapped on a device that hasn't answered the age question (one way in): Google, or the email's send, held until it has. */
+type FirstWay = { kind: "google" } | { kind: "email"; send: () => void };
+
 /**
  * The room the views need, in the same place as the view on screen and never seen (`steady`): Sign up's question (Sign in's height, as
  * the guard checks) and Sign in's age question for a Google account, with the email boxes and the line under them. Laid out as those
  * views are, so the box is the taller one's height at every width: Sign in's from 390 px wide (Continue in the month and year's row, the
  * boxes' words on four lines), the question's below that, where every view gets its room (measured: +15 px at 375, +73 at 360, +89 at
- * 320). Hidden from screen readers and taps; no labels, so nothing looks for them.
+ * 320). Hidden from screen readers and taps; no labels, so nothing looks for them. `boxes`: the ways in show the email boxes (a device
+ * that answered the question before this visit), so the code's step keeps their room too (the review of #1225, M3).
  */
-function Reserve({ Heading, oneWay, after, heading }: { Heading: "h2" | "h3"; oneWay?: boolean; after?: () => ComponentChildren; heading: string }) {
+function Reserve({ Heading, oneWay, after, heading, boxes }: { Heading: "h2" | "h3"; oneWay?: boolean; after?: () => ComponentChildren; heading: string; boxes: boolean }) {
+  const none = { value: { updates: false, offers: false }, set: () => {} };
   return (
     <>
       {/* (The ways in with what's under them (`after`), at their tallest: so a step that's shorter keeps the box's size from the start,
@@ -161,7 +245,7 @@ function Reserve({ Heading, oneWay, after, heading }: { Heading: "h2" | "h3"; on
             <div class="signin-row">
               <input type="text" tabIndex={-1} placeholder="6-digit code" />
               <button type="button" tabIndex={-1} class="btn btn-primary">
-                Sign in
+                Continue
               </button>
             </div>
             <div class="signin-links">
@@ -172,6 +256,7 @@ function Reserve({ Heading, oneWay, after, heading }: { Heading: "h2" | "h3"; on
                 Use a different email
               </button>
             </div>
+            {boxes && <EmailBoxes {...none} reserve />}
             <p class="muted small signin-msg">We sent a code to your.name@example.com. It works for {SIGN_IN.codeMinutes} minutes.</p>
           </div>
           {after()}
@@ -187,7 +272,17 @@ function Reserve({ Heading, oneWay, after, heading }: { Heading: "h2" | "h3"; on
       )}
       <div class="signin-view signin-reserve" aria-hidden="true" inert>
         <Heading class="signin-title">{AGE_STEP_LINE}</Heading>
-        <AgeQuestion again reserve emails={{ value: { updates: false, offers: false }, set: () => {} }} />
+        <AgeQuestion again={!oneWay} reserve emails={none} />
+        {/* (One way in: the question's row of links at its widest, Google's line and Back, and what's under the ways in, as on screen.) */}
+        {oneWay && (
+          <div class="signin-links">
+            <span class="muted small">{GOOGLE_AGAIN}</span>
+            <button type="button" tabIndex={-1} class="link-btn">
+              Back
+            </button>
+          </div>
+        )}
+        {oneWay && after?.()}
         {!oneWay && <ReserveSwitch />}
       </div>
     </>
@@ -208,15 +303,15 @@ function ReserveSwitch() {
 type Boxes = { value: EmailChoices; set: (c: EmailChoices) => void };
 
 /** The two email boxes, under whatever can make an account next (EMAIL_BOXES). */
-function EmailBoxes({ value, set }: Boxes) {
+function EmailBoxes({ value, set, reserve }: Boxes & { reserve?: boolean }) {
   return (
     <div class="signin-emails">
       <label class="signin-check">
-        <input type="checkbox" checked={value.updates} onChange={(e) => set({ ...value, updates: e.currentTarget.checked })} />
+        <input type="checkbox" tabIndex={reserve ? -1 : undefined} checked={value.updates} onChange={(e) => set({ ...value, updates: e.currentTarget.checked })} />
         <span>{EMAIL_BOXES.updates}</span>
       </label>
       <label class="signin-check">
-        <input type="checkbox" checked={value.offers} onChange={(e) => set({ ...value, offers: e.currentTarget.checked })} />
+        <input type="checkbox" tabIndex={reserve ? -1 : undefined} checked={value.offers} onChange={(e) => set({ ...value, offers: e.currentTarget.checked })} />
         <span>{EMAIL_BOXES.offers}</span>
       </label>
     </div>
@@ -228,9 +323,9 @@ function EmailBoxes({ value, set }: Boxes) {
  * be steered (the box's heading asks it). It's checked on this device; only the answer goes to the server, and "too young"
  * sticks. `again`: a Google sign-in waits for it, and goes back to Google once it's answered. `emails`: a sign-in waits for it,
  * which may make an account: the email boxes under it, sent as that sign-in goes again. `reserve`: the unseen copy that keeps its room
- * (no labels, no note).
+ * (no labels, no note). `onOk`: an "old enough" answer reached the server (one way in: the way tapped goes on).
  */
-function AgeQuestion({ again, emails, reserve }: { again: boolean; emails?: Boxes; reserve?: boolean }) {
+function AgeQuestion({ again, emails, reserve, onOk }: { again: boolean; emails?: Boxes; reserve?: boolean; onOk?: () => void }) {
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
   const [busy, setBusy] = useState(false);
@@ -240,6 +335,7 @@ function AgeQuestion({ again, emails, reserve }: { again: boolean; emails?: Boxe
     setBusy(true);
     setMsg(null);
     answerAge(Number(month), Number(year), emails?.value)
+      .then((age) => void (age === "ok" && onOk?.()))
       .catch((e: unknown) => setMsg((e as Error).message))
       .finally(() => setBusy(false));
   };
@@ -272,17 +368,19 @@ function AgeQuestion({ again, emails, reserve }: { again: boolean; emails?: Boxe
       </div>
       {!emails && go}
       {emails && <EmailBoxes {...emails} />}
-      {again && <p class="muted small signin-msg">Then pick your Google account again.</p>}
+      {again && <p class="muted small signin-msg">{GOOGLE_AGAIN}</p>}
       {msg && <p class="muted small signin-msg">{msg}</p>}
     </div>
   );
 }
 
 /**
- * Google, or a code sent to your email (6 digits, or a long one: `long`); `verb` names the code's button ("Sign in", or "Sign up" in that view). `emails`: the age
- * question is answered, so either may make an account: the email boxes under them, sent with the code's check or the trip to Google.
+ * Google, or a code sent to your email (6 digits, or a long one: `long`); `verb` names the code's button ("Sign in", "Sign up" in that view, "Continue" with
+ * one way in, which is both). `emails`: the age question is answered, so either may make an account: the email boxes under them (`boxesShown`;
+ * not again when they were just shown with the question), sent with the code's check or the trip to Google. `askFirst`: one way in on a
+ * device that hasn't answered: a tap on Google or "Email me a code" hands the way over instead of going, and the box asks first.
  */
-function SignInOptions({ google, email, next, failed, verb, emails }: SignInProps & { verb: string; emails?: Boxes }) {
+function SignInOptions({ google, email, next, failed, verb, emails, boxesShown, askFirst }: SignInProps & { verb: string; emails?: Boxes; boxesShown: boolean; askFirst?: (way: FirstWay) => void }) {
   // (A sign-in that waited for the age answer and didn't finish: why, with its address back in the box.)
   const [note] = useState(takeSignInNote);
   const [address, setAddress] = useState(note?.email ?? "");
@@ -345,7 +443,7 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
   return (
     <div class="signin-options">
       {google && (
-        <button type="button" class="btn btn-google" disabled={paused} onClick={() => signInWithGoogle(next, emails?.value)}>
+        <button type="button" class="btn btn-google" disabled={paused} onClick={() => (askFirst ? askFirst({ kind: "google" }) : signInWithGoogle(next, emails?.value))}>
           <GoogleG /> Continue with Google
         </button>
       )}
@@ -405,7 +503,7 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
                 type="button"
                 class="btn btn-secondary"
                 disabled={sendBlocked || !address.includes("@")}
-                onClick={send}
+                onClick={() => (askFirst ? askFirst({ kind: "email", send }) : send())}
               >
                 Email me a code
               </button>
@@ -413,7 +511,7 @@ function SignInOptions({ google, email, next, failed, verb, emails }: SignInProp
           </>
         ))}
       {paused && <p class="muted small signin-msg">{pausedLine("signin")}</p>}
-      {emails && <EmailBoxes {...emails} />}
+      {emails && boxesShown && <EmailBoxes {...emails} />}
       {msg && <p class="muted small signin-msg">{msg}</p>}
     </div>
   );

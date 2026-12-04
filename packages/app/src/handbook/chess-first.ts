@@ -20,7 +20,9 @@ export const CHESS_FIRST = {
   /** The Handbook's anchor (`/handbook#hb-chess-first`) and the landing card's three points (Eric, Dec 3: "3 bullet points, just not as
    *  many as it had before"), each one line on a computer. */
   anchor: "chess-first",
-  bullets: ["1 v 1 is plain chess on a real clock, for a real rating.", "Every move in 50 v 50 and Squads is a real chess move.", "Nothing you can earn or buy changes a game."],
+  // (The third says what the shop does: Squads' Mercenary has coins a squad earns in a match and spends on items for the next one, so
+  // "nothing you can earn changes a game" was wider than the code. The review of #1225, S6.)
+  bullets: ["1 v 1 is plain chess on a real clock for a real rating.", "Every move in 50 v 50 and Squads is a real chess move.", "Everything you can buy is cosmetic."],
   intro: "Everything in HunChess is built around chess. Every mode, even the fun ones, has to feel like playing chess.",
   /** The pledge's own points, in the Handbook's order. */
   points: [
@@ -38,15 +40,17 @@ export const CHESS_FIRST = {
       lead: "Two engines work together.",
       text: "One plays the strongest chess it can and the other plays the way a person would, so our bots and bosses feel like real opponents.",
     },
-    { lead: "Nothing is pay-to-win.", text: "Everything you can earn or buy is cosmetic." },
+    { lead: "Nothing is pay-to-win.", text: "Everything you can buy is cosmetic." },
   ] as PledgePoint[],
   /** HunChess AntiCheat (Eric, Dec 3: "how it even captures intermittent cheating and cheaters who intentionally play 2nd/3rd best moves"). */
   antiCheat: {
     anchor: "anticheat",
     title: "HunChess AntiCheat",
     // (Each true of the code, Dec 3: the slow total and playerLevel read games together; the 2nd/3rd check is 1 v 1's (duel-fairplay.ts);
-    // the automated reviewer can never ban (409), a person bans, and only evasion bans by itself, a banned person's new account.)
-    bullets: ["Help used only now and then still adds up across your games.", "In 1 v 1 it also looks for the engine's 2nd and 3rd choices.", "Only a real person can ban a player for cheating."],
+    // the automated reviewer can never ban (409), a person bans, and only evasion bans by itself, a banned person's new account. The
+    // third is the Handbook's sentence: AntiCheat's silent pool and the lock act with no person, so it promises the review before a
+    // ban and nothing wider. The review of #1225, S6.)
+    bullets: ["Help used only now and then still adds up across your games.", "In 1 v 1 it also looks for the engine's 2nd and 3rd choices.", "A real person reviews the case before anyone is banned."],
     lead: "Fair play is protected in layers by HunChess AntiCheat, a system we built ourselves.",
     points: [
       "Our servers check every online move, so an illegal move can never stand.",

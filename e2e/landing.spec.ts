@@ -19,16 +19,28 @@ async function boxes(page: Page) {
       // (What's under the box: the footer, on a phone and a computer; the guest line is inside the box since Dec 3.)
       const guest = document.querySelector(".lp-foot")!.getBoundingClientRect();
       const r = Math.round;
-      return JSON.stringify({ box: [r(box.width), r(box.height)], guest: [r(guest.x - box.x), r(guest.y - box.y), r(guest.width), r(guest.height)] });
+      // (On a computer the box's height sets the page's: the demo and the promises' place on the page too. The review of #1225, M3.)
+      const tops = [".lp-slides", ".lp-chess"].map((s) => r(document.querySelector(s)!.getBoundingClientRect().top + scrollY));
+      return JSON.stringify({ box: [r(box.width), r(box.height)], guest: [r(guest.x - box.x), r(guest.y - box.y), r(guest.width), r(guest.height)], tops });
     });
   let last = "";
   for (let i = 0; i < 20; i++) {
     await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
     const now = await read();
-    if (now === last) return JSON.parse(now) as { guest: number[]; box: number[] };
+    if (now === last) return JSON.parse(now) as { guest: number[]; box: number[]; tops: number[] };
     last = now;
   }
   throw new Error(`boxes kept moving: ${last}`);
+}
+
+/**
+ * "Email me a code" on a device that hasn't answered the age question asks it first (Dec 4, the review of #1225, S5); "I already have an
+ * account" under it goes on to the code without the question, as Sign in does (Nov 12).
+ */
+async function emailCode(page: Page, address: string) {
+  await page.getByLabel("Email", { exact: true }).fill(address);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByRole("button", { name: "I already have an account" }).click();
 }
 
 /** The carousel's slide on show (its dot's index) and the box of each part that must hold still. */
@@ -83,6 +95,47 @@ test("landing on a computer (Dec 3): everything in the window with no page scrol
     // One way in (Eric, Dec 3): no Sign up switch on the landing; the heading says both.
     await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign up", exact: true })).toHaveCount(0);
+  }
+  // A window too short for it all (the review of #1225, M1: a 1366 × 768 laptop's browser window is about 650 px tall): the page scrolls,
+  // laid out as at the height it needs, and nothing is cut off. The links and the credit never sit on the promises (M2: 1024 × 768).
+  for (const [w, h] of [
+    [1366, 650],
+    [1280, 650],
+    [1100, 620],
+    [1024, 768],
+    [1024, 600],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/");
+    await expect(page.locator(".lp-carousel")).toBeVisible();
+    await boxes(page);
+    const m = await page.evaluate(() => {
+      const doc = document.documentElement;
+      const at = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        return { top: r.top + scrollY, bottom: r.bottom + scrollY, right: r.right };
+      };
+      const one = (sel: string) => at(document.querySelector(sel)!);
+      const seen = [...document.querySelectorAll(".lp-head, .lp-carousel, .lp-signin, .lp-points li, .lp-more, .lp-foot, .lp-credit")].filter((e) => !e.closest("[aria-hidden=true]"));
+      return {
+        size: [doc.scrollWidth, doc.scrollHeight],
+        cut: seen.filter((e) => at(e).bottom > doc.scrollHeight + 0.5 || at(e).right > doc.scrollWidth + 0.5).map((e) => e.className || e.textContent),
+        foot: one(".lp-foot"),
+        caption: one(".lp-blurbs"),
+        promises: one(".lp-promises"),
+      };
+    });
+    expect(m.size[0], `${w}x${h}: no sideways scroll`).toBe(w);
+    expect(m.size[1], `${w}x${h}`).toBeGreaterThanOrEqual(h);
+    expect(m.cut, `${w}x${h}: nothing past the page's end`).toEqual([]);
+    expect(m.promises.top - m.foot.bottom, `${w}x${h}: the promises under the links and credit`).toBeGreaterThanOrEqual(8);
+    expect(m.promises.top - m.caption.bottom, `${w}x${h}: the promises under the caption`).toBeGreaterThanOrEqual(8);
+    // The last Read more and the credit come into view by scrolling the page itself (a wheel, as a mouse does).
+    await page.mouse.move(w / 2, h / 2);
+    await page.mouse.wheel(0, 2000);
+    await expect(page.locator(".lp-rank .lp-more"), `${w}x${h}`).toBeInViewport({ ratio: 1 });
+    await page.mouse.wheel(0, -2000);
+    await expect(page.locator(".lp-credit"), `${w}x${h}`).toBeInViewport({ ratio: 1 });
   }
 });
 
@@ -166,8 +219,8 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
     await expect(page.locator(".lp-blurb.on")).toContainText(LANDING_SLIDES[i]!.blurb);
     expect({ ...(await carousel(page)), at: 0 }, LANDING_SLIDES[i]!.title).toEqual(start);
   }
-  // 1 v 1's blurb says it's full, true chess (Eric, Dec 3).
-  expect(LANDING_SLIDES[1]!.blurb).toContain("full, true chess");
+  // 1 v 1's blurb says it's a full game of true chess (Eric, Dec 3: "emphasizing 1v1 is a full fledged true chess").
+  expect(LANDING_SLIDES[1]!.blurb).toContain("a full game of true chess");
   // The promises (Eric, Dec 3: "3 bullet points"): each three points from the one source (handbook/chess-first.ts), and Read more, a link
   // to its place in the Handbook (a link, not an expander, so nothing on the page grows).
   for (const [sel, p] of [
@@ -218,11 +271,15 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   // A guest gets bots, a few bosses and one 50 v 50 a day (Dec 2); the rest asks you to sign up. No mode is picked until you tap one
   // (Eric, Oct 18). The tap is counted for the day on the server (funnel.ts).
   const counted = page.waitForRequest((r) => r.url().endsWith("/api/auth/guest-start") && r.method() === "POST");
+  const taps: string[] = [];
+  page.on("request", (r) => void (r.url().endsWith("/api/auth/guest-start") && taps.push(r.method())));
   await page.getByRole("button", { name: "Play as a guest" }).click();
   await counted;
   await expect(page.getByRole("radiogroup", { name: "RANKED" }).locator('[aria-checked="true"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeDisabled();
   await pickMode(page, "50 v 50");
+  // (One tap, one count: the review of #1225, S4.)
+  expect(taps, "one tap sends one count").toEqual(["POST"]);
   // Solo queue to start with (today's game); Bots plays 99 bots; lobbies ask you to sign in.
   await expect(page.locator(".fd-hint")).not.toContainText("Solo vs 99 bots");
   await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Bots/ }).click();
@@ -250,6 +307,10 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   await page.goto("/lobby/ABCDE");
   await expect(page.getByRole("heading", { name: "Sign in or sign up to join lobby ABCDE" })).toBeVisible();
   await page.getByRole("button", { name: "Continue with Google" }).click();
+  // (Dec 4: a device that hasn't answered is asked before Google opens; "I already have an account" goes on without the question.)
+  await expect(page.getByRole("heading", { name: AGE_STEP_LINE })).toBeVisible();
+  expect(googleStart, "nothing sent to Google before the answer").toBe("");
+  await page.getByRole("button", { name: "I already have an account" }).click();
   await expect.poll(() => googleStart).toContain("next=%2Flobby%2FABCDE");
 });
 
@@ -392,25 +453,32 @@ test("a guest's 50 v 50 refused by the server (played today on this device): the
   await expect(page.locator(".fd-hint")).toHaveText(GUEST_LINES.crowdUsed);
 });
 
-test("Sign in's age question with the email boxes (an account new to us, by email or Google) keeps Sign in's box: nothing below moves, at 390 and 320 (the #1130 delta review)", async ({ page }) => {
-  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
-  await page.route("**/api/auth/email/start", (r) => r.fulfill({ json: { ok: true } }));
+test("Sign in's age question with the email boxes (an account new to us, by email or Google) keeps Sign in's box: nothing below moves, at 390 and 320 (the #1130 delta review); so do the question asked before a way in is used, a too-young answer, and the code's step on a device that answered before (Dec 4, the review of #1225: M3, S1, S2, S5)", async ({ page }) => {
+  let config: object = signInOn;
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: config }));
+  const starts: unknown[] = [];
+  await page.route("**/api/auth/email/start", (r) => (starts.push(r.request().postDataJSON()), r.fulfill({ json: { ok: true } })));
   await page.route("**/api/auth/email/verify", (r) => r.fulfill({ status: 403, json: { message: AGE_STEP_LINE, askAge: true } }));
+  // (The too-young answer stays in this test's page: the server isn't told, so the next size starts fresh.)
+  await page.route("**/api/auth/age", (r) => r.fulfill({ json: { age: r.request().postDataJSON().oldEnough ? "ok" : "under" } }));
   const asked = page.getByRole("heading", { name: AGE_STEP_LINE });
-  const sizes = [{ width: 390, height: 844 }, { width: 320, height: 640 }, ...(test.info().project.name === "desktop" ? [{ width: 1280, height: 800 }] : [])];
+  const guest = page.getByRole("button", { name: "Play as a guest" });
+  const sizes = [{ width: 390, height: 844 }, { width: 320, height: 640 }, ...(test.info().project.name === "desktop" ? [{ width: 1280, height: 800 }, { width: 1280, height: 720 }] : [])];
   for (const size of sizes) {
     await page.setViewportSize(size);
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
     const before = await boxes(page);
-    // By email: the code's check asks the question, the boxes under it.
+    // A way in tapped on a device that hasn't answered: the question first, the boxes under it, and nothing sent yet (S5). The guest
+    // link stays, and there's a way back (S1).
+    starts.length = 0;
     await page.getByLabel("Email", { exact: true }).fill("new@example.com");
     await page.getByRole("button", { name: "Email me a code" }).click();
-    await page.getByLabel("6-digit code").fill("123456");
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(asked).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(2);
-    expect(await boxes(page), `${size.width}: by email`).toEqual(before);
+    await expect(guest).toBeVisible();
+    expect(starts, `${size.width}: no email sent before the answer`).toEqual([]);
+    expect(await boxes(page), `${size.width}: asked first`).toEqual(before);
     // Its Continue and the boxes are the ones on top (the room kept for it is never in the way).
     // (Each scrolled into view first: on a phone the box is under the carousel since Dec 3.)
     for (const b of [page.getByRole("button", { name: "Continue" }), page.getByRole("checkbox").last()]) {
@@ -418,12 +486,74 @@ test("Sign in's age question with the email boxes (an account new to us, by emai
       const r = (await b.boundingBox())!;
       expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest("button, label")?.textContent, [r.x + r.width / 2, r.y + r.height / 2]), `${size.width}`).toBe(await b.evaluate((e) => e.closest("button, label")!.textContent));
     }
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByLabel("Email", { exact: true })).toHaveValue("new@example.com");
+    expect(await boxes(page), `${size.width}: back`).toEqual(before);
+    // "I already have an account" goes on without the question; the code's check asks it (an email new to us), the boxes under it.
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await page.getByRole("button", { name: "I already have an account" }).click();
+    await page.getByLabel("6-digit code").fill("123456");
+    expect(starts).toEqual([{ email: "new@example.com" }]);
+    expect(await boxes(page), `${size.width}: the code's step`).toEqual(before);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(asked).toBeVisible();
+    await expect(page.getByRole("checkbox")).toHaveCount(2);
+    await expect(guest).toBeVisible();
+    await expect(page.getByRole("button", { name: "Use a different email" })).toBeVisible();
+    expect(await boxes(page), `${size.width}: by email`).toEqual(before);
     // By Google: back from Google with the question, "Then pick your Google account again." under the boxes.
     await page.goto("/?signin=age-google");
     await expect(asked).toBeVisible();
     await expect(page.getByText("Then pick your Google account again.").filter({ visible: true })).toBeVisible();
     expect(await boxes(page), `${size.width}: by Google`).toEqual(before);
+    // Too young: the line in the same box, the guest link under it, and nothing below moves (S2).
+    await page.getByLabel("Birth month").selectOption("1");
+    await page.getByLabel("Birth year").selectOption(String(new Date().getFullYear() - 5));
+    const told = page.waitForResponse("**/api/auth/age");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Online play needs an account" })).toBeVisible();
+    await expect(guest).toBeVisible();
+    expect(await boxes(page), `${size.width}: too young`).toEqual(before);
+    // (The next size starts as a device that hasn't answered: the answer was kept only in this page's storage.)
+    await told;
+    await page.evaluate(() => localStorage.removeItem("brc.tooYoung"));
   }
+  // A device that answered the question before this visit: the email boxes show under the ways in, and "Email me a code" (no question)
+  // keeps the box and everything under it (M3).
+  config = { ...signInOn, age: "ok" };
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    await page.goto("/");
+    await expect(page.getByRole("checkbox")).toHaveCount(2);
+    const before = await boxes(page);
+    await page.getByLabel("Email", { exact: true }).fill("back@example.com");
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await expect(page.getByText("We sent a code to back@example.com.", { exact: false })).toBeVisible();
+    await expect(asked).toHaveCount(0);
+    await expect(page.getByRole("checkbox")).toHaveCount(2);
+    expect(await boxes(page), `${size.width}x${size.height}: a device that answered before, the code's step`).toEqual(before);
+  }
+});
+
+test("a slow connection (the review of #1225, S3): a clip that hasn't started when its slide's time is up is dropped, and the slides after it show stills without starting another download; a tap on a dot asks again", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  // No clip ever arrives (the request is left waiting, as on a connection too slow for it).
+  const clips: string[] = [];
+  await page.route(
+    (url) => /\/media\/landing\/[^/]+\.(mp4|webm)$/.test(url.pathname),
+    (r) => void clips.push(new URL(r.request().url()).pathname.replace(/^.*\/([a-z]+)-.*$/, "$1")),
+  );
+  await page.goto("/");
+  await expect.poll(() => clips).toEqual(["crowd"]);
+  // Two slides on (about 10 s): the first clip was dropped, and no slide since asked for one.
+  await expect.poll(async () => (await carousel(page)).at, { timeout: 2 * FRONT_DOOR.landingSlideMs + 5000 }).toBe(2);
+  expect(clips, "only the first slide's clip was asked for").toEqual(["crowd"]);
+  await expect(page.locator(".lp-slides video")).toHaveCount(0);
+  await expect(page.locator(".lp-slide").nth(2).locator("img")).toBeVisible();
+  // A tap on a dot is the visitor's own ask: that slide's clip is tried again.
+  await page.getByRole("tab").nth(3).click();
+  await expect.poll(() => clips).toEqual(["crowd", LANDING_SLIDES[3]!.id]);
 });
 
 test("a long code (the review of #1193: past the address's wrong codes for the day): the field asks for it and takes it pasted, dash and all", { tag: "@phone-only" }, async ({ page }) => {
@@ -432,10 +562,9 @@ test("a long code (the review of #1193: past the address's wrong codes for the d
   const checks: unknown[] = [];
   await page.route("**/api/auth/email/verify", (r) => (checks.push(r.request().postDataJSON()), r.fulfill({ status: 400, json: { message: "That code didn't work." } })));
   await page.goto("/");
-  await page.getByLabel("Email", { exact: true }).fill("ivy@example.com");
-  await page.getByRole("button", { name: "Email me a code" }).click();
+  await emailCode(page, "ivy@example.com");
   const field = page.getByLabel(`${SIGN_IN.longLength}-character code`);
-  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  const signIn = page.getByRole("button", { name: "Continue", exact: true });
   await field.focus();
   await page.keyboard.insertText("abcde");
   await expect(signIn).toBeDisabled();
@@ -453,10 +582,9 @@ test("the delta review of #1193, S1: the 6-digit field takes a long code pasted,
   const checks: unknown[] = [];
   await page.route("**/api/auth/email/verify", (r) => (checks.push(r.request().postDataJSON()), r.fulfill({ status: 400, json: { message: "That code didn't work. Check it, or send a new one.", long: true } })));
   await page.goto("/");
-  await page.getByLabel("Email", { exact: true }).fill("ivy@example.com");
-  await page.getByRole("button", { name: "Email me a code" }).click();
+  await emailCode(page, "ivy@example.com");
   const field = page.getByLabel("6-digit code");
-  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  const signIn = page.getByRole("button", { name: "Continue", exact: true });
   const again = page.getByRole("button", { name: "Send a new code" });
   // Just sent: Send a new code shows greyed beside Use a different email.
   await expect(again).toBeDisabled();

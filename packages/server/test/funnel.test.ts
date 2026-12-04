@@ -75,5 +75,8 @@ describe("the front door's daily counts", () => {
     await signInWithIdentity(sql, s.user, "email", "s@example.com", {}, Date.now());
     await post(`hc_session=${await createSession(sql, s.user.id, Date.now())}`);
     expect((await funnelCounts(sql, Date.now())).today.guest).toBe(1);
+    // (The review of #1225, S4: "thirty POSTs counted 31". Each POST counts once; 29 more make 30.)
+    for (let i = 0; i < 29; i++) await post(`hc_session=${g.token}`);
+    expect((await funnelCounts(sql, Date.now())).today.guest).toBe(30);
   });
 });
