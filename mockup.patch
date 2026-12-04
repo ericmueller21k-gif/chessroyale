@@ -1,0 +1,141 @@
+diff --git a/packages/app/src/components/BossRibbon.tsx b/packages/app/src/components/BossRibbon.tsx
+new file mode 100644
+index 00000000..34fcf991
+--- /dev/null
++++ b/packages/app/src/components/BossRibbon.tsx
+@@ -0,0 +1,48 @@
++import type { BossDifficultyId } from "@chessroyale/core";
++
++/** MOCKUP (Dec 4): the three variants, picked by `?ribbon=a|b|c` (`a2`: a's with the difficulty's color on its edges). */
++const VARIANT = new URLSearchParams(location.search).get("ribbon") ?? "a";
++
++/**
++ * A beaten boss's ribbon on his platform (Eric, Dec 4): a small green ribbon over the platform's edge, its end notched, drawn over the
++ * platform's own box (the same left, top and width), so nothing moves when it shows.
++ */
++export function BossRibbon({ level }: { level?: BossDifficultyId | null }) {
++  const v = VARIANT;
++  const edge = v === "a2";
++  const hang = v === "c";
++  return (
++    <svg class={`bs-ribbon${edge ? " bs-ribbon-edge" : ""}`} data-level={level ?? undefined} viewBox="0 0 120 27" aria-hidden="true" focusable="false">
++      <defs>
++        <clipPath id="bs-rib-top">
++          <ellipse cx="60" cy="7.3" rx="60" ry="7.3" />
++        </clipPath>
++        <clipPath id="bs-rib-front">
++          <path d="M0 7.3A60 7.3 0 0 0 120 7.3V40H0z" />
++        </clipPath>
++      </defs>
++      <g transform={v === "b" ? "translate(120 0) scale(-1 1)" : undefined}>
++        {hang ? (
++          <>
++            <path class="rb-lo" clip-path="url(#bs-rib-front)" d="M21 6H34V27L27.500 22.600 21 27z" />
++            <path class="rb" clip-path="url(#bs-rib-top)" d="M21 9.500H34V16H21z" />
++            <path class="rb-line" d="M21 13 34 13.900" />
++          </>
++        ) : (
++          <>
++            <path class="rb-lo" clip-path="url(#bs-rib-front)" d="M11.500 6H24.500V26.500L18 22.300 11.500 26.500z" />
++            <path class="rb" clip-path="url(#bs-rib-top)" d="M19.500 -1H32.500L24.500 15H11.500z" />
++            <path class="rb-hi" clip-path="url(#bs-rib-top)" d="M20.100 -1 12.100 15" />
++            <path class="rb-line" d="M11.500 11.700 24.500 13.300" />
++            {edge && (
++              <>
++                <path class="rb-bd" clip-path="url(#bs-rib-top)" d="M21.200 -1 13.200 15M30.800 -1 22.800 15" />
++                <path class="rb-bd" clip-path="url(#bs-rib-front)" d="M13.200 6V25.200M22.800 6V25.200" />
++              </>
++            )}
++          </>
++        )}
++      </g>
++    </svg>
++  );
++}
+diff --git a/packages/app/src/components/BossSelect.tsx b/packages/app/src/components/BossSelect.tsx
+index 95b3c3f6..57ef4002 100644
+--- a/packages/app/src/components/BossSelect.tsx
++++ b/packages/app/src/components/BossSelect.tsx
+@@ -11,8 +11,8 @@ import { BossArt, BossPortrait } from "./BossPortrait.tsx";
+ import { game } from "../lazy-game.ts";
+ import { portraitName } from "../characters/portraits.ts";
+ import { useMedia } from "./QuickChat.tsx";
+-import { markLabel, unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
+-import { BossMark } from "./BossMark.tsx";
++import { beatenNow, markLabel, unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
++import { BossRibbon } from "./BossRibbon.tsx";
+ 
+ /**
+  * The Boss raid screen's character select (Eric, Oct 16: "old school Street Fighter 2 style… slanted squares… the current
+@@ -241,7 +241,6 @@ export function BossSelect({
+     <button type="button" role="radio" key={id || "random"} aria-checked={value === id} aria-label={label} title={id ? markLabel(id) : undefined} class={`bs-tile${cls}${value === id ? " on" : ""}`} data-boss={hiddenIds.has(id) ? "hidden" : id || "random"} onClick={() => tap(id)}>
+       <span class={`bs-tile-in${tint ? " bs-tinted" : ""}`} style={tint ? { "--bs-tint": tint } : undefined}>
+         {body}
+-        {id && <BossMark boss={id} />}
+       </span>
+     </button>
+   );
+@@ -326,6 +325,7 @@ export function BossSelect({
+           <div class="bs-side" aria-label="Your boss" role="group">
+             <div class="bs-spot">
+               <span class="dv-st-plat" aria-hidden="true" />
++              {beatenNow().has(value) && <BossRibbon level={beatenNow().get(value)} />}
+               {/* (Its own key each tap: the drop plays again, from the top.) */}
+               <span class="dv-st-pawn bs-fig" key={drop.n}>
+                 {def && hasPortrait(def.name) ? (
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index b9d927d4..285070e6 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -12478,6 +12478,51 @@ button.fd-logo {
+ .bs-stage .dv-st-plat {
+   box-shadow: 0 3px 7px rgba(0, 0, 0, 0.2);
+ }
++/*
++ * A beaten boss's ribbon (Eric, Dec 4; BossRibbon.tsx): a small green ribbon over his platform's edge, its end notched. Drawn over the
++ * platform's own box (the same left, top and width), under his figure, so nothing moves when it shows.
++ */
++.bs-ribbon {
++  --rb: #22c55e;
++  --rb-lo: #15803d;
++  --rb-hi: #6ee7a0;
++  --rb-line: #0c5a2a;
++  position: absolute;
++  left: 15%;
++  top: 80%;
++  width: 70%;
++  aspect-ratio: 120 / 27;
++  overflow: visible;
++  pointer-events: none;
++  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3));
++}
++:root[data-theme="light"] .bs-ribbon {
++  --rb: #1faa4f;
++  --rb-lo: #12833a;
++  --rb-hi: #5fd08a;
++  --rb-line: #0c5a2a;
++}
++.bs-ribbon .rb {
++  fill: var(--rb);
++}
++.bs-ribbon .rb-lo {
++  fill: var(--rb-lo);
++}
++.bs-ribbon .rb-hi,
++.bs-ribbon .rb-line,
++.bs-ribbon .rb-bd {
++  fill: none;
++  stroke: var(--rb-hi);
++  stroke-width: 0.9;
++}
++.bs-ribbon .rb-line {
++  stroke: var(--rb-line);
++  stroke-width: 0.7;
++}
++.bs-ribbon .rb-bd {
++  stroke: var(--bd, var(--fd-gold));
++  stroke-width: 1.5;
++}
+ .bs-spot .bs-fig {
+   bottom: 12%;
+   display: flex;
