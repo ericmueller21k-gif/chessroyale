@@ -1,0 +1,1160 @@
+import { DurableObject } from "cloudflare:workers";
+import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
+import openings from "@chessroyale/chess/data/openings.json";
+import { LobbyCore, MATCH_STARTED, atTheDoor, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
+import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
+import { partyFloorWrite, towerCrateKey } from "./tower.ts";
+import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
+import { grantWelcomeCrate } from "./welcome.ts";
+import { forgetLobby, recordWait, reportLobby, type LiveMode } from "./live.ts";
+import type { Env } from "./index.ts";
+import { countCall } from "./ops.ts";
+import { liveHub } from "./live-hub.ts";
+import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
+import { serveNodes } from "./judges.ts";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, towerPool } from "@chessroyale/core";
+import type { ChatBlock } from "@chessroyale/chess";
+import { chatBlock } from "./chat-mod.ts";
+import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
+import { caseMailer } from "./fairplay-mail.ts";
+import { isAdmin } from "./admin.ts";
+import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
+import { countBossBattle } from "./boss-tokens.ts";
+import { opKeys } from "./ledger.ts";
+import { grantXp, type XpGame } from "./xp.ts";
+import { phase2Unvouched, type Phase2SearchRequest } from "./bosses/recluse.ts";
+import { serverError } from "./problems.ts";
+import type { Sql } from "./accounts.ts";
+import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
+import { socketAllows } from "./socket-limits.ts";
+import { socketChatNo, socketRefusal } from "./typed-chat.ts";
+import { crowdEntrantsOf, crowdRankedLobby, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
+
+const library = openings as unknown as Opening[];
+
+/**
+ * How long a person's fair-play numbers in the Hidden Boss's phase 2 may take on fair play's instance of the engine server, all its
+ * groups together (a cold instance boots in that time; a deep re-check running there finishes first). Not urgent: never his queue.
+ */
+const PHASE2_FAIR_MS = 60_000;
+
+/**
+ * One Durable Object per lobby. Holds the clock, the groups, the picks and the
+ * draw; scoring comes from the host's browser. Uses WebSocket hibernation, so
+ * the object can sleep between messages: state lives in storage, and timing
+ * uses alarms.
+ *
+ * It closes itself (lobbyClosing: its results have been up long enough, it never started, or it was abandoned):
+ * results are on profiles and the live line has forgotten it, anyone still connected is told and disconnected, and
+ * everything it stored is deleted, which frees its code.
+ */
+export class Lobby extends DurableObject<Env> {
+  private record: LobbyRecord | null = null;
+  /** The engine server answered its wake-up ping (only then does the host skip its own re-check). */
+  private engineUp = false;
+  /** What this lobby last told the live line, and when (it reports changes, and at least once a minute). */
+  private reported: { key: string; at: number } | null = null;
+  /** Quick chat: each person's pixel icon (stored apart from the lobby record, as "icon:<player id>"). */
+  private icons = new Map<string, string>();
+  /**
+   * Each person's last phase message (the record's `last`, re-sent on reconnect) as last stored, under its own key
+   * "last" and only when one changes: it's half the stored record (with 100 people, 77 of 157 KB), and most messages
+   * (a pick, a vote, a chat line) change none of it. One value, so the standings the messages share are stored once.
+   */
+  private lastStored = new Map<string, unknown>();
+  /** Matchmaking: seats promised to players on their way (expiry times), so a surge never overfills the lobby. */
+  private reservations: number[] = [];
+  /** A live-line report held back by the 2 s limit is on its way. */
+  private reportQueued = false;
+  /** Many judges: deep searches the lobby asked of the engine server, sent once the lobby is stored. */
+  private serverQueue: ServerScoreRequest[] = [];
+  /** The Hidden Boss's phase 2: positions to score on the engine server (every legal move), sent in the background like the judges'. */
+  private phase2Queue: Phase2SearchRequest[] = [];
+  /**
+   * Fair play: the record's `fair` (each person's picks with their signals) as last stored, by its count. Stored under
+   * its own key "fair" and only when a round added to it, so a pick or a chat line never rewrites it.
+   */
+  private fairStored = 0;
+  /** Chat moderation: when each account's chat standing was last read (in memory: a wake reads it again). */
+  private chatChecked = new Map<string, number>();
+  /** Results being written now (writeResults), and when to try again after a failed write (0: no failure). */
+  private writing: Promise<boolean> | null = null;
+  private saveRetryAt = 0;
+  /**
+   * Every core built here, with the number of stores made before it (`stores`). A core restores its own MatchRunner from the record, so
+   * one held across a wait that isn't storage (D1, KV, a fetch: other events run meanwhile, each on its own core) holds a stale board, and
+   * storing it rolled the match back (the outside review of Dec 3, issue 1). persist() stores no core built before the last store.
+   */
+  private built = new WeakMap<LobbyCore, number>();
+  private stores = 0;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      this.record = (await ctx.storage.get<LobbyRecord>("lobby")) ?? null;
+      for (const [key, icon] of await ctx.storage.list<string>({ prefix: "icon:" })) this.icons.set(key.slice(5), icon);
+      // (A record from before "last" had its own key keeps its own; the next store moves it out.)
+      const last = await ctx.storage.get<LobbyRecord["last"]>("last");
+      if (this.record && last && !Object.keys(this.record.last ?? {}).length) {
+        this.record.last = last;
+        this.lastStored = new Map(Object.entries(last));
+      }
+      const fair = await ctx.storage.get<LobbyRecord["fair"]>("fair");
+      if (this.record && fair) {
+        this.record.fair = fair;
+        this.fairStored = this.record.fairV ?? 0;
+      }
+    });
+  }
+
+  /**
+   * Someone joining, from their account: their icon and the shop items they own (quick chat's packs, null: unread), and
+   * the rating stored on it (`users.rating`, a raid boss's strength; null: none yet). Read once, on joining, never per
+   * move. The two reads fail apart, so a failed shop read never costs the rating (the raid's boss would meet the prior).
+   * Also their name (the seat's, so a name a moderator reset stays reset whatever the device sends; null: unread) and
+   * any chat ban (chat moderation; undefined: unread).
+   */
+  private async joiningProfileOf(userId: string): Promise<{ name: string | null; icon: string | null; owned: string[] | null; rating: number | null; block: ChatBlock | null | undefined; chatOn: boolean }> {
+    const sql = d1Sql(this.env.DB!);
+    const now = Date.now();
+    const [row, shop, block] = await Promise.all([
+      sql.first<{ name: string; icon: string; rating: number | null; chat_on: number | null }>("SELECT name, icon, rating, chat_on FROM users WHERE id = ?", userId).catch(() => null),
+      shopState(sql, userId).catch(() => null),
+      chatBlock(sql, userId, now).catch(() => undefined),
+    ]);
+    if (block !== undefined) this.chatChecked.set(userId, now);
+    const icon = row && (isPixelIcon(row.icon) || (ICONS as readonly string[]).includes(row.icon)) ? row.icon : null;
+    const rating = typeof row?.rating === "number" && Number.isFinite(row.rating) ? row.rating : null;
+    return { name: typeof row?.name === "string" ? row.name : null, icon, owned: shop?.owned ?? null, rating, block, chatOn: row?.chat_on === 1 };
+  }
+
+  /**
+   * A person's 50 v 50 record for the mode ranks (mode-ranks.ts modeRecordOf), as they take their seat: only in a public 50 v 50 while
+   * the ranks are recorded (crowdRankedLobby, modeRanksOn), before its match begins (a seat taken after is unranked: none are), and only
+   * on their first seat in it (their account has none kept yet).
+   */
+  private async readModeSeat(userId: string): Promise<ModeSeat | null> {
+    const rec = this.record;
+    if (!rec || rec.phase !== "lobby" || !this.env.DB || !crowdRankedLobby(rec) || !modeRanksOn(this.env, "crowd")) return null;
+    if (Object.entries(rec.accounts ?? {}).some(([pid, uid]) => uid === userId && rec.modes?.[pid])) return null;
+    try {
+      const read = await modeRecordOf(d1Sql(this.env.DB), userId, "crowd");
+      return read ? modeSeatOf(read.record) : null;
+    } catch (e) {
+      console.log(`lobby ${rec.code}: ${userId}'s 50 v 50 record couldn't be read (${String(e)}): unranked in this match`);
+      countCall("lobby.modeSeatFailed");
+      return null;
+    }
+  }
+
+  private core(code: string): LobbyCore {
+    this.record ??= newLobbyRecord(code, Date.now());
+    const core = new LobbyCore(this.record, {
+      now: () => Date.now(),
+      serverEngine: this.engineUp,
+      // (Set up here, whether or not it answered as the match began: a public match's audits are due, and one it can't make fails closed.)
+      serverSetUp: !!this.env.ENGINE && this.env.ENGINE_OFF !== "1",
+      icon: (playerId) => this.icons.get(playerId),
+      serverScore: (req) => void this.serverQueue.push(req),
+      // (Only where the engine server is set up (engine.ts engineOn, as squads-do.ts checks it): with none (local runs, the e2e suite,
+      // staging), phase 2 knows it has none.)
+      ...(this.env.ENGINE && this.env.ENGINE_OFF !== "1" ? { phase2Search: (req: Phase2SearchRequest) => void this.phase2Queue.push(req) } : {}),
+      // (The Hidden Boss's phase 2 is coming: the engine server boots during his fall and phase change, before his first search.)
+      warmEngine: () => this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up))),
+      // (His phase 2 ended with no result: the health view counts them, the review of #683, M2.)
+      phase2NoResult: () => this.ctx.waitUntil(countRecluseNoResult(this.env)),
+      send: (playerId, msg) => {
+        const text = JSON.stringify({ ...msg, now: Date.now() } as ServerMessage);
+        for (const ws of this.socketsOf(playerId)) {
+          try {
+            ws.send(text);
+          } catch {
+            // Socket already closed.
+          }
+        }
+      },
+      // They've left the match (resigned): their sockets close (their app doesn't reconnect).
+      close: (playerId) => {
+        for (const ws of this.socketsOf(playerId)) {
+          try {
+            ws.close(4001, "Left the match");
+          } catch {
+            // Already gone.
+          }
+        }
+      },
+    }, library, undefined, { ...DEFAULT_SETTINGS, bossesOff: pausedBosses(this.env), ...cutsceneHold(this.env) });
+    this.built.set(core, this.stores);
+    return core;
+  }
+
+  /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't). */
+  private async recheckOnServer(boards: Extract<ClientMessage, { t: "scores" }>["boards"]) {
+    const jobs = this.record?.scoreRequest?.jobs ?? [];
+    return Promise.all(
+      boards.map(async (b) => {
+        const job = jobs.find((j) => j.boardId === b.boardId);
+        // Only where a person picked (a group of bots affects nobody real), and scores that hold together (the lobby
+        // scores any other board as nobody could).
+        if (!job || !Object.values(job.humanPicks).some((m) => !!m) || !hostBoardOk(job, b)) return b;
+        const picks = [...Object.values(job.humanPicks), ...Object.values(b.botPicks ?? {})];
+        const t = Date.now();
+        // (Sawyer's Saw Swap: the host's look past the job's moves, as the runner will take it: on the final numbers, never sent.)
+        const swapped = Object.fromEntries(Object.entries(b.swapped ?? {}).filter(([m, e]) => !!job.swap && Object.hasOwn(job.swap, m) && typeof e === "number" && Number.isFinite(e) && e >= 0 && e <= 1));
+        const out = await serverRecheck(this.env, job.fen, { bestMove: b.bestMove, bestExpected: b.bestExpected, expectedAfter: b.expectedAfter }, picks, DEFAULT_SETTINGS, jobs.length, job.priority, swapped);
+        const changed = Object.keys(out.expectedAfter).filter((m) => out.expectedAfter[m] !== b.expectedAfter[m]);
+        if (changed.length) console.log(`engine re-check: ${changed.length} moves in ${Date.now() - t} ms`);
+        return { ...b, ...out };
+      }),
+    );
+  }
+
+  /** Sockets belonging to a player (identified after "hello" via the socket's attachment). */
+  private socketsOf(playerId: string): WebSocket[] {
+    return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment() as { playerId?: string } | null)?.playerId === playerId);
+  }
+
+  /**
+   * Results go on signed-in players' profiles (once), with the lobby's code for "See your result": everyone's when the
+   * match is over, and anyone who left mid-match (resigned, or gone too long) as they leave, a loss. Queued in the record
+   * (`saveQueue`, stored before anything is written) with what the room counted for each, and written by writeResults.
+   */
+  private queueResults(core: LobbyCore, rec: LobbyRecord) {
+    if (!this.env.DB) return;
+    // (A Battle Tower party's floor: each member's copy told how it ended for them, in order, beside their result: tower.ts.)
+    const fight = rec.party?.tower?.fight;
+    if (fight) for (const end of core.takeTowerEnds()) (rec.towerQueue ??= []).push({ fight, end });
+    const left = core.takeLeftResults();
+    const over = rec.phase === "results" && !rec.resultsSaved;
+    if (!left.length && !over) return;
+    if (over) rec.resultsSaved = true;
+    const at = Date.now();
+    for (const r of [...left, ...(over ? core.humanResults() : [])]) {
+      // (The ops page: a player whose result pays as a solo game because a job they judged went unchecked; the review of #1194, S3.)
+      if (unauditedFor(rec, r.playerId)) countCall("lobby.unaudited");
+      const userId = rec.accounts?.[r.playerId];
+      // (Someone who deleted their account mid-match gets nothing recorded: recordFairPlay and recordResult skip them.)
+      if (!userId) continue;
+      (rec.saveQueue ??= []).push({
+        playerId: r.playerId,
+        userId,
+        result: r,
+        at,
+        span: core.xpSpan(r.playerId) ?? { moves: 0, ms: 0 },
+        // (Only a friends' lobby caps the win by opponent: lobbyXpGame.)
+        opponents: rec.auto ? [] : core.xpOpponents(r.playerId),
+        battle: core.bossBattleSpan(r.playerId),
+        // (Play coins' 50 v 50 bonus: a place among the first of their team's scoreboard at the end; Nov 25.)
+        ...(over && core.crowdTeamTop(r.playerId) ? { crowdTop: true as const } : {}),
+      });
+    }
+  }
+
+  /**
+   * Writes the results waiting (MATCH_SAVE.perWake of them, oldest first: the next ones on a wake a second later), each taken out
+   * of the record, and the record stored, only once it's written. Every write is keyed (writeResult), so a write the room stopped
+   * after, before storing that it did, writes nothing twice when it's tried again. One that fails goes to the back of the queue (so
+   * one that keeps failing never holds up the others), and the ops page hears of it; when none of a wake's went in (D1 down), the
+   * next try is MATCH_SAVE.retrySeconds on. One at a time. True: none failed.
+   */
+  private writeResults(): Promise<boolean> {
+    if (!this.writing) this.writing = this.writeSome().finally(() => (this.writing = null));
+    return this.writing;
+  }
+
+  private async writeSome(): Promise<boolean> {
+    const rec = this.record;
+    if (!rec || !waitingWrites(rec) || !this.env.DB) return true;
+    let written = 0;
+    let failure: unknown = null;
+    const take = (p: PendingResult) => {
+      const i = rec.saveQueue!.indexOf(p);
+      if (i >= 0) rec.saveQueue!.splice(i, 1);
+    };
+    try {
+      const sql = d1Sql(this.env.DB);
+      await ensureSchema(sql, this.env.DB);
+      const env = await withSecrets(this.env);
+      const how: SaveContext = {
+        sql,
+        mode: this.mode(),
+        mail: caseMailer(env),
+        signedInOnly: signInRequired(env),
+        paused: isPaused(this.env, "rewards"),
+        off: pausedBosses(this.env),
+        testSwitches: this.env.TEST_SWITCHES === "1",
+        modeRanks: modeRanksOn(this.env, "crowd"),
+        penalties: !isPaused(this.env, "leave-penalties"),
+      };
+      // A Battle Tower party's floor's ends, first (writeTowerEnds).
+      const tower = await writeTowerEnds(how, rec);
+      written += tower.written;
+      if (tower.failure !== null) failure = tower.failure;
+      for (const p of (rec.saveQueue ?? []).slice(0, MATCH_SAVE.perWake)) {
+        try {
+          await writeResult(how, rec, p);
+          take(p);
+          written++;
+        } catch (e) {
+          failure = e;
+          p.failedAt ??= Date.now();
+          take(p);
+          rec.saveQueue!.push(p);
+        }
+      }
+    } catch (e) {
+      failure = e;
+    }
+    if (failure !== null) {
+      countCall("lobby.saveFailed");
+      console.log(`lobby ${rec.code}: ${rec.saveQueue?.length ?? 0} results not written yet, kept to try again (${String(failure)})`);
+      serverError(this.env, { kind: "Lobby.saveResults", route: "Lobby.saveResults", code: rec.code }, failure, (p) => this.ctx.waitUntil(p));
+    }
+    this.saveRetryAt = failure !== null && !written ? Date.now() + MATCH_SAVE.retrySeconds * 1000 : 0;
+    // (Not once the lobby has closed, or a new one has its code. A store that fails: written again next time, writing nothing more.)
+    if ((written || failure !== null) && this.record === rec) await this.store(rec).catch(() => undefined);
+    return failure === null;
+  }
+
+  /** Anyone connected right now: an open socket that has said hello (leaving out one that's closing). */
+  private connectedNow(except?: WebSocket): boolean {
+    return this.ctx.getWebSockets().some((ws) => ws !== except && !!(ws.deserializeAttachment() as { playerId?: string } | null)?.playerId);
+  }
+
+  /** `closing`: a socket that's closing (it no longer counts as someone connected). */
+  private async persist(core: LobbyCore, closing?: WebSocket) {
+    if (this.built.get(core) !== this.stores) {
+      // A core built before the last store (held across a wait that isn't storage): its board is stale, so it's never stored. What it
+      // changed in the record itself stays (the record is shared); the ops page and the problems list hear of it.
+      countCall("lobby.staleCore");
+      serverError(this.env, { kind: "Lobby.staleCore", route: "Lobby.persist", code: this.record?.code ?? null }, new Error("a lobby core was held across a wait that isn't storage: its board was not stored"), (p) => this.ctx.waitUntil(p));
+      if (!this.record) return;
+    } else this.record = core.save();
+    this.built.set(core, ++this.stores);
+    // Results due go in the record first, stored with it, then are written (a few at a time: writeResults).
+    this.queueResults(core, this.record);
+    await this.store(this.record);
+    // The alarm: the match's next event, or when the lobby closes, whichever comes first; with results waiting, their next try.
+    await this.armAlarm(core, closing);
+    // The live line hears about it in the background (it never holds up the match).
+    void this.reportLive(core).catch(() => undefined);
+    // Many judges: the engine server's searches run in the background; each answer is a new event for the lobby.
+    for (const req of this.serverQueue.splice(0)) this.ctx.waitUntil(this.serve(req));
+    for (const req of this.phase2Queue.splice(0)) this.ctx.waitUntil(this.servePhase2(req));
+    // The results, written in the background too: a slow D1 never holds up the match's next event (the review of #610, m2). The alarm
+    // just armed is already their next try (a second on), which finds the write done, or still running and shares it.
+    if (waitingWrites(this.record) && Date.now() >= this.saveRetryAt) this.ctx.waitUntil(this.writeResults());
+  }
+
+  /**
+   * The alarm: the match's next event, or when the lobby closes, whichever comes first. Results waiting to be written: their next try
+   * (a second on, or MATCH_SAVE.retrySeconds after a failure), and the closing no sooner (it waits for them: closeIfDue).
+   */
+  private async armAlarm(core: LobbyCore, closing?: WebSocket) {
+    const rec = this.record;
+    if (!rec) return;
+    const close = lobbyClosing(rec, this.connectedNow(closing));
+    const retry = waitingWrites(rec) ? Math.max(Date.now() + 1000, this.saveRetryAt) : null;
+    const closeAt = close ? (retry !== null ? Math.max(close.at, retry) : close.at) : null;
+    const times = [core.nextAlarm, closeAt, retry].filter((t): t is number => typeof t === "number");
+    if (times.length) await this.ctx.storage.setAlarm(Math.min(...times));
+    else await this.ctx.storage.deleteAlarm();
+  }
+
+  /**
+   * One deep search for the judges (a verdict, a re-check, an audit, a check after the fact); its answer goes back to the lobby. An audit
+   * on the judges' checks' own slice of the day's searches (engine.ts checksCap). Over ENGINE_SERVER.movesMax moves, in groups the
+   * container takes (serverJudgeAt; the delta review 3 of #1194, M1). `rejected`: the container will never search it (its 400).
+   */
+  private async serve(req: ServerScoreRequest) {
+    const nodes = serveNodes(req.boards);
+    const t = Date.now();
+    let refused = false;
+    let rejected = false;
+    const moves = await serverJudgeAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match", () => void (refused = true), () => void (rejected = true)).catch(() => null);
+    const why = refused ? "refused (the day's budget spent)" : rejected ? "rejected (the container won't search it)" : "no answer";
+    console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : why} in ${Date.now() - t} ms (${new Set(req.moves).size} asked)`);
+    // (The ops page: a check refused for the day's budget, where an audit then fails closed; the review of #1194, S3.)
+    if (refused && req.audit) countCall("judges.auditRefused");
+    // (One the container will never search: none should come now its requests are split; counted so one would show.)
+    if (rejected && !moves) countCall("judges.rejected");
+    if (!this.record) return;
+    const core = this.core(this.record.code);
+    core.serverScored(req.id, moves, refused, !moves && rejected);
+    await this.persist(core);
+  }
+
+  /**
+   * One position of the Hidden Boss's scored on the engine server (every legal move: phase 2's, and his phase 1 move no device
+   * answered); its answer goes back to the lobby. His moves (`boss`) on his own row of the day, never refused (each position counted
+   * once: not `again`; the count never waited on, finished in the background: the delta review of #683, m1); a try takes at most
+   * RECLUSE_ONLINE.searchMs, so none goes out while an earlier one could still be running. A person's fair-play numbers (`fair`) on
+   * fair play's own instance, never in his queue; they're not urgent, so they may wait for it (PHASE2_FAIR_MS). The review of #683,
+   * M1 and M2. Each of his searches is logged with its time, to measure his answers on production.
+   */
+  private async servePhase2(req: Phase2SearchRequest) {
+    const t = Date.now();
+    const moves = await serverAllMovesAt(
+      this.env,
+      req.fen,
+      RECLUSE_ONLINE.groupNodes,
+      req.fair ? { instance: "fairplay-1", withinMs: PHASE2_FAIR_MS } : { pool: req.boss ? "recluse" : "match", withinMs: RECLUSE_ONLINE.searchMs, uncounted: !!req.again, background: (p) => this.ctx.waitUntil(p) },
+    ).catch(() => null);
+    if (req.boss) console.log(`engine server for the Hidden Boss: ${req.id} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
+    if (!this.record) return;
+    const core = this.core(this.record.code);
+    core.phase2Searched(req.id, moves);
+    await this.persist(core);
+  }
+
+  /**
+   * Stores the record: everything but `last` and `fair` under "lobby", `last` under "last" when any of it changed,
+   * and `fair` under "fair" when a round added to it.
+   */
+  private async store(rec: LobbyRecord) {
+    const { last, fair, ...rest } = rec;
+    const entries = Object.entries(last ?? {});
+    const changed = entries.length !== this.lastStored.size || entries.some(([id, msg]) => this.lastStored.get(id) !== msg);
+    const fairChanged = (rec.fairV ?? 0) !== this.fairStored;
+    await this.ctx.storage.put({
+      lobby: { ...rest, last: {} },
+      ...(changed ? { last: last ?? {} } : {}),
+      ...(fairChanged ? { fair: fair ?? {} } : {}),
+    });
+    if (changed) this.lastStored = new Map(entries);
+    if (fairChanged) this.fairStored = rec.fairV ?? 0;
+    countCall(changed ? "lobby.persistWithLast" : "lobby.persist");
+  }
+
+  /**
+   * The record as store() writes it under "lobby", to tell whether an event changed it: `last` and `fair` are compared apart, and
+   * `activeAt` (when anyone last sent anything) is left out, since every message moves it. It stays current in memory and is stored
+   * with the next change; the closing alarm reads it from memory and sets itself again (lobbyClosing).
+   */
+  private shape(rec: LobbyRecord): string {
+    const { last: _last, fair: _fair, activeAt: _activeAt, ...rest } = rec;
+    return JSON.stringify(rest);
+  }
+
+  /**
+   * Whether an event left the lobby as it was stored (`before`: its shape then): the record, each phase message kept for a reconnect
+   * (`last`, by identity, as store() compares it) and fair play's picks the same, and nothing waiting to go to the engine server.
+   */
+  private unchanged(core: LobbyCore, before: string): boolean {
+    if (this.serverQueue.length || this.phase2Queue.length || this.built.get(core) !== this.stores) return false;
+    const rec = core.save();
+    if ((rec.fairV ?? 0) !== this.fairStored) return false;
+    const last = Object.entries(rec.last ?? {});
+    if (last.length !== this.lastStored.size || last.some(([id, m]) => this.lastStored.get(id) !== m)) return false;
+    return this.shape(rec) === before;
+  }
+
+  /** Closes the lobby now if its time has come (its alarm hasn't run yet, or it's from before lobbies closed). */
+  private async closeIfDue(): Promise<boolean> {
+    if (!this.record) return false;
+    const close = lobbyClosing(this.record, this.connectedNow());
+    if (!close || close.at > Date.now()) return false;
+    // Results not written yet (D1 failing): it stays until they are, written on its alarms, up to MATCH_SAVE.retryHours.
+    if (waitingWrites(this.record) && Date.now() < close.at + MATCH_SAVE.retryHours * 3_600_000) return false;
+    await this.close(close.reason);
+    return true;
+  }
+
+  /**
+   * Closes the lobby: results saved and the live line told first, then anyone still connected is told ("closed")
+   * and disconnected, then everything stored (the lobby, the icons, the alarm) is deleted. Nothing else runs here
+   * meanwhile, so a new lobby can't take the code halfway through.
+   */
+  private async close(reason: LobbyCloseReason) {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const rec = this.record;
+      if (!rec) return;
+      if (this.env.DB) {
+        const sql = d1Sql(this.env.DB);
+        try {
+          await ensureSchema(sql, this.env.DB);
+          // (Anyone's result not queued yet, and a last try for any waiting.)
+          this.queueResults(this.core(rec.code), rec);
+          if (waitingWrites(rec)) await this.writeResults();
+          if (this.env.LIVE) await liveHub(this.env).forget(rec.code);
+          else await forgetLobby(sql, rec.code);
+        } catch (e) {
+          console.log(`lobby ${rec.code}: closing without D1 (${String(e)})`);
+        }
+      }
+      if (rec.saveQueue?.length) {
+        countCall("lobby.resultsLost", rec.saveQueue.length);
+        serverError(this.env, { kind: "Lobby.resultsLost", route: "Lobby.close", code: rec.code }, new Error(`closing with ${rec.saveQueue.length} results never written`), (p) => this.ctx.waitUntil(p));
+      }
+      this.saveRetryAt = 0;
+      const text = JSON.stringify({ t: "closed", reason, now: Date.now() } as ServerMessage);
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.send(text);
+          ws.close(4000, "Match closed");
+        } catch {
+          // Already gone.
+        }
+      }
+      this.record = null;
+      this.icons.clear();
+      this.lastStored.clear();
+      this.fairStored = 0;
+      this.reservations = [];
+      this.reported = null;
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      console.log(`lobby ${rec.code} closed (${reason})`);
+    });
+  }
+
+  private mode(): LiveMode {
+    return this.record?.overrides?.raid ? "boss" : this.record?.overrides?.mode === "crowd" ? "crowd" : "classic";
+  }
+
+  /**
+   * Tells the live line about this lobby when something it shows changed, or a minute has passed: the live hub (at
+   * most every CAPACITY.presence.lobbyReportMs, the latest state following when that's up), or D1 without one.
+   */
+  private async reportLive(core: LobbyCore) {
+    const rec = this.record;
+    if (!rec || !this.env.DB) return;
+    const s = core.liveSummary();
+    const kind = rec.auto ? "queue" : "private";
+    // (With the live hub, a matchmade match's every new position too: the home page's live window can show its board.
+    // At most every 2 s.)
+    const key = `${s.phase}:${s.humans}:${s.alive}${this.env.LIVE && rec.auto && s.board ? `:${s.board.ply}:${s.board.votes.length}` : ""}`;
+    const now = Date.now();
+    // (The typical wait under PLAY is Default's: a Bots off wait would skew it.)
+    const waitDue = rec.auto?.filledAt && !rec.auto.waitSaved && !rec.auto.botsOff;
+    if (!waitDue && this.reported?.key === key && (s.phase === "over" || now - this.reported.at < 60_000)) return;
+    if (s.phase === "waiting" && kind === "private" && !this.reported) return;
+    const gap = CAPACITY.presence.lobbyReportMs;
+    if (this.env.LIVE && this.reported && now - this.reported.at < gap && s.phase !== "over" && !waitDue) {
+      // Too soon after the last: the state as it is then follows (the object stays up for it).
+      if (!this.reportQueued) {
+        this.reportQueued = true;
+        this.ctx.waitUntil(
+          new Promise((r) => setTimeout(r, gap - (now - this.reported!.at))).then(() => {
+            this.reportQueued = false;
+            if (this.record) return this.reportLive(this.core(this.record.code)).catch(() => undefined);
+          }),
+        );
+      }
+      return;
+    }
+    this.reported = { key, at: now };
+    countCall("live.report");
+    const sql = d1Sql(this.env.DB);
+    await ensureSchema(sql, this.env.DB);
+    if (this.env.LIVE) await liveHub(this.env).report({ code: rec.code, mode: this.mode(), kind, ...s });
+    else await reportLobby(sql, { code: rec.code, mode: this.mode(), kind, ...s }, now);
+    // (Not once the lobby has closed, or a new one has its code, while the hub or D1 answered: that store would put this one back.)
+    if (waitDue && rec.auto && this.record === rec) {
+      rec.auto.waitSaved = true;
+      await this.store(rec);
+      await recordWait(sql, this.mode(), rec.auto.waiters ?? 0, rec.auto.waitMs ?? 0, now);
+    }
+  }
+
+  async exists(): Promise<boolean> {
+    if (!this.record || (await this.closeIfDue())) return false;
+    return true;
+  }
+
+  /** A chat report's lines from this match (LobbyCore.typedLinesFor; read only, nothing stored): none once it has closed. */
+  async reportLines(target: string, reporter: string, since: number): Promise<{ at: number; text: string }[]> {
+    if (!this.record || (await this.closeIfDue())) return [];
+    return this.core(this.record.code).typedLinesFor(target, reporter, since);
+  }
+
+  /**
+   * Whether this room still holds a Battle Tower party's floor `fight` (its result written or waiting to be): false once it has closed,
+   * or its code is another room's now (tower.ts settleStale lets such a floor go, free).
+   */
+  async holdsTowerFloor(fight: string): Promise<boolean> {
+    return !!this.record && this.record.party?.tower?.fight === fight;
+  }
+
+  /**
+   * Whether party `code`'s battle from its START `start` is over here (a Battle Tower party asks while its floor still shows under way: the
+   * delta review of #835, finding 2): this room has closed (it never started, nobody having come), it's another battle's room now, or its
+   * battle has reached its results (the call that tells the party may have failed).
+   */
+  async partyBattleDone(code: string, start: number): Promise<boolean> {
+    if (!this.record || (await this.closeIfDue())) return true;
+    const pl = this.record.party;
+    return !pl || pl.partyCode !== code || pl.startId !== start || this.record.phase === "results";
+  }
+
+  /** Whether the lobby is open, and where its match is (null: no such lobby, or it has closed). */
+  /** Whether it's open and where it's at; `matchmade` (PLAY's queue, not a code's lobby) and `mode` for friends' invites. */
+  /** `parties` (the e2e's test hook, where the test switches are on): each 50 v 50 party's group here, by its members' accounts. */
+  async status(parties = false): Promise<{ phase: "waiting" | "playing" | "over"; matchmade: boolean; mode: "crowd" | "raid" | "classic"; parties?: string[][] } | null> {
+    if (!this.record || (await this.closeIfDue())) return null;
+    const r = this.record;
+    const o = r.overrides ?? {};
+    return {
+      phase: r.phase === "results" ? "over" : r.phase === "lobby" && !r.auto?.filledAt ? "waiting" : "playing",
+      matchmade: !!r.auto,
+      mode: o.raid ? "raid" : o.mode === "crowd" ? "crowd" : "classic",
+      ...(parties ? { parties: Object.values(r.crowdParties ?? {}).map((p) => p.ids.map((id) => r.accounts?.[id] ?? id)) } : {}),
+    };
+  }
+
+  /**
+   * A new lobby under this code: false if the code is in use (a lobby that hasn't closed), so the caller tries
+   * another. `keepMs`: how long its results stay up (playtests).
+   */
+  async create(
+    code: string,
+    overrides?: LobbyRecord["overrides"],
+    auto?: { fillAt: number | null; botsOff?: boolean; reserve?: number; reserveMs?: number; engine?: boolean; party?: { size: number; pass: string } },
+    keepMs?: number,
+    party?: PartyLobby,
+  ): Promise<boolean | number> {
+    if (this.record && !(await this.closeIfDue())) return false;
+    this.record = newLobbyRecord(code, Date.now(), overrides, party);
+    if (auto?.engine) this.record.engine = true;
+    this.lastStored.clear();
+    this.fairStored = 0;
+    this.reservations = [];
+    if (keepMs) this.record.keepMs = keepMs;
+    const core = this.core(code);
+    // Matchmade: it starts by itself at fillAt with bots (or when full; Bots off: see LobbyCore.setAuto).
+    if (auto) core.setAuto(auto.fillAt, !!auto.botsOff);
+    // (Stored with its alarm: the fill time, or when it closes if nobody ever starts it.)
+    await this.persist(core);
+    // Matchmaking in batches: seats for the players on their way (how many it could give), or a 50 v 50 party's, whole.
+    if (auto?.party) {
+      const held = core.reserveParty(auto.party.size, auto.party.pass, auto.reserveMs ?? CAPACITY.queue.reservationMs, 0, true);
+      if (held) await this.persist(core);
+      // (Not held, never so in a new lobby: 0, not false, so the matchmaker doesn't take it for a code in use.)
+      return held ? true : 0;
+    }
+    if (auto?.reserve) return this.reserveSeats(core, auto.reserve, auto.reserveMs ?? CAPACITY.queue.reservationMs);
+    return true;
+  }
+
+  /**
+   * Matchmaking: a 50 v 50 party's seats, all of them under its pass (held `ms` for its members to connect), or none: false when
+   * they won't fit (with the seats held for others, and every party here whole on one team: LobbyCore.reserveParty).
+   */
+  async reserveParty(size: number, pass: string, ms: number): Promise<boolean> {
+    if (!this.record || (await this.closeIfDue())) return false;
+    const core = this.core(this.record.code);
+    const now = Date.now();
+    this.reservations = this.reservations.filter((t) => t > now);
+    const held = core.reserveParty(size, pass, ms, this.reservations.length);
+    if (held) await this.persist(core);
+    return held;
+  }
+
+  /** Matchmaking: still taking players. */
+  async joinable(): Promise<boolean> {
+    if (!this.record || (await this.closeIfDue())) return false;
+    return this.core(this.record.code).joinable();
+  }
+
+  /**
+   * Matchmaking: up to `n` seats for players on their way (each held `ms` for them to connect); how many it gave.
+   * None once it no longer takes players.
+   */
+  async reserve(n: number, ms: number): Promise<number> {
+    if (!this.record || (await this.closeIfDue())) return 0;
+    return this.reserveSeats(this.core(this.record.code), n, ms);
+  }
+
+  private reserveSeats(core: LobbyCore, n: number, ms: number): number {
+    const now = Date.now();
+    this.reservations = this.reservations.filter((t) => t > now);
+    const give = Math.max(0, Math.min(n, core.seatsLeft() - this.reservations.length));
+    for (let i = 0; i < give; i++) this.reservations.push(now + ms);
+    return give;
+  }
+
+  /** Bots off → Default: this seat leaves (see LobbyCore.release); when its person first joined, or null. */
+  async release(token: string): Promise<{ joinedAt: number } | null> {
+    if (!this.record || (await this.closeIfDue())) return null;
+    const core = this.core(this.record.code);
+    const out = core.release(token);
+    if (out) await this.persist(core);
+    return out;
+  }
+
+  /** Someone who has already waited joins: bots fill by `at` (see LobbyCore.hurry). */
+  async hurry(at: number): Promise<void> {
+    if (!this.record || (await this.closeIfDue())) return;
+    const core = this.core(this.record.code);
+    core.hurry(at);
+    await this.persist(core);
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
+    if (!this.record || (await this.closeIfDue())) return new Response("No such lobby", { status: 404 });
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    // The player id is attached to the socket after "hello"; the account (from the session cookie) now.
+    const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
+    this.ctx.acceptWebSocket(server);
+    // Online play needs a signed-in account (once sign-in is set up); a guest is told so on "hello". So is a player
+    // banned for fair play (only someone new to this lobby: a seat already taken stays, the ban counts from the next).
+    // A guest may sit in a matchmade 50 v 50, one game a day (Dec 2, guest-crowd.ts: claimed at hello), checked for bans as anyone.
+    const signedOut = !!this.env.DB && signInRequired(await withSecrets(this.env)) && !isSignedIn(account);
+    const crowdGuest = signedOut && !!account && ageAnswer(request) !== "under" && guestCrowdLobby(this.record);
+    const guest = signedOut && !crowdGuest;
+    const seated = !!account && Object.values(this.record.accounts ?? {}).includes(account.id);
+    const check = !guest && !seated && !!account && !!this.env.DB ? await banCheck(d1Sql(this.env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;
+    const banned = !!check?.banned;
+    // A matchmade lobby seats newcomers from its own side of fair play's engine pool only, whoever has the code (a seat already taken stays;
+    // a failed read lets them in, as a ban's does). Private lobbies and invites: anyone. The #618 review, m4.
+    const pooled = account ? (check ? !!check.pooled : null) : false;
+    const apart = !guest && !seated && !!this.record.auto && pooled !== null && pooled !== !!this.record.engine;
+    // (Admins, ADMIN_EMAILS as for the fair-play review: the boss battle's test trigger.)
+    const admin = !guest && isAdmin(await withSecrets(this.env), account);
+    // Chat's sender marks (typed-chat.ts ChatSocket), set here and never from a message: a signed-in account sends (and types once its
+    // chat is on), never from a device the age gate marked too young. A socket with no `typer` mark sends nothing.
+    const young = ageAnswer(request) === "under";
+    const typer = !!account && isSignedIn(account) && !young;
+    // (A resident (residents.ts): its sockets are refused while PAUSE_RESIDENTS is on, and its hello never wakes the engine server.)
+    const resident = account?.resident === 1;
+    server.serializeAttachment({ userId: account?.id, guest, banned, ...(crowdGuest ? { crowdGuest: { device: readCookie(request, DEVICE_COOKIE) } } : {}), ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    // Each socket's size and rate (SOCKET_LIMITS): the excess dropped unread, a socket that keeps flooding closed.
+    if (!socketAllows(ws, raw, "lobby")) return;
+    if (!this.record || (await this.closeIfDue())) return;
+    let msg: ClientMessage;
+    try {
+      msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
+    } catch {
+      return;
+    }
+    if (!atTheDoor(msg)) return;
+    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; crowdGuest?: { device: string | null }; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; young?: boolean; resident?: boolean } | null;
+    // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs
+    // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
+    if (attached?.resident && residentsPaused(this.env)) return this.refuseResident(ws, attached.playerId);
+    // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): a
+    // guest's socket or a device too young's sends nothing, typed or a quick line, whether or not it said hello and whatever the same
+    // seat's other sockets are. Refused here, before anything is read and before the lobby sees it, and answered on this socket alone.
+    if (msg.t === "chat") {
+      const no = socketRefusal(attached);
+      if (no) {
+        try {
+          ws.send(JSON.stringify(socketChatNo(msg.say, no, Date.now())));
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
+    }
+    // The host's scores: the engine server re-checks the close calls first (before the lobby is touched, so
+    // nothing changes under it while it waits), and its numbers are the ones used.
+    if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
+      msg = { ...msg, boards: await this.recheckOnServer(msg.boards) };
+    }
+    // Who's joining (their name, icon, chat packs, stored rating and any chat ban), read before the lobby is touched, as above.
+    const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId) : null;
+    // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
+    // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
+    // (A guest has no rank: never read, and left out of everyone's, as an unread seat is.)
+    const modeSeat = joining && attached?.userId && !attached.crowdGuest ? await this.readModeSeat(attached.userId) : null;
+    // A guest's seat in a matchmade 50 v 50 claims today's game for the device and the guest (Dec 2, guest-crowd.ts), before the lobby is
+    // touched as above: one lobby a day; this one again (a reload, another tab) is the same game. A claim that fails to read or write lets
+    // them in (logged), as a ban check that fails does. Back to a seat they hold here (a reconnect), nothing is claimed: the game was
+    // claimed as they sat down, and after the XP day turns (08:00 UTC) a claim would take the new day's game (the #1130 review's 6).
+    const holds = !!attached?.userId && this.record.humans.some((h) => this.record!.accounts?.[h.id] === attached.userId);
+    const crowdKey = msg.t === "hello" && attached?.crowdGuest && attached.userId && this.env.DB && !holds ? { uid: attached.userId, device: attached.crowdGuest.device } : null;
+    const claim = crowdKey
+      ? await claimGuestCrowd(d1Sql(this.env.DB!), crowdKey, this.record.code, Date.now()).catch((e: unknown) => {
+          console.log(`lobby ${this.record?.code}: a guest's 50 v 50 claim failed (${String(e)}): let in`);
+          return "again" as const;
+        })
+      : undefined;
+    // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
+    const uid = attached?.userId;
+    const recheck = msg.t === "chat" && this.env.DB && uid && Date.now() - (this.chatChecked.get(uid) ?? -Infinity) >= CHAT_MOD.recheckMs;
+    const block = recheck ? await chatBlock(d1Sql(this.env.DB!), uid, Date.now()).catch(() => undefined) : undefined;
+    if (uid && block !== undefined) this.chatChecked.set(uid, Date.now());
+    // Chat turned on during the match (its opt-in): may they type now? The account's switch, read again, as above (the outside review of
+    // Dec 3, issue 1: read after the core was built, a slow read let the match go on meanwhile, and its store then rolled the board back).
+    const typed = msg.t === "chatPrefs" && msg.typed === true && attached?.typer && uid && this.env.DB ? (await d1Sql(this.env.DB).first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", uid).catch(() => null))?.chat_on === 1 : null;
+    // (Closed while that was being read.)
+    if (!this.record) return;
+    // (What the record holds before the message, to skip the store when it changed nothing: not for a hello, which always stores.)
+    const before = msg.t === "hello" ? null : this.shape(this.record);
+    // Nothing from here to persist() waits on anything but storage: a core held across D1, KV or a fetch would store its stale board over
+    // the match's (persist refuses one: staleCore).
+    const core = this.core(this.record.code);
+    if (msg.t === "hello") {
+      if (attached?.guest) {
+        ws.send(JSON.stringify({ t: "error", message: SIGN_IN_TO_PLAY, now: Date.now() }));
+        ws.close(1008, "Sign in to play online");
+        return;
+      }
+      if (attached?.banned) {
+        ws.send(JSON.stringify({ t: "error", message: BANNED_MESSAGE, banned: true, now: Date.now() }));
+        ws.close(1008, "Banned");
+        return;
+      }
+      if (claim === null) {
+        ws.send(JSON.stringify({ t: "error", message: GUEST_LINES.crowdRefused, signUp: true, now: Date.now() }));
+        ws.close(1008, "Guest's game today used");
+        return;
+      }
+      // (The other side of the engine pool: told what anyone is told once a match has begun. Not a 50 v 50 party's member with
+      // its pass: one pooled member takes the whole party to the pool's queue, so the server sent them here. The fix round of #747, H1.)
+      if (attached?.apart && !core.crowdPassOpen(msg.party)) {
+        ws.send(JSON.stringify({ t: "error", message: MATCH_STARTED, now: Date.now() }));
+        ws.close(1008, MATCH_STARTED);
+        return;
+      }
+      const before = this.record.humans.length;
+      // Practice mode (unlimited power-ups) is for testers only (an admin, or a test server: Eric, Oct 15). A player's
+      // request is ignored, so nobody plays a ranked or fair-played match with the engine's moves on tap.
+      const practice = !!msg.practice && (this.env.TEST_SWITCHES === "1" || !!attached?.admin);
+      // Their rating is the one stored on their account, never the app's word: a low one claimed would meet a weaker raid
+      // boss. None yet, or no account: null, the prior (docs/decisions/2026-10-16-server-side-rating.md). A resident's seat is marked
+      // from its session as it's taken (residents.ts): the host rule passes over it while a real person is here, and a lobby of
+      // residents alone never asks the engine server (lobby.ts).
+      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, msg.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true);
+      // A new player took a seat: one held for the players on their way is theirs (the oldest). (A party's member had their own.)
+      if (result.ok && this.record.humans.length > before && !core.inCrowdParty(result.playerId)) this.reservations.shift();
+      if (!result.ok) {
+        ws.send(JSON.stringify({ t: "error", message: result.message, ...("ended" in result ? { ended: true } : {}), ...("left" in result ? { left: result.left } : {}), now: Date.now() }));
+        ws.close(1008, result.message);
+        // (A guest's claim made by this hello, with no seat to show for it (the match had begun, the lobby was full): given back.)
+        if (claim === "new" && crowdKey) await releaseGuestCrowd(d1Sql(this.env.DB!), crowdKey, this.record.code, Date.now()).catch(() => undefined);
+        return;
+      }
+      // Someone took their seat: wake the engine server so it's up by the first re-check. Only now, past the guest, ban and seat checks
+      // (the outside review of Dec 3: a signed-out socket's hellos in a loop kept the container up). (Not for a resident: a lobby of
+      // residents alone never asks it, lobby.ts residentsOnly; a real person's hello wakes it.)
+      if (!attached?.resident) this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up)));
+      ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.crowdGuest ? { crowdGuest: attached.crowdGuest } : {}), ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
+      core.keepModeSeat(result.playerId, modeSeat);
+      // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
+      // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
+      if (attached?.typer) core.chatTyping(result.playerId, !!joining?.chatOn);
+      if (joining) {
+        if (joining.owned) core.chatOwned(result.playerId, joining.owned);
+        if (joining.block !== undefined) core.chatStanding(attached!.userId!, joining.block);
+        if (joining.icon && this.icons.get(result.playerId) !== joining.icon) {
+          this.icons.set(result.playerId, joining.icon);
+          await this.ctx.storage.put(`icon:${result.playerId}`, joining.icon);
+        }
+      }
+      // connect() sent the welcome before the socket was attached; send it again now it can be found.
+      core.resendTo(result.playerId);
+      await this.persist(core);
+      return;
+    }
+    const playerId = attached?.playerId;
+    if (!playerId) return;
+    if (uid && block !== undefined) core.chatStanding(uid, block);
+    if (typed !== null) core.chatTyping(playerId, typed);
+    // (A guest leaving before the match begins gives today's 50 v 50 back, Dec 2: guest-crowd.ts. After it begins, the game was played.)
+    const guestLeaves = msg.t === "leave" && !!attached?.crowdGuest && !!uid && this.record.phase === "lobby";
+    if (msg.t === "ultimate") core.ultimateTrigger(playerId, !!attached?.admin);
+    else if (msg.t === "winForm") core.winFormTrigger(playerId, !!attached?.admin);
+    else core.message(playerId, msg);
+    // A message that changed nothing (one the lobby has no use for, a pick for a round gone by) stores nothing, as DuelGame.change
+    // (the outside review of Dec 3, issue 4: each one wrote the whole record).
+    if (before === null || !this.unchanged(core, before)) await this.persist(core);
+    await this.tellParty(core);
+    if (guestLeaves && this.record && this.env.DB) await releaseGuestCrowd(d1Sql(this.env.DB), { uid: uid!, device: attached!.crowdGuest!.device }, this.record.code, Date.now()).catch(() => undefined);
+  }
+
+  /**
+   * A Boss Battle party's battle tells its party: an AFK kick (out of the party too), and, once, that the battle is over
+   * (its passes go, so a later kick at the stage revokes nothing here). boss-party.ts.
+   */
+  private async tellParty(core: LobbyCore) {
+    const kicks = core.takePartyKicks();
+    const over = core.takePartyOver();
+    if (!kicks && !over) return;
+    await this.persist(core);
+    const code = (kicks ?? over)!.party;
+    const party = this.env.PARTIES.get(this.env.PARTIES.idFromName(code));
+    for (const m of kicks?.members ?? []) await party.kickMember(m).catch((e: unknown) => console.log(`party ${code}: kick ${m}: ${String(e)}`));
+    if (over) await party.battleOver(over.start).catch((e: unknown) => console.log(`party ${code}: battle over: ${String(e)}`));
+  }
+
+  /**
+   * Its party kicked `member` at the stage after START `start`: their pass no longer gets in (and they're out if in).
+   * For another party's or another START's battle (a reused code), or one that's over: nothing.
+   */
+  async revokePartyMember(member: string, party?: { code: string; start: number }): Promise<void> {
+    if (!this.record || (await this.closeIfDue())) return;
+    const core = this.core(this.record.code);
+    core.revokePartyMember(member, party);
+    await this.persist(core);
+    await this.tellParty(core);
+  }
+
+  /**
+   * PAUSE_RESIDENTS (residents.ts): a resident's socket is told "Residents are paused." and closed. Seated, it leaves its seat as a
+   * disconnect does (bots take it by LEAVING.awayMs); its attachment loses the seat first, so its close does nothing more.
+   */
+  private async refuseResident(ws: WebSocket, playerId: string | undefined) {
+    try {
+      ws.send(JSON.stringify({ t: "error", message: RESIDENTS_PAUSED, now: Date.now() }));
+    } catch {
+      // Socket already closed.
+    }
+    ws.serializeAttachment({ resident: true });
+    try {
+      ws.close(1008, RESIDENTS_PAUSED);
+    } catch {
+      // Already gone.
+    }
+    if (!playerId || !this.record || this.socketsOf(playerId).some((s) => s !== ws)) return;
+    const core = this.core(this.record.code);
+    core.disconnect(playerId);
+    await this.persist(core, ws);
+  }
+
+  async webSocketClose(ws: WebSocket) {
+    const playerId = (ws.deserializeAttachment() as { playerId?: string } | null)?.playerId;
+    if (!playerId || !this.record) return;
+    const others = this.socketsOf(playerId).filter((s) => s !== ws);
+    if (others.length) return;
+    const core = this.core(this.record.code);
+    core.disconnect(playerId);
+    await this.persist(core, ws);
+  }
+
+  async alarm() {
+    if (!this.record || (await this.closeIfDue())) return;
+    const core = this.core(this.record.code);
+    core.alarm();
+    await this.persist(core);
+    await this.tellParty(core);
+  }
+}
+
+/**
+ * One player's XP game for a match room's match (server/xp.ts): their moves and time as the room counted them (`span`: xpSpan); a
+ * win is 1st in Classic, their team's (or the crowd's against the boss) otherwise; nothing for leaving (abandoned), practice or a
+ * lobby a test switch made (except ?xpgame=MINUTES: that long, with enough moves). A friends' lobby (not matchmade) pays the win
+ * once an XP day per set of opponents (`opponents`: player ids, xpOpponents; only those with accounts count). A match where one
+ * device's word stood alone (`unvouched`) pays as a solo game, and so does a judge's whose job went unchecked (unauditedFor). A Boss
+ * Battle party's and a one-person raid's pay by SOLO_PAY too (soloPayRoom: no coins, its levels wait). Keyed by the match (its code and
+ * start).
+ */
+export function lobbyXpGame(
+  rec: LobbyRecord,
+  r: { playerId: string; placement: number; teamWon: boolean | null; abandoned?: true },
+  userId: string,
+  span: { moves: number; ms: number },
+  mode: string,
+  opponents: readonly string[],
+  signedInOnly: boolean,
+  now: number,
+): XpGame {
+  const o = rec.overrides ?? {};
+  const left = rec.left?.find((l) => l.id === r.playerId);
+  const practice = !!(rec.humans.find((h) => h.id === r.playerId)?.practice || left?.practice);
+  const forced = typeof o.xpGame === "number" ? o.xpGame : null;
+  const vs = rec.auto ? null : { vs: [...new Set(opponents.flatMap((id) => (rec.accounts?.[id] && rec.accounts[id] !== userId ? [rec.accounts[id]!] : [])))] };
+  return {
+    key: `lobby:${rec.code}:${rec.startedAt ?? rec.createdAt}`,
+    facts: {
+      ms: forced !== null ? forced * 60_000 : span.ms,
+      moves: forced !== null ? Math.max(span.moves, XP.minMoves) : span.moves,
+      won: mode === "classic" ? r.placement === 1 : r.teamWon === true,
+      resigned: left?.how === "resigned",
+      abandoned: !!r.abandoned,
+      test: forced === null && (!!o.tested || practice),
+    },
+    // (One device's word stood alone somewhere in the match (LobbyRecord.unvouched): it pays as a solo game does, under solo's
+    // daily caps on wins and minutes; the outside review of Nov 10, finding 5. Or a job they judged that the engine server couldn't check
+    // (unauditedFor: it fails closed for its judges; the review of #1194, S3, and its delta review, S1). Or a move of the Hidden Boss's in
+    // a phase 2 they played a board of: phase2Unvouched, theirs alone; the review of #677, M2.)
+    cap: rec.unvouched || unauditedFor(rec, r.playerId) || phase2Unvouched(rec, r.playerId) ? "solo" : vs,
+    // (A room with nobody to check the boss, ever: a Boss Battle party, a raid with one person in it. SOLO_PAY, the director's call 1
+    // on Eric's option 2, Dec 3: the same farm as a device's result with a second account.)
+    ...(soloPayRoom(rec) ? { soloPay: soloPayRoom(rec)! } : {}),
+    signedInOnly,
+    now,
+    // (Quests, phase 3: a raid is "boss", Crowd "crowd" (50 v 50), the rest "classic". A Battle Tower party's floor "tower": never the
+    // boss quests, as a solo floor's (Eric, Nov 20).)
+    quest: o.towerFloor ? "tower" : mode === "boss" ? "boss" : mode === "crowd" ? "crowd" : "classic",
+  };
+}
+
+/**
+ * A room whose pay rests on one device's word with nobody who could ever check the boss (SOLO_PAY; the director's call 1 on Eric's option
+ * 2, Dec 3): a Boss Battle party (`party`: only its friends, and no checker is drawn from a party; its Battle Tower floors and the Hidden
+ * Boss's room aside, which our server will play) and a boss raid everyone who took a seat in is one person (`alone`: one account, or one
+ * device for a guest; bots beside them). Its results pay no coins and drop no boss token, and the levels they reach wait (xp.ts
+ * grantXp). Keyed to the room's kind, never to `unvouched` in general: an honest room that lost its checker to a blip keeps XP's "solo"
+ * cap. A seat that left before move 1 (`early`) doesn't count, as in `ranked()`: it never checked a boss move, so a second account that
+ * resigns at the start can't make a raid two people's (the review of #1204, S1). One that leaves after move 1 still counts: it looks the
+ * same as an honest checker who dropped. Null: neither.
+ */
+export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | null {
+  if (rec.party) return rec.party.room || rec.party.tower ? null : "party";
+  if (!rec.overrides?.raid) return null;
+  const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
+  const owners = new Set(sat.map((id) => rec.accounts?.[id] ?? id));
+  return owners.size <= 1 ? "alone" : null;
+}
+
+/** What writing a lobby's results needs besides the record (Lobby.writeSome). */
+export interface SaveContext {
+  sql: Sql;
+  mode: LiveMode;
+  mail: ReturnType<typeof caseMailer>;
+  signedInOnly: boolean;
+  /** The kill switches PAUSE_REWARDS and the bosses resting. */
+  paused: boolean;
+  off: ReturnType<typeof pausedBosses>;
+  /** TEST_SWITCHES is "1" here: the tower's pool meets a boss of his own floors as an admin would (core towerPool's `unfinished`). */
+  testSwitches?: boolean;
+  /** The 50 v 50 rank is recorded now (mode-ranks.ts modeRanksOn: MODE_RANKS_LIVE or a test server, and not PAUSE_MODE_RANKS). */
+  modeRanks?: boolean;
+  /** Ranked's leave rules apply (not PAUSE_LEAVE_PENALTIES): a ranked 50 v 50 leaver's fee and mark. */
+  penalties?: boolean;
+}
+
+/**
+ * One player's result, written (the outside review of Nov 10, finding 9): fair play first (its signals and their level, which may put
+ * them in review), then their XP, then the result row with its rating (one batch), the Welcome Crate and a boss battle's token.
+ * Every write is keyed to this lobby (its code and creation), so writing it again (a retry, a restart) adds nothing: fair play's row
+ * and the result once per lobby (`since`), XP and rewards by their ledger keys. A failure throws (the caller keeps it to try again),
+ * except that fair play, XP, the Welcome Crate and the token stop holding the result up MATCH_SAVE.strictMinutes after its first failed
+ * try (then logged): a lasting bug in one of them never costs the result, and a minute or two of D1 trouble never costs them.
+ */
+/**
+ * A Battle Tower party floor's ends still to write (`towerQueue`), each taken out once written (written again, it changes nothing: tower.ts
+ * partyFloorWrite). Each member has at most one end a floor (LobbyCore.takeTowerEnds' `told`), so one that fails is passed over, not
+ * waited for: it's tried again on the next wake, and the others are written now (the review of #835, finding 7). A crate floor's crate
+ * failing holds its end up for MATCH_SAVE.strictMinutes after its first failed try, as writeResult's rewards: then the floor is written
+ * without its crate (logged), so a lasting fault in the ledger never costs the party's floor. `crate`: the grant (tests stand one in).
+ */
+export async function writeTowerEnds(
+  c: Pick<SaveContext, "sql" | "paused" | "off" | "testSwitches">,
+  rec: LobbyRecord,
+  now = Date.now(),
+  crate: (sql: Sql, uid: string, floor: number) => Promise<unknown> = (sql, uid, floor) => grantReward(sql, uid, 0, 1, towerCrateKey(floor), now),
+): Promise<{ written: number; failure: unknown }> {
+  let written = 0;
+  let failure: unknown = null;
+  for (const t of (rec.towerQueue ?? []).slice()) {
+    const lenient = t.failedAt !== undefined && now - t.failedAt >= MATCH_SAVE.strictMinutes * 60_000;
+    const pay = (uid: string, floor: number) =>
+      crate(c.sql, uid, floor).catch((e: unknown) => {
+        if (!lenient) throw e;
+        console.log(`towerCrate for ${rec.code}: floor ${floor} written without its crate (${String(e)})`);
+        countCall("lobby.towerCrateFailed");
+      });
+    try {
+      await partyFloorWrite(c.sql, now, t.fight, t.end, { pool: towerPool(c.off, undefined, { unfinished: !!c.testSwitches }), ...(c.paused ? {} : { crate: pay }) });
+      rec.towerQueue!.splice(rec.towerQueue!.indexOf(t), 1);
+      written++;
+    } catch (e) {
+      failure = e;
+      t.failedAt ??= now;
+    }
+  }
+  return { written, failure };
+}
+
+/** Results (and a Battle Tower party floor's ends) still to write. */
+const waitingWrites = (rec: LobbyRecord): number => (rec.saveQueue?.length ?? 0) + (rec.towerQueue?.length ?? 0);
+
+export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingResult): Promise<void> {
+  const since = rec.createdAt;
+  const lenient = p.failedAt !== undefined && Date.now() - p.failedAt >= MATCH_SAVE.strictMinutes * 60_000;
+  const soft = <T>(what: string, run: Promise<T>, fallback: T): Promise<T> =>
+    run.catch((e: unknown) => {
+      if (!lenient) throw e;
+      console.log(`${what} for ${rec.code}: ${String(e)}`);
+      countCall(`lobby.${what}Failed`);
+      return fallback;
+    });
+  // (A match that rested on one device's word (unvouched) builds no fair-play case: its numbers are that device's alone.)
+  const moves = rec.unvouched ? [] : (rec.fair?.[p.playerId] ?? []);
+  if (moves.length) await soft("fairPlay", recordFairPlay(c.sql, p.userId, { lobby: rec.code, mode: c.mode, moves, since }, p.at, c.mail), null);
+  // Their strikes as a judge (a failed audit, an answer alone far off the engine server's, …) on their fair-play record: a watch case
+  // (the outside review of Dec 3, issue 3). Once per match.
+  const strikes = rec.judges?.devices[p.playerId]?.why;
+  if (strikes?.length) await soft("judgeStrikes", recordJudgeStrikes(c.sql, p.userId, `${rec.code}:${since}`, strikes, p.at), undefined);
+  // (No result (the Hidden Boss's phase 2 couldn't go on: his move never came from the engine server): fair play from before it, and
+  // nothing else: no XP, no result row (no win or loss, no rank), no Welcome Crate, no token. Eric, Nov 13: "nothing counts".)
+  if (p.result.noResult) return;
+  // (A player in review, or banned, has their results held off ranking until they're cleared.)
+  const held = !(await eligibleForRanked(c.sql, p.userId));
+  // XP (Nov 9): decided from this room's own count and clock, granted once (keyed by this match), kept on the result row for the result
+  // screen to ask for (server/xp.ts).
+  // (Play coins (Nov 25) are paid with it, in the same batch: the 50 v 50 top places' bonus as the room saw it at the end.)
+  const xp = await soft(
+    "xp",
+    grantXp(c.sql, p.userId, { ...lobbyXpGame(rec, p.result, p.userId, p.span, c.mode, p.opponents, c.signedInOnly, p.at), paused: c.paused, ...(p.crowdTop ? { coin: { crowdTop: true } } : {}) }),
+    null,
+  );
+  const row = { ...p.result, mode: c.mode, online: true, lobby: rec.code, held, playMs: p.span.ms, moves: p.span.moves, xp };
+  // The 50 v 50 rank (PR 3; mode-ranks.ts): in a public 50 v 50 whose people's records were read as they took their seats, the rank
+  // moves in the result row's own batch, from their own row read fresh; not for a match resting on one device's word (unvouched), nor
+  // for a judge whose job went unchecked (unauditedFor).
+  const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && !unauditedFor(rec, p.playerId) && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
+  const me = entrants?.find((e) => e.id === p.playerId);
+  // (A rank that still can't be written once the result is lenient (failing past MATCH_SAVE.strictMinutes): logged and counted, and the
+  // result row goes in alone, rp null, so the player keeps their result. No double count: a landed rank write put its result row in
+  // the same batch, and the plain insert then writes nothing. The review of #1111, S1.)
+  const ranked = entrants && me ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held }).then(() => true), false) : false;
+  if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since });
+  // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.
+  if (p.battle) {
+    const b = bossBattleStmt(p.userId, onlineBossBattle(rec, p), p.at);
+    await soft("bossBattle", c.sql.run(b.sql, ...b.params), undefined);
+  }
+  // The Welcome Crate (Nov 6): a finished game may earn it, once ever (welcome.ts; an abandoned one isn't counted).
+  await soft("welcome", grantWelcomeCrate(c.sql, p.userId, p.at), []);
+  // Boss tokens: a boss battle counts once it reached 10 of their own moves or 5 minutes (this room's count and clock), win or lose;
+  // then maybe a token (boss-tokens.ts), once: keyed by this match (its code and start) and the account. Not in a room whose pay rests
+  // on one device's word (soloPayRoom; SOLO_PAY.tokensPerDay 0, Dec 3).
+  if (p.battle && battleCounts(p.battle) && !soloPayRoom(rec)) {
+    const op = opKeys.onlineDrop(rec.code, rec.startedAt ?? rec.createdAt);
+    await soft("bossToken", countBossBattle(c.sql, p.userId, p.at, { battle: rec.code, op, off: c.off, signedInOnly: c.signedInOnly }), undefined);
+  }
+}
+
+/**
+ * An online boss battle (a raid, a Boss Battle party, a tower party's floor) for fair play's boss results guard (fairplay-bosses.ts): the
+ * boss's strength as his moves were played (the battle's brain, else his tier), the room's count of the player's moves and its clock, the
+ * account hosting his moves at the end, and whether anything in the match stood on one device's word (LobbyRecord.unvouched, its first
+ * reason; a phase 2 of the player's boards on one device's word too): then his moves weren't all checked by a second device.
+ */
+export function onlineBossBattle(rec: LobbyRecord, p: PendingResult): BossRecord {
+  const floor = typeof rec.overrides?.towerFloor === "number" ? rec.overrides.towerFloor : null;
+  const why = rec.unvouched ?? (phase2Unvouched(rec, p.playerId) ? "phase 2's moves stood on one device's word" : null);
+  return {
+    kind: floor ? "party" : "raid",
+    battle: `lobby:${rec.code}:${rec.startedAt ?? rec.createdAt}`,
+    boss: p.result.bossId ?? null,
+    level: rec.bossBrain?.rating ?? p.result.bossElo ?? null,
+    floor,
+    outcome: outcomeOf(p.result.teamWon),
+    moves: p.battle?.moves ?? p.span.moves,
+    ms: p.battle?.ms ?? p.span.ms,
+    host: rec.hostId ? (rec.accounts?.[rec.hostId] ?? null) : null,
+    checked: !why,
+    why,
+  };
+}
+
+/** The cutscene's hold for a test server (CUTSCENE_HOLD_MS, only with TEST_SWITCHES on): 1 s to 120 s, else the setting's own. */
+function cutsceneHold(env: Pick<Env, "TEST_SWITCHES" | "CUTSCENE_HOLD_MS">): { cutsceneHoldMs?: number } {
+  const ms = Number(env.CUTSCENE_HOLD_MS);
+  return env.TEST_SWITCHES === "1" && Number.isFinite(ms) && ms >= 1000 && ms <= 120_000 ? { cutsceneHoldMs: Math.round(ms) } : {};
+}
+
+/** A lobby a guest may sit in (Dec 2, guest-crowd.ts): a matchmade 50 v 50 (PLAY's queue), never a raid, Classic or a private lobby. */
+export const guestCrowdLobby = (rec: LobbyRecord | null | undefined): boolean => !!rec?.auto && rec.overrides?.mode === "crowd" && !rec.overrides?.raid;

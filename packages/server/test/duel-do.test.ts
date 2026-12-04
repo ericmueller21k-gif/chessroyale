@@ -1,0 +1,728 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RANKED_1V1, TOWN_TABLES, WATCH_GUEST } from "@chessroyale/core";
+import { DUEL_PROTOCOL, DUEL_UPDATE, type DuelServerMessage } from "@chessroyale/chess/duel";
+import { createGuest, createSession, d1Sql, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
+import { duelEntrant, duelGamesOf, rankedRecordOf } from "../src/ranked.ts";
+import { DuelGame } from "../src/duel-do.ts";
+import { xpOf } from "../src/xp.ts";
+import { memoryDb } from "./memory-db.ts";
+
+/**
+ * Ranked 1 v 1's game object (duel-do.ts) on a fake runtime: a game through to checkmate over its sockets, recorded in
+ * D1 once with each player told what it did for them, picked up again after a restart, its alarm on the next thing
+ * due, and closed (everything deleted) once its results have been up their time.
+ */
+
+class FakeSocket {
+  sent: DuelServerMessage[] = [];
+  closed: number | null = null;
+  private attachment: unknown = null;
+  serializeAttachment(a: unknown) {
+    this.attachment = JSON.parse(JSON.stringify(a));
+  }
+  deserializeAttachment() {
+    return this.attachment;
+  }
+  send(text: string) {
+    this.sent.push(JSON.parse(text));
+  }
+  reason = "";
+  close(code: number, reason = "") {
+    this.closed = code;
+    this.reason = reason;
+  }
+  accept() {}
+  last<T extends DuelServerMessage["t"]>(t: T) {
+    return [...this.sent].reverse().find((m) => m.t === t) as Extract<DuelServerMessage, { t: T }> | undefined;
+  }
+}
+
+const T0 = 1_800_000_000_000;
+
+/**
+ * A fake runtime: storage (writes counted), alarms, sockets, waitUntil. `envExtra`: the Worker's variables;
+ * `slowDb`: D1's next batch hangs until `failBatch` is called (a recording slow to fail, or cut short by an eviction).
+ */
+async function runtime(envExtra: Record<string, unknown> = {}) {
+  const store = new Map<string, unknown>();
+  const writes = { put: 0 };
+  let alarm: number | null = null;
+  const sockets: FakeSocket[] = [];
+  const pending: Promise<unknown>[] = [];
+  const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+  const ctx = {
+    storage: {
+      get: async (k: string) => clone(store.get(k)),
+      put: async (k: string, v: unknown) => {
+        writes.put++;
+        store.set(k, clone(v));
+      },
+      setAlarm: async (t: number) => void (alarm = t),
+      deleteAlarm: async () => void (alarm = null),
+      deleteAll: async () => store.clear(),
+    },
+    getWebSockets: () => sockets.filter((s) => s.closed === null),
+    acceptWebSocket: (ws: FakeSocket) => void sockets.push(ws),
+    waitUntil: (p: Promise<unknown>) => void pending.push(p.catch(() => undefined)),
+    blockConcurrencyWhile: (fn: () => Promise<unknown>) => fn(),
+  };
+  const { sql, d1 } = memoryDb();
+  await ensureSchema(sql);
+  const ann = (await createGuest(sql, T0, "Ann")).user;
+  const bob = (await createGuest(sql, T0, "Bob")).user;
+  const slow = { hang: false, fail: null as ((e: Error) => void) | null, down: false, xpFails: 0, prepared: 0 };
+  const db = new Proxy(d1 as object, {
+    get(t, k) {
+      // (Every D1 statement the game asks for, counted.)
+      if (k === "prepare") slow.prepared++;
+      // (`down`: every batch fails at once, as in a D1 outage.)
+      if (k === "batch" && slow.down) return () => Promise.reject(new Error("D1 is down"));
+      // (`xpFails`: the next that many XP grants' batches (their ops keyed "xp:duel:…", "coins:duel:…" and so on) fail; the rest go in.)
+      if (k === "batch" && slow.xpFails > 0)
+        return (stmts: { params?: unknown[] }[]) => {
+          if (slow.xpFails > 0 && stmts.some((s) => s.params?.some((p) => typeof p === "string" && /^(xp|xpwin|coins|coinsbonus):duel:/.test(p)))) {
+            slow.xpFails--;
+            return Promise.reject(new Error("D1_ERROR: Network connection lost."));
+          }
+          return (d1.batch as (s: unknown[]) => Promise<unknown>)(stmts);
+        };
+      if (k === "batch" && slow.hang)
+        return () =>
+          new Promise((_, reject) => {
+            slow.hang = false;
+            slow.fail = reject;
+          });
+      const v = (t as Record<string | symbol, unknown>)[k as string];
+      return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+    },
+  });
+  const env = { DB: db, ...envExtra } as never;
+  const make = async () => {
+    const g = new DuelGame(ctx as unknown as DurableObjectState, env);
+    await Promise.resolve();
+    return g;
+  };
+  /** A player's socket as the game marks it when it opens (`marks`: chat's sender marks, typed-chat.ts ChatSocket). */
+  const socket = (color: "w" | "b", uid: string, marks: { typer?: true; young?: true } = {}) => {
+    const ws = new FakeSocket();
+    ws.serializeAttachment({ color, uid, ...marks });
+    sockets.push(ws);
+    return ws;
+  };
+  const settle = async () => {
+    while (pending.length) await pending.shift();
+  };
+  return { store, writes, slow, sockets, make, socket, settle, sql, ann, bob, d1, get alarm() { return alarm; } };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(T0);
+});
+afterEach(() => vi.useRealTimers());
+
+describe("the 1 v 1 game object", () => {
+  it("a hello again on a socket that said one is answered from the room alone (Dec 3, the ranked audit's issue 5): no D1 reads, no storage write", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const players = { w: (await duelEntrant(d1Sql(rt.d1), rt.ann)).player, b: (await duelEntrant(d1Sql(rt.d1), rt.bob)).player };
+    expect(await game.create("ABCDE", players)).toBe(true);
+    const w = rt.socket("w", rt.ann.id);
+    const b = rt.socket("b", rt.bob.id);
+    const hello = JSON.stringify({ t: "hello", v: DUEL_PROTOCOL });
+    await game.webSocketMessage(b as never, hello);
+    await game.webSocketMessage(w as never, hello);
+    const [reads, writes, toBob] = [rt.slow.prepared, rt.writes.put, b.sent.length];
+    expect(reads).toBeGreaterThan(0);
+    // (50: under the socket's burst, SOCKET_LIMITS, #1194; more would be refused for the rate, not answered.)
+    for (let i = 0; i < 50; i++) await game.webSocketMessage(w as never, hello);
+    expect([rt.slow.prepared, rt.writes.put]).toEqual([reads, writes]);
+    // (Each was answered with the game as it is, to Ann's socket alone: Bob heard none of it.)
+    expect(w.sent.filter((m) => m.t === "welcome")).toHaveLength(51);
+    expect(w.last("welcome")!.game.phase).toBe("versus");
+    expect(b.sent.length).toBe(toBob);
+    // A new socket of the same player (a reload) says hello as ever: its reads again.
+    const again = rt.socket("w", rt.ann.id);
+    const [beforeAgain, putsAgain] = [rt.slow.prepared, rt.writes.put];
+    await game.webSocketMessage(again as never, hello);
+    expect(rt.slow.prepared).toBeGreaterThan(reads);
+    const one = { reads: rt.slow.prepared - beforeAgain, puts: rt.writes.put - putsAgain };
+    // A burst on a fresh socket (hellos sent together, all arriving before the first one's reads are back): one hello's reads, the rest
+    // answered from the room (#1195's review, S4: the flag was set after the reads, so every one of them read and wrote).
+    const burst = rt.socket("w", rt.ann.id);
+    const [before, putsBefore] = [rt.slow.prepared, rt.writes.put];
+    await Promise.all(Array.from({ length: 20 }, () => game.webSocketMessage(burst as never, hello)));
+    expect({ reads: rt.slow.prepared - before, puts: rt.writes.put - putsBefore }).toEqual(one);
+    expect(burst.sent.filter((m) => m.t === "welcome")).toHaveLength(20);
+  });
+
+  it("who may send in chat is each socket's own (the review of #1228, M1 and S1): a too-young device's socket sends nothing with no hello, after its hello, or beside the same account's other socket, and never stops that one typing", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const sql = d1Sql(rt.d1);
+    for (const u of [rt.ann, rt.bob]) await sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", u.id);
+    const players = { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player };
+    expect(await game.create("ABCDE", players)).toBe(true);
+    const hello = JSON.stringify({ t: "hello", v: DUEL_PROTOCOL });
+    const send = (ws: FakeSocket, msg: object) => game.webSocketMessage(ws as never, JSON.stringify(msg));
+    const told = (ws: FakeSocket) => ws.sent.filter((m) => m.t === "chatNo").map((m) => (m as { message?: string }).message);
+    const heard = (ws: FakeSocket) => ws.sent.filter((m) => m.t === "chat").map((m) => (m as { line: { text?: string; say: string } }).line).map((l) => l.text ?? l.say);
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    await game.webSocketMessage(w as never, hello);
+    await send(w, { t: "chatPrefs", typed: true });
+    // M1: Bob's too-young device, its socket saying no hello. A quick line and a typed one: refused on that socket, and Ann hears nothing.
+    const kid = rt.socket("b", rt.bob.id, { young: true });
+    await send(kid, { t: "chat", say: "good-luck" });
+    await send(kid, { t: "chat", say: "", text: "hi" });
+    expect(told(kid)).toEqual(["Chat is read-only.", "Chat is read-only."]);
+    expect(kid.last("chatNo")).toMatchObject({ reason: "typed", say: "" });
+    expect(heard(w)).toEqual([]);
+    // After its hello, and after it asks for typed lines: the same.
+    await game.webSocketMessage(kid as never, hello);
+    await send(kid, { t: "chatPrefs", typed: true });
+    await send(kid, { t: "chat", say: "good-luck" });
+    expect(told(kid)).toHaveLength(3);
+    // S1: the same account's other device, a typer. Its hello doesn't open the too-young socket; its own lines go.
+    const other = rt.socket("b", rt.bob.id, { typer: true });
+    await game.webSocketMessage(other as never, hello);
+    await send(kid, { t: "chat", say: "", text: "from the young socket" });
+    await send(kid, { t: "chat", say: "good-luck" });
+    expect(told(kid)).toEqual(Array(5).fill("Chat is read-only."));
+    expect(other.sent.filter((m) => m.t === "chatNo")).toEqual([]);
+    await send(other, { t: "chat", say: "", text: "from the other device" });
+    expect(heard(w)).toEqual(["from the other device"]);
+    // The reverse: a too-young device's hello last never stops the other device typing.
+    const late = rt.socket("b", rt.bob.id, { young: true });
+    await game.webSocketMessage(late as never, hello);
+    vi.setSystemTime(Date.now() + 6_000);
+    await send(late, { t: "chat", say: "good-luck" });
+    expect(told(late)).toEqual(["Chat is read-only."]);
+    await send(other, { t: "chat", say: "", text: "still typing" });
+    await send(other, { t: "chat", say: "good-luck" });
+    expect(other.sent.filter((m) => m.t === "chatNo")).toEqual([]);
+    expect(heard(w)).toEqual(["from the other device", "still typing", "good-luck"]);
+    // (A socket with neither mark, which no app's 1 v 1 opens since the queue needs an account: a guest's words.)
+    const bare = rt.socket("b", rt.bob.id);
+    await send(bare, { t: "chat", say: "good-luck" });
+    expect(told(bare)).toEqual(["Sign in to chat."]);
+  });
+
+  it("a game to checkmate over its sockets: recorded once, each player told, then closed and forgotten", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const players = { w: (await duelEntrant(d1Sql(rt.d1), rt.ann)).player, b: (await duelEntrant(d1Sql(rt.d1), rt.bob)).player };
+    expect(await game.create("ABCDE", players)).toBe(true);
+    expect(await game.create("ABCDE", players)).toBe(false);
+    expect(rt.alarm).toBe(T0 + RANKED_1V1.joinSeconds * 1000);
+    const w = rt.socket("w", rt.ann.id);
+    const b = rt.socket("b", rt.bob.id);
+    await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    expect(b.last("game")!.game.phase).toBe("versus");
+    expect(b.last("chatLog")!.packs.length).toBeGreaterThan(0);
+    // The vote, the overlay, play: on its alarms.
+    vi.setSystemTime(T0 + RANKED_1V1.versusMs + 100);
+    await game.webSocketMessage(w as never, JSON.stringify({ t: "pick", zone: "bullet" }));
+    for (const t of [T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000, T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs]) {
+      expect(rt.alarm).toBe(t);
+      vi.setSystemTime(t);
+      await game.alarm();
+    }
+    expect(w.last("game")!.game).toMatchObject({ phase: "play", control: "bullet" });
+    // A restart picks it up where it was.
+    const again = await rt.make();
+    for (const [i, m] of ["f2f3", "e7e5", "g2g4", "d8h4"].entries()) {
+      vi.setSystemTime(Date.now() + 1000);
+      await again.webSocketMessage((i % 2 ? b : w) as never, JSON.stringify({ t: "move", uci: m, ply: i }));
+    }
+    expect(b.last("game")!.game.end).toMatchObject({ result: "0-1", reason: "checkmate" });
+    await rt.settle();
+    expect(w.last("outcome")!.outcome.change!.after.label).toBe("Placement 1/5");
+    expect(b.last("outcome")!.outcome.change!.after.label).toBe("Placement 1/5");
+    // (XP, Nov 9: a game of 2 moves each counts for no one.)
+    expect(w.last("outcome")!.outcome.xp).toMatchObject({ none: "short", parts: [] });
+    expect(b.last("outcome")!.outcome.xp).toMatchObject({ none: "short", parts: [] });
+    const sql = d1Sql(rt.d1);
+    expect((await rankedRecordOf(sql, rt.bob.id)).record).toMatchObject({ games: 1, wins: 1 });
+    expect((await duelGamesOf(sql, rt.ann.id))[0]).toMatchObject({ result: "0-1", reason: "checkmate", control: "bullet" });
+    // Closed once the results have been up their time: everything deleted, the sockets told.
+    const end = (rt.store.get("game") as { closeAt: number }).closeAt;
+    expect(rt.alarm).toBe(end);
+    vi.setSystemTime(end);
+    await again.alarm();
+    expect(rt.store.size).toBe(0);
+    expect(w.last("closed")).toBeDefined();
+    expect(await again.exists()).toBe(false);
+  });
+
+  it("XP (Nov 9): 10 moves each counts; the winner's +50 in the outcome, the resigner's counted loss; once, whatever the retries", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const players = { w: (await duelEntrant(d1Sql(rt.d1), rt.ann)).player, b: (await duelEntrant(d1Sql(rt.d1), rt.bob)).player };
+    await game.create("FGHJK", players);
+    const w = rt.socket("w", rt.ann.id);
+    const b = rt.socket("b", rt.bob.id);
+    await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    for (const t of [T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000, T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs]) {
+      vi.setSystemTime(t);
+      await game.alarm();
+    }
+    const line = "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 c2c3 d7d6 b1d2 e8g8 e1g1 a7a6 a2a4 c8e6 f1e1 h7h6 h2h3 f8e8".split(" ");
+    for (const [i, m] of line.entries()) {
+      vi.setSystemTime(Date.now() + 1000);
+      await game.webSocketMessage((i % 2 ? b : w) as never, JSON.stringify({ t: "move", uci: m, ply: i }));
+    }
+    await game.webSocketMessage(w as never, JSON.stringify({ t: "resign" }));
+    await rt.settle();
+    expect(b.last("game")!.game.end).toMatchObject({ result: "0-1", reason: "resign" });
+    // (Its coins with its XP since Nov 25 (PLAY_COINS): a 20-second game's play coin (at least 1) and the win's 15; the outcome's
+    // coin line is their sum.)
+    expect(b.last("outcome")!.outcome.xp).toEqual({
+      before: 0,
+      after: 50,
+      levelBefore: 1,
+      levelAfter: 1,
+      parts: [{ label: "Win", xp: 50 }],
+      coins: { play: 1, bonus: 15, parts: [{ label: "Win", coins: 15 }], step: 0, today: { play: 1, bonus: 15 } },
+    });
+    expect(b.last("outcome")!.outcome.coins).toBe(16);
+    expect(w.last("outcome")!.outcome.xp).toEqual({ before: 0, after: 0, levelBefore: 1, levelAfter: 1, parts: [], coins: { play: 1, bonus: 0, parts: [], step: null, today: { play: 1, bonus: 0 } } });
+    expect(w.last("outcome")!.outcome.coins).toBe(1);
+    expect(await xpOf(d1Sql(rt.d1), rt.bob.id)).toBe(50);
+  });
+
+  it("XP and its coins when D1 fails (Nov 25, the review's M1): a grant refused once is tried again at once and pays once; one still failing keeps the ranks, and the room's next try pays it, never recording the game twice", async () => {
+    // (Two hours before T0: a failed recording reports itself to the ops page, whose module keeps when it last wrote; later tests, at
+    // T0, then find that long past and write at once, never on a timer these fake timers hold.)
+    const base = T0 - 2 * 3_600_000;
+    /** A game of 10 moves each, White resigning (Black's win: 50 XP, 1 play coin and the win's 15). */
+    const play = async (rt: Awaited<ReturnType<typeof runtime>>, code: string) => {
+      vi.setSystemTime(base);
+      const game = await rt.make();
+      await game.create(code, { w: (await duelEntrant(d1Sql(rt.d1), rt.ann)).player, b: (await duelEntrant(d1Sql(rt.d1), rt.bob)).player });
+      const w = rt.socket("w", rt.ann.id);
+      const b = rt.socket("b", rt.bob.id);
+      await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+      await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+      for (const t of [base + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000, base + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs]) {
+        vi.setSystemTime(t);
+        await game.alarm();
+      }
+      const line = "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 c2c3 d7d6 b1d2 e8g8 e1g1 a7a6 a2a4 c8e6 f1e1 h7h6 h2h3 f8e8".split(" ");
+      for (const [i, m] of line.entries()) {
+        vi.setSystemTime(Date.now() + 1000);
+        await game.webSocketMessage((i % 2 ? b : w) as never, JSON.stringify({ t: "move", uci: m, ply: i }));
+      }
+      await game.webSocketMessage(w as never, JSON.stringify({ t: "resign" }));
+      await rt.settle();
+      return { game, w, b };
+    };
+    const coins = async (rt: Awaited<ReturnType<typeof runtime>>, uid: string) => (await d1Sql(rt.d1).first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", uid))?.coins ?? 0;
+    // Once: White's first grant fails; tried again at once, it goes in. Each side paid once.
+    const once = await runtime();
+    once.slow.xpFails = 1;
+    const a = await play(once, "FGHJK");
+    expect(once.slow.xpFails).toBe(0);
+    expect(a.b.last("outcome")!.outcome).toMatchObject({ coins: 16, xp: { after: 50 } });
+    expect(a.w.last("outcome")!.outcome).toMatchObject({ coins: 1 });
+    expect([await coins(once, once.bob.id), await coins(once, once.ann.id), await xpOf(d1Sql(once.d1), once.bob.id)]).toEqual([16, 1, 50]);
+    // Three times in a row (all its tries): no outcome yet, the ranks kept on the room's record; the alarm's try goes on from them.
+    const rt = await runtime();
+    rt.slow.xpFails = 3;
+    const { game, w, b } = await play(rt, "FGHJK");
+    expect(w.last("outcome")).toBeUndefined();
+    const stored = rt.store.get("game") as { outcomes: unknown; ranks?: Record<"w" | "b", { change: { before: { label: string }; after: { label: string } } }> };
+    expect(stored.outcomes).toBeNull();
+    expect(stored.ranks!.b.change.after.label).toBe("Placement 1/5");
+    expect(await duelGamesOf(d1Sql(rt.d1), rt.ann.id)).toHaveLength(1);
+    vi.setSystemTime(rt.alarm!);
+    await game.alarm();
+    await rt.settle();
+    // (Its outcome as first recorded: the rank it moved from and to, not "as it stands"; the game recorded once; each side paid once.)
+    const out = b.last("outcome")!.outcome;
+    expect(out).toMatchObject({ coins: 16, xp: { after: 50 }, change: { after: { label: "Placement 1/5" } } });
+    expect(out.change!.before.label).not.toBe(out.change!.after.label);
+    expect(w.last("outcome")!.outcome).toMatchObject({ coins: 1 });
+    expect(await duelGamesOf(d1Sql(rt.d1), rt.ann.id)).toHaveLength(1);
+    expect((await rankedRecordOf(d1Sql(rt.d1), rt.bob.id)).record).toMatchObject({ games: 1, wins: 1 });
+    expect([await coins(rt, rt.bob.id), await coins(rt, rt.ann.id), await xpOf(d1Sql(rt.d1), rt.bob.id)]).toEqual([16, 1, 50]);
+  });
+
+  it("Cancel just as it paired (abandon): called off before anyone arrives, nothing recorded; a stranger can't", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const sql = d1Sql(rt.d1);
+    await game.create("ABCDE", { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player });
+    await game.abandon("someone-else");
+    expect(await game.status()).toMatchObject({ phase: "waiting" });
+    await game.abandon(rt.bob.id);
+    expect((rt.store.get("game") as { noShow: { result: string; reason: string; by: string } }).noShow).toMatchObject({ result: "aborted", reason: "abort", by: "b" });
+    expect(await game.status()).toMatchObject({ phase: "over" });
+    expect((await rankedRecordOf(sql, rt.ann.id)).stored).toBe(false);
+    expect(await duelGamesOf(sql, rt.ann.id)).toEqual([]);
+  });
+
+  it("a recording lost mid-way (slow to fail, or cut short by an eviction) is tried again on a wake; the alarm never spins meanwhile", async () => {
+    const rt = await runtime();
+    const sql = d1Sql(rt.d1);
+    const game = await rt.make();
+    await game.create("ABCDE", { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player });
+    const w = rt.socket("w", rt.ann.id);
+    const b = rt.socket("b", rt.bob.id);
+    await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs);
+    await game.alarm();
+    await game.alarm();
+    rt.slow.hang = true;
+    for (const [i, m] of ["f2f3", "e7e5", "g2g4", "d8h4"].entries()) {
+      vi.setSystemTime(Date.now() + 1000);
+      await game.webSocketMessage((i % 2 ? b : w) as never, JSON.stringify({ t: "move", uci: m, ply: i }));
+    }
+    for (let i = 0; i < 100 && !rt.slow.fail; i++) await Promise.resolve();
+    expect(rt.slow.fail).not.toBeNull();
+    // Still recording at its retry time: the alarm moves on, never into the past (no tight loop), and no second try.
+    const end = Date.now();
+    vi.setSystemTime(end + 20_000);
+    await game.alarm();
+    expect(rt.alarm).toBeGreaterThanOrEqual(end + 20_000 + 15_000);
+    // The slow try fails at last; a later alarm tries again, and this time it goes in.
+    rt.slow.fail!(new Error("D1 timed out"));
+    await rt.settle();
+    vi.setSystemTime(rt.alarm!);
+    await game.alarm();
+    await rt.settle();
+    expect(w.last("outcome")!.outcome.change!.after.label).toBe("Placement 1/5");
+    expect(await duelGamesOf(sql, rt.ann.id)).toHaveLength(1);
+    // An eviction mid-recording: a fresh object from storage (outcome not stored) records again on its alarm, harmlessly.
+    const stored = rt.store.get("game") as { outcomes: unknown; recordTries: number };
+    expect(stored.outcomes).not.toBeNull();
+    rt.store.set("game", { ...stored, outcomes: null });
+    const fresh = await rt.make();
+    vi.setSystemTime(Date.now() + 15_000);
+    await fresh.alarm();
+    await rt.settle();
+    expect(await duelGamesOf(sql, rt.ann.id)).toHaveLength(1);
+    expect((await rankedRecordOf(sql, rt.bob.id)).record).toMatchObject({ games: 1, wins: 1 });
+    // (Recorded before: each hears their rank as it stands, with no points named.)
+    expect(w.last("outcome")!.outcome).toMatchObject({ change: { points: null, after: { label: "Placement 1/5" } }, coins: 0 });
+  });
+
+  it("a game on a test's clock where test switches are off is unranked: nothing recorded, no coins", async () => {
+    for (const [envExtra, ranked] of [[{}, false], [{ TEST_SWITCHES: "1" }, true]] as const) {
+      vi.setSystemTime(T0);
+      const rt = await runtime(envExtra);
+      const sql = d1Sql(rt.d1);
+      const game = await rt.make();
+      await game.create("ABCDE", { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player }, { testSeconds: 30 });
+      const w = rt.socket("w", rt.ann.id);
+      const b = rt.socket("b", rt.bob.id);
+      await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+      await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+      vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs);
+      await game.alarm();
+      await game.alarm();
+      for (const [i, m] of ["f2f3", "e7e5", "g2g4", "d8h4"].entries()) {
+        vi.setSystemTime(Date.now() + 1000);
+        await game.webSocketMessage((i % 2 ? b : w) as never, JSON.stringify({ t: "move", uci: m, ply: i }));
+      }
+      await rt.settle();
+      if (ranked) expect(b.last("outcome")!.outcome.change!.after.label).toBe("Placement 1/5");
+      else expect(b.last("outcome")!.outcome).toEqual({ change: null, coins: 0, unranked: true });
+      expect(await duelGamesOf(sql, rt.ann.id)).toHaveLength(ranked ? 1 : 0);
+      expect((await rankedRecordOf(sql, rt.bob.id)).stored).toBe(ranked);
+    }
+  });
+
+  it("an app on another protocol is told to reload; a sync or a refused move stores nothing", async () => {
+    const rt = await runtime();
+    const sql = d1Sql(rt.d1);
+    const game = await rt.make();
+    await game.create("ABCDE", { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player });
+    const w = rt.socket("w", rt.ann.id);
+    const b = rt.socket("b", rt.bob.id);
+    await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL + 1 }));
+    expect(w.last("error")).toMatchObject({ message: DUEL_UPDATE, reload: true });
+    expect(w.last("welcome")).toBeUndefined();
+    await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs);
+    await game.alarm();
+    await game.alarm();
+    await game.webSocketMessage(w as never, JSON.stringify({ t: "move", uci: "e2e4", ply: 0 }));
+    const before = rt.writes.put;
+    for (let i = 0; i < 20; i++) await game.webSocketMessage(w as never, JSON.stringify({ t: "sync" }));
+    for (let i = 0; i < 20; i++) await game.webSocketMessage(w as never, JSON.stringify({ t: "move", uci: "d2d4", ply: 1 }));
+    expect(rt.writes.put).toBe(before);
+    expect(w.last("moveNo")).toMatchObject({ ply: 1 });
+  });
+
+  it("never a game with a seat nobody can take: create refuses a missing player", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const sql = d1Sql(rt.d1);
+    const bob = (await duelEntrant(sql, rt.bob)).player;
+    await expect(game.create("ABCDE", { w: undefined as never, b: bob })).rejects.toThrow();
+    await expect(game.create("ABCDE", { w: bob, b: bob })).rejects.toThrow();
+    expect(rt.store.size).toBe(0);
+  });
+
+  it("only its two players get in", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const sql = d1Sql(rt.d1);
+    await game.create("ABCDE", { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player });
+    const res = await game.fetch(new Request("https://x/api/1v1/game/ABCDE/ws", { headers: { Upgrade: "websocket" } }));
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("a game's recording waits out a D1 outage (Nov 10, finding 7: before, four tries in a minute, then given up)", () => {
+  it("D1 down for an hour after checkmate: tried again each minute, the room stays past its closing; D1 back: recorded once, then it closes", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const sql = d1Sql(rt.d1);
+    // (Each failed try reports itself to the ops page, whose write waits on a timer these fake timers hold: so no rt.settle() here,
+    // just the recording's own steps.)
+    const tick = async () => {
+      for (let i = 0; i < 200; i++) await Promise.resolve();
+    };
+    await game.create("ABCDE", { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player });
+    const w = rt.socket("w", rt.ann.id);
+    const b = rt.socket("b", rt.bob.id);
+    await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
+    vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs);
+    await game.alarm();
+    await game.alarm();
+    rt.slow.down = true;
+    for (const [i, m] of ["f2f3", "e7e5", "g2g4", "d8h4"].entries()) {
+      vi.setSystemTime(Date.now() + 1000);
+      await game.webSocketMessage((i % 2 ? b : w) as never, JSON.stringify({ t: "move", uci: m, ply: i }));
+    }
+    await tick();
+    const end = Date.now();
+    // An hour of alarms with D1 down: no outcome, the room still there (its results keep 10 minutes).
+    for (let i = 0; i < 200 && rt.alarm !== null && rt.alarm < end + 3_600_000; i++) {
+      vi.setSystemTime(Math.max(Date.now(), rt.alarm));
+      await game.alarm();
+      await tick();
+    }
+    expect(Date.now()).toBeGreaterThan(end + RANKED_1V1.resultsKeepMinutes * 60_000);
+    expect(rt.store.has("game")).toBe(true);
+    expect((rt.store.get("game") as { recordTries: number }).recordTries).toBeGreaterThan(20);
+    expect(await duelGamesOf(sql, rt.ann.id)).toHaveLength(0);
+    // D1 back: the next try records it (once), each player hears, and the room closes.
+    rt.slow.down = false;
+    for (let i = 0; i < 10 && rt.store.has("game"); i++) {
+      vi.setSystemTime(Math.max(Date.now(), rt.alarm ?? Date.now()));
+      await game.alarm();
+      await tick();
+    }
+    expect(await duelGamesOf(sql, rt.ann.id)).toHaveLength(1);
+    expect(w.last("outcome")).toBeDefined();
+    expect(rt.store.has("game")).toBe(false);
+  });
+});
+
+
+// (The Worker, for its watch route: the engine server's container class mocked, as engine-pool.test.ts does.)
+vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => ({ fetch: async () => new Response("{}") }) }));
+const { default: worker } = await import("../src/index.ts");
+
+describe("a game found from a town's table (#1027's review: S1, S3, S5, S6, S7)", () => {
+  const RealResponse = Response;
+  let pair: FakeSocket[] = [];
+  beforeEach(() => {
+    // (The Workers runtime's WebSocketPair and 101 answer, on Node.)
+    vi.stubGlobal("WebSocketPair", function () {
+      pair = [new FakeSocket(), new FakeSocket()];
+      return pair;
+    });
+    vi.stubGlobal(
+      "Response",
+      class extends RealResponse {
+        constructor(body?: BodyInit | null, init?: ResponseInit) {
+          super(body, init?.status === 101 ? { ...init, status: 200 } : init);
+        }
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** The town's hub as the game calls it: `townMatchOver` tells it, fails (`down`) or never answers (`hang`), as `mode` says now. */
+  const hubOf = () => {
+    const h = { calls: 0, mode: "ok" as "ok" | "down" | "hang" };
+    const LIVE = {
+      idFromName: (n: string) => n,
+      get: () => ({
+        async townMatchOver() {
+          h.calls++;
+          if (h.mode === "down") throw new Error("hub busy");
+          if (h.mode === "hang") await new Promise(() => {});
+        },
+      }),
+    };
+    return { h, LIVE };
+  };
+  /** A game found from the town (or not, `town` false), Ann v Bob. */
+  const townGame = async (env: Record<string, unknown> = {}, town = true) => {
+    const rt = await runtime(env);
+    const game = await rt.make();
+    const sql = d1Sql(rt.d1);
+    const players = { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player };
+    expect(await game.create("ABCDE", players)).toBe(true);
+    if (town) expect(await game.townSeated([rt.ann.id, rt.bob.id])).toBe(true);
+    const closeAt = () => (rt.store.get("game") as { closeAt: number }).closeAt;
+    const told = () => (rt.store.get("game") as { townTold?: boolean } | undefined)?.townTold === true;
+    return { rt, game, players, closeAt, told };
+  };
+
+  it("tellTown (S7): the end tells the town once, and that's stored; nothing more after, nor at the close", async () => {
+    const { h, LIVE } = hubOf();
+    const { rt, game, closeAt, told } = await townGame({ LIVE });
+    await game.alarm();
+    await rt.settle();
+    expect(h.calls, "not over yet: nobody told").toBe(0);
+    await game.abandon(rt.bob.id);
+    await rt.settle();
+    expect([h.calls, told()]).toEqual([1, true]);
+    vi.setSystemTime(closeAt());
+    await game.alarm();
+    await rt.settle();
+    expect([rt.store.has("game"), h.calls]).toEqual([false, 1]);
+  });
+
+  it("tellTown (S7): a tell that failed is tried again at the next change, then stored; a game not from the town tells nobody", async () => {
+    const { h, LIVE } = hubOf();
+    h.mode = "down";
+    const { rt, game, told } = await townGame({ LIVE });
+    await game.abandon(rt.bob.id);
+    await rt.settle();
+    const tries = h.calls;
+    expect(tries).toBeGreaterThanOrEqual(1);
+    expect(told()).toBe(false);
+    h.mode = "ok";
+    vi.setSystemTime(T0 + 1000);
+    await game.alarm();
+    await rt.settle();
+    expect([h.calls, told()]).toEqual([tries + 1, true]);
+    const other = await townGame({ LIVE }, false);
+    await other.game.abandon(other.rt.bob.id);
+    await other.rt.settle();
+    expect(h.calls).toBe(tries + 1);
+  });
+
+  it("still untold as the room closes (S7, S3): one last try after the close, never awaited: a hung hub holds nothing, and the code's next game is kept", async () => {
+    const { h, LIVE } = hubOf();
+    h.mode = "down";
+    const { rt, game, players, closeAt } = await townGame({ LIVE });
+    await game.abandon(rt.bob.id);
+    await rt.settle();
+    h.mode = "hang";
+    const before = h.calls;
+    vi.setSystemTime(closeAt());
+    // (Before: the close awaited the hub between its check and the close. Hung, this never came back.)
+    await game.alarm();
+    expect([rt.store.has("game"), h.calls]).toEqual([false, before + 1]);
+    expect(await game.create("ABCDE", players)).toBe(true);
+    await Promise.resolve();
+    expect((rt.store.get("game") as { players: { w: { uid: string } } }).players.w.uid).toBe(rt.ann.id);
+    expect(await game.exists()).toBe(true);
+  });
+
+  it("a watcher (S1): its one hello is answered with the game; a second hello, anything else or a long message closes it, unread", async () => {
+    const { rt, game } = await townGame();
+    const watcher = () => {
+      const ws = new FakeSocket();
+      ws.serializeAttachment({ color: null, watch: true });
+      rt.sockets.push(ws);
+      return ws;
+    };
+    const hello = JSON.stringify({ t: "hello", v: DUEL_PROTOCOL });
+    const a = watcher();
+    // (Before: 500 hellos, 500 full welcomes, each read off every socket.)
+    for (let i = 0; i < 500; i++) await game.webSocketMessage(a as never, hello);
+    expect(a.sent.map((m) => m.t)).toEqual(["welcome"]);
+    expect(a.closed).toBe(1008);
+    const writes = rt.writes.put;
+    for (const text of [JSON.stringify({ t: "move", uci: "e2e4", ply: 0 }), JSON.stringify({ t: "resign" }), "{", JSON.stringify({ t: "hello", v: DUEL_PROTOCOL, x: "x".repeat(TOWN_TABLES.watchMessageMax) })]) {
+      const ws = watcher();
+      await game.webSocketMessage(ws as never, text);
+      expect([ws.sent, ws.closed], text.slice(0, 30)).toEqual([[], 1008]);
+    }
+    // (Nothing a watcher sent reached the game.)
+    expect(rt.writes.put).toBe(writes);
+    expect(await game.status()).toMatchObject({ phase: "waiting" });
+  });
+
+  it("a refused watch is a socket closed at once with why (S5): 4003 for a game not found from the town, 4029 once TOWN_TABLES.watchersMax watch", async () => {
+    const watchOf = (game: DuelGame) => () => game.fetch(new Request("https://x/api/1v1/game/ABCDE/ws?watch=1", { headers: { Upgrade: "websocket" } }));
+    const plain = await townGame({}, false);
+    await watchOf(plain.game)();
+    expect([pair[1]!.closed, pair[1]!.reason]).toEqual([4003, "This game can't be watched."]);
+    const { game } = await townGame();
+    const watch = watchOf(game);
+    for (let i = 0; i < TOWN_TABLES.watchersMax; i++) {
+      await watch();
+      expect(pair[1]!.closed).toBeNull();
+    }
+    await watch();
+    expect([pair[1]!.closed, pair[1]!.reason]).toEqual([4029, "Too many are watching this game."]);
+  });
+
+  it("a game's own players can't watch it (Dec 3, the ranked audit's issue 2): 4003 with why; an account not in it can", async () => {
+    const { rt, game } = await townGame();
+    const sql = d1Sql(rt.d1);
+    const watchAs = async (uid: string) =>
+      game.fetch(new Request("https://x/api/1v1/game/ABCDE/ws?watch=1", { headers: { Upgrade: "websocket", cookie: `hc_session=${await createSession(sql, uid, Date.now())}` } }));
+    await watchAs(rt.ann.id);
+    expect([pair[1]!.closed, pair[1]!.reason]).toEqual([4003, "You're playing in this game."]);
+    const cy = (await createGuest(sql, Date.now(), "Cy")).user;
+    await watchAs(cy.id);
+    expect(pair[1]!.closed).toBeNull();
+  });
+
+  it("a town game only on the town's word (Dec 3): made plain, townSeated makes it one and its town searchers told of it (S2); a game gone answers false", async () => {
+    const { rt, game } = await townGame({}, false);
+    const rec = () => rt.store.get("game") as { town?: boolean; delivered?: Record<string, boolean> };
+    expect(rec().town).toBeUndefined();
+    // (Bob searched from the town's table; Ann from home.)
+    expect(await game.townSeated([rt.bob.id])).toBe(true);
+    expect(rec()).toMatchObject({ town: true, delivered: { b: true } });
+    expect(rec().delivered?.w).toBeUndefined();
+    // Told of it and never connected: the queue's Cancel is their dodge.
+    await game.abandon(rt.bob.id);
+    expect(rt.store.get("game")).toMatchObject({ conduct: { b: "dodge" } });
+    const none = await (await runtime()).make();
+    expect(await none.townSeated()).toBe(false);
+  });
+
+  it("watching needs an account (S6): a guest's watch is refused at the Worker, 4003 with why, never asking the game; an account's goes to it", async () => {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const guest = await createGuest(sql, Date.now(), "Gus");
+    const ann = await signInWithIdentity(sql, (await createGuest(sql, Date.now(), "Ann")).user, "email", "ann@example.com", {}, Date.now());
+    const asked: string[] = [];
+    const DUELS = {
+      idFromName: (n: string) => n,
+      get: () => ({
+        exists: async () => (asked.push("exists"), true),
+        fetch: async () => (asked.push("fetch"), new Response(null, { status: 101 })),
+      }),
+    };
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+    let ip = 0;
+    const watch = (cookie: string) =>
+      worker.fetch(new Request("https://hunchess.test/api/1v1/game/ABCDE/ws?watch=1", { headers: { Upgrade: "websocket", cookie, "cf-connecting-ip": `10.3.0.${++ip}` } }), { DB: d1, DUELS } as never, ctx);
+    await watch(`hc_session=${guest.token}`);
+    expect([pair[1]!.closed, pair[1]!.reason, asked]).toEqual([4003, WATCH_GUEST, []]);
+    await watch(`hc_session=${await createSession(sql, ann.id, Date.now())}`);
+    expect(asked).toEqual(["exists", "fetch"]);
+    // (The re-review's R2: a guest asking without an upgrade gets a plain 426, never a refusal answered with a socket, which throws.)
+    const plain = await worker.fetch(new Request("https://hunchess.test/api/1v1/game/ABCDE/ws?watch=1", { headers: { cookie: `hc_session=${guest.token}`, "cf-connecting-ip": "10.3.1.1" } }), { DB: d1, DUELS } as never, ctx);
+    expect(plain.status).toBe(426);
+    expect(asked).toEqual(["exists", "fetch"]);
+  });
+});

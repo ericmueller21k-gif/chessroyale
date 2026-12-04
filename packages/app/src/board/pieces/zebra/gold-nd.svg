@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="45" height="45" viewBox="0 0 45 45">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2c14e"/><stop offset="0.35" stop-color="#b8801a"/><stop offset="0.7" stop-color="#7a4c08"/><stop offset="1" stop-color="#4a2c02"/></linearGradient></defs>
+<g stroke-linecap="round" stroke-linejoin="round">
+  <path d="M 22.5,35.6 L 33.6,35.6 C 34.5,35.6 35.1,36 35.4,36.7 L 36.1,38.3 C 36.4,39.1 36,39.6 35.1,39.6 L 22.5,39.6 L 9.9,39.6 C 9,39.6 8.6,39.1 8.9,38.3 L 9.6,36.7 C 9.9,36 10.5,35.6 11.4,35.6 L 22.5,35.6 Z" fill="url(#gold)" stroke="#000000" stroke-width="1.5"/>
+  <path d="M 22.5,32.8 L 31,32.8 C 31.8,32.8 32.3,33.2 32.5,33.9 L 33,35.6 L 22.5,35.6 L 12,35.6 L 12.5,33.9 C 12.7,33.2 13.2,32.8 14,32.8 L 22.5,32.8 Z" fill="url(#gold)" stroke="#000000" stroke-width="1.5"/>
+  <path d="M 31.8,32.8 C 34.4,27.0 34.6,19.6 31.2,13.4 C 30.2,11.6 29.2,10.4 28.6,9.8 L 29.0,6.2 L 26.6,8.4 L 25.0,5.6 L 22.8,8.6 C 18.2,8.8 13.4,11.0 10.9,15.4 C 9.3,18.2 7.4,20.8 6.3,23.4 C 5.3,25.8 6.8,28.2 9.4,28.0 C 11.0,27.9 11.9,27.0 13.2,26.5 C 15.0,25.8 16.6,24.8 18.0,23.4 C 18.8,26.8 16.6,30.0 13.8,32.8 Z" fill="url(#gold)" stroke="#000000" stroke-width="1.5"/>
+  <path d="M 17.4,13.0 C 16.2,13.0 15.2,14.0 15.0,15.1 C 16.3,15.4 17.7,14.7 18.1,13.5 Z" fill="#fff2b0" stroke="none"/>
+  <path d="M 9.6,23.4 C 8.9,23.4 8.5,24.1 8.7,24.8 C 9.4,24.9 10.1,24.4 10.1,23.8 Z" fill="#fff2b0" stroke="none"/>
+  <path d="M 28.8,12.6 C 31.4,17.0 32.0,23.4 30.2,30.8" fill="none" stroke="#fff2b0" stroke-width="1.2"/>
+  <path d="M 13.2,26.5 C 11.8,25.6 10.4,25.5 8.8,26.1" fill="none" stroke="#fff2b0" stroke-width="0.9"/>
+  <path d="M 11.6,35.6 L 33.4,35.6" fill="none" stroke="#fff2b0" stroke-width="1"/>
+  <path d="M 14.6,32.8 L 30.4,32.8" fill="none" stroke="#fff2b0" stroke-width="1"/>
+</g>
+</svg>

@@ -1,0 +1,11 @@
+{
+  "name": "@chessroyale/anticheat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "HunChess AntiCheat: fair play's one block (pure). Each mode's adapter, the standard move record, the scorers, and what a player's record decides (none, watch, the silent pool, the lock, release).",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@chessroyale/core": "*"
+  }
+}
