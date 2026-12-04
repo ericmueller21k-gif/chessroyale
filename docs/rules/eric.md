@@ -174,15 +174,23 @@ removed (old → new) and says whether any of them guards a rule here.
     challenge from the town…", "no input for the limit…", phone and computer; `packages/app/test/friends.test.ts`, "in Chess Town, Stay…".
   - Decisions: [2026-11-07-leave-town-confirm.md](../decisions/2026-11-07-leave-town-confirm.md),
     [2026-11-13-town-leave-everywhere.md](../decisions/2026-11-13-town-leave-everywhere.md).
-- **The Hidden Boss's room (Eric, Nov 12 and 13): you challenge him from his room only and wait there; leaving it with your game request
-  in asks "Cancel your game request?" (Stay / Leave and cancel): the stairs, back, the side menu, closing the town; four at most in the
-  room, a 5th at its door gets "The door is locked." and stays out; no four in 5 minutes (not shown): "Sorry, not enough players." with
-  OK.** The one exception to "rooms don't ask" above. The test bots and the online 🏆 are admins' only, the server checking.
+- **The Hidden Boss's room (Eric, Nov 12 and 13, and Dec 4): you challenge him from his room only and wait there; leaving it with your
+  game request in asks "Cancel your game request?" (Stay / Leave and cancel): the stairs, back, the side menu, closing the town; four at
+  most in the room, a 5th at its door is told a team is in it ("A team is in the room right now. Try again in a few minutes.") and stays
+  out; no four in 5 minutes (not shown): "Sorry, not enough players." with OK; someone in a full room who hasn't joined the game request
+  for 5 minutes while others wait is put out, told why, and can come back 5 minutes later.** The one exception to "rooms don't ask"
+  above. The test bots and the online 🏆 are admins' only, the server checking.
+  - Dec 4, on putting someone out and the door's words (until then "The door is locked." for a 5th and for someone put out alike): "do
+    whatever makes sense to just make it so people don't abuse anything… if it says it's locked, it says like there's … a team …
+    currently playing in there… after a certain amount of time we can just boot those people, I guess, if their team hasn't joined up
+    yet. … I don't think we're ever going to run into this issue." So the door never says "locked", and someone put out reads why and
+    how many minutes are left. There is no wait list and no second town for now.
   - Tests (not guards since Eric, Nov 14: "I don't even care about the room rule testing at all… I think that was just holding us
     up"; they change like any other test): `packages/server/test/hidden-room.test.ts`; `e2e/hidden-boss-room.spec.ts`, "his room
-    (Eric, Nov 12 and 13)…" and "a 5th at his door…".
+    (Eric, Nov 12 and 13)…", "a 5th at his door…" and "put out of his room…".
   - Decisions: [2026-11-13-hidden-boss-challenge.md](../decisions/2026-11-13-hidden-boss-challenge.md),
-    [2026-11-14-room-guard-off-ci-traces.md](../decisions/2026-11-14-room-guard-off-ci-traces.md).
+    [2026-11-14-room-guard-off-ci-traces.md](../decisions/2026-11-14-room-guard-off-ci-traces.md),
+    [2026-12-04-town-audit-review-fixes.md](../decisions/2026-12-04-town-audit-review-fixes.md).
 - **Name tags show only near you by default (Eric, Oct 28); "Everyone" in Town settings shows them all.** The figures are always drawn;
   a tag shows within 5 squares of you (|dc| and |dr|, so about a 10 × 10 area), fading over the last square; your own tag, an open card's
   figure and a table partner always show. The one more named exception to "nothing hidden".

@@ -3,7 +3,7 @@
 The town audit (`review.md` on branch `review/fable-town`) found three Musts and several Shoulds on the server. This is what changed
 and the calls made. Each fix has a unit test that fails on the old code.
 
-Its review changed calls 2, 5 and 11: see [2026-12-04-town-audit-review-fixes.md](2026-12-04-town-audit-review-fixes.md).
+Its review changed calls 2, 5, 6, 8 and 11: see [2026-12-04-town-audit-review-fixes.md](2026-12-04-town-audit-review-fixes.md).
 
 ## What changed
 

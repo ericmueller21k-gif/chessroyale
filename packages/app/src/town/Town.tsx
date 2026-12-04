@@ -410,7 +410,7 @@ export function TownScreen({
   const recluse = useRef<RecluseScene | null>(null);
   /** The others in his room as the scene draws them (a new list only when the server answers: nothing made per frame). */
   const livePeople = useRef<readonly LivePawn[]>([]);
-  /** A small note with OK ("The door is locked.", "Sorry, not enough players."). */
+  /** A small note with OK (his door's lines, "Sorry, not enough players."). */
   const [note, setNote] = useState<string | null>(null);
   /** "Cancel your game request?" before leaving his room with your request in: where you were going. */
   const [asking, setAsking] = useState(false);
@@ -606,11 +606,11 @@ export function TownScreen({
     passNext.current = null;
     const F = SHOP_FEEL;
     const from: RoomPart = at.room.def.part ?? "front";
-    // (Up to his room: four at most, Eric, Nov 12. A 5th: "The door is locked." and stays out.)
+    // (Up to his room: four at most, Eric, Nov 12. A 5th is told a team is in it and stays out.)
     if (at.room.def.home === "recluse" && to === "top") {
       const r = await hiddenClient().enter();
       // (A Go up tapped again while the server answered is this same climb, not one to keep for the next room's fade: kept, it went
-      // through to the top again as the top room faded in, or after "The door is locked." on the next room you came to.)
+      // through to the top again as the top room faded in, or after the door's note on the next room you came to.)
       passNext.current = null;
       if (!r.ok) {
         // (The stairs' card closes under the note: you stay on the landing. No words: your fight's summoning is taking you.)

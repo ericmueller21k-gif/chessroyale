@@ -5,7 +5,7 @@ import { countText, type HiddenRoomClient } from "./hidden-net.ts";
 /**
  * The Hidden Boss's room challenge on screen (Eric, Nov 12 and 13; hidden-net.ts, server/src/hidden-room.ts): his card's own buttons in
  * his top-floor room (Challenge, Cancel, and an admin's "Fill with 3 bots"), the count every one in the room sees ("2 of 4"), and the
- * room's small notes ("The door is locked.", "Sorry, not enough players.", each with OK). Nothing hidden behind a tap: Challenge and
+ * room's small notes (the door's lines, HIDDEN_ROOM_LINES, and "Sorry, not enough players.", each with OK). Nothing hidden behind a tap: Challenge and
  * Cancel are both always there, each greyed while it doesn't apply, and the count's line keeps its row.
  */
 
@@ -61,7 +61,7 @@ export function HiddenCount({ client }: { client: HiddenRoomClient }) {
   );
 }
 
-/** A small note with OK ("The door is locked.", "Sorry, not enough players."): Escape or OK closes it. */
+/** A small note with OK (the door's lines, "Sorry, not enough players."): Escape or OK closes it. */
 export function RoomNote({ text, onOk }: { text: string; onOk: () => void }) {
   const ok = useRef<HTMLButtonElement>(null);
   const okRef = useRef(onOk);

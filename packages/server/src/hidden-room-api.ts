@@ -10,7 +10,7 @@ import { ROOM_LIMITS, type RoomBeat, type RoomLimits, type RoomView } from "./hi
 
 /**
  * POST /api/town/hidden {action, c, r, hidden, room?, limits?} (hidden-room.ts): a device at the Hidden Boss's room in the
- * town. `action`: "enter" (the stairs up: refused at four, "The door is locked."), "look" (every HIDDEN_ROOM.pollMs while in it: the
+ * town. `action`: "enter" (the stairs up: refused at four, with the room's line), "look" (every HIDDEN_ROOM.pollMs while in it: the
  * count, the room's people, your start), "challenge", "cancel", "leave" (the stairs down, back, the town closed), and "fill" ("Fill
  * with 3 bots": admins only, ADMIN_EMAILS, checked here and by the room). Signed-in accounts on a device the age gate didn't mark too
  * young; a guest watches the room but isn't in its count (401). The name and admin come from the account (read at most once a minute).
