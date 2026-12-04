@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { GOD_KING_WARN, KING_SPEECH, SPEECH } from "@chessroyale/core";
 import { holdMs, typeMs } from "../src/speech.tsx";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
+import { MADE_SOUNDS } from "../src/characters/god-king-made.ts";
 import { makeBossSound } from "../src/characters/boss-sounds.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
 import { KING_LINES, blunderLabel, blunderWords, bossMoveCues, capitalised, chancesWords, crowdMoveCues, kingLine, kingSay, kingTurn, lastStandLine, mateThreatened, replyWords, resetKingSpeech, setKingFallen, turnCues } from "../src/godKing.ts";
@@ -299,5 +300,56 @@ describe("his Last Stand warning is made in code", () => {
     // (A move's mean level is its loudest 30 ms, near enough: its knock is 22 ms long. The old alarm's loudest 30 ms was -17.3 dB.)
     expect(10 * Math.log10(loudest)).toBeLessThan(MOVE_MEAN_DB);
     expect(10 * Math.log10(sum / s.length)).toBeLessThan(MOVE_MEAN_DB - 3);
+  });
+});
+
+/**
+ * His moments and the boss battle's START! are ours (Eric, Dec 3: "be honest and say that there are no AI sounds or music"; of the
+ * code versions: "You nailed it"): made in code (god-king-made.ts), each copying the CC0 cut it replaced. The cuts, their credits and
+ * the script that made them are gone. docs/decisions/2026-12-03-own-god-king-sounds.md.
+ */
+describe("his moments and START! are made in code", () => {
+  const RATE = 44100;
+  const src = readFileSync(new URL("../src/sound.ts", import.meta.url), "utf8");
+  const PLAYED = { gkSummon: "summon", gkAppear: "appear", gkBolt: "bolt", gkHit: "hit", gkCutIn: "cutIn", gkLastLeap: "lastLeap", gkLastCrash: "lastCrash",
+    gkLastSlashes: "lastSlashes", gkLastGrunt1: "lastGrunt1", gkLastGrunt2: "lastGrunt2", gkLastGroan: "lastGroan", bannerStart: "start" } as const;
+  const FILES = ["god-king/summon", "god-king/appear", "god-king/bolt", "god-king/hit", "god-king/cutin", "god-king/last-leap", "god-king/last-crash",
+    "god-king/last-slashes", "god-king/last-grunt1", "god-king/last-grunt2", "god-king/last-groan", "banner/start"];
+
+  it("plays no file: each is played from god-king-made.ts and made ahead in the sound worker where it can play; the files and their credits are gone", () => {
+    expect(Object.values(PLAYED).sort()).toEqual([...MADE_SOUNDS].sort());
+    for (const [sound, made] of Object.entries(PLAYED)) {
+      expect(src, sound).toContain(`  ${sound}: madeKing("${made}"),`);
+      expect(src, sound).toContain(`  ${sound}: [["godKing", "${made}"]],`);
+    }
+    // Made ahead in the sound worker where they can play: every boss battle (the dock), and START!'s other places.
+    const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+    expect(read("../src/components/BossDock.tsx")).toContain('warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE])');
+    for (const p of ["../src/search.ts", "../src/town/Town.tsx", "../src/components/Recluse.tsx"]) expect(read(p), p).toMatch(/warmSounds\(\[[^\]]*"bannerStart"/);
+    expect(src).toMatch(/warmCrateSounds[\s\S]{0,200}\["godKing", "start"\]/);
+    for (const f of FILES) {
+      expect(src, f).not.toContain(`/sounds/${f}.mp3`);
+      expect(existsSync(new URL(`../public/sounds/${f}.mp3`, import.meta.url)), f).toBe(false);
+    }
+    expect(existsSync(new URL("../public/sounds/banner", import.meta.url))).toBe(false);
+    expect(existsSync(new URL("../../../scripts/god-king-last-stand-sounds.py", import.meta.url))).toBe(false);
+    expect(readFileSync(new URL("../public/sounds/god-king/CREDITS.md", import.meta.url), "utf8")).not.toMatch(/Junkala|HaelDB|CC0 \(public domain\) packs, trimmed/);
+  });
+
+  it("each is the same every time, finite at every rate, its old file's length, and never near clipping", () => {
+    const LENGTH: Record<string, number> = { summon: 1.668, appear: 0.516, bolt: 0.325, hit: 0.114, cutIn: 0.47, lastLeap: 0.75, lastCrash: 0.565, lastSlashes: 2.079,
+      lastGrunt1: 0.241, lastGrunt2: 0.538, lastGroan: 1.766, start: 1.009 };
+    for (const name of MADE_SOUNDS) {
+      const s = godKingSound(name, RATE);
+      expect(GOD_KING_SOUNDS).toContain(name);
+      expect(s.length / RATE, name).toBeCloseTo(LENGTH[name]!, 2);
+      expect(s, `${name} is the same every time`).toEqual(godKingSound(name, RATE));
+      expect(makeBossSound(["godKing", name], RATE)).toBe(s);
+      let peak = 0;
+      for (const v of s) peak = Math.max(peak, Math.abs(v));
+      expect(peak, name).toBeGreaterThan(0.05);
+      expect(peak, name).toBeLessThan(0.9);
+      for (const rate of [24000, 48000]) for (const v of godKingSound(name, rate)) expect(Number.isFinite(v), `${name} at ${rate}`).toBe(true);
+    }
   });
 });

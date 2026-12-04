@@ -71,6 +71,13 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   (`characters/god-king-sounds.ts`, made ahead in the sound worker's table). It copies the CC0 alarm it replaced (four short beeps
   warbling between 1,000 and 880 Hz over an impact) at half its loudness, with nothing above 6 kHz; `GOD_KING_WARN.level` sets how
   loud. docs/decisions/2026-12-02-own-god-king-warning.md.
+- **His other sounds and START!, ours** (Dec 3; docs/decisions/2026-12-03-own-god-king-sounds.md): his summon, appearance, bolt, the boss's
+  hit, his cut-in and the Last Stand's leap, crash, 25 slashes, two grunts and death groan, and the boss battle's START!, were cuts from
+  two CC0 packs. Each is now made in code (`characters/god-king-made.ts`) to its old file's measured shape across the whole range (up to
+  18 kHz: a first round cut at 6 kHz sounded muffled to Eric), leveled to the old file as the game played it (A-weighted loudest 30 ms),
+  and made ahead in the sound worker as sound turns on (`MADE_KING` in `sound.ts`). START! took four rounds: its hit is smooth noise (a
+  thick low body, a hiss whose top falls) with a short click, as the old one's was, never stepped 8-bit noise (Eric, of round 3: "it
+  sounds like an asteroid explosion from an old-school video game").
 - **The Last Stand on screen** (`LAST_STAND` in `boss-timing.ts`, `LastStand.tsx`): the warning, the freeze, his dive
   onto the piece's square, his cut-in, the piece sliding back, the blow meant for it, his stagger, collapse and fade.
   The blow is 25 red slashes with red numbers; against a boss whose kit has a `kingAttack` (Hollow, Eric, Oct 10;
@@ -149,7 +156,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
 | His lines | `packages/app/src/godKing.ts` (against the Hidden Boss: `characters/recluse-lines.ts`) |
 | Power tips (the boss and he explaining a power) | `packages/app/src/power-tips.ts`, said from `useMomentSpeech` in `components/BossPowers.tsx` |
 | The boss screens | `packages/app/src/screens/Boss.tsx`, the boss parts of `Crowd.tsx` and `Play.tsx` |
-| Sounds | `packages/app/public/sounds/god-king/`, `public/sounds/banner/` (CC0, credited in `CREDITS.md`), `src/sound.ts`; synthesized (his "can't" and his Last Stand warning): `src/characters/god-king-sounds.ts`; his menu's open, close and select (the locker's, the shop's and the crates page's too): ours, made in code since Dec 2, `src/menu-sounds.ts`, settings `MENU_SOUND` (select D; which open/close pair, G, H or I; how loud) |
+| Sounds | Every one ours. Made in code: his moments, his Last Stand's warning, his "can't" and the boss battle's START! (`src/characters/god-king-made.ts`, `god-king-sounds.ts`; played by `madeKing` and `gkWarn` in `src/sound.ts`, made ahead in the sound worker once sound is on). Files: his four shouts in Eric's own voice, `slash.mp3` and `leave.mp3` (`packages/app/public/sounds/god-king/`, `CREDITS.md`). docs/decisions/2026-12-03-own-god-king-sounds.md. His menu's open, close and select (the locker's, the shop's and the crates page's too): ours, made in code since Dec 2, `src/menu-sounds.ts`, settings `MENU_SOUND` (select D; which open/close pair, G, H or I; how loud) |
 
 ## Settings
 

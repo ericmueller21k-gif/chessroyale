@@ -22,7 +22,7 @@ const TOP = 18000;
 
 /** Two-pole low-passes (Butterworth), `n` in a row: a steep top (TOP), or a darker tone for one part (a low buzz). */
 function steep(rate: number, cutoff: number, v: Voice, n = 4): Voice {
-  const w = (2 * Math.PI * cutoff) / rate;
+  const w = (2 * Math.PI * Math.min(cutoff, 0.45 * rate)) / rate; // (under half the sample rate, or it rings without end)
   const alpha = Math.sin(w) / (2 * Math.SQRT1_2);
   const a0 = 1 + alpha;
   const b0 = (1 - Math.cos(w)) / 2 / a0;

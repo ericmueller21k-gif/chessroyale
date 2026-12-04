@@ -34,6 +34,7 @@ import { clawSound, type ClawSound } from "./claw/sounds.ts";
 import { menuSound, type MenuSound } from "./menu-sounds.ts";
 import { CRATE_SOUNDS, crateSound } from "./crate-open/sounds.ts";
 import { godKingSound } from "./characters/god-king-sounds.ts";
+import type { MadeSound } from "./characters/god-king-made.ts";
 import { captureWorkerError } from "./problems.ts";
 import { makeBossSound, type BossSound } from "./characters/boss-sounds.ts";
 import { soundCache } from "./characters/synth.ts";
@@ -86,27 +87,14 @@ const SAMPLE_FILES = {
   capture: CAPTURE_SOUNDS[0].file,
   castle: CASTLE_SOUND,
   // The God King (boss battle): CC0 retro cuts, see public/sounds/god-king/CREDITS.md.
-  gkSummon: "/sounds/god-king/summon.mp3",
-  gkAppear: "/sounds/god-king/appear.mp3",
   // His sword-raise shout: one of four from Eric's own pack, picked at random each time (Eric, Nov 21: "use the 3 sound bites at
   // random in game for him, the most recent ones"; the music helper's cleaned, original-pitch cuts; was hyuah.mp3, a CC0 grunt).
   gkShout1: "/sounds/god-king/shout-1.mp3",
   gkShout2: "/sounds/god-king/shout-2.mp3",
   gkShout3: "/sounds/god-king/shout-3.mp3",
   gkShout4: "/sounds/god-king/shout-4.mp3",
-  gkBolt: "/sounds/god-king/bolt.mp3",
-  gkHit: "/sounds/god-king/hit.mp3",
   gkLeave: "/sounds/god-king/leave.mp3",
   gkSlash: "/sounds/god-king/slash.mp3",
-  gkCutIn: "/sounds/god-king/cutin.mp3",
-  // His Last Stand (same packs, see the credits).
-  gkLastLeap: "/sounds/god-king/last-leap.mp3",
-  gkLastCrash: "/sounds/god-king/last-crash.mp3",
-  gkLastSlashes: "/sounds/god-king/last-slashes.mp3",
-  gkLastGrunt1: "/sounds/god-king/last-grunt1.mp3",
-  gkLastGrunt2: "/sounds/god-king/last-grunt2.mp3",
-  gkLastGroan: "/sounds/god-king/last-groan.mp3",
-  bannerStart: "/sounds/banner/start.mp3",
 } as const;
 
 /**
@@ -554,6 +542,28 @@ const kingCant = (t: number) => buffer(godKingSound("cant", ctx!.sampleRate), t)
  * played at 0.85, "a little obnoxiously loud". How loud: settings.ts GOD_KING_WARN.
  */
 const gkWarn = (t: number) => buffer(godKingSound("warn", ctx!.sampleRate), t);
+/**
+ * His other moments and the boss battle's START!, ours since Dec 3, made in code (characters/god-king-made.ts; Eric: "You nailed it"):
+ * they were cuts from two CC0 packs. Each is leveled where it's made to the file it replaced as the game played it.
+ */
+const madeKing = (name: MadeSound) => (t: number) => buffer(godKingSound(name, ctx!.sampleRate), t);
+/** Those sounds, for the sound worker's table (MAKE): made ahead where they can play (`GOD_KING_MADE`, warmSounds). */
+const MADE_KING: Partial<Record<SoundName, readonly BossSound[]>> = {
+  gkSummon: [["godKing", "summon"]],
+  gkAppear: [["godKing", "appear"]],
+  gkBolt: [["godKing", "bolt"]],
+  gkHit: [["godKing", "hit"]],
+  gkCutIn: [["godKing", "cutIn"]],
+  gkLastLeap: [["godKing", "lastLeap"]],
+  gkLastCrash: [["godKing", "lastCrash"]],
+  gkLastSlashes: [["godKing", "lastSlashes"]],
+  gkLastGrunt1: [["godKing", "lastGrunt1"]],
+  gkLastGrunt2: [["godKing", "lastGrunt2"]],
+  gkLastGroan: [["godKing", "lastGroan"]],
+  bannerStart: [["godKing", "start"]],
+};
+/** The God King's made sounds, for a boss battle to warm (BossDock). START! is warmed on its own where it can play. */
+export const GOD_KING_MADE = Object.keys(MADE_KING).filter((n) => n !== "bannerStart") as SoundName[];
 /** One of the Roman candle's shots: a whistle (one of three, its pitch a little either way), now and then a crackle at its top. */
 function grexWhistle(t: number) {
   const w = whistlePick(Math.random(), Math.random(), Math.random());
@@ -1289,21 +1299,21 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
     const v = REEL_VOICES[reelVoice];
     for (let i = 0; i < 3; i++) v.note(t + i * 0.2, v.base * 1.5, 1.2);
   },
-  gkSummon: (t) => sample("gkSummon", t, 0.7),
-  gkAppear: (t) => sample("gkAppear", t, 0.7),
+  gkSummon: madeKing("summon"),
+  gkAppear: madeKing("appear"),
   gkHyuah: (t) => sample(GK_SHOUTS[Math.floor(Math.random() * GK_SHOUTS.length)]!, t, 0.9),
-  gkBolt: (t) => sample("gkBolt", t, 0.8),
-  gkHit: (t) => sample("gkHit", t, 0.8),
+  gkBolt: madeKing("bolt"),
+  gkHit: madeKing("hit"),
   gkSlash: (t) => sample("gkSlash", t, 0.85),
-  gkCutIn: (t) => sample("gkCutIn", t, 0.85),
+  gkCutIn: madeKing("cutIn"),
   gkWarn,
-  gkLastLeap: (t) => sample("gkLastLeap", t, 0.8),
-  gkLastCrash: (t) => sample("gkLastCrash", t, 0.95),
-  gkLastSlashes: (t) => sample("gkLastSlashes", t, 0.7),
-  gkLastGrunt1: (t) => sample("gkLastGrunt1", t, 0.9),
-  gkLastGrunt2: (t) => sample("gkLastGrunt2", t, 0.9),
-  gkLastGroan: (t) => sample("gkLastGroan", t, 0.95),
-  bannerStart: (t) => sample("bannerStart", t, 0.9),
+  gkLastLeap: madeKing("lastLeap"),
+  gkLastCrash: madeKing("lastCrash"),
+  gkLastSlashes: madeKing("lastSlashes"),
+  gkLastGrunt1: madeKing("lastGrunt1"),
+  gkLastGrunt2: madeKing("lastGrunt2"),
+  gkLastGroan: madeKing("lastGroan"),
+  bannerStart: madeKing("start"),
   // Ours, made in code (menu-sounds.ts; Eric, Dec 2: "we just need to make our own sound"): they were cuts from a CC0 8-bit pack, turned
   // down on Nov 27 and 28 and still sharp. Which open/close pair plays and how loud all three are: settings.ts MENU_SOUND.
   menuOpen: menuPlay("open"),
@@ -2113,6 +2123,7 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   zebraClink: [["zebra", "clink"]],
   kingCant: [["godKing", "cant"]],
   gkWarn: [["godKing", "warn"]],
+  ...MADE_KING,
   clawCoin: [["claw", "coin"]],
   clawWhir: [["claw", "whir"]],
   clawGrab: [["claw", "grab"]],
@@ -2200,7 +2211,7 @@ function warmMade(list: readonly BossSound[]) {
  * opens, once sound is on): a few seconds before the first click plays. A no-op before the first tap.
  */
 export function warmCrateSounds(tier?: string): void {
-  warmMade((tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]));
+  warmMade([...(tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]), ["godKing", "start"]]);
 }
 
 /**
