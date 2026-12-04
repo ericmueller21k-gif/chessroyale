@@ -60,6 +60,8 @@ move.
   when a squad starts a new round. The Clock option (Eric, Oct 13: three chess time controls) sets the starting bank,
   the top-up, the free seconds a move (a delay), the increment and the cap on a move; each match carries its own
   (`delayMs`, `incrementMs`, `capMs`), so a match never changes clock under its players.
+  - **The line under the board** (Dec 4): a three-column grid; each squad sits outward of the free-seconds pill, which keeps one fixed
+    box, and each clock's drain arrow keeps its box (▼, ▼▼ or none). Mercenary's Time chip keeps its box on your side. Names and clocks never move.
   - **The options** (`SQUADS.clocks`), on the cards in chess form (`clockLabel`: "Bullet 1+1"; `teamClockLine`;
     `teamClockDetail` for the result's banner; `matchClockLine` on each match's opening card):
 
