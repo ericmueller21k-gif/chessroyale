@@ -423,6 +423,16 @@
   .town-key {
     border-radius: 10px;
   }
+  /* Inside a shop the keys stay their old 27 px for now (Dec 4): the rooms' cards (the Battle Tower's clerk) were laid out above
+     keys that size and don't fit above 44 px ones on a phone. docs/decisions/2026-12-04-shop-keys-stay.md. */
+  .town-inside > .town-controls {
+    --key: 27px;
+    --key-gap: 3px;
+    --key-icon: 12px;
+  }
+  .town-inside > .town-controls .town-key {
+    border-radius: 7px;
+  }
 }
 /*
  * The cards over a boss, a home, the Colosseum, a chess table or a person (slice 4's cards; since Oct 28, Eric's mockup: "dark card",

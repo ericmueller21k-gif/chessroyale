@@ -70,7 +70,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   **Since Dec 4 (the town audit's S5 and S6; [decision](../decisions/2026-12-04-town-controls.md)):** on a touch screen (`pointer: coarse`)
   every control is 44 px, 4 px apart (the keys 140 px across, the −/+ pair 92 × 44, the focus button 44 × 44; the corner 140 × 142), in
   the same layout and the same corner; a mouse's stay 27 px. One size lays the corner out (`--key`, `--key-gap`, `--key-icon` on
-  `.town-controls`, town.css). **− and + each grey at their end** (`disabled`): − at the farthest of the five steps, + at the closest,
+  `.town-controls`, town.css). **Inside a shop they stay 27 px for now** (`.town-inside`; [decision](../decisions/2026-12-04-shop-keys-stay.md)): the rooms' cards and taps were laid out for that size. **− and + each grey at their end** (`disabled`): − at the farthest of the five steps, + at the closest,
   both live in between; the dark "pressed" half is gone. Inside a building, whose camera has two steps, one of the pair is always greyed.
   The cost on a phone: the statue close-up fits above or beside a bigger corner, so it is a size smaller on short or narrow screens (its
   quote's letters 10 px at 390 × 664, 7.5 px at 320 × 568), and a figure standing just right of and below your pawn can be under a key.
