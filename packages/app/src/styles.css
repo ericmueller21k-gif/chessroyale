@@ -16768,8 +16768,11 @@ img.qicon {
   }
   /* (The God King's frame is wider than his drawing: past the window's edge, its empty part is cut, not scrolled to. His drawing stays
      inside the window: sideSizes, and e2e/boss-side.spec.ts.) */
+  /* (Below the window too, Dec 4: a freeze's cold burst on your back row (.pw-frost, grown to 2.1 squares) reached a pixel past the
+     window's bottom and gave the page a scrollbar for its 900 ms (formats.spec.ts, the God King on a computer). The column is the window's
+     height in a battle, so the cut is at the window's own edge: nothing seen changes.) */
   .gm-main:has(.screen.game > .boss-dock) {
-    overflow-x: clip;
+    overflow: clip;
   }
 }
 /* His words: a pixel text box beside him (above him by the board), like the God King's. */

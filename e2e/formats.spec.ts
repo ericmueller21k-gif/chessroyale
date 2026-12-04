@@ -153,9 +153,23 @@ test("the God King plays a move on a computer: the side menu, the board and the 
     w.__shift = [];
     const tick = () => {
       const de = document.documentElement;
+      const scroll = de.scrollWidth > de.clientWidth || de.scrollHeight > de.clientHeight;
+      // (When the page scrolls, which elements reach past it, for the error: Dec 4.)
+      let past = "";
+      if (scroll) {
+        const cw = de.clientWidth;
+        const ch = de.clientHeight;
+        past = `${de.scrollWidth}x${de.scrollHeight} in ${cw}x${ch}: ` + [...document.body.querySelectorAll("*")]
+          .map((e) => [e, e.getBoundingClientRect()] as const)
+          .filter(([, r]) => r.width > 0 && (r.right > cw + 0.5 || r.bottom > ch + 0.5))
+          .slice(-4)
+          .map(([e, r]) => `${e.tagName.toLowerCase()}.${[...e.classList].join(".")} ${Math.round(r.right)},${Math.round(r.bottom)}`)
+          .join("; ");
+      }
       w.__shift.push({
         boxes: `menu ${box(".gm-frame > .fd-side")} board ${box(".hb-board")} dock ${box(".boss-dock")}`,
-        scroll: de.scrollWidth > de.clientWidth || de.scrollHeight > de.clientHeight,
+        scroll,
+        past,
         cut: !!document.querySelector(".king-cut"),
         kind: w.match?.phase.kind,
       });
@@ -171,13 +185,13 @@ test("the God King plays a move on a computer: the side menu, the board and the 
   // Through the boss's reply, back to your move.
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
   await page.waitForTimeout(300);
-  const s: { boxes: string; scroll: boolean; cut: boolean; kind: string }[] = await page.evaluate(() => (window as any).__shift);
+  const s: { boxes: string; scroll: boolean; past: string; cut: boolean; kind: string }[] = await page.evaluate(() => (window as any).__shift);
   expect(s.some((x) => x.cut)).toBe(true);
   const before = s[0]!.boxes;
   expect(before).not.toContain("none");
   // (The reveal his move plays in drew other columns than the battle's other screens, Dec 2: the whole page moved as it came in.)
   expect([...new Set(s.filter((x) => x.boxes !== before).map((x) => `${x.kind}${x.cut ? " (cut-in)" : ""}: ${x.boxes}`))]).toEqual([]);
-  expect(s.filter((x) => x.scroll).length).toBe(0);
+  expect(s.filter((x) => x.scroll).length, [...new Set(s.filter((x) => x.scroll).map((x) => `${x.kind}${x.cut ? " (cut-in)" : ""}: ${x.past}`))].join(" | ")).toBe(0);
 });
 
 test("boss raid alone flows like a chess site: your move is played, the boss replies, your turn (no reveal, no ring, no countdown)", async ({ page }) => {
