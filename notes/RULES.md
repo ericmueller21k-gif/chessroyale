@@ -4,6 +4,13 @@ Kept on branch `claude/director-notes` so a container restart can't lose them (E
 killing us… it can be public in the GitHub"). The repo is public by Eric's choice; **revisit before launch** (move these
 notes to a private place or strip them). Never put a secret value here or anywhere in the repo.
 
+## Remembering what Eric said (Eric, Dec 4: "I'm the human... that's what I'm leaning on you for")
+- **Search before answering.** Any question or to-do list about what Eric did, said, decided, bought, filed or still has
+  to do: run `notes/tools/recall.sh '<words>'` first (his own messages in every transcript, the saved log, the notes) and
+  answer from what it finds. Never from the summary alone. Dec 4: asked him to get an EIN he'd told us he had on Dec 1.
+- **Write it down the same turn.** When Eric says he did or got something: `notes/ERIC-SETUP.md`, before replying.
+- **His words are saved word for word** off the container (the transcript is wiped on restart): see ERIC-SETUP.md, "Log".
+
 ## What a restart wipes, and what survives
 - Wiped: everything on the container's disk that isn't pushed (the scratchpad, worktrees, unpushed commits, background
   watchers, running helpers, the long transcript file). The chat's summary survives but loses detail.

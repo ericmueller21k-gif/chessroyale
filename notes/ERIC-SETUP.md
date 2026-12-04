@@ -20,7 +20,7 @@ before replying.** No secret values, account numbers, his home or parents' addre
 
 ## Still his (as of Dec 4)
 - PO box and a Google Voice number, then amend the DMCA agent ($6) and give them to us for the Contact page.
-- Business bank account (needs the EIN: he has it).
+- Business bank account (needs the EIN: he has it). Dec 2 he asked about opening it at Chase with the EIN.
 - Stripe for the LLC: business details (LLC, HunChess LLC, EIN, street address), payout bank, descriptor HUNCHESS.COM,
   Stripe Tax, the in-game-currency answer. Then a live $1.99 buy and refund on his phone before `PAYMENTS.live`.
 - Cloudflare Access Bypass app for /terms, /privacy, /refunds, /prices, /contact, /api/stripe/webhook (all still behind
