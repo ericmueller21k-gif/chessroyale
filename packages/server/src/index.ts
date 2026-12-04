@@ -53,7 +53,6 @@ import { e2eSql, e2eWorker, type E2eSqlEnv } from "./e2e-sql.ts";
 import type { AccessEnv } from "./access.ts";
 import { SERVER_RECHECK_NODES, serverScoreAt, warmEngine, type EngineEnv } from "./engine.ts";
 import { takeEngineCall } from "./engine-calls.ts";
-
 import { isPaused, pausedResponse, switchStatus, type KillSwitchEnv } from "./kill-switches.ts";
 
 /** The most POST /api/engine/score reads (bytes): a position and up to 8 moves fit in far less; the container itself takes at most 4,096. */
