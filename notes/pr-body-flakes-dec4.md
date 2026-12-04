@@ -61,6 +61,8 @@ Typecheck (app, e2e) clean.
 
 Decision: docs/decisions/2026-12-04-flakes-dec4-evening.md.
 
+**Director's check of the clip (key sizes):** in a boss battle at 900x700, 1024x768, 1366x768, 1280x600 and 1920x1080, the battle's content ends exactly at the window's bottom (`maxBottom == innerHeight`, no page scroll). At 900 and 1024 wide the rule doesn't apply. Nothing is cut that could be scrolled to before.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-https://claude.ai/code/session_01JuCWRwq1EjNN4osK9gU3Tk
+https://claude.ai/code/session_01JuCWRuPpvjpkJLcU3sM3cR
