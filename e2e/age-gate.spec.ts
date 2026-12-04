@@ -320,7 +320,9 @@ test("Sign in, then the question, then the code no longer works (review of PR #6
   await page.getByRole("button", { name: "I already have an account" }).click();
   await page.getByLabel("6-digit code").fill("975310");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Use a different email" })).toBeVisible();
+  // (The age question itself, not "Use a different email", which is already on screen while the code is typed: so the code's own check has
+  // answered before the code is expired below. Dec 4: the two raced and the check sometimes saw it expired first.)
+  await expect(page.getByLabel("Birth month")).toBeVisible();
   // The question takes longer than the code lives.
   await d1Write(page, `UPDATE email_codes SET expires_at = 1 WHERE email = '${old}'`);
   await answer(page, 6, 1990);
