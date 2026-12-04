@@ -58,6 +58,10 @@ writing any game text, Handbook, legal page or line a player sees.
   applies. Exceptions are Eric's to name. **Eric's standing rules** are in
   `docs/rules/eric.md`, each with the test that guards it: a change that breaks one, or edits a guard test, needs Eric's OK
   first, and every PR lists the test checks it changed or removed.
+- **Every key size, every screen change (Eric, Dec 4, a standing rule).** A change a player sees is looked at in every key size
+  (`KEY_SIZES` in `scripts/key-sizes.mjs`: three phones, a tablet both ways, three computer windows), and the idea Eric asked for holds
+  in all of them. The PR carries the sheet (`node scripts/key-sizes.mjs <out.png> <path>`); author and director check each cell by eye.
+  A figure (your pawn, the bosses, the God King) keeps its size against the others on every screen. `docs/rules/eric.md`.
 - **Computing priorities (Eric, Oct 8), in this order:**
   1. **Never compromise the game.** Fair scoring, correct results and smooth play come first, whatever it costs.
   2. **Use players' devices wherever they can do the job.** Judging, deep checks and other engine work go to

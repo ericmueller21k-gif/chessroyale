@@ -64,6 +64,23 @@ removed (old → new) and says whether any of them guards a rule here.
     and no sideways scroll (a figure's frame past the window's edge scrolls the page).
   - Decision: [2026-11-04-battle-desktop-fixes.md](../decisions/2026-11-04-battle-desktop-fixes.md).
 
+- **Every screen change is looked at in every key size, and the idea holds in all of them (Eric, Dec 4, a standing rule).**
+  "For any UI change, it has to go through every single thing we've discussed. The tablet, the phone sizes, the desktop sizes ...
+  They all have to be observed based on what I'm saying, and then what like the approved fix looks like roughly ... you got to like
+  use your brain and look and be like, yep, that makes sense ... obviously they can't look the same technically, but like the ideas
+  need to hold throughout all of them."
+  - The key sizes are one list, `KEY_SIZES` in `scripts/key-sizes.mjs`: phones at 360 × 640, 390 × 844 and 430 × 932, a tablet both
+    ways (768 × 1024 and 1024 × 768), and computer windows at 900 × 700, 1366 × 768 and 1920 × 1080.
+  - Every PR that changes what a player sees carries the sheet of every touched screen at all of them
+    (`node scripts/key-sizes.mjs <out.png> <path>`, or `sizesSheet()` from a script that has to reach the screen in steps).
+  - The author looks at every cell against what Eric asked for. So does the director, before merging. In each size: nothing covered,
+    clipped or overlapping, figures where the idea puts them, the same order and spacing.
+  - Guard: the sheet in the PR. It's a check by eye, since a test only measures what someone thought to measure.
+- **A figure keeps its size against the others on every screen (Eric, Dec 4).** "Their ratios should not change just because it goes to a
+  different screen." Your pawn has one size of its own, and every boss and the God King have theirs. A screen picks one scale and draws
+  them all at it, so the pawn beside a boss is the same pair in the boss select, the match and the result screen. Being worked
+  out in notes/briefs/boss-stage-center.md; its guard test lands with that PR.
+
 ## Home
 
 - **The options panel is always there.** On first load nothing is selected: the mode row (50 v 50 / 1 v 1 / Squads) shows
