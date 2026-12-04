@@ -492,4 +492,3 @@ describe("the judges' searches over the container's 8 moves (the delta review 3 
     expect(rejected).toBe(2);
   });
 });
-
