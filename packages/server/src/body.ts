@@ -1,7 +1,8 @@
 /**
  * A request's body, read within a cap (the town audit, S4, Dec 4). `request.text()` and `request.json()` take the whole body into
  * memory before any check of its size can run, and a chunked body has no content-length to refuse it by: these read it in pieces and
- * stop at the cap, so a huge body is never held whole. Every route that reads a body goes through here; none checks a size itself.
+ * stop at the cap, so a huge body is never held whole. The town's routes, both chats and every body read in api.ts go through here.
+ * The rest (index.ts, friends, the tower, residents, the admin pages) still read a body whole: a follow-up (the review of #1231, N-4).
  */
 
 /** The body as text, or null past `max` bytes (read in pieces, so a huge body is never held whole). */

@@ -100,7 +100,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **No town for guests where sign-in is set up** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): Chess Town shows greyed and opens the sign-up
   prompt, `/town` and `/tower` go home, and `/api/town/here` refuses a guest (`guestsOut`). What follows about guests holds locally only.
 - **Away and guests (Nov 7, #542; [2026-11-07-town-afk.md](../decisions/2026-11-07-town-afk.md)).** No input for 1 min (`TOWN_AFK`): a pixel "zzz" by your pawn (`zzz.ts`), town and shops; 5 min idle or hidden: home, "You've been dropped from the town" (`afk.ts`, `here-net.ts`, `AwayNote.tsx`). A challenge and the claw machine hold the clock. The loading screen holds only the idle clock: in the background as the town loads still counts (Nov 14, `AwayClock.setLoading`; [2026-11-14-flaky-round5.md](../decisions/2026-11-14-flaky-round5.md)).
-  Signed-in devices beat `POST /api/town/here`: real players walk in each other's town in their outfits; the server drops away ones itself (`server/src/town-here.ts`). Since Dec 4 (the town audit, S1) a beat's square must be one of the map's (core's `TOWN_MAP`: 54 × 54; twice as wide for the doubled test town where the test switches are on; else 400 "Not a beat."), and each device is sent the 100 (`TOWN_AFK.maxShown`) whose beat is newest, where it was the first 100 to have come in. Guests watch (outfits, no names), read the chat (typing greyed: "Make a free account to chat."), and after 30 s get "Make an account to keep exploring" (their clock starts once the town is drawn, not under its loading screen, Nov 13). Switches `?townafk=`, `?townroom=`, `?townguest=`; hook `__townHere()`.
+  Signed-in devices beat `POST /api/town/here`: real players walk in each other's town in their outfits; the server drops away ones itself (`server/src/town-here.ts`). Since Dec 4 (the town audit, S1) a beat's square must be one of the map's (core's `TOWN_MAP`: 54 × 54; twice as wide for the doubled test town where the test switches are on; else 400 "Not a beat."), and each device is sent at most 100 others (`TOWN_AFK.maxShown`). When the town holds more, they are the 100 nearest the device's own pawn, by the larger of the columns and the rows apart (the review of #1231, S-5; [decision](../decisions/2026-12-04-town-audit-review-fixes.md)): another account takes a place in your view only by standing nearer to you than the player it hides. It was the first 100 to have come in, then for a day the 100 whose beat was newest, which 100 accounts beating once a second filled for everyone. A guest watching has no pawn and gets the newest beats. Guests watch (outfits, no names), read the chat (typing greyed: "Make a free account to chat."), and after 30 s get "Make an account to keep exploring" (their clock starts once the town is drawn, not under its loading screen, Nov 13). Switches `?townafk=`, `?townroom=`, `?townguest=`; hook `__townHere()`.
 - **The drawing** (`town/render.ts`): one canvas, one `requestAnimationFrame` loop (in `Town.tsx`), stopped when the screen
   closes or the tab is hidden; device pixel ratio capped at 2; nothing allocated per frame on the hot path (square colors,
   fonts, gradients, clouds, pawns and every boss and home frame are made once, the frames the first time they show).
@@ -933,12 +933,16 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     `banCheck` as PLAY (the account and the device cookie, at most once a minute), 403 with `banned` and the ban header, and the app shows only
     the ban screen (review M1; since Nov 13 a ban means you can't sign in: [fairplay.md](fairplay.md)). A rest (`boss:recluse` or `raid`) refuses a challenge and ends a request the bots fill with its line. Every number in core's `HIDDEN_ROOM`: `players` 4, `capSec` 300,
     `pollMs` 1500, `silentSec` 20, `outcomeSec` 60, `bots` 3, `botJoinMs` 2000, `joinWaitSec` 60, `shutSec` 900.
-  - **A full room doesn't keep a challenger waiting** (Dec 4, the town audit, M3; [decision](../decisions/2026-12-04-town-audit-server.md)):
-    while four are in the room and someone waits on it (a request is open, or someone was turned away at the door), a member not in
-    the request for `capSec` is put out, and "The door is locked." to them for `shutSec` (15 minutes). The 5 minutes count from the
-    latest of: the room filled, the wait began, they came in, they were last in a request. Walking about doesn't count as challenging.
-    A room with a place free, or one nobody waits on, keeps anyone, and so does the admin whose test bots fill it. Before, one account
-    that came in and never challenged held a place for good, so three challengers never reached four.
+  - **A full room doesn't keep a challenger waiting** (Dec 4, the town audit, M3, and its review's M-1 and S-1;
+    [decision](../decisions/2026-12-04-town-audit-server.md), [the review's fixes](../decisions/2026-12-04-town-audit-review-fixes.md)):
+    while four are in the room and a request is open, the time a member spends out of the request is counted on their account. At
+    `capSec` of it they're put out, and "The door is locked." to them for `shutSec` (15 minutes). The count is kept `shutSec` after it
+    last grew, so leaving and walking back in goes on from where it stopped, and a Challenge followed by a Cancel only pauses it. It
+    starts again when a request they were in ends, at its cap or in a fight. Walking about doesn't count as challenging. A room with
+    a place free, or one with no request open, keeps anyone, and so does the admin whose test bots fill it. Someone turned away at
+    the door doesn't count as waiting: the app asks once, so the server can't tell whether they stayed, and four who never challenge
+    can still hold the room, as before Dec 4. Before Dec 4, one account that came in and never challenged held a place for good, so
+    three challengers never reached four.
   - **The room's idle clock is the server's** (Dec 4, M3): since your square last changed or you were last in the request. Past the
     town's limit (`TOWN_AFK.bootAfterSec`) someone not in the request is out of the room, and the app walks them back in if there's a
     place. A body's `idleMs` isn't read (the app still sends 0).
@@ -959,7 +963,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     leaves its seat empty: the others start at `joinWaitSec`.
   - **The cap:** not four by `capSec` (shown nowhere): everyone waiting gets "Sorry, not enough players." with OK, and stays in the room.
   - **At four:** the hub makes the fight (a party battle's lobby: `hiddenRoomSettings`, `PartyLobby.room`, each person's own pass into
-    their seat) and posts the town's line, "Ann, Bo, Cy and Di are fighting the Hidden Boss." (the challenge lines' blue). Each of the four
+    their seat) and posts the town's line, "Ann, Bo, Cy and Di are fighting the Hidden Boss." (the challenge lines' blue; none when one
+    of the four had a "challenged" line in the last `TOWN_CHAT.challengeGapMs`, 5 minutes: the review of #1231, S-4). Each of the four
     reads their start on their next ask: the room's music stops, everyone freezes where they stand (you too: the scene's pawn), and the
     scene's summoning plays (`HIDDEN_ROOM_FEEL.summon`, about 7 s, to black); a black cover holds while his fight opens (the app's
     `hiddenFight` → `joinLobby`, `NetMatch.hiddenRoom`). Its result's "Back to town" brings you to his door.
@@ -971,7 +976,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     and the four boards online, to the result (bosses.md, "His child form", "Phase 2 online").
 - Tests: `test/recluse-building.test.ts`; server `test/hidden-room.test.ts` (the room count, the lock, the cap, leaving and disconnects,
   one request at a time, the bots' admin gate, the fight of four, the online 🏆's admin gate; a ban at the door, a cancel, a leave or a
-  swept device racing the start, the hub's wait, a rest; the room's own idle clock, and a full room not keeping a challenger waiting); e2e `hidden-boss-room.spec.ts` (an admin up,
+  swept device racing the start, the hub's wait, a rest; the room's own idle clock, and a full room not keeping a challenger waiting:
+  the count per account against a script that walks out and back or taps Challenge and Cancel, and a knock at the door that isn't a wait); e2e `hidden-boss-room.spec.ts` (an admin up,
   the count at 0 of 4, Challenge 1 of 4, leaving asks, 3 bots join to 4 of 4, the summoning, the fight, the 🏆; a 5th locked out); `town-street.spec.ts` ("the
   Hidden Boss's walk-up": the door, up two flights, his card,
   back down; `STILLS=<dir>` writes the stills).
@@ -1227,7 +1233,8 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   early resign), your next challenge posts no start line; its finish posts the outcome and closes it (`TownChat.challenge`, server).
   Since Dec 4 (the town audit, M2; [decision](../decisions/2026-12-04-town-audit-server.md)): an account's start lines are at least
   `TOWN_CHAT.challengeGapMs` (5 minutes) apart; a result line needs a battle the server counted (`BOSS_TOKENS.minutes`, 5, by its own
-  clock, and a record its replay takes), so a shorter battle is a quit to the chat; and each line carries the challenger's account
+  clock, and a record its replay takes), so a shorter battle posts no result, and it still ends the challenge (the review of #1231,
+  S-3: left unfinished, it kept every later start silent for a day); and each line carries the challenger's account
   (`from`), so muting or blocking them hides it, a report can name it, and it leaves with their other lines. It still shows with no
   name and no menu.
 - **Test hooks:** the room's canvas `data-intro` (its step); `__shopIntro()` (step, layout, where you and the boss stand and face, the

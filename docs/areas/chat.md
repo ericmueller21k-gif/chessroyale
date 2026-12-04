@@ -52,7 +52,9 @@ Lane: `social`.
   hides it, and the leader's profile reports them. "Go to the tower" is greyed on the street while a boss's challenge plays. A boss
   challenge's lines ("Ann challenged Alfil!" and its result) carry the challenger's account the same way since Dec 4, at most one start
   line an account every `TOWN_CHAT.challengeGapMs`, and a result only for a battle the server counted
-  ([town-square.md](town-square.md), "The server's lines in the town's chat").
+  ([town-square.md](town-square.md), "The server's lines in the town's chat"). The Hidden Boss's line ("Ann, Bo, Cy and Di are
+  fighting the Hidden Boss.") names four accounts and carries none; it is each one's "challenged" line, with the same wait (the review
+  of #1231, S-4).
 - **Your picks.** Each player's profile chooses which lines they see in their games: up to `QUICK_CHAT.maxLines`
   phrases and `maxEmoji` emoji (the defaults until they choose). Bots use the whole list.
 - **Packs.** Free packs everyone has; more are sold in the shop (`QUICK_CHAT.packPrices`; `core/shop.ts` lists them
@@ -123,7 +125,9 @@ Lane: `social`.
     hate, swearing, telling someone to hurt themselves, threats, sexual words, the questions someone grooming a child asks, and
     pretending to be staff, refused alike ("That message isn't allowed."; Eric, Oct 28: family-friendly, so not masked;
     [docs/decisions/2026-12-03-chat-names-list.md](../decisions/2026-12-03-chat-names-list.md)). Look-alike letters (Cyrillic, Greek,
-    Armenian, small capitals, dotless ı…) read as the Latin ones they pass for, in names too; in chat a word with real
+    Armenian, small capitals, dotless ı…) read as the Latin ones they pass for, in names too, and so do letters in boxes, circles and
+    flags (negative circled 🅐, negative squared 🅰, regional indicators 🇦; the review of #1231, S-6: a flag reads as its country's two
+    letters, which refuses the Falkland Islands' and a few pairs of flags that spell a listed word); in chat a word with real
     Latin letters and a letter from a look-alike alphabet the map doesn't fold is refused, and so is one drawing on two
     look-alike alphabets with a letter the map doesn't fold (words wholly in another alphabet, or CJK beside Latin, pass). Swear words split into letters anywhere in a
     sentence, split once ("f uck"), or masked with an ending ("f*cking") are caught. Links (also with a path, "t.me/x",
@@ -277,7 +281,8 @@ turn chat off on their device.
   (decisions, the notice, keeping, the routes, fair play's page), `lobby-do-chat.test.ts` (the lobby's reads),
   `text-filter.test.ts` (names, the chat filter, the list, and the common names it never refuses), `account-data.test.ts` (the download, deleting, a guest's merge),
   `town-chat.test.ts` (the town's room, the hub, the routes, the switch, a ban, a moderator's removal, a report's line; the challenge
-  lines' wait, their account and the counted finish; no player's line without a signed-in session), `body.test.ts` (bodies read within
+  lines' wait, their account and the counted finish, a battle not counted ending its challenge, the Hidden Boss's line's wait; no
+  player's line without a signed-in session), `body.test.ts` (bodies read within
   a cap), `chat-report.test.ts`,
   `packages/app/test/town-chat-net.test.ts`.
 - e2e: `e2e/chat.spec.ts`, `lobby-chat.spec.ts`, `global-chat.spec.ts`, `panel.spec.ts`, `chat-mod.spec.ts` (mute, a
