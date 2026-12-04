@@ -25,3 +25,10 @@ Compare runner timings (each shard's minutes) today with yesterday's, and check 
 For each one: reproduce it if you can (throttled CPU, `--repeat-each`), name its cause, fix it, and show it passing at least 20 repeats.
 Branch `claude/flakes-dec4` from main. Push at each step. Write the PR body to `notes/pr-body-flakes-dec4.md` on `claude/director-notes`.
 Commits end with only `Claude-Session:`.
+
+## Round 2 (21:59): `e2e/town-afk.spec.ts:157` [phone]
+"in the background for the limit…": after the clock resumes, the page stays on `/town?…townafk=600,600,4` instead of going home
+(town-afk.spec.ts:180, 10 s). Flaky on #1250 (head 0476e896), artifact e2e-report-shard-14. In the passing retry's trace, Ann's page
+took 9 s to load the town (waitForFunction 360.7 → 369.9 s) and Bo saw her dropped about 7 s after the pause. Find out what moves her
+home after `setHidden(false)` + `clock.resume()` (a socket message, a timer on the page's clock?) and why it can miss 10 s.
+Branch from main after #1250 merges, or from `claude/flakes-dec4` if it hasn't.
