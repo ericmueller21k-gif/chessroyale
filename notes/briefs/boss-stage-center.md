@@ -56,3 +56,19 @@ So, for EVERY boss on the select stage:
 5. **Measure and show it:** a table in the PR of every boss (body middle vs platform middle in px, soles' line vs platform line) at 390 px and at 1536 px. Then the contact sheet of every boss on his platform, the same crop for each.
 
 Eric's shots: scratchpad eric-shots/100-105.png (the director has them; ask if you need them described).
+
+## And in the match (Eric, Dec 4, three shots of a Stranger battle on a computer at two window sizes)
+
+"just look at how when I change the screen size, it shows those things underneath the king ... how are they being covered up? And this
+shadow issue, like ... why does the stranger here need this shadow? Like, what's it actually doing? Is there a place where we need these
+shadows underneath their legs? I mean, I just don't understand where it's doing us any good."
+
+6. **The God King's charges** (`.gk-unit-charges`, the gold pips at his feet, BossDock.tsx GodKingUnit) are cut off at the bottom in a
+   smaller computer window: half covered by his own box. They must show whole at every size, phone and computer, without shifting
+   anything else. Find why the box clips them and fix that.
+7. **No drawn ground shadows on any boss anywhere** (the director's call, answering Eric: a boss stands on the page's plain background in
+   the match, so the shadow reads as a black bar under him, the Stranger's most of all).
+   - One rule in the shared drawing path (the sprite renderer or `artOf`), not a per-screen filter: leave out every standing shadow layer, and the baked-in shadow rows step 1 finds.
+   - The one exception: where an animation uses the shadow to show the boss is off the ground (a jump: smudgy's and timber's `air`, birdie's flight), it may stay during that beat only. List each one you keep.
+   - The select stage's platform keeps its own shadow ellipse.
+   - Stills: the Stranger, Zebra and Moo in a match, on a computer and a phone, before and after.
