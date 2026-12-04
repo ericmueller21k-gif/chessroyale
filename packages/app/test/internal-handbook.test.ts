@@ -840,7 +840,8 @@ describe("the FAQ's chat entry (the town square's typed chat, Oct 28; the global
     expect(s).toContain("Chat is typed in the global chat (a computer's right column), the town square, and match and lobby chat once you turn chat on");
     expect(s).toContain("Chat is off until you turn it on");
     expect(s).toContain("up to 80 characters, one message every 5 seconds in the global chat and in matches (15 in the town square)");
-    expect(s).toContain("a device that answered the age question \"too young\" keeps the preset lines");
+    // (Dec 3: it reads as a guest does. The line said "keeps the preset lines" until the handbook's text changed with #1228.)
+    expect(s).toContain("a device that answered the age question \"too young\" reads as a guest does (\"Chat is read-only.\")");
     expect(s).toContain("if someone reports a town square message, the report keeps its words and when it was said, for a moderator to read");
     expect(s).toContain("tap a message in the town square to report it");
     expect(s).toContain(`The profile's "${FAIRPLAY.reports.typedReason}" keeps the player's last ${FAIRPLAY.reports.typedLines} typed messages`);

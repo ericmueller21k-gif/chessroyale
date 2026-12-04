@@ -7,8 +7,8 @@ import { CHAT_OFF, decideChat } from "../src/chat-mod.ts";
 import { LINE_GONE } from "../src/fairplay.ts";
 import { LiveHub } from "../src/live-hub.ts";
 import { CHAT_NOT_ALLOWED, CHAT_NO_CONTACT, rot13 } from "../src/text-filter.ts";
-import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, TOWN_CHAT_PAUSED, expireTownCache, forgetTownCache, townRemoveResponse, townSlice, type TownHub } from "../src/town-chat-api.ts";
-import { TOWN_COLOR_LIMIT, TOWN_EMPTY, TOWN_REPEAT, TOWN_TOO_LONG, TownChat, challengeText, charCount, endsChallenge, enterOnly, enterText, tidyColor, tidyMessage, townSince, townWait, type TownSender } from "../src/town-chat.ts";
+import { CHAT_REPORT_AGE, SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, TOWN_CHAT_PAUSED, expireTownCache, forgetTownCache, townRemoveResponse, townSlice, type TownHub } from "../src/town-chat-api.ts";
+import { TOWN_COLOR_LIMIT, TOWN_EMPTY, TOWN_REPEAT, TOWN_TOO_LONG, TownChat, challengeText, charCount, endsChallenge, enterText, tidyColor, tidyMessage, townSince, townWait, type TownSender } from "../src/town-chat.ts";
 import { caseDetail } from "../src/admin.ts";
 import { decide } from "../src/fairplay.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -241,13 +241,6 @@ describe("town chat: \"Ann has entered the town.\" (Eric, Nov 12: \"we have to w
     expect(c.empty).toBe(true);
   });
 
-  it("a device marked too young reads the \"entered\" lines alone: no one's typed words, no challenge lines", () => {
-    const c = new TownChat();
-    c.post(ann, "hello", T0);
-    c.arrive(bo, T0, true);
-    c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0);
-    expect(enterOnly(townSince(c.snapshot(T0), 0)).lines.map((l) => l.text)).toEqual(["Bo has entered the town."]);
-  });
 });
 
 describe("town chat: the live hub holds it in memory only", () => {
@@ -349,8 +342,10 @@ describe("town chat: the API", () => {
       );
       return res!;
     };
-    const signedIn = async (name: string) => {
+    const signedIn = async (name: string, chatOn = true) => {
       const u = await player(sql, name);
+      // (Chat's opt-in on, as a player who chats has it: Dec 3, the town honors it as every chat does.)
+      if (chatOn) await sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", u.id);
       return { user: u, token: await createSession(sql, u.id, Date.now()) };
     };
     return { sql, d1, env, hub, call, signedIn };
@@ -446,7 +441,15 @@ describe("town chat: the API", () => {
     expect((await call("/api/town/chat", guest.token, { text: "hi" })).status).toBe(401);
   });
 
-  it("a device the age gate marked too young gets no one's typed words (only the server's \"entered the town\" lines: Nov 12) and can't send, even signed in from before", async () => {
+  it("an account with chat's opt-in off sends nothing (Dec 3, the town audit's S3: the town honors it as every chat does)", async () => {
+    const { call, signedIn } = await setup();
+    const a = await signedIn("Ann", false);
+    const r = await call("/api/town/chat", a.token, { text: "hello" });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ message: "Turn on chat first.", chatOff: true });
+  });
+
+  it("a device the age gate marked too young reads players' lines as a guest does (Dec 3, Eric: \"the underage can just read like guests\"; Nov 12 to Dec 3 it got the \"entered the town\" lines alone) and can't send, even signed in from before", async () => {
     const { call, signedIn } = await setup();
     const a = await signedIn("Ann");
     const b = await signedIn("Bo");
@@ -454,10 +457,11 @@ describe("town chat: the API", () => {
     expect((await call("/api/town/here", a.token, { c: 3, r: 4, idleMs: 0, hidden: false })).status).toBe(200);
     forgetTownCache(); // (this Worker's copy of the room is up to TOWN_CHAT.readCacheMs old: the line shows on the next read)
     expect((await live(await call("/api/live?town=0", b.token))).town!.lines.map((l) => l.text)).toEqual(["hello", "Ann has entered the town."]);
-    expect((await live(await call("/api/live?town=0", b.token, undefined, "; hc_age=under"))).town!.lines).toMatchObject([{ text: "Ann has entered the town.", sys: "enter", from: "", name: "" }]);
+    expect((await live(await call("/api/live?town=0", b.token, undefined, "; hc_age=under"))).town!.lines.map((l) => l.text)).toEqual(["hello", "Ann has entered the town."]);
     const r = await call("/api/town/chat", b.token, { text: "hi" }, "; hc_age=under");
     expect(r.status).toBe(403);
     expect(await r.json()).toEqual({ message: TOWN_CHAT_AGE });
+    expect(TOWN_CHAT_AGE).toBe("Chat is read-only.");
   });
 
   it("the server's limits: the 15 s wait, 80 characters, the filter's reasons; names from the account, filtered", async () => {
@@ -778,8 +782,10 @@ describe("town chat: the API after the review", () => {
         new Request(`https://hunchess.test${path}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", ...(token ? { cookie: `hc_session=${token}` } : {}), ...headers }, body }),
         env as never,
       ))!;
-    const signedIn = async (name: string) => {
+    const signedIn = async (name: string, chatOn = true) => {
       const u = await player(sql, name);
+      // (Chat's opt-in on, as a player who chats has it: Dec 3, the town honors it as every chat does.)
+      if (chatOn) await sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", u.id);
       return { user: u, token: await createSession(sql, u.id, Date.now()) };
     };
     return { sql, d1, env, call, signedIn, posted };
@@ -818,7 +824,12 @@ describe("town chat: the API after the review", () => {
     expect(await g.json()).toEqual({ message: SIGN_IN_TO_TOWN_CHAT });
     const y = await call("/api/report", ann.token, JSON.stringify(report), { cookie: `hc_session=${ann.token}; hc_age=under` });
     expect(y.status).toBe(403);
-    expect(await y.json()).toEqual({ message: TOWN_CHAT_AGE });
+    // (A too-young device's words never state the age rule or ask a child to sign in: the review of #1228, S3.)
+    expect(await y.json()).toEqual({ message: CHAT_REPORT_AGE });
+    expect(CHAT_REPORT_AGE).toBe("You can't report chat on this device.");
+    // (A guest on a too-young device: the same words, never "Sign in…".)
+    const gy = await call("/api/report", guest.token, JSON.stringify(report), { cookie: `hc_session=${guest.token}; hc_age=under` });
+    expect([gy.status, await gy.json()]).toEqual([403, { message: CHAT_REPORT_AGE }]);
     expect((await call("/api/report", ann.token, JSON.stringify(report))).status).toBe(200);
     // The reviewer (its token): the report, without the words; an admin sees them.
     expect(JSON.stringify(await caseDetail(sql, troll.user.id, { email: false }))).not.toContain("potato");

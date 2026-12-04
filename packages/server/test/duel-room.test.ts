@@ -519,15 +519,15 @@ describe("1 v 1's room: quick chat", () => {
     expect(r.last("w", "chatNo")).toMatchObject({ reason: "off" });
   });
 
-  it("typed chat (Nov 7): White may type (signed in, chat on); Black reads typed lines only with chat on, never on a device too young", () => {
+  it("typed chat (Nov 7): White may type (signed in, chat on); Black reads typed lines only with chat on, on a device too young too (Dec 3)", () => {
     const r = started();
     pack(r);
-    r.core().chatTyping("w", { may: true, young: false });
-    r.core().chatTyping("b", { may: false, young: false });
+    r.core().chatTyping("w", true);
+    r.core().chatTyping("b", false);
     r.send("w", { t: "chat", say: "", text: "good luck  :knight:" });
     // Black hasn't turned chat on: not sent; on, the log brings it. White's own line shows, and says Black won't see it (Nov 25).
     expect(r.last("b", "chat")).toBeUndefined();
-    expect(r.last("w", "chat")).toMatchObject({ line: { from: "w", say: "", text: "good luck :knight:" }, note: "Bo doesn't see typed messages, only the quick lines." });
+    expect(r.last("w", "chat")).toMatchObject({ line: { from: "w", say: "", text: "good luck :knight:" }, note: "Bo hasn't turned on typed chat, so they won't see this." });
     r.send("b", { t: "chatPrefs", typed: true });
     expect(r.last("b", "chatLog")?.lines.map((l) => l.text)).toEqual(["good luck :knight:"]);
     r.send("b", { t: "chat", say: "", text: "thanks" });
@@ -551,13 +551,8 @@ describe("1 v 1's room: quick chat", () => {
     expect(r.last("w", "chat")).toMatchObject({ line: { text: "muted?" } });
     expect(r.last("w", "chat")?.note).toBeUndefined();
     r.send("b", { t: "chatPrefs", muted: [] });
-    // A device too young: never sent typed lines, whatever it asks.
-    r.core().chatTyping("b", { may: false, young: true });
-    r.send("b", { t: "chatPrefs", typed: true });
-    const before = r.inbox.b.length;
-    r.set(r.now() + 6_000);
-    r.send("w", { t: "chat", say: "", text: "still there?" });
-    expect(r.inbox.b.slice(before).filter((m) => m.t === "chat")).toEqual([]);
+    // (A device too young reads them the same way, Dec 3: reading is the device's `typed` alone. That its socket sends nothing, typed or
+    // a quick line, is the game object's rule for each socket: duel-do.test.ts.)
   });
 
   it("a chat ban in force: refused with the ban (they still read); lifted, they can send", () => {
@@ -576,7 +571,7 @@ describe("1 v 1's room: quick chat", () => {
   it("a chat report's lines (Dec 3, chat-report.ts): the other player's typed lines, for one of the two players only", () => {
     const r = started();
     pack(r);
-    r.core().chatTyping("w", { may: true, young: false });
+    r.core().chatTyping("w", true);
     r.send("w", { t: "chat", say: "", text: "you will lose" });
     r.set(r.now() + 6_000);
     r.send("w", { t: "chat", say: "good-luck" });
@@ -586,7 +581,7 @@ describe("1 v 1's room: quick chat", () => {
     expect(r.core().typedLinesFor("uw", "someone", 0)).toEqual([]);
     expect(r.core().typedLinesFor("uw", "ub", r.now())).toEqual([]);
     // Held apart from the chat's log (the review of #1220, S1): the other player's chatter pushes it out of the log, not out of the hold.
-    r.core().chatTyping("b", { may: true, young: false });
+    r.core().chatTyping("b", true);
     for (let i = 0; i <= QUICK_CHAT.logSize; i++) {
       r.set(r.now() + 6_000);
       r.send("b", { t: "chat", say: "", text: `chatter ${i}` });

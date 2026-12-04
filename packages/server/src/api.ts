@@ -24,9 +24,8 @@ import { towerResponse, type LobbyGone } from "./tower.ts";
 import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./global-chat-api.ts";
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
-import { enterOnly } from "./town-chat.ts";
 import { heldLines, matchLinesFrom, type ChatReportEnv } from "./chat-report.ts";
-import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
+import { CHAT_REPORT_AGE, SIGN_IN_TO_TOWN_CHAT, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
 import { countCall } from "./ops.ts";
@@ -398,21 +397,18 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       chatSince !== null && env.LIVE
         ? await chatSlice(liveHub(env as Required<Pick<AccountEnv, "LIVE">>), Number(chatSince), now, {
             room: globalRoomOf(url.searchParams.get("chatroom"), (env as AdminEnv).TEST_SWITCHES === "1"),
-            typed: ageAnswer(request) !== "under",
           }).catch(() => null)
         : null;
     // ?town=N (the town square is open): the town chat's lines after N, for anyone (a guest reads it too: Eric, on #542, "they
-    // should be able to see the chat. They just can't type in it"); on a device the age gate marked too young, only the server's
-    // "Ann has entered the town." lines (Nov 12: no one's typed words: town-chat.ts `enterOnly`); while its switch is off, only that
-    // it's paused. Sending stays signed-in only (townPostResponse).
+    // should be able to see the chat. They just can't type in it"); a device the age gate marked too young too since Dec 3 (Eric: "the
+    // underage can just read like guests"; it was the "entered the town" lines alone from Nov 12); while its
+    // switch is off, only that it's paused. Sending stays signed-in and not too young (townPostResponse).
     const townSince = url.searchParams.get("town");
     let town: unknown = null;
     if (townSince !== null && env.LIVE) {
-      const young = ageAnswer(request) === "under";
       town = isPaused(env, "town-chat", now)
         ? { paused: true }
         : await townSlice(liveHub(env as Required<Pick<AccountEnv, "LIVE">>), Number(townSince), now, url.searchParams.get("room"), waitUntil, chatRoomOf(url.searchParams.get("townroom"), (env as AdminEnv).TEST_SWITCHES === "1"))
-            .then((t) => (young ? enterOnly(t) : t))
             .catch(() => null);
     }
     // ?watch=CODE (a test switch): the live window shows that lobby's match alone, never another test's (live.ts `counts`).
@@ -997,11 +993,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/report" && request.method === "POST") {
     const b = (await request.json().catch(() => ({}))) as { target?: unknown; reason?: unknown; match?: unknown; line?: unknown; townroom?: unknown; chatroom?: unknown };
     // A line of the town's chat (`line`: its number): the words are read from the room, never taken from the request; only
-    // someone who may read the town's chat can report a line of it (a guest or a young device can't probe who spoke). A chat report
-    // (the profile sheet's typedReason) likewise: for someone who may type, and its lines come from the rooms (chat-report.ts).
+    // someone who may chat in the town can report a line of it (a guest or a young device reads it since Dec 3 and reports none of it, as
+    // it sends none: the app greys its Report with why). A chat report (the profile sheet's typedReason) likewise: for someone who may
+    // type, and its lines come from the rooms (chat-report.ts).
     const chatReport = b.reason === FAIRPLAY.reports.chatReason;
     const typedReport = b.reason === FAIRPLAY.reports.typedReason;
-    if ((chatReport || typedReport) && (!mayTownChat(current) || ageAnswer(request) === "under")) return json({ message: mayTownChat(current) ? TOWN_CHAT_AGE : SIGN_IN_TO_TOWN_CHAT }, 403);
+    if ((chatReport || typedReport) && (!mayTownChat(current) || ageAnswer(request) === "under")) return json({ message: ageAnswer(request) === "under" ? CHAT_REPORT_AGE : SIGN_IN_TO_TOWN_CHAT }, 403);
     const tests = (env as AdminEnv).TEST_SWITCHES === "1";
     const hub = env.LIVE ? liveHub(env as Required<Pick<AccountEnv, "LIVE">>) : null;
     const line = chatReport && hub ? await reportedLine(hub, b.line, b.target, chatRoomOf(b.townroom, tests)) : null;
