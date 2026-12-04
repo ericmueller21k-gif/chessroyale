@@ -10,7 +10,8 @@ notes to a private place or strip them). Never put a secret value here or anywhe
 - Survives: anything pushed to GitHub. CLAUDE.md on main is read automatically at every session start; it points here.
 - So: every rule goes here; the live state goes in STATUS.md; briefs go in `notes/briefs/`; helpers push work in
   progress as they go (a WIP commit at each real step), so a stopped or wiped helper loses minutes, not hours.
-- After a restart: `git clone`, `git fetch origin claude/director-notes`, read RULES.md, STATUS.md, CHANGELOG.md, then
+- After a restart: `git clone`, `git fetch origin claude/director-notes`, read RULES.md, STATUS.md, CHANGELOG.md, ERIC-SETUP.md
+  (what Eric has already done: update it the same turn he says he did something), then
   rebuild the scratchpad scripts (`notes/tools/`), re-check open PRs and branches, re-arm CI watchers.
 
 ## Usage (Eric's money and week)

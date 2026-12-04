@@ -1,0 +1,29 @@
+# What Eric has done and set up (read at every session start)
+
+One list of the accounts, sign-ups, filings and settings Eric has done, so a restart or a summary never asks him for
+something he already did (Dec 4: the director asked him to get an EIN he got on Dec 1; it was said in chat and never
+written here). **Rule: when Eric says he did, got, bought, filed or set something, update this file in the same turn,
+before replying.** No secret values, account numbers, his home or parents' address or his cell phone here (the repo is public).
+
+## Done
+- **HunChess LLC**: approved Nov 30, 2026 (Illinois SOS, file 19064328). Address on file is his parents' house (not here).
+- **EIN**: Eric has it (Dec 1, 2026). The number isn't kept here.
+- **DMCA designated agent**: filed Dec 1, DMCA-1087979, with his personal address and cell for now.
+- **Domain**: hunchess.com on Cloudflare; the game sits behind Cloudflare Access (Zero Trust), Eric only.
+- **Email**: hunchess.com mail runs on Microsoft 365 (Exchange Online; MX outlook.com); Resend's records kept for sending codes.
+- **Stripe**: account made; TEST key `STRIPE_SECRET_KEY` (sk_test_) saved as a Worker secret Nov 25. Not activated.
+- **Discord alerts**: `ALERT_WEBHOOK` set Nov 30 (health view: "posting to Discord").
+- **Uptime check** (Dec 4): repo Actions secrets `UPTIME_WEBHOOK`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`
+  (claude-token-2's secret rotated Dec 4; this environment's `CF_ACCESS_CLIENT_SECRET2` updated by Eric).
+- **GitHub Pro**: since Nov 9, with $0 "usage blocked" budgets on every product.
+- **Cloudflare token**: claude_cf_token has Containers Edit (Nov 25).
+
+## Still his (as of Dec 4)
+- PO box and a Google Voice number, then amend the DMCA agent ($6) and give them to us for the Contact page.
+- Business bank account (needs the EIN: he has it).
+- Stripe for the LLC: business details (LLC, HunChess LLC, EIN, street address), payout bank, descriptor HUNCHESS.COM,
+  Stripe Tax, the in-game-currency answer. Then a live $1.99 buy and refund on his phone before `PAYMENTS.live`.
+- Cloudflare Access Bypass app for /terms, /privacy, /refunds, /prices, /contact, /api/stripe/webhook (all still behind
+  the login on Dec 4).
+- support@hunchess.com as an alias or shared mailbox in Microsoft 365 (unconfirmed).
+- Cloudflare Notifications: the usage-based billing alert.
