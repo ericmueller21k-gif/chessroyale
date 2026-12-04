@@ -14,8 +14,8 @@ import { boostTimes, type BoostPaid } from "./coin-boost.ts";
  * (`alone`), or the Hidden Boss's room (`room`, Dec 4: four players from the town, his first phase on the host's device alone, until our
  * server plays it). No coins, no boss token, and the levels it reaches pay at the next game a room records.
  */
-export type SoloPay = "device" | "party" | "alone" | "room";
-export const isSoloPay = (x: unknown): x is SoloPay => x === "device" || x === "party" || x === "alone" || x === "room";
+export type SoloPay = "device" | "party" | "alone" | "room" | "tower";
+export const isSoloPay = (x: unknown): x is SoloPay => x === "device" || x === "party" || x === "alone" || x === "room" || x === "tower";
 // (Only SOLO_PAY.coinsPerDay 0 is built: gameCoins pays such a game nothing. An allowance needs the day's device coins guarded on the
 // server first, as XP's solo minutes are; until then a positive number fails the typecheck here.)
 SOLO_PAY.coinsPerDay satisfies 0;
@@ -236,6 +236,8 @@ export const COIN_NONE_LINES: Readonly<Record<CoinNone, string>> = {
   alone: "Boss raids on your own don't earn coins.",
   // (The Hidden Boss's room, Dec 4: never his name, as the Handbook never says it.)
   room: "This boss fight doesn't earn coins.",
+  // (A tower party's floor, Dec 4: its party can be strangers from the clerk's list, so never "with friends".)
+  tower: "Battle Tower floors don't earn coins.",
 };
 
 /** What the coin strip shows for a game's grant: the total and its parts (in the order they're counted), the day's play, or why none. */

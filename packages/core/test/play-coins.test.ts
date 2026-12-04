@@ -45,7 +45,7 @@ describe("play coins (PLAY_COINS, Nov 25; the payments design's section 6)", () 
   });
 
   it("a game whose pay rests on one device's word (SOLO_PAY, Dec 3): none, its kind the reason, a win too; XP's own reason first; kept as stored; the strip's words", () => {
-    for (const kind of ["device", "party", "alone", "room"] as const) {
+    for (const kind of ["device", "party", "alone", "room", "tower"] as const) {
       expect(gameCoins({ xp: xp(30, { won: true }), solo: true, paidMinutes: 30, soloPay: kind, result: { won: true } }, { play: 40, bonus: 15 })).toEqual({
         play: 0,
         bonus: 0,
@@ -58,7 +58,7 @@ describe("play coins (PLAY_COINS, Nov 25; the payments design's section 6)", () 
     }
     expect(gameCoins({ xp: xp(15, { moves: 3 }), soloPay: "device" }, fresh).none).toBe("short");
     expect(gameCoins({ xp: xp(15), soloPay: "device", held: true }, fresh).none).toBe("device");
-    expect([COIN_NONE_LINES.device, COIN_NONE_LINES.party, COIN_NONE_LINES.alone, COIN_NONE_LINES.room]).toEqual(["Games on your device don't earn coins.", "Boss battles with friends don't earn coins.", "Boss raids on your own don't earn coins.", "This boss fight doesn't earn coins."]);
+    expect([COIN_NONE_LINES.device, COIN_NONE_LINES.party, COIN_NONE_LINES.alone, COIN_NONE_LINES.room, COIN_NONE_LINES.tower]).toEqual(["Games on your device don't earn coins.", "Boss battles with friends don't earn coins.", "Boss raids on your own don't earn coins.", "This boss fight doesn't earn coins.", "Battle Tower floors don't earn coins."]);
   });
 
   it("the day's 300 play coins: a game past it pays what's left, then none; the bonus still pays past it", () => {

@@ -1001,8 +1001,8 @@ export function lobbyXpGame(
  * resigns at the start can't make a raid two people's (the review of #1204, S1). One that leaves after move 1 still counts: it looks the
  * same as an honest checker who dropped. Null: neither.
  */
-export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | null {
-  if (rec.party) return rec.party.room ? "room" : "party";
+export function soloPayRoom(rec: LobbyRecord): "party" | "alone" | "room" | "tower" | null {
+  if (rec.party) return rec.party.room ? "room" : rec.party.tower ? "tower" : "party";
   if (!rec.overrides?.raid) return null;
   const sat = [...rec.humans.map((h) => h.id), ...(rec.left ?? []).filter((l) => l.how !== "early").map((l) => l.id)];
   const owners = new Set(sat.map((id) => rec.accounts?.[id] ?? id));

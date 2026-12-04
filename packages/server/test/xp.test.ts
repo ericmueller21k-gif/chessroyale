@@ -318,8 +318,8 @@ describe("each match room's XP", () => {
     expect(gameOf(party()).soloPay).toBe("party");
     // Its Battle Tower floors and the Hidden Boss's room too, until our server plays their bosses (the outside audit of Dec 4, finding
     // 1): no checker is drawn from a party, so the host's device plays every boss move alone.
-    expect(soloPayRoom(party({ tower: { fight: "f1" } }))).toBe("party");
-    expect(gameOf(party({ tower: { fight: "f1" } })).soloPay).toBe("party");
+    expect(soloPayRoom(party({ tower: { fight: "f1" } }))).toBe("tower");
+    expect(gameOf(party({ tower: { fight: "f1" } })).soloPay).toBe("tower");
     expect(soloPayRoom(party({ room: true, partyCode: "" }))).toBe("room");
     expect(gameOf(party({ room: true, partyCode: "" })).soloPay).toBe("room");
     // A raid of one person, one who left included, or one account on two devices: alone.
