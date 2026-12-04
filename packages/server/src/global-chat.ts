@@ -1,6 +1,6 @@
-import { CHAT_TYPED, GLOBAL_CHAT, GLOBAL_CHAT_BOTS, canSayHome, chatSay, homeBotLine } from "@chessroyale/core";
+import { CHAT_TYPED, FAIRPLAY, GLOBAL_CHAT, GLOBAL_CHAT_BOTS, canSayHome, chatSay, homeBotLine } from "@chessroyale/core";
 import { BOT_NAMES } from "@chessroyale/chess";
-import { TYPED_AGE, TYPED_EMPTY, typedText, typedTooLong } from "./typed-chat.ts";
+import { TYPED_AGE, TYPED_EMPTY, holdTyped, typedText, typedTooLong, type TypedHeld } from "./typed-chat.ts";
 
 /**
  * The global chat (the computer's right column), as pure logic (the live hub, live-hub.ts, keeps one and stores what it holds).
@@ -64,6 +64,11 @@ export interface GlobalChatSnapshot {
   n: number;
   /** The lines kept, oldest first. */
   lines: GlobalLine[];
+  /**
+   * Lines taken out (a moderator's Remove, a name reset, a deleted account), by number: the newest GLOBAL_CHAT.keep, so every app
+   * drops one it already shows. Absent when none.
+   */
+  gone?: number[];
 }
 
 export type GlobalChatOptions = { [K in keyof typeof GLOBAL_CHAT]: (typeof GLOBAL_CHAT)[K] extends number ? number : (typeof GLOBAL_CHAT)[K] } & { bots: boolean; typed?: boolean };
@@ -98,6 +103,14 @@ const isDrawing = (icon: string | null | undefined): boolean => !!icon && icon.s
 export class GlobalChat {
   private kept: GlobalLine[] = [];
   private n = 0;
+  /** Lines taken out, by number (the newest `keep`): every reader's app drops them (GlobalChatSnapshot.gone). */
+  private gone: number[] = [];
+  /**
+   * Typed lines held for chat reports (chat-report.ts holdTyped), apart from `kept` so a busy chat doesn't push them out. In memory
+   * only (a restart empties it; the lines kept still count: typedSince). It holds as many as the chat can show in the window
+   * (FAIRPLAY.reports.roomHold's note), so no flood pushes out a line from earlier in it.
+   */
+  private held: TypedHeld[] = [];
   /** Drawn icons of the lines kept, by key. */
   private drawn = new Map<string, string>();
   /** When each account last posted (only those inside the gap are kept). */
@@ -118,11 +131,12 @@ export class GlobalChat {
     if (!saved || !Array.isArray(saved.lines)) return;
     this.kept = saved.lines.slice(-this.o.keep);
     this.n = Math.max(saved.n || 0, this.kept.at(-1)?.n ?? 0);
+    this.gone = Array.isArray(saved.gone) ? saved.gone.filter((g) => typeof g === "number").slice(-this.o.keep) : [];
   }
 
-  /** What to store: the count and the lines. */
+  /** What to store: the count, the lines and those taken out. */
   saved(): GlobalChatSnapshot {
-    return { n: this.n, lines: this.kept };
+    return { n: this.n, lines: this.kept, ...(this.gone.length ? { gone: this.gone } : {}) };
   }
 
   /**
@@ -132,7 +146,7 @@ export class GlobalChat {
   snapshot(now: number): GlobalChatSnapshot {
     const shown = this.kept.filter((l) => l.at <= now);
     const waiting = this.kept.find((l) => l.at > now);
-    return { n: waiting ? waiting.n - 1 : this.n, lines: shown.filter((l) => now - l.at <= this.o.maxAgeMs) };
+    return { n: waiting ? waiting.n - 1 : this.n, lines: shown.filter((l) => now - l.at <= this.o.maxAgeMs), ...(this.gone.length ? { gone: this.gone.slice() } : {}) };
   }
 
   /** When this account may post again (now or later). */
@@ -165,7 +179,10 @@ export class GlobalChat {
     if (!sender.typed) return { ok: false, reason: "typed", message: TYPED_AGE };
     const t = typedText(text, this.o.maxChars);
     if (!t.ok) return { ok: false, reason: "text", message: t.message };
-    return this.send(sender, { text: t.text }, now);
+    const p = this.send(sender, { text: t.text }, now);
+    const cap = Math.ceil((this.o.capCount * FAIRPLAY.reports.typedWindowMs) / this.o.capWindowMs);
+    if (p.ok) this.held = holdTyped(this.held, { by: sender.id, at: p.line.at, text: t.text, n: p.line.n }, now, cap);
+    return p;
   }
 
   /**
@@ -221,17 +238,49 @@ export class GlobalChat {
     return this.kept.filter((l) => l.from === accountId && !l.bot);
   }
 
-  /** A deleted account: its lines leave the chat (their drawn icons with them, by unusedIcons). Whether any did. */
+  /**
+   * A player's typed lines shown since `since` (a chat report attaches them, chat-report.ts), oldest first: those held for reports, and
+   * any still kept (after a restart the hold starts empty). The server's copy, never the reporter's. Lines still waiting in line
+   * haven't shown, so they aren't in it.
+   */
+  typedSince(accountId: string, since: number, now: number): { n: number; at: number; text: string }[] {
+    const lines = new Map<number, { n: number; at: number; text: string }>();
+    for (const l of this.kept) if (l.from === accountId && !l.bot && typeof l.text === "string") lines.set(l.n, { n: l.n, at: l.at, text: l.text });
+    for (const l of this.held) if (l.by === accountId && l.n !== undefined) lines.set(l.n, { n: l.n, at: l.at, text: l.text });
+    return [...lines.values()].filter((l) => l.at >= since && l.at <= now).sort((a, b) => a.n - b.n);
+  }
+
+  /**
+   * A moderator takes one of player `from`'s lines out (fair play's review page, on that player's case): it leaves the chat, and every
+   * reader's app drops it. "gone": it isn't there any more; "other": it's someone else's line, so it stays (the review of #1220, S2).
+   */
+  remove(n: number, from: string): "removed" | "gone" | "other" {
+    const line = this.kept.find((l) => l.n === n);
+    if (!line) return "gone";
+    if (line.from !== from || line.bot) return "other";
+    this.kept = this.kept.filter((l) => l !== line);
+    this.markGone([n]);
+    return "removed";
+  }
+
+  private markGone(ns: number[]) {
+    this.gone = [...this.gone, ...ns].slice(-this.o.keep);
+  }
+
+  /** A deleted account: its lines leave the chat (their drawn icons with them, by unusedIcons), and the hold. Whether any did. */
   forgetAccount(accountId: string): boolean {
     this.lastPost.delete(accountId);
+    this.held = this.held.filter((l) => l.by !== accountId);
     return this.dropLines(accountId);
   }
 
   /** A player's lines leave the chat (a moderator reset their name and icon); their wait to post again stays. Whether any did. */
   dropLines(accountId: string): boolean {
-    const before = this.kept.length;
+    const mine = this.kept.filter((l) => l.from === accountId && !l.bot).map((l) => l.n);
+    if (!mine.length) return false;
     this.kept = this.kept.filter((l) => l.from !== accountId || !!l.bot);
-    return this.kept.length !== before;
+    this.markGone(mine);
+    return true;
   }
 
   /** A drawn icon by its key (one on a line still kept). */
@@ -264,8 +313,12 @@ export class GlobalChat {
   }
 }
 
-/** The lines after `since` (all of them if `since` is ahead of the server's count: it was reset). */
-export function linesSince(snap: GlobalChatSnapshot, since: number): { n: number; lines: GlobalLine[]; reset?: true } {
-  if (!(since >= 0) || since > snap.n) return { n: snap.n, lines: snap.lines, reset: true };
-  return { n: snap.n, lines: snap.lines.filter((l) => l.n > since) };
+/**
+ * The lines after `since` (all of them if `since` is ahead of the server's count: it was reset), and the numbers of lines taken out
+ * (`gone`), so an app drops one it already shows.
+ */
+export function linesSince(snap: GlobalChatSnapshot, since: number): { n: number; lines: GlobalLine[]; reset?: true; gone?: number[] } {
+  const gone = snap.gone?.length ? { gone: snap.gone } : {};
+  if (!(since >= 0) || since > snap.n) return { n: snap.n, lines: snap.lines, reset: true, ...gone };
+  return { n: snap.n, lines: snap.lines.filter((l) => l.n > since), ...gone };
 }

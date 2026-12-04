@@ -150,7 +150,7 @@ Lane: `social`.
 ## Moderation
 
 Why it's built this way: [docs/decisions/2026-10-16-chat-moderation.md](../decisions/2026-10-16-chat-moderation.md).
-The preset lines are all friendly, so what can offend is a player's name and drawn icon.
+What can offend is what a player types, their name and their drawn icon.
 
 - **Mute** (one tap: a name opens its menu, Profile / Mute; in the town square a tap on a player's line, name or text,
   opens Profile / Mute / Report, and Remove for a moderator). By account, on this device (`localStorage` `brc.muted`,
@@ -161,7 +161,13 @@ The preset lines are all friendly, so what can offend is a player's name and dra
   chat's open options are the match chat's (`MatchChat.menuFor`, `optionsOpen`), not the panel's: each phase's screen
   draws its own panel, and they stay open when the round moves on (Oct 16, `2026-10-16-flaky-e2e-batch-4.md`).
 - **Reporting** is fair play's report on a player's profile ("Offensive name or icon", [fairplay.md](fairplay.md)),
-  reached from their name in a chat (Profile). It opens a watch case on fair play's review page. **A line in the town
+  reached from their name in a chat (Profile). It opens a watch case on fair play's review page. Its "Something they typed in chat"
+  (Dec 3, `chat-report.ts`; greyed for a guest or a young device) keeps their last `typedLines` typed lines of `typedWindowMs`, the
+  profile's match's first (a lobby's that went to the reporter's channel, or a 1 v 1's), then the global chat's and the town's, never
+  the request's words. Each room holds typed lines apart from its chat log (`typed-chat.ts holdTyped`: `typedLines` per account, at
+  most `roomHold`, 300, in a match's room; the global chat holds as many as it can show in the window, 9,000 lines in memory), so
+  other players' lines don't push them out. A room it couldn't read is stored and shown; a repeat report adds the newer lines, reading
+  the rooms at most once a `rereadMs` (a minute); the words go `CHAT_MOD.keepDecisionsDays` after the report (`pruneChatMod`). Every shown name reaches it. **A line in the town
   square** is reported from its menu: fair play's report with the reason "Offensive chat"
   (`FAIRPLAY.reports.chatReason`, not one of the profile sheet's buttons) and the line's number; the server reads the
   line's text and time from the room (never from the reporter: a line that's gone, or isn't the player's, is refused,
@@ -171,6 +177,8 @@ The preset lines are all friendly, so what can offend is a player's name and dra
   gets the report without the words and can't clear a case with one ([docs/fairplay-reviewer.md](../fairplay-reviewer.md)).
 - **Moderators** take one town square line down from its menu in the town ("Remove", for an admin: `POST
   /api/town/chat/remove {n}`): it leaves the room and every reader's log (the room lists it as `gone` for `lineMs`, 5 minutes).
+  A reported global chat line has Remove on the review page (`LiveHub.chatRemove`): only the case's player's line, logged in
+  `chat_mod_log` ("remove"); the chat's `gone` makes every app drop it.
   Nothing is logged or stored. A reset of a player's name and icon, and a deleted account, take their town lines out
   too.
 - **Moderators** (admins, `ADMIN_EMAILS`) act from a player's page on fair play's review page (`/admin/fairplay`,
@@ -229,8 +237,8 @@ The preset lines are all friendly, so what can offend is a player's name and dra
 - **The town square's messages** aren't stored: the live hub holds each in memory for `TOWN_CHAT.lineMs` (5 minutes; the privacy page says so), never
   in its storage or D1, and a restart forgets them. There's no table of chat lines. Not in "Download my data" (nothing
   is kept to download).
-- **A report of a town square line** (D1 `reports`, columns `line` and `line_at`): the line's text and when it was
-  said, with the report, for a moderator. Kept as reports are: until the reporter's or the reported player's account is
+- **A report of a town square line** (D1 `reports`, columns `line` and `line_at`; a chat report's lines in `lines`): the text and
+  when it was said, with the report, for a moderator. Kept as reports are: until the reporter's or the reported player's account is
   deleted (either deletes it, as before). The reporter's download lists the report without the line (it's the other
   player's words).
 - **Download my data** (`account-data.ts`, store `chatModeration`): the decisions about their chat as they saw them
@@ -270,7 +278,7 @@ turn chat off on their device.
   `global-chat.test.ts`, `packages/server/test/lobby-chat.test.ts`, `global-chat.test.ts`, `chat-mod.test.ts`
   (decisions, the notice, keeping, the routes, fair play's page), `lobby-do-chat.test.ts` (the lobby's reads),
   `text-filter.test.ts` (names, the chat filter, the list, and the common names it never refuses), `account-data.test.ts` (the download, deleting, a guest's merge),
-  `town-chat.test.ts` (the town's room, the hub, the routes, the switch, a ban, a moderator's removal, a report's line),
+  `town-chat.test.ts` (the town's room, the hub, the routes, the switch, a ban, a moderator's removal, a report's line), `chat-report.test.ts`,
   `packages/app/test/town-chat-net.test.ts`.
 - e2e: `e2e/chat.spec.ts`, `lobby-chat.spec.ts`, `global-chat.spec.ts`, `panel.spec.ts`, `chat-mod.spec.ts` (mute, a
   profile report, a moderator's chat ban, the notice, the name filter).

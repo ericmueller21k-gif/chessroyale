@@ -336,6 +336,12 @@ export class DuelGame extends DurableObject<Env> {
     return !!this.record && !(await this.closeIfDue());
   }
 
+  /** A chat report's lines from this game (DuelCore.typedLinesFor; read only): none once it has closed. */
+  async reportLines(target: string, reporter: string, since: number): Promise<{ at: number; text: string }[]> {
+    if (!this.record || (await this.closeIfDue())) return [];
+    return this.core().typedLinesFor(target, reporter, since);
+  }
+
   /** Whether the game is open, and where it is (null: no such game, or it has closed). */
   async status(): Promise<{ phase: string } | null> {
     if (!this.record || (await this.closeIfDue())) return null;

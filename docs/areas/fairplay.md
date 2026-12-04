@@ -257,8 +257,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   account's (unless it's a ban). Signing in never sheds a case.
 - **Reports** never ban anyone: they raise a player's review priority and record their moves. A report of a line in
   the town square's chat ("Offensive chat", Oct 28: [chat.md](chat.md)) carries the line's text and time, read from the
-  server's room, and the case page shows it under Reports. The automated reviewer's API gets that report without the
-  words and refuses to let it clear such a case: a moderator reads the line first. A test account's reports
+  server's room, and the case page shows it under Reports. So does the profile sheet's chat report ("Something they typed in
+  chat", Dec 3): the player's recent typed lines the server held (`reports.lines`), with Remove on the player's own global chat
+  line (logged in `chat_mod_log`, which answers the report); counted apart from the other reasons, and a quiet Discord line says how
+  many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
+  either without the words and refuses to let it clear such a case: a moderator reads the lines first. A test account's reports
   (`users.test`, [accounts.md](accounts.md)) never count toward the reporters that put a player in review. Since Dec 3 (the ranked
   audit; [decision](../decisions/2026-12-03-ranked-no-hold.md)) a cheating report counts toward a review only from an account that shared
   a match with the player (`SHARED_MATCH`: a 1 v 1 game, or a result of the same lobby within `RANK_PROTECTION.crowdMatchMs`); a stranger's

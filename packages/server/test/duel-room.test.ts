@@ -584,6 +584,28 @@ describe("1 v 1's room: quick chat", () => {
     r.send("w", { t: "chat", say: "good-luck" });
     expect(r.last("b", "chat")?.line.from).toBe("w");
   });
+
+  it("a chat report's lines (Dec 3, chat-report.ts): the other player's typed lines, for one of the two players only", () => {
+    const r = started();
+    pack(r);
+    r.core().chatTyping("w", { may: true, young: false });
+    r.send("w", { t: "chat", say: "", text: "you will lose" });
+    r.set(r.now() + 6_000);
+    r.send("w", { t: "chat", say: "good-luck" });
+    expect(r.core().typedLinesFor("uw", "ub", 0).map((l) => l.text)).toEqual(["you will lose"]);
+    // Not the reporter's own, nobody else's report, nothing before `since`.
+    expect(r.core().typedLinesFor("ub", "uw", 0)).toEqual([]);
+    expect(r.core().typedLinesFor("uw", "someone", 0)).toEqual([]);
+    expect(r.core().typedLinesFor("uw", "ub", r.now())).toEqual([]);
+    // Held apart from the chat's log (the review of #1220, S1): the other player's chatter pushes it out of the log, not out of the hold.
+    r.core().chatTyping("b", { may: true, young: false });
+    for (let i = 0; i <= QUICK_CHAT.logSize; i++) {
+      r.set(r.now() + 6_000);
+      r.send("b", { t: "chat", say: "", text: `chatter ${i}` });
+    }
+    expect(r.core().r.chat.lines.some((l) => l.text === "you will lose")).toBe(false);
+    expect(r.core().typedLinesFor("uw", "ub", 0).map((l) => l.text)).toEqual(["you will lose"]);
+  });
 });
 
 describe("a Weekly Cup game's room (DuelRecord.event: docs/areas/events.md)", () => {

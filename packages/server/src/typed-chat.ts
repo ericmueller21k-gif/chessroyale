@@ -1,4 +1,4 @@
-import { CHAT_TYPED, GLOBAL_CHAT } from "@chessroyale/core";
+import { CHAT_TYPED, FAIRPLAY, GLOBAL_CHAT } from "@chessroyale/core";
 import { chatRefusal } from "./text-filter.ts";
 import { charCount, tidyMessage, TOWN_INPUT_MAX } from "./town-chat.ts";
 
@@ -101,4 +101,30 @@ export function typedSay(
   if (now - last < gapMs) return { ok: false, reason: "gap", message: typedWait(gapMs), retryAt: last + gapMs };
   st.at = { ...Object.fromEntries(Object.entries(st.at ?? {}).filter(([, at]) => now - at < gapMs)), [key]: now };
   return { ok: true, text: t.text };
+}
+
+/**
+ * A typed line a room holds for chat reports (holdTyped, read by chat-report.ts): the sender's account, when it showed, the words,
+ * and in a match who it went to (everyone, or one team's side). A global chat line keeps its number.
+ */
+export interface TypedHeld {
+  by: string;
+  at: number;
+  text: string;
+  ch?: "all" | "w" | "b";
+  n?: number;
+}
+
+/**
+ * A room holds a typed line for chat reports (the review of #1220, S1: a room's chat log is shared with every quick line and keeps
+ * only QUICK_CHAT.logSize, so a busy match lost them in minutes). Each account keeps its newest FAIRPLAY.reports.typedLines from the
+ * last typedWindowMs, and the room at most `cap` (a match's roomHold; the global chat's whole window), the oldest going first past it.
+ * Oldest first.
+ */
+export function holdTyped(held: readonly TypedHeld[] | undefined, line: TypedHeld, now: number, cap: number = FAIRPLAY.reports.roomHold): TypedHeld[] {
+  const r = FAIRPLAY.reports;
+  const out = [...(held ?? []).filter((l) => l.at >= now - r.typedWindowMs), line];
+  let mine = 0;
+  for (let i = out.length - 1; i >= 0; i--) if (out[i]!.by === line.by && ++mine > r.typedLines) out.splice(i, 1);
+  return out.length > cap ? out.slice(-cap) : out;
 }

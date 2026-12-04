@@ -231,8 +231,9 @@ export function Privacy() {
         kept={
           <>
             match chat is gone shortly after the match ends. The global chat keeps only recent messages, and town square messages aren't
-            stored. If someone reports a message, the report keeps its words and when it was said, for a moderator to read. A
-            moderator's decision: {CHAT_MOD.keepDecisionsDays} days after it ends.
+            stored. If someone reports your chat, the report keeps your recent messages and when you sent them for{" "}
+            {CHAT_MOD.keepDecisionsDays} days, so a moderator can read them. A moderator's decision: {CHAT_MOD.keepDecisionsDays} days
+            after it ends.
           </>
         }
       />
@@ -367,7 +368,7 @@ export function Privacy() {
         <li>
           <strong>See it or get a copy:</strong> Settings → Download my data gives you a file of everything we keep about your account,
           except fair play's detection records and the reasons behind moderators' decisions; email <Mail /> for those, and a person
-          answers. A report you made of a town square message is in it without the message's words, which are the other player's.
+          answers. A chat report you made is in it without the other player's words.
         </li>
         <li>
           <strong>Correct it:</strong> change your name and icon in your profile, or email us.
@@ -476,7 +477,8 @@ export function Terms() {
         <li>Don't use chat to harass anyone or to spam.</li>
         <li>
           No slurs, hate, swearing, links or contact details in any chat. The filter refuses them, and a moderator can take a message
-          down. To report a town square message, tap it; to report a player, tap their name.
+          down. To report a town square message, tap it. To report a player, or something they typed in another chat, tap their name and
+          use Report on their profile.
         </li>
         <li>Don't attack, overload or scrape the game, and don't use bots or scripts to play.</li>
         <li>
