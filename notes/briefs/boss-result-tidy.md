@@ -32,3 +32,5 @@ Eric, Dec 4, a computer screenshot of the boss result after resigning to the Str
 
 Lane: targeted (screens and shared components); effort high; Opus. Mockup stills for item 2 before building it. Items 1 and 3 build now.
 Stills: the result screen on a phone and a computer, a win and a loss, before and after.
+
+**Every key size** (Eric, Dec 4, a standing rule): `KEY_SIZES` in scripts/key-sizes.mjs. The PR carries a sheet of every touched screen at all 8 sizes, each cell looked at against what Eric asked for.

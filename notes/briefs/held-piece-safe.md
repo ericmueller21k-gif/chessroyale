@@ -21,3 +21,5 @@ Proof (boss lane, effort xhigh: rules and the engine):
 - Plus the boss kit (`packages/chess/test/boss-kit.test.ts`, `e2e/boss-smoke.spec.ts`).
 - One sim run at one setting for the Stranger and Ginger (the bosses most changed), with the crowd's score before and after. If a boss falls clearly out of the pack, say so; the director decides any retune.
 - Docs: docs/areas/bosses.md (the held pieces' rule), the Handbook line if the players' Handbook describes freezes.
+
+**Every key size** (Eric, Dec 4, a standing rule): `KEY_SIZES` in scripts/key-sizes.mjs. The PR carries a sheet of every touched screen at all 8 sizes, each cell looked at against what Eric asked for.

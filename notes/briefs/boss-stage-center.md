@@ -72,3 +72,22 @@ shadows underneath their legs? I mean, I just don't understand where it's doing 
    - The one exception: where an animation uses the shadow to show the boss is off the ground (a jump: smudgy's and timber's `air`, birdie's flight), it may stay during that beat only. List each one you keep.
    - The select stage's platform keeps its own shadow ellipse.
    - Stills: the Stranger, Zebra and Moo in a match, on a computer and a phone, before and after.
+
+## And (Eric, Dec 4, more shots)
+
+8. **The pawn's size against the bosses, the same on every screen.** "look at their size comparison here. Like, why the fuck would it
+   just change? Their ratios should not change just because it goes to a different screen."
+   - In the match (a computer), your pawn stands about as tall as the God King and close to the Stranger. On the boss select it stands differently, and on the result screen it's half the boss's height.
+   - Build the shared rule (docs/rules/eric.md, "A figure keeps its size against the others on every screen"): the pawn has one size of its own in the bosses' pixels, every boss and the God King have theirs, and a screen picks ONE scale for all of them.
+   - Take the match on a computer as the reference ratio.
+   - This job: the select stage and the match. The result screen's job (notes/briefs/boss-result-tidy.md) uses your rule, so build it as one shared function or setting and name it in your report.
+   - Add the guard test: pawn height ÷ boss body height is the same (±5%) on the select stage and in the match, for five bosses of different heights.
+9. **The boss's speech bubble follows him** (Eric, shot of the Stranger's sword attack: he's on the board at e4 and his bubble "Twin
+   blades. One end." still floats at his home spot left of the board: "it should be either we get rid of it or it just ... needs to
+   follow him").
+   - The director's call: it follows him while he's away from his spot (any boss, any move onto the board), placed above his head as at home and kept on screen.
+   - If a beat can't be followed cleanly, the line waits until he's back. It never shows where he isn't.
+   - One rule in the shared boss character/speech code, not per boss.
+10. **Every key size** (Eric's standing rule, Dec 4; `KEY_SIZES` in scripts/key-sizes.mjs on branch claude/key-sizes, soon on main):
+    - the PR carries the sheet of the boss select and of a match at all 8 sizes;
+    - you look at every cell against items 1-9 before you report.
