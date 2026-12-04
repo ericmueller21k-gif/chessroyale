@@ -21,10 +21,23 @@
 - app public-profile.test: `levelLine(7, 12)` → `towerBestsLine`. app tower.test: settle result gains `squad`.
 - e2e public-profile.spec: Dec 3's level-line tower floor → the Battle Tower line (two whole lines at 320); computer header card 281 → 303.6 (±3); phone page height 950 → 992.6 (±20).
 - e2e tower-party.spec: the plan-line fit check gains the host lines. playwright.config: admin address for tower-party.
+- Review fixes (added, none changed or removed): server tower-squad.test gains "a party copy whose party began a floor after 10 is marked squad" (the Nov 26 fixture: a copy on floor 25 with solo best 5 and party best 24 reads back solo 5, squad 24, plus the floor-11 edges) and "a squad climb that has just ended answers with the squad best, and so does its result sent again". app tower.test's 409 test gains: either 409 says which best it carries (`squad`).
+- The test hook `__shopAt("keeper")` (ShopRoom.tsx): a point on the keeper → a point on the keeper that a tap finds (`elementFromPoint` is the canvas, as its "pic" branch checks), low on him first as before, else null. Used by tower-party, shop, zebra-home, birdie-home and town-street specs.
 
-**For the director.** Mockups and stills are in `notes/briefs/assets/tower-*`. The heads-up sheet covers phones and the tablet. At tablet across and on computers, the test harness can't reach the clerk (the town chat panel covers him at 1024, and the street walk fails at computer sizes), so I couldn't take those stills. The pop-up is the same confirm used at every size. The profile line is checked at all 8 key sizes.
+**For the director.** Mockups and stills are in `notes/briefs/assets/tower-*`. The heads-up sheet (`tower-squad-heads-up-sheet.png`) covers all 8 key sizes: the same confirm, whole and centered at each. The profile line is checked at all 8 key sizes.
 
 **Director's fix after the first run** (`e2e/account-delete.spec.ts:67`, the data export): old `best: [{ kind: "solo", floor: 1 }]` → new `best: []`, `bests: { solo: 1, squad: 0 }`, and the run's `squad: false, peak: 1`. A live climb's best is worked out as it's read (`bests`); `best` keeps only stored rows. The export itself was already right.
+
+**Review fixes** (`notes/review-tower-party-bots.md`):
+- **Finding 1 (stored data).** The `squad` column's `then` (`SQUAD_BEFORE`) marks the party copies from before whose party began a floor after 10: `members.party` past 11, or on 11 with that floor's room under way (`fight.lobby`) or its result the last one (`last.party`). A copy that only reached 11 by winning floor 10, or climbed past 10 alone, stays solo. One it can't tell: a copy whose party went back below 11 keeps counting for the solo best (its floors now all at or below 10).
+- **Finding 2.** The lobby's SOLO sign takes a result's best only when the climb isn't squad. `TowerEnd.squad` is now required, set on every answer that carries a best (the two 409s didn't say), so the end screen's "Best squad" is right on those too.
+- **Finding 8.** The admin jump's doc now says its floors show as the admin's best at once (kept as is: admins only, pre-launch).
+- **Finding 9.** A tap outside the START heads-up (the clerk's card and the party's own) is its Cancel, keeping a ticked "Don't show this again", as the invite heads-up's is.
+- **Finding 11.** `resultAgain` passes the climb's own mark, so a retried result for an ended squad climb says the squad best.
+- **Finding 12.** `WearingRows`' doc comment is back above it.
+- **Findings 3, 4 and 5** have a line each in the decision note. 4, 6 (the clerk under the chat box), 7 and 10 are left alone as asked.
+- **The stills.** `__shopAt("keeper")` now picks a point on the clerk that a tap finds. At the small window (900 × 700) the town chat box (500 × 340, top left) covers the clerk entirely, so no tap on him opens his card (the same pre-existing gap as the tablet across in finding 6, wider). There the sheet taps the floor in front of his counter (his `talkAt` squares), which opens it. That belongs in finding 6's follow-up.
+- Checked: typecheck; server tower, tower-party, tower-party-do, tower-squad and account-data tests and the app's tower test (145 passed). Both new server tests fail without their fix. No e2e spec changed; the sheet's script drove the changed hook at all 8 sizes against a local Worker.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
