@@ -796,7 +796,7 @@ export async function signInWithIdentity(
   current: User | null,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null } = {},
+  extra: SignInExtra = {},
   now: number,
 ): Promise<User> {
   return (await signIn(sql, current, kind, value, extra, now, true))!;
@@ -818,7 +818,7 @@ async function withCounts(sql: Sql, u: User | null, now: number): Promise<User |
  * on. Anything else (an identity with no account, which would make one or turn a guest into one; an account from before the
  * question) is null, and nothing is written: the device is asked first.
  */
-export async function signInIfAnswered(sql: Sql, current: User | null, kind: "google" | "email", value: string, extra: { email?: string | null } = {}, now: number): Promise<User | null> {
+export async function signInIfAnswered(sql: Sql, current: User | null, kind: "google" | "email", value: string, extra: SignInExtra = {}, now: number): Promise<User | null> {
   return signIn(sql, current, kind, value, extra, now, false);
 }
 
@@ -845,28 +845,102 @@ async function signIn(
   current: User | null,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null },
+  extra: SignInExtra,
   now: number,
   answered: boolean,
 ): Promise<User | null> {
   return withCounts(sql, await signInTo(sql, current, kind, value, extra, now, answered), now);
 }
 
+/**
+ * A statement for the start of a sign-in's batch that writes nothing while `cond` (SQL on the users row `?`) holds and fails the batch
+ * once it doesn't (meta.value is NOT NULL), so nothing in it lands: another tab's sign-in changed the row since it was read (the outside
+ * audit of Dec 4, finding 4). signInTo then runs once more on the row as it is now.
+ */
+const stillSo = (cond: string, ...params: unknown[]) => stmt(`INSERT INTO meta (key, value) SELECT 'sign-in-guard', NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE ${cond})`, ...params);
+
 async function signInTo(
   sql: Sql,
   current: User | null,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null },
+  extra: SignInExtra,
+  now: number,
+  answered: boolean,
+  again = false,
+): Promise<User | null> {
+  try {
+    return await signInOnce(sql, current, kind, value, extra, now, answered);
+  } catch (e) {
+    // (A batch's guard failed, or a write lost a race to another tab's sign-in: once more, with the signed-in row read fresh, as if this
+    // sign-in had come after the other. A second failure is a real one. The first is logged, so a real failure the retry got past, or
+    // that fails again, still shows: the review of #1244, R6.)
+    if (again) throw e;
+    console.log(`sign-in: tried once more after: ${String(e)}`);
+    return signInTo(sql, current ? await getUser(sql, current.id) : null, kind, value, extra, now, answered, true);
+  }
+}
+
+const SIGN_IN_READ = "SELECT id, name, icon, email, google_sub, created_at, age_ok_at, name_held FROM users";
+
+/**
+ * What a Google sign-in brings besides its id (api.ts reads it from Google's ID token): `email`, its address when Google marks it
+ * verified, and `link`, true when Google is also the authority for that address (googleVouches), so the sign-in may link to the account
+ * that has it (googleLink). An email sign-in brings nothing.
+ */
+export type SignInExtra = { email?: string | null; link?: boolean };
+
+/**
+ * Whether Google is the authority for a verified address (the review of #1244, R2; Google's sign-in guidance): a Gmail address, or one in
+ * the Workspace domain the ID token's `hd` names. For any other address (a Google account made with a Yahoo, school or work address), the
+ * verified mark says only that the address was confirmed when the Google account was made: its holder may have changed since (a
+ * university's `jo@uni.edu` given to a new person). An email code proves the mailbox today, so only these addresses link.
+ */
+export function googleVouches(email: string | null | undefined, hd: unknown): boolean {
+  const e = cleanEmail(email);
+  if (!e) return false;
+  return /@(gmail|googlemail)\.com$/.test(e) || (typeof hd === "string" && hd.length > 0 && e.endsWith(`@${hd.toLowerCase()}`));
+}
+
+/**
+ * The account a Google sign-in links to (the outside audit of Dec 4, finding 4): a Google account new to us whose verified `email` is an
+ * account's with no Google account yet, when Google vouches for the address (`extra.link`), signing in signed out, as a guest, or from an
+ * account that has a Google account of its own (as if signed out first: the review of #1244, R5). Its holder signed up with an email code
+ * and later chose Google on another device; before, that made a second account. An address Google vouches for proves the same mailbox an
+ * email code does, so it opens nothing a code wouldn't. Null: no such account, the Google account is ours already, no `link`, or you're
+ * signed in to an account without one (adding a way in attaches it to the account you're on, as before). An account with a Google account
+ * keeps it, and the new one is its own. signInTo links it; fair play's signInBan checks it first, as the account being signed in to, and
+ * its evasionAccount never links (`link: false`).
+ */
+export async function googleLink(sql: Sql, current: User | null, sub: string, extra: SignInExtra): Promise<(User & { age_ok_at: number | null }) | null> {
+  const verified = extra.link ? cleanEmail(extra.email) : null;
+  if (!verified || (current && !current.google_sub && current.email)) return null;
+  if (await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", sub)) return null;
+  return sql.first<User & { age_ok_at: number | null }>(`${SIGN_IN_READ} WHERE email = ? AND google_sub IS NULL`, verified);
+}
+
+async function signInOnce(
+  sql: Sql,
+  current: User | null,
+  kind: "google" | "email",
+  value: string,
+  extra: SignInExtra,
   now: number,
   answered: boolean,
 ): Promise<User | null> {
   const col = kind === "google" ? "google_sub" : "email";
-  const found = await sql.first<User & { age_ok_at: number | null }>(`SELECT id, name, icon, email, google_sub, created_at, age_ok_at, name_held FROM users WHERE ${col} = ?`, value);
+  const byIdentity = await sql.first<User & { age_ok_at: number | null }>(`${SIGN_IN_READ} WHERE ${col} = ?`, value);
+  const link = !byIdentity && kind === "google" ? await googleLink(sql, current, value, extra) : null;
+  const found = byIdentity ?? link;
   // (Not answered on this device: only into an account that has, checked before anything is moved or made.)
   if (!answered && (found ? found.age_ok_at === null : !(await attachAnswered(sql, current, col)))) return null;
   if (found) {
     const { age_ok_at: _answeredAt, ...owner } = found;
+    if (link) {
+      // (Only while it still has no Google account: the guard fails the batch if another sign-in gave it one meanwhile.)
+      await sql.batch([stmt("UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL", value, owner.id), stillSo("id = ? AND google_sub = ?", owner.id, value)]);
+      owner.google_sub = value;
+    }
     if (current && current.id !== owner.id && !current.email && !current.google_sub) {
       // A guest signing in to an existing account: its matches, items, coins, reports, fair-play and chat files and the rest join
       // the account and the guest goes, in one batch (one transaction), so nothing lands halfway: a buy in another tab
@@ -875,6 +949,8 @@ async function signInTo(
       // id, where deleting the account couldn't reach it, and a case can't be shed by signing in
       // (docs/decisions/2026-10-16-integrity-followups.md).
       await sql.batch([
+        // (Only while it's still a guest: another tab may have signed it up meanwhile, and a signed-up account is never deleted here.)
+        stillSo("id = ? AND email IS NULL AND google_sub IS NULL", current.id),
         // (The guest's open solo game (xp.ts): if real (SOLO_ABANDON), recorded as left first, so the loss moves with its results; then
         // taken off, as nothing could reach it under the guest's id.)
         ...abandonStatements(current.id, {}),
@@ -908,6 +984,10 @@ async function signInTo(
       if (current.name_held) Object.assign(owner, await sql.first<Pick<User, "name" | "icon" | "name_held">>("SELECT name, icon, name_held FROM users WHERE id = ?", owner.id));
     }
     if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
+    // (A Google sign-in to an account: its Google id kept as fair play keeps a banned or pooled account's others, as one attached below
+    // is; nothing is written for any other account. Every time, not only as it's linked: a retry after a link that landed (its guest's
+    // merge failing on another tab's change) finds the account by its Google id, with no link left to see: the review of #1244, R4.)
+    if (kind === "google") return keptIdentities(sql, owner, now);
     return owner;
   }
   if (current && !current[col]) {
@@ -919,7 +999,13 @@ async function signInTo(
     // funnel.ts.)
     const played = guest && !!(await sql.first("SELECT 1 AS one FROM results WHERE user_id = ? LIMIT 1", current.id));
     const counts = guest ? [funnelStmt("signup", now), ...(played ? [funnelStmt("signupAfterGuest", now)] : [])] : [];
-    await sql.batch([stmt(`UPDATE users SET ${col} = ? WHERE id = ?`, value, current.id), ...(guest ? [stmt("DELETE FROM sessions WHERE user_id = ?", current.id)] : []), ...counts]);
+    // (Only while it has none of this kind: two tabs adding two different ones never leave the second in place of the first.)
+    await sql.batch([
+      stmt(`UPDATE users SET ${col} = ? WHERE id = ? AND ${col} IS NULL`, value, current.id),
+      stillSo(`id = ? AND ${col} = ?`, current.id, value),
+      ...(guest ? [stmt("DELETE FROM sessions WHERE user_id = ?", current.id)] : []),
+      ...counts,
+    ]);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email);
     return keptIdentities(sql, (await getUser(sql, current.id))!, now);
   }

@@ -208,6 +208,36 @@ describe("signing in to a banned account (Eric, Nov 13)", () => {
     expect(c.jar.has("hc_session")).toBe(false);
   });
 
+  it("by Google whose verified address is a banned email account's own (the outside audit of Dec 4, finding 4: the sign-in would link the two): refused as that account, its case as it was, nothing linked", async () => {
+    const w = await setUp();
+    const cleo = await account(w.sql, "email", "cleo@gmail.com");
+    await setCase(w.sql, cleo.id, "banned", "admin:eric@example.com", "engine moves", 1600);
+    Object.assign(w.google, { sub: "g-cleo", email: "cleo@gmail.com" });
+    const c = browser(w);
+    await c.call("/api/me");
+    expect(await c.googleSignIn()).toBe(`${origin}/town?signin=banned`);
+    expect(c.jar.get("hc_banned")).toBe(cleo.id);
+    expect(await caseOf(w.sql, cleo.id)).toMatchObject({ status: "banned", decided_by: "admin:eric@example.com" });
+    expect(await w.sql.first("SELECT id FROM users WHERE google_sub = ?", "g-cleo")).toBeNull();
+  });
+
+  it("by Google whose verified address is a banned email account's own, from a browser signed in to another email account (the review of #1244, R1): its own account, banned by evasion; the banned account's case and Google id as they were", async () => {
+    const w = await setUp();
+    const cleo = await account(w.sql, "email", "cleo@gmail.com");
+    await setCase(w.sql, cleo.id, "banned", "admin:eric@example.com", "engine moves", 1600);
+    // Signed in to another email account on this browser, then "Continue with Google" with Cleo's Gmail.
+    const c = browser(w);
+    expect((await c.emailSignIn("other@example.com")).status).toBe(200);
+    Object.assign(w.google, { sub: "g-cleo", email: "cleo@gmail.com" });
+    expect(await c.googleSignIn()).toBe(`${origin}/town?signin=banned`);
+    const evader = await w.sql.first<{ id: string }>("SELECT id FROM users WHERE google_sub = ?", "g-cleo");
+    expect(evader!.id).not.toBe(cleo.id);
+    expect(await caseOf(w.sql, evader!.id)).toMatchObject({ status: "banned", decided_by: "evasion", reason: `signed in with the email address of banned account ${cleo.id}` });
+    expect(c.jar.get("hc_banned")).toBe(evader!.id);
+    expect(await caseOf(w.sql, cleo.id)).toMatchObject({ status: "banned", decided_by: "admin:eric@example.com", reason: "engine moves" });
+    expect(await w.sql.first("SELECT google_sub FROM users WHERE id = ?", cleo.id)).toEqual({ google_sub: null });
+  });
+
   it("ban evasion: an account with a banned account's identity is banned by evasion as it signs in; one new to us (a +tag, or the account deleted while banned) gets its own account, banned by evasion, which a person can clear", async () => {
     const w = await setUp();
     const cheat = await account(w.sql, "email", "a.b@gmail.com");

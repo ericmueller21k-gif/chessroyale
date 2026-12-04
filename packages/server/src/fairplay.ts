@@ -23,7 +23,7 @@
  */
 import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
-import { getUser, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
+import { getUser, googleLink, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
 import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
 import { disqualifyBanned } from "./events.ts";
@@ -277,14 +277,20 @@ export type SignInBan = { banned: string } | { evades: string; reason: string };
  *   (banCheck's evasion rule, the same query): that account is banned by evasion now, as its next PLAY would have been: `banned`;
  * - an identity new to us that's a banned account's: `evades` (evasionAccount).
  * Every refusal names the account the person tried to sign in to, so a person can clear it (an email to support) and the browser's
- * mark is that account's own id (ban-gate.ts). A pooled account signs in as any (the engine pool is never a ban).
+ * mark is that account's own id (ban-gate.ts). A pooled account signs in as any (the engine pool is never a ban). A Google account new to
+ * us that the sign-in would link to an account by its verified email (accounts.ts googleLink, from the sign-in's own `extra` and `current`:
+ * the outside audit of Dec 4, finding 4) is checked as that account's, the Google account among what it brings. `extra`: what the sign-in
+ * brings (Google's verified `email`, and whether it may link by it); an email sign-in brings nothing.
  */
-export async function signInBan(sql: Sql, kind: "google" | "email", value: string, email: string | null, now: number): Promise<SignInBan | null> {
+export async function signInBan(sql: Sql, kind: "google" | "email", value: string, extra: SignInExtra, now: number, current: User | null = null): Promise<SignInBan | null> {
   const col = kind === "google" ? "google_sub" : "email";
-  const found = await sql.first<User>(`SELECT id, name, icon, email, google_sub, created_at FROM users WHERE ${col} = ?`, value);
+  const email = extra.email ?? null;
+  const byIdentity = await sql.first<User>(`SELECT id, name, icon, email, google_sub, created_at FROM users WHERE ${col} = ?`, value);
+  const link = !byIdentity && kind === "google" ? await googleLink(sql, current, value, extra) : null;
+  const found = byIdentity ?? link;
   if (found && (await caseOf(sql, found.id))?.status === "banned") return { banned: found.id };
   if (found) {
-    const brought = kind === "google" && !found.email && email ? await identityHashes({ email, google_sub: null }) : [];
+    const brought = link ? await identityHashes({ email: null, google_sub: value }) : kind === "google" && !found.email && email ? await identityHashes({ email, google_sub: null }) : [];
     for (const [k, hash] of [...(await identityHashes(found)), ...brought]) {
       const owner = await identityOwner(sql, k, hash, found.id);
       if (bannedOwner(owner)) {
@@ -305,18 +311,20 @@ export async function signInBan(sql: Sql, kind: "google" | "email", value: strin
  * An identity new to us that's a banned account's (signInBan's `evades`), once the sign-in can finish: its own new account (never
  * joined to the one signed in on this browser, a guest's or another person's), banned by evasion at once, so a person can clear it, as
  * PLAY's evasion check let them (docs/decisions/2026-10-16-integrity-followups.md: a cousin sharing a mailbox). `answered`: this device
- * just said its holder is old enough (kept, as a sign-in keeps it). Answers the account's id.
+ * just said its holder is old enough (kept, as a sign-in keeps it). Answers the account's id. It never links by the verified email
+ * (`link: false`): signInBan read the link from the browser's account, which can be one that blocks it, while this signs in from none,
+ * where the link would reach the banned account itself and its admin's ban would be written over as evasion (the review of #1244, R1).
  */
 export async function evasionAccount(
   sql: Sql,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null },
+  extra: SignInExtra,
   evades: { reason: string },
   answered: boolean,
   now: number,
 ): Promise<string> {
-  const made = await signInWithIdentity(sql, null, kind, value, extra, now);
+  const made = await signInWithIdentity(sql, null, kind, value, { ...extra, link: false }, now);
   if (answered) await markAgeOk(sql, made.id, now);
   await setCase(sql, made.id, "banned", "evasion", evades.reason, now);
   return made.id;
