@@ -370,6 +370,13 @@ export async function keepBeat(sql: Sql, text: string, by: string, now: number):
   return { ok: true, at: now };
 }
 
+/**
+ * Every path this file answers, each served by its branch below. One list, read by the router and by the test that every path the
+ * residents' program calls is one of them (residents.test.ts): the deep check's was left out of a hand-kept list beside the branches, so
+ * its GET and POST were 404 and no 1 v 1 deep check ran (the outside audit of Dec 4, pass 2a, finding 1).
+ */
+export const RESIDENT_ROUTES = ["/api/admin/residents", "/api/admin/residents/beat", "/api/admin/residents/judge", "/api/admin/residents/human", "/api/admin/residents/deep"] as const;
+
 /** The routes (null: not one of them). */
 export async function handleResidents(
   request: Request,
@@ -377,7 +384,7 @@ export async function handleResidents(
   opts: { now?: number; fetcher?: typeof fetch; access?: AccessCheck; rng?: Rng } = {},
 ): Promise<Response | null> {
   const url = new URL(request.url);
-  if (!["/api/admin/residents", "/api/admin/residents/beat", "/api/admin/residents/judge", "/api/admin/residents/human"].includes(url.pathname)) return null;
+  if (!(RESIDENT_ROUTES as readonly string[]).includes(url.pathname)) return null;
   if (!env.DB) return notFound();
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);

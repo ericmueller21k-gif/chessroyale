@@ -37,6 +37,7 @@ import { deepCheckRun, recountDeep } from "./fairplay-deep.ts";
 import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
 import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
+import { readCapped, readJson } from "./body.ts";
 import { REGION_HINT, queueName, regionOf } from "./queue.ts";
 import { TOO_MANY, rateLimited } from "./limits.ts";
 import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./town-chat-api.ts";
@@ -53,6 +54,9 @@ import type { AccessEnv } from "./access.ts";
 import { SERVER_RECHECK_NODES, serverScoreAt, warmEngine, type EngineEnv } from "./engine.ts";
 import { takeEngineCall } from "./engine-calls.ts";
 import { isPaused, pausedResponse, switchStatus, type KillSwitchEnv } from "./kill-switches.ts";
+
+/** The most POST /api/engine/score reads (bytes): a position and up to 8 moves fit in far less; the container itself takes at most 4,096. */
+const ENGINE_SCORE_BODY_MAX = 4_096;
 
 export { Lobby, SquadsLobby, SquadsParty, Matchmaker, LiveHub, DuelGame };
 export { EventRoom };
@@ -336,7 +340,11 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // Only for an account, at most ENGINE_SERVER.perAccountDaily calls a day, within solo's share of the day's budget (the outside
     // review of Nov 10, finding 4): 401 or 429, and the device re-checks itself, as for a 503.
     if (url.pathname === "/api/engine/score" && request.method === "POST") {
-      const body = (await request.json().catch(() => null)) as { fen?: unknown; moves?: unknown; boards?: unknown } | null;
+      // (Read within ENGINE_SCORE_BODY_MAX, as the container takes no more: a bigger body is never held whole, from anyone. The outside
+      // audit of Dec 4, pass 2a, finding 6.)
+      const read = await readJson(request, ENGINE_SCORE_BODY_MAX);
+      if (read === null) return json({ message: "Too large" }, 413);
+      const body = read as { fen?: unknown; moves?: unknown; boards?: unknown };
       const moves = Array.isArray(body?.moves) ? body.moves.filter((m): m is string => typeof m === "string").slice(0, 8) : [];
       if (typeof body?.fen !== "string" || !moves.length || stockfishRefuses(body.fen)) return json({ message: "Bad request" }, 400);
       const refused = await engineCaller(request, env, waitUntil);
@@ -677,8 +685,9 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
     if (!env.DB) return json({ message: "Not available here." }, 503);
     const me = await accountOf(request, env, waitUntil);
     if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
-    const text = await request.text();
-    if (text.length > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    // (Read within the cap, never held whole first: the outside audit of Dec 4, pass 2a, finding 6.)
+    const text = await readCapped(request, JUDGE_BODY_MAX);
+    if (text === null) return json({ message: "Too large" }, 413);
     let body: unknown = null;
     try {
       body = JSON.parse(text);

@@ -694,32 +694,38 @@ export class Lobby extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
     if (!this.record || (await this.closeIfDue())) return new Response("No such lobby", { status: 404 });
-    const pair = new WebSocketPair();
-    const [client, server] = [pair[0], pair[1]];
     // The player id is attached to the socket after "hello"; the account (from the session cookie) now.
     const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
-    this.ctx.acceptWebSocket(server);
     // Online play needs a signed-in account (once sign-in is set up); a guest is told so on "hello". So is a player
     // banned for fair play (only someone new to this lobby: a seat already taken stays, the ban counts from the next).
     // A guest may sit in a matchmade 50 v 50, one game a day (Dec 2, guest-crowd.ts: claimed at hello), checked for bans as anyone.
-    const signedOut = !!this.env.DB && signInRequired(await withSecrets(this.env)) && !isSignedIn(account);
+    const secrets = await withSecrets(this.env);
+    // (Each await lets another event in, and one may close the lobby (`close`: the record gone): read again after each, and the socket
+    // accepted only once nothing more is awaited, so a lobby that closed meanwhile answers 404 with no socket left open (the outside audit
+    // of Dec 4, finding 9).)
+    if (!this.record) return new Response("No such lobby", { status: 404 });
+    const signedOut = !!this.env.DB && signInRequired(secrets) && !isSignedIn(account);
     const crowdGuest = signedOut && !!account && ageAnswer(request) !== "under" && guestCrowdLobby(this.record);
     const guest = signedOut && !crowdGuest;
     const seated = !!account && Object.values(this.record.accounts ?? {}).includes(account.id);
     const check = !guest && !seated && !!account && !!this.env.DB ? await banCheck(d1Sql(this.env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;
+    if (!this.record) return new Response("No such lobby", { status: 404 });
     const banned = !!check?.banned;
     // A matchmade lobby seats newcomers from its own side of fair play's engine pool only, whoever has the code (a seat already taken stays;
     // a failed read lets them in, as a ban's does). Private lobbies and invites: anyone. The #618 review, m4.
     const pooled = account ? (check ? !!check.pooled : null) : false;
     const apart = !guest && !seated && !!this.record.auto && pooled !== null && pooled !== !!this.record.engine;
     // (Admins, ADMIN_EMAILS as for the fair-play review: the boss battle's test trigger.)
-    const admin = !guest && isAdmin(await withSecrets(this.env), account);
+    const admin = !guest && isAdmin(secrets, account);
     // Chat's sender marks (typed-chat.ts ChatSocket), set here and never from a message: a signed-in account sends (and types once its
     // chat is on), never from a device the age gate marked too young. A socket with no `typer` mark sends nothing.
     const young = ageAnswer(request) === "under";
     const typer = !!account && isSignedIn(account) && !young;
     // (A resident (residents.ts): its sockets are refused while PAUSE_RESIDENTS is on, and its hello never wakes the engine server.)
     const resident = account?.resident === 1;
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ userId: account?.id, guest, banned, ...(crowdGuest ? { crowdGuest: { device: readCookie(request, DEVICE_COOKIE) } } : {}), ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }

@@ -119,7 +119,7 @@ async function playing() {
     gate = null;
     release();
   };
-  return { lobby, ann, socket, send, rec, plies, playAMove, hold, letGo, heldReads: () => held, stale: () => opsStats().calls["lobby.staleCore"] ?? 0 };
+  return { lobby, ann, socket, send, rec, plies, playAMove, hold, letGo, heldReads: () => held, stale: () => opsStats().calls["lobby.staleCore"] ?? 0, sql, sockets };
 }
 
 describe("a lobby's core is never held across a wait that isn't storage (the outside review of Dec 3, issue 1)", () => {
@@ -188,5 +188,41 @@ describe("a lobby's core is never held across a wait that isn't storage (the out
     await inner.persist(held);
     expect(t.plies()).toBe(played);
     expect(t.stale() - stale).toBe(1);
+  });
+});
+
+describe("a lobby that closes while a socket's account is read (the outside audit of Dec 4, finding 9)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("answers 404 and accepts no socket, never a 500 after accepting it", async () => {
+    const t = await playing();
+    const RealResponse = Response;
+    // (The Workers runtime's WebSocketPair and 101 answer, on Node.)
+    vi.stubGlobal("WebSocketPair", function () {
+      return [new FakeSocket(), new FakeSocket()];
+    });
+    vi.stubGlobal(
+      "Response",
+      class extends RealResponse {
+        constructor(body?: BodyInit | null, init?: ResponseInit) {
+          super(body, init?.status === 101 ? { ...init, status: 200 } : init);
+        }
+      },
+    );
+    const { token } = await createGuest(t.sql, Date.now(), "Cy");
+    const before = t.sockets.length;
+    t.hold();
+    const answer = t.lobby.fetch(new Request("https://hunchess.com/api/lobby/RACEY/ws", { headers: { Upgrade: "websocket", cookie: `hc_session=${token}` } }));
+    // (The session's read waits behind its token's hash, which settles off the microtask queue.)
+    for (let i = 0; i < 200 && !t.heldReads(); i++) await new Promise((r) => setTimeout(r, 5));
+    expect(t.heldReads()).toBeGreaterThan(0);
+    // (What close() leaves: the record gone.)
+    (t.lobby as unknown as { record: LobbyRecord | null }).record = null;
+    t.letGo();
+    expect((await answer).status).toBe(404);
+    expect(t.sockets.length).toBe(before);
   });
 });

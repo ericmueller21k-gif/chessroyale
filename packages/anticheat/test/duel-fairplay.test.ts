@@ -888,8 +888,11 @@ describe("a game's speed and each move's clock (timing's inputs, from the game's
   it("speeds by Lichess's estimated duration; HunChess's 1+1 and 2+1 are bullet, 3+2 and 5+3 blitz, 10+5 rapid", () => {
     expect([duelSpeedOf(60, 1), duelSpeedOf(120, 1), duelSpeedOf(180, 2), duelSpeedOf(300, 3), duelSpeedOf(600, 5)]).toEqual(["bullet", "bullet", "blitz", "blitz", "rapid"]);
   });
-  it("the mover's bank before each ply: less their earlier thinks, plus an increment for each earlier move", () => {
-    expect(duelClocks(180_000, 2_000, [1_000, 3_000, 10_000, 4_000, 5_000])).toEqual([180_000, 180_000, 181_000, 179_000, 173_000]);
+  it("the mover's bank before each ply: the first moves untimed, then less their earlier thinks (held at 0), plus an increment for each earlier timed move", () => {
+    // (The clocks start after Black's first move (duel/rules.ts clocksRun): the outside audit of Dec 4, finding 8.)
+    expect(duelClocks(180_000, 2_000, [20_000, 25_000, 10_000, 4_000, 5_000])).toEqual([180_000, 180_000, 180_000, 180_000, 172_000]);
+    // (A think longer than the bank: the bank at 0 before the increment, as the rules hold it.)
+    expect(duelClocks(10_000, 1_000, [0, 0, 15_000, 0, 0])).toEqual([10_000, 10_000, 10_000, 10_000, 1_000]);
   });
 });
 

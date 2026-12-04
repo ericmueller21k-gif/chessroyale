@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ITEM_DEFS, RANKED_1V1, mulberry32, modeSettings, pairUp } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
@@ -14,7 +15,7 @@ import type { LobbyRecord } from "../src/lobby.ts";
 import { ladderTop } from "../src/ladder.ts";
 import { forgetTopPlaces, rankedSummary, topPlace } from "../src/ranked-schema.ts";
 import { duelEntrant, rankedRecordOf } from "../src/ranked.ts";
-import { BEAT_MAX_BYTES, SEED_MAX, handleResidents, residentEmail, type ResidentAnswer, type ResidentsReport } from "../src/residents.ts";
+import { BEAT_MAX_BYTES, RESIDENT_ROUTES, SEED_MAX, handleResidents, residentEmail, type ResidentAnswer, type ResidentsReport } from "../src/residents.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -97,6 +98,34 @@ describe("residents: who may use the route", () => {
     const { call } = await world({ RESIDENTS_CLIENT_ID: " ", TEST_ACCOUNTS_CLIENT_ID: "" });
     expect((await call("GET", {}, undefined, { access: " " }))!.status).toBe(404);
     expect((await call("GET", {}, undefined, { access: "" }))!.status).toBe(404);
+  });
+});
+
+describe("residents: every route the program calls is served (the outside audit of Dec 4, pass 2a, finding 1)", () => {
+  it("each path in scripts/residents is one of RESIDENT_ROUTES, and the program's GET there is never Not found", async () => {
+    const dir = new URL("../../../scripts/residents/", import.meta.url);
+    const called = new Set(
+      readdirSync(dir)
+        .filter((f) => f.endsWith(".ts"))
+        .flatMap((f) => [...readFileSync(new URL(f, dir), "utf8").matchAll(/\/api\/admin\/residents(?:\/[a-z]+)?/g)].map((m) => m[0])),
+    );
+    expect([...called].sort()).toEqual(expect.arrayContaining(["/api/admin/residents/deep", "/api/admin/residents/human", "/api/admin/residents/judge"]));
+    const { call } = await world();
+    for (const path of called) {
+      expect(RESIDENT_ROUTES as readonly string[], path).toContain(path);
+      const res = await call("GET", {}, undefined, { access: RESIDENTS_CLIENT, path: path.slice("/api/admin/residents".length) });
+      expect(res, path).not.toBeNull();
+      // (The heartbeat is POST only: its GET is 405, a route all the same.)
+      expect(res!.status, path).toBe(path.endsWith("/beat") ? 405 : 200);
+    }
+  });
+
+  it("the 1 v 1 deep check: GET lists the sides waiting; POST from the program reaches residentDeep (a bad body is its 400, never the route's 404)", async () => {
+    const { call } = await world();
+    const list = (await call("GET", {}, undefined, { access: RESIDENTS_CLIENT, path: "/deep" }))!;
+    expect([list.status, await list.json()]).toEqual([200, { sides: [] }]);
+    const post = (await call("POST", {}, { game: "nope" }, { access: RESIDENTS_CLIENT, path: "/deep" }))!;
+    expect([post.status, await post.json()]).toEqual([400, { message: "Bad request" }]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
-import { CODE_LINES, codeHash, createGuest, createSession, ensureSchema, purgeEmailCodes, purgeSessions, recordResult, sha256, startEmailCode, userFromToken, verifyEmailCode } from "../src/accounts.ts";
+import { CODE_LINES, codeHash, createGuest, createSession, ensureSchema, googleVouches, purgeEmailCodes, purgeSessions, recordResult, sha256, startEmailCode, userFromToken, verifyEmailCode } from "../src/accounts.ts";
 import { purgeIdleGuests } from "../src/account-data.ts";
 import { cachedUserId } from "../src/presence.ts";
 import { ADMIN, CAPACITY } from "@chessroyale/core";
@@ -28,8 +28,8 @@ async function setUp(envExtra: Record<string, unknown> = {}) {
   const { db, sql, d1 } = memoryDb();
   await ensureSchema(sql, d1);
   const sent: { to: string; code: string; subject?: string }[] = [];
-  /** Google's token endpoint, as the test sets it: the account it answers with. */
-  const google = { sub: "g-1", email: null as string | null };
+  /** Google's token endpoint, as the test sets it: the account it answers with (`hd`: its Workspace domain; `verified`: email_verified). */
+  const google = { sub: "g-1", email: null as string | null, hd: undefined as string | undefined, verified: true as unknown };
   /** Every URL the route fetched (Resend's, Turnstile's, Google's). */
   const fetched: string[] = [];
   /** Turnstile's siteverify, as the test sets it: which tokens pass. */
@@ -38,7 +38,7 @@ async function setUp(envExtra: Record<string, unknown> = {}) {
     fetched.push(url);
     if (url.includes("oauth2.googleapis.com")) {
       const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
-      return new Response(JSON.stringify({ id_token: `${part({})}.${part({ sub: google.sub, email: google.email, email_verified: true, aud: "cid" })}.sig` }));
+      return new Response(JSON.stringify({ id_token: `${part({})}.${part({ sub: google.sub, email: google.email, email_verified: google.verified, ...(google.hd ? { hd: google.hd } : {}), aud: "cid" })}.sig` }));
     }
     if (url.includes("turnstile")) {
       const t = JSON.parse(String(init.body)) as { secret: string; response: string };
@@ -664,6 +664,53 @@ describe("the review of #1193 (Dec 3)", () => {
     expect(s.sent).toHaveLength(1);
   });
 
+  it("a Google account linked to an email account by its verified address (the outside audit of Dec 4, finding 4), from a guest's browser: the same account, and its owner is emailed", async () => {
+    const s = await setUp({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
+    const ivy = (await userFromToken(s.sql, sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "ivy@example.com"))!, Date.now()))!;
+    s.sent.length = 0;
+    // (A Workspace account of example.com, so Google is the address's authority: the review of #1244, R2.)
+    Object.assign(s.google, { sub: "g-ivy", email: "ivy@example.com", hd: "example.com" });
+    const guest = sessionOf(await s.call("/api/me"))!;
+    const linked = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${guest}; hc_oauth=st; hc_next=/settings` });
+    expect((await userFromToken(s.sql, sessionOf(linked), Date.now()))?.id).toBe(ivy.id);
+    expect(s.sent).toEqual([{ to: "ivy@example.com", code: "", subject: GOOGLE_ADDED.subject }]);
+  });
+
+  it("the review of #1244, R2: a Google account links by its address only where Google is the address's authority (Gmail, or its Workspace domain); one made with an outside address is its own account", async () => {
+    const s = await setUp({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
+    // Jo's school address went to a new person, who signed up by email code; the old holder's Google account is still verified for it.
+    const jo = (await userFromToken(s.sql, sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "jo@uni.edu"))!, Date.now()))!;
+    s.sent.length = 0;
+    Object.assign(s.google, { sub: "g-old-jo", email: "jo@uni.edu" });
+    const old = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_age=ok; hc_oauth=st; hc_next=/` });
+    const oldUser = (await userFromToken(s.sql, sessionOf(old), Date.now()))!;
+    expect(oldUser.id).not.toBe(jo.id);
+    expect([oldUser.google_sub, oldUser.email]).toEqual(["g-old-jo", null]);
+    expect((await s.sql.first<{ google_sub: string | null }>("SELECT google_sub FROM users WHERE id = ?", jo.id))!.google_sub).toBeNull();
+    expect(s.sent).toEqual([]);
+    // Another Workspace's `hd` doesn't vouch for it either; the school's own does.
+    Object.assign(s.google, { sub: "g-jo", email: "jo@uni.edu", hd: "other.edu" });
+    const other = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_age=ok; hc_oauth=st; hc_next=/` });
+    expect((await userFromToken(s.sql, sessionOf(other), Date.now()))!.id).not.toBe(jo.id);
+    Object.assign(s.google, { sub: "g-jo-2", email: "jo@uni.edu", hd: "UNI.edu" });
+    const school = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_oauth=st; hc_next=/` });
+    expect((await userFromToken(s.sql, sessionOf(school), Date.now()))!.id).toBe(jo.id);
+    // A Gmail address (and Google's other spelling of it) needs no `hd`.
+    expect([googleVouches("Kim@Gmail.com", undefined), googleVouches("kim@googlemail.com", undefined), googleVouches("kim@gmail.com.evil.test", undefined)]).toEqual([true, true, false]);
+    expect([googleVouches("jo@mail.uni.edu", "uni.edu"), googleVouches("jo@uni.edu", ""), googleVouches(null, "uni.edu")]).toEqual([false, false, false]);
+  });
+
+  it("the review of #1244, R3: Google's address counts as verified only for a real true, never a string", async () => {
+    const s = await setUp({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
+    const kim = (await userFromToken(s.sql, sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "kim@gmail.com"))!, Date.now()))!;
+    for (const [sub, verified] of [["g-kim-1", "false"], ["g-kim-2", "true"], ["g-kim-3", 1]] as const) {
+      Object.assign(s.google, { sub, email: "kim@gmail.com", verified });
+      const res = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_age=ok; hc_oauth=st; hc_next=/` });
+      expect((await userFromToken(s.sql, sessionOf(res), Date.now()))!.id).not.toBe(kim.id);
+    }
+    expect((await s.sql.first<{ google_sub: string | null }>("SELECT google_sub FROM users WHERE id = ?", kim.id))!.google_sub).toBeNull();
+  });
+
   it("S3, the delta review's N1: an email account's browser switching to another account's Google sign-in emails no one", async () => {
     const s = await setUp({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
     // Another account already signs in with Google g-2.
@@ -711,6 +758,7 @@ describe("every admin page and admin API refuses an admin's session older than A
     ["GET", "/api/admin/residents/beat", "none"],
     ["GET", "/api/admin/residents/judge", "none"],
     ["GET", "/api/admin/residents/human", "none"],
+    ["GET", "/api/admin/residents/deep", "none"],
     ["GET", "/api/admin/friend-bots", "none"],
   ];
   const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext;

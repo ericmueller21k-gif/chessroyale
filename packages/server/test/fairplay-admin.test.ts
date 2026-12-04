@@ -5,7 +5,7 @@ import { createGuest, createSession, ensureSchema, identityHashes, normalizeEmai
 import { APPEAL_LIFTED, appeal, banCheck, caseOf, decide, decideAppeal, eligibleForRanked, fairStatus, purgeEvidence, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { fairPlayMoves } from "../src/fairplay-schema.ts";
 import { caseEmail, caseMailer, fairplayFrom } from "../src/fairplay-mail.ts";
-import { handleAdmin, isAdmin } from "../src/admin.ts";
+import { handleAdmin, isAdmin, openCases } from "../src/admin.ts";
 import { forgetSecrets, handleAccountApi, withSecrets } from "../src/api.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -526,5 +526,35 @@ describe("the player's side of the API", () => {
     );
     expect(sent).toBeNull();
     expect(await sql.first("SELECT id FROM fairplay_appeals")).toBeNull();
+  });
+});
+
+describe("the case lists in one query (the outside audit of Dec 4, finding 5)", () => {
+  it("400 open cases: one query, with each case's reports, fair-play matches, latest strength and open appeal", async () => {
+    const DAY = 86_400_000;
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const now = 100 * DAY;
+    for (let i = 0; i < 400; i++) await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, ?, 'r', ?, ?)", `u${i}`, i % 2 ? "review" : "watch", now - 5000, now - 5000 + i);
+    // u7: cheating reports from two players this week and one older, and another report; two matches in the window and an older one;
+    // an open appeal.
+    for (const [by, reason, at] of [["a", "Cheating", now - DAY], ["b", "Cheating", now - DAY], ["a", "Cheating", now - 2 * DAY], ["c", "Cheating", now - 9 * DAY], ["a", "Rude", now - DAY]] as const)
+      await sql.run("INSERT INTO reports (reporter, target, reason, at) VALUES (?, 'u7', ?, ?)", by, reason, at);
+    const old = now - (FAIRPLAY.levels.windowDays + 1) * DAY;
+    for (const [at, score, perf] of [[now - 2 * DAY, 30, 1700], [now - DAY, 55, 1800], [old, 90, 1500]] as const)
+      await sql.run("INSERT INTO fairplay_matches (user_id, mode, played_at, counted, perf, score, level, summary) VALUES ('u7', 'crowd', ?, 20, ?, ?, 'none', '{}')", at, perf, score);
+    await sql.run("INSERT INTO fairplay_appeals (user_id, at, text, status) VALUES ('u7', ?, 'please', 'open')", now - DAY);
+    let queries = 0;
+    const counted: Sql = {
+      run: (q, ...p) => (queries++, sql.run(q, ...p)),
+      first: (q, ...p) => (queries++, sql.first(q, ...p)),
+      all: (q, ...p) => (queries++, sql.all(q, ...p)),
+      batch: (s) => (queries++, sql.batch(s)),
+    };
+    const rows = await openCases(counted, now, "open", 500);
+    expect(queries).toBe(1);
+    expect(rows).toHaveLength(400);
+    expect(rows[0]).toMatchObject({ userId: "u7", reports: 5, cheatingReports: 2, maxScore: 55, matches: 2, latestPerf: 1800, openAppeal: true, priority: 300 + 200 + 10 + 55 });
+    expect(rows.find((r) => r.userId === "u8")).toMatchObject({ reports: 0, cheatingReports: 0, maxScore: null, matches: 0, latestPerf: null, openAppeal: false, priority: 100 });
   });
 });

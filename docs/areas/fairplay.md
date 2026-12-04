@@ -430,7 +430,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
         separated the marked ones best of all (AUC 0.73), but as a watch it caught no one the level didn't already, since the evidence
         weighs the same moves.
       - **Timing** (anticheat `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
-        more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`): how think time
+        more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`, the first two moves untimed as the game's clocks are: Dec 4): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
         spread of think times, each against clean real players' (`timing.clean`, by speed; bullet, 1+1 and 2+1 alike, uses blitz's until
         a new run measures bullet: the scale run's rule 4 was never read, since its count needed the run's private key, which is gone;
@@ -640,6 +640,10 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   opponent's notice once, with OK; a second ban decision pays nothing more).
 
 ## Rules for this area
+
+- **A route a program calls is tested through the real router, from the program's own paths** (Dec 4, the deep check's route was 404
+  for weeks: [2026-12-04-audit-residents-deep.md](../decisions/2026-12-04-audit-residents-deep.md)). Calling the handler's functions
+  directly, or faking the server's answers in the program's tests, never shows a path the router doesn't serve.
 
 - A test's "fresh browser" after a ban is a new context, not the banned tab's data cleared: that tab's late ban answers mark
   it again (Nov 15, [2026-11-15-fairplay-fresh-browser.md](../decisions/2026-11-15-fairplay-fresh-browser.md)).

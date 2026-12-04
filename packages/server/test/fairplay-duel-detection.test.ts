@@ -467,8 +467,9 @@ describe("a flag from the games, for a person", () => {
   it("timing reads each move's clock from the game's control and think times, and the game's speed (the #1155 review's S6)", async () => {
     const s = await setup();
     const moves = line(91, 100);
-    // (Rapid, 10+5: White thinks 60 s a move for 10 moves, then 6 s, so the bank falls a second a move from 50 s; Black 3 s a move.)
-    const times = moves.map((_, p) => (p % 2 ? 3000 : p / 2 < 10 ? 60_000 : 6_000));
+    // (Rapid, 10+5: White thinks 60 s a move for 11 moves, the first untimed, then 6 s, so the bank falls a second a move from 50 s; Black
+    // 3 s a move.)
+    const times = moves.map((_, p) => (p % 2 ? 3000 : p / 2 < 11 ? 60_000 : 6_000));
     const id = "GRAPIDAAA-1";
     await recordDuel(s.sql, { id, players: { w: s.ann.id, b: s.bob.id }, control: "rapid", result: "1-0", reason: "resign", moves, times, startedAt: T0 - 60 * MIN, endedAt: T0 });
     const r = reports(moves, { w: human, b: human });

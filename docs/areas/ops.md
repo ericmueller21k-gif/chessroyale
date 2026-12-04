@@ -675,6 +675,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
 
 ## Rules for this area
 
+- **A read never grows with an account's history or a table's size** (the outside audit of Dec 4, findings 5 and 6,
+  [2026-12-04-audit-server-reads.md](../decisions/2026-12-04-audit-server-reads.md)): no query a row in a loop (D1 takes 1,000 a
+  request), a filter by time has an index that leads with it, and a profile adds its numbers up in SQL with a LIMIT on the rows it lists.
+
 - Money is Eric's: never raise instance counts, caps or plans, or add a paid service, without asking him with a
   monthly estimate. The actual purchase or sign-up is his.
 - Never load-test production: use the staging copy and tear it down after.

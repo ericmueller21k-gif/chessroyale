@@ -46,6 +46,8 @@ import {
   equipItem,
   markAgeOk,
   answeredSignIn,
+  googleLink,
+  googleVouches,
   emailChoicesOf,
   setEmailChoices,
   profile,
@@ -623,7 +625,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // signInBan) gets the ban answer and nothing else: no session for it, this browser marked (ban-gate.ts), the code spent (so one
     // code can't be refused again and again). An account that exists is refused before the age question; an address new to us that's
     // a banned account's makes its own account, banned by evasion, once it can finish (the age question first, as for any new account).
-    const ban = await signInBan(sql, "email", address, null, now);
+    const ban = await signInBan(sql, "email", address, {}, now);
     const refuse = async (id: string) => {
       await spendEmailCode(sql, address);
       return banAnswer(sql, token, id);
@@ -683,16 +685,22 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!res.ok) return Response.redirect(`${url.origin}/?signin=failed`, 302);
     const { id_token } = (await res.json()) as { id_token?: string };
     // The token came straight from Google over TLS, so its claims can be read without checking the signature.
-    const claims = id_token ? (JSON.parse(atob(id_token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string; email?: string; email_verified?: boolean; aud?: string }) : null;
+    const claims = id_token ? (JSON.parse(atob(id_token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string; email?: string; email_verified?: unknown; hd?: unknown; aud?: string }) : null;
     if (!claims?.sub || claims.aud !== env.GOOGLE_CLIENT_ID) return Response.redirect(`${url.origin}/?signin=failed`, 302);
     const answered = ageAnswer(request) === "ok";
-    const extra = { email: claims.email_verified ? (claims.email ?? null) : null };
+    // (Verified only by a real `true`, never a string "false": the review of #1244, R3. It links to an account by its address only when
+    // Google is that address's authority, a Gmail address or its Workspace domain's (`hd`): accounts.ts googleVouches, R2.)
+    const email = claims.email_verified === true ? (claims.email ?? null) : null;
+    const extra = { email, link: googleVouches(email, claims.hd) };
     const back = `${url.origin}${safeNext(readCookie(request, NEXT_COOKIE))}`;
     // A ban means you can't sign in (Eric, Nov 13): back to the page with no session for it, this browser marked; the app's first
     // request there shows the ban screen (ban-gate.ts). As for the emailed code: an account that exists is refused before the age
     // question; a Google account new to us that's a banned account's (or brings its address) makes its own account, banned by evasion,
     // once it can finish.
-    const ban = await signInBan(sql, "google", claims.sub, extra.email, now);
+    // (An email account this Google account will be linked to by its verified address, for the owner's email below: accounts.ts
+    // googleLink, the outside audit of Dec 4, finding 4.)
+    const linking = await googleLink(sql, current, claims.sub, extra);
+    const ban = await signInBan(sql, "google", claims.sub, extra, now, current);
     const refuse = async (id: string) => {
       const refused = await banRedirect(sql, token, id, `${back}?signin=banned`);
       refused.headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
@@ -719,11 +727,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // A Google account just added to an account that signs in by email: its owner hears of it by email, so one added on a shared computer
     // they stayed signed in on doesn't go unnoticed (the review of #1193, S3: Sign out everywhere doesn't remove it; removing a way in from
     // Settings is the follow-up).
-    if (current?.email && !current.google_sub && user.id === current.id && env.RESEND_API_KEY) {
+    // (Linked from a signed-out device or a guest by its verified address too: Dec 4.)
+    const owner = current?.email && !current.google_sub && user.id === current.id ? current.email : linking?.email && user.id === linking.id ? linking.email : null;
+    if (owner && env.RESEND_API_KEY) {
       const told = fetcher("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [current.email], subject: GOOGLE_ADDED.subject, text: GOOGLE_ADDED.text }),
+        body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [owner], subject: GOOGLE_ADDED.subject, text: GOOGLE_ADDED.text }),
       }).catch((e: unknown) => console.log(`google added: the owner's email failed: ${String(e)}`));
       if (waitUntil) waitUntil(told);
       else await told;
