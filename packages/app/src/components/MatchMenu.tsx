@@ -68,9 +68,10 @@ const rowLabel = (e: MatchExit) => e.row ?? (e.kind === "resign" ? "Resign" : "L
 
 /**
  * A confirm: what happens, Cancel and the go button, centered over the blurred match. Focus starts on Cancel: Enter or a
- * stray tap never goes through by itself.
+ * stray tap never goes through by itself. `never`: a "Don't show this again" box above the buttons (the Battle Tower's squad heads-up,
+ * Dec 4), its state the caller's.
  */
-export function Confirm({ heading, note, icon, go, onCancel, onGo }: { heading: string; note: string; icon?: ComponentChildren; go: string; onCancel: () => void; onGo: () => void }) {
+export function Confirm({ heading, note, icon, go, onCancel, onGo, never }: { heading: string; note: string; icon?: ComponentChildren; go: string; onCancel: () => void; onGo: () => void; never?: { on: boolean; set: (on: boolean) => void } }) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => cancel.current?.focus(), []);
   return (
@@ -85,6 +86,12 @@ export function Confirm({ heading, note, icon, go, onCancel, onGo }: { heading: 
           {note}
         </span>
       </p>
+      {never && (
+        <label class="mm-confirm-never">
+          <input type="checkbox" checked={never.on} onChange={(e) => never.set(e.currentTarget.checked)} />
+          Don't show this again
+        </label>
+      )}
       <div class="mm-confirm-actions">
         <button type="button" class="mm-btn" ref={cancel} onClick={onCancel}>
           Cancel

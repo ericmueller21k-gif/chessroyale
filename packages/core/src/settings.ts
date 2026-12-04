@@ -1301,9 +1301,11 @@ export const BOSS_PARTY = { max: 3, closeCp: 30, afkKickSec: 60, joinWaitSec: 30
  * each Worker instance makes the list at most once every `listCacheMs` (from its copy of the town's chat, then each party asked), and every
  * reader on it shares that (the delta review of #835, finding 1: one list an instance, never one a reader). While a party's floor shows
  * under way, the party asks its floor's room every `floorCheckMs` whether the floor is over, should the room's own word never come
- * (finding 2: a room that never started, or its call lost).
+ * (finding 2: a room that never started, or its call lost). Bots (Eric, Nov 28: "can I already queue up with bots ... I want to play test
+ * with some bots"): the leader's Add a bot fills a free seat for admins (and where SQUADS_TEST is on); `botsForAll` opens it to every
+ * leader. A bot never holds a copy of the climb (docs/decisions/2026-12-04-tower-squad-climbs.md).
  */
-export const TOWER_PARTY = { max: 4, closeCp: 0, crateFloors: [25, 50, 75, 99] as readonly number[], openGapMs: 60_000, listMax: 12, listPollMs: 4000, listCacheMs: 3000, floorCheckMs: 60_000 } as const;
+export const TOWER_PARTY = { max: 4, closeCp: 0, crateFloors: [25, 50, 75, 99] as readonly number[], openGapMs: 60_000, listMax: 12, listPollMs: 4000, listCacheMs: 3000, floorCheckMs: 60_000, botsForAll: false } as const;
 
 /**
  * The Hidden Boss's room challenge (Eric, Nov 12 and 13; docs/decisions/2026-11-13-hidden-boss-challenge.md): in the top-floor room
@@ -1484,6 +1486,13 @@ export const BATTLE_TOWER = {
   stockfishStep: 31,
   /** Leaving a floor under way is free before your leaveFreeBefore-th move (the floor fought again later, the same bosses), else a loss (a life). */
   leaveFreeBefore: 2,
+  /**
+   * Solo and squad climbs (Eric, Dec 4: "the first 10 levels are free to play by yourself or with other people ... any round you play with
+   * people [after that] turns ... the whole thing [into] a squad"; docs/decisions/2026-12-04-tower-squad-climbs.md): floors up to this one
+   * played with others (friends or bots) leave a climb solo; a floor above it begun with others makes the whole climb a squad climb, for
+   * good (server tower.ts, `squad`). A solo climb counts for the solo best, a squad climb for the squad best.
+   */
+  soloFloors: 10,
   /**
    * A solo floor reported won sooner than this after its start, by the server's clock, is refused, the floor still under way (server
    * tower.ts, finishTowerFloor): a sanity check on the device's word, well under any real win (a four-move mate takes longer). Not

@@ -2421,6 +2421,56 @@ p {
 .mm-confirm .mm-confirm-text {
   font-size: 15px;
 }
+/* A profile's best Battle Tower floors (components/ProfileParts.tsx TowerBests, Dec 4): two centered lines, or one where the page is
+   wide (.pp-wide); the same lines for a size whatever the numbers, so nothing moves as they come. */
+.tower-bests {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.tower-bests-one,
+.pp-wide .tower-bests-two {
+  display: none;
+}
+.pp-wide .tower-bests {
+  flex-direction: row;
+  justify-content: center;
+}
+.pp-wide .tower-bests-one {
+  display: inline;
+  white-space: pre;
+}
+.fd-tower {
+  margin-top: 6px;
+  color: var(--fd-sub, var(--muted));
+  font-size: 14px;
+  line-height: 18px;
+}
+/* (Its "Don't show this again" box, the Battle Tower's squad heads-up: Dec 4. A 44 px row, as the coin screen's.) */
+.mm-confirm-never {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: -6px 0;
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+/* (Its buttons' words, "Invite anyway" and "Start anyway", on one line in the 320 px card.) */
+.mm-confirm-never ~ .mm-confirm-actions .mm-btn {
+  padding: 0 8px;
+  font-size: 15px;
+}
+.mm-confirm-never input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
 /* "You have a game in progress" (components/GameInProgress.tsx, step 2): the confirm's card, centered, over every screen (the town's
    layers included), the boss's face over his name and your move number, Forfeit and Resume side by side. */
 /* (Over the page layers (85) and the chat's sheets (90): it waits for an answer.) */

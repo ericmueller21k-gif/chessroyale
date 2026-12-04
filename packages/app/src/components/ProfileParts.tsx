@@ -9,7 +9,7 @@ import { FINAL_FORM } from "../characters/portraits.ts";
 import { reportPlayer, tooYoung, type PublicProfile } from "../account.ts";
 import { globalTestRoom } from "../global-chat.ts";
 import { REPORT_CHAT_YOUNG, chatTestRoom, mayTownChat } from "../town/chat-net.ts";
-import { nth, recluseFormsShown } from "../public-profile.ts";
+import { nth, recluseFormsShown, towerBestsLine, towerBestsParts } from "../public-profile.ts";
 
 /**
  * Pieces of a profile that today's profile (screens/PlayerProfile.tsx, yours) and the public one (screens/PublicProfile.tsx,
@@ -37,6 +37,23 @@ function wornRows(look: ItemLook) {
 }
 
 /** One row per item: the item itself (as it looks on them), slot, color, purity and tier. */
+/**
+ * Their best Battle Tower floors (Dec 4; towerBestsLine): one line where there's room (`.pp-wide`), else two, "Battle Tower: best solo
+ * floor 12" over "Best squad floor 30", always the same lines for a size, so nothing moves as the numbers come. Read aloud as one line.
+ */
+export function TowerBests({ bests, class: cls = "" }: { bests: PublicProfile["towerBests"]; class?: string }) {
+  const { solo, squad } = towerBestsParts(bests);
+  return (
+    <div class={`tower-bests ${cls}`} role="img" aria-label={towerBestsLine(bests)} title={towerBestsLine(bests)}>
+      <span aria-hidden="true">{solo}</span>
+      <span class="tower-bests-squad" aria-hidden="true">
+        <span class="tower-bests-one">{` · ${squad}`}</span>
+        <span class="tower-bests-two">{squad.charAt(0).toUpperCase() + squad.slice(1)}</span>
+      </span>
+    </div>
+  );
+}
+
 export function WearingRows({ look }: { look: ItemLook }) {
   return (
     <>

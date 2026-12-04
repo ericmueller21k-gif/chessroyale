@@ -70,16 +70,19 @@ describe("boss marks", () => {
     expect(await bossMarks(sql, other.id)).toEqual([]);
   });
 
-  it("the public profile's best tower floor: the higher of solo and party; none until one is won, for a banned player or a boss-flagged one", async () => {
+  it("the public profile's best tower floors (Dec 4): solo and squad apart; none until one is won; hidden for a banned player or a boss-flagged one", async () => {
     const { sql, user } = await world();
-    expect((await publicProfile(sql, user.id, 2000))!.towerBest).toBeNull();
+    expect((await publicProfile(sql, user.id, 2000))!.towerBests).toEqual({ solo: null, squad: null });
     await sql.run("INSERT INTO tower_best (user_id, kind, floor, at) VALUES (?, 'solo', 12, 1500), (?, 'party', 17, 1500)", user.id, user.id);
-    expect((await publicProfile(sql, user.id, 2000))!.towerBest).toBe(17);
+    expect((await publicProfile(sql, user.id, 2000))!.towerBests).toEqual({ solo: 12, squad: 17 });
+    // (A kept climb counts as it's read: a squad climb on floor 31 (30 won) for the squad best, a solo one only up to its own.)
+    await sql.run("INSERT INTO tower_runs (id, user_id, kind, seed, floor, met, status, started_at, updated_at, squad) VALUES ('r1', ?, 'solo', 1, 31, '{}', 'open', 1, 1, 1)", user.id);
+    expect((await publicProfile(sql, user.id, 2000))!.towerBests).toEqual({ solo: 12, squad: 30 });
     await sql.run("INSERT INTO fairplay_boss_flags (user_id, status, reasons, flagged_at, updated_at) VALUES (?, 'flagged', '[]', 1, 1)", user.id);
-    expect((await publicProfile(sql, user.id, 2000))!.towerBest).toBeNull();
+    expect((await publicProfile(sql, user.id, 2000))!.towerBests).toBeNull();
     await sql.run("UPDATE fairplay_boss_flags SET status = 'cleared' WHERE user_id = ?", user.id);
-    expect((await publicProfile(sql, user.id, 2000))!.towerBest).toBe(17);
+    expect((await publicProfile(sql, user.id, 2000))!.towerBests).toEqual({ solo: 12, squad: 30 });
     await sql.run("INSERT INTO fairplay_cases (user_id, status, opened_at, updated_at) VALUES (?, 'banned', 1, 1)", user.id);
-    expect((await publicProfile(sql, user.id, 2000))!.towerBest).toBeNull();
+    expect((await publicProfile(sql, user.id, 2000))!.towerBests).toBeNull();
   });
 });

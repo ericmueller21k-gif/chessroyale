@@ -516,9 +516,14 @@ export interface NetParty {
 /**
  * A Battle Tower party's plan (NetParty.tower): `ends` names members (their ids) whose open party climb (on `floor`) a new run ends;
  * `back`, members whose copy, played on alone, goes back from `floor` to the party's (each asked first, as for `ends`); `lives`, the
- * climb's lives left climbing on together (Nov 20).
+ * climb's lives left climbing on together (Nov 20). `host` (Dec 4): the party plays its leader's solo climb (`host`, their member id;
+ * `name`, theirs), on `floor`; `turns`, this START makes it a squad climb (a floor after BATTLE_TOWER.soloFloors with others).
  */
-export type NetTowerPlan = { kind: "continue"; floor: number; back: { id: string; floor: number }[]; lives?: number } | { kind: "new"; ends: { id: string; floor: number }[] } | { kind: "wait"; message: string };
+export type NetTowerPlan =
+  | { kind: "continue"; floor: number; back: { id: string; floor: number }[]; lives?: number }
+  | { kind: "new"; ends: { id: string; floor: number }[] }
+  | { kind: "host"; host: string; name: string; floor: number; lives?: number; turns?: true }
+  | { kind: "wait"; message: string };
 
 export type PartyClientMessage =
   | { t: "hello"; v: number; token?: string; name?: string; device?: "phone" | "computer"; look?: unknown }

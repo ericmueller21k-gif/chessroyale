@@ -1400,8 +1400,11 @@ export interface PublicProfile {
   boss: { raids: number; bossesBeaten: number; strikesSurvived: number | null; lastStands: number | null; survivedPct: number | null; brilliant: number | null };
   ratingHistory: number[];
   bossesBeaten: number[];
-  /** Their best Battle Tower floor won, solo or party (Dec 3); null: none (or hidden for fair play); missing from an older server. */
-  towerBest?: number | null;
+  /**
+   * Their best Battle Tower floors won (Dec 4: solo climbs and squad climbs apart; docs/decisions/2026-12-04-tower-squad-climbs.md), each
+   * null for none; the whole null when hidden (banned or boss-flagged); missing from an older server.
+   */
+  towerBests?: { solo: number | null; squad: number | null } | null;
   /** Their longest day streak (Dec 3): 0 for none; missing from an older server. */
   bestStreak?: number | null;
   recent: {

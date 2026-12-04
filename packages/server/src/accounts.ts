@@ -62,7 +62,7 @@ import { userStreak } from "./rewards.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
-import { TOWER_SCHEMA, holdsPartyCopy, towerMoves } from "./tower.ts";
+import { TOWER_COLUMNS, TOWER_SCHEMA, holdsPartyCopy, towerBests, towerMoves } from "./tower.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
@@ -383,6 +383,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // Buying coins (Nov 26, payments PR 5; purchases.ts): the age band, refunds and chargebacks, the hold, closing. Defaults for every
   // account from before: never asked, none, not held, open.
   ...PURCHASES_COLUMNS,
+  // The Battle Tower's solo and squad climbs (Dec 4; tower.ts): each climb's squad mark and kept best, the squad heads-up's box.
+  ...TOWER_COLUMNS,
   // Sign-in codes (Dec 3, 2026, the accounts audit; docs/decisions/2026-12-03-signin-codes.md): the live code's seed (the code itself only
   // with the Worker's key, so the same code can be emailed again), and the address's wrong codes today (when the day began, how many).
   // NULL on a row from before: no live code (a new one is sent), no wrong codes.
@@ -1501,10 +1503,10 @@ export interface PublicProfile {
   /** Boss tiers (their strengths) beaten in online raids (a solo win is the browser's word). */
   bossesBeaten: number[];
   /**
-   * The best Battle Tower floor won, solo or party (tower_best; Dec 3, docs/decisions/2026-12-03-boss-marks.md). Null: none won, banned,
-   * or flagged by the boss results guard (left out as the tower's leaderboards leave them out: NOT_BOSS_FLAGGED).
+   * The best Battle Tower floors won, of solo climbs and of squad climbs (Dec 4: tower.ts towerBests; docs/decisions/2026-12-04-tower-squad-climbs.md),
+   * each null for none. Null: banned, or flagged by the boss results guard (left out as the tower's leaderboards leave them out: NOT_BOSS_FLAGGED).
    */
-  towerBest: number | null;
+  towerBests: { solo: number | null; squad: number | null } | null;
   /** Their longest day streak (Dec 3; rewards.ts userStreak): 0 for none. Null if it couldn't be read, or banned. */
   bestStreak: number | null;
   recent: {
@@ -1649,7 +1651,8 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       .map((r) => r.rating!)
       .reverse(),
     bossesBeaten: [...new Set(raids.filter((r) => r.online === 1 && r.team_won === 1 && r.boss_elo !== null).map((r) => r.boss_elo!))].sort((a, b) => a - b),
-    towerBest: banned ? null : ((await sql.first<{ floor: number | null }>(`SELECT MAX(floor) AS floor FROM tower_best WHERE user_id = ? AND ${NOT_BOSS_FLAGGED("user_id")}`, u.id))?.floor || null),
+    towerBests:
+      banned || !(await sql.first(`SELECT 1 AS x WHERE ${NOT_BOSS_FLAGGED("?")}`, u.id)) ? null : await towerBests(sql, u.id).then((b) => ({ solo: b.solo || null, squad: b.party || null })),
     bestStreak: banned ? null : await userStreak(sql, u.id, Date.now()).then((s) => s.best, () => null),
     recent: rows.slice(0, 10).map((r) => ({
       mode: r.mode,

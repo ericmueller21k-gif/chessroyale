@@ -5,7 +5,7 @@ import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { BossArt } from "../components/BossPortrait.tsx";
 import { InviteButton, useProfileActions } from "../components/Friends.tsx";
 import { ItemArt } from "../components/Items.tsx";
-import { Recent, RecluseForms, ReportSheet, WearingRows } from "../components/ProfileParts.tsx";
+import { Recent, RecluseForms, ReportSheet, TowerBests, WearingRows } from "../components/ProfileParts.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { SELECT_TINT } from "../characters/boss-select.ts";
@@ -497,7 +497,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
 
   const name = p?.name ?? target.name;
   const seen = p ? seenLine(p, now) : null;
-  const level = levelLine(p?.level, p?.towerBest);
+  const level = levelLine(p?.level);
   const rows = p ? recentRows(p.ranked1v1?.recent ?? [], p.recent, now) : [];
   const blocked = act.rel === "blocked";
   // The buttons: greyed (never gone) on your own page, with a guest or a young device where friends are off, while loading, and for someone you blocked.
@@ -564,8 +564,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
           <span class={loading ? "sk" : undefined}>{seen?.text ?? "Online now · Joined Oct 2026"}</span>
         </div>
         {/* (Its line is there while the page loads too, so nothing moves when the level comes. The longest day streak (Dec 3) ends it as a
-            flame and the number, "Longest streak: 12 days" read aloud: in the line, so the mockup's sizes hold; "Level 38 · Battle Tower
-            floor 99 · 🔥 120" fits one line at 320 px.) */}
+            flame and the number, "Longest streak: 12 days" read aloud: in the line, so the mockup's sizes hold; "Level 38 · 🔥 120" fits one line at 320 px.) */}
         <div class="pp-level">
           {level || "\u00a0"}
           {level && streakLine(p?.bestStreak) ? (
@@ -576,6 +575,8 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
             </span>
           ) : null}
         </div>
+        {/* (Their best Battle Tower floors, solo and squad (Dec 4): its own line, there while the page loads too, so nothing moves.) */}
+        <TowerBests bests={p?.towerBests} class="pp-tower" />
         <div class="pp-actions">
           <InviteButton uid={uid ?? ""} onNote={act.setNote} label="Challenge" small={false} primary greyed disabled={idle || blocked} icon={<Swords />} title="Invite to play" />
           <button type="button" class="fd-btn pp-friend" disabled={friendOff} onClick={friend.go}>

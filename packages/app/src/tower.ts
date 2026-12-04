@@ -2,6 +2,7 @@ import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossD
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { accountReady } from "./boss-tokens.ts";
+import { SQUAD_HEADS_UP } from "./tower-plan.ts";
 
 /**
  * The Battle Tower's solo climb on this device (PR 10; docs/areas/battle-tower.md): the server's routes (`/api/tower`, PR 9: the run
@@ -40,6 +41,8 @@ export interface TowerRun {
   /** A party copy's (Nov 20): the others who climbed it, and whether it's played on alone. */
   mates?: { uid: string; name: string }[];
   alone?: boolean;
+  /** A squad climb (Dec 4): a floor after BATTLE_TOWER.soloFloors was played with others, so it counts for the squad best. */
+  squad?: boolean;
 }
 
 /**
@@ -65,6 +68,8 @@ export interface TowerState {
   farewell?: string[];
   /** The bosses beaten, each with the hardest difficulty beaten alone where known (Dec 3; server boss-marks.ts): the boss tiles' marks. */
   beaten?: { boss: string; difficulty: BossDifficultyId | null }[];
+  /** Whether the squad heads-up still shows (Dec 4): until its "Don't show this again" is ticked; missing from an older server. */
+  notice?: boolean;
 }
 
 /** POST /api/tower/floor/start: the floor begun, or (`under`) the one already under way; `resting`: its bosses rest now (leaving is free). */
@@ -109,7 +114,44 @@ export const TOWER_WORDS = {
   climb: `How high can you climb? ${capital(livesWords(BATTLE_TOWER.lives))}: the ${ordinal(BATTLE_TOWER.lives + 1)} loss ends it.`,
   /** The clerk's card's lives line with no solo climb: "Two lives a climb". */
   livesAClimb: `${capital(livesWords(BATTLE_TOWER.lives))} a climb`,
+  /** The squad heads-up (Eric, Dec 4): before others first join a solo climb past floor 10 (squadHeadsUp). */
+  squadHeading: SQUAD_HEADS_UP.heading,
+  squadNote: SQUAD_HEADS_UP.note,
 } as const;
+
+/**
+ * The squad heads-up (Eric, Dec 4: a one-time heads-up, "Invite anyway" and "Cancel", and a "Don't show this again" box kept on the
+ * account): due before you bring others into your solo climb past BATTLE_TOWER.soloFloors (Invite friends, Open your own party, Add a bot,
+ * or your START onto such a floor) while it's still solo. Once you said yes for a climb, not again for it here; once the box was ticked,
+ * never (the server's `notice`, read with GET /api/tower; until it's read, it shows). The server decides when a climb turns squad.
+ */
+let noticeOn = true;
+const saidYes = new Set<string>();
+export const squadHeadsUp = {
+  /** Due for this solo climb (yours, or null)? */
+  due: (run: Pick<TowerRun, "id" | "floor" | "squad"> | null | undefined): boolean => noticeOn && !!run && run.floor > BATTLE_TOWER.soloFloors && !run.squad && !saidYes.has(run.id),
+  /** Whether it shows at all for this account (a START onto such a floor, where the run isn't at hand). */
+  on: (): boolean => noticeOn,
+  /** The server's word (GET /api/tower's `notice`). */
+  read: (on: boolean | undefined) => {
+    if (on !== undefined) noticeOn = on;
+  },
+  /** Its go button pressed: not again for this climb; `never` ticked, never again (kept on the account). */
+  yes: (run: { id: string } | null | undefined, never: boolean) => {
+    if (run) saidYes.add(run.id);
+    if (never) {
+      noticeOn = false;
+      void ask("/api/tower/notice", {});
+    }
+  },
+  /** Its Cancel: only the box is kept (Eric: "Don't show this again" whatever the button). */
+  no: (never: boolean) => {
+    if (never) {
+      noticeOn = false;
+      void ask("/api/tower/notice", {});
+    }
+  },
+};
 
 /** The lives a run has as the screens show them: none known (a floor or answer from before lives), all of them; never fewer than 0 or more than all. */
 export const livesOf = (n: number | undefined): number => (n === undefined || !Number.isFinite(n) ? BATTLE_TOWER.lives : Math.max(0, Math.min(BATTLE_TOWER.lives, Math.floor(n))));
@@ -171,7 +213,11 @@ async function ask<T>(path: string, body?: object): Promise<Answer<T>> {
 const kindOf = (kind: RunKind = "solo") => (kind === "party" ? { kind } : {});
 
 export const towerApi = {
-  state: () => ask<TowerState>("/api/tower"),
+  state: () =>
+    ask<TowerState>("/api/tower").then((a) => {
+      if (a.ok) squadHeadsUp.read(a.body.notice);
+      return a;
+    }),
   newRun: (confirm: boolean) => ask<{ run: TowerRun }>("/api/tower/run", confirm ? { confirm: true } : {}),
   start: (kind?: RunKind) => ask<FloorStart>("/api/tower/floor/start", { device: deviceId(), ...kindOf(kind) }),
   finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number) =>
