@@ -15,8 +15,8 @@ import { seatName } from "./text-filter.ts";
  * and your own standing (your exact place wherever it is, from the same count as the top tiers' place). The rows and the count are
  * the same for everyone, so this Worker keeps them `LADDER.cacheSeconds`; your standing is read for you each time, never kept, and
  * your own row goes into your copy of the list fresh (`ladderFor`). Left out of the list and the count: banned players, players
- * under fair-play review, the engine pool, test accounts and closed accounts (`LEFT_OUT`; a closed one is seen as a deleted one, Dec 2);
- * residents are in. A left-out viewer sees the ladder as ever.
+ * under fair-play review, the engine pool, test accounts and closed accounts (`LEFT_OUT`; a closed one is seen as a deleted one, Dec 2).
+ * Residents are on it like anyone (Dec 3, #1195's delta review M1). A left-out viewer sees the ladder as ever.
  */
 
 const PLACED = RANKED_1V1.placements.games;

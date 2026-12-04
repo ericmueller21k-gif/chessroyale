@@ -537,7 +537,8 @@ function pageLog(page: Page) {
   return log;
 }
 /**
- * Home → Boss Battle → START, and the battle's first turn. Failing within 30 s, never at the test's timeout, naming what the screen
+ * Home → Boss Battle → START, and the battle's first turn: from Boss Battle itself when it's on screen (a battle reloaded comes back on
+ * the page it was started from, its address /boss: front-steps.ts, Dec 3). Failing within 30 s, never at the test's timeout, naming what the screen
  * shows (the director, Nov 22: main's run waited 5 minutes on a START that never came, the page back on home): the address, the
  * headings, any card or dialog on screen, the match's phase, and the page's loads and errors so far.
  */
@@ -553,8 +554,10 @@ async function bossAloneNow(page: Page, log: ReturnType<typeof pageLog>) {
     throw new Error(`${what}: ${JSON.stringify({ ...(await screen()), loads: log.loads, errors: log.errors.slice(-5) })}`);
   };
   const ok = (l: import("@playwright/test").Locator) => l.waitFor({ timeout: 30_000 }).then(() => true, () => false);
-  if (!(await ok(page.getByRole("main").getByRole("button", { name: /^Boss Battle/ })))) await fail("Home's Boss Battle never came");
-  await openSoloBoss(page);
+  const home = page.getByRole("main").getByRole("button", { name: /^Boss Battle/ });
+  const boss = page.getByRole("heading", { name: "Boss Battle", exact: true });
+  if (!(await ok(home.or(boss).first()))) await fail("Home's Boss Battle never came");
+  if (!(await boss.isVisible())) await openSoloBoss(page);
   const start = page.getByRole("main").getByRole("button", { name: "START" });
   if (!(await ok(start))) await fail("Boss Battle's START never came");
   await start.click();
@@ -675,11 +678,12 @@ test.describe(() => {
     let refused = 0;
     await page.route(/\/assets\/openings-[^/]*\.js$/, (r) => (loads === 1 ? (refused++, r.fulfill({ status: 500, body: "" })) : r.continue()));
     await page.goto("/?debug&pace=quick&mate=1&boss=gingerbread");
-    const reloaded = page.waitForEvent("framenavigated", { predicate: (f) => f === page.mainFrame(), timeout: 30_000 });
+    // (The new page's load, not a framenavigated: that fires for a pushState too, and opening Boss Battle pushes its address, /boss,
+    // since Dec 3. The old page's START, tapped as it unloads, goes nowhere: #1216's run 47190686658.)
+    const reloaded = page.waitForEvent("load", { timeout: 30_000 });
     await openSoloBoss(page);
-    // (The new page, not the old one's last frame: START tapped as it unloads goes nowhere.)
     await reloaded;
-    await page.waitForLoadState("load");
+    expect(new URL(page.url()).pathname, "the reload on Boss Battle's own address").toBe("/boss");
     await expect(page.getByRole("heading", { name: "Boss Battle", exact: true }), "back on Boss Battle, not home").toBeVisible();
     await page.getByRole("main").getByRole("button", { name: "START" }).click({ timeout: 20_000 });
     await expect(page.locator(".results h1")).toHaveText("Defeat", { timeout: 120_000 });

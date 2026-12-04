@@ -51,7 +51,7 @@ class TestMatchmaker extends Matchmaker {
 
 function matchmaker(ns: unknown) {
   const store = new Map<string, unknown>();
-  const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v) }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
+  const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([k]) => k.startsWith(prefix))) }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
   return new TestMatchmaker(ctx as unknown as DurableObjectState, { SQUADS: ns } as never);
 }
 

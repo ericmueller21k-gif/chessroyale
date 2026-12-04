@@ -89,9 +89,11 @@ test("a render error shows Something went wrong with Reload (not a blank page), 
   expect(pageErrors.filter((m) => m === `e2e render ${tag}`)).toHaveLength(1);
   await asServerAdmin(page);
   await expect.poll(async () => opsPage(page, `?q=${tag}`), { timeout: 40_000 }).toContain(`e2e render ${tag}`);
-  // Reload: back in the app.
+  // Reload: back in the app, on the page the battle was opened from. (Since Dec 3, #1216, Boss Battle has its own address, /boss, and a
+  // reload keeps the page; the battle kept on this device asks Resume or Forfeit over it.)
   await page.getByRole("button", { name: "Reload" }).click();
-  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/boss");
 });
 
 test("the feedback sheet: Report a bug from the match menu gives a short id that /admin/ops finds with its diagnostics; Feedback from Settings is the note alone, listed by kind", { tag: "@phone-only" }, async ({ page }) => {

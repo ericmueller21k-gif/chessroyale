@@ -75,7 +75,6 @@ const duel = (w: string, b: string, result: FinishedDuel["result"], endedAt: num
   startedAt: endedAt - 6 * MIN,
   endedAt,
 });
-const notHeld = async () => false;
 
 describe("an op", () => {
   it("applied twice, or three times at once, changes the balance once", async () => {
@@ -139,8 +138,8 @@ describe("each path, keyed by its event: replayed or raced, it changes a balance
     // Ranked: a game recorded twice (a retry whose answer was lost) pays no coins of its own; its play coins come with its XP, granted
     // once however often it's tried, three of them at once.
     const g = duel(a.id, b.id, "1-0", T0 + 10 * MIN);
-    await recordDuel(sql, g, notHeld);
-    await recordDuel(sql, g, notHeld);
+    await recordDuel(sql, g);
+    await recordDuel(sql, g);
     expect(coinsOf(db, a.id)).toBe(1000 - STORM);
     const won = { key: `duel:${g.id}`, facts: { ms: 15 * MIN, moves: 30, won: true }, signedInOnly: true, now: T0 + 16 * MIN, coin: { draw: false } };
     const grants = [await grantXp(sql, a.id, won), ...(await Promise.all([grantXp(sql, a.id, won), grantXp(sql, a.id, won)]))];
@@ -532,7 +531,7 @@ describe("reconciliation: each balance is its ledger's sum", () => {
         const other = pick(people.filter((p) => p.id !== u.id));
         const g = duel(u.id, other.id, pick(["1-0", "0-1", "1/2-1/2"] as const), now);
         // (Its coins come with its XP since Nov 25: PLAY_COINS, play-coins.ts.)
-        return recordDuel(sql, g, notHeld).then(() =>
+        return recordDuel(sql, g).then(() =>
           grantXp(sql, u.id, { key: `duel:${g.id}`, facts: { ms: g.endedAt - g.startedAt, moves: 30, won: g.result === "1-0" }, signedInOnly: true, now, coin: { draw: g.result === "1/2-1/2" } }),
         );
       },

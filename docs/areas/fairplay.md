@@ -102,7 +102,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     to decide for.
   - Players pooled before Dec 2 adopt a row (no mode) on their next pool game or match. Each mode keeps its own bars; summing evidence
     across modes, casual PvP read only for flagged players and the 50 v 50 score's retirement wait for a sim with more than 1 v 1.
-- **Rank Protection's points back** (Eric, Dec 1 and 2; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md),
+- **Rank Protection's points back** (Eric, Dec 1 and 2; since Dec 3 the players' line says what's true: "If you lose rank points to a
+  player who is later banned for cheating, you get every point back", `RANK_PROTECTION_TEXT.cheaters`; [2026-12-02-rank-protection.md](../decisions/2026-12-02-rank-protection.md),
   the review's fixes [2026-12-02-rank-protection-fixes.md](../decisions/2026-12-02-rank-protection-fixes.md); `rank-protection.ts`, table
   `rank_protection`, settings `RANK_PROTECTION`): a **person's** ban (`setCase` by "admin:…"; never a flag, the pool, evasion or a guest's
   merge) lists, in the ban's own write (`listOwed`), every opponent who lost rank points to them in a ranked match, at any age (a 1 v 1
@@ -256,9 +257,15 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   account's (unless it's a ban). Signing in never sheds a case.
 - **Reports** never ban anyone: they raise a player's review priority and record their moves. A report of a line in
   the town square's chat ("Offensive chat", Oct 28: [chat.md](chat.md)) carries the line's text and time, read from the
-  server's room, and the case page shows it under Reports. The automated reviewer's API gets that report without the
-  words and refuses to let it clear such a case: a moderator reads the line first. A test account's reports
-  (`users.test`, [accounts.md](accounts.md)) never count toward the reporters that put a player in review.
+  server's room, and the case page shows it under Reports. So does the profile sheet's chat report ("Something they typed in
+  chat", Dec 3): the player's recent typed lines the server held (`reports.lines`), with Remove on the player's own global chat
+  line (logged in `chat_mod_log`, which answers the report); counted apart from the other reasons, and a quiet Discord line says how
+  many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
+  either without the words and refuses to let it clear such a case: a moderator reads the lines first. A test account's reports
+  (`users.test`, [accounts.md](accounts.md)) never count toward the reporters that put a player in review. Since Dec 3 (the ranked
+  audit; [decision](../decisions/2026-12-03-ranked-no-hold.md)) a cheating report counts toward a review only from an account that shared
+  a match with the player (`SHARED_MATCH`: a 1 v 1 game, or a result of the same lobby within `RANK_PROTECTION.crowdMatchMs`); a stranger's
+  is kept and opens a watch. A player's 1 v 1 games count toward `newAccountMatches` with their online results.
 - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd
@@ -461,8 +468,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
     `alertHours` past its time. A device's post costs the server about 30 ms of CPU (285 ms before `legalMoves` was fast, Dec 3);
     re-reading the player's window and their level, about 5 ms a player.
-  - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review keeps their rank as it is and
-    earns no 1 v 1 coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
+  - **Reports** from the profile, as everywhere (one opened from the game names it). A player in review plays and is rated like anyone
+    (Dec 3: no hold), is left off the ladder (`LEFT_OUT`) and earns no play coins; their games are kept past 30 days only while their case is open or an appeal of a ban is waiting
     (purgeEvidence's rule).
 - **The review page** `/admin/fairplay` (admins only, `ADMIN_EMAILS`; a tab bar on top since Dec 2 leads to the Payments tab beside it,
   [payments.md](payments.md)) and the reviewer's API `/api/admin/fairplay/*` (a bearer token, `FAIRPLAY_REVIEW_TOKEN`). Every decision goes in the case's log with who and why; the automated
@@ -647,4 +654,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
 - **The ladder and a left-out player (Nov 25, the ladder's delta review D2):** a pooled or reviewed player's ladder is built "as ever" (as an
   honest player's in their spot), so near the Transcendent or Pearlescent line a row's tier there can differ from that player's own profile
   (counted without them). Accepted: the alternative is viewer-relative places on every screen with a tier. A third party can also notice a
-  pooled friend missing from the ladder. `docs/decisions/2026-11-25-ladder.md`.
+  pooled friend missing from the ladder, and a pooled player can notice that some of their own opponents (the pooled ones) are missing
+  from it while their profiles show placed ranks (Dec 3, #1195's second delta review, S1). Accepted: listing pooled players gives a
+  suspected cheater a place until the lock or release, and Rank Protection counts on pooled players staying off the leaderboards.
+  `docs/decisions/2026-11-25-ladder.md`.

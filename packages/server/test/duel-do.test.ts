@@ -70,9 +70,11 @@ async function runtime(envExtra: Record<string, unknown> = {}) {
   await ensureSchema(sql);
   const ann = (await createGuest(sql, T0, "Ann")).user;
   const bob = (await createGuest(sql, T0, "Bob")).user;
-  const slow = { hang: false, fail: null as ((e: Error) => void) | null, down: false, xpFails: 0 };
+  const slow = { hang: false, fail: null as ((e: Error) => void) | null, down: false, xpFails: 0, prepared: 0 };
   const db = new Proxy(d1 as object, {
     get(t, k) {
+      // (Every D1 statement the game asks for, counted.)
+      if (k === "prepare") slow.prepared++;
       // (`down`: every batch fails at once, as in a D1 outage.)
       if (k === "batch" && slow.down) return () => Promise.reject(new Error("D1 is down"));
       // (`xpFails`: the next that many XP grants' batches (their ops keyed "xp:duel:…", "coins:duel:…" and so on) fail; the rest go in.)
@@ -119,6 +121,40 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("the 1 v 1 game object", () => {
+  it("a hello again on a socket that said one is answered from the room alone (Dec 3, the ranked audit's issue 5): no D1 reads, no storage write", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const players = { w: (await duelEntrant(d1Sql(rt.d1), rt.ann)).player, b: (await duelEntrant(d1Sql(rt.d1), rt.bob)).player };
+    expect(await game.create("ABCDE", players)).toBe(true);
+    const w = rt.socket("w", rt.ann.id);
+    const b = rt.socket("b", rt.bob.id);
+    const hello = JSON.stringify({ t: "hello", v: DUEL_PROTOCOL });
+    await game.webSocketMessage(b as never, hello);
+    await game.webSocketMessage(w as never, hello);
+    const [reads, writes, toBob] = [rt.slow.prepared, rt.writes.put, b.sent.length];
+    expect(reads).toBeGreaterThan(0);
+    // (50: under the socket's burst, SOCKET_LIMITS, #1194; more would be refused for the rate, not answered.)
+    for (let i = 0; i < 50; i++) await game.webSocketMessage(w as never, hello);
+    expect([rt.slow.prepared, rt.writes.put]).toEqual([reads, writes]);
+    // (Each was answered with the game as it is, to Ann's socket alone: Bob heard none of it.)
+    expect(w.sent.filter((m) => m.t === "welcome")).toHaveLength(51);
+    expect(w.last("welcome")!.game.phase).toBe("versus");
+    expect(b.sent.length).toBe(toBob);
+    // A new socket of the same player (a reload) says hello as ever: its reads again.
+    const again = rt.socket("w", rt.ann.id);
+    const [beforeAgain, putsAgain] = [rt.slow.prepared, rt.writes.put];
+    await game.webSocketMessage(again as never, hello);
+    expect(rt.slow.prepared).toBeGreaterThan(reads);
+    const one = { reads: rt.slow.prepared - beforeAgain, puts: rt.writes.put - putsAgain };
+    // A burst on a fresh socket (hellos sent together, all arriving before the first one's reads are back): one hello's reads, the rest
+    // answered from the room (#1195's review, S4: the flag was set after the reads, so every one of them read and wrote).
+    const burst = rt.socket("w", rt.ann.id);
+    const [before, putsBefore] = [rt.slow.prepared, rt.writes.put];
+    await Promise.all(Array.from({ length: 20 }, () => game.webSocketMessage(burst as never, hello)));
+    expect({ reads: rt.slow.prepared - before, puts: rt.writes.put - putsBefore }).toEqual(one);
+    expect(burst.sent.filter((m) => m.t === "welcome")).toHaveLength(20);
+  });
+
   it("a game to checkmate over its sockets: recorded once, each player told, then closed and forgotten", async () => {
     const rt = await runtime();
     const game = await rt.make();
@@ -484,7 +520,8 @@ describe("a game found from a town's table (#1027's review: S1, S3, S5, S6, S7)"
     const game = await rt.make();
     const sql = d1Sql(rt.d1);
     const players = { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player };
-    expect(await game.create("ABCDE", players, town ? { town: true } : {})).toBe(true);
+    expect(await game.create("ABCDE", players)).toBe(true);
+    if (town) expect(await game.townSeated([rt.ann.id, rt.bob.id])).toBe(true);
     const closeAt = () => (rt.store.get("game") as { closeAt: number }).closeAt;
     const told = () => (rt.store.get("game") as { townTold?: boolean } | undefined)?.townTold === true;
     return { rt, game, players, closeAt, told };
@@ -581,6 +618,33 @@ describe("a game found from a town's table (#1027's review: S1, S3, S5, S6, S7)"
     }
     await watch();
     expect([pair[1]!.closed, pair[1]!.reason]).toEqual([4029, "Too many are watching this game."]);
+  });
+
+  it("a game's own players can't watch it (Dec 3, the ranked audit's issue 2): 4003 with why; an account not in it can", async () => {
+    const { rt, game } = await townGame();
+    const sql = d1Sql(rt.d1);
+    const watchAs = async (uid: string) =>
+      game.fetch(new Request("https://x/api/1v1/game/ABCDE/ws?watch=1", { headers: { Upgrade: "websocket", cookie: `hc_session=${await createSession(sql, uid, Date.now())}` } }));
+    await watchAs(rt.ann.id);
+    expect([pair[1]!.closed, pair[1]!.reason]).toEqual([4003, "You're playing in this game."]);
+    const cy = (await createGuest(sql, Date.now(), "Cy")).user;
+    await watchAs(cy.id);
+    expect(pair[1]!.closed).toBeNull();
+  });
+
+  it("a town game only on the town's word (Dec 3): made plain, townSeated makes it one and its town searchers told of it (S2); a game gone answers false", async () => {
+    const { rt, game } = await townGame({}, false);
+    const rec = () => rt.store.get("game") as { town?: boolean; delivered?: Record<string, boolean> };
+    expect(rec().town).toBeUndefined();
+    // (Bob searched from the town's table; Ann from home.)
+    expect(await game.townSeated([rt.bob.id])).toBe(true);
+    expect(rec()).toMatchObject({ town: true, delivered: { b: true } });
+    expect(rec().delivered?.w).toBeUndefined();
+    // Told of it and never connected: the queue's Cancel is their dodge.
+    await game.abandon(rt.bob.id);
+    expect(rt.store.get("game")).toMatchObject({ conduct: { b: "dodge" } });
+    const none = await (await runtime()).make();
+    expect(await none.townSeated()).toBe(false);
   });
 
   it("watching needs an account (S6): a guest's watch is refused at the Worker, 4003 with why, never asking the game; an account's goes to it", async () => {

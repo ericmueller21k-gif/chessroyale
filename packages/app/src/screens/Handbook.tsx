@@ -23,7 +23,8 @@ function jump(id: string, smooth = true) {
   // Reduced motion: no slide, the page just moves.
   const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   el.scrollIntoView({ behavior: smooth && !reduce ? "smooth" : "auto", block: "start" });
-  history.replaceState(null, "", `/handbook${location.search}#${anchor(id)}`);
+  // (The step keeps what it carries: the page, and the one under it. front-steps.ts.)
+  history.replaceState(history.state, "", `/handbook${location.search}#${anchor(id)}`);
 }
 
 /** The legal text's own links inside the page (`#hb-…`, and the addresses /privacy, /terms, /refunds and the like): a jump, not a page load. */

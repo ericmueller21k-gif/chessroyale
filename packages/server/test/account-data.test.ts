@@ -186,10 +186,10 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   quests: "id user_id period kind target assigned_at slot done_at rerolled_day",
   queue_waits: "id mode at players wait_ms",
   ranked_1v1: "user_id rating rd games wins losses draws ladder last_game last_at coin_day coin_games peak streak",
-  ranked_1v1_games: "id white_id black_id control result reason moves times started_at ended_at checked nonce white_points black_points pre judged fair_at server_wait human_wait away event",
+  ranked_1v1_games: "id white_id black_id control result reason moves times started_at ended_at checked nonce white_points black_points pre judged fair_at server_wait human_wait away unrated event",
   ranked_conduct: "user_id match_id at mode kind games rp nonce",
   ranked_modes: "user_id mode rating rd games wins ladder peak last_at last_match",
-  reports: "id reporter target reason at match line line_at",
+  reports: "id reporter target reason at match line line_at lines",
   refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at",
   results:
     "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party",

@@ -4091,9 +4091,20 @@ export const RANKED_1V1 = {
    * are new accounts). A loss to a new account costs `lossShare` of its rank points (the hidden rating moves as ever: Glicko already
    * weighs a game against an unsure rating less). In the queue (core pairUp) two new accounts meet within the usual range plus `widen`;
    * a new account and an established one meet only once neither has anyone of their own kind in range and the longer wait is
-   * `crossAfterMs` or more.
+   * `crossAfterMs` or more. Since Dec 3 (the ranked audit's issue 3: throwaway accounts as a supply of wins) an established player's win
+   * over a new account gains `winShare` of its rank points too (core gainFromNew), so a new account moves the other side's rank less
+   * either way until it has `games` games. And (#1195's review, S5: one-game throwaways, a new pair each time) an established player nets
+   * at most `pointsPerDay` rank points from all new accounts together in `pair.windowHours`, what they lose to them counted (its delta
+   * review, M2; core newCapped; server ranked.ts newToday). A farmer gains at most this much a day; it slows the farm, and doesn't end it.
    */
-  newAccounts: { games: 10, lossShare: 0.5, widen: 300, crossAfterMs: 20_000 },
+  newAccounts: { games: 10, lossShare: 0.5, winShare: 0.5, widen: 300, crossAfterMs: 20_000, pointsPerDay: 80 },
+  /**
+   * The same two accounts (Dec 3, the ranked audit's issue 3 and the online audit's 6: rank points farmed between friends' accounts;
+   * docs/decisions/2026-12-03-ranked-farming.md; server ranked.ts pairToday): within `windowHours`, after `gamesPerDay` rated games
+   * between them their next games are unranked (kept for fair play, nothing of either rank moves), and neither gains more than
+   * `pointsPerDay` rank points from the other (the game that would pass it gains up to it).
+   */
+  pair: { gamesPerDay: 3, pointsPerDay: 40, windowHours: 24 },
   /**
    * Colors (Eric, Nov 25: "Color balance seems good"; docs/decisions/2026-11-25-duel-color-balance.md; core's firstGetsWhite): as a
    * pair is seated, nobody gets one color more than `maxInRow` games in a row when the other player can take it instead; then White
@@ -4913,6 +4924,11 @@ export const CHAT_MOD = {
   recheckMs: 30_000,
   /** A moderator's decision about a player is deleted this many days after it ended (a chat ban with no end stays). */
   keepDecisionsDays: 180,
+  /**
+   * The scheduled prune of a chat report's words (chat-mod.ts pruneChatMod) looks back this many days past keepDecisionsDays, so it
+   * reads only the reports that just came due, never every old one again. It runs every 15 minutes; this is slack for an outage.
+   */
+  pruneReachDays: 30,
 } as const;
 
 /**
@@ -6053,7 +6069,33 @@ export const FAIRPLAY = {
   },
   reports: {
     /** What a report can be about (the sheet's buttons, in order). Only "cheating" counts toward an automatic review. */
-    reasons: ["Cheating", "Offensive name or icon", "Something else"] as const,
+    reasons: ["Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"] as const,
+    /**
+     * The sheet's chat reason (Eric, Dec 3: "add a report button there with chat as an option"): the server attaches the reported
+     * player's typed lines it still holds in the rooms the reporter reads (the global chat, the town's, and the match the profile was
+     * opened in), never words from the reporter. At most `typedLines` of them, none older than `typedWindowMs`. Only signed-in
+     * players on a device not marked too young may use it (those who may type). docs/decisions/2026-12-03-chat-report.md.
+     */
+    typedReason: "Something they typed in chat",
+    typedLines: 10,
+    typedWindowMs: 30 * 60_000,
+    /**
+     * Each room (a lobby or match, a 1 v 1, the global chat) holds typed lines for reports apart from its chat log, so other lines
+     * never push them out (the review of #1220, S1): each account's newest `typedLines` from the last `typedWindowMs`, and at most
+     * `roomHold` in a match's room (a lobby or a 1 v 1), the oldest going first past it. Server-only, in memory or the room's record;
+     * gone with the room. The global chat holds its whole window instead: GLOBAL_CHAT.capCount × typedWindowMs / capWindowMs lines
+     * (9,000; the most it can show in 30 minutes), in memory only, about 3 MB of ordinary lines and 12 MB at most (every line 240
+     * emoji), so a flood of new accounts can't push out a line typed earlier (the delta review of #1220, Should 2).
+     */
+    roomHold: 300,
+    /** A second chat report about the same player (same reporter, same match or day) adds the lines held then: at most this many, the newest. */
+    typedKeep: 30,
+    /**
+     * The same chat report again (same reporter, player and match or day) reads the rooms and saves what they hold at most once in
+     * this time; a repeat sooner is answered "already reported" and costs one D1 read (the delta review of #1220, Must 1: a repeat
+     * isn't counted against `perDay`, so each one was three room calls and a D1 write).
+     */
+    rereadMs: 60_000,
     /**
      * A report from a line in the town square's chat (its menu's Report): it carries the line's text and time, which the
      * server reads from the room itself. Not one of the profile sheet's buttons: a report of a line needs the line.

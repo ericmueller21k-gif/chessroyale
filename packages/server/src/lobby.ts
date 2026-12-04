@@ -4,7 +4,7 @@ import { chandyLobby } from "./bosses/chandy.ts";
 import { SERVER_LOST_MS, phase2Unvouched, quickMove, recluseLobby, mateFirst, recluseNoResult, recluseNoResultFor, retryDelay, type Phase2Lobby, type Phase2SearchRequest, type Recluse1Ask, type Recluse2Record } from "./bosses/recluse.ts";
 import type { BossLobby } from "./bosses/base.ts";
 import { TIMED_STEPS } from "./bosses/index.ts";
-import { hearsTyped, typedReads, typedSay, typedSeat, type TypedSeats } from "./typed-chat.ts";
+import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, leaverBotSkill, packParties } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
@@ -193,6 +193,11 @@ interface ChatRecord {
   blocked?: Record<string, ChatBlock>;
   /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, who's too young, and when each last typed. */
   typed?: TypedSeats;
+  /**
+   * Typed lines held for chat reports (Dec 3, typed-chat.ts holdTyped), apart from `lines` so quick lines never push them out: by
+   * account (a seat that left the queue loses its place in `accounts`), with who each went to. Server-side only; gone with the lobby.
+   */
+  held?: TypedHeld[];
 }
 
 export interface Human {
@@ -5367,7 +5372,10 @@ export class LobbyCore {
       const t = typedSay((c.typed ??= {}), playerId, this.chatKey(playerId), text, now);
       if (!t.ok) return refuse(t.reason, t.retryAt, undefined, t.message);
       const toAll = !this.chatInLobby() && to === "all";
-      return this.chatPost({ ...this.chatLine(playerId, "", toAll ? "all" : "team", now), text: t.text });
+      const line = { ...this.chatLine(playerId, "", toAll ? "all" : "team", now), text: t.text };
+      const uid = this.r.accounts?.[playerId];
+      if (uid) c.held = holdTyped(c.held, { by: uid, at: now, text: t.text, ch: line.lobby || line.to === "all" || line.team === null ? "all" : line.team }, now);
+      return this.chatPost(line);
     }
     const line = chatSay(say);
     if (!line) return refuse("unknown");
@@ -5381,6 +5389,20 @@ export class LobbyCore {
     if (!check.ok) return refuse(check.limit, check.retryAt);
     c.sent[key] = chatSent(sent, line.id, now);
     this.chatPost(this.chatLine(playerId, line.id, toAll ? "all" : "team", now));
+  }
+
+  /**
+   * A chat report's lines from this match (Dec 3, chat-report.ts): the typed lines account `target` sent here since `since` (the room's
+   * hold, `chat.held`) that went to account `reporter`'s channel (the lobby's, everyone's, or the reporter's team's). Nothing when the
+   * reporter has no seat here: only someone in the match can attach its words. The server's copy, never the reporter's.
+   */
+  typedLinesFor(target: string, reporter: string, since: number): { at: number; text: string }[] {
+    const c = this.r.chat;
+    if (!c || target === reporter) return [];
+    const seat = Object.entries(this.r.accounts ?? {}).find(([, uid]) => uid === reporter)?.[0];
+    if (!seat) return [];
+    const side = this.chatSide(seat);
+    return (c.held ?? []).filter((l) => l.by === target && l.at >= since && (l.ch === undefined || l.ch === "all" || l.ch === side)).map((l) => ({ at: l.at, text: l.text }));
   }
 
   /** A player's chat ban in force now (chat moderation: chatStanding), if any. */
