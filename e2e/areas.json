@@ -81,6 +81,7 @@
     "packages/chess/data/openings.json",
     "packages/server/src/index.ts",
     "packages/server/src/api.ts",
+    "packages/server/src/body.ts",
     "packages/server/src/lobby.ts",
     "packages/server/src/lobby-do.ts",
     "packages/server/src/socket-limits.ts",
