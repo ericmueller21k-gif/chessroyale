@@ -131,8 +131,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   (`selectVoice`), the battle's speech rule.
 - **The computer's stage (Nov 12, Eric: "3X the pawn and boss size even 4").** On a computer with two rows of tiles (the page's content
   660 px or more, a window 1236 px wide and up: `@container rd-page` in styles.css, and `twoRows` in `BossSelect.tsx`) the platform
-  (`--bs-sw`) is the smaller of 46cqi of the stage's column and the window's height less 625 px (`(100dvh - 625px) / 1.034`), never under
-  today's 200 px. The pawn, the picked boss, the invite circles, the "?" and the speech band (`--bs-rise`, now set on `.bs-say` in the
+  (`--bs-sw`) is the smaller of 46cqi of the stage's column and the room the grid leaves above START (`--bs-fit`, measured
+  since Dec 4; it was the window's height less 625 px, a guess that failed where the grid is taller). The pawn, the picked boss, the invite circles, the "?" and the speech band (`--bs-rise`, now set on `.bs-say` in the
   two-row layout) all scale with it; the names grow to 24 px, the level to 20 px, the dots to 6 and 12 px; START and the grid are unchanged.
   Measured: 1.96x today's figures (pawn 145 to 285 px; the boss's painted figure 178 to 350 for Grex) at 1490 x 1090, 1920 x 1080,
   2560 x 1440 and 4K; 1.15x at 1536 x 864 (the grid's 350 px leaves the room); 1.00x at 1280 x 800 and 1236 x 800 (the floor). A window
@@ -140,6 +140,26 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   clear their bubbles. Guard: `e2e/boss-select.spec.ts` ("on a computer the pawn and the picked boss stand bigger"). Decision:
   [2026-11-12-select-desktop-big.md](../decisions/2026-11-12-select-desktop-big.md).
   **The speech tail** (Eric, Nov 20: "pointing at the head or near the mouth"): the bubble stays where it is and only its tail moves along the bottom edge to the picked boss's mouth (`SAY_AT` in `characters/boss-select.ts`, a fraction of his art box; `BossSelect`'s placeSayTail sets `--say-tail`, `--say-tilt`, `--say-nudge`: a narrow bubble nudges left only as far as the tail needs, never off the stage, and a mouth past the edge tilts the tail). Guard: `e2e/boss-select.spec.ts` ("the speech tail points at the picked boss's mouth"). Decision: [2026-11-20-say-at-mouth.md](../decisions/2026-11-20-say-at-mouth.md).
+- **Every boss stands on the page, and on his platform's middle (Dec 4, Eric: "go through every fucking screen size and make sure that these
+  bosses are standing in the center"; [2026-12-04-boss-stage-center.md](../decisions/2026-12-04-boss-stage-center.md)).**
+  - *No drawn ground shadows:* every boss's drawings (kit `ch`, `sprite.ch`, `bar`, registered by kits.ts `standsOnPage`) and the God King
+    are drawn without their ground-shadow layers wherever the page draws them (sprite.ts `standing`, used by BossEffect.tsx `frameImage` and
+    GodKing.tsx): beside the board, a phone's bar, casting, moments on the board, the results, the select's stage (whose platform keeps its
+    own shadow). A shadow is a part named for it with no outline (`isGroundShadow`); none is baked into a body part (a unit test walks every
+    rest frame). Specks that mark where a boss dropping in will land stay. The town and its rooms draw their own ground and keep theirs.
+  - *Centered by his body, soles on one line:* the select's stage stands each boss by his body (characters/stand.ts `bodyOf`: his idle's
+    first frame less his shadow, his props (kit `props`: a lollipop, a lasso, Moo's moon; plus `barProps`) and his no-outline glows): the
+    mean column of its pixels over the platform's middle, its lowest row on the platform's line (`placeOnStage`, the canvas's `bottom`). A
+    wide drawing is drawn smaller so both sides fit the spot (measured over every idle frame), never slid aside; its frame's empty room is
+    clipped sideways (`.bs-fig`). No per-boss numbers (STAGE_FOOT_X is gone). The stage's figure carries `data-mid`/`data-sole` for tests.
+  - *The stage sized to the room:* `--bs-sw` is capped by `--bs-fit`, the room the grid leaves above START, measured by BossSelect (`fit`,
+    the START form only) instead of `100dvh - 547px` / `625px`; where that leaves a platform under `STAGE_MIN_SW` (110) and the tiles are
+    bigger than a phone's (`STAGE_TILE_MIN`, 60), the tiles give up just that height (`--bs-cap`). START can't sit over the stage.
+  - *His words follow him:* while a moment draws a boss on the board (`.boss-moment`, his spot's figure hidden), his bubble is placed by
+    that figure's head (speech-place.ts `awayFigure`, over the squares allowed then); with no room by him it waits hidden. A phone's bar keeps
+    his words.
+  - Guards: `e2e/boss-select.spec.ts` ("every boss stands on his platform's middle by his body…": every tile at 360x640, 390x844, 428x746,
+    1024x768, 1280x800, 1366x768, 1536x864, 1920x1080, 1100x720 and 900x700); `packages/app/test/stand-on-page.test.ts`.
 - **The roster is a template** (`BOSS_ROSTER` in `packages/core/src/boss.ts`): each boss has an id, a name, an icon,
   a character kit (its art, moments, lines and sounds, by name), an Elo `offset` (nastier powers play a little weaker
   underneath) and its powers: a **passive** and an **ultimate**. Only a **playable** boss (`isPlayable`: a complete

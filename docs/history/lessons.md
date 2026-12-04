@@ -1479,3 +1479,13 @@ trips on a loaded runner; the server paired them in one batch.
 
 **The fix:** `pageAccountId` is exported and fairplay.spec uses it; the resident's pairing is checked by its first answer carrying the
 game. docs/decisions/2026-12-03-fairplay-two-guests.md.
+
+## Bosses off their platform's middle, one at a time (Dec 4, 2026)
+
+Eric, Dec 4: Wrangler left of his platform's middle, Dash's feet near it but his ribbon off to one side, START over the difficulty row in
+an 890 px window, Moo floating, the Stranger sunk on a black bar, Don Dough on a grey line: "Another bug, another day". Each had been fixed
+for one boss (Big Boy's hand number for his feet, Oct 25) or one size (the stage's height guessed from the grid's height on a phone,
+`100dvh - 547px`, and a computer's, `625px`). The causes: the stage stood a figure by a number from its art (`foot`) instead of its drawing,
+slid a wide one aside, put its frame's bottom on the line whatever the empty rows under its feet, and sized the stage from constants that
+only held where they were measured. Fixed by measuring each boss's body from his drawing, keeping it on the middle, measuring the room the
+grid leaves, and leaving out every drawn ground shadow in one place. docs/decisions/2026-12-04-boss-stage-center.md.
