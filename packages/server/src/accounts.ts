@@ -793,7 +793,7 @@ export async function signInWithIdentity(
   current: User | null,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null } = {},
+  extra: SignInExtra = {},
   now: number,
 ): Promise<User> {
   return (await signIn(sql, current, kind, value, extra, now, true))!;
@@ -815,7 +815,7 @@ async function withCounts(sql: Sql, u: User | null, now: number): Promise<User |
  * on. Anything else (an identity with no account, which would make one or turn a guest into one; an account from before the
  * question) is null, and nothing is written: the device is asked first.
  */
-export async function signInIfAnswered(sql: Sql, current: User | null, kind: "google" | "email", value: string, extra: { email?: string | null } = {}, now: number): Promise<User | null> {
+export async function signInIfAnswered(sql: Sql, current: User | null, kind: "google" | "email", value: string, extra: SignInExtra = {}, now: number): Promise<User | null> {
   return signIn(sql, current, kind, value, extra, now, false);
 }
 
@@ -842,7 +842,7 @@ async function signIn(
   current: User | null,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null },
+  extra: SignInExtra,
   now: number,
   answered: boolean,
 ): Promise<User | null> {
@@ -861,7 +861,7 @@ async function signInTo(
   current: User | null,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null },
+  extra: SignInExtra,
   now: number,
   answered: boolean,
   again = false,
@@ -870,8 +870,10 @@ async function signInTo(
     return await signInOnce(sql, current, kind, value, extra, now, answered);
   } catch (e) {
     // (A batch's guard failed, or a write lost a race to another tab's sign-in: once more, with the signed-in row read fresh, as if this
-    // sign-in had come after the other. A second failure is a real one.)
+    // sign-in had come after the other. A second failure is a real one. The first is logged, so a real failure the retry got past, or
+    // that fails again, still shows: the review of #1244, R6.)
     if (again) throw e;
+    console.log(`sign-in: tried once more after: ${String(e)}`);
     return signInTo(sql, current ? await getUser(sql, current.id) : null, kind, value, extra, now, answered, true);
   }
 }
@@ -879,15 +881,36 @@ async function signInTo(
 const SIGN_IN_READ = "SELECT id, name, icon, email, google_sub, created_at, age_ok_at, name_held FROM users";
 
 /**
- * The account a Google sign-in links to (the outside audit of Dec 4, finding 4): a Google account new to us whose verified `email` is an
- * account's with no Google account yet, signing in signed out or as a guest. Its holder signed up with an email code and later chose
- * Google on another device; before, that made a second account. The verified address proves the same mailbox an email code does, so it
- * opens nothing a code wouldn't. Null: no such account, the Google account is ours already, or you're signed in to an account without
- * one (adding a way in attaches it to the account you're on, as before). An account with a Google account keeps it, and the new one is
- * its own. signInTo links it; fair play's signInBan checks it first, as the account being signed in to.
+ * What a Google sign-in brings besides its id (api.ts reads it from Google's ID token): `email`, its address when Google marks it
+ * verified, and `link`, true when Google is also the authority for that address (googleVouches), so the sign-in may link to the account
+ * that has it (googleLink). An email sign-in brings nothing.
  */
-export async function googleLink(sql: Sql, current: User | null, sub: string, email: string | null | undefined): Promise<(User & { age_ok_at: number | null }) | null> {
-  const verified = cleanEmail(email);
+export type SignInExtra = { email?: string | null; link?: boolean };
+
+/**
+ * Whether Google is the authority for a verified address (the review of #1244, R2; Google's sign-in guidance): a Gmail address, or one in
+ * the Workspace domain the ID token's `hd` names. For any other address (a Google account made with a Yahoo, school or work address), the
+ * verified mark says only that the address was confirmed when the Google account was made: its holder may have changed since (a
+ * university's `jo@uni.edu` given to a new person). An email code proves the mailbox today, so only these addresses link.
+ */
+export function googleVouches(email: string | null | undefined, hd: unknown): boolean {
+  const e = cleanEmail(email);
+  if (!e) return false;
+  return /@(gmail|googlemail)\.com$/.test(e) || (typeof hd === "string" && hd.length > 0 && e.endsWith(`@${hd.toLowerCase()}`));
+}
+
+/**
+ * The account a Google sign-in links to (the outside audit of Dec 4, finding 4): a Google account new to us whose verified `email` is an
+ * account's with no Google account yet, when Google vouches for the address (`extra.link`), signing in signed out, as a guest, or from an
+ * account that has a Google account of its own (as if signed out first: the review of #1244, R5). Its holder signed up with an email code
+ * and later chose Google on another device; before, that made a second account. An address Google vouches for proves the same mailbox an
+ * email code does, so it opens nothing a code wouldn't. Null: no such account, the Google account is ours already, no `link`, or you're
+ * signed in to an account without one (adding a way in attaches it to the account you're on, as before). An account with a Google account
+ * keeps it, and the new one is its own. signInTo links it; fair play's signInBan checks it first, as the account being signed in to, and
+ * its evasionAccount never links (`link: false`).
+ */
+export async function googleLink(sql: Sql, current: User | null, sub: string, extra: SignInExtra): Promise<(User & { age_ok_at: number | null }) | null> {
+  const verified = extra.link ? cleanEmail(extra.email) : null;
   if (!verified || (current && !current.google_sub && current.email)) return null;
   if (await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", sub)) return null;
   return sql.first<User & { age_ok_at: number | null }>(`${SIGN_IN_READ} WHERE email = ? AND google_sub IS NULL`, verified);
@@ -898,13 +921,13 @@ async function signInOnce(
   current: User | null,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null },
+  extra: SignInExtra,
   now: number,
   answered: boolean,
 ): Promise<User | null> {
   const col = kind === "google" ? "google_sub" : "email";
   const byIdentity = await sql.first<User & { age_ok_at: number | null }>(`${SIGN_IN_READ} WHERE ${col} = ?`, value);
-  const link = !byIdentity && kind === "google" ? await googleLink(sql, current, value, extra.email) : null;
+  const link = !byIdentity && kind === "google" ? await googleLink(sql, current, value, extra) : null;
   const found = byIdentity ?? link;
   // (Not answered on this device: only into an account that has, checked before anything is moved or made.)
   if (!answered && (found ? found.age_ok_at === null : !(await attachAnswered(sql, current, col)))) return null;
@@ -958,8 +981,10 @@ async function signInOnce(
       if (current.name_held) Object.assign(owner, await sql.first<Pick<User, "name" | "icon" | "name_held">>("SELECT name, icon, name_held FROM users WHERE id = ?", owner.id));
     }
     if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
-    // (A Google account just linked: kept as fair play keeps an account's others, as one attached below is.)
-    if (link) return keptIdentities(sql, owner, now);
+    // (A Google sign-in to an account: its Google id kept as fair play keeps a banned or pooled account's others, as one attached below
+    // is; nothing is written for any other account. Every time, not only as it's linked: a retry after a link that landed (its guest's
+    // merge failing on another tab's change) finds the account by its Google id, with no link left to see: the review of #1244, R4.)
+    if (kind === "google") return keptIdentities(sql, owner, now);
     return owner;
   }
   if (current && !current[col]) {
