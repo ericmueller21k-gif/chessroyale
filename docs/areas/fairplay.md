@@ -641,6 +641,10 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
 
 ## Rules for this area
 
+- **A route a program calls is tested through the real router, from the program's own paths** (Dec 4, the deep check's route was 404
+  for weeks: [2026-12-04-audit-residents-deep.md](../decisions/2026-12-04-audit-residents-deep.md)). Calling the handler's functions
+  directly, or faking the server's answers in the program's tests, never shows a path the router doesn't serve.
+
 - A test's "fresh browser" after a ban is a new context, not the banned tab's data cleared: that tab's late ban answers mark
   it again (Nov 15, [2026-11-15-fairplay-fresh-browser.md](../decisions/2026-11-15-fairplay-fresh-browser.md)).
 

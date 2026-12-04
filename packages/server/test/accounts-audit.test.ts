@@ -711,6 +711,7 @@ describe("every admin page and admin API refuses an admin's session older than A
     ["GET", "/api/admin/residents/beat", "none"],
     ["GET", "/api/admin/residents/judge", "none"],
     ["GET", "/api/admin/residents/human", "none"],
+    ["GET", "/api/admin/residents/deep", "none"],
     ["GET", "/api/admin/friend-bots", "none"],
   ];
   const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext;
