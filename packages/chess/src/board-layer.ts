@@ -17,7 +17,7 @@
  * square marks (Boingo's pies, Big Boy's toy blocks, Puddles' plants, Chandy's scatter and beam, Don Dough's dough), edges
  * (Sawyer's saw cut and board saw, Folio's crease) and shields (Don Dough's gold, Chandy's shields): every family is on it.
  */
-import type { StopReason } from "@chessroyale/core";
+import type { BossState, StopReason } from "@chessroyale/core";
 import { applyMove, inCheck, legalMoves, pieceAt, sideToMove } from "./rules.ts";
 
 type Side = "w" | "b";
@@ -237,6 +237,16 @@ export function takesHeld(fen: string, move: string, squares: readonly string[])
   const taken = takenSquare(fen, move);
   if (!taken || !squares.includes(taken)) return false;
   return pieceAt(fen, taken)?.type !== "p" || inCheck(applyMove(fen, move));
+}
+
+/**
+ * The squares of the held pieces' rule now (`fen`): BossState.heldSafe's, while they were kept on the crowd's last turn and the bosses
+ * are to move. Empty: none.
+ */
+export function heldNow(boss: BossState | null | undefined, fen: string): string[] {
+  const h = boss?.heldSafe;
+  if (!h?.squares.length || h.at !== boss!.crowdMoves || sideToMove(fen) === boss!.crowdSide) return [];
+  return h.squares;
 }
 
 // ---------------- The rules ----------------

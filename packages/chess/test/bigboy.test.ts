@@ -592,6 +592,43 @@ describe("Big Boy's Big Bounce: the new position", () => {
     expect(total).toBeGreaterThan(400);
   });
 
+  it("never throws a piece held on the crowd's last turn (the held pieces' rule; the review of #1241, finding 2)", async () => {
+    // The pieces the bounce would throw, held: none of them moves; with none held, the list is as ever.
+    let checked = 0;
+    for (const fen of POSITIONS) {
+      const crowd = sideToMove(fen) === "w" ? "b" : "w";
+      for (let seed = 0; seed < 12; seed++) {
+        const free = bounceCandidates(fen, crowd, seed, 7);
+        expect(bounceCandidates(fen, crowd, seed, 7, [], [])).toEqual(free);
+        const held = [...new Set(free.flatMap((c) => c.moves.map((m) => m.from)))].slice(0, 3);
+        for (const c of bounceCandidates(fen, crowd, seed, 7, [], held)) {
+          checked++;
+          for (const m of c.moves) expect(held).not.toContain(m.from);
+          for (const sq of held) expect(pieceAt(c.fen, sq)).toEqual(pieceAt(fen, sq));
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+    // In his battle: a piece the bounce would throw, held on the crowd's last turn (BossState.heldSafe, as a power's hold records
+    // it on a floor he shares): his candidates and the bounce that lands leave it where it is.
+    const r = raid();
+    await turn(r);
+    expect(r.triggerUltimate()).toBe(true);
+    r.deal();
+    await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
+    expect(dueKind(r)).toBe("bounce");
+    const fen = fenOf(r);
+    const ask = () => (r.stepAsk() as { candidates: string[] }).candidates;
+    const crowdSquares = [...squares(fen)].filter(([, pc]) => pc[0] === r.boss!.crowdSide && pc[1] !== "k").map(([sq]) => sq);
+    const sq = crowdSquares.find((s) => ask().some((c) => pieceAt(c, s)?.type !== pieceAt(fen, s)?.type))!;
+    expect(sq).toBeDefined();
+    r.state = { ...r.state, boss: { ...r.state.boss!, heldSafe: { at: r.boss!.crowdMoves, squares: [sq] } } };
+    expect(ask().length).toBeGreaterThan(0);
+    for (const c of ask()) expect(pieceAt(c, sq)).toEqual(pieceAt(fen, sq));
+    await playDue(r, "bounce");
+    expect(pieceAt(fenOf(r), sq)).toEqual(pieceAt(fen, sq));
+  });
+
   it("castling rights go with a rook thrown off its corner", () => {
     const fen = "r3k2r/pppq1ppp/2n2n2/3pp3/3PP3/2N2N2/PPPQ1PPP/R3K2R b KQkq - 0 8";
     let checked = 0;

@@ -15,7 +15,7 @@
  * Turns are the crowd's: turn N is the crowd's Nth move of the battle (crowdMoves + 1 while it's being picked).
  */
 import { BATTLE_TOWER, BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type PowerEvent, type StopReason } from "@chessroyale/core";
-import { bindsBosses, layerStop, mergeLayers, movePaths, takesHeld } from "./board-layer.ts";
+import { bindsBosses, heldNow, layerStop, mergeLayers, movePaths, takesHeld } from "./board-layer.ts";
 import { legalMoves, pieceAt, sideToMove } from "./rules.ts";
 import type { EngineLike } from "./runner.ts";
 import type { MoveScore } from "./uci.ts";
@@ -241,9 +241,8 @@ function bossLimit(boss: BossState | null | undefined, fen: string): ((move: str
  * board layer. Null: nothing is safe now (`fen`: the bosses to move).
  */
 function heldSafe(boss: BossState | null | undefined, fen: string): ((move: string) => boolean) | null {
-  const h = boss?.heldSafe;
-  if (!h?.squares.length || h.at !== boss!.crowdMoves || sideToMove(fen) === boss!.crowdSide) return null;
-  return (m) => takesHeld(fen, m, h.squares);
+  const squares = heldNow(boss, fen);
+  return squares.length ? (m) => takesHeld(fen, m, squares) : null;
 }
 
 /**
@@ -252,9 +251,7 @@ function heldSafe(boss: BossState | null | undefined, fen: string): ((move: stri
  * `swingBarred`). Empty: none.
  */
 export function heldPawns(boss: BossState | null | undefined, fen: string): string[] {
-  const h = boss?.heldSafe;
-  if (!h || h.at !== boss!.crowdMoves || sideToMove(fen) === boss!.crowdSide) return [];
-  return h.squares.filter((sq) => pieceAt(fen, sq)?.type === "p");
+  return heldNow(boss, fen).filter((sq) => pieceAt(fen, sq)?.type === "p");
 }
 
 /**
