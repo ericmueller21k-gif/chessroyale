@@ -20,7 +20,7 @@ import {
 describe("the global chat's lines (presets only)", () => {
   it("takes the lobby pack, the free Hello, Reactions and Sporting lines and the free emoji from anyone", () => {
     for (const l of HOME_CHAT_PACK.lines) expect(canSayHome(l.id, [])).toBe(true);
-    for (const id of ["good-luck", "hi-all", "nice-move", "oops", "gg", "well-played", "thanks", "e-fire", "e-party"]) expect(canSayHome(id, [])).toBe(true);
+    for (const id of ["good-luck", "hi-all", "nice-move", "oops", "gg", "well-played", "thanks", "px-brilliant", "px-clock"]) expect(canSayHome(id, [])).toBe(true);
   });
 
   it("never takes free text, unknown ids or anything but a string id", () => {
@@ -32,11 +32,13 @@ describe("the global chat's lines (presets only)", () => {
   });
 
   it("owned packs work as in matches: their lines and emoji only once owned", () => {
-    const owned = [chatPackItem("godking"), chatPackItem("emoji-royal")];
+    const owned = [chatPackItem("godking"), chatPackItem("winter"), chatPackItem("emoji-royal")];
     expect(canSayHome("gk-crown", [])).toBe(false);
     expect(canSayHome("gk-crown", owned)).toBe(true);
-    expect(canSayHome("e-dragon", [])).toBe(false);
-    expect(canSayHome("e-dragon", owned)).toBe(true);
+    expect(canSayHome("w-hohoho", [])).toBe(false);
+    expect(canSayHome("w-hohoho", owned)).toBe(true);
+    // (The Unicode emoji are retired, Dec 3: nobody's, owned or not.)
+    expect(canSayHome("e-dragon", owned)).toBe(false);
     // (A pack's plan stays a plan.)
     expect(canSayHome("gk-call", owned)).toBe(false);
     expect(canSayHome("s-spicy", owned)).toBe(false);
@@ -61,7 +63,7 @@ describe("the global chat's lines (presets only)", () => {
     expect(b.lines.map((s) => s.id)).toEqual(["good-luck", "have-fun", "nice-move", "wow", "oops", "gg", "thanks"]);
     expect(b.emoji).toHaveLength(8);
     for (const s of [...b.lobby, ...b.lines, ...b.emoji]) expect(canSayHome(s.id, [])).toBe(true);
-    expect(homeChatButtons({ lines: ["gk-crown", "gk-call", "defend-king"], emoji: ["e-crown"] })).toMatchObject({ lines: [{ id: "gk-crown" }], emoji: [{ id: "e-crown" }] });
+    expect(homeChatButtons({ lines: ["gk-crown", "gk-call", "defend-king"], emoji: ["px-crown"] })).toMatchObject({ lines: [{ id: "gk-crown" }], emoji: [{ id: "px-crown" }] });
   });
 });
 

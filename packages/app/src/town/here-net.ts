@@ -3,7 +3,7 @@ import { lookKey } from "./you-look.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { account } from "../account.ts";
 import { AWAY_LIMITS, AwayClock, GuestTime, readAwaySwitch, readGuestSwitch, type AwayLimits, type AwayState } from "./afk.ts";
-import { mayReadTownChat, mayTownChat } from "./chat-net.ts";
+import { mayTownChat, mayWatchTown } from "./chat-net.ts";
 import { TOWN_D, TOWN_W } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { TABLES, Walker, seated, spotNear, taken, walkWalker, walkable, type Person, type Sq, type Town } from "./world.ts";
@@ -251,7 +251,7 @@ export function watchAway(o: {
   const extras = testExtras(limits);
   const online = mayTownChat();
   // (A guest, Eric on #542: sees everyone, dressed, with no names; sends no beat of their own, so nobody sees them.)
-  const watching = !online && mayReadTownChat();
+  const watching = !online && mayWatchTown();
   let state: AwayState = "here";
   let done = false;
   let inFlight = false;

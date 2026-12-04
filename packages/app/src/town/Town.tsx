@@ -1906,7 +1906,7 @@ function startTown(
   // (The signs' pixel font is the game's own; it's loaded on first use, so ask for it now.)
   void document.fonts?.load('8px "Press Start 2P"').catch(() => {});
   // The bosses' sounds for a tap on one, made ahead off the page's thread (the sound worker), so a tap never costs a frame.
-  warmSounds([...Object.values(SELECT_SOUND), ...Object.values(TOWN_SOUNDS).flat()]);
+  warmSounds([...Object.values(SELECT_SOUND), ...Object.values(TOWN_SOUNDS).flat(), "bannerStart"]);
   /** How often each boss has been tapped (its town sounds go in turn); how often each home's card (its boss's or its own) has opened (its lines go in turn). */
   const taps = new Map<string, number>();
   const opens = new Map<string, number>();

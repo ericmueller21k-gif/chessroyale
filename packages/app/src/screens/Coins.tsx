@@ -209,15 +209,22 @@ type Moment = { kind: "headsUp" } | { kind: "band"; pack: string } | { kind: "ch
  * band question, the checkout, the first purchase's pop-up, Purchases) are the app's plain card over it.
  */
 export function CoinsPopup({ onClose, onHandbook }: { onClose: () => void; onHandbook?: (section: string) => void }) {
-  const { profile } = useAccount();
+  const { profile, config } = useAccount();
   const coins = profile?.shop?.coins ?? 0;
   const [status, setStatus] = useState<BuyAnswer | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [moment, setMoment] = useState<Moment>(null);
   const [purchases, setPurchases] = useState(false);
+  // Asked once your account is in (Dec 4): the coin count tapped as a new device's shop opened asked before its guest account was made,
+  // and the server's "No account on this device yet." stood in the line box for good, with no heads-up. "Loading…" shows until then.
+  // (The account's load ended without one, as offline: asked anyway, so the line says why; asked again if the account comes in after.)
+  const user = profile?.user.id;
+  const ask = !!user || (!!config && !config.accounts);
   useEffect(() => {
+    if (!ask) return;
     let live = true;
+    setFailed(null);
     loadBuy()
       .then((s) => {
         if (!live) return;
@@ -228,7 +235,7 @@ export function CoinsPopup({ onClose, onHandbook }: { onClose: () => void; onHan
     return () => {
       live = false;
     };
-  }, []);
+  }, [ask, user]);
   const tap = (packId: string) => {
     const t = packTap(status, packId);
     setNote(null);

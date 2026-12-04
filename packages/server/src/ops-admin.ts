@@ -6,6 +6,7 @@
  * application (access.ts). Anyone else gets "Not found". See docs/areas/ops.md, "Errors and player reports", "Health". Also the
  * item ledger's backfill (POST /api/admin/ledger/backfill: ledgerBackfill below).
  */
+import { frontDoorSection, funnelCounts } from "./funnel.ts";
 import { ACTIVITY_LINES, FRIEND_BOTS, OPS } from "@chessroyale/core";
 import { d1Sql, ensureSchema, type Sql } from "./accounts.ts";
 import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from "./admin.ts";
@@ -71,8 +72,8 @@ export async function handleOpsAdmin(request: Request, env: OpsEnv): Promise<Res
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
   const kind = REPORT_KINDS.find((k) => k === url.searchParams.get("kind")) ?? "";
   const found = /^[A-Z2-9]{6}$/.test(id) ? await reportById(sql, id) : null;
-  const [errors, reports, h, alerts, bots] = await Promise.all([topErrors(sql, now, 30, q), latestReports(sql, 50, kind), health(env, sql, now), alertsView(env, sql), friendBots(sql, user!.id, now)]);
-  return adminPage("Ops", page(user!.email!, { ...h, alerts }, { id, q, kind }, found, errors, reports) + botsSection(bots));
+  const [errors, reports, h, alerts, bots, front] = await Promise.all([topErrors(sql, now, 30, q), latestReports(sql, 50, kind), health(env, sql, now), alertsView(env, sql), friendBots(sql, user!.id, now), funnelCounts(sql, now)]);
+  return adminPage("Ops", page(user!.email!, { ...h, alerts }, { id, q, kind }, found, errors, reports) + frontDoorSection(front) + botsSection(bots));
 }
 
 /** Alerts to Discord (alerts.ts): on or off and why, and what's paging now. */

@@ -11,7 +11,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   Escape, a tap outside and the back gesture close it. While it's open the page under it doesn't scroll (`html:has(.coins-scrim)`), and on
   the upright tablet the whole pop-up, its moments with it, is the phone's card zoomed by `--tz` (Dec 2,
   [2026-12-02-coin-headsup-centered.md](../decisions/2026-12-02-coin-headsup-centered.md)). A heads-up comes first at every visit until its "Don't show this again" is ticked
-  (`users.buy_notice_off`; `GET /api/buy`'s `headsUp`, `POST /api/buy/heads-up`). Then your coins, one Play to earn line, the line box, the
+  (`users.buy_notice_off`; `GET /api/buy`'s `headsUp`, `POST /api/buy/heads-up`; asked once your account is in, "Loading…" until then: Dec 4,
+  [2026-12-04-flakes.md](../decisions/2026-12-04-flakes.md)). Then your coins, one Play to earn line, the line box, the
   packs as cards (each "or about N games of play"; **Best value** on the pack with the most coins per dollar among those on sale and a
   "+N%" chip against the pack giving the fewest, both computed: `bestValue`, `morePercent`; no "Most popular" until real sales give it a
   basis; greyed with the server's line, a tap shows it and, while held, posts `/api/buy/tap` at most once a minute), the band question

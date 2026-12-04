@@ -1063,7 +1063,7 @@ describe("lobby: quick chat", () => {
   it("opens with the match: everyone gets the log and their packs", () => {
     const { L, a } = chatLobby();
     const log = L.last(a, "chatLog")!;
-    expect(log.packs).toEqual(["basics", "emoji-basics"]);
+    expect(log.packs).toEqual(["basics", "emoji-pixel"]);
     expect(L.core.chatOpen()).toBe(true);
   });
 
@@ -1089,42 +1089,42 @@ describe("lobby: quick chat", () => {
     const { L, a, mate, other, humanLines, clear } = chatLobby();
     clear();
     // To the team, as before: the other team doesn't see it.
-    L.core.message(a, { t: "chat", say: "e-laugh" });
+    L.core.message(a, { t: "chat", say: "px-knight" });
     expect(humanLines(other)).toEqual([]);
-    expect(humanLines(mate).map((l) => l.say)).toEqual(["e-laugh"]);
+    expect(humanLines(mate).map((l) => l.say)).toEqual(["px-knight"]);
     // To everyone: both teams, marked with the sender's side.
     L.advance(3_000);
-    L.core.message(a, { t: "chat", say: "e-fire", to: "all" });
+    L.core.message(a, { t: "chat", say: "px-brilliant", to: "all" });
     expect(L.last(a, "chatNo")).toBeUndefined();
-    expect(humanLines(other)).toEqual([expect.objectContaining({ from: a, say: "e-fire", to: "all", team: L.core.record.chat!.lines.at(-1)!.team })]);
+    expect(humanLines(other)).toEqual([expect.objectContaining({ from: a, say: "px-brilliant", to: "all", team: L.core.record.chat!.lines.at(-1)!.team })]);
     expect(humanLines(other)[0]!.team).not.toBeNull();
-    expect(humanLines(mate).map((l) => l.say)).toEqual(["e-laugh", "e-fire"]);
-    // A pack's emoji still needs the pack.
+    expect(humanLines(mate).map((l) => l.say)).toEqual(["px-knight", "px-brilliant"]);
+    // A pack's line still needs the pack.
     L.advance(3_000);
-    L.core.message(a, { t: "chat", say: "e-dragon", to: "all" });
-    expect(L.last(a, "chatNo")).toMatchObject({ say: "e-dragon", reason: "locked" });
+    L.core.message(a, { t: "chat", say: "w-hohoho", to: "all" });
+    expect(L.last(a, "chatNo")).toMatchObject({ say: "w-hohoho", reason: "locked" });
     // The limits: too soon after the last, and a repeat.
-    L.core.message(a, { t: "chat", say: "e-clap", to: "all" });
-    L.core.message(a, { t: "chat", say: "e-wow", to: "all" });
-    expect(L.last(a, "chatNo")).toMatchObject({ say: "e-wow", reason: "gap" });
+    L.core.message(a, { t: "chat", say: "px-crown", to: "all" });
+    L.core.message(a, { t: "chat", say: "px-rook", to: "all" });
+    expect(L.last(a, "chatNo")).toMatchObject({ say: "px-rook", reason: "gap" });
     L.advance(3_000);
-    L.core.message(a, { t: "chat", say: "e-clap", to: "all" });
-    expect(L.last(a, "chatNo")).toMatchObject({ say: "e-clap", reason: "repeat" });
-    expect(humanLines(other).map((l) => l.say)).toEqual(["e-fire", "e-clap"]);
+    L.core.message(a, { t: "chat", say: "px-crown", to: "all" });
+    expect(L.last(a, "chatNo")).toMatchObject({ say: "px-crown", reason: "repeat" });
+    expect(humanLines(other).map((l) => l.say)).toEqual(["px-brilliant", "px-crown"]);
     // Muted by the other team's player, or their chat off: it doesn't reach them.
     L.core.message(other, { t: "chatPrefs", muted: [a] });
-    L.core.message(a, { t: "chat", say: "e-grimace", to: "all" });
-    expect(humanLines(other).map((l) => l.say)).toEqual(["e-fire", "e-clap"]);
+    L.core.message(a, { t: "chat", say: "px-trophy", to: "all" });
+    expect(humanLines(other).map((l) => l.say)).toEqual(["px-brilliant", "px-crown"]);
     L.core.message(other, { t: "chatPrefs", muted: [], off: true });
     L.advance(3_000);
-    L.core.message(a, { t: "chat", say: "e-party", to: "all" });
-    expect(humanLines(other).map((l) => l.say)).toEqual(["e-fire", "e-clap"]);
-    expect(humanLines(mate).map((l) => l.say)).toEqual(["e-laugh", "e-fire", "e-clap", "e-grimace", "e-party"]);
+    L.core.message(a, { t: "chat", say: "px-clock", to: "all" });
+    expect(humanLines(other).map((l) => l.say)).toEqual(["px-brilliant", "px-crown"]);
+    expect(humanLines(mate).map((l) => l.say)).toEqual(["px-knight", "px-brilliant", "px-crown", "px-trophy", "px-clock"]);
     // Chat off for the sender: they can't send to anyone.
     L.core.message(a, { t: "chatPrefs", off: true });
     L.advance(3_000);
-    L.core.message(a, { t: "chat", say: "e-wow", to: "all" });
-    expect(L.last(a, "chatNo")).toMatchObject({ say: "e-wow", reason: "off" });
+    L.core.message(a, { t: "chat", say: "px-rook", to: "all" });
+    expect(L.last(a, "chatNo")).toMatchObject({ say: "px-rook", reason: "off" });
   });
 
   it("drops anything not on the list, and pack lines the sender doesn't own", () => {

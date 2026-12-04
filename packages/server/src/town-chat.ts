@@ -458,6 +458,3 @@ export function townSince(snap: TownSnapshot, since: number, keep: number = TOWN
   const lines = (reset ? snap.lines : snap.lines.filter((l) => l.n > since)).slice(-keep);
   return { room: snap.room, n: snap.n, lines, ...(snap.gone.length ? { gone: snap.gone } : {}), ...(reset ? { reset: true as const } : {}) };
 }
-
-/** A slice with the server's "entered the town" lines alone (a device the age gate marked too young: no one's typed words). */
-export const enterOnly = (slice: TownSlice): TownSlice => ({ ...slice, lines: slice.lines.filter((l) => l.sys === "enter") });

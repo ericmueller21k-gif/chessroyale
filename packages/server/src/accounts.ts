@@ -6,6 +6,7 @@
  * so it can be tested with an in-memory SQLite.
  */
 
+import { funnelStmt } from "./funnel.ts";
 import { countD1 } from "./ops.ts";
 import {
   BOSS_TIERS,
@@ -908,14 +909,18 @@ async function signInTo(
     // computer is never the account's, not even until signInAs ends it (the review of #1193, S1). A guest has only the one session, and
     // signInAs gives the browser a new one. A signed-in account adding a way in keeps its other devices.)
     const guest = !current.email && !current.google_sub;
-    await sql.batch([stmt(`UPDATE users SET ${col} = ? WHERE id = ?`, value, current.id), ...(guest ? [stmt("DELETE FROM sessions WHERE user_id = ?", current.id)] : [])]);
+    // (A guest signing up is a sign-up, counted for the day; one that had already finished a game played as a guest first. Counts only:
+    // funnel.ts.)
+    const played = guest && !!(await sql.first("SELECT 1 AS one FROM results WHERE user_id = ? LIMIT 1", current.id));
+    const counts = guest ? [funnelStmt("signup", now), ...(played ? [funnelStmt("signupAfterGuest", now)] : [])] : [];
+    await sql.batch([stmt(`UPDATE users SET ${col} = ? WHERE id = ?`, value, current.id), ...(guest ? [stmt("DELETE FROM sessions WHERE user_id = ?", current.id)] : []), ...counts]);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email);
     return keptIdentities(sql, (await getUser(sql, current.id))!, now);
   }
   const id = randomToken(12);
   // A new account is "Player" until its owner picks a name: never their Google name or the start of their email,
   // which everyone would see (docs/decisions/2026-10-15-delete-my-account-and-download-my-data.md).
-  await sql.run(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now);
+  await sql.batch([stmt(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now), funnelStmt("signup", now)]);
   if (kind === "google") await adoptGoogleEmail(sql, id, extra.email);
   return (await getUser(sql, id))!;
 }
@@ -1110,6 +1115,22 @@ export async function codeState(sql: Sql, email: string, now: number): Promise<{
     CODE_DAY,
   );
   return { ended: row?.ended === 1, long: row?.long === 1 };
+}
+
+/**
+ * A too-young answer to the question a sign-in by email waited on (api.ts, POST /api/auth/age; the review of #1225, S5): the address's
+ * code record goes at once, so nothing of an address typed on that device stays with us. Only with the address's live code (one
+ * statement), so nobody can delete a record that isn't theirs; a wrong code changes nothing and the caller is told nothing either way.
+ * docs/decisions/2026-12-04-landing-review-fixes.md.
+ */
+export async function forgetEmailCode(sql: Sql, email: string, code: string, now: number, key: string): Promise<boolean> {
+  const row = await sql.first<{ email: string }>(
+    "DELETE FROM email_codes WHERE email = ?1 AND code_seed IS NOT NULL AND expires_at >= ?3 AND code_hash = ?2 RETURNING email",
+    email,
+    await codeHash(key, email, code),
+    now,
+  );
+  return !!row;
 }
 
 /** A code spent without signing in (a sign-in refused for a ban, api.ts): it can't be checked again. */
@@ -1693,14 +1714,20 @@ async function storeChatPicks(sql: Sql, userId: string, kind: ChatPickKind, ids:
 
 /**
  * Quick chat: the lines and/or emoji a player picked in their profile, in their order. Each is cleaned (known lines
- * of that kind, from packs they own, no repeats, at most the cap); null puts that kind back to the defaults.
+ * of that kind, from packs they own, no repeats, at most the cap); null puts that kind back to the defaults, and so does a list with
+ * nothing left once cleaned.
  */
 export async function setChatPicks(sql: Sql, userId: string, body: { lines?: unknown; emoji?: unknown }, admin = false): Promise<ShopState> {
   const packs = ownedChatPacks((await shopState(sql, userId)).owned);
   for (const kind of ["lines", "emoji"] as const) {
     const v = body[kind];
     if (v === null) await storeChatPicks(sql, userId, kind, null);
-    else if (Array.isArray(v)) await storeChatPicks(sql, userId, kind, cleanChatPickList(v, kind, packs));
+    else if (Array.isArray(v)) {
+      // (Picks that were all lines since gone, as an app loaded before Dec 3 sends its Unicode emoji: back to the defaults, never an
+      // empty row nobody chose. The review of #1228, N4. An empty list sent stays empty: they cleared it.)
+      const clean = cleanChatPickList(v, kind, packs);
+      await storeChatPicks(sql, userId, kind, clean.length || !v.length ? clean : null);
+    }
   }
   return shopState(sql, userId, admin);
 }
@@ -1712,11 +1739,16 @@ export const SPEND_RETRY = "That didn't go through. Try again.";
  * Gets an item (free while SHOP_FREE is on, otherwise paid in coins). What you really own decides (an admin copy is
  * never one: it neither stops nor pays for a real one); `admin` only shapes the shop it answers with, as shopState's.
  */
+/** A retired chat pack's refusal (core/chat.ts `retired`). */
+export const RETIRED_PACK_OFF_SALE = "That pack is off sale while it's redrawn.";
+
 export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: number, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; message: string }> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
   if (!item) return { ok: false, message: "That item isn't in the shop." };
   const state = await shopState(sql, userId);
   if (state.owned.includes(item.id)) return { ok: true, shop: admin ? await shopState(sql, userId, true) : state };
+  // (A chat pack retired from chat, the Unicode emoji, Dec 3: off sale until it's redrawn. Owners keep it.)
+  if (item.slot === "chat" && chatPack(item.look.pack ?? "")?.retired) return { ok: false, message: RETIRED_PACK_OFF_SALE };
   const price = SHOP_FREE ? 0 : item.price;
   if (price > state.coins) return { ok: false, message: "Not enough coins." };
   // One op in the ledger (`shop:<ledger id>:<item>`; ledger.ts), as one transaction (D1's batch: all of it or none), as another buy

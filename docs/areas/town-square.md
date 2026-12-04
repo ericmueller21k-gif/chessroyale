@@ -425,7 +425,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   - **Your own line** (Oct 28, Eric): the typing line in the strip at the box's foot, **opened by a tap on the box** (above), just your words
     on nothing (no box, no bar under it, no shadow, no send button, no placeholder), **for a signed-in player on a device the age
     gate didn't mark too young** (`mayTownChat`). Everyone else sees it greyed with why (nothing hidden): "Sign in to chat with
-    other players." for a guest, "Chat with other players is for accounts 13 and older." for a young device: at most `maxChars` (80) characters (a count, "7 left", only for the last `nearEnd` (10), shown whole), the keyboard's
+    other players." for a guest, "Chat is read-only." for a young device (it reads players' lines as a guest does since Dec 3): at most `maxChars` (80) characters (a count, "7 left", only for the last `nearEnd` (10), shown whole), the keyboard's
     Send or Enter sends (`enterkeyhint="send"`, no button), one message per `sendEveryMs` (15 s; **no "Wait 12 s" in the field any
     more**: the line stays as it is and a try inside the 15 s gets a line only you see, below), 16 px type so iPhone Safari doesn't zoom. The numbers are the server's (`TOWN_CHAT`), which
     decides. **The keyboard** opening must not resize or move the town: while the line has focus the screen keeps its
@@ -1219,8 +1219,8 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   [2026-11-22-tower-polish.md](../decisions/2026-11-22-tower-polish.md)). A
   busy town doesn't flood: arrivals within `enterBurstMs` (6 s) of an "entered" line wait and go out as one line when it's up ("Ann and
   Bo entered the town.", "Ann, Bo and Cy entered the town.", "Ann, Bo and 3 others entered the town."), so at most one every 6 s.
-  Everyone in the town reads them (guests, chat off: they arrive and show when it's on), and a device marked too young reads these
-  alone (the server sends it nothing else: `enterOnly`). In the log: `sys: "enter"`, kind `arrival`, the system gray upright (a line only
+  Everyone in the town reads them (guests, chat off: they arrive and show when it's on), and a device marked too young reads them
+  with everyone's lines since Dec 3 (from Nov 12 it read these alone: `enterOnly`). In the log: `sys: "enter"`, kind `arrival`, the system gray upright (a line only
   you see is the italic one), no name, no menu, not reportable or mutable; a tap on it opens typing. They follow the room's rules (5
   minutes, a newcomer's last 12). A Worker instance's 2 s copy of the room means your own may show a moment after you arrive.
 - **The server's lines in the town's chat** (signed-in players; blue, `.tc-server`, no name and no menu): "Ann challenged Alfil!" as the

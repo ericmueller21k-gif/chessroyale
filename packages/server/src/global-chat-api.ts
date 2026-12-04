@@ -5,6 +5,7 @@ import { CHAT_OFF, chatBlock } from "./chat-mod.ts";
 import { isBlockedText } from "./text-filter.ts";
 import { isIconKey, linesSince, typedTooLong, type GlobalChatSnapshot, type GlobalPost, type GlobalSender } from "./global-chat.ts";
 import { TOWN_INPUT_MAX } from "./town-chat.ts";
+import { TYPED_AGE } from "./typed-chat.ts";
 import { TOWN_BODY_MAX, mayTownChat } from "./town-chat-api.ts";
 import type { LiveHub } from "./live-hub.ts";
 
@@ -34,10 +35,10 @@ export const globalRoomOf = (room: unknown, testSwitches: boolean): string | nul
   testSwitches && typeof room === "string" && /^[\w-]{1,40}$/.test(room) ? room : null;
 
 /**
- * For GET /api/live?chat=N: the lines after N. Asking is what tells the hub someone has the chat open. `typed` false (a device the
- * age gate marked too young): players' typed lines are left out, as the town square's are; the preset lines and the bots' stay.
+ * For GET /api/live?chat=N: the lines after N, players' typed lines too, for anyone (since Dec 3 a device the age gate marked too young
+ * reads them as a guest does, Eric: "the underage can just read like guests"). Asking is what tells the hub someone has the chat open.
  */
-export async function chatSlice(hub: ChatHub, since: number, now: number, o: { room?: string | null; typed?: boolean } = {}) {
+export async function chatSlice(hub: ChatHub, since: number, now: number, o: { room?: string | null } = {}) {
   const key = o.room ?? "";
   let hit = cache.get(key);
   if (!hit || now - hit.at > CACHE_MS) {
@@ -45,8 +46,7 @@ export async function chatSlice(hub: ChatHub, since: number, now: number, o: { r
     if (cache.size > 60) cache.clear();
     cache.set(key, hit);
   }
-  const slice = linesSince(hit.snap, since);
-  return o.typed === false ? { ...slice, lines: slice.lines.filter((l) => !l.text) } : slice;
+  return linesSince(hit.snap, since);
 }
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -94,6 +94,8 @@ export async function chatPostResponse(request: Request, sql: Sql, hub: ChatHub,
   // A moderator's chat ban (chat-mod.ts): reading only.
   const block = await chatBlock(sql, user.id, now);
   if (block) return json({ message: CHAT_OFF, block }, 403);
+  // A device too young reads and posts nothing (Dec 3; its words never ask a child to sign in). Before the guest's, for that reason.
+  if (a.tooYoung) return json({ message: TYPED_AGE }, 403);
   // (Guests read, always: after the bans, so a guest with a moderator's chat ban hears why.)
   if (!mayTownChat(user)) return json({ message: SIGN_IN_TO_CHAT }, 401);
   const row = await sql.first<{ name: string; icon: string | null; rating: number | null; chat_on: number | null }>("SELECT name, icon, rating, chat_on FROM users WHERE id = ?", user.id);
@@ -106,14 +108,14 @@ export async function chatPostResponse(request: Request, sql: Sql, hub: ChatHub,
     rating: typeof row?.rating === "number" ? Math.round(row.rating) : null,
     icon: row?.icon ?? null,
     owned: (await shopState(sql, user.id)).owned,
-    typed: !a.tooYoung,
+    // (A device too young was refused above.)
+    typed: true,
   };
   const room = globalRoomOf(body.chatroom, !!a.testSwitches);
   const { post, chat } = (await hub.chatPost(sender, said, room)) as { post: GlobalPost; chat: GlobalChatSnapshot };
   cache.set(room ?? "", { at: now, snap: chat });
   const since = Number(body.since);
-  const slice = linesSince(chat, Number.isFinite(since) ? since : 0);
-  const shown = a.tooYoung ? { ...slice, lines: slice.lines.filter((l) => !l.text) } : slice;
+  const shown = linesSince(chat, Number.isFinite(since) ? since : 0);
   if (post.ok) return json({ ok: true, line: post.line, chat: shown, waitMs: GLOBAL_CHAT.gapMs, ...(post.delayMs > 0 ? { delayMs: post.delayMs } : {}) });
   if (post.reason === "rate") return json({ ok: false, message: post.message, retryMs: post.retryMs, chat: shown }, 429, { "retry-after": String(Math.ceil(post.retryMs / 1000)) });
   if (post.reason === "busy") return json({ ok: false, message: post.message, busy: true, chat: shown }, 503, { "retry-after": "2" });

@@ -1,15 +1,15 @@
 import { render, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TYPED, GLOBAL_CHAT, QUICK_CHAT, chatSay, chatSays, type ChatSay } from "@chessroyale/core";
-import { onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
+import { account, onAccountChange, refreshChatStanding, tooYoung } from "../account.ts";
 import type { ChatLine, MatchChat } from "../chat.ts";
 import { chatBlockText } from "../chat-mod.ts";
 import { isCrowdFifty, type GameView } from "../game.ts";
 import { foldUnderBoard, onPrefsChange, showUnderBoard, underBoardView, type UnderBoardView } from "../prefs.ts";
 import { openProfile } from "../profile-nav.ts";
 import { MiniTower } from "./MiniTower.tsx";
-import { ChatText, EmojiPicker } from "../chat-emoji.tsx";
-import { chatOn, setChatOn } from "../chat-on.ts";
+import { ChatText, EmojiPicker, sayLabel } from "../chat-emoji.tsx";
+import { TYPE_LOCK_TEXT, chatOn, setChatOn } from "../chat-on.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
 import { media } from "../media";
@@ -83,7 +83,9 @@ function ChatIcon({ chat, id }: { chat: MatchChat; id: string }) {
 /** One line in the feed: icon, name (tap for the menu) and what they said. */
 function ChatRow({ people, chat, line, teams, onName, tight }: { people: ChatPeople; chat: MatchChat; line: ChatLine; teams: boolean; onName: (id: string) => void; tight: boolean }) {
   // (A typed line, Nov 7: its words, our pixel emoji drawn.)
-  const say = typeof line.text === "string" ? { kind: "typed" as const, text: <ChatText text={line.text} /> } : chatSay(line.say);
+  // (A quick line's text too: our emoji are `:name:` codes, Dec 3.)
+  const quick = typeof line.text === "string" ? null : chatSay(line.say);
+  const say = typeof line.text === "string" ? { kind: "typed" as const, text: <ChatText text={line.text} /> } : quick && { kind: quick.kind, text: <ChatText text={quick.text} /> };
   if (!say) return null;
   const who = sender(people, line.from);
   const team = line.team ?? who.team;
@@ -122,7 +124,7 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
     ),
     muted.length > 0 && (
       <p key="muted" class="qfeed-empty">
-        🔇 Muted: {muted.map((id) => people.nameOf(id)).join(", ")}
+        Muted: {muted.map((id) => people.nameOf(id)).join(", ")}
       </p>
     ),
     hint && (
@@ -149,26 +151,32 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
   );
 }
 
+
 /**
- * Typing (Nov 7, CHAT_TYPED: a signed-in player with chat on, not on a device too young; anyone else keeps the quick lines): the field,
- * our pixel emoji's button and Send, in the quick lines' place. A phone's chat tab opens it over the feed's foot with "T" or the emoji
- * button (`focus`: it takes the keyboard at once); elsewhere it sits where the buttons were. To your team, or everyone with All.
+ * Typing (Nov 7, CHAT_TYPED): the field, our pixel emoji's button and Send, in the quick lines' place. A phone's chat tab opens it over
+ * the feed's foot with "T" or the emoji button (`focus`: it takes the keyboard at once); elsewhere it sits where the buttons were. To your
+ * team, or everyone with All. Since Dec 3 it's everyone's chat but a device answered too young: a guest, or a player with chat's opt-in
+ * off, sees the same field greyed with why (`lock`); with the opt-in off a tap on it turns chat on (the notice first, once).
  */
-function TypeBar({ chat, focus = false, emoji = false, onSent }: { chat: MatchChat; focus?: boolean; emoji?: boolean; onSent?: () => void }) {
+function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null, post = false }: { chat: MatchChat; focus?: boolean; emoji?: boolean; onSent?: () => void; lock?: "off" | "young" | "guest" | null; post?: boolean }) {
+  const turnOn = useTurnChatOn();
   const [draft, setDraft] = useState("");
   const [picker, setPicker] = useState(emoji);
-  // The quick chat button (Nov 8, Eric): the player's 10 quick lines, tapped to send (under the same limits as the chips).
+  // The quick chat button (Nov 8, Eric): the player's 10 quick lines, tapped to send (under the same limits as the chips). Their picked
+  // emoji too since Dec 3: everyone who sends is a typer now, and a quick emoji is what floats up from the scoreboard.
   const [quick, setQuick] = useState(false);
   const [wait, setWait] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => void (focus && field.current?.focus()), []);
+  useLayoutEffect(() => void (focus && !lock && field.current?.focus()), []);
   useEffect(() => {
     if (!wait) return;
     const t = setTimeout(() => setWait(null), 3000);
     return () => clearTimeout(t);
   }, [wait]);
-  const note = chat.note ?? wait;
-  const banned = chat.banned();
+  const note = lock ? null : (chat.note ?? wait);
+  const banned = lock ? null : chat.banned();
+  const shut = !!banned || !!lock;
+  const why = lock === "guest" || lock === "young" ? TYPE_LOCK_TEXT[lock] : lock === "off" ? (account().profile?.user.signedIn && !tooYoung() ? TYPE_LOCK_TEXT.off : TYPE_LOCK_TEXT.guestOff) : banned ? chatBlockText(banned) : null;
   const send = () => {
     if (!draft.trim()) return;
     if (chat.type(draft)) {
@@ -180,8 +188,23 @@ function TypeBar({ chat, focus = false, emoji = false, onSent }: { chat: MatchCh
   };
   return (
     <div class="qtype" onClick={(e) => e.stopPropagation()}>
-      {quick && <ChatButtons chat={chat} layout="groups" fit={false} now={Date.now()} only="lines" onSent={() => setQuick(false)} />}
-      {picker && (
+      {quick && !shut && (
+        <ChatButtons
+          chat={chat}
+          layout="groups"
+          fit={false}
+          now={Date.now()}
+          // (A finished game's panel, the 1 v 1's end page: its post-game lines behind the quick button, one tap away: Dec 4.)
+          post={post}
+          onSent={() => {
+            // (A quick line sent closes its lines, and on a phone the field's popover with them, as a typed line does: Eric's guard,
+            // "sending closes the phrases", chat.spec.ts; the review of #1228, S4.)
+            setQuick(false);
+            onSent?.();
+          }}
+        />
+      )}
+      {picker && !shut && (
         <EmojiPicker
           onPick={(code) => {
             setDraft((d) => `${d}${d && !d.endsWith(" ") ? " " : ""}${code} `.slice(0, 200));
@@ -202,26 +225,33 @@ function TypeBar({ chat, focus = false, emoji = false, onSent }: { chat: MatchCh
           send();
         }}
       >
-        <input
-          ref={field}
-          class="qtype-field"
-          type="text"
-          enterKeyHint="send"
-          autoComplete="off"
-          maxLength={200}
-          aria-label="Send a message"
-          placeholder={banned ? chatBlockText(banned) : chat.hasTeams() && chat.to === "team" ? "Message your team" : "Send a message"}
-          disabled={!!banned}
-          value={draft}
-          onInput={(e) => setDraft(e.currentTarget.value)}
-          onKeyDown={(e) => e.key === "Escape" && setPicker(false)}
-        />
+        {lock === "off" ? (
+          // (Chat's opt-in off: the field's place is a tap that turns it on, the notice first once.)
+          <button type="button" class="qtype-field qtype-lock" onClick={turnOn.ask}>
+            {why}
+          </button>
+        ) : (
+          <input
+            ref={field}
+            class="qtype-field"
+            type="text"
+            enterKeyHint="send"
+            autoComplete="off"
+            maxLength={200}
+            aria-label="Send a message"
+            placeholder={why ?? (!chat.hasTeams() ? "Send a message" : chat.to === "team" ? "Message your team" : "Message everyone")}
+            disabled={shut}
+            value={shut ? "" : draft}
+            onInput={(e) => setDraft(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === "Escape" && setPicker(false)}
+          />
+        )}
         <button
           type="button"
           class="qtype-quick"
           aria-label="Quick chat: your lines"
           aria-expanded={quick}
-          disabled={!!banned}
+          disabled={shut}
           onClick={() => {
             setPicker(false);
             setQuick(!quick);
@@ -232,24 +262,37 @@ function TypeBar({ chat, focus = false, emoji = false, onSent }: { chat: MatchCh
             <path d="M8 9.5h8M8 12.5h5" />
           </svg>
         </button>
-        <button type="button" class="qtype-emo" aria-label="Emoji" aria-expanded={picker} disabled={!!banned} onClick={() => {
+        <button type="button" class="qtype-emo" aria-label="Emoji" aria-expanded={picker} disabled={shut} onClick={() => {
           setQuick(false);
           setPicker(!picker);
         }}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M8.2 14.2c1 1.4 2.3 2.1 3.8 2.1s2.8-.7 3.8-2.1" />
-            <circle cx="9" cy="9.8" r="0.7" fill="currentColor" />
-            <circle cx="15" cy="9.8" r="0.7" fill="currentColor" />
-          </svg>
+          <EmojiIcon />
         </button>
-        <button type="submit" class="qtype-send" disabled={!!banned || !draft.trim()}>
+        <button type="submit" class="qtype-send" disabled={shut || !draft.trim()}>
           Send
         </button>
       </form>
+      {turnOn.notice}
     </div>
   );
 }
+
+/** The emoji button's face (the field's, and a phone's chat tab): a drawn outline, never a system emoji. */
+const EmojiIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8.2 14.2c1 1.4 2.3 2.1 3.8 2.1s2.8-.7 3.8-2.1" />
+    <circle cx="9" cy="9.8" r="0.7" fill="currentColor" />
+    <circle cx="15" cy="9.8" r="0.7" fill="currentColor" />
+  </svg>
+);
+
+/** The unread count's chat bubble (drawn, as the field's buttons). */
+const BubbleIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" />
+  </svg>
+);
 
 /** One phrase or emoji button. Grayed while the limits (or the Team / All switch) don't allow it. */
 function SayButton({ chat, say, now, onSent }: { chat: MatchChat; say: ChatSay; now: number; onSent?: () => void }) {
@@ -259,14 +302,14 @@ function SayButton({ chat, say, now, onSent }: { chat: MatchChat; say: ChatSay; 
       type="button"
       class={`qchip${say.kind === "emoji" ? " emoji" : ""}`}
       disabled={!ok}
-      aria-label={say.kind === "emoji" ? `Send ${say.text}${say.name ? ` (${say.name})` : ""}` : undefined}
+      aria-label={say.kind === "emoji" ? `Send ${sayLabel(say)}` : undefined}
       onClick={(e) => {
         e.stopPropagation();
         chat.say(say.id);
         onSent?.();
       }}
     >
-      {say.text}
+      <ChatText text={say.text} />
     </button>
   );
 }
@@ -375,8 +418,11 @@ function FoldButton({ open, onToggle }: { open: boolean; onToggle: () => void })
   );
 }
 
-/** Team / All: who your Hello and Sporting lines and emoji go to (plans and reactions always stay in your team). */
-function ToSwitch({ chat }: { chat: MatchChat }) {
+/**
+ * Team / All: who reads what you send. Typed, everything you send goes where it says; with the quick lines, Hello and Sporting lines and
+ * emoji go where it says, and plans and reactions always stay in your team. Greyed while you can't send (a guest).
+ */
+function ToSwitch({ chat, disabled = false }: { chat: MatchChat; disabled?: boolean }) {
   return (
     <div class="qto" role="group" aria-label="Send to">
       {(["team", "all"] as const).map((to) => (
@@ -385,6 +431,7 @@ function ToSwitch({ chat }: { chat: MatchChat }) {
           type="button"
           aria-pressed={chat.to === to}
           class={chat.to === to ? "on" : ""}
+          disabled={disabled}
           onClick={(e) => {
             e.stopPropagation();
             chat.setTo(to);
@@ -427,8 +474,10 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   };
   const teams = chat.hasTeams();
   const now = Date.now();
-  // Typing replaces the quick lines for a player who may type (chat.ts mayType); anyone else keeps them.
-  const typing = chat.mayType();
+  // The field for everyone (Dec 3): greyed with why for a guest, a device too young or chat's opt-in off (the quick lines only with CHAT_TYPED off).
+  const lockRaw = chat.typeLock();
+  const typing = lockRaw !== "quick";
+  const lock = lockRaw === "quick" ? null : lockRaw;
   // A phone's chat tab (Eric, Nov 1): no rows of buttons; "T" opens the phrases and the emoji button the emoji, over the
   // foot of the feed. A tap on the button again, a line sent, or a tap anywhere else closes it.
   const tab = variant === "tab";
@@ -444,7 +493,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
   }, [pick]);
-  const pickButton = (what: "lines" | "emoji", label: string, face: string) => (
+  const pickButton = (what: "lines" | "emoji", label: string, face: ComponentChildren) => (
     <button
       type="button"
       class={`qhead-btn qpick-btn qpick-${what}${pick === what ? " on" : ""}`}
@@ -485,7 +534,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   const hint =
     waitS > 3
       ? `Easy: one message every ${QUICK_CHAT.minGapMs / 1000} s, ${QUICK_CHAT.burstMax} in ${QUICK_CHAT.burstWindowMs / 1000} s. Next in ${waitS} s.`
-      : teams && chat.to === "all"
+      : !lock && teams && chat.to === "all"
         ? "All: Hello and Sporting lines and emoji go to both teams. Plans and reactions stay in your team."
         : null;
   const target = menu ? sender(people, menu) : null;
@@ -513,10 +562,10 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
         {/* (A phone's split is narrow: with teams, the Team / All switch takes the title's place.) */}
         {!back && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{lobby ? "Lobby" : "Chat"}</span>}
         {lobby && !chat.off && <span class="qhead-sub">Everyone here · teams come with the match</span>}
-        {teams && !chat.off && <ToSwitch chat={chat} />}
+        {teams && !chat.off && <ToSwitch chat={chat} disabled={!!lock} />}
         <span class="qhead-gap" />
         {tab && (typing ? pickButton("lines", "Type a message", "T") : pickButton("lines", "Quick phrases", "T"))}
-        {tab && pickButton("emoji", "Emoji", "😊")}
+        {tab && pickButton("emoji", "Emoji", <EmojiIcon />)}
         {variant !== "split" && (
           <button
             type="button"
@@ -556,7 +605,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
               teams={teams}
               onName={(id) => setMenu(id)}
               hint={hint}
-              empty={lobby ? "Say hello while the seats fill." : typing ? (tab ? "Tap T to type a message." : teams ? "Type a message to your team." : "Type a message.") : tab ? (teams ? "Tap T or 😊 to send to your team." : "Tap T or 😊 to send.") : teams ? "Tap a line to send it to your team." : "Tap a line to send it."}
+              empty={lock ? "No messages yet." : lobby ? "Say hello while the seats fill." : typing ? (tab ? "Tap T to type a message." : teams ? "Type a message to your team." : "Type a message.") : tab ? (teams ? "Tap T or the emoji button to send to your team." : "Tap T or the emoji button to send.") : teams ? "Tap a line to send it to your team." : "Tap a line to send it."}
             />
           </div>
           {tab ? (
@@ -565,7 +614,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
                 {target && menu ? (
                   nameMenu()
                 ) : typing ? (
-                  <TypeBar key={pick} chat={chat} focus emoji={pick === "emoji"} onSent={() => setPick(null)} />
+                  <TypeBar key={pick} chat={chat} focus emoji={pick === "emoji"} onSent={() => setPick(null)} lock={lock} post={post} />
                 ) : (
                   <ChatButtons chat={chat} layout="groups" fit={false} now={now} only={pick ?? undefined} onSent={() => setPick(null)} />
                 )}
@@ -574,7 +623,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
           ) : target && menu ? (
             nameMenu()
           ) : typing ? (
-            <TypeBar chat={chat} />
+            <TypeBar chat={chat} lock={lock} post={post} />
           ) : (
             <ChatButtons chat={chat} layout={layout} fit={variant === "full" || ((variant === "page" || lobby) && !roomy)} now={now} post={post} />
           )}
@@ -633,7 +682,7 @@ function ChatOptions({ people, chat, onDone }: { people: ChatPeople; chat: Match
         <span>Chat off (no messages, on this device)</span>
       </label>
       {/* Typed chat's opt-in (Nov 7): players' typed messages here too; the notice once, as in the global chat and Settings. */}
-      {CHAT_TYPED && !tooYoung() && (
+      {CHAT_TYPED && (
         <label class="qopt">
           <input type="checkbox" checked={chatOn()} onChange={(e) => ((e.target as HTMLInputElement).checked ? turnOn.ask() : void setChatOn(false))} />
           <span>Typed chat (players' messages)</span>
@@ -704,7 +753,7 @@ export function UnderBoard({ match }: { match: GameView }) {
                     showUnderBoard("split");
                   }}
                 >
-                  💬 {unread}
+                  <BubbleIcon /> {unread}
                 </button>
               )}
               <SplitButton full={layout === "board"} what="Leaderboard" onClick={() => showUnderBoard(layout === "board" ? "split" : "board")} />

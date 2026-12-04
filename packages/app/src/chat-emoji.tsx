@@ -232,6 +232,9 @@ export function ChatText({ text }: { text: string }): ComponentChildren {
   return emojiParts(text).map((p, i) => (typeof p === "string" ? p : <ChatEmoji key={i} e={p} />));
 }
 
+/** What a quick line is called aloud and in labels: an emoji by its name (its text is a `:name:` code), a phrase by its words. */
+export const sayLabel = (s: { text: string; name?: string; kind?: string }): string => (s.kind === "emoji" && s.name ? s.name : s.text);
+
 /** The picker (the field's emoji button): every emoji, a tap puts its code in. */
 export function EmojiPicker({ onPick }: { onPick: (code: string) => void }) {
   return (

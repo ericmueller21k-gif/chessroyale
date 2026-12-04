@@ -1,4 +1,4 @@
-import { isMuted, play } from "./sound.ts";
+import { isMuted, play, warmSounds } from "./sound.ts";
 import { haptic } from "./haptics.ts";
 
 /**
@@ -81,6 +81,8 @@ const keyOf = (a: AwaySearch | null) => (a ? `${a.mode}:${a.since}` : "");
 /** What's searching while you browse (null: none, or you're in its lobby, on its stage or in a game). */
 export function setAwaySearch(a: AwaySearch | null) {
   const changed = keyOf(a) !== keyOf(away);
+  // (A search while you browse ends in START!, made in code: made ahead in the sound worker now, not on the frame it plays.)
+  if (a && !away) warmSounds(["bannerStart"]);
   away = a;
   if (changed) emit();
 }

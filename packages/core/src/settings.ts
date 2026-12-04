@@ -3550,6 +3550,12 @@ export const APP_CACHE = {
  * See DECISIONS.md, "The front door".
  */
 export const FRONT_DOOR = {
+  /**
+   * The landing page's mode carousel (Eric, Dec 3: "it auto moves every few seconds if you don't tap to move slides"): each slide shows
+   * this long, until the visitor taps a dot or swipes (then it waits for them). A swipe is a sideways drag at least `landingSwipePx` long.
+   */
+  landingSlideMs: 5_000,
+  landingSwipePx: 40,
   /** Online = seen (any request from the app) within this long. */
   onlineWindowMs: 60_000,
   /** The live line refreshes this often while a front-door screen is open… */
@@ -4714,7 +4720,7 @@ export const QUICK_CHAT = {
    * matches don't use it (their bots keep the moments above).
    */
   botChatterChance: 0.35,
-  botChatter: ["trust-crowd", "defend-king", "go-mate", "wow", "oops", "e-thumbs", "e-fire", "e-clap", "e-laugh", "e-wow"] as readonly string[],
+  botChatter: ["trust-crowd", "defend-king", "go-mate", "wow", "oops", "px-happypawn", "px-brilliant", "px-trophy", "px-crown", "px-blunder"] as readonly string[],
   /** The queue's lobby chat on a phone: the feed shows at least this many whole lines (more when there's room). */
   lobbyFeedLines: 2,
   /**
@@ -4725,13 +4731,18 @@ export const QUICK_CHAT = {
   maxEmoji: 8,
   /** Everyone's picks until they choose their own (new and existing players alike): free lines and emoji only. */
   defaultLines: ["good-luck", "have-fun", "nice-move", "wow", "oops", "trust-crowd", "defend-king", "go-mate", "gg", "thanks"] as readonly string[],
-  defaultEmoji: ["e-thumbs", "e-clap", "e-laugh", "e-wow", "e-grimace", "e-fire", "e-skull", "e-party"] as readonly string[],
+  /** Our pixel emoji (core/chat.ts PIXEL_EMOJI, since Dec 3: no system emoji in chat). */
+  defaultEmoji: ["px-happypawn", "px-crown", "px-knight", "px-rook", "px-trophy", "px-brilliant", "px-blunder", "px-clock"] as readonly string[],
   /**
    * The lines a finished game's chat offers (ranked 1 v 1's end page, Nov 25: Eric, "do you think this chat box makes any sense?", its
    * mid-game lines, "Good luck!" and "Defend the king!", after the game). The free pack's sporting lines; your emoji picks stay.
    */
   postGameLines: ["gg", "well-played", "thanks", "rematch"] as readonly string[],
-  /** Shop prices of the packs, in coins (everything is free while SHOP_FREE is on). Nov 18: halved, 200-300 to 100-150 (the payments design). */
+  /**
+   * Shop prices of the packs, in coins (everything is free while SHOP_FREE is on). Nov 18: halved, 200-300 to 100-150 (the payments design).
+   * The three emoji packs are retired since Dec 3 (off sale while they're redrawn in our pixel art: chat.ts `retired`); their prices stay
+   * here for when they come back.
+   */
   packPrices: {
     godking: 150,
     winter: 100,

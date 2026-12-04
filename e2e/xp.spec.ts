@@ -506,14 +506,39 @@ const endsGame = (fen: string, lan: string): boolean => {
 };
 
 /**
+ * Your turn in the battle on screen. A battle that ended instead fails here at once and says how (main's run on Dec 4 read "results"
+ * where the test waited a minute for its turn, and nothing kept said whether Ginger had mated or the battle had stopped early): the
+ * result, the board and whether it's a mate by the rules of chess, the moves and the boss's powers so far.
+ */
+async function yourTurn(page: Page) {
+  let kind: string | null = null;
+  await expect.poll(async () => (kind = await page.evaluate(() => ((window as any).match?.phase?.kind as string | undefined) ?? null)), { timeout: 60_000 }).toMatch(/^(play|results)$/);
+  if (kind === "play") return;
+  const how = await page.evaluate(() => {
+    const m = (window as any).match;
+    const r = m.runner;
+    const board = r?.boards?.get(r.state.boards[0]);
+    const { bossResult, timeout, left } = m.phase;
+    return {
+      result: { bossResult, timeout, left },
+      fen: (board?.fen ?? null) as string | null,
+      moves: ((board?.history ?? []) as string[]).join(" "),
+      powers: ((r?.state.boss?.powers?.events ?? []) as { kind: string; turn: number }[]).map((e) => `${e.kind}@${e.turn}`).join(" "),
+    };
+  });
+  throw new Error(`The battle ended before the test's turn: ${JSON.stringify({ ...how, mate: how.fen ? new Chess(how.fen).isCheckmate() : null })}`);
+}
+
+/**
  * Plays your turns in a boss battle alone until `n` are yours, once it's your turn: the engine's best move the boss's powers allow
  * that doesn't end the game (pickMove's quiet one if none). The game must still be going after `n`: main's run on Nov 22, pickMove's
  * quiet knight and pawn moves only dodged a mate in one, and Ginger mated in a few before the 12th; main's run 45584074647 (Nov 25),
- * the engine's best move mated Ginger on your 9th, the battle was won (rightly nothing kept), and the reload's card never came.
+ * the engine's best move mated Ginger on your 9th, the battle was won (rightly nothing kept), and the reload's card never came. The
+ * best moves also fill his meter soonest, so a test that plays past about 10 turns takes his ultimate out (`ult=0`: Dec 4).
  */
 async function playOwnMoves(page: Page, n: number) {
   for (let i = 0; i < 3 * n && (await ownSoFar(page)) < n; i++) {
-    await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+    await yourTurn(page);
     const s = await page.evaluate(() => {
       const m = (window as any).match;
       return { fen: m.phase.board.fen as string, allowed: (m.runner.crowdAllowed() ?? null) as string[] | null, n: m.moves.length as number };
@@ -567,9 +592,11 @@ async function bossAloneNow(page: Page, log: ReturnType<typeof pageLog>) {
 
 test(`a solo battle left mid-game: the reload's card, "You have a game in progress", Resume (the same board) or Forfeit (past ${SOLO_ABANDON.minMoves} of your moves a loss on your profile; under it, nothing) (Eric, Nov 22)`, { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(6 * 60_000);
-  // (No test switch that makes a test game: those are never marked, nor kept.)
+  // (No test switch that makes a test game: those are never marked, nor kept. `ult=0`, which doesn't: no Blizzard this battle. Against
+  // the engine's best moves its meter is full by about your 12th move, and a turn sooner your 11th and 12th are the one or few pieces
+  // it leaves free, which Ginger can mate through: main's run on Dec 4, "Defeat" where the test waited for its turn.)
   const log = pageLog(page);
-  await page.goto("/?debug&boss=gingerbread");
+  await page.goto("/?debug&boss=gingerbread&ult=0");
   const marks: { game: string }[] = [];
   const forfeits: unknown[] = [];
   page.on("request", (r) => {
@@ -582,7 +609,6 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
     return ((await (await page.request.get(`/api/profile/${id}`)).json()) as { recent: { mode: string; online: boolean; won: boolean | null }[] }).recent;
   };
   const card = page.getByTestId("game-in-progress");
-  const yourTurn = () => expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
   const position = () => page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, moves: (window as any).match.moves.length as number }));
   // Under the mark: a reload shows the card; Forfeit records nothing, and the server was never told.
   await bossAloneNow(page, log);
@@ -599,6 +625,8 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
   expect(await recent()).toEqual([]);
   // Past the mark (12 moves): told once; a reload records nothing (the load names the game it keeps) and shows the card.
   await bossAloneNow(page, log);
+  // (The battle started after the reload has no ultimate either: the address kept its switches.)
+  expect(await page.evaluate(() => (window as any).match.settings.bossNoUltTest)).toBe(true);
   await playOwnMoves(page, 12);
   await expect.poll(() => marks.length, { timeout: 10_000 }).toBe(1);
   // (With the boss's level as he plays, Boss alone's Maia, as the result has it: a game left after the mark is its loss at that level for
@@ -609,7 +637,7 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
   });
   expect(typeof level).toBe("number");
   expect(marks[0]).toMatchObject({ mode: "boss", players: 1, bossId: "gingerbread", bossLevel: level });
-  await yourTurn();
+  await yourTurn(page);
   const before = await position();
   // (The reload's account load slowed, and Resume tapped the moment the card shows, as a fast player would: Nov 23, main's run
   // 45088115360 had the card close and come back with nothing started.)
@@ -623,7 +651,7 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
   // Resume: the same battle, the same board, your turn; nothing recorded.
   await card.getByRole("button", { name: "Resume" }).click();
   await expect(card).toHaveCount(0);
-  await yourTurn();
+  await yourTurn(page);
   await expect(card).toHaveCount(0);
   expect(await position()).toEqual(before);
   expect(await recent()).toEqual([]);

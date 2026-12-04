@@ -322,6 +322,7 @@
       "paths": [
         "packages/app/src/components/BossSelect.tsx",
         "packages/app/src/components/BossMark.tsx",
+        "packages/app/src/components/BossRibbon.tsx",
         "packages/app/src/unlocks.ts",
         "packages/app/src/components/BossStage.tsx",
         "packages/app/src/components/BossDifficulty.tsx",
@@ -811,7 +812,7 @@
       "specs": ["e2e/boss-challenge.spec.ts"]
     },
     "the Colosseum (/colosseum, the first look)": {
-      "paths": ["packages/app/src/colosseum/**", "packages/server/src/ranged.ts"],
+      "paths": ["packages/app/src/colosseum/**"],
       "specs": ["e2e/colosseum.spec.ts"]
     },
     "Auto chess, the demo": {
@@ -867,7 +868,7 @@
       "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
-      "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/public/media/**"],
+      "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/public/media/**"],
       "specs": ["e2e/account.spec.ts", "e2e/age-gate.spec.ts", "e2e/landing.spec.ts"]
     },
     "guests' limits and the sign-up prompt (Dec 2)": {

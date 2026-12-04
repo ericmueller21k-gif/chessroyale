@@ -16,7 +16,7 @@ import { Lobby } from "../src/lobby-do.ts";
  */
 
 class FakeSocket {
-  sent: { t: string; reason?: string; line?: { say: string } }[] = [];
+  sent: { t: string; reason?: string; message?: string; playerId?: string; token?: string; line?: { say: string; text?: string } }[] = [];
   private attachment: unknown = null;
   serializeAttachment(a: unknown) {
     this.attachment = JSON.parse(JSON.stringify(a));
@@ -62,19 +62,32 @@ async function lobby() {
   await loading;
   await lobby.create("CHATS", JSON.parse(JSON.stringify(modeSettings("crowd", { augments: false }))) as LobbyRecord["overrides"]);
   const record = () => store.get("lobby") as LobbyRecord;
-  /** Someone joins on their account's socket, their device asking for `name`. */
-  const join = async (name: string, userId: string) => {
+  /**
+   * A socket as the lobby marks it when it opens (lobby-do.ts `fetch`), before any hello. `marks`: a signed-in account's is `typer`; a
+   * device too young's is `young`; a guest's has neither.
+   */
+  const open = (userId: string, marks: { typer?: true; young?: true } = { typer: true }) => {
     const ws = new FakeSocket();
-    ws.serializeAttachment({ userId, guest: false, banned: false });
+    ws.serializeAttachment({ userId, guest: false, banned: false, ...marks });
     sockets.push(ws);
-    await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", name, device: "computer" }));
+    return ws;
+  };
+  /** Someone joins on their account's socket, their device asking for `name` (`token`: back to a seat they hold, from another socket). */
+  const join = async (name: string, userId: string, marks: { typer?: true; young?: true } = { typer: true }, token?: string) => {
+    const ws = open(userId, marks);
+    await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", name, device: "computer", ...(token ? { token } : {}) }));
     expect(ws.sent.some((m) => m.t === "welcome")).toBe(true);
     return ws;
   };
-  const say = (ws: FakeSocket, line: string) => lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "chat", say: line }));
+  const send = (ws: FakeSocket, msg: object) => lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify(msg));
+  const say = (ws: FakeSocket, line: string) => send(ws, { t: "chat", say: line });
+  const type = (ws: FakeSocket, text: string) => send(ws, { t: "chat", say: "", text });
   const refused = (ws: FakeSocket) => ws.sent.filter((m) => m.t === "chatNo").map((m) => m.reason);
-  const heard = (ws: FakeSocket) => ws.sent.filter((m) => m.t === "chat").map((m) => m.line!.say);
-  return { sql, record, join, say, refused, heard };
+  /** Why each of this socket's lines was refused, in the words it was sent. */
+  const told = (ws: FakeSocket) => ws.sent.filter((m) => m.t === "chatNo").map((m) => m.message);
+  const heard = (ws: FakeSocket) => ws.sent.filter((m) => m.t === "chat").map((m) => m.line!.text ?? m.line!.say);
+  const seat = (ws: FakeSocket) => ws.sent.find((m) => m.t === "welcome")!;
+  return { sql, record, open, join, send, say, type, refused, told, heard, seat };
 }
 
 describe("a lobby's Durable Object: chat bans", () => {
@@ -131,5 +144,92 @@ describe("a lobby's Durable Object: chat bans", () => {
     await decideChat(L.sql, troll, { action: "reset", reason: "rude name" }, "admin:e", Date.now());
     await L.join("Rude Name", troll);
     expect(L.record().humans.map((h) => h.name)).toEqual(["Player"]);
+  });
+});
+
+/**
+ * Who may send in chat is each socket's own mark, set as it opens (typed-chat.ts `socketRefusal`; Dec 3, and the review of #1228, M1 and
+ * S1): a guest's socket and a device too young's send nothing, typed or a quick line, whatever the same seat's other sockets are and
+ * whether or not the socket said hello. Each refusal goes to the socket that sent, and nothing reaches the lobby.
+ */
+describe("a lobby's Durable Object: who may send in chat is each socket's own", () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** A signed-in account with chat's opt-in on. */
+  const chatter = async (L: Awaited<ReturnType<typeof lobby>>, name: string) => {
+    const id = await account(L.sql, name);
+    await L.sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", id);
+    return id;
+  };
+
+  it("a guest's socket and a device too young's send nothing, typed or a quick line, before or after turning chat on; they read", async () => {
+    const L = await lobby();
+    const a = await L.join("Ann", await chatter(L, "Ann"));
+    const g = await L.join("Gus", (await createGuest(L.sql, Date.now(), "Gus")).user.id, {});
+    const k = await L.join("Kid", await chatter(L, "Kid"), { young: true });
+    for (const [ws, why] of [
+      [g, "Sign in to chat."],
+      [k, "Chat is read-only."],
+    ] as const) {
+      await L.say(ws, "gg");
+      await L.say(ws, "px-crown");
+      await L.type(ws, "hello");
+      await L.send(ws, { t: "chatPrefs", typed: true });
+      await L.say(ws, "wow");
+      await L.type(ws, "hello again");
+      expect(L.refused(ws)).toEqual(["typed", "typed", "typed", "typed", "typed"]);
+      expect(L.told(ws)).toEqual([why, why, why, why, why]);
+    }
+    expect(L.heard(a)).toEqual([]);
+    // They read what a player types, as anyone with chat on.
+    await L.type(a, "hi all");
+    expect(L.heard(g)).toEqual(["hi all"]);
+    expect(L.heard(k)).toEqual(["hi all"]);
+  });
+
+  it("two sockets on one seat (S1): the too-young device's sends nothing whichever said hello last, and never stops the other typing", async () => {
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    const L = await lobby();
+    const a = await L.join("Ann", await chatter(L, "Ann"));
+    await L.send(a, { t: "chatPrefs", typed: true });
+    const kid = await chatter(L, "Kid");
+    // The too-young device first, then the same account from a device that isn't (a typer's hello last).
+    const young = await L.join("Kid", kid, { young: true });
+    const other = await L.join("Kid", kid, { typer: true }, L.seat(young).token);
+    expect(L.seat(other).playerId).toBe(L.seat(young).playerId);
+    await L.type(young, "from the young socket");
+    await L.say(young, "gg");
+    expect(L.told(young)).toEqual(["Chat is read-only.", "Chat is read-only."]);
+    // (Its refusals are its own: the other device hears none of them, and Ann hears nothing.)
+    expect(L.refused(other)).toEqual([]);
+    expect(L.heard(a)).toEqual([]);
+    await L.type(other, "from the other device");
+    expect(L.heard(a)).toEqual(["from the other device"]);
+    // The reverse: a too-young device's hello last. It still sends nothing, and the other device still types.
+    const late = await L.join("Kid", kid, { young: true }, L.seat(young).token);
+    vi.advanceTimersByTime(5_000);
+    await L.type(late, "from the late young socket");
+    await L.say(late, "wow");
+    expect(L.told(late)).toEqual(["Chat is read-only.", "Chat is read-only."]);
+    await L.type(other, "still typing");
+    expect(L.refused(other)).toEqual([]);
+    expect(L.heard(a)).toEqual(["from the other device", "still typing"]);
+  });
+
+  it("a socket that never said hello sends nothing (M1): a guest's or a too-young device's is told why, a typer's has no seat yet", async () => {
+    const L = await lobby();
+    const a = await L.join("Ann", await chatter(L, "Ann"));
+    const kid = await chatter(L, "Kid");
+    const k = L.open(kid, { young: true });
+    const g = L.open(kid, {});
+    const t = L.open(kid);
+    for (const ws of [k, g, t]) {
+      await L.say(ws, "gg");
+      await L.type(ws, "hello");
+    }
+    expect(L.told(k)).toEqual(["Chat is read-only.", "Chat is read-only."]);
+    expect(L.told(g)).toEqual(["Sign in to chat.", "Sign in to chat."]);
+    expect(t.sent).toEqual([]);
+    expect(L.heard(a)).toEqual([]);
   });
 });

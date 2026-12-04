@@ -527,6 +527,63 @@ describe("the age gate: too young", () => {
   });
 });
 
+describe("the age gate: too young with a sign-in by email waiting (the review of #1225, S5)", () => {
+  const rows = (s: World) => (s.db.prepare("SELECT email FROM email_codes ORDER BY email").all() as { email: string }[]).map((r) => r.email);
+
+  it("the answer with the address and its code deletes the code's record at once; the next sign-in on that device is still refused", async () => {
+    const s = await setUp();
+    const p = phone(s);
+    await p.call("/api/me");
+    await p.post("/api/auth/email/start", { email: "kid@example.com" });
+    expect((await p.post("/api/auth/email/verify", { email: "kid@example.com", code: s.sent[0]!.code })).body.askAge).toBe(true);
+    expect(rows(s)).toEqual(["kid@example.com"]);
+    const young = await p.answer(false, { email: "Kid@Example.com", code: s.sent[0]!.code });
+    expect([young.res.status, young.body]).toEqual([200, { age: "under" }]);
+    expect(rows(s)).toEqual([]);
+    // Nothing else holds the address: no account, and no table has it.
+    expect(JSON.stringify(s.dump())).not.toContain("kid@example.com");
+    expect((await p.post("/api/auth/email/verify", { email: "kid@example.com", code: s.sent[0]!.code })).body.tooYoung).toBe(true);
+  });
+
+  it("only the address's own live code deletes it: a wrong code, another address's code, a used code or no code changes nothing, and the answer says the same", async () => {
+    const s = await setUp();
+    const owner = phone(s);
+    await owner.call("/api/me");
+    await owner.post("/api/auth/email/start", { email: "owner@example.com" });
+    await owner.post("/api/auth/email/start", { email: "other@example.com" });
+    const before = s.dump();
+    const wrong = s.sent[0]!.code === "000000" ? "111111" : "000000";
+    for (const extra of [{ email: "owner@example.com", code: wrong }, { email: "owner@example.com", code: s.sent[1]!.code }, { email: "owner@example.com" }, { code: s.sent[0]!.code }, { email: 7, code: 7 }]) {
+      const stranger = phone(s);
+      const r = await stranger.answer(false, extra);
+      expect([r.res.status, r.body], JSON.stringify(extra)).toEqual([200, { age: "under" }]);
+      expect(s.dump().email_codes, JSON.stringify(extra)).toEqual(before.email_codes);
+    }
+    // The owner's code still signs in (asked first, as an address new to us).
+    expect((await owner.post("/api/auth/email/verify", { email: "owner@example.com", code: s.sent[0]!.code })).body.askAge).toBe(true);
+    // An "old enough" answer never deletes, even with the code.
+    const ok = phone(s);
+    await ok.answer(true, { email: "owner@example.com", code: s.sent[0]!.code });
+    expect(rows(s)).toEqual(["other@example.com", "owner@example.com"]);
+    // A code that has run out is no proof: its record stays for the purge.
+    s.db.prepare("UPDATE email_codes SET expires_at = 0 WHERE email = 'other@example.com'").run();
+    await phone(s).answer(false, { email: "other@example.com", code: s.sent[1]!.code });
+    expect(rows(s)).toEqual(["other@example.com", "owner@example.com"]);
+  });
+
+  it("a device already too young that answers 'old enough' with a code in hand: still too young, and the record goes", async () => {
+    const s = await setUp();
+    const p = phone(s);
+    await p.call("/api/me");
+    await p.post("/api/auth/email/start", { email: "kid@example.com" });
+    await p.answer(false);
+    expect(rows(s)).toEqual(["kid@example.com"]);
+    const again = await p.answer(true, { email: "kid@example.com", code: s.sent[0]!.code });
+    expect(again.body).toEqual({ age: "under" });
+    expect(rows(s)).toEqual([]);
+  });
+});
+
 describe("the age gate: what's sent and kept", () => {
   it("the answer comes only from this site's page, as JSON, and must be one; a device with no session yet may answer (a browser marked banned has none, and anyone else may sign in on it: ban-gate.ts)", async () => {
     const s = await setUp();

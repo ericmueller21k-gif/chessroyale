@@ -130,7 +130,7 @@ test("the Colosseum's first look: the card's link in, the arena drawn, Change se
     expect(hit, `the railing over ${sel}`).toBe(false);
   }
 
-  // The gear: Sound, Pieces (the test below), Ambient crowd noise (its sound: the test below), Report a bug.
+  // The gear: Sound, Pieces (the test below), Report a bug, and no crowd noise (Eric, Dec 3).
   await page.getByRole("button", { name: "Match options" }).click();
   const panel = page.getByRole("dialog", { name: "Match options" });
   await expect(panel.getByRole("switch", { name: /Sound/ })).toBeVisible();
@@ -142,10 +142,7 @@ test("the Colosseum's first look: the card's link in, the arena drawn, Change se
   await anim.click();
   await expect(anim).toHaveAttribute("aria-checked", "true");
   expect(await page.evaluate(() => [localStorage.getItem("colosseum-animations"), localStorage.getItem("brc.crowdAnim")])).toEqual(["1", null]);
-  const amb = panel.getByRole("button", { name: /Ambient crowd noise/ });
-  await expect(amb).toContainText("Normal");
-  await amb.click();
-  await expect(amb).toContainText("Low");
+  await expect(panel.getByRole("button", { name: /crowd noise/i })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: /Report a bug/ })).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -229,53 +226,18 @@ test("the gear's Pieces (Pixel by default): a tap steps Pixel, 3D, 2D and back, 
   expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);
 });
 
-test("sound: the gear's Ambient crowd noise (Normal by default; Normal, Low, Off: a lower gain each, paused at Off, kept through a reload) streams the arena's hour from a random point; each floor move plays its piece sound; a queen taken plays no cheer", async ({ page }) => {
+test("sound: no crowd noise (nothing streamed, no gear row); each floor move plays its piece sound; a queen taken plays no cheer", async ({ page }) => {
   test.setTimeout(150_000);
   const errors = watchErrors(page);
-  const ranges: string[] = [];
-  page.on("request", (r) => r.url().includes("/sounds/colosseum/ambient.mp3") && ranges.push(r.headers()["range"] ?? "none"));
+  const crowd: string[] = [];
+  page.on("request", (r) => r.url().includes("/sounds/colosseum/") && crowd.push(r.url()));
   await page.addInitScript(() => ((window as unknown as { __soundLog: string[] }).__soundLog = []));
-  type Amb = { playing: boolean; time: number; start: number; level: string; gain: number } | null | undefined;
-  const amb = async () => ((await state(page)) as { ambient?: Amb }).ambient;
   const log = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog);
   await page.goto("/colosseum?fast");
   await expect.poll(async () => (await state(page)).crowd, { timeout: 60_000 }).toBeGreaterThan(1500);
-  // A tap (browsers start sound only after one): the gear.
+  // A tap (browsers start sound only after one): the gear, with no crowd noise row (Eric, Dec 3).
   await page.getByRole("button", { name: "Match options" }).click();
-  const panel = page.getByRole("dialog", { name: "Match options" });
-  const row = panel.getByRole("button", { name: /Ambient crowd noise/ });
-  await expect(row).toContainText("Normal");
-  await expect.poll(async () => (await amb())?.playing, { message: "the ambience plays", timeout: 30_000 }).toBe(true);
-  const a = (await amb())!;
-  expect(a.start, "a random point in the hour").toBeGreaterThan(1);
-  await expect.poll(async () => (await amb())!.time, { message: "from that point, and on", timeout: 15_000 }).toBeGreaterThan(Math.max(1, a.start - 1));
-  const t = (await amb())!.time;
-  await expect.poll(async () => (await amb())!.time, { timeout: 15_000 }).toBeGreaterThan(t);
-  expect(ranges.length, "streamed").toBeGreaterThan(0);
-  expect(ranges.every((r) => r.startsWith("bytes=")), `Range requests: ${ranges.join(", ")}`).toBe(true);
-  // Normal, Low, Off: each a lower gain (Normal 4 dB down, Low 12 dB down), Off paused after its fade.
-  const normal = (await amb())!.gain;
-  expect(normal).toBeCloseTo(10 ** (-4 / 20), 3);
-  await row.click();
-  await expect(row).toContainText("Low");
-  const low = (await amb())!;
-  expect(low).toMatchObject({ level: "low", playing: true });
-  expect(low.gain).toBeCloseTo(10 ** (-12 / 20), 3);
-  expect(low.gain).toBeLessThan(normal);
-  await row.click();
-  await expect(row).toContainText("Off");
-  expect((await amb())!.gain).toBe(0);
-  await expect.poll(async () => (await amb())?.playing, { timeout: 10_000 }).toBe(false);
-  // Remembered on this device: a reload comes back Off, silent.
-  await page.reload();
-  await expect.poll(async () => (await state(page)).crowd, { timeout: 60_000 }).toBeGreaterThan(1500);
-  await page.getByRole("button", { name: "Match options" }).click();
-  await expect(row).toContainText("Off");
-  expect(await amb()).toMatchObject({ level: "off", playing: false });
-  // Round to Normal again: it plays.
-  await row.click();
-  await expect(row).toContainText("Normal");
-  await expect.poll(async () => (await amb())?.playing, { timeout: 10_000 }).toBe(true);
+  await expect(page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /crowd noise/i })).toHaveCount(0);
   await page.keyboard.press("Escape");
   // Each move on the floor: its piece sound, as a played game's (the move, capture or castle sound), under the game's sound.
   await page.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog.length = 0));
@@ -286,5 +248,6 @@ test("sound: the gear's Ambient crowd noise (Normal by default; Normal, Low, Off
   await page.evaluate(() => (window as unknown as Hooks).__colosseum.jump());
   expect((await log()).filter((l) => /cheer/i.test(l))).toEqual([]);
   expect(await page.evaluate(() => performance.getEntriesByType("resource").filter((r) => r.name.includes("cheer")).length)).toBe(0);
+  expect(crowd, "no crowd sound fetched").toEqual([]);
   expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);
 });

@@ -75,11 +75,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   room for its tallest view (`SignIn`'s `steady`, the landing only), so narrower than 390 px every view has some space under the ways
   in (Dec 2, [2026-12-02-signin-question-steady.md](../decisions/2026-12-02-signin-question-steady.md)). [accounts.md](accounts.md), "The age gate";
   [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md).
-  Its **demo reel**, 25 s on a loop, a pixel-font caption each (50 v 50; the park, Big Boy's challenge; ranked, the ranks up to
-  Transcendent; the Hidden Boss), cut twice: a phone's portrait one (`/media/hunchess-reel.*`, 860 × 1544, the screen's whole width)
-  and a computer's 16:9 one from 1024 px (`hunchess-reel-wide.*`, 1920 × 1080). Only one loads. From 1024 px the page fills the
-  window and never scrolls: left, the title and the reel, as big as fits; right, a 380 px column (sign-in, then Questions), the
-  only part that scrolls (`.landing-stage` / `.landing-side`, display: contents below 1024 px). On a phone and an upright tablet the sign-in box comes first, under the title, then the guest button, the reel and the questions (Eric, Dec 2, the layout sweep's Q3; CSS `order`; check: `landing.spec.ts`, "demo loop"). Remake: `scripts/reel/` then `scripts/encode-demo.sh`. [2026-11-11-landing-reel.md](../decisions/2026-11-11-landing-reel.md).
+  **The page (Dec 3; [-overhaul](../decisions/2026-12-03-landing-overhaul.md), [-one-way-in](../decisions/2026-12-03-landing-one-way-in.md), [-guest-quiet](../decisions/2026-12-03-landing-guest-quiet.md)):** the wordmark, the mode carousel, one sign-in box "Sign in or sign up" (SignIn `oneWay`; a quiet "Play as a guest" inside it, `after`; taps and sign-ups counted per day on `/admin/ops`, server `funnel.ts`), then Chess first, HunChess AntiCheat and Rank Protection on the tan ground, three points each and Read more to their Handbook headings (text: `handbook/chess-first.ts`), the links and the sound credit. A computer: the 16:9 demo left, the wordmark level with its top and the sign-in under it, the promises just under the caption and never on the links and credit (`fitComputer` measures `--lp-top`, `--lp-lift`); no page scroll down to the height it needs (`--lp-h`, about 706 px at 1280 wide, 760 at 1024), and a shorter window scrolls the page, laid out as at that height (Dec 4, [-review-fixes](../decisions/2026-12-04-landing-review-fixes.md)). The sign-in box asks the age question when a way in is tapped on a device that hasn't answered, before anything is sent ([accounts.md](accounts.md), "The age gate"); the box keeps one size through every step, a too-young answer and a returning device's email boxes included (`landing.spec.ts`, "Sign in's age question …").
+  **The carousel** (`landing-slides.ts`): 50 v 50, 1 v 1, Squads, Boss Battle, Chess Town, muted loops in the page's theme (`/media/landing/<id>-<theme>[-wide].*`: square on a phone, 16:9 on a computer), one blurb box; dots, a swipe, every `FRONT_DOOR.landingSlideMs` until a tap; only the slide on show loads, in view. A clip asked to play that hasn't started when its slide's time is up is dropped and the slides after it show stills (a slow connection), until a tap on a dot or a swipe. Remake: `scripts/reel/landing.config.ts` (`LP_WIDE=1` for a computer's), then `scripts/encode-landing.sh`.
 - **Home** (built from the approved mockups in `docs/mockups/front-door/`; the RANKED row and the Boss raid card, Eric,
   Oct 16, [docs/decisions/2026-10-16-home-ranked-row-and-boss-raid.md](../decisions/2026-10-16-home-ranked-row-and-boss-raid.md)):
   - **The RANKED row:** a small "RANKED" label over three buttons, a radio group: **50 v 50** ("Crowd chess"), **1 v 1**
@@ -183,9 +180,15 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     boss's figure on a color of its own, all the same size with a small gap, six to a row on a phone (two rows on a wide computer, Nov 2:
     [docs/decisions/2026-11-02-boss-select-rows.md]), see also
     [docs/decisions/2026-10-23-boss-select-sf.md](../decisions/2026-10-23-boss-select-sf.md)), the Hidden Boss's dark
-    and locked, and "?" for a random boss. Each boss's tile has a mark in its corner (`BossMark.tsx`; Boss alone's menu too): the difficulty's color once
-    beaten alone on it, gold beaten another way, a greyed ring until then, its title in words; from GET /api/tower's `beaten` (server
-    `boss-marks.ts`; [decision](../decisions/2026-12-03-boss-marks.md)). Under them a stage (the 1 v 1 stage's
+    and locked, and "?" for a random boss. **Beaten bosses** (from GET /api/tower's `beaten`, server `boss-marks.ts`;
+    [decision](../decisions/2026-12-03-boss-marks.md)): each tile's title says it in words ("Beaten on Hard", "Beaten", "Not beaten yet":
+    `markLabel`), and the picked boss's platform wears a small green ribbon across the left of its top face (Eric, Dec 4:
+    `BossRibbon.tsx`, `.bs-ribbon`, drawn in the platform's own box so nothing moves; it replaced the tiles' round marks) at the picked
+    difficulty when you've beaten him alone on it or a harder one, and on every difficulty for a win with no difficulty kept (`ribbonAt`
+    in `unlocks.ts`; [decision](../decisions/2026-12-04-boss-ribbon.md); guard: `e2e/boss-select.spec.ts`, "a boss you've beaten wears a
+    green ribbon"). Boss alone's menu keeps a round mark on each portrait's corner (`BossMark.tsx`: the difficulty's color once beaten
+    alone on it, gold beaten another way, a greyed ring until then). The difficulty's name sits centered between its two arrows in one
+    width for every level (`.bs-level`, 6.2em; Dec 4). Under them a stage (the 1 v 1 stage's
     platform) with the picked boss in its idle, its name and its strength against you: skulls and Boss alone's level at
     your difficulty ("💀 Rating 1800 · Hard": the Maia rating it plays at, Oct 18; the difficulty named unless it's Normal), the same number Boss alone's menu
     shows, worked out by one function (`bossAloneElo`) and following the menu's difficulty as it changes. One number per
@@ -426,7 +429,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - **Coming back from another app** (Eric, Nov 3, iPhone: the sound was gone after switching apps): the page coming back
   (visibilitychange, pageshow, focus) tries `resume()`; the first tap or key after it (`wakeAudio`, a capture listener ahead of
   the page's) makes a new audio context if the old one isn't running with its clock moving (iOS: suspended, interrupted, closed,
-  or "running" but stopped), warms the boss sounds again and moves the Colosseum's ambience to a new element
+  or "running" but stopped), warms the boss sounds again and tells the music and the rides
   (`onAudioRebuilt`). That tap's own sound plays as the new context wakes; nothing plays while the page is hidden. The old
   context is closed at once, unless a listener still needs it: the boss music fades out on it once the new one has taken over (Nov 14,
   at most 2 s; [bosses.md](bosses.md) "Music").

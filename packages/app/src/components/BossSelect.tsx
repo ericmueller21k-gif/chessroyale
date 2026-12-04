@@ -11,8 +11,8 @@ import { BossArt, BossPortrait } from "./BossPortrait.tsx";
 import { game } from "../lazy-game.ts";
 import { portraitName } from "../characters/portraits.ts";
 import { useMedia } from "./QuickChat.tsx";
-import { markLabel, unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
-import { BossMark } from "./BossMark.tsx";
+import { markLabel, ribbonAt, unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
+import { BossRibbon } from "./BossRibbon.tsx";
 
 /**
  * The Boss raid screen's character select (Eric, Oct 16: "old school Street Fighter 2 style… slanted squares… the current
@@ -21,6 +21,7 @@ import { BossMark } from "./BossMark.tsx";
  * and "?" for a random boss; under them a stage, the 1 v 1 versus stage's platform (`dv-st-`), the picked boss on it in
  * its idle animation, and its name, with its difficulty named under it unless it's Normal. No number or skulls on the
  * stage (Eric, Oct 25; Boss alone's menu keeps its number).
+ * A boss you've beaten at the picked difficulty has a small green ribbon across his platform (Eric, Dec 4; BossRibbon.tsx).
  *
  * The tiles are a fighting game's select grid (Eric, Oct 21 to 23; the last look from Street Fighter 6's): tall slanted tiles,
  * all the same size, a small gap between them, six to a row on a phone and a computer alike (a short row centered), each
@@ -236,12 +237,11 @@ export function BossSelect({
     obs[1]!.observe(stage, { childList: true, subtree: true });
     return () => obs.forEach((o) => o.disconnect());
   }, [value, drop.n]);
-  // (Each boss's tile has its mark in the bottom corner, beaten or greyed, and says it in its title: Dec 3, BossMark.tsx. Not "?".)
+  // (Each boss's tile says whether you've beaten him in its title, Dec 3; its round mark is gone, Dec 4: his platform's ribbon shows it. Not "?".)
   const tile = (id: string, label: string, body: preact.ComponentChildren, cls = "", tint?: string) => (
     <button type="button" role="radio" key={id || "random"} aria-checked={value === id} aria-label={label} title={id ? markLabel(id) : undefined} class={`bs-tile${cls}${value === id ? " on" : ""}`} data-boss={hiddenIds.has(id) ? "hidden" : id || "random"} onClick={() => tap(id)}>
       <span class={`bs-tile-in${tint ? " bs-tinted" : ""}`} style={tint ? { "--bs-tint": tint } : undefined}>
         {body}
-        {id && <BossMark boss={id} />}
       </span>
     </button>
   );
@@ -326,6 +326,8 @@ export function BossSelect({
           <div class="bs-side" aria-label="Your boss" role="group">
             <div class="bs-spot">
               <span class="dv-st-plat" aria-hidden="true" />
+              {/* (His ribbon once you've beaten him at this difficulty, Dec 4: in the platform's own box, so nothing moves.) */}
+              {ribbonAt(value, difficulty) && <BossRibbon />}
               {/* (Its own key each tap: the drop plays again, from the top.) */}
               <span class="dv-st-pawn bs-fig" key={drop.n}>
                 {def && hasPortrait(def.name) ? (

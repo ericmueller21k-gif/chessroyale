@@ -4370,59 +4370,6 @@ button.history-label {
 .landing {
   gap: 18px;
 }
-.landing-head {
-  display: grid;
-  gap: 6px;
-}
-.landing-head .logo {
-  margin: 0;
-}
-.landing-tag {
-  margin: 0;
-  font-size: 17px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-.landing-tag strong {
-  color: var(--text);
-}
-/* The two panes of a computer's layout: on a phone, no boxes of their own (the screen's column holds their parts, as before). */
-.landing-stage,
-.landing-side {
-  display: contents;
-}
-/* The demo reel (Eric, Nov 11: "Make it much bigger"): on a phone, the screen's whole width, edge to edge (the frame reaches out
-   over the screen's side padding; at most 480 px wide on a tablet); its box keeps its size while it loads (aspect-ratio). */
-.demo-frame {
-  margin: 0 calc(-1 * (var(--gutter) + env(safe-area-inset-right))) 0 calc(-1 * (var(--gutter) + env(safe-area-inset-left)));
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-}
-.demo-video {
-  display: block;
-  width: min(100%, 480px);
-  aspect-ratio: 390 / 700;
-  object-fit: cover;
-  object-position: top;
-  background: var(--surface);
-}
-.landing-actions {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-}
-/* A phone and an upright tablet (Eric, Dec 2, the layout sweep's Q3: "the sign-in box first"): the title, then the sign-in box and the
-   guest button, then the demo reel, then the questions. (The panes are display: contents here, so `order` moves the screen's own items.) */
-@media (max-width: 899px) {
-  .demo-frame {
-    order: 1;
-  }
-  .landing .faq,
-  .landing-foot {
-    order: 2;
-  }
-}
 .landing-signin h2 {
   font-size: 18px;
 }
@@ -4464,19 +4411,6 @@ button.history-label {
   height: 18px;
   margin: 1px 0 0;
 }
-.or-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.or-line::before,
-.or-line::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--line);
-}
 .landing-note {
   margin: -4px 0 0;
   text-align: center;
@@ -4489,30 +4423,6 @@ button.history-label {
   background: var(--surface);
   border: 1px solid var(--line);
   font-weight: 600;
-}
-.faq {
-  display: grid;
-  gap: 6px;
-}
-.faq h2 {
-  margin: 8px 0 4px;
-  font-size: 18px;
-}
-.faq details {
-  border-radius: 12px;
-  background: var(--surface);
-  padding: 0 14px;
-}
-.faq summary {
-  cursor: pointer;
-  padding: 13px 0;
-  font-weight: 700;
-  list-style-position: outside;
-}
-.faq details p {
-  margin: 0 0 14px;
-  line-height: 1.5;
-  color: var(--muted);
 }
 .landing-foot {
   text-align: center;
@@ -4610,100 +4520,6 @@ button.history-label {
   content: " · ";
   display: inline-block;
   white-space: pre;
-}
-@media (min-width: 900px) {
-  /* (900 to 1023 px: the portrait reel beside the sign-in, the title above and the questions below, across both.) */
-  .screen.landing {
-    width: min(100vw, 980px);
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-content: start;
-    gap: 18px 40px;
-  }
-  .landing-head,
-  .faq,
-  .landing-foot {
-    grid-column: 1 / -1;
-  }
-  .landing-actions {
-    align-self: center;
-  }
-  .landing-head {
-    text-align: left;
-  }
-  /* A computer: about two thirds of the window's height (never smaller than before, 574 px, and leaving room for the title above). */
-  .demo-frame {
-    margin: 0;
-  }
-  .demo-video {
-    width: auto;
-    height: clamp(574px, 65vh, calc(100vh - 160px));
-    border-radius: 22px;
-    border: 6px solid var(--surface-2);
-    box-shadow: var(--shadow);
-  }
-  .faq {
-    max-width: 720px;
-  }
-}
-/* A computer (Eric, Nov 11: "Move the whole screen to the left, fill it up mostly … the questions can just be a scrollable thing
-   underneath the sign-in … the right side is scrollable, but the left, the large part where the video plays, is not"): the page fills
-   the window and never scrolls. Left, the title and the 16:9 reel, as big as fits and centered; right, a 380 px column with the
-   sign-in on top and the questions under it, the one part that scrolls. */
-@media (min-width: 1024px) {
-  .screen.landing {
-    width: 100vw;
-    height: var(--app-h);
-    min-height: 0;
-    overflow: hidden;
-    padding: 24px 28px;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    grid-template-rows: minmax(0, 1fr);
-    gap: 28px;
-  }
-  .landing-stage,
-  .landing-side {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    min-height: 0;
-    min-width: 0;
-  }
-  .landing-head {
-    text-align: center;
-    justify-items: center;
-  }
-  /* The reel's pane is the box it fits in (container-type: size), less a line for the caption under it. */
-  .demo-frame {
-    flex: 1 1 0;
-    min-height: 0;
-    container-type: size;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-  .demo-video.wide {
-    width: min(100cqw, calc((100cqh - 24px) * 16 / 9));
-    height: auto;
-    aspect-ratio: 16 / 9;
-    border-radius: 16px;
-  }
-  .landing-side {
-    gap: 18px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 6px;
-  }
-  .landing-actions {
-    align-self: stretch;
-  }
-  .faq {
-    max-width: none;
-  }
-  .landing-foot {
-    margin-top: auto;
-  }
 }
 /* Narrow phones: the email box gets its own line, and so does the birth month (each row's second part from 196 px, wider than
    "Email me a code", so the email's row and the question's wrap at the same width: Sign in and Sign up stay the same height). */
@@ -12363,9 +12179,9 @@ button.fd-logo {
   height: calc(var(--bs-h) * 0.5);
 }
 /*
- * A boss's mark (Dec 3, BossMark.tsx): a small round check over the tile's bottom-left corner (the slanted edge is nearly at the tile's
- * left there), the difficulty's color once he's beaten alone on it, gold when beaten another way, a greyed ring until then. Over the art,
- * so nothing moves. Boss alone's menu puts the same mark on the portrait's corner.
+ * A boss's mark (Dec 3, BossMark.tsx): a small round check, the difficulty's color once he's beaten alone on it, gold when beaten another
+ * way, a greyed ring until then. Over the art, so nothing moves. On his portrait's corner in Boss alone's menu (`.boss-row`, below); the
+ * Boss Battle screen's tiles had it until Dec 4, and his platform's ribbon shows it there now (`.bs-ribbon`).
  */
 .boss-mark {
   --mk: clamp(13px, calc(var(--bs-w, 80px) * 0.2), 19px);
@@ -12477,6 +12293,40 @@ button.fd-logo {
 }
 .bs-stage .dv-st-plat {
   box-shadow: 0 3px 7px rgba(0, 0, 0, 0.2);
+}
+/*
+ * A beaten boss's ribbon (Eric, Dec 4; BossRibbon.tsx): a small green band across the left of his platform's top face. In the platform's
+ * own box (the four numbers of `.bs-spot > .dv-st-plat`), under his figure, so nothing moves when it shows.
+ */
+.bs-ribbon {
+  --rb: #22c55e;
+  --rb-lo: #169c46;
+  --rb-hi: #86efac;
+  position: absolute;
+  left: 15%;
+  top: 80%;
+  width: 70%;
+  height: 15%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+}
+:root[data-theme="light"] .bs-ribbon {
+  --rb: #1faa4f;
+  --rb-lo: #15863c;
+  --rb-hi: #6fd896;
+}
+.bs-ribbon .rb {
+  fill: var(--rb);
+}
+.bs-ribbon .rb-lo {
+  fill: var(--rb-lo);
+}
+.bs-ribbon .rb-hi {
+  fill: none;
+  stroke: var(--rb-hi);
+  stroke-width: 0.9;
+  stroke-linecap: round;
 }
 .bs-spot .bs-fig {
   bottom: 12%;
@@ -12834,8 +12684,12 @@ button.fd-logo {
   cursor: default;
 }
 .bs-level {
-  /* (One width for every level's name, so stepping moves nothing; its text shrinks a little on a narrow phone.) */
-  width: 5.6em;
+  /* (One width for every level's name, so stepping moves nothing; its text shrinks a little on a narrow phone. Dec 4: the widest,
+     "VERY HARD", is 6.07em; at 5.6em it ran out to the right and sat 4 px off the arrows' middle. Centered as a flex line too, so a
+     name that ever ran over would run over both sides alike.) */
+  display: flex;
+  justify-content: center;
+  width: 6.2em;
   white-space: nowrap;
   text-align: center;
   font-size: clamp(13px, 4.6cqi, 16px);
@@ -15244,6 +15098,11 @@ button.fd-seat {
 .qto button.on {
   background: var(--accent);
   color: #1a1406;
+}
+/* (Greyed while you can't send: a guest, or chat's opt-in off. Dec 3.) */
+.qto button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 /* A phone's split is narrow: 133 px at 320 wide, 168 at 390, where the switch at its full size needs 171 with the header's
    two buttons. So in the split the switch leads (no title), tighter, a little taller, and the buttons beside it 28 px: it
@@ -28164,6 +28023,15 @@ body.mo-on .mm-scrim {
 .qtype-field::placeholder {
   color: var(--qc-muted);
 }
+/* Chat's opt-in off (Dec 3): the field's place is a tap that turns chat on, in the placeholder's look. */
+.qtype-field.qtype-lock {
+  overflow: hidden;
+  color: var(--qc-muted);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .qtype-emo,
 .qtype-quick,
 .qtype-send {
@@ -31605,6 +31473,509 @@ html:has(.coins-scrim) {
   border: 1px solid var(--fd-line);
 }
 
+/* ---- The landing page (Eric, Dec 3: "the first page people see": the wordmark and the ways in, the mode carousel, Chess first, HunChess
+   AntiCheat and Rank Protection; screens/Landing.tsx). The front door's look: its ground and panels, gold, Archivo and Archivo Black, with a
+   color for each promise. A phone: one column that scrolls (the head, the carousel, the sign-in box, Chess first, AntiCheat, Rank Protection,
+   the links; `order`, the side's wrappers display: contents). A computer: everything in the window, no page scroll (below). ---- */
+.lp {
+  --lp-gold: var(--fd-gold-text);
+  --lp-blue: #60a5fa;
+  --lp-violet: #b197fc;
+  --lp-green: var(--fd-green);
+  --lp-ink: var(--fd-bg);
+  gap: 14px;
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  font-family: Archivo, system-ui, sans-serif;
+}
+:root[data-theme="light"] .lp {
+  --lp-blue: #2563eb;
+  --lp-violet: #7c3aed;
+  --lp-ink: #ffffff;
+  /* (On the tan ground, the review of #1225, S8: Chess first's Read more 5.0:1 (the badge keeps its gold), the credit 6.0:1, an idle
+     dot 3.3:1.) */
+  --lp-gold-link: #8a5f05;
+  --lp-credit: var(--fd-sub);
+  --lp-dot: #80868f;
+}
+body:has(.lp) {
+  background: var(--fd-bg);
+}
+.lp :where(button, input, select) {
+  font-family: inherit;
+}
+.lp-side,
+.lp-promises {
+  display: contents;
+}
+.lp-head {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.lp-logo {
+  margin: 6px 0 0;
+  font-size: inherit;
+  line-height: 1;
+}
+.lp-logo .fd-logo {
+  font-size: 48px;
+  letter-spacing: -1px;
+}
+.lp-stage {
+  order: 1;
+}
+/* The carousel: a square slide box (its size from the first frame), the dots, the blurb's box (the tallest blurb's height). */
+.lp-carousel {
+  display: grid;
+  gap: 2px;
+}
+.lp-slides {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--fd-line);
+  background: var(--fd-panel);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lp-track {
+  display: flex;
+  height: 100%;
+  transition: transform 380ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lp-slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+}
+.lp-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+/* The mode's name, a chip at the start of the caption line. */
+.lp-chip {
+  display: inline-block;
+  margin-right: 2px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--fd-text);
+  color: var(--fd-bg);
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+.lp-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(20, 22, 27, 0.78);
+  color: #fff;
+  cursor: pointer;
+}
+.lp-dots {
+  display: flex;
+  justify-content: center;
+}
+.lp-dot {
+  width: 38px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.lp-dot span {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--lp-dot, var(--fd-dim));
+  transition: width 220ms ease, background-color 220ms ease;
+}
+.lp-dot[aria-selected="true"] span {
+  width: 28px;
+  background: var(--fd-gold);
+}
+.lp-blurbs {
+  display: grid;
+}
+.lp-blurb {
+  grid-area: 1 / 1;
+  margin: 0;
+  visibility: hidden;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--fd-sub);
+}
+.lp-blurb.on {
+  visibility: visible;
+}
+.lp-blurb strong {
+  color: var(--fd-text);
+}
+.lp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-track,
+  .lp-dot span {
+    transition: none;
+  }
+}
+/* The cards: a panel, a band of the section's color on top, a header with its badge. */
+/* A section: no box, its color only in its badge, its points' markers and Read more. */
+.lp-card {
+  --lp-accent: var(--lp-gold);
+}
+.lp-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: -0.2px;
+}
+/* A section's badge (components/LandingIcons.tsx): a rounded square in its color, a white mark. */
+.lp-badge {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--lp-accent);
+}
+/* The mockup's icon options (?lpicons), bigger to judge. */
+.screen.landing.lp.lp-sheet {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+.lp-icon-sheet {
+  display: grid;
+  gap: 18px;
+  width: max-content;
+  padding: 24px;
+}
+.lp-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.lp-icon-row > strong {
+  width: 190px;
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-weight: 400;
+  font-size: 18px;
+}
+.lp-icon-opt {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--fd-sub);
+}
+.lp-icon-sheet .lp-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+}
+.lp-icon-sheet .lp-badge svg {
+  width: 42px;
+  height: 42px;
+}
+.lp-emblem {
+  flex: none;
+  margin: -8px -4px -8px -6px;
+}
+.lp-lead {
+  margin: 0 0 6px;
+  line-height: 1.45;
+  color: var(--fd-sub);
+}
+/* Read more: a link to the promise's place in the Handbook (a link, not an expander: nothing on the page grows). 44 px to tap, its
+   negative margins giving back what its padding adds. */
+.lp-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -6px 0 -12px;
+  color: var(--lp-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+.lp-more:hover {
+  text-decoration: underline;
+}
+/* The sign-in box and the guest line under it, one item of the page's layout. */
+.lp-signin {
+  order: 2;
+  display: grid;
+  gap: 8px;
+}
+.lp .landing-signin {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+/* "Play as a guest" (Eric, Dec 3: "should not be encouraged ... it should be smaller option"): a plain link in the muted color, no fill,
+   44 px tall to tap, its note beside it. */
+.lp-guest {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  margin-top: 6px;
+  text-align: center;
+}
+.lp-guest-link {
+  flex: none;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--fd-sub);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lp .landing-note {
+  margin: 0;
+  max-width: 36ch;
+  text-align: center;
+}
+.lp .landing-signin .signin-title {
+  justify-self: center;
+  text-align: center;
+}
+.lp-chess {
+  --lp-accent: var(--lp-gold);
+  order: 3;
+}
+.lp-chess .lp-more {
+  color: var(--lp-gold-link, var(--lp-accent));
+}
+.lp-anticheat {
+  --lp-accent: var(--lp-blue);
+  order: 4;
+}
+.lp-rank {
+  --lp-accent: var(--lp-violet);
+  order: 5;
+}
+.lp-foot {
+  order: 6;
+}
+.lp-foot a {
+  color: inherit;
+}
+/* The sound credit (Eric, Dec 3): small, muted, plain, under the links. */
+.lp-credit {
+  max-width: 46ch;
+  margin: 6px auto 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--lp-credit, var(--fd-muted));
+}
+/* No boxes (Eric, Dec 3: "I don't even think white backgrounds are needed for any layout period, it would be cleaner ... keeping the tan
+   background"): every section sits on the page's own ground, set apart by space, its heading and colored badge, and a thin rule. */
+.lp-points {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 2px;
+  padding-left: 18px;
+}
+.lp-points li {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--fd-sub);
+}
+.lp-points li::marker {
+  color: var(--lp-accent);
+}
+.lp-chess,
+.lp-anticheat,
+.lp-rank {
+  padding-top: 18px;
+  border-top: 1px solid var(--fd-line);
+}
+/* The sign-in on the ground (Eric, Dec 3: "The sign in looks ugly"): a clear heading, then Google, the email and "Email me a code" as one
+   group of the same width and corners, then the switch to Sign up and, under it all, the quiet guest link. */
+/* (Colors, borders, corners and the heading's face only: every size and gap stays the sign-in's own, so its kept room still holds the
+   tallest view and switching views moves nothing.) */
+.lp .landing-signin .signin-title {
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-weight: 400;
+}
+.lp .landing-signin .btn,
+.lp .landing-signin input[type="email"],
+.lp .landing-signin input[type="text"],
+.lp .landing-signin select {
+  border-radius: 12px;
+}
+.lp .landing-signin .btn-google {
+  border-color: var(--fd-line);
+  background: #fff;
+  color: #1d1f24;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.lp .landing-signin input[type="email"],
+.lp .landing-signin input[type="text"] {
+  border-color: var(--fd-line);
+  background: var(--fd-panel);
+  color: var(--fd-text);
+}
+.lp .landing-signin .signin-email .btn,
+.lp .landing-signin .btn-primary {
+  border: 0;
+  background: var(--fd-text);
+  color: var(--fd-bg);
+}
+.lp .landing-signin .signin-email .btn:disabled,
+.lp .landing-signin .btn-primary:disabled {
+  opacity: 0.35;
+}
+.lp .landing-signin .signin-switch {
+  border-top-color: var(--fd-line);
+}
+.lp .landing-signin .signin-switch .btn {
+  /* (An inset ring, not a border: the button keeps its size.) */
+  box-shadow: inset 0 0 0 1.5px var(--fd-text);
+  background: none;
+  color: var(--fd-text);
+}
+/* A computer, 1024 px and up (Eric's pick of the layouts, Dec 3): everything in the window, no page scroll, down to the height it all
+   needs (about 720 px); a shorter window scrolls the page, laid out as at that height. The demo's 16:9 slides on the
+   left; the wordmark, the sign-in and the links on the right, the wordmark level with the demo's top; the three promises in a row under
+   both, just under the mode's caption. The demo keeps the place it has filling the rows above the promises' (centered there; Eric: "I want
+   everything above that to stay where it was"); two lengths the page measures (Landing.tsx, `fitComputer`) start the right column at the
+   demo's top (`--lp-top`) and lift the promises to just under the caption (`--lp-lift`, a transform, so nothing above them moves). */
+@media (min-width: 1024px) {
+  .screen.landing.lp {
+    /* (The window's height, or what the page needs where that's more (`--lp-h`): then the page scrolls and nothing is cut off. 100%,
+       as 100vw would run under a scrollbar.) */
+    width: 100%;
+    height: max(var(--app-h), var(--lp-h, 0px));
+    min-height: 0;
+    padding: 22px 32px;
+    display: grid;
+    gap: 16px 40px;
+    grid-template-columns: minmax(0, 1fr) 460px;
+    grid-template-rows: var(--lp-top, 0px) auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "stage ."
+      "stage head"
+      "stage side"
+      "stage foot"
+      "stage ."
+      "prom  prom";
+  }
+  .lp-side {
+    display: contents;
+  }
+  .lp-head {
+    grid-area: head;
+    justify-items: center;
+    text-align: center;
+    /* (The wordmark's letters, not its line box, level with the demo's top edge; the gap row above is --lp-top.) */
+    margin-top: -20px;
+    padding: 0 0 6px;
+  }
+  .lp-logo .fd-logo {
+    font-size: 72px;
+    letter-spacing: -2px;
+  }
+  .lp-signin {
+    grid-area: side;
+    align-self: start;
+    text-align: center;
+  }
+  .lp-foot {
+    grid-area: foot;
+    align-self: start;
+    margin-top: 10px;
+    text-align: center;
+  }
+  .lp-stage {
+    grid-area: stage;
+    min-height: 0;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  /* The slides 16:9 (Eric, Dec 3: "a desktop size for desktop"), as big as the pane allows, less the dots and the blurb (about 110 px). */
+  .lp-carousel {
+    width: min(100cqw, (100cqh - 110px) * 16 / 9);
+  }
+  .lp-slides {
+    aspect-ratio: 16 / 9;
+  }
+  .lp-media {
+    object-position: center;
+  }
+  /* The promises: three columns, each a heading, three one-line points and Read more, a rule above the row. */
+  .lp-promises {
+    grid-area: prom;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px;
+    padding-top: 14px;
+    border-top: 1px solid var(--fd-line);
+    transform: translateY(calc(-1 * var(--lp-lift, 0px)));
+  }
+  .lp-promises > * {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .lp-card h2 {
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+  .lp-points li {
+    font-size: 14px;
+  }
+  /* A short or narrower computer window (1280 × 720): the points a step smaller and the page's edges tighter, so each point keeps to one
+     line and everything fits. */
+  @media (max-height: 800px), (max-width: 1359px) {
+    .lp-points li {
+      font-size: 13px;
+    }
+    .lp-promises {
+      gap: 28px;
+    }
+    .screen.landing.lp {
+      padding-top: 14px;
+      padding-bottom: 14px;
+    }
+  }
+}
 /*
  * Streamer mode's join code (JoinCode.tsx, Dec 3): the code and its dots in one cell, the unseen one keeping the width,
  * so a tap that shows or hides it moves nothing. A plain button otherwise: the text keeps its place's own look.

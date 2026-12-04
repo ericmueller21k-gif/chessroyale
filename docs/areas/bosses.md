@@ -939,8 +939,8 @@ below):
   and below the board draw behind everything (squares' overlays, the boss, his effects and words, the God King), as the
   eval bar does. Ginger's ice is one block the square's shape on every square, whatever the piece, placed on
   the board's own square (eighths of `--board-size`); his thin ice (due to thaw) is the same block, clearer and cracked
-  (Oct 12). QUEEN DOWN! and QUEEN SLAIN! play no sound for now (the gasp is
-  kept, unused: `queenGasp`).
+  (Oct 12). QUEEN DOWN! and QUEEN SLAIN! play no sound (the gasp that
+  sounded wrong was deleted on Dec 3, 2026).
 - **Every boss's three moments** (Eric, Nov 28; docs/decisions/2026-11-28-boss-moments.md): every roster boss Eric meets has his own
   strike (`kingAttack`, never the save's default slashes), a defeat that collapses (his `defeat`, then `loops.defeat` where he has one:
   `showing` plays it after a one-shot of the same name) and a nervous `rattled` under `mood` (3+ pawns down). New ones stay inside the
