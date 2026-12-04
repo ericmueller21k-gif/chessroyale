@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { BANNED_LINE, pausedLine } from "@chessroyale/core";
-import { test, named, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
+import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
 import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
 
@@ -210,7 +210,15 @@ async function winFloor(pages: Page[], adminPage: Page, floor: number) {
   for (const p of pages) await expect(p.locator(".tw-strip").first()).toContainText(`Floor ${floor}`);
   await adminPage.getByRole("button", { name: "Win this match (testing)" }).click();
   await expect(adminPage.getByRole("button", { name: "Your next move wins this match (testing)" })).toBeDisabled({ timeout: 20_000 });
-  for (const p of pages) await submitMove(p, "e2e4");
+  // (A move the board takes now, read from it, the same for every page. A floor's bosses are dealt at random, and Big Boy's snack takes
+  // the crowd's d2 or e2 pawn before move 1, so a fixed e2e4 was illegal on half his floors: the server refused it, each page showed its
+  // own pick in, and the floor waited out the team's clock. Dec 4, docs/decisions/2026-12-04-tower-party-pick.md.)
+  const s = await adminPage.evaluate(() => {
+    const m = (window as any).match;
+    return { fen: m.phase.board.fen as string, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
+  });
+  const move = pickMove(s.fen, { allowed: s.allowed });
+  for (const p of pages) await submitMove(p, move, s.fen);
   for (const p of pages) await expect(p.locator('[data-tower-result="won"][data-tower-party]')).toBeVisible({ timeout: 120_000 });
 }
 /** An account's tower runs as stored (Dec 4: their squad mark too). */
