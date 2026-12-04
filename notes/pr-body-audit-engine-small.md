@@ -21,4 +21,4 @@ outside audit of Dec 4, findings 3, 7 and 8; the triage is `notes/audit-pass1-tr
 moves instead of 10, so the bank still falls from 50 s with the first move untimed; its checks are unchanged. New: `engine-server.test.ts`
 runs the container against `test/fixtures/fake-stockfish.mjs` (main searches the expired request).
 
-**Run here:** typecheck; server and anticheat unit tests.
+**Run here:** typecheck; server and anticheat unit tests (145 files, 2,545 tests). Head 9a618118.

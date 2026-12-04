@@ -134,15 +134,16 @@ stored data). Each new test fails on main and passes on its branch.
 |--------|------|----------|
 | claude/audit-party-pay | 6ad71b8a | typecheck; core and server units (2,954); e2e tower-party.spec (phone) |
 | claude/audit-accounts | 374f6bab | typecheck; server units (2,419) |
-| claude/audit-server-reads | 50df5396 | typecheck; server units (2,415) |
-| claude/audit-engine-small | f9b48b4b | typecheck; server and anticheat units (2,545) |
+| claude/audit-server-reads | f94f629b | typecheck; server units (2,418); with pass 2a's 3 and 6 |
+| claude/audit-engine-small | 9a618118 | typecheck; server and anticheat units (2,545) |
+| claude/audit-residents-deep | fc89329a | typecheck; server units (2,414); pass 2a's 1 |
 
 For the director:
 - **Finding 1's crates** (the options above): kept for now; holding them until a run is checked pays none at all today.
 - **Finding 2's budget:** size `ENGINE_DAILY_SEARCHES` before launch, or decide that a spent day stops auditing instead of failing
   closed. Eric's or the director's call; no branch.
 - **The engine container** needs a redeploy for finding 3's half (the Worker's `within` is harmless to an old container).
-- The four branches merge together with no conflicts, and the merged tree typechecks. `e2e/tower-party.spec.ts` passed (4 of 4, phone)
+- All five branches merge together with no conflicts, and the merged tree typechecks. `e2e/tower-party.spec.ts` passed (4 of 4, phone)
   on the party-pay branch.
 
 # Pass 2a: auth, HTTP routing and gates (Dec 4)
