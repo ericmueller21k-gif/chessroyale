@@ -776,6 +776,10 @@
       "paths": ["packages/app/src/window-hooks.ts", "packages/app/src/town/**", "packages/app/src/stale.ts", "packages/app/src/characters/sidekicks/**", "packages/app/src/characters/ginger-intro.ts", "packages/app/src/characters/dash-intro.ts", "scripts/bake-town.ts", "scripts/png.ts"],
       "specs": ["e2e/town.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/town-rows.spec.ts", "e2e/town-fixed.spec.ts", "e2e/town-controls.spec.ts", "e2e/town-chat.spec.ts", "e2e/town-chat-history.spec.ts", "e2e/town-desktop.spec.ts", "e2e/town-tags.spec.ts", "e2e/colosseum.spec.ts", "e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/town-afk.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-ranked.spec.ts"]
     },
+    "the town's frame around every room (Dec 4: the walking keys, the zoom and the hint in town.css and Town.tsx show inside the shops too; #1234's keys broke two rooms' specs its PR never ran)": {
+      "paths": ["packages/app/src/town/town.css", "packages/app/src/town/Town.tsx"],
+      "specs": ["e2e/battle-tower.spec.ts", "e2e/tower-party.spec.ts", "e2e/zebra-home.spec.ts", "e2e/chandy-home.spec.ts", "e2e/birdie-home.spec.ts", "e2e/hidden-boss-room.spec.ts", "e2e/claw.spec.ts"]
+    },
     "away in the town (the zzz, out to home after 10 minutes, the server's town presence)": {
       "paths": ["e2e/town-afk.spec.ts", "packages/server/src/town-here.ts", "packages/server/src/town-here-api.ts", "packages/app/src/components/AwayNote.tsx"],
       "specs": ["e2e/town-afk.spec.ts", "e2e/town-ranked.spec.ts"]
