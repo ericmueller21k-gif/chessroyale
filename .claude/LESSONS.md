@@ -568,6 +568,13 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A position the bots reached at random may have any number and kind of legal moves (in check: two replies; every move a capture). A
     test that needs a move prefers the kind it wants and falls back to any legal one, and names the position if none fits; a count of
     lines or arrows is `min(n, legal moves)`. A fixed, scripted position is the only place to rely on a move's kind.
+  - A battle's first position is a boss's, not always the starting one (Dec 4, tower-party.spec, `docs/decisions/2026-12-04-tower-party-pick.md`):
+    Big Boy's snack takes the crowd's d2 or e2 pawn before move 1, so a fixed `e2e4` was refused on half his floors and the floor waited out
+    the team's clock. Where the bosses aren't fixed (a tower floor, a dealt raid), read the position and the allowed moves from the page
+    and play `pickMove`'s.
+  - Repeating a spec whose tests make an admin (`asServerAdmin`: one address a file and project) with several workers lets each copy take
+    the address from the copy before, and the server then refuses the earlier page's admin controls while the page still shows them.
+    Repeat such a spec with `--workers 1`, as CI runs a file's tests (Dec 4: the flake hunt's "🏆 win that didn't happen" was this).
 
 - **Scores set across the lobby, cut by team** (Dec 2, `crowd.spec.ts:7`, `docs/decisions/2026-12-02-flaky-crowd-cut.md`): a test that
   sets standings to put you through sets them where the rule draws its line (a 50 v 50's cut is a team's line). Who lands on your team
