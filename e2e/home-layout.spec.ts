@@ -188,10 +188,8 @@ test("your tag sits above your pawn's head, centered over it: the icon left of y
     expect(i.width, `${width}: a square`).toBeCloseTo(i.height, 0);
     // Above your pawn's head, centered over it (its top is the card's, the head sits under it). A short card (a 640 px
     // phone or less, or a short window) puts the tag beside the pawn instead, so home still fits (styles.css).
-    // (Since the day streak, Dec 3: its block at the card's top leaves the tag beside the pawn on cards up to 300 px (a computer's up
-    // to 460); under 200 px on a phone the pawn is smaller, and under 90 px it steps aside: the director's call.)
     const pawn = (await hero.locator(".fd-pawn-hero").boundingBox())!;
-    const short = (await hero.boundingBox())!.height <= (desktop() ? 460 : 300);
+    const short = (await hero.boundingBox())!.height <= 189;
     // (As tall as the two lines together, level with the name: the tall card's tag. Oct 25: the options panel is there in
     // the first view, so a 320 px phone's card is short from the start, and beside the pawn its rating line can wrap,
     // which leaves the icon shorter than the two lines, as home with a mode picked has always been.)
@@ -200,7 +198,7 @@ test("your tag sits above your pawn's head, centered over it: the icon left of y
       expect(Math.abs(i.y - name.y), `${width}: the icon level with the name`).toBeLessThanOrEqual(1.5);
     }
     if (short) {
-      if (pawn) expect(i.x, `${width}: beside the pawn on a short card`).toBeGreaterThanOrEqual(pawn.x + pawn.width - 1);
+      expect(i.x, `${width}: beside the pawn on a short card`).toBeGreaterThanOrEqual(pawn.x + pawn.width - 1);
       expect(name.x, `${width}: the name beside the icon`).toBeGreaterThanOrEqual(i.x + i.width - 0.5);
     } else {
       const tagBottom = Math.max(i.y + i.height, sub.y + sub.height);
@@ -427,15 +425,11 @@ test("phone: home fits the screen with no scrolling from 360×640 up, in every m
         foot: [...document.querySelectorAll(".rd-card")].pop()!.getBoundingClientRect().bottom <= innerHeight,
         order: [...document.querySelectorAll(".rd-card")].pop()!.getBoundingClientRect().top >= document.querySelector(".fd-play")!.getBoundingClientRect().bottom,
         pawn: document.querySelector(".fd-hero .fd-pawn")!.getBoundingClientRect().height,
-        card: document.querySelector(".fd-hero")!.getBoundingClientRect().height,
       }));
       expect(fit.scroll, `${width}×${height}, ${mode || "no mode"}: scrolling`).toBeLessThanOrEqual(0);
       expect(fit.foot, `${width}×${height}, ${mode || "no mode"}: the Auto chess card on screen`).toBe(true);
       expect(fit.order, `${width}×${height}: the cards under PLAY`).toBe(true);
-      // (Under 200 px of card the day streak's short block leaves a smaller pawn (the review of #1221, M3); under 90 px (360 × 640) it
-      // steps aside: Dec 3, the director's call, taken to Eric.)
-      if (fit.card >= 200) expect(fit.pawn, `${width}×${height}, ${mode || "no mode"}: your pawn`).toBeGreaterThanOrEqual(48);
-      else if (fit.card >= 90) expect(fit.pawn, `${width}×${height}, ${mode || "no mode"}: your smaller pawn`).toBeGreaterThanOrEqual(30);
+      expect(fit.pawn, `${width}×${height}, ${mode || "no mode"}: your pawn`).toBeGreaterThanOrEqual(48);
     }
     await expect(page.getByRole("main").getByRole("button", { name: "Play with friends" })).toHaveCount(0);
     await expect(page.locator(".fd-top").getByRole("button", { name: "Shop & crates" })).toBeVisible();
@@ -605,77 +599,28 @@ test("computer: no pawn and no chat button in the top area (the side menu has Pr
   await expect(page.locator(".fd-ring, .fd-top-right, .fd-top-chat")).toHaveCount(0);
 });
 
-test("the day streak (Dec 3) at the top of your card: one box whatever it shows, nothing else on home moves, a line under the 7 days, and a tap opens how it works; a short card keeps every part, smaller", async ({ page }) => {
+test("the day streak on home (Dec 4): the flame and the day count on the Quests entry, greyed with no number until you have a streak, and nothing on home moves with it", async ({ page }) => {
   await named(page, "Streaker");
-  const size = desktop() ? { width: 1440, height: 900 } : { width: 390, height: 844 };
-  await page.setViewportSize(size);
+  await page.setViewportSize(desktop() ? { width: 1440, height: 900 } : { width: 390, height: 844 });
+  // (A phone's top-bar button; a computer's side-menu row.)
+  const entry = desktop() ? ".fd-side [data-tour=quests]" : ".fd-top-quests";
   const read = () =>
-    page.evaluate(() => [".fd-hero", ".fd-streak", ".fd-streak-row", ".fd-streak-line", ".fd-ranked", ".fd-play"].map((s) => { const b = document.querySelector(s)!.getBoundingClientRect(); return [s, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; }));
+    page.evaluate((entry) => [".fd-hero", ".fd-ranked", ".fd-play", entry].map((s) => { const b = document.querySelector(s)!.getBoundingClientRect(); return [s, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; }), entry);
   let first: unknown = null;
-  // (`?streak=` sets what the server would send: none yet, 4 days with today to play, 3 with today played, 2 with yesterday saved, a guest.)
-  for (const [q, line] of [
-    ["0", /^Play a game today:\s*\+200 XP$/],
-    ["4", /^Play a game today:\s*\+200 XP$/],
-    ["3t", /^Tomorrow:\s*\+200 XP$/],
-    ["2s", /^You missed yesterday, and your streak was saved\.$/],
-    ["guest", /^\s*$/],
-  ] as const) {
-    await page.goto(`/?streak=${q}`);
-    await expect(page.locator(".fd-streak-line")).toHaveText(line);
-    await expect(page.locator(".fd-streak-day")).toHaveCount(7);
+  // (`?streak=` sets what the server would send: none yet, 4 days, 12 with today played, a streak not read; "" is home without the switch.)
+  for (const [q, days] of [["", ""], ["0", ""], ["4", "4"], ["12t", "12"], ["none", ""]] as const) {
+    await page.goto(q ? `/?streak=${q}` : "/");
+    await expect(page.getByRole("main").getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+    const badge = page.locator(entry).locator(".fd-streak-badge");
+    await expect(badge).toHaveText(days);
+    await expect(badge).toHaveClass(days ? "fd-streak-badge" : "fd-streak-badge off");
+    // (The badge is inside its entry: a phone's on the button's corner, a computer's at the row's end.)
+    const [e, b] = [(await page.locator(entry).boundingBox())!, (await badge.boundingBox())!];
+    expect(b.x + b.width, `?streak=${q}: the badge's right edge`).toBeLessThanOrEqual(e.x + e.width + 5.5);
+    expect(b.x, `?streak=${q}: the badge's left edge`).toBeGreaterThanOrEqual(e.x);
     const boxes = await read();
     if (first) expect(boxes, `?streak=${q}: the same boxes`).toEqual(first);
     first ??= boxes;
-  }
-  await page.goto("/?streak=4");
-  await expect(page.locator(".fd-streak-day.done")).toHaveCount(4);
-  await expect(page.locator(".fd-streak-day.today")).toContainText("Today");
-  await page.locator(".fd-streak").click();
-  const note = page.getByRole("dialog", { name: "Your day streak" });
-  await expect(note).toContainText("Play a game with at least 15 moves of your own each day");
-  await expect(note).toContainText("Day 3 of each week of your streak adds a crate key, and day 7 adds a boss crate you choose.");
-  await expect(note).toContainText("keeps your streak going, but its key or boss crate comes with a later game that earns coins.");
-  await note.getByRole("button", { name: "▶ OK" }).click();
-  await expect(note).toHaveCount(0);
-  if (desktop()) return;
-  // A phone's short card (under 200 px: 375 × 667's 95, 360 × 740's 139): the words, today's line, the 7 days' names, the ⓘ and a smaller
-  // pawn, all inside the card (the review of #1221, M3: Eric's "nothing hidden"); one box whatever it shows. (360 × 640's 73 px keeps one
-  // row: the words and the 7 days.)
-  for (const [w, h] of [[375, 667], [360, 740], [360, 640]] as const) {
-    await page.setViewportSize({ width: w, height: h });
-    let same: unknown = null;
-    for (const [q, words] of [["4", "4-day streak"], ["2s", "2-day streak"], ["guest", "Sign in to keep a streak"]] as const) {
-      await page.goto(`/?streak=${q}`);
-      await expect(page.locator(".fd-streak-days")).toHaveText(words);
-      const f = await page.evaluate(() => {
-        const card = document.querySelector(".fd-hero")!.getBoundingClientRect();
-        const shown = (e: Element) => getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
-        const inside = (s: string) => [...document.querySelectorAll(`.fd-hero ${s}`)].filter(shown).every((e) => { const b = e.getBoundingClientRect(); return b.left >= card.left - 0.5 && b.right <= card.right + 0.5 && b.top >= card.top - 0.5 && b.bottom <= card.bottom + 0.5; });
-        const pawn = document.querySelector(".fd-hero .fd-pawn-hero")!;
-        return {
-          card: Math.round(card.height),
-          words: shown(document.querySelector(".fd-streak-long")!),
-          line: shown(document.querySelector(".fd-streak-line")!),
-          info: shown(document.querySelector(".fd-streak-info")!),
-          names: [...document.querySelectorAll(".fd-streak-label")].filter(shown).length,
-          pawn: shown(pawn) ? Math.round(pawn.getBoundingClientRect().height) : 0,
-          inside: [".fd-streak-head", ".fd-streak-line", ".fd-streak-day", ".fd-pawn-hero", ".fd-hero-id", ".fd-hero-profile"].every(inside),
-          box: [".fd-streak", ".fd-streak-row", ".fd-hero-in"].map((s) => { const b = document.querySelector(s)!.getBoundingClientRect(); return [Math.round(b.y), Math.round(b.height)]; }),
-        };
-      });
-      const at = `${w}×${h} (a ${f.card} px card), ?streak=${q}`;
-      expect(f.card, at).toBeLessThan(200);
-      if (h !== 640) expect(f.card, `${at}: a short card, not a very short one`).toBeGreaterThanOrEqual(90);
-      expect(f.words, `${at}: the words`).toBe(true);
-      expect(f.inside, `${at}: every part inside the card`).toBe(true);
-      if (f.card >= 90) {
-        expect([f.line, f.info, f.names], `${at}: today's line, the ⓘ and the 7 days' names`).toEqual([true, true, 7]);
-        expect(f.pawn, `${at}: a smaller pawn`).toBeGreaterThanOrEqual(30);
-      }
-      if (q === "2s") await expect(page.locator(".fd-streak-line")).toHaveText("You missed yesterday, and your streak was saved.");
-      if (same) expect(f.box, `${at}: the same boxes`).toEqual(same);
-      same ??= f.box;
-    }
   }
 });
 

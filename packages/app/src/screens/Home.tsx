@@ -9,7 +9,7 @@ import { BossDifficulty } from "../components/BossDifficulty.tsx";
 import { isAdmin, maiaAllowed, maiaLikely } from "../boss-brain.ts";
 import { prefetchMaia } from "../maia.ts";
 import type { ComponentChildren } from "preact";
-import { StreakStrip, homeStreak } from "../components/StreakStrip.tsx";
+import { StreakBadge, yourStreak } from "../components/StreakTrack.tsx";
 import { BackButton, ChatIcon, ChessFirst, DressedPawn, FdButton, FriendsIcon, GearIcon, LevelRing, LiveLine, Logo, RankLine, ShopIcon } from "../components/FrontDoor.tsx";
 import { ChatSheet } from "../components/ChatSheet.tsx";
 import { BackStep } from "../components/PageLayer.tsx";
@@ -1003,11 +1003,10 @@ export function HomeScreen({
   }, [intent?.n]);
   const computer = useMedia("(min-width: 1024px)");
   const questsLabel = questsOn === false ? "Sign in for quests" : "Quests";
-  // The day streak (Dec 3; StreakStrip.tsx): at the top of home's card, never the queue's small one. Greyed for a guest who must sign in
-  // to earn the daily reward, and while your profile loads.
+  // The day streak (Dec 4; StreakTrack.tsx): in the Quests pop-up, and its flame and day count on the Quests entry.
+  const streak = yourStreak(profile?.streak);
   const hero = (
-    <section class={`fd-hero${queueing ? "" : " has-streak"}`} aria-label="You">
-      {!queueing && <StreakStrip streak={homeStreak(profile?.streak, !!profile, !!account().config && mustSignInToPlayOnline())} onSignIn={onSignIn} />}
+    <section class="fd-hero" aria-label="You">
       {/* (A phone sizes your pawn to the room the card has. Home shows your tag above the pawn's head, centered (styles.css, `order`); the
           pawn comes first here, as the queue's small card has it beside the pawn.) */}
       <div class="fd-hero-in">
@@ -1108,6 +1107,7 @@ export function HomeScreen({
           from={quests.from}
           onReroll={quests.reroll}
           onClose={quests.close}
+          streak={streak}
         />
       )}
     </>
@@ -1451,6 +1451,7 @@ export function HomeScreen({
             // are yours.)
             <button type="button" class="fd-icon-btn fd-top-quests" aria-label="Quests" title={questsLabel} disabled={questsOn !== true} onClick={quests.show}>
               <QuestsBarIcon />
+              <StreakBadge streak={streak} />
             </button>
           )}
           <button

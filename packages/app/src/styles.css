@@ -10596,6 +10596,49 @@ button.fd-logo {
   text-align: center;
   box-shadow: 0 0 0 2px var(--fd-bg);
 }
+/*
+ * Your day streak on the Quests entry (StreakTrack.tsx's StreakBadge, Dec 4): a small flame and the day count, a badge on the corner of
+ * a phone's top-bar button (as Friends' count is; the button's icon stays an outline) and at the end of a computer's Daily Quests row.
+ * Always there, so nothing moves: greyed, with no number, until you have a streak. A still picture: nothing animates in the top bar.
+ */
+.fd-top-quests {
+  position: relative;
+}
+.fd-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 5px 0 4px;
+  border-radius: 999px;
+  background: var(--fd-panel);
+  color: var(--fd-text);
+  font: 800 11px/18px Archivo, system-ui, sans-serif;
+}
+.fd-streak-badge::before {
+  content: "";
+  width: 9px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16'%3E%3Cpath fill='%23ff8a1f' d='M6 .6c1 3 4.6 4.9 4.6 9.4a4.6 4.6 0 0 1-9.2 0c0-2.2 1.2-3.7 2.3-4.7.3 1.6 1 2.5 1.8 2.7C5.4 6 5.1 3.1 6 .6Z'/%3E%3Cpath fill='%23ffd34d' d='M6 7.4c.9 1.4 2.5 2.4 2.5 4.4a2.5 2.5 0 0 1-5 0c0-1.3.7-2.1 1.4-2.7.2.8.6 1.2 1 1.3C5.7 9.4 5.6 8.4 6 7.4Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.fd-streak-badge.off {
+  padding-right: 4px;
+}
+.fd-streak-badge.off::before {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.fd-top-quests .fd-streak-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  box-shadow: 0 0 0 2px var(--fd-bg);
+}
+.fd-menu-item .fd-streak-badge {
+  margin-left: auto;
+  background: var(--fd-panel-2);
+}
 .fd-back,
 .fd-icon-btn {
   width: 44px;
@@ -11752,479 +11795,14 @@ button.fd-logo {
     }
   }
 }
-/*
- * Home's day streak (Dec 3; components/StreakStrip.tsx): at the top of your card, the flame and the days in a row with an info mark,
- * 7 days of one fixed size, greyed until played (the next week's 7 in the same places), and one line under them. The block is the
- * same size whatever it shows and takes its room from your pawn, so nothing outside the card moves. A tap opens how it works.
- */
-.fd-streak {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  padding: 12px 12px 0;
-  border-radius: 22px 22px 0 0;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  --fd-streak-cell: 40px;
-}
-.fd-streak:focus-visible {
-  outline: 2px solid var(--fd-gold, #f5c542);
-  outline-offset: -2px;
-}
-.fd-streak-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  height: 20px;
-  line-height: 20px;
-  white-space: nowrap;
-}
-.fd-streak-count.streak-fire {
-  margin: 0;
-  gap: 5px;
-  font-size: 15px;
-  font-weight: 800;
-  vertical-align: 0;
-}
-.fd-streak-days {
-  color: var(--fd-text);
-}
-.fd-streak-info {
-  flex: none;
-  fill: none;
-  stroke: var(--fd-sub);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-.fd-streak-row {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 5px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.fd-streak-day {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  height: var(--fd-streak-cell);
-  border-radius: 9px;
-  background: var(--fd-panel-2);
-  color: var(--fd-sub);
-}
-.fd-streak-label {
-  font: 700 9px/10px Archivo, system-ui, sans-serif;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-.fd-streak-pic {
-  width: 20px;
-  height: 20px;
-  opacity: 0.5;
-  filter: grayscale(1);
-}
-/* (The key is drawn lying down, so it's shown a little bigger to read as big as a crate.) */
-.fd-streak-pic.key,
-.fd-streak-art.key {
-  transform: scale(1.35);
-}
-.fd-streak-day.done {
-  background: var(--fd-gold-soft);
-  color: var(--fd-gold-text);
-}
-.fd-streak-day.done .fd-streak-pic,
-.fd-streak-day.today .fd-streak-pic {
-  opacity: 1;
-  filter: none;
-}
-.fd-streak-day.today {
-  box-shadow: inset 0 0 0 2px var(--fd-gold);
-  color: var(--fd-gold-text);
-}
-.fd-streak-check {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 15px;
-  height: 15px;
-}
-.fd-streak-check circle {
-  fill: var(--fd-gold);
-}
-.fd-streak-check path {
-  fill: none;
-  stroke: var(--fd-gold-ink);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-/* The line under the days: one line whatever it says (today's reward, tomorrow's, or the saved streak). */
-.fd-streak-line {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 18px;
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 18px;
-  white-space: nowrap;
-  color: var(--fd-sub);
-}
-.fd-streak-line strong {
-  color: var(--fd-gold-text);
-  font-weight: 800;
-}
-.fd-streak-saved {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--fd-text);
-}
-.fd-streak-art {
-  display: inline-block;
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-/* (A guest's, or before your profile loads: the same box, greyed.) */
-.fd-streak.off .fd-streak-count svg {
-  filter: grayscale(1);
-  opacity: 0.45;
-}
-.fd-streak.off .fd-streak-days {
-  color: var(--fd-sub);
-  font-weight: 600;
-  font-size: 13px;
+/* How the day streak works (StreakTrack.tsx's note, opened from the Quests pop-up, so over it). */
+.streak-note-back {
+  z-index: 80;
 }
 .streak-note-card p {
   margin: 0 0 10px;
   font-size: 15px;
   line-height: 1.4;
-}
-@media (max-width: 1023px) {
-  /* (Your pawn gives the streak its room: the block's 102 px.) */
-  .fd-hero.has-streak .fd-pawn-hero {
-    height: clamp(48px, calc(100cqh - 72px - 102px), 270px);
-  }
-  /* (A card the streak leaves short: the tag beside the pawn, which keeps the pawn bigger, as on shorter phones without it.) */
-  @container fd-hero (max-height: 300px) {
-    .fd-hero.has-streak .fd-hero-in,
-    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
-      flex-direction: row;
-      gap: 14px;
-      padding: 4px 8px 8px;
-    }
-    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
-      order: 0;
-      margin-bottom: 36px;
-    }
-    .fd-hero.has-streak .fd-pawn-hero {
-      height: clamp(48px, calc(100cqh - 14px - 102px), 130px);
-    }
-  }
-  /*
-   * A short card (under 200 px: 375 × 667's is 95, 360 × 740's 139, 360 × 780's 179): the block keeps everything, smaller (the review of
-   * #1221, M3: Eric's "nothing hidden"). One row of 22 px holds the flame, the words and the ⓘ, with today's line at its right (the saved
-   * streak's on two small lines); under it the 7 days of 26 px with their names. 57 px in all. Your pawn, smaller, stands beside your tag
-   * in the room under it, and "View profile" stays in the card's bottom right.
-   */
-  @container fd-hero (max-height: 199px) {
-    .fd-hero.has-streak .fd-streak {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-rows: 22px var(--fd-streak-cell);
-      grid-template-areas: "head line" "row row";
-      column-gap: 8px;
-      row-gap: 3px;
-      padding: 6px 10px 0;
-      --fd-streak-cell: 26px;
-    }
-    .fd-hero.has-streak .fd-streak-head {
-      grid-area: head;
-      justify-content: flex-start;
-      gap: 6px;
-      height: 22px;
-    }
-    .fd-hero.has-streak .fd-streak-count.streak-fire {
-      gap: 4px;
-      font-size: 12px;
-    }
-    .fd-hero.has-streak .fd-streak-count svg {
-      width: 11px;
-      height: 15px;
-    }
-    .fd-hero.has-streak.fd-hero .fd-streak.off .fd-streak-days {
-      font-size: 11px;
-    }
-    .fd-hero.has-streak .fd-streak-info {
-      width: 14px;
-      height: 14px;
-    }
-    .fd-hero.has-streak .fd-streak-line {
-      grid-area: line;
-      justify-content: flex-end;
-      gap: 3px;
-      height: 22px;
-      font-size: 10px;
-      line-height: 11px;
-    }
-    .fd-hero.has-streak .fd-streak-art {
-      width: 14px;
-      height: 14px;
-    }
-    .fd-hero.has-streak .fd-streak-saved {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      white-space: normal;
-      text-align: right;
-      text-wrap: balance;
-    }
-    .fd-hero.has-streak .fd-streak-row {
-      grid-area: row;
-      gap: 3px;
-    }
-    .fd-hero.has-streak .fd-streak-day {
-      gap: 0;
-      border-radius: 7px;
-    }
-    .fd-hero.has-streak .fd-streak-label {
-      font-size: 8px;
-      line-height: 9px;
-    }
-    .fd-hero.has-streak .fd-streak-pic {
-      width: 14px;
-      height: 14px;
-    }
-    .fd-hero.has-streak .fd-streak-check {
-      right: -2px;
-      bottom: -2px;
-      width: 11px;
-      height: 11px;
-    }
-    /* (Your tag beside your pawn, centered in the room over "View profile", which sits at the card's bottom edge with its words at the foot
-       of its box; the icon at the tag's foot, so "LVL 12" over it clears the days. The pawn is at most 72 px, so a name of sixteen M's
-       shows whole on two lines from 360 px; on a narrower card it ends in "…" on its first. The row takes back the card's 10 px gap,
-       which a card's own query can't change.) */
-    .fd-hero.has-streak .fd-hero-in,
-    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
-      gap: 12px;
-      margin-top: -10px;
-      padding: 0 8px;
-    }
-    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
-      margin-bottom: 16px;
-    }
-    .fd-hero.has-streak .fd-hero-icon {
-      align-self: flex-end;
-    }
-    .fd-hero.has-streak .fd-pawn-hero {
-      flex: none;
-      align-self: center;
-      height: clamp(30px, calc(100cqh - 57px - 4px), 72px);
-    }
-    .fd-hero.has-streak .fd-hero-name {
-      -webkit-line-clamp: 2;
-    }
-    .fd-hero.has-streak .fd-hero-profile {
-      bottom: 0;
-      align-items: flex-end;
-      padding-bottom: 4px;
-    }
-  }
-  @container fd-hero (max-height: 199px) and (max-width: 299px) {
-    .fd-hero.has-streak .fd-hero-name {
-      -webkit-line-clamp: 1;
-    }
-  }
-  /* (Under 111 px (375 × 667's 95, 390 × 664's 93): the days are 24 px, so the room under the block is a row of 40 px: your pawn, then your
-     tag at its foot, clear of "View profile", its icon 30 px with "LVL 12" just above it, clear of the days.) */
-  @container fd-hero (max-height: 110px) {
-    .fd-hero.has-streak .fd-streak {
-      --fd-streak-cell: 24px;
-    }
-    .fd-hero.has-streak .fd-streak-pic {
-      width: 13px;
-      height: 13px;
-    }
-    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
-      align-self: flex-end;
-      margin-bottom: 0;
-    }
-    .fd-hero.has-streak .fd-hero-icon {
-      width: 30px;
-      height: 30px;
-      font-size: 24px;
-    }
-    /* (As wide as the 30 px icon with room to spare: "LVL 38" spans about 0.92 of it, inside the level test's 0.85 to 1.03 on any font.) */
-    .fd-hero.has-streak .fd-level {
-      bottom: calc(100% + 1px);
-      font-size: 8px;
-      line-height: 8px;
-      letter-spacing: 0.06em;
-    }
-    .fd-hero.has-streak .fd-hero-in,
-    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
-      align-items: center;
-      justify-content: flex-start;
-      gap: 10px;
-      padding: 0 112px 0 10px;
-    }
-    .fd-hero.has-streak .fd-pawn-hero {
-      height: calc(100cqh - 55px - 4px);
-    }
-    /* (One line of name in the 38 px row: a name too long for it ends in "…".) */
-    .fd-hero.has-streak .fd-hero-name {
-      -webkit-line-clamp: 1;
-    }
-  }
-  /*
-   * A very short card (under 90 px: 360 × 640's is 73), where the block above and your tag don't both fit: one row of 28 px, the flame
-   * and the words, then the 7 days without their names (today's still ringed, its prize drawn). Today's line, the names, the ⓘ and your
-   * pawn don't fit here (they need about 95 px): the director's call, Dec 3, kept for this size only, which the review of #1221 (M3)
-   * takes to Eric. Your tag and "View profile" share the row under it.
-   */
-  @container fd-hero (max-height: 89px) {
-    .fd-hero.has-streak .fd-streak {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px 0;
-      --fd-streak-cell: 28px;
-    }
-    .fd-hero.has-streak .fd-streak-head {
-      flex: none;
-      height: 28px;
-    }
-    .fd-hero.has-streak .fd-streak-count.streak-fire,
-    .fd-hero.has-streak.fd-hero .fd-streak.off .fd-streak-days {
-      font-size: 10px;
-    }
-    .fd-hero.has-streak .fd-streak-line,
-    .fd-hero.has-streak .fd-streak-info,
-    .fd-hero.has-streak .fd-streak-label {
-      display: none;
-    }
-    .fd-hero.has-streak .fd-streak-row {
-      flex: 1;
-      min-width: 0;
-      gap: 3px;
-    }
-    .fd-hero.has-streak .fd-streak-pic {
-      width: 16px;
-      height: 16px;
-    }
-    .fd-hero.has-streak .fd-streak-check {
-      width: 12px;
-      height: 12px;
-    }
-    .fd-hero.has-streak .fd-pawn-hero {
-      display: none;
-    }
-    .fd-hero.has-streak .fd-hero-in,
-    .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-in {
-      padding: 0 124px 0 12px;
-    }
-  }
-}
-@media (min-width: 1024px) {
-  /* (In the card's flow at its top, your tag and pawn centered in the room under it; the pawn as tall as that room allows.) */
-  .fd-root.framed .fd-hero.has-streak {
-    container: fd-streak-hero / size;
-    justify-content: flex-start;
-    padding-top: 0;
-  }
-  .fd-root.framed .fd-hero.has-streak .fd-hero-id {
-    margin-top: auto;
-  }
-  .fd-root.framed .fd-hero.has-streak .fd-pawn-hero {
-    width: auto;
-    max-width: 100%;
-    height: min(calc(100cqh - 250px), 420px * 154 / 170);
-    margin-bottom: auto;
-  }
-  /* (A short card (a 1024 px window's, about 275 px): your tag beside the pawn under the block, as a phone's short card has it.) */
-  @container fd-streak-hero (max-height: 460px) {
-    .fd-root.framed .fd-hero.has-streak .fd-hero-in {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: center;
-      gap: 18px;
-      margin: auto 0;
-      padding-bottom: 36px;
-      min-height: 0;
-    }
-    .fd-root.framed .fd-home:not(.queueing) .fd-hero.has-streak .fd-hero-id {
-      order: 0;
-      margin: 0;
-    }
-    .fd-root.framed .fd-hero.has-streak .fd-pawn-hero {
-      flex: none;
-      /* (A fixed size: the room a 1024 px window's card leaves under the block, about 90 px.) */
-      width: auto;
-      height: 88px;
-      margin: 0;
-    }
-  }
-  /* (A very short one, a 1024 × 700 window's: a smaller pawn, level with "View profile".) */
-  @container fd-streak-hero (max-height: 260px) {
-    .fd-root.framed .fd-hero.has-streak .fd-hero-in {
-      padding-bottom: 0;
-    }
-    .fd-root.framed .fd-hero.has-streak .fd-pawn-hero {
-      height: 64px;
-    }
-  }
-  .fd-hero.has-streak .fd-streak {
-    order: -2;
-    margin: 0 -18px;
-    width: calc(100% + 36px);
-    padding: 20px 20px 0;
-    gap: 10px;
-    --fd-streak-cell: 62px;
-  }
-  .fd-hero.has-streak .fd-streak-head {
-    height: 24px;
-  }
-  .fd-hero.has-streak .fd-streak-count.streak-fire {
-    font-size: 18px;
-  }
-  .fd-hero.has-streak .fd-streak-count svg {
-    width: 17px;
-    height: 23px;
-  }
-  .fd-hero.has-streak .fd-streak-line {
-    height: 22px;
-    font-size: 15px;
-  }
-  .fd-hero.has-streak .fd-streak-art {
-    width: 22px;
-    height: 22px;
-  }
-  .fd-hero.has-streak .fd-streak-row {
-    gap: 8px;
-  }
-  .fd-hero.has-streak .fd-streak-label {
-    font-size: 11px;
-    line-height: 12px;
-  }
-  .fd-hero.has-streak .fd-streak-pic {
-    width: 30px;
-    height: 30px;
-  }
-  .fd-hero.has-streak .fd-streak-check {
-    width: 18px;
-    height: 18px;
-  }
 }
 /* The RANKED row (Eric, Oct 16): its small label right above the three ranked modes. */
 .fd-ranked {
@@ -29389,6 +28967,273 @@ body.mo-on .mm-scrim {
   .qo-title {
     font-size: 21px;
     padding: 5px 16px 8px;
+  }
+}
+/*
+ * The day streak in the Quests pop-up (StreakTrack.tsx; Eric's approved mockup, Dec 4): a panel under the title, the count and the week
+ * over 7 bubbles of 26 px joined by a 3 px line, gold up to the last day played (`--qo-reach`, a share of the six gaps, grown in as the
+ * pop-up opens: a transform, nothing else moves), today's bubble ringed, the key and the boss crate in their bubbles; today's reward (or
+ * the saved streak) under it. One size whatever it shows; greyed until your streak is read. The ⓘ is the button, and its tap area is the
+ * whole panel.
+ */
+.qo-streak {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px 7px;
+  background: var(--qo-row);
+  border: 1.5px solid var(--fd-line);
+  border-radius: 16px;
+}
+.qo-streak:has(.qo-streak-info:focus-visible) {
+  outline: 2px solid var(--fd-gold);
+  outline-offset: 2px;
+}
+.qo-streak-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+}
+.qo-streak-count.streak-fire {
+  margin: 0;
+  gap: 5px;
+  font: 800 14px/18px Archivo, system-ui, sans-serif;
+  color: var(--fd-text);
+}
+.qo-streak-info {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fd-sub);
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.qo-streak-info::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 16px;
+}
+.qo-streak-info svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.qo-streak-week {
+  margin-left: auto;
+  font: 800 11px Archivo, system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fd-gold-text);
+}
+.qo-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* (The line runs between the first and last bubbles' centers: half a column in from each side.) */
+  --qo-col: calc(100% / 7);
+}
+.qo-track::before,
+.qo-track::after {
+  content: "";
+  position: absolute;
+  top: 11.5px;
+  left: calc(var(--qo-col) / 2);
+  width: calc(100% - var(--qo-col));
+  height: 3px;
+  border-radius: 2px;
+  background: var(--qo-track);
+}
+.qo-track::after {
+  background: linear-gradient(90deg, #f8d77e, #e2a92c);
+  transform-origin: left center;
+  transform: scaleX(var(--qo-reach, 0));
+  animation: qo-reach 900ms ease-out;
+}
+@keyframes qo-reach {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qo-track::after {
+    animation: none;
+  }
+}
+.qo-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.qo-bub {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--qo-card);
+  border: 2px solid var(--fd-line);
+  color: var(--fd-gold-ink);
+}
+.qo-bub svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.qo-bub .item-art {
+  width: 20px;
+  height: 20px;
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.qo-step.prize .qo-bub .item-art {
+  opacity: 0.8;
+  filter: none;
+}
+.qo-step.done .qo-bub {
+  background: var(--fd-gold);
+  border-color: var(--fd-gold);
+}
+.qo-step.done .qo-bub .item-art {
+  opacity: 1;
+  filter: none;
+}
+.qo-step.today .qo-bub {
+  border-color: var(--fd-gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fd-gold) 30%, transparent);
+}
+.qo-bub-check {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--fd-green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.6 2.6 5.4-5.6' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 9px no-repeat;
+}
+.qo-step-day {
+  font: 700 9px/10px Archivo, system-ui, sans-serif;
+  white-space: nowrap;
+  color: var(--fd-sub);
+}
+.qo-step.done .qo-step-day,
+.qo-step.today .qo-step-day {
+  color: var(--fd-gold-text);
+}
+.qo-streak-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--fd-sub);
+}
+.qo-streak-line strong {
+  color: var(--fd-gold-text);
+  font-weight: 800;
+}
+.qo-streak-saved {
+  color: var(--fd-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qo-streak-art {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+}
+/* (The key is drawn lying down, so it's shown a little bigger to read as big as a crate.) */
+.qo-streak-art.key {
+  transform: scale(1.3);
+}
+/* (Until your streak is read: the same panel, greyed, the prizes too.) */
+.qo-streak.off .qo-streak-count {
+  color: var(--fd-sub);
+}
+.qo-streak.off .qo-streak-count svg {
+  filter: grayscale(1);
+  opacity: 0.5;
+  animation: none;
+}
+.qo-streak.off .qo-streak-week,
+.qo-streak.off .qo-step-day {
+  color: var(--fd-sub);
+}
+.qo-streak.off .qo-step.prize .qo-bub .item-art {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+/* (With the streak at its top, the quests shrink on a short screen so the card still fits a 360 × 640 phone with nothing scrolling.) */
+@media (max-height: 760px) {
+  .qo-card.qo-quests {
+    gap: 7px;
+    padding-top: 36px;
+  }
+  .qo-card.qo-quests .qo-rows {
+    gap: 7px;
+  }
+  .qo-card.qo-quests .qo-row {
+    grid-template-columns: 42px minmax(0, 1fr) 76px;
+    gap: 8px;
+    min-height: 0;
+    padding: 7px 8px;
+  }
+  .qo-card.qo-quests .qo-pic {
+    width: 42px;
+    height: 42px;
+  }
+  .qo-card.qo-quests .hb-pieces.qo-pieces,
+  .qo-card.qo-quests .hb-pieces.qo-board {
+    width: 36px;
+    height: 36px;
+  }
+  .qo-card.qo-quests .qo-pic .qo-boss {
+    width: 38px;
+    height: 37px;
+  }
+  .qo-card.qo-quests .qo-name {
+    font-size: 14px;
+  }
+  .qo-card.qo-quests .qo-goal {
+    font-size: 12px;
+  }
+  .qo-card.qo-quests .qo-progress {
+    margin-top: 3px;
+  }
+  .qo-card.qo-quests .qo-thing .item-art {
+    width: 26px;
+    height: 26px;
+  }
+  .qo-card.qo-quests .qo-title {
+    font-size: 20px;
+    padding: 3px 18px 7px;
+  }
+  .qo-card.qo-quests .qo-ok {
+    min-height: 44px;
+    margin-top: 0;
   }
 }
 /* ---------------- The friends page (Nov 11; screens/Friends.tsx) ----------------

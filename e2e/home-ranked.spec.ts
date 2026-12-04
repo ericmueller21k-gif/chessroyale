@@ -626,8 +626,7 @@ test("test rank and level (Eric, Oct 28; the level real since Nov 9): an admin's
   // the difference, and your pawn too when it stands beside the tag on a short card: those sideways boxes aren't compared,
   // everything else is, the tag's height and top included.)
   const byWords = new Set([".fd-hero-id", ".fd-hero-icon", ".fd-hero-text", ".fd-pawn-hero"]);
-  // (A part neither page shows, the pawn on a card the day streak leaves short (Dec 3), has nothing to compare.)
-  for (const sel of parts) for (const d of ["x", "y", "width", "height"] as const) if ((admin[sel] || player[sel]) && !(byWords.has(sel) && (d === "x" || (d === "width" && sel !== ".fd-pawn-hero")))) expect(Math.abs(admin[sel]![d] - player[sel]![d]), `${sel}'s ${d}: the same for an admin and a player`).toBeLessThanOrEqual(1);
+  for (const sel of parts) for (const d of ["x", "y", "width", "height"] as const) if (!(byWords.has(sel) && (d === "x" || (d === "width" && sel !== ".fd-pawn-hero")))) expect(Math.abs(admin[sel]![d] - player[sel]![d]), `${sel}'s ${d}: the same for an admin and a player`).toBeLessThanOrEqual(1);
 
   // The level above the icon: "LVL 38", as wide as the icon, centered, in the rating's gray, tiny.
   const icon = (await page.locator(".fd-hero-icon").boundingBox())!;

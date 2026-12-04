@@ -13,6 +13,7 @@ import { ARENA_TOWN_BADGE } from "../home-art/arena-town-badge.ts";
 import { MOUSE_LAYOUT } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
 import { questsForYou } from "../quests.ts";
+import { StreakBadge, yourStreak } from "./StreakTrack.tsx";
 import { TROPHY_PATHS } from "../ladder.ts";
 
 /** Where the computer's side menu can take you. */
@@ -55,12 +56,13 @@ const crown = () => (
   </Icon>
 );
 
-function Item({ label, icon, on, tip, tour, title, disabled, locked, onClick }: { label: string; icon: ComponentChildren; on?: boolean; tip?: boolean; tour?: string; title?: string; disabled?: boolean; locked?: boolean; onClick: () => void }) {
+function Item({ label, icon, on, tip, tour, title, disabled, locked, end, onClick }: { label: string; icon: ComponentChildren; on?: boolean; tip?: boolean; tour?: string; title?: string; disabled?: boolean; locked?: boolean; end?: ComponentChildren; onClick: () => void }) {
   // (`locked`: a guest's, where sign-in is set up (Dec 2): greyed in place, its tap the sign-up prompt (App.tsx's nav), so not disabled.)
   return (
     <button type="button" class={`fd-menu-item${on ? " on" : ""}${locked ? " guest-locked" : ""}`} data-tour={tour} aria-current={on ? "page" : undefined} title={title ?? (tip ? label : undefined)} disabled={disabled} onClick={onClick}>
       <span class="fd-menu-icon">{icon}</span>
       <span>{label}</span>
+      {end}
     </button>
   );
 }
@@ -144,6 +146,8 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           on={page === "quests"}
           disabled={questsOn !== true}
           onClick={nav.quests}
+          // (Your day streak's flame and count (Dec 4): the streak is in the pop-up this opens. Not on a game's screen, whose menu is icons.)
+          end={game ? undefined : <StreakBadge streak={yourStreak(p?.streak)} />}
           icon={
             <Icon>
               <path d="M8 4H6.5A2.5 2.5 0 0 0 4 6.5v13A2.5 2.5 0 0 0 6.5 22h11a2.5 2.5 0 0 0 2.5-2.5v-13A2.5 2.5 0 0 0 17.5 4H16" />

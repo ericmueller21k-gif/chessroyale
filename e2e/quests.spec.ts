@@ -65,6 +65,59 @@ test("the Quests button opens the server's quests (names, goals, progress, rewar
   await expect(dialog(page)).toHaveCount(0);
 });
 
+test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line under the title, filled for the days played, today's ringed, today's reward under it; one size whatever it shows; a tap opens how it works, and Escape closes that first", async ({ page }) => {
+  const d = dialog(page);
+  const open = async (streak: string) => {
+    await homeWith(page, `squad-up:1,fifty-fifty,regular:3&streak=${streak}`, ["Squad Up", "Fifty-Fifty", "Regular"]);
+    await entry(page).click();
+    await expect(d.locator(".qo-step")).toHaveCount(7);
+    // (The card has opened: its boxes are read at its full size.)
+    await d.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  };
+  const read = () => d.evaluate((el) => [".qo-streak", ".qo-track", ".qo-streak-line", ".qo-rows", ".qo-ok"].map((s) => { const b = el.querySelector(s)!.getBoundingClientRect(); return [s, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; }));
+  let first: unknown = null;
+  // (`?streak=` sets what the server would send: none yet, 4 days with today to play, 3 with today played, 2 with yesterday saved, not read.)
+  for (const [q, count, line, done, today] of [
+    ["0", "Start a streak today", /^Play a game today:\s*\+200 XP$/, 0, "Today"],
+    ["4", "4-day streak", /^Play a game today:\s*\+200 XP$/, 4, "Today"],
+    ["3t", "3-day streak", /^Tomorrow:\s*\+200 XP$/, 3, "Day 3"],
+    ["2s", "2-day streak", /^You missed yesterday, and your streak was saved\.$/, 2, "Today"],
+    ["none", "Day streak", /^\s*$/, 0, null],
+  ] as const) {
+    await open(q);
+    await expect(d.locator(".qo-streak-count")).toHaveText(count);
+    await expect(d.locator(".qo-streak-line")).toHaveText(line);
+    await expect(d.locator(".qo-step.done")).toHaveCount(done);
+    await expect(d.locator(".qo-step.today")).toHaveCount(today ? 1 : 0);
+    if (today) await expect(d.locator(".qo-step.today .qo-step-day")).toHaveText(today);
+    const boxes = await read();
+    if (first) expect(boxes, `?streak=${q}: the same boxes`).toEqual(first);
+    first ??= boxes;
+  }
+  // 4 days, today to play: days 1 to 4 filled (day 3's key ticked), the fifth ringed, the line's gold up to day 4 (3 of the 6 gaps).
+  await open("4");
+  await expect(d.locator(".qo-step-day")).toHaveText(["Day 1", "Day 2", "Day 3", "Day 4", "Today", "Day 6", "Day 7"]);
+  expect(await d.locator(".qo-step").evaluateAll((els) => els.map((el) => `${el.classList.contains("done") ? "done" : ""}${el.classList.contains("today") ? "today" : ""}`))).toEqual(["done", "done", "done", "done", "today", "", ""]);
+  await expect(d.locator(".qo-step").nth(2).locator(".qo-bub-check")).toHaveCount(1);
+  expect(await d.locator(".qo-track").evaluate((el) => (el as HTMLElement).style.getPropertyValue("--qo-reach"))).toBe("0.5");
+  // A tap anywhere on the panel (here on today's reward) opens how it works, over the pop-up; Escape closes it and leaves the pop-up.
+  const line = (await d.locator(".qo-streak-line").boundingBox())!;
+  await page.mouse.click(line.x + line.width / 2, line.y + line.height / 2);
+  const note = page.getByRole("dialog", { name: "Your day streak" });
+  await expect(note).toContainText("Play a game with at least 15 moves of your own each day");
+  await expect(note).toContainText("Day 3 of each week of your streak adds a crate key, and day 7 adds a boss crate you choose.");
+  await expect(note).toContainText("keeps your streak going, but its key or boss crate comes with a later game that earns coins.");
+  await page.keyboard.press("Escape");
+  await expect(note).toHaveCount(0);
+  await expect(d).toBeVisible();
+  await expect(d.getByRole("button", { name: "Got it" })).toBeFocused();
+  await d.getByRole("button", { name: "How your day streak works" }).click();
+  await note.getByRole("button", { name: "▶ OK" }).click();
+  await expect(note).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(d).toHaveCount(0);
+});
+
 test.describe("the day's first home visit", () => {
   test.use({ questsSeen: false });
 

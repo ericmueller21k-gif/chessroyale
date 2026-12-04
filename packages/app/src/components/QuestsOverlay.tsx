@@ -1,13 +1,16 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BossPortrait } from "./BossPortrait.tsx";
-import { QUESTS, type QuestIcon, type QuestView } from "@chessroyale/core";
+import { QUESTS, type QuestIcon, type QuestView, type StreakView } from "@chessroyale/core";
 import { questSound, warmQuestSounds } from "../sound.ts";
 import { KeyArt, WinterCrateArt } from "./Items.tsx";
 import { questCountdowns, useQuests } from "../quests.ts";
+import { StreakNote, StreakTrack, yourStreak } from "./StreakTrack.tsx";
+import { account } from "../account.ts";
 
 /**
  * The daily quests overlay (design: notes/briefs/design-xp-quests.md, section 5; Eric's reference of Nov 9): a framed card over
- * home, the HunChess app icon in a crest, "Daily Quests", when the dailies renew, then one row per quest (its picture, name, goal,
+ * home, the HunChess app icon in a crest, "Daily Quests", when the dailies renew, your day streak (Dec 4: StreakTrack.tsx, the week as
+ * bubbles on a line and today's reward; a tap opens how it works), then one row per quest (its picture, name, goal,
  * progress bar and count, its reward drawn with the shop's art) and "Got it". Two daily rows and the weekly one under its own
  * label and countdown. Each daily has a small reroll button (each its own free one a day: greyed once used, or on a finished quest). The ×,
  * "Got it", Escape or a tap outside close it.
@@ -38,6 +41,8 @@ export interface QuestsOverlayProps {
   from?: Readonly<Record<string, number>> | null;
   onReroll: (id: string) => void;
   onClose: () => void;
+  /** Your day streak, drawn as a track under the title (StreakTrack.tsx). Undefined until it's read: the same panel, greyed. */
+  streak: StreakView | undefined;
 }
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -236,8 +241,16 @@ function QuestRow({ q, onReroll, from, go = false, onShown }: { q: QuestView; on
   );
 }
 
-export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, from, onReroll, onClose }: QuestsOverlayProps) {
+export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, from, onReroll, onClose, streak }: QuestsOverlayProps) {
   const ok = useRef<HTMLButtonElement>(null);
+  // (How the streak works, open over the card: Escape closes it first, and "Got it" has the focus again after.)
+  const [note, setNote] = useState(false);
+  const noteUp = useRef(false);
+  noteUp.current = note;
+  const closeNote = useCallback(() => {
+    setNote(false);
+    ok.current?.focus({ preventScroll: true });
+  }, []);
   // (The moved quests in the overlay's order, decided once as it opens; reduced motion: none, the new counts at once.)
   const [moved] = useState(() => (from && !reduced() ? quests.filter((q) => from[q.id] !== undefined).map((q) => q.id) : []));
   // (Whose turn it is: -1 until `show.startMs` after it opens, then each moved quest's in order; past the end, all shown.)
@@ -258,7 +271,7 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
   useLayoutEffect(() => {
     ok.current?.focus({ preventScroll: true });
     // (Its Escape is its own, heard first: nothing under it (a page layer, a screen, the town) acts on it too.)
-    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onClose());
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), noteUp.current ? closeNote() : onClose());
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [onClose]);
@@ -266,7 +279,7 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
   const weekly = quests.filter((q) => q.period === "weekly");
   return (
     <div class="qo-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="qo-card" role="dialog" aria-modal="true" aria-labelledby="qo-title">
+      <div class="qo-card qo-quests" role="dialog" aria-modal="true" aria-labelledby="qo-title">
         <span class="qo-crest" aria-hidden="true">
           <img class="qo-crest-img" src="/icons/icon.svg" alt="" />
         </span>
@@ -284,6 +297,7 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
             {paused ? "Quests are paused for a moment." : `New quests in ${dailyResetIn}`}
           </span>
         </header>
+        <StreakTrack streak={streak} onAbout={() => setNote(true)} />
         <ul class="qo-rows">
           {dailies.map((q) => (
             <QuestRow key={q.id} q={q} onReroll={onReroll} {...rowProps(q)} />
@@ -305,6 +319,7 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
           Got it
         </button>
       </div>
+      {note && <StreakNote onClose={closeNote} />}
     </div>
   );
 }
@@ -322,5 +337,5 @@ export function QuestsLayer({ onClose }: { onClose: () => void }) {
   }, [q.close, onClose]);
   if (!q.answer) return null;
   const left = questCountdowns(q.answer, q.receivedAt);
-  return <QuestsOverlay quests={q.answer.quests} dailyResetIn={left.daily} weeklyResetIn={left.weekly} paused={!!q.answer.paused} from={q.from} onReroll={q.reroll} onClose={close} />;
+  return <QuestsOverlay quests={q.answer.quests} dailyResetIn={left.daily} weeklyResetIn={left.weekly} paused={!!q.answer.paused} from={q.from} onReroll={q.reroll} onClose={close} streak={yourStreak(account().profile?.streak)} />;
 }
