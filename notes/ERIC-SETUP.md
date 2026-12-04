@@ -7,7 +7,9 @@ before replying.** No secret values, account numbers, his home or parents' addre
 
 ## Done
 - **HunChess LLC**: approved Nov 30, 2026 (Illinois SOS, file 19064328). Address on file is his parents' house (not here).
-- **EIN**: Eric has it (Dec 1, 2026). The number isn't kept here.
+- **EIN**: Eric has it (Dec 1, 2026). The number isn't kept here. Dec 4 ~17:05: Eric thinks he lost the number. He never sent the digits in chat (Dec 1 log: "got my EIN number" only).
+  Recovery given: the CP 575 PDF from the online application (Downloads), the mailed CP 575 if he picked mail, or the IRS Business &
+  Specialty Tax Line (800-829-4933) for the number and a 147C letter. Never store the number here.
 - **DMCA designated agent**: filed Dec 1, DMCA-1087979, with his personal address and cell for now.
 - **Domain**: hunchess.com on Cloudflare; the game sits behind Cloudflare Access (Zero Trust), Eric only.
 - **Email**: hunchess.com mail runs on Microsoft 365 (Exchange Online; MX outlook.com); Resend's records kept for sending codes.
