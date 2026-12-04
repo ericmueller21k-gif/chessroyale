@@ -1,5 +1,6 @@
 import { PartyClient, createParty, currentParty, forgetParty, partyStatus } from "./squads.ts";
 import type { TowerState, TowerStripInfo } from "./tower.ts";
+import type { NetTowerFloorAt } from "@chessroyale/chess/squads";
 import { showBanNotice } from "./components/FairPlay.tsx";
 
 /**
@@ -105,6 +106,8 @@ export async function joinTowerParty(code: string): Promise<boolean> {
       const f = { code: up, lobby, pass, seat };
       // (The party as its START placed it: its others walk in with you, and stand there after (its socket closes until the floor's over).)
       floorMates = matesOf(p);
+      // (And the floor as the party began it, for a friend's climb: Dec 4, partyFloorInfo.)
+      floorAt = p.party?.tower?.at ?? null;
       if (floorHandler) floorHandler(f);
       else floorWaiting = f;
       emit();
@@ -226,7 +229,7 @@ export function partyFloorInfo(state: TowerState | null, lobby: string): Omit<Pa
     const r = state?.runs[kind];
     if (r?.fight?.lobby === lobby) return { floor: r.floor, bosses: r.bosses, beaten: r.beaten, lives: r.lives, mine: kind };
   }
-  const at = towerParty()?.party?.tower?.at;
+  const at = towerParty()?.party?.tower?.at ?? floorAt;
   return at && at.lobby === lobby ? { floor: at.floor, bosses: at.bosses, beaten: at.beaten, lives: at.lives, mine: "none", ...(at.host ? { host: at.host } : {}) } : null;
 }
 
@@ -251,6 +254,8 @@ const matesOf = (p: PartyClient | null): { seat: number }[] =>
     .sort((a, b) => a.seat - b.seat);
 /** The others as the party's last floor began (its socket closed while it's played, and is opened again after). */
 let floorMates: { seat: number }[] = [];
+/** The party's last floor as its START began it (Dec 4: NetTowerFloorAt), kept as the mates are. */
+let floorAt: NetTowerFloorAt | null = null;
 
 /** The others in your party, in seat order: as the party is now, or as its floor began while you're away from it (on the floor). */
 export function partyMates(): { seat: number }[] {

@@ -204,8 +204,10 @@ async function admin(p: { page: Page }) {
 }
 /** The floor's match begun for everyone, the admin's 🏆 pressed and every page's pick in: the floor won. */
 async function winFloor(pages: Page[], adminPage: Page, floor: number) {
-  for (const p of pages) await expect.poll(async () => (await floorNow(p))?.floor ?? null, { timeout: 60_000 }).toBe(floor);
+  // (Each page through its floor room into the match: the strip names the floor. Read in the match, as a page can pass the room while
+  // another is still being waited on.)
   for (const p of pages) await expect.poll(() => phase(p), { timeout: 120_000 }).toBe("play");
+  for (const p of pages) await expect(p.locator(".tw-strip").first()).toContainText(`Floor ${floor}`);
   await adminPage.getByRole("button", { name: "Win this match (testing)" }).click();
   await expect(adminPage.getByRole("button", { name: "Your next move wins this match (testing)" })).toBeDisabled({ timeout: 20_000 });
   for (const p of pages) await submitMove(p, "e2e4");
@@ -293,6 +295,9 @@ test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo
   }
   boClerk = await tapRoom(bo.page, "keeper", "Clerk");
   await boClerk.getByRole("button", { name: "Leave party" }).click();
+  // (Bo home again, where a friend's invite shows.)
+  await bo.page.goto("/?nolanding&debug");
+  await expect(bo.page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await jump(11);
   clerk = await tapRoom(ann.page, "keeper", "Clerk");
   await clerk.getByRole("button", { name: "Leave party" }).click();

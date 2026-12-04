@@ -281,7 +281,8 @@ test("the blocks' sizes and spaces are the mockup's: each card's height, the gap
       near("the gap between tiles", m.tileGap, 5.8, 2);
       near("the last tile to Cosmetics' bottom", m.tilesToBottom, 4.5, 2);
       // The whole page at 390 × 844 with five matches and three items: about 950 (the director's), and no more.
-      near("the page's height", m.pageH, 950, 20);
+      // (The Battle Tower line under the level since Dec 4: two 20 px lines and its 2.6 px gap more on a phone.)
+      near("the page's height (with the Battle Tower line)", m.pageH, 950 + 42.6, 20);
     }
   }
 });
