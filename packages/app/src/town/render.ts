@@ -4535,6 +4535,15 @@ export class Renderer {
     return it?.on ? { x0: it.x0, y0: it.y0, x1: it.x1, y1: it.y1, fx: it.fx, fy: it.fy, hy: it.hy } : null;
   }
 
+  /** Where person `i`'s head was drawn this frame (box pixels), into `out`: false if they weren't drawn. Nothing allocated. */
+  headOf(i: number, out: { x: number; y: number }): boolean {
+    const it = this.personItem(i);
+    if (!it?.on) return false;
+    out.x = it.fx;
+    out.y = it.hy;
+    return true;
+  }
+
   private personItem(i: number): Item | null {
     for (const it of this.items) if (it.kind === "person" && it.i === i) return it;
     return null;

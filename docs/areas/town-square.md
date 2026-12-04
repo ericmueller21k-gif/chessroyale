@@ -67,6 +67,18 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   "Back to me" did (the camera comes back to you). `.town-controls` is the row's box: the edge chips, the statue close-up and the
   chat box (`clampBox`) keep clear of it (`keepClear`, `buttons()`), so they follow it to its new place; the town card has never
   been kept clear of them (the buttons draw over a card), and a row 36 px high covers less of it than the stack did.
+  **Since Dec 4 (the town audit's S5 and S6; [decision](../decisions/2026-12-04-town-controls.md)):** on a touch screen (`pointer: coarse`)
+  every control is 44 px, 4 px apart (the keys 140 px across, the −/+ pair 92 × 44, the focus button 44 × 44; the corner 140 × 142), in
+  the same layout and the same corner; a mouse's stay 27 px. One size lays the corner out (`--key`, `--key-gap`, `--key-icon` on
+  `.town-controls`, town.css). **− and + each grey at their end** (`disabled`): − at the farthest of the five steps, + at the closest,
+  both live in between; the dark "pressed" half is gone. Inside a building, whose camera has two steps, one of the pair is always greyed.
+  The cost on a phone: the statue close-up fits above or beside a bigger corner, so it is a size smaller on short or narrow screens (its
+  quote's letters 10 px at 390 × 664, 7.5 px at 320 × 568), and a figure standing just right of and below your pawn can be under a key.
+  **The first-time hint (Dec 4, the audit's S7; Eric: "the white's the way to go"; `town/hint.ts`):** a white bubble over your pawn,
+  "Tap where you want to go." (a computer: "Click where you want to go."), on a first visit. Your first walk takes it away and it never
+  comes back on that device (`brc.townMoved`). `.town-hint` is in the page only if you hadn't walked before this visit; the town's loop
+  places it over your pawn's head (`Renderer.headOf`) while it shows; `pointer-events: none`, so a tap goes through it. Test:
+  `e2e/town-controls.spec.ts`, the Dec 4 check.
 - **The camera** (`town/camera.ts`, pure math): a pitched pinhole camera over a ground that drops away from the focus
   point (a small round world), cut at a rim that forms the horizon. Two tuned sets, the phone's and the computer's,
   blended by the box's width / height (0.6 = all phone, 1.4 = all computer). Zooming out raises the camera, moves it back,
@@ -810,7 +822,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   drawn into canvases as the room loads, behind the black; animated pieces loop on one clock (the hoops, the pond, the palm, the fountain,
   the crate, the balloon cart). A piece nearer the camera than `nearFull` squares fades out (gone by `nearGone`): the front wall as you
   stand at the door. One loop on one Canvas 2D canvas; headless, 60 fps walking on a phone and a computer (Nov 2).
-- **The camera.** You start at **the town's zoomed-in camera** (`SHOP_FEEL.startZoom` 1, the − pressed; Eric, Nov 3: "the further out of
+- **The camera.** You start at **the town's zoomed-in camera** (`SHOP_FEEL.startZoom` 1, the − greyed since Dec 4; Eric, Nov 3: "the further out of
   the two by default"; it was Close until then: docs/decisions/2026-11-03-home-zoom-out.md). + goes to **Close** (`SHOP_FEEL.close`: h 3.2,
   back 2.4, pitch 24°, cy 0.3, in place of the town's numbers of those names; the box's shape blends the rest as in the town). The town's
   − / + switch between the two (the wheel
@@ -1330,6 +1342,10 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     there (`streetSnapMs`) and is snapped; a tap's walk or a run next locks it in as the normal heading off a strip, which the arrows,
     the screen step and runs follow. Not snapped, or an arrow first: the first step eases back. The town opening and a building's in and
     out reset it to north (`freshView`); a home's strip turns the view but leaves the base alone.
+  - **A pinch steps the zoom** (Dec 4, `town/pinch.ts`, pure): two fingers on the map zoom in a step each time they spread by
+    `streetPinchRatio` (1.5) and out a step each time they close by it, measured from the last step, so a pinch lands on the same five
+    steps as − and +. Fingers closer than `streetPinchMinPx` (40) count as that far apart. The second finger drops the first one's tap,
+    look round or run, and neither finger walks you as it lifts.
   - **The opening zoom step** is the third (`streetZoomStart` 2, Eric: "number three"); the park's step out goes from there to the
     overview, never further (`streetZoomParkMax`). The rows' culling stays at the in and mockup steps (`zoom <= 1`).
   - **The minimap** (`town/minimap.ts`, `TownMap.tsx`), built from the plan's data (`street.ts`: ground, lots, walls, park,
@@ -1343,7 +1359,8 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     no card (Nov 11, `walkHome`; [2026-11-11-map-walk.md](../decisions/2026-11-11-map-walk.md)). The chips and `pick` keep off its box
     (`MAP_BOX`).
   - **Test hooks:** `__townCam()`'s `base`, `snapped`, `gesture`, `run` and `you` (your pawn's drawn box).
-  - **Tests:** `packages/app/test/town-controls.test.ts`, `e2e/town-controls.spec.ts`.
+  - **Tests:** `packages/app/test/town-controls.test.ts` ("a pinch steps the zoom"), `e2e/town-controls.spec.ts` ("the zoom pair greys
+    at each end, a phone's controls are 44 px, and a pinch steps the zoom", phone and computer; the pinch with real two-finger touches).
   - Decision: [2026-11-05-street-controls-map.md](../decisions/2026-11-05-street-controls-map.md). Stills:
     `docs/street-controls-map/`.
 
@@ -1681,7 +1698,7 @@ noted wherever a slice changed one.
   server's reasons, a try inside the 15 s never reaching the server, and the name color picked when the town opens (a new one
   each time) going out with each message; Report and Remove.
 - `e2e/town.spec.ts` (phone and desktop; `e2e/areas.json`, "the town square"): the page loads, the world is drawn and
-  fills its box, a tap ahead walks you there, the zoom pair works (it opens zoomed out) and sits in one row with the round focus
+  fills its box, a tap ahead walks you there, the zoom pair works (both live at the opening step) and sits in one row with the round focus
   button ("Back to me": no words, 14 px from the bottom right corner, bringing the camera back to you), back goes home; each statue (a
   tap walks you up, the camera zooms in close on it, its quote word for word in the live region, its letters at least 12
   pixels; a tap elsewhere glides back to the zoom you had, zoomed out or in, and clears it); `?sky=day` and

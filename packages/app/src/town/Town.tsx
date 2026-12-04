@@ -60,6 +60,8 @@ import { BarsIcon, SwordsIcon } from "./CardIcons.tsx";
 import { TownChat } from "./TownChat.tsx";
 import { TownChatTools } from "./TownChatTools.tsx";
 import { Press } from "./press.ts";
+import { Pinch } from "./pinch.ts";
+import { HINT, hasMoved, noteMoved } from "./hint.ts";
 import { anyHeld, hold, isHeld, keyWalk, listenKeys, onHeld, type Dir } from "./arrows.ts";
 import { LookAround, Turn, freshView, lockIn, nearestTurn, quarterOf, screenStep } from "./turn.ts";
 import { FingerRun } from "./run.ts";
@@ -268,7 +270,10 @@ export function TownScreen({
   const cardEl = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLDivElement>(null);
   const ctl = useRef<Ctl | null>(null);
-  const [zoomedOut, setZoomedOut] = useState<boolean>(TOWN_FEEL.streetStartZoomedOut);
+  // (The first-time hint is on the page only if you hadn't walked here before this visit: hint.ts.)
+  const [hinted] = useState(() => !hasMoved());
+  // (The town's zoom step, 0 the closest: − greys at the last step and + at the first.)
+  const [zoomStep, setZoomStep] = useState<number>(TOWN_FEEL.streetStartZoomedOut ? TOWN_FEEL.streetZoomStart + 1 : TOWN_FEEL.streetZoomStart);
   const [card, setCard] = useState<Card | null>(null);
   // Inside a shop (Nov 2, round 1; shops/ShopRoom.tsx, loaded when you go in): the room, and its zoom (− / + switch Close and the
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
@@ -1152,7 +1157,7 @@ export function TownScreen({
     const direct = !!tower || !!spotIn;
     const door = direct ? HOMES.find((h) => h.id === (spotIn ?? "tower"))?.door : undefined;
     if (direct) fadeTo(1, 0);
-    const t = startTown(box.current!, canvas.current!, chips.current, cardEl.current!, live.current!, setZoomedOut, setCard, seatOf(seat), (s, face) => {
+    const t = startTown(box.current!, canvas.current!, chips.current, cardEl.current!, live.current!, setZoomStep, setCard, seatOf(seat), (s, face) => {
       const b = TOWN_BOTS[s.bot!]!;
       onPlayBot?.({ seat: seatText(s), name: botLabel(b), rating: b.rating, look: isSprite(b.look) ? null : b.look.wear, face });
     }, (id, x, y, challenge, clerk) => void goIn(id, x, y, challenge, clerk), stand ?? back?.stand ?? (door ? { c: door.c, r: door.r, facing: 1, view: 0 } : null), () => step("cancel"), (share, step, again) => {
@@ -1293,6 +1298,13 @@ export function TownScreen({
         <canvas class="town-canvas" ref={canvas} aria-label="The town square" />
         {/* A statue's quote, for screen readers, while you stand up close to it (it's drawn on its pedestal). */}
         <div class="town-sr" ref={live} aria-live="polite" />
+        {/* The first-time hint (Dec 4, hint.ts): a white bubble over your pawn until you first walk. The town's loop places it and takes it
+            away; a tap goes through it. */}
+        {hinted && (
+          <div class="town-hint" role="note">
+            {framed ? HINT.computer : HINT.phone}
+          </div>
+        )}
         {/* Inside a shop: the room over the town (the town waits, as you left it). */}
         {inside && (
           <inside.View
@@ -1608,12 +1620,13 @@ export function TownScreen({
             ))}
           </div>
           <div class="town-hud">
-          {/* (Inside a shop the same buttons work the room's camera: Close, or the town's zoomed-in camera.) */}
+          {/* − and + each grey at their end (Dec 4): − at the farthest step, + at the closest. (Inside a shop the same buttons work the
+              room's camera, which has two steps: Close, or the town's zoomed-in camera.) */}
           <div class="town-zoom">
-            <button type="button" aria-label="Zoom out" aria-pressed={inside ? shopOut : zoomedOut} onClick={() => (inside ? shopCtl.current?.zoom(true) : ctl.current?.zoom(true))}>
+            <button type="button" aria-label="Zoom out" disabled={inside ? shopOut : zoomStep >= ZOOM_LAST} onClick={() => (inside ? shopCtl.current?.zoom(true) : ctl.current?.zoom(true))}>
               −
             </button>
-            <button type="button" aria-label="Zoom in" aria-pressed={inside ? !shopOut : !zoomedOut} onClick={() => (inside ? shopCtl.current?.zoom(false) : ctl.current?.zoom(false))}>
+            <button type="button" aria-label="Zoom in" disabled={inside ? !shopOut : zoomStep <= 0} onClick={() => (inside ? shopCtl.current?.zoom(false) : ctl.current?.zoom(false))}>
               +
             </button>
           </div>
@@ -1672,6 +1685,8 @@ let savedCleared = false;
 const LOAD_STEPS = { pictures: "Loading the town's pictures…", building: "Building the town…" } as const;
 type LoadStep = keyof typeof LOAD_STEPS;
 
+/** The farthest zoom step (− greys there; + greys at 0). */
+const ZOOM_LAST = TOWN_FEEL.streetZoomSteps.length - 1;
 const ARROW_KEYS: readonly Dir[] = ["up", "left", "down", "right"];
 const ARROW_CHEVRON: Readonly<Record<Dir, string>> = { up: "M2.8 7.6 6 4.4l3.2 3.2", down: "M2.8 4.4 6 7.6l3.2-3.2", left: "M7.6 2.8 4.4 6l3.2 3.2", right: "M4.4 2.8 7.6 6 4.4 9.2" };
 /** A press on an on-screen arrow holds its direction until it's let go (the pointer is captured, so a slide off it still ends it). */
@@ -1753,7 +1768,8 @@ function startTown(
   chipEls: (HTMLDivElement | null)[],
   cardEl: HTMLDivElement,
   liveEl: HTMLDivElement,
-  onZoom: (out: boolean) => void,
+  /** The zoom step it's aiming at now (0 the closest), as − , +, the wheel, a pinch or the park's step out changes it. */
+  onZoom: (step: number) => void,
   onCard: (c: Card | null) => void,
   seat: Seat | null,
   onPlay: (seat: Seat, face: string | null) => void,
@@ -2261,6 +2277,28 @@ function startTown(
   ro.observe(box);
   resize();
 
+  // The first-time hint (hint.ts): over your pawn's head each frame while it shows; your first walk takes it away for good. (Null once
+  // it's gone, or on a device that has walked here before: one check a frame.)
+  let hintEl = box.querySelector<HTMLElement>(".town-hint");
+  const hintAt = { x: 0, y: 0 };
+  let hintX = NaN;
+  let hintY = NaN;
+  const hintTick = () => {
+    if (!hintEl) return;
+    if (town.you.walker.moving()) {
+      hintEl.style.display = "none";
+      hintEl = null;
+      noteMoved();
+      return;
+    }
+    if (!r.headOf(0, hintAt)) return;
+    const x = Math.round(hintAt.x);
+    const y = Math.round(hintAt.y - HINT.above);
+    if (x === hintX && y === hintY) return;
+    hintEl.style.transform = `translate(${(hintX = x)}px, ${(hintY = y)}px) translate(-50%, -100%)`;
+    hintEl.dataset.show = "1";
+  };
+
   const updateCamera = (dt: number, now: number) => {
     if (glide) {
       const k = 1 - Math.exp(-f.glideRate * dt);
@@ -2310,6 +2348,7 @@ function startTown(
     if (r.svc.busy || districts?.wants(glide?.x ?? camX, glide?.y ?? camY)) pumpSoon();
     placeChips();
     placeCard();
+    if (hintEl) hintTick();
     const h = town.you.walker.here();
     const key = `${h.c},${h.r}`;
     if (key !== youKey) cv.dataset.you = youKey = key;
@@ -2333,7 +2372,7 @@ function startTown(
       const h = town.you.walker.here();
       sz.where(parkSide(h.c, h.r), now);
       zoomCur = sz.at(now);
-      if (zoomTarget !== sz.step) onZoom((zoomTarget = sz.step) > f.streetZoomStart);
+      if (zoomTarget !== sz.step) onZoom((zoomTarget = sz.step));
     }
     town.you.name = playerName();
     if (!pinned && now - skyAt > f.skyCheckMs) {
@@ -2603,6 +2642,12 @@ function startTown(
   // ---- Input: a finger presses the square you'd walk to (press.ts); one that moves is a drag (look around); in the street town, one
   // held still past `streetHoldMs` is a run (run.ts), steered by the finger, which never turns the camera.
   const press = new Press(f.dragPx, f.streetHoldMs);
+  // (A pinch's two fingers: the first is the press's own, at `fingerAt`; the second's id and place are kept here.)
+  const pinch = new Pinch();
+  let pinchA = -1;
+  let pinchB = -1;
+  let pinchBx = 0;
+  let pinchBy = 0;
   /** The finger's run (the street town): the arrows' direction it holds. */
   const finger = new FingerRun();
   /** Where the press's finger is now (client px). */
@@ -2795,6 +2840,18 @@ function startTown(
   const onDown = (e: PointerEvent) => {
     // (The street town: a mouse's left button only, for a tap, a look round and a run alike.)
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // A second finger while the first is down: a pinch (pinch.ts). The first finger's tap, look round or run is dropped, and neither
+    // finger walks you when it lifts. (A third finger is ignored.)
+    if (pinch.on) return;
+    if (drag && e.pointerId !== drag.id) {
+      pinchA = drag.id;
+      pinchB = e.pointerId;
+      pinchBx = e.clientX;
+      pinchBy = e.clientY;
+      onCancel();
+      pinch.start(Math.hypot(pinchBx - fingerAt.x, pinchBy - fingerAt.y));
+      return;
+    }
     // (A new press ends a run a finger left going.)
     finger.stop();
     cv.setPointerCapture?.(e.pointerId);
@@ -2813,6 +2870,18 @@ function startTown(
     press.down(e.clientX, e.clientY, p?.dest || p?.card ? p.key : "", now);
   };
   const onMove = (e: PointerEvent) => {
+    if (pinch.on) {
+      if (e.pointerId === pinchA) {
+        fingerAt.x = e.clientX;
+        fingerAt.y = e.clientY;
+      } else if (e.pointerId === pinchB) {
+        pinchBx = e.clientX;
+        pinchBy = e.clientY;
+      } else return;
+      const step = pinch.move(Math.hypot(pinchBx - fingerAt.x, pinchBy - fingerAt.y));
+      if (step) setZoom(step < 0);
+      return;
+    }
     if (!drag || e.pointerId !== drag.id) return;
     fingerAt.x = e.clientX;
     fingerAt.y = e.clientY;
@@ -2837,6 +2906,7 @@ function startTown(
     look.drag(e.clientX - drag.x, r.W);
   };
   const onUp = (e: PointerEvent) => {
+    if (pinch.on && (e.pointerId === pinchA || e.pointerId === pinchB)) pinch.end();
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
     const now = performance.now();
@@ -2885,6 +2955,7 @@ function startTown(
     if (p.card) setCard(p.card);
   };
   const onCancel = () => {
+    pinch.end();
     drag = null;
     look.release(performance.now(), turn.to);
     finger.stop();
@@ -2914,7 +2985,7 @@ function startTown(
   function setZoom(out: boolean) {
     leaveClose();
     zoomTarget = sz.press(out, performance.now());
-    onZoom(zoomTarget > f.streetZoomStart);
+    onZoom(zoomTarget);
   }
 
   // A test hook (e2e, with the test switches on: test-switches.ts): where to tap a boss, a home or the Colosseum (its gate)

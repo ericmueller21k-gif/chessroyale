@@ -90,20 +90,21 @@ test("the town square at /town: the world is drawn and fills its box under the b
   await page.mouse.click(cv.x + cv.width / 2, cv.y + cv.height / 3);
   await expect.poll(async () => (await you(page))[1], { message: "you walk ahead", timeout: 5000 }).toBeGreaterThanOrEqual(r0 + 2);
 
-  // The zoom pair (the street town's, everyone's since Nov 13: steps, opening at the default step with + pressed; the look round and the
-  // steps are tested in full in e2e/town-controls.spec.ts and e2e/town-fixed.spec.ts).
+  // The zoom pair (the street town's, everyone's since Nov 13: steps, opening at the default step, the third of five, with − and + both
+  // live (Dec 4: each greys only at its end, e2e/town-controls.spec.ts; the look round and the steps are tested in full there and in
+  // e2e/town-fixed.spec.ts).
   const zoomOut = page.getByRole("button", { name: "Zoom out" });
   const zoomIn = page.getByRole("button", { name: "Zoom in" });
-  await expect(zoomIn).toHaveAttribute("aria-pressed", "true");
-  await expect(zoomOut).toHaveAttribute("aria-pressed", "false");
+  await expect(zoomIn).toBeEnabled();
+  await expect(zoomOut).toBeEnabled();
   await page.waitForTimeout(1200); // (the walk and the camera settle)
   const before = await fingerprint(page);
   await zoomOut.click();
-  await expect(zoomOut).toHaveAttribute("aria-pressed", "true");
-  await expect(zoomIn).toHaveAttribute("aria-pressed", "false");
+  await expect(zoomOut).toBeEnabled();
+  await expect(zoomIn).toBeEnabled();
   await expect.poll(() => fingerprint(page), { message: "the view zooms out" }).not.toBe(before);
   await zoomIn.click();
-  await expect(zoomIn).toHaveAttribute("aria-pressed", "true");
+  await expect(zoomIn).toBeEnabled();
   // The controls stay put whatever the zoom (nothing shifts).
   const focus = page.getByRole("button", { name: "Back to me" });
   await expect(focus).toBeVisible();
@@ -573,7 +574,10 @@ for (const st of [
     expect(close.box![1] - close.box![0], `the statue fills the box (${close.box})`).toBeGreaterThan(0.7);
     expect(close.box![0], "its head in view").toBeGreaterThanOrEqual(0);
     expect(close.box![1], "its pedestal's foot in view").toBeLessThanOrEqual(1);
-    expect(close.cap, "the quote's letters readable on a phone (12 px or more, on a pedestal of normal size)").toBeGreaterThanOrEqual(12);
+    // (Dec 4: a touch screen's controls are 44 px, and the close-up fits above or beside them, so on this phone (390 × 664) the letters are
+    // 10 px, a size down from 12. A computer's are unchanged. docs/decisions/2026-12-04-town-controls.md.)
+    const floor = test.info().project.name === "phone" ? 10 : 12;
+    expect(close.cap, `the quote's letters readable (${floor} px or more, on a pedestal of normal size)`).toBeGreaterThanOrEqual(floor);
     expect(Math.abs(close.focus[0] - st.sq[0]) + Math.abs(close.focus[1] - st.sq[1]), "the camera looks at the statue's square").toBeLessThan(0.1);
     expect(close.zoom, "the − / + zoom itself is untouched").toBe(before.zoom);
     await expect(live).toHaveText(st.quote, { useInnerText: true });
@@ -1081,7 +1085,19 @@ async function openBotCard(p: Page, name: string) {
   await p.evaluate((i) => (window as unknown as { __townCall: (i: number) => void }).__townCall(i), i);
   await expect.poll(async () => (await bots(p))[i]!.moving, { timeout: 10_000 }).toBe(false);
   await p.waitForTimeout(400);
-  await tapAt(p, "bot", i);
+  // (Dec 4: on a phone a bot standing just right of and below you can be under an arrow key, which is 44 px now. The camera glides two
+  // squares east first, so the bot is drawn left of the keys, and the tap reaches it.)
+  if (!(await townTap(p, "bot", i, 2000))) {
+    await p.evaluate(() => {
+      const w = window as unknown as { __townYou: () => { c: number; r: number }; __townGlide: (to: readonly [number, number]) => void };
+      const me = w.__townYou();
+      w.__townGlide([me.c + 2, me.r]);
+    });
+    // (Settled before the tap: a card is placed every frame, so one opened on a camera still easing moves between two reads of its box.)
+    let last = "";
+    await expect.poll(async () => { const f = (await p.evaluate(() => (window as unknown as { __townCam: () => { focus: [number, number] } }).__townCam().focus)).map((v) => v.toFixed(3)).join(","); const same = f === last; last = f; return same; }, { message: "the camera settles", timeout: 15_000, intervals: [400] }).toBe(true);
+    await tapAt(p, "bot", i);
+  }
   const card = p.getByRole("dialog", { name: `${name} (bot)`, exact: true });
   await expect(card).toBeVisible();
   return card;

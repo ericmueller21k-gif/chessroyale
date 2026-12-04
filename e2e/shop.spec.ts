@@ -152,13 +152,16 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   await expect(page.locator(".town-chat")).toHaveAttribute("data-tone", "night");
   await expect(room(page)).toHaveAttribute("data-you", "10,17");
   expect((await shopCam(page))!.zoom).toBe(1);
-  await expect(page.getByRole("button", { name: "Zoom out" })).toHaveAttribute("aria-pressed", "true");
+  // (Dec 4: a room has two steps, so one of the pair is always greyed: − at the further one, + at Close.)
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   await expect(page.locator(".town-chip").first()).toBeHidden();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/first-view-${test.info().project.name}.png` });
   // + zooms into Close, − back out to the town's zoomed-in camera.
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(async () => (await shopCam(page))!.zoom).toBe(0);
-  await expect(page.getByRole("button", { name: "Zoom in" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeEnabled();
   await page.getByRole("button", { name: "Zoom out" }).click();
   await expect.poll(async () => (await shopCam(page))!.zoom).toBe(1);
 
@@ -975,6 +978,8 @@ test("Ginger Igloo (Nov 5): Go in (its card its name and Go in), the round igloo
 
   // In an elf's way: the red walker goes up and down column 6 by the sack, between (6, 11.3) and (6, 8.6). Stand on (6, 9) and he
   // waits for you (Eric, Nov 4, of Grex's crew: "If you block it, it stops"); step aside and he goes on.
+  // (Dec 4: by (6, 7), so (6, 9) is straight down the screen from you: one column over it's under a phone's 44 px arrow keys.)
+  await tapTo([6, 7]);
   await tapTo([6, 9]);
   const red = async () => (await elvesOf(page))!.elves.find((e) => e.name === "red")!;
   await expect.poll(async () => (await red()).waiting, { message: "the red walker waits for you", timeout: 30_000 }).toBe(true);
