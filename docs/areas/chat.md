@@ -20,7 +20,8 @@ Lane: `social`.
   young, sends only from the other. The seat keeps only whether its account's chat is on (`TypedSeats.may`, read on a `typer` socket's
   hello or chat switch). The mark is as strong as the age gate: a hand-made client that leaves the `hc_age` cookie out is a `typer`.
   Squads relays no chat, and a raid is a lobby. Typers' quick lines and picked emoji are
-  behind the field's quick chat button; a quick line sent closes them, and on a phone the field's popover too. Everywhere else a message is the id of a line from a fixed list (a phrase or an emoji). The server
+  behind the field's quick chat button; a quick line sent closes them, and on a phone the field's popover too. On the 1 v 1's end page
+  the button holds the post-game lines in their place ("GG", "Well played", "Thanks!", "Rematch?"; `QUICK_CHAT.postGameLines`, Dec 4). Everywhere else a message is the id of a line from a fixed list (a phrase or an emoji). The server
   relays only known lines the sender owns, within the limits; names come from the lobby or the account, never from the
   message. What players can abuse is how they use the lines (spam, taunts), their name and their icon: see
   Moderation below. Squads has no chat. Ranked 1 v 1 has the match's quick chat, one channel for its two players

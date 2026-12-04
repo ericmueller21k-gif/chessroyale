@@ -11,6 +11,9 @@ The review is on branch `review/pr-1228` (`review.md`). This round fixes its Mus
 - **With chat off, the town's box keeps the server's lines.** "Ann has entered the town.", a challenge and a party line used to vanish
   the next time the account changed (coins, an item, XP) and never came back.
 - **A quick line sent on a phone closes the field's popover**, as a typed line does.
+- **The 1 v 1's end page keeps "GG", "Well played", "Thanks!" and "Rematch?" one tap away** (the director's call, Dec 4), behind the
+  field's quick chat button, for a player who may chat. Since this PR they had stopped showing for anyone. A guest sees the greyed
+  field and no lines.
 
 ## Lines for "Server"
 
@@ -41,6 +44,14 @@ The review is on branch `review/pr-1228` (`review.md`). This round fixes its Mus
   - at `413ce1a`: weakened to `.qchat-tab .qpop .qtype .qchip` gone (the chips alone), which the PR body didn't list;
   - now: `.qchat-tab .qpop` gone again, as on main. The app closes the popover again when a quick line is sent
     (`QuickChat.tsx`, the quick button's `onSent`).
+- **`e2e/ranked-1v1.spec.ts`**, "real screens (Nov 25)…" (red on `413ce1a`'s CI, shard 10, at line 801):
+  - its players: two guests → Ann signed in with chat on (`chatTyper`) and Bo a guest with chat on on his device;
+  - "the end page: the post-game lines", `.dv-end-col .qgroup-lines:not(.emoji) .qchip` equal to `["GG", "Well played", "Thanks!",
+    "Rematch?"]` on the resigner's page → none there until the quick chat button is tapped; then on Ann's end page the button is
+    tapped and the same four lines are read from the same selector;
+  - new in the same test: Bo's end page shows the field disabled with "Sign in to chat.", its quick chat button disabled and no chips;
+  - every layout check is unchanged, on the same page (White's) as before. White is Ann in some games and Bo in others.
+  - No other spec reads the post-game chips (`GG`, `Well played`, `Rematch?` were searched across `e2e/`).
 - **`packages/app/test/internal-handbook.test.ts`**, "says what typed chat allows…": 'a device that answered the age question "too
   young" keeps the preset lines' → '… reads as a guest does ("Chat is read-only.")'. The handbook's line changed earlier in this PR and
   the check didn't, which is why `unit` was red on `413ce1a`.
@@ -75,10 +86,22 @@ The review is on branch `review/pr-1228` (`review.md`). This round fixes its Mus
 - A signed-in account with chat off can still send a quick line over a hand-made socket in a lobby or a 1 v 1 (the review's N2). The
   decision note says why it stays.
 
+## Lines of the current PR body that are now wrong
+
+- **"Server", first bullet, "`TypedSeats.guest`: a seat that isn't signed in, or is on a too-young device, sends nothing…":** the seat
+  mark is gone. It is the socket's mark now (the lines for "Server" above replace it).
+- **"Server", second bullet, "(`enterOnly` stays in the code, unused)":** `enterOnly` is removed.
+- **"Checks changed", Eric's guard, "The guard's own checks are unchanged":** true again now. At `413ce1a` one was weaker (S4, above).
+- **"Checks changed", unit tests, server, "`lobby-chat.test.ts` (new: a guest or too-young device sends nothing)" and "`duel-room.test.ts`
+  (a new guest check…)":** those checks moved to `lobby-do-chat.test.ts` and `duel-do.test.ts`.
+- **"Checks changed", unit tests, app, `town-chat-net.test.ts`:** still right; this round adds three checks to it (above).
+- **"Not changed", "A too-young device still can't report a town line.":** still true, and its Report is now greyed with why.
+
 ## Proof (local, on the final code)
 
 - **Typecheck:** `npm run typecheck`, every package and `e2e`, clean.
-- **Unit:** `npx vitest run packages/server packages/core packages/app/test`: 410 files, 6,267 tests, all pass.
+- **Unit:** `npx vitest run packages/server packages/core packages/app/test`: 410 files, 6,267 tests, all pass. The app's suite again
+  after the end page's change: 237 files, 3,391 tests, all pass.
 - **The review's proof scripts** (`proof/duel.mjs`, `proof/atk.mjs` from `review/pr-1228`) against `npx wrangler dev` of this code:
   - M1, the 1 v 1, no hello: `NO HELLO, young socket sends a quick line -> ann got: [] | kid got: [ 'chatNo(typed:Chat is read-only.)' ]`
     (the review's run: `ann got: [ 'chat(b:good-luck)' ]`). The typed line with no hello and the quick line after hello are refused
@@ -91,21 +114,9 @@ The review is on branch `review/pr-1228` (`review.md`). This round fixes its Mus
 - **e2e, under the e2e lock, phone and computer:**
   - `chat.spec.ts`, `lobby-chat.spec.ts`, `global-chat.spec.ts`: 14 passed, 9 skipped (each project's own).
   - `town-chat.spec.ts`: 35 passed, 1 skipped.
-  - `ranked-1v1.spec.ts`, "typed chat in a 1 v 1…": passed.
+  - `ranked-1v1.spec.ts`, "real screens (Nov 25)…" on the computer: red before this round, now passed three times running (15
+    games; sides are a coin flip, so the layout checks ran with Ann and with Bo as White).
+  - After the end page's change, the whole of `ranked-1v1.spec.ts`, `chat.spec.ts` and `lobby-chat.spec.ts`: 22 passed, 3 skipped.
   - After the last server change, again: the town's menu test, its chat-off test and the global chat's too-young test, 3 passed.
 - `node e2e/ci-select.mjs` picks every spec for this PR (`lobby.ts` and `lobby-do.ts` are shared foundations), which the PR's
   `full-e2e` run covers.
-
-## Still red on the PR, from before this round (not changed here)
-
-`[desktop] e2e/ranked-1v1.spec.ts:728`, "real screens (Nov 25)…", line 801, "the end page: the post-game lines": expected
-`["GG", "Well played", "Thanks!", "Rematch?"]`, got `[]`. It failed twice on `413ce1a`'s CI (shard 10) and fails the same way
-locally. Cause: since this PR `ChatPanel` shows the typed field to everyone (`typing = typeLock() !== "quick"`), so the 1 v 1 end
-page's post-game chips (`post`) never draw. The test's players are guests, who saw the chips on main; a typer on main already got the
-field there. It is a product call, so this round left it:
-
-- **(a)** update the check to the new rule: the end page's chat is the field, greyed "Sign in to chat." for these guests, with no chips;
-- **(b)** keep GG / Rematch? one tap away: pass `post` to the quick button's lines in `TypeBar`, sign the test's players in and check
-  the lines behind the quick button.
-
-`docs/areas/ranked.md` still says the end page's chat has "post-game lines (`QUICK_CHAT.postGameLines`)"; it needs the same call.

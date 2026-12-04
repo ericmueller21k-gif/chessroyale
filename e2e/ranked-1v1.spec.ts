@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { RANKED_1V1, rankView } from "@chessroyale/core";
-import { BOARD_SEL, REAL_SCREENS, asSignedIn, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, REAL_SCREENS, asSignedIn, chatTyper, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1 through the real server (docs/areas/ranked.md), two players on emulated phones (and computers): both
@@ -723,7 +723,10 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
  * the same size, the moves' stepper in your strip; the right column flush with the board (its top and foot the board's, Nov 25's frame),
  * holding the result ("Defeat" in view),
  * the placement card ("1 of 5 placement games", no RP slot over it), the quests in one line, Play again and Home stacked the column's
- * width, then the chat to the foot with its post-game lines ("GG", "Well played", "Thanks!", "Rematch?").
+ * width, then the chat to the foot. The chat is the game's own (Dec 3: the typed field for everyone): for a player who may chat its
+ * post-game lines ("GG", "Well played", "Thanks!", "Rematch?") are one tap away behind the field's quick chat button (the director, Dec 4);
+ * a guest sees the same field greyed with why, and no lines. Ann is signed in with chat on and Bo is a guest, so each window checks both.
+ * (Until Dec 3 both were guests, and a player who couldn't type saw the four lines as chips under the messages.)
  */
 test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730, 1280×600, 1366×650, desktop 1920×960 and a wide 2048×1152", async ({ browser }) => {
   test.skip(!isComputer(), "a computer only; it opens its own windows");
@@ -733,16 +736,20 @@ test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730,
   const screens: { name: string; width: number; height: number; scale: number }[] = [...REAL_SCREENS, { name: "wide 2048×1152", width: 2048, height: 1152, scale: 1 }];
   for (const s of screens) {
     const at = `the ${s.name}`;
-    const open = async (name: string) => {
+    const open = async (name: string, guestReads = false) => {
       const page = await (await realScreenContext(browser, s)).newPage();
       players.push([name, page]);
       await named(page, name);
+      // (A guest with chat on, on its device: it reads, and its field says why it can't send.)
+      if (guestReads) await page.addInitScript(() => localStorage.setItem("brc.chatOn", "1"));
       await page.goto("/?nolanding");
       await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
       return page;
     };
+    // Ann may chat (signed in, chat on); Bo is a guest.
     const a = await open(`Ann ${s.width}`);
-    const b = await open(`Bo ${s.width}`);
+    await chatTyper(a);
+    const b = await open(`Bo ${s.width}`, true);
     await meet(a, b, poolName());
     await waitForPlay(a, b);
     const { white, black } = await bySide(a, b);
@@ -798,7 +805,7 @@ test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730,
     expect(m.btns.length).toBe(2);
     expect(m.btns[1]!.y, `${at}, the end page: Play again and Home stacked`).toBeGreaterThan(m.btns[0]!.y + m.btns[0]!.h - 1);
     expect(Math.abs(m.btns[0]!.w - m.col.width), `${at}, the end page: the column's width`).toBeLessThanOrEqual(1);
-    expect(m.lines, `${at}, the end page: the post-game lines`).toEqual(["GG", "Well played", "Thanks!", "Rematch?"]);
+    expect(m.lines, `${at}, the end page: no lines in the column until the quick chat button is tapped`).toEqual([]);
     expect(m.feed.height, `${at}, the end page: the chat's messages`).toBeGreaterThanOrEqual(40);
     await expect(white.getByTestId("es-earned-rp")).toHaveCount(0);
     // Eric's spacing rule (Nov 25): one gap between every container of the right column, nothing stretched, the block centered.
@@ -808,6 +815,16 @@ test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730,
     const [head, foot] = await white.evaluate(() => [document.querySelector(".dv-end-col .es-head")!.getBoundingClientRect().top, document.querySelector(".dv-end-col > .dv-chat")!.getBoundingClientRect().bottom] as const);
     expect(head - e.board!.y, `${at}, the end page: the column's head near the board's top`).toBeLessThanOrEqual(0.06 * e.board!.h);
     expect(e.board!.b - foot, `${at}, the end page: the chat's foot near the board's foot`).toBeLessThanOrEqual(0.06 * e.board!.h);
+    // The end page's chat. Ann may chat: the four post-game lines are behind the field's quick chat button. Bo, a guest: the same field
+    // greyed with why, its quick chat button greyed, and no lines.
+    await expect(black.getByTestId("es-title")).toHaveText("Victory!");
+    const endChat = (p: Page) => p.locator(".dv-end-col .dv-chat");
+    await endChat(a).getByRole("button", { name: "Quick chat: your lines" }).click();
+    await expect(endChat(a).locator(".qgroup-lines:not(.emoji) .qchip"), `${at}, the end page: the post-game lines, one tap away`).toHaveText(["GG", "Well played", "Thanks!", "Rematch?"]);
+    await expect(endChat(b).getByRole("textbox", { name: "Send a message" }), `${at}, the end page: a guest's field greyed`).toBeDisabled();
+    await expect(endChat(b).getByRole("textbox", { name: "Send a message" })).toHaveAttribute("placeholder", "Sign in to chat.");
+    await expect(endChat(b).getByRole("button", { name: "Quick chat: your lines" })).toBeDisabled();
+    await expect(endChat(b).locator(".qchip"), `${at}, the end page: no lines for a guest`).toHaveCount(0);
     for (const p of [a, b]) await p.context().close();
   }
 });

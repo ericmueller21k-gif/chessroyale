@@ -158,7 +158,7 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
  * team, or everyone with All. Since Dec 3 it's everyone's chat but a device answered too young: a guest, or a player with chat's opt-in
  * off, sees the same field greyed with why (`lock`); with the opt-in off a tap on it turns chat on (the notice first, once).
  */
-function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null }: { chat: MatchChat; focus?: boolean; emoji?: boolean; onSent?: () => void; lock?: "off" | "young" | "guest" | null }) {
+function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null, post = false }: { chat: MatchChat; focus?: boolean; emoji?: boolean; onSent?: () => void; lock?: "off" | "young" | "guest" | null; post?: boolean }) {
   const turnOn = useTurnChatOn();
   const [draft, setDraft] = useState("");
   const [picker, setPicker] = useState(emoji);
@@ -194,6 +194,8 @@ function TypeBar({ chat, focus = false, emoji = false, onSent, lock = null }: { 
           layout="groups"
           fit={false}
           now={Date.now()}
+          // (A finished game's panel, the 1 v 1's end page: its post-game lines behind the quick button, one tap away: Dec 4.)
+          post={post}
           onSent={() => {
             // (A quick line sent closes its lines, and on a phone the field's popover with them, as a typed line does: Eric's guard,
             // "sending closes the phrases", chat.spec.ts; the review of #1228, S4.)
@@ -612,7 +614,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
                 {target && menu ? (
                   nameMenu()
                 ) : typing ? (
-                  <TypeBar key={pick} chat={chat} focus emoji={pick === "emoji"} onSent={() => setPick(null)} lock={lock} />
+                  <TypeBar key={pick} chat={chat} focus emoji={pick === "emoji"} onSent={() => setPick(null)} lock={lock} post={post} />
                 ) : (
                   <ChatButtons chat={chat} layout="groups" fit={false} now={now} only={pick ?? undefined} onSent={() => setPick(null)} />
                 )}
@@ -621,7 +623,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
           ) : target && menu ? (
             nameMenu()
           ) : typing ? (
-            <TypeBar chat={chat} lock={lock} />
+            <TypeBar chat={chat} lock={lock} post={post} />
           ) : (
             <ChatButtons chat={chat} layout={layout} fit={variant === "full" || ((variant === "page" || lobby) && !roomy)} now={now} post={post} />
           )}

@@ -61,6 +61,10 @@ don't care if they can see chat."
   sentences ("These are our eight pixel emoji.", "This pack is being redrawn."), dead code went (`enterOnly`, `chatSlice`'s `typed`,
   `typedSay`'s too-young branch), and the area pages say that reading's opt-in is the app's in the town and the global chat, and what
   a retired pack is (N1, N5, N6, N7, N8).
+- **The 1 v 1 end page's post-game lines (director, Dec 4: kept the post-game lines one tap away; no rule of Eric's covers it).** With
+  the typed field for everyone, "GG", "Well played", "Thanks!" and "Rematch?" had stopped showing on the end page for anyone. They are
+  now behind the field's quick chat button there, for a player who may chat (`ChatPanel`'s `post`, passed to the field's quick lines). A
+  guest sees the greyed field and no lines, as the new rule says.
 - **Left as they are.** A signed-in account with chat off can still send a quick line over a hand-made socket in a lobby or a 1 v 1
   (N2): the sender is a signed-in account and the line a preset, and tying the seat's switch to one device's message would let one of
   an account's two devices silence the other. The age mark is the device's cookie (N3), as strong as the age gate itself.
