@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { START_FEN, chess960Fen, legalMoves, legalMoves960, stockfishRefuses } from "@chessroyale/chess";
 
 /**
@@ -453,4 +456,39 @@ describe("the judges' searches over the container's 8 moves (the delta review 3 
     expect(await serverJudgeAt(env, START_FEN, legalMoves(START_FEN).slice(0, 9), 2_000_000, "match", undefined, onRejected)).toHaveLength(9);
     expect(rejected).toBe(2);
   });
+});
+
+describe("the container's queue (engine/server.mjs; the outside audit of Dec 4, finding 3)", () => {
+  it("a request still queued past its caller's wait (`within`) is answered 503 with no search; one without `within` is searched as ever", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "engine-queue-"));
+    const goes = join(dir, "go.log");
+    const port = 20_000 + Math.floor(Math.random() * 20_000);
+    const root = new URL("../../../", import.meta.url);
+    const server = spawn(process.execPath, [new URL("engine/server.mjs", root).pathname], {
+      env: { ...process.env, ENGINE_PORT: String(port), STOCKFISH: new URL("packages/server/test/fixtures/fake-stockfish.mjs", root).pathname, FAKE_SF_MS: "600", FAKE_SF_LOG: goes },
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    try {
+      const url = `http://127.0.0.1:${port}`;
+      for (let i = 0; i < 100; i++) {
+        if (await fetch(`${url}/ping`).then((r) => r.ok, () => false)) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      const ask = (within?: number) =>
+        fetch(`${url}/score`, { method: "POST", body: JSON.stringify({ fen: START_FEN, moves: ["e2e4", "d2d4"], nodes: 10_000, ...(within ? { within } : {}) }) }).then(async (r) => ({ status: r.status, body: (await r.json()) as { moves?: unknown[]; error?: string } }));
+      // (A searches for 600 ms; B, behind it, waits only 100 ms; C, behind B, waits as long as it takes.)
+      const a = ask();
+      await new Promise((r) => setTimeout(r, 50));
+      const b = ask(100);
+      await new Promise((r) => setTimeout(r, 50));
+      const c = ask();
+      const [ra, rb, rc] = await Promise.all([a, b, c]);
+      expect([ra.status, ra.body.moves?.length]).toEqual([200, 2]);
+      expect([rb.status, rb.body.error]).toEqual([503, "expired"]);
+      expect([rc.status, rc.body.moves?.length]).toEqual([200, 2]);
+      expect(readFileSync(goes, "utf8").trim().split("\n")).toHaveLength(2);
+    } finally {
+      server.kill();
+    }
+  }, 20_000);
 });

@@ -100,7 +100,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   searches in groups (`serverJudgeAt`, `judgeGroups`): the board's best as the anchor in each, sent together, counted once, sharing
   `ENGINE_SERVER.splitSearches` (1.5) searches' nodes, merged through the anchor (`mergeGroups`): about 4 s, against 2.6 s for one search.
   **The container is one queue** for every lobby, `ENGINE_SERVER.requestMs` (12 s) a request, its wait included: two split requests at
-  once fit, and a third behind them times out (`engine-queue.test.ts`; its delta review 4, M1). A count costs at most 1.5 searches. At 1M
+  once fit, and a third behind them times out (`engine-queue.test.ts`; its delta review 4, M1). Each request says how long its caller
+  waits (`within`), and the container answers 503 without searching one still queued past that (Dec 4, the outside audit's finding 3:
+  a caller that gave up never aborted its fetch, so its search still ran and held up every request behind it). A count costs at most 1.5 searches. At 1M
   nodes a loss moves a median 1.15 points from 2M's, about as far as 2M's from 4M's (`group-nodes.ts`). In the sim's timed rounds 3% to 33%
   of requests need 2 groups and at most 3% need 3; the longest took 4.05 s (`judge-marks.ts`). Every test's and sim's engine server answers
   through one shared fake holding the container's 8 moves, clock and queue (`test/engine-fake.ts`; .claude/LESSONS.md, "A fake engine
