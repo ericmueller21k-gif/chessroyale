@@ -1,3 +1,34 @@
+## Update, Dec 4 (later): the fixes from the review of the pop-up (review.md at 2fbd02ad: SHIP, 0 Must)
+
+Main is merged in again (#1235, the fix for `battle-tower.spec.ts:113`; no conflicts). Stills: `stills/day-streak`, `build-quests/` 09 and 11 retaken, 12 new (320 px). **No money rule changed** (no server or core file).
+
+**What changed this round**
+- **S1, the streak a day old:** the Quests pop-up reads the profile again each time it opens (`refreshProfile()`, one request per opening), on home and over Chess Town.
+  A day that turned at 08:00 UTC with the page open now shows today as still to play, and home's badge follows.
+- **S2, the saved sentence at 320 px:** the "…" is gone. The words are unchanged, and under 360 px wide their letters shrink with the card (10.3 px at 320 px, 12 px from 360 px).
+- **S3, today's ring on day 7:** the ring is now solid, set off from the bubble by a 1.5 px gap of the panel's color, in the darker gold in light mode. Day 7's bubble is still always gold.
+- **S5, a screen reader:** each bubble says its state and prize ("Day 3, played, crate key", "Day 7, boss crate"), today's is `aria-current="date"`, and the line's drawings are named
+  ("+200 XP", "a crate", "and a crate key").
+- **N8:** `docs/areas/hub.md` writes the profile's flame as our flame and "12".
+
+**Player-visible changes:** today's ring looks different on every day (a ring round a gap instead of a halo); the saved sentence is whole on a 320 px phone; the streak is current each time the pop-up opens.
+
+**Changed checks (old → new).** None was removed or loosened, and none guards a rule in `docs/rules/eric.md`.
+- `e2e/quests.spec.ts`, "the day streak in the pop-up (Dec 4)" (S4): rounds `0`, `4`, `3t`, `2s`, `none` → the same plus `2` (the key in the line), `6` (the boss crate in the line, day 7 today on gold)
+  and `9` (week 2: "Week 2", Day 8 to Day 14, Day 10 ringed with the key). Every round now also checks the line's prizes by count and name, and the ring itself in light and dark
+  (a gap of the panel's color, a ring 2 px outside it in another color, no ring on any other bubble, `aria-current` on today). `2s`: the sentence inside its line with no ellipsis.
+  `4`: each bubble's spoken name, and today's border against an unplayed day's.
+- `e2e/quests.spec.ts`, new: "the streak is read again as the pop-up opens" (the profile faked as played yesterday, then the day turned: the pop-up shows "Play a game today:" and Day 4 ringed).
+  It fails without the fix.
+
+**Nits left for a follow-up:** N1 (no focus trap in the note, as the pop-up itself), N2 (the greyed prize bubbles' opacity shows the line through), N3 (a 3-digit count over the Quests icon),
+N4 (no focus ring without `:has()`), N5 (the gold line jumps if the streak arrives late; the re-read can cause this on a day that turned), N6 (three badge rounds prove little), N7 (week 15's labels 1 px over at 320 px).
+S6 is settled (Eric has seen the home still).
+
+**Run locally:** typecheck; the app's unit tests (3,396 pass); `e2e/quests.spec.ts` and `e2e/home-layout.spec.ts` on both projects (56 pass, 13 skipped by project), before merging #1235 in
+(its files are town.css, areas.json and docs). The local browser was this container's Chromium, newer than the pinned one. The ring check failed once on the phone while I wrote it,
+because it read the theme's colors in two looks; it now reads them in one.
+
 ## Update, Dec 4: the streak is in the Quests pop-up (Eric's approved mockup)
 
 Eric, Dec 4: "I wanted to put the day streak into the quest … It looked good." Head: see the branch. Main is merged in again (#1225, #1228, #1231, #1233, #1234; no conflicts).
