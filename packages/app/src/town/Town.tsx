@@ -268,7 +268,8 @@ export function TownScreen({
   const cardEl = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLDivElement>(null);
   const ctl = useRef<Ctl | null>(null);
-  const [zoomedOut, setZoomedOut] = useState<boolean>(TOWN_FEEL.streetStartZoomedOut);
+  // (The town's zoom step, 0 the closest: − greys at the last step and + at the first.)
+  const [zoomStep, setZoomStep] = useState<number>(TOWN_FEEL.streetStartZoomedOut ? TOWN_FEEL.streetZoomStart + 1 : TOWN_FEEL.streetZoomStart);
   const [card, setCard] = useState<Card | null>(null);
   // Inside a shop (Nov 2, round 1; shops/ShopRoom.tsx, loaded when you go in): the room, and its zoom (− / + switch Close and the
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
@@ -1152,7 +1153,7 @@ export function TownScreen({
     const direct = !!tower || !!spotIn;
     const door = direct ? HOMES.find((h) => h.id === (spotIn ?? "tower"))?.door : undefined;
     if (direct) fadeTo(1, 0);
-    const t = startTown(box.current!, canvas.current!, chips.current, cardEl.current!, live.current!, setZoomedOut, setCard, seatOf(seat), (s, face) => {
+    const t = startTown(box.current!, canvas.current!, chips.current, cardEl.current!, live.current!, setZoomStep, setCard, seatOf(seat), (s, face) => {
       const b = TOWN_BOTS[s.bot!]!;
       onPlayBot?.({ seat: seatText(s), name: botLabel(b), rating: b.rating, look: isSprite(b.look) ? null : b.look.wear, face });
     }, (id, x, y, challenge, clerk) => void goIn(id, x, y, challenge, clerk), stand ?? back?.stand ?? (door ? { c: door.c, r: door.r, facing: 1, view: 0 } : null), () => step("cancel"), (share, step, again) => {
@@ -1608,12 +1609,13 @@ export function TownScreen({
             ))}
           </div>
           <div class="town-hud">
-          {/* (Inside a shop the same buttons work the room's camera: Close, or the town's zoomed-in camera.) */}
+          {/* − and + each grey at their end (Dec 4): − at the farthest step, + at the closest. (Inside a shop the same buttons work the
+              room's camera, which has two steps: Close, or the town's zoomed-in camera.) */}
           <div class="town-zoom">
-            <button type="button" aria-label="Zoom out" aria-pressed={inside ? shopOut : zoomedOut} onClick={() => (inside ? shopCtl.current?.zoom(true) : ctl.current?.zoom(true))}>
+            <button type="button" aria-label="Zoom out" disabled={inside ? shopOut : zoomStep >= ZOOM_LAST} onClick={() => (inside ? shopCtl.current?.zoom(true) : ctl.current?.zoom(true))}>
               −
             </button>
-            <button type="button" aria-label="Zoom in" aria-pressed={inside ? !shopOut : !zoomedOut} onClick={() => (inside ? shopCtl.current?.zoom(false) : ctl.current?.zoom(false))}>
+            <button type="button" aria-label="Zoom in" disabled={inside ? !shopOut : zoomStep <= 0} onClick={() => (inside ? shopCtl.current?.zoom(false) : ctl.current?.zoom(false))}>
               +
             </button>
           </div>
@@ -1672,6 +1674,8 @@ let savedCleared = false;
 const LOAD_STEPS = { pictures: "Loading the town's pictures…", building: "Building the town…" } as const;
 type LoadStep = keyof typeof LOAD_STEPS;
 
+/** The farthest zoom step (− greys there; + greys at 0). */
+const ZOOM_LAST = TOWN_FEEL.streetZoomSteps.length - 1;
 const ARROW_KEYS: readonly Dir[] = ["up", "left", "down", "right"];
 const ARROW_CHEVRON: Readonly<Record<Dir, string>> = { up: "M2.8 7.6 6 4.4l3.2 3.2", down: "M2.8 4.4 6 7.6l3.2-3.2", left: "M7.6 2.8 4.4 6l3.2 3.2", right: "M4.4 2.8 7.6 6 4.4 9.2" };
 /** A press on an on-screen arrow holds its direction until it's let go (the pointer is captured, so a slide off it still ends it). */
@@ -1753,7 +1757,8 @@ function startTown(
   chipEls: (HTMLDivElement | null)[],
   cardEl: HTMLDivElement,
   liveEl: HTMLDivElement,
-  onZoom: (out: boolean) => void,
+  /** The zoom step it's aiming at now (0 the closest), as − , +, the wheel, a pinch or the park's step out changes it. */
+  onZoom: (step: number) => void,
   onCard: (c: Card | null) => void,
   seat: Seat | null,
   onPlay: (seat: Seat, face: string | null) => void,
@@ -2333,7 +2338,7 @@ function startTown(
       const h = town.you.walker.here();
       sz.where(parkSide(h.c, h.r), now);
       zoomCur = sz.at(now);
-      if (zoomTarget !== sz.step) onZoom((zoomTarget = sz.step) > f.streetZoomStart);
+      if (zoomTarget !== sz.step) onZoom((zoomTarget = sz.step));
     }
     town.you.name = playerName();
     if (!pinned && now - skyAt > f.skyCheckMs) {
@@ -2914,7 +2919,7 @@ function startTown(
   function setZoom(out: boolean) {
     leaveClose();
     zoomTarget = sz.press(out, performance.now());
-    onZoom(zoomTarget > f.streetZoomStart);
+    onZoom(zoomTarget);
   }
 
   // A test hook (e2e, with the test switches on: test-switches.ts): where to tap a boss, a home or the Colosseum (its gate)

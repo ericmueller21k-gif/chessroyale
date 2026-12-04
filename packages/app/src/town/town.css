@@ -258,8 +258,13 @@
 /*
  * The map's bottom right corner (Eric, Nov 4, town-arrow-keys-v3): the arrow keys on top (up over the middle; left, down, right in a
  * row), and under them the zoom pill and the focus button, together as wide as the keys (3 keys and 2 gaps: 87 px), right-aligned.
+ * A touch screen's are 44 px (Dec 4: a finger's size, as the bar's buttons; 3 keys and 2 gaps: 140 px), in the same places; a mouse's
+ * stay 27 px. One size (--key) and one gap (--key-gap) lay out the whole corner.
  */
 .town-controls {
+  --key: 27px;
+  --key-gap: 3px;
+  --key-icon: 12px;
   position: absolute;
   right: calc(14px + env(safe-area-inset-right));
   bottom: calc(14px + env(safe-area-inset-bottom));
@@ -276,9 +281,9 @@
 }
 .town-keys {
   display: grid;
-  grid-template-columns: repeat(3, 27px);
-  grid-template-rows: repeat(2, 27px);
-  gap: 3px;
+  grid-template-columns: repeat(3, var(--key));
+  grid-template-rows: repeat(2, var(--key));
+  gap: var(--key-gap);
 }
 /* A key: see-through white, a thin dark outline, a chevron; held (a press or a key), dark with a white chevron, a pixel lower. */
 .town-key {
@@ -296,8 +301,8 @@
 }
 .town-key svg {
   display: block;
-  width: 12px;
-  height: 12px;
+  width: var(--key-icon);
+  height: var(--key-icon);
 }
 .town-key.on {
   background: rgba(31, 37, 48, 0.72);
@@ -324,12 +329,13 @@
 .town-hud {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--key-gap);
 }
+/* The zoom pill: − and +, two keys and a gap wide. Each greys at its end (the farthest step, the closest) and can't be pressed there. */
 .town-zoom {
   display: flex;
-  width: 57px;
-  height: 27px;
+  width: calc(var(--key) * 2 + var(--key-gap));
+  height: var(--key);
   box-sizing: border-box;
   border-radius: 999px;
   background: #fff;
@@ -339,23 +345,27 @@
 .town-zoom button {
   flex: 1 1 0;
   min-width: 0;
-  height: 27px;
+  height: var(--key);
   padding: 0;
   border: 0;
   background: #fff;
   color: #1f2530;
-  font: 700 15px Archivo, sans-serif;
+  font: 700 calc(var(--key-icon) * 1.25) Archivo, sans-serif;
   cursor: pointer;
 }
-.town-zoom button[aria-pressed="true"] {
-  background: #1f2530;
-  color: #fff;
+.town-zoom button + button {
+  border-left: 1px solid rgba(31, 37, 48, 0.14);
+}
+.town-zoom button:disabled {
+  background: #e9ebee;
+  color: rgba(31, 37, 48, 0.3);
+  cursor: default;
 }
 /* The focus button: round, as high as the keys, an icon and no words (its name, "Back to me", is its aria-label). */
 .town-recenter {
   flex: none;
-  width: 27px;
-  height: 27px;
+  width: var(--key);
+  height: var(--key);
   padding: 0;
   display: grid;
   place-items: center;
@@ -368,8 +378,18 @@
 }
 .town-recenter svg {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: calc(var(--key-icon) * 4 / 3);
+  height: calc(var(--key-icon) * 4 / 3);
+}
+@media (pointer: coarse) {
+  .town-controls {
+    --key: 44px;
+    --key-gap: 4px;
+    --key-icon: 18px;
+  }
+  .town-key {
+    border-radius: 10px;
+  }
 }
 /*
  * The cards over a boss, a home, the Colosseum, a chess table or a person (slice 4's cards; since Oct 28, Eric's mockup: "dark card",
