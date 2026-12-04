@@ -1041,7 +1041,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // A boss challenged from the town (Nov 2): its start carries {town: boss}, its finish {outcome: "won" | "lost" | "drew"} (none for
   // a resign); the server's line in the town's chat goes out from here (town-chat-api.ts townChallengeNote: the no-spam rule). A
   // finish posts its line only when the server counted the battle (Dec 4, the town audit, M2: a start and a finish in a loop flooded
-  // the chat with lines nobody could mute): one that didn't is a quit to the chat, as a leave is.
+  // the chat with lines nobody could mute). One it didn't count still ends the challenge, with no line (the review of #1231, S-3).
   if ((path === "/api/boss/solo/start" || path === "/api/boss/solo/finish") && request.method === "POST") {
     const b = (await jsonBody(request)) as { battle?: unknown; town?: unknown; outcome?: unknown; moves?: unknown; log?: unknown };
     const asker = { user: current, tooYoung: ageAnswer(request) === "under", paused: isPaused(env, "town-chat", now) };
@@ -1064,7 +1064,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (The outcome and your moves are the device's word: a solo battle is played there. The token is the server's own drop.)
     const outcome = b?.outcome === "won" || b?.outcome === "lost" || b?.outcome === "drew" || b?.outcome === "surrendered" ? b.outcome : null;
     const moves = typeof b?.moves === "number" && Number.isInteger(b.moves) && b.moves >= 0 && b.moves <= 999 ? b.moves : null;
-    if (done.ended && done.counted && outcome) await note("", { kind: "finish", battle: b.battle as string, outcome, moves, token: done.token ? tokenBossName(done.token) : null });
+    if (done.ended && outcome) await note("", { kind: "finish", battle: b.battle as string, counted: done.counted, outcome, moves, token: done.token ? tokenBossName(done.token) : null });
     const { ended: _ended, ...answer } = done;
     return json(answer);
   }

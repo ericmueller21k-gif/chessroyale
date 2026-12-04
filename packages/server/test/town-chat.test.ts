@@ -378,8 +378,8 @@ describe("town chat: the API", () => {
     expect((await finish(a.token, b1, { outcome: "surrendered", moves: 4 })).status).toBe(200);
     const b2 = await start(a.token, "alfil");
     expect(await texts()).toEqual(["Ann challenged Alfil!"]);
-    // A finish the server didn't count (the town audit, M2: seconds after its start, or with no record of the game) is a quit to the
-    // chat: no line, whatever the device says of it, and the challenge stays unfinished. (It posted "Ann beat Alfil in 1 move!".)
+    // A finish the server didn't count (the town audit, M2: seconds after its start, or with no record of the game) posts no line,
+    // whatever the device says of it. (It posted "Ann beat Alfil in 1 move!".) It still ends the challenge: the test below.
     const quick = await finish(a.token, b2, { outcome: "won", moves: 1 });
     expect(await quick.json()).toEqual({ counted: false, token: null });
     const b2b = await start(a.token, "alfil");
@@ -415,6 +415,23 @@ describe("town chat: the API", () => {
     // The lines read as the server's own (no name), with the challenger's account behind them (Dec 4: it was empty).
     const read = await live(await call("/api/live?town=0", a.token));
     expect(read.town!.lines.every((l) => l.from === a.user.id && l.name === "")).toBe(true);
+  });
+
+  it("the review of #1231, S-3: the room is told of a battle the server didn't count, so a quick loss doesn't silence the next challenge's line", async () => {
+    vi.useFakeTimers({ now: T0, toFake: ["Date"] });
+    const { call, signedIn, hub } = await setup();
+    const a = await signedIn("Ann");
+    const start = async () => ((await (await call("/api/boss/solo/start", a.token, { town: "alfil" })).json()) as { battle: string }).battle;
+    const b1 = await start();
+    // Ann loses in 3 minutes: under BOSS_TOKENS.minutes, so the server doesn't count it and no result line goes out.
+    vi.setSystemTime(T0 + 3 * 60_000);
+    expect(await (await call("/api/boss/solo/finish", a.token, { battle: b1, log: soloLog(12), outcome: "lost", moves: 12 })).json()).toEqual({ counted: false, token: null });
+    expect((await hub.townRead()).lines.map((l) => l.text)).toEqual(["Ann challenged Alfil!"]);
+    // An hour later she challenges again, and its line goes out (her start lines stayed silent for a day).
+    vi.setSystemTime(T0 + 63 * 60_000);
+    await start();
+    expect((await hub.townRead()).lines.map((l) => l.text)).toEqual(["Ann challenged Alfil!"]);
+    expect((await hub.townRead()).lines[0]!.at).toBe(T0 + 63 * 60_000);
   });
 
   it("the town audit, M2: a script's loop of starts and finishes posts one line, where it posted two a pair", async () => {
@@ -878,7 +895,7 @@ describe("town chat: the API after the review", () => {
 });
 
 describe("town chat: a boss challenged from the town (the server's lines; Eric, Nov 2)", () => {
-  const won = (battle: string, moves: number | null = 34, token: string | null = null) => ({ kind: "finish" as const, battle, outcome: "won" as const, moves, token });
+  const won = (battle: string, moves: number | null = 34, token: string | null = null) => ({ kind: "finish" as const, battle, counted: true, outcome: "won" as const, moves, token });
 
   it("the words: the start, each way it ends with your moves, a surrender after enough moves, a token dropped on the end", () => {
     expect(challengeText("Ann", "Alfil")).toBe("Ann challenged Alfil!");
@@ -914,14 +931,14 @@ describe("town chat: a boss challenged from the town (the server's lines; Eric, 
     const c = new TownChat();
     expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0)).not.toBeNull();
     // Quit: a leave never finishes; a surrender before 10 moves is a quit too.
-    expect(c.challenge(ann, "", { kind: "finish", battle: "b1", outcome: "surrendered", moves: 9, token: null }, T0 + 1)).toBeNull();
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b1", counted: true, outcome: "surrendered", moves: 9, token: null }, T0 + 1)).toBeNull();
     expect(c.challengeOpen("ann")).toBe(true);
     // Again, and again: no new start line.
     expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b2" }, T0 + 2)).toBeNull();
     expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b3" }, T0 + 3)).toBeNull();
     // Only the newest battle's finish counts; it ends the challenge with its line (a surrender after enough moves counts).
     expect(c.challenge(ann, "", won("b2"), T0 + 4)).toBeNull();
-    expect(c.challenge(ann, "", { kind: "finish", battle: "b3", outcome: "surrendered", moves: 15, token: null }, T0 + 5)).toMatchObject({ text: "Ann surrendered to Alfil after 15 moves." });
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b3", counted: true, outcome: "surrendered", moves: 15, token: null }, T0 + 5)).toMatchObject({ text: "Ann surrendered to Alfil after 15 moves." });
     // Finished: the next start posts its line again, once TOWN_CHAT.challengeGapMs has passed since their last start line (Dec 4:
     // it posted at once). Someone else's challenges are their own.
     const later = T0 + TOWN_CHAT.challengeGapMs;
@@ -942,12 +959,13 @@ describe("town chat: a boss challenged from the town (the server's lines; Eric, 
     for (let k = 1; k <= 50; k++) {
       const at = T0 + 1 + k * 100;
       if (c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: `b${k}` }, at)) lines++;
-      // (The room is only told of a finish the server counted: api.ts. A quit leaves the challenge open.)
+      // (A finish seconds after its start is one the server didn't count: it ends the challenge and posts nothing.)
+      if (c.challenge(ann, "", { ...won(`b${k}`), counted: false }, at + 50)) lines++;
+      expect(c.challengeOpen("ann")).toBe(false);
     }
     expect(lines).toBe(0);
     expect(c.snapshot(T0 + 6000).lines.map((l) => l.text)).toEqual(["Ann challenged Alfil!", "Ann beat Alfil in 34 moves!"]);
     // A start line again once the wait is over, and not a moment before.
-    c.challenge(ann, "", won("b50"), T0 + 6000);
     expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "c1" }, T0 + TOWN_CHAT.challengeGapMs - 1)).toBeNull();
     c.challenge(ann, "", won("c1"), T0 + TOWN_CHAT.challengeGapMs - 1);
     expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "c2" }, T0 + TOWN_CHAT.challengeGapMs)).toMatchObject({ text: "Ann challenged Alfil!" });
@@ -963,8 +981,41 @@ describe("town chat: a boss challenged from the town (the server's lines; Eric, 
     expect(c.snapshot(T0 + 1).lines.map((l) => l.text)).toEqual(["Bo challenged Alfil!"]);
     expect(c.snapshot(T0 + 1).gone).toEqual([start.n]);
     // (The Hidden Boss's four and an arrival have no one account behind them.)
-    expect(c.fighting("Ann, Bo, Cy and Di are fighting the Hidden Boss.", T0 + 2).from).toBe("");
+    expect(c.fighting(["cy", "di"], "Cy and Di are fighting the Hidden Boss.", T0 + 2)).toMatchObject({ from: "", sys: "challenge" });
     expect(c.arrive({ id: "cy", name: "Cy" }, T0 + 3, true)).toMatchObject({ from: "", sys: "enter" });
+  });
+
+  it("the review of #1231, S-3: a battle the server didn't count ends the challenge with no line, so the next start isn't silent", () => {
+    const c = new TownChat();
+    const MIN = 60_000;
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0)).toMatchObject({ text: "Ann challenged Alfil!" });
+    // Ann loses in 3 minutes: under BOSS_TOKENS.minutes, so no result line. (The room wasn't told, and the challenge stayed open:
+    // her start lines were silent until a battle of 5 minutes or more, or for a day.)
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b1", counted: false, outcome: "lost", moves: 12, token: null }, T0 + 3 * MIN)).toBeNull();
+    expect(c.challengeOpen("ann")).toBe(false);
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b2" }, T0 + 63 * MIN)).toMatchObject({ text: "Ann challenged Alfil!" });
+    // A quit still leaves it open, counted or not: a surrender before TOWN_CHAT.challengeSurrenderMoves, or another battle's finish.
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b2", counted: false, outcome: "surrendered", moves: 3, token: null }, T0 + 64 * MIN)).toBeNull();
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b1", counted: false, outcome: "lost", moves: 12, token: null }, T0 + 64 * MIN)).toBeNull();
+    expect(c.challengeOpen("ann")).toBe(true);
+  });
+
+  it("the review of #1231, S-4: the Hidden Boss's line waits as a \"challenged\" line does, for each of its four", () => {
+    const c = new TownChat();
+    const four = ["ann", "bo", "cy", "di"];
+    const text = "Ann, Bo, Cy and Di are fighting the Hidden Boss.";
+    expect(c.fighting(four, text, T0)).toMatchObject({ text, from: "", sys: "challenge" });
+    // The same four again and again (it posted every time, 50 lines for 50 fights), or any four with one of them in it: no line.
+    for (let k = 1; k <= 50; k++) expect(c.fighting(four, text, T0 + k)).toBeNull();
+    expect(c.fighting(["di", "eve", "fay", "gus"], "Di, Eve, Fay and Gus are fighting the Hidden Boss.", T0 + 60)).toBeNull();
+    expect(c.snapshot(T0 + 100).lines.map((l) => l.text)).toEqual([text]);
+    // Four others have their own line. It's each account's one "challenged" line for TOWN_CHAT.challengeGapMs, a boss's from the town too.
+    expect(c.fighting(["eve", "fay", "gus", "hal"], "Eve, Fay, Gus and Hal are fighting the Hidden Boss.", T0 + 200)).not.toBeNull();
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0 + 300)).toBeNull();
+    expect(c.challenge(ann, "", won("b1"), T0 + 400)).toMatchObject({ text: "Ann beat Alfil in 34 moves!" });
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b2" }, T0 + 500)).toBeNull();
+    expect(c.fighting(four, text, T0 + TOWN_CHAT.challengeGapMs - 1)).toBeNull();
+    expect(c.fighting(four, text, T0 + TOWN_CHAT.challengeGapMs)).toMatchObject({ text });
   });
 
   it("an unfinished challenge is forgotten after a day (memory only), and the lines go after 5 minutes as any line", () => {

@@ -42,7 +42,7 @@ export interface TownLine {
    * Tower party open to the town (Nov 20: `party`, its code, for the line's "Go to the tower"). `from` is the account a line is about
    * when one account made it happen: a party line's leader (the delta review of #835, finding 8) and, since Dec 4 (the town audit, M2),
    * a challenge line's challenger, so Mute and blocking hide it, a report of it names them, and it leaves with their other lines. An
-   * "enter" line and the Hidden Boss's four have none.
+   * "enter" line and the Hidden Boss's four have none (his line names four accounts; each waits as for a "challenged" line: `fighting`).
    */
   sys?: TownSys;
   /** A "party" line's party: its code (the app's Join goes into it). */
@@ -204,8 +204,11 @@ export function enterText(names: readonly string[]): string {
   return `${names[0]}, ${names[1]} and ${names.length - 2} others entered the town.`;
 }
 
-/** A challenge's step, as the Worker passes it on: its battle started (its id on the server), or that battle finished, with how. */
-export type ChallengeNote = { kind: "start"; boss: string; battle: string | null } | ({ kind: "finish"; battle: string } & ChallengeEnd);
+/**
+ * A challenge's step, as the Worker passes it on: its battle started (its id on the server), or that battle finished, with how and
+ * whether the server counted it (boss-tokens.ts `endSoloBattle`: BOSS_TOKENS.minutes by its own clock).
+ */
+export type ChallengeNote = { kind: "start"; boss: string; battle: string | null } | ({ kind: "finish"; battle: string; counted: boolean } & ChallengeEnd);
 /** A finish that ends a challenge with a line: not a surrender before TOWN_CHAT.challengeSurrenderMoves of your moves (that's a quit). */
 export const endsChallenge = (end: ChallengeEnd, surrenderMoves: number = TOWN_CHAT.challengeSurrenderMoves): boolean =>
   end.outcome !== "surrendered" || (end.moves ?? 0) >= surrenderMoves;
@@ -223,7 +226,10 @@ export class TownChat {
    * (by name, as the lines say it) and the battle whose finish ends it (the newest one started since).
    */
   private open = new Map<string, { boss: string; battle: string | null; at: number }>();
-  /** When each account's last "challenged" line went out, kept TOWN_CHAT.challengeGapMs: the next waits that long (the town audit, M2). */
+  /**
+   * When each account's last "challenged" line went out (a boss's from the town, or the Hidden Boss's four's: `fighting`), kept
+   * TOWN_CHAT.challengeGapMs: the next waits that long (the town audit, M2).
+   */
   private challenged = new Map<string, number>();
   /** Each account's last beat in this town (`arrive`), kept TOWN_CHAT.enterRejoinMs: back within it is the same visit. Ids and times only. */
   private seen = new Map<string, number>();
@@ -275,10 +281,11 @@ export class TownChat {
    * A boss challenged from the town (the Worker has checked the account may be in the town's chat). Its battle starting posts
    * "Ann challenged Alfil!", unless one of theirs is still unfinished, or their last such line went out less than
    * TOWN_CHAT.challengeGapMs ago: then nothing goes out, but this battle is now the one whose finish counts. A battle finishing (won,
-   * lost, drawn, or surrendered after enough moves: `endsChallenge`) posts how it went and closes the challenge, only when it's that
-   * battle; anything else (a quit) posts nothing and leaves it open. The Worker passes on only a finish the server counted
-   * (boss-tokens.ts `endSoloBattle`: BOSS_TOKENS.minutes by its own clock), so a result line can't follow its start sooner. Each line
-   * carries the account (`from`). The line, or null.
+   * lost, drawn, or surrendered after enough moves: `endsChallenge`) closes the challenge, only when it's that battle, and posts how
+   * it went when the server counted it (`counted`: BOSS_TOKENS.minutes by its own clock, so a result line can't follow its start
+   * sooner). One it didn't count closes the challenge with no line (the review of #1231, S-3: left open, it kept every later start
+   * silent for TOWN_CHAT.challengeOpenMs). Anything else (a quit) posts nothing and leaves it open. Each line carries the account
+   * (`from`). The line, or null.
    */
   challenge(sender: Pick<TownSender, "id" | "name">, bossName: string, note: ChallengeNote, now: number): TownLine | null {
     this.sweep(now);
@@ -291,7 +298,7 @@ export class TownChat {
     }
     if (!open || !open.battle || open.battle !== note.battle || !endsChallenge(note, this.o.challengeSurrenderMoves)) return null;
     this.open.delete(sender.id);
-    return this.notice(challengeText(sender.name, open.boss, note), now, "challenge", undefined, sender.id);
+    return note.counted ? this.notice(challengeText(sender.name, open.boss, note), now, "challenge", undefined, sender.id) : null;
   }
 
   /** Whether this account has a challenge still unfinished (its next start posts no line). */
@@ -335,9 +342,14 @@ export class TownChat {
 
   /**
    * The Hidden Boss's room's four go into his fight (Nov 13): "Ann, Bo, Cy and Di are fighting the Hidden Boss." in the challenge
-   * lines' blue (hidden-room.ts `fightingText`). The line.
+   * lines' blue (hidden-room.ts `fightingText`). It is a "challenged" line of each of its people (`ids`, their accounts), with the
+   * same wait: none goes out while any of them had one within TOWN_CHAT.challengeGapMs (the review of #1231, S-4: the line had no
+   * wait, so four accounts fighting over and over filled the chat). The line, or null.
    */
-  fighting(text: string, now: number): TownLine {
+  fighting(ids: readonly string[], text: string, now: number): TownLine | null {
+    this.sweep(now);
+    if (ids.some((id) => this.challenged.has(id))) return null;
+    for (const id of ids) this.challenged.set(id, now);
     return this.notice(text, now);
   }
 

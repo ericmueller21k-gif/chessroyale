@@ -454,7 +454,7 @@ export class LiveHub extends DurableObject<Env> {
     this.hidden.started(s, lobby, passes, Date.now());
     if (!lobby) return;
     const him = BOSS_ROSTER.find((b) => b.id === HIDDEN_ROOM.boss);
-    this.townIn(s.room).fighting(fightingText(s.seats.map((x) => x.name), him ? bossInText(him.name) : "the boss"), Date.now());
+    this.townIn(s.room).fighting(people.map((p) => p.id), fightingText(s.seats.map((x) => x.name), him ? bossInText(him.name) : "the boss"), Date.now());
     await this.townAlarm();
   }
 

@@ -196,7 +196,7 @@ describe("the Hidden Boss's room: the 5-minute cap, and four go in", () => {
 
   it("the town's line names the four: \"Ann, Bo, Cy and Di are fighting the Hidden Boss.\", in the challenge lines' blue", () => {
     expect(fightingText(["Ann", "Bo", "Cy", "Di"], "the Hidden Boss")).toBe("Ann, Bo, Cy and Di are fighting the Hidden Boss.");
-    const line = new TownChat().fighting(fightingText(["Ann", "Bot 1", "Bot 2", "Bot 3"], "the Hidden Boss"), 0);
+    const line = new TownChat().fighting(["ann"], fightingText(["Ann", "Bot 1", "Bot 2", "Bot 3"], "the Hidden Boss"), 0);
     expect(line).toMatchObject({ from: "", name: "", sys: "challenge", text: "Ann, Bot 1, Bot 2 and Bot 3 are fighting the Hidden Boss." });
   });
 });
