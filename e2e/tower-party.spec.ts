@@ -311,7 +311,7 @@ test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo
   await headsUp.getByRole("button", { name: "Invite anyway" }).click();
   await inviteBo();
   boClerk = await boJoins();
-  await expect(boClerk.locator(".tw-plan")).toContainText("You're joining Ann Climber's climb: floor 11. It turns into a squad climb.", { timeout: 20_000 });
+  await expect(boClerk.locator(".tw-plan")).toHaveText("You're joining Ann Climber's climb: floor 11.", { timeout: 20_000 });
   await boClerk.getByRole("button", { name: "READY", exact: true }).click();
   await expect(clerk.locator(".tw-plan")).toContainText("Your climb goes on: floor 11. Playing it together makes it a squad climb.", { timeout: 20_000 });
   // (Ann's START: no second heads-up for this climb; the server marks it squad as the floor begins.)

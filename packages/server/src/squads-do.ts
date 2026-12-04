@@ -935,6 +935,16 @@ export class SquadsParty extends DurableObject<Env> {
     if (!this.record) return;
     if (!ok) return fail(TOWER_LINES.changed, true);
     const core = this.core();
+    // (The floor as begun, for those whose own climb it isn't: a host's friends, Dec 4.)
+    const lost = prep.run.lost;
+    core.setTowerAt({
+      lobby,
+      floor: prep.floor,
+      bosses: prep.bosses,
+      beaten: prep.run.floors.slice(0, prep.floor - 1).filter((_, i) => !lost.includes(i + 1)).map((f) => [...f]),
+      lives: livesLeft(prep.run),
+      ...(prep.plan.kind === "host" ? { hostUid: prep.plan.uid } : {}),
+    });
     core.placedIn(lobby, want.id);
     await this.persist(core);
     await this.towerUpkeep();

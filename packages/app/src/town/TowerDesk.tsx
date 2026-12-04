@@ -7,7 +7,7 @@ import { PARTY_COLORS } from "../board/logic.ts";
 import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, towerApi, type RunKind, type TowerState } from "../tower.ts";
 import { account } from "../account.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
-import { joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
+import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
 import { chatTestRoom } from "./chat-net.ts";
 import "../tower.css";
 
@@ -132,7 +132,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   const addBot = () =>
     headsUpFirst("Invite anyway", async () => {
       fresh();
-      if (await party()) towerParty()?.bot(true);
+      if (await party()) addTowerBot();
     });
   /** Join from the list: seated once the party welcomes you; turned away, its words on the line. */
   const joinOpen = async (code: string) => {

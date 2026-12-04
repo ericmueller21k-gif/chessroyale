@@ -73,7 +73,7 @@ import { PAWN_HEAD, PAWN_PX, Renderer, pawnImage, type Hit, type YouArt } from "
 import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, type Rider, type RiderPawn } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BOSS_ROSTER, HIDDEN_ROOM, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
@@ -98,7 +98,7 @@ import { TowerDesk } from "./TowerDesk.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
-import { enterPartyFloor, onPartyFloor, partyMates, rejoinTowerParty, towerParty, type PartyFloor } from "../tower-party.ts";
+import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, towerParty, type PartyFloor } from "../tower-party.ts";
 import { TowerPartyUp } from "./TowerDesk.tsx";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
 import { BYE_WAIT, FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, upWords, whileShown } from "./shops/tower-floor.ts";
@@ -190,7 +190,7 @@ const bossReady = (id: string): boolean => bossIn(id) || testParams().has("intro
  * Back into the tower: a floor's match just ended (its result, sent once: tower.ts FloorPlay.settle), a party floor's (its result the
  * room's: Nov 20), or a friend's party joined from their invite (`lobby`: the tower's lobby, to its clerk).
  */
-export type TowerBack = { play: FloorPlay } | { party: TowerStripInfo } | { lobby: true };
+export type TowerBack = { play: FloorPlay } | { party: TowerStripInfo & { won?: boolean } } | { lobby: true };
 /** Reduced motion asked for: no walking in the tower's floor room (the design's §4). */
 const stillNow = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -675,9 +675,10 @@ export function TownScreen({
     towerBest.current = a.body.best.solo;
     // (A party floor: your copy's floor under way in its room, everyone's pawn walking in, in seat order.)
     if (pf) {
-      const copy = a.body.runs.party;
+      // (Your copy's or your solo climb's floor, or a friend's climb's as the party says: Dec 4.)
+      const copy = partyFloorInfo(a.body, pf.lobby);
       partyNext.current = null;
-      if (!copy || copy.fight?.lobby !== pf.lobby) {
+      if (!copy) {
         setNote(TOWER_WORDS.offline);
         return null;
       }
@@ -689,7 +690,7 @@ export function TownScreen({
         t0: null,
         board: null,
         lives: copy.lives,
-        party: { ...pf, floor: copy.floor, bosses: copy.bosses, beaten: copy.beaten, lives: copy.lives },
+        party: { ...pf, ...copy },
         mates: partyMates(),
       };
     }
@@ -864,13 +865,19 @@ export function TownScreen({
    * A party floor's match over (its room writes every copy: Nov 20): your copy read until it's written (a few seconds at most), then the
    * floor room on your mark, won (your party's START is the way up) or out; back in your party, whose plan is read again.
    */
-  const towerBackParty = async (f: TowerStripInfo): Promise<{ lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number }> => {
+  const towerBackParty = async (f: TowerStripInfo & { won?: boolean }): Promise<{ lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number }> => {
     void rejoinTowerParty();
+    // (A friend's solo climb, nothing of yours on it (Dec 4): the floor room as the party's result leaves it, the climb on or over.)
+    if (f.mine === "none") {
+      const lives = f.won ? livesOf(f.lives) : livesOf(f.lives) - 1;
+      return { lobby: false, error: null, floor: f.floor, mode: lives >= 0 && f.floor < BATTLE_TOWER.floors ? "won" : "out", lives: Math.max(0, lives) };
+    }
     for (let tries = 0; tries < 12; tries++) {
       const a = await towerApi.state();
       if (a.ok) {
         towerBest.current = a.body.best.solo;
-        const copy = a.body.runs.party;
+        // (Your party copy, or your solo climb the party played as its host: Dec 4.)
+        const copy = a.body.runs[f.mine === "solo" ? "solo" : "party"];
         // (Your copy on past the floor: won, or a life spent (Nov 20); none open: the climb is over.)
         if (!copy?.fight?.lobby) return { lobby: false, error: null, floor: f.floor, mode: copy && copy.floor > f.floor ? "won" : "out", lives: copy ? copy.lives : 0 };
       }
@@ -892,8 +899,8 @@ export function TownScreen({
           return;
         }
         void towerApi.state().then((a) => {
-          const copy = a.ok ? a.body.runs.party : null;
-          if (copy && copy.fight?.lobby === f.lobby) enterPartyFloor({ ...f, floor: copy.floor, bosses: copy.bosses, beaten: copy.beaten, lives: copy.lives });
+          const copy = partyFloorInfo(a.ok ? a.body : null, f.lobby);
+          if (copy) enterPartyFloor({ ...f, ...copy });
           else setNote(TOWER_WORDS.offline);
         });
       }),

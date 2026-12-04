@@ -54,6 +54,12 @@ export interface TowerStripInfo {
   readonly bosses: readonly string[];
   readonly beaten: readonly string[][];
   readonly lives?: number;
+  /**
+   * A party floor (Dec 4): which of your climbs it's under way on, your party copy ("party") or your solo climb as its host ("solo"), or
+   * "none": a friend's solo climb (`host`, their name), nothing of yours written.
+   */
+  readonly mine?: RunKind | "none";
+  readonly host?: string;
 }
 
 /** Which of your runs: your solo run, or your party copy played on alone (Nov 20: solo from then on). */
@@ -668,7 +674,16 @@ export function partyFloorOf(code: string): KeptPartyFloor | null {
   try {
     const v = JSON.parse(localStorage.getItem(PARTY_KEY) ?? "null") as Partial<KeptPartyFloor> | null;
     if (!v || typeof v.lobby !== "string" || v.lobby.toUpperCase() !== code.toUpperCase() || !Number.isInteger(v.floor) || !Array.isArray(v.bosses) || !Array.isArray(v.beaten)) return null;
-    return { lobby: v.lobby, floor: v.floor!, bosses: v.bosses.filter((b): b is string => typeof b === "string"), beaten: v.beaten.filter(Array.isArray) as string[][], ...(Number.isInteger(v.lives) ? { lives: livesOf(v.lives) } : {}) };
+    const mine = v.mine === "party" || v.mine === "solo" || v.mine === "none" ? { mine: v.mine } : {};
+    return {
+      lobby: v.lobby,
+      floor: v.floor!,
+      bosses: v.bosses.filter((b): b is string => typeof b === "string"),
+      beaten: v.beaten.filter(Array.isArray) as string[][],
+      ...(Number.isInteger(v.lives) ? { lives: livesOf(v.lives) } : {}),
+      ...mine,
+      ...(typeof v.host === "string" ? { host: v.host } : {}),
+    };
   } catch {
     return null;
   }

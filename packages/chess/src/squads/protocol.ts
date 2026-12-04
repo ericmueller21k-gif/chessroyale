@@ -508,7 +508,7 @@ export interface NetParty {
    * people are a run's own members climbing on, so it isn't opened to the town (nobody new is looked for). Any change of plan
    * un-readies everyone.
    */
-  tower?: { plan: NetTowerPlan; open: boolean; floor?: true; closed?: true };
+  tower?: { plan: NetTowerPlan; open: boolean; floor?: true; closed?: true; at?: NetTowerFloorAt };
   /** A 50 v 50 party whose last search stopped because everyone was away (CROWD_PARTY.awayStopMs); gone at the next Find match. */
   stopped?: "away";
 }
@@ -519,6 +519,19 @@ export interface NetParty {
  * climb's lives left climbing on together (Nov 20). `host` (Dec 4): the party plays its leader's solo climb (`host`, their member id;
  * `name`, theirs), on `floor`; `turns`, this START makes it a squad climb (a floor after BATTLE_TOWER.soloFloors with others).
  */
+/**
+ * A Battle Tower party's floor as its last START began it (Dec 4): its match room, the floor, its bosses, the floors won and the lives
+ * going in; `host`, the name of the leader whose solo climb it is, when it's one. What a member whose own climb it isn't shows of it.
+ */
+export interface NetTowerFloorAt {
+  lobby: string;
+  floor: number;
+  bosses: string[];
+  beaten: string[][];
+  lives: number;
+  host?: string;
+}
+
 export type NetTowerPlan =
   | { kind: "continue"; floor: number; back: { id: string; floor: number }[]; lives?: number }
   | { kind: "new"; ends: { id: string; floor: number }[] }

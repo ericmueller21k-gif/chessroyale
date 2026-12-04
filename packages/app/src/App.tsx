@@ -39,7 +39,7 @@ import { COMPUTER as TOWN_FRAMED, TownPage, type BotGameAsk, type Stand } from "
 import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting } from "./town/LeaveTown.tsx";
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
-import { FloorPlay, askFloor, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, type FloorEntry } from "./tower.ts";
+import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, type FloorEntry } from "./tower.ts";
 import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
@@ -1931,7 +1931,7 @@ export function App() {
    * party rule with ties to the engine's best). Kept on this device by its room's code, so a reload there is still the tower's floor.
    */
   const startPartyFloor = (e: PartyFloorEntry) => {
-    keepPartyFloor({ lobby: e.lobby, floor: e.floor, bosses: e.bosses, beaten: e.beaten, ...(e.lives !== undefined ? { lives: e.lives } : {}) });
+    keepPartyFloor({ lobby: e.lobby, floor: e.floor, bosses: e.bosses, beaten: e.beaten, ...(e.lives !== undefined ? { lives: e.lives } : {}), ...(e.mine ? { mine: e.mine } : {}), ...(e.host ? { host: e.host } : {}) });
     setTowerBack(null);
     joinLobby(e.lobby, { party: { pass: e.pass, seat: e.seat, boss: "", difficulty: "normal" } });
   };
@@ -1968,7 +1968,7 @@ export function App() {
     // (A Battle Tower party's floor, this room's (tower-party.ts keepPartyFloor): its strip, and the way back into the tower after it.)
     const floor = partyFloorOf(code);
     if (floor) {
-      m.towerParty = { floor: floor.floor, bosses: floor.bosses, beaten: floor.beaten, ...(floor.lives !== undefined ? { lives: floor.lives } : {}) };
+      m.towerParty = { floor: floor.floor, bosses: floor.bosses, beaten: floor.beaten, ...(floor.lives !== undefined ? { lives: floor.lives } : {}), ...(floor.mine ? { mine: floor.mine } : {}), ...(floor.host ? { host: floor.host } : {}) };
       towerReturn.current = true;
     }
     m.settings = floor
@@ -2220,7 +2220,8 @@ export function App() {
     if (towerReturn.current) {
       towerReturn.current = false;
       if (play) setTowerBack({ play });
-      else if (partyFloor) setTowerBack({ party: partyFloor });
+      // (The party's result goes with it: a friend's climb isn't on this device's account to read, Dec 4.)
+      else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: match?.phase.kind === "results" && !!match.phase.bossResult && floorOutcome(match.phase.bossResult) === "won" } });
       setTownSeat(null);
       setTownStand(null);
       setShowTown(true);

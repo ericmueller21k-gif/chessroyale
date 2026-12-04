@@ -1,7 +1,7 @@
 import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
 import { BOT_NAMES, type LobbyCloseReason } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
-import { SQUADS_PROTOCOL, type NetParty, type NetTowerPlan, type PartyClientMessage, type PartyServerMessage } from "@chessroyale/chess/squads";
+import { SQUADS_PROTOCOL, type NetParty, type NetTowerFloorAt, type NetTowerPlan, type PartyClientMessage, type PartyServerMessage } from "@chessroyale/chess/squads";
 
 /**
  * A Squads party, as pure logic (docs/areas/squads.md, "Parties"): the smallest party that works. Up to
@@ -132,6 +132,8 @@ export interface PartyRecord {
     /** While its floor is under way: when the party next asks the floor's room whether it's over (TOWER_PARTY.floorCheckMs). */
     floorCheckAt?: number;
     win?: true;
+    /** The floor its last START began (Dec 4): shown to a member whose own climb it isn't (NetTowerFloorAt). */
+    at?: NetTowerFloorAt;
   };
   /**
    * A 50 v 50 party (Nov 16): the account that made it (the first in), and its open invites (each friend's account, name, who
@@ -242,7 +244,7 @@ export class PartyCore {
       max: this.max,
       ...(boss && this.r.boss ? { boss: { ...this.r.boss } } : {}),
       ...(crowd ? { kind: "crowd" as const, invited: this.openInvites().map(({ uid, name, expiresAt }) => ({ uid, name, expiresAt })) } : {}),
-      ...(tower ? { kind: "tower" as const, tower: { plan: this.towerPlanView(), open: !!this.r.tower?.open, ...(this.towerFloorOn ? { floor: true as const } : {}), ...(this.towerContinues ? { closed: true as const } : {}) } } : {}),
+      ...(tower ? { kind: "tower" as const, tower: { plan: this.towerPlanView(), open: !!this.r.tower?.open, ...(this.towerFloorOn ? { floor: true as const } : {}), ...(this.towerContinues ? { closed: true as const } : {}), ...(this.r.tower?.at ? { at: this.r.tower.at } : {}) } } : {}),
       state: this.r.state,
       ...(placed ? { placed } : {}),
       ...(this.r.state === "queueing" && this.r.busy ? { busy: { ...this.r.busy } } : {}),
@@ -614,6 +616,14 @@ export class PartyCore {
       .filter((m) => m.connected && !m.bot && m.userId)
       .sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0))
       .map((m) => m.userId!);
+  }
+
+  /** The floor a START just began (Dec 4), for everyone's view: set as it's placed (placedIn broadcasts it). */
+  setTowerAt(at: Omit<NetTowerFloorAt, "host"> & { hostUid?: string }) {
+    if (this.r.kind !== "tower" || !this.r.tower) return;
+    const { hostUid, ...rest } = at;
+    const host = hostUid ? this.r.members.find((m) => m.userId === hostUid)?.name : undefined;
+    this.r.tower.at = { ...rest, ...(host ? { host } : {}) };
   }
 
   /** Its seats taken: its people and its bots (Dec 4: bots count toward the two a climb needs). */

@@ -34,7 +34,8 @@ export function planWords(plan: NetTowerPlan | undefined, me: string | null): { 
   if (plan.kind === "host") {
     const mine = plan.host === me;
     const lives = plan.lives === undefined || plan.lives >= BATTLE_TOWER.lives ? "" : plan.lives <= 0 ? ", no lives left" : `, ${plan.lives} ${plan.lives === 1 ? "life" : "lives"} left`;
-    const squad = plan.turns ? (mine ? " Playing it together makes it a squad climb." : " It turns into a squad climb.") : "";
+    // (Only the host is told it turns squad: a friend's own climbs and bests aren't touched.)
+    const squad = plan.turns && mine ? " Playing it together makes it a squad climb." : "";
     return {
       line: mine ? `Your climb goes on: floor ${plan.floor}${lives}.${squad}` : `You're joining ${plan.name}'s climb: floor ${plan.floor}${lives}.${squad}`,
       up: `Up to floor ${plan.floor}`,

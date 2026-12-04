@@ -95,8 +95,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `tower_runs` (one row a climb: `seed` the server's, `floor` the floor to fight, `met` core's deal (`floors` dealt, `deck`, `decks`),
   `fight` the floor under way `{ id, startedAt, device? }` (device: the starting device's id, answered back; a party's floor `{ id,
   startedAt, lobby }`) or null, `last` the last result taken `{ id, outcome, floor, status, party? }`, `status`
-  open, top, out or abandoned (only the sign-in merge sets that); `kind` 'party' and `members` for a party copy: PR 12, below) and `tower_best` (the highest floor won, an account and kind, at most `BATTLE_TOWER.floors`; it only rises, worked out
-  again from the runs after every result). One open run an account and kind (`tower_runs_open`, a unique index). A run that ended
+  open, top, out or abandoned (only the sign-in merge sets that); `kind` 'party' and `members` for a party copy: PR 12, below) and `tower_best` (the highest floor won, an account and kind ('party' is the squad best), at most `BATTLE_TOWER.floors`; it only rises;
+  since Dec 4 it holds climbs no longer kept, folded in as their rows go, and the bests shown add the kept climbs: `towerBests`). One open run an account and kind (`tower_runs_open`, a unique index). A run that ended
   (or was set aside by the merge) stays until the next new run of its kind; a confirmed new run deletes the open one it replaces in
   its batch, after the best counts its floors.
 - **Lives** (Nov 20, docs/decisions/2026-11-20-tower-lives.md): `met.lost`, the floors lost (each a life), and `met.won`, the highest
@@ -284,7 +284,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   solo half inside one. Open your own party greyed but for its leader, full, open, during a floor, or a run's own members climbing on
   (`tower.closed`: such a party isn't opened to newcomers).
 - **The party** (`squads-party.ts` kind "tower", `squads-do.ts`; routes `POST /api/tower/party`, `/api/tower/party/CODE[/ws]`): Boss
-  Battle's party for `TOWER_PARTY.max` (4), one seat an account, accounts only, no bots, two or more to START. Its plan (`NetParty.tower`:
+  Battle's party for `TOWER_PARTY.max` (4), one seat an account, accounts only, two or more seats to START (an admin's bots count: below). Its plan (`NetParty.tower`:
   "Your climb together goes on: floor N. Yours goes back from floor 30, and 1 more.", or "A new climb from floor 1. It ends 2 party
   climbs.") is the Durable
   Object's read of everyone's copies (`preparePartyFloor`), read again when its people change or a floor ends (3 s later while a member's
@@ -320,6 +320,11 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   others' copies (once, where both were in it; only read through when the guest holds a party copy: `holdsPartyCopy`); deleting takes the
   account out of them, and a new run's copies are written only for accounts still there (the batch refused otherwise); the download says
   how many climbed a copy, never who. `?win=1` (Qxf7 mates) only where `TEST_SWITCHES` is on, never an admin's on the live site.
+- **Solo and squad climbs, a host's climb, bots (Dec 4, [2026-12-04-tower-squad-climbs.md](../decisions/2026-12-04-tower-squad-climbs.md)):** a
+  party that isn't a run's own members climbing on plays its leader's open solo climb (plan `host`: `hostFloor`; only the host's run is written, no crate). A floor
+  after `BATTLE_TOWER.soloFloors` begun with others sets `tower_runs.squad` for good; bests are worked out as read (`towerBests`: `tower_best` plus kept climbs by
+  `squad`, `peak` keeping floors won through going back). The clerk's heads-up (`squadHeadsUp`; `users.tower_notice_off`) comes before others join a solo climb
+  past 10. Admins' **Add a bot** (first free seat; `TOWER_PARTY.botsForAll`): `botLook`, the room's bots under those names at the floor's strength, no copy.
 - Calls made: [2026-11-20-tower-party.md](../decisions/2026-11-20-tower-party.md).
 
 ## Admins' 🏆 "Win this match" (Nov 20)

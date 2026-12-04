@@ -239,7 +239,7 @@ describe("the party's plan in words (tower-plan.ts planWords; the review of #835
     expect(planWords({ ...plan, floor: 9, lives: 1 }, "a").line).toBe("Your climb goes on: floor 9, 1 life left.");
     const turns = { ...plan, floor: 11, turns: true as const };
     expect(planWords(turns, "a")).toEqual({ line: "Your climb goes on: floor 11. Playing it together makes it a squad climb.", up: "Up to floor 11", ask: { heading: TOWER_WORDS.squadHeading, note: TOWER_WORDS.squadNote, headsUp: true }, ok: true });
-    expect(planWords(turns, "b")).toMatchObject({ line: "You're joining Ann's climb: floor 11. It turns into a squad climb.", ask: null });
+    expect(planWords(turns, "b")).toMatchObject({ line: "You're joining Ann's climb: floor 11.", ask: null });
     expect(TOWER_WORDS.squadNote).toBe(`Playing with others after floor ${BATTLE_TOWER.soloFloors} turns this climb into a squad climb. It will count for your squad best instead of your solo best.`);
   });
   it("the squad heads-up is due only for a solo climb past floor 10 that's still solo, until said yes for it, and never once its box was ticked", async () => {

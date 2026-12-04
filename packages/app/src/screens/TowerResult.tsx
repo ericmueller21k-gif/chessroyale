@@ -116,7 +116,10 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
         : lives >= 0
           ? shortNotWon(outcome, floor, lives)
           : `Climb over on floor ${floor}`;
-  const sub = !left && !top && lives >= 0 ? nextLine(floor + 1) : "Every member's climb is saved with the party's result.";
+  // (Whose climb it saves: everyone's copy, or a host's solo climb (Dec 4).)
+  const tp = match.towerParty!;
+  const saved = tp.mine === "solo" ? "Your climb is saved with the party's result." : tp.mine === "none" ? `${tp.host ?? "The host"}'s climb is saved with the party's result.` : "Every member's climb is saved with the party's result.";
+  const sub = !left && !top && lives >= 0 ? nextLine(floor + 1) : saved;
   return {
     line,
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",
