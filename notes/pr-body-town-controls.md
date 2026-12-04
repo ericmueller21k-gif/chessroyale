@@ -20,7 +20,7 @@ The town audit's S5, S6 and S7 (`review/fable-town`, `review.md`). Stills: branc
 **Checks changed, old → new** (none guards a rule in `docs/rules/eric.md`)
 - `e2e/town.spec.ts`, "Chess Town…": the pair's `aria-pressed` (+ true, − false, swapping on a press) → both enabled at the opening step, after − and after +.
 - `e2e/town.spec.ts`, "the bronze statue…" and "the marble statue…": the quote's letters at least 12 px → at least 10 px on the phone project, 12 px on the computer. **A weakened check**, for the statue change above.
-- `e2e/town.spec.ts`, `openBotCard` (the bot card tests): one tap on the bot → if the bot is under an arrow key, the camera glides two squares east first, then the tap.
+- `e2e/town.spec.ts`, `openBotCard` (the bot card tests): one tap on the bot → if the bot is under an arrow key, the camera glides two squares east, settles, then the tap.
 - `e2e/town-rows.spec.ts`, the zoom steps: a sixth press of − and `aria-pressed` true → − disabled at step 4; + `aria-pressed` true at step 1 → both enabled.
 - `e2e/town-street.spec.ts`: + `aria-pressed` true and − false at the opening step → both enabled.
 - `e2e/town-tags.spec.ts`: five presses of − and `aria-pressed` true → pressed until it greys, then disabled.
@@ -36,7 +36,8 @@ The town audit's S5, S6 and S7 (`review/fable-town`, `review.md`). Stills: branc
 **Local runs**
 - Typecheck passes. `packages/app/test/town-controls.test.ts`: 36 of 36.
 - The 15 town specs and `shop.spec.ts`, both projects, before the hint was built: 229 passed, 4 failed. Those four are the adjusted checks above; each passes run alone.
-- LOCAL_RUN_LINE
+- The same 16 specs with everything built: 232 passed, 1 failed, 23 skipped. The one failure was `town.spec.ts` "a long name or line…": my new glide in `openBotCard` tapped while the camera was still easing, so the card moved between two reads of its box. The tap now waits for the camera to settle; that test passed 3 of 3 after. The whole set was not run again after that last fix.
+- The app's unit tests: 3,392 of 3,392.
 - The town's `@perf` specs, phone project, with everything built: 6 of 6. Our frame on the walk 9.6 ms (8.5 to 10.1); before the hint 9.0 ms (8.7 to 9.6), inside each other's spread. An earlier run had the busy town's ratio 3% over once; it passed 3 of 3 run again.
 
 **The e2e run on this PR:** 21 of 136 spec files (`node e2e/ci-select.mjs`): the town's specs, the shop, the boss challenge and the smoke set.

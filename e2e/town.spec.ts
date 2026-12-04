@@ -1093,7 +1093,9 @@ async function openBotCard(p: Page, name: string) {
       const me = w.__townYou();
       w.__townGlide([me.c + 2, me.r]);
     });
-    await p.waitForTimeout(1200);
+    // (Settled before the tap: a card is placed every frame, so one opened on a camera still easing moves between two reads of its box.)
+    let last = "";
+    await expect.poll(async () => { const f = (await p.evaluate(() => (window as unknown as { __townCam: () => { focus: [number, number] } }).__townCam().focus)).map((v) => v.toFixed(3)).join(","); const same = f === last; last = f; return same; }, { message: "the camera settles", timeout: 15_000, intervals: [400] }).toBe(true);
     await tapAt(p, "bot", i);
   }
   const card = p.getByRole("dialog", { name: `${name} (bot)`, exact: true });
