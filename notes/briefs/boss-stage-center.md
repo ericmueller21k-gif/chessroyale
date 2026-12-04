@@ -35,3 +35,24 @@ Proof (targeted lane, boss lane rules for visuals):
 - The PR lists any check changed.
 
 Effort high (rendering and layout). Opus. Lessons: .claude/LESSONS.md; docs/areas/ (the boss select's page).
+
+## More from Eric, Dec 4 (three more shots: Zebra, the Stranger, Moo & Moon)
+
+"Just massive fucking inconsistencies here. The zebra has a gray shadow underneath him. The stranger has just a flat bar and he sits lower.
+And then the cow sits really high up above this thing. They should all look it. Why is this so fucking difficult? ... why do they have
+shadows on top of shadows? So they don't need like these black shadows anyway on this page. And they should all have the exact same
+position with their feet in the center. Like it's centered from their body, not from their character drawn model ... wherever the center of
+their kind of whole body is ... And then they should all be down on the platform the same amount. Like just go through and measure it."
+
+So, for EVERY boss on the select stage:
+1. **No drawn ground shadow:** the platform's own shadow is the only one.
+   - Many drawings carry a shadow part (`shadow` layers: smudgy, birdie, timber, dash-lie, ...); others draw a dark bar or line under the feet inside a body part (the Stranger's black bar, Zebra's gray line).
+   - Leave them out on the stage only, the way `barProps` already filters layers. Where a shadow is baked into another part, measure and drop those pixels (a stage-only mask of the frame's ground rows), and say per boss what you did.
+   - The match and its other screens keep their shadows.
+2. **Centered by the body:** the body's middle (the figure without props, lassos, rifles, held items; Moo's moon is a prop if it isn't part of him) goes over the platform's middle. Not the frame's middle and not `foot`. Measure it from the idle frame's opaque body pixels (e.g. the middle of the feet's span, or the body's middle column; pick one rule that reads right for all, and show it).
+3. **The same depth on the platform:** the lowest body pixel (the soles, with the shadow gone) sits on the same line for every boss: Moo floats now, the Stranger sinks.
+4. **No hand table per boss:** the rule computes all of it from the drawings, so a new boss is right with no edit.
+   - If one boss truly needs an exception, it goes in its kit (kits.ts) with the reason, and the sheet shows it.
+5. **Measure and show it:** a table in the PR of every boss (body middle vs platform middle in px, soles' line vs platform line) at 390 px and at 1536 px. Then the contact sheet of every boss on his platform, the same crop for each.
+
+Eric's shots: scratchpad eric-shots/100-105.png (the director has them; ask if you need them described).
