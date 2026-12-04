@@ -16,3 +16,8 @@
   6 px a step. The town is now held still before those places are read, as it already was for the log.
 - **tower-party.spec:244 is not fixed.** The server got the 🏆 and both picks during play, yet in about 2 of 30 local runs the floor
   didn't end on both pages within 120 s. It needs a server-side look of its own, so it stays in the queue.
+- **town-afk.spec:157 (round 2) was the test's clock.** Playwright's running clock ends each batch of a page's timers at the time the
+  batch began, so after a long frame the page's `Date.now()` steps back (up to 0.8 s locally at 6x throttle; the failing run had a
+  2.9 s stall as Ann hid). She was marked hidden seconds ahead of the time the pause was read from, so the 5 s jump left her under the
+  4 s limit, and coming back forgot the hidden time. Her clock now stops before she hides, so she is hidden for exactly the 5 s the test
+  moves on. The app is right as it is: a real phone's wall clock doesn't step back after a busy frame. The checks are unchanged.
