@@ -17,3 +17,9 @@ boss crate shows, and every bubble is named "Day N" (today is its ring alone). C
 9. `09-track-phone-dark-day7-today.png`: dark, day 7 is today (the key played with its green check, the boss crate on gold, ringed).
 10. `10-track-phone-light-day3-today.png`: light, day 3 is today.
 11. `11-track-phone-light-day7-today.png`: light, day 7 is today.
+
+After the review (Dec 4, later), 9 and 11 were retaken and 12 is new:
+
+- 9 and 11: today's ring is now a solid ring round a thin gap, the darker gold in light mode, so day 7 reads as today on its gold bubble.
+12. `12-phone-320x568-light-saved-yesterday.png`: the narrowest phone, 320 px wide. "You missed yesterday, and your streak was saved." is shown whole
+    (its letters are a little smaller under 360 px wide). Day 3 is today, ringed, with the key in its bubble.
