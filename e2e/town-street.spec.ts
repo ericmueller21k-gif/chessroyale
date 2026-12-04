@@ -86,12 +86,13 @@ test("the street town opens at its default zoom step, at the start (22, 25; the 
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
   expect(await you(page)).toEqual([22, 25]);
-  await expect(page.getByRole("button", { name: "Zoom in" })).toHaveAttribute("aria-pressed", "true");
+  // (Dec 4: at the opening step − and + are both live; each greys only at its end.)
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   // An admin's: the same.
   await openStreet(page);
   expect(await you(page)).toEqual([22, 25]);
-  await expect(page.getByRole("button", { name: "Zoom in" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Zoom out" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeEnabled();
   const cam = (await page.evaluate(() => (window as unknown as Hooks).__townCam?.()))!;
   // (Round 4: the zoom is a step, 0 in .. 3 the overview; the default from the first frame, 2 since Nov 5 (Eric: "we're going with number
   // three for the default"). You open in the park: no step out.)

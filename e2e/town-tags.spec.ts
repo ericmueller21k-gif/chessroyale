@@ -168,8 +168,10 @@ test("tags fade as you walk away from a figure (not a pop), are gone past the ra
 
   // (The street town's camera chases you: zoomed all the way out first, so the bot stays on screen as you walk off and what's seen is the
   // tag's fade with distance, not the bot leaving the view; a press wins over the park's own step in and out.)
-  for (let k = 0; k < 5; k++) await page.getByRole("button", { name: "Zoom out" }).click();
-  await expect(page.getByRole("button", { name: "Zoom out" })).toHaveAttribute("aria-pressed", "true");
+  // (Dec 4: − greys at the farthest step, so it's pressed until it does.)
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  for (let k = 0; k < 5 && (await zoomOut.isEnabled()); k++) await zoomOut.click();
+  await expect(zoomOut).toBeDisabled();
   await page.waitForTimeout(600);
   // Walk away (taps toward the far side of the map) while a recorder in the page notes the tag's alpha every frame. The bot holds still.
   await page.evaluate((n) => {

@@ -90,20 +90,21 @@ test("the town square at /town: the world is drawn and fills its box under the b
   await page.mouse.click(cv.x + cv.width / 2, cv.y + cv.height / 3);
   await expect.poll(async () => (await you(page))[1], { message: "you walk ahead", timeout: 5000 }).toBeGreaterThanOrEqual(r0 + 2);
 
-  // The zoom pair (the street town's, everyone's since Nov 13: steps, opening at the default step with + pressed; the look round and the
-  // steps are tested in full in e2e/town-controls.spec.ts and e2e/town-fixed.spec.ts).
+  // The zoom pair (the street town's, everyone's since Nov 13: steps, opening at the default step, the third of five, with − and + both
+  // live (Dec 4: each greys only at its end, e2e/town-controls.spec.ts; the look round and the steps are tested in full there and in
+  // e2e/town-fixed.spec.ts).
   const zoomOut = page.getByRole("button", { name: "Zoom out" });
   const zoomIn = page.getByRole("button", { name: "Zoom in" });
-  await expect(zoomIn).toHaveAttribute("aria-pressed", "true");
-  await expect(zoomOut).toHaveAttribute("aria-pressed", "false");
+  await expect(zoomIn).toBeEnabled();
+  await expect(zoomOut).toBeEnabled();
   await page.waitForTimeout(1200); // (the walk and the camera settle)
   const before = await fingerprint(page);
   await zoomOut.click();
-  await expect(zoomOut).toHaveAttribute("aria-pressed", "true");
-  await expect(zoomIn).toHaveAttribute("aria-pressed", "false");
+  await expect(zoomOut).toBeEnabled();
+  await expect(zoomIn).toBeEnabled();
   await expect.poll(() => fingerprint(page), { message: "the view zooms out" }).not.toBe(before);
   await zoomIn.click();
-  await expect(zoomIn).toHaveAttribute("aria-pressed", "true");
+  await expect(zoomIn).toBeEnabled();
   // The controls stay put whatever the zoom (nothing shifts).
   const focus = page.getByRole("button", { name: "Back to me" });
   await expect(focus).toBeVisible();

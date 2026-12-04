@@ -152,13 +152,16 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   await expect(page.locator(".town-chat")).toHaveAttribute("data-tone", "night");
   await expect(room(page)).toHaveAttribute("data-you", "10,17");
   expect((await shopCam(page))!.zoom).toBe(1);
-  await expect(page.getByRole("button", { name: "Zoom out" })).toHaveAttribute("aria-pressed", "true");
+  // (Dec 4: a room has two steps, so one of the pair is always greyed: − at the further one, + at Close.)
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   await expect(page.locator(".town-chip").first()).toBeHidden();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/first-view-${test.info().project.name}.png` });
   // + zooms into Close, − back out to the town's zoomed-in camera.
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(async () => (await shopCam(page))!.zoom).toBe(0);
-  await expect(page.getByRole("button", { name: "Zoom in" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeEnabled();
   await page.getByRole("button", { name: "Zoom out" }).click();
   await expect.poll(async () => (await shopCam(page))!.zoom).toBe(1);
 
