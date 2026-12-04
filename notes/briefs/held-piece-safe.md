@@ -9,6 +9,12 @@ There is no such rule today (docs/areas/bosses.md; the Stranger's Frostfire free
 The director's call (record it in docs/decisions/2026-12-04-held-piece-safe.md): one rule for every boss, in the shared held-pieces path, not
 per boss. **A piece that a boss's power kept from moving on the crowd's last turn can't be captured by that boss's next move.**
 - Which holds count: Ginger's Freeze, Super Freeze and Blizzard, Boingo's pie freeze, Moo's Moonbeam stun, Folio's fold, the Stranger's Frostfire freeze and his storm's Ice, and any other hold in the board layer.
+- **Pawns are not covered** (Eric, Dec 4: "The boss rule doesn't apply for pawns. He can freeze pawns and capture them unless there's like a
+  measure that shows that's like a crazy winning position where he puts you in check or something just ridiculous. But typically I think
+  it's going to be fine for it to capture pawns for the most part."). A held pawn may be taken, with two exceptions:
+  - not when the capture gives check;
+  - not when the capture swings the game by a lot. Propose this measure only if it's cheap with the boss's own search, as the drop in the crowd's eval from that capture against his best other move. Suggest a number from the sim (around 2 to 3 pawns), and the director decides.
+  - Record both in the decision file.
 - The exceptions, so the game never breaks: when every legal move he has captures such a piece (a held piece giving check whose capture is the only answer, say), he may take it. The Stranger's burn still burns a piece left on its square: that is the flee rule, not a capture.
 - Where it applies: his engine move (the runner's boss move filter, like Sawyer's `bossStops`), his Maia brain, Full Moon / best-reply moves, the host's engine requests online, and the second device's check of his move. Solo and online alike.
 - The judge and fair play: unchanged for the crowd. Note any place the eval assumes he can take it (e.g. `burnPawnLogit` reasoning).
