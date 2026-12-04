@@ -133,6 +133,12 @@ export const TOWN_FEEL = {
    */
   streetZoomStart: 2,
   streetZoomMs: 350,
+  /**
+   * A pinch (Dec 4, pinch.ts): the fingers spread (or close) by this ratio for one zoom step, measured from the last step; fingers closer
+   * than `streetPinchMinPx` count as that far apart. At 1.5 an ordinary pinch is one or two steps.
+   */
+  streetPinchRatio: 1.5,
+  streetPinchMinPx: 40,
   /** The furthest the park's step out goes: the overview (3). The farthest step (4, Nov 13) is only ever chosen with −. */
   streetZoomParkMax: 3,
   /**

@@ -60,6 +60,7 @@ import { BarsIcon, SwordsIcon } from "./CardIcons.tsx";
 import { TownChat } from "./TownChat.tsx";
 import { TownChatTools } from "./TownChatTools.tsx";
 import { Press } from "./press.ts";
+import { Pinch } from "./pinch.ts";
 import { anyHeld, hold, isHeld, keyWalk, listenKeys, onHeld, type Dir } from "./arrows.ts";
 import { LookAround, Turn, freshView, lockIn, nearestTurn, quarterOf, screenStep } from "./turn.ts";
 import { FingerRun } from "./run.ts";
@@ -2608,6 +2609,12 @@ function startTown(
   // ---- Input: a finger presses the square you'd walk to (press.ts); one that moves is a drag (look around); in the street town, one
   // held still past `streetHoldMs` is a run (run.ts), steered by the finger, which never turns the camera.
   const press = new Press(f.dragPx, f.streetHoldMs);
+  // (A pinch's two fingers: the first is the press's own, at `fingerAt`; the second's id and place are kept here.)
+  const pinch = new Pinch();
+  let pinchA = -1;
+  let pinchB = -1;
+  let pinchBx = 0;
+  let pinchBy = 0;
   /** The finger's run (the street town): the arrows' direction it holds. */
   const finger = new FingerRun();
   /** Where the press's finger is now (client px). */
@@ -2800,6 +2807,18 @@ function startTown(
   const onDown = (e: PointerEvent) => {
     // (The street town: a mouse's left button only, for a tap, a look round and a run alike.)
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // A second finger while the first is down: a pinch (pinch.ts). The first finger's tap, look round or run is dropped, and neither
+    // finger walks you when it lifts. (A third finger is ignored.)
+    if (pinch.on) return;
+    if (drag && e.pointerId !== drag.id) {
+      pinchA = drag.id;
+      pinchB = e.pointerId;
+      pinchBx = e.clientX;
+      pinchBy = e.clientY;
+      onCancel();
+      pinch.start(Math.hypot(pinchBx - fingerAt.x, pinchBy - fingerAt.y));
+      return;
+    }
     // (A new press ends a run a finger left going.)
     finger.stop();
     cv.setPointerCapture?.(e.pointerId);
@@ -2818,6 +2837,18 @@ function startTown(
     press.down(e.clientX, e.clientY, p?.dest || p?.card ? p.key : "", now);
   };
   const onMove = (e: PointerEvent) => {
+    if (pinch.on) {
+      if (e.pointerId === pinchA) {
+        fingerAt.x = e.clientX;
+        fingerAt.y = e.clientY;
+      } else if (e.pointerId === pinchB) {
+        pinchBx = e.clientX;
+        pinchBy = e.clientY;
+      } else return;
+      const step = pinch.move(Math.hypot(pinchBx - fingerAt.x, pinchBy - fingerAt.y));
+      if (step) setZoom(step < 0);
+      return;
+    }
     if (!drag || e.pointerId !== drag.id) return;
     fingerAt.x = e.clientX;
     fingerAt.y = e.clientY;
@@ -2842,6 +2873,7 @@ function startTown(
     look.drag(e.clientX - drag.x, r.W);
   };
   const onUp = (e: PointerEvent) => {
+    if (pinch.on && (e.pointerId === pinchA || e.pointerId === pinchB)) pinch.end();
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
     const now = performance.now();
@@ -2890,6 +2922,7 @@ function startTown(
     if (p.card) setCard(p.card);
   };
   const onCancel = () => {
+    pinch.end();
     drag = null;
     look.release(performance.now(), turn.to);
     finger.stop();
