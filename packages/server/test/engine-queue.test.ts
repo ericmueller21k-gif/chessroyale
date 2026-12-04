@@ -3,19 +3,25 @@
 // its wait in that queue included. Here the real serverJudgeAt meets a container on vitest's clock that holds both: each search queued
 // behind the ones before it, taking the shared fake's time by its nodes (engine-fake.ts searchMs, ContainerQueue). Before the fix, a split
 // request's groups went one after another at full nodes (about 7.8 s for 3), so two at once, or an owed audit and the round's own, both ran
-// out: a timeout, a 5-minute rest and an owed audit.
+// out: a timeout, a 5-minute rest and an owed audit. And the container's skip (Dec 4; the review of #1246, E1): a search whose turn comes
+// after its caller's wait (`within`) is answered 503 with no search, here as there.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENGINE_SERVER } from "@chessroyale/core";
 import { START_FEN, legalMoves } from "@chessroyale/chess";
 
-const box = vi.hoisted(() => ({ queue: null as null | { search(at: number, nodes: number): number }, log: [] as { who: string; end: number; nodes: number }[] }));
+const box = vi.hoisted(() => ({ queue: null as null | { free: number; search(at: number, nodes: number, within?: number): number | null }, log: [] as { who: string; end: number; nodes: number }[] }));
 vi.mock("@cloudflare/containers", () => ({
   Container: class {},
   getContainer: () => ({
     fetch: async (_url: string, init: { body: string }) => {
-      const body = JSON.parse(init.body) as { fen: string; moves: string[]; nodes: number };
+      const body = JSON.parse(init.body) as { fen: string; moves: string[]; nodes: number; within?: number };
       if (new Set(body.moves).size > 8) return new Response("{}", { status: 400 });
-      const end = box.queue!.search(Date.now(), body.nodes);
+      const end = box.queue!.search(Date.now(), body.nodes, body.within);
+      if (end === null) {
+        // (Its turn came after its caller's wait: answered 503 then, with no search.)
+        await new Promise((r) => setTimeout(r, box.queue!.free - Date.now()));
+        return new Response(JSON.stringify({ error: "expired" }), { status: 503 });
+      }
       box.log.push({ who: body.moves.join(" "), end, nodes: body.nodes });
       await new Promise((r) => setTimeout(r, end - Date.now()));
       return new Response(JSON.stringify({ moves: body.moves.map((move) => ({ move, expected: 0.5 })) }));
@@ -83,5 +89,18 @@ describe("the delta review 4 of #1194: the judges' split requests on the contain
     const three = [ask(all, Date.now()), ask(all, Date.now()), ask(all, Date.now())];
     await vi.advanceTimersByTimeAsync(30_000);
     expect(three.map((x) => x.moves === null)).toEqual([false, false, true]);
+  });
+
+  it("the review of #1246, E1: a request whose turn comes after its 12 s takes none of the queue, so the one behind it is answered as if it weren't there", async () => {
+    const t0 = Date.now();
+    // Four 3-group verdicts at once: the third's groups all start in time and run past its 12 s; the fourth's turn comes after its 12 s.
+    const four = [ask(all, t0), ask(all, t0), ask(all, t0), ask(all, t0)];
+    await vi.advanceTimersByTimeAsync(12_500);
+    const late = ask(all, t0);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect([...four, late].map((x) => x.moves === null)).toEqual([false, false, true, true, false]);
+    expect(box.log).toHaveLength(4 * 3);
+    // (Searched at once, as the queue was free at 12.15 s: about 4 s. Had the fourth's groups run, about 7.75 s.)
+    expect(late.at - 12_500).toBeCloseTo(3 * searchMs(2_000_000 / 2), -1);
   });
 });

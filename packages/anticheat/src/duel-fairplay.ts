@@ -600,13 +600,17 @@ export const duelSpeedOf = (baseSeconds: number, incrementSeconds: number): Duel
   return est < 180 ? "bullet" : est < 480 ? "blitz" : "rapid";
 };
 
-/** Each ply's mover's clock before it (ms), from the game's think times by ply: the bank, less their earlier thinks, plus an increment for each earlier move. */
+/**
+ * Each ply's mover's clock before it (ms), from the game's think times by ply, as the game's own clocks ran (duel/rules.ts): the clocks
+ * start after Black's first move, so each side's first move costs nothing and earns no increment; after that each move's think comes off
+ * its mover's bank, held at 0, and the increment goes on (the outside audit of Dec 4, finding 8: the first moves were charged).
+ */
 export function duelClocks(baseMs: number, incrementMs: number, times: readonly number[]): number[] {
   const left = [baseMs, baseMs];
   return times.map((t, ply) => {
     const side = ply % 2;
     const before = left[side]!;
-    left[side] = before - Math.max(0, t) + incrementMs;
+    if (ply >= 2) left[side] = Math.max(0, before - Math.max(0, t)) + incrementMs;
     return Math.max(0, Math.round(before));
   });
 }

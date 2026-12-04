@@ -1,7 +1,9 @@
 // HunChess engine server: native Stockfish behind a tiny HTTP API, run in a Cloudflare Container.
 // POST /score {fen, moves[], nodes} -> {moves: [{move, expected}]}: one search restricted to those moves,
 // the same numbers the game's own engine gives (expected score from Stockfish's win/draw/loss, mover's side).
-// One search at a time (Stockfish is single-threaded here); requests queue.
+// One search at a time (Stockfish is single-threaded here); requests queue. A request may say how long its caller waits (`within`, ms):
+// one still queued past that is answered 503 without a search, since nobody is left to read it and every request behind it would wait
+// out its search too (the outside audit of Dec 4, finding 3).
 // Chess960 positions (castling rooks named by file, Shredder-FEN: packages/chess/src/chess960.ts) are searched with
 // UCI_Chess960 on, castling written as the king taking its own rook (e1h1); normal positions exactly as before.
 import { spawn } from "node:child_process";
@@ -92,8 +94,11 @@ async function ready() {
 let chess960 = false;
 const isChess960Fen = (fen) => /[A-Ha-h]/.test(fen.split(" ")[2] ?? "");
 
-function score(fen, moves, nodes) {
+const EXPIRED = "expired";
+
+function score(fen, moves, nodes, deadline) {
   return serial(async () => {
+    if (deadline !== null && Date.now() >= deadline) throw new Error(EXPIRED);
     send("ucinewgame");
     send(`setoption name MultiPV value ${moves.length}`);
     await ready();
@@ -123,26 +128,29 @@ createServer((req, res) => {
     raw += c;
     if (raw.length > 4096) req.destroy();
   });
+  const arrived = Date.now();
   req.on("end", async () => {
     try {
-      const { fen, moves, nodes } = JSON.parse(raw);
+      const { fen, moves, nodes, within } = JSON.parse(raw);
       const unique = [...new Set(moves)];
       if (typeof fen !== "string" || !FEN.test(fen) || !unique.length || unique.length > 8 || !unique.every((m) => typeof m === "string" && UCI.test(m))) {
         return reply(400, { error: "bad request" });
       }
       const n = Math.max(10_000, Math.min(MAX_NODES, Number(nodes) || 2_000_000));
       const t = Date.now();
-      const out = await score(fen, unique, n);
+      const deadline = typeof within === "number" && within > 0 ? arrived + Math.min(within, 120_000) : null;
+      const out = await score(fen, unique, n, deadline);
       reply(200, { moves: out, ms: Date.now() - t });
     } catch (e) {
+      if (e instanceof Error && e.message === EXPIRED) return reply(503, { error: EXPIRED });
       reply(500, { error: String(e) });
     }
   });
-}).listen(8080, async () => {
+}).listen(Number(process.env.ENGINE_PORT ?? 8080), async () => {
   send("uci");
   send("setoption name Threads value 1");
   send("setoption name Hash value 128");
   send("setoption name UCI_ShowWDL value true");
   await ready();
-  console.log("engine server ready on 8080");
+  console.log(`engine server ready on ${process.env.ENGINE_PORT ?? 8080}`);
 });

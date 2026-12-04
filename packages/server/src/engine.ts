@@ -158,7 +158,8 @@ export async function containerScore(
   try {
     const stub = getContainer(env.ENGINE!, instance);
     const res = await Promise.race([
-      stub.fetch("http://engine/score", { method: "POST", body: JSON.stringify({ fen, moves: [...new Set(moves)], nodes }) }),
+      // (`within`: how long this waits, so the container skips the search once nobody waits for it: engine/server.mjs.)
+      stub.fetch("http://engine/score", { method: "POST", body: JSON.stringify({ fen, moves: [...new Set(moves)], nodes, within: timeoutMs }) }),
       new Promise<null>((r) => setTimeout(() => r(null), timeoutMs)),
     ]);
     if (!res || !res.ok) {
