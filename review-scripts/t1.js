@@ -1,0 +1,24 @@
+const { open, signIn, ready, shot, BASE } = require('./lib');
+(async () => {
+  const { browser, page, logs } = await open({});
+  const t0 = Date.now();
+  await page.goto(BASE + '/town');
+  await page.waitForTimeout(3000);
+  console.log('guest url', page.url());
+  await shot(page, 'x-guest-phone');
+  console.log(await page.evaluate(() => document.body.innerText.slice(0, 400)));
+  const id = await signIn(page);
+  console.log('id', id);
+  const t1 = Date.now();
+  await page.goto(BASE + '/town');
+  await ready(page);
+  console.log('ready ms', Date.now() - t1);
+  await page.waitForTimeout(1500);
+  await shot(page, 'x-town-phone');
+  console.log('hooks', await page.evaluate(() => Object.keys(window).filter(k => k.startsWith('__town'))));
+  console.log('cam', JSON.stringify(await page.evaluate(() => { const c = window.__townCam?.(); if (!c) return null; const { boxes, figures, ...r } = c; return r; })).slice(0, 1500));
+  console.log('you', JSON.stringify(await page.evaluate(() => window.__townYou?.())));
+  console.log('dom', await page.evaluate(() => [...document.querySelectorAll('.town-screen *')].filter(e => e.className && typeof e.className === 'string').map(e => e.tagName.toLowerCase() + '.' + e.className.split(' ').join('.')).slice(0, 80).join('\n')));
+  console.log(logs.join('\n'));
+  await browser.close();
+})().catch((e) => { console.error(e); process.exit(1); });
