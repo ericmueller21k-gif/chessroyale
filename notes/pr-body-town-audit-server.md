@@ -75,10 +75,24 @@ New tests: `server/test/body.test.ts`; "the town audit, M1 / M2 / M3 / S1" block
 ## Proof
 
 - `npm run typecheck`: clean.
-- `npx vitest run packages/server packages/core`: all pass. The new and changed tests run against main's code: 28 fail, and
-  `body.test.ts` can't load (no `body.ts`).
-- e2e, phone project, on a local `wrangler dev`: see the hand-off message for the counts.
-- The review's `s1.js` against a local `wrangler dev`: see the hand-off message.
+- `npx vitest run packages/server packages/core` with the app's `town-world` and `internal-handbook` tests: 176 files, 2,980 tests,
+  all pass. The new and changed tests run against main's code: 28 fail, and `body.test.ts` can't load (no `body.ts`).
+- e2e on a local `wrangler dev` (the e2e's settings; this container's Chromium, a newer build than the project pins, through an
+  untracked config):
+  - `town-chat`, `hidden-boss-room`, `town-afk` (the town's presence), `town-chat-history`, phone: 36 passed.
+  - `boss-challenge`, the Alfil test with the chat's lines, phone: 1 passed.
+  - `global-chat` (both projects) and `town-ranked`: 11 passed.
+  - `hidden-boss-room` again on the final code, phone: 2 passed.
+  - Not run here: the rest of what `ci-select` picks, which is every spec.
+- The review's `review-scripts/s1.js` against a local `wrangler dev`:
+  - M1: 24 family emoji and " visit example.com now" → 400, "No links or contact details in chat." (was 200).
+  - M2: 10 start and finish pairs → one line in the town's chat, carrying the account (was 20 lines); each finish `counted: false`.
+  - S1: `{"c":999,"r":999}` → 400, "Not a beat." (was 200).
+- Two scripts written for this PR, same driver:
+  - M3: five accounts in a test room with the cap shortened to 6 s. The holder looks every second from a new square and never
+    challenges; three challenge; a fifth is turned away. At 6 s the holder's look says `in: false` and its next enter says "The door
+    is locked."; the three challenge again, the fifth walks in, and the four get their fight.
+  - S2, with sign-in set up on the local server: a signed-in session reads the typed line; a request with no session reads none.
 
 ## Follow-ups, not in this PR
 
