@@ -285,7 +285,15 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
       {/* (Over the whole page, not inside the card: the card is placed by a transform.) */}
       {ask &&
         createPortal(
-          <div class="mm-scrim" onClick={() => setAsk(null)}>
+          // (A tap outside the squad heads-up is its Cancel, keeping a ticked "Don't show this again" as the invite's does: the review of
+          // #1242, finding 9.)
+          <div
+            class="mm-scrim"
+            onClick={() => {
+              if ("headsUp" in ask && ask.headsUp) squadHeadsUp.no(never);
+              setAsk(null);
+            }}
+          >
             {ask.kind === "over" ? (
               <Confirm heading="Start over from floor 1?" note={TOWER_WORDS.replace(ask.floor)} go="Start over" onCancel={() => setAsk(null)} onGo={() => (setAsk(null), void start(true))} />
             ) : ask.kind === "kick" ? (
@@ -374,7 +382,14 @@ export function TowerPartyUp() {
       </p>
       {ask &&
         createPortal(
-          <div class="mm-scrim" onClick={() => setAsk(null)}>
+          // (A tap outside the squad heads-up is its Cancel, as above.)
+          <div
+            class="mm-scrim"
+            onClick={() => {
+              if (ask.headsUp) squadHeadsUp.no(never);
+              setAsk(null);
+            }}
+          >
             {ask.headsUp ? (
               <Confirm
                 heading={ask.heading}

@@ -857,7 +857,8 @@ export function TownScreen({
    */
   const towerBackSolo = async (play: FloorPlay): Promise<{ lobby: boolean; error: string | null; floor: number; mode: "won" | "out"; lives: number }> => {
     const end = await play.settle();
-    if (end.best) towerBest.current = end.best;
+    // (The lobby's sign is the SOLO best: a squad climb's result carries the squad best, which never goes there. The review of #1242, finding 2.)
+    if (end.best && !end.squad) towerBest.current = end.best;
     const lobby = !!end.error || (end.outcome === "left" && !!end.free);
     return { lobby, error: end.error ?? null, floor: play.floor, mode: end.status === "open" ? "won" : "out", lives: end.lives };
   };

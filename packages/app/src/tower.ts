@@ -92,7 +92,7 @@ export interface FloorStart {
 export type FloorOutcome = "won" | "lost" | "drawn";
 
 /** An answer: the body, or the refusal's status and body (a 409 carries `run` and `best` to read again, or `confirm`). */
-export type Answer<T> = { ok: true; body: T } | { ok: false; status: number; body: { message?: string; confirm?: boolean; run?: TowerRun | null; best?: number; fight?: Fight } };
+export type Answer<T> = { ok: true; body: T } | { ok: false; status: number; body: { message?: string; confirm?: boolean; run?: TowerRun | null; best?: number; squad?: boolean; fight?: Fight } };
 
 /** A run's lives in words, from the setting (the review of #839, finding 5: never a number written into the words): "two lives", "one life", "no lives"; 11 and up in digits. */
 export function livesWords(n: number): string {
@@ -466,9 +466,12 @@ export interface TowerEnd {
   floor: number;
   status: "open" | "top" | "out";
   run: TowerRun | null;
-  /** The best the climb counts for: the squad best for a squad climb (`squad`, Dec 4), else the solo best. */
+  /**
+   * The best the climb counts for: the squad best for a squad climb (`squad`, Dec 4), else the solo best. `squad` comes with every
+   * answer that carries a best, so nothing reads a squad best as the solo one (the lobby's SOLO sign: the review of #1242, finding 2).
+   */
   best: number;
-  squad?: boolean;
+  squad: boolean;
   lives: number;
   lost: number[];
   /** A leave before your 2nd move: free, the same floor waiting (back to the lobby, no result). */
@@ -492,7 +495,7 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
   });
   if (done === "left") {
     const a = await towerApi.stop(k.fight, k.moves, false, k.kind);
-    if (!a.ok && a.status !== 409) return { ...base, status: "open", run: null, best: 0, ...lives("open", null), error: a.body.message ?? TOWER_WORDS.offline };
+    if (!a.ok && a.status !== 409) return { ...base, status: "open", run: null, best: 0, squad: false, ...lives("open", null), error: a.body.message ?? TOWER_WORDS.offline };
     clearKept();
     const s = await towerApi.state();
     const run = s.ok ? s.body.runs[k.kind ?? "solo"] : null;
@@ -511,7 +514,7 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
   // (Your moves on it: fair play's boss results guard records them with the floor, the device's word: server fairplay-bosses.ts.)
   const a = await towerApi.finish(k.fight, done, k.kind, k.moves);
   // (A 409 carrying the fight: the floor still under way (a win too soon): the result stays kept, sent again later; audit 2, finding 5.)
-  if (!a.ok && a.status === 409 && a.body.fight) return { ...base, status: "open", run: a.body.run ?? null, best: a.body.best ?? 0, ...lives("open", a.body.run ?? null), error: a.body.message ?? TOWER_WORDS.offline };
+  if (!a.ok && a.status === 409 && a.body.fight) return { ...base, status: "open", run: a.body.run ?? null, best: a.body.best ?? 0, squad: !!a.body.squad, ...lives("open", a.body.run ?? null), error: a.body.message ?? TOWER_WORDS.offline };
   if (a.ok) {
     clearKept();
     const status = a.body.status === "top" ? "top" : a.body.status === "open" ? "open" : "out";
@@ -523,10 +526,10 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     // (The floor counted lost on another device while this one played it out (that device's counted leave): the server's loss stands,
     // never this device's win (the review of #839, finding 2).)
     const outcome = done === "won" && run?.lost?.includes(k.floor) ? "lost" : done;
-    return { ...base, outcome, status: run ? "open" : "out", run, best: a.body.best ?? 0, ...lives(run ? "open" : "out", run) };
+    return { ...base, outcome, status: run ? "open" : "out", run, best: a.body.best ?? 0, squad: !!a.body.squad, ...lives(run ? "open" : "out", run) };
   }
   if (a.status === 409 && a.body.confirm) clearKept();
-  return { ...base, status: "out", run: null, best: 0, ...lives("out", null), error: a.body.message ?? TOWER_WORDS.offline };
+  return { ...base, status: "out", run: null, best: 0, squad: false, ...lives("out", null), error: a.body.message ?? TOWER_WORDS.offline };
 }
 
 /** Results being sent, by the floor's fight id: the result screen and the tower's screen never send one twice at once. */

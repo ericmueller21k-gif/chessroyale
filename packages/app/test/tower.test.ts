@@ -151,6 +151,14 @@ describe("sending a kept result", () => {
     const again = await settleKept(won);
     expect(again.error).toBeUndefined();
     expect(loadKept()).toBeNull();
+    // (Either 409 says which best it carries: a squad climb's never reaches the lobby's SOLO sign. The review of #1242, finding 2.)
+    for (const body of [{ message: "Too soon.", fight, run: null, best: 14, squad: true }, { message: "Read it again.", run: null, best: 14, squad: true }]) {
+      saveKept(won);
+      vi.stubGlobal("fetch", answer(409, body));
+      expect(await settleKept(won)).toMatchObject({ best: 14, squad: true });
+    }
+    vi.stubGlobal("fetch", answer(409, { message: "Read it again.", run: null, best: 1 }));
+    expect(await settleKept(won)).toMatchObject({ best: 1, squad: false });
   });
 
   it("a floor lost with a life spent (Nov 20): the climb goes on, the lives and floors lost the server's; a counted leave too, never taken for a free one", async () => {

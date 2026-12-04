@@ -36,7 +36,6 @@ function wornRows(look: ItemLook) {
   });
 }
 
-/** One row per item: the item itself (as it looks on them), slot, color, purity and tier. */
 /**
  * Their best Battle Tower floors (Dec 4; towerBestsLine): one line where there's room (`.pp-wide`), else two, "Battle Tower: best solo
  * floor 12" over "Best squad floor 30", always the same lines for a size, so nothing moves as the numbers come. Read aloud as one line.
@@ -54,6 +53,7 @@ export function TowerBests({ bests, class: cls = "" }: { bests: PublicProfile["t
   );
 }
 
+/** One row per item: the item itself (as it looks on them), slot, color, purity and tier. */
 export function WearingRows({ look }: { look: ItemLook }) {
   return (
     <>
