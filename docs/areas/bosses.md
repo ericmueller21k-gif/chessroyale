@@ -278,6 +278,11 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   - **Whichever brain picks it, the boss's move is one his powers allow:** every path picks from the allowed moves,
     `bossMoveFrom` checks its own pick (else his best allowed move, logged; the first allowed if that search fails
     too) and `applyBossMove` checks what's played (else the first allowed, logged). Every power × brain path: `packages/chess/test/boss-power-legal.test.ts`.
+  - **A piece his power held is safe from his next move** (Eric, Dec 4; [2026-12-04-held-piece-safe.md](../decisions/2026-12-04-held-piece-safe.md)): a crowd piece any
+    hold on the board layer kept from moving on the crowd's last turn can't be taken by the bosses' next move (`BossState.heldSafe`, set as each crowd move
+    lands, the funhouse's too; `bossAllowed`). A pawn can, unless the capture gives check or gains him `heldPawnSwing` pawns over his best other move by his
+    engine's own scores (`swingBarred`; the boss request's `held`). Every move he has takes one: he may. The judge still scores the crowd as if he could take
+    it. Tests: `held-safe.test.ts`, the kit's invariant 10, `boss-check.test.ts` (a device's answer taking one is junk).
   - Looking back through the moves (the history view) draws no power's marks but Hollow's dark: a past move shows
     without the saw, the pies or the ice it was played under (Oct 17: a gap, listed in the decision above).
   - The judge plays by the same rules: the best move is the best of the allowed ones.

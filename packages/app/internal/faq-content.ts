@@ -784,6 +784,7 @@ ${M.forPlayers ? `A boss at ${M.stockfishFrom} or more plays with Stockfish, and
 - **The blunder guard.** Held-back Stockfish now and then simply hangs a piece. It's boss mode, not idiot mode: no boss move may give away more than ${n(S.bossMaxLoss, "point")} against the best move, nor more than ${num(S.bossMaxLogitLoss)} in **log-odds**. A move that would is swapped for a small slip.
 - **Slips for weaker bosses.** Stockfish can't play below ${src.engineMinElo}, which is still too strong for a boss meant to be beatable at 1400. So below ${S.bossStumbleBelow} a boss sometimes slips on purpose: a small inaccuracy of ${range(S.bossSlipLoss)} points from its best few moves, never a blunder.
 - **Powers.** When a power stops some of the boss's moves (a pie, a toy block), it plays the best move that's allowed. And [Alfil](#boss-alfil) sees his Mammoth Slam's pieces coming: on his move just before they land, his moves are weighed with them back down.
+- **A piece his power held is safe from his next move** (Eric, Dec 4). A piece of yours that a power kept from moving on your last turn (frozen, stunned, folded, iced or dizzy) can't be taken by his next move. A pawn can, unless taking it gives check or gains him ${num(src.powers.heldPawnSwing)} pawns or more over his best other move by his own search. If every move he has takes such a piece, he may take one.
 
 $ slip chance = min(${pct(S.bossStumbleMax, 0)}, (${S.bossStumbleBelow} − strength) / 1000)
 
