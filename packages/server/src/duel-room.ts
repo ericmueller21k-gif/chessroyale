@@ -1,4 +1,4 @@
-import { guestSeat, readerRefusal, hearsTyped, holdTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
+import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { LEAVES, QUICK_CHAT, RANKED_1V1, WEEKLY_CUP, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
 import { START_FEN, type ChatBlock, type ChatRefusal, type NetChatLine } from "@chessroyale/chess";
 import {
@@ -614,9 +614,8 @@ export class DuelCore {
     if (ch.off[c]) return refuse("off");
     const block = ch.blocked?.[c];
     if (block && (block.until === null || block.until > now)) return refuse("mod", block.until ?? now, block);
-    // A guest, or a device too young, reads and sends nothing, typed or a quick line (Dec 3).
-    if (guestSeat(ch.typed, c)) return refuse("typed", now, undefined, readerRefusal(ch.typed, c));
-    // Typed (CHAT_TYPED, typed-chat.ts): may they type, the filter, the length, one every 5 s.
+    // (A guest's socket, or a device too young's, never gets here: the game's object refuses its line first, per socket: socketRefusal.)
+    // Typed (CHAT_TYPED, typed-chat.ts): is their chat on, the filter, the length, one every 5 s.
     if (typeof text === "string") {
       const t = typedSay((ch.typed ??= {}), c, c, text, now);
       if (!t.ok) return refuse(t.reason, t.retryAt, undefined, t.message);
@@ -645,9 +644,9 @@ export class DuelCore {
     for (const to of ["w", "b"] as const) if (this.hears(to, full)) this.io.send(to, { t: "chat", line: full, ...(note && to === full.from ? { note } : {}) });
   }
 
-  /** Typed chat for a side as it connects (or turns chat on): may it type, is its device too young (typed-chat.ts). */
-  chatTyping(c: Color, o: { may: boolean; young: boolean; guest?: boolean }) {
-    typedSeat((this.r.chat.typed ??= {}), c, o);
+  /** Typed chat for a side as one of its `typer` sockets connects (or turns chat on): is its account's chat on (typed-chat.ts). */
+  chatTyping(c: Color, may: boolean) {
+    typedSeat((this.r.chat.typed ??= {}), c, may);
   }
 
   /** This device's chat choices: chat off, and whether it muted the other player (by their side: "w" or "b"). */

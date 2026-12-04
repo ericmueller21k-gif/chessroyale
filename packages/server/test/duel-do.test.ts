@@ -102,9 +102,10 @@ async function runtime(envExtra: Record<string, unknown> = {}) {
     await Promise.resolve();
     return g;
   };
-  const socket = (color: "w" | "b", uid: string) => {
+  /** A player's socket as the game marks it when it opens (`marks`: chat's sender marks, typed-chat.ts ChatSocket). */
+  const socket = (color: "w" | "b", uid: string, marks: { typer?: true; young?: true } = {}) => {
     const ws = new FakeSocket();
-    ws.serializeAttachment({ color, uid });
+    ws.serializeAttachment({ color, uid, ...marks });
     sockets.push(ws);
     return ws;
   };
@@ -153,6 +154,57 @@ describe("the 1 v 1 game object", () => {
     await Promise.all(Array.from({ length: 20 }, () => game.webSocketMessage(burst as never, hello)));
     expect({ reads: rt.slow.prepared - before, puts: rt.writes.put - putsBefore }).toEqual(one);
     expect(burst.sent.filter((m) => m.t === "welcome")).toHaveLength(20);
+  });
+
+  it("who may send in chat is each socket's own (the review of #1228, M1 and S1): a too-young device's socket sends nothing with no hello, after its hello, or beside the same account's other socket, and never stops that one typing", async () => {
+    const rt = await runtime();
+    const game = await rt.make();
+    const sql = d1Sql(rt.d1);
+    for (const u of [rt.ann, rt.bob]) await sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", u.id);
+    const players = { w: (await duelEntrant(sql, rt.ann)).player, b: (await duelEntrant(sql, rt.bob)).player };
+    expect(await game.create("ABCDE", players)).toBe(true);
+    const hello = JSON.stringify({ t: "hello", v: DUEL_PROTOCOL });
+    const send = (ws: FakeSocket, msg: object) => game.webSocketMessage(ws as never, JSON.stringify(msg));
+    const told = (ws: FakeSocket) => ws.sent.filter((m) => m.t === "chatNo").map((m) => (m as { message?: string }).message);
+    const heard = (ws: FakeSocket) => ws.sent.filter((m) => m.t === "chat").map((m) => (m as { line: { text?: string; say: string } }).line).map((l) => l.text ?? l.say);
+    const w = rt.socket("w", rt.ann.id, { typer: true });
+    await game.webSocketMessage(w as never, hello);
+    await send(w, { t: "chatPrefs", typed: true });
+    // M1: Bob's too-young device, its socket saying no hello. A quick line and a typed one: refused on that socket, and Ann hears nothing.
+    const kid = rt.socket("b", rt.bob.id, { young: true });
+    await send(kid, { t: "chat", say: "good-luck" });
+    await send(kid, { t: "chat", say: "", text: "hi" });
+    expect(told(kid)).toEqual(["Chat is read-only.", "Chat is read-only."]);
+    expect(kid.last("chatNo")).toMatchObject({ reason: "typed", say: "" });
+    expect(heard(w)).toEqual([]);
+    // After its hello, and after it asks for typed lines: the same.
+    await game.webSocketMessage(kid as never, hello);
+    await send(kid, { t: "chatPrefs", typed: true });
+    await send(kid, { t: "chat", say: "good-luck" });
+    expect(told(kid)).toHaveLength(3);
+    // S1: the same account's other device, a typer. Its hello doesn't open the too-young socket; its own lines go.
+    const other = rt.socket("b", rt.bob.id, { typer: true });
+    await game.webSocketMessage(other as never, hello);
+    await send(kid, { t: "chat", say: "", text: "from the young socket" });
+    await send(kid, { t: "chat", say: "good-luck" });
+    expect(told(kid)).toEqual(Array(5).fill("Chat is read-only."));
+    expect(other.sent.filter((m) => m.t === "chatNo")).toEqual([]);
+    await send(other, { t: "chat", say: "", text: "from the other device" });
+    expect(heard(w)).toEqual(["from the other device"]);
+    // The reverse: a too-young device's hello last never stops the other device typing.
+    const late = rt.socket("b", rt.bob.id, { young: true });
+    await game.webSocketMessage(late as never, hello);
+    vi.setSystemTime(Date.now() + 6_000);
+    await send(late, { t: "chat", say: "good-luck" });
+    expect(told(late)).toEqual(["Chat is read-only."]);
+    await send(other, { t: "chat", say: "", text: "still typing" });
+    await send(other, { t: "chat", say: "good-luck" });
+    expect(other.sent.filter((m) => m.t === "chatNo")).toEqual([]);
+    expect(heard(w)).toEqual(["from the other device", "still typing", "good-luck"]);
+    // (A socket with neither mark, which no app's 1 v 1 opens since the queue needs an account: a guest's words.)
+    const bare = rt.socket("b", rt.bob.id);
+    await send(bare, { t: "chat", say: "good-luck" });
+    expect(told(bare)).toEqual(["Sign in to chat."]);
   });
 
   it("a game to checkmate over its sockets: recorded once, each player told, then closed and forgotten", async () => {

@@ -16,12 +16,16 @@ import { serverError } from "./problems.ts";
 import { liveHub } from "./live-hub.ts";
 import type { Env } from "./index.ts";
 import { socketAllows } from "./socket-limits.ts";
+import { socketChatNo, socketRefusal } from "./typed-chat.ts";
 
 /** What a socket carries: its player's side (null: not one of the two). */
 interface Attached {
   color: Color | null;
   uid?: string;
-  /** Typed chat (typed-chat.ts): a signed-in account (may type once its chat is on), or a device the age gate marked too young. */
+  /**
+   * Chat's sender marks (typed-chat.ts `ChatSocket`), set as the socket opens and never from a message: a signed-in account on a device
+   * not too young (sends, and types once its chat is on), or a device the age gate marked too young. Neither: sends nothing.
+   */
   typer?: boolean;
   young?: boolean;
   /** A resident's (residents.ts): refused while PAUSE_RESIDENTS is on. */
@@ -405,6 +409,20 @@ export class DuelGame extends DurableObject<Env> {
     if (attached.resident && residentsPaused(this.env)) return this.refuseResident(ws, color, msg.t !== "hello");
     const sql = this.env.DB && attached.uid ? d1Sql(this.env.DB) : null;
     const now = Date.now();
+    // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): a
+    // device too young sends nothing, typed or a quick line, whether or not this socket said hello and whatever the same account's other
+    // sockets are. Refused here, before anything is read and before the room sees it, and answered on this socket alone.
+    if (msg.t === "chat") {
+      const no = socketRefusal(attached);
+      if (no) {
+        try {
+          ws.send(JSON.stringify(socketChatNo(msg.say, no, now)));
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
+    }
     if (msg.t === "hello") {
       // An app on another protocol: it reloads to get this one (DUEL_PROTOCOL).
       if (msg.v !== DUEL_PROTOCOL) {
@@ -448,8 +466,9 @@ export class DuelGame extends DurableObject<Env> {
         : [null, undefined, false];
       if (!this.record) return;
       const core = this.core();
-      // (A guest, or a device too young, sends nothing in chat: Dec 3. `typer` is signed in and not too young.)
-      core.chatTyping(color, { may: !!attached.typer && chatOn, young: !!attached.young, guest: !attached.typer });
+      // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
+      // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
+      if (attached.typer) core.chatTyping(color, chatOn);
       if (owned) core.chatOwned(color, owned);
       if (block !== undefined) {
         this.chatChecked.set(color, now);
@@ -467,7 +486,7 @@ export class DuelGame extends DurableObject<Env> {
     if (!this.record) return;
     const core = this.core();
     await this.change(core, () => {
-      if (typing !== null) core.chatTyping(color, { may: typing, young: false });
+      if (typing !== null) core.chatTyping(color, typing);
       if (block !== undefined) {
         this.chatChecked.set(color, now);
         core.chatStanding(color, block);

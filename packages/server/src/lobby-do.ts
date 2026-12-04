@@ -28,6 +28,7 @@ import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
 import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { socketAllows } from "./socket-limits.ts";
+import { socketChatNo, socketRefusal } from "./typed-chat.ts";
 import { crowdEntrantsOf, crowdRankedLobby, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
 
 const library = openings as unknown as Opening[];
@@ -713,7 +714,8 @@ export class Lobby extends DurableObject<Env> {
     const apart = !guest && !seated && !!this.record.auto && pooled !== null && pooled !== !!this.record.engine;
     // (Admins, ADMIN_EMAILS as for the fair-play review: the boss battle's test trigger.)
     const admin = !guest && isAdmin(await withSecrets(this.env), account);
-    // Typed chat (typed-chat.ts): a signed-in account may type, never from a device the age gate marked too young.
+    // Chat's sender marks (typed-chat.ts ChatSocket), set here and never from a message: a signed-in account sends (and types once its
+    // chat is on), never from a device the age gate marked too young. A socket with no `typer` mark sends nothing.
     const young = ageAnswer(request) === "under";
     const typer = !!account && isSignedIn(account) && !young;
     // (A resident (residents.ts): its sockets are refused while PAUSE_RESIDENTS is on, and its hello never wakes the engine server.)
@@ -737,6 +739,20 @@ export class Lobby extends DurableObject<Env> {
     // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs
     // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
     if (attached?.resident && residentsPaused(this.env)) return this.refuseResident(ws, attached.playerId);
+    // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): a
+    // guest's socket or a device too young's sends nothing, typed or a quick line, whether or not it said hello and whatever the same
+    // seat's other sockets are. Refused here, before anything is read and before the lobby sees it, and answered on this socket alone.
+    if (msg.t === "chat") {
+      const no = socketRefusal(attached);
+      if (no) {
+        try {
+          ws.send(JSON.stringify(socketChatNo(msg.say, no, Date.now())));
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
+    }
     // The host's scores: the engine server re-checks the close calls first (before the lobby is touched, so
     // nothing changes under it while it waits), and its numbers are the ones used.
     if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
@@ -822,8 +838,9 @@ export class Lobby extends DurableObject<Env> {
       if (!attached?.resident) this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up)));
       ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.crowdGuest ? { crowdGuest: attached.crowdGuest } : {}), ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
       core.keepModeSeat(result.playerId, modeSeat);
-      // (A guest, or a device too young, sends nothing in chat: Dec 3. `typer` is signed in and not too young.)
-      core.chatTyping(result.playerId, { may: !!attached?.typer && !!joining?.chatOn, young: !!attached?.young, guest: !attached?.typer });
+      // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
+      // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
+      if (attached?.typer) core.chatTyping(result.playerId, !!joining?.chatOn);
       if (joining) {
         if (joining.owned) core.chatOwned(result.playerId, joining.owned);
         if (joining.block !== undefined) core.chatStanding(attached!.userId!, joining.block);
@@ -840,7 +857,7 @@ export class Lobby extends DurableObject<Env> {
     const playerId = attached?.playerId;
     if (!playerId) return;
     if (uid && block !== undefined) core.chatStanding(uid, block);
-    if (typed !== null) core.chatTyping(playerId, { may: typed, young: false });
+    if (typed !== null) core.chatTyping(playerId, typed);
     // (A guest leaving before the match begins gives today's 50 v 50 back, Dec 2: guest-crowd.ts. After it begins, the game was played.)
     const guestLeaves = msg.t === "leave" && !!attached?.crowdGuest && !!uid && this.record.phase === "lobby";
     if (msg.t === "ultimate") core.ultimateTrigger(playerId, !!attached?.admin);

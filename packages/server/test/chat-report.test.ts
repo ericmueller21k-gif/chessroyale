@@ -76,7 +76,7 @@ function lobby(start = Date.now()) {
   const join = (name: string, uid: string) => {
     const r = core.connect(undefined, name, "phone", false, null, {}, uid);
     if (!r.ok) throw new Error(r.message);
-    core.chatTyping(r.playerId, { may: true, young: false });
+    core.chatTyping(r.playerId, true);
     core.message(r.playerId, { t: "chatPrefs", typed: true } as never);
     return r.playerId;
   };
