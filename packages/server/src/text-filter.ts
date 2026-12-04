@@ -17,12 +17,17 @@
  * how each is found: text-filter-list.ts. Words that are also common surnames are left off on purpose (reports and a moderator's
  * reset handle those): "qlxr" and "pbba", in ROT13.
  */
+import { GLOBAL_CHAT, TOWN_CHAT } from "@chessroyale/core";
 import { ACROSS, LIST, NUMBERS, STAFF, SWEARS, SYMBOLS, rot13, type Entries } from "./text-filter-list.ts";
 
 export { rot13 };
 
-/** Only this much of a name is read (a name is at most 16 characters; the rest is never shown, and costs time). */
-const MAX = 64;
+/**
+ * The longest name read, in UTF-16 units (a name is kept at 16 at most: `cut16`). A longer one is refused whole, never read in part
+ * (the town audit, M1: text past what the filter read went out unread).
+ */
+export const NAME_READ = 64;
+const MAX = NAME_READ;
 
 /** Digits and symbols used for letters. */
 const LEET: Record<string, string> = { "0": "o", "1": "i", "!": "i", "|": "i", "3": "e", "€": "e", "4": "a", "@": "a", "5": "s", $: "s", "7": "t", "+": "t", "8": "b", "6": "g", "9": "g" };
@@ -221,8 +226,13 @@ const across = (ws: string[]) =>
 // ---- Swearing (Eric, Oct 28: "it's family-friendly chat", so a word that isn't allowed just isn't allowed; names too since Dec 3),
 // with rules of its own for a swear word split up inside a sentence.
 
-/** How much of a chat message is read (a message is at most TOWN_CHAT.maxChars; this bounds the work for any caller). */
-const CHAT_READ = 256;
+/**
+ * The longest chat message read, in UTF-16 units: the longest message any caller lets through. A message is at most `maxChars`
+ * characters as people count them and 3 code points a character in all (town-chat.ts TOWN_MAX_PARTS, typed-chat.ts `typedText`), and a
+ * code point is at most 2 units: 480 for the town's chat, the global chat and a match's typed chat. A longer one is refused whole,
+ * never read in part (the town audit, M1: it read 256 units, and 24 family emoji in front carried a link or a slur past them).
+ */
+export const CHAT_READ = 2 * 3 * Math.max(TOWN_CHAT.maxChars, GLOBAL_CHAT.maxChars);
 
 const uv = (w: string) => w.replace(/u/g, "[uv]");
 const SWEAR_ANY_RE = new RegExp(SWEARS.anywhere.map(repeats).join("|"));
@@ -364,11 +374,13 @@ export const CHAT_NO_CONTACT = "No links or contact details in chat.";
 
 /**
  * Whether the list refuses this text (a name, or a chat message: `chat`), and why: "list" for anything on it but contact details,
- * "contact" for a link, an email address, a phone number or a handle. At most `max` characters are read.
+ * "contact" for a link, an email address, a phone number or a handle. All of it is read; a text longer than `max` UTF-16 units is
+ * refused unread ("list"), so nothing ever passes that wasn't read (`max` bounds the work for any caller).
  */
 function refusal(text: string, max: number, chat: boolean): "list" | "contact" | null {
+  if (text.length > max) return "list";
   // ("who're" is "who are", not a word inside it.)
-  const said = text.slice(0, max).replace(/\bwho['’]re\b/gi, "who are");
+  const said = text.replace(/\bwho['’]re\b/gi, "who are");
   const split = chat ? splitCase(said) : splitName(said);
   let contact = false;
   for (const v of split === said ? [said] : [said, split]) {
@@ -421,12 +433,11 @@ const VISIBLE = /[\p{L}\p{N}\p{S}\p{P}]/u;
 
 /**
  * Whether a display name may not be shown: the list refuses it, or it has a character that doesn't show or turns the line around.
- * Read at most MAX characters. (Staff's words are for a name being taken: `isReservedName`.)
+ * One longer than NAME_READ isn't shown either (no kept name is). (Staff's words are for a name being taken: `isReservedName`.)
  */
 export function isBlockedText(text: string): boolean {
   if (typeof text !== "string" || !text) return false;
-  const name = text.slice(0, MAX);
-  return refusal(name, MAX, false) !== null || hiddenCharacters(name);
+  return refusal(text, MAX, false) !== null || hiddenCharacters(text);
 }
 
 /**

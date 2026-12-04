@@ -8,10 +8,16 @@ import { HERE_LIMITS, TownHere, type HereLimits } from "./town-here.ts";
  * Per town instance (the town's `room`: production has one, "town"; each test its own):
  * - **The room** (the walk-up's top floor) holds at most HIDDEN_ROOM.players people at once: a device asks to `enter` on the stairs
  *   up, and a 5th is refused ("The door is locked."). Bots an admin filled in count. Each device in the room asks again every
- *   HIDDEN_ROOM.pollMs (`look`, with where it stands, whether its page is hidden, and an idle time the app sends as 0); one silent for
- *   HIDDEN_ROOM.silentSec has gone (a disconnect), and one hidden past the town's away limits (TOWN_AFK, as town-here.ts drops a pawn)
- *   too: out of the room and its request. A player idle in the room is dropped by the town's own away rule (the app's watchAway runs
- *   in rooms too): it takes them out of the town, and out of the room with it (`leave`).
+ *   HIDDEN_ROOM.pollMs (`look`, with where it stands and whether its page is hidden); one silent for HIDDEN_ROOM.silentSec has gone (a
+ *   disconnect), and one hidden past the town's away limits (TOWN_AFK, as town-here.ts drops a pawn) too: out of the room and its
+ *   request. A player idle in the room is dropped by the town's own away rule (the app's watchAway runs in rooms too): it takes them
+ *   out of the town, and out of the room with it (`leave`). The room keeps an idle clock of its own, by its own word (Dec 4, the town
+ *   audit, M3: it took the device's `idleMs`): since the member's square last changed, or they were last in the request; past the
+ *   town's limit they're out.
+ * - **A full room keeps only challengers** (Dec 4, M3: one scripted account stood in it for good, so three real challengers never
+ *   reached four). While the room holds HIDDEN_ROOM.players, someone not in the request for HIDDEN_ROOM.capSec (from when the room
+ *   filled, they came in, or they were last in a request) is put out, and the door stays locked to them for HIDDEN_ROOM.shutSec.
+ *   Walking about doesn't count; a room with a place free keeps anyone.
  * - **The request**: each Challenge adds its player ("1 of 4", "2 of 4"…); you're in one at a time (a request in another instance, a
  *   solo boss battle: `drop`). Leaving the room, a cancel or a disconnect takes you out. At HIDDEN_ROOM.players it's `starting`: the
  *   hub makes the fight (a party battle's lobby) and `started` gives each person their pass, read on their next look; then they're out
@@ -25,13 +31,12 @@ import { HERE_LIMITS, TownHere, type HereLimits } from "./town-here.ts";
  */
 
 /**
- * What a device in the room says on a look: where it stands (the room's squares), and the town's away numbers (town-here.ts). The app
- * sends `idleMs` 0 (its own away rule drops an idle player: the header); a test may send more.
+ * What a device in the room says on a look: where it stands (the room's squares) and whether its page is hidden. How long its player
+ * has been idle is the room's own count (`touch`), never the device's word (the town audit, M3).
  */
 export interface RoomBeat {
   c: number;
   r: number;
-  idleMs: number;
   hidden: boolean;
 }
 
@@ -39,10 +44,12 @@ export interface RoomBeat {
 export interface RoomLimits {
   capMs: number;
   silentMs: number;
+  /** How long the door stays locked to someone put out of a full room for not challenging (HIDDEN_ROOM.shutSec). */
+  shutMs: number;
   here: HereLimits;
 }
 
-export const ROOM_LIMITS: RoomLimits = { capMs: HIDDEN_ROOM.capSec * 1000, silentMs: HIDDEN_ROOM.silentSec * 1000, here: HERE_LIMITS };
+export const ROOM_LIMITS: RoomLimits = { capMs: HIDDEN_ROOM.capSec * 1000, silentMs: HIDDEN_ROOM.silentSec * 1000, shutMs: HIDDEN_ROOM.shutSec * 1000, here: HERE_LIMITS };
 
 /** Said to a 5th at the door. */
 export const DOOR_LOCKED = "The door is locked.";
@@ -99,8 +106,11 @@ interface Member {
   r: number | null;
   bot: boolean;
   seenAt: number;
+  /** When their square last changed, or they were last in the request (the server's clock: `touch`, `challenge`, `sweep`). */
   idleSince: number;
   hiddenSince: number | null;
+  /** When they came in, or the last sweep that found them in the request: how long they've stood without challenging counts from here. */
+  freeSince: number;
 }
 
 interface Request {
@@ -120,6 +130,8 @@ interface Inst {
   request: Request | null;
   /** Who filled the bots (they go with them). */
   botsBy: string | null;
+  /** Since when the room has held HIDDEN_ROOM.players (null: a place is free). */
+  fullSince: number | null;
   limits: RoomLimits;
 }
 
@@ -144,6 +156,8 @@ export class HiddenRooms {
    * kept through a cancel, and through a new visit until read (review m1): a seat in a starting request is kept.
    */
   private outcomes = new Map<string, { o: RoomOutcome; at: number; read?: true }>();
+  /** Accounts put out of a full room for not challenging: until when the door is locked to them (`sweep`, `enter`). */
+  private shut = new Map<string, number>();
   private serial = 0;
 
   get size(): number {
@@ -154,7 +168,7 @@ export class HiddenRooms {
     let i = this.rooms.get(key);
     if (!i) {
       if (this.rooms.size >= ROOMS_MAX) return null;
-      this.rooms.set(key, (i = { key, members: new Map(), request: null, botsBy: null, limits }));
+      this.rooms.set(key, (i = { key, members: new Map(), request: null, botsBy: null, fullSince: null, limits }));
     }
     return i;
   }
@@ -171,13 +185,16 @@ export class HiddenRooms {
     const o = this.outcomes.get(id);
     if (o?.o.kind === "fight" && !o.read) return this.view(id, room, now);
     if (was !== undefined) this.leave(id, now);
+    // (Put out of a full room for not challenging: the door stays locked to them a while, so the place they held is really free.)
+    if ((this.shut.get(id) ?? 0) > now) return { ...this.view(id, room, now), message: DOOR_LOCKED };
     const i = this.inst(room, limits);
     if (!i || i.members.size >= HIDDEN_ROOM.players) return { ...this.view(id, room, now), message: DOOR_LOCKED };
     if (limits) i.limits = limits;
-    const m: Member = { id, name, c: null, r: null, bot: false, seenAt: now, idleSince: now, hiddenSince: null };
+    const m: Member = { id, name, c: null, r: null, bot: false, seenAt: now, idleSince: now, hiddenSince: null, freeSince: now };
     this.touch(m, now, beat);
     i.members.set(id, m);
     this.where.set(id, room);
+    if (i.members.size >= HIDDEN_ROOM.players) i.fullSince ??= now;
     // (A new visit: an old end is stale now.)
     this.outcomes.delete(id);
     return this.view(id, room, now);
@@ -193,12 +210,13 @@ export class HiddenRooms {
     return this.view(id, room, now);
   }
 
+  /** A look's beat: the device is there, and where. A new square is input, by the room's own clock (never the device's idle time: M3). */
   private touch(m: Member, now: number, beat?: RoomBeat) {
     m.seenAt = now;
     if (!beat) return;
+    if (beat.c !== m.c || beat.r !== m.r) m.idleSince = now;
     m.c = beat.c;
     m.r = beat.r;
-    m.idleSince = now - Math.max(0, beat.idleMs);
     m.hiddenSince = beat.hidden ? (m.hiddenSince ?? now) : null;
   }
 
@@ -212,6 +230,9 @@ export class HiddenRooms {
     if (!i || this.where.get(id) !== room || i.request?.starting) return { view: this.view(id, room, now), start: null };
     if (!i.request) i.request = { ids: [], at: now, coming: this.botIds(i), nextAt: now + HIDDEN_ROOM.botJoinMs };
     if (!i.request.ids.includes(id)) i.request.ids.push(id);
+    // (A Challenge is input, and they're no longer standing by.)
+    const m = i.members.get(id);
+    if (m) m.idleSince = m.freeSince = now;
     this.outcomes.delete(id);
     return { view: this.view(id, room, now), start: this.full(i, now) };
   }
@@ -342,24 +363,39 @@ export class HiddenRooms {
     if (i.members.size + HIDDEN_ROOM.bots > HIDDEN_ROOM.players) return { ...this.view(id, room, now), message: ROOM_FULL };
     for (let k = 1; k <= HIDDEN_ROOM.bots; k++) {
       const bid = `bot:${room}:${k}`;
-      i.members.set(bid, { id: bid, name: `Bot ${k}`, c: null, r: null, bot: true, seenAt: now, idleSince: now, hiddenSince: null });
+      i.members.set(bid, { id: bid, name: `Bot ${k}`, c: null, r: null, bot: true, seenAt: now, idleSince: now, hiddenSince: null, freeSince: now });
     }
     i.botsBy = id;
+    if (i.members.size >= HIDDEN_ROOM.players) i.fullSince ??= now;
     // (A request already on: they join it as players would.)
     if (i.request && !i.request.starting) Object.assign(i.request, { coming: this.botIds(i), nextAt: now + HIDDEN_ROOM.botJoinMs });
     return this.view(id, room, now);
   }
 
-  /** Whoever has gone (silent, or past the town's away limits), every request past its cap, every outcome nobody read. */
+  /**
+   * Whoever has gone (silent, hidden past the town's away limits, or idle past them while not in the request), whoever stood in a full
+   * room without challenging for the cap (the door then locked to them: the header), every request past its cap, every outcome nobody
+   * read.
+   */
   sweep(now: number) {
+    for (const [id, until] of this.shut) if (until <= now) this.shut.delete(id);
     for (const i of [...this.rooms.values()]) {
       const L = i.limits;
+      if (i.members.size < HIDDEN_ROOM.players) i.fullSince = null;
       for (const m of [...i.members.values()]) {
         if (m.bot) continue;
+        const asked = !!i.request?.ids.includes(m.id);
+        // (Someone in the request is waiting, not idle or standing by: the request's own cap ends their wait, and both clocks start
+        // again from there. A hidden page still counts.)
+        if (asked) m.freeSince = m.idleSince = now;
         const silent = now - m.seenAt >= L.silentMs;
         const away = TownHere.past({ idleSince: m.idleSince, hiddenSince: m.hiddenSince, beatAt: m.seenAt, limits: L.here }, now);
-        if (silent || away) this.out(i, m.id);
+        // (Not the admin whose test bots fill the room: nobody's place is held by them.)
+        const stood = !asked && i.botsBy !== m.id && i.fullSince !== null && now - Math.max(i.fullSince, m.freeSince) >= L.capMs;
+        if (stood) this.shut.set(m.id, now + L.shutMs);
+        if (silent || away || stood) this.out(i, m.id);
       }
+      if (i.members.size < HIDDEN_ROOM.players) i.fullSince = null;
       const q = i.request;
       if (q && !q.starting && q.ids.length < HIDDEN_ROOM.players && now - q.at >= L.capMs) {
         for (const id of q.ids) if (!i.members.get(id)?.bot) this.setOutcome(id, { n: 0, kind: "ended", message: NOT_ENOUGH }, now);

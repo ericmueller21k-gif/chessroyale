@@ -129,8 +129,10 @@ describe("the town's tables: seat, found, end, disconnect, two tables meeting", 
     expect(readSeat([3, 1])).toEqual({ table: 3, stool: 1 });
     expect(readSeat([TOWN_TABLES.parkTables - 1, 0])).toEqual({ table: TOWN_TABLES.parkTables - 1, stool: 0 });
     for (const bad of [[3, 2], [-1, 0], [TOWN_TABLES.parkTables, 0], [1.5, 0], "3.1", [3], null]) expect(readSeat(bad)).toBeNull();
-    expect(readBeat({ c: 1, r: 2, seat: [3, 0] })?.seat).toEqual({ table: 3, stool: 0 });
-    expect(readBeat({ c: 1, r: 2, seat: [3, 0], shop: "tiger" })).not.toHaveProperty("seat");
+    // (On the stool's own square only, since the town audit's S1, Dec 4: table 3's west stool is (18, 31). It was kept from any square.)
+    expect(readBeat({ c: 18, r: 31, seat: [3, 0] })?.seat).toEqual({ table: 3, stool: 0 });
+    expect(readBeat({ c: 1, r: 2, seat: [3, 0] })).not.toHaveProperty("seat");
+    expect(readBeat({ c: 18, r: 31, seat: [3, 0], shop: "tiger" })).not.toHaveProperty("seat");
   });
 });
 

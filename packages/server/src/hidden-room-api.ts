@@ -2,13 +2,14 @@ import { pausedLine, type Pausable } from "@chessroyale/core";
 import { getUser, type Sql } from "./accounts.ts";
 import { BANNED_MESSAGE, banCheck } from "./fairplay.ts";
 import { BAN_HEADER } from "./ban-gate.ts";
+import { readJson } from "./body.ts";
 import { isBlockedText } from "./text-filter.ts";
 import { signedInReader } from "./town-chat-api.ts";
 import { readLimits } from "./town-here-api.ts";
 import { ROOM_LIMITS, type RoomBeat, type RoomLimits, type RoomView } from "./hidden-room.ts";
 
 /**
- * POST /api/town/hidden {action, c, r, idleMs, hidden, room?, limits?} (hidden-room.ts): a device at the Hidden Boss's room in the
+ * POST /api/town/hidden {action, c, r, hidden, room?, limits?} (hidden-room.ts): a device at the Hidden Boss's room in the
  * town. `action`: "enter" (the stairs up: refused at four, "The door is locked."), "look" (every HIDDEN_ROOM.pollMs while in it: the
  * count, the room's people, your start), "challenge", "cancel", "leave" (the stairs down, back, the town closed), and "fill" ("Fill
  * with 3 bots": admins only, ADMIN_EMAILS, checked here and by the room). Signed-in accounts on a device the age gate didn't mark too
@@ -17,7 +18,7 @@ import { ROOM_LIMITS, type RoomBeat, type RoomLimits, type RoomView } from "./hi
  * the app shows the ban notice): the same banCheck (the account and the device cookie), at most once a minute per account (review M1).
  *
  * Where the test switches are on (TEST_SWITCHES: local, e2e, staging), a device's town is the `room` it names (a test's own, as
- * town-here-api.ts), and `limits` (seconds: `cap`, `silent`, and the town's away numbers) shortens the numbers for a test; never for players.
+ * town-here-api.ts), and `limits` (seconds: `cap`, `silent`, `shut`, and the town's away numbers) shortens the numbers for a test; never for players.
  */
 
 export type RoomAction = "enter" | "look" | "challenge" | "cancel" | "leave" | "fill";
@@ -78,8 +79,8 @@ export function readRoomBeat(b: Record<string, unknown>): RoomBeat | undefined {
   const c = int(b.c, 0, 99);
   const r = int(b.r, 0, 99);
   if (c === null || r === null) return undefined;
-  const idle = typeof b.idleMs === "number" && Number.isFinite(b.idleMs) ? Math.min(Math.max(0, b.idleMs), 86_400_000) : 0;
-  return { c, r, idleMs: idle, hidden: b.hidden === true };
+  // (A body's `idleMs` isn't read: the room keeps its own idle clock, the town audit, M3.)
+  return { c, r, hidden: b.hidden === true };
 }
 
 /** A test's shortened numbers (seconds), where the test switches are on; else none (the real ones). */
@@ -87,7 +88,7 @@ export function readRoomLimits(v: unknown): RoomLimits | undefined {
   if (!v || typeof v !== "object") return undefined;
   const o = v as Record<string, unknown>;
   const sec = (x: unknown, d: number) => (typeof x === "number" && x >= 1 && x <= 3600 ? x * 1000 : d);
-  return { capMs: sec(o.cap, ROOM_LIMITS.capMs), silentMs: sec(o.silent, ROOM_LIMITS.silentMs), here: readLimits(o) ?? ROOM_LIMITS.here };
+  return { capMs: sec(o.cap, ROOM_LIMITS.capMs), silentMs: sec(o.silent, ROOM_LIMITS.silentMs), shutMs: sec(o.shut, ROOM_LIMITS.shutMs), here: readLimits(o) ?? ROOM_LIMITS.here };
 }
 
 export async function hiddenRoomResponse(
@@ -97,20 +98,12 @@ export async function hiddenRoomResponse(
   a: { token: string | null; device: string | null; tooYoung: boolean; testSwitches: boolean; admin: (email: string | null) => boolean; paused: Pausable | null },
   now: number,
 ): Promise<Response> {
-  if (Number(request.headers.get("content-length")) > BODY_MAX) return json({ message: "Too big." }, 413);
-  const raw = await request.text().catch(() => "");
-  if (raw.length > BODY_MAX) return json({ message: "Too big." }, 413);
+  // (Read within the cap, body.ts: a bigger one is never held.)
+  const body = await readJson(request, BODY_MAX);
+  if (!body) return json({ message: "Too big." }, 413);
   if (a.tooYoung) return json({ message: CHALLENGE_AGE }, 403);
   const id = await signedInReader(sql, a.token, now);
   if (!id) return json({ message: SIGN_IN_TO_CHALLENGE }, 401);
-  const body = ((): Record<string, unknown> => {
-    try {
-      const b = JSON.parse(raw);
-      return b && typeof b === "object" ? b : {};
-    } catch {
-      return {};
-    }
-  })();
   const action = ACTIONS.find((x) => x === body.action);
   if (!action) return json({ message: "No such action." }, 400);
   // (A raid's kill switch rests his fight as it rests Boss Battle's parties, and his own rests him: no new request, the rest as ever.)

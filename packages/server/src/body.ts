@@ -1,0 +1,55 @@
+/**
+ * A request's body, read within a cap (the town audit, S4, Dec 4). `request.text()` and `request.json()` take the whole body into
+ * memory before any check of its size can run, and a chunked body has no content-length to refuse it by: these read it in pieces and
+ * stop at the cap, so a huge body is never held whole. Every route that reads a body goes through here; none checks a size itself.
+ */
+
+/** The body as text, or null past `max` bytes (read in pieces, so a huge body is never held whole). */
+export async function readCapped(request: Request, max: number): Promise<string | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > max) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      void reader.cancel().catch(() => undefined);
+      return null;
+    }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    all.set(p, at);
+    at += p.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
+/**
+ * The most a JSON body may be (bytes) where a route names no smaller cap: above the biggest one a route really takes (a solo game's
+ * record at SOLO_CHECK's limits is about 130 KB), far under what would strain a Worker.
+ */
+export const JSON_BODY_MAX = 262_144;
+
+/**
+ * A JSON body's object, read within `max` bytes: null past the cap (the route answers 413), and `{}` when it isn't JSON or isn't an
+ * object, which each route already refuses or reads as nothing asked.
+ */
+export async function readJson(request: Request, max: number = JSON_BODY_MAX): Promise<Record<string, unknown> | null> {
+  const raw = await readCapped(request, max).catch(() => "");
+  if (raw === null) return null;
+  try {
+    const b: unknown = JSON.parse(raw);
+    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The same for a route with no 413 of its own: a body past the cap reads as `{}` too (never held, never parsed). */
+export const jsonBody = async (request: Request, max: number = JSON_BODY_MAX): Promise<Record<string, unknown>> => (await readJson(request, max)) ?? {};

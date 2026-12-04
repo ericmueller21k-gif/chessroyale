@@ -104,6 +104,8 @@ export class TownHere {
     const hiddenSince = b.hidden ? (was?.hiddenSince ?? now) : null;
     if (!was && this.here.size >= HOLD_MAX) this.sweep(now);
     if (!was && this.here.size >= HOLD_MAX) return false;
+    // (Taken out first, so the map's order is the beats': the newest beat last, which `view` reads from.)
+    this.here.delete(id);
     this.here.set(id, { id, name, room, c: b.c, r: b.r, shop: b.shop, idleSince: now - Math.max(0, b.idleMs), hiddenSince, beatAt: now, limits, look, pawn: pawnColorOf(pawn), seat: b.seat ?? null });
     return fresh;
   }
@@ -144,18 +146,16 @@ export class TownHere {
   }
 
   /**
-   * Everyone else in the town square of `room` (not in a shop), after the sweep: at most TOWN_AFK.maxShown. `names` false (a guest
+   * Everyone else in the town square of `room` (not in a shop), after the sweep: at most TOWN_AFK.maxShown, those whose beat is
+   * newest (the town audit, S1: it was the first 100 to have come in, so pawns parked early held every place). `names` false (a guest
    * watching: Eric, on #542, "maybe nothing" over their heads): no names, their looks still. `away`: those not shown walking (playing
    * at a table: town-tables.ts, where they're shown seated instead).
    */
   view(room: string, now: number, except: string | null, max: number = TOWN_AFK.maxShown, names = true, away?: (id: string) => boolean): HereOther[] {
     this.sweep(now);
-    const out: HereOther[] = [];
-    for (const e of this.here.values()) {
-      if (e.room !== room || e.id === except || e.shop || away?.(e.id)) continue;
-      out.push({ id: e.id, name: names ? e.name : "", c: e.c, r: e.r, zzz: now - e.idleSince >= e.limits.zzzMs, pawn: e.pawn, ...(e.look ? { look: e.look } : {}), ...(e.seat ? { sit: true as const } : {}) });
-      if (out.length >= max) break;
-    }
-    return out;
+    // (The map is in the beats' order, the oldest first: everyone who shows, then the last `max` of them.)
+    const shown: Entry[] = [];
+    for (const e of this.here.values()) if (e.room === room && e.id !== except && !e.shop && !away?.(e.id)) shown.push(e);
+    return shown.slice(-max).map((e) => ({ id: e.id, name: names ? e.name : "", c: e.c, r: e.r, zzz: now - e.idleSince >= e.limits.zzzMs, pawn: e.pawn, ...(e.look ? { look: e.look } : {}), ...(e.seat ? { sit: true as const } : {}) }));
   }
 }

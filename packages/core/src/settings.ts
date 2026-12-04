@@ -1316,9 +1316,11 @@ export const TOWER_PARTY = { max: 4, closeCp: 0, crateFloors: [25, 50, 75, 99] a
  * - `outcomeSec`: how long the start (or the end) waits for a device to read it;
  * - `bots`: the admin's test bots ("Fill with 3 bots": admins only, server-checked), and `botJoinMs`: each joins a challenge
  * *   on the admin's first look this long or more after the one before, as a player would (one a look: the admin sees each count);
- * - `joinWaitSec`: the fight waits this long for the four to arrive (the summoning plays first), then begins with those who came.
+ * - `joinWaitSec`: the fight waits this long for the four to arrive (the summoning plays first), then begins with those who came;
+ * - `shutSec`: while the room is full, someone in it who hasn't challenged for `capSec` is put out (the town audit, M3, Dec 4: one
+ *   scripted account held a place for good), and the door stays locked to them this long, so the place is free for a challenger.
  */
-export const HIDDEN_ROOM = { players: 4, capSec: 300, pollMs: 1500, silentSec: 20, outcomeSec: 60, bots: 3, botJoinMs: 2000, joinWaitSec: 60, boss: "recluse" } as const;
+export const HIDDEN_ROOM = { players: 4, capSec: 300, pollMs: 1500, silentSec: 20, outcomeSec: 60, bots: 3, botJoinMs: 2000, joinWaitSec: 60, shutSec: 900, boss: "recluse" } as const;
 
 /**
  * A Boss Battle party's battle's settings (docs/decisions/2026-10-30-boss-party.md), the server's and the app's alike: a
@@ -4835,6 +4837,13 @@ export const TOWN_CHAT = {
    */
   challengeOpenMs: 86_400_000,
   /**
+   * An account's "Ann challenged Alfil!" lines are at least this far apart (the town audit, M2, Dec 4: a script's start and finish in a
+   * loop put 20 of the server's lines in the chat in 290 ms). A line's life in the room (`lineMs`), so an account never has two of them
+   * showing; a challenge begun sooner posts no start line. Its result line needs a battle the server counted (BOSS_TOKENS.minutes by its
+   * own clock: server boss-tokens.ts `endSoloBattle`), so that one can't come faster either.
+   */
+  challengeGapMs: 300_000,
+  /**
    * A town challenge's battle surrendered (resigned) after this many of your moves or more posts "Ann surrendered to Alfil after 15
    * moves." (Eric, Nov 2); fewer is a quit: no line, and the challenge stays unfinished (the no-spam rule).
    */
@@ -4879,6 +4888,28 @@ export const TOWN_AFK = {
 } as const;
 
 /**
+ * The town's map as the server checks a device's word against it (the town audit, S1, Dec 4: `/api/town/here` took any square from 0 to
+ * 999 and any seat). The app's plan is the truth (town/street-plan.json, read through town/plan.ts and world.ts TABLES); a test there
+ * checks these agree with it.
+ *   - `cols`, `rows`: the plan's squares west to east and south to north (a square is 0 to `cols` - 1, 0 to `rows` - 1);
+ *   - `tables`: the park's chess tables, [c, r] each, in the plan's order (a beat's seat names one by its place here). A table's two
+ *     stools are the squares west and east of it (`stoolSquare`).
+ */
+export const TOWN_MAP = {
+  cols: 54,
+  rows: 54,
+  tables: [
+    [19, 33], [26, 33], [15, 31], [19, 31], [26, 31], [30, 31],
+    [15, 26], [19, 26], [26, 26], [30, 26], [19, 24], [26, 24],
+  ] as readonly (readonly [number, number])[],
+} as const;
+/** The square of a park table's stool (0: west of the table, 1: east), or null for no such table. */
+export const stoolSquare = (table: number, stool: 0 | 1): { c: number; r: number } | null => {
+  const t = TOWN_MAP.tables[table];
+  return t ? { c: t[0] + (stool === 0 ? -1 : 1), r: t[1] } : null;
+};
+
+/**
  * Ranked at the park's tables (Eric, Nov 27; docs/areas/town-square.md, "Ranked at the tables"): a 1 v 1 found from a table is shown
  * at that table while it lasts, its two players seated there, and anyone in the town can watch it (server town-tables.ts).
  */
@@ -4896,7 +4927,7 @@ export const TOWN_TABLES = {
    */
   watchMessageMax: 100,
   /** The park's chess tables (the app's TABLES, town/world.ts; a test there checks they agree): a beat may name only these (N4). */
-  parkTables: 12,
+  parkTables: TOWN_MAP.tables.length,
   /** The longest a pair found from a table waits for the town to seat them before they hear their game's code (ms; matchmaker.ts). */
   seatWaitMs: 1500,
   /** How often a Cancel pressed while its pair is being seated looks again whether the seating is done (ms; matchmaker.ts, R1). */

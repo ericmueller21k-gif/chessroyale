@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOSS_PARTY, DEFAULT_SETTINGS, HIDDEN_ROOM, TOWN_AFK, hiddenRoomSettings, mulberry32, pausedLine, type Settings } from "@chessroyale/core";
 import { legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
 import { ADMINS_ONLY, DOOR_LOCKED, HiddenRooms, NOT_ENOUGH, NO_FIGHT, ROOM_LIMITS, fightingText, type RoomStart, type RoomView } from "../src/hidden-room.ts";
-import { hiddenRoomResponse, readRoomLimits, type RoomAction, type RoomHub } from "../src/hidden-room-api.ts";
+import { hiddenRoomResponse, readRoomBeat, readRoomLimits, type RoomAction, type RoomHub } from "../src/hidden-room-api.ts";
 import { LobbyCore, newLobbyRecord, type PartyLobby } from "../src/lobby.ts";
 import { TownChat } from "../src/town-chat.ts";
 import { LiveHub } from "../src/live-hub.ts";
@@ -18,7 +18,7 @@ import { library } from "./lobby-fixture.ts";
  */
 
 const T = "town";
-const at = (c = 3, r = 4) => ({ c, r, idleMs: 0, hidden: false });
+const at = (c = 3, r = 4) => ({ c, r, hidden: false });
 
 describe("the Hidden Boss's room: four at most, the door locked to a 5th", () => {
   it("counts the people in the room (not only challengers); a 5th at the door finds it locked and stays out", () => {
@@ -77,25 +77,45 @@ describe("the Hidden Boss's room: leaving asks, and leaving, a cancel or a disco
     expect(R.look("b", T, 6)).toMatchObject({ count: 0, yours: false, in: true });
   });
 
-  it("a disconnect (no look for HIDDEN_ROOM.silentSec) and the town's AFK drop (no input for TOWN_AFK.bootAfterSec) cancel it too", () => {
+  it("a disconnect (no look for HIDDEN_ROOM.silentSec) cancels it too; and someone not in the request who stays on one square for TOWN_AFK.bootAfterSec is out, by the room's own clock", () => {
     const R = new HiddenRooms();
     R.enter("a", "Ann", T, 0, at());
     R.enter("b", "Bo", T, 0, at());
     R.enter("c", "Cy", T, 0, at());
-    for (const id of ["a", "b", "c"]) R.challenge(id, T, 1);
-    // (b keeps asking but hasn't touched anything for 5 minutes; c stops asking; a is fine.)
+    for (const id of ["a", "c"]) R.challenge(id, T, 1);
+    // (a waits in the request; b keeps asking from the same square and never challenges; c stops asking.)
     let now = 0;
     while (now < TOWN_AFK.bootAfterSec * 1000) {
       now += 5000;
       R.look("a", T, now, at());
-      R.look("b", T, now, { ...at(), idleMs: now });
+      R.look("b", T, now, at());
       if (now < (HIDDEN_ROOM.silentSec - 5) * 1000) R.look("c", T, now, at());
       // (c's last look was at 10 s: gone once it's been silent HIDDEN_ROOM.silentSec.)
-      if (now === 10_000 + HIDDEN_ROOM.silentSec * 1000) expect(R.look("a", T, now)).toMatchObject({ count: 2, names: ["Ann", "Bo"], people: 2 });
-      if (now === 5_000 + HIDDEN_ROOM.silentSec * 1000) expect(R.look("a", T, now)).toMatchObject({ count: 3, people: 3 });
+      if (now === 10_000 + HIDDEN_ROOM.silentSec * 1000) expect(R.look("a", T, now)).toMatchObject({ count: 1, names: ["Ann"], people: 2 });
+      if (now === 5_000 + HIDDEN_ROOM.silentSec * 1000) expect(R.look("a", T, now)).toMatchObject({ count: 2, people: 3 });
     }
-    expect(R.look("a", T, now)).toMatchObject({ count: 1, names: ["Ann"], people: 1 });
+    // (Ann, waiting in the request on one square all along, stays: the request's own cap ends her wait.)
+    expect(R.look("a", T, now)).toMatchObject({ in: true, count: 1, names: ["Ann"], people: 1 });
     expect(R.has("b", T) || R.has("c", T)).toBe(false);
+  });
+
+  it("the town audit, M3: the idle clock is the room's own; what a device says of its idle time is never read", () => {
+    // (It was `now - beat.idleMs`: a script sending 0 was never idle. The app's own beat sends 0 too, and keeps the field.)
+    expect(readRoomBeat({ c: 1, r: 1, idleMs: 0, hidden: false })).toEqual({ c: 1, r: 1, hidden: false });
+    expect(readRoomBeat({ c: 1, r: 1, idleMs: 9e9, hidden: true })).toEqual({ c: 1, r: 1, hidden: true });
+    const R = new HiddenRooms();
+    R.enter("a", "Ann", T, 0, at(1, 1));
+    R.enter("b", "Bo", T, 0, at(2, 2));
+    const boot = TOWN_AFK.bootAfterSec * 1000;
+    // Ann walks; Bo's device says "idleMs: 0" from one square for 5 minutes.
+    for (let now = 5000; now <= boot; now += 5000) {
+      R.look("a", T, now, at(1 + ((now / 5000) % 2), 1));
+      R.look("b", T, now, { ...at(2, 2), idleMs: 0 } as never);
+    }
+    expect(R.has("a", T)).toBe(true);
+    expect(R.has("b", T)).toBe(false);
+    // (Out for standing still in a room with places free: the door isn't locked to them.)
+    expect(R.enter("b", "Bo", T, boot + 1, at(2, 2))).toMatchObject({ in: true, people: 2 });
   });
 
   it("one request at a time: a boss battle begun elsewhere (the hub's drop, from a solo battle's start) ends your place", () => {
@@ -505,5 +525,103 @@ describe("review round (Nov 13): a ban at his door, a start racing a cancel or a
       expect(v).toMatchObject({ in: true, people: 4, count: 0, outcome: { kind: "ended", message: pausedLine(rest) } });
       expect((await hub.townRead("test:review")).lines).toEqual([]);
     }
+  });
+});
+
+describe("the town audit, M3 (Dec 4): a full room keeps only challengers", () => {
+  const CAP = HIDDEN_ROOM.capSec * 1000;
+  const SHUT = HIDDEN_ROOM.shutSec * 1000;
+  /** Everyone named looks at `now`, each from a square of its own that changes every look (walking: never idle). */
+  const looks = (R: HiddenRooms, ids: string[], now: number) => ids.forEach((id, k) => R.look(id, T, now, at(1 + k, 1 + ((now / 5000) % 2))));
+
+  it("the hold: an account that comes in and never challenges is out a cap after the room filled, the door locked to it, and the three get their fourth", () => {
+    const R = new HiddenRooms();
+    // The script: in first, then a look every 5 s, walking so it's never idle, never challenging.
+    R.enter("x", "Holder", T, 0, at());
+    for (const [k, id] of ["a", "b", "c"].entries()) R.enter(id, id.toUpperCase(), T, 1000 + k, at());
+    for (const id of ["a", "b", "c"]) R.challenge(id, T, 10_000);
+    expect(R.enter("d", "Di", T, 11_000, at())).toMatchObject({ in: false, message: DOOR_LOCKED });
+    let now = 10_000;
+    while (now + 5000 < 1002 + CAP) {
+      now += 5000;
+      looks(R, ["x", "a", "b", "c"], now);
+    }
+    // Still in a moment before the cap (it held the place for good before Dec 4)…
+    expect(R.look("a", T, now)).toMatchObject({ people: 4, count: 3 });
+    expect(R.has("x", T)).toBe(true);
+    // …and out at it: a full room, CAP since it filled, never in the request.
+    now = 1002 + CAP;
+    expect(R.look("x", T, now, at())).toMatchObject({ in: false, people: 3 });
+    // The door is locked to it; the three's request is still on, and a fourth walks in and makes four.
+    expect(R.enter("x", "Holder", T, now + 1, at())).toMatchObject({ in: false, message: DOOR_LOCKED });
+    expect(R.enter("d", "Di", T, now + 2, at())).toMatchObject({ in: true, people: 4, count: 3 });
+    const { start } = R.challenge("d", T, now + 3);
+    expect(start?.seats.map((x) => x.id)).toEqual(["a", "b", "c", "d"]);
+    // Locked for HIDDEN_ROOM.shutSec from when it was put out, then the door is as anyone's.
+    R.started(start!, "LOBBY", { a: "p", b: "p", c: "p", d: "p" }, now + 4);
+    expect(R.enter("x", "Holder", T, now + SHUT - 1, at())).toMatchObject({ in: false, message: DOOR_LOCKED });
+    expect(R.enter("x", "Holder", T, now + SHUT, at())).toMatchObject({ in: true });
+  });
+
+  it("four of them lock nobody out for good: each is out a cap after the room filled", () => {
+    const R = new HiddenRooms();
+    const bots = ["w", "x", "y", "z"];
+    for (const id of bots) R.enter(id, id, T, 0, at());
+    for (let now = 5000; now <= CAP; now += 5000) looks(R, bots, now);
+    expect(bots.some((id) => R.has(id, T))).toBe(false);
+    expect(R.enter("a", "Ann", T, CAP + 1, at())).toMatchObject({ in: true, people: 1 });
+  });
+
+  it("a room with a place free keeps anyone, walking about without challenging, however long", () => {
+    const R = new HiddenRooms();
+    const three = ["a", "b", "c"];
+    for (const id of three) R.enter(id, id.toUpperCase(), T, 0, at());
+    for (let now = 5000; now <= 3 * CAP; now += 5000) looks(R, three, now);
+    expect(three.every((id) => R.has(id, T))).toBe(true);
+  });
+
+  it("the cap counts from when the room filled, not from when you came in: someone long in the room gets the whole cap to challenge", () => {
+    const R = new HiddenRooms();
+    R.enter("a", "Ann", T, 0, at());
+    let now = 0;
+    for (now = 5000; now <= 2 * CAP; now += 5000) looks(R, ["a"], now);
+    const filled = now;
+    for (const id of ["b", "c", "d"]) R.enter(id, id.toUpperCase(), T, filled, at());
+    for (now = filled + 5000; now < filled + CAP; now += 5000) looks(R, ["a", "b", "c", "d"], now);
+    expect(R.has("a", T)).toBe(true);
+    // She challenges just in time, and stays; the three who never did are out at the cap.
+    R.challenge("a", T, filled + CAP - 1);
+    looks(R, ["a", "b", "c", "d"], filled + CAP);
+    expect(["a", "b", "c", "d"].map((id) => R.has(id, T))).toEqual([true, false, false, false]);
+  });
+
+  it("someone in the request is never put out for it; after \"Sorry, not enough players.\" they have a cap again", () => {
+    const R = new HiddenRooms();
+    const four = ["a", "b", "c", "d"];
+    for (const id of four) R.enter(id, id.toUpperCase(), T, 0, at());
+    for (const id of ["a", "b", "c"]) R.challenge(id, T, 1);
+    for (let now = 5000; now < CAP; now += 5000) looks(R, four, now);
+    // The cap: the request ends for its three (still in the room), and Di, who never challenged in a full room, is out.
+    looks(R, four, CAP + 1);
+    expect(R.look("a", T, CAP + 2).outcome).toMatchObject({ kind: "ended", message: NOT_ENOUGH });
+    expect(four.map((id) => R.has(id, T))).toEqual([true, true, true, false]);
+    // A fourth comes in: the three have a whole cap from their request's end to challenge again.
+    R.enter("e", "Eve", T, CAP + 3, at());
+    for (let now = CAP + 5000; now < 2 * CAP; now += 5000) looks(R, ["a", "b", "c", "e"], now);
+    expect(["a", "b", "c"].every((id) => R.has(id, T))).toBe(true);
+  });
+
+  it("the admin whose test bots fill the room isn't put out for standing by (nobody's place is held)", () => {
+    const R = new HiddenRooms();
+    R.enter("adm", "Mod", T, 0, at());
+    R.fill("adm", T, true, 1);
+    for (let now = 5000; now <= 2 * CAP; now += 5000) looks(R, ["adm"], now);
+    expect(R.look("adm", T, 2 * CAP + 1, at())).toMatchObject({ in: true, people: 4, bots: true });
+  });
+
+  it("a test's shortened numbers reach the lock too (the test switches only)", () => {
+    expect(readRoomLimits({ cap: 5, shut: 7 })).toMatchObject({ capMs: 5000, shutMs: 7000 });
+    expect(readRoomLimits({})).toMatchObject({ capMs: ROOM_LIMITS.capMs, shutMs: ROOM_LIMITS.shutMs });
+    expect(ROOM_LIMITS.shutMs).toBe(HIDDEN_ROOM.shutSec * 1000);
   });
 });
