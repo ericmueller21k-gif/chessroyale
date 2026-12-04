@@ -1,0 +1,1 @@
+done: squads-clockline-still ran on branch claude/squads-clockline-still at a5cd8a8a; typecheck ok; app unit tests 3396 passed; new e2e check passes on fix and fails on old code (11 px); key-size sheet taken, all 8 sizes checked by eye. No PR opened.
