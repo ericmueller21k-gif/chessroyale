@@ -1,0 +1,63 @@
+== node proof/atk.mjs ==
+me: ann true kid true guest false tooYoung(kid) undefined
+
+== global chat ==
+guest {"text":"guest typed"} -> 401 Sign in to chat. Guests can read.
+guest {"say":"l-raid"} -> 401 Sign in to chat. Guests can read.
+kid {"text":"kid typed"} -> 403 Chat is read-only.
+kid {"say":"l-raid"} -> 403 Chat is read-only.
+off {"text":"off typed"} -> 403 Turn on chat first.
+off {"say":"l-raid"} -> 403 Turn on chat first.
+ann {"text":"ann hello"} -> 200 ok
+guest reads global: ["ann hello"]
+kid reads global: ["ann hello"]
+off reads global: ["ann hello"]
+
+== town chat ==
+guest -> 401 Sign in to chat with other players.
+kid -> 403 Chat with other players is for accounts 13 and older.
+off -> 403 Turn on chat first.
+ann -> 200 ok
+guest reads town: ["ann town"]
+kid reads town: ["ann town"]
+off reads town: ["ann town"]
+no cookie at all reads town: ["ann town"]
+kid reports a town line -> 403 Chat with other players is for accounts 13 and older.
+kid town/here -> 200 {"others":[],"tables":[]}
+
+== shop: a retired pack ==
+buy chat-emoji-chess -> 400 That pack is off sale while it's redrawn. coins 
+buy chat-emoji-winter -> 400 That pack is off sale while it's redrawn. coins 
+buy chat-emoji-royal -> 400 That pack is off sale while it's redrawn. coins 
+buy chat-emoji-basics -> 200 ok coins 5000
+buy chat-emoji-pixel -> 200 ok coins 5000
+coins before/after: 5000 5000 owned chat: ["chat-basics","chat-emoji-pixel","chat-emoji-basics"]
+store old emoji picks -> 200 []
+owner keeps: ["chat-basics","chat-emoji-pixel","chat-emoji-basics","chat-emoji-chess"] picks: []
+owner buys again -> 200 ok(no-op) coins 5000
+
+== a private lobby: ann (typer), kid (signed in, too-young device), guest ==
+lobby: 200 {"code":"EFZNW"}
+kid after hello: [ 'welcome', 'chatLog' ]
+kid got: [
+  'welcome',
+  'chatLog',
+  'chatNo(typed:Chat is read-only.)',
+  'chatNo(typed:Chat is read-only.)',
+  'chatLog',
+  'chatNo(typed:Chat is read-only.)',
+  'chatNo(typed:Chat is read-only.)'
+]
+ann got: [ 'welcome', 'chatLog', 'chatLog', 'chat(p1:ann typed in lobby)' ]
+kid reads ann's typed line: true
+young socket after a typer socket's hello on the same seat: [ 'chat(p2:from the young socket after the other hello)' ] | ann sees: true
+guest in a private lobby: [ 'welcome', 'chatLog', 'chatNo(typed:Sign in to chat.)' ]
+
+== node proof/duel.mjs ==
+ann play -> 200 {"searching":true,"ticket":"0dde4b24-aaee-47ba-bec0-7fa4e540a3d7","waitedMs":2502,"botRating":1500}
+kid play -> 200 {"code":"QQYFQ","ticket":"438b2a39-8f64-4990-ab1c-c3604e830576","botRating":1500}
+game: QQYFQ
+ann after hello: [ 'welcome', 'chatLog', 'presence' ]
+NO HELLO, young socket sends a quick line -> ann got: [ 'chat(b:good-luck)' ] | kid got: [ 'chat(b:good-luck)' ]
+NO HELLO, typed -> kid got: [ 'chat(b:good-luck)', 'chatNo(typed:Turn on chat to type.)' ]
+after hello, young socket's quick line -> [ 'chatNo(typed:Chat is read-only.)' ]
