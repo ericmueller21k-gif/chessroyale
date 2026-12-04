@@ -1094,13 +1094,20 @@ async function openBotCard(p: Page, name: string) {
       w.__townGlide([me.c + 2, me.r]);
     });
     // (Settled before the tap: a card is placed every frame, so one opened on a camera still easing moves between two reads of its box.)
-    let last = "";
-    await expect.poll(async () => { const f = (await p.evaluate(() => (window as unknown as { __townCam: () => { focus: [number, number] } }).__townCam().focus)).map((v) => v.toFixed(3)).join(","); const same = f === last; last = f; return same; }, { message: "the camera settles", timeout: 15_000, intervals: [400] }).toBe(true);
+    await camSettles(p);
     await tapAt(p, "bot", i);
   }
   const card = p.getByRole("dialog", { name: `${name} (bot)`, exact: true });
   await expect(card).toBeVisible();
+  // (And after it: a tap sets the camera following you again, so after the last card's glide it eases back as this one opens. Dec 4, main
+  // 7956f56b: Tempo Tess's card was read the first time in that ease's last tenth of a pixel.)
+  await camSettles(p);
   return card;
+}
+/** The camera holds still: where it looks, to a thousandth of a square, the same in two reads 400 ms apart. */
+async function camSettles(p: Page) {
+  let last = "";
+  await expect.poll(async () => { const f = (await p.evaluate(() => (window as unknown as { __townCam: () => { focus: [number, number] } }).__townCam().focus)).map((v) => v.toFixed(3)).join(","); const same = f === last; last = f; return same; }, { message: "the camera settles", timeout: 15_000, intervals: [400] }).toBe(true);
 }
 const fillTables = (p: Page, on: boolean) => p.evaluate((on) => (window as unknown as { __townFull: (on: boolean) => void }).__townFull(on), on);
 

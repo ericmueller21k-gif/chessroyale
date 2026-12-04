@@ -2605,10 +2605,16 @@ function startTown(
     if (holds) holdBot(town, holds);
     // A table's card closing: you stand up (you stay on the stool's square).
     if (card?.kind === "table" && c?.kind !== "table") town.you.sit = false;
+    const prev = card;
     card = c;
     // (A boss stays where it is while its card is open, so you can walk up to it.)
     if (c?.kind === "boss") town.bosses[c.i]!.held = true;
-    cardW = cardH = cardX = cardY = cardA = NaN;
+    // (The same card set again (its Play greyed as the tables fill, its line) keeps the place it was last written at: placeCard writes
+    // only after a move of 0.05 px, so a camera's last ease can leave the card a hair from where it would be written now, and forgetting
+    // the place moved it 0.1 px as its Play greyed (Dec 4, town.spec.ts "tables full"). Its size is measured again either way.)
+    const same = !!c && !!prev && c.kind === prev.kind && c.i === prev.i;
+    cardW = cardH = NaN;
+    if (!same) cardX = cardY = cardA = NaN;
     onCard(c);
   }
   const A = { x: 0, y: 0 };
