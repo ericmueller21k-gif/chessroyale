@@ -9,6 +9,9 @@
 // had no clock, so two grouped requests that ran out of time on the shared queue went unseen: the same kind of gap as the 8 moves, one
 // level down. The judges tests (judges.test.ts, judges-audit.test.ts, judges-ring.ts) serve on one, and engine-queue.test.ts holds the
 // real serverJudgeAt to the same queue.
+//
+// And the container's skip (Dec 4, the outside audit's finding 3; the review of #1246, E1): a search whose turn comes after its caller
+// stopped waiting (`within`) is answered 503 with no search, so it takes none of the queue from the requests behind it.
 import { ENGINE_SERVER } from "@chessroyale/core";
 import type { MoveScore } from "@chessroyale/chess";
 import { groupNodes, judgeGroups, mergeGroups, serveNodes } from "../src/judges.ts";
@@ -20,28 +23,45 @@ import type { ServerScoreRequest } from "../src/lobby.ts";
  */
 export const searchMs = (nodes: number) => 100 + (2500 * nodes) / 2_000_000;
 
+/** engine/server.mjs's longest `within` (a longer wait is held to this). */
+const WITHIN_CAP_MS = 120_000;
+
 /** The engine container's one queue (engine/server.mjs `serial`): one search at a time, in the order they come, for every lobby. */
 export class ContainerQueue {
   /** When it's next idle. */
   free = 0;
-  /** One search of `nodes` sent at `at`: when it ends. */
-  search(at: number, nodes: number): number {
-    this.free = Math.max(at, this.free) + searchMs(nodes);
+  /**
+   * One search of `nodes` that reaches the container at `at`, its caller waiting `within` ms (containerScore's `within`; a judge's is
+   * ENGINE_SERVER.requestMs): when it ends. Null when its turn comes at or after `at + within`: engine/server.mjs then answers 503 with no
+   * search and takes no time (Dec 4), and `free` stays as it was, which is also when that 503 is sent. A search that starts in time runs to
+   * its end, past `within` too. No `within` (an older Worker): searched whenever its turn comes.
+   */
+  search(at: number, nodes: number, within?: number): number | null {
+    const start = Math.max(at, this.free);
+    if (within !== undefined && within > 0 && start >= at + Math.min(within, WITHIN_CAP_MS)) return null;
+    this.free = start + searchMs(nodes);
     return this.free;
   }
 }
 
 /**
  * A lobby's request on the queue, sent at `at` as lobby-do.ts serve sends it (serveNodes; over movesMax moves, judgeGroups's groups
- * together at groupNodes each): how long until its last group ends, whether that's within ENGINE_SERVER.requestMs (engine.ts's wait, from
- * when it was sent), and each group's nodes. Every group runs either way: the container never stops a search its caller gave up on.
+ * together at groupNodes each, each with ENGINE_SERVER.requestMs as its `within`): how long until its last group ends (or, for a group
+ * skipped, until its turn came), whether that's within ENGINE_SERVER.requestMs (engine.ts's wait, from when it was sent), and each
+ * group's nodes. A group whose turn comes after the request's wait is skipped, as the container skips it (ContainerQueue.search), so the
+ * request is out of time and the requests behind it don't wait for that group; a group that starts in time runs to its end.
  */
 export function onQueue(queue: ContainerQueue, req: Pick<ServerScoreRequest, "moves" | "boards">, at: number): { ms: number; inTime: boolean; nodes: number[] } {
   const groups = judgeGroups(req.moves);
   const nodes = groups.map(() => groupNodes(serveNodes(req.boards), groups.length));
   let end = at;
-  for (const n of nodes) end = queue.search(at, n);
-  return { ms: end - at, inTime: end - at <= ENGINE_SERVER.requestMs, nodes };
+  let skipped = false;
+  for (const n of nodes) {
+    const ends = queue.search(at, n, ENGINE_SERVER.requestMs);
+    if (ends === null) skipped = true;
+    end = Math.max(end, ends ?? queue.free);
+  }
+  return { ms: end - at, inTime: !skipped && end - at <= ENGINE_SERVER.requestMs, nodes };
 }
 
 /**

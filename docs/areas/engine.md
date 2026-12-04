@@ -105,8 +105,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   a caller that gave up never aborted its fetch, so its search still ran and held up every request behind it). A count costs at most 1.5 searches. At 1M
   nodes a loss moves a median 1.15 points from 2M's, about as far as 2M's from 4M's (`group-nodes.ts`). In the sim's timed rounds 3% to 33%
   of requests need 2 groups and at most 3% need 3; the longest took 4.05 s (`judge-marks.ts`). Every test's and sim's engine server answers
-  through one shared fake holding the container's 8 moves, clock and queue (`test/engine-fake.ts`; .claude/LESSONS.md, "A fake engine
-  container with no limits, twice"). **A dispute whose verdict fails** (no answer, refused,
+  through one shared fake holding the container's 8 moves, clock and queue, and its skip of a request queued past its `within`
+  (`test/engine-fake.ts`; .claude/LESSONS.md, "A fake engine container with no limits, twice"). **A dispute whose verdict fails** (no answer, refused,
   rejected or empty) while its third device is still out is settled by that device in its window (`refereeWaitMs` from when it was asked),
   two of three. Only if it doesn't settle comes the fallback: the judge with fewer strikes, then the judges' random draw (`jrng`), never
   the speed a device reports (its delta review 3, M2). **Two jobs unchecked at once**
