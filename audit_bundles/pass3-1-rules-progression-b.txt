@@ -1,0 +1,2204 @@
+AUDIT BUNDLE: pass3-1-rules-progression-b (part 2 of 2)
+Source: ericmueller21k-gif/chessroyale, main at commit ec334540d1525bb93c74dfbed4dc9699a70c2db8
+Files: 7, total lines: 2177
+
+MANIFEST (path, line count)
+  packages/core/src/streak.ts  101
+  packages/core/src/support.ts  29
+  packages/core/src/tower.ts  314
+  packages/core/src/votes.ts  477
+  packages/core/src/weekly-cup.ts  720
+  packages/core/src/welcome.ts  117
+  packages/core/src/xp.ts  419
+
+===== FILE: packages/core/src/streak.ts =====
+import { STREAK, XP } from "./settings.ts";
+import { xpDayStart } from "./xp.ts";
+
+/**
+ * The day streak (Dec 3; STREAK in settings.ts; docs/decisions/2026-12-03-day-streak.md). Pure: the server reads the XP days that paid the daily reward from the ledger
+ * (`daily:<XP day start>:<ledger id>` ops) and this says what home shows.
+ */
+export interface Streak {
+  /** Days played in a row (forgiven misses add nothing). 0: no streak. */
+  days: number;
+  /** Today's daily reward is paid (today counts already). */
+  today: boolean;
+  /** A missed day the streak was forgiven within the last STREAK.week days (so a second miss now would end it). */
+  forgivenRecently: boolean;
+  /** Yesterday was missed and forgiven: home says "You missed yesterday, and your streak was saved." */
+  savedYesterday: boolean;
+  /** The strip's week (1: days 1 to 7) and how many of its days are played. */
+  week: number;
+  played: number;
+  /** The strip's day today is (1 to 7): today's cell, played or not. */
+  todayCell: number;
+}
+
+const DAY = 86_400_000;
+
+/**
+ * The streak at `now`, from the XP days that paid the daily reward, in any order: times in them (a list), or their starts (xpDayStart)
+ * as a set, which a caller asking about many days builds once. Only days up to `now` are read.
+ */
+export function dayStreak(paidDays: readonly number[] | ReadonlySet<number>, now: number): Streak {
+  const paid: ReadonlySet<number> = paidDays instanceof Set ? paidDays : new Set((paidDays as readonly number[]).map((d) => xpDayStart(d)));
+  const today = xpDayStart(now);
+  const todayPaid = paid.has(today);
+  let days = 0;
+  let lastForgiven: number | null = null;
+  let newestForgiven: number | null = null;
+  // (From today if it's paid, else from yesterday: today isn't missed until it's over.)
+  for (let d = todayPaid ? today : today - DAY; ; d -= DAY) {
+    if (paid.has(d)) {
+      days++;
+      continue;
+    }
+    // A miss: forgiven only if the day before it was played and no other was forgiven in the STREAK.week days after it.
+    const room = lastForgiven === null || (lastForgiven - d) / DAY >= STREAK.week;
+    if (days > 0 || d === today - DAY) {
+      if (STREAK.forgivenPerWeek > 0 && room && paid.has(d - DAY)) {
+        lastForgiven = d;
+        newestForgiven ??= d;
+        continue;
+      }
+    }
+    break;
+  }
+  const forgivenRecently = days > 0 && newestForgiven !== null && (today - newestForgiven) / DAY < STREAK.week;
+  // The strip: today's cell is the streak's next day, or its last if today is played.
+  const n = todayPaid ? days : days + 1;
+  const week = Math.floor((n - 1) / STREAK.week) + 1;
+  const todayCell = ((n - 1) % STREAK.week) + 1;
+  const savedYesterday = days > 0 && newestForgiven === today - DAY;
+  return { days, today: todayPaid, forgivenRecently, savedYesterday, week, played: todayPaid ? todayCell : todayCell - 1, todayCell };
+}
+
+/** The longest streak in these XP days (by the same rule as dayStreak: one miss in any STREAK.week days forgiven), up to `now`. */
+export function bestStreak(paidDays: readonly number[], now: number): number {
+  const set = new Set(paidDays.map((d) => xpDayStart(d)));
+  let best = 0;
+  // (Each paid day as the streak's last: its count is dayStreak's on that day, one more than the day before's when that was played, so
+  // only a day after a gap walks back.)
+  let prev = { at: Number.NaN, days: 0 };
+  for (const d of [...set].filter((x) => x <= now).sort((a, b) => a - b)) {
+    prev = { at: d, days: d - DAY === prev.at ? prev.days + 1 : dayStreak(set, d).days };
+    best = Math.max(best, prev.days);
+  }
+  return best;
+}
+
+/** Home's streak, as /api/me sends it: today's (dayStreak) and the longest you've had. */
+export interface StreakView extends Streak {
+  best: number;
+}
+
+/** A StreakView from what the server sent, or null if it's unreadable (an older server sends none). */
+export function readStreak(x: unknown): StreakView | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const n = (k: string, min = 0) => (typeof o[k] === "number" && Number.isInteger(o[k]) && (o[k] as number) >= min ? (o[k] as number) : null);
+  const days = n("days"), week = n("week", 1), played = n("played"), todayCell = n("todayCell", 1), best = n("best");
+  if (days === null || week === null || played === null || todayCell === null || best === null || todayCell > STREAK.week || played > STREAK.week) return null;
+  return { days, today: o.today === true, forgivenRecently: o.forgivenRecently === true, savedYesterday: o.savedYesterday === true, week, played, todayCell, best: Math.max(best, days) };
+}
+
+/** What day `n` of a streak pays besides the daily reward (STREAK.prizes, by its day of the week). */
+export function streakPrize(n: number): { keys: number; bossPicks: number } {
+  const p = STREAK.prizes[((n - 1) % STREAK.week) + 1] ?? {};
+  return { keys: p.keys ?? 0, bossPicks: p.bossPicks ?? 0 };
+}
+
+/** Today's reward, shown before it's paid: the daily reward and the streak's prize for the day it would make. */
+export function streakToday(s: Streak): { xp: number; crates: number; keys: number; bossPicks: number } {
+  return { xp: XP.dailyBonus, crates: XP.dailyCrates, ...streakPrize(s.today ? s.days : s.days + 1) };
+}
+
+===== FILE: packages/core/src/support.ts =====
+/**
+ * The support address and the ban line (moved from fair play's signals when they went to packages/anticheat, Dec 2: the app shows
+ * these, so they stay in core).
+ */
+/** Where a banned player writes for more information (Eric, Nov 13): appeals come by email and a person answers them. */
+export const SUPPORT_EMAIL = "support@hunchess.com";
+/**
+ * The one line a banned account sees (Eric, Nov 13: "Your account has been banned. For more information, email support."): on the ban
+ * screen (the address a mailto link), in every answer the server gives a banned session or sign-in, and in the ban email.
+ * docs/decisions/2026-11-13-ban-blocks-sign-in.md.
+ */
+export const BANNED_LINE = `Your account has been banned. For more information, email ${SUPPORT_EMAIL}.`;
+
+/**
+ * Rank Protection, as players read it (Eric, Dec 2: "Rank Protection - your line plus something about new accounts, mention 2 things, less
+ * lost for new accounts, and we try to avoid pairing proven accounts with new ones ... We never want you to feel like you lost ranked
+ * points unfairly (add this line but make it stronger)"): the Handbook's Chess first and the Ranks pop-up. The rules: RANKED_1V1.newAccounts,
+ * RANK_PROTECTION; docs/decisions/2026-12-02-rank-protection.md.
+ */
+export const RANK_PROTECTION_TEXT = {
+  // (Dec 3, the ranked audit's section 2: what's true. Points come back when a person bans the player, which is the only way anyone is
+  // banned; the engine pool or a review alone gives nothing back yet, and the hidden rating isn't restored.)
+  cheaters: "If you lose rank points to a player who is later banned for cheating, you get every point back.",
+  newPairs: "New accounts are paired with other new accounts whenever possible, even across a bigger rating gap",
+  newLosses: "if you do lose to a new account, it costs you fewer points",
+  promise: "Every ranked point you lose should be lost fairly, and if it wasn't, we give it back.",
+};
+/** Eric's line whole (the Ranks pop-up); the Handbook gives it as a point with three under it (no point over 60 words). */
+export const RANK_PROTECTION_LINE = `${RANK_PROTECTION_TEXT.cheaters} ${RANK_PROTECTION_TEXT.newPairs}, and ${RANK_PROTECTION_TEXT.newLosses}. ${RANK_PROTECTION_TEXT.promise}`;
+
+===== FILE: packages/core/src/tower.ts =====
+import { BOSS_ROSTER, ENGINE_MAX_ELO, maiaTopRating, playableBosses, rosterWithout, unlockReady, type BossDef, type MaiaDraw } from "./boss.ts";
+import { mulberry32, shuffle } from "./rng.ts";
+import { BATTLE_TOWER, BOSS_BRAIN, type BossBrainSettings, type Settings } from "./settings.ts";
+
+/**
+ * The Battle Tower's climb (docs/decisions/2026-11-18-battle-tower-design.md, section 3; docs/areas/battle-tower.md): how many
+ * bosses each floor has and how strong they play, which bosses (the deal), and the run's steps. A run is plain data (TowerRun)
+ * and every step a pure function returning the next run, for the server to save (PR 9). The numbers are BATTLE_TOWER's.
+ */
+
+/** The tower's numbers (BATTLE_TOWER's shape, so a test or a sim can pass others). */
+export interface TowerRules {
+  floors: number;
+  pattern: readonly number[];
+  maiaStart: number;
+  /** [from this floor, + this a floor] rows, in floor order (BATTLE_TOWER.maiaSteps). */
+  maiaSteps: readonly (readonly [number, number])[];
+  soloBonus: number;
+  stockfishFrom: number;
+  stockfishStart: number;
+  stockfishStep: number;
+  leaveFreeBefore: number;
+  /** A run's lives: each floor lost, drawn or left after your 2nd move costs one; a loss with none left ends the run. */
+  lives: number;
+  apart: readonly (readonly [string, string])[];
+  maxBosses: number;
+  /** Floors that are one boss's alone (BATTLE_TOWER.bossFloors: the Stranger's), by floor. Left out: none. */
+  bossFloors?: Readonly<Record<number, string>>;
+}
+
+/** How many bosses floor `floor` has: the pattern looping (1, 2, 2, 3: floors 1, 5, 9 … one; 4, 8 … three). */
+export const floorBossCount = (floor: number, s: TowerRules = BATTLE_TOWER): number => s.pattern[(floor - 1) % s.pattern.length]!;
+
+/**
+ * How every boss on a floor plays (each boss the floor's own: no roster offset, no difficulty).
+ * - `brain` "maia": Maia at `rating` (Boss alone's brain, `bossBrainFor`'s `alone`); "stockfish": Stockfish at UCI_Elo `rating`
+ *   with the blunder guard, as a Stockfish boss always plays.
+ * - `full`: Stockfish's best every move (the move kind "best"), `rating` its ceiling.
+ */
+export interface FloorStrength {
+  brain: "maia" | "stockfish";
+  rating: number;
+  full: boolean;
+}
+
+/** Maia's rating on floor `floor` before any solo bonus or cap: maiaStart, plus each later floor's step (its maiaSteps row's). */
+export function maiaFloorRating(floor: number, s: Pick<TowerRules, "maiaStart" | "maiaSteps"> = BATTLE_TOWER): number {
+  let r = s.maiaStart;
+  for (let g = 2; g <= floor; g++) r += s.maiaSteps.reduce((step, [from, add]) => (g >= from ? add : step), 0);
+  return r;
+}
+
+/**
+ * Floor `floor`'s strength with `bosses` on it: before stockfishFrom, Maia at maiaFloorRating (maiaStart, then maiaSteps), held at
+ * Maia's top (2500); from stockfishFrom, Stockfish at stockfishStart + stockfishStep a floor, held at ENGINE_MAX_ELO on the
+ * floor that reaches it, its best from the floor after. A lone boss plays soloBonus more, within the same caps.
+ */
+export function floorStrength(floor: number, bosses: number, s: TowerRules = BATTLE_TOWER): FloorStrength {
+  const bonus = bosses === 1 ? s.soloBonus : 0;
+  if (floor < s.stockfishFrom) return { brain: "maia", rating: Math.min(maiaTopRating(), maiaFloorRating(floor, s) + bonus), full: false };
+  const at = (f: number) => s.stockfishStart + s.stockfishStep * (f - s.stockfishFrom);
+  const full = floor > s.stockfishFrom && at(floor - 1) >= ENGINE_MAX_ELO;
+  return { brain: "stockfish", rating: full ? ENGINE_MAX_ELO : Math.min(ENGINE_MAX_ELO, at(floor) + bonus), full };
+}
+
+/**
+ * How Maia's move is drawn on floor `floor` (a Maia floor): BATTLE_TOWER.carelessDraw's temperature and topP (straight between its rows,
+ * held at the first row before it), from its last row's floor on BOSS_BRAIN's own; never a gift (noGift) on every floor.
+ */
+export function floorDraw(floor: number, rows: TowerDrawRows = BATTLE_TOWER.carelessDraw, own: Pick<BossBrainSettings, "temperature" | "topP"> = BOSS_BRAIN): MaiaDraw {
+  const last = rows[rows.length - 1];
+  if (!last || floor >= last[0]) return { temperature: own.temperature, topP: own.topP, noGift: true };
+  let [f0, t0, p0] = rows[0]!;
+  if (floor <= f0) return { temperature: t0, topP: p0, noGift: true };
+  for (const [f1, t1, p1] of rows.slice(1)) {
+    if (floor <= f1) {
+      const k = (floor - f0) / (f1 - f0);
+      const round = (x: number) => Math.round(x * 1000) / 1000;
+      return { temperature: round(t0 + k * (t1 - t0)), topP: round(p0 + k * (p1 - p0)), noGift: true };
+    }
+    [f0, t0, p0] = [f1, t1, p1];
+  }
+  return { temperature: own.temperature, topP: own.topP, noGift: true };
+}
+
+/**
+ * A draw looser than BOSS_BRAIN's own (a tower floor's first floors: floorDraw), a hotter temperature or a wider topP: the lobby gives no
+ * throw strike on such a battle (BOSS_CHECK.throwLoss was set at BOSS_BRAIN's draw, and an older app draws that way). Never a gift alone
+ * isn't looser: it only takes gifts away.
+ */
+export const drawLooser = (draw: MaiaDraw | undefined, own: Pick<BossBrainSettings, "temperature" | "topP"> = BOSS_BRAIN): boolean =>
+  !!draw && (draw.temperature > own.temperature || draw.topP > own.topP);
+
+/** BATTLE_TOWER.carelessDraw's shape: [floor, temperature, topP] rows in floor order. */
+export type TowerDrawRows = readonly (readonly [number, number, number])[];
+
+/**
+ * The bosses the tower deals from, in roster order: every playable boss (a complete character with powers, live for everyone:
+ * never the hidden one, never one in the game for admins first) but those resting (`off`: the kill switches, rosterWithout).
+ */
+export const towerPool = (off?: readonly string[], roster: readonly BossDef[] = BOSS_ROSTER, opts: { unfinished?: boolean; admin?: boolean } = {}, s: Pick<TowerRules, "bossFloors"> = BATTLE_TOWER): string[] => {
+  const left = rosterWithout(off, roster);
+  // (And the bosses whose own floors these are, once ready to meet and not resting (unlockReady): never in a deck (deal), only on their
+  // floors. While one is in the game for admins first, only an admin's climb (`admin`, the server's read of the session) meets him; a
+  // test switch's server passes `unfinished`, so a test meets him as an admin does (and before his art).)
+  const own = new Set(Object.values(s.bossFloors ?? {}));
+  const floors = left.filter((b) => own.has(b.id) && !off?.includes(b.id) && unlockReady(b, !!opts.unfinished, !!opts.admin));
+  return [...playableBosses(left).map((b) => b.id), ...floors.map((b) => b.id)];
+};
+
+/** The boss floor `floor` is the one boss of (BATTLE_TOWER.bossFloors), when he's in `pool` (ready and not resting); else null. */
+export const floorBoss = (floor: number, pool: readonly string[], s: Pick<TowerRules, "bossFloors"> = BATTLE_TOWER): string | null => {
+  const id = s.bossFloors?.[floor];
+  return id && pool.includes(id) ? id : null;
+};
+
+/** Whether `id` is a boss of his own floors (BATTLE_TOWER.bossFloors): never dealt from a deck. */
+const ownFloors = (id: string, s: Pick<TowerRules, "bossFloors">) => Object.values(s.bossFloors ?? {}).includes(id);
+
+/** The first floor that can unlock `id` (his first own floor, BATTLE_TOWER.bossFloors: the Stranger's 10), or null: not a boss of his own floors. */
+export function unlockFloor(id: string, s: Pick<TowerRules, "bossFloors"> = BATTLE_TOWER): number | null {
+  const floors = Object.entries(s.bossFloors ?? {}).filter(([, b]) => b === id).map(([f]) => Number(f));
+  return floors.length ? Math.min(...floors) : null;
+}
+
+/**
+ * The bosses a floor WON unlocks (Eric, Nov 27: "you have to beat him to unlock him"): on a floor of a boss's own (BATTLE_TOWER.bossFloors:
+ * the Stranger's 10, 30, 50), him, only when he was on it (`bosses`, the floor as dealt: while he isn't ready or rests, his floor deals
+ * others, and beating them is not beating him). Never a floor lost with a life spent, nor one climbed past: the server writes what this
+ * names as a won floor's result is taken (server tower.ts, `boss_unlocks`; docs/decisions/2026-11-27-stranger-unlock-win.md).
+ */
+export function floorUnlocks(floor: number, bosses: readonly string[], s: Pick<TowerRules, "bossFloors"> = BATTLE_TOWER): string[] {
+  const id = s.bossFloors?.[floor];
+  return id && bosses.includes(id) ? [id] : [];
+}
+
+const apart = (a: string, b: string, s: TowerRules) => s.apart.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+
+/**
+ * Why `ids` can't be one floor's bosses (null: they can): a boss with no powers (or no such boss), none or more than maxBosses,
+ * one twice, a pair `apart` keeps apart, or (with `pool`) one not in it now (resting, hidden or not live). The one rule for a
+ * side: the runner's start (several bosses) throws it for a test switch; the tower's start deals again instead (startFloor).
+ */
+export function sideRefusal(ids: readonly string[], pool?: readonly string[], s: TowerRules = BATTLE_TOWER, roster: readonly BossDef[] = BOSS_ROSTER): string | null {
+  const unknown = ids.filter((id) => !roster.some((d) => d.id === id && d.powers));
+  if (unknown.length) return `no boss with powers named ${unknown.join(", ")}`;
+  if (!ids.length || ids.length > s.maxBosses || new Set(ids).size < ids.length) return `1 to ${s.maxBosses} different bosses, not ${ids.join(", ")}`;
+  const pair = s.apart.find(([a, b]) => ids.includes(a) && ids.includes(b));
+  if (pair) return `${pair[0]} and ${pair[1]} never share a floor (BATTLE_TOWER.apart)`;
+  const out = pool ? ids.filter((id) => !pool.includes(id)) : [];
+  return out.length ? `not in the tower's pool now: ${out.join(", ")}` : null;
+}
+
+/**
+ * A climb, as the server saves it. `floors[f - 1]` is floor f's bosses in the order they take turns; the last is the floor to
+ * fight (dealt as the floor before was won), so the floor is `floors.length`. `deck`: the bosses still to deal, in order; `decks`:
+ * how many decks were shuffled from `seed` so far.
+ */
+export interface TowerRun {
+  seed: number;
+  floors: readonly (readonly string[])[];
+  deck: readonly string[];
+  decks: number;
+  /**
+   * "open": climbing; "top": the last floor (99) played through, won or with a life spent on it; "out": a floor lost, drawn, or left
+   * after your 2nd move with no life left.
+   */
+  status: "open" | "top" | "out";
+  /**
+   * The floors lost (or drawn, or left after your 2nd move), in order (Nov 20: lives): each one cost a life, and a run that's out has
+   * the floor that ended it last. A run saved before lives has none (all its lives left). livesLeft, floorsWonBest.
+   */
+  lost: readonly number[];
+}
+
+/** The lives a run has left (none for a run that's out). */
+export const livesLeft = (run: Pick<TowerRun, "lost">, s: Pick<TowerRules, "lives"> = BATTLE_TOWER): number => Math.max(0, s.lives - run.lost.length);
+
+/**
+ * The highest floor a run has won (0: none), for a best (Nov 20, the director's call: a floor lost with a life spent counts for the
+ * run's floor, never for a best). The floors played: those under its floor to fight, or every one for a run at the top; the run that's
+ * out ended on its floor.
+ */
+export function floorsWonBest(run: Pick<TowerRun, "floors" | "lost" | "status">): number {
+  for (let f = run.status === "top" ? run.floors.length : run.floors.length - 1; f > 0; f--) if (!run.lost.includes(f)) return f;
+  return 0;
+}
+
+/**
+ * Deals from `deck`, in order, onto `on` (up to `k`): never a boss already on it, one on the floor before (`before`) or one `apart`
+ * from one on it; those it passes over stay, in order, for the next floor. Returns them.
+ */
+function take(deck: readonly string[], k: number, on: string[], before: readonly string[], s: TowerRules): string[] {
+  const rest: string[] = [];
+  for (const b of deck) {
+    if (on.length < k && !before.includes(b) && !on.includes(b) && !on.some((c) => apart(b, c, s))) on.push(b);
+    else rest.push(b);
+  }
+  return rest;
+}
+
+/**
+ * Whether `deck`, dealt from `floor` on (`on` already on that floor, `before` the floor before's), is dealt to its last boss with
+ * none left behind: never a floor it can't fill while some of it waits (an `apart` pair at its end), when the next deck's would come
+ * first. (The pool as it is now; a kill switch later may still leave one behind, dealt on the next floor.)
+ */
+function dealsOut(deck: readonly string[], floor: number, on: readonly string[], before: readonly string[], s: TowerRules): boolean {
+  let rest = deck;
+  let floorOn = [...on];
+  let prev = before;
+  for (let f = floor; f <= s.floors; f++) {
+    rest = take(rest, floorBossCount(f, s), floorOn, prev, s);
+    if (!rest.length) return true;
+    if (floorOn.length < floorBossCount(f, s)) return false;
+    prev = floorOn;
+    floorOn = [];
+  }
+  return true;
+}
+
+/** Shuffles of the pool tried for a deck that deals out (dealsOut) before the last one is kept as it is (a pool too small for the rules). */
+const DECK_TRIES = 64;
+
+/** Deck number `n` of the run seeded `seed`: the first of its shuffles of `pool` that deals out from `floor` (dealsOut). */
+function freshDeck(seed: number, n: number, pool: readonly string[], floor: number, on: readonly string[], before: readonly string[], s: TowerRules): string[] {
+  const rng = mulberry32((seed ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0);
+  let deck = shuffle(rng, pool);
+  for (let t = 1; t < DECK_TRIES && !dealsOut(deck, floor, on, before, s); t++) deck = shuffle(rng, pool);
+  return deck;
+}
+
+/**
+ * Floor `floor`'s bosses from the run's deck (a resting boss leaves it), the floor before's (`before`) never again: the deck's, in
+ * order, then a new deck's once it runs out (less the bosses still waiting in the old one), so a run meets every boss in the pool once
+ * before any comes twice. A pool the kill
+ * switches left too small for that: the floor before's bosses may come again, never an apart pair; still too small, fewer bosses.
+ */
+function deal(run: Pick<TowerRun, "seed" | "deck" | "decks">, floor: number, before: readonly string[], all: readonly string[], s: TowerRules): Pick<TowerRun, "deck" | "decks"> & { bosses: string[] } {
+  // (A boss's own floor (BATTLE_TOWER.bossFloors, him ready and not resting): his alone, the deck kept for the next floor. He's never in a
+  // deck: the pool the decks deal from leaves him out.)
+  const own = floorBoss(floor, all, s);
+  if (own) return { bosses: [own], deck: run.deck.filter((b) => b !== own), decks: run.decks };
+  const pool = all.filter((b) => !ownFloors(b, s));
+  const k = floorBossCount(floor, s);
+  const bosses: string[] = [];
+  let deck = take(run.deck.filter((b) => pool.includes(b)), k, bosses, before, s);
+  let decks = run.decks;
+  if (bosses.length < k && deck.length < pool.length) {
+    // (Less the bosses still waiting in the old deck: a kill switch flipped mid-run can leave some, and they'd come twice. Audit 2, finding 7.)
+    const fresh = freshDeck(run.seed, decks++, pool.filter((b) => !deck.includes(b)), floor, bosses, before, s);
+    deck = [...deck, ...take(fresh, k, bosses, before, s)];
+  }
+  if (bosses.length < k) deck = take(deck, k, bosses, [], s);
+  return { bosses, deck, decks };
+}
+
+/** A new run from `seed` (the server's draw): floor 1 dealt from the pool now (towerPool). */
+export function newRun(seed: number, pool: readonly string[], s: TowerRules = BATTLE_TOWER): TowerRun {
+  const { bosses, deck, decks } = deal({ seed: seed >>> 0, deck: [], decks: 0 }, 1, [], pool, s);
+  return { seed: seed >>> 0, floors: [bosses], deck, decks, status: "open", lost: [] };
+}
+
+/**
+ * The floor's start, the only way into a floor: its bosses from the run's deal, never from anywhere else. A deal the pool no longer
+ * allows (a boss resting since, or a pair `apart` keeps apart since) is dealt again (its bosses back on top of the deck), never
+ * thrown; the run returned is the one to save. Null for a run that isn't open. `settings`: the floor's for the match runner (its
+ * bosses in turn order, and the floor, which sets their strength: floorStrength).
+ */
+export function startFloor(run: TowerRun, pool: readonly string[], s: TowerRules = BATTLE_TOWER): { run: TowerRun; settings: Partial<Settings> } | null {
+  const floor = run.floors.length;
+  if (run.status !== "open" || !floor) return null;
+  let next = run;
+  const dealt = run.floors[floor - 1]!;
+  if (sideRefusal(dealt, pool, s)) {
+    const { bosses, deck, decks } = deal({ ...run, deck: [...dealt, ...run.deck] }, floor, run.floors[floor - 2] ?? [], pool, s);
+    next = { ...run, floors: [...run.floors.slice(0, -1), bosses], deck, decks };
+  }
+  return { run: next, settings: floorSettings(next) };
+}
+
+/**
+ * The match runner's settings for the run's floor as it's dealt (its bosses in turn order, and the floor, which sets their strength:
+ * floorStrength): startFloor's, and the server's for a floor already under way (its bosses as they were when it began).
+ */
+export function floorSettings(run: Pick<TowerRun, "floors">): Partial<Settings> {
+  const floor = run.floors.length;
+  const bosses = run.floors[floor - 1] ?? [];
+  return { towerFloor: floor, bossId: bosses[0]!, bossIds: bosses, bossAvoid: "" };
+}
+
+/**
+ * A floor's end (Nov 20: lives, Eric: "it doesn't make you replay. You just win the floor"). Won: the next floor dealt from the pool
+ * now (and saved with the run: stopping and coming back meets the same bosses), or the run complete ("top") on the last floor. Lost or
+ * drawn: the floor goes on the run's `lost` and costs a life; with one to spend the climb goes on exactly as after a win (the next floor
+ * dealt, or the top on the last floor), with none the run is over ("out"). A run that isn't open stays as it is.
+ */
+export function finishFloor(run: TowerRun, outcome: "won" | "lost" | "drawn", pool: readonly string[], s: TowerRules = BATTLE_TOWER): TowerRun {
+  if (run.status !== "open") return run;
+  const floor = run.floors.length;
+  const lost = outcome === "won" ? run.lost : [...run.lost, floor];
+  // (Only a floor not won ends a run: a win never does, even with more floors lost than `lives` now allows (the setting lowered since
+  // they were spent: the review of #839, finding 4).)
+  if (outcome !== "won" && lost.length > s.lives) return { ...run, lost, status: "out" };
+  if (floor >= s.floors) return { ...run, lost, status: "top" };
+  const { bosses, deck, decks } = deal(run, floor + 1, run.floors[floor - 1]!, pool, s);
+  return { ...run, floors: [...run.floors, bosses], deck, decks, lost };
+}
+
+/**
+ * Leaving a floor under way after `crowdMoves` of your moves on it: free before your leaveFreeBefore-th (2nd) move (the run as it
+ * was: the same floor and bosses, fought again later), else a loss (finishFloor: a life, the next floor dealt from `pool`).
+ */
+export const leaveFloor = (run: TowerRun, crowdMoves: number, pool: readonly string[], s: TowerRules = BATTLE_TOWER): TowerRun =>
+  crowdMoves < s.leaveFreeBefore ? run : finishFloor(run, "lost", pool, s);
+
+===== FILE: packages/core/src/votes.ts =====
+import type { Rng } from "./rng.ts";
+import { BOSS_ROSTER, crowdFinalBoss, type BossDef } from "./boss.ts";
+import { CROWD_KNOCKOUTS, CROWD_MIDGAME, CROWD_PICK, CROWD_SETTINGS, CROWD_START, crowdFinalists, type Settings } from "./settings.ts";
+
+/**
+ * Crowd 50 v 50's pre-game votes. Before the first move, everyone (both teams) votes by dragging their own pawn into
+ * one of three zones in the middle of an empty board: 2x2 blocks on files b-c, d-e and f-g, ranks 4-5 (or by tapping
+ * a card). Each vote's options and what they change are plain data here, so names, numbers and order are easy to
+ * change. See DECISIONS.md, "Pre-game vote overhaul (Oct 7, 2026)".
+ */
+
+/** A vote's option: words only (the emoji each had were taken off, Eric, Nov 2: "delete them entirely"; our own art may come later). */
+export interface VoteOption {
+  id: string;
+  label: string;
+  /** One short line under the label. */
+  blurb: string;
+  /** More detail, shown under the blurb when this option wins (none of today's options has any). */
+  detail?: string;
+  /** Settings this option sets if it wins. */
+  patch: Partial<Settings>;
+  /** Shown but can't be voted for (Squads' third mode, "Coming soon"): the server refuses it; nobody's vote lands there. */
+  disabled?: boolean;
+}
+
+export interface PregameVote {
+  id: string;
+  title: string;
+  /**
+   * Three options, left to right on every screen, the same in every game and on every device (Eric, Oct 13: "The
+   * voting rounds in all modes should never change position"). From Black's side too: the board turns, the order
+   * doesn't (screens/Vote.tsx). A speed or clock vote runs fastest to slowest: Bullet on the left, the longest on the
+   * right (Eric, Oct 16).
+   */
+  options: readonly VoteOption[];
+  /** The option that wins if nobody votes: its index, found by its id (`optionIndex`), so a reorder never moves it. */
+  defaultOption: number;
+}
+
+/** An option's index by its id: how a default is named, so it stays the same option whatever the order. */
+export function optionIndex(options: readonly Pick<VoteOption, "id">[], id: string): number {
+  const i = options.findIndex((o) => o.id === id);
+  if (i < 0) throw new Error(`No vote option "${id}"`);
+  return i;
+}
+
+/** What a time control sets: the bank for the game, the increment added at the start of every move, the move's cap. */
+export type TimeControl = Pick<Settings, "timeBankSeconds" | "timeIncrementSeconds" | "moveClockSeconds">;
+
+/** Minutes as chess writes them in a time control ("3" in 3+2; "1.5" for 90 s). */
+const minutes = (seconds: number) => String(Math.round((seconds / 60) * 100) / 100);
+
+/**
+ * One option of the clock vote: a chess time control, written as chess writes it ("Blitz 5+3": 5 minutes for the
+ * game, 3 s added every move), with its cap in the blurb. The label and blurb are made from the numbers, so they can't
+ * disagree. The patch also clears any rising schedule (moveClockSteps), so the cap is the same on every move.
+ */
+function timeControl(id: string, name: string, tc: TimeControl): VoteOption {
+  const mins = minutes(tc.timeBankSeconds);
+  return {
+    id,
+    label: `${name} ${mins}+${tc.timeIncrementSeconds}`,
+    blurb: `${mins} min + ${tc.timeIncrementSeconds} s a move · max ${tc.moveClockSeconds} s`,
+    patch: { ...tc, moveClockSteps: [] },
+  };
+}
+
+/**
+ * The 50 v 50's "How fast?": real chess time controls (Eric, Oct 13, 2026), Bullet on the left, the longest on the right
+ * (Eric, Oct 16: "the left should always be bullet, and then the far right on it should always be the longest time
+ * control"; it reverses his Oct 13 "always slowest on the left"). Each move adds the increment to your bank; what
+ * you think comes out of it, so a quick move banks the rest. No move takes longer than its cap: 50 people pick
+ * together, and every turn has to end. Bullet is 3+2, not 2+1: at 7-8 s a move, 2+1 runs dry before the final
+ * (DECISIONS.md).
+ */
+function speedVote(): PregameVote {
+  const options = [
+    timeControl("bullet", "Bullet", { timeBankSeconds: 180, timeIncrementSeconds: 2, moveClockSeconds: 10 }),
+    timeControl("blitz", "Blitz", { timeBankSeconds: 300, timeIncrementSeconds: 3, moveClockSeconds: 15 }),
+    timeControl("rapid", "Rapid", { timeBankSeconds: 600, timeIncrementSeconds: 5, moveClockSeconds: 20 }),
+  ];
+  // Nobody votes: Blitz, by its id (DECISIONS.md, "Crowd 50 v 50: three chess time controls").
+  return { id: "speed", title: "How fast?", defaultOption: optionIndex(options, "blitz"), options };
+}
+
+/**
+ * The boss final's card (Eric, Oct 14: "instead of saying boss raid it'll say hidden boss"): the boss it always meets
+ * (crowdFinalBoss: the Hidden Boss), named as the roster has him, so renaming him is one edit there; the blurb
+ * names the ending and says how many face him (crowdFinalists: the top 4) without naming him again. With no such boss:
+ * a random one (also while he's resting: `roster` without him, rosterWithout).
+ */
+export function bossFinalOption(roster: readonly BossDef[] = BOSS_ROSTER): VoteOption {
+  const boss = crowdFinalBoss(roster);
+  const n = crowdFinalists("boss");
+  return {
+    id: "boss",
+    label: boss?.name ?? "Boss final",
+    // (The card names the boss; its line names the ending, the boss final, as everywhere else.)
+    blurb: boss ? `Boss final: top ${n} team up against him` : `Boss final: top ${n} team up against a boss`,
+    patch: { finalFormat: "boss", knockoutsPerStage: CROWD_KNOCKOUTS.boss },
+  };
+}
+
+/** "How does it end?": its listed order, fixed. Nobody votes: Team final, by its id. */
+function formatVote(): PregameVote {
+  const options: VoteOption[] = [
+    {
+      id: "team",
+      label: "Team final",
+      blurb: "Top 8 play on: 4v4, 3v3, then 2v2 to the end",
+      patch: { finalFormat: "team", knockoutsPerStage: CROWD_KNOCKOUTS.team },
+    },
+    bossFinalOption(),
+    {
+      id: "duel",
+      label: "Duel",
+      blurb: "The best of each side, 1v1 to the end",
+      patch: { finalFormat: "duel", knockoutsPerStage: CROWD_KNOCKOUTS.duel },
+    },
+  ];
+  return { id: "format", title: "How does it end?", defaultOption: optionIndex(options, "team"), options };
+}
+
+/**
+ * "How does it start?" (Eric, Oct 24): the usual starting position on the left, a random real opening in the middle,
+ * Freestyle on the right (FIDE's name for Chess960, the name players see: never "Chess960" or "Fischer Random"). Nobody
+ * votes: Normal, by its id. Each patch sets the start (`crowdStart`) and the opening moves played before move 1 (only
+ * Random opening has any: CROWD_START). docs/decisions/2026-10-24-opening-vote.md.
+ */
+function openingVote(): PregameVote {
+  const n: number = CROWD_START.randomOpeningMoves;
+  const options: VoteOption[] = [
+    { id: "normal", label: "Normal", blurb: "The usual starting position", patch: { crowdStart: "normal", openingMoves: 0 } },
+    { id: "random", label: "Random opening", blurb: `A real opening, ${n} ${n === 1 ? "move" : "moves"} in`, patch: { crowdStart: "random", openingMoves: n } },
+    { id: "freestyle", label: "Freestyle", blurb: "The back-row pieces start shuffled", patch: { crowdStart: "freestyle", openingMoves: 0 } },
+  ];
+  return { id: "start", title: "How does it start?", defaultOption: optionIndex(options, "normal"), options };
+}
+
+/** The 50 v 50's votes, in the order they're held: how it ends, how it starts, then the clock (Eric, Oct 24). */
+export const PREGAME_VOTES: readonly PregameVote[] = [formatVote(), openingVote(), speedVote()];
+
+/**
+ * "How are moves picked?" (the 50 v 50 rework, Eric, Nov 16; CROWD_PICK): Strong on the left, Majority in the middle, Chaos
+ * on the right, from the most careful to the wildest. Nobody votes: Strong, by its id. Each patch sets `crowdPick`; the
+ * numbers in the words come from CROWD_PICK.
+ */
+function pickVote(): PregameVote {
+  const top = CROWD_PICK.strongTop;
+  const options: VoteOption[] = [
+    { id: "strong", label: "Strong", blurb: `The best of your team's top ${top} picks is played`, patch: { crowdPick: "strong" } },
+    { id: "majority", label: "Majority", blurb: "Your team's top pick, sometimes 2nd or 3rd", patch: { crowdPick: "majority" } },
+    { id: "chaos", label: "Chaos", blurb: "Any move your team picked, all equally likely", patch: { crowdPick: "chaos" } },
+  ];
+  return { id: "pick", title: "How are moves picked?", defaultOption: optionIndex(options, "strong"), options };
+}
+
+/**
+ * The 50 v 50's votes since the rework (with `crowdCuts`, CROWD_REWORK): how moves are picked (in the place of how it ends:
+ * there are no endings), how it starts, then the clock. The start and clock votes are the same as PREGAME_VOTES'.
+ */
+export const CROWD_VOTES: readonly PregameVote[] = [pickVote(), openingVote(), speedVote()];
+
+/**
+ * A start by its id (a test URL's ?start=normal|random|freestyle), as the vote's option sets it; an id we don't know
+ * gets the default (Normal). No id: null (the vote decides).
+ */
+export function startOption(id: string | null | undefined): VoteOption | null {
+  if (!id) return null;
+  const vote = PREGAME_VOTES.find((v) => v.id === "start")!;
+  return vote.options.find((o) => o.id === id.toLowerCase()) ?? vote.options[vote.defaultOption]!;
+}
+
+/** Speeds that are gone, by their old ?speed= ids: Normal (and before it Slow and Standard) is Rapid, Variable Blitz. */
+const OLD_SPEEDS: ReadonlyMap<string, string> = new Map([
+  ["normal", "rapid"],
+  ["slow", "rapid"],
+  ["standard", "rapid"],
+  ["variable", "blitz"],
+]);
+
+/**
+ * A time control by its id (a test URL's ?speed=bullet|blitz|rapid). Old ids map to the new ones (normal → rapid,
+ * variable → blitz, bullet → bullet); an id we don't know gets the default (Blitz), never an error. No id: null (the
+ * vote decides).
+ */
+export function speedOption(id: string | null | undefined): VoteOption | null {
+  if (!id) return null;
+  const vote = PREGAME_VOTES.find((v) => v.id === "speed")!;
+  const key = id.toLowerCase();
+  return vote.options.find((o) => o.id === (OLD_SPEEDS.get(key) ?? key)) ?? vote.options[vote.defaultOption]!;
+}
+
+/** The files of each zone, left to right (from White's side). */
+export const VOTE_ZONE_FILES: readonly (readonly [string, string])[] = [
+  ["b", "c"],
+  ["d", "e"],
+  ["f", "g"],
+];
+
+/**
+ * A point on the vote board, in squares from White's side: x across from the a-file's left edge (0-8), y up from
+ * rank 1's bottom edge (0-8). The screen flips it for Black.
+ */
+export interface BoardSpot {
+  x: number;
+  y: number;
+}
+
+/** A zone's box on the board (in squares, from White's side): files b-c, d-e or f-g, ranks 4-5. */
+export function voteZoneBox(option: number): { x0: number; x1: number; y0: number; y1: number } {
+  const col = (VOTE_ZONE_FILES[option]?.[0] ?? "a").charCodeAt(0) - 97;
+  return { x0: col, x1: col + 2, y0: 3, y1: 5 };
+}
+
+/**
+ * The zone (from White's side) that holds an option on a viewer's screen. Options keep their order on every screen,
+ * left to right, whichever side you're on (Eric, Oct 13: "The voting rounds in all modes should never change
+ * position"): from Black's side, where the board is turned, the zones are taken the other way round. Its own inverse,
+ * so it also gives the option a zone holds on that screen.
+ */
+export function voteZoneFor(option: number, viewer: "w" | "b", count = VOTE_ZONE_FILES.length): number {
+  return viewer === "w" ? option : count - 1 - option;
+}
+
+/** The zone a point falls in (null outside all three). */
+export function voteZoneAt(p: BoardSpot): number | null {
+  const i = VOTE_ZONE_FILES.findIndex((_, o) => {
+    const z = voteZoneBox(o);
+    return p.x >= z.x0 && p.x <= z.x1 && p.y >= z.y0 && p.y <= z.y1;
+  });
+  return i < 0 ? null : i;
+}
+
+/** How far a pawn's center stays from the edges of its band or zone (squares): it stands inside, not on the line. */
+export const VOTE_SPOT_MARGIN = 0.32;
+
+/** A player id's 32-bit hash (FNV-1a): the seed for where their pawn stands. */
+export function idHash(id: string): number {
+  let h = 2166136261;
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return h >>> 0;
+}
+
+/** The k-th point of the R2 sequence: points spread evenly over the unit square (no clumps, no grid). */
+function r2(k: number): [number, number] {
+  const g = 1.324717957244746;
+  return [(0.5 + k / g) % 1, (0.5 + k / (g * g)) % 1];
+}
+
+/** A small, stable nudge (± `size` squares) from a hash, so a spread never looks machine-made. */
+const jitter = (h: number, shift: number, size: number) => (((h >>> shift) & 0xff) / 255 - 0.5) * 2 * size;
+
+/**
+ * Every pawn's starting spot on the vote board: White's players scattered loosely over ranks 1-2 and Black's over
+ * ranks 7-8, not snapped to squares. Each team is spread evenly (a low-discrepancy sequence, with a little jitter),
+ * and who stands where is seeded by the player's id, so a pawn keeps its spot between renders and between the two
+ * votes, however the list is ordered.
+ */
+export function voteHomeSpots(players: readonly { id: string; side: "w" | "b" }[]): Map<string, BoardSpot> {
+  const out = new Map<string, BoardSpot>();
+  const m = VOTE_SPOT_MARGIN;
+  for (const side of ["w", "b"] as const) {
+    const team = players.filter((p) => p.side === side).sort((a, b) => idHash(a.id) - idHash(b.id) || (a.id < b.id ? -1 : 1));
+    const y0 = side === "w" ? 0 : 6;
+    team.forEach((p, k) => {
+      const h = idHash(p.id);
+      const [u, v] = r2(k + 1);
+      const x = m + u * (8 - 2 * m) + jitter(h, 0, 0.08);
+      const y = y0 + m + v * (2 - 2 * m) + jitter(h, 8, 0.05);
+      out.set(p.id, { x: Math.min(8 - m, Math.max(m, x)), y: Math.min(y0 + 2 - m, Math.max(y0 + m, y)) });
+    });
+  }
+  return out;
+}
+
+/**
+ * Where the k-th voter of a side lands in a zone (0 for the first to arrive): White's voters spread over the zone's
+ * rank-4 half and Black's over its rank-5 half, so the sides stay apart; evenly, in order of arrival, so each lands
+ * on a free spot.
+ */
+export function voteZoneSpot(option: number, side: "w" | "b", k: number): BoardSpot {
+  const z = voteZoneBox(option);
+  const [u, v] = r2(k + 1);
+  const mx = VOTE_SPOT_MARGIN;
+  const my = 0.22;
+  const y0 = side === "w" ? z.y0 : z.y0 + 1;
+  return { x: z.x0 + mx + u * (2 - 2 * mx), y: y0 + my + v * (1 - 2 * my) };
+}
+
+/** Your own pawn, voting by a tap (a card, or a tap on the zone): the middle of your side's half of the zone. */
+export function voteZoneCentre(option: number, side: "w" | "b"): BoardSpot {
+  const z = voteZoneBox(option);
+  return { x: z.x0 + 1, y: side === "w" ? z.y0 + 0.5 : z.y0 + 1.5 };
+}
+
+/**
+ * Your own pawn, dropped in a zone: across, it stays where you let go (nudged inside the zone's edges: it's a bigger
+ * pawn than the others); up and down, it stands in the middle of your side's half, where your team's votes land (the
+ * other half is the other team's, under the zone's count).
+ */
+export function clampToZone(option: number, p: BoardSpot, side: "w" | "b"): BoardSpot {
+  const z = voteZoneBox(option);
+  const m = 0.46;
+  return { x: Math.min(z.x1 - m, Math.max(z.x0 + m, p.x)), y: voteZoneCentre(option, side).y };
+}
+
+/** The winning option: most votes; a tie is drawn among the tied; no votes gives the default. */
+export function tallyVotes(choices: readonly number[], options: number, defaultOption: number, rng: Rng): number {
+  const counts = Array.from({ length: options }, (_, i) => choices.filter((c) => c === i).length);
+  const top = Math.max(...counts);
+  if (top === 0) return defaultOption;
+  const tied = counts.flatMap((c, i) => (c === top ? [i] : []));
+  return tied[Math.floor(rng() * tied.length)]!;
+}
+
+/**
+ * Closes a vote when its time runs out. The winner first: most votes, a tie drawn among the tied, nobody voting gives
+ * the default (`tallyVotes`). Then everyone who didn't vote, people and bots alike, joins the winner ("Didn't vote?
+ * You're with the crowd", Eric: "when not moved it defaults to the most popular one"). They're added after the count,
+ * so they never change the outcome, only the final counts (and their pawns walk to the winner). `join` makes a
+ * non-voter's entry. The one rule for solo and the lobby server; the app shows what they send.
+ */
+export function closePregameVote<V extends { playerId: string; option: number }>(
+  votes: readonly V[],
+  everyone: readonly string[],
+  vote: Pick<PregameVote, "options" | "defaultOption">,
+  rng: Rng,
+  join: (playerId: string, option: number) => V,
+): { result: number; votes: V[]; joined: string[] } {
+  const result = tallyVotes(votes.map((v) => v.option), vote.options.length, vote.defaultOption, rng);
+  const voted = new Set(votes.map((v) => v.playerId));
+  const joined = [...new Set(everyone)].filter((id) => !voted.has(id));
+  return { result, votes: [...votes, ...joined.map((id) => join(id, result))], joined };
+}
+
+/**
+ * Records a player's vote: their first one counts. With voteChangeAllowed (off: Eric's call, one vote each), a later
+ * vote replaces it. Returns the votes as they now stand, or null if the vote doesn't count.
+ */
+export function castPregameVote<V extends { playerId: string; option: number }>(votes: readonly V[], vote: V, changeAllowed: boolean): V[] | null {
+  const had = votes.find((v) => v.playerId === vote.playerId);
+  if (had && (!changeAllowed || had.option === vote.option)) return null;
+  return [...votes.filter((v) => v.playerId !== vote.playerId), vote];
+}
+
+export interface BotVote {
+  id: string;
+  option: number;
+  /** When the vote comes in, ms after voting opens. */
+  atMs: number;
+}
+
+/**
+ * Bots' votes: each vote gets its own random lean (so results differ from
+ * game to game and a few humans can swing it), and each bot votes for an
+ * option with that lean's odds, at a random moment in the window. A share of
+ * them (`skip`, the voteBotSkip setting) don't vote: when time's up they join
+ * the winner, with everyone else who didn't vote (closePregameVote).
+ */
+export function botVotes(rng: Rng, ids: readonly string[], options: number, windowMs: number, skip = 0, steer?: number): BotVote[] {
+  const lean = Array.from({ length: options }, () => 0.4 + rng());
+  const total = lean.reduce((s, x) => s + x, 0);
+  return ids.flatMap((id) => {
+    let r = rng() * total;
+    let option = 0;
+    while (option < options - 1 && (r -= lean[option]!) > 0) option++;
+    // (`steer`: every bot votes this option, at its own random moment: a new player's first games, steadyVoteOption.)
+    if (steer !== undefined) option = steer;
+    const atMs = Math.round((0.1 + 0.8 * rng()) * windowMs);
+    return skip > 0 && rng() < skip ? [] : [{ id, option, atMs }];
+  });
+}
+
+/**
+ * The option bots all vote in a new player's first games with no other people (FIRST_HOUR.steadyBotGames; Dec 3): Strong in "How are
+ * moves picked?", Normal in "How does it start?". Undefined for any other vote (the clock): the bots vote as ever.
+ */
+export function steadyVoteOption(vote: PregameVote): number | undefined {
+  const id = vote.id === "pick" ? "strong" : vote.id === "start" ? "normal" : null;
+  const i = id ? vote.options.findIndex((o) => o.id === id) : -1;
+  return i >= 0 ? i : undefined;
+}
+
+/**
+ * The votes that run before the game in these settings: the rework's (CROWD_VOTES) when the 50 v 50 has `crowdCuts`, else
+ * PREGAME_VOTES; none outside Crowd 50 v 50 or with augments off.
+ */
+export const pregameVotes = (s: Pick<Settings, "mode" | "crowdTeams" | "augments"> & Partial<Pick<Settings, "crowdCuts">>): readonly PregameVote[] =>
+  s.mode === "crowd" && s.crowdTeams && s.augments ? (s.crowdCuts?.length ? CROWD_VOTES : PREGAME_VOTES) : [];
+
+/** What the two votes during a 50 v 50 read from the settings (their words follow the clock and the start). */
+export type MidgameVoteSettings = Pick<Settings, "mode" | "crowdTeams" | "augments" | "moveClockSeconds"> &
+  Partial<Pick<Settings, "crowdCuts" | "crowdMidgame" | "openingMoves" | "crowdStart">>;
+
+/** The ids of the two votes during a 50 v 50 (CROWD_MIDGAME), in the order they come. */
+export const MIDGAME_VOTE_IDS = ["restart", "time"] as const;
+export type MidgameVoteId = (typeof MIDGAME_VOTE_IDS)[number];
+export const isMidgameVote = (id: string | undefined): id is MidgameVoteId => id === "restart" || id === "time";
+
+/** "about 7 min" (a no-break space, so the number never ends a line on its own). */
+const aboutMinutes = (n: number) => `about ${n}\u00a0min`;
+
+/**
+ * How many minutes a restart adds (the restart cards' words): the moves from the new game's start to the first cut again, each a
+ * move of both sides at about 2 x (thinkShare of the move's limit + revealSeconds) (CROWD_MIDGAME). A whole minute, at least 1.
+ */
+export function restartMinutes(s: MidgameVoteSettings, startMoves: number): number {
+  const m = s.crowdMidgame ?? CROWD_MIDGAME;
+  const cut = s.crowdCuts?.[m.restartAfterCut - 1];
+  const moves = Math.max(0, (cut?.after ?? 14) - startMoves);
+  const moveSeconds = 2 * (m.thinkShare * s.moveClockSeconds + m.revealSeconds);
+  return Math.max(1, Math.round((moves * moveSeconds) / 60));
+}
+
+/**
+ * "Play on or start over?" (Eric, Dec 3), after the first cut: Continue on the left, then a new game from a random opening (in a
+ * Freestyle game a new shuffle, so it stays Freestyle), then Restart from this game's own start. The two that start over say how
+ * much longer the game gets. Nobody votes: Continue. Each option's change is the runner's (MatchRunner.applyMidgame): no patch here.
+ */
+function restartVote(s: MidgameVoteSettings): PregameVote {
+  const freestyle = s.crowdStart === "freestyle";
+  const own = s.openingMoves ?? 0;
+  const fresh = freestyle ? 0 : CROWD_START.randomOpeningMoves;
+  const options: VoteOption[] = [
+    { id: "continue", label: "Continue", blurb: "Keep playing this position", patch: {} },
+    freestyle
+      ? { id: "random", label: "New shuffle", blurb: `Start over with the back row shuffled again, ${aboutMinutes(restartMinutes(s, fresh))} longer`, patch: {} }
+      : { id: "random", label: "Random opening", blurb: `Start over from a random opening, ${aboutMinutes(restartMinutes(s, fresh))} longer`, patch: {} },
+    { id: "restart", label: "Restart", blurb: `Start over from the beginning, ${aboutMinutes(restartMinutes(s, own))} longer`, patch: {} },
+  ];
+  return { id: "restart", title: "Play on or start over?", defaultOption: optionIndex(options, "continue"), options };
+}
+
+const COUNT_WORDS = ["No", "One", "Two", "Three", "Four"];
+
+/**
+ * "How much time from here?" (Eric, Dec 3: "I just don't want to reduce the time"), after the cut to 4 a side: Same time, Double
+ * time (every clock doubled from here), Extra time (Eric's "time banks": extra 30 s each, for when a move's time runs out). Nobody
+ * votes: Same time. The changes are the runner's (MatchRunner.applyMidgame).
+ */
+function timeVote(s: MidgameVoteSettings): PregameVote {
+  const m = s.crowdMidgame ?? CROWD_MIDGAME;
+  const cap = s.moveClockSeconds;
+  const options: VoteOption[] = [
+    { id: "same", label: "Same time", blurb: `Keep up to ${cap} s a move`, patch: {} },
+    { id: "double", label: "Double time", blurb: `Up to ${cap * m.doubleBy} s a move instead of ${cap}`, patch: {} },
+    { id: "extra", label: "Extra time", blurb: `${COUNT_WORDS[m.extraTimes] ?? m.extraTimes} extra ${m.extraSeconds} s each, for when your time runs out`, patch: {} },
+  ];
+  return { id: "time", title: "How much time from here?", defaultOption: optionIndex(options, "same"), options };
+}
+
+/** One of the two votes during a 50 v 50, by its id, in words for these settings. */
+export const midgameVote = (id: MidgameVoteId, s: MidgameVoteSettings): PregameVote => (id === "restart" ? restartVote(s) : timeVote(s));
+
+/**
+ * The vote held after the `cut`th cut (1: the first) in these settings, if any: a Crowd 50 v 50 with its votes on (`augments`) and
+ * CROWD_MIDGAME; none in a raid, Classic or with the `?augments=0` test switch.
+ */
+export function midgameVoteAfter(s: MidgameVoteSettings, cut: number): MidgameVoteId | null {
+  const m = s.crowdMidgame;
+  if (!m || s.mode !== "crowd" || !s.crowdTeams || !s.augments || !s.crowdCuts?.length) return null;
+  return cut === m.restartAfterCut ? "restart" : cut === m.timeAfterCut ? "time" : null;
+}
+
+/**
+ * The votes a vote message is one of (NetVote: its place `index` and, from the server since the rework, its `id`): the list whose
+ * vote at that place has that id, so an app and a lobby made before or after the rework agree on what's held; with no id (an older
+ * server, solo before C2), these settings' votes (pregameVotes). The vote itself is `heldVotes(v, s)[v.index]`.
+ */
+export function heldVotes(v: { index: number; id?: string }, s: Pick<Settings, "mode" | "crowdTeams" | "augments"> & Partial<Pick<Settings, "crowdCuts">> & Partial<MidgameVoteSettings>): readonly PregameVote[] {
+  // (A vote during the game: the one vote, in words for these settings.)
+  // (Read without the clock's settings: the 50 v 50's own cap, CROWD_SETTINGS. The review of #1186, N2.)
+  if (isMidgameVote(v.id)) return [midgameVote(v.id, { moveClockSeconds: CROWD_SETTINGS.moveClockSeconds!, ...s })];
+  for (const list of [CROWD_VOTES, PREGAME_VOTES]) if (v.id !== undefined && list[v.index]?.id === v.id) return list;
+  return pregameVotes(s);
+}
+
+===== FILE: packages/core/src/weekly-cup.ts =====
+import { WEEKLY_CUP, WEEKLY_CUP_TEXT } from "./settings.ts";
+import { BOSS_CRATES, ITEM_COLORS, ITEM_DEFS, isHunchess, itemDef, rollBlemish, type CrateRoll } from "./crates.ts";
+import { adminFirst } from "./boss.ts";
+import type { Rng } from "./rng.ts";
+
+/**
+ * The Weekly Cup's math (Eric, Dec 3; docs/areas/events.md): when each week's event starts, Swiss pairing (FIDE's Dutch system,
+ * simplified), the standings and their tiebreaks, the paid places and the prize split, and who may enter. Pure: the server's event
+ * object, its API and the app all read these, never their own copies.
+ */
+
+type Cup = typeof WEEKLY_CUP;
+export type SwissColor = "w" | "b";
+
+// ---------------- The schedule ----------------
+
+const DAY = 86_400_000;
+
+/** A zone's offset from UTC at `t` (ms; New York in winter: −5 h), from Intl, so daylight saving follows the zone's own rules. */
+export function zoneOffsetMs(t: number, zone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(t);
+  const get = (k: string) => Number(parts.find((p) => p.type === k)?.value ?? 0);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
+  return asUtc - Math.floor(t / 1000) * 1000;
+}
+
+/** A wall-clock time in a zone, as UTC ms (the second offset check catches a guess on the far side of a daylight-saving change). */
+export function zonedTime(y: number, month: number, d: number, hour: number, minute: number, zone: string): number {
+  const guess = Date.UTC(y, month - 1, d, hour, minute);
+  const first = guess - zoneOffsetMs(guess, zone);
+  return guess - zoneOffsetMs(first, zone);
+}
+
+/** The zone's calendar date at `t`: [year, month (1-12), day, weekday (0 Sunday)]. */
+function zonedDate(t: number, zone: string): [number, number, number, number] {
+  const local = new Date(t + zoneOffsetMs(t, zone));
+  return [local.getUTCFullYear(), local.getUTCMonth() + 1, local.getUTCDate(), local.getUTCDay()];
+}
+
+/** The first scheduled start at or after `t` (UTC ms). */
+export function startOnOrAfter(t: number, s: Cup = WEEKLY_CUP): number {
+  const { weekday, hour, minute, zone } = s.schedule;
+  const [y, m, d, wd] = zonedDate(t, zone);
+  for (let k = (weekday - wd + 7) % 7; ; k += 7) {
+    const day = new Date(Date.UTC(y, m - 1, d + k));
+    const at = zonedTime(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), hour, minute, zone);
+    if (at >= t) return at;
+  }
+}
+
+/** The scheduled start before `start` (a week back, on the zone's own clock). */
+export function startBefore(start: number, s: Cup = WEEKLY_CUP): number {
+  return startOnOrAfter(start - 7 * DAY - DAY / 2, s);
+}
+
+/** An event's id from its start: "wc-2026-12-05" (the date in the schedule's zone). */
+export function cupId(start: number, s: Cup = WEEKLY_CUP): string {
+  const [y, m, d] = zonedDate(start, s.schedule.zone);
+  return `wc-${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** The start an event id names (null: not one). */
+export function cupStart(id: string, s: Cup = WEEKLY_CUP): number | null {
+  const m = /^wc-(\d{4})-(\d{2})-(\d{2})$/.exec(id);
+  if (!m) return null;
+  return zonedTime(Number(m[1]), Number(m[2]), Number(m[3]), s.schedule.hour, s.schedule.minute, s.schedule.zone);
+}
+
+/** When an event's sign-up opens (a few hours after last week's started: about when it ended), and when check-in opens. */
+export const signUpOpensAt = (start: number, s: Cup = WEEKLY_CUP) => startBefore(start, s) + s.signUpOpensAfterHours * 3_600_000;
+export const checkInOpensAt = (start: number, s: Cup = WEEKLY_CUP) => start - s.checkInMinutes * 60_000;
+
+/** When a round paired at `pairedAt` starts: the first whole minute at least `roundStartSeconds` later. */
+export const roundStartAt = (pairedAt: number, s: Cup = WEEKLY_CUP) => Math.ceil((pairedAt + s.roundStartSeconds * 1000) / 60_000) * 60_000;
+
+/**
+ * Rounds for a field: `rounds`, and one more from each of `moreRoundsFrom` (so one player can still come out on top); never more than the
+ * field can play without a rematch (everyone meeting everyone: one fewer than an even field, as many as an odd one, each sitting out once).
+ */
+export function roundsFor(players: number, s: Cup = WEEKLY_CUP): number {
+  return Math.max(1, Math.min(s.rounds + s.moreRoundsFrom.filter((n) => players >= n).length, players % 2 ? players : players - 1));
+}
+
+// ---------------- Pairing (FIDE's Dutch system, simplified) ----------------
+
+/** A player as pairing sees them before a round. */
+export interface SwissPlayer {
+  id: string;
+  /** The seed (the 1 v 1 hidden rating): higher is stronger. */
+  seed: number;
+  points: number;
+  /** Everyone they've played (a forfeit counts: never paired twice). */
+  met: readonly string[];
+  /** Their colors in the games they were paired in, oldest first. */
+  colors: readonly SwissColor[];
+  /** They've had the bye. */
+  hadBye: boolean;
+}
+
+export interface SwissPairs {
+  /** Board 1 first. */
+  pairs: { white: string; black: string }[];
+  bye: string | null;
+}
+
+/** The color a player must have (two of one color in a row, or two more of one than the other), or null. */
+function mustHave(colors: readonly SwissColor[]): SwissColor | null {
+  const n = colors.length;
+  const diff = colors.filter((c) => c === "w").length - colors.filter((c) => c === "b").length;
+  if (diff >= 2 || (n >= 2 && colors[n - 1] === "w" && colors[n - 2] === "w")) return "b";
+  if (diff <= -2 || (n >= 2 && colors[n - 1] === "b" && colors[n - 2] === "b")) return "w";
+  return null;
+}
+
+/** The color a player would like (fewer of it so far, else the other from their last), or null (none yet). */
+function wouldLike(colors: readonly SwissColor[]): SwissColor | null {
+  const diff = colors.filter((c) => c === "w").length - colors.filter((c) => c === "b").length;
+  if (diff > 0) return "b";
+  if (diff < 0) return "w";
+  const last = colors[colors.length - 1];
+  return last ? (last === "w" ? "b" : "w") : null;
+}
+
+/** Ranked order: points, then seed, then id (so equal seeds still sort the same way everywhere). */
+const byRank = (a: SwissPlayer, b: SwissPlayer) => b.points - a.points || b.seed - a.seed || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/**
+ * Whether `a` (ranked above) has White against `b`, from their colors so far: a color one must have wins; then the stronger wish (by how far
+ * off balance they are); then the higher-ranked player's wish; with no history (round 1), the higher-ranked player has White on odd boards
+ * and Black on even. Null: both must have the same color.
+ */
+function aHasWhite(a: readonly SwissColor[], b: readonly SwissColor[], board: number): boolean | null {
+  const ma = mustHave(a);
+  const mb = mustHave(b);
+  if (ma && mb && ma === mb) return null;
+  if (ma) return ma === "w";
+  if (mb) return mb === "b";
+  const la = wouldLike(a);
+  const lb = wouldLike(b);
+  if (la && lb && la !== lb) return la === "w";
+  if (la && !lb) return la === "w";
+  if (lb && !la) return lb === "b";
+  if (la && lb) {
+    const off = (c: readonly SwissColor[]) => Math.abs(c.filter((x) => x === "w").length - c.filter((x) => x === "b").length);
+    if (off(a) !== off(b)) return off(a) > off(b) ? la === "w" : lb === "b";
+    return la === "w";
+  }
+  return board % 2 === 1;
+}
+
+/**
+ * The candidates for `p`, the top of what's left (`rest`, ranked, `p` first), in the Dutch system's order: in a score group the top half
+ * meets the bottom half (1 v 5, 2 v 6 … in a group of 8), so `p`'s first choice is the player half the group below; then the rest of the
+ * group's bottom half, then its top half; then the groups below, highest first (a player left over floats down to meet the next group's top).
+ */
+function candidates(rest: readonly SwissPlayer[]): SwissPlayer[] {
+  const p = rest[0]!;
+  const group = rest.filter((x) => x.points === p.points);
+  const below = rest.filter((x) => x.points !== p.points);
+  if (group.length === 1) return below;
+  const half = Math.floor(group.length / 2);
+  const others = group.slice(1);
+  const ideal = Math.max(0, half - 1);
+  const s2 = [...others.slice(ideal), ...others.slice(0, ideal).reverse()];
+  return [...s2, ...below];
+}
+
+/** A pair: `a` ranked above `b`, and whether `a` has White. */
+type Pair = { a: SwissPlayer; b: SwissPlayer; aWhite: boolean };
+
+/**
+ * One round's pairs over `rest` in the Dutch order, never a rematch, colors kept when `colors`; `accept` has the last word on a whole
+ * round (the look-ahead). Each pair's colors are aHasWhite's on its board; with `flip` (the look-ahead's tries), a pair level on their
+ * wishes may also take the other way round (as if the lower-ranked player were above), so a plan the look-ahead found can be played.
+ */
+function solve(rest: readonly SwissPlayer[], colors: boolean, flip: boolean, budget: { n: number }, chosen: Pair[], accept: (pairs: readonly Pair[]) => boolean): Pair[] | null {
+  if (!rest.length) return accept(chosen) ? [...chosen] : null;
+  if (--budget.n < 0) return null;
+  const p = rest[0]!;
+  const board = chosen.length + 1;
+  for (const q of candidates(rest)) {
+    if (p.met.includes(q.id)) continue;
+    const first = aHasWhite(p.colors, q.colors, board);
+    if (colors && first === null) continue;
+    const other = flip && first !== null ? aHasWhite(q.colors, p.colors, board) : null;
+    const ways = [first ?? true, ...(other !== null && !other !== first ? [!other] : [])];
+    for (const aWhite of ways) {
+      chosen.push({ a: p, b: q, aWhite });
+      const found = solve(
+        rest.filter((x) => x !== p && x !== q),
+        colors,
+        flip,
+        budget,
+        chosen,
+        accept,
+      );
+      chosen.pop();
+      if (found) return found;
+      if (budget.n < 0) return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * The search's steps for one whole round, every try and every bye candidate together (the Weekly Cup audit's issue 3: a per-try budget let
+ * an odd field of 261 take over a minute, each bye candidate in turn spending it all). Each step looks over every player left, so the steps
+ * scale down with the field: ROUND_WORK player-looks in all, at least MIN_STEPS steps. Past it, the fallback pairs the round (`fallback`).
+ * Measured Dec 3 (a dev container): a step is 1.4 to 2.4 µs with 261 left, so a round's whole search is at most about 0.2 s at any size
+ * (the probe's slowest round: 68.8 s before, 155 ms at most now); a tenth of this budget fell back twice as often.
+ */
+const ROUND_WORK = 30_000_000;
+const MIN_STEPS = 20_000;
+/** The fallback's steps, per player: the first pairing in the Dutch order with no rematch, colors as the pairs' wishes allow. */
+const FALLBACK_STEPS_PER_PLAYER = 40;
+/** The look-ahead (canFinish) runs for fields up to this size, where pairing a round at a time can leave a later round with no pairing
+ *  (8 players over 7 rounds is everyone meeting everyone), and takes at most this many steps per round. */
+const AHEAD_UP_TO = 16;
+const AHEAD_BUDGET = 400_000;
+
+/**
+ * Whether `ps` (after this round) can still play `left` more rounds with no rematch, every round paired in full (an odd number: one sits
+ * out, someone who hasn't yet while there is one), keeping colors when `colors` (each pair colored as aHasWhite would, either of them
+ * ranked above). A search over the rounds left; out of steps counts as yes (the round-by-round rules still hold).
+ */
+function canFinish(ps: readonly { id: string; met: readonly string[]; colors: readonly SwissColor[]; hadBye: boolean }[], left: number, colors: boolean, budget: { n: number }): boolean {
+  const n = ps.length;
+  if (left <= 0 || n < 2) return true;
+  const at = new Map(ps.map((p, i) => [p.id, i]));
+  const met = ps.map((p) => p.met.reduce((m, id) => (at.has(id) ? m | (1 << at.get(id)!) : m), 0));
+  const col = ps.map((p) => [...p.colors]);
+  const bye = ps.map((p) => p.hadBye);
+  const all = (1 << n) - 1;
+  const round = (k: number): boolean => {
+    if (k === 0) return true;
+    if (n % 2 === 0) return fill(0, k);
+    const fresh = bye.map((b, i) => (b ? -1 : i)).filter((i) => i >= 0);
+    for (const i of fresh.length ? fresh : ps.map((_, j) => j)) {
+      const had = bye[i]!;
+      bye[i] = true;
+      const ok = fill(1 << i, k);
+      bye[i] = had;
+      if (ok) return true;
+      if (budget.n < 0) return true;
+    }
+    return false;
+  };
+  const fill = (used: number, k: number): boolean => {
+    if (--budget.n < 0) return true;
+    if (used === all) return round(k - 1);
+    let i = 0;
+    while (used & (1 << i)) i++;
+    for (let j = i + 1; j < n; j++) {
+      if (used & (1 << j) || met[i]! & (1 << j)) continue;
+      const ways: boolean[] = [];
+      if (colors) {
+        // (i White: as aHasWhite gives it with i ranked above, or with j ranked above.)
+        const x = aHasWhite(col[i]!, col[j]!, 1);
+        const y = aHasWhite(col[j]!, col[i]!, 1);
+        if (x !== null) ways.push(x);
+        if (y !== null && !ways.includes(!y)) ways.push(!y);
+      } else ways.push(true);
+      for (const iWhite of ways) {
+        met[i]! |= 1 << j;
+        met[j]! |= 1 << i;
+        if (colors) {
+          col[i]!.push(iWhite ? "w" : "b");
+          col[j]!.push(iWhite ? "b" : "w");
+        }
+        const ok = fill(used | (1 << i) | (1 << j), k);
+        met[i]! &= ~(1 << j);
+        met[j]! &= ~(1 << i);
+        if (colors) {
+          col[i]!.pop();
+          col[j]!.pop();
+        }
+        if (ok) return true;
+        if (budget.n < 0) return true;
+      }
+    }
+    return false;
+  };
+  return round(left);
+}
+
+/** How strict a try is: colors kept this round; the look-ahead (off, rematches only, or colors too); a second bye allowed. */
+interface Strict {
+  colors: boolean;
+  ahead: "off" | "rematch" | "colors";
+  secondBye: boolean;
+}
+
+/**
+ * A round's pairs and its bye. Never a rematch: when no pairing avoids one, there are no pairs (the event ends: the rounds follow the field,
+ * docs/decisions/2026-12-03-weekly-cup-review-fixes.md). With an odd number, the bye goes to the lowest-ranked player who hasn't had one and
+ * whose sitting out leaves a pairing that keeps the rules. `roundsLeft` (this one included): in a small field (AHEAD_UP_TO) a round is
+ * paired only if the rounds after it can still be paired too, colors kept, before the rules relax in order: colors in a later round,
+ * colors this round, the look-ahead, then a second bye. Pairs are boards in ranked order (board 1 the top pair).
+ *
+ * The whole round's search has one budget (roundSteps). If it runs out before a pairing is found, the fallback pairs the round: the first
+ * pairing in the Dutch order with no rematch, colors as each pair's wishes allow, the bye to the lowest-ranked player who hasn't had one
+ * (then anyone, lowest first), within its own few steps. So a round is paired in a bounded time whatever the field. `steps`: the search's
+ * budget instead of roundSteps' (tests).
+ */
+export function pairRound(players: readonly SwissPlayer[], roundsLeft = 1, steps?: number): SwissPairs {
+  const ranked = [...players].sort(byRank);
+  if (ranked.length < 2) return { pairs: [], bye: ranked[0]?.id ?? null };
+  const ahead = ranked.length <= AHEAD_UP_TO && roundsLeft > 1;
+  const tries: Strict[] = [];
+  for (const secondBye of [false, true]) {
+    if (secondBye && !(ranked.length % 2 && ranked.some((p) => p.hadBye))) break;
+    if (ahead) tries.push({ colors: true, ahead: "colors", secondBye }, { colors: true, ahead: "rematch", secondBye }, { colors: false, ahead: "rematch", secondBye });
+    tries.push({ colors: true, ahead: "off", secondBye }, { colors: false, ahead: "off", secondBye });
+  }
+  const aheadBudget = { n: AHEAD_BUDGET };
+  const budget = { n: steps ?? roundSteps(ranked.length) };
+  for (const strict of tries) {
+    const byes: (SwissPlayer | null)[] = ranked.length % 2 ? [...ranked].reverse().filter((p) => p.hadBye === strict.secondBye) : [null];
+    for (const bye of byes) {
+      if (budget.n < 0) return fallback(ranked);
+      const left = bye ? ranked.filter((x) => x !== bye) : ranked;
+      const accept = (chosen: readonly Pair[]): boolean => {
+        if (strict.ahead === "off") return true;
+        const after = new Map(ranked.map((p) => [p.id, { id: p.id, met: [...p.met], colors: [...p.colors], hadBye: p.hadBye || p === bye }]));
+        chosen.forEach(({ a, b, aWhite }) => {
+          const c = aWhite ? { white: a.id, black: b.id } : { white: b.id, black: a.id };
+          after.get(c.white)!.met.push(c.black);
+          after.get(c.black)!.met.push(c.white);
+          after.get(c.white)!.colors.push("w");
+          after.get(c.black)!.colors.push("b");
+        });
+        return canFinish([...after.values()], roundsLeft - 1, strict.ahead === "colors", aheadBudget);
+      };
+      const found = solve(left, strict.colors, strict.ahead !== "off", budget, [], accept);
+      if (!found) continue;
+      return { pairs: asPairs(found), bye: bye?.id ?? null };
+    }
+  }
+  return budget.n < 0 ? fallback(ranked) : { pairs: [], bye: null };
+}
+
+/** The whole round's search steps for a field of `n` (ROUND_WORK player-looks, at least MIN_STEPS). */
+const roundSteps = (n: number) => Math.max(MIN_STEPS, Math.floor(ROUND_WORK / Math.max(1, n)));
+
+const asPairs = (found: readonly Pair[]) => found.map(({ a, b, aWhite }) => (aWhite ? { white: a.id, black: b.id } : { white: b.id, black: a.id }));
+
+/**
+ * The fallback past the search's budget: the first pairing in the Dutch order with no rematch and no color rule (each pair colored as
+ * their wishes allow), the bye to the lowest-ranked player who hasn't had one, then anyone, lowest first; within
+ * FALLBACK_STEPS_PER_PLAYER steps a player in all. None found in them: no pairs (the event ends, as when none exists).
+ */
+function fallback(ranked: readonly SwissPlayer[]): SwissPairs {
+  const budget = { n: FALLBACK_STEPS_PER_PLAYER * ranked.length };
+  const byes: (SwissPlayer | null)[] = ranked.length % 2 ? [...[...ranked].reverse().filter((p) => !p.hadBye), ...[...ranked].reverse().filter((p) => p.hadBye)] : [null];
+  for (const bye of byes) {
+    if (budget.n < 0) break;
+    const found = solve(bye ? ranked.filter((x) => x !== bye) : ranked, false, false, budget, [], () => true);
+    if (found) return { pairs: asPairs(found), bye: bye?.id ?? null };
+  }
+  return { pairs: [], bye: null };
+}
+
+// ---------------- Standings ----------------
+
+/** A game as standings read it: "0-0" is a double forfeit (neither moved); `forfeit`: decided without a game (a no-show). */
+export interface SwissGame {
+  round: number;
+  white: string;
+  black: string;
+  result: "1-0" | "0-1" | "1/2-1/2" | "0-0";
+  forfeit?: boolean;
+}
+
+export interface SwissEntrant {
+  id: string;
+  seed: number;
+  /** Rounds they had the bye in. */
+  byes: readonly number[];
+}
+
+export interface Standing {
+  id: string;
+  points: number;
+  /** Buchholz Cut 1, Buchholz, Sonneborn-Berger, games won over the board. */
+  cut1: number;
+  buchholz: number;
+  sb: number;
+  wins: number;
+  /** 1-based; players level on everything share the place of the highest of them. */
+  place: number;
+  /** How many share this place (1: none). */
+  tied: number;
+  /** Each round's result for them: "W", "D", "L", "+" (a bye or a win by forfeit), "-" (a loss by forfeit), "" (not paired). */
+  rounds: string[];
+}
+
+const scoreIn = (g: SwissGame, id: string): number => {
+  if (g.result === "0-0") return 0;
+  if (g.result === "1/2-1/2") return 0.5;
+  return (g.result === "1-0") === (g.white === id) ? 1 : 0;
+};
+
+/**
+ * The standings after `rounds` rounds. Points: 1 a win (a bye or a forfeit win too), ½ a draw. Tiebreaks in order: Buchholz Cut 1 (the
+ * opponents' points without the lowest), Buchholz, Sonneborn-Berger, games won over the board, then the game between two tied players. An
+ * unplayed round (a bye, a forfeit, a round not paired) counts in the tiebreaks as a game against an opponent with the player's own
+ * points, as FIDE's rules for unplayed games say. `struck`: players disqualified (fair play): left out, and every game against them a
+ * forfeit win for the other player.
+ */
+export function swissStandings(entrants: readonly SwissEntrant[], games0: readonly SwissGame[], rounds: number, struck: ReadonlySet<string> = new Set()): Standing[] {
+  const games = games0.map((g): SwissGame => {
+    if (struck.has(g.white) && !struck.has(g.black)) return { ...g, result: "0-1", forfeit: true };
+    if (struck.has(g.black) && !struck.has(g.white)) return { ...g, result: "1-0", forfeit: true };
+    return g;
+  });
+  const people = entrants.filter((e) => !struck.has(e.id));
+  const points = new Map<string, number>();
+  for (const e of people) {
+    let p = e.byes.filter((r) => r <= rounds).length;
+    for (const g of games) if (g.round <= rounds && (g.white === e.id || g.black === e.id)) p += scoreIn(g, e.id);
+    points.set(e.id, p);
+  }
+  const rows = people.map((e) => {
+    const mine = games.filter((g) => g.round <= rounds && (g.white === e.id || g.black === e.id));
+    const own = points.get(e.id) ?? 0;
+    const opp: number[] = [];
+    let sb = 0;
+    let wins = 0;
+    const res: string[] = [];
+    for (let r = 1; r <= rounds; r++) {
+      const g = mine.find((x) => x.round === r);
+      if (!g) {
+        opp.push(own);
+        if (e.byes.includes(r)) sb += own;
+        res.push(e.byes.includes(r) ? "+" : "");
+        continue;
+      }
+      const s = scoreIn(g, e.id);
+      const them = g.white === e.id ? g.black : g.white;
+      if (g.forfeit || g.result === "0-0" || struck.has(them)) {
+        opp.push(own);
+        sb += s * own;
+        res.push(s === 1 ? "+" : "-");
+        continue;
+      }
+      const theirs = points.get(them) ?? 0;
+      opp.push(theirs);
+      sb += s * theirs;
+      if (s === 1) wins++;
+      res.push(s === 1 ? "W" : s === 0 ? "L" : "D");
+    }
+    const buchholz = opp.reduce((a, x) => a + x, 0);
+    const cut1 = opp.length ? buchholz - Math.min(...opp) : 0;
+    return { id: e.id, seed: e.seed, points: own, cut1, buchholz, sb, wins, rounds: res };
+  });
+  // (The game between two players, as a tiebreak: their score in it, or null if they didn't meet.)
+  const between = (a: string, b: string): number | null => {
+    const g = games.find((x) => x.round <= rounds && !x.forfeit && x.result !== "0-0" && ((x.white === a && x.black === b) || (x.white === b && x.black === a)));
+    return g ? scoreIn(g, a) : null;
+  };
+  const level = (a: (typeof rows)[number], b: (typeof rows)[number]) => b.points - a.points || b.cut1 - a.cut1 || b.buchholz - a.buchholz || b.sb - a.sb || b.wins - a.wins;
+  rows.sort((a, b) => {
+    const l = level(a, b);
+    if (l) return l;
+    const h = between(a.id, b.id);
+    if (h !== null && h !== 0.5) return h === 1 ? -1 : 1;
+    // (Within a shared place, by id: never by seed, which would show the hidden ratings. The audit's promises.)
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+  // (Places: a player shares the place above only when level on everything, the game between them too.)
+  const out: Standing[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]!;
+    const prev = out[i - 1];
+    const same = prev && level(rows[i - 1]!, r) === 0 && (between(rows[i - 1]!.id, r.id) ?? 0.5) === 0.5;
+    out.push({ id: r.id, points: r.points, cut1: r.cut1, buchholz: r.buchholz, sb: r.sb, wins: r.wins, rounds: r.rounds, place: same ? prev.place : i + 1, tied: 1 });
+  }
+  for (const s of out) s.tied = out.filter((x) => x.place === s.place).length;
+  return out;
+}
+
+// ---------------- Prizes ----------------
+
+/** Paid places for this many checked-in players: one per `paidPer`, up to the table's length; 1st is always paid. */
+export function paidPlaces(checkedIn: number, s: Cup = WEEKLY_CUP): number {
+  return Math.max(1, Math.min(s.prizes.length, Math.floor(checkedIn / s.paidPer)));
+}
+
+export interface Prize {
+  id: string;
+  place: number;
+  coins: number;
+  /** 1st place's secret chest (each player tied for 1st gets one). */
+  chest: boolean;
+}
+
+/**
+ * Each prize from the standings: the table's coins for places 1 to `paid`; players sharing a place split the coins of the places they
+ * cover (only the paid ones), evenly, rounded up to a whole coin. Everyone sharing 1st gets the chest. A place with no coins in the table
+ * is no prize (an admin's short table: never a prize of 0, which the ledger refuses).
+ */
+export function prizesFor(rows: readonly Standing[], paid: number, s: Cup = WEEKLY_CUP): Prize[] {
+  const out: Prize[] = [];
+  for (const r of rows) {
+    if (r.place > paid) continue;
+    let pot = 0;
+    for (let p = r.place; p < r.place + r.tied && p <= paid; p++) pot += s.prizes[p - 1] ?? 0;
+    const coins = Math.ceil(pot / r.tied);
+    if (coins > 0) out.push({ id: r.id, place: r.place, coins, chest: r.place === 1 });
+  }
+  return out;
+}
+
+// ---------------- Who may enter ----------------
+
+export interface EntryFacts {
+  signedIn: boolean;
+  /** The request's country (two letters), or null. */
+  country: string | null;
+  createdAt: number;
+  ratedGames: number;
+  now: number;
+}
+
+/**
+ * Why an account can't enter (the line a player reads), or null: it may. Fair play never refuses an entry: a refusal only some accounts
+ * get would tell a held player they're held (review M5, docs/decisions/2026-12-03-weekly-cup-review-fixes.md). Their prizes go to a
+ * person instead (the server's personWhy), and a banned account can't sign in at all.
+ */
+export function entryRefusal(f: EntryFacts, s: Cup = WEEKLY_CUP): string | null {
+  if (!f.signedIn) return WEEKLY_CUP_TEXT.guest;
+  if (!f.country || !s.countries.includes(f.country.toUpperCase())) return WEEKLY_CUP_TEXT.region;
+  if (f.now - f.createdAt < s.minAccountDays * DAY) return WEEKLY_CUP_TEXT.young(s.minAccountDays);
+  if (f.ratedGames < s.minRatedGames) return WEEKLY_CUP_TEXT.games(f.ratedGames, s.minRatedGames);
+  return null;
+}
+
+// ---------------- The winner's secret chest ----------------
+
+/**
+ * The rides the secret chest can give (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, normal colors): every
+ * ride in its usual colors, never a HunChess colorway, and never an admins-first boss's ride while its boss is admins first (as the
+ * Welcome Crate's list: welcomeRide).
+ */
+export function cupChestRides(): string[] {
+  return ITEM_DEFS.filter((d) => d.slot === "ride" && !isHunchess(d.id) && !adminFirst({ id: BOSS_CRATES.find((c) => c.ride === d.id)?.boss ?? "" })).map((d) => d.id);
+}
+
+function weighted<T extends { weight: number }>(rng: Rng, list: readonly T[]): T {
+  let r = rng() * list.reduce((a, x) => a + x.weight, 0);
+  for (const x of list) if ((r -= x.weight) < 0) return x;
+  return list[list.length - 1]!;
+}
+
+/**
+ * The chest's ride: one of `cupChestRides` the winner doesn't own (`owned`: their items' defs), each as likely, or any of them if they own
+ * them all; its color by the crates' odds (a second for a two-color ride), its purity by the purity bands. The server's randomness only.
+ */
+export function rollCupChest(rng: Rng, owned: readonly string[] = []): CrateRoll {
+  const all = cupChestRides();
+  const left = all.filter((d) => !owned.includes(d));
+  const list = left.length ? left : all;
+  const def = list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!;
+  const color = weighted(rng, ITEM_COLORS).id;
+  const color2 = itemDef(def)?.colors === 2 ? weighted(rng, ITEM_COLORS).id : undefined;
+  const blemish = rollBlemish(rng);
+  const seed = Math.floor(rng() * 2 ** 31);
+  return { fischer: true, def, color, ...(color2 ? { color2 } : {}), blemish, seed };
+}
+
+// ---------------- What the server answers (the app reads these) ----------------
+
+export type CupStatus = "scheduled" | "running" | "checking" | "done" | "cancelled" | "called_off";
+
+/** An event as the pop-up and the page show it. */
+export interface CupSummary {
+  id: string;
+  name: string;
+  startsAt: number;
+  status: CupStatus;
+  /** The round being played (0 before it starts) and how many there are (null until it starts). */
+  round: number;
+  rounds: number | null;
+  /** When the round being played starts (its clocks; null before round 1 is paired): shown until then. */
+  roundStartsAt: number | null;
+  /** Who's in (registered, not withdrawn); the screens show it only while PLAYER_COUNTS.show is on. */
+  entrants: number;
+  signUpAt: number;
+  checkInAt: number;
+  /** A cancelled or called-off week's line. */
+  note: string | null;
+  /** The prize table (coins, 1st to 8th) and the paid places (null until it starts: the table's length shows). */
+  prizes: readonly number[];
+  paid: number | null;
+}
+
+/** A player as the event's lists show them. */
+export interface CupPlayer {
+  uid: string;
+  name: string;
+  look: import("./crates.ts").ItemLook | null;
+  rank: import("./ranked.ts").RankView;
+}
+
+/** Your game in the round being played. */
+export interface CupYourGame {
+  code: string;
+  round: number;
+  board: number;
+  color: SwissColor;
+  opponent: { uid: string; name: string };
+  /** Over (its result in): the next round's pairing is what you wait for. */
+  over: boolean;
+}
+
+/** You in an event. */
+export interface CupYou {
+  registered: boolean;
+  checkedIn: boolean;
+  paused: boolean;
+  withdrawn: boolean;
+  points: number;
+  place: number | null;
+  game: CupYourGame | null;
+  /** This round's bye is yours. */
+  bye: boolean;
+}
+
+export interface CupStandingRow extends CupPlayer {
+  place: number;
+  points: number;
+  rounds: string[];
+}
+
+export interface CupGameRow {
+  board: number;
+  white: CupPlayer & { points: number };
+  /** Null: a bye. */
+  black: (CupPlayer & { points: number }) | null;
+  result: string | null;
+  code: string | null;
+}
+
+/** A prize as players see it: "checking" until it's paid (a person's look included), "void" for a struck player's. */
+export interface CupPayout extends CupPlayer {
+  place: number;
+  coins: number;
+  chest: boolean;
+  status: "checking" | "paid" | "void";
+}
+
+/** GET /api/events/:id */
+export interface CupPage {
+  now: number;
+  event: CupSummary;
+  /** Who's in (before it starts), else everyone who played. */
+  players: (CupPlayer & { checkedIn: boolean })[];
+  standings: CupStandingRow[] | null;
+  /** The round shown's games (the round being played, or the last). */
+  games: CupGameRow[];
+  gamesRound: number;
+  you: CupYou | null;
+  /** Why you can't sign up (null: you may, or you're in). */
+  refusal: string | null;
+  payouts: CupPayout[] | null;
+}
+
+/** A prize you won, paid, whose notice you haven't closed. */
+export interface CupPrizeNotice {
+  event: string;
+  place: number;
+  coins: number;
+  chest: boolean;
+}
+
+/** GET /api/events: the pop-up's and the Events card's. */
+export interface CupList {
+  now: number;
+  /** The live or next event first, then the ones after it. */
+  events: CupSummary[];
+  you: Record<string, CupYou>;
+  /** Why you can't sign up for the first (null: you may). */
+  refusal: string | null;
+  prizes: CupPrizeNotice[];
+  /** Your secret chest: none, waiting to be opened, or opened. */
+  chest: "none" | "ready" | "opened";
+  paused: boolean;
+}
+
+/** One past event in Past winners: its date and its top 3 (or paid places). */
+export interface CupPast {
+  id: string;
+  startsAt: number;
+  status: CupStatus;
+  top: CupPayout[];
+}
+
+/** The live window's board (the event's board 1; in the last round, the final). */
+export interface CupFeatured {
+  event: string;
+  round: number;
+  rounds: number;
+  final: boolean;
+  code: string;
+  white: { name: string; points: number };
+  black: { name: string; points: number };
+  fen: string;
+  lastMove: string | null;
+  ply: number;
+  result: string | null;
+}
+
+===== FILE: packages/core/src/welcome.ts =====
+import { adminFirst } from "./boss.ts";
+import { BOSS_CRATES, FISCHER, HUNCHESS_RIDES, isHunchess, itemDef, type CrateDef, type CrateRoll, type ItemDef } from "./crates.ts";
+import type { Rng } from "./rng.ts";
+import { WEEKLY_CUP, WELCOME_GIFT, XP } from "./settings.ts";
+import { levelOf } from "./xp.ts";
+
+/**
+ * The HunChess Welcome Crate (Eric, Nov 6; docs/decisions/2026-11-06-welcome-crate.md): "you get it for completing 5 games in any
+ * mode or any boss. It contains a special HunChess-colored random rider, with a HunChess-theme gold and black crate. Never
+ * tradeable. Purity isn't listed for these. Limit one per account."
+ *
+ *   - Two of them (Eric: "the first one you get after 5 games, the next one you get after 25"; Nov 27: the first "given when you open
+ *     the game for the first time", both "only openable after level 5"): each given once per account, ever, by the server
+ *     (server/welcome.ts: a stored row keyed by the account and the milestone, 5 or 25, checked and set in one statement), the first on
+ *     a signed-in account's first visit and the second at 25 finished games (`welcomeGamesNeeded`). Never in CRATES (the Crates tab
+ *     can't open one free) nor BOSS_CRATES.
+ *   - Its prize: one of every ride's HunChess colorway (HUNCHESS_RIDES in crates.ts), each as likely, rolled by the server; the second
+ *     never gives the ride the first gave (while another is left). Not an admins-first boss's ride (`welcomeRide`, Nov 23).
+ *   - Never tradeable, never listable (`tradeable`, every path that would move an item between accounts asks it), and no purity
+ *     is shown for the crate or its rides.
+ */
+
+/** Its id (the opening's `{crate}`, and `items.crate` on its prize). */
+export const WELCOME_CRATE_ID = "welcome-hunchess";
+
+/** Player-visible text (Eric's words where he gave them). */
+export const WELCOME_TEXT = {
+  name: "HunChess Welcome Crate",
+  thanks: "Thank you for being an early tester!",
+  notTradeable: "Not tradeable",
+  earned: "You earned a Welcome Crate!",
+  /** The first's notice (Nov 27: given on the first visit). */
+  waiting: "A Welcome Crate is waiting in your inventory",
+  /** Until WELCOME_GIFT.openLevel: on its row and page, beside the padlock. */
+  locked: `Reach level ${WELCOME_GIFT.openLevel} to open`,
+  /** The server's refusal of an open below WELCOME_GIFT.openLevel. */
+  tooLow: `Reach level ${WELCOME_GIFT.openLevel} to open your Welcome Crate.`,
+} as const;
+
+/**
+ * Whether a HunChess colorway is in the Welcome Crate: every one but an admins-first boss's ride's (Nov 23,
+ * docs/decisions/2026-11-23-welcome-crate-admin-first.md: Eric's rule, a boss in the game for admins first is "met only by an admin
+ * until Eric says go", and every player opens this crate). Its boss is the boss whose crate holds the ride (BOSS_CRATES), so each comes
+ * back by itself when its boss leaves BOSS_ADMIN_FIRST. A ride in no boss's crate is always in. Holders keep theirs (the colorway stays
+ * an item: admins own one of every item), and an opened crate answers its stored ride.
+ */
+export const welcomeRide = (d: ItemDef): boolean => !adminFirst({ id: BOSS_CRATES.find((c) => c.ride === d.hunchess)?.boss ?? "" });
+
+/**
+ * The crate, as a crate (so the Crates tab's page and opening draw it): every Welcome Crate ride's HunChess colorway (`welcomeRide`)
+ * behind Fischer Random, the only thing on its strip, each ride as likely. Rolled with `rollWelcome`, never `rollCrate`'s colors and purity.
+ */
+export const WELCOME_CRATE: CrateDef = {
+  id: WELCOME_CRATE_ID,
+  name: WELCOME_TEXT.name,
+  blurb: WELCOME_TEXT.thanks,
+  look: "hunchess",
+  strip: [{ tier: FISCHER, weight: 100 }],
+  items: HUNCHESS_RIDES.filter(welcomeRide).map((d) => d.id),
+  fischer: [{ tier: "mythic", weight: 100 }],
+};
+
+/**
+ * The finish every HunChess ride is stored with: the colorway is the drawing's (gold and black), so its color is fixed (yellow paints
+ * its colored parts gold; a two-color ride's second part midnight, black), and its blemish 0 (no purity is shown; nothing blotched).
+ */
+export const HUNCHESS_FINISH = { color: "yellow", color2: "midnight", blemish: 0 } as const;
+
+/**
+ * Opens a Welcome Crate: one ride from its list (WELCOME_CRATE.items), each as likely (two draws of `rng`: the ride, its seed), leaving
+ * out `won` (the rides an earlier Welcome Crate gave: Eric, the second holds a different one; one no longer listed leaves out nothing)
+ * while any other is left. The server's randomness only (server/welcome.ts).
+ */
+export function rollWelcome(rng: Rng, won: readonly string[] = []): CrateRoll {
+  const left = WELCOME_CRATE.items.filter((d) => !won.includes(d));
+  const list = left.length ? left : WELCOME_CRATE.items;
+  const def = list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!;
+  const seed = Math.floor(rng() * 2 ** 31);
+  return {
+    fischer: true,
+    def,
+    color: HUNCHESS_FINISH.color,
+    ...(itemDef(def)?.colors === 2 ? { color2: HUNCHESS_FINISH.color2 } : {}),
+    blemish: HUNCHESS_FINISH.blemish,
+    seed,
+  };
+}
+
+/**
+ * The finished games a Welcome Crate needs (Eric, Nov 27): none for the first (given on the account's first visit), its milestone for
+ * the second (25). Each stays keyed by its milestone (5, 25).
+ */
+export const welcomeGamesNeeded = (milestone: number): number => (WELCOME_GIFT.firstOnVisit && milestone === WELCOME_GIFT.milestones[0] ? 0 : milestone);
+
+/** The XP from which a Welcome Crate opens (WELCOME_GIFT.openLevel: level 5 is 4 levels of XP.perLevel). */
+export const WELCOME_OPEN_XP = (WELCOME_GIFT.openLevel - 1) * XP.perLevel;
+/** Whether an account with this XP may open a Welcome Crate (level WELCOME_GIFT.openLevel or more; the server's check is its own). */
+export const welcomeOpens = (xp: number): boolean => levelOf(xp) >= WELCOME_GIFT.openLevel;
+
+/** The next Welcome Crate milestone an account hasn't earned (5, then 25), or null once it has both. */
+export const nextWelcomeMilestone = (earned: readonly number[]): number | null => WELCOME_GIFT.milestones.find((m) => !earned.includes(m)) ?? null;
+
+/** Whether a crate id is the Welcome Crate's. */
+export const isWelcomeCrate = (id: unknown) => id === WELCOME_CRATE_ID;
+
+/**
+ * Whether an item (by its def) or a crate (by its id) may be traded, given or listed. The Welcome Crate and its HunChess rides never
+ * may (Eric, Nov 6: "Never tradeable"). Every path that moves an item between accounts or lists one for others asks this on the
+ * server first, and refuses with `NOT_TRADEABLE` (there is no trading or listing yet, Nov 6: whatever comes must).
+ */
+export const tradeable = (defOrCrate: string | null | undefined): boolean => !!defOrCrate && !isHunchess(defOrCrate) && !isWelcomeCrate(defOrCrate) && defOrCrate !== WEEKLY_CUP.chestCrate;
+
+/** The refusal a trade or listing of one gets. */
+export const NOT_TRADEABLE = "The Welcome Crate and its HunChess rides are not tradeable.";
+
+/** Whether an item's purity is shown (never a HunChess ride's: Eric, "Purity isn't listed for these"). */
+export const showsPurity = (def: string | null | undefined) => !isHunchess(def);
+
+===== FILE: packages/core/src/xp.ts =====
+import type { PlayCoins } from "./play-coins.ts";
+import type { QuestPaid } from "./quests.ts";
+import { COIN_BOOST, END_SCREEN, XP } from "./settings.ts";
+import { BOOST_CRATE_NAME, CRATE_BONUS_NAME } from "./coin-boost.ts";
+
+/**
+ * XP and levels: the rules (XP in settings.ts; docs/decisions/2026-11-09-xp-rules.md). Pure: the server decides a game's XP with
+ * these (server/xp.ts), and the app draws its box with them (components/XpResult.tsx), so the two never disagree.
+ */
+
+/** Why a game earned no XP. */
+export type XpNone = "short" | "resigned" | "left" | "guest" | "test" | "banned" | "limit" | "paused" | "unchecked";
+
+/** What each reason says on the result screen, in plain words. */
+export const XP_NONE_LINES: Readonly<Record<XpNone, string>> = {
+  short: `No XP: the game ended before move ${XP.minMoves}.`,
+  resigned: `No XP: you resigned before move ${XP.minMoves}.`,
+  left: "No XP: you left the match.",
+  guest: "Sign in to earn XP.",
+  test: "No XP: test game.",
+  banned: "No XP: this account is banned.",
+  limit: "No XP: daily solo limit reached.",
+  // (The kill switch PAUSE_REWARDS, Nov 9: nothing is granted while it's on; the game still plays and its result is kept.)
+  paused: "Rewards are paused for a moment.",
+  // (A solo result the server's check didn't take (Dec 3; SOLO_CHECK): no game came with it, or not a game of chess. An honest game on
+  // an app from before the check, the once.)
+  unchecked: "No XP: we couldn't check this game.",
+};
+/** The daily reward's part in the box ("Daily reward +200"; Nov 9, phase 2). */
+export const XP_DAILY = "Daily reward";
+/** A solo game's time XP the daily cap (XP.soloMinutesPerDay) trimmed: its part's words. */
+export const XP_SOLO_LIMIT = "Daily solo limit";
+export const isXpNone = (x: unknown): x is XpNone => typeof x === "string" && Object.hasOwn(XP_NONE_LINES, x);
+
+/** One part of a game's XP ("12 min" +120, "Win" +50); a screen shows them through xpShownParts (never the minutes). */
+export interface XpPart {
+  label: string;
+  xp: number;
+}
+
+/**
+ * What a game paid beside its XP (Nov 9, phase 2): the daily reward's crate, and each paying level's crates and key (every 2nd level
+ * since Nov 20; and every XP.bossCrateEvery-th level's boss crate to pick). `crate`: which series the crates are (XP.rewardCrate when paid); `levels`: the levels whose rewards this game
+ * paid (a level reached before, while rewards were paused, is paid at the next counted game).
+ */
+export interface XpRewards {
+  crate: string;
+  /** The daily reward's crates (0: not today's first counted game of 15 moves). */
+  daily: number;
+  /** The daily reward's crate keys (Dec 3: a new account's first daily reward has XP.firstDailyKeys). Absent: none. */
+  dailyKeys?: number;
+  /** Crates and keys from levels, and boss crates to pick. */
+  crates: number;
+  keys: number;
+  bossPicks: number;
+  levels: number[];
+  /**
+   * How many of `crates` the Crate Bonus added (Nov 26; LEVEL_CRATE_BONUS: a paying level's crates twice). Absent: none. The card says
+   * "+2 Winter Crates (Crate bonus)".
+   */
+  doubled?: number;
+  /** Quests this game completed (Nov 9, phase 3): each one's XP (also in the box's "Quest" part), crates and keys. Absent: none. */
+  quests?: QuestPaid[];
+  /**
+   * The levels this game reached whose rewards wait (SOLO_PAY.levelsWait, Dec 3: a game whose pay rests on one device's word): paid at
+   * the next game that earns coins (server rewards.ts payLevels), not here. The card says so (rewardLines' `wait`). Absent: none.
+   */
+  wait?: LevelsWaiting;
+  /**
+   * The day streak's prizes (Dec 3; STREAK, core's streak.ts): a crate key on day 3 of each week, a boss crate to choose on day 7. The
+   * streak's days they were for and what they gave: the day whose daily reward this game paid, and (a game that earns coins) up to
+   * SOLO_PAY.waitingPerGame earlier days' that waited. Not in `keys` or `bossPicks`. With `wait`, a game whose pay rests on one device's
+   * word: its day's prize isn't paid here but waits, as its levels do (SOLO_PAY.levelsWait), for the games that earn coins, within `wait`
+   * of them (1: the next). Absent: none.
+   */
+  streak?: StreakPrizes;
+}
+
+/** Levels reached whose rewards wait for a later game (XpRewards.wait): which, and what they owe together. */
+export interface LevelsWaiting {
+  levels: number[];
+  crates: number;
+  keys: number;
+  bossPicks: number;
+  /**
+   * How many games that earn coins paying them can take, when more than one (each pays SOLO_PAY.waitingPerGame of the levels owed,
+   * lowest first, and these are the highest: server rewards.ts waitingLevels). Absent: the next one.
+   */
+  games?: number;
+}
+
+/** The day streak's prizes a game paid or left waiting (XpRewards.streak). */
+export interface StreakPrizes {
+  days: number[];
+  keys: number;
+  bossPicks: number;
+  wait?: number;
+}
+
+/** A game's XP, as the result screen shows it: your XP before and after, the levels, its parts; or why there was none. */
+export interface XpGrant {
+  before: number;
+  after: number;
+  levelBefore: number;
+  levelAfter: number;
+  parts: XpPart[];
+  none?: XpNone;
+  /** What else it paid (phase 2): absent when nothing (and on every grant from before). */
+  rewards?: XpRewards;
+  /** Its coins (PLAY_COINS, Nov 25; play-coins.ts), paid with its XP: absent on a grant from before, and when rewards were paused. */
+  coins?: PlayCoins;
+}
+
+/**
+ * One level's rewards: on every XP.levelRewardEvery-th level (2, 4, 6, …: since Nov 20, when levels halved) XP.levelCrates crates and
+ * XP.levelKeys keys, and on every XP.bossCrateEvery-th a boss crate to pick; nothing on the others (their level-up still pops).
+ */
+export function levelReward(level: number): { crates: number; keys: number; bossPicks: number } {
+  const pays = level > 1 && level % XP.levelRewardEvery === 0;
+  return { crates: pays ? XP.levelCrates : 0, keys: pays ? XP.levelKeys : 0, bossPicks: level > 1 && level % XP.bossCrateEvery === 0 ? 1 : 0 };
+}
+
+/** How often something comes by level, in plain words: "every level", "every other level", "every 20th level" (the FAQ, the Crates tab). */
+export function everyLevel(n: number): string {
+  if (n <= 1) return "every level";
+  if (n === 2) return "every other level";
+  return `every ${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")} level`;
+}
+
+/** Whether a grant's rewards hold anything. */
+export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards =>
+  !!r && (r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || !!r.quests?.length || !!r.wait?.levels.length || !!(r.streak && (r.streak.keys || r.streak.bossPicks)));
+
+/**
+ * The card's line for levels whose rewards wait (XpRewards.wait; SOLO_PAY, Dec 3): "The crate and key from leveling up come with your next game
+ * that earns coins.", or "… come within your next 3 games that earn coins." when paying them can take more (`games`; the review of
+ * #1204, N1). Null: none wait.
+ */
+export function waitLine(w: LevelsWaiting | undefined): string | null {
+  if (!w?.levels.length) return null;
+  const things = [
+    w.crates ? (w.crates === 1 ? "crate" : `${w.crates} crates`) : "",
+    w.keys ? (w.keys === 1 ? "key" : `${w.keys} keys`) : "",
+    w.bossPicks ? (w.bossPicks === 1 ? "boss crate" : `${w.bossPicks} boss crates`) : "",
+  ].filter(Boolean);
+  if (!things.length) return null;
+  const list = things.length === 1 ? things[0]! : `${things.slice(0, -1).join(", ")} and ${things.at(-1)!}`;
+  const one = things.length === 1 && w.crates + w.keys + w.bossPicks === 1;
+  const when = (w.games ?? 1) > 1 ? `within your next ${w.games} games that earn coins` : "with your next game that earns coins";
+  return `The ${list} from leveling up ${one ? "comes" : "come"} ${when}.`;
+}
+
+/**
+ * The card's line for the day streak's prizes (XpRewards.streak, Dec 3): "Day 3 of your streak: +1 crate key", "Days 3 and 7 of your streak:
+ * +1 crate key · +1 boss crate" (a game that earns coins paying earlier days' too), and one that waits (SOLO_PAY): "Day 7 of your streak: the
+ * boss crate comes with your next game that earns coins.", or "within your next 2 games that earn coins" when more wait. Null: none.
+ */
+export function streakLine(s: StreakPrizes | undefined): string | null {
+  if (!s?.days.length || !(s.keys || s.bossPicks)) return null;
+  const list = (xs: readonly string[]) => (xs.length === 1 ? xs[0]! : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)!}`);
+  const which = `${s.days.length === 1 ? "Day" : "Days"} ${list(s.days.map(String))} of your streak`;
+  if (!s.wait) {
+    const paid = [s.keys ? `+${s.keys} crate ${s.keys === 1 ? "key" : "keys"}` : "", s.bossPicks ? `+${s.bossPicks} boss ${s.bossPicks === 1 ? "crate" : "crates"}` : ""];
+    return `${which}: ${paid.filter(Boolean).join(" · ")}`;
+  }
+  const things = [s.keys ? (s.keys === 1 ? "crate key" : `${s.keys} crate keys`) : "", s.bossPicks ? (s.bossPicks === 1 ? "boss crate" : `${s.bossPicks} boss crates`) : ""].filter(Boolean);
+  const when = s.wait > 1 ? `within your next ${s.wait} games that earn coins` : "with your next game that earns coins";
+  return `${which}: the ${list(things)} ${s.keys + s.bossPicks === 1 ? "comes" : "come"} ${when}.`;
+}
+
+/** "1 Winter Crate", "2 Winter Crates" (a crate's name without its series: "Winter Crate · Series 1" says "Winter Crate"). */
+export function crateCount(n: number, name: string): string {
+  const one = name.split(" · ")[0]!;
+  return `${n} ${n === 1 ? one : `${one.replace(/Crate$/, "Crates")}`}`;
+}
+
+/**
+ * A reward's lines, in plain words: "+1 Winter Crate", "+2 Winter Crates (Crate bonus)", "+1 crate key", "Choose your boss crate", and a
+ * daily's drop (Nov 26): "+1 Coin Boost Crate", "Crate Bonus: your next 5 level-ups that give crates give double crates" (only the
+ * levels that pay crates use one: the review of #966's m3).
+ */
+export function rewardLines(r: XpRewards, crateName: string): { daily: string | null; level: string | null; pick: string | null; quests: string[]; drops: string[]; streak: string | null } {
+  const things = (crates: number, keys: number, doubled = 0) =>
+    [crates ? `+${crateCount(crates, crateName)}${doubled > 0 ? " (Crate bonus)" : ""}` : "", keys ? `+${keys} crate ${keys === 1 ? "key" : "keys"}` : ""].filter(Boolean);
+  const level = things(r.crates, r.keys, r.doubled).join(" · ");
+  const done = r.quests ?? [];
+  const boost = done.reduce((n, q) => n + (q.boost ?? 0), 0);
+  const bonus = done.reduce((n, q) => n + (q.crateBonus ?? 0), 0);
+  // (The day streak's boss crate, paid: the pick line's too. One that waits isn't yours to choose yet.)
+  const picks = r.bossPicks + (r.streak && !r.streak.wait ? r.streak.bossPicks : 0);
+  return {
+    // (A new account's first daily has its key too, Dec 3: "+1 Winter Crate · +1 crate key".)
+    daily: r.daily ? things(r.daily, r.dailyKeys ?? 0).join(" · ") : null,
+    level: level || null,
+    pick: picks ? (picks === 1 ? "Choose your boss crate" : `Choose your ${picks} boss crates`) : null,
+    streak: streakLine(r.streak),
+    // (Phase 3: "Quest done: Boss Hunter +300 XP · +1 Winter Crate"; "+300 XP" never split over two lines.)
+    quests: done.map((q) => [`Quest done: ${q.name} +${q.xp.toLocaleString("en-US")}\u00a0XP`, ...things(q.crates, q.keys)].join(" · ")),
+    drops: [
+      ...(boost ? [`+${boost} ${BOOST_CRATE_NAME}${boost === 1 ? "" : "s"}: open ${boost === 1 ? "it" : "one"} in Crates for ${COIN_BOOST.multiplier}x coins over ${COIN_BOOST.minutes} minutes of play`] : []),
+      ...(bonus ? [`${CRATE_BONUS_NAME}: your next ${bonus} level-ups that give crates give double crates`] : []),
+    ],
+  };
+}
+
+/** A reward's drops from daily quests (Nov 26): Coin Boost Crates and the Crate Bonus's level-ups. */
+export function rewardDrops(r: XpRewards | null | undefined): { boost: number; bonus: number } {
+  const done = r?.quests ?? [];
+  return { boost: done.reduce((n, q) => n + (q.boost ?? 0), 0), bonus: done.reduce((n, q) => n + (q.crateBonus ?? 0), 0) };
+}
+
+/** A grant's rewards from what's stored (JSON), or none: anything unreadable reads as none. */
+export function readRewards(x: unknown): XpRewards | undefined {
+  let v: unknown = x;
+  if (typeof x === "string") {
+    try {
+      v = JSON.parse(x);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const n = (k: string) => (typeof o[k] === "number" && Number.isInteger(o[k]) && (o[k] as number) >= 0 ? (o[k] as number) : 0);
+  const r: XpRewards = {
+    crate: typeof o.crate === "string" ? o.crate : XP.rewardCrate,
+    daily: n("daily"),
+    crates: n("crates"),
+    keys: n("keys"),
+    bossPicks: n("bossPicks"),
+    levels: Array.isArray(o.levels) ? o.levels.filter((l): l is number => typeof l === "number" && Number.isInteger(l) && l > 1) : [],
+  };
+  const whole = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : 0);
+  const quests = Array.isArray(o.quests)
+    ? o.quests.flatMap((q: unknown) => {
+        if (!q || typeof q !== "object") return [];
+        const v = q as Record<string, unknown>;
+        if (typeof v.quest !== "string" || typeof v.name !== "string") return [];
+        // (A daily's drop, Nov 26: kept only when there was one.)
+        const drop = { ...(whole(v.boost) ? { boost: whole(v.boost) } : {}), ...(whole(v.crateBonus) ? { crateBonus: whole(v.crateBonus) } : {}) };
+        return [{ quest: v.quest, name: v.name, xp: whole(v.xp), crates: whole(v.crates), keys: whole(v.keys), ...drop }];
+      })
+    : [];
+  if (quests.length) r.quests = quests;
+  if (n("doubled")) r.doubled = n("doubled");
+  if (n("dailyKeys")) r.dailyKeys = n("dailyKeys");
+  // (Levels whose rewards wait, Dec 3: kept only when there are some.)
+  const w = (o.wait ?? null) as Record<string, unknown> | null;
+  const waiting = w && typeof w === "object" && Array.isArray(w.levels) ? w.levels.filter((l): l is number => typeof l === "number" && Number.isInteger(l) && l > 1) : [];
+  if (waiting.length) {
+    r.wait = { levels: waiting, crates: whole(w!.crates), keys: whole(w!.keys), bossPicks: whole(w!.bossPicks) };
+    if (whole(w!.games) > 1) r.wait.games = whole(w!.games);
+  }
+  // (The day streak's prizes, Dec 3: kept only when they're something.)
+  const st = o.streak && typeof o.streak === "object" ? (o.streak as Record<string, unknown>) : null;
+  const days = st && Array.isArray(st.days) ? st.days.filter((d): d is number => typeof d === "number" && Number.isInteger(d) && d > 0) : [];
+  if (st && days.length && (whole(st.keys) || whole(st.bossPicks))) {
+    r.streak = { days, keys: whole(st.keys), bossPicks: whole(st.bossPicks) };
+    if (whole(st.wait) > 0) r.streak.wait = whole(st.wait);
+  }
+  return hasRewards(r) ? r : undefined;
+}
+
+/** Your level at this much XP: 1 at 0, one more every XP.perLevel, no top. */
+export const levelOf = (xp: number): number => 1 + Math.floor(Math.max(0, xp) / XP.perLevel);
+/** XP into your level, and the share of it done (0 to just under 1). */
+export const xpInLevel = (xp: number): number => Math.max(0, xp) % XP.perLevel;
+export const levelProgress = (xp: number): number => xpInLevel(xp) / XP.perLevel;
+
+/** What the server knows of one player's game (every fact its own: the match room's, or its clock's). */
+export interface XpFacts {
+  /** Your time in the game, ms. */
+  ms: number;
+  /** Your own moves that went in. */
+  moves: number;
+  won: boolean;
+  /** You resigned (a game under the minimum then says so). */
+  resigned?: boolean;
+  /** You left: gone too long, idle, removed (the match room's `abandoned`). */
+  abandoned?: boolean;
+  /** A guest, where sign-in is set up. */
+  guest?: boolean;
+  /** A test switch or control touched the game. */
+  test?: boolean;
+  banned?: boolean;
+  /** A solo result the server's check didn't take (Dec 3, SOLO_CHECK: no game came with it, or not a game of chess): nothing at all. */
+  unchecked?: boolean;
+}
+
+/** One turn of yours as a game's record keeps it (the app's MoveRecord): your pick (null: none), and why there was none. */
+export interface OwnTurn {
+  move: unknown;
+  /** You called the God King to play this turn's move (a boss battle): your turn, with no pick of your own. */
+  abstained?: boolean;
+  /** Hollow's dark ended your turn at your last wrong try: your turn, with no pick that went in. */
+  darkOut?: boolean;
+}
+
+/** A turn you took: you picked, called the God King to play it, or tried into Hollow's dark until it ended your turn. Not a miss. */
+export const tookTurn = (t: OwnTurn): boolean => t.move !== null || !!t.abstained || !!t.darkOut;
+
+/**
+ * Your own moves in a game's record, for XP's minimum (XpFacts.moves) and every count like it (the daily reward's, the Welcome
+ * Crate's, a town challenge's "in 12 moves"): each turn you took (tookTurn). A turn the God King played because you called him is
+ * yours (Eric, Nov 21: a floor won on move 12 with 3 calls said "No XP: the game ended before move 10"); a turn you missed isn't.
+ * Online, the match room counts the same (server lobby.ts `lock`). docs/decisions/2026-11-21-xp-king-turns.md.
+ */
+export const ownMoves = (turns: readonly OwnTurn[]): number => turns.filter(tookTurn).length;
+
+/** A game's XP before any cap: none and why, or its whole minutes, time XP and win XP. */
+export type GameXp = { none: XpNone } | { none?: undefined; minutes: number; time: number; win: number };
+
+/** The rules of one game's XP (settings: XP). */
+export function gameXp(f: XpFacts): GameXp {
+  if (f.guest) return { none: "guest" };
+  if (f.banned) return { none: "banned" };
+  if (f.test) return { none: "test" };
+  if (f.unchecked) return { none: "unchecked" };
+  if (f.abandoned) return { none: "left" };
+  if (!(f.moves >= XP.minMoves)) return { none: f.resigned ? "resigned" : "short" };
+  const minutes = Math.min(XP.maxMinutes, Math.floor(Math.max(0, f.ms) / 60_000));
+  return { minutes, time: minutes * XP.perMinute, win: f.won ? XP.win : 0 };
+}
+
+/**
+ * The box's parts: the time ("12 min"), then the win; a win the cap held back says so, at +0. `timePaid`: the time XP actually paid
+ * when a cap (solo's daily minutes) trimmed it: "Daily solo limit" at what was left (+0 for none); a held-back win's +0 is then left
+ * out, so the line fits a 320 px phone ("Daily solo limit +300 · Win (paid once today) +0" doesn't).
+ */
+export function xpParts(g: Exclude<GameXp, { none: XpNone }>, winPaid = true, timePaid = g.time): XpPart[] {
+  const paid = Math.max(0, Math.min(g.time, timePaid));
+  const trimmed = !!g.time && paid < g.time;
+  const time = !g.time ? [] : trimmed ? [{ label: XP_SOLO_LIMIT, xp: paid }] : [{ label: `${g.minutes} min`, xp: g.time }];
+  return [...time, ...(g.win && (winPaid || !trimmed) ? [winPaid ? { label: "Win", xp: g.win } : { label: "Win (paid once today)", xp: 0 }] : [])];
+}
+
+/**
+ * The parts as a screen shows them (Eric, Nov 9: "remove the 12 min, we dont want players to know they could just stall to get more
+ * XP"): never the time's part; the daily solo limit as its words alone (no number: its XP is time XP); the win's as it is. The
+ * total ("+N XP") still counts them all. `xp` null: no number shown. `of`: the part's index in `parts` (its share of the fill).
+ */
+export function xpShownParts(parts: readonly XpPart[]): { label: string; xp: number | null; of: number }[] {
+  return parts.flatMap((p, of) => (/^\d+ min$/.test(p.label) ? [] : [{ label: p.label, xp: p.label === XP_SOLO_LIMIT ? null : p.xp, of }]));
+}
+
+/** A grant as the screen shows it, from your XP before and the parts (or the reason there was none). */
+export function xpGrant(before: number, parts: readonly XpPart[], none?: XpNone, rewards?: XpRewards): XpGrant {
+  const after = before + (none ? 0 : parts.reduce((s, p) => s + p.xp, 0));
+  const paid = !none && hasRewards(rewards) ? { rewards } : {};
+  return { before, after, levelBefore: levelOf(before), levelAfter: levelOf(after), parts: none ? [] : [...parts], ...(none ? { none } : {}), ...paid };
+}
+
+/** The XP day (the win caps): it starts at XP.dayStartUtcHour UTC. Answers when the day holding `t` began. */
+export function xpDayStart(t: number): number {
+  const shift = XP.dayStartUtcHour * 3_600_000;
+  return Math.floor((t - shift) / 86_400_000) * 86_400_000 + shift;
+}
+
+/** One stretch of the bar: a level's fill from one share to another (the bar empties between stretches: a level-up). */
+export interface XpStretch {
+  level: number;
+  from: number;
+  to: number;
+}
+
+/** How the bar moves from `before` to `after`: one stretch per level it passes through (a level-up ends a stretch at 1). */
+export function xpStretches(before: number, after: number): XpStretch[] {
+  const a = Math.max(0, before);
+  const b = Math.max(a, after);
+  const out: XpStretch[] = [];
+  for (let level = levelOf(a); ; level++) {
+    const start = (level - 1) * XP.perLevel;
+    const end = level * XP.perLevel;
+    const from = (Math.max(a, start) - start) / XP.perLevel;
+    if (b < end) {
+      out.push({ level, from, to: (b - start) / XP.perLevel });
+      return out;
+    }
+    out.push({ level, from, to: 1 });
+    // (Exactly on a level's end: the next level shows, empty.)
+    if (b === end) {
+      out.push({ level: level + 1, from: 0, to: 0 });
+      return out;
+    }
+  }
+}
+
+/** How long the box's fill takes for a gain (ms): XP.fillMs, longer for more XP, between its two ends. */
+export function xpFillMs(gain: number): number {
+  const { min, max } = XP.fillMs;
+  return gain <= 0 ? 0 : Math.round(min + (max - min) * Math.min(1, gain / XP.perLevel));
+}
+
+/**
+ * The pitch (Hz) of an end screen ping once `xpSoFar` XP has been counted (END_SCREEN.ping): it follows the XP counted, not the
+ * game's share, easing up to its top and holding there. `count`: the count-up's (lower).
+ */
+export function xpPingHz(xpSoFar: number, count = false): number {
+  const { hz, semitones, topXp, holdMs, countRatio } = END_SCREEN.ping;
+  const fullAt = topXp * (1 - holdMs / END_SCREEN.fillMs.max);
+  const r = Math.max(0, Math.min(1, xpSoFar / fullAt));
+  return hz * 2 ** (((1 - (1 - r) ** 2) * semitones) / 12) * (count ? countRatio : 1);
+}
+
+/**
+ * Where the box is at `t` ms into its fill (`ms` long, `xpFillMs`): the XP counted so far, the level shown and its bar's share. The
+ * XP rises at an even pace (eased at the ends), so the bar never jumps: a level-up reaches the end, then starts again from empty.
+ */
+export function xpAt(before: number, after: number, t: number, ms = xpFillMs(after - before)): { xp: number; level: number; share: number } {
+  const gain = Math.max(0, after - before);
+  const k = ms <= 0 || t >= ms ? 1 : t <= 0 ? 0 : t / ms;
+  // (Ease in and out: smooth at both ends, never backwards.)
+  const eased = k * k * (3 - 2 * k);
+  const xp = before + gain * eased;
+  const shown = Math.round(xp);
+  // (At a level's exact end mid-fill, the bar shows it full; it empties only as the next XP comes.)
+  const full = shown > before && shown % XP.perLevel === 0 && shown < after;
+  return full ? { xp: shown, level: levelOf(shown) - 1, share: 1 } : { xp: shown, level: levelOf(xp), share: levelProgress(xp) };
+}
+

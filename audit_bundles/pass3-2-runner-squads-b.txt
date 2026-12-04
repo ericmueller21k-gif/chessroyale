@@ -1,0 +1,874 @@
+AUDIT BUNDLE: pass3-2-runner-squads-b (part 2 of 2)
+Source: ericmueller21k-gif/chessroyale, main at commit ec334540d1525bb93c74dfbed4dc9699a70c2db8
+Files: 4, total lines: 856
+
+MANIFEST (path, line count)
+  packages/chess/src/squads/votes.ts  248
+  packages/chess/src/theory.ts  66
+  packages/chess/src/timeout-move.ts  99
+  packages/chess/src/uci.ts  443
+
+===== FILE: packages/chess/src/squads/votes.ts =====
+import { SQUADS, optionIndex, type BotVote, type PregameVote, type Rng, type SquadsClock, type SquadsSettings, type VoteOption } from "@chessroyale/core";
+
+/**
+ * Squads' pre-game votes: Mode, Start and Clock. Plain data like Crowd's (`core/votes.ts`), so the same machinery runs
+ * them: `castPregameVote`, `botVotes`, `closePregameVote` (a tie is drawn, non-voters join the winner). The whole lobby
+ * (all 32) votes once, before round 1.
+ */
+
+/**
+ * Classic: just chess (same-move tokens in Pairs; no blocks, no coins). Mercenary (Eric, Oct 12): coins earned by play,
+ * a team shop between rounds, items for the next round, and move blocks as in Squads v2.
+ */
+export type SquadsMode = "classic" | "mercenary";
+
+/** The normal starting position / every board from the same opening / each board its own random opening. */
+export type SquadsStart = "standard" | "same" | "random";
+
+export interface SquadsRules {
+  /** Classic or Mercenary (missing in records from before the mode vote, and in tests: Classic). */
+  mode?: SquadsMode;
+  start: SquadsStart;
+  /** The team clock: each squad's starting bank, its top-up a round, the free seconds a move, any increment. */
+  clock: SquadsClock;
+}
+
+/** The lobby's mode: Classic unless its rules say Mercenary. */
+export const modeOf = (rules: Pick<SquadsRules, "mode"> | null | undefined): SquadsMode => rules?.mode ?? "classic";
+
+export type SquadsVoteId = "mode" | "start" | "clock";
+
+export interface SquadsVoteOption extends VoteOption {
+  /** What this option sets if it wins (the Crowd `patch` is empty: these aren't Crowd settings). */
+  rule: Partial<SquadsRules>;
+}
+
+export interface SquadsVote extends PregameVote {
+  id: SquadsVoteId;
+  options: readonly SquadsVoteOption[];
+}
+
+/** A time as chess players write it: "4" (minutes), "1:30", or "0:45". */
+export function minutesName(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const sec = Math.round(seconds % 60);
+  return sec ? `${m}:${String(sec).padStart(2, "0")}` : `${m}`;
+}
+
+/** "4+2": minutes plus the increment in seconds. */
+export function clockName(c: { bankSeconds: number; incrementSeconds: number }): string {
+  return `${minutesName(c.bankSeconds)}+${c.incrementSeconds}`;
+}
+
+/** A time control as chess players name it: "Bullet 2+1". */
+export const clockLabel = (c: Pick<SquadsClock, "label" | "bankSeconds" | "incrementSeconds">): string => `${c.label} ${clockName(c)}`;
+
+/** A Clock option in one line, as the 50 v 50's cards say theirs: "2 min + 1 s a move · max 10 s". */
+export function teamClockLine(c: SquadsClock): string {
+  return `${minutesName(c.bankSeconds)} min + ${c.incrementSeconds} s a move · max ${c.capSeconds} s`;
+}
+
+/** The lobby's time control on a match's opening card: "Blitz 3+2 · +2 s a move · max 15 s". */
+export function matchClockLine(c: SquadsClock): string {
+  return [clockLabel(c), ...(c.incrementSeconds ? [`+${c.incrementSeconds} s a move`] : []), `max ${c.capSeconds} s`].join(" · ");
+}
+
+/**
+ * The rest of a Clock option, in words, short enough for the vote's banner on a 320 px phone (the cap is in its
+ * `teamClockLine` just above): one clock per squad for the tournament, its top-up, the free seconds, the increment and
+ * sudden death.
+ */
+export function teamClockDetail(c: SquadsClock): string {
+  const t = c.topUpSeconds;
+  const topUp = t ? ` (+${t % 60 ? `${t} s` : `${t / 60} min`} a round)` : "";
+  const inc = c.incrementSeconds ? ` each move made in time adds ${c.incrementSeconds} s.` : "";
+  return `One clock per squad for the tournament${topUp}. A move's first ${c.delaySeconds} s are free;${inc || " then it runs."} At zero, sudden death: every move within ${c.delaySeconds} s.`;
+}
+
+/** Clock options that are gone, by their old ids (Oct 13, 2026: chess time controls): Fast, Normal, Long. */
+const OLD_CLOCKS: ReadonlyMap<string, string> = new Map([
+  ["fast", "bullet"],
+  ["normal", "blitz"],
+  ["long", "rapid"],
+]);
+
+/** The Clock option if nobody votes (Blitz), by its id. */
+export const defaultClock = (s: SquadsSettings = SQUADS): SquadsClock => s.clocks.find((c) => c.id === s.clockDefault) ?? s.clocks[0]!;
+
+/**
+ * A Clock option by its id (a test link's ?clock=bullet|blitz|rapid). Old ids map to the new ones (fast → bullet,
+ * normal → blitz, long → rapid); an id we don't know gets the default (Blitz), never an error.
+ */
+export function clockById(id: string | null | undefined, s: SquadsSettings = SQUADS): SquadsClock {
+  const key = (id ?? "").trim().toLowerCase();
+  return s.clocks.find((c) => c.id === (OLD_CLOCKS.get(key) ?? key)) ?? defaultClock(s);
+}
+
+/**
+ * A team clock stored by an earlier version in today's shape. One from before the time controls (Fast, Normal, Long,
+ * or a test lobby's own) has no cap: it keeps its own numbers, and the one ceiling every option had then
+ * (`legacyCapSeconds`), so a lobby in play across the deploy finishes on the clock it voted. Missing numbers (never
+ * expected) come from the option its id names.
+ */
+export function upgradeClock(c: Partial<SquadsClock> | null | undefined, s: SquadsSettings = SQUADS): SquadsClock {
+  if (c && typeof c.capSeconds === "number" && typeof c.bankSeconds === "number" && typeof c.topUpSeconds === "number" && typeof c.delaySeconds === "number" && typeof c.incrementSeconds === "number") return c as SquadsClock;
+  const base = clockById(c?.id, s);
+  const num = (x: unknown, d: number) => (typeof x === "number" && Number.isFinite(x) ? x : d);
+  const legacy = !!c && typeof c.capSeconds !== "number";
+  return {
+    id: c?.id ?? base.id,
+    label: c?.label ?? base.label,
+    bankSeconds: num(c?.bankSeconds, base.bankSeconds),
+    topUpSeconds: num(c?.topUpSeconds, base.topUpSeconds),
+    delaySeconds: num(c?.delaySeconds, base.delaySeconds),
+    incrementSeconds: num(c?.incrementSeconds, base.incrementSeconds),
+    capSeconds: legacy ? s.legacyCapSeconds : num(c?.capSeconds, base.capSeconds),
+  };
+}
+
+/** Rules stored by an earlier version: their clock in today's shape (`upgradeClock`). */
+export function upgradeRules<R extends SquadsRules | null>(r: R, s: SquadsSettings = SQUADS): R {
+  if (!r) return r;
+  const clock = upgradeClock(r.clock, s);
+  return clock === r.clock ? r : { ...r, clock };
+}
+
+/**
+ * The mode vote's options, left to right (fixed): Classic, Mercenary, and a third mode shown as "Coming soon" (it can't
+ * be voted for).
+ */
+export const MODE_OPTIONS: readonly SquadsVoteOption[] = [
+  {
+    id: "classic",
+    label: "Classic",
+    blurb: "Just chess: no coins, no blocks",
+    detail: "Same-move tokens in Pairs, as always",
+    patch: {},
+    rule: { mode: "classic" },
+  },
+  {
+    id: "mercenary",
+    label: "Mercenary",
+    blurb: "Earn coins, shop between rounds",
+    detail: "Coins for captures and wins; spend them between rounds on items for the next one. Blocks are on.",
+    patch: {},
+    rule: { mode: "mercenary" },
+  },
+  { id: "soon", label: "Coming soon", blurb: "A third mode is on its way", patch: {}, rule: {}, disabled: true },
+];
+
+/**
+ * The mode vote players see (Dec 2): Mercenary isn't released, so its card is a second "Coming soon" in its place (the
+ * cards keep their size and place). Only a test lobby offers Mercenary (`MODE_OPTIONS`); the server holds the same rule.
+ */
+export const PLAYER_MODE_OPTIONS: readonly SquadsVoteOption[] = MODE_OPTIONS.map((o) =>
+  o.id === "mercenary" ? { id: "soon-mercenary", label: "Coming soon", blurb: "Another mode is on its way", patch: {}, rule: {}, disabled: true } : o,
+);
+
+/** The Start vote's options, left to right (fixed). */
+const START_OPTIONS: readonly SquadsVoteOption[] = [
+  { id: "standard", label: "Normal", blurb: "The usual starting position", patch: {}, rule: { start: "standard" } },
+  { id: "same", label: "One opening", blurb: "Every board from the same opening", patch: {}, rule: { start: "same" } },
+  {
+    id: "random",
+    label: "Random openings",
+    blurb: "Each board its own opening",
+    detail: "Each opening is played on two boards of a match, colors swapped",
+    patch: {},
+    rule: { start: "random" },
+  },
+];
+
+/**
+ * The votes, left to right, with their numbers from settings: Mode, then Start, then Clock. `mercenary`: the Mode vote
+ * offers Mercenary (a test lobby only); otherwise its card is "Coming soon" (`PLAYER_MODE_OPTIONS`).
+ */
+export function squadsVotes(s: SquadsSettings = SQUADS, mercenary = false): readonly SquadsVote[] {
+  const mode = mercenary ? MODE_OPTIONS : PLAYER_MODE_OPTIONS;
+  return [
+    { id: "mode", title: "Which mode?", defaultOption: optionIndex(mode, "classic"), options: mode },
+    {
+      id: "start",
+      title: "How do the boards start?",
+      defaultOption: optionIndex(START_OPTIONS, "standard"),
+      options: START_OPTIONS,
+    },
+    {
+      id: "clock",
+      title: "How fast?",
+      // (By its id: the option a reorder can't move.)
+      defaultOption: Math.max(0, s.clocks.indexOf(defaultClock(s))),
+      // Bullet on the left, the longest on the right (Eric, Oct 16), in the settings' order.
+      options: s.clocks.map((c) => ({
+        id: c.id,
+        label: clockLabel(c),
+        blurb: teamClockLine(c),
+        detail: teamClockDetail(c),
+        patch: {},
+        rule: { clock: c },
+      })),
+    },
+  ];
+}
+
+/**
+ * The votes a lobby holds: all three, or (a test lobby whose mode is set: `?mode=`) Start and Clock only. `mercenary`:
+ * the lobby may vote Mercenary (a test lobby).
+ */
+export function heldVotes(forcedMode: SquadsMode | null | undefined, s: SquadsSettings = SQUADS, mercenary = false): readonly SquadsVote[] {
+  const all = squadsVotes(s, mercenary);
+  return forcedMode ? all.filter((v) => v.id !== "mode") : all;
+}
+
+/** Whether an option of a vote may be voted for (not "Coming soon"). */
+export const votable = (vote: Pick<PregameVote, "options">, option: number): boolean => Number.isInteger(option) && option >= 0 && option < vote.options.length && !vote.options[option]!.disabled;
+
+/**
+ * The bots' mode votes: the lobby draws how strongly its bots lean to Classic (a share in `modeVote.classicLean`), and
+ * each bot votes Classic with that chance, else Mercenary, at a random moment in the window; a share (`skip`) doesn't
+ * vote (they join the winner). Never the third mode. `mercenary` false (a players' lobby: Mercenary isn't offered):
+ * every bot that votes votes Classic.
+ */
+export function botModeVotes(rng: Rng, ids: readonly string[], windowMs: number, skip = 0, s: SquadsSettings = SQUADS, mercenary = true): BotVote[] {
+  const [lo, hi] = s.modeVote.classicLean;
+  const lean = lo + rng() * (hi - lo);
+  const classic = MODE_OPTIONS.findIndex((o) => o.id === "classic");
+  const merc = MODE_OPTIONS.findIndex((o) => o.id === "mercenary");
+  return ids.flatMap((id) => {
+    const option = rng() < lean || !mercenary ? classic : merc;
+    const atMs = Math.round((0.1 + 0.8 * rng()) * windowMs);
+    return skip > 0 && rng() < skip ? [] : [{ id, option, atMs }];
+  });
+}
+
+/**
+ * The rules from each vote's winning option (a vote not held gives its default). `mode`: a test lobby's mode, set by
+ * its link, whatever the vote (it doesn't hold one then). `mercenary`: the lobby may vote Mercenary (a test lobby);
+ * otherwise a vote for its place counts as Classic.
+ */
+export function rulesFromVotes(results: Partial<Record<SquadsVoteId, number>>, s: SquadsSettings = SQUADS, mode?: SquadsMode | null, mercenary = false): SquadsRules {
+  const rules: SquadsRules = { mode: "classic", start: "standard", clock: defaultClock(s) };
+  for (const vote of squadsVotes(s, mercenary)) {
+    let option = vote.options[results[vote.id] ?? vote.defaultOption] ?? vote.options[vote.defaultOption]!;
+    if (option.disabled) option = vote.options[vote.defaultOption]!;
+    Object.assign(rules, option.rule);
+  }
+  if (mode) rules.mode = mode;
+  return rules;
+}
+
+===== FILE: packages/chess/src/theory.ts =====
+/**
+ * Opening theory (docs/areas/fairplay.md, "1 v 1"; docs/decisions/2026-12-01-duel-detection-theory.md): the positions that count as well
+ * known, so a move played into one is never evidence of an engine. The set (theory-data.ts, built by scripts/build-theory.ts from
+ * public data) holds every position of the Lichess masters database reached from the start by moves played in at least `bar` of its
+ * games, and every position along our named openings' lines (lichess-org/chess-openings, CC0), as 32-bit hashes of the position (the
+ * FEN's first four fields).
+ *
+ * A game is in theory from the start until its first move into a position outside the set; that move and every move after it count,
+ * even a later one back into a known position (a transposition), so nobody leaves theory and returns to it for free.
+ */
+import { THEORY_DATA as data } from "./theory-data.ts";
+import { START_FEN, applyMove } from "./rules.ts";
+
+/** A position's key: the board, the side to move, castling and en passant (chess.js writes en passant only when it can be taken). */
+export const theoryKey = (fen: string): string => fen.split(" ").slice(0, 4).join(" ");
+
+/**
+ * A key's 32-bit hash (FNV-1a from the set's own starting value). A position outside the set of 15,000 matches one in it by chance about
+ * once in 290,000 lookups; the build picks the starting value so that no position one move from the set's does (a game leaves theory
+ * there, and only there would a match let a move go unscored).
+ */
+export function theoryHash(key: string, basis: number = data.basis): number {
+  let h = basis;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+let set: Set<number> | null = null;
+/** The set, read once (sorted hashes stored as the gaps between them, base 36). */
+function theorySet(): Set<number> {
+  if (set) return set;
+  set = new Set<number>();
+  let h = 0;
+  for (const gap of data.h.split(",")) {
+    h += parseInt(gap, 36);
+    set.add(h);
+  }
+  return set;
+}
+
+/** Whether a position is in the theory set. */
+export const isTheory = (fen: string): boolean => theorySet().has(theoryHash(theoryKey(fen)));
+
+/** How many positions the set holds, its masters bar (games) and the last month of masters games counted. */
+export const theoryInfo = (): { size: number; bar: number; until: string } => ({ size: theorySet().size, bar: data.bar, until: data.until });
+
+/**
+ * How many of a game's first plies are theory: each moved into a known position, every one before it too. Ply `k` (0-based) is theory
+ * when `k` is below this. A game from another start (none in ranked 1 v 1) has none.
+ */
+export function theoryPlies(moves: readonly string[], start: string = START_FEN): number {
+  if (start !== START_FEN) return 0;
+  let fen = start;
+  for (let k = 0; k < moves.length; k++) {
+    try {
+      fen = applyMove(fen, moves[k]!);
+    } catch {
+      return k;
+    }
+    if (!isTheory(fen)) return k;
+  }
+  return moves.length;
+}
+
+===== FILE: packages/chess/src/timeout-move.ts =====
+/**
+ * The move played when your time runs out (TIMEOUT_MOVE; Eric, Dec 2: "a move that ... doesn't lose you the game, but it
+ * shouldn't be like a top engine move ... it's better to just do nothing" was the bug), the same in every mode;
+ * docs/decisions/2026-12-02-timeout-move.md and 2026-12-03-timeout-move-floor.md). One picker for every site: Dash's flag,
+ * 50 v 50's miss (the pick made for you, the team's move when nobody on it picked), any other turn nobody picked (the runner's
+ * resolveBoard: a raid, a final's mover, a boss battle, Classic) and Squads' missed moves, picks and votes. Each site draws with
+ * its own seeded source, exactly once, so nothing drawn after it shifts. Past TIMEOUT_MOVE.safeAllowed timeouts in a game, a site
+ * that counts them asks for the random stage (`random`: any move allowed; Eric, Dec 3: "it can't be abused";
+ * docs/decisions/2026-12-03-timeout-limit.md).
+ */
+import { TIMEOUT_MOVE, type TimeoutMoveSettings } from "@chessroyale/core";
+import { exchangeNet, legalMoves } from "./rules.ts";
+import { allowsMateInOne } from "./squads/board.ts";
+
+/** A move the judge scored: the mover's expected score after it (0-1) and its loss in points against the round's best (the runner's `scored`, best first). */
+export interface ScoredMove {
+  move: string;
+  expected: number;
+  loss: number;
+}
+
+/**
+ * What else a site knows: `exclude`, moves left out unless nothing else may be played (Squads' Pairs: never the partner's pick);
+ * `lastTo`, the square the other side's last move landed on (Squads, for the recapture); `random`, the limit's random stage (past
+ * TIMEOUT_MOVE.safeAllowed timeouts: `timeoutRandom`): every move allowed, with no safety check, so it may blunder.
+ */
+export interface TimeoutContext {
+  exclude?: readonly string[];
+  lastTo?: string | null;
+  random?: boolean;
+}
+
+/**
+ * Whether a move is safe: by the exchange check (`exchangeNet`) it leaves no more to be taken than the position forces, by less
+ * than `materialPawns` (the floor: nothing, or, when every move allowed loses material, as a fork does, the least any of them
+ * loses; passing up a capture never counts), and it allows no mate in one. A move the check can't read counts as giving nothing up.
+ */
+function safeFor(fen: string, moves: readonly string[], s: TimeoutMoveSettings): (m: string) => boolean {
+  const net = new Map(moves.map((m) => [m, exchangeNet(fen, m) ?? 0] as const));
+  const forced = Math.min(0, Math.max(...net.values()));
+  return (m) => net.get(m)! > forced - s.materialPawns && !allowsMateInOne(fen, m);
+}
+
+/**
+ * The moves the timeout move is drawn from (sorted, so every device draws the same; never empty while a move is allowed).
+ * `allowed`: the moves that may be played (null: every legal move). With `scored` (the judge's numbers, best first; one move
+ * alone, as the lobby's no-judge fallback gives when nobody picked, counts as none), a move **keeps the game** when it is safe, its expected score is no
+ * more than `keepMargin` points under the best's or `level`, whichever is lower, and it loses at most `maxDrop` points against the
+ * best unless the best takes material it passes up (a piece the other side hung may be left; a won game is never thrown back to
+ * level by a quiet move). In order:
+ * 1. the moves below the judge's top `skipTop` that keep the game and lose `minLoss` to `lossCap` points against the best open,
+ *    at random (a real cost whenever the judge's top moves hold one, never a blunder);
+ * 2. none: the one of them nearest that band: the costliest under `minLoss`, else the least-bad over `lossCap`;
+ * 3. none: the lowest-ranked move of the top that keeps the game (a forced move, a recapture you need); none, the best.
+ * Without numbers (or none of them allowed: Squads decides a half without an engine): a capture on `lastTo` that nets
+ * `materialPawns` or more (the recapture), if one is safe; else the safe moves at random; none, the one the exchange check rates best.
+ * The random stage (`ctx.random`): every move allowed (less `exclude`), before any of that.
+ */
+export function timeoutChoices(fen: string, allowed: readonly string[] | null, scored: readonly ScoredMove[], s: TimeoutMoveSettings = TIMEOUT_MOVE, ctx: TimeoutContext = {}): string[] {
+  const all = allowed ?? legalMoves(fen);
+  const exclude = ctx.exclude ?? [];
+  const open = exclude.length && all.some((m) => !exclude.includes(m)) ? all.filter((m) => !exclude.includes(m)) : all;
+  if (!open.length) return [];
+  if (ctx.random) return [...open].sort();
+  const safe = safeFor(fen, open, s);
+  const ranked = scored.filter((m) => open.includes(m.move));
+  if (ranked.length > 1) {
+    const best = ranked[0]!;
+    const gift = (exchangeNet(fen, best.move) ?? 0) >= s.materialPawns;
+    const lost = (m: ScoredMove) => m.loss - best.loss;
+    const keeps = (m: ScoredMove) => safe(m.move) && m.expected >= Math.min(best.expected, s.level) - s.keepMargin / 100 && (gift || lost(m) <= s.maxDrop);
+    const below = ranked.slice(s.skipTop).filter(keeps);
+    const band = below.filter((m) => lost(m) >= s.minLoss && lost(m) <= s.lossCap);
+    if (band.length) return band.map((m) => m.move).sort();
+    const near = below.filter((m) => lost(m) < s.minLoss).at(-1) ?? below.find((m) => lost(m) > s.lossCap) ?? ranked.slice(0, s.skipTop).filter(keeps).at(-1);
+    return [near?.move ?? best.move];
+  }
+  const fine = open.filter(safe);
+  const retake = ctx.lastTo ? fine.filter((m) => m.slice(2, 4) === ctx.lastTo && (exchangeNet(fen, m) ?? 0) >= s.materialPawns) : [];
+  if (retake.length) return retake.sort();
+  if (fine.length) return [...fine].sort();
+  return [[...open].sort((a, b) => (exchangeNet(fen, b) ?? -Infinity) - (exchangeNet(fen, a) ?? -Infinity) || (a < b ? -1 : 1))[0]!];
+}
+
+/**
+ * The timeout move: one of `timeoutChoices` (above), by `pick(n)`, the site's own seeded draw of an index under n, called
+ * exactly once whenever a move is allowed. Null when none is.
+ */
+export function timeoutMove(
+  fen: string,
+  allowed: readonly string[] | null,
+  scored: readonly ScoredMove[],
+  pick: (n: number) => number,
+  s: TimeoutMoveSettings = TIMEOUT_MOVE,
+  ctx: TimeoutContext = {},
+): string | null {
+  const from = timeoutChoices(fen, allowed, scored, s, ctx);
+  return from.length ? from[pick(from.length)]! : null;
+}
+
+===== FILE: packages/chess/src/uci.ts =====
+/**
+ * Stockfish over the standard UCI text protocol. The transport (a Node child
+ * process or a browser Web Worker) is pluggable, so the same code and the same
+ * fixed budget give the same numbers everywhere.
+ */
+
+import { ENGINE_MAX_ELO, ENGINE_MIN_ELO } from "@chessroyale/core";
+import { isChess960Fen } from "./chess960.ts";
+import { applyMove, gameEnd, kingAttacked } from "./rules.ts";
+
+export interface UciTransport {
+  send(command: string): void;
+  onLine(listener: (line: string) => void): void;
+  close(): void;
+  /**
+   * Ends the engine's process now; a fresh one starts with the next command (a browser's Web Worker: its WebAssembly
+   * memory is freed meanwhile). Optional: a transport without it can't be paused (UciEngine.pause only holds its work).
+   */
+  restart?(): void;
+}
+
+export interface EngineOptions {
+  /** Fixed search budget per position. */
+  nodes: number;
+  hashMb: number;
+}
+
+export interface MoveScore {
+  move: string;
+  /** Mover's expected score after this move, 0 to 1. */
+  expected: number;
+  /**
+   * The opponent's best reply, from the same search (the line's second move; the God King's Last Stand names what
+   * a blunder loses with it). Missing when the line is cut short or the game ends.
+   */
+  reply?: string;
+  /** A forced mate in the line, in moves: positive if the mover mates, negative if the mover gets mated. */
+  mate?: number;
+}
+
+export interface Analysis {
+  /** Engine's best move and the mover's expected score after it. */
+  best: MoveScore;
+  /** Scores for every move analyzed (top N plus any requested), best first. */
+  moves: MoveScore[];
+}
+
+/** Expected score from Stockfish's win/draw/loss output (per mille): win + half the draws. */
+export function expectedFromWdl(win: number, draw: number, loss: number): number {
+  const total = win + draw + loss || 1000;
+  return (win + draw / 2) / total;
+}
+
+interface InfoLine {
+  multipv: number;
+  move: string;
+  expected: number;
+  reply?: string;
+  mate?: number;
+}
+
+export function parseInfo(line: string): InfoLine | null {
+  if (!line.startsWith("info ") || !line.includes(" wdl ") || !line.includes(" pv ")) return null;
+  if (line.includes(" lowerbound") || line.includes(" upperbound")) return null;
+  const wdl = line.match(/ wdl (\d+) (\d+) (\d+)/);
+  const pv = line.match(/ pv (\S+)(?: (\S+))?/);
+  const mpv = line.match(/ multipv (\d+)/);
+  const mate = line.match(/ score mate (-?\d+)/);
+  if (!wdl || !pv) return null;
+  return {
+    multipv: mpv ? Number(mpv[1]) : 1,
+    move: pv[1]!,
+    expected: expectedFromWdl(Number(wdl[1]), Number(wdl[2]), Number(wdl[3])),
+    ...(pv[2] ? { reply: pv[2] } : {}),
+    ...(mate ? { mate: Number(mate[1]) } : {}),
+  };
+}
+
+/**
+ * Whether a castling right holds as Stockfish 19 reads it, on that side's back rank (files a to h): K or Q, a rook of
+ * that color between that corner and its king; a file's letter (Chess960), that color's rook on that file; either way
+ * the king on files b to g. Stockfish 19 drops a right that doesn't hold; the engine server's Stockfish 17.1 looks for
+ * its rook past the board's edge (DECISIONS.md, "The engine server's own Stockfish, checked in CI", Oct 15).
+ */
+function castlingRightHolds(backRank: readonly string[], letter: string): boolean {
+  const [king, rook] = letter <= "Z" ? ["K", "R"] : ["k", "r"];
+  const up = letter.toUpperCase();
+  if (up === "K" || up === "Q") {
+    let rookSeen = false;
+    for (const f of up === "K" ? [7, 6, 5, 4, 3, 2, 1] : [0, 1, 2, 3, 4, 5, 6]) {
+      if (backRank[f] === king) return rookSeen;
+      if (backRank[f] === rook) rookSeen = true;
+    }
+    return false;
+  }
+  return backRank[up.charCodeAt(0) - 65] === rook && backRank.slice(1, 7).includes(king);
+}
+
+/**
+ * Why Stockfish would refuse this position, or null: no engine is ever sent one. Stockfish 19 checks a position as it's
+ * set up, and a refused one ends its process with an error (in a browser, its worker's exit thrown into the page:
+ * "ExitStatus", Oct 15) and leaves its last position in place, so a search would answer for the wrong position. Its
+ * rules, as measured against the build the game runs: pieces it reads (KQRBNP, either case) on eight ranks of eight
+ * squares; a side to move; one king a side; no pawn on the first or eighth rank; at most 8 pawns a side; no more pieces
+ * than promotions could have made (beyond a queen, two rooks, two bishops and two knights, no more than the pawns
+ * missing); the side not to move not in check; an en passant square on the sixth rank with White to move, the third
+ * with Black (any other square there is ignored); at most four castling rights, in letters it reads (KQkq, or files);
+ * move counters up to 32767 (the fifty-move count) and 100000 (the move number). One more, for the engine server's
+ * Stockfish 17.1 (which checks nothing): every castling right holds (`castlingRightHolds`), where 19 merely drops one
+ * that doesn't. No game reaches any of these.
+ */
+export function stockfishRefuses(fen: string): string | null {
+  const [board = "", side, castling = "-", ep = "-", half, full] = fen.split(" ");
+  if (side !== "w" && side !== "b") return "no side to move";
+  if (castling !== "-" && !/^[KQkqA-Ha-h]{1,4}$/.test(castling)) return "castling rights it can't read";
+  const ranks = board.split("/");
+  if (ranks.length !== 8) return "not eight ranks";
+  const count: Record<string, number> = {};
+  const rows: string[][] = [];
+  for (let r = 0; r < 8; r++) {
+    const row: string[] = [];
+    for (const c of ranks[r]!) {
+      if (c >= "1" && c <= "8") {
+        row.push(...Array<string>(Number(c)).fill(""));
+        continue;
+      }
+      if (!"KQRBNPkqrbnp".includes(c)) return "a piece it can't read";
+      count[c] = (count[c] ?? 0) + 1;
+      if ((c === "p" || c === "P") && (r === 0 || r === 7)) return "a pawn on the first or eighth rank";
+      row.push(c);
+    }
+    if (row.length !== 8) return "a rank without eight squares";
+    rows.push(row);
+  }
+  for (const [color, up] of [["Black", false], ["White", true]] as const) {
+    const n = (piece: string) => count[up ? piece.toUpperCase() : piece] ?? 0;
+    if (n("k") !== 1) return `${color} hasn't one king`;
+    const pawns = n("p");
+    if (pawns > 8) return `${color} has more than 8 pawns`;
+    const promoted = Math.max(0, n("q") - 1) + Math.max(0, n("r") - 2) + Math.max(0, n("b") - 2) + Math.max(0, n("n") - 2);
+    if (promoted > 8 - pawns) return `${color} has more pieces than promotions could make`;
+  }
+  for (const letter of castling === "-" ? "" : castling) {
+    if (!castlingRightHolds(rows[letter <= "Z" ? 7 : 0]!, letter)) return `a castling right without its rook and king in place (${letter})`;
+  }
+  if (ep !== "-" && !(/^[a-h]/.test(ep) && ep[1] === (side === "w" ? "6" : "3"))) return "an en passant square it can't read, or on the wrong rank";
+  if (Number(half) < 0 || Number(half) > 32767) return "a fifty-move count out of range";
+  if (Number(full) < 0 || Number(full) > 100000) return "a move number out of range";
+  // (Without its castling rights: a Chess960 position's are written by file, which chess.js doesn't read.)
+  if (kingAttacked(`${board} ${side} - - 0 1`, side === "w" ? "b" : "w")) return "the side not to move is in check";
+  return null;
+}
+
+/**
+ * Each line of a search, from its output: each slot's last exact line, as always, unless that lists a move twice.
+ * Stockfish re-sorts its lines as it deepens, and a search cut off mid-line prints that slot as a bound (skipped), so
+ * the slot's last exact line can be from an earlier depth, naming a move that has since moved to another slot: one
+ * move came out twice and another not at all (about 1 search in 5 of the judge's top 8 at 250k nodes). Then each move
+ * is listed once, with the numbers of its own latest exact line, and the moves are the ones in the last line printed
+ * for each slot (bound lines included), in the slots' order. A search with no move twice reads exactly as before.
+ */
+export function searchLines(lines: readonly string[]): InfoLine[] {
+  const exactSlots = new Map<number, InfoLine>();
+  const lastSlots = new Map<number, string>();
+  const exact = new Map<string, InfoLine>();
+  const bound = new Map<string, InfoLine>();
+  for (const l of lines) {
+    const info = parseInfo(l);
+    const any = info ?? parseInfo(l.replace(/ (?:lower|upper)bound/, ""));
+    if (!any) continue;
+    lastSlots.set(any.multipv, any.move);
+    if (info) {
+      exactSlots.set(info.multipv, info);
+      exact.set(info.move, info);
+    } else bound.set(any.move, any);
+  }
+  const bySlot = <T,>(slots: Map<number, T>) => [...slots].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+  const plain = bySlot(exactSlots);
+  if (new Set(plain.map((m) => m.move)).size === plain.length) return plain;
+  const listed = new Set(lastSlots.values());
+  return [...new Set([...plain.map((m) => m.move), ...bySlot(lastSlots)])].filter((m) => listed.has(m)).map((m) => exact.get(m) ?? bound.get(m)!);
+}
+
+/** Whether `p` settles within `ms` (its timer cleared either way). */
+function settlesWithin(p: Promise<unknown>, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(false), ms);
+    const done = () => {
+      clearTimeout(t);
+      resolve(true);
+    };
+    p.then(done, done);
+  });
+}
+
+/** The speed check's position: a quiet Italian middlegame. */
+const SPEED_FEN = "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 4 6";
+
+export class UciEngine {
+  private listeners: ((line: string) => void)[] = [];
+  private queue: Promise<unknown> = Promise.resolve();
+  /** Whether UCI_Chess960 is on in the engine now (off from the start, as Stockfish starts). */
+  private chess960 = false;
+
+  constructor(
+    private readonly transport: UciTransport,
+    readonly options: EngineOptions,
+  ) {
+    transport.onLine((line) => {
+      for (const l of [...this.listeners]) l(line);
+    });
+  }
+
+  private until(predicate: (line: string) => boolean): Promise<string[]> {
+    return new Promise((resolve) => {
+      const lines: string[] = [];
+      const listener = (line: string) => {
+        lines.push(line);
+        if (predicate(line)) {
+          this.listeners.splice(this.listeners.indexOf(listener), 1);
+          resolve(lines);
+        }
+      };
+      this.listeners.push(listener);
+    });
+  }
+
+  /** Runs jobs one at a time; UCI engines handle one search at once. */
+  private serial<T>(job: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(job, job);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  async init(): Promise<void> {
+    return this.serial(() => this.handshake());
+  }
+
+  /** The engine's start: UCI, its options, ready. */
+  private async handshake(): Promise<void> {
+    const ok = this.until((l) => l === "uciok");
+    this.transport.send("uci");
+    await ok;
+    this.transport.send("setoption name UCI_ShowWDL value true");
+    this.transport.send(`setoption name Hash value ${this.options.hashMb}`);
+    this.transport.send("setoption name Threads value 1");
+    await this.ready();
+  }
+
+  /**
+   * Ends the engine's process until `until` settles, then starts a fresh one, set up as before (a browser: its worker
+   * ends and its WebAssembly memory is freed, so another engine can load alone: Maia on a phone). Work already asked
+   * for finishes first; work asked for meanwhile waits for the fresh engine, so nothing searches in between. Resolves
+   * once the old process has ended. If the fresh one hasn't answered within `reviveMs` (say, short of memory beside
+   * what loaded meanwhile), `revive` is called (to free some) and it's started once more. A transport that can't
+   * restart: the work only waits.
+   */
+  pause(until: Promise<unknown>, revive?: () => void, reviveMs = 15_000): Promise<void> {
+    return new Promise<void>((ended) => {
+      void this.serial(async () => {
+        const restart = this.transport.restart?.bind(this.transport);
+        restart?.();
+        // (A fresh Stockfish starts with UCI_Chess960 off.)
+        this.chess960 = false;
+        ended();
+        await until.then(
+          () => undefined,
+          () => undefined,
+        );
+        if (!restart) return;
+        if (await settlesWithin(this.handshake(), reviveMs)) return;
+        // (The stuck start's own steps may still go on once the new process answers: the same options again, and
+        // one more readyok, which only lets someone's wait for one end early. Harmless.)
+        revive?.();
+        restart();
+        await this.handshake();
+      });
+    });
+  }
+
+  private async ready(): Promise<void> {
+    const r = this.until((l) => l === "readyok");
+    this.transport.send("isready");
+    await r;
+  }
+
+  /**
+   * Sets up a position. A Chess960 one (its castling rooks named by file: chess960.ts) needs UCI_Chess960 on first,
+   * which also makes the engine write castling as the king taking its own rook (e1h1), the way our Chess960 rules
+   * write it; the option goes off again for the next normal position. A normal position after a normal one sends
+   * nothing new, so normal searches are unchanged.
+   */
+  private setPosition(fen: string): void {
+    const chess960 = isChess960Fen(fen);
+    if (chess960 !== this.chess960) {
+      this.transport.send(`setoption name UCI_Chess960 value ${chess960}`);
+      this.chess960 = chess960;
+    }
+    this.transport.send(`position fen ${fen}`);
+  }
+
+  /** One fixed-budget search with a cleared hash. Returns each line's latest score (searchLines). */
+  private async search(fen: string, multipv: number, searchMoves?: readonly string[], nodes = this.options.nodes): Promise<MoveScore[]> {
+    // (A position Stockfish refuses is never sent: no lines, as for a position with no moves.)
+    if (stockfishRefuses(fen)) return [];
+    this.transport.send("ucinewgame");
+    this.transport.send(`setoption name MultiPV value ${multipv}`);
+    await this.ready();
+    this.setPosition(fen);
+    const done = this.until((l) => l.startsWith("bestmove"));
+    this.transport.send(
+      `go nodes ${nodes}` + (searchMoves?.length ? ` searchmoves ${searchMoves.join(" ")}` : ""),
+    );
+    return searchLines(await done).map(({ multipv: _, ...score }) => score);
+  }
+
+  /**
+   * Expected score after each of the given moves: one search restricted to them.
+   * Stockfish occasionally leaves a requested move out of that output; any such
+   * move is scored from the position after it instead (see scoreAfter).
+   */
+  scoreMoves(fen: string, moves: readonly string[]): Promise<MoveScore[]> {
+    // Sorted so the same set of moves always gives the same search, whoever asks.
+    const unique = [...new Set(moves)].sort();
+    return this.serial(async () => {
+      // (A position Stockfish refuses: no scores, rather than made-up ones for the positions after its moves.)
+      if (!unique.length || stockfishRefuses(fen)) return [];
+      const found = await this.search(fen, unique.length, unique);
+      const have = new Set(found.map((m) => m.move));
+      for (const m of unique) if (!have.has(m)) found.push({ move: m, ...(await this.scoreAfter(fen, m)) });
+      return found;
+    });
+  }
+
+  /**
+   * A deeper look at a few moves: one search restricted to them at `nodes` (every move gets far more of the
+   * budget than in the top-8 search). Used to re-check close calls before they cost anyone.
+   */
+  scoreMovesAt(fen: string, moves: readonly string[], nodes: number): Promise<MoveScore[]> {
+    const unique = [...new Set(moves)].sort();
+    return this.serial(async () => (unique.length ? this.search(fen, unique.length, unique, nodes) : []));
+  }
+
+  /**
+   * Mover's expected score after `move`, from a search of the resulting position (or the game result if it ends).
+   * That search's best move is the opponent's best reply, kept with its mate score (seen from the mover's side).
+   */
+  private async scoreAfter(fen: string, move: string): Promise<Omit<MoveScore, "move">> {
+    const next = applyMove(fen, move);
+    const end = gameEnd(next, []);
+    if (end === "checkmate") return { expected: 1 };
+    if (end) return { expected: 0.5 };
+    const [best] = await this.search(next, 1);
+    if (!best) return { expected: 0.5 };
+    return { expected: 1 - best.expected, reply: best.move, ...(best.mate !== undefined ? { mate: -best.mate } : {}) };
+  }
+
+  /** Top N moves with the mover's expected score after each (for bots). */
+  topMoves(fen: string, n: number): Promise<MoveScore[]> {
+    return this.serial(() => this.search(fen, n));
+  }
+
+  /**
+   * The same at another budget (Big Boy's Big Bounce scores a few positions quickly); `moves`: only those searched
+   * (searchmoves: the hippo gardener's plants leave some out, the search's shape otherwise the same).
+   */
+  topMovesAt(fen: string, n: number, nodes: number, moves?: readonly string[]): Promise<MoveScore[]> {
+    return this.serial(() => this.search(fen, n, moves, nodes));
+  }
+
+  /**
+   * The engine's best move plus the expected score after each listed move.
+   * One search covers the top `topN` moves; any listed move outside them gets
+   * a second search restricted to those moves.
+   */
+  analyse(fen: string, moves: readonly string[] = [], topN = 1): Promise<Analysis> {
+    return this.serial(async () => {
+      const top = await this.search(fen, Math.max(1, topN));
+      if (!top.length) throw new Error(`No legal moves in ${fen}`);
+      const have = new Set(top.map((m) => m.move));
+      const missing = [...new Set(moves)].filter((m) => !have.has(m)).sort();
+      const extra = missing.length ? await this.search(fen, missing.length, missing) : [];
+      const gotExtra = new Set(extra.map((m) => m.move));
+      for (const m of missing) if (!gotExtra.has(m)) extra.push({ move: m, ...(await this.scoreAfter(fen, m)) });
+      const all = [...top, ...extra.filter((m) => !have.has(m.move))];
+      return { best: top[0]!, moves: all.sort((a, b) => b.expected - a.expected) };
+    });
+  }
+
+  /**
+   * A move played the way Stockfish plays at a given strength (UCI_Elo, 1320 to
+   * 3190, CCRL-anchored): the boss in a boss battle. Strength limits are switched
+   * off again afterwards, so scoring searches are unaffected. `moveMs`: also never longer than this (the Hidden Boss's
+   * phase 2, four boards on a phone); the search stops at whichever limit comes first.
+   */
+  playAtElo(fen: string, elo: number, nodes = this.options.nodes, moveMs?: number): Promise<string> {
+    return this.serial(async () => {
+      const refused = stockfishRefuses(fen);
+      if (refused) throw new Error(`No move in ${fen}: Stockfish refuses it (${refused})`);
+      this.transport.send("ucinewgame");
+      this.transport.send("setoption name MultiPV value 1");
+      this.transport.send("setoption name UCI_LimitStrength value true");
+      this.transport.send(`setoption name UCI_Elo value ${Math.round(Math.max(ENGINE_MIN_ELO, Math.min(ENGINE_MAX_ELO, elo)))}`);
+      await this.ready();
+      this.setPosition(fen);
+      const done = this.until((l) => l.startsWith("bestmove"));
+      this.transport.send(`go nodes ${nodes}` + (moveMs ? ` movetime ${Math.max(1, Math.round(moveMs))}` : ""));
+      const lines = await done;
+      this.transport.send("setoption name UCI_LimitStrength value false");
+      await this.ready();
+      const move = lines[lines.length - 1]!.split(/\s+/)[1];
+      if (!move || move === "(none)") throw new Error(`No move in ${fen}`);
+      return move;
+    });
+  }
+
+  /**
+   * This engine's speed in nodes per second: one fixed-budget search of a middlegame position, timed (a device's
+   * speed check when it joins a lobby, so the lobby gives faster devices more of the judging).
+   */
+  speed(nodes: number): Promise<number> {
+    return this.serial(async () => {
+      this.transport.send("ucinewgame");
+      this.transport.send("setoption name MultiPV value 1");
+      await this.ready();
+      this.setPosition(SPEED_FEN);
+      const done = this.until((l) => l.startsWith("bestmove"));
+      const t = performance.now();
+      this.transport.send(`go nodes ${nodes}`);
+      await done;
+      return Math.round(nodes / Math.max(0.001, (performance.now() - t) / 1000));
+    });
+  }
+
+  close(): void {
+    try {
+      this.transport.send("quit");
+    } catch {
+      // Already closed.
+    }
+    this.transport.close();
+  }
+}
+

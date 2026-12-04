@@ -1,0 +1,1710 @@
+AUDIT BUNDLE: pass3-5-client-perf-a (part 1 of 5)
+Source: ericmueller21k-gif/chessroyale, main at commit ec334540d1525bb93c74dfbed4dc9699a70c2db8
+Files: 5, total lines: 1689
+
+MANIFEST (path, line count)
+  packages/app/src/board/OwnBoard.tsx  773
+  packages/app/src/board/dom.ts  41
+  packages/app/src/board/logic.ts  659
+  packages/app/src/board/types.ts  119
+  packages/app/src/board/yours.ts  97
+
+===== FILE: packages/app/src/board/OwnBoard.tsx =====
+/**
+ * HunChess's board (docs/areas/board.md): plain elements, CSS transitions and pointer events. It replaced chessground
+ * (GPL-3) on Oct 12, 2026, with the same look and feel, measured side by side in the board lab: 220 ms slides on a
+ * cubic ease in and out, a captured piece fading, a 3 px drag threshold, a dropped piece landing at once and an illegal
+ * one going straight back, the same dots, rings, highlights, arrows and coordinates. Its behavior, where the game
+ * relies on it:
+ * - Taps and drags: a tap selects a piece of the side to move (its dots show), a second tap on a dot moves it (as the
+ *   press goes down); or drag it. A move you make stays on the board until the game next tells the board anything
+ *   (`local`): a game that keeps the position (the Crowd) sees it go back, one that plays it keeps it.
+ * - Pieces keep their identity between positions, so a move slides the piece that moved (castling's rook too).
+ * - The board is drawn a whole multiple of 8 device pixels wide (crisp squares) and writes that size on the wrap
+ *   (--board-width, read as --board-size by everything drawn over the squares, styles.css).
+ * - Boingo's quarter turns are built in: every square is drawn where the turned board shows it (board-view.ts), taps
+ *   are turned back, and the coordinates name the real squares.
+ * - Hollow's dark: a dark square tapped is selected (no piece lifted, no dots); any attempt touching the dark goes to
+ *   onDarkTry unchecked.
+ * - chess.com's habits (docs/decisions/2026-10-28-arrows-and-premoves.md): with a mouse, a right-drag draws an arrow and a
+ *   right-click colors a square (Ctrl, Alt and Shift for other colors), a left-click clears them, and the browser's menu
+ *   never opens over the board; and premoves, on a board whose screen opts in (`premove`): your piece moved ahead while
+ *   it's the other side's turn, played the moment your turn comes (board/yours.ts keeps them, by the game's key).
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { BOARD } from "@chessroyale/core";
+import { haptic, hapticAtLift, hapticAtPress, type LiftTick } from "../haptics.ts";
+import { applyMove, inCheck, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@chessroyale/chess";
+import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
+import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, premoveSquares, pressDown, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
+import type { BoardProps } from "./types.ts";
+import { boardMarksOn, premovesOn } from "../prefs.ts";
+import { addPremove, dropYours, onYours, setMarks, setQueue, yours } from "./yours.ts";
+
+let nextPieceId = 1;
+let boards = 0;
+const NONE: readonly string[] = [];
+const NO_QUEUE: readonly Premove[] = [];
+
+/** A piece's place on the board: its column and row as a share of its own size (a square), so any size fits. */
+const place = (square: string, orientation: "white" | "black", turn: QuarterTurn) => {
+  const { col, row } = cellOf(square, orientation, turn);
+  return `translate(${col * 100}%, ${row * 100}%)`;
+};
+
+interface Track {
+  key: string | null;
+  pieces: BoardPiece[];
+  fading: { piece: BoardPiece; until: number }[];
+  /** Pieces sliding (drawn over the others meanwhile), until when. */
+  sliding: Map<number, number>;
+  orientation: string;
+  turn: QuarterTurn;
+  /** Alfil's elephants among them (or fading), by piece id: drawn with their own art. */
+  elephants: Set<number>;
+  /** Don Dough's gold pieces among them (or fading), by piece id: drawn gold. */
+  gold: Set<number>;
+}
+
+/**
+ * Whether the side to move is in check on the position the board draws. A position drawn for a moment that isn't one chess
+ * can read (Smudgy's revealed rook, still a pawn on the back rank until the paint drips off it) has no check to ring.
+ */
+function inCheckDrawn(fen: string): boolean {
+  try {
+    return inCheck(fen);
+  } catch {
+    return false;
+  }
+}
+
+/** A move you made, shown until the game next tells the board anything new. */
+type Local = { pieces: Map<string, PieceCode>; last: [string, string] };
+/** A pawn taken to its last rank, its piece still to pick (`premove`: one moved ahead, kept under `key`). */
+type Promotion = { from: string; to: string; dark?: boolean; premove?: { key: string; side: "w" | "b"; many: boolean } };
+
+/** What the board's drawing layer tells the board around it (the same object for the board's life). */
+interface BoardActs {
+  move(uci: string, how?: { premove?: boolean }): void;
+  darkTry(uci: string): void;
+  /** A legal move that `moves` doesn't allow, tried: the board's onRefused (none: nothing to work out). */
+  refused: { current?: (uci: string) => void };
+  /** A move the board offers that the game refuses (BoardProps.stopped): it goes to `refused` instead of `move`. */
+  stopped: { current?: (uci: string) => boolean };
+  promote(p: Promotion): void;
+  selectDark(sq: string | null): void;
+  /** The move you made, while it's shown (OwnBoard clears it). */
+  local: { current: Local | null };
+}
+
+/**
+ * The board: its wrap, what the screen draws over it (`children`), the promotion picker, and its drawing layer
+ * (BoardLayer: the squares, pieces, highlights, arrows and coordinates). A screen that draws every frame (a boss's
+ * effect playing over the board) draws this every frame too, so it stays cheap: the drawing layer is drawn again only
+ * when what it shows changes (`boardInputs` in logic.ts), or by itself (a tap, a drag, a slide or a fade ending).
+ */
+export function OwnBoard(props: BoardProps) {
+  const { fen, orientation, lastMove, interactive, moves, onMove, arrows, small, animate = true, children, marks, dark, onDarkTry, turn = 0, elephants, gold, decor, premove } = props;
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
+  const onDarkRef = useRef(onDarkTry);
+  onDarkRef.current = onDarkTry;
+  const onRefusedRef = useRef(props.onRefused);
+  onRefusedRef.current = props.onRefused;
+  const stoppedRef = useRef(props.stopped);
+  stoppedRef.current = props.stopped;
+  const [promotion, setPromotion] = useState<Promotion | null>(null);
+  // Hollow's dark: a dark square tapped (selected without picking anything up).
+  const [darkSel, setDarkSel] = useState<string | null>(null);
+  const darkOn = !!interactive && !!dark?.length && !!onDarkTry;
+
+  // A move you made, shown until the game next tells the board anything new (any of these changing; `arrows` by
+  // identity), as before. Clearing it draws the layer again.
+  const local = useRef<Local | null>(null);
+  const cleared = useRef(0);
+  const deps = [fen, orientation, lastMove, interactive, arrows, animate, moves?.join(), JSON.stringify(marks ?? null), darkOn, dark?.join(), darkSel, turn];
+  const seen = useRef(deps);
+  if (seen.current.length !== deps.length || seen.current.some((d, i) => d !== deps[i])) {
+    seen.current = deps;
+    if (local.current) {
+      local.current = null;
+      cleared.current++;
+    }
+  }
+  // A new position or the dark changing: no dark square stays selected.
+  useLayoutEffect(() => setDarkSel(null), [fen, dark?.join(), interactive]);
+
+  const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: setPromotion, selectDark: setDarkSel, local }), []);
+  // (The same element while nothing it shows has changed: Preact leaves it, and everything in it, alone.)
+  const layer = useMemo(
+    () => <BoardLayer fen={fen} orientation={orientation} lastMove={lastMove} interactive={interactive} moves={moves} arrows={arrows} small={small} animate={animate} marks={marks} dark={dark} darkOn={darkOn} darkSel={darkSel} turn={turn} elephants={elephants} gold={gold} decor={decor} premove={premove} acts={acts} />,
+    [...boardInputs(props), darkOn, darkSel, cleared.current],
+  );
+  const promoWhite = promotion?.premove ? promotion.premove.side === "w" : sideToMove(fen) === "w";
+
+  // (The browser's menu never opens over the board, nor over what the screen draws on it: a right-click there is yours.)
+  return (
+    <div class={`board-wrap ${small ? "board-small" : ""}`} data-dark-sel={darkSel ?? undefined} data-turn={turn || undefined} onContextMenu={(e) => e.preventDefault()}>
+      {layer}
+      <BoardTurn.Provider value={turn}>{children}</BoardTurn.Provider>
+      {promotion && (
+        <div class="promo" role="dialog" aria-label="Promote to">
+          {(["q", "r", "b", "n"] as const).map((p) => (
+            <button
+              type="button"
+              key={p}
+              class={`promo-piece ${promoWhite ? "white" : "black"} ${p}`}
+              onClick={() => {
+                const pr = promotion;
+                setPromotion(null);
+                const uci = pr.from + pr.to + p;
+                if (pr.premove) addPremove(pr.premove.key, { from: pr.from, to: pr.to, promo: p }, pr.premove.many);
+                else if (pr.dark) onDarkRef.current?.(uci);
+                else if (stoppedRef.current?.(uci)) return void onRefusedRef.current?.(uci);
+                else onMoveRef.current?.(uci);
+                // (A move made: its tick, once the move's gone.)
+                haptic("move");
+              }}
+              aria-label={{ q: "Queen", r: "Rook", b: "Bishop", n: "Knight" }[p]}
+            >
+              <piece class={`${promoWhite ? "white" : "black"} ${{ q: "queen", r: "rook", b: "bishop", n: "knight" }[p]}`} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type LayerProps = Omit<BoardProps, "children" | "silent" | "onMove" | "onDarkTry" | "onRefused"> & { darkOn: boolean; darkSel: string | null; acts: BoardActs };
+
+/**
+ * The board's drawing: the squares and their highlights, the pieces (sliding, fading, following a drag), the arrows and
+ * the coordinates, and the taps and drags on them. Drawn again only when what it shows changes (see OwnBoard).
+ */
+function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, small, animate = true, marks, dark, darkOn, darkSel, turn = 0, elephants, gold, decor, premove, acts }: LayerProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [, setTick] = useState(0);
+  const redraw = () => setTick((n) => n + 1);
+  const darkList = darkOn ? dark! : NONE;
+  const uid = useMemo(() => `hb${++boards}`, []);
+  const { local, selectDark: setDarkSel, promote: setPromotion } = acts;
+  // Your arrows, highlights and premoves (board/yours.ts): kept under the game's key when the screen gives one (they stay
+  // through its other screens), else under this board's own, forgotten as it goes. Drawn again as they change.
+  const ykey = premove?.key ?? `board:${uid}`;
+  useEffect(() => onYours((k) => k === ykey && redraw()), [ykey]);
+  useEffect(() => () => dropYours(`board:${uid}`), []);
+  const mine = yours(ykey);
+  const queue = premove && !small ? mine.queue : NO_QUEUE;
+  // (How many times it has drawn, kept on its squares' element: e2e/perf.spec.ts checks that a boss's effect playing
+  // over the board doesn't draw it again every frame.)
+  useLayoutEffect(() => {
+    const el = boardRef.current as (HTMLElement & { hbDraws?: number }) | null;
+    if (el) el.hbDraws = (el.hbDraws ?? 0) + 1;
+  });
+
+  // The next change of position lands at once (a dropped piece), rather than sliding.
+  const landNext = useRef(false);
+
+  const propPieces = useMemo(() => readPieces(fen), [fen]);
+  // (With premoves waiting, each piece moved ahead stands on its new square; unless the screen holds them on theirs.)
+  const base = local.current?.pieces ?? propPieces;
+  const shown = queue.length && !premove?.hold ? premovePieces(base, queue) : base;
+  const shownLast = local.current ? local.current.last : lastMove ? ([lastMove.slice(0, 2), lastMove.slice(2, 4)] as [string, string]) : null;
+  const turnColor = sideToMove(fen);
+  const canAct = !!interactive && !small && !local.current;
+  // Premoves: your pieces moved ahead while the other side is to move (a screen that opts in; Settings → Board).
+  const premoving = !!premove && !premove.watch && !small && !local.current && turnColor !== premove.side && premovesOn();
+  const castling = isChess960Fen(fen) ? "" : (fen.split(" ")[2] ?? "");
+  const dests = useMemo(() => (interactive && !small ? destsFor(fen, moves, darkList) : new Map<string, string[]>()), [fen, interactive, small, moves?.join(), darkList.join()]);
+
+  // ---------------- Which piece is which ----------------
+  const track = useRef<Track>({ key: null, pieces: [], fading: [], sliding: new Map(), orientation, turn, elephants: new Set(), gold: new Set() });
+  const tr = track.current;
+  // (A new way up or a new turn of the board: every piece jumps to its new square, never flies there.)
+  const turned = tr.orientation !== orientation || tr.turn !== turn;
+  let jump = !animate || turned;
+  // (Pieces put straight on new squares in this drawing: the browser must take them before anything slides again.)
+  let jumped = turned;
+  const key = positionKey(shown);
+  const now = performance.now();
+  if (tr.key !== key) {
+    const first = tr.key === null;
+    const { pieces, gone, moved } = follow(first ? [] : tr.pieces, shown, () => nextPieceId++);
+    const slide = !first && animate && !turned && !landNext.current;
+    tr.fading = slide ? [...tr.fading.filter((f) => f.until > now), ...gone.map((piece) => ({ piece, until: now + SLIDE_MS }))] : [];
+    if (slide) for (const id of moved) tr.sliding.set(id, now + SLIDE_MS);
+    else {
+      tr.sliding.clear();
+      jump = true;
+      jumped = !first;
+    }
+    tr.pieces = pieces;
+    tr.key = key;
+  }
+  // (A drop lands at once only as it's made: if the game puts the position back instead, that slides as usual.)
+  landNext.current = false;
+  tr.orientation = orientation;
+  tr.turn = turn;
+  // (The fades and slides that are over let go: a finished fade kept would draw the board again every 20 ms.)
+  const run = stillRunning(tr.fading, tr.sliding, now);
+  tr.fading = run.fading;
+  tr.sliding = run.sliding;
+  const fading = run.fading;
+  // Alfil's elephants: the bishops on their squares now; one taken keeps its art as it fades.
+  if (elephants?.length || tr.elephants.size) {
+    const on = new Set(elephants ?? []);
+    for (const p of tr.pieces) if (p.code[1] === "b" && on.has(p.square)) tr.elephants.add(p.id);
+    else tr.elephants.delete(p.id);
+    for (const id of tr.elephants) if (!tr.pieces.some((p) => p.id === id) && !fading.some((f) => f.piece.id === id)) tr.elephants.delete(id);
+  }
+  // Don Dough's gold pieces: his pieces on their squares now; one taken keeps its gold as it fades.
+  if (gold?.length || tr.gold.size) {
+    const on = new Set(gold ?? []);
+    for (const p of tr.pieces) if (p.code[1] !== "k" && p.code[1] !== "p" && on.has(p.square)) tr.gold.add(p.id);
+    else tr.gold.delete(p.id);
+    for (const id of tr.gold) if (!tr.pieces.some((p) => p.id === id) && !fading.some((f) => f.piece.id === id)) tr.gold.delete(id);
+  }
+  const look = (p: BoardPiece) => `${pieceClass(p.code)}${tr.elephants.has(p.id) ? " elephant" : ""}${tr.gold.has(p.id) ? " gold" : ""}`;
+
+  // Captured pieces fade and sliding ones settle: drawn again once they're done.
+  useEffect(() => {
+    if (run.next === null) return;
+    const t = setTimeout(redraw, Math.max(0, run.next - performance.now()) + 20);
+    return () => clearTimeout(t);
+  });
+  // After a jump, the browser takes the new places before anything slides again (else the next change, in the same
+  // frame, would slide from the old ones).
+  useLayoutEffect(() => {
+    if (jumped) void boardRef.current?.offsetWidth;
+  });
+
+  // ---------------- Selecting and moving ----------------
+  const selected = useRef<string | null>(null);
+  const press = useRef<Press | null>(null);
+  const pressBox = useRef<Box | null>(null);
+  const pressPointer = useRef<number | null>(null);
+  /** The piece the press holds. */
+  const pressId = useRef<number | null>(null);
+  const [dragId, setDragId] = useState<number | null>(null);
+  // (The player's last move here was dragged: the next drag starts at once, as before.)
+  const dragged = useRef(false);
+  /** The press being made is a mouse's (a computer: premoves queue up). */
+  const pressMouse = useRef(false);
+  /** When the press went down (Date.now()): let go within HAPTICS.holdMs, it was a tap. */
+  const pressAt = useRef(0);
+  /** The press going down now (inside onDown), and a move's tick it made, kept for its lift on an iPhone (haptics.ts). */
+  const downNow = useRef<{ pointer: number; square: string } | null>(null);
+  const liftTick = useRef<LiftTick | null>(null);
+  /** A move's tick: as the finger lifts if a press-down made it (an iPhone's tick needs the lift), else at once. */
+  const moveTick = () => {
+    const d = downNow.current;
+    if (d) liftTick.current = hapticAtPress("move", d.pointer, d.square);
+    else haptic("move");
+  };
+  /** A right-drag (an arrow, or a square's color where it started), and the square and color under it now. */
+  const right = useRef<{ from: string; at: string | null; pointer: number; box: Box; mods: PointerEvent } | null>(null);
+  const pieceEls = useRef(new Map<number, HTMLElement>());
+
+  // A new way up or turn of the board: nothing stays selected or held.
+  const lastView = useRef(`${orientation}${turn}`);
+  if (lastView.current !== `${orientation}${turn}`) {
+    lastView.current = `${orientation}${turn}`;
+    selected.current = null;
+    press.current = null;
+  }
+
+  const movable = (sq: string) => (canAct ? shown.get(sq)?.[0] === turnColor : premoving && shown.get(sq)?.[0] === premove!.side);
+  const board: PressBoard = {
+    piece: (sq) => shown.get(sq),
+    movable,
+    canMove: (from, to) => from !== to && movable(from) && (premoving ? premoveDests(shown, from, castling).includes(to) : darkList.length > 0 || !!dests.get(from)?.includes(to)),
+    interactive: !!interactive || premoving,
+  };
+  const live = useRef({ board, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove });
+  live.current = { board, shown, orientation, turn, darkOn, darkList, darkSel, fen, ykey, queue, premoving, premove };
+
+  /** A move from the board (tap-tap or a drop): what it is, as the game sees it. */
+  const userMove = (from: string, to: string, dropped: boolean) => {
+    const s = live.current;
+    if (s.darkList.length && touchesDark(from + to, s.darkList, s.fen)) {
+      const piece = pieceAt(s.fen, from);
+      // (A pawn you can see reaching the last rank: you pick its piece. From the dark: a queen.)
+      if (piece?.type === "p" && !s.darkList.includes(from) && (to[1] === "8" || to[1] === "1")) return setPromotion({ from, to, dark: true });
+      acts.darkTry(from + to);
+      return moveTick();
+    }
+    const legal = gestureMoves(s.fen, moves, from, to);
+    // (Hollow's dark takes a drop anywhere: an ordinary move that isn't on stays where it was.)
+    if (!legal.length) return;
+    // (A move the board offers that the game refuses, Smudgy's painted piece: it stays put, and the screen says why.)
+    if (acts.stopped.current?.(legal[0]!)) return acts.refused.current?.(legal[0]!);
+    landNext.current = dropped;
+    dragged.current = dropped;
+    if (legal.length > 1) {
+      local.current = { pieces: slidePiece(s.shown, from, to), last: [from, to] };
+      redraw();
+      return setPromotion({ from, to });
+    }
+    let after: Map<string, PieceCode>;
+    try {
+      after = readPieces(applyMove(s.fen, legal[0]!));
+    } catch {
+      after = slidePiece(s.shown, from, to);
+    }
+    local.current = { pieces: after, last: [from, to] };
+    redraw();
+    acts.move(legal[0]!);
+    moveTick();
+  };
+
+  /** A move made ahead (a premove): its piece shows at once on its new square, both squares in the premove color. */
+  const premoveMade = (from: string, to: string, dropped: boolean) => {
+    const s = live.current;
+    const side = s.premove!.side;
+    landNext.current = dropped;
+    dragged.current = dropped;
+    const many = pressMouse.current;
+    if (s.shown.get(from)?.[1] === "p" && to[1] === (side === "w" ? "8" : "1")) return setPromotion({ from, to, premove: { key: s.ykey, side, many } });
+    addPremove(s.ykey, { from, to }, many);
+    moveTick();
+  };
+
+  /** A move from the board's gestures: made now, or ahead. */
+  const made = (from: string, to: string, dropped: boolean) => (live.current.premoving ? premoveMade(from, to, dropped) : userMove(from, to, dropped));
+
+  /** Every premove cancelled: the pieces back where they are at once, no colors left. */
+  const cancelPremoves = () => {
+    selected.current = null;
+    landNext.current = true;
+    setQueue(live.current.ykey, []);
+  };
+
+  // Your turn has come with premoves waiting: the first plays at once, a normal move from then on (marked as a premove
+  // for the screen); one the game doesn't allow now is cancelled with every one after it, and a power's refusal goes to
+  // the screen as a move you tried would (premoveTurn).
+  useLayoutEffect(() => {
+    if (!premove || premove.watch || !canAct || turnColor !== premove.side || !premovesOn()) return;
+    const q = yours(ykey).queue;
+    if (!q.length) return;
+    const first = q[0]!;
+    const r = premoveQueueTurn(fen, moves, q, { dark: darkList, stopped: acts.stopped.current });
+    if (r.play) {
+      let after: Map<string, PieceCode>;
+      try {
+        after = readPieces(applyMove(fen, r.play));
+      } catch {
+        after = slidePiece(propPieces, first.from, first.to);
+      }
+      local.current = { pieces: after, last: [first.from, first.to] };
+      // (The move first, then the queue: an online crowd tells its server the next premove after this one's pick.)
+      acts.move(r.play, { premove: true });
+      setQueue(ykey, r.rest);
+      redraw();
+    } else {
+      landNext.current = true;
+      setQueue(ykey, r.rest);
+      if (r.refused) acts.refused.current?.(r.refused);
+    }
+  });
+
+  /** A move tried that chess allows but `moves` doesn't (a boss power stops it): it stays put, and the screen says why. */
+  const refusedTry = (from: string, to: string) => {
+    const s = live.current;
+    const onRefused = acts.refused.current;
+    if (!onRefused || !canAct || s.darkList.length) return;
+    const move = refusedMove(s.fen, moves, from, to);
+    if (move) onRefused(move);
+  };
+
+  const boxOf = (): Box => {
+    const r = boardRef.current!.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  };
+
+  /** The element of the piece a press holds. */
+  const heldEl = () => (pressId.current !== null ? pieceEls.current.get(pressId.current) : undefined);
+
+  /** Puts the dragged piece's center under the pointer. */
+  const dragTo = (p: Press) => {
+    const el = heldEl();
+    const b = pressBox.current;
+    if (!el || !b) return;
+    el.style.transform = `translate(${p.x - b.left - b.width / 16}px, ${p.y - b.top - b.height / 16}px)`;
+  };
+
+  const startDrag = () => {
+    // (No slide while it follows the pointer.)
+    heldEl()?.classList.add("dragging");
+    setDragId(pressId.current);
+  };
+
+  /** Ends a drag: the piece back on its square at once (a move made meanwhile puts it on its new one). */
+  const endDrag = (p: Press) => {
+    const el = heldEl();
+    if (el) {
+      el.style.transform = place(p.from, live.current.orientation, live.current.turn);
+      void el.offsetWidth;
+    }
+    setDragId(null);
+  };
+
+  /**
+   * A right-click (chess.com's): with premoves waiting, it cancels them all; else it starts an arrow (dropped on another
+   * square) or a square's color (let go where it started).
+   */
+  const rightDown = (e: PointerEvent) => {
+    e.preventDefault();
+    const s = live.current;
+    if (s.queue.length) return cancelPremoves();
+    if (!boardMarksOn()) return;
+    const box = boxOf();
+    const sq = squareAtPoint(e.clientX, e.clientY, box, s.orientation, s.turn);
+    if (!sq) return;
+    right.current = { from: sq, at: sq, pointer: e.pointerId, box, mods: e };
+    boardRef.current?.setPointerCapture?.(e.pointerId);
+  };
+
+  const onDown = (e: PointerEvent) => {
+    try {
+      pressedDown(e);
+    } finally {
+      downNow.current = null;
+    }
+  };
+
+  const pressedDown = (e: PointerEvent) => {
+    if (small) return;
+    // (A second finger: the drag in progress is let go.)
+    if (press.current) {
+      cancelPress();
+      return;
+    }
+    const mouse = e.pointerType === "mouse";
+    if (mouse && e.button === 2 && !right.current) return rightDown(e);
+    if (!e.isPrimary || (mouse && e.button !== 0)) return;
+    const s = live.current;
+    const box = boxOf();
+    const sq = squareAtPoint(e.clientX, e.clientY, box, s.orientation, s.turn);
+    if (!sq) return;
+    downNow.current = { pointer: e.pointerId, square: sq };
+    // (A mouse press on the board starts no text selection; a touch's scrolling is decided in onTouch, below.)
+    if (mouse) e.preventDefault();
+    pressMouse.current = mouse;
+    // A left-click anywhere clears your arrows and highlights (so does a move made with the mouse: it starts with one).
+    if (!marksEmpty(yours(s.ykey).marks)) setMarks(s.ykey, NO_MARKS);
+    // A phone's premove (chess.com's app holds one): a tap anywhere but the move of a piece you've picked up cancels it.
+    if (!mouse && s.queue.length && !s.premove?.watch && !(selected.current && s.board.canMove(selected.current, sq))) return void (cancelPremoves(), redraw());
+    // Hollow's dark, before anything else: a dark square tapped is selected; with one selected, the next tap is the
+    // attempt from it (your own piece in plain sight picks that one up instead; the same square lets go).
+    if (s.darkOn) {
+      const mine = s.shown.get(sq)?.[0] === turnColor && !s.darkList.includes(sq);
+      if (s.darkSel) {
+        if (sq === s.darkSel) return void setDarkSel(null);
+        setDarkSel(null);
+        if (!mine) return void (acts.darkTry(s.darkSel + sq), moveTick());
+      } else {
+        const held = selected.current;
+        if (held && sq !== held && mine) selected.current = null;
+        if (s.darkList.includes(sq) && !held) {
+          selected.current = null;
+          setDarkSel(sq);
+          return;
+        }
+      }
+    }
+    const before = selected.current;
+    const r = pressDown(s.board, before, sq, e.clientX, e.clientY, dragged.current);
+    selected.current = r.selected;
+    if (r.move) {
+      dragged.current = false;
+      made(r.move[0], r.move[1], false);
+    } else if (r.press) {
+      press.current = r.press;
+      pressAt.current = Date.now();
+      pressBox.current = box;
+      pressPointer.current = e.pointerId;
+      pressId.current = tr.pieces.find((q) => q.square === sq)?.id ?? null;
+      boardRef.current?.setPointerCapture?.(e.pointerId);
+      if (r.press.started) {
+        startDrag();
+        dragTo(r.press);
+      }
+    } else if (before && before !== sq) refusedTry(before, sq);
+    redraw();
+  };
+
+  const onMovePointer = (e: PointerEvent) => {
+    // A right-drag: the arrow follows it, square by square.
+    const rd = right.current;
+    if (rd && e.pointerId === rd.pointer) {
+      const s = live.current;
+      const at = squareAtPoint(e.clientX, e.clientY, rd.box, s.orientation, s.turn);
+      const color = arrowColor(e) !== arrowColor(rd.mods);
+      rd.mods = e;
+      if (at !== rd.at || color) {
+        rd.at = at;
+        redraw();
+      }
+      return;
+    }
+    const p = press.current;
+    if (!p || e.pointerId !== pressPointer.current) return;
+    const s = live.current;
+    const next = pressMove(p, e.clientX, e.clientY, squareAtPoint(e.clientX, e.clientY, pressBox.current!, s.orientation, s.turn));
+    press.current = next;
+    if (next.started && !p.started) startDrag();
+    if (next.started) dragTo(next);
+  };
+
+  const onUp = (e: PointerEvent) => {
+    // A move's tick kept for this finger's lift (an iPhone): it plays now, on the same square (haptics.ts).
+    const lt = liftTick.current;
+    if (lt && e.pointerId === lt.pointer) {
+      liftTick.current = null;
+      const s = live.current;
+      hapticAtLift(lt, e.pointerId, e.type === "pointerup" ? squareAtPoint(e.clientX, e.clientY, boxOf(), s.orientation, s.turn) : null);
+    }
+    // A right-click let go: on its own square, that square's color; on another, an arrow; off the board, nothing.
+    const rd = right.current;
+    if (rd && e.pointerId === rd.pointer) {
+      right.current = null;
+      const s = live.current;
+      const to = e.type === "pointerup" ? squareAtPoint(e.clientX, e.clientY, rd.box, s.orientation, s.turn) : null;
+      const m = yours(s.ykey).marks;
+      if (to && boardMarksOn()) setMarks(s.ykey, to === rd.from ? toggleSquare(m, to, highlightColor(e)) : toggleArrow(m, { from: rd.from, to, color: arrowColor(e) }));
+      redraw();
+      return;
+    }
+    const p = press.current;
+    if (!p || e.pointerId !== pressPointer.current) return;
+    press.current = null;
+    pressPointer.current = null;
+    const s = live.current;
+    const to = e.type === "pointerup" ? squareAtPoint(e.clientX, e.clientY, pressBox.current!, s.orientation, s.turn) : null;
+    const r = pressUp(s.board, selected.current, p, to);
+    selected.current = r.selected;
+    if (p.started) endDrag(p);
+    if (r.move) made(r.move[0], r.move[1], true);
+    else if (p.started && to && to !== p.from) refusedTry(p.from, to);
+    // A tap that picked up a piece (not one held, nor a drag, nor a tap on the one already picked up): its tick.
+    else if (pickedUp(p, r.selected, to, Date.now() - pressAt.current)) haptic("select");
+    redraw();
+  };
+
+  /** A press let go without a move (a second finger, or its piece gone from under it). */
+  const cancelPress = () => {
+    const p = press.current;
+    if (!p) return;
+    press.current = null;
+    pressPointer.current = null;
+    selected.current = null;
+    if (p.started) endDrag(p);
+    redraw();
+  };
+
+  // The piece being held left its square (a new position): the press is let go.
+  useLayoutEffect(() => {
+    const p = press.current;
+    if (p && !tr.pieces.some((q) => q.id === pressId.current && q.square === p.from)) cancelPress();
+  });
+
+  // A touch that means the board (on a piece, near one, or with one selected) doesn't scroll the page; one on an empty
+  // stretch with nothing selected still can.
+  useLayoutEffect(() => {
+    const el = boardRef.current;
+    if (!el || small) return;
+    const onTouch = (e: TouchEvent) => {
+      if (e.touches.length > 1 || !e.cancelable) return;
+      const t = e.touches[0]!;
+      const s = live.current;
+      const box = boxOf();
+      const sq = squareAtPoint(t.clientX, t.clientY, box, s.orientation, s.turn);
+      if (!sq) return;
+      if (s.shown.has(sq) || selected.current || s.darkSel || pieceCloseTo(s.shown, t.clientX, t.clientY, box, s.orientation, s.turn)) e.preventDefault();
+    };
+    el.addEventListener("touchstart", onTouch, { passive: false });
+    return () => el.removeEventListener("touchstart", onTouch);
+  }, [small]);
+
+  // ---------------- Its size ----------------
+  // Before the first paint (a layout effect), and again whenever the wrap changes size: a whole multiple of 8 device
+  // pixels, written on the wrap for everything drawn over the squares. (Measured without transforms: a board inside a
+  // turning or shaking row keeps its size.)
+  useLayoutEffect(() => {
+    const root = rootRef.current!;
+    const box = containerRef.current!;
+    const wrap = root.parentElement!;
+    const size = (w: number, h: number) => {
+      if (!(w > 0)) return;
+      const width = boardSize(w, window.devicePixelRatio || 1);
+      const height = h > 0 ? width * (h / w) : width;
+      box.style.width = `${width}px`;
+      box.style.height = `${height}px`;
+      wrap.style.setProperty("--board-width", `${width}px`);
+      wrap.style.setProperty("--board-height", `${height}px`);
+    };
+    const cs = getComputedStyle(root);
+    size(parseFloat(cs.width), parseFloat(cs.height));
+    const watch = new ResizeObserver((entries) => {
+      const r = entries[entries.length - 1]!.contentRect;
+      size(r.width, r.height);
+    });
+    watch.observe(root);
+    return () => watch.disconnect();
+  }, []);
+
+  // ---------------- Drawing ----------------
+  const sel = selected.current;
+  const squares = new Map<string, string>();
+  const mark = (sq: string, cls: string) => squares.set(sq, squares.has(sq) ? `${squares.get(sq)} ${cls}` : cls);
+  if (shownLast) for (const sq of shownLast) mark(sq, "last-move");
+  for (const sq of premoveSquares(queue)) mark(sq, "premove");
+  if (BOARD.checkHighlight && !local.current && inCheckDrawn(fen)) {
+    const king = [...shown].find(([, p]) => p === `${turnColor}k`)?.[0];
+    if (king) mark(king, "check");
+  }
+  if (sel) {
+    mark(sel, "selected");
+    if (canAct) for (const d of dests.get(sel) ?? []) mark(d, shown.has(d) ? "move-dest oc" : "move-dest");
+    else if (premoving) for (const d of premoveDests(shown, sel, castling)) mark(d, shown.has(d) ? "move-dest oc" : "move-dest");
+  }
+  for (const [sq, cls] of Object.entries(marks ?? {})) mark(sq, cls);
+  if (darkSel && darkOn) mark(darkSel, "selected");
+
+  const drawn = useMemo(() => drawArrows(arrows ?? [], orientation, turn), [arrows, orientation, turn]);
+  // Your own (never on a small board), under the screen's: your squares under its highlights, your arrows under its.
+  const own = small ? NO_MARKS : mine.marks;
+  const rd = right.current;
+  const drawing = rd?.at && rd.at !== rd.from ? { from: rd.from, to: rd.at, color: arrowColor(rd.mods) } : null;
+  const ownArrows = [...own.arrows.map((a) => userArrowShape(a, orientation, turn)), ...(drawing ? [{ ...userArrowShape(drawing, orientation, turn), key: "drawing" }] : [])];
+  const brushes = [...new Set(drawn.filter((a) => !a.circle).map((a) => a.brush))];
+  const ghost = dragId !== null && press.current ? tr.pieces.find((q) => q.id === dragId) : undefined;
+  const white = orientation === "white";
+
+  return (
+    <div ref={rootRef} class={`board hb orientation-${orientation}${small ? "" : " hb-manipulable"}${jump ? " hb-jump" : ""}`} data-board="own">
+      <div ref={containerRef} class="hb-container">
+        <div ref={boardRef} class="hb-board" onPointerDown={onDown} onPointerMove={onMovePointer} onPointerUp={onUp} onPointerCancel={onUp}>
+          {Object.entries(own.squares).map(([sq, color]) => (
+            <square key={`u${sq}`} class={`uh uh-${color}`} style={{ transform: place(sq, orientation, turn) }} />
+          ))}
+          {[...squares].map(([sq, cls]) => (
+            <square key={sq} class={cls} style={{ transform: place(sq, orientation, turn) }} />
+          ))}
+          {fading.map(({ piece }) => (
+            <piece key={`f${piece.id}`} class={`${look(piece)} fading`} style={{ transform: place(piece.square, orientation, turn) }} />
+          ))}
+          {tr.pieces.map((p) => {
+            const extra = decor?.of(p.square, p.code);
+            return (
+              <piece
+                key={p.id}
+                ref={(el: HTMLElement | null) => {
+                  if (el) pieceEls.current.set(p.id, el);
+                  else pieceEls.current.delete(p.id);
+                }}
+                data-square={p.square}
+                class={`${look(p)}${tr.sliding.has(p.id) ? " anim" : ""}${p.id === dragId ? " dragging" : ""}${extra?.cls ? ` ${extra.cls}` : ""}`}
+                style={{ transform: place(p.square, orientation, turn) }}
+              >
+                {extra?.kids}
+              </piece>
+            );
+          })}
+        </div>
+        {ownArrows.length > 0 && (
+          <svg class="hb-user-arrows" viewBox="-4 -4 8 8" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            {ownArrows.map((a) => (
+              <g key={a.key} class={`ua-${a.color}`} data-arrow={a.key}>
+                <polyline points={a.shaft} stroke-width={USER_ARROW.width} />
+                <polygon points={a.head} />
+              </g>
+            ))}
+          </svg>
+        )}
+        {drawn.length > 0 && (
+          <svg class="hb-shapes" viewBox="-4 -4 8 8" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              {brushes.map((b) => (
+                <marker key={b} id={`${uid}-${b}`} orient="auto" overflow="visible" markerWidth="4" markerHeight="4" refX="2.05" refY="2">
+                  <path d="M0,0 V4 L3,2 Z" fill={BRUSHES[b].color} />
+                </marker>
+              ))}
+            </defs>
+            <g>
+              {drawn.map((a) =>
+                a.circle ? (
+                  <circle key={a.key} stroke={BRUSHES[a.brush].color} stroke-width={4 / 64} fill="none" opacity={BRUSHES[a.brush].opacity} cx={a.circle.x} cy={a.circle.y} r={a.circle.r} />
+                ) : (
+                  <line key={a.key} stroke={BRUSHES[a.brush].color} stroke-width={BRUSHES[a.brush].width / 64} stroke-linecap="round" marker-end={`url(#${uid}-${a.brush})`} opacity={BRUSHES[a.brush].opacity} x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} />
+                ),
+              )}
+            </g>
+          </svg>
+        )}
+        {drawn.some((a) => a.label) && (
+          <svg class="hb-labels" viewBox="-4 -4 8 8" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            {drawn.map(
+              (a) =>
+                a.label && (
+                  <g key={a.key} transform={`translate(${a.label.x},${a.label.y})`}>
+                    <circle r={0.2} fill-opacity={0.8} stroke-opacity={0.7} stroke-width={0.03} fill={BRUSHES[a.brush].color} stroke="white" />
+                    <text font-size={a.label.size} font-family="Noto Sans" text-anchor="middle" fill="white" y={a.label.textY}>
+                      {a.label.text}
+                    </text>
+                  </g>
+                ),
+            )}
+          </svg>
+        )}
+        {!small && (
+          <div class="hb-coords hb-ranks" aria-hidden="true">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
+              <span key={row} class={`hb-coord ${row % 2 ? "hb-on-dark" : "hb-on-light"}`}>
+                {coordLabel(String(white ? 8 - row : row + 1), "ranks", turn)}
+              </span>
+            ))}
+          </div>
+        )}
+        {!small && (
+          <div class="hb-coords hb-files" aria-hidden="true">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((col) => (
+              <span key={col} class={`hb-coord ${(col + 7) % 2 ? "hb-on-dark" : "hb-on-light"}`}>
+                {coordLabel(FILES[white ? col : 7 - col]!, "files", turn)}
+              </span>
+            ))}
+          </div>
+        )}
+        {ghost && <piece class={`ghost ${look(ghost)}`} style={{ transform: place(ghost.square, orientation, turn) }} />}
+      </div>
+    </div>
+  );
+}
+
+===== FILE: packages/app/src/board/dom.ts =====
+/**
+ * Finding the board's parts from what's drawn over it: its squares' box (for measuring), and its piece elements
+ * (Sawyer's split pawns restyle them).
+ */
+
+/** The element exactly over the 64 squares. */
+export const BOARD_SQUARES = ".hb-board";
+
+/** The squares' box of the board in (or containing) an element of a `.board-wrap`. */
+export function boardSquares(near: Element | null | undefined): HTMLElement | null {
+  const wrap = near?.closest(".board-wrap") ?? near;
+  return (wrap?.querySelector<HTMLElement>(BOARD_SQUARES) ?? null) as HTMLElement | null;
+}
+
+const ROLES = ["pawn", "knight", "bishop", "rook", "queen", "king"] as const;
+
+export interface PieceEl {
+  el: HTMLElement;
+  /** The real square it stands on. */
+  square: string;
+  /** Its color and kind as its classes name it: "white pawn". */
+  name: string;
+}
+
+/**
+ * The board's pieces standing on squares (not a captured piece fading out, or the dragging ghost), each with the real
+ * square it's on. `wrap`: the `.board-wrap`.
+ */
+export function boardPieces(wrap: Element): PieceEl[] {
+  const squares = wrap.querySelector(BOARD_SQUARES);
+  if (!squares) return [];
+  const out: PieceEl[] = [];
+  for (const el of Array.from(squares.children) as HTMLElement[]) {
+    if (el.tagName !== "PIECE" || el.classList.contains("fading") || el.classList.contains("ghost")) continue;
+    const square = el.dataset.square;
+    const colour = el.classList.contains("white") ? "white" : el.classList.contains("black") ? "black" : "";
+    const role = ROLES.find((r) => el.classList.contains(r));
+    if (square && colour && role) out.push({ el, square, name: `${colour} ${role}` });
+  }
+  return out;
+}
+
+===== FILE: packages/app/src/board/logic.ts =====
+/**
+ * The board's logic, kept pure so it can be tested without a page (packages/app/test/board-logic.test.ts): which square
+ * is drawn where (either way up, and on a board turned a quarter of the way round: board-view.ts), the square under a
+ * point, the board's size, which pieces slide where when the position changes, the moves a tap or a drag may make, and
+ * the arrows' geometry.
+ *
+ * The behavior and numbers follow the board the game used before (its 3 px drag threshold, its 220 ms slides with a
+ * cubic ease in and out, its arrows' widths and colors), measured against it side by side (Oct 12, 2026), so a player
+ * couldn't tell the two apart.
+ */
+import { HAPTICS } from "@chessroyale/core";
+import { castleShortcuts960, isChess960Fen, legalMoves, touchesDark } from "@chessroyale/chess";
+import { realSquare, viewSquare, type QuarterTurn } from "../board-view.ts";
+import type { BoardProps } from "./types.ts";
+
+export type Orientation = "white" | "black";
+/** A piece: its color and kind, as "wp", "bk", ... */
+export type PieceCode = string;
+
+export const FILES = "abcdefgh";
+
+/** How long a piece takes to slide, and how a captured one fades (ms). */
+export const SLIDE_MS = 220;
+/** A press becomes a drag once the pointer has moved this far (px). */
+export const DRAG_DISTANCE_PX = 3;
+
+/** Every square, in the order the old board went through them (a1, a2, ... a8, b1, ...): ties go to the first. */
+export const ALL_SQUARES: readonly string[] = [...FILES].flatMap((f) => [1, 2, 3, 4, 5, 6, 7, 8].map((r) => `${f}${r}`));
+
+const ROLE_NAME: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+
+/** A piece's classes, as every piece in the game is drawn (`<piece class="white pawn">`). */
+export const pieceClass = (code: PieceCode) => `${code[0] === "w" ? "white" : "black"} ${ROLE_NAME[code[1]!] ?? "pawn"}`;
+
+/** The position's pieces by square, from a FEN (only its placement is read). */
+export function readPieces(fen: string): Map<string, PieceCode> {
+  const out = new Map<string, PieceCode>();
+  const rows = fen.split(" ")[0]!.split("/");
+  for (let i = 0; i < 8 && i < rows.length; i++) {
+    let f = 0;
+    for (const ch of rows[i]!) {
+      if (ch >= "1" && ch <= "8") f += Number(ch);
+      else {
+        if (f < 8) out.set(`${FILES[f]}${8 - i}`, (ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase());
+        f++;
+      }
+    }
+  }
+  return out;
+}
+
+/** A position as a short string (equal positions, equal strings). */
+export const positionKey = (pieces: ReadonlyMap<string, PieceCode>) => [...pieces].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([s, p]) => s + p).join("");
+
+/** Where a square is drawn: its column and row from the board's top-left (0 to 7), either way up, turned or not. */
+export function cellOf(square: string, orientation: Orientation, turn: QuarterTurn = 0): { col: number; row: number } {
+  const v = viewSquare(square, turn);
+  const f = v.charCodeAt(0) - 97;
+  const r = Number(v[1]) - 1;
+  return orientation === "white" ? { col: f, row: 7 - r } : { col: 7 - f, row: r };
+}
+
+/** The square drawn in a column and row (cellOf's inverse). */
+export function squareAt(col: number, row: number, orientation: Orientation, turn: QuarterTurn = 0): string {
+  const f = orientation === "white" ? col : 7 - col;
+  const r = orientation === "white" ? 7 - row : row;
+  return realSquare(`${FILES[f]}${r + 1}`, turn);
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** The square under a point (page pixels) of the board's box, or null off the board. */
+export function squareAtPoint(x: number, y: number, box: Box, orientation: Orientation, turn: QuarterTurn = 0): string | null {
+  const col = Math.floor((8 * (x - box.left)) / box.width);
+  const row = Math.floor((8 * (y - box.top)) / box.height);
+  if (!(col >= 0 && col < 8 && row >= 0 && row < 8)) return null;
+  return squareAt(col, row, orientation, turn);
+}
+
+/** A square's center in page pixels. */
+export function squareCentre(square: string, box: Box, orientation: Orientation, turn: QuarterTurn = 0): { x: number; y: number } {
+  const { col, row } = cellOf(square, orientation, turn);
+  return { x: box.left + ((col + 0.5) * box.width) / 8, y: box.top + ((row + 0.5) * box.height) / 8 };
+}
+
+/**
+ * The board's drawn size for a box `width` px wide on a screen of `dpr` device pixels a CSS pixel: a whole multiple of
+ * 8 device pixels (every square a whole number of them, so square edges are crisp), up to 8 device pixels smaller than
+ * the box. Everything drawn over the squares sizes itself by it (--board-size).
+ */
+export const boardSize = (width: number, dpr: number) => (Math.floor((width * dpr) / 8) * 8) / dpr;
+
+/** Whether a press that has moved (dx, dy) px has become a drag. */
+export const dragStarted = (dx: number, dy: number) => dx * dx + dy * dy >= DRAG_DISTANCE_PX * DRAG_DISTANCE_PX;
+
+/** Whether any piece's center is within a square's width of a point: a touch there means the board, not a scroll. */
+export function pieceCloseTo(pieces: ReadonlyMap<string, PieceCode>, x: number, y: number, box: Box, orientation: Orientation, turn: QuarterTurn = 0): boolean {
+  const r2 = (box.width / 8) ** 2;
+  for (const sq of pieces.keys()) {
+    const c = squareCentre(sq, box, orientation, turn);
+    if ((c.x - x) ** 2 + (c.y - y) ** 2 <= r2) return true;
+  }
+  return false;
+}
+
+/**
+ * Where each piece may go (from square to squares), from the moves allowed (default: every legal move). Hollow's dark:
+ * nothing from, onto or past a dark square (its dots would give the piece away). Chess960: the king may also go onto
+ * the square it castles to, where that can mean nothing else (`gestureMoves`).
+ */
+export function destsFor(fen: string, only?: readonly string[], dark: readonly string[] = []): Map<string, string[]> {
+  const dests = new Map<string, string[]>();
+  const add = (from: string, to: string) => {
+    const list = dests.get(from) ?? [];
+    if (!list.includes(to)) list.push(to);
+    dests.set(from, list);
+  };
+  const all = only ?? legalMoves(fen);
+  for (const m of all) if (!touchesDark(m, dark, fen)) add(m.slice(0, 2), m.slice(2, 4));
+  if (isChess960Fen(fen)) for (const [g, m] of castleShortcuts960(fen, all)) if (!touchesDark(m, dark, fen)) add(g.slice(0, 2), g.slice(2, 4));
+  return dests;
+}
+
+/**
+ * The moves a piece taken from one square to another makes, from the moves allowed (default: every legal move); more
+ * than one is a promotion still to pick. Chess960's castling is written as the king taking its own rook (e1h1), so
+ * the king dragged onto its rook castles; so does the king dragged onto the square it castles to (g1 or c1, as in
+ * normal chess) wherever no other king move goes there and it isn't already there (castleShortcuts960).
+ */
+export function gestureMoves(fen: string, only: readonly string[] | undefined, from: string, to: string): string[] {
+  const all = only ?? legalMoves(fen);
+  const direct = all.filter((m) => m.startsWith(from + to));
+  if (direct.length || !isChess960Fen(fen)) return direct;
+  const castle = castleShortcuts960(fen, all).get(from + to);
+  return castle ? [castle] : [];
+}
+
+/**
+ * A piece taken from one square to another that chess allows but `moves` doesn't (a boss power stops it: Sawyer's saw,
+ * a pie, a toy block, a frozen piece): that move (a promotion's first), for the screen to say why; null for anything
+ * else (allowed, not a move at all, or nothing limits the moves).
+ */
+export function refusedMove(fen: string, moves: readonly string[] | undefined, from: string, to: string): string | null {
+  if (!moves) return null;
+  const legal = gestureMoves(fen, undefined, from, to);
+  return legal.length && !gestureMoves(fen, moves, from, to).length ? legal[0]! : null;
+}
+
+/** The position after a piece is moved from one square to another, nothing else changed (a promotion still to pick). */
+export function slidePiece(pieces: ReadonlyMap<string, PieceCode>, from: string, to: string): Map<string, PieceCode> {
+  const out = new Map(pieces);
+  const p = out.get(from);
+  if (!p) return out;
+  out.delete(from);
+  out.set(to, p);
+  return out;
+}
+
+// ---------------- Which piece went where ----------------
+
+export interface BoardPiece {
+  /** Kept while the piece is on the board, so a move slides it (the same element) rather than drawing a new one. */
+  id: number;
+  code: PieceCode;
+  square: string;
+}
+
+const dist2 = (a: string, b: string) => (a.charCodeAt(0) - b.charCodeAt(0)) ** 2 + (Number(a[1]) - Number(b[1])) ** 2;
+
+/**
+ * The pieces of a new position, following the old one: a piece still on its square keeps its id; a piece on a new
+ * square takes the id of the nearest piece of the same color and kind that left its square (it slides there); the
+ * rest are new. Pieces that left and went nowhere were taken (they fade). As the old board did it: a promoted pawn
+ * fades and its new piece appears.
+ */
+export function follow(prev: readonly BoardPiece[], next: ReadonlyMap<string, PieceCode>, newId: () => number): { pieces: BoardPiece[]; gone: BoardPiece[]; moved: Set<number> } {
+  const before = new Map(prev.map((p) => [p.square, p]));
+  const pieces: BoardPiece[] = [];
+  const missing: BoardPiece[] = [];
+  const arrived: { square: string; code: PieceCode }[] = [];
+  for (const sq of ALL_SQUARES) {
+    const now = next.get(sq);
+    const was = before.get(sq);
+    if (now && was && was.code === now) pieces.push(was);
+    else {
+      if (was) missing.push(was);
+      if (now) arrived.push({ square: sq, code: now });
+    }
+  }
+  const moved = new Set<number>();
+  const taken = new Set<number>();
+  for (const a of arrived) {
+    let best: BoardPiece | null = null;
+    for (const m of missing) if (m.code === a.code && !taken.has(m.id) && (!best || dist2(m.square, a.square) < dist2(best.square, a.square))) best = m;
+    if (best) {
+      taken.add(best.id);
+      moved.add(best.id);
+      pieces.push({ id: best.id, code: a.code, square: a.square });
+    } else pieces.push({ id: newId(), code: a.code, square: a.square });
+  }
+  // (In id order: an element that moved in the page would lose its slide, a re-inserted element having nothing to
+  // slide from.)
+  pieces.sort((a, b) => a.id - b.id);
+  return { pieces, gone: missing.filter((m) => !taken.has(m.id)), moved };
+}
+
+/**
+ * The captured pieces still fading and the pieces still sliding at `now` (those that are over are let go), and when the
+ * next of them ends (null: none), when the board draws again by itself. (A fade kept after it ended had the board drawn
+ * again every 20 ms until the next move: Oct 14, 2026.)
+ */
+export function stillRunning<F extends { until: number }>(fading: readonly F[], sliding: ReadonlyMap<number, number>, now: number): { fading: F[]; sliding: Map<number, number>; next: number | null } {
+  const f = fading.filter((x) => x.until > now);
+  const s = new Map([...sliding].filter(([, until]) => until > now));
+  const next = Math.min(...f.map((x) => x.until), ...s.values());
+  return { fading: f, sliding: s, next: Number.isFinite(next) ? next : null };
+}
+
+// ---------------- Taps and drags ----------------
+
+/** What a press needs to know about the board as it is. */
+export interface PressBoard {
+  /** The piece on a square, if any. */
+  piece(square: string): PieceCode | undefined;
+  /** A piece of the side to move, which may move now. */
+  movable(square: string): boolean;
+  /** A move the board takes now (a destination of the piece, or anywhere in Hollow's dark). */
+  canMove(from: string, to: string): boolean;
+  /** Moving is on (a big board while it's your move). */
+  interactive: boolean;
+}
+
+/** A press on a piece that may become a drag. */
+export interface Press {
+  from: string;
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  /** It has moved DRAG_DISTANCE_PX: the piece follows the pointer. */
+  started: boolean;
+  /** It has been over another square. */
+  left: boolean;
+  /** The square selected before this press. */
+  before: string | null;
+}
+
+/**
+ * A press on a square (`selected`: the square selected before it). A selected piece goes to a destination pressed (a
+ * tap-tap move, made as the second press goes down); a piece of the side to move is selected (and may be dragged);
+ * anything else lets go of the selection. `dragging`: the player's last move on this board was dragged, so the next
+ * drag starts at once (no threshold), as the old board did.
+ */
+export function pressDown(b: PressBoard, selected: string | null, square: string, x: number, y: number, dragging = false): { selected: string | null; move: [string, string] | null; press: Press | null } {
+  if (selected && b.canMove(selected, square)) return { selected: null, move: [selected, square], press: null };
+  let sel = selected;
+  // (Not your move: a press changes nothing, as before.)
+  if (sel && sel !== square && b.interactive) sel = null;
+  if (b.movable(square)) sel = square;
+  const press = b.movable(square) && sel === square ? { from: square, x0: x, y0: y, x, y, started: dragging, left: false, before: selected } : null;
+  return { selected: sel, move: null, press };
+}
+
+/** The pointer moved during a press (`at`: the square under it, or null off the board). */
+export function pressMove(p: Press, x: number, y: number, at: string | null): Press {
+  const started = p.started || dragStarted(x - p.x0, y - p.y0);
+  return { ...p, x, y, started, left: p.left || (started && at !== p.from) };
+}
+
+/**
+ * The press ends over `to` (null: off the board). A drag dropped on another square tries that move; the selection is
+ * let go after a drag dropped back where it started or off the board, after a tap on the piece already selected, and
+ * whenever moving is off.
+ */
+export function pressUp(b: PressBoard, selected: string | null, p: Press, to: string | null): { selected: string | null; move: [string, string] | null } {
+  let sel = selected;
+  let move: [string, string] | null = null;
+  if (to && p.started && to !== p.from) {
+    if (b.canMove(p.from, to)) move = [p.from, to];
+    sel = null;
+  }
+  if ((p.from === p.before || p.left) && (to === p.from || !to)) sel = null;
+  else if (!b.interactive) sel = null;
+  return { selected: sel, move };
+}
+
+/**
+ * A press let go that picked a piece up with a tap (its haptic tick, haptics.ts): not dragged, let go on its own square,
+ * the piece selected and not already before, and let go within `holdMs` (a longer press is a hold: no tick; Eric, Nov 9).
+ */
+export function pickedUp(p: Press, selected: string | null, to: string | null, heldMs: number, holdMs: number = HAPTICS.holdMs): boolean {
+  return !p.started && to === p.from && selected === p.from && p.before !== p.from && heldMs < holdMs;
+}
+
+// ---------------- Arrows ----------------
+
+export type Brush = "green" | "blue" | "red" | "yellow" | "paleGrey" | "paleBlue" | "party0" | "party1" | "party2" | "party3";
+
+/** Each arrow color: its color, see-through-ness and line width (in 64ths of a square). */
+export const BRUSHES: Record<Brush, { color: string; opacity: number; width: number }> = {
+  green: { color: "#15781B", opacity: 1, width: 10 },
+  red: { color: "#882020", opacity: 1, width: 10 },
+  blue: { color: "#003088", opacity: 1, width: 10 },
+  yellow: { color: "#e68f00", opacity: 1, width: 10 },
+  paleBlue: { color: "#003088", opacity: 0.4, width: 15 },
+  paleGrey: { color: "#4a4a4a", opacity: 0.35, width: 15 },
+  // A Boss Battle party's picks, live, each in its seat's color (PARTY_COLORS; docs/decisions/2026-10-30-boss-party.md).
+  party0: { color: "#e8820c", opacity: 0.85, width: 13 },
+  party1: { color: "#2f6fe0", opacity: 0.85, width: 13 },
+  party2: { color: "#c2349b", opacity: 0.85, width: 13 },
+  // (Seat 3: the Hidden Boss's room's fight of four, Nov 13.)
+  party3: { color: "#2f9e5a", opacity: 0.85, width: 13 },
+};
+
+/**
+ * A Boss Battle party's seat colors (seat 0 orange, 1 blue, 2 pink; 3 green, the Hidden Boss's room's fight of four), the same on every
+ * device: arrows and the discs under pawns.
+ */
+export const PARTY_COLORS = [BRUSHES.party0.color, BRUSHES.party1.color, BRUSHES.party2.color, BRUSHES.party3.color] as const;
+export const partyBrush = (seat: number): Brush => (seat === 1 ? "party1" : seat === 2 ? "party2" : seat === 3 ? "party3" : "party0");
+
+export interface ArrowShape {
+  move: string;
+  brush: Brush;
+  label?: string;
+}
+
+export interface DrawnArrow {
+  key: string;
+  brush: Brush;
+  /** From and to the squares' centers, in squares from the board's center (-4 to 4); the line stops short of the head. */
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** A label at the junction of shaft and head. */
+  label?: { text: string; x: number; y: number; size: number; textY: number };
+  /** A circle on one square (an arrow from a square to itself). */
+  circle?: { x: number; y: number; r: number };
+}
+
+/** An arrow's direction as one of 16 slots (arrows into one square from directions this close shorten). */
+const slot = (dx: number, dy: number) => (Math.round(((Math.atan2(dy, dx) + Math.PI) * 8) / Math.PI) + 16) % 16;
+
+/** The arrows drawn for a list of moves, in squares from the board's center (the old board's arrows, measured). */
+export function drawArrows(arrows: readonly ArrowShape[], orientation: Orientation, turn: QuarterTurn = 0): DrawnArrow[] {
+  const at = (sq: string) => {
+    const { col, row } = cellOf(sq, orientation, turn);
+    return { x: col - 3.5, y: row - 3.5 };
+  };
+  const into = new Map<string, Set<number>>();
+  for (const a of arrows) {
+    const f = at(a.move.slice(0, 2));
+    const t = at(a.move.slice(2, 4));
+    const set = into.get(a.move.slice(2, 4)) ?? new Set();
+    set.add(slot(t.x - f.x, t.y - f.y));
+    into.set(a.move.slice(2, 4), set);
+  }
+  return arrows.map((a, i) => {
+    const f = at(a.move.slice(0, 2));
+    const t = at(a.move.slice(2, 4));
+    const slots = into.get(a.move.slice(2, 4))!;
+    const short = slots.size > 1;
+    const key = `${i}:${a.move}:${a.brush}:${a.label ?? ""}`;
+    const out: DrawnArrow = { key, brush: a.brush, x1: f.x, y1: f.y, x2: t.x, y2: t.y };
+    if (f.x === t.x && f.y === t.y) out.circle = { x: f.x, y: f.y, r: 0.5 - 4 / 64 / 2 };
+    else {
+      const angle = Math.atan2(t.y - f.y, t.x - f.x);
+      const m = (short ? 20 : 10) / 64;
+      out.x2 = t.x - Math.cos(angle) * m;
+      out.y2 = t.y - Math.sin(angle) * m;
+    }
+    if (a.label) {
+      // At the junction of the shaft and the head (further back with another arrow into the square, and further for a
+      // knight's beside another's).
+      let mag = Math.hypot(t.x - f.x, t.y - f.y);
+      const back = Math.atan2(t.y - f.y, t.x - f.x) + Math.PI;
+      mag -= 33 / 64;
+      if (short) {
+        mag -= 10 / 64;
+        const s = slot(t.x - f.x, t.y - f.y);
+        if ((slots.has((s + 1) % 16) || slots.has((s + 15) % 16)) && s & 1) mag -= 0.4;
+      }
+      const size = 0.4 * 0.75 ** a.label.length;
+      out.label = { text: a.label, x: f.x - Math.cos(back) * mag, y: f.y - Math.sin(back) * mag, size, textY: 0.13 * 0.75 ** a.label.length };
+    }
+    return out;
+  });
+}
+
+// ---------------- Your own arrows and highlights (chess.com's) ----------------
+
+/**
+ * A color of your own arrows and square highlights (chess.com's: docs/decisions/2026-10-28-arrows-and-premoves.md). The
+ * colors themselves are the stylesheet's (`--ua-*`, styles.css, "Your arrows, highlights and premoves"), so a board
+ * color can have its own.
+ */
+export type MarkColor = "orange" | "red" | "blue" | "green" | "yellow";
+
+/** The keys held as you right-click (a mouse event has these). */
+export interface Mods {
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+}
+
+/** An arrow's color, by the key held: none, chess.com's yellow-orange; Ctrl (or ⌘) red; Alt blue; Shift green. */
+export function arrowColor(m: Mods): MarkColor {
+  if (m.shiftKey) return "green";
+  if (m.ctrlKey || m.metaKey) return "red";
+  if (m.altKey) return "blue";
+  return "orange";
+}
+
+/** A square's color, by the key held: none, red; Ctrl (or ⌘) yellow; Alt blue; Shift green. */
+export function highlightColor(m: Mods): MarkColor {
+  if (m.shiftKey) return "green";
+  if (m.ctrlKey || m.metaKey) return "yellow";
+  if (m.altKey) return "blue";
+  return "red";
+}
+
+export interface UserArrow {
+  from: string;
+  to: string;
+  color: MarkColor;
+}
+
+/** Your arrows and highlighted squares on a board. */
+export interface UserMarks {
+  arrows: readonly UserArrow[];
+  squares: Readonly<Record<string, MarkColor>>;
+}
+
+export const NO_MARKS: UserMarks = { arrows: [], squares: {} };
+
+export const marksEmpty = (m: UserMarks) => !m.arrows.length && !Object.keys(m.squares).length;
+
+/**
+ * A right-drag from one square to another: that arrow drawn; the same arrow again (same color) taken away; the same
+ * squares in another color, recolored.
+ */
+export function toggleArrow(m: UserMarks, a: UserArrow): UserMarks {
+  const i = m.arrows.findIndex((x) => x.from === a.from && x.to === a.to);
+  if (i < 0) return { ...m, arrows: [...m.arrows, a] };
+  const arrows = m.arrows.filter((_, j) => j !== i);
+  return { ...m, arrows: m.arrows[i]!.color === a.color ? arrows : [...arrows, a] };
+}
+
+/** A right-click on a square: it fills with the color; again in the same color, it's cleared; another color, recolored. */
+export function toggleSquare(m: UserMarks, square: string, color: MarkColor): UserMarks {
+  const squares = { ...m.squares };
+  if (squares[square] === color) delete squares[square];
+  else squares[square] = color;
+  return { ...m, squares };
+}
+
+/**
+ * Your arrows' size, in squares (matched to chess.com's by eye: a shaft a little under a quarter of a square wide, a head
+ * just over half a square wide, the tail starting a little way out from the piece's center, the tip on the target
+ * square's center). See-through: the stylesheet's `.hb-user-arrows g` (0.8, as chess.com's).
+ */
+export const USER_ARROW = { width: 0.22, headWidth: 0.6, headLength: 0.42, tail: 0.25 } as const;
+
+/** Whether two squares are a knight's move apart (its arrow is an L, as chess.com draws it). */
+export function knightApart(from: string, to: string): boolean {
+  const df = Math.abs(from.charCodeAt(0) - to.charCodeAt(0));
+  const dr = Math.abs(Number(from[1]) - Number(to[1]));
+  return (df === 1 && dr === 2) || (df === 2 && dr === 1);
+}
+
+/** An arrow of yours as drawn: its shaft (a line, or an L for a knight's move) and its head, in squares from the board's center. */
+export interface UserArrowShape {
+  key: string;
+  color: MarkColor;
+  /** The shaft's points ("x,y x,y …"), a polyline drawn `USER_ARROW.width` wide. */
+  shaft: string;
+  /** The head, a triangle ("x,y x,y x,y"). */
+  head: string;
+}
+
+const pt = (x: number, y: number) => `${Math.round(x * 1000) / 1000},${Math.round(y * 1000) / 1000}`;
+
+/**
+ * Where an arrow of yours is drawn, either way up and turned: from just out of its square's center to the target's
+ * center; a knight's arrow goes along its longer leg first, then turns (chess.com's L).
+ */
+export function userArrowShape(a: UserArrow, orientation: Orientation, turn: QuarterTurn = 0): UserArrowShape {
+  const at = (sq: string) => {
+    const { col, row } = cellOf(sq, orientation, turn);
+    return { x: col - 3.5, y: row - 3.5 };
+  };
+  const f = at(a.from);
+  const t = at(a.to);
+  const unit = (dx: number, dy: number) => {
+    const l = Math.hypot(dx, dy) || 1;
+    return { x: dx / l, y: dy / l };
+  };
+  // (A knight's L turns at the end of its longer leg.)
+  const corner = knightApart(a.from, a.to) ? (Math.abs(t.y - f.y) > Math.abs(t.x - f.x) ? { x: f.x, y: t.y } : { x: t.x, y: f.y }) : null;
+  const first = corner ?? t;
+  const d1 = unit(first.x - f.x, first.y - f.y);
+  const d2 = corner ? unit(t.x - corner.x, t.y - corner.y) : d1;
+  const { width, headWidth, headLength, tail } = USER_ARROW;
+  const start = { x: f.x + d1.x * tail, y: f.y + d1.y * tail };
+  const base = { x: t.x - d2.x * headLength, y: t.y - d2.y * headLength };
+  // (The shaft runs a hair into the head, so no seam shows between them; an L's first leg runs half its width past the
+  // corner, so the turn is square.)
+  const end = { x: base.x + d2.x * 0.02, y: base.y + d2.y * 0.02 };
+  const shaft = (corner ? [start, { x: corner.x + d1.x * (width / 2), y: corner.y + d1.y * (width / 2) }, corner, end] : [start, end]).map((p) => pt(p.x, p.y)).join(" ");
+  const n = { x: -d2.y * (headWidth / 2), y: d2.x * (headWidth / 2) };
+  const head = [pt(base.x + n.x, base.y + n.y), pt(t.x, t.y), pt(base.x - n.x, base.y - n.y)].join(" ");
+  return { key: `${a.from}${a.to}`, color: a.color, shaft, head };
+}
+
+// ---------------- Premoves (chess.com's) ----------------
+
+/** A move made ahead, while it was the other side's turn: from, to, and the piece a pawn promotes to. */
+export interface Premove {
+  from: string;
+  to: string;
+  promo?: string;
+}
+
+export const premoveUci = (p: Premove) => p.from + p.to + (p.promo ?? "");
+
+/**
+ * Where a piece may be moved ahead (chessground's premove destinations, as chess.com allows): anywhere its own pattern
+ * reaches, whatever stands between or on the square (a slider through pieces; a pawn's diagonal with nothing there to
+ * take yet; a square your own piece stands on, which may be taken by then). A king also to g1 or c1 (g8, c8) while the
+ * FEN's `castling` rights let it castle that way and it and its rook are home. (No castling premove in a Chess960
+ * position: pass "" for its rights.)
+ */
+export function premoveDests(pieces: ReadonlyMap<string, PieceCode>, from: string, castling = ""): string[] {
+  const p = pieces.get(from);
+  if (!p) return [];
+  const white = p[0] === "w";
+  const x1 = from.charCodeAt(0) - 97;
+  const y1 = Number(from[1]) - 1;
+  const role = p[1];
+  const reach = (x2: number, y2: number): boolean => {
+    const dx = Math.abs(x2 - x1);
+    const dy = Math.abs(y2 - y1);
+    switch (role) {
+      case "p":
+        return white ? dx < 2 && (y2 === y1 + 1 || (y1 === 1 && y2 === 3 && dx === 0)) : dx < 2 && (y2 === y1 - 1 || (y1 === 6 && y2 === 4 && dx === 0));
+      case "n":
+        return (dx === 1 && dy === 2) || (dx === 2 && dy === 1);
+      case "b":
+        return dx === dy;
+      case "r":
+        return dx === 0 || dy === 0;
+      case "q":
+        return dx === dy || dx === 0 || dy === 0;
+      default: {
+        if (dx < 2 && dy < 2) return true;
+        // Castling: from the e-file of its home rank, two files over, the rook home and the right still held.
+        const home = white ? 0 : 7;
+        if (y1 !== home || y2 !== home || x1 !== 4 || dx !== 2) return false;
+        const short = x2 === 6;
+        const right = white ? (short ? "K" : "Q") : short ? "k" : "q";
+        return castling.includes(right) && pieces.get(`${short ? "h" : "a"}${home + 1}`) === `${p[0]}r`;
+      }
+    }
+  };
+  const out: string[] = [];
+  for (const sq of ALL_SQUARES) {
+    if (sq === from) continue;
+    if (reach(sq.charCodeAt(0) - 97, Number(sq[1]) - 1)) out.push(sq);
+  }
+  return out;
+}
+
+/**
+ * The pieces as they'd stand with your premoves made, one after another: each piece on its new square (whatever stood
+ * there is gone), a promoting pawn as its piece, castling's rook beside its king.
+ */
+export function premovePieces(pieces: ReadonlyMap<string, PieceCode>, queue: readonly Premove[]): Map<string, PieceCode> {
+  let out = new Map(pieces);
+  for (const p of queue) {
+    const code = out.get(p.from);
+    if (!code) continue;
+    const castle = code[1] === "k" && p.from[0] === "e" && p.from[1] === p.to[1] && Math.abs(p.to.charCodeAt(0) - p.from.charCodeAt(0)) === 2;
+    out = slidePiece(out, p.from, p.to);
+    if (p.promo) out.set(p.to, code[0] + p.promo);
+    if (castle) {
+      const rank = p.from[1]!;
+      out = p.to[0] === "g" ? slidePiece(out, `h${rank}`, `f${rank}`) : slidePiece(out, `a${rank}`, `d${rank}`);
+    }
+  }
+  return out;
+}
+
+/** The squares your premoves color (chess.com's premove red): each one's from and to squares. */
+export const premoveSquares = (queue: readonly Premove[]) => [...new Set(queue.flatMap((p) => [p.from, p.to]))];
+
+/**
+ * Your turn has come with premoves waiting: what the first does. It's played if it's one of the moves allowed now (and
+ * the game doesn't stop it), a normal move from then on. Else it's cancelled, with every premove after it: `refused`
+ * when chess allows it but the game doesn't (a boss power stops it, or Smudgy's painted piece), so the screen can say
+ * why, as for a move you tried. Anything touching Hollow's dark is cancelled (no move goes into the dark unseen).
+ */
+export function premoveTurn(fen: string, moves: readonly string[] | undefined, p: Premove, opts: { dark?: readonly string[]; stopped?: (uci: string) => boolean } = {}): { play: string } | { cancel: true; refused?: string } {
+  if (opts.dark?.length && touchesDark(p.from + p.to, opts.dark, fen)) return { cancel: true };
+  const pick = (list: readonly string[]) => (p.promo ? list.find((m) => m[4] === p.promo) : list.find((m) => !m[4] || m[4] === "q"));
+  const allowed = pick(gestureMoves(fen, moves, p.from, p.to));
+  if (allowed) return opts.stopped?.(allowed) ? { cancel: true, refused: allowed } : { play: allowed };
+  const legal = moves ? pick(gestureMoves(fen, undefined, p.from, p.to)) : undefined;
+  return legal ? { cancel: true, refused: legal } : { cancel: true };
+}
+
+/**
+ * Your turn has come with `queue` waiting (premoveTurn on its first): the move to play now (null: none), the premoves
+ * still waiting after it (each for a later turn of yours), and a refusal for the screen to explain. One that isn't legal
+ * cancels itself and every one after it.
+ */
+export function premoveQueueTurn(fen: string, moves: readonly string[] | undefined, queue: readonly Premove[], opts: { dark?: readonly string[]; stopped?: (uci: string) => boolean } = {}): { play: string | null; rest: readonly Premove[]; refused?: string } {
+  if (!queue.length) return { play: null, rest: queue };
+  const r = premoveTurn(fen, moves, queue[0]!, opts);
+  if ("play" in r) return { play: r.play, rest: queue.slice(1) };
+  return r.refused ? { play: null, rest: [], refused: r.refused } : { play: null, rest: [] };
+}
+
+// ---------------- When the board draws again ----------------
+
+/**
+ * Everything the board's own drawing (its squares, pieces, highlights, arrows and coordinates) is made from, as plain
+ * values: equal lists, the same drawing. The board draws its pieces again only when one of these changes, or on its own
+ * (a tap, a drag, a slide or a fade ending), never just because the screen around it drew again: a boss screen draws
+ * every frame while an effect plays over the board (Oct 14, 2026; docs/areas/board.md). Lists and objects count by
+ * what's in them, not by identity (a screen that builds a fresh `arrows` array each time hasn't changed the board);
+ * the move handlers aren't here (the board calls whichever is current), only whether Hollow's dark takes attempts.
+ */
+export function boardInputs(p: Omit<BoardProps, "children" | "silent" | "onMove">): unknown[] {
+  return [
+    p.fen,
+    p.orientation,
+    p.lastMove ?? null,
+    !!p.interactive,
+    p.moves ? p.moves.join() : null,
+    p.arrows ? p.arrows.map((a) => `${a.move}:${a.brush}:${a.label ?? ""}`).join(" ") : null,
+    !!p.small,
+    p.animate !== false,
+    p.marks ? JSON.stringify(p.marks) : null,
+    p.dark ? p.dark.join() : null,
+    !!p.onDarkTry,
+    p.turn ?? 0,
+    p.elephants?.length ? p.elephants.join() : null,
+    p.gold?.length ? p.gold.join() : null,
+    p.decor?.key ?? null,
+    p.premove ? `${p.premove.key}:${p.premove.side}${p.premove.watch ? ":watch" : ""}${p.premove.hold ? ":hold" : ""}` : null,
+  ];
+}
+
+===== FILE: packages/app/src/board/types.ts =====
+import type { ComponentChildren } from "preact";
+import type { QuarterTurn } from "../board-view.ts";
+import type { Brush } from "./logic.ts";
+
+export interface Arrow {
+  move: string;
+  brush: Brush;
+  /** Short text on the arrow, e.g. an expected score. */
+  label?: string;
+}
+
+/**
+ * What a screen draws on its pieces, as part of each piece's own element, so it slides, fades and is read with the piece (Auto chess's stars and their outline). `key` is
+ * everything `of` depends on, as text: the board's drawing layer is drawn again when it changes (the same contract as `marks`).
+ */
+export interface PieceDecor {
+  key: string;
+  /** For the piece on `square` (`code`: color then role, "wr", "bn"): a class for its element and what is drawn inside it, or nothing. */
+  of(square: string, code: string): { cls?: string; kids: ComponentChildren } | null | undefined;
+}
+
+/** The board's props (components/Board.tsx, board/OwnBoard.tsx). */
+export interface BoardProps {
+  fen: string;
+  /**
+   * Draw `fen` as the game holds it, whatever the battle hides (Smudgy's hidden rook is otherwise drawn as one of his
+   * pawns: camo.ts). Only for a position the crowd could not play on as drawn.
+   */
+  unmasked?: boolean;
+  orientation: "white" | "black";
+  lastMove?: string | null;
+  /** Enable moving for the side to move. */
+  interactive?: boolean;
+  /** Only these moves may be played (default: every legal move). */
+  moves?: readonly string[];
+  /** A move made on the board; `how.premove`: one made ahead (`premove`), played the moment your turn came. */
+  onMove?: (uci: string, how?: { premove?: boolean }) => void;
+  /**
+   * A move tried (a tap on a square, or a drop) that's legal in chess but not one of `moves` (a boss power stops it):
+   * the piece stays where it was, and the screen can say why.
+   */
+  onRefused?: (uci: string) => void;
+  /**
+   * A move the board offers (it is legal on the position it draws) that the game refuses: Smudgy's hidden rook, drawn as
+   * a pawn, makes some moves illegal that look legal (your king into its line, a piece it pins). At such a move the board
+   * calls `onRefused` instead of `onMove` and the piece stays where it was, so a refusal reads as one and never as a move
+   * that snapped back.
+   */
+  stopped?: (uci: string) => boolean;
+  arrows?: Arrow[];
+  small?: boolean;
+  /** No move or capture sound, whatever the sound setting (the home's live window). Small boards are silent too. */
+  silent?: boolean;
+  /** Animate changes (off for instant jumps). */
+  animate?: boolean;
+  /** Drawn over the board (e.g. everyone's picks as see-through pieces). */
+  children?: ComponentChildren;
+  /** Extra square highlights under the pieces: square → class (e.g. the God King's Last Stand marks the blunder). */
+  marks?: Readonly<Record<string, string>>;
+  /**
+   * Hollow's dark: the squares covered (their pieces hidden by the power layer). No move dots from, onto or past them;
+   * a tap on one selects it (the green glow, no dots, nothing picked up); and any move attempt that touches one goes to
+   * `onDarkTry` unchecked (the server says whether it was legal).
+   */
+  dark?: readonly string[];
+  onDarkTry?: (uci: string) => void;
+  /**
+   * The board turned a quarter of the way round, clockwise (Boingo's funhouse): every square is drawn where the turned
+   * board shows it, and taps, drags and moves are turned back (board-view.ts). The coordinates name the real squares.
+   */
+  turn?: QuarterTurn;
+  /**
+   * Alfil's elephants: the squares of the bishops drawn with their own art (bishops in every way; the boss view's
+   * `elephants`). A piece that was one keeps its art as it fades.
+   */
+  elephants?: readonly string[];
+  /**
+   * Don Dough's gold pieces (Gold Plate): the squares of his pieces drawn gold (the boss view's `zebra.gold`; board/pieces/zebra).
+   * A piece that was one keeps its gold as it fades.
+   */
+  gold?: readonly string[];
+  /** Drawn on each piece, inside its element (see `PieceDecor`). Not on a piece that is fading away. */
+  decor?: PieceDecor;
+  /**
+   * Premoves (chess.com's), for a screen that opts in (docs/areas/board.md, "Arrows, highlights and premoves"). While
+   * `side` isn't to move on the board you may move its pieces ahead (drag or tap-tap; a computer lines up several, a
+   * phone one), and the first plays the moment the board is `interactive` with `side` to move (through `onMove`, marked
+   * as a premove); one the game doesn't allow then is cancelled with every one after it (`onRefused` when a power stops
+   * it). `key`: the game and your seat in it: your premoves, arrows and highlights stay through every screen of the game
+   * that passes the same key (a raid's turn and the boss's), and a board with another key starts clean.
+   */
+  premove?: PremoveSeat;
+}
+
+/** A board's premoves: whose they are (see BoardProps.premove). */
+export interface PremoveSeat {
+  key: string;
+  side: "w" | "b";
+  /**
+   * Only show the premoves waiting (a right-click still cancels them): a screen where a tap on the board means something
+   * else (a crowd's reveal, which a tap skips).
+   */
+  watch?: boolean;
+  /**
+   * The premoves waiting keep their pieces on their squares (only their squares colored): a screen showing a position of its own for a
+   * moment, one the moves ahead don't follow from (Dash's "Hang on" taking your move back, Nov 27).
+   */
+  hold?: boolean;
+}
+
+// The board's own elements: a piece (also drawn over the board, and in the promotion picker) and a square's highlight.
+declare module "preact" {
+  namespace JSX {
+    interface IntrinsicElements {
+      piece: HTMLAttributes<HTMLElement>;
+      square: HTMLAttributes<HTMLElement>;
+    }
+  }
+}
+
+===== FILE: packages/app/src/board/yours.ts =====
+/**
+ * What you draw and move ahead on a board (chess.com's habits; docs/areas/board.md, "Arrows, highlights and premoves"):
+ * your arrows and highlighted squares, and your premoves, kept by the board's key, so they stay through every screen of
+ * a game that passes the same key (a raid's turn, then the boss's) and a board with another key starts clean. A board
+ * without a game's key keeps its own (`board:N`), dropped as it goes.
+ *
+ * Only on this device: your arrows and highlights are never sent anywhere. A premove becomes a move only when your turn
+ * comes (the board plays it through its `onMove`); an online crowd match tells its server the first one ahead (net.ts,
+ * `premove`), so fair play can tell a premove from a fast move.
+ */
+import { NO_MARKS, marksEmpty, type Premove, type UserMarks } from "./logic.ts";
+
+export interface Yours {
+  /** Your premoves, first first. */
+  queue: readonly Premove[];
+  marks: UserMarks;
+}
+
+const EMPTY: Yours = { queue: [], marks: NO_MARKS };
+/** (A few games' worth: the oldest key goes first.) */
+const KEEP = 8;
+const entries = new Map<string, Yours>();
+const listeners = new Set<(key: string) => void>();
+
+export function yours(key: string): Yours {
+  return entries.get(key) ?? EMPTY;
+}
+
+function put(key: string, next: Yours) {
+  // (Kept last, as the newest; nothing to keep, nothing kept.)
+  entries.delete(key);
+  if (next.queue.length || !marksEmpty(next.marks)) entries.set(key, next);
+  while (entries.size > KEEP) entries.delete(entries.keys().next().value!);
+  for (const l of [...listeners]) l(key);
+}
+
+export function setQueue(key: string, queue: readonly Premove[]) {
+  const was = yours(key);
+  if (was.queue === queue) return;
+  put(key, { ...was, queue });
+}
+
+export function setMarks(key: string, marks: UserMarks) {
+  const was = yours(key);
+  if (was.marks === marks) return;
+  put(key, { ...was, marks });
+}
+
+/**
+ * A premove made: after the others on a computer (`many`: made with a mouse, chess.com's queue), in place of any other on
+ * a phone (chess.com's app holds one).
+ */
+export function addPremove(key: string, p: Premove, many: boolean) {
+  setQueue(key, many ? [...yours(key).queue, p] : [p]);
+}
+
+/** Forgets a key's premoves and marks (a board of its own going away). Nobody is told: nothing shows them. */
+export function dropYours(key: string) {
+  entries.delete(key);
+}
+
+/** Every premove on every board cancelled (Settings → Board, Premoves switched off). */
+export function clearAllPremoves() {
+  for (const [key, e] of [...entries]) if (e.queue.length) put(key, { ...e, queue: [] });
+}
+
+/**
+ * Every premove on a game's boards cancelled (its listeners told, so an online match tells its server): the Hidden Boss's child
+ * beaten and grown up, a new match against the man from the start on the same board, so a premove made on the child's last
+ * position doesn't play itself there (Nov 13). Marks stay.
+ */
+export function clearPremoves(game: object) {
+  const start = `${gameKey(game)}:`;
+  for (const [key, e] of [...entries]) if (e.queue.length && key.startsWith(start)) put(key, { ...e, queue: [] });
+}
+
+/** Hears every change: the key that changed. */
+export function onYours(fn: (key: string) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+let matches = 0;
+const matchKeys = new WeakMap<object, string>();
+
+/** A short key for a game object (a match or a 1 v 1 session), the same for its whole life: the start of its boards' keys. */
+export function gameKey(game: object): string {
+  let k = matchKeys.get(game);
+  if (!k) {
+    k = `g${++matches}`;
+    matchKeys.set(game, k);
+  }
+  return k;
+}
+
+/** A board's premove key in a game: the game, the board, and the side you move for there. */
+export const seatKey = (game: object, board: number | string, side: "w" | "b") => `${gameKey(game)}:${board}:${side}`;
+
