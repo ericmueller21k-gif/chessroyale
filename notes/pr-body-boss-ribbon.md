@@ -7,7 +7,7 @@ Eric, Dec 4, on the Boss Battle screen: "I don't like those check marks… put i
 - **The round marks and their empty rings are gone from the tiles.** A tile's title still says "Beaten on Hard", "Beaten" or "Not beaten yet".
 - **The difficulty's name is centered between the arrows.** "VERY HARD" is 6.07em wide and its box was 5.6em, so it ran out to the right and sat 4 px off the middle. The box is 6.2em now and centers its line. Each arrow sits about 5 px further out, in one place for all five levels.
 
-**A call for the director to confirm:** the ribbon follows the picked difficulty (`ribbonAt` in `unlocks.ts`). It shows when you've beaten him alone on that difficulty or a harder one, because the server keeps only the hardest. A win with no difficulty kept (a raid, a party, the tower) shows it on every difficulty. Showing it for any win at every difficulty would be a one-line change.
+**Our call (the director's OK, Dec 4):** the ribbon follows the picked difficulty (`ribbonAt` in `unlocks.ts`). It shows when you've beaten him alone on that difficulty or a harder one, because the server keeps only the hardest. A win with no difficulty kept (a raid, a party, the tower) shows it on every difficulty. The decision is in `docs/decisions/2026-12-04-boss-ribbon.md`.
 
 **Not in this PR:** Boss alone's menu keeps its round marks. Eric hasn't said whether they should go too.
 
@@ -23,7 +23,10 @@ Eric, Dec 4, on the Boss Battle screen: "I don't like those check marks… put i
 - `e2e/boss-select.spec.ts`, added to "Boss Battle (Eric, Oct 29)… five difficulty levels…": for each level, the name's center is within 1 px of the arrows' midpoint, and the midpoint is the same for every level.
 - `e2e/areas.json`: `BossRibbon.tsx` added to the select's area.
 
-**Local runs:** see the hand-off message for the results.
+**Local runs**
+- Typecheck passes.
+- e2e, both projects, the select's area and the Stranger: `boss-select` and `boss-party` 33 passed (11 skipped as project-only); `alfil`, `home-ranked`, `hopper` and `stranger` 41 passed (1 skipped). The other specs CI picks for `styles.css` were left to CI.
+- The app's unit tests: 3386 of 3387 pass. The one failure is `test/stale.test.ts` ("serverBuild…"), which fails the same way in this container without this branch's changes, so it comes from the container. This PR doesn't touch `stale.ts`.
 
 **Stills:** branch `stills/boss-ribbon`: `final-phone-light.png`, `final-phone-dark.png`, `final-computer.png`.
 

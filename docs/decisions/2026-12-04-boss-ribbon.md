@@ -6,7 +6,7 @@ hanging banner) he picked the left one without its hanging end: "just the 3D on 
 
 - **The ribbon** (`BossRibbon.tsx`, `.bs-ribbon`): a plain green band across the left of the platform's top face, drawn in the
   platform's own box, so nothing moves. The round marks are gone from the tiles; a tile's title still says "Beaten on Hard".
-- **Our call, when it shows** (`ribbonAt`, unlocks.ts): at the picked difficulty when you've beaten him alone on it or on a harder
+- **Our call, when it shows** (`ribbonAt`, unlocks.ts; the director's OK): at the picked difficulty when you've beaten him alone on it or on a harder
   one, since the server keeps only the hardest. A win with no difficulty kept (a raid, a party, the tower) shows it on every
   difficulty, so a beaten boss always has his ribbon. The ribbon has no difficulty color: at 12 px it looked muddy in the mockup.
 - **Not changed:** Boss alone's menu keeps its round marks until Eric says otherwise.
