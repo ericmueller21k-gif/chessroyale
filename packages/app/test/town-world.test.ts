@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TOWN_TABLES } from "@chessroyale/core";
+import { TOWN_MAP, TOWN_TABLES, stoolSquare } from "@chessroyale/core";
+import { PLAN_D, PLAN_W } from "../src/town/plan.ts";
 import { N, wrapF, wrapI } from "../src/town/camera.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
 import { APRON, BOTS, COLISEUM, HOMES, START, STATUES, TABLES, Walker, createTown, destFor, hasLeft, hasTownBoss, lineBubble, onColiseum, seated, statueAt, stoolAt, tableStates, taken, tick, walkWalker, walkable, type Sq, type Town } from "../src/town/world.ts";
@@ -218,6 +219,11 @@ describe("town square: the park's tables", () => {
 
   it("the park has the tables the server knows of (TOWN_TABLES.parkTables: a beat's seat past them is refused, #1027's review, N4)", () => {
     expect(TABLES.length).toBe(TOWN_TABLES.parkTables);
+    // (And where they stand, with their stools, and the map's size: the server checks a beat's square and seat against core's copy,
+    // TOWN_MAP, since the town audit's S1, Dec 4.)
+    expect(TABLES.map((t) => [t.c, t.r])).toEqual(TOWN_MAP.tables.map(([c, r]) => [c, r]));
+    for (const t of TABLES) expect([stoolSquare(t.i, 0), stoolSquare(t.i, 1)]).toEqual([t.stools[0], t.stools[1]]);
+    expect([PLAN_W, PLAN_D]).toEqual([TOWN_MAP.cols, TOWN_MAP.rows]);
   });
 
   it("a tap on a table walks you to its nearest free stool, where you sit; both taken, beside it; walking on, you stand", () => {

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOSS_PARTY, DEFAULT_SETTINGS, HIDDEN_ROOM, TOWN_AFK, hiddenRoomSettings, mulberry32, pausedLine, type Settings } from "@chessroyale/core";
+import { BOSS_PARTY, DEFAULT_SETTINGS, HIDDEN_ROOM, HIDDEN_ROOM_LINES, TOWN_AFK, hiddenRoomSettings, mulberry32, pausedLine, type Settings } from "@chessroyale/core";
 import { legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
-import { ADMINS_ONLY, DOOR_LOCKED, HiddenRooms, NOT_ENOUGH, NO_FIGHT, ROOM_LIMITS, fightingText, type RoomStart, type RoomView } from "../src/hidden-room.ts";
-import { hiddenRoomResponse, readRoomLimits, type RoomAction, type RoomHub } from "../src/hidden-room-api.ts";
+import { ADMINS_ONLY, HiddenRooms, NOT_ENOUGH, NO_FIGHT, ROOM_LIMITS, ROOM_TAKEN, fightingText, type RoomStart, type RoomView } from "../src/hidden-room.ts";
+import { hiddenRoomResponse, readRoomBeat, readRoomLimits, type RoomAction, type RoomHub } from "../src/hidden-room-api.ts";
 import { LobbyCore, newLobbyRecord, type PartyLobby } from "../src/lobby.ts";
 import { TownChat } from "../src/town-chat.ts";
 import { LiveHub } from "../src/live-hub.ts";
@@ -13,15 +13,15 @@ import { library } from "./lobby-fixture.ts";
 
 /**
  * The Hidden Boss's room challenge (Eric, Nov 12 and 13; hidden-room.ts; docs/decisions/2026-11-13-hidden-boss-challenge.md): four at
- * most in his room, a 5th locked out; one request per town instance, 1 of 4 to 4 of 4; leaving, a cancel or a disconnect drops you; one
+ * most in his room, a 5th kept out; one request per town instance, 1 of 4 to 4 of 4; leaving, a cancel or a disconnect drops you; one
  * request at a time; the 5-minute cap; the admin's test bots and "Win this form", each refused for a player.
  */
 
 const T = "town";
-const at = (c = 3, r = 4) => ({ c, r, idleMs: 0, hidden: false });
+const at = (c = 3, r = 4) => ({ c, r, hidden: false });
 
-describe("the Hidden Boss's room: four at most, the door locked to a 5th", () => {
-  it("counts the people in the room (not only challengers); a 5th at the door finds it locked and stays out", () => {
+describe("the Hidden Boss's room: four at most, a 5th told a team is in it", () => {
+  it("counts the people in the room (not only challengers); a 5th at the door is told a team is in the room and stays out", () => {
     const R = new HiddenRooms();
     for (const [k, id] of ["a", "b", "c", "d"].entries()) {
       const v = R.enter(id, id.toUpperCase(), T, 1000 + k, at());
@@ -32,7 +32,7 @@ describe("the Hidden Boss's room: four at most, the door locked to a 5th", () =>
     // (Nobody has challenged: the room is full all the same.)
     expect(R.look("a", T, 2000).count).toBe(0);
     const e = R.enter("e", "E", T, 2000, at());
-    expect(e).toMatchObject({ in: false, people: 4, max: 4, message: DOOR_LOCKED });
+    expect(e).toMatchObject({ in: false, people: 4, max: 4, message: ROOM_TAKEN });
     expect(R.has("e", T)).toBe(false);
     // (Someone goes down: the 5th gets in.)
     R.leave("b", 2100);
@@ -77,25 +77,45 @@ describe("the Hidden Boss's room: leaving asks, and leaving, a cancel or a disco
     expect(R.look("b", T, 6)).toMatchObject({ count: 0, yours: false, in: true });
   });
 
-  it("a disconnect (no look for HIDDEN_ROOM.silentSec) and the town's AFK drop (no input for TOWN_AFK.bootAfterSec) cancel it too", () => {
+  it("a disconnect (no look for HIDDEN_ROOM.silentSec) cancels it too; and someone not in the request who stays on one square for TOWN_AFK.bootAfterSec is out, by the room's own clock", () => {
     const R = new HiddenRooms();
     R.enter("a", "Ann", T, 0, at());
     R.enter("b", "Bo", T, 0, at());
     R.enter("c", "Cy", T, 0, at());
-    for (const id of ["a", "b", "c"]) R.challenge(id, T, 1);
-    // (b keeps asking but hasn't touched anything for 5 minutes; c stops asking; a is fine.)
+    for (const id of ["a", "c"]) R.challenge(id, T, 1);
+    // (a waits in the request; b keeps asking from the same square and never challenges; c stops asking.)
     let now = 0;
     while (now < TOWN_AFK.bootAfterSec * 1000) {
       now += 5000;
       R.look("a", T, now, at());
-      R.look("b", T, now, { ...at(), idleMs: now });
+      R.look("b", T, now, at());
       if (now < (HIDDEN_ROOM.silentSec - 5) * 1000) R.look("c", T, now, at());
       // (c's last look was at 10 s: gone once it's been silent HIDDEN_ROOM.silentSec.)
-      if (now === 10_000 + HIDDEN_ROOM.silentSec * 1000) expect(R.look("a", T, now)).toMatchObject({ count: 2, names: ["Ann", "Bo"], people: 2 });
-      if (now === 5_000 + HIDDEN_ROOM.silentSec * 1000) expect(R.look("a", T, now)).toMatchObject({ count: 3, people: 3 });
+      if (now === 10_000 + HIDDEN_ROOM.silentSec * 1000) expect(R.look("a", T, now)).toMatchObject({ count: 1, names: ["Ann"], people: 2 });
+      if (now === 5_000 + HIDDEN_ROOM.silentSec * 1000) expect(R.look("a", T, now)).toMatchObject({ count: 2, people: 3 });
     }
-    expect(R.look("a", T, now)).toMatchObject({ count: 1, names: ["Ann"], people: 1 });
+    // (Ann, waiting in the request on one square all along, stays: the request's own cap ends her wait.)
+    expect(R.look("a", T, now)).toMatchObject({ in: true, count: 1, names: ["Ann"], people: 1 });
     expect(R.has("b", T) || R.has("c", T)).toBe(false);
+  });
+
+  it("the town audit, M3: the idle clock is the room's own; what a device says of its idle time is never read", () => {
+    // (It was `now - beat.idleMs`: a script sending 0 was never idle. The app's own beat sends 0 too, and keeps the field.)
+    expect(readRoomBeat({ c: 1, r: 1, idleMs: 0, hidden: false })).toEqual({ c: 1, r: 1, hidden: false });
+    expect(readRoomBeat({ c: 1, r: 1, idleMs: 9e9, hidden: true })).toEqual({ c: 1, r: 1, hidden: true });
+    const R = new HiddenRooms();
+    R.enter("a", "Ann", T, 0, at(1, 1));
+    R.enter("b", "Bo", T, 0, at(2, 2));
+    const boot = TOWN_AFK.bootAfterSec * 1000;
+    // Ann walks; Bo's device says "idleMs: 0" from one square for 5 minutes.
+    for (let now = 5000; now <= boot; now += 5000) {
+      R.look("a", T, now, at(1 + ((now / 5000) % 2), 1));
+      R.look("b", T, now, { ...at(2, 2), idleMs: 0 } as never);
+    }
+    expect(R.has("a", T)).toBe(true);
+    expect(R.has("b", T)).toBe(false);
+    // (Out for standing still in a room with places free: they may come straight back.)
+    expect(R.enter("b", "Bo", T, boot + 1, at(2, 2))).toMatchObject({ in: true, people: 2 });
   });
 
   it("one request at a time: a boss battle begun elsewhere (the hub's drop, from a solo battle's start) ends your place", () => {
@@ -176,7 +196,7 @@ describe("the Hidden Boss's room: the 5-minute cap, and four go in", () => {
 
   it("the town's line names the four: \"Ann, Bo, Cy and Di are fighting the Hidden Boss.\", in the challenge lines' blue", () => {
     expect(fightingText(["Ann", "Bo", "Cy", "Di"], "the Hidden Boss")).toBe("Ann, Bo, Cy and Di are fighting the Hidden Boss.");
-    const line = new TownChat().fighting(fightingText(["Ann", "Bot 1", "Bot 2", "Bot 3"], "the Hidden Boss"), 0);
+    const line = new TownChat().fighting(["ann"], fightingText(["Ann", "Bot 1", "Bot 2", "Bot 3"], "the Hidden Boss"), 0);
     expect(line).toMatchObject({ from: "", name: "", sys: "challenge", text: "Ann, Bot 1, Bot 2 and Bot 3 are fighting the Hidden Boss." });
   });
 });
@@ -193,7 +213,7 @@ describe("the admin's test bots: \"Fill with 3 bots\" (admins only, server-check
     R.enter("adm", "Eric", T, 0, at());
     expect(R.fill("adm", T, true, 1)).toMatchObject({ people: 4, bots: true, count: 0 });
     expect(R.look("adm", T, 2).others.map((o) => o.name)).toEqual(["Bot 1", "Bot 2", "Bot 3"]);
-    expect(R.enter("x", "X", T, 3, at()).message).toBe(DOOR_LOCKED);
+    expect(R.enter("x", "X", T, 3, at()).message).toBe(ROOM_TAKEN);
     // (Twice: nothing more.)
     expect(R.fill("adm", T, true, 4).people).toBe(4);
     expect(R.challenge("adm", T, 10).view).toMatchObject({ count: 1 });
@@ -505,5 +525,301 @@ describe("review round (Nov 13): a ban at his door, a start racing a cancel or a
       expect(v).toMatchObject({ in: true, people: 4, count: 0, outcome: { kind: "ended", message: pausedLine(rest) } });
       expect((await hub.townRead("test:review")).lines).toEqual([]);
     }
+  });
+});
+
+describe("the town audit, M3 (Dec 4): a full room doesn't keep a challenger waiting", () => {
+  const CAP = HIDDEN_ROOM.capSec * 1000;
+  const SHUT = HIDDEN_ROOM.shutSec * 1000;
+  /** Everyone named looks at `now`, each from a square of its own that changes every look (walking: never idle). */
+  const looks = (R: HiddenRooms, ids: string[], now: number) => ids.forEach((id, k) => R.look(id, T, now, at(1 + k, 1 + ((now / 5000) % 2))));
+
+  it("the hold: an account that comes in and never challenges is out a cap after the three challenged and can't come back for a while, and they get their fourth", () => {
+    const R = new HiddenRooms();
+    // The script: in first, then a look every 5 s, walking so it's never idle, never challenging.
+    R.enter("x", "Holder", T, 0, at());
+    for (const [k, id] of ["a", "b", "c"].entries()) R.enter(id, id.toUpperCase(), T, 1000 + k, at());
+    for (const id of ["a", "b", "c"]) R.challenge(id, T, 10_000);
+    expect(R.enter("d", "Di", T, 11_000, at())).toMatchObject({ in: false, message: ROOM_TAKEN });
+    let now = 10_000;
+    while (now + 5000 < 10_000 + CAP) {
+      now += 5000;
+      looks(R, ["x", "a", "b", "c"], now);
+    }
+    // Still in a moment before the cap (it held the place for good before Dec 4)…
+    expect(R.look("a", T, now)).toMatchObject({ people: 4, count: 3 });
+    expect(R.has("x", T)).toBe(true);
+    // …and out at it: a full room, the three waiting on it for the cap, never in the request. Their request ends there too.
+    now = 10_000 + CAP;
+    expect(R.look("x", T, now, at())).toMatchObject({ in: false, people: 3 });
+    expect(R.look("a", T, now + 1).outcome).toMatchObject({ kind: "ended", message: NOT_ENOUGH });
+    // It's told why and for how long; the three challenge again, and a fourth walks in and makes four.
+    expect(R.enter("x", "Holder", T, now + 1, at())).toMatchObject({ in: false, message: HIDDEN_ROOM_LINES.putOut(HIDDEN_ROOM.shutSec / 60) });
+    for (const id of ["a", "b", "c"]) R.challenge(id, T, now + 2);
+    expect(R.enter("d", "Di", T, now + 3, at())).toMatchObject({ in: true, people: 4, count: 3 });
+    const { start } = R.challenge("d", T, now + 4);
+    expect(start?.seats.map((x) => x.id)).toEqual(["a", "b", "c", "d"]);
+    // Out for HIDDEN_ROOM.shutSec from when it was put out, then the door is as anyone's.
+    R.started(start!, "LOBBY", { a: "p", b: "p", c: "p", d: "p" }, now + 5);
+    expect(R.enter("x", "Holder", T, now + SHUT - 1, at())).toMatchObject({ in: false, message: HIDDEN_ROOM_LINES.putOut(1) });
+    expect(R.enter("x", "Holder", T, now + SHUT, at())).toMatchObject({ in: true });
+  });
+
+  /**
+   * The review of #1231, M-1: an hour in a room with a holder's `script` (it runs each second, after its own look). Three challengers
+   * tap Challenge 3, 5 and 8 s after coming in and after each "Sorry, not enough players."; a fifth tries the door every 10 s and
+   * challenges once in. When the holder was put out and what its next try at the door heard, when the four's fight started, and how
+   * many requests ended in "Sorry, not enough players.".
+   */
+  function hour(script: (R: HiddenRooms, now: number, k: number) => void) {
+    const R = new HiddenRooms();
+    const S = 1000;
+    const three = ["a", "b", "c"];
+    R.enter("x", "Holder", T, 0, at());
+    for (const id of three) R.enter(id, id.toUpperCase(), T, 0, at());
+    const tapAt: Record<string, number> = { a: 3 * S, b: 5 * S, c: 8 * S };
+    const told = new Set<number>();
+    let outAt: number | null = null;
+    let fightAt: number | null = null;
+    let shut: string | undefined;
+    let sorry = 0;
+    const tap = (id: string, now: number) => {
+      if (R.challenge(id, T, now).start) fightAt = now;
+    };
+    for (let now = 0, k = 0; now < 3600 * S && fightAt === null; now += S, k++) {
+      three.forEach((id, n) => {
+        const v = R.look(id, T, now, at(1 + n, 1 + (k % 2)));
+        if (v.outcome?.kind === "ended" && !told.has(v.outcome.n)) {
+          told.add(v.outcome.n);
+          if (!n) sorry++;
+          tapAt[id] = now + [3, 5, 8][n]! * S;
+        }
+        if (!v.yours && now >= tapAt[id]!) tap(id, now);
+      });
+      const d = R.has("d", T) ? R.look("d", T, now, at(4, 1 + (k % 2))) : k % 10 === 5 ? R.enter("d", "Di", T, now, at(4, 1)) : null;
+      if (d?.in && !d.yours && fightAt === null) tap("d", now);
+      if (R.has("x", T)) {
+        R.look("x", T, now, at(5, 1 + (k % 2)));
+        script(R, now, k);
+      }
+      if (outAt === null && !R.has("x", T) && fightAt === null) {
+        outAt = now;
+        shut = R.enter("x", "Holder", T, now, at()).message;
+      }
+    }
+    return { outAt, fightAt, sorry, shut };
+  }
+
+  it("the review of #1231, M-1: the count is the account's, so a script that leaves and walks back in, or taps Challenge and Cancel, is put out as one that only looks is", () => {
+    // Each is out 5 minutes after the three began to wait (at 3 s), is told why and for how long, and the fifth makes four within 10 s.
+    const out = { outAt: 3000 + CAP, sorry: 1, shut: HIDDEN_ROOM_LINES.putOut(HIDDEN_ROOM.shutSec / 60) };
+    const looksOnly = hour(() => undefined);
+    expect(looksOnly).toMatchObject(out);
+    expect(looksOnly.fightAt).toBeLessThanOrEqual(3000 + CAP + 10_000);
+    // Way 1: out and straight back in every 4 minutes (a new visit, and the room one short for a moment, each started the clock again).
+    const walksOut = hour((R, now, k) => {
+      if (k === 0 || k % 240) return;
+      R.leave("x", now);
+      expect(R.enter("x", "Holder", T, now, at())).toMatchObject({ in: true });
+    });
+    expect(walksOut).toEqual(looksOnly);
+    // …or every second.
+    expect(hour((R, now) => (R.leave("x", now), void R.enter("x", "Holder", T, now, at())))).toEqual(looksOnly);
+    // Way 2: Challenge and Cancel in one moment, whenever fewer than three others are in the request (never the fourth).
+    const tapsBoth = hour((R, now) => {
+      const v = R.look("x", T, now);
+      if (v.count >= 3 || v.yours) return;
+      expect(R.challenge("x", T, now).start).toBeNull();
+      R.cancel("x", now);
+    });
+    expect(tapsBoth).toEqual(looksOnly);
+  });
+
+  it("the count goes on over a visit and over requests: 4 minutes stood by, 3 away, and a minute more is the cap; in a request that runs to its cap, it starts again", () => {
+    const R = new HiddenRooms();
+    const MIN = 60_000;
+    const all = ["a", "b", "c", "x"];
+    for (const id of all) R.enter(id, id, T, 0, at());
+    // Ann challenges, and the other three stand by for 4 minutes. Then Bo joins her, and one of the others walks out.
+    R.challenge("a", T, 0);
+    let now = 0;
+    for (now = 5000; now <= 4 * MIN; now += 5000) looks(R, all, now);
+    R.challenge("b", T, 4 * MIN);
+    R.leave("x", 4 * MIN);
+    // The request runs to its cap ("Sorry, not enough players." for Ann and Bo), and Ann challenges again.
+    for (; now <= 5 * MIN; now += 5000) looks(R, ["a", "b", "c"], now);
+    expect(R.look("b", T, 5 * MIN + 1).outcome).toMatchObject({ kind: "ended", message: NOT_ENOUGH });
+    R.challenge("a", T, 5 * MIN + 2);
+    for (; now <= 7 * MIN; now += 5000) looks(R, ["a", "b", "c"], now);
+    // The one who walked out comes back 3 minutes later: the room is full again, and the three stand by Ann's new request.
+    expect(R.enter("x", "x", T, 7 * MIN, at())).toMatchObject({ in: true, people: 4, count: 1 });
+    for (now = 7 * MIN + 5000; now < 8 * MIN; now += 5000) looks(R, all, now);
+    expect(all.every((id) => R.has(id, T))).toBe(true);
+    // A minute on, Cy (4 minutes by the first request, 1 by this one) and the one who came back (4 before leaving, 1 since) are out.
+    // Bo stood by 4 minutes too, but the request he joined ran to its cap, so he has all 5 again.
+    looks(R, all, 8 * MIN);
+    expect(all.map((id) => R.has(id, T))).toEqual([true, true, false, false]);
+    for (now = 8 * MIN + 5000; now < 10 * MIN; now += 5000) looks(R, ["a", "b"], now);
+    expect(R.has("b", T)).toBe(true);
+  });
+
+  it("the count is forgotten HIDDEN_ROOM.shutSec after it last grew", () => {
+    const R = new HiddenRooms();
+    for (const id of ["a", "b", "c", "d"]) R.enter(id, id, T, 0, at());
+    R.challenge("a", T, 0);
+    let now = 0;
+    for (now = 5000; now < CAP; now += 5000) looks(R, ["a", "b", "c", "d"], now);
+    R.cancel("a", now - 5000);
+    // Nobody waits for the lock's length; then Ann challenges again, and the three have a whole cap.
+    for (; now <= CAP + SHUT; now += 5000) looks(R, ["a", "b", "c", "d"], now);
+    const asked = now;
+    R.challenge("a", T, asked);
+    for (now = asked + 5000; now < asked + CAP; now += 5000) looks(R, ["a", "b", "c", "d"], now);
+    expect(["a", "b", "c", "d"].every((id) => R.has(id, T))).toBe(true);
+  });
+
+  it("the review of #1231, S-1: a knock at the door lapses, so one refused enter from someone who never comes back puts nobody out", () => {
+    const R = new HiddenRooms();
+    const four = ["a", "b", "c", "d"];
+    for (const id of four) R.enter(id, id.toUpperCase(), T, 0, at());
+    // One knock, and Eve walks off. (It counted for as long as the room stayed full: all four were out a cap later, for 15 minutes.)
+    expect(R.enter("x", "Eve", T, 1000, at())).toMatchObject({ in: false, message: ROOM_TAKEN });
+    for (let now = 5000; now <= 3 * CAP; now += 5000) looks(R, four, now);
+    expect(four.every((id) => R.has(id, T))).toBe(true);
+    // One of them steps out and comes back: the door is as anyone's.
+    R.leave("a", 3 * CAP + 1);
+    expect(R.enter("a", "A", T, 3 * CAP + 2, at())).toMatchObject({ in: true, people: 4 });
+  });
+
+  it("four of them lock nobody out for good: someone turned away who tries again a few minutes later, as the door's line says, has each of them out a cap after the first knock", () => {
+    const R = new HiddenRooms();
+    const four = ["w", "x", "y", "z"];
+    for (const id of four) R.enter(id, id, T, 0, at());
+    expect(R.enter("a", "Ann", T, 5000, at())).toMatchObject({ in: false, message: ROOM_TAKEN });
+    for (let now = 10_000; now < 5000 + CAP; now += 5000) {
+      looks(R, four, now);
+      // (Ann tries again 3 minutes on: the knock is fresh for a cap more.)
+      if (now === 180_000) expect(R.enter("a", "Ann", T, now, at())).toMatchObject({ in: false, message: ROOM_TAKEN });
+    }
+    expect(four.every((id) => R.has(id, T))).toBe(true);
+    looks(R, four, 5000 + CAP);
+    expect(four.some((id) => R.has(id, T))).toBe(false);
+    // Ann walks in; each of the four reads why, and can't come back for the wait. A knock of theirs isn't a wait on Ann.
+    expect(R.enter("a", "Ann", T, 5000 + CAP + 1, at())).toMatchObject({ in: true, people: 1 });
+    for (const id of four) expect(R.enter(id, id, T, 5000 + CAP + 2, at()).message).toBe(HIDDEN_ROOM_LINES.putOut(HIDDEN_ROOM.shutSec / 60));
+    for (let now = 5000 + CAP + 5000; now <= 5000 + 3 * CAP; now += 5000) R.look("a", T, now, at(1, 1 + ((now / 5000) % 2)));
+    expect(R.has("a", T)).toBe(true);
+  });
+
+  it("someone in the request is never put out by a knock: three challenge, a fourth stands by, and a knocker's tries put out only the fourth", () => {
+    const R = new HiddenRooms();
+    const four = ["a", "b", "c", "d"];
+    for (const id of four) R.enter(id, id.toUpperCase(), T, 0, at());
+    // The request's own cap ends it at a cap; the knocks go on, and the three who challenged again are in a request each time.
+    for (let now = 0; now <= 2 * CAP; now += 5000) {
+      looks(R, four, now);
+      for (const id of ["a", "b", "c"]) if (!R.look(id, T, now).yours) R.challenge(id, T, now);
+      if (now % 60_000 === 0) R.enter("x", "Eve", T, now, at());
+    }
+    expect(four.map((id) => R.has(id, T)).slice(0, 3)).toEqual([true, true, true]);
+    expect(R.has("d", T)).toBe(false);
+  });
+
+  it("nobody waiting, nobody put out: four standing about in a full room, or three in one with a place free, however long", () => {
+    const R = new HiddenRooms();
+    const four = ["a", "b", "c", "d"];
+    for (const id of four) R.enter(id, id.toUpperCase(), T, 0, at());
+    for (let now = 5000; now <= 3 * CAP; now += 5000) looks(R, four, now);
+    expect(four.every((id) => R.has(id, T))).toBe(true);
+    const free = new HiddenRooms();
+    const three = ["a", "b", "c"];
+    for (const id of three) free.enter(id, id.toUpperCase(), T, 0, at());
+    free.challenge("a", T, 1);
+    for (let now = 5000; now <= 3 * CAP; now += 5000) looks(free, three, now);
+    expect(three.every((id) => free.has(id, T))).toBe(true);
+  });
+
+  it("the cap counts from when the wait began, not from when you came in: someone long in the room gets the whole cap to challenge", () => {
+    const R = new HiddenRooms();
+    const four = ["a", "b", "c", "d"];
+    for (const id of four) R.enter(id, id.toUpperCase(), T, 0, at());
+    let now = 0;
+    for (now = 5000; now <= 2 * CAP; now += 5000) looks(R, four, now);
+    // Ann challenges after they've all stood about for two caps: the others have a whole cap from now.
+    const asked = now;
+    R.challenge("a", T, asked);
+    for (now = asked + 5000; now < asked + CAP; now += 5000) looks(R, four, now);
+    expect(four.every((id) => R.has(id, T))).toBe(true);
+    // Bo challenges just in time, and stays; the two who never did are out at the cap.
+    R.challenge("b", T, asked + CAP - 1);
+    looks(R, four, asked + CAP);
+    expect(four.map((id) => R.has(id, T))).toEqual([true, true, false, false]);
+  });
+
+  it("someone in the request is never put out for it; after \"Sorry, not enough players.\" they have a cap again", () => {
+    const R = new HiddenRooms();
+    const four = ["a", "b", "c", "d"];
+    for (const id of four) R.enter(id, id.toUpperCase(), T, 0, at());
+    for (const id of ["a", "b", "c"]) R.challenge(id, T, 1);
+    for (let now = 5000; now < CAP; now += 5000) looks(R, four, now);
+    // The cap: the request ends for its three (still in the room), and Di, who kept them waiting in a full room, is out.
+    looks(R, four, CAP + 1);
+    expect(R.look("a", T, CAP + 2).outcome).toMatchObject({ kind: "ended", message: NOT_ENOUGH });
+    expect(four.map((id) => R.has(id, T))).toEqual([true, true, true, false]);
+    // A fourth comes in and challenges: the three have a whole cap from then to challenge again.
+    R.enter("e", "Eve", T, CAP + 3, at());
+    R.challenge("e", T, CAP + 4);
+    for (let now = CAP + 5000; now < 2 * CAP; now += 5000) looks(R, ["a", "b", "c", "e"], now);
+    expect(["a", "b", "c"].every((id) => R.has(id, T))).toBe(true);
+  });
+
+  it("the admin whose test bots fill the room isn't put out for standing by (nobody's place is held)", () => {
+    const R = new HiddenRooms();
+    R.enter("adm", "Mod", T, 0, at());
+    R.fill("adm", T, true, 1);
+    expect(R.enter("a", "Ann", T, 2, at())).toMatchObject({ in: false, message: ROOM_TAKEN });
+    for (let now = 5000; now <= 2 * CAP; now += 5000) looks(R, ["adm"], now);
+    expect(R.look("adm", T, 2 * CAP + 1, at())).toMatchObject({ in: true, people: 4, bots: true });
+  });
+
+  it("Eric's answer on the review's S-2 (Dec 4): the door says a team is in the room, and someone put out is told why and how many minutes are left; a room with a place free keeps nobody else out", () => {
+    // The words, as a player reads them. Nothing says "locked".
+    expect(ROOM_TAKEN).toBe("A team is in the room right now. Try again in a few minutes.");
+    expect(HIDDEN_ROOM_LINES.putOut(5)).toBe("Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed for someone else. You can come back in 5 minutes.");
+    expect(HIDDEN_ROOM_LINES.putOut(1)).toMatch(/You can come back in 1 minute\.$/);
+    for (const line of [ROOM_TAKEN, HIDDEN_ROOM_LINES.putOut(5)]) expect(line).not.toMatch(/lock/i);
+    // (The wait covers one whole request, so the three who waited get one with the place free.)
+    expect(HIDDEN_ROOM.shutSec).toBeGreaterThanOrEqual(HIDDEN_ROOM.capSec);
+    const R = new HiddenRooms();
+    for (const id of ["a", "b", "c", "x"]) R.enter(id, id, T, 0, at());
+    for (const id of ["a", "b", "c"]) R.challenge(id, T, 0);
+    // A 5th at the full door: a team is in the room.
+    expect(R.enter("e", "Eve", T, 1000, at())).toMatchObject({ in: false, message: ROOM_TAKEN });
+    for (let now = 5000; now <= CAP; now += 5000) looks(R, ["a", "b", "c", "x"], now);
+    expect(R.has("x", T)).toBe(false);
+    // The one put out, at the door: why, and the minutes left.
+    const left = (now: number) => R.enter("x", "x", T, now, at()).message;
+    expect(left(CAP)).toBe(HIDDEN_ROOM_LINES.putOut(SHUT / 60_000));
+    // The room has a place free all that time: anyone else walks in, with no words.
+    const eve = R.enter("e", "Eve", T, CAP + 2000, at());
+    expect(eve).toMatchObject({ in: true, people: 4 });
+    expect(eve.message).toBeUndefined();
+    // The minutes count down to "1 minute".
+    const four = ["a", "b", "c", "e"];
+    let now = CAP + 5000;
+    for (; now <= CAP + 60_000; now += 5000) looks(R, four, now);
+    expect(left(CAP + 60_000 + 1)).toBe(HIDDEN_ROOM_LINES.putOut(SHUT / 60_000 - 1));
+    for (; now < CAP + SHUT; now += 5000) looks(R, four, now);
+    expect(left(CAP + SHUT - 1)).toBe(HIDDEN_ROOM_LINES.putOut(1));
+    // After the wait the door is as anyone's: the room is full now, so a team is in it; and in once someone leaves.
+    expect(R.enter("x", "x", T, CAP + SHUT, at())).toMatchObject({ in: false, message: ROOM_TAKEN });
+    R.leave("e", CAP + SHUT + 1);
+    expect(R.enter("x", "x", T, CAP + SHUT + 2, at())).toMatchObject({ in: true, people: 4 });
+  });
+
+  it("a test's shortened numbers reach the lock too (the test switches only)", () => {
+    expect(readRoomLimits({ cap: 5, shut: 7 })).toMatchObject({ capMs: 5000, shutMs: 7000 });
+    expect(readRoomLimits({})).toMatchObject({ capMs: ROOM_LIMITS.capMs, shutMs: ROOM_LIMITS.shutMs });
+    expect(ROOM_LIMITS.shutMs).toBe(HIDDEN_ROOM.shutSec * 1000);
   });
 });

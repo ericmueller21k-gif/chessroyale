@@ -15,6 +15,7 @@
 import { OPS } from "@chessroyale/core";
 import { d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
 import { SESSION_COOKIE, ageAnswer, isSignedIn, readCookie, type WaitUntil } from "./api.ts";
+import { readCapped } from "./body.ts";
 import { randomCode } from "./codes.ts";
 import { RateLimiter, TOO_MANY, isSessionToken, problemLimited } from "./limits.ts";
 import { cachedUserId } from "./presence.ts";
@@ -141,31 +142,8 @@ export function readProblem(body: unknown): Problem | null {
   return null;
 }
 
-/** The body as text, or null past `max` bytes (read in pieces, so a huge body is never held whole). */
-export async function readCapped(request: Request, max: number): Promise<string | null> {
-  if (Number(request.headers.get("content-length") ?? 0) > max) return null;
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      void reader.cancel().catch(() => undefined);
-      return null;
-    }
-    parts.push(value);
-  }
-  const all = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) {
-    all.set(p, at);
-    at += p.byteLength;
-  }
-  return new TextDecoder().decode(all);
-}
+/** The body as text within a cap (body.ts; the routes' one reader since Dec 4). */
+export { readCapped };
 
 // ---------------- Fingerprints ----------------
 

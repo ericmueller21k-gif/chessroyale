@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { devices, expect, type Page } from "@playwright/test";
-import { HIDDEN_ROOM } from "@chessroyale/core";
+import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { asServerAdmin, asSignedIn, submitMove, tapInTown, test } from "./helpers.ts";
 
@@ -9,7 +9,7 @@ import { asServerAdmin, asSignedIn, submitMove, tapInTown, test } from "./helper
  * floor, his card's Challenge ("1 of 4" for everyone in the room), leaving asks "Cancel your game request?", an admin's "Fill with 3 bots"
  * (they join the request one by one: 2 of 4, 3 of 4, 4 of 4), the summoning in the room, and the four into his fight (a party battle
  * online), where the admin's 🏆 ("Win this form") makes the team's next move beat his form: the child (Nov 13: his first form; a new
- * match after him), his adult form, then (Nov 13) his phase change and the four boards online, to the result. And a 5th at his door: "The door is locked." Each test in its own town (`?townroom=`). `STILLS=<dir>` writes the stills for the PR.
+ * match after him), his adult form, then (Nov 13) his phase change and the four boards online, to the result. And a 5th at his door is told a team is in the room, and someone put out for standing by a request is told why and for how long (Eric, Dec 4). Each test in its own town (`?townroom=`). `STILLS=<dir>` writes the stills for the PR.
  */
 
 const STILLS = process.env.STILLS;
@@ -389,7 +389,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   await still(page, "results");
 });
 
-test("a 5th at his door: \"The door is locked.\", and you stay on the landing; a player can't fill the room with bots", async ({ page: admin, browser }) => {
+test("a 5th at his door is told a team is in the room (Eric, Dec 4), and you stay on the landing; a player can't fill the room with bots", async ({ page: admin, browser }) => {
   test.setTimeout(240_000);
   const townroom = `hb5-${test.info().project.name}-${Date.now().toString(36)}`;
   const phone = test.info().project.name === "phone";
@@ -402,12 +402,13 @@ test("a 5th at his door: \"The door is locked.\", and you stay on the landing; a
     const his = await hisCard(admin);
     await his.getByRole("button", { name: "Fill with 3 bots" }).click();
     await expect.poll(async () => (await hook(admin))?.info?.people ?? 0, { timeout: 10_000 }).toBe(4);
-    // A player: up to the landing, the stairs up: locked.
+    // A player: up to the landing, the stairs up: a team is in the room.
     const player = await b.newPage();
     await player.goto("/");
     await asSignedIn(player, "hb5");
     await toLanding(player, townroom);
-    const note = player.getByRole("alertdialog", { name: "The door is locked." });
+    expect(HIDDEN_ROOM_LINES.full).toBe("A team is in the room right now. Try again in a few minutes.");
+    const note = player.getByRole("alertdialog", { name: HIDDEN_ROOM_LINES.full });
     // (A tap while the landing still fades in is dropped, as a door's is: tapped again until the answer shows.)
     await expect(async () => {
       if (await note.isVisible()) return;
@@ -434,5 +435,49 @@ test("a 5th at his door: \"The door is locked.\", and you stay on the landing; a
     await climb(player, "top", "Go up");
   } finally {
     await b.close();
+  }
+});
+
+test("put out of his room for standing by a request (Eric, Dec 4): a note says why and when you can come back, you're on the landing, and the stairs say it again", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const townroom = `hbout-${test.info().project.name}-${Date.now().toString(36)}`;
+  // (The test switches' numbers: put out after 6 s of standing by, kept out for a minute.)
+  const limits = { cap: 6, shut: 60 };
+  const others = await Promise.all([1, 2, 3].map(async () => (await browser.newContext()).newPage()));
+  try {
+    await page.goto("/");
+    await asSignedIn(page, "hbout");
+    await toLanding(page, townroom);
+    await climb(page, "top", "Go up");
+    await expect.poll(async () => (await hook(page))?.info?.in ?? false, { timeout: 10_000 }).toBe(true);
+    // Three other accounts come in (the room is full) and challenge. You walk about and never tap Challenge.
+    const ask = (p: Page, action: string, k: number) => p.request.post("/api/town/hidden", { data: { action, c: 2 + k, r: 2, hidden: false, room: townroom, limits } });
+    for (const [k, p] of others.entries()) {
+      await asSignedIn(p, `hbo${k}`);
+      expect(await (await ask(p, "enter", k)).json()).toMatchObject({ in: true });
+    }
+    for (const [k, p] of others.entries()) await ask(p, "challenge", k);
+    await expect.poll(async () => (await hook(page))?.info, { timeout: 10_000 }).toMatchObject({ people: 4, count: 3, yours: false });
+    // Six seconds on you're out, with why and for how long, and back on the landing.
+    const note = page.getByRole("alertdialog", { name: HIDDEN_ROOM_LINES.putOut(1) });
+    await expect(note).toBeVisible({ timeout: 30_000 });
+    await expect(note).toHaveText(/^Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed for someone else\. You can come back in 1 minute\.\s*OK$/);
+    await expect(room(page)).toHaveAttribute("data-part", "landing", { timeout: 20_000 });
+    await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await page.waitForTimeout(700);
+    await still(page, "put-out");
+    await note.getByRole("button", { name: "OK" }).click();
+    await expect(note).toBeHidden();
+    // The room has a place free, and the stairs still keep you out for your minute, with the same words.
+    expect(await (await ask(others[0]!, "look", 0)).json()).toMatchObject({ people: 3 });
+    await expect(async () => {
+      if (await note.isVisible()) return;
+      const up = await stairsCard(page, "top");
+      await up.getByRole("button", { name: "Go up" }).click();
+      await expect(note).toBeVisible({ timeout: 6000 });
+    }).toPass({ timeout: 45_000 });
+    await expect(room(page)).toHaveAttribute("data-part", "landing");
+  } finally {
+    await Promise.all(others.map((p) => p.context().close()));
   }
 });

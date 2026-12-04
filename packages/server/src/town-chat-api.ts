@@ -2,6 +2,7 @@ import { TOWER_PARTY, TOWN_CHAT, pausedLine, tokenBossName } from "@chessroyale/
 import type { Sql, User } from "./accounts.ts";
 import { caseOf } from "./fairplay.ts";
 import { CHAT_OFF, chatBlock } from "./chat-mod.ts";
+import { jsonBody, readJson } from "./body.ts";
 import { isBlockedText } from "./text-filter.ts";
 import { cachedUserId } from "./presence.ts";
 import { BANNED_FROM_CHAT, CHAT_NOT_ON } from "./global-chat-api.ts";
@@ -184,17 +185,9 @@ function refusal(a: TownAsker): Response | null {
 export async function townPostResponse(request: Request, sql: Sql, hub: TownHub, a: TownAsker, now: number, waitUntil?: (p: Promise<unknown>) => void): Promise<Response> {
   const refused = refusal(a);
   if (refused) return refused;
-  // (A huge body never reaches the shared hub: refused by its size, and the text cut to TOWN_INPUT_MAX before it goes.)
-  if (Number(request.headers.get("content-length")) > TOWN_BODY_MAX) return json({ message: TOWN_TOO_LONG }, 413);
-  const raw = await request.text().catch(() => "");
-  if (raw.length > TOWN_BODY_MAX) return json({ message: TOWN_TOO_LONG }, 413);
-  const body = ((): { text?: unknown; since?: unknown; room?: unknown; color?: unknown; townroom?: unknown } => {
-    try {
-      return JSON.parse(raw) ?? {};
-    } catch {
-      return {};
-    }
-  })();
+  // (A huge body is never held, nor reaches the shared hub: read within the cap (body.ts), and the text cut to TOWN_INPUT_MAX before it goes.)
+  const body: { text?: unknown; since?: unknown; room?: unknown; color?: unknown; townroom?: unknown } | null = await readJson(request, TOWN_BODY_MAX);
+  if (!body) return json({ message: TOWN_TOO_LONG }, 413);
   if ((await caseOf(sql, a.user.id))?.status === "banned") return json({ message: BANNED_FROM_CHAT, banned: true }, 403);
   // A moderator's chat ban (chat-mod.ts) stops the town's typing too.
   const block = await chatBlock(sql, a.user.id, now);
@@ -218,7 +211,7 @@ export async function townPostResponse(request: Request, sql: Sql, hub: TownHub,
 /** POST /api/town/chat/remove {n, townroom?}: a moderator (`admin`: ADMIN_EMAILS) takes one line out of everyone's log. */
 export async function townRemoveResponse(request: Request, hub: TownHub, admin: boolean, now: number, waitUntil?: (p: Promise<unknown>) => void, testSwitches = false): Promise<Response> {
   if (!admin) return json({ message: "Only a moderator can do that." }, 403);
-  const body = (await request.json().catch(() => ({}))) as { n?: unknown; townroom?: unknown };
+  const body: { n?: unknown; townroom?: unknown } = await jsonBody(request, TOWN_BODY_MAX);
   const n = Number(body.n);
   if (!Number.isSafeInteger(n) || n < 1) return json({ message: "No such line." }, 400);
   const chat = chatRoomOf(body.townroom, testSwitches);

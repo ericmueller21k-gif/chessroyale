@@ -2,6 +2,7 @@ import { GLOBAL_CHAT } from "@chessroyale/core";
 import { shopState, type Sql, type User } from "./accounts.ts";
 import { caseOf } from "./fairplay.ts";
 import { CHAT_OFF, chatBlock } from "./chat-mod.ts";
+import { readJson } from "./body.ts";
 import { isBlockedText } from "./text-filter.ts";
 import { isIconKey, linesSince, typedTooLong, type GlobalChatSnapshot, type GlobalPost, type GlobalSender } from "./global-chat.ts";
 import { TOWN_INPUT_MAX } from "./town-chat.ts";
@@ -76,16 +77,9 @@ export interface ChatAsker {
  */
 export async function chatPostResponse(request: Request, sql: Sql, hub: ChatHub, a: ChatAsker, now: number): Promise<Response> {
   const { user } = a;
-  if (Number(request.headers.get("content-length")) > TOWN_BODY_MAX) return json({ message: typedTooLong(GLOBAL_CHAT.maxChars) }, 413);
-  const raw = await request.text().catch(() => "");
-  if (raw.length > TOWN_BODY_MAX) return json({ message: typedTooLong(GLOBAL_CHAT.maxChars) }, 413);
-  const body = ((): { say?: unknown; text?: unknown; since?: unknown; chatroom?: unknown } => {
-    try {
-      return JSON.parse(raw) ?? {};
-    } catch {
-      return {};
-    }
-  })();
+  // (Read within the cap, body.ts: a bigger one is never held.)
+  const body: { say?: unknown; text?: unknown; since?: unknown; chatroom?: unknown } | null = await readJson(request, TOWN_BODY_MAX);
+  if (!body) return json({ message: typedTooLong(GLOBAL_CHAT.maxChars) }, 413);
   const typed = typeof body.text === "string";
   if (!typed && typeof body.say !== "string") return json({ message: "Only the preset lines can go in the chat." }, 400);
   // (A line's id is short, a typed message at most TOWN_INPUT_MAX before it's tidied: nothing bigger goes on to the shared hub.)

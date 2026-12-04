@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { CHALLENGE_FEEL, introOf } from "../packages/app/src/town/shops/challenge.ts";
-import { BOARD_SEL, asAdmin, asSignedIn, named, tapInTown, test } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, asSignedIn, backdateSoloBattle, named, tapInTown, test } from "./helpers.ts";
 
 /**
  * A boss challenged from the town, Pokémon-gym style (Eric, Nov 2; docs/areas/town-square.md, "Challenging a boss"), Alfil first, on a
@@ -12,7 +12,8 @@ import { BOARD_SEL, asAdmin, asSignedIn, named, tapInTown, test } from "./helper
  * seconds before the sandstorm covers the screen; the sandstorm sweeps in, the battle loads under it (Boss alone, Alfil), and it slides off the board; the boss mates you
  * (?mate=1), the result screen, "Back to town", and you're in the town square where you stood, facing the same way. The town's chat
  * (signed in): the server's lines (Eric, Nov 2), "<you> challenged Alfil!" as the battle starts and "Alfil beat <you> in N moves." as it
- * finishes; a first challenge quit (the gear's Leave or Resign before 10 moves) posts no outcome, and the second posts no start line.
+ * finishes (a battle the server counted: 5 minutes by its clock, Dec 4); a first challenge quit (the gear's Leave or Resign before 10
+ * moves) posts no outcome, and the second posts no start line.
  * Babur (the default intro, round 2): in with him to his ring, across the table from him, his line, the table popping in, his attack
  * swung in place, the flash and the wipe (`canvas.boss-wipe`), the battle under it, and the gear's Leave back to where you stood.
  * Big Boy (his own intro, Nov 2): in with him to his crib's circle, onto its rug's marks across the table's place from him, his line, his
@@ -176,6 +177,12 @@ test("challenging Alfil in the town: in with him to his marks, his line, the pyr
   }
 
   // ---- A second challenge, finished (?mate=1: the boss mates you at once, so the battle ends by itself and its result shows).
+  // (Its result line needs a battle the server counted, Dec 4, the town audit's M2: BOSS_TOKENS.minutes by the server's own clock.
+  // This one takes seconds, so its start is pushed back 6 minutes in the local database as its finish goes out, as shop.spec.ts does.)
+  await page.route("**/api/boss/solo/finish", async (route) => {
+    await backdateSoloBattle(page, 6 * 60_000);
+    await route.continue();
+  });
   await page.evaluate(() => history.replaceState(null, "", "/town?mate=1"));
   const { confirm, stood } = await toConfirm(page);
   await shot("01-confirm");
