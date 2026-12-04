@@ -148,7 +148,7 @@ async function audited(counting: "spent" | "broken" | "healthy") {
       await tick();
     }
   };
-  return { rec, untilAnAudit, settle, tick, ids: () => rec().humans.map((h) => h.id) };
+  return { rec, untilAnAudit, settle, tick, sql, ids: () => rec().humans.map((h) => h.id) };
 }
 
 describe("the judges' checks through the lobby's Durable Object (the delta review of #1194, S3 and N2)", () => {
@@ -160,7 +160,7 @@ describe("the judges' checks through the lobby's Durable Object (the delta revie
     searched.sizes = [];
   });
 
-  it("the engine server set up but never woken: audits are due; the day's checks spent is a refusal, so the match's checks end without a rest", async () => {
+  it("the engine server set up but never woken: audits are due; the day's checks spent is a refusal, so the match's checks end without a rest, and the audit is replayed after the fact", async () => {
     (JUDGES as { auditShare: number }).auditShare = 1;
     const L = await audited("spent");
     await L.untilAnAudit();
@@ -169,9 +169,16 @@ describe("the judges' checks through the lobby's Durable Object (the delta revie
     expect(j.checksSpent).toBe(true);
     expect(j.restUntil).toBeUndefined();
     expect(searched.n).toBe(0);
-    // (The pair's results fail closed, theirs alone.)
-    expect(Object.keys(L.rec().unaudited ?? {}).sort()).toEqual(L.ids().sort());
-    expect(Object.values(L.rec().unaudited ?? {})).toEqual([expect.stringMatching(/checks on the engine server are spent/), expect.stringMatching(/checks on the engine server are spent/)]);
+    // (Verify after, Dec 4: nobody is marked for the spent day; the audit waits in D1 for the residents' host, with both accounts.)
+    expect(L.rec().unaudited ?? {}).toEqual({});
+    expect(j.stats.replayQueued).toBeGreaterThanOrEqual(1);
+    await L.settle();
+    const rows = await L.sql.all<{ id: string; kind: string; match: string; accounts: string; nodes: number }>("SELECT id, kind, match, accounts, nodes FROM judge_replays");
+    expect(rows.length).toBe(j.stats.replayQueued);
+    expect(rows[0]!.kind).toBe("audit");
+    expect(rows[0]!.match).toBe(`AUDIT:${L.rec().createdAt}`);
+    expect((JSON.parse(rows[0]!.accounts) as string[]).sort()).toEqual(L.ids().map((id) => L.rec().accounts![id]!).sort());
+    expect(rows[0]!.nodes).toBe(2_000_000);
   });
 
   it("a D1 error while counting is a failure, never a spent budget: the engine server rests, and the checks aren't spent", async () => {

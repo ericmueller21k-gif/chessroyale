@@ -405,6 +405,14 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     sides a day. At 500 daily players the report estimates a few hundred sides a day (`reports/fairplay-duel.md`, "The deep check's
     queue"): about one vCPU beside the residents and the judging, so the host needs `standard-3` (2 vCPU) by then. The digest's 1 v 1
     line gives its queue by tier.
+  - **The judges' replays** (Dec 4, verify after; `replay.ts`; [the decision](../decisions/2026-12-04-judge-verify-after.md)): once the
+    day's checks on the engine server are spent, the judges' audits and lone answers wait in D1 for this loop (`GET`/`POST
+    /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's
+    release, 80 MB, checked by SHA-256) into `~/.cache/hunchess/` and runs `engine/server.mjs` on it locally at `nice` 10: the engine
+    server's numbers exactly (`reports/judge-replay-parity.md`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
+    players (0.36 vCPU on average), 4,700 to 13,000 at 10,000; the evening backlog drains overnight, inside the 24-hour keep. Its
+    heartbeat has `replayed`; `GET /api/admin/residents` has `replays` (waiting, the oldest's age). Counters: `judges.replayQueued`,
+    `replayLost` (a write that failed), `replayAlike`, `replayFailed`, `replayEmpty`, `replayExpired`.
   - **Run it:** `npx tsx scripts/residents/run.ts [--base https://hunchess.com] [--accounts 200] [--target-online 30] [--hours 0]
     [--modes 1v1] [--flat]`. The live site takes the residents' Access service token from `CF_ACCESS_CLIENT_ID` and
     `CF_ACCESS_CLIENT_SECRET` (headers on every request and socket, never printed); its client ID must be the one

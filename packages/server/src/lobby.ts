@@ -4467,9 +4467,15 @@ export class LobbyCore {
     this.payOwed();
   }
 
-  /** The match is over: an audit still owed fails closed for its pair. */
+  /**
+   * The match is over: an audit still owed fails closed for its pair; with the day's checks spent (one out when they ran out, then
+   * unanswered: spend left it to its answer), it's replayed after the fact instead (verifyAfter).
+   */
   private owedAtEnd() {
-    for (const o of Object.values(this.r.judges?.owed ?? {})) this.unaudit(o.pair, "the engine server couldn't audit their job before the match ended", true);
+    for (const o of Object.values(this.r.judges?.owed ?? {})) {
+      if (this.r.judges?.checksSpent && this.verifyAfter("audit", o.job, o.pair, o.board, o.moves)) this.uncheck(o.pair, -1);
+      else this.unaudit(o.pair, "the engine server couldn't audit their job before the match ended", true);
+    }
     if (this.r.judges?.owed) this.r.judges.owed = undefined;
   }
 
@@ -4496,7 +4502,7 @@ export class LobbyCore {
     // (The day's checks spent: the answer is replayed after the fact, a strike on its own account if it's soloBlame or more off, as a lone
     // check's (loneScored); nobody is marked for it: verifyAfter.)
     if (this.r.judges?.checksSpent && this.verifyAfter("lone", t.job, [a], lookTrusted(t.boards[a]!, []), anchored(verdictMoves(t.job, [t.reports[a]!], [t.boards[a]!]), t.boards[a]!.bestMove))) return;
-    this.unaudit([...new Set([a, ...t.tried])], "a judge's answer stood alone, the engine server unable to check it");
+    this.unaudit([...new Set([a, ...t.tried])], this.r.judges?.checksSpent ? SPENT : "a judge's answer stood alone, the engine server unable to check it");
   }
 
   /** A job's board is settled (agreed, two of three, one judge alone): its close calls re-checked, as below. */

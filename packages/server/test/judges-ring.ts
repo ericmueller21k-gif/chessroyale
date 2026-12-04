@@ -13,6 +13,7 @@ import { expect } from "vitest";
 import { DEFAULT_SETTINGS, JUDGES, modeSettings, mulberry32, type JudgeConfig } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
+import type { JudgeReplay } from "../src/judges.ts";
 import { clockedAsks, serveAll, type Served, type ServerMode } from "./engine-fake.ts";
 
 const hash = (s: string) => {
@@ -50,6 +51,8 @@ export function ringMatch(o: {
   serverSetUp?: boolean;
   timed?: boolean;
   pick?: (best: string[], id: string) => string;
+  /** Verify after (Dec 4): the lobby's replay queue (LobbyIO.replay), its checks kept in `replays`. Unset: none, so a spent day fails closed. */
+  replay?: boolean;
 }) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
@@ -59,6 +62,7 @@ export function ringMatch(o: {
   /** The requests asked while a round was being scored (its scoreRequest out). */
   const askedScoring: string[] = [];
   const sent: Served[] = [];
+  const replays: JudgeReplay[] = [];
   const ids = Array.from({ length: o.k }, (_, i) => `p${i + 1}`);
   const bys = Array.from({ length: o.bystanders ?? 0 }, (_, i) => `p${o.k + i + 1}`);
   const make = (seed: number) =>
@@ -75,6 +79,7 @@ export function ringMatch(o: {
           if (core?.record.scoreRequest) askedScoring.push(req.id);
           server.ask(req);
         },
+        ...(o.replay ? { replay: (r: JudgeReplay) => void replays.push(r) } : {}),
       },
       library,
       mulberry32(seed),
@@ -179,5 +184,5 @@ export function ringMatch(o: {
   const serve = (answer: ServerMode | ((req: ServerScoreRequest) => ServerMode) = "honest") => void sent.push(...serveAll(core, serverAsks, truth, answer, server.clock));
   /** Ends the match now (its results to everyone): the private finishMatch, as other tests reach it. */
   const finish = () => (core as unknown as { finishMatch(): void }).finishMatch();
-  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent, clock: server.clock, askedScoring };
+  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent, clock: server.clock, askedScoring, replays };
 }

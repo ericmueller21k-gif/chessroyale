@@ -32,10 +32,11 @@ export const STOCKFISH_SHA256 = "09e953222dbe80aaea5c33dab265413b295cb8376418445
 const MEMBER = "stockfish/stockfish-ubuntu-x86-64-avx2";
 
 /**
- * The local engine server's port (inside the container: nothing outside reaches it); the wait when nothing is queued, after an engine
- * that wouldn't start (no 80 MB fetch every minute), and the longest a search may take (one is about 3 s) (ms).
+ * The local engine server's ports (inside the container: nothing outside reaches it; one drawn each start, so a server left from an earlier
+ * run can't hold it); the wait when nothing is queued, after an engine that wouldn't start (no 80 MB fetch every minute), and the longest
+ * a search may take (one is about 3 s) (ms).
  */
-const PORT = 18_080;
+const PORTS = [18_080, 19_080] as const;
 const IDLE_MS = 60_000;
 const START_RETRY_MS = 15 * 60_000;
 const SEARCH_MS = 60_000;
@@ -116,8 +117,13 @@ async function stockfishFile(log: (line: string) => void): Promise<string> {
 /** The engine container's own program on a local port, at low priority (nice 10: the residents' engines first), its Stockfish `file`. */
 async function engineServer(file: string): Promise<ReplayEngine> {
   const program = fileURLToPath(new URL("../../engine/server.mjs", import.meta.url));
-  const env = { PATH: process.env.PATH ?? "", STOCKFISH: file, ENGINE_PORT: String(PORT) };
+  const port = PORTS[0] + Math.floor(Math.random() * (PORTS[1] - PORTS[0]));
+  const env = { PATH: process.env.PATH ?? "", STOCKFISH: file, ENGINE_PORT: String(port) };
   const child: ChildProcess = spawn("nice", ["-n", "10", process.execPath, program], { env, stdio: ["ignore", "pipe", "inherit"] });
+  // (Node leaves a child running when it exits, and the program exits after every deploy (lifecycle.ts): it goes with the program.)
+  const kill = () => void child.kill();
+  process.once("exit", kill);
+  child.once("exit", () => process.off("exit", kill));
   await new Promise<void>((ready, failed) => {
     const timer = setTimeout(() => failed(new Error("the engine server didn't start in 30 s")), 30_000);
     child.once("error", failed);
@@ -133,7 +139,7 @@ async function engineServer(file: string): Promise<ReplayEngine> {
   });
   return {
     score: async (fen, moves, nodes) => {
-      const r = await fetch(`http://127.0.0.1:${PORT}/score`, {
+      const r = await fetch(`http://127.0.0.1:${port}/score`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ fen, moves, nodes }),
