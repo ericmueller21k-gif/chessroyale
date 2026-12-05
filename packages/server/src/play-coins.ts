@@ -1,4 +1,4 @@
-import { PLAY_COINS, XP, bonusMax, bonusStep, coinParts, gameCoins, type CoinDay, type CoinGame, type CoinResult, type GameXp, type PlayCoins, type SoloPay } from "@chessroyale/core";
+import { PLAY_COINS, SOLO_PAY, XP, bonusMax, bonusStep, coinParts, gameCoins, type CoinDay, type CoinGame, type CoinResult, type GameXp, type PlayCoins, type SoloPay } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, leg, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 
@@ -13,6 +13,10 @@ import { applyOp, cond, leg, type Cond, type LedgerAccount, type Op } from "./le
  *   - `coinsbonus:<game>:<ledger id>` (reason "play-bonus"): the game's bonus after the day's steps. Its guard: the XP day's paid bonus
  *     is still what this game's share was worked out from (equal, in the same statement), and, with a win, that the XP win op is there
  *     (XP's win rules, its friends'-lobby once-a-day included).
+ *   - A game whose pay rests on one device's word (SOLO_PAY, Dec 5; CoinPlan.soloPay): its play coins only, as `coins:<game>:<ledger id>`
+ *     with reason "play-solo", by the solo rule. Its guard: the XP day's "play-solo" coins plus these at most SOLO_PAY.coinsPerDay, read
+ *     in the same statement (a script posting results at once can't pass it), and, where XP's solo cap timed it, its XP time op there.
+ *     Apart from the day's perDay. No bonus op, and no coin boost (xp.ts).
  *   - Both: not a game the code before Nov 25 paid coins for already (`oldCoins`: a deploy between its two writes; the review's m3).
  * An op its guard refused (another game of the account's landed between the read and the write, or the win wasn't paid) is worked
  * out again from the ledger as it stands and tried alone: up to STRICT tries in all with the guards above, then one with the bonus held
@@ -24,6 +28,8 @@ import { applyOp, cond, leg, type Cond, type LedgerAccount, type Op } from "./le
 /** The ledger reasons of play coins and their bonus (the day's totals sum these). */
 export const PLAY = "play";
 export const PLAY_BONUS = "play-bonus";
+/** The play coins of a game whose pay rests on one device's word (SOLO_PAY.coinsPerDay, Dec 5): their own day's sum. */
+export const PLAY_SOLO = "play-solo";
 const DAY_MS = 86_400_000;
 /** The tries with the strict guards (the game's batch and the retries after it), before the last, loose one. */
 const STRICT = 4;
@@ -53,14 +59,15 @@ const daySum = (reason: string) =>
 
 /** The XP day's coins so far (`day`: its start), as the ledger has them: one read. */
 export async function coinDayOf(sql: Sql, account: string, day: number): Promise<CoinDay> {
-  const row = await sql.first<{ play: number | null; bonus: number | null }>(
-    `SELECT COALESCE(SUM(CASE WHEN reason = '${PLAY}' THEN delta END), 0) AS play, COALESCE(SUM(CASE WHEN reason = '${PLAY_BONUS}' THEN delta END), 0) AS bonus
-     FROM ledger WHERE account = ? AND asset_kind = 'coins' AND reason IN ('${PLAY}', '${PLAY_BONUS}') AND created_at >= ? AND created_at < ?`,
+  const row = await sql.first<{ play: number | null; bonus: number | null; solo: number | null }>(
+    `SELECT COALESCE(SUM(CASE WHEN reason = '${PLAY}' THEN delta END), 0) AS play, COALESCE(SUM(CASE WHEN reason = '${PLAY_BONUS}' THEN delta END), 0) AS bonus,
+       COALESCE(SUM(CASE WHEN reason = '${PLAY_SOLO}' THEN delta END), 0) AS solo
+     FROM ledger WHERE account = ? AND asset_kind = 'coins' AND reason IN ('${PLAY}', '${PLAY_BONUS}', '${PLAY_SOLO}') AND created_at >= ? AND created_at < ?`,
     account,
     day,
     day + DAY_MS,
   );
-  return { play: row?.play ?? 0, bonus: row?.bonus ?? 0 };
+  return { play: row?.play ?? 0, bonus: row?.bonus ?? 0, solo: row?.solo ?? 0 };
 }
 
 /** What a game's coins depend on besides the day: XP's answer for it and the result facts, and the XP ops they hang on. */
@@ -79,7 +86,10 @@ export interface CoinPlan {
   /** The XP ops: the time op (a solo game's coins count its minutes) and the win op (the bonus's win). */
   timeOp: string;
   winOp: string;
-  /** Its pay rests on one device's word (SOLO_PAY, Dec 3; XpGame.soloPay): no coins, this the reason. */
+  /**
+   * Its pay rests on one device's word (SOLO_PAY, Dec 3; XpGame.soloPay): its play coins from the day's SOLO_PAY.coinsPerDay (Dec 5),
+   * reason PLAY_SOLO; with 0 there, none, this the reason.
+   */
   soloPay?: SoloPay;
 }
 
@@ -115,6 +125,17 @@ export function coinOps(me: LedgerAccount, p: CoinPlan, c: PlayCoins, day: CoinD
   const ops: Op[] = [];
   if (t.play !== false && c.play > 0) {
     const time = p.solo ? ` AND EXISTS (SELECT 1 FROM ledger WHERE op_id = ? AND leg = 0)` : "";
+    if (p.soloPay) {
+      // (A game on one device's word, Dec 5: the day's "play-solo" coins under SOLO_PAY.coinsPerDay, in the same statement.)
+      ops.push({
+        id: ids.play,
+        reason: PLAY_SOLO,
+        now: p.now,
+        when: cond(`${daySum(PLAY_SOLO)} + ? <= ?${time}`, me.account, p.day, end, c.play, SOLO_PAY.coinsPerDay, ...(p.solo ? [p.timeOp] : [])),
+        legs: [leg.coins(me.user, c.play, p.key)],
+      });
+      return ops;
+    }
     ops.push({
       id: ids.play,
       reason: PLAY,
@@ -198,11 +219,13 @@ export async function settleCoins(sql: Sql, me: LedgerAccount, p: CoinPlan, trie
   const today = await coinDayOf(sql, me.account, p.day);
   const parts = coinParts({ ...p.result, won: x.winPaid }, p.solo);
   const bonus = paid.bonus ?? 0;
+  // (A game on one device's word, Dec 5: its play coins only, and where the day's allowance stands.)
+  if (p.soloPay) return { play: paid.play ?? 0, bonus: 0, parts: [], step: null, today, soloPay: p.soloPay };
   return {
     play: paid.play ?? 0,
     bonus,
     parts,
     step: parts.length ? bonusStep(Math.max(0, today.bonus - bonus)) : null,
-    today,
+    today: { play: today.play, bonus: today.bonus },
   };
 }

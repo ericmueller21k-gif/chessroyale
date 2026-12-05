@@ -247,9 +247,9 @@ describe("phase 2's rewards (Nov 9): the words and the numbers", () => {
     const r = { crate: "winter-1", daily: 1, crates: 0, keys: 0, bossPicks: 0, levels: [] };
     expect(rewardLines({ ...r, streak: { days: [7], keys: 0, bossPicks: 1, wait: 1 } }, "Winter Crate")).toMatchObject({
       pick: null,
-      streak: "Day 7 of your streak: the boss crate comes with your next game that earns coins.",
+      streak: "Day 7 of your streak: the boss crate comes with your next game that earns full coins.",
     });
-    expect(streakLine({ days: [3], keys: 1, bossPicks: 0, wait: 2 })).toBe("Day 3 of your streak: the crate key comes within your next 2 games that earn coins.");
+    expect(streakLine({ days: [3], keys: 1, bossPicks: 0, wait: 2 })).toBe("Day 3 of your streak: the crate key comes within your next 2 games that earn full coins.");
     expect(hasRewards({ ...r, daily: 0, streak: { days: [7], keys: 0, bossPicks: 1, wait: 1 } })).toBe(true);
     expect(streakLine({ days: [3], keys: 0, bossPicks: 0, wait: 1 })).toBeNull();
     expect(crateCount(1, "Beta Crate · Series 001")).toBe("1 Beta Crate");
@@ -280,16 +280,16 @@ describe("phase 2's rewards (Nov 9): the words and the numbers", () => {
     expect(readRewards({ ...r, wait: { levels: ["x", 1], crates: 1 } })).toBeUndefined();
     expect(readRewards({ ...r, daily: 1, wait: { levels: [4, "x"], crates: -1, keys: 2 } })).toEqual({ ...r, daily: 1, wait: { levels: [4], crates: 0, keys: 2, bossPicks: 0 } });
     expect(xpGrant(400, [{ label: "12 min", xp: 120 }], undefined, r).rewards).toEqual(r);
-    expect(waitLine(wait)).toBe("The crate and key from leveling up come with your next game that earns coins.");
-    expect(waitLine({ levels: [20], crates: 1, keys: 1, bossPicks: 1 })).toBe("The crate, key and boss crate from leveling up come with your next game that earns coins.");
-    expect(waitLine({ levels: [2, 4], crates: 2, keys: 2, bossPicks: 0 })).toBe("The 2 crates and 2 keys from leveling up come with your next game that earns coins.");
-    expect(waitLine({ levels: [2], crates: 1, keys: 0, bossPicks: 0 })).toBe("The crate from leveling up comes with your next game that earns coins.");
+    expect(waitLine(wait)).toBe("The crate and key from leveling up come with your next game that earns full coins.");
+    expect(waitLine({ levels: [20], crates: 1, keys: 1, bossPicks: 1 })).toBe("The crate, key and boss crate from leveling up come with your next game that earns full coins.");
+    expect(waitLine({ levels: [2, 4], crates: 2, keys: 2, bossPicks: 0 })).toBe("The 2 crates and 2 keys from leveling up come with your next game that earns full coins.");
+    expect(waitLine({ levels: [2], crates: 1, keys: 0, bossPicks: 0 })).toBe("The crate from leveling up comes with your next game that earns full coins.");
     expect(waitLine(undefined)).toBeNull();
     // More levels waiting than a game pays (SOLO_PAY.waitingPerGame; the review of #1204, N1): within how many games, kept as stored.
     const many = { ...r, wait: { ...wait, levels: [46], games: 12 } };
-    expect(waitLine(many.wait)).toBe("The crate and key from leveling up come within your next 12 games that earn coins.");
-    expect(waitLine({ levels: [20], crates: 1, keys: 1, bossPicks: 1, games: 5 })).toBe("The crate, key and boss crate from leveling up come within your next 5 games that earn coins.");
-    expect(waitLine({ ...wait, games: 1 })).toBe("The crate and key from leveling up come with your next game that earns coins.");
+    expect(waitLine(many.wait)).toBe("The crate and key from leveling up come within your next 12 games that earn full coins.");
+    expect(waitLine({ levels: [20], crates: 1, keys: 1, bossPicks: 1, games: 5 })).toBe("The crate, key and boss crate from leveling up come within your next 5 games that earn full coins.");
+    expect(waitLine({ ...wait, games: 1 })).toBe("The crate and key from leveling up come with your next game that earns full coins.");
     expect(readRewards(JSON.stringify(many))).toEqual(many);
     expect(readRewards({ ...r, wait: { ...wait, games: 1 } })).toEqual(r);
     expect(readRewards({ ...r, wait: { ...wait, games: "x" } })).toEqual(r);

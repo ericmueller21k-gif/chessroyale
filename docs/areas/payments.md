@@ -424,7 +424,8 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   [2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)), but any record that passes can be sent again, whether
   a chess program made it up (the tests' own `solo-games.ts` makes one) or it was recorded from a real game. Eric chose option 2 the same
   day: **a game whose pay rests on one device's word pays no coins or boss tokens, and its level rewards wait** for the next game that
-  earns coins (`SOLO_PAY`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md); accounts.md, "Play coins" and
+  earns full coins (`SOLO_PAY`; since Dec 5 it pays up to 30 coins a day, all these games together, by their minutes and never boosted:
+  [2026-12-05-solo-coins-small.md](../decisions/2026-12-05-solo-coins-small.md); [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md); accounts.md, "Play coins" and
   "The daily reward and level rewards"). That covers every result the device reports, a Boss Battle party's room, a Battle Tower party's floor and the Hidden
   Boss's room (Dec 4, until our server plays their bosses: [2026-12-04-audit-party-pay.md](../decisions/2026-12-04-audit-party-pay.md)) and
   a boss raid on your own. What's left a script can farm on a device a day: XP under the solo caps (about 1,650 to 1,900), the daily reward's crate (a new account's first with its key), the

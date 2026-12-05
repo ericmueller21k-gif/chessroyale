@@ -163,8 +163,8 @@ describe("the day streak's prizes wait on a game on one device's word (SOLO_PAY,
     expect(grants[9]?.rewards?.streak).toEqual({ days: [10], keys: 1, bossPicks: 0, wait: 2 });
     expect(grants[13]?.rewards?.streak).toEqual({ days: [14], keys: 0, bossPicks: 1, wait: 2 });
     expect(grants[3]?.rewards?.streak).toBeUndefined();
-    expect(streakLine(grants[6]?.rewards?.streak)).toBe("Day 7 of your streak: the boss crate comes with your next game that earns coins.");
-    expect(streakLine(grants[13]?.rewards?.streak)).toBe("Day 14 of your streak: the boss crate comes within your next 2 games that earn coins.");
+    expect(streakLine(grants[6]?.rewards?.streak)).toBe("Day 7 of your streak: the boss crate comes with your next game that earns full coins.");
+    expect(streakLine(grants[13]?.rewards?.streak)).toBe("Day 14 of your streak: the boss crate comes within your next 2 games that earn full coins.");
     // (The day's own reward card: no boss crate to choose yet.)
     expect(grants[6]?.rewards?.bossPicks).toBe(0);
     expect(await ledgerMismatches(sql, bot.id)).toEqual([]);

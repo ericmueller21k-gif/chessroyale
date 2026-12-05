@@ -172,7 +172,7 @@ test("the day streak in the pop-up (Dec 4): the week as 7 bubbles on a line unde
   const note = page.getByRole("dialog", { name: "Your day streak" });
   await expect(note).toContainText("Play a game with at least 15 moves of your own each day");
   await expect(note).toContainText("Day 3 of each week of your streak adds a crate key, and day 7 adds a boss crate you choose.");
-  await expect(note).toContainText("keeps your streak going, but its key or boss crate comes with a later game that earns coins.");
+  await expect(note).toContainText("keeps your streak going, but its key or boss crate comes with a later game that earns full coins.");
   await page.keyboard.press("Escape");
   await expect(note).toHaveCount(0);
   await expect(d).toBeVisible();

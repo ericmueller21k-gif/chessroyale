@@ -77,7 +77,7 @@ export function BoostCrateDialog({ held, minutes, onClose }: { held: number; min
         <p class="small">
           {opened
             ? `${COIN_BOOST.multiplier}x coins for your next ${minutes} minutes of play.`
-            : `${COIN_BOOST.multiplier}x coins for your next ${COIN_BOOST.minutes} minutes of play. It only counts down while you play a game that earns coins. Opening another adds ${COIN_BOOST.minutes} minutes.`}
+            : `${COIN_BOOST.multiplier}x coins for your next ${COIN_BOOST.minutes} minutes of play. It only counts down while you play a game that earns full coins. Opening another adds ${COIN_BOOST.minutes} minutes.`}
         </p>
         {!opened && minutes > 0 && <p class="small">Your boost has {minutes} minutes left.</p>}
         {error && <p class="shop-error">{error}</p>}

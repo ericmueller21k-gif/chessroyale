@@ -425,6 +425,53 @@
   filter: grayscale(1);
   opacity: 0.6;
 }
+/* A game on one device's word (Dec 5; CoinStrip.tsx): its line in the parts' place, up to two lines, with the (i) after it; or the
+   greyed why with the (i). The (i)'s tap area is the whole strip (its ::after over the strip), and a greyed strip keeps it white, so it
+   still reads as a tap. */
+.es-cs-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 7px;
+  line-height: 11px;
+  color: #fff;
+}
+.es-cs-none {
+  display: none;
+}
+.es-cs-why.es-cs-has-info {
+  gap: 8px;
+}
+.es-cs-info {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.es-cs-info::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.es-cs-info svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.es-coin-strip:has(.es-cs-info:focus-visible) {
+  outline: 2px solid #ffd54a;
+  outline-offset: 3px;
+}
 
 /* The bar: the landing slot, your name, your level; the bar; 0, where you are, the level's end. */
 .es-track {

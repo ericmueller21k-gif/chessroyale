@@ -104,10 +104,12 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   await expect(box.locator(".es-gain")).toHaveText("+170 XP");
   await expect(box.locator(".es-level")).toHaveText("Level 2");
   await expect(box.getByTestId("es-now-xp")).toHaveText("160 XP");
-  // Its coins: none, a game on your device (SOLO_PAY, Eric's option 2, Dec 3; until then 12 counted minutes' 22 play coins), and the strip
-  // says why.
-  expect(await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins)).toBe(0);
-  await expect(page.getByTestId("es-coin-strip").getByTestId("es-cs-why")).toHaveText("Games on your device don't earn coins.");
+  // Its coins: a game on your device pays from the day's 30 (SOLO_PAY.coinsPerDay, Eric, Dec 5; Dec 3 to 5 none): 12 counted minutes' 22,
+  // and the strip says what such games earn, with an (i) (its card below).
+  expect(await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins)).toBe(22);
+  const strip = page.getByTestId("es-coin-strip");
+  await expect(strip).toHaveAttribute("data-total", "22");
+  await expect(strip.getByTestId("es-cs-line")).toHaveText("Solo games earn up to 30 coins a day.");
   // (Never the minutes, Eric, Nov 9: "we dont want players to know they could just stall to get more XP"; the total counts them.)
   await expect(page.locator(".es-earned-xp .es-parts")).toHaveText("Win +50");
   await expect(page.locator(".es-earned-xp .es-parts")).not.toContainText("min");
@@ -183,6 +185,15 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/xp-counted-${testInfo.project.name}.png` });
   // Home: the real level and its ring (Level 2, 32% of the way round). (Level 2's reward card first: it waits for OK since Nov 22.)
   await closeRewardCard(page);
+  // The strip's (i), once the level's card is closed: the app's normal card saying why, which moves nothing (Eric's rule: nothing shifts).
+  const stripBox = await strip.boundingBox();
+  await strip.getByTestId("es-cs-info").click();
+  const about = page.getByTestId("es-cs-about").getByRole("dialog");
+  await expect(about.getByRole("heading")).toHaveText("Coins from solo games");
+  await expect(about).toContainText("Coins can also be bought with real money, and we can't check a game played only on your device, so solo games pay just a few coins a day.");
+  await about.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByTestId("es-cs-about")).toHaveCount(0);
+  expect(await strip.boundingBox()).toEqual(stripBox);
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.locator(".fd-level")).toHaveText("LVL 2");
   const filled = await page.evaluate(() => {
@@ -254,9 +265,10 @@ test("the coin strip under the XP box (Nov 25): there from the first frame, the 
     await submitMove(page, "h5f7");
     await expect(rewards(page)).toHaveAttribute("data-es", "done", { timeout: 120_000 });
     const strip = page.getByTestId("es-coin-strip");
-    // The grant's number: the strip's total, its parts (never the minutes) and the day. (The account's coins: the server's, none.)
+    // The grant's number: the strip's total, its parts (never the minutes) and the day. (The account's coins: the server's, the same 22
+    // since Dec 5: SOLO_PAY.coinsPerDay.)
     const paid = await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins);
-    expect(paid, s.at).toBe(0);
+    expect(paid, s.at).toBe(22);
     await expect(strip).toHaveAttribute("data-total", "22");
     await expect(strip).toHaveAttribute("aria-label", "+22 coins");
     await expect(strip).toHaveAttribute("data-cs", "done");

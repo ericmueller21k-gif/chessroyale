@@ -1166,7 +1166,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // SOLO_CHECK) it carries the game (`log`: chess's checkSoloLog) and pays only when the server's replay takes it, in the mode its
   // start named: your moves are those the replay ties to its boards, and a win one its boards show (never Classic's, which sends no
   // boards: the review of #1192). Else nothing ("No XP: we couldn't check this game."), and the result is kept with no moves (so it
-  // counts for no Welcome Crate). Since Dec 3 (SOLO_PAY, Eric's option 2) it pays no coins and leaves its level rewards owed for the next
+  // counts for no Welcome Crate). Since Dec 3 (SOLO_PAY, Eric's option 2) it pays coins only from the day's SOLO_PAY.coinsPerDay (Dec 5) and leaves its level rewards owed for the next
   // game that earns coins; XP, the daily reward and quests as before. Answers {ok, xp}.
   if (path === "/api/results" && request.method === "POST") {
     const b = (await jsonBody(request)) as
@@ -1208,7 +1208,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
             unchecked: !checked,
           },
           cap: "solo",
-          // (The device reported it: SOLO_PAY (Eric's option 2, Dec 3), no coins and its levels wait. A Battle Tower floor too, until its
+          // (The device reported it: SOLO_PAY (Eric's option 2, Dec 3), coins only from the day's SOLO_PAY.coinsPerDay, and its levels wait. A Battle Tower floor too, until its
           // floors are played in a room: `tower` is the device's word as much as the rest.)
           soloPay: "device",
           signedInOnly: signInRequired(env),
