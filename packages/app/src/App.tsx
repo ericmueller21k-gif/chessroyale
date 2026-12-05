@@ -28,7 +28,7 @@ import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-
 import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, noteGuestCrowdPlayed, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
-import { leavesNote } from "./ranked.ts";
+import { leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
@@ -2555,7 +2555,8 @@ export function App() {
   const inviteCode = invite === "open" ? linkCode : undefined;
   const notice = ended ? (ended.why === "idle" ? "That lobby has closed." : ended.why === "left" ? leftNote(ended.how) : "That match has ended.") : (squadsNote ?? undefined);
   // Ranked's leave rules (L1): home's note after a dodge, or while finishing games would clear a delay; dismissed for the tab.
-  const leaves = leavesNote(profile?.leaves ?? null);
+  // (50 v 50's and Squads' own marks warn the same way before their locks: Dec 5.)
+  const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);
   const leavesKey = `${leaves}|${profile?.leaves?.dodged?.at ?? ""}`;
   const leavesShown = !notice && leaves && !leavesDismissed.has(leavesKey) ? leaves : null;
   // Ranked 1 v 1: the search and the versus moment (one stage, in the home screen's frame, as every queue), then the game.

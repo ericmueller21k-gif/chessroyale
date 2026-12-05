@@ -3,7 +3,7 @@ import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
-import type { BonusRoll, CrateRoll, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { BonusRoll, CrateRoll, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 
 /**
@@ -41,6 +41,11 @@ export interface Profile {
    * home's note after a dodge. Null while PAUSE_LEAVE_PENALTIES is on; missing from an older server.
    */
   leaves?: RankedLeaves | null;
+  /** 50 v 50's and Squads' ranks (R2, Dec 5): each null while that mode's rank isn't recorded; missing from an older server. */
+  crowdRank?: ModeSummary | null;
+  squadsRank?: ModeSummary | null;
+  /** Each mode's leave rules (its own marks lock it alone): null while its rank isn't recorded or the rules rest; missing from an older server. */
+  modeLeaves?: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** An admin (ADMIN_EMAILS, as for the fair-play review): sees the boss battle's test trigger, may use the test switches. */
   admin?: boolean;
@@ -1337,9 +1342,12 @@ async function sendUnsentResult(waitPosted = false): Promise<void> {
   }
 }
 
-/** Your XP from an online game (its lobby's code), once its room has written it; null until then. */
-export async function onlineGameXp(code: string): Promise<XpGrant | null> {
-  return (await api<{ xp: XpGrant | null }>(`/api/xp?game=${encodeURIComponent(code)}`)).xp;
+/**
+ * Your XP from an online game (its lobby's code), once its room has written it (null until then), and a 50 v 50's or Squads' rank
+ * beside it (missing: none, or not written yet).
+ */
+export async function onlineGameXp(code: string): Promise<{ xp: XpGrant | null; rank?: ModeRankResult }> {
+  return api<{ xp: XpGrant | null; rank?: ModeRankResult }>(`/api/xp?game=${encodeURIComponent(code)}`);
 }
 
 /** The test switch ?xp=<n> (test servers only, since Nov 9: review of #574 M1): sets your XP, then your profile again. */
@@ -1396,6 +1404,10 @@ export interface PublicProfile {
   banned?: boolean;
   /** Ranked 1 v 1: the rank shown everywhere, the record, the peak, the streak and the recent games (null when banned; missing from an older server). */
   ranked1v1?: RankedSummary | null;
+  /** 50 v 50's rank (R2): the rank, counted matches, 1st places and the peak; null when banned or while its rank isn't recorded; missing from an older server. */
+  crowdRank?: ModeSummary | null;
+  /** Squads' rank, as `crowdRank`. */
+  squadsRank?: ModeSummary | null;
   crowd: { games: number; wins: number; avgPlace: number | null; best: number | null; cutsSurvivedPct: number | null; brilliant: number | null };
   boss: { raids: number; bossesBeaten: number; strikesSurvived: number | null; lastStands: number | null; survivedPct: number | null; brilliant: number | null };
   ratingHistory: number[];
@@ -1423,6 +1435,8 @@ export interface PublicProfile {
     playedAt: number;
     /** It counted for ranking (false: under 30% real players, solo or practice; null: from before the rule). */
     ranked?: boolean | null;
+    /** A 50 v 50's or Squads' rank points (null: none moved, or that mode's rank isn't shown); missing from an older server. */
+    rp?: number | null;
   }[];
 }
 

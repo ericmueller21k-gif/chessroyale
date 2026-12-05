@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RANKED_1V1, rankView, type ItemLook, type RankedRecentGame } from "@chessroyale/core";
 import type { PublicProfile } from "../src/account.ts";
 import { WORN_ORDER } from "../src/components/FrontDoor.tsx";
-import { RANKED_MODES, RECENT_SHOWN, ago, hasOwnIcon, joinedText, levelLine, nth, towerBestsLine, peakLine, rankedState, recentRows, recluseFormsShown, recordText, rpChange, seenLine, streakText, tierTitle, tileWeight, winRate, wornTiles } from "../src/public-profile.ts";
+import { RANKED_MODES, RECENT_SHOWN, ago, modeStats, hasOwnIcon, joinedText, levelLine, nth, towerBestsLine, peakLine, rankedState, recentRows, recluseFormsShown, recordText, rpChange, seenLine, streakText, tierTitle, tileWeight, winRate, wornTiles } from "../src/public-profile.ts";
 
 /** The public profile's words and numbers (docs/decisions/2026-10-28-public-profile.md). */
 
@@ -171,6 +171,27 @@ describe("Recent Matches", () => {
     expect(old!.title).toMatch(/^vs\. /);
     expect(old!.face).toMatchObject({ kind: "boss", id: null });
     expect(none).toMatchObject({ title: "Boss Battle", pill: { text: "LOSS" } });
+  });
+
+  it("50 v 50's and Squads' rows carry their rank points (R2, Dec 5); a raid's never does", () => {
+    const [crowd, squads, none, raid] = recentRows(
+      [],
+      [other({ won: true, ranked: true, rp: 18, playedAt: before(1) }), other({ mode: "squads", placement: 2, ranked: true, rp: -6, playedAt: before(2) }), other({ won: false, rp: null, playedAt: before(3) }), other({ mode: "boss", bossId: "gingerbread", won: true, rp: 5, playedAt: before(4) })],
+      NOW,
+    );
+    expect(crowd).toMatchObject({ sub: "Ranked · 1h ago", rp: { text: "+18", tone: "gain" } });
+    expect(squads).toMatchObject({ pill: { text: "2nd" }, rp: { text: "−6", tone: "loss" } });
+    expect(none!.rp).toEqual({ text: "—", tone: "none" });
+    expect(raid!.rp.text).toBe("—");
+  });
+
+  it("the card's 50 v 50 and Squads stats: matches, 1st places and their share (R2)", () => {
+    expect(modeStats({ games: 24, wins: 3 })).toEqual([
+      ["24", "Matches"],
+      ["3", "1st places"],
+      ["13%", "Win rate"],
+    ]);
+    expect(modeStats({ games: 0, wins: 0 })[2]).toEqual(["—", "Win rate"]);
   });
 
   it("50 v 50: WIN or LOSS by its team's result, titled '50 v 50' with a mode icon", () => {

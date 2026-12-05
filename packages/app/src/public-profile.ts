@@ -1,4 +1,4 @@
-import { CROWD_SETTINGS, DEFAULT_SETTINGS, HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, divisionTitle, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type ItemSlot, type RankedRecentGame, type RankView } from "@chessroyale/core";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, divisionTitle, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type ItemSlot, type ModeSummary, type RankedRecentGame, type RankView } from "@chessroyale/core";
 import type { PublicProfile } from "./account.ts";
 
 /**
@@ -74,7 +74,7 @@ export const hasOwnIcon = (icon: string | undefined): icon is string => !!icon &
 
 // ---------------- Ranked Standing ----------------
 
-/** What the card's menu offers, in its order: 1 v 1 first (the default). 50 v 50 and Squads have no ranks of their own yet. */
+/** What the card's menu offers, in its order: 1 v 1 first (the default), then 50 v 50's and Squads' own ranks (R2, Dec 5). */
 export const RANKED_MODES = [
   { id: "1v1", label: "1v1" },
   { id: "50v50", label: `${(CROWD_SETTINGS.lobbySize ?? DEFAULT_SETTINGS.lobbySize) / 2} v ${(CROWD_SETTINGS.lobbySize ?? DEFAULT_SETTINGS.lobbySize) / 2}` },
@@ -96,6 +96,13 @@ export const peakLine = (peak: RankView | null | undefined): string => `Peak ran
 
 /** Wins over games, whole percent ("58%"); "—" before a first game. */
 export const winRate = (wins: number, games: number): string => (games > 0 ? `${Math.round((100 * wins) / games)}%` : "—");
+
+/** A 50 v 50's or Squads' three stats on the card (R2): counted matches, 1st places and their share ("—" before a first match). */
+export const modeStats = (m: Pick<ModeSummary, "games" | "wins">): readonly (readonly [string, string])[] => [
+  [String(m.games), "Matches"],
+  [String(m.wins), "1st places"],
+  [winRate(m.wins, m.games), "Win rate"],
+];
 
 /** "34 – 25". */
 export const recordText = (wins: number, losses: number): string => `${wins} – ${losses}`;
@@ -176,11 +183,12 @@ export const soloFormsBeaten = (mode: string, boss: Parameters<typeof recluseFor
 /**
  * One of the profile's other games (crowd, a raid, Squads, Classic) as a row. "Ranked" when it counted toward their rating (the
  * game's own flag: online, enough real players; the director's review, Oct 29: a 50 v 50 that moved your rating isn't casual),
- * else "Casual". Only a ranked 1 v 1 has RP.
+ * else "Casual". A ranked 1 v 1, 50 v 50 or Squads match has its RP.
  */
 function resultRow(r: PublicProfile["recent"][number], i: number, now: number): RecentRow {
   const sub = `${r.ranked === true ? "Ranked" : "Casual"} · ${ago(r.playedAt, now)}`;
-  const base = { key: `r${r.playedAt}-${i}`, at: r.playedAt, sub, rp: rpChange(null) };
+  // (A 50 v 50's or Squads' rank points since R2, Dec 5: "—" where none moved.)
+  const base = { key: `r${r.playedAt}-${i}`, at: r.playedAt, sub, rp: rpChange(r.mode === "crowd" || r.mode === "squads" ? r.rp : null) };
   if (r.mode === "boss") {
     const def = bossDef(r.bossId);
     const known = !!(r.bossId || r.bossElo);
