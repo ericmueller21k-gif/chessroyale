@@ -6,7 +6,7 @@
  * - `shoot`: the rider is the tile before the winner. The line stops just inside the rider's far edge, rocks toward it twice, then the
  *   strip lurches on into the winner.
  * - `back`: the rider is the tile after. The line just crosses into the rider, rocks, then slides back into the winner.
- * - `miss`: the rider is the tile after. The line creeps toward the rider's near edge and stops a hair short of it.
+ * - `miss`: the rider is the tile after. The line creeps toward the rider's near edge and stops just short of it, still on the winner.
  *
  * A rider landing (Eric, Dec 5: "it should actually have most of the same animation as the 2 misses, and then it instead at the last
  * second hits it") runs the same paths with the rider as the winner (`lands`): the same slow-down and teeter on the rider's edge, then
@@ -17,7 +17,7 @@
  * at each ms from the spin's first frame; CrateStage samples it into the strip's keyframes (`path`).
  */
 import { BOSS_CRATE_RIDERS, CRATE_OPEN, FISCHER, RIDER, liveStrip, presentChance, type CrateDef } from "@chessroyale/core";
-import { LAND_AT, OVERSHOOT, TILE_STEP, stripEase } from "./timeline.ts";
+import { LAND_AT, OVERSHOOT, SETTLE_MS, TILE_STEP, stripEase } from "./timeline.ts";
 
 export type Tease = "shoot" | "back" | "miss";
 export const TEASES: readonly Tease[] = ["shoot", "back", "miss"];
@@ -72,13 +72,14 @@ const outCubic = (v: number) => 1 - (1 - clamp(v)) ** 3;
  */
 export function teasePath(t: Tease, land: number, spinMs: number = CRATE_OPEN.spinMs, pullPx: number = CRATE_OPEN.pullPx, lands = false): StripPath {
   const { teeterMs, resolveMs } = TEASE;
-  const settleMs = 220;
+  const settleMs = SETTLE_MS;
   // Where the line slows to (p1), how it rocks there, and where it rests on the winner (pf). (`edge`: the rider's edge it teeters on.)
   const { rider } = teaseTiles(t, land, lands);
   const edge = t === "shoot" ? rider + 0.5 : rider - 0.5;
-  const p1 = t === "shoot" ? edge - 0.07 : t === "back" ? edge + 0.07 : edge - 0.16;
-  // (The miss's creep stops a hair short of the edge: a landing's then tips over it.)
-  const short = edge - 0.015;
+  const p1 = t === "shoot" ? edge - 0.07 : t === "back" ? edge + 0.07 : edge - 0.3;
+  // (The miss's creep stops short of the edge, the whole line and its arrows still on the winner's tile (the review, Dec 5: a hair short
+  // rested in the gap, on the rider's border); a landing's then tips over it.)
+  const short = edge - 0.12;
   // (A landing rests on the rider: back from its far edge after `shoot`, where a plain landing rests after `back` and `miss`.)
   const pf = lands ? (t === "shoot" ? rider + 0.25 : rider + LAND_AT) : t === "shoot" ? land + 0.12 : t === "back" ? land + 0.2 : short;
   const over = OVERSHOOT / TILE_STEP;
@@ -89,7 +90,7 @@ export function teasePath(t: Tease, land: number, spinMs: number = CRATE_OPEN.sp
     if (ms <= spinMs) return NaN;
     const b = ms - spinMs;
     if (t === "miss") {
-      // A slow creep all the way, stopping a hair short of the edge; no overshoot. (A landing: the same creep, then, a beat after the
+      // A slow creep all the way, stopping short of the edge; no overshoot. (A landing: the same creep, then, a beat after the
       // teeter's length, it tips over the edge onto the rider.)
       const creep = p1 + (short - p1) * outCubic(clamp(b / (teeterMs + resolveMs)));
       return lands ? creep + (pf - short) * smooth(clamp((b - teeterMs - tipMs) / (resolveMs - tipMs))) : creep;

@@ -178,6 +178,22 @@ describe("the boss crates' tease", () => {
     }
   });
 
+  it("every tease and every rider landing rests with the whole line on its tile's visible part, at every width", () => {
+    // (The review, Dec 5: the miss rested in the gap, its line on the rider's border. The 4 px line (.cox-line), center ± 2 px, lies in the
+    // 96 px tile (0 to 96 px of its 102 px step), never in the gap after it.)
+    const land = STRIPS.crate.land;
+    for (const width of [300, 360, 390, 430, 768, 1000]) {
+      for (const t of TEASES) {
+        for (const lands of [false, true]) {
+          const path = teasePath(t, land, undefined, undefined, lands);
+          const x = path.at(CRATE_OPEN.spinMs + path.extraMs + 400, width) + width / 2 - land * TILE_STEP;
+          expect(x - 2, `${t} ${lands} ${width}`).toBeGreaterThanOrEqual(0);
+          expect(x + 2, `${t} ${lands} ${width}`).toBeLessThanOrEqual(96);
+        }
+      }
+    }
+  });
+
   it("a rider landing plays as the tease until its last move, then rests on the rider; the box beside it; one click a tile edge", () => {
     const land = STRIPS.crate.land;
     const width = 360;
