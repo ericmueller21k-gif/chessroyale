@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 5 09:12: MERGED #1257 (banner titles in Eric's face everywhere; 1328/0/0) → main efebf37c. Eric to check DEEPER DARK! on his iPhone after deploy. Watcher on 1266 1268 1270 1263 1262 1271.
 - Dec 5 09:10: seal shop art done → PR #1271 (claude/tower-shop, $3.25 API). Asked the same helper for one fix: the 'Shop' tag overlaps the SHOP sign at 390×844 too. Stills sent to Eric; waiting on his OK before step 1 of the shop build (Tickets, D1, full lane).
 - Dec 5 08:59: MERGED #1255 (solo coins 30/day with an (i); 1328/0/0) → main b530e61e.
 - Dec 5 08:58: check-in. Runners congested: all 7 PRs mid-run (#1255 one shard queued, 20 ok). Main a065e9be run in progress. Seal helper: e2e passing, redoing lobby stills. Next check-in 09:27.
