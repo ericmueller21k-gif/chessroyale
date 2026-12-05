@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CRATE_OPEN, TIERS } from "@chessroyale/core";
-import { STRIPS, clickTimes, cues, tickLevel, timeline } from "../src/crate-open/timeline.ts";
+import { BOSS_CRATES, BOSS_CRATE_RIDERS, CRATES, CRATE_OPEN, FISCHER, RIDER, TIERS, liveStrip, mulberry32 } from "@chessroyale/core";
+import { STRIPS, TILE_STEP, clickTimes, cues, tickLevel, timeline } from "../src/crate-open/timeline.ts";
+import { TEASES, pathClicks, rollTease, teasePath, teaseRider } from "../src/crate-open/tease.ts";
 import { CRATE_SOUNDS, TIER_SOUNDS, crateSound, renderCues } from "../src/crate-open/sounds.ts";
 import { holdOpening, onOpeningUp, openingUp } from "../src/crate-open/cover.ts";
 
@@ -126,5 +127,54 @@ describe("the opening's cover", () => {
     off();
     holdOpening()();
     expect(said).toEqual([true, false]);
+  });
+});
+
+/** A boss crate's tease (Eric, Dec 5; docs/decisions/2026-12-05-boss-crate-riders.md): when it happens, its path and its clicks. */
+describe("the boss crates' tease", () => {
+  const boss = BOSS_CRATES[0]!;
+  const beta = CRATES.find((c) => c.id === "beta-001")!;
+
+  it("only a crate with a rider tile, only on a box (never Transcendent or the rider); 10% of all its opens; the three ways evenly", () => {
+    const at = (v: number) => () => v;
+    expect(rollTease(beta, "common", at(0))).toBeNull();
+    expect(rollTease(boss, FISCHER, at(0))).toBeNull();
+    expect(rollTease(boss, RIDER, at(0))).toBeNull();
+    expect(rollTease(boss, "epic", at(0))).not.toBeNull();
+    // (Over seeded dice: about 10% of all opens tease, landings by the crate's odds; each way about a third of them.)
+    const rng = mulberry32(12);
+    const strip = liveStrip(boss);
+    const total = strip.reduce((t, x) => t + x.weight, 0);
+    const ways = { shoot: 0, back: 0, miss: 0 };
+    const N = 20_000;
+    let teased = 0;
+    for (let i = 0; i < N; i++) {
+      let r = rng() * total;
+      const landed = strip.find((x) => (r -= x.weight) < 0)?.tier ?? "common";
+      const t = rollTease(boss, landed, rng);
+      if (t) (teased++, ways[t]++);
+    }
+    expect(Math.abs(teased / N - BOSS_CRATE_RIDERS.tease)).toBeLessThan(0.008);
+    for (const k of TEASES) expect(Math.abs(ways[k] / teased - 1 / 3), k).toBeLessThan(0.04);
+  });
+
+  it("each way ends on the winner, a rider tile beside it; one click a tile edge, however the strip rocks or slides back", () => {
+    const land = STRIPS.crate.land;
+    const width = 360;
+    for (const t of TEASES) {
+      const path = teasePath(t, land);
+      const end = path.at(CRATE_OPEN.spinMs + path.extraMs + 400, width);
+      // (At rest, the line is on the winner: its tile holds the window's middle.)
+      const line = (end + width / 2) / TILE_STEP;
+      expect(Math.floor(line), t).toBe(land);
+      expect(Math.abs(teaseRider(t, land) - land), t).toBe(1);
+      const clicks = pathClicks(path, width, CRATE_OPEN.spinMs + path.extraMs);
+      // No edge twice: as many clicks as tile edges the line passed at its furthest.
+      let far = -Infinity;
+      for (let ms = 0; ms <= CRATE_OPEN.spinMs + path.extraMs; ms++) far = Math.max(far, path.at(ms, width));
+      const edges = Math.floor((far + width / 2) / TILE_STEP) - Math.floor((Math.max(0, path.at(0, width)) + width / 2) / TILE_STEP);
+      expect(clicks.length, t).toBe(edges);
+      expect(clicks).toEqual([...clicks].sort((a, b) => a - b));
+    }
   });
 });
