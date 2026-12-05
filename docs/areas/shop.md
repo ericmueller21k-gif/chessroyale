@@ -203,8 +203,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     crate's strip is Common 38, Uncommon 26, Rare 18, Epic 14, Transcendent 2, Rider 2 (`tile`, taken from Common's 40). The rider tile
     gives one of the five evenly (0.4% each), no second spin, an ordinary color roll (`rollCrate`). Nothing stores how an item was won:
     core's `landedOn(crate, roll)` reads it back (a crate rider not through Fischer Random is the rider tile), so a retried open lands the same.
-  - **The boss's own ride** (Transcendent's only item, 2%, odds unchanged) always comes in Pearl, Rainbow or Galaxy, evenly
-    (`exclusiveColors`). Rainbow and Galaxy are `EXCLUSIVE_COLORS`, kept out of `ITEM_COLORS`, so no other roll gives them; `itemColor`
+  - **The boss's own ride** (Transcendent's only item, 2%, odds unchanged) always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, evenly
+    (`exclusiveColors`; Eric, Dec 5: all five). Rainbow, Gold Leaf, Aurora and Galaxy are `EXCLUSIVE_COLORS`, kept out of `ITEM_COLORS`, so no other roll gives them; `itemColor`
     knows them (the locker, profiles and looks from other players read them by name; `cleanLook` keeps them); their paint is banded
     (`stops`) in `item-paint.tsx`, Galaxy's stars fixed. The locker sorts them after every ordinary color. Hollow's Smog's glow (its second
     color) rolls as ever. Galaxy is the third color (Eric, Dec 5).

@@ -4568,7 +4568,7 @@ export const PURITY_LOOK = {
 /**
  * The boss crates' random riders (Eric, Dec 5; docs/decisions/2026-12-05-boss-crate-riders.md; core's `RIDER`, crates.ts). The five
  * crate riders (`CRATE_RIDES`) come only from boss crates, through a rider tile on the strip. The boss's own ride, won from its own
- * crate's Transcendent spin (its odds unchanged), always comes in one of `exclusiveColors`, and nothing else can roll Rainbow or Galaxy.
+ * crate's Transcendent spin (its odds unchanged), always comes in one of `exclusiveColors`, and nothing else can roll Rainbow, Gold Leaf, Aurora or Galaxy.
  */
 export const BOSS_CRATE_RIDERS = {
   /** The rider tile's weight on a boss crate's strip, out of 100 ("I'd rather it be 2%"), taken from Common's 40. */
@@ -4577,8 +4577,8 @@ export const BOSS_CRATE_RIDERS = {
   tease: 0.1,
   /** How likely each tease is (Eric: "it either like shoots, or it like bounces back, or it like moves forward and it misses it"). */
   teases: { shoot: 1, back: 1, miss: 1 },
-  /** The boss's own ride's colors from its own crate, each as likely (Pearl, Rainbow and Galaxy: Eric confirmed Galaxy, Dec 5). */
-  exclusiveColors: ["pearl", "rainbow", "galaxy"] as readonly string[],
+  /** The boss's own ride's colors from its own crate, each as likely (Eric, Dec 5: all five of the mockup's). */
+  exclusiveColors: ["pearl", "rainbow", "gold-leaf", "aurora", "galaxy"] as readonly string[],
 } as const;
 
 /**

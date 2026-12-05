@@ -474,7 +474,7 @@ describe("boss crates", () => {
     for (const other of [...CRATES, MYTHIC_CRATE, WELCOME_CRATE]) for (const r of CRATE_RIDES) expect(itemChance(other, r), `${other.id} ${r}`).toBe(0);
   });
 
-  it("rolls (100,000 boss-crate opens): the rider tile 2% (each rider 0.4%) in the ordinary colors; the boss's ride 2%, always Pearl, Rainbow or Galaxy, evenly", () => {
+  it("rolls (100,000 boss-crate opens): the rider tile 2% (each rider 0.4%) in the ordinary colors; the boss's ride 2%, always one of the five exclusive colors, evenly", () => {
     const c = BOSS_CRATES.find((x) => x.boss === "tiger")!;
     const rng = mulberry32(20261205);
     const N = 100_000;
@@ -507,13 +507,13 @@ describe("boss crates", () => {
     expect(Math.abs(rides - 2000)).toBeLessThan(250);
     expect([...riders.keys()].sort()).toEqual([...CRATE_RIDES].sort());
     for (const n of riders.values()) expect(Math.abs(n - 400)).toBeLessThan(110);
-    expect([...rideColors.keys()].sort()).toEqual(["galaxy", "pearl", "rainbow"]);
-    for (const n of rideColors.values()) expect(Math.abs(n - rides / 3)).toBeLessThan(150);
+    expect([...rideColors.keys()].sort()).toEqual(["aurora", "galaxy", "gold-leaf", "pearl", "rainbow"]);
+    for (const n of rideColors.values()) expect(Math.abs(n - rides / 5)).toBeLessThan(100);
   });
 
-  it("the exclusive colors (Dec 5): Rainbow and Galaxy, out of ITEM_COLORS, named; no other crate's roll ever gives one, a boss ride's elsewhere neither", () => {
-    expect(EXCLUSIVE_COLORS.map((x) => x.id)).toEqual(["rainbow", "galaxy"]);
-    expect(BOSS_CRATE_RIDERS.exclusiveColors).toEqual(["pearl", "rainbow", "galaxy"]);
+  it("the exclusive colors (Dec 5): Rainbow, Gold Leaf, Aurora and Galaxy, out of ITEM_COLORS, named; no other crate's roll ever gives one, a boss ride's elsewhere neither", () => {
+    expect(EXCLUSIVE_COLORS.map((x) => x.id)).toEqual(["rainbow", "gold-leaf", "aurora", "galaxy"]);
+    expect(BOSS_CRATE_RIDERS.exclusiveColors).toEqual(["pearl", "rainbow", "gold-leaf", "aurora", "galaxy"]);
     for (const x of EXCLUSIVE_COLORS) expect(ITEM_COLORS.some((y) => y.id === x.id), x.id).toBe(false);
     // (Every exclusive color but Pearl is one of EXCLUSIVE_COLORS; Pearl is an ordinary color too.)
     for (const id of BOSS_CRATE_RIDERS.exclusiveColors) expect([...ITEM_COLORS, ...EXCLUSIVE_COLORS].some((y) => y.id === id), id).toBe(true);
@@ -536,7 +536,8 @@ describe("boss crates", () => {
     // A look in an exclusive color is kept (the locker, the profile and the lobby read it back by name).
     expect(cleanLook({ ride: { def: "balloon-pup", color: "rainbow", blemish: 30, seed: 1 } }).ride?.color).toBe("rainbow");
     expect(cleanLook({ ride: { def: "balloon-pup", color: "galaxy", blemish: 30, seed: 1 } }).ride?.color).toBe("galaxy");
-    expect(cleanLook({ ride: { def: "balloon-pup", color: "aurora", blemish: 30, seed: 1 } }).ride?.color).toBe("red");
+    expect(cleanLook({ ride: { def: "balloon-pup", color: "aurora", blemish: 30, seed: 1 } }).ride?.color).toBe("aurora");
+    expect(cleanLook({ ride: { def: "balloon-pup", color: "plaid", blemish: 30, seed: 1 } }).ride?.color).toBe("red");
   });
 
   it("no Welcome Crate ride belongs to an admins-first boss (Nov 23): every other ride's HunChess colorway is in, and a holder's left-out ride leaves out nothing", () => {

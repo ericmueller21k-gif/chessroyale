@@ -13,7 +13,7 @@ Built: settings `BOSS_CRATE_RIDERS` (tile 2, tease 0.1, the three teases evenly,
 - **No new stored field or protocol field:** how an open landed is read back from the crate and the item (`landedOn`): a crate rider not
   won through Fischer Random came from the rider tile (it's in no other crate). A retried open answers the same.
 - **Hollow's Smog** keeps rolling its glow (its second color) from the ordinary colors; only the ride's color is exclusive.
-- **Rainbow and Galaxy** sort after every ordinary color in the locker (the rarest).
+- **The exclusive colors** (Pearl, Rainbow, Gold Leaf, Aurora, Galaxy: Eric, Dec 5, "Why stop at 3?") sort after every ordinary color in the locker (the rarest).
 - **The Weekly Cup's ride prize** (Eric's "all riders") still lists every ride, the crate riders too, in ordinary colors. Flagged for the
   director: "only from boss crates" may mean they should leave it.
 - **The landing's light** (the mockup's risk 3): the pool rises after the shadow fills in, and the fill's flash is clipped to its tile.

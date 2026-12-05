@@ -1355,7 +1355,7 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await expect(riderRow.locator(".tier-pct")).toHaveText("2.0%");
   await expect(riderRow).toContainText("5 items · 0.40% each");
   await expect(page.locator('.tier-row[data-tier="common"] .tier-pct')).toHaveText("38%");
-  await expect(page.locator(".odds-exclusive")).toHaveText("Balloon Pup from this crate always comes in Pearl, Rainbow or Galaxy, each as likely. Rainbow and Galaxy come from nowhere else.");
+  await expect(page.locator(".odds-exclusive")).toHaveText("Balloon Pup from this crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else.");
   const open = page.getByRole("button", { name: /^▶ Open$/ });
   await expect(open).toBeEnabled();
   await open.click();

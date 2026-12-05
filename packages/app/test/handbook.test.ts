@@ -217,7 +217,7 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(rows.find((r) => r[0] === "Common")).toEqual(["Common", "40%", "40%", "38%"]);
     expect(rows.find((r) => r[0] === "Rider")).toEqual(["Rider", "–", "–", "2%"]);
     expect(text("crates")).toContain("Landing on Rider gives one of 5 rides, each as likely: Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket.");
-    expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow or Galaxy, each as likely, and Rainbow and Galaxy come from no other crate.");
+    expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely, and Rainbow, Gold Leaf, Aurora and Galaxy come from no other crate.");
   });
 });
 

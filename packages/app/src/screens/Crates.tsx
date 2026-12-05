@@ -658,8 +658,8 @@ function RoomStage({ art, onBack, onArt, className = "" }: { art: JSX.Element; o
 }
 
 /**
- * A boss crate's line on its boss's ride's colors (Eric, Dec 5): "Balloon Pup from this crate always comes in Pearl, Rainbow or Galaxy,
- * each as likely. Rainbow and Galaxy come from nowhere else."
+ * A boss crate's line on its boss's ride's colors (Eric, Dec 5): "Balloon Pup from this crate always comes in Pearl, Rainbow, Gold
+ * Leaf, Aurora or Galaxy, each as likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else."
  */
 export function exclusiveColorsLine(crate: BossCrateDef): string {
   const names = BOSS_CRATE_RIDERS.exclusiveColors.map((id) => itemColor(id).name);
