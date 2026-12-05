@@ -202,7 +202,7 @@ function Place({ n }: { n: number }) {
  */
 function Row({ r, you = false, pin = false, places = false, onOpen }: { r: LadderRow; you?: boolean; pin?: boolean; places?: boolean; onOpen: (r: LadderRow) => void }) {
   const games = places ? r.games : r.wins + r.losses + r.draws;
-  const record = places ? `${r.wins} 1st` : recordLine(r);
+  const record = places ? String(r.wins) : recordLine(r);
   const share = places ? (r.games > 0 ? `${Math.round((100 * r.wins) / r.games)}%` : "–") : winPct(r);
   return (
     <button

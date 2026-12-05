@@ -156,15 +156,16 @@ export function homeModeRankLine(mode: RankMode | "1v1" | null): HomeRankLine {
 
 /**
  * A 50 v 50's or Squads' result's rank, in two parts for a small fixed box (the podium's): `big` the change ("+18 RP", "Placed",
- * "No change") and `small` the rank or why ("Gold II – 45", "No other players"). `r`: the server's answer (undefined while it's coming;
+ * "No change") and `small` the rank or why ("Gold II – 45", "Only bots"). `r`: the server's answer (undefined while it's coming;
  * null: none, an unranked match). `othersReal`: whether anyone else in the match was a person (false: say so when nothing moved).
  */
 export function modeRankParts(r: ModeRankResult | null | undefined, othersReal: boolean): { big: string; small: string; tone: "gain" | "loss" | "none" | "wait" } {
-  if (r === undefined) return { big: "— RP", small: "Updating your rank…", tone: "wait" };
-  if (r === null) return { big: "— RP", small: "Unranked match", tone: "none" };
-  if (r.waiting) return { big: "— RP", small: "Waiting for the other squads", tone: "wait" };
-  if (!r.counted) return { big: "No change", small: othersReal ? r.rank.label : r.mode === "squads" ? "Only bot squads" : "No other players", tone: "none" };
-  if (r.rank.placement) return { big: "Placement", small: r.rank.label, tone: "none" };
+  // (Short words: the box is narrow, so your row's middle keeps its room on a 360 px phone.)
+  if (r === undefined) return { big: "— RP", small: "Updating…", tone: "wait" };
+  if (r === null) return { big: "— RP", small: "Unranked", tone: "none" };
+  if (r.waiting) return { big: "— RP", small: "Waiting…", tone: "wait" };
+  if (!r.counted) return { big: "No change", small: othersReal ? r.rank.label : "Only bots", tone: "none" };
+  if (r.rank.placement) return { big: "Placement", small: `${r.rank.placement.played} of ${r.rank.placement.of}`, tone: "none" };
   if (r.rp === null) return { big: "Placed", small: r.rank.label, tone: "none" };
   return { big: `${r.rp > 0 ? "+" : r.rp < 0 ? "−" : ""}${Math.abs(r.rp)} RP`, small: r.rank.label, tone: r.rp > 0 ? "gain" : r.rp < 0 ? "loss" : "none" };
 }

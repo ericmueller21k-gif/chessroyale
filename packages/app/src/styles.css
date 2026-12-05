@@ -30905,7 +30905,7 @@ body.cs-on .mm-scrim {
   flex-direction: column;
   align-items: flex-end;
   justify-content: center;
-  width: 128px;
+  width: 100px;
   min-width: 0;
   text-align: right;
   color: var(--muted);
@@ -30920,6 +30920,25 @@ body.cs-on .mm-scrim {
 .pod-rp strong {
   font-size: 18px;
   color: var(--text);
+}
+.pod-rp .small {
+  font-size: 11.5px;
+}
+/* (A narrow phone: a little less padding and gap, so "You · out at move 14" stays whole beside the rank box.) */
+@media (max-width: 400px) {
+  .pod-you {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .pod-you-place {
+    font-size: 20px;
+  }
+  .pod-rp {
+    width: 84px;
+  }
+  .pod-rp strong {
+    font-size: 16px;
+  }
 }
 .pod-rp.wait,
 .pod-rp.none:not([style]) {
