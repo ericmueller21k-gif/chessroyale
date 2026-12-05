@@ -9603,6 +9603,30 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
     animation: none;
   }
 }
+/* The sparkle (80% to 89.9% purity): still glints; where the item is the focus (`.ia-live`) they twinkle now and then. */
+@media (prefers-reduced-motion: no-preference) {
+  .ia-live .item-sparkle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: sparkle-twinkle 3.6s ease-in-out infinite;
+  }
+}
+@keyframes sparkle-twinkle {
+  0%,
+  70%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    opacity: 0.35;
+    transform: scale(0.6);
+  }
+  90% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
 
 /*
  * Item animations (Nov 25, from the approved Nov 24 mockup; Items.tsx, `Pivot`): transforms and opacity only, slow, most of each

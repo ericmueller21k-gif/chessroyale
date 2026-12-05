@@ -60,8 +60,8 @@ If a request needs gameplay, engine or protocol changes, say so and stop; that's
 6. **Look at it.** Run `npm run preview:items -- <scratchpad>/sheet.png items=<id>[,<id>]` and read the PNG. Add
    `color=…&color2=…` to try colors, and always try Pearl (nearly white) and Midnight (nearly black).
    The sheet shows the item on white and black pawns, on every skin, and as cards from shiny to 0% purity (pick them
-   with `purities=95,50,0`). At 0% the painted parts are blotched all over, so check any part painted outside a
-   `Region` (it won't darken). `with=beanie` wears other items too, to check two together.
+   with `purities=95,50,0`; `looks=1` gives every purity look, 0% with the blemishes switch off too). At 0% the painted
+   parts are a shade darker all over, so check any part painted outside a `Region` (it won't darken). `with=beanie` wears other items too, to check two together.
    - Judge the fit at avatar size, not just on the cards: a thin part (a goggle frame) can vanish under the usual
      3-point outline. Use thinner lines (`lw(1.6)`) for small parts.
    - A hole in a painted part (a visor) is a sub-path wound the other way, inside the part. If it reaches past the

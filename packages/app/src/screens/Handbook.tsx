@@ -174,11 +174,16 @@ function BackToTop() {
       clearTimeout(timer);
       if (!touching) timer = window.setTimeout(() => setShown(scrollY > innerHeight), TOP_BUTTON_IDLE_MS);
     };
-    const busy = () => {
+    // (A touch on the pill itself is its own tap, never "busy": hiding it there switched its taps off (pointer-events) before Safari
+    // sent the click, so Back to top did nothing on an iPhone. Eric, Dec 5.)
+    const onPill = (e: Event) => e.target instanceof Element && !!e.target.closest(".hb-top");
+    const busy = (e?: Event) => {
+      if (e && onPill(e)) return;
       setShown(false);
       arm();
     };
-    const down = () => {
+    const down = (e: Event) => {
+      if (onPill(e)) return;
       touching = true;
       busy();
     };

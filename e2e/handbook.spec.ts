@@ -153,8 +153,9 @@ test("a phone's Back to top: hidden at the top; fades in after a scroll down and
   await page.mouse.wheel(0, 400);
   await expect(btn).not.toHaveClass(/shown/);
   await expect(btn).toHaveClass(/shown/, { timeout: 3000 });
-  // A tap takes the reader to the top, and it hides there.
-  await btn.click();
+  // A real tap (touch, as on an iPhone: a touch on the pill must not hide it before its click lands; Eric, Dec 5) takes the reader to
+  // the top, and it hides there.
+  await btn.tap();
   await expect.poll(() => page.evaluate(() => scrollY), { timeout: 5000 }).toBe(0);
   await page.waitForTimeout(1300);
   await expect(btn).not.toHaveClass(/shown/);
