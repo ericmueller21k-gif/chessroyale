@@ -3843,7 +3843,8 @@ export const JUDGES: JudgeConfig = {
    * numbers score the job; the judges' agreed numbers soloBlame or more off it on any move is a failed audit, a strike on each. A
    * 50 v 50 of about 80 rounds makes about 16 audits, about half a cent at the engine server's 0.03 cents a 2M-node search, and the
    * audits share at most ENGINE_SERVER.auditShare of the day's searches (docs/decisions/2026-12-03-judges-audit.md has the math).
-   * An audit the engine server can't make for the day's checks being spent fails closed for its pair: their results pay as a solo game's
+   * An audit the engine server can't make for the day's checks being spent is replayed after the fact on the residents' host (JUDGE_REPLAY,
+   * Dec 4: a strike on each if it fails, and nobody marked); with no queue it fails closed for its pair: their results pay as a solo game's
    * and aren't ranked, and everyone else's stand (LobbyRecord.unaudited; the review of #1194, S3, and its delta review, S1). One it
    * can't make as it fails or rests (serverRestMs) is owed, made after the rest for blame only, and fails closed only if it's still
    * unmade when the match ends or after `owedTries` tries (JudgesRecord.owed; the delta review 2 of #1194, S1). One the container won't
@@ -3866,9 +3867,9 @@ export const JUDGES: JudgeConfig = {
    * closed (LobbyRecord.unaudited, for the rest of the match) or owed from a rest (until made). Else a pair once unchecked kept judging,
    * and while the checks were off each later job scored on its numbers alone, others' results standing on them (the delta review 2 of
    * #1194, M1). 2: a colluding pair is together job after job, so it's out at its second; an honest device in a big lobby judges 2 to 5
-   * jobs a match and seldom has two unchecked. With fewer than two devices left, the host scores and the match is unvouched. The
-   * players a day of spent checks marks: 23.5 of 30 phones, 23 of 60 (20 and 21 with no limit; 30 and 32 benching at the first);
-   * docs/decisions/2026-12-03-judges-delta2-fixes.md.
+   * jobs a match and seldom has two unchecked. With fewer than two devices left, the host scores and the match is unvouched. A job
+   * replayed after a spent day (JUDGE_REPLAY) is never unchecked: the spent day marks nobody (Dec 4; it marked 23.5 of 30 phones and 23
+   * of 60 before, docs/decisions/2026-12-03-judges-delta2-fixes.md).
    */
   uncheckedJobs: 2,
   /**
@@ -5149,8 +5150,9 @@ export const ENGINE_SERVER = {
   /**
    * The judges' checks (the audits of agreed jobs, JUDGES.auditShare, and one judge's answer checked alone; the outside review of Dec 3):
    * this share of the day's ENGINE_DAILY_SEARCHES is theirs alone (engine.ts checksCap, the row "<day>:audit"), and every other search
-   * (solo, verdicts, re-checks) shares the rest, so neither starves the other (the review of #1194, M1). Past it, an audit fails closed
-   * (its pair's results pay as a solo game: LobbyCore.unaudit) and a lone answer waits for its partner. 3,000 a day: 1,000 checks.
+   * (solo, verdicts, re-checks) shares the rest, so neither starves the other (the review of #1194, M1). Past it, a lone answer waits for
+   * its partner, and an audit or an answer used alone is replayed after the fact on the residents' host (JUDGE_REPLAY, Dec 4), the job
+   * scoring on the devices' numbers meanwhile. 3,000 a day: 1,000 checks.
    */
   auditShare: 1 / 3,
   /**
@@ -5177,6 +5179,25 @@ export const ENGINE_SERVER = {
   splitSearches: 1.5,
   /** How long one request to the engine container may take, its wait in the container's queue included (engine.ts containerScore). */
   requestMs: 12_000,
+} as const;
+
+/**
+ * Verify after for the judges' checks (Dec 4; docs/decisions/2026-12-04-judge-verify-after.md): once the day's checks are spent
+ * (ENGINE_SERVER.auditShare), an audit or a lone answer is no longer failed closed: its job settles on the devices' numbers and goes on a
+ * queue in D1 (`judge_replays`, server judge-replays.ts) that the residents' host replays with the engine server's own Stockfish 17.1 and
+ * node count (scripts/residents/replay.ts). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
+ * account (recordJudgeStrikes), and nothing else.
+ */
+export const JUDGE_REPLAY = {
+  /**
+   * A job waits for the host at most this long, then it's deleted unreplayed and strikes no one (the Worker's 15-minute schedule; a late
+   * answer for it is refused). A day: the host's evening backlog drains overnight, and a host that's off or down can't grow the queue
+   * past one day's jobs (about 2 KB each).
+   */
+  keepHours: 24,
+  /** The most jobs the host takes at once; a job it took is listed again only after `retryMinutes` (its answer never came). */
+  listMax: 10,
+  retryMinutes: 10,
 } as const;
 
 /**

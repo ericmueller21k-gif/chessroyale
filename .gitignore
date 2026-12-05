@@ -30,3 +30,5 @@ packages/chess/data/theory-cache/
 # Fair play on real games (packages/sim/scripts/anticheat-real): the Lichess cache, never committed; the batch shard file (judge.ts shard) and the anchored re-read's plan are committed only on a throwaway branch while its run goes, never a PR's
 packages/sim/data/anticheat-real/
 packages/sim/data/anticheat-real-batch/
+# The judges replay parity run's raw files (packages/sim/scripts/judge-replay-parity.ts: seeded, 1.3 MB); its summary is reports/judge-replay-parity.md
+reports/judge-replay-parity/

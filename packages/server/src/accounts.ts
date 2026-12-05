@@ -51,6 +51,7 @@ import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, l
 import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
+import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -253,6 +254,8 @@ const SCHEMA = [
   ...TOWER_SCHEMA,
   // The boss results guard (Nov 30): each boss battle's result and the flags it raised (fairplay-bosses.ts).
   ...FAIRPLAY_BOSSES_SCHEMA,
+  // The judges' checks replayed on the residents' host once the day's are spent (Dec 4): the queue (judge-replays.ts).
+  ...JUDGE_REPLAYS_SCHEMA,
   // The Weekly Cup (Dec 3): each week's event, who's in, its games, its payouts and the winners' chests (event-schema.ts).
   ...EVENT_SCHEMA,
 ];
