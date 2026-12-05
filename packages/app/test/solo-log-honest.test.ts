@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, midgameVote, pregameVotes, type Settings } from "@chessroyale/core";
-import { START_FEN, baseAt, checkSoloLog, isChess960Fen, legalMoves, type UciEngine } from "@chessroyale/chess";
+import { START_FEN, applyMove, baseAt, checkSoloLog, isChess960Fen, legalMoves, type UciEngine } from "@chessroyale/chess";
 import { loadOpenings, SoloMatch } from "../src/solo.ts";
 
 // (The opening library is its own chunk, loaded on first use: solo.ts.)
@@ -25,16 +25,30 @@ describe("an honest solo game's record passes the check (soloLog, checkSoloLog)"
     vi.unstubAllGlobals();
   });
 
-  /** A stand-in engine: the bots' searches list the first legal moves; your pick (the last legal move) scores best, so you stay in. */
+  /**
+   * The moves that don't end the game (no mate or stalemate; all of them when every move does). Near-random play mated before the
+   * first cut about 1 game in 270 (3 of 800 seeded games, Dec 5), so the restart vote was never held: nobody here ends it early.
+   */
+  const calmAt = new Map<string, string[]>();
+  const calm = (fen: string) => {
+    let moves = calmAt.get(fen);
+    if (!moves) {
+      const all = legalMoves(fen);
+      const ok = all.filter((m) => legalMoves(applyMove(fen, m)).length > 0);
+      calmAt.set(fen, (moves = ok.length ? ok : all));
+    }
+    return moves;
+  };
+  /** A stand-in engine: the bots' searches list the first calm moves; your pick (the last calm move) scores best, so you stay in. */
   const engine = {
-    topMoves: async (fen: string, n: number) => legalMoves(fen).slice(0, n).map((move) => ({ move, expected: 0.5 })),
-    scoreMoves: async (fen: string, moves: string[]) => moves.map((move) => ({ move, expected: move === legalMoves(fen).at(-1) ? 0.9 : 0.5 })),
-    scoreMovesAt: async (fen: string, moves: string[]) => moves.map((move) => ({ move, expected: move === legalMoves(fen).at(-1) ? 0.9 : 0.5 })),
-    topMovesAt: async (fen: string) => legalMoves(fen).slice(0, 1).map((move) => ({ move, expected: 0.5 })),
-    playAtElo: async (fen: string) => legalMoves(fen)[0]!,
+    topMoves: async (fen: string, n: number) => calm(fen).slice(0, n).map((move) => ({ move, expected: 0.5 })),
+    scoreMoves: async (fen: string, moves: string[]) => moves.map((move) => ({ move, expected: move === calm(fen).at(-1) ? 0.9 : 0.5 })),
+    scoreMovesAt: async (fen: string, moves: string[]) => moves.map((move) => ({ move, expected: move === calm(fen).at(-1) ? 0.9 : 0.5 })),
+    topMovesAt: async (fen: string) => calm(fen).slice(0, 1).map((move) => ({ move, expected: 0.5 })),
+    playAtElo: async (fen: string) => calm(fen)[0]!,
   } as unknown as UciEngine;
 
-  /** Plays to the results: your pick on each of your turns (the last legal move), and your vote in each vote (`votes`: by its id). */
+  /** Plays to the results: your pick on each of your turns (the last calm move), and your vote in each vote (`votes`: by its id). */
   async function playOut(m: SoloMatch, votes: Record<string, string> = {}): Promise<{ held: string[] }> {
     const held: string[] = [];
     let voted = "";
@@ -43,7 +57,8 @@ describe("an honest solo game's record passes the check (soloLog, checkSoloLog)"
       if (p.kind === "play") {
         const fen = (p as { board: { fen: string } }).board.fen;
         const allowed = m.runner.crowdAllowed() ?? legalMoves(fen);
-        m.submit(allowed.includes(legalMoves(fen).at(-1)!) ? legalMoves(fen).at(-1)! : allowed[0]!);
+        const mine = calm(fen).at(-1)!;
+        m.submit(allowed.includes(mine) ? mine : allowed[0]!);
       } else if (p.kind === "vote" && p.vote.result === null && voted !== p.vote.key) {
         const def = p.vote.id === "restart" || p.vote.id === "time" ? midgameVote(p.vote.id, m.settings) : pregameVotes(m.settings)[p.vote.index]!;
         held.push(def.id);

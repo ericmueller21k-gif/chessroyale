@@ -215,8 +215,8 @@ export function Privacy() {
       />
       <Item
         title="The Battle Tower"
-        what={<p>Your climbs and whether each one is a solo or a squad climb, your best solo and squad floors, the bosses you've unlocked, and whether you turned off the heads-up about squad climbs. A party's climb names the players who climbed it with you.</p>}
-        why="so you can carry on a climb on any device and keep what you've unlocked."
+        what={<p>Your climbs and whether each one is a solo or a squad climb, your best solo and squad floors, the bosses you've unlocked, and whether you turned off the heads-up about squad climbs. A party's climb names the players who climbed it with you. Your tickets and each time you earned or spent them, the item you carry, and how many floors the seal's shop has changed its items for.</p>}
+        why="so you can carry on a climb on any device and keep what you've unlocked and earned."
         kept="a climb until you start your next one, and the rest until you delete your account, which also takes your name off other players' copies of a party's climb."
       />
       <Item
