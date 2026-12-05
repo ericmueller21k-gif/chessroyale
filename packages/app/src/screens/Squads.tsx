@@ -20,7 +20,8 @@ import { SIDE_PANEL } from "../components/SquadsParts.tsx";
 import { CROWD_FRAME, FlagIcon, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
-import { useGameXp } from "../components/XpResult.tsx";
+import { useGameRank, useGameXp } from "../components/XpResult.tsx";
+import { modeRankLine } from "../ranked.ts";
 import { EndHeadline, EndRewards } from "../components/EndScreen.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
 
@@ -261,6 +262,7 @@ function OutCard({ client, actions, onSpectate }: { client: SquadsClient; action
         {squadName(p.squadId)} placed {placementText(p.placement)} of 8 squads.{" "}
         {squadsRewardLine(p, test)}
       </p>
+      <SquadsRank client={client} />
       <SquadsXp client={client} />
       <div class="sq-card-actions">
         <button type="button" class="fd-btn" onClick={onSpectate}>
@@ -284,6 +286,25 @@ function SquadsXp({ client, middle }: { client: SquadsClient; middle?: () => Com
   const xp = useGameXp(client.placed ?? client, { code: test ? null : client.code });
   // (The end screen's rewards (Nov 20): the same grant on the knocked-out card and then the results plays once: the second shows its end.)
   return <EndRewards xp={xp} none={test ? XP_NONE_LINES.test : undefined} middle={middle} />;
+}
+
+/**
+ * Your Squads rank from this lobby (R2, Dec 5), one line under your squad's place on the knocked-out card and the results: "Gold II – 45
+ * (+18)", "Placement 2/3", "No rank change: only bot squads"; while the other squads are still being placed, "Rank updates when every
+ * squad is placed". The line is there from the first frame ("Updating your rank…"), so nothing moves.
+ */
+function SquadsRank({ client }: { client: SquadsClient }) {
+  const test = !!client.lobby?.test;
+  const rank = useGameRank(client.placed ?? client, { code: test ? null : client.code });
+  const mine = client.mySquad?.id ?? client.placed?.squadId;
+  const lobby = client.lobby;
+  const othersReal = !!lobby?.squads.some((sq) => sq.id !== mine && sq.seats.some((id) => lobby.players.some((p) => p.id === id && !p.isBot)));
+  const tier = rank && !rank.waiting && rank.counted && !rank.rank.placement ? rank.rank.color : undefined;
+  return (
+    <p class={`sq-rank-line${rank === undefined || rank?.waiting ? " wait" : ""}`} data-testid="sq-rank" style={tier ? { "--tier": tier } : undefined}>
+      {modeRankLine(rank, othersReal)}
+    </p>
+  );
 }
 
 /** Your squad's finished Pairs match's same-move tokens, every use and the judge's verdict (the post-match breakdown). */
@@ -364,6 +385,7 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
           })()}
         </p>
       )}
+      {placed && <SquadsRank client={client} />}
       {/* (The rewards' middle: your squad, its tag and its members.) */}
       {placed && (
         <SquadsXp

@@ -20882,6 +20882,28 @@ button.sq-tiny {
   pointer-events: none;
 }
 /* Knocked out, through, spectating. */
+/* Your Squads rank from this lobby (R2): one line, there from the first frame; the tier's color once it has moved. */
+.sq-rank-line {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sq-rank-line.wait {
+  color: var(--muted);
+  font-weight: 600;
+}
+.sq-rank-line[style] {
+  color: var(--tier);
+}
+:root[data-theme="light"] .sq-rank-line[style] {
+  color: color-mix(in srgb, var(--tier) 55%, #000);
+}
 .sq-card {
   display: grid;
   gap: 8px;
@@ -30877,15 +30899,44 @@ body.cs-on .mm-scrim {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (Your rank and its change, R2: one width whatever it says, the change over the rank; greyed while it comes or for an unranked match.) */
 .pod-rp {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  justify-content: center;
+  width: 128px;
+  min-width: 0;
+  text-align: right;
   color: var(--muted);
-  opacity: 0.55;
+}
+.pod-rp strong,
+.pod-rp .small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pod-rp strong {
   font-size: 18px;
+  color: var(--text);
+}
+.pod-rp.wait,
+.pod-rp.none:not([style]) {
+  opacity: 0.55;
+}
+.pod-rp.gain strong {
+  color: var(--good, #16a34a);
+}
+.pod-rp.loss strong {
+  color: var(--bad, #dc2626);
+}
+.pod-rp[style] .small {
+  color: var(--tier);
+  font-weight: 700;
+}
+:root[data-theme="light"] .pod-rp[style] .small {
+  color: color-mix(in srgb, var(--tier) 55%, #000);
 }
 /* The chart of all 100: a fixed box that scrolls inside, the title and columns at its top, your row pinned at its foot. */
 /* (The podium's Play again: gold, the column's width, between your row and the table. Dec 3, the first-hour review.) */

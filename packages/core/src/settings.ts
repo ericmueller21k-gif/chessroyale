@@ -5694,6 +5694,12 @@ export const XP = {
   fillMs: { min: 1500, max: 2500 },
   levelUpMs: 700,
   asksMs: [700, 1500, 3000, 6000, 10_000],
+  /**
+   * A Squads result's rank waits until its place can be compared with every other squad's (at most the rest of its round): its screen
+   * asks again every `rankWaitAskMs` while the answer says `waiting`, for at most `rankWaitMinutes` (R2, Dec 5).
+   */
+  rankWaitAskMs: 5000,
+  rankWaitMinutes: 15,
   testMax: 100_000,
   dailyBonus: 200,
   dailyMinMoves: 15,

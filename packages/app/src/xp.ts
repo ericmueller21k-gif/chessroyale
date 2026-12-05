@@ -1,4 +1,4 @@
-import { SOLO_ABANDON, XP, ownMoves, type OwnTurn, type XpGrant } from "@chessroyale/core";
+import { SOLO_ABANDON, XP, ownMoves, type ModeRankResult, type OwnTurn, type XpGrant } from "@chessroyale/core";
 import { endSoloLive, keepSoloLive, keepSoloResult, markSoloGameReal, onlineGameXp, refreshProfile, startSoloGame, type SoloRealFacts } from "./account.ts";
 import { testParams } from "./test-switches.ts";
 import { accountReady } from "./boss-tokens.ts";
@@ -179,18 +179,76 @@ export function gameXp(match: object, opts: { code?: string | null; solo?: boole
     return p;
   }
   const code = opts.code;
+  const rank = rankOf(match);
   const p = (async () => {
-    if (!code) return null;
+    if (!code) {
+      rank.set(null);
+      return null;
+    }
     for (const ms of XP.asksMs) {
       await sleep(ms);
-      const xp = await onlineGameXp(code).catch(() => null);
-      if (xp) {
-        if (!xp.none) void refreshProfile().catch(() => undefined);
-        return xp;
+      const a = await onlineGameXp(code).catch(() => null);
+      if (a?.xp) {
+        rank.set(a.rank ?? null);
+        if (a.rank?.waiting) void waitForRank(code, rank);
+        if (!a.xp.none) void refreshProfile().catch(() => undefined);
+        return a.xp;
       }
     }
+    rank.set(null);
     return null;
   })();
   answers.set(match, { p });
   return p;
+}
+
+// ---------------- A 50 v 50's or Squads' rank (R2, Dec 5) ----------------
+
+/** A game's mode rank as its screens show it: undefined while it's coming, null for none (an unranked match, or none came). */
+interface RankSlot {
+  now: ModeRankResult | null | undefined;
+  set(r: ModeRankResult | null): void;
+  subs: Set<(r: ModeRankResult | null) => void>;
+}
+const ranks = new WeakMap<object, RankSlot>();
+
+function rankOf(match: object): RankSlot {
+  let r = ranks.get(match);
+  if (!r) {
+    const slot: RankSlot = {
+      now: undefined,
+      subs: new Set(),
+      set(v) {
+        slot.now = v;
+        for (const f of slot.subs) f(v);
+      },
+    };
+    ranks.set(match, (r = slot));
+  }
+  return r;
+}
+
+/** A Squads rank still waiting on the other squads' places: asked again every XP.rankWaitAskMs, for at most XP.rankWaitMinutes. */
+async function waitForRank(code: string, slot: RankSlot): Promise<void> {
+  const until = Date.now() + XP.rankWaitMinutes * 60_000;
+  while (Date.now() < until) {
+    await sleep(XP.rankWaitAskMs);
+    const a = await onlineGameXp(code).catch(() => null);
+    if (a?.rank && !a.rank.waiting) {
+      slot.set(a.rank);
+      void refreshProfile().catch(() => undefined);
+      return;
+    }
+  }
+}
+
+/**
+ * Follows a game's mode rank (its XP's ask starts it: gameXp): `f` gets it now if it's known, and again as it changes. Returns the
+ * unsubscribe. A solo game, or one no ask was made for, stays undefined until gameXp is asked.
+ */
+export function followGameRank(match: object, f: (r: ModeRankResult | null | undefined) => void): () => void {
+  const slot = rankOf(match);
+  f(slot.now);
+  slot.subs.add(f);
+  return () => void slot.subs.delete(f);
 }
