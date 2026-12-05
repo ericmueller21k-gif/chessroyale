@@ -599,3 +599,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   the game takes a pick up to `lateGraceMs` (300 ms) past a deadline as made in time, so what starts at the deadline on screen (an amber
   clock, Extra time) starts for the game only that much later. A test that needs the later state waits in the page for
   `Date.now() > deadline + lateGraceMs` before it acts.
+- **A wait for something the game does under its loading card waits for the card** (Dec 5, [story](../docs/history/lessons.md#the-town-back-after-a-lost-context-on-a-busy-runner-dec-5-2026)):
+  a town load (the first, or again after a lost context) has no time cap, so a test waits for `.town-loading` to go with a load's budget
+  (40 s, as `openStreet`), never an `expect.poll` default of 5 s. A PR that turns a quick step into a load greps the specs for every wait on it.
