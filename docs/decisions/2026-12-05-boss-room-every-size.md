@@ -29,8 +29,8 @@ Everything else was whole at every size.
   half's; he moves right only as far as his whole drawing needs to stay in the row, and left only as far as 16 px to your pawn needs.
   Where his drawing, 16 px and your pawn don't fit the row at his size (2.25; the Hidden Boss's 1.25), the pair is drawn smaller together,
   your pawn at 1.8 / 2.25 of his scale as before, so the two keep their sizes against each other (Eric's Dec 4 rule). After a loss
-  (his victory), Chandy is drawn at 1.74 at 360 px, 1.91 at 390 and 2.13 at 430, the Stranger at 2.03 and 2.23 at 360 and 390, Folio at
-  2.16 at 360; every other boss, and every boss on a tablet or a computer, stays at 2.25.
+  (his victory), Chandy is drawn at 1.74 at 360 px, 1.90 at 390 and 2.12 at 430, the Stranger at 2.03 and 2.22 at 360 and 390, Folio at
+  2.15 at 360; every other boss, and every boss on a tablet or a computer, stays at 2.25.
 - **A phone's corner cast** (`PowerParts.tsx` `Cast`, `styles.css` `.pm-caster`): every boss is drawn in his own frame's shape, never
   another's box; a boss without a corner set by hand is sized from his bar's size against Boingo's (26% of the board for his 72 px at 1.12)
   with his feet where Boingo's stand (10% across, 16.5% down), so his size against the board is his bar's. Then he's nudged right only as

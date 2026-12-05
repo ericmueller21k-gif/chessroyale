@@ -847,7 +847,8 @@
 .es-screen .results-duo {
   --rd-bw: 104px;
   --rd-kmax: 2.25;
-  --rd-g: 16px;
+  /* (16 px between them, and a pixel for the scale's rounding: a pair shrunk to fit lands on the gap exactly.) */
+  --rd-g: 17px;
   --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0)) * 1px + 68px * 1.8 / var(--rd-kmax))));
   --rd-pk: calc(1.8 * var(--rd-k) / var(--rd-kmax));
   --rd-s: calc((var(--rd-l, 0) + var(--rd-reach, 0)) * var(--rd-k) * 1px);
