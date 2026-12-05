@@ -21,6 +21,8 @@ export interface TowerItemDef {
 export const TOWER_ITEM_IDS: readonly TowerItemId[] = (Object.keys(TOWER_SHOP.items) as TowerItemId[]).sort(
   (a, b) => TOWER_SHOP.items[a].price - TOWER_SHOP.items[b].price || a.localeCompare(b),
 );
+/** Ids in a fixed order (by id) for the counter's shuffle, so tuning a price never re-deals anyone's counter (the review of #1276, nit 1). */
+const byId = (ids: readonly TowerItemId[]): TowerItemId[] => [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 export const isTowerItem = (v: unknown): v is TowerItemId => typeof v === "string" && Object.hasOwn(TOWER_SHOP.items, v);
 export const towerItem = (id: TowerItemId): TowerItemDef => TOWER_SHOP.items[id];
 
@@ -34,7 +36,7 @@ export function floorTickets(floor: number): number {
   return Math.max(1, t.base + Math.floor((floor - 1) / t.every) * t.step);
 }
 
-/** A key's 32-bit FNV-1a hash (the shop's seed: the account's id and its roll). */
+/** A key's 32-bit FNV-1a hash (the shop's seed: the account's ledger id and its roll). */
 function hash(key: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0;
@@ -43,11 +45,12 @@ function hash(key: string): number {
 
 /**
  * The items on the seal's counter (Eric, Dec 5: "maybe a rotating shop"; "some visits have nothing good"): TOWER_SHOP.show of the pool,
- * drawn by `seed` (the server's: the account's id) and `roll` (the floors cleared since the shop began, server tower-shop.ts), so the
- * same three until your next floor cleared, whatever you reload. Cheapest first. The same seed and roll always give the same items.
+ * drawn by `seed` (the server's: the account's ledger id, random and private, so nobody can work out anyone's counter ahead) and `roll`
+ * (the floors cleared since the shop began, server tower-shop.ts), so the same three until your next floor cleared, whatever you reload.
+ * Shuffled from the ids in a fixed order (byId), listed cheapest first. The same seed and roll always give the same items.
  */
 export function shopStock(seed: string, roll: number, ids: readonly TowerItemId[] = TOWER_ITEM_IDS): TowerItemId[] {
-  const picked = new Set(shuffle(mulberry32(hash(`tower-shop:${seed}:${roll}`)), ids).slice(0, Math.min(TOWER_SHOP.show, ids.length)));
+  const picked = new Set(shuffle(mulberry32(hash(`tower-shop:${seed}:${roll}`)), byId(ids)).slice(0, Math.min(TOWER_SHOP.show, ids.length)));
   return TOWER_ITEM_IDS.filter((id) => picked.has(id));
 }
 

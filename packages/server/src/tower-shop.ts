@@ -1,20 +1,22 @@
 import { TOWER_SHOP, floorTickets, isTowerItem, itemNote, pausedLine, shopItems, shopStock, towerItem, type ShopItemView, type TowerItemDef, type TowerItemId } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
-import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type Op } from "./ledger.ts";
+import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opOutcome, opStatements, requestId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; docs/decisions/2026-12-05-tower-tickets.md; the rules: core tower-shop.ts).
  *
  *   - **Tickets** are the wallet's `tickets` (an account's, kept across climbs), moved only through the ledger (asset kind `tickets`), as
  *     coins and boss tokens are: a guest's join the account it signs in to (ledger.ts mergeMoves), deleting closes them (eraseMoves), the
- *     daily check reconciles them. A floor WON pays floorTickets(floor) once (payTickets: op `tower-tickets:<floor's fight id>:<ledger id>`),
- *     however often its result is sent or written: the solo finish pays as its result is taken and again (the same op) for a result
- *     sent again; a party floor's match room pays each copy's holder before writing their copy (tower.ts partyFloorWrite), as a crate
- *     floor's crate. Where signing in is set up only a signed-in account earns them, as XP and boss tokens (a guest can't climb there
- *     anyway: api.ts refuses the tower's routes).
- *   - **The counter** shows TOWER_SHOP.show items (core shopStock), drawn from the account's id and its `roll` (`tower_shop`: how many floors
- *     it has cleared since the shop began, raised by the same op that pays a floor's tickets), so it changes only when you clear a floor,
- *     never by reloading.
+ *     daily check reconciles them. A floor WON pays floorTickets(floor) once (ticketsOp: op `tower-tickets:<floor's fight id>:<ledger id>`),
+ *     however often its result is sent or written: the solo finish pays in its result's own batch, so a result taken is a floor paid
+ *     (takeWithTickets; the review of #1276, M1), and a result sent again only answers what it paid (ticketsPaidFor); a party floor's
+ *     match room pays each copy's holder before writing their copy (payTickets; tower.ts partyFloorWrite), as a crate floor's crate.
+ *     Where signing in is set up only a signed-in account earns them, as XP and boss tokens (a guest can't climb there anyway: api.ts
+ *     refuses the tower's routes).
+ *   - **The counter** shows TOWER_SHOP.show items (core shopStock), drawn from the account's ledger id (random, private: never its public
+ *     id, which anyone could run shopStock with; the review of #1276, m2) and its `roll` (`tower_shop`: how many floors it has cleared
+ *     since the shop began, raised by the same op that pays a floor's tickets), so it changes only when you clear a floor, never by
+ *     reloading.
  *   - **Carried items** (`tower_items`, a count per item; asset kind `tower_item`): bought with tickets (buyTowerItem: op
  *     `tower-buy:<ledger id>:<request id>`), at most TOWER_SHOP.carry at a time, carried into your next floor (their effects: steps 2 to
  *     4). In this build every item's `ready` is false: the card shows each greyed "Coming soon" and the buy refuses it.
@@ -44,16 +46,21 @@ export const TOWER_SHOP_LINES = {
   bad: "Bad request",
   /** The item isn't on the counter now (a floor cleared since the card was read). */
   gone: "The shop has new items. Take another look.",
+  /** A buy refused while the card, read again, says it can be bought (something changed and changed back meanwhile): rare. */
+  again: "That didn't go through. Please try again.",
   /** A buy that went through. */
   bought: (name: string) => `You're carrying ${name} into your next floor.`,
 } as const;
 
-/** A floor's tickets op (payTickets): its tickets in, and the counter's roll up by one, once per floor and account. */
+/** A floor's tickets op's key: once per floor (its fight id) and account (its ledger id). */
+const ticketsOpId = (fight: string, account: string) => `tower-tickets:${fight}:${account}`;
+
+/** A floor's tickets op (ticketsPay): its tickets in, and the counter's roll up by one, once per floor and account. */
 export function ticketsOp(a: LedgerAccount, p: { fight: string; floor: number; now: number }): Op | null {
   const n = floorTickets(p.floor);
   if (n <= 0) return null;
   return {
-    id: `tower-tickets:${p.fight}:${a.account}`,
+    id: ticketsOpId(p.fight, a.account),
     reason: "tower-floor",
     now: p.now,
     legs: [leg.tickets(a.user, n, `tower:${p.fight}`)],
@@ -71,21 +78,58 @@ export interface TicketsPaid {
 /** An account's tickets now (0 for none). */
 export const ticketsOf = async (sql: Sql, userId: string): Promise<number> => (await sql.first<{ tickets: number | null }>("SELECT tickets FROM wallets WHERE user_id = ?", userId))?.tickets ?? 0;
 
+/** A floor's tickets to pay one account: its ledger account and the op (ticketsOp). */
+export interface TicketsPay {
+  a: LedgerAccount;
+  op: Op;
+}
+
 /**
- * A floor WON (`fight`: its id; `floor`: its number): its tickets paid to this account, once (ticketsOp), and the counter re-rolled with
- * them. Null: nothing paid (no such account, a guest where signing in is set up, a floor off the tower). Sent again (a retry, the room's
- * retry), it pays nothing more and answers what the first paid.
+ * A floor WON (`fight`: its id; `floor`: its number): the tickets to pay this account for it. Null: none (no such account, a guest where
+ * signing in is set up, a floor off the tower).
  */
-export async function payTickets(sql: Sql, userId: string, p: { fight: string; floor: number; now: number; signedInOnly?: boolean }): Promise<TicketsPaid | null> {
+export async function ticketsPay(sql: Sql, userId: string, p: { fight: string; floor: number; now: number; signedInOnly?: boolean }): Promise<TicketsPay | null> {
   if (p.signedInOnly && !(await sql.first("SELECT 1 AS x FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL)", userId))) return null;
   const a = await ledgerAccount(sql, userId);
   if (!a) return null;
   const op = ticketsOp(a, p);
-  if (!op) return null;
-  const out = await applyOp(sql, a, op);
-  if (out === "refused") return null;
-  const first = await firstLeg(sql, op.id);
-  return { earned: first?.delta ?? 0, total: await ticketsOf(sql, userId) };
+  return op ? { a, op } : null;
+}
+
+/** What op `opId` paid (as stored: a retry answers the first attempt's) and your tickets now; null: it never applied. */
+async function paidBy(sql: Sql, userId: string, opId: string): Promise<TicketsPaid | null> {
+  const first = await firstLeg(sql, opId);
+  return first ? { earned: first.delta, total: await ticketsOf(sql, userId) } : null;
+}
+
+/**
+ * A floor WON: its tickets paid to this account, once (ticketsOp), and the counter re-rolled with them, in a batch of their own (a party
+ * floor's match room, before it writes the member's copy: tower.ts partyFloorWrite). Null: nothing paid (ticketsPay). Sent again (the
+ * room's retry), it pays nothing more and answers what the first paid.
+ */
+export async function payTickets(sql: Sql, userId: string, p: { fight: string; floor: number; now: number; signedInOnly?: boolean }): Promise<TicketsPaid | null> {
+  const pay = await ticketsPay(sql, userId, p);
+  if (!pay || (await applyOp(sql, pay.a, pay.op)) === "refused") return null;
+  return paidBy(sql, userId, pay.op.id);
+}
+
+/**
+ * A solo floor's result and its tickets in one batch (Dec 5; the review of #1276, M1: a pay apart from its result could be missed for
+ * good once a later result was written over the row's `last`): the pay's statements, applying only while `underWay` holds (the result's
+ * own write's condition), then the result's write (`take`). So the two go in together or not at all, and the ledger says which. True:
+ * this attempt took the result and paid it. False: the floor wasn't under way, nothing written (or, never for a solo floor, its op was
+ * already in: the caller reads the result again).
+ */
+export async function takeWithTickets(sql: Sql, pay: TicketsPay, underWay: Cond, take: Stmt): Promise<boolean> {
+  const nonce = newId(9);
+  await sql.batch([...opStatements(pay.a, { ...pay.op, when: underWay }, nonce), take]);
+  return (await opOutcome(sql, pay.op.id, nonce)) === "applied";
+}
+
+/** What a floor (`fight`) paid this account, only read (a solo result sent again: tower.ts resultAgain); null: nothing paid. */
+export async function ticketsPaidFor(sql: Sql, userId: string, fight: string): Promise<TicketsPaid | null> {
+  const a = await sql.first<{ account: string }>("SELECT account FROM ledger_accounts WHERE user_id = ?", userId);
+  return a ? paidBy(sql, userId, ticketsOpId(fight, a.account)) : null;
 }
 
 /** The seal's card: your tickets, the items you carry, and the counter (each item with its state for you: core itemState). */
@@ -98,11 +142,15 @@ export interface TowerShopState {
   items: ShopItemView[];
 }
 
-/** One read of what the card needs: tickets, the roll, the items carried. */
-async function shopFacts(sql: Sql, userId: string): Promise<{ tickets: number; roll: number; held: Partial<Record<TowerItemId, number>>; heldN: number }> {
-  const row = await sql.first<{ tickets: number | null; roll: number | null; items: string | null }>(
+/** One read of what the card needs: tickets, the roll, the items carried, and the counter's seed (the ledger id: null, none made yet). */
+async function shopFacts(
+  sql: Sql,
+  userId: string,
+): Promise<{ tickets: number; roll: number; held: Partial<Record<TowerItemId, number>>; heldN: number; account: string | null }> {
+  const row = await sql.first<{ tickets: number | null; roll: number | null; items: string | null; account: string | null }>(
     `SELECT (SELECT tickets FROM wallets WHERE user_id = ?1) AS tickets, (SELECT roll FROM tower_shop WHERE user_id = ?1) AS roll,
-       (SELECT json_group_object(item, n) FROM tower_items WHERE user_id = ?1 AND n > 0) AS items`,
+       (SELECT json_group_object(item, n) FROM tower_items WHERE user_id = ?1 AND n > 0) AS items,
+       (SELECT account FROM ledger_accounts WHERE user_id = ?1) AS account`,
     userId,
   );
   const held: Partial<Record<TowerItemId, number>> = {};
@@ -112,7 +160,7 @@ async function shopFacts(sql: Sql, userId: string): Promise<{ tickets: number; r
     held[id] = n;
     heldN += n;
   }
-  return { tickets: row?.tickets ?? 0, roll: row?.roll ?? 0, held, heldN };
+  return { tickets: row?.tickets ?? 0, roll: row?.roll ?? 0, held, heldN, account: row?.account ?? null };
 }
 
 /**
@@ -121,7 +169,9 @@ async function shopFacts(sql: Sql, userId: string): Promise<{ tickets: number; r
  */
 export async function towerShopState(sql: Sql, userId: string, best: number, items: (id: TowerItemId) => TowerItemDef = towerItem): Promise<TowerShopState> {
   const f = await shopFacts(sql, userId);
-  const stock = shopStock(userId, f.roll);
+  // (Seeded by the ledger id, made here the first time it's needed; never the public account id: the review of #1276, m2. No such
+  // account: nothing it could buy.)
+  const stock = shopStock(f.account ?? (await ledgerAccount(sql, userId))?.account ?? "", f.roll);
   const facts = { tickets: f.tickets, best, held: f.heldN };
   return { tickets: f.tickets, held: f.held, roll: f.roll, items: shopItems(stock, facts, items) };
 }
@@ -136,9 +186,9 @@ export interface ShopAnswer {
  * POST /api/tower/shop/buy {item, roll, request}: buys an item on the counter with tickets (core itemState must say `buy`), into the items
  * you carry. Once per `request` (the app's id for the tap: a retry or a double tap buys once, and answers as the first did). The ledger's
  * guard checks it all again in the same statement as the buy: the tickets there, room to carry it, the counter still the one read (`roll`).
- * Refused (409) with the card as it is now and why: an item not on the counter now (`gone`), or greyed (its note: "Coming soon", "Unlocks
- * after floor N", ...). The shop paused (PAUSE_SHOP): 503. `best`: your best floor (towerShopState); `items`: the item defs (a test stands
- * in ready ones).
+ * Refused (409) with the card as it is now and why (refusedWhy): the counter changed (`gone`), or the item greyed (its note: "Coming soon",
+ * "Unlocks after floor N", "Not enough tickets", ...). The shop paused (PAUSE_SHOP): 503, after a buy already made has been answered as it
+ * was. `best`: your best floor (towerShopState); `items`: the item defs (a test stands in ready ones).
  */
 export async function buyTowerItem(
   sql: Sql,
@@ -150,18 +200,18 @@ export async function buyTowerItem(
   const items = opts.items ?? towerItem;
   const request = requestId(body.request);
   if (!isTowerItem(body.item) || request === null || typeof body.roll !== "number" || !Number.isInteger(body.roll)) return { status: 400, body: { message: TOWER_SHOP_LINES.bad } };
-  if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
   const id = body.item;
+  const roll = body.roll;
   const a = await ledgerAccount(sql, userId);
   if (!a) return { status: 400, body: { message: TOWER_SHOP_LINES.bad } };
   const opId = keyFor(opKeys.request("tower-buy", request), a);
-  // (A buy already made with this request: answered as it was, whatever the counter shows now.)
+  // (A buy already made with this request: answered as it was, whatever the counter shows now, and even while the shop rests: a retry
+  // of a buy that went through is told so. The review of #1276, m4.)
   const made = await firstLeg(sql, opId);
   if (made) return { status: 200, body: { bought: (await sql.first<{ asset_id: string }>("SELECT asset_id FROM ledger WHERE op_id = ? AND leg = 1", opId))?.asset_id ?? id, shop: await towerShopState(sql, userId, opts.best, items) } };
+  if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
   const shop = await towerShopState(sql, userId, opts.best, items);
-  const on = shop.items.find((i) => i.id === id);
-  if (!on || shop.roll !== body.roll) return { status: 409, body: { message: TOWER_SHOP_LINES.gone, shop } };
-  if (on.state !== "buy") return { status: 409, body: { message: itemNote(on), shop } };
+  if (shop.roll !== roll || shop.items.find((i) => i.id === id)?.state !== "buy") return { status: 409, body: { message: refusedWhy(shop, id, roll), shop } };
   const def = items(id);
   const out = await applyOp(sql, a, {
     id: opId,
@@ -177,13 +227,25 @@ export async function buyTowerItem(
       userId,
       TOWER_SHOP.carry,
       userId,
-      body.roll,
+      roll,
     ),
     legs: [leg.tickets(userId, -def.price, request), leg.towerItems(userId, id, 1, request)],
   });
   const after = await towerShopState(sql, userId, opts.best, items);
-  if (out === "refused") return { status: 409, body: { message: TOWER_SHOP_LINES.gone, shop: after } };
+  // (Refused by the guard (a race: two tabs, a floor cleared meanwhile): why, from the card as it is now. The review of #1276, m3.)
+  if (out === "refused") return { status: 409, body: { message: refusedWhy(after, id, roll), shop: after } };
   return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.bought(def.name), shop: after } };
+}
+
+/**
+ * Why a buy of `id` from the counter of `roll` can't go through, by the card as it is now (`shop`): the counter changed (a floor cleared
+ * since: "The shop has new items"), else the item's own note ("You're carrying an item", "Not enough tickets", ...). An item the card
+ * says can be bought (something changed and changed back while the buy was tried): "try again".
+ */
+function refusedWhy(shop: TowerShopState, id: TowerItemId, roll: number): string {
+  const on = shop.items.find((i) => i.id === id);
+  if (!on || shop.roll !== roll) return TOWER_SHOP_LINES.gone;
+  return itemNote(on) ?? TOWER_SHOP_LINES.again;
 }
 
 /**

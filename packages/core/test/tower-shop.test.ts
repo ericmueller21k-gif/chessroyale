@@ -40,6 +40,10 @@ describe("the seal's counter: three items, seeded (re-rolled only by a floor cle
     const mine = Array.from({ length: 20 }, (_, r) => shopStock("user-abc", r).join());
     expect(other).not.toEqual(mine);
   });
+  it("drawn from the ids in a fixed order, so tuning a price (which reorders the card) never re-deals a counter (the review of #1276, nit 1)", () => {
+    const ids = [...TOWER_ITEM_IDS];
+    for (let roll = 0; roll < 20; roll++) expect(shopStock("user-abc", roll, [...ids].reverse())).toEqual(shopStock("user-abc", roll, ids));
+  });
   it("a pool smaller than the counter shows the whole pool", () => {
     expect(shopStock("u", 0, ["cleanse", "extra-pawn"])).toEqual(["extra-pawn", "cleanse"]);
   });

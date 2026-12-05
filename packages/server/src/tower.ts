@@ -2,8 +2,9 @@ import { BATTLE_TOWER, TOWER_PARTY, finishFloor, floorBossCount, floorStrength, 
 import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
+import { cond } from "./ledger.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
-import { buyTowerItem, payTickets, towerShopState, type TicketsPaid } from "./tower-shop.ts";
+import { buyTowerItem, takeWithTickets, ticketsPaidFor, ticketsPay, towerShopState } from "./tower-shop.ts";
 
 /**
  * The Battle Tower's saving (docs/decisions/2026-11-18-battle-tower-design.md, section 5; docs/areas/battle-tower.md, "Saving"): a
@@ -569,8 +570,8 @@ const isOutcome = (v: unknown): v is FloorOutcome => v === "won" || v === "lost"
  * once: the run's floor, deal and status change, its `fight` clears and `last` notes the result, in one statement that applies only
  * while that floor is still under way. So a second result (two tabs) finds none: the same result as the last one taken (a retry
  * whose answer was lost) is answered again, any other refused (409); either way with the run and best as they are now. Won: the
- * next floor dealt (finishFloor, the pool now), or the top on floor 99; refused while sooner than `minWinMs` after the start (the
- * floor stays under way). Lost or drawn (Nov 20): a life spent and the climb on, the next floor dealt as after a win; with none left,
+ * next floor dealt (finishFloor, the pool now), or the top on floor 99, and its tickets paid in the same batch as the result (Dec 5);
+ * refused while sooner than `minWinMs` after the start (the floor stays under way). Lost or drawn (Nov 20): a life spent and the climb on, the next floor dealt as after a win; with none left,
  * the run is out. The answer carries the lives left and the floors lost (the result screen's words). The best is worked out again
  * as it's read (towerBests).
  */
@@ -580,7 +581,7 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   const kind = opts.kind ?? "solo";
   const row = await openRow(sql, userId, kind);
   const fight = row ? fightOf(row.fight) : null;
-  if (!row || !fight || fight.id !== body.fight) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind, opts.signedInOnly);
+  if (!row || !fight || fight.id !== body.fight) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind);
   // (A party's floor: its match room writes the result, never a device.)
   if (fight.lobby) return { status: 409, body: { message: TOWER_LINES.partyFloor, ...(await soloNow(sql, userId, opts.pool, kind)) } };
   const before = runOf(row);
@@ -588,10 +589,10 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   if (outcome === "won" && now - fight.startedAt < opts.minWinMs) return { status: 409, body: { message: TOWER_LINES.tooSoon, fight, ...(await soloNow(sql, userId, opts.pool, kind)) } };
   const after = finishFloor(before, outcome, opts.pool);
   const floor = before.floors.length;
-  // (A win raises the climb's kept best to its floor (`peak`, Dec 4): a floor won after it was lost once (a party gone back below it)
-  // counts, though core's `won` skips floors on `lost`.)
-  const applied = await sql.first(
-    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, last = ?, updated_at = ?, peak = MAX(peak, ?) WHERE id = ? AND status = 'open' AND fight = ? RETURNING id",
+  // (The result, only while the floor is still under way as read. A win raises the climb's kept best to its floor (`peak`, Dec 4): a floor
+  // won after it was lost once (a party gone back below it) counts, though core's `won` skips floors on `lost`.)
+  const take = stmt(
+    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, last = ?, updated_at = ?, peak = MAX(peak, ?) WHERE id = ? AND status = 'open' AND fight = ?",
     after.floors.length,
     metOf(after),
     after.status,
@@ -601,18 +602,18 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
     row.id,
     row.fight,
   );
-  if (!applied) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind, opts.signedInOnly);
+  // (A floor won pays its tickets in the result's own batch (Dec 5; tower-shop.ts takeWithTickets): the result and its tickets go in
+  // together or not at all, so a floor taken is always a floor paid, whatever is written over the row's `last` later (the review of
+  // #1276, M1), and only a floor really won pays. Once, by the floor's id: the same result sent again (resultAgain) only answers it.)
+  const pay = outcome === "won" ? await ticketsPay(sql, userId, { fight: body.fight, floor, now, ...(opts.signedInOnly ? { signedInOnly: true } : {}) }) : null;
+  const applied = pay
+    ? await takeWithTickets(sql, pay, cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND fight = ?)", row.id, row.fight), take)
+    : !!(await sql.first(`${take.sql} RETURNING id`, ...take.params));
+  if (!applied) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind);
   await bestAfter(sql, userId, outcome, floor, before.floors[floor - 1] ?? [], now);
   await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now), now);
-  // (A floor won pays its tickets (Dec 5; tower-shop.ts payTickets): after the result is taken, so only a floor really won pays; once,
-  // by the floor's id, so the same result sent again (resultAgain) pays only what this missed. Last: a failure here leaves nothing else undone.)
-  const tickets = outcome === "won" ? await floorTicketsPaid(sql, userId, body.fight, floor, now, opts.signedInOnly) : undefined;
+  const tickets = pay ? await ticketsPaidFor(sql, userId, body.fight) : null;
   return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, opts.pool, kind, row.squad === 1)) } };
-}
-
-/** A won floor's tickets (payTickets), or undefined: none paid (a guest where signing in is set up). */
-async function floorTicketsPaid(sql: Sql, userId: string, fight: string, floor: number, now: number, signedInOnly?: boolean): Promise<TicketsPaid | undefined> {
-  return (await payTickets(sql, userId, { fight, floor, now, ...(signedInOnly ? { signedInOnly } : {}) })) ?? undefined;
 }
 
 /**
@@ -649,7 +650,7 @@ const livesNow = (status: unknown, lost: readonly number[]) => ({ lives: status 
  * was lost, or the same result from two tabs) is answered as it was, changing nothing but the best, worked out again in case its
  * own write was missed; any other is refused (409). Both with the run and best as they are now: a 409 means "read the run again".
  */
-async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorOutcome, pool: readonly string[], kind: TowerKind = "solo", signedInOnly?: boolean): Promise<TowerAnswer> {
+async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorOutcome, pool: readonly string[], kind: TowerKind = "solo"): Promise<TowerAnswer> {
   const lasts = await sql.all<{ last: string; seed: number; met: string; status: RunStatus; squad: number }>("SELECT last, seed, met, status, squad FROM tower_runs WHERE user_id = ? AND kind = ? AND last IS NOT NULL", userId, kind);
   // (A party's floor's result, which its room wrote, is never a device's to send again: `party` marks it.)
   const row = lasts.find((r) => {
@@ -660,8 +661,8 @@ async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorO
   if (!row || !taken) return { status: 409, body: { message: TOWER_LINES.notUnderWay, ...(await soloNow(sql, userId, pool, kind)) } };
   // (Its unlocks written again, in case their own write was missed: the floor's bosses from the run's deal, still on its row.)
   if (typeof taken.floor === "number") await bestAfter(sql, userId, outcome, taken.floor, runOf(row).floors[taken.floor - 1] ?? [], Date.now());
-  // (A won floor's tickets, paid now if its first answer's pay was missed (once, by the floor's id: payTickets), answered as the first did.)
-  const tickets = outcome === "won" && typeof taken.floor === "number" ? await floorTicketsPaid(sql, userId, id, taken.floor, Date.now(), signedInOnly) : undefined;
+  // (A won floor's tickets, answered as the first did: they went in with the result, in its own batch (finishTowerFloor), so only read.)
+  const tickets = outcome === "won" ? await ticketsPaidFor(sql, userId, id) : null;
   // (Its climb's own mark, for one that has just ended: a squad climb's answer says the squad best, as its first did. The review of #1242, finding 11.)
   return { status: 200, body: { outcome, floor: taken.floor, status: taken.status, ...livesNow(taken.status, floorsOf(taken.lost)), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, pool, kind, row.squad === 1)) } };
 }
