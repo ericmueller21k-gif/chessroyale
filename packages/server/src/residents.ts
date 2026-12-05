@@ -30,7 +30,7 @@
  * is on (503, `RESIDENTS_PAUSED`).
  */
 
-import { CRATES, RANKED_1V1, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
+import { CRATES, JUDGE_REPLAY, RANKED_1V1, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
 import { cleanName, createSession, d1Sql, ensureSchema, getUser, sha256, stmt, updateProfile, type Sql, type User } from "./accounts.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { adminSession, type AdminEnv } from "./admin.ts";
@@ -43,6 +43,7 @@ import { RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
 import { hostPlan, type HostPlan, type ResidentsHostEnv } from "./residents-host.ts";
 import { applyOp, keyFor, leg, ledgerAccount } from "./ledger.ts";
 import { openingRng } from "./locker.ts";
+import { replayList, replayQueue, replayVerdict } from "./judge-replays.ts";
 
 export { RESIDENTS_PAUSED };
 
@@ -160,6 +161,8 @@ export interface ResidentsReport {
   };
   /** Fair play over residents' kept matches: how many were recorded, and what detection would have done (never done for a resident). */
   fairPlay: { matches: number; would: Record<WouldHave, number> };
+  /** The judges' checks waiting for the host to replay them (judge-replays.ts): how many, and the oldest's age (ms). */
+  replays: { waiting: number; oldestMs: number | null };
   residents: ResidentRow[];
 }
 
@@ -311,7 +314,7 @@ const RESIDENTS = "SELECT id FROM users WHERE resident = 1";
 /** GET's answer: every resident, today's numbers, fair play's "would have" counts and the program's last heartbeat. */
 export async function residentsReport(sql: Sql, env: object, now: number): Promise<ResidentsReport> {
   const since = Math.floor(now / DAY) * DAY;
-  const [users, perUser, byMode, duels, fairCount, would, beat] = await Promise.all([
+  const [users, perUser, byMode, duels, fairCount, would, beat, replays] = await Promise.all([
     sql.all<{ id: string; name: string; created_at: number; last_seen: number | null; rating: number | null; duel: number | null }>(
       "SELECT u.id, u.name, u.created_at, u.last_seen, u.rating, r.rating AS duel FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.resident = 1 ORDER BY u.name COLLATE NOCASE, u.id",
     ),
@@ -326,6 +329,7 @@ export async function residentsReport(sql: Sql, env: object, now: number): Promi
     sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM fairplay_matches WHERE user_id IN (${RESIDENTS})`),
     sql.all<{ would: string; n: number }>(`SELECT would, COUNT(*) AS n FROM fairplay_matches WHERE would IS NOT NULL AND user_id IN (${RESIDENTS}) GROUP BY would`),
     sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", BEAT_KEY),
+    replayQueue(sql, now),
   ]);
   const games = new Map(perUser.map((r) => [r.user_id, r.n]));
   const wouldHave: Record<WouldHave, number> = { watch: 0, review: 0, pool: 0, ban: 0 };
@@ -348,6 +352,7 @@ export async function residentsReport(sql: Sql, env: object, now: number): Promi
       duelsWithPeople: duels?.people ?? 0,
     },
     fairPlay: { matches: fairCount?.n ?? 0, would: wouldHave },
+    replays,
     residents: users.map((u) => ({ id: u.id, name: u.name, createdAt: u.created_at, lastSeen: u.last_seen, rating: u.rating, duelRating: u.duel, gamesToday: games.get(u.id) ?? 0 })),
   };
 }
@@ -375,7 +380,7 @@ export async function keepBeat(sql: Sql, text: string, by: string, now: number):
  * residents' program calls is one of them (residents.test.ts): the deep check's was left out of a hand-kept list beside the branches, so
  * its GET and POST were 404 and no 1 v 1 deep check ran (the outside audit of Dec 4, pass 2a, finding 1).
  */
-export const RESIDENT_ROUTES = ["/api/admin/residents", "/api/admin/residents/beat", "/api/admin/residents/judge", "/api/admin/residents/human", "/api/admin/residents/deep"] as const;
+export const RESIDENT_ROUTES = ["/api/admin/residents", "/api/admin/residents/beat", "/api/admin/residents/judge", "/api/admin/residents/human", "/api/admin/residents/deep", "/api/admin/residents/replay"] as const;
 
 /** The routes (null: not one of them). */
 export async function handleResidents(
@@ -411,6 +416,15 @@ export async function handleResidents(
     if (residentsPaused(env)) return residentsPausedResponse();
     if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
     const r = await residentDeep(sql, await request.json().catch(() => null), now);
+    return r.ok ? json(r) : json({ message: r.message }, r.status);
+  }
+  // (The judges' checks the day's budget couldn't make live: the program replays them on the engine server's own Stockfish; judge-replays.ts.)
+  if (url.pathname.endsWith("/replay")) {
+    if (request.method === "GET") return json(await replayList(sql, Number(url.searchParams.get("limit") ?? JUDGE_REPLAY.listMax), now));
+    if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
+    if (residentsPaused(env)) return residentsPausedResponse();
+    if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);
+    const r = await replayVerdict(sql, await request.json().catch(() => null), now);
     return r.ok ? json(r) : json({ message: r.message }, r.status);
   }
   // (Fair play's 1 v 1 check: the program scores what the devices didn't agree on, and the person's moves against a resident; fairplay-duel.ts.)

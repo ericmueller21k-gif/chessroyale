@@ -138,6 +138,13 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   dispute it lost, a report that doesn't hold together) has each strike kept with why, and written with the match's results to its account
   as a watch case by "judges" (`recordJudgeStrikes`, once a match; never more than a watch, never for a resident: "judges" is one of the
   automatic sources). Before, a strike was a log line that reset each match.
+- **Judges' checks replayed after the fact** (Dec 4, verify after; [2026-12-04-judge-verify-after.md](../decisions/2026-12-04-judge-verify-after.md)):
+  once the day's checks on the engine server are spent, an audit or an answer used alone no longer fails closed. The job scores on the
+  devices' numbers, and the check waits in D1 (`judge_replays`, `judge-replays.ts`) for the residents' host, which replays it with the
+  engine server's own program and Stockfish 17.1 (`scripts/residents/replay.ts`). The Worker judges the replay with the lobby's code: 50
+  points (`soloBlame`) or more off strikes each judge's account by `recordJudgeStrikes` (an audit: both; a lone answer: its own), in a note
+  of its own on the match ("replayed after the day's checks were spent"). A check the host hasn't replayed within
+  `JUDGE_REPLAY.keepHours` (24) is dropped and strikes no one.
 - **Signals come from the server's own judged data** (the judges' or the engine server's scores for each human pick),
   never numbers a browser makes up: strength, hard finds measured against the crowd, timing. The one exception is the
   look-away count (only the browser can see the page hidden), weak evidence that can add a few points, never ban.
@@ -557,6 +564,8 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
 
 ## Tests
 
+- The judges' strikes from replays after a spent day: `packages/server/test/judge-replays.test.ts` (the queue, a replay that differs
+  striking each account once, a lone answer's its own, a host that's behind striking no one, a deleted account never struck).
 - Unit: HunChess AntiCheat's `packages/anticheat/test/` (`adapters.test.ts`: the crowd's and Squads' picks and their skips;
   `decide.test.ts`: a second pooling, the lock's bars, the lock, the release, short games never counting and passed over, the ten read
   together however old while the lock keeps 30 days (D1), waiting for the deep check and prices, only 1 v 1's own pooling released, a

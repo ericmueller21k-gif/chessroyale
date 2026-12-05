@@ -158,6 +158,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   fairplay_appeals: "id user_id at text status decided_at decided_by reply",
   fairplay_boss_flags: "user_id status reasons numbers flagged_at updated_at decided_at decided_by decided_why",
   fairplay_bosses: "id user_id at kind battle boss level floor outcome moves ms host checked why strength solid duel seen",
+  judge_replays: "id kind match accounts fen moves nodes job board created_at taken_at",
   fairplay_budget: "day searches",
   fairplay_cases: "user_id status reason opened_at updated_at decided_at decided_by",
   fairplay_devices: "device user_id first_seen last_seen",

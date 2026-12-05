@@ -80,6 +80,9 @@ sets `RESIDENTS_HOST_IMAGE` to `"1"` (until then the cron never touches the host
   (about 54 online), and custom sizes can't be checked from here. Memory $38.70, CPU about $11 (billed on use), disk $2.10, egress
   nothing (1 TB included): about **$52 a month**. Its Durable Object stays awake while the container runs (about 330k GB-s a
   month: inside the 400k included, or up to about $4 more if other objects use it up).
+- **The judges' replays** (Dec 4; docs/areas/ops.md, "The judges' replays"): on days the engine server's checks run out, the program
+  replays them on the engine container's own Stockfish 17.1, which it fetches from Stockfish's release page on its first job (80 MB,
+  checked by SHA-256, kept in the home directory). Nothing to set up. About 3.2 s of CPU a check, at low priority.
 
 ## Fair play: the review page, the reviewer's key and the deep re-check
 
