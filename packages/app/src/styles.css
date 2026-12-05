@@ -9105,6 +9105,75 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
     animation: none;
   }
 }
+/*
+ * A boss crate's rider tile (Dec 5): a crate rider's shape in shadow, on a dark tile with a faint violet rim so the shape reads
+ * against it. Its real colors sit under the shadow, unseen, until the strip lands on it (crate-open/CrateOpenStage.tsx fades the shadow).
+ * Filters on one tile's drawing, rasterized once: the strip moves it by transform.
+ */
+.spin-tile.rider {
+  position: relative;
+  /* (Its fill's flash stays inside the tile: it spilled over the neighbors as a big oval, the mockup's risk 3.) */
+  overflow: hidden;
+  border-color: #b9a6ff;
+}
+.rider-dark {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: radial-gradient(circle at 50% 42%, #33296a, #0c0a1c 75%);
+}
+.spin-tile.rider > .rider-art,
+.spin-tile.rider > .rider-names {
+  position: relative;
+}
+.spin-tile.rider.open .rider-dark {
+  opacity: 0;
+}
+.rider-art {
+  display: grid;
+  width: 70px;
+  height: 70px;
+}
+.rider-art > span {
+  grid-area: 1 / 1;
+  display: grid;
+}
+.rider-fill {
+  opacity: 0;
+}
+.rider-flash {
+  opacity: 0;
+  margin: -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 240, 255, 0.85) 30%, color-mix(in srgb, var(--tier) 60%, transparent) 55%, transparent 72%);
+  pointer-events: none;
+}
+.rider-shade .item-art svg {
+  filter: grayscale(1) brightness(0.42) contrast(1.15) drop-shadow(0 0 1px rgba(214, 200, 255, 0.95)) drop-shadow(0 0 5px rgba(150, 110, 255, 0.6));
+}
+.spin-tile.rider.flat .rider-shade .item-art svg {
+  filter: brightness(0) drop-shadow(0 0 1px rgba(214, 200, 255, 0.95)) drop-shadow(0 0 5px rgba(150, 110, 255, 0.6));
+}
+.spin-tile.rider.open .rider-shade {
+  opacity: 0;
+}
+.spin-tile.rider.open .rider-fill {
+  opacity: 1;
+}
+.rider-names {
+  display: grid;
+  justify-items: center;
+}
+.rider-names > span {
+  grid-area: 1 / 1;
+}
+.rider-n,
+.spin-tile.rider.open .rider-q {
+  opacity: 0;
+}
+.spin-tile.rider.open .rider-n {
+  opacity: 1;
+}
 /* Transcendent's tile (once Fischer Random's gold; Nov 24): a deep violet under its prismatic crate. */
 .spin-tile.fischer {
   --tier: #c4b5fd;

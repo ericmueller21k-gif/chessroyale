@@ -1,5 +1,5 @@
 import { WEEKLY_CUP, WEEKLY_CUP_TEXT } from "./settings.ts";
-import { BOSS_CRATES, ITEM_COLORS, ITEM_DEFS, isHunchess, itemDef, rollBlemish, type CrateRoll } from "./crates.ts";
+import { BOSS_CRATES, CRATE_RIDES, ITEM_COLORS, ITEM_DEFS, isHunchess, itemDef, rollBlemish, type CrateRoll } from "./crates.ts";
 import { adminFirst } from "./boss.ts";
 import type { Rng } from "./rng.ts";
 
@@ -548,11 +548,13 @@ export function entryRefusal(f: EntryFacts, s: Cup = WEEKLY_CUP): string | null 
 
 /**
  * The rides the secret chest can give (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, normal colors): every
- * ride in its usual colors, never a HunChess colorway, and never an admins-first boss's ride while its boss is admins first (as the
- * Welcome Crate's list: welcomeRide).
+ * ride in its usual colors, never a HunChess colorway, never an admins-first boss's ride while its boss is admins first (as the
+ * Welcome Crate's list: welcomeRide), and never a crate rider (`CRATE_RIDES`: Eric, Dec 5, they come "only from a boss crate").
  */
 export function cupChestRides(): string[] {
-  return ITEM_DEFS.filter((d) => d.slot === "ride" && !isHunchess(d.id) && !adminFirst({ id: BOSS_CRATES.find((c) => c.ride === d.id)?.boss ?? "" })).map((d) => d.id);
+  return ITEM_DEFS.filter(
+    (d) => d.slot === "ride" && !isHunchess(d.id) && !CRATE_RIDES.includes(d.id) && !adminFirst({ id: BOSS_CRATES.find((c) => c.ride === d.id)?.boss ?? "" }),
+  ).map((d) => d.id);
 }
 
 function weighted<T extends { weight: number }>(rng: Rng, list: readonly T[]): T {

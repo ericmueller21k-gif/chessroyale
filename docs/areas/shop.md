@@ -92,7 +92,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   1. **its tier**, which decides the item: the opening strip lands on a tier's box (Common to Epic, color-coded:
      Winter's presents, Beta's supply boxes), which opens to one of that tier's items evenly, or on **Transcendent** (called
      Fischer Random until Nov 24; still `FISCHER` / `fischer` in the code; its tile a prismatic crate, `TranscendentArt`)
-     (Legendary and Mythic items only, by tier: Legendary 80, Mythic 20, shared evenly). Both crates: 40/26/18/14/2.
+     (Legendary and Mythic items only, by tier: Legendary 80, Mythic 20, shared evenly). Both crates: 40/26/18/14/2. (A boss crate's strip has a rider tile too since Dec 5: "Crate riders" below.)
      A tier with no items is left off the strip, and a test keeps every live crate's tiers filled;
   2. **its color** (red and yellow common, Pearl the rarest; some items roll a second color, and the Gift-Wrap Tube's
      second stripe color comes from its seed instead, `secondColor`, so it's never stored);
@@ -195,6 +195,36 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   queue's and Squads' cards, the boss stage, the town's person card, and the public profile's Equipped Cosmetics row (four tiles at
   most; its View all lists the ride). Changing a ride's drawing or the paint (`item-paint.tsx`): `npx tsx scripts/measure-rides.ts`
   (the town's cells for it; a test fails until it's run).
+- **Crate riders** (Nov 27; Eric: "5 riders... crate exclusives"): the Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket, rides
+  with no boss, drawn like the others (`components/rides/<id>.tsx`), no HunChess colorway (`CRATE_RIDES` in crates.ts).
+  [2026-11-27-crate-riders.md](../decisions/2026-11-27-crate-riders.md). **Only from boss crates** (Eric, Dec 5; drawn Nov 27 for the
+  Beta Crate, they never shipped there, and the Beta Crate is unchanged; [2026-12-05-boss-crate-riders.md](../decisions/2026-12-05-boss-crate-riders.md)):
+  - **The rider tile** (`RIDER` on a crate's strip, `CrateDef.riders`; `BOSS_CRATE_STRIP`, `BOSS_CRATE_RIDERS` in settings): every boss
+    crate's strip is Common 38, Uncommon 26, Rare 18, Epic 14, Transcendent 2, Rider 2 (`tile`, taken from Common's 40). The rider tile
+    gives one of the five evenly (0.4% each), no second spin, an ordinary color roll (`rollCrate`). Nothing stores how an item was won:
+    core's `landedOn(crate, roll)` reads it back (a crate rider not through Fischer Random is the rider tile), so a retried open lands the same.
+  - **The boss's own ride** (Transcendent's only item, 2%, odds unchanged) always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, evenly
+    (`exclusiveColors`; Eric, Dec 5: all five). Rainbow, Gold Leaf, Aurora and Galaxy are `EXCLUSIVE_COLORS`, kept out of `ITEM_COLORS`, so no other roll gives them; `itemColor`
+    knows them (the locker, profiles and looks from other players read them by name; `cleanLook` keeps one only as a boss ride's first
+    color, and any other item's color or any second color goes to an ordinary one); their paint is banded (`stops`) in `item-paint.tsx`,
+    Galaxy's stars fixed. The locker sorts them after every ordinary color. Hollow's Smog's glow (its second color) rolls as ever. The
+    boss's ride shows only in them on the Transcendent strip's decoys and in What's inside (Rainbow).
+  - **On the strip** (`CrateOpening` in Crates.tsx; `crate-open/tease.ts`): rider tiles show among the decoys three times as often as they
+    land (as Transcendent's), each a ride in shadow with the pawn on it (`TileView` `kind: "rider"`, `pawn: true`: the mockup's row B, since the
+    review, Dec 5; alone, the flat rides read as bars). Landing on one: no box; its shadow fills in with the ride, its name shows, then the beam (`RIDER_FILL` in
+    timeline.ts; the pool rises after the fill, and the fill's flash stays in its tile). **The tease** (`rollTease`): 10% of all
+    boss-crate opens (only ones landing on a box, so the chance given a box is 10% over the boxes' 96%), the device's own dice: a rider
+    tile beside the winner, the strip slowing onto it, then `shoot` (on into the winner), `back` (slides back) or `miss` (creeps up and stops short of the rider, the whole line still on the winner),
+    evenly (`teases`); none under reduced motion. **A rider landing plays as a tease until its last move** (Eric, Dec 5): one of the
+    three ways by the same weights, the same slow-down and teeter on the rider's edge, then it stays on the rider (`teasePath(..., lands)`:
+    after `shoot` it slides back into it, after `back` it lurches on into it, after `miss` it tips over the edge), the box the tease would
+    have gone to beside it. One click per tile edge (`pathClicks`). A tease or rider landing sets the first strip
+    up anew under "Opening…" (its key), since a strip's animations are built at mount.
+  - **Shown:** the crate page's What's inside has a Rider row (its five rides, the share each); Colors and purity says the boss's ride's
+    colors (`exclusiveColorsLine`); the Handbook's box table has a Boss crates column and a Rider row, and a paragraph on both.
+  - Tests: core `crates.test.ts` ("the rider tile", "rolls (100,000 boss-crate opens)", "the exclusive colors"), app
+    `crate-open.test.ts` ("the boss crates' tease"), `handbook.test.ts`. The preview page opens one: `crate-open-preview.html?look=boss`
+    with `rider=<id>&tier=mythic&fischer=0` (add `&tease=shoot|back|miss` for the way it teases) or `tier=uncommon&fischer=0&tease=shoot|back|miss`.
 - **A boss's crate, sold inside the boss's home** (Nov 2, round 1: Babur's and Puddles'; since, Alfil's, Big Boy's, Timber's, Dash's and, Nov 3, Hollow's with Hollow's Bulb (Hollow's Smog since Nov 28), shown to everyone; Nov 4, Wrangler's with Pen Pony and Grex's with Giraffe Gallop, everyone's; Nov 5, Ginger's with the Candy Cane Sled, everyone's (its id `boss-gingerbread`: his boss id is also the Gingerbread Man skin's item id, and nothing confuses the two), and Folio's with the Paper Crane, everyone's; Nov 6, Smudgy's with the Brush Ride and Boingo's with Boingo's Pogo, everyone's; Nov 23, Birdie's with Birdie's Train, admins first as he is, on his bar since the same day; town-square.md, "Inside a shop"): the
   Shopkeeper's card shows the crate, its prizes (the boss's ride first), its price (`BOSS_CRATE_PRICE` in core's settings: 3 of the boss's
   tokens, or 1 token and 1 crate key) and what you have. Since round 2 (below) buying is real.
@@ -313,7 +343,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     now, 15 rides at 6.67%; each back by itself when its boss goes live; holders keep theirs;
     [2026-11-23-welcome-crate-admin-first.md](../decisions/2026-11-23-welcome-crate-admin-first.md); a boss's ride goes in with its boss
     crate, or the Welcome Crate can't tell it's an admins-first boss's and lists it), each as likely, in the **HunChess colorway** (`<ride>-hunchess`, its own item:
-    `HUNCHESS_RIDES` in crates.ts, made from every ride; "HunChess Balloon Pup"), rolled and stored by the server
+    `HUNCHESS_RIDES` in crates.ts, made from every ride but the crate riders (`CRATE_RIDES`); "HunChess Balloon Pup"), rolled and stored by the server
     (`POST /api/locker/open {crate: "welcome-hunchess"}`: one transaction, opened once; again answers the same ride). Drawn from its
     ride's drawing, cells, size and pace (`components/rides/hunchess.tsx`: an SVG filter remapping each ride layer to black, gold and
     cream, with a gold trim; `HUNCHESS_LEVELS` lifts a ride whose remap fails: the Rodeo Bull). No purity shown, no shine.
@@ -324,7 +354,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     with it.
 - **The Weekly Cup's secret chest** (Eric, Dec 3; [events.md](events.md)): 1st place's, one per account ever (`event_chests`). Opened from
   home's prize note (`POST /api/events/chest/open`): one ride drawn then from the rides the account doesn't own (any if it owns them
-  all; core's `rollCupChest`), normal colors, an `items` row of crate `weekly-chest`, which `tradeable()` refuses. The ledger carries
+  all; core's `rollCupChest`; never a crate rider, Dec 5), normal colors, an `items` row of crate `weekly-chest`, which `tradeable()` refuses. The ledger carries
   it in with the coins (`leg.eventChestIn`) and out as it opens (`leg.eventChestOut`, op `event-chest:<account>`).
 - **The gambling warning** (Eric, Nov 1; `components/GamblingWarning.tsx`): a small red ring, see-through in the middle, with a bubbly
   solid-red "!" in it, always at the top right of the crate pages: the Crates tab and each crate's own page (not the opening or the

@@ -35,6 +35,9 @@ import {
   bonusOddsLine,
   fischerOdds,
   itemDef,
+  itemColor,
+  BOSS_CRATES,
+  BOSS_CRATE_RIDERS,
   CROWD_PARTY_MAX,
   CROWD_SETTINGS,
   CROWD_VOTES,
@@ -94,6 +97,9 @@ export interface HandbookSources {
   bossParty: { max: number };
   difficulty: readonly { label: string }[];
   crates: readonly CrateDef[];
+  /** Every boss crate's strip and riders (they share one template: core's bossCrate), and its boss ride's colors (Dec 5). */
+  bossCrate: CrateDef;
+  bossRideColors: readonly string[];
   mythicCrate: CrateDef;
   /** An opening's chance of a bonus crate (CRATE_BONUS). */
   crateBonus: number;
@@ -131,6 +137,8 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   bossParty: BOSS_PARTY,
   difficulty: BOSS_DIFFICULTY,
   crates: CRATES,
+  bossCrate: BOSS_CRATES[0]!,
+  bossRideColors: BOSS_CRATE_RIDERS.exclusiveColors,
   mythicCrate: MYTHIC_CRATE,
   crateBonus: CRATE_BONUS.chance,
   colors: ITEM_COLORS,
@@ -380,13 +388,15 @@ function fairPlay(src: HandbookSources): HandbookSection {
 
 /** Crates and items: cosmetic only, how a crate opens, and every chance (the terms promise the odds here). */
 function crates(src: HandbookSources): HandbookSection {
-  const name = (id: string) => (id === "fischer" ? "Transcendent" : (src.itemTiers.find((t) => t.id === id)?.name ?? id));
-  const strips = src.crates.map((c) => {
+  const name = (id: string) => (id === "fischer" ? "Transcendent" : id === "rider" ? "Rider" : (src.itemTiers.find((t) => t.id === id)?.name ?? id));
+  // (The series crates' columns, then the boss crates', Dec 5: they have the rider tile.)
+  const columns = [...src.crates, src.bossCrate];
+  const strips = columns.map((c) => {
     const live = liveStrip(c);
     const total = sum(live.map((x) => x.weight)) || 1;
     return new Map(live.map((x) => [x.tier as string, x.weight / total]));
   });
-  const tiers = [...new Set(src.crates.flatMap((c) => c.strip.map((x) => x.tier as string)))];
+  const tiers = [...new Set(columns.flatMap((c) => c.strip.map((x) => x.tier as string)))];
   const stripRows = tiers.map((t) => `| ${name(t)} | ${strips.map((m) => (m.has(t) ? pct(m.get(t)!) : "–")).join(" | ")} |`).join("\n");
   // (Transcendent's second spin, crate by crate: its tiers with items.)
   const second = [
@@ -400,6 +410,10 @@ function crates(src: HandbookSources): HandbookSection {
   ].join("; ");
   const cTotal = sum(src.colors.map((c) => c.weight)) || 1;
   const colors = src.colors.map((c) => `| ${c.name} | ${pct(c.weight / cTotal)} |`).join("\n");
+  // (The boss crates' rider tile and their boss ride's colors, Dec 5.)
+  const riders = (src.bossCrate.riders ?? []).map((id) => itemDef(id)?.name ?? id);
+  const rideColors = src.bossRideColors.map((id) => itemColor(id).name);
+  const onlyHere = src.bossRideColors.filter((id) => !src.colors.some((c) => c.name === itemColor(id).name)).map((id) => itemColor(id).name);
   const pTotal = sum(src.purity.map((b) => b.weight)) || 1;
   const purity = src.purity.map((b) => `| ${b.low === b.high ? `exactly ${num(b.low, 1)}%` : `${num(b.low, 1)}% to ${num(b.high, 1)}%`} | ${purityOddsText(b.weight, pTotal)} |`).join("\n");
   const X = src.xp;
@@ -424,11 +438,13 @@ function crates(src: HandbookSources): HandbookSection {
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
 - **Each item rolls a tier, a color and a purity.** ${purityLookWords()} Our server opens every crate.
 
-| Box | ${src.crates.map((c) => c.name).join(" | ")} |
-|${src.crates.map(() => "---|").join("")}---|
+| Box | ${src.crates.map((c) => c.name).join(" | ")} | Boss crates |
+|${columns.map(() => "---|").join("")}---|
 ${stripRows}
 
 **Transcendent** is a second spin: ${second}.
+
+**Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their boss's ride is the only item in their Transcendent spin. Landing on Rider gives one of ${n(riders.length, "ride")}, each as likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each as likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
 
 **The Mythic Crate** is all Transcendent spins: ${mythic}.
 
