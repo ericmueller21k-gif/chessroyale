@@ -311,7 +311,10 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   // (The Battle Tower's lobby, Nov 19: a 10 x 10 box room seen whole, its side walls one surface each (its scene, shops/tower-scene.ts,
   // the room's `fx`: Town.tsx); the empty "Best floors" board's head written by the game.)
   tower: () =>
-    chunk(import("./tower-art.ts")).then((m) => ({
+    // (The seal shopkeeper across the lobby from the clerk, his shop's sign "SHOP": Dec 5.)
+    Promise.all([chunk(import("./tower-art.ts")), chunk(import("../../characters/tower-shopkeeper.ts"))]).then(([m, k]) => ({
+      aside: k.SIDEKICK_TOWER_SHOPKEEPER,
+      signs: [{ piece: "shop-shelf", face: m.SHOP_TOWER_SHOP_SIGN, lines: ["SHOP"], ink: "#20232a" }],
       n: m.SHOP_TOWER_N,
       layout: m.SHOP_TOWER_LAYOUT,
       pieces: m.SHOP_TOWER_PIECES,
