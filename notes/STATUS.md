@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 5 22:17: #1277 review fixes done; merged #1277 (1371/0/0 on 84a5cc6e) → main dfa4445f (main run watched). Started seal-shop-look mockups session_01JuCWRtrEebr1ohtJJupBqL (high). #1279 follow-ups still running (CI caught the bubble at 14 px on 8ad85b82; helper told). Next: epic-landing (high) when a slot frees; tower shop step 2 (xhigh, needs a brief).
 - Dec 5 21:42: #1277 review-fix helper session_01JuCWRtKu2L7F6j2yL88PRU (high). Check-in 22:15.
 - Dec 5 21:45: #1277 review: MERGE AFTER FIXES (M1 miss tease rests on the rider border; m1-m6). CI on db7f8718 clean 1371/0/0. Fix round (high, brief riders-review-fixes.md); m5 call: pawn on the ride for all five rider tiles. #1279 follow-ups still running.
 - Dec 5 21:15: merged #1274 (1371/0/0 on 7659341d). Running: #1277 xhigh review session_01JuCWRrSrR72DmH4zjYupiX; #1279 follow-ups session_01JuCWRs4ghRDc7q75izE5oa.
