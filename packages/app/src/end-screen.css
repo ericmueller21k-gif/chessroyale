@@ -839,8 +839,8 @@
      boss's head and ... his feet"; docs/decisions/2026-12-05-pawn-three-quarters.md). Its drawing is 0.711 of its art box's height and
      0.544 of its width, 0.228 in from each side (the pawn's own drawing: 10.25 to 34.75 across and 8.25 to 40.25 down of 45).
    - `--rd-k`, his scale: 2.25 (the Hidden Boss 1.25: `--rd-kmax`), or less only where his drawing, 16 px and your pawn's drawing don't
-     fit the row by width (his props wide or not, your pawn stays 3/4 of him: both are drawn at his scale). The 16 px are between the two
-     drawings; your pawn's art box keeps inside the row, its empty side may lie over his frame's empty room.
+     fit the row by width (his props wide or not, your pawn stays 3/4 of him: both are drawn at his scale). The 16 px are between his drawing
+     and your pawn's art box (what your pawn wears can fill it); the art box keeps inside the row.
    - His drawing's middle at the left half's middle (25cqw), moved right only as far as his whole drawing needs to stay in the row, and
      left only as far as 16 px to your pawn needs; your pawn's drawing's middle at the right half's (75cqw), moved right only for those
      16 px and left only to keep its art box in the row. */
@@ -856,15 +856,15 @@
   --rd-g: 17px;
   /* (Your pawn's art box in his frame's px: its drawing 3/4 of his body.) */
   --rd-q: calc(var(--pawn-share) * var(--rd-bh, 70) / 0.711);
-  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q) * 0.772) * 1px)));
+  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q)) * 1px)));
   --rd-pk: calc(var(--rd-q) * var(--rd-k) / 68);
   --rd-s: calc((var(--rd-l, 0) + var(--rd-reach, 0)) * var(--rd-k) * 1px);
-  /* (Your pawn's art box, and its drawing's width.) */
+  /* (Your pawn's art box: the 16 px are kept to it, not to the bare pawn inside it, since what your pawn wears can fill it. Dec 5, the
+     first CI run: the art box's empty side over his room left 11.9 px to Smudgy's defeat.) */
   --rd-p: calc(var(--rd-q) * var(--rd-k) * 1px);
-  --rd-pd: calc(var(--rd-p) * 0.544);
-  --rd-cb: max(var(--rd-s) / 2, min(25cqw, 100cqw - var(--rd-p) / 2 - var(--rd-pd) / 2 - var(--rd-g) - var(--rd-s) / 2));
+  --rd-cb: max(var(--rd-s) / 2, min(25cqw, 100cqw - var(--rd-p) - var(--rd-g) - var(--rd-s) / 2));
   --rd-fx: calc(var(--rd-cb) - var(--rd-s) / 2 + var(--rd-l, 0) * var(--rd-k) * 1px);
-  --rd-cp: min(100cqw - var(--rd-p) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-pd) / 2));
+  --rd-cp: min(100cqw - var(--rd-p) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-p) / 2));
   --rd-yw: min(176px, 2 * (100cqw - var(--rd-cp)));
   justify-content: flex-start;
   gap: 0;
