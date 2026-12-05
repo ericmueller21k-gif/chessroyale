@@ -20,11 +20,12 @@ ranked." `MODE_RANKS_LIVE` is on for both; `PAUSE_MODE_RANKS` stays the kill swi
 4. **The 50 v 50 party's queue line** now shows the server's own line. It's the same words while servers are busy; now also a resting
    mode's line and the lock's.
 
-**What 50 v 50's rank points rest on (the design's risk 1; #1249, judge verify-after).** Both parts of a pair's result come from the
-judges' scores, which players' devices work out: the cuts that set places, and the points a move. So the 30% score part adds no new
-trust surface. A sampled share of jobs is audited, and every later round of a pair already seen together. Within the day's engine-server
-checks, an audited lie never scores. Past them, today's main fails closed: that judge's own result is unranked (`unauditedFor`). Once
-#1249 lands, that job settles on the devices' numbers and is replayed within hours. A ring's lie then scores that match and the ring's
+**What 50 v 50's rank points rest on (the design's risk 1; #1249, judge verify-after, merged Dec 5:
+[its note](2026-12-04-judge-verify-after.md)).** Both parts of a pair's result come from the judges' scores, which players' devices work
+out: the cuts that set places, and the points a move. So the 30% score part adds no new trust surface. A sampled share of jobs is
+audited, and every later round of a pair already seen together. Within the day's engine-server checks, an audited lie never scores.
+Before #1249, past them, that judge's own result was unranked (`unauditedFor`). Now that job settles on the devices' numbers and is
+replayed within hours (a lobby with no replay queue still fails closed as before). A ring's lie then scores that match and the ring's
 ranks move, a replay 50 or more off opens a watch, and a person's ban pays every 50 v 50 victim back (Rank Protection). That's the right
 trade for ranks too: failing closed would leave most evening results unranked once the checks run out. **What must hold:**
 (a) the replays run (a check unreplayed in 24 hours strikes nobody, so `judges.replayExpired` should stay near zero); (b) watch cases from
