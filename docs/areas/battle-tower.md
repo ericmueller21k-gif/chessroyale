@@ -4,7 +4,7 @@ Lane: the director (the rules: `god-king`; the floor art: `characters`; saving: 
 board layer (PR 1); every boss on it (PRs 2-5); several bosses in the match runner (PR 6: a runner option, `settings.bossIds`); the
 climb's rules (PR 8: core `tower.ts`, a floor's start from the deal); saving (PR 9: server `tower.ts`, the routes); the solo battle (PR 10); the
 town's tower is the tower, no screen of its own (PR 11b); the party (PR 12: a copy each, climbing on together, alone after; the clerk's
-three ways); two lives (Nov 20).**
+three ways); two lives (Nov 20); Tickets and the seal's shop card (Dec 5, step 1 of the tower shop: below).**
 The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-battle-tower-design.md](../decisions/2026-11-18-battle-tower-design.md).
 
 ## What it will be
@@ -157,6 +157,35 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   last (the review of #839: the town's hearts made tower.css load first, and the town card's 13 px / 1.35 overflowed its three lines).
 - Calls made: [2026-11-20-tower-lives.md](../decisions/2026-11-20-tower-lives.md).
 
+## Tickets and the seal's shop (built, Dec 5: step 1 of the tower shop)
+
+- **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, kept on the account across climbs,
+  moved only through the ledger (asset kind `tickets`; [accounts.md](accounts.md)). A floor WON pays core `floorTickets(floor)`:
+  `TOWER_SHOP.tickets` (3 on floors 1 to 10, then 1 more every 10 floors); lost, drawn or left pays 0. Once per floor and account
+  (server `tower-shop.ts` `payTickets`, op `tower-tickets:<fight>:<ledger id>`): the solo finish pays after the result is taken and answers
+  `tickets: {earned, total}`; the same result sent again (`resultAgain`) answers what it paid and pays only a pay that was missed. A party
+  floor's room pays each copy's holder (and a host's climb's host) before writing their copy, as a crate floor's crate (`partyFloorWrite`
+  `tickets`, `writeTowerEnds`: a ledger fault holds the end for `MATCH_SAVE.strictMinutes`, then it's written without them). Where signing in
+  is set up only a signed-in account earns them, as XP and boss tokens.
+- **The seal's counter:** `TOWER_SHOP.show` (3) of `TOWER_SHOP.items` (Extra Pawn, Slow Start, Cleanse, Reinforcement Bishop, Comeback
+  Knight, Extra Life), drawn by core `shopStock(account id, roll)`: `tower_shop.roll` is the floors cleared since the shop began, raised by the
+  same op that pays a floor, so the three change only when you clear a floor. Each item's state for you (core `itemState`): "Coming soon"
+  (`ready` false: its effect isn't built), "Unlocks after floor N" (`unlockAfter` above your best floor, solo or squad), "You're carrying an
+  item" (`TOWER_SHOP.carry`: 1 at a time, into your next floor), "Not enough tickets", else Buy.
+- **The buy path** (built for steps 2 to 4, nothing `ready` yet): `POST /api/tower/shop/buy {item, roll, request}` (op `tower-buy:<ledger
+  id>:<request>`: the price off your tickets, the item into `tower_items`; the ledger's guard checks the tickets, room to carry and the roll in
+  the buy's own statement; a tap's retry buys once; PAUSE_SHOP refuses). `GET /api/tower/shop` answers the card.
+- **The card** (`town/TowerShop.tsx`, ShopRoom's `asideCard`): in the middle of the room as the clerk's panel (`town-mid`), one size loaded or
+  not: your tickets, the three items (name, price, what it does, its button greyed with why), "New items each time you clear a floor." and
+  Talk. **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): the tickets (drawn in code) shoot
+  out a few ways and fall into one stack, then "+3" lands (the end screen's `es-land`) with "You have 26 tickets."; one 52 px row, kept
+  from the match's win, so nothing moves when the server answers. Where the count shows: the card and the result screen (the lobby and the
+  match's top bar wait for Eric).
+- Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md). Checks: core `tower-shop.test.ts`, server
+  `tower-shop.test.ts` (paid once, a missed pay paid by the retry, a loss none, guests, the party's room and its retry, the counter's roll,
+  the buy path, the merge, the download and deleting), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts`
+  ("the seal's shop": the card; "an admin's Win this match": the stack).
+
 ## The solo flow (built, PR 10's battle; PR 11b's flow, Eric, Nov 19)
 
 - **No tower screen** (PR 10's `/tower` page out of the flow, its code kept unused at Eric's word): the clerk's card (`town/TowerDesk.tsx`: Start, or Continue: floor N with a small
@@ -169,7 +198,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   (`brc.tower.solo`, the restore). A start carries this device's id (`brc.tower.device`, kept in `fight`): a lost start answer is still its own. Calls: [2026-11-19-tower-solo-screens.md](../decisions/2026-11-19-tower-solo-screens.md), [2026-11-19-tower-flow.md](../decisions/2026-11-19-tower-flow.md).
 - **His farewell (Nov 29):** the first time you beat the Stranger, he's still in the floor room as you come back (on the boss's mark), says "Don't think that was my real strength.", a beat, turns and walks out by the way down, saying "I look forward to our next battle." at the door; then the blue "The Stranger is now available in Boss Battle" (moved off the end screen). About 10 s; you can walk meanwhile, but the floor room's ways out (the elevator's Up, Down to the lobby) wait, greyed, "The Stranger has something to say first." under them, until he's gone (Nov 30: going up as he talked cut it off). Played to its end he's gone from the room for good, and never drawn once a floor's walk-in has begun (Nov 30: he stood on his mark again beside floor 11's bosses). Pending on the server from his first unlock (GET /api/tower `farewell`: `boss_unlocks` without its `farewell:stranger` row, written by POST /api/tower/farewell at its end), so a reload, leaving, a failed POST or another device plays it (and its notice) again in the next floor room you're in; it plays only while the page shows (hidden: stopped, unseen never cleared; shown again: from its start); his notice closes as the floor room changes; a floor to fight there walks in after it and the notice's OK (not a party's floor going in). `?farewell=1` replays it (admins). `tower-floor.ts` `STRANGER_FAREWELL`, the scene's `farewell`, Town.tsx `floorShown`. [2026-11-29-stranger-farewell.md](../decisions/2026-11-29-stranger-farewell.md), [2026-11-30-stranger-farewell-floor.md](../decisions/2026-11-30-stranger-farewell-floor.md).
 - **Its music (Nov 19):** the tower's own theme (`tower-loop`, themes.json's `tower`) plays in the lobby and the floor room (`shops.ts`: its home's theme; Town.tsx `towerBack` starts it back in the room). A floor's battle plays one of its bosses' themes, picked at random as it starts and kept for the whole match and a reload (tower.ts `FloorPlay.music` → `KeptFloor.music`), avoiding the themes of the last `MUSIC.towerRecent` (5) floors on the device (`brc.tower.music`), else the least recent (`pickFloorTheme`). [2026-11-19-tower-music.md](../decisions/2026-11-19-tower-music.md). Off with every room's music on Nov 23, back for the tower alone on Nov 28 (`ROOM_OWN_MUSIC`, `shops.ts` `roomMusicOn`; [2026-11-28-tower-room-music.md](../decisions/2026-11-28-tower-room-music.md)).
-- **The seal's shop (Dec 5):** across the lobby from the clerk (his mirror: shelf on row 1 with the "SHOP" sign the game writes, `SHOP_TOWER_SHOP_SIGN`; counter on row 3; the seal at (6.5, 2.7) on (6, 2) and (7, 2), his tag kept under the sign's frame on screen (`signLow`)), a harbor seal in the clerk's gold cap and bow tie (`characters/tower-shopkeeper.ts`, drawn from its art at its own size: idle, a wave as his card opens, talk while his line shows). Tag and card "Shop"; Talk has him say one of `SHOPS.tower.aside.says` until his shop opens (its card, currency and items: later PRs). A room's second keeper is `ShopDef.aside` (room.ts `Room.aside`, `inAsideRange`, tap kind "aside"; ShopRoom figure 7, `__shopAt("aside")`, `__shopAside`); a room may write several signs (`RoomArt.signs`). [2026-12-05-tower-shopkeeper.md](../decisions/2026-12-05-tower-shopkeeper.md); checks: app `tower-floor.test.ts` ("the tower's shopkeeper"), `e2e/battle-tower.spec.ts` ("the seal's shop").
+- **The seal's shop (Dec 5):** across the lobby from the clerk (his mirror: shelf on row 1 with the "SHOP" sign the game writes, `SHOP_TOWER_SHOP_SIGN`; counter on row 3; the seal at (6.5, 2.7) on (6, 2) and (7, 2), his tag kept under the sign's frame on screen (`signLow`)), a harbor seal in the clerk's gold cap and bow tie (`characters/tower-shopkeeper.ts`, drawn from its art at its own size: idle, a wave as his card opens, talk while his line shows). Tag and card "Shop"; his card is his shop since Dec 5 (above, "Tickets and the seal's shop"); its Talk has him say one of `SHOPS.tower.aside.says`. A room's second keeper is `ShopDef.aside` (room.ts `Room.aside`, `inAsideRange`, tap kind "aside"; ShopRoom figure 7, `__shopAt("aside")`, `__shopAside`); a room may write several signs (`RoomArt.signs`). [2026-12-05-tower-shopkeeper.md](../decisions/2026-12-05-tower-shopkeeper.md); checks: app `tower-floor.test.ts` ("the tower's shopkeeper"), `e2e/battle-tower.spec.ts` ("the seal's shop").
 - **The restore (audit 2):** kept as each round begins, with your move in (Nov 22: a reload on its reveal can't take it back; and as it's accepted, before it's scored: `KeptGame.pending`, played as that turn's move on the rejoin, the review of #885, I2; with the God King's call in it, D5) **and** as a power-up is used (`KeptGame.powerUp`: a rejoin's turn starts with it spent, its hints fetched again; D4) **and** through Chandy's Dodge with the time into it and your vote (`KeptGame.dodgeMs`, `dodgeVote`: as each round closes and as the page goes; a rejoin carries the round on from there, never reopening it; D2) **and** as each step of the bosses' turn has played (solo.ts `nextRoundIn`), so a reload
   rejoins after his reply; **the clock** (the director's call): the time used on your turn is kept with the game as the page is hidden
   or closed (`KeptGame.turnMs`) and given back as used on a rejoin, and while the page is hidden your turn's clock stands still (no time
