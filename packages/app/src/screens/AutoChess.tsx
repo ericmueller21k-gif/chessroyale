@@ -386,6 +386,28 @@ function LevelBadge({ level, xp, cfg }: { level: number; xp: number; cfg: AutoCh
   );
 }
 
+/**
+ * How many of a side's pieces stand on the board, against how many its level allows: "0/6 pieces" beside the level (Eric, Dec 5). Reaching
+ * the most it may hold gives it a quick grow-and-back bounce (the level badge's pop).
+ */
+function PieceCount({ count, max, who }: { count: number; max: number; who: string }) {
+  const full = count >= max;
+  const last = useRef({ count, full });
+  const [pops, setPops] = useState(0);
+  useLayoutEffect(() => {
+    if (full && (!last.current.full || count > last.current.count)) setPops((n) => n + 1);
+    last.current = { count, full };
+  }, [count, full]);
+  return (
+    <span class="ac-count" aria-label={`${who} ${count} of ${max} pieces on the board`}>
+      <b key={pops} class={`ac-count-n${pops ? " pop" : ""}`}>
+        {count}/{max}
+      </b>{" "}
+      pieces
+    </span>
+  );
+}
+
 /** A thin bar with its label and number: HP (green fading to red, as the move clock's) or XP. */
 function Bar({ kind, frac, text, label, cls }: { kind: "hp" | "xp"; frac: number; text: string; label: string; cls: string }) {
   return (
@@ -1293,7 +1315,12 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
           <div class="ac-bench them" aria-label="Their bench">
             {Array.from({ length: cfg.benchSlots }, (_, i) => {
               const h = theirBench[i];
-              if (!h) return <div key={`empty${i}`} class="ac-slot empty" aria-hidden="true" />;
+              if (!h)
+                return (
+                  <div key={`empty${i}`} class="ac-slot empty" aria-hidden="true">
+                    <span class="ac-slot-n">{i + 1}</span>
+                  </div>
+                );
               const tapped = theirTapped?.index === i;
               return (
                 <button
@@ -1322,8 +1349,11 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
             </div>
             <div class="ac-info ac-who">
               <strong class="ac-name">{BOT_NAME}</strong>
-              <span class="ac-lv" data-level={botLevelNow.level} aria-label={`${BOT_NAME}'s level ${botLevelNow.level}`}>
-                Lv <b>{botLevelNow.level}</b>
+              <span class="ac-lvrow">
+                <span class="ac-lv" data-level={botLevelNow.level} aria-label={`${BOT_NAME}'s level ${botLevelNow.level}`}>
+                  Lv <b>{botLevelNow.level}</b>
+                </span>
+                <PieceCount count={seen ? seen.circles.length + seen.revealed.length : Object.keys(botArmy.board).length} max={botLevelNow.level} who="Their" />
               </span>
               {botIsLocked && (
                 <span class="ac-tag ac-bot-locked" aria-label="Opponent locked in">
@@ -1342,8 +1372,11 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
             </div>
             <div class="ac-info" title={myName}>
               <strong class="ac-name">{myName}</strong>
-              <span class="ac-lv">
-                Lv <LevelBadge level={g.match.you.level} xp={g.match.you.xp} cfg={cfg} />
+              <span class="ac-lvrow">
+                <span class="ac-lv">
+                  Lv <LevelBadge level={g.match.you.level} xp={g.match.you.xp} cfg={cfg} />
+                </span>
+                <PieceCount count={Object.keys(you.board).length} max={g.match.you.level} who="Your" />
               </span>
               <div class="ac-bars">
                 <Bar kind="hp" cls="ac-hp-you" frac={myHp / cfg.hp} text={String(myHp)} label="Your HP" />
@@ -1481,7 +1514,12 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
           <div class={`ac-bench you${dragOffer ? " lit" : ""}`} data-ac-drop="bench" aria-label="Bench">
             {Array.from({ length: cfg.benchSlots }, (_, i) => {
               const h = g.round.you.bench[i];
-              if (!h) return <div key={`empty${i}`} class="ac-slot empty" aria-hidden="true" />;
+              if (!h)
+                return (
+                  <div key={`empty${i}`} class="ac-slot empty" aria-hidden="true">
+                    <span class="ac-slot-n">{i + 1}</span>
+                  </div>
+                );
               const tone = squareDark(h.square) ? "d" : "l";
               const popping = !!merged && "held" in merged.at && merged.at.held === i;
               if (g.phase !== "buy")
