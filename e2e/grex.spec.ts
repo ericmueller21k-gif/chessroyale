@@ -160,9 +160,11 @@ test("Grex: his tiles burn in stages counting down, a piece left on one burns, a
     const face = (s: string) => getComputedStyle(b.querySelector(s)!).fontFamily;
     const words = b.querySelector<HTMLElement>(".kc-words")!;
     const lines = [...b.querySelectorAll<HTMLElement>(".kc-line")];
-    return { name: face(".kc-label"), title: face(".kc-text"), sizes: new Set(lines.map((l) => getComputedStyle(l).fontSize)).size, widest: Math.max(...lines.map((l) => l.scrollWidth)), room: words.clientWidth, share: parseFloat(getComputedStyle(words).maxWidth) };
+    return { name: face(".kc-label"), title: face(".kc-text"), sizes: new Set(lines.map((l) => getComputedStyle(l).fontSize)).size, widest: Math.max(...lines.map((l) => l.scrollWidth)), room: words.clientWidth, share: parseFloat(getComputedStyle(words).maxWidth), loaded: document.fonts.check('italic 900 10px "Banner Inter"') };
   });
-  expect([look.name, look.title], "the pixel name, the heavy italic title").toEqual([expect.stringContaining("Press Start 2P"), expect.stringContaining("Arial Black")]);
+  expect([look.name, look.title], "the pixel name, the heavy italic title").toEqual([expect.stringContaining("Press Start 2P"), expect.stringContaining('"Banner Inter"')]);
+  // (Dec 5: the title's face is the bundled one, loaded, so every phone draws it.)
+  expect(look.loaded, "the title's face loaded").toBe(true);
   expect(look.sizes, "the title's lines one size").toBe(1);
   expect(look.widest, "each line inside the words").toBeLessThanOrEqual(look.room + 1);
   expect(look.room, "the words inside their share").toBeLessThanOrEqual(look.share + 1);

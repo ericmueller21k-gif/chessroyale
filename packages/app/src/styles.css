@@ -6443,8 +6443,18 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   justify-items: center;
   transform: skewY(7deg);
 }
+/* Every banner's title face (Dec 5): Inter's Black Italic, bundled, so a phone draws what the stills Eric picked on Nov 29 drew.
+   "Arial Black" was named here, but no iPhone has it: his phone drew Helvetica Neue, which reads like Nov 28's rejected face.
+   docs/decisions/2026-12-05-banners-and-lines-once.md. */
+@font-face {
+  font-family: "Banner Inter";
+  src: url("/fonts/inter-black-italic.woff2") format("woff2");
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+}
 .fb-text {
-  font-family: "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif;
+  font-family: "Banner Inter", "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif;
   font-size: 16cqw;
   font-weight: 900;
   font-style: italic;

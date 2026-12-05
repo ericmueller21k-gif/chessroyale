@@ -416,11 +416,14 @@ describe("Eric, Nov 28: every power banner has one look", () => {
     // (No power-cut rule gives a part another face: each keeps the cut-in's own, `.kc-label`'s and `.fb-text`'s.)
     expect(css).not.toMatch(/\.fight-banner\.power-cut[^{]*\.(kc-words|kc-label|kc-text|fb-text|fb-sub) \{[^}]*font-family/);
     expect(css).toMatch(/\n\.kc-label \{\s*font-family: "Press Start 2P"/);
-    expect(css).toMatch(/\n\.fb-text \{\s*font-family: "Arial Black", "Helvetica Neue", Impact/);
+    // (Dec 5: the title's face bundled, Inter's Black Italic, so an iPhone (no Arial Black) draws what the stills Eric picked drew.)
+    expect(css).toMatch(/\n\.fb-text \{\s*font-family: "Banner Inter", "Arial Black", "Helvetica Neue", Impact/);
+    expect(css).toMatch(/@font-face \{\s*font-family: "Banner Inter";\s*src: url\("\/fonts\/inter-black-italic\.woff2"\) format\("woff2"\);\s*font-weight: 900;\s*font-style: italic;/);
+    expect(readdirSync(new URL("../public/fonts/", import.meta.url))).toContain("inter-black-italic.woff2");
     expect(css).toMatch(/\n\.fb-sub \{[^}]*text-transform: uppercase;/);
     expect(css).not.toMatch(/\.fight-banner\.power-cut \.fb-sub \{[^}]*text-transform/);
     // (The fit measures in the faces the banner draws.)
-    expect(BANNER_FONT).toBe('"Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif');
+    expect(BANNER_FONT).toBe('"Banner Inter", "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif');
     expect(NAME_FONT).toBe('"Press Start 2P", ui-monospace, monospace');
     // (Centered: the title's lines and the line under it.)
     expect(css).toMatch(/\.fight-banner\.power-cut \.kc-line \{[^}]*text-align: center;/);

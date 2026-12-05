@@ -2,6 +2,8 @@
 
 - `press-start-2p.woff2`: Press Start 2P by CodeMan38, SIL Open Font License 1.1 (https://fonts.google.com/specimen/Press+Start+2P). Latin subset, from Google Fonts. Used for the God King's speech bubble and menus.
 - `archivo.woff2`: Archivo by Omnibus-Type, SIL Open Font License 1.1 (https://fonts.google.com/specimen/Archivo). Variable weight, latin subset, from Google Fonts. The front door's text.
+- `inter-black-italic.woff2`: Inter Black Italic by Rasmus Andersson (The Inter Project Authors), SIL Open Font License 1.1
+  (https://rsms.me/inter/). Latin subset (pyftsubset, from Inter 4.000). Every banner's title (`.fb-text`, the family "Banner Inter").
 - `archivo-black.woff2`: Archivo Black by Omnibus-Type, SIL Open Font License 1.1 (https://fonts.google.com/specimen/Archivo+Black). Latin subset, from Google Fonts. The logo, PLAY and big numbers.
 
 Each font's copyright notice and the license's full text ship with the app in `/licenses/third-party.txt`
