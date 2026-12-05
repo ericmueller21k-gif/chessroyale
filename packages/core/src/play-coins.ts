@@ -12,13 +12,11 @@ import { boostTimes, type BoostPaid } from "./coin-boost.ts";
  * A game whose pay rests on one device's word (SOLO_PAY, Dec 3): a result the device reported (`device`), a Boss Battle party's room
  * (`party`: only friends, nobody to check the boss), a Battle Tower party's floor (`tower`, Dec 4: its party can be strangers), a boss
  * raid's room with one person in it (`alone`), or the Hidden Boss's room (`room`, Dec 4: four players from the town, his first phase on
- * the host's device alone, until our server plays it). No coins, no boss token, and the levels it reaches pay at the next game a room records.
+ * the host's device alone, until our server plays it). No boss token, the levels it reaches pay at the next game a room records, and its
+ * coins come from a small allowance all of them share: SOLO_PAY.coinsPerDay an XP day (Dec 5), by the solo rule, with no bonus.
  */
 export type SoloPay = "device" | "party" | "alone" | "room" | "tower";
 export const isSoloPay = (x: unknown): x is SoloPay => x === "device" || x === "party" || x === "alone" || x === "room" || x === "tower";
-// (Only SOLO_PAY.coinsPerDay 0 is built: gameCoins pays such a game nothing. An allowance needs the day's device coins guarded on the
-// server first, as XP's solo minutes are; until then a positive number fails the typecheck here.)
-SOLO_PAY.coinsPerDay satisfies 0;
 
 /** Why a game paid no coins: XP's reasons for no XP minutes, SOLO_PAY's kinds, or fair play holding the player (in review or banned). */
 export type CoinNone = XpNone | SoloPay | "held";
@@ -49,7 +47,10 @@ export interface CoinGame {
   /** Fair play is holding the player (in review, or banned): no coins (XP still decides its own). */
   held?: boolean;
   result?: CoinResult;
-  /** Its pay rests on one device's word (SOLO_PAY): no coins (SOLO_PAY.coinsPerDay is 0), and this says why. */
+  /**
+   * Its pay rests on one device's word (SOLO_PAY): its play coins come from the day's SOLO_PAY.coinsPerDay (the solo rule, no bonus);
+   * with 0 there, none, and this says why.
+   */
   soloPay?: SoloPay;
 }
 
@@ -57,6 +58,8 @@ export interface CoinGame {
 export interface CoinDay {
   play: number;
   bonus: number;
+  /** The coins the day's games on one device's word paid (SOLO_PAY.coinsPerDay's share used; Dec 5). Apart from `play`. */
+  solo?: number;
 }
 
 /** One part of a game's bonus, as earned (before the day's steps): "Win" 15, "Top 3" 10, "1st place" 40. */
@@ -81,6 +84,11 @@ export interface PlayCoins {
   /** The XP day's totals after this game (for "Play today 186/300"). */
   today: CoinDay;
   none?: CoinNone;
+  /**
+   * A game whose pay rests on one device's word (SOLO_PAY, Dec 5): its kind, when its coins came from the day's SOLO_PAY.coinsPerDay
+   * (`play`, maybe 0 once the day's are used; `today.solo` where the day stands). The strip's line and its (i) say so.
+   */
+  soloPay?: SoloPay;
   /**
    * The coin boost's part of this game (Nov 26; COIN_BOOST, coin-boost.ts): the extra coins paid beside `play` and `bonus` (which stay
    * the base: the day's caps count them), the boost minutes it used and those left after it. Absent: not boosted.
@@ -164,10 +172,17 @@ export function coinParts(r: CoinResult | undefined, solo = false, s = PLAY_COIN
  * coins under the day's `perDay` and its bonus by the day's steps. `day`: the XP day's totals before this game.
  */
 export function gameCoins(g: CoinGame, day: CoinDay, s = PLAY_COINS): PlayCoins {
-  const today = { play: Math.max(0, day.play), bonus: Math.max(0, day.bonus) };
-  // (XP's reason first, else SOLO_PAY's kind, else fair play's hold: one check, which also tells the type the game has minutes past it.)
-  if (g.xp.none !== undefined || g.soloPay || g.held) return { play: 0, bonus: 0, parts: [], step: null, today, none: g.xp.none ?? g.soloPay ?? "held" };
+  const today: CoinDay = { play: Math.max(0, day.play), bonus: Math.max(0, day.bonus), ...(g.soloPay ? { solo: Math.max(0, day.solo ?? 0) } : {}) };
+  // (XP's reason first, else SOLO_PAY's kind while its allowance is off, else fair play's hold: one check, which also tells the type the
+  // game has minutes past it.)
+  const off = g.soloPay && SOLO_PAY.coinsPerDay <= 0 ? g.soloPay : undefined;
+  if (g.xp.none !== undefined || off || g.held) return { play: 0, bonus: 0, parts: [], step: null, today, none: g.xp.none ?? off ?? "held" };
   const minutes = Math.max(0, Math.min(g.xp.minutes, g.paidMinutes ?? g.xp.minutes));
+  // (A game on one device's word, Dec 5: play coins by the solo rule from the day's small allowance, apart from the day's perDay; no bonus.)
+  if (g.soloPay) {
+    const play = Math.max(0, Math.min(playCoinsFor(minutes, true, s), SOLO_PAY.coinsPerDay - today.solo!));
+    return { play, bonus: 0, parts: [], step: null, today: { ...today, solo: today.solo! + play }, soloPay: g.soloPay };
+  }
   const solo = !!g.solo;
   const play = Math.max(0, Math.min(playCoinsFor(minutes, solo, s), s.perDay - today.play));
   const parts = coinParts(g.result, solo, s);
@@ -207,8 +222,9 @@ export function readPlayCoins(x: unknown): PlayCoins | undefined {
     bonus: whole(o.bonus),
     parts,
     step: typeof o.step === "number" && Number.isInteger(o.step) && o.step >= 0 ? o.step : null,
-    today: { play: whole(t.play), bonus: whole(t.bonus) },
+    today: { play: whole(t.play), bonus: whole(t.bonus), ...(t.solo !== undefined ? { solo: whole(t.solo) } : {}) },
   };
+  if (isSoloPay(o.soloPay)) out.soloPay = o.soloPay;
   if (isXpNone(o.none) || isSoloPay(o.none) || o.none === "held") out.none = o.none;
   // (The boost's part, Nov 26: kept only when it paid.)
   const b = (o.boost ?? null) as Record<string, unknown> | null;
@@ -240,6 +256,38 @@ export const COIN_NONE_LINES: Readonly<Record<CoinNone, string>> = {
   tower: "Battle Tower floors don't earn coins.",
 };
 
+/**
+ * The strip's lines for a game whose pay rests on one device's word (SOLO_PAY.coinsPerDay, Eric, Dec 5: "Just say offline games earn no
+ * coins with a little i ... you've reached your maximum coins that can be earned offline for the day"): what such games earn, beside the
+ * coins this one paid (`earn`), and the line once the day's are earned (`full`). "Solo games", never "offline": these games need no
+ * other player, and they're played online too. All these kinds share one allowance, so a kind other than the device's says "games like
+ * this" once it's used. Each has an (i) for `SOLO_COIN_INFO`.
+ */
+export const SOLO_COIN_LINES: Readonly<Record<SoloPay, { earn: string; full: string }>> = {
+  device: { earn: `Solo games earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from solo games.` },
+  party: { earn: `Boss battles with friends earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from games like this.` },
+  alone: { earn: `Boss raids on your own earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from games like this.` },
+  room: { earn: `This boss fight earns up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from games like this.` },
+  tower: { earn: `Battle Tower floors earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from games like this.` },
+};
+
+/**
+ * The (i)'s pop-up beside those lines (Eric, Dec 5: "a little pop-up, not a blue pop-up, just a normal one ... because coins can be
+ * purchased with real money ... concise"): why such a game pays only a little, in one sentence. The device's kind, or the rooms'.
+ */
+export function soloCoinInfo(kind: SoloPay, s = SOLO_PAY): { title: string; body: string } {
+  const pays = s.coinsPerDay > 0;
+  if (kind === "device")
+    return {
+      title: "Coins from solo games",
+      body: `Coins can also be bought with real money, and we can't check a game played only on your device, so solo games ${pays ? "pay just a few coins a day" : "don't earn coins"}.`,
+    };
+  return {
+    title: "Coins from this game",
+    body: `Coins can also be bought with real money, and we can't check a boss whose moves come from one player's device, so ${pays ? `games like this and solo games share up to ${s.coinsPerDay} coins a day` : "games like this don't earn coins"}.`,
+  };
+}
+
 /** What the coin strip shows for a game's grant: the total and its parts (in the order they're counted), the day's play, or why none. */
 export interface CoinStripView {
   total: number;
@@ -254,6 +302,10 @@ export interface CoinStripView {
    * extra is the parts' last, "Boost"). Absent: not boosted.
    */
   boost?: { times: string; left: number };
+  /** A game on one device's word that paid (SOLO_PAY, Dec 5): its line in the parts' place (SOLO_COIN_LINES' `earn`; no day's play line). */
+  line?: string;
+  /** The (i) beside the line or the why: the pop-up of this kind (soloCoinInfo). Absent: no (i). */
+  info?: SoloPay;
 }
 
 /**
@@ -269,8 +321,16 @@ export function coinStripView(xp: XpGrant | null, none?: string, s = PLAY_COINS)
     return off(k ? COIN_NONE_LINES[k] : "No coins for this game.");
   }
   const reason = c?.none ?? xp.none;
-  if (reason) return off(COIN_NONE_LINES[reason]);
+  // (SOLO_PAY's kind as the reason (its allowance off, or a row from Dec 3 to 5): its line, with the (i).)
+  if (reason) return { ...off(COIN_NONE_LINES[reason]), ...(isSoloPay(reason) ? { info: reason } : {}) };
   if (!c) return off("No coins for this game.");
+  // (A game on one device's word, Dec 5: the coins it paid with what such games earn, or the line that the day's are earned. Never the
+  // day's play line: these coins are apart from it.)
+  if (c.soloPay) {
+    if (c.play > 0) return { total: c.play, parts: [], today: "", why: null, line: SOLO_COIN_LINES[c.soloPay].earn, info: c.soloPay };
+    if ((c.today.solo ?? 0) >= SOLO_PAY.coinsPerDay) return { total: 0, parts: [], today: "", why: SOLO_COIN_LINES[c.soloPay].full, info: c.soloPay };
+    return { total: 0, parts: [], today: "", why: "No coins this game.", info: c.soloPay };
+  }
   // (A coin boost's extra, Nov 26: in the total, the parts' last, and the badge.)
   const extra = c.boost?.coins ?? 0;
   const total = c.play + c.bonus + extra;

@@ -5799,15 +5799,20 @@ export const PLAY_COINS = {
  *   - **Two kinds of room with nobody to check the boss** (the director's call 1): a Boss Battle party (only friends) and a boss raid with
  *     one person in it (bots beside them). Other rooms that ended on one device's word (a checker lost to a blip) keep XP's "solo" cap.
  * They keep XP (its solo caps), the daily reward, quests and the Welcome Crate's count, and pay `coinsPerDay` play coins and
- * `tokensPerDay` boss tokens at most a day (no coin boost minutes spent on them); the level rewards they reach, and the day streak's
+ * `tokensPerDay` boss tokens at most a day, all of them together (no coin boost on them); the level rewards they reach, and the day streak's
  * prize (STREAK.prizes) of a day whose daily reward they paid, wait for the games a room records that aren't one of them (`levelsWait`): each such game pays the levels it reached itself and at most `waitingPerGame`
  * levels owed from before it, lowest first (server rewards.ts payLevels; the review of #1204, S2: uncapped, 12 device days then one room
  * game paid 20 crates, 20 keys and 2 boss crate picks at once). 2 is about what a day of device games reaches at XP's solo caps (1.65),
  * so an honest player who plays one online game a day never falls behind, while cashing in takes a room game per two paying levels.
- * Only 0 is built for the two numbers: a positive one needs the day's device coins and tokens guarded first, as XP's solo minutes are
- * (server xp.ts and boss-tokens.ts check the type, so changing one fails the typecheck there until that guard is written).
+ * `coinsPerDay` (Eric, Dec 5: "you could earn it once to twice at a lower amount ... log in, play a boss, get a couple coins"; brief H,
+ * docs/decisions/2026-12-05-solo-coins-small.md): all these games together pay at most this many play coins an XP day, by the solo rule
+ * (PLAY_COINS.perMinute for the minutes XP paid, no bonus, no coin boost), guarded on the server in the same statement as they go in
+ * (play-coins.ts: reason "play-solo"). 30 is about one boss game's worth; a key is 100. 0 turns them off (the strip then says these games
+ * don't earn coins). Their levels still wait (`levelsWait`): 30 coins a day is the most a faked result is worth, and a level's crate and
+ * key are worth more. Only `tokensPerDay` 0 is built: a positive one needs the day's device tokens guarded first (boss-tokens.ts checks
+ * the type, so changing it fails the typecheck there until that guard is written).
  */
-export const SOLO_PAY = { coinsPerDay: 0, tokensPerDay: 0, levelsWait: true, waitingPerGame: 2 } as const;
+export const SOLO_PAY = { coinsPerDay: 30, tokensPerDay: 0, levelsWait: true, waitingPerGame: 2 } as const;
 
 /**
  * The coin boost (Eric, Nov 18: "2.5 times coin boost for your next certain hours of play", from a crate that "occasionally drops from

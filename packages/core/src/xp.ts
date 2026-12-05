@@ -133,7 +133,7 @@ export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards =>
 
 /**
  * The card's line for levels whose rewards wait (XpRewards.wait; SOLO_PAY, Dec 3): "The crate and key from leveling up come with your next game
- * that earns coins.", or "… come within your next 3 games that earn coins." when paying them can take more (`games`; the review of
+ * that earns full coins.", or "… come within your next 3 games that earn full coins." when paying them can take more (`games`; the review of
  * #1204, N1). Null: none wait.
  */
 export function waitLine(w: LevelsWaiting | undefined): string | null {
@@ -146,14 +146,14 @@ export function waitLine(w: LevelsWaiting | undefined): string | null {
   if (!things.length) return null;
   const list = things.length === 1 ? things[0]! : `${things.slice(0, -1).join(", ")} and ${things.at(-1)!}`;
   const one = things.length === 1 && w.crates + w.keys + w.bossPicks === 1;
-  const when = (w.games ?? 1) > 1 ? `within your next ${w.games} games that earn coins` : "with your next game that earns coins";
+  const when = (w.games ?? 1) > 1 ? `within your next ${w.games} games that earn full coins` : "with your next game that earns full coins";
   return `The ${list} from leveling up ${one ? "comes" : "come"} ${when}.`;
 }
 
 /**
  * The card's line for the day streak's prizes (XpRewards.streak, Dec 3): "Day 3 of your streak: +1 crate key", "Days 3 and 7 of your streak:
  * +1 crate key · +1 boss crate" (a game that earns coins paying earlier days' too), and one that waits (SOLO_PAY): "Day 7 of your streak: the
- * boss crate comes with your next game that earns coins.", or "within your next 2 games that earn coins" when more wait. Null: none.
+ * boss crate comes with your next game that earns full coins.", or "within your next 2 games that earn full coins" when more wait. Null: none.
  */
 export function streakLine(s: StreakPrizes | undefined): string | null {
   if (!s?.days.length || !(s.keys || s.bossPicks)) return null;
@@ -164,7 +164,7 @@ export function streakLine(s: StreakPrizes | undefined): string | null {
     return `${which}: ${paid.filter(Boolean).join(" · ")}`;
   }
   const things = [s.keys ? (s.keys === 1 ? "crate key" : `${s.keys} crate keys`) : "", s.bossPicks ? (s.bossPicks === 1 ? "boss crate" : `${s.bossPicks} boss crates`) : ""].filter(Boolean);
-  const when = s.wait > 1 ? `within your next ${s.wait} games that earn coins` : "with your next game that earns coins";
+  const when = s.wait > 1 ? `within your next ${s.wait} games that earn full coins` : "with your next game that earns full coins";
   return `${which}: the ${list(things)} ${s.keys + s.bossPicks === 1 ? "comes" : "come"} ${when}.`;
 }
 
