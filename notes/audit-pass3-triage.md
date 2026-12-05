@@ -5,7 +5,7 @@ about 30 days (Eric, Dec 4): must fix before launch / should fix soon / a slow w
 (the text extracted to the scratchpad's p3/audit.md; re-read it for new pages: last modified 23:27Z). Items 1-37 cover bundles 3-1 to 3-4;
 3-5 (screens) and 3-6 (settings) were not in the doc yet.
 
-Counts: must 13, should 13, slow week 9, fixed or skip 2.
+Counts (items 1-49, Dec 5 00:50): must 17, should 19, slow week 11, fixed or skip 2. Items 38-49 (pass 3-5, board and town) added Dec 5.
 
 ## Must fix before launch (4 helper jobs)
 
@@ -50,6 +50,17 @@ Counts: must 13, should 13, slow week 9, fixed or skip 2.
   modified app shows any item to everyone. Load the look from the locker on connect (as ranked 1 v 1's `duelEntrant` does); a "look"
   update re-reads it. Before paid coins go live.
 
+**E. Board and town** (pass 3-5; Opus high, targeted lane; frames by eye: `npm run frames:boss`, the town's own):
+- 38 `GLCtx.quads` (app/town/paint-gl.ts ~2120) hoists `const poly = this.poly` before the loop; `clipPoly` swaps the buffers on an
+  odd-edge reject, so later clipped ground quads read stale vertices: broken ground at the screen's edges. Read it inside the branch.
+- 39 OwnBoard's promotion picker never clears when the position or `interactive` changes, and has no cancel: stuck over later turns, a
+  later tap plays a stale move. Clear on [fen, interactive]; a tap outside or Escape cancels.
+- 44 Town.tsx:2282 the ResizeObserver draws while loading, in a building entered directly, or paused: "town: the roof … isn't baked"
+  throws (iOS address bar, the keyboard for town chat). Gate it as the frame loop is gated.
+- 45 music.ts / sound.ts: a forgotten theme's in-flight decode is stored back (sound.ts:68), `loadTheme` decodes the loop after the
+  battle ended, `roomMusicLoad` / `b.next` overwrite without forgetting: about 45 MB a theme kept on a phone. Store only while still
+  wanted; forget what's overwritten.
+
 ## Should fix soon (within the 30 days if the must list is done; else just after launch)
 - 1, 2: 50 v 50 ranks clamp a lone finisher (1st) to 0 RP; 50 v 50 and Squads seed from the farmable account rating. Both modes are off
   (`MODE_RANKS_LIVE` false): fix before either is turned on.
@@ -65,11 +76,16 @@ Counts: must 13, should 13, slow week 9, fixed or skip 2.
 - 32.1 self-reported nps picks judges (ties to #1249's judge verify-after).
 - 34 `NetMatch.dispose` leaks the scout search and look-away listeners; crossCheck false positives after a recheck.
 - 5 (rest): `buyItem` doesn't check `shopOffersPack` (retired packs already refused since Dec 3).
+- Town and board lag/memory (pass 3-5): 40 `houseHit` reads pixels on a tap (pre-cut a mask as props do), 41 OwnBoard resets the pending
+  move on a new `arrows` array and builds a Chess per render, 42 frame-loop allocations (drawRing's colors flushing the cache,
+  tableStates, paintBoard sorts, full-map BFS), 46 departed visitors' riders and looks never released, `playing` never counts down, 47
+  TownScreen's unmount skips `clearTowerTimers` (a visibilitychange listener, polling after leaving), 48 every synthesized sound
+  allocates and copies a fresh AudioBuffer.
 
 ## A slow week
 7 (a miss scores as the worst real pick: Eric's rule as written; it can carry that pick's streak bonus), 9, 14, 21, 28 (duplicated hash and
 weighted-pick helpers, hot-loop allocations), 18 (the code already notes the stray handshake as harmless), 26 (Chandy's lockOrder
-allocations), 35 (`cameBack` doesn't shift frozen windows), 37 (image cache version, per-render effects, tower `settling` map, match chat
+allocations), 35 (`cameBack` doesn't shift frozen windows), 43 and 49 (town edge cases: ride trails under a turned camera, stale name widths, wrapI on rows, step bursts, unchecked splices, context-restore failure; sound.ts and Town.tsx small ones), 37 (image cache version, per-render effects, tower `settling` map, match chat
 sends local mutes only, duplicated fetch/socket loops).
 
 ## Fixed or skip
@@ -80,4 +96,4 @@ sends local mutes only, duplicated fetch/socket loops).
 `SHOP_FREE` off and `PAYMENTS.live` on together; `MODE_RANKS_LIVE` stays off until 1 and 2 land.
 
 ## Order
-The #1249 reviewer (xhigh) runs now. Then R1 (Eric, Dec 5: turn on ranked 50 v 50 and Squads; takes items 1 and 2: notes/briefs/mode-ranks-live.md, xhigh alone), then R2 (their screens, hub, mockup first) beside A or B+C, then A, B+C, D. Should-fix after.
+The #1249 reviewer (xhigh) runs now. Then R1 (Eric, Dec 5: turn on ranked 50 v 50 and Squads; takes items 1 and 2: notes/briefs/mode-ranks-live.md, xhigh alone), then R2 (their screens, hub, mockup first) beside A or B+C, then A, B+C, D, E (E can run beside B or C: high). Should-fix after.
