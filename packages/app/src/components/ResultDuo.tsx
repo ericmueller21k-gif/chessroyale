@@ -6,7 +6,7 @@ import { bodyHeight } from "../characters/body.ts";
 import { bossKit, liveKingAttack, placeFacing } from "../characters/kits.ts";
 import { turned } from "../characters/sprite-kit.ts";
 import { pawnLook } from "../looks.ts";
-import { BossCharacter, bossStage } from "./BossCharacter.tsx";
+import { BossCharacter, bossStage, resultFigures } from "./BossCharacter.tsx";
 import { YourPawn } from "./BossDock.tsx";
 import { SpriteAnim } from "./BossEffect.tsx";
 
@@ -55,9 +55,10 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
   const [lashIn] = useState(() => at + (KING_ATTACK.lashAt - KING_ATTACK.landAt) - Date.now());
   // (How far right of his feet he's drawn in any figure this result shows him in, his frame's px: the row's gap keeps 16 px from it to
   // your pawn, end-screen.css. Mirrored where his place turns him, as BossCharacter draws him.)
-  // (Only the figures this result shows him in: his defeat on your win, his victory on your loss, his idle in every one. Chandy's victory
-  // reaches far less right than his fall, so the row needn't keep room for a figure he never shows: Dec 5.)
-  const shows = [kit?.anims.idle ?? "idle", ...(result === "crowd" ? [kit?.anims.defeat ?? "defeat"] : result === "boss" ? [kit?.anims.victory ?? "victory"] : [])];
+  // (Only the figures this result shows him in, read from the end beat BossCharacter plays (`resultFigures`): its moment and its loop,
+  // his idle too. Chandy's victory reaches far less right than his fall, so the row needn't keep room for a figure he never shows: Dec 5.
+  // A hand-kept list here missed a draw's smug look, Wrangler's taunt, whose lasso came 12.5 px from your pawn: Dec 5.)
+  const shows = kit ? [...new Set([kit.anims.idle ?? "idle", ...resultFigures(kit, result)])] : [];
   const fig = kit ? drawnBox(boss.name, kit.ch, shows) : null;
   const turn = !!kit && placeFacing(kit, kit.ch, "results").mirror;
   const reach = kit && fig ? (turn ? kit.ch.foot[0] - fig.left : fig.right - kit.ch.foot[0]) : 0;

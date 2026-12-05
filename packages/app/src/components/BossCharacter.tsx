@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { bossBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
+import { bossBeat, overBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
 import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
 import { growingRun } from "./RecluseChild.ts";
 // (Every boss's screen, for his prewarm and reset; and Chandy's weapon screen and the Stranger's storm sheets, with no hook yet.)
@@ -208,6 +208,20 @@ function frameAt(a: Anim, t: number): number {
 /** The figure's animation for a beat: its kit's pick from the moment (`shot`, BossKit.animOf), else its kit's for the beat, else its own name. */
 export const beatShot = (kit: BossKit, beat: Pick<BeatResult, "anim" | "shot">): string => beat.shot ?? kit.anims[beat.anim] ?? beat.anim;
 
+/** The animation a beat's loop plays in (`showing`): its kit's name for it, or his rest where he has no drawing for it. */
+function loopAnim(kit: BossKit, loop: BeatResult["loop"]): string {
+  const loopName = kit.loops?.[loop] ?? loop;
+  const rest = kit.loops?.idle && kit.ch.anims[kit.loops.idle] ? kit.loops.idle : "idle";
+  return kit.ch.anims[loopName] ? loopName : rest;
+}
+
+/** Every animation the result screen shows him in for this result (the battle's end beat: its moment, then its loop), as `showing`
+ *  picks them: what the result row keeps room for (ResultDuo). A draw's smug look is Wrangler's taunt, his lasso out (Dec 5 flake). */
+export function resultFigures(kit: BossKit, result: "crowd" | "boss" | "draw"): string[] {
+  const b = overBeat(result);
+  return [...new Set([beatShot(kit, b), loopAnim(kit, b.loop)])].filter((a) => kit.ch.anims[a]);
+}
+
 /** What shows at `now`: the moment's animation once (from `since`), then its loop (by the clock), or its last frame held. */
 export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "key" | "shot">, now: number, since: number): { anim: string; frame: number; tag: string } {
   const shotName = beatShot(kit, beat);
@@ -221,8 +235,7 @@ export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "
   // (Chandy's thinking, smug, victory) rests in the kit's own idle: at his figure's stage or powered up as he is (stagedKit, poweredKit),
   // never the plain one (Eric, Dec 5: "the upgraded gun should be persistent through all of his animations").
   const loopName = kit.loops?.[beat.loop] ?? beat.loop;
-  const rest = kit.loops?.idle && kit.ch.anims[kit.loops.idle] ? kit.loops.idle : "idle";
-  const name = kit.ch.anims[loopName] ? loopName : rest;
+  const name = loopAnim(kit, beat.loop);
   const loop = kit.ch.anims[name]!;
   const total = length(loop);
   const cycle = Math.floor(now / total);

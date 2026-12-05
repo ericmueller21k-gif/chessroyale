@@ -236,8 +236,9 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
   test.setTimeout(8 * 60_000);
   // (Desktop runs only for the result stills, RESULT_SHOTS: the same code path, one run in CI is enough.)
   test.skip(test.info().project.name !== "phone" && !process.env.RESULT_SHOTS, "one run is enough");
-  // (?boss=1600 skips the boss menu.)
-  await page.goto("/?debug&pace=quick&clock=20&bossMoves=3&boss=1600&laststand=1");
+  // (?boss=1600 skips the boss menu. ?xp=990 and a counted game (?xpgame=12): a level is reached at the end, so your pawn hops in the
+  // result row's checks below, its art box at its widest: Dec 5.)
+  await page.goto("/?debug&pace=quick&clock=20&bossMoves=3&boss=1600&laststand=1&xp=990&xpgame=12");
   await bossAloneFromHome(page);
   await expect.poll(() => phase(page), { timeout: 40_000 }).toBe("play");
   const fen = await page.evaluate(() => (window as any).match.phase.board.fen);
@@ -308,7 +309,7 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
   // or not), against your pawn's art box (wider than the pawn); every figure, bubble and the pawn inside the screen's 16 px gutters.
   await expect(page.locator(".results .god-king, .results .gk-epilogue")).toHaveCount(0);
   await expect(page.locator(".results-duo .rd-you .you-pawn")).toBeVisible();
-  type Sample = { t: number; boss: boolean; attacking: boolean; gap: number | null; past: number | null; rects: Record<string, { x: number; r: number }> };
+  type Sample = { t: number; boss: boolean; attacking: boolean; hop: boolean; gap: number | null; past: number | null; rects: Record<string, { x: number; r: number }> };
   const sampling: Promise<Sample[]> = page.evaluate(
     () =>
       new Promise<Sample[]>((resolve) => {
@@ -320,7 +321,8 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
           const b = el.getBoundingClientRect();
           return { x: b.left, r: b.right };
         };
-        const paintedRight = (cv: HTMLCanvasElement) => {
+        // (A canvas's painted columns on screen, left and right, mirrored or not.)
+        const painted = (cv: HTMLCanvasElement) => {
           const d = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data;
           let a = cv.width, z = -1;
           for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3]) { if (x < a) a = x; if (x > z) z = x; }
@@ -328,7 +330,7 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
           const r = cv.getBoundingClientRect();
           const k = r.width / cv.width;
           const flip = getComputedStyle(cv).transform !== "none" || getComputedStyle(cv.parentElement!).transform !== "none";
-          return flip ? r.right - a * k : r.left + (z + 1) * k;
+          return flip ? { x: r.right - (z + 1) * k, r: r.right - a * k } : { x: r.left + a * k, r: r.left + (z + 1) * k };
         };
         const tick = () => {
           const boss = !!document.querySelector(".results-duo .boss-char .bc-bubble");
@@ -339,14 +341,19 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
           };
           put("boss", ".results-duo .boss-char");
           put("pawn", ".results-duo .rd-you .you-pawn");
+          // (Its art box as it hops, at the hop's widest 1.13 wide: inside the gutters too.)
+          put("pawnHop", ".results-duo .rd-you .you-pawn-hop");
           if (boss) put("bossBubble", ".results-duo .boss-char .bc-bubble");
           const cv = document.querySelector<HTMLCanvasElement>(".rd-attack canvas") ?? document.querySelector<HTMLCanvasElement>(".results-duo .boss-char-sprite");
-          const right = cv ? paintedRight(cv) : null;
+          const p = cv ? painted(cv) : null;
+          const right = p ? p.r : null;
+          // (His painted pixels, not his box, inside the gutters at rest (Dec 5: Wrangler's taunt painted 14 px from the edge, his box at 16+).)
+          if (p && cv?.classList.contains("boss-char-sprite")) rects.bossPainted = p;
           const pawn = document.querySelector(".results-duo .you-pawn-hop")?.getBoundingClientRect();
           const attacking = !!document.querySelector(".rd-attack canvas");
           // (The gap in the row's own px: a computer's short window zooms the result's column, Nov 25.)
           const z = parseFloat(getComputedStyle(document.querySelector(".results-top") ?? document.body).zoom) || 1;
-          out.push({ t: performance.now() - t0, boss, attacking, gap: right !== null && pawn ? (pawn.left - right) / z : null, past: right !== null && pawn ? right - pawn.right : null, rects });
+          out.push({ t: performance.now() - t0, boss, attacking, hop: !!document.querySelector(".results-duo .you-pawn-hop.hop"), gap: right !== null && pawn ? (pawn.left - right) / z : null, past: right !== null && pawn ? right - pawn.right : null, rects });
           if (performance.now() - t0 < 6000) requestAnimationFrame(tick);
           else resolve(out);
         };
@@ -360,6 +367,7 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
   }
   const samples = await sampling;
   if (end.result !== "draw") expect(samples.some((x) => x.boss), "the boss's line shows").toBe(true);
+  expect(samples.some((x) => x.hop), "your pawn's level-up hop is sampled").toBe(true);
   // (His attack, when he won, lands on your pawn but never passes it: ResultDuo, 2026-11-09-boss-result-v2.md.)
   for (const x of samples) {
     if (!x.attacking && x.gap !== null) expect(x.gap, "16 px between the boss and your pawn").toBeGreaterThanOrEqual(16);
