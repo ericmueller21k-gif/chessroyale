@@ -6,7 +6,7 @@ import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
 import { ALREADY_PLAYING, Matchmaker } from "./matchmaker.ts";
 import { DuelGame, refusedSocket } from "./duel-do.ts";
 import { EventRoom } from "./event-do.ts";
-import { handleEventsApi } from "./events-api.ts";
+import { forgetKept, handleEventsApi } from "./events-api.ts";
 import { eventsCron } from "./events-cron.ts";
 import { inCupPlay } from "./events.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
@@ -303,7 +303,10 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
   // POST /api/e2e/sql: the e2e tests' writes to the local database, on its one writer (e2e-sql.ts; the e2e's local server only).
   // (And GET /api/e2e/sw.js: the next deploy's service worker, for a test of a tab left open across a deploy.)
   if (rawEnv.E2E_SQL) {
-    const res = (await e2eSql(request, url, rawEnv)) ?? (await e2eWorker(url, rawEnv));
+    const sql = await e2eSql(request, url, rawEnv);
+    // (The test's write is seen at once: the Weekly Cup's copies kept a few seconds are dropped, events-api.ts forgetKept.)
+    if (sql) forgetKept();
+    const res = sql ?? (await e2eWorker(url, rawEnv));
     if (res) return res;
   }
   // GET /api/status → { paused, banner }: the kill switches that are off and the maintenance banner (kill-switches.ts).
