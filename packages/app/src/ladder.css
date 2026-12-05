@@ -455,3 +455,24 @@
     bottom: 40px;
   }
 }
+/* (A computer window narrower than 1280 px, a tablet across among them: the center column is about 450 px, too narrow for the two extra
+   columns beside a name (R2's key-size sheet, Dec 5: at 1024 × 768 the names had no room). The phone's five columns there.) */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .ld-cols,
+  .ld-row {
+    grid-template-columns: 44px 42px minmax(0, 1fr) 48px 72px;
+  }
+  .ld-c-wide,
+  .ld-wide {
+    display: none;
+  }
+  .ld-c-player {
+    grid-column: 2 / 5;
+  }
+  .ld-placing {
+    grid-template-columns: 44px 42px minmax(0, 1fr) auto;
+  }
+  .ld-placing.ld-guest {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+}

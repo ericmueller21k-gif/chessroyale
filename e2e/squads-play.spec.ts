@@ -205,6 +205,10 @@ test("the final (a test lobby): the whole squad votes, teammates' picks named on
   await page.getByRole("button", { name: "Next round" }).click();
   await expect(page.locator(".sq-places li")).toHaveCount(8, { timeout: 20_000 });
   await expect(page.getByRole("button", { name: /Play again|Back to your party/ })).toBeVisible();
+  // Your Squads rank's line under your place (R2, Dec 5): a test lobby records nothing, so it says so, on one line.
+  const rank = page.getByTestId("sq-rank");
+  await expect(rank).toHaveText("Unranked match");
+  expect((await rank.boundingBox())!.height).toBeLessThan(26);
 });
 
 test("Relay (a test lobby): your move on your board shows at once, then the tiny boards open; watch one, a tap on yours brings you back", { tag: "@phone-only" }, async ({ page }) => {

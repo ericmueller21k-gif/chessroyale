@@ -3769,8 +3769,11 @@ export const BOT_LOOKS = {
   weapon: ["gift-tube", "candy-cane"],
   /** Two things: a head piece and then a face piece, or now and then a weapon. */
   twoWeaponShare: 0.3,
-  /** A crate item's purity (%), evenly in this range: clean enough to read on a small pawn, never shiny (90%+). */
-  purity: [55, 88],
+  /**
+   * A crate item's purity (%), evenly in this range: always drawn clean (PURITY_LOOK), never sparkling or shiny, so a bot's look
+   * never passes for a lucky roll (Dec 5; was 55 to 88, when that read as lightly blotched).
+   */
+  purity: [55, 79.9],
 } as const;
 
 /**
@@ -4290,6 +4293,12 @@ export const MODE_RANKS = {
  * it; on or off, the kill switch PAUSE_MODE_RANKS rests it everywhere (server mode-ranks.ts modeRanksOn), and with it the mode's leave
  * lockouts. docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
  */
+/**
+ * A Squads result's rank on its screen (R2, Dec 5): it waits until its place can be compared with every other squad's (at most the rest
+ * of its round), so the screen asks again every `waitAskMs` while the answer says `waiting`, for at most `waitMinutes`.
+ */
+export const MODE_RANK_WAIT = { waitAskMs: 5000, waitMinutes: 15 };
+
 export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: true, squads: true };
 
 /**
@@ -4536,6 +4545,24 @@ export const CRATE_BONUS = {
   /** The chance an opening also gives a bonus crate (and its key, if it opens with one). */
   chance: 0.25,
 } as const;
+
+/**
+ * What a crate item's purity draws (Eric, Dec 5: "the blemishing just looks really bad"; core's `purityLook`,
+ * docs/decisions/2026-12-05-purity-looks.md). 90%+ shines, 80% to 89.9% sparkles, 25% to 79.9% is clean, under 25% a blemish
+ * grows to `maxCover`% of the item, and exactly 0% is one darker shade. The roll and its odds don't change, only the drawing.
+ */
+export const PURITY_LOOK = {
+  /**
+   * Blemishes on (Eric may later say "no blemishes"). Off: under 25% draws clean, and exactly 0% draws a scatter of small round
+   * dots (by the item's seed) in place of the darker shade.
+   */
+  blemishes: true as boolean,
+  /** The lowest purity (as shown) that sparkles, and the lowest that's clean (below it, the blemish). */
+  sparkleFrom: 80,
+  cleanFrom: 25,
+  /** The blemish's share of the item (%) just above 0%: it grows evenly from none at `cleanFrom` to this. */
+  maxCover: 20,
+};
 
 /**
  * The Mythic Crate (Eric, Nov 9: "the exceedingly rare crate"; Nov 10: "that one secret crate... the super secret item is the banana

@@ -279,7 +279,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   never playing again).
 - **Mode ranks (50 v 50, Squads; designed Nov 27, recorded since PRs 3 and 4, Nov 30, on for players since Dec 5):** a rank each on these tiers,
   from placement and engine score against the lobby (Squads: placement alone); [docs/ideas/mode-ranks.md](../ideas/mode-ranks.md). The
-  math is core `mode-ranks.ts` (`MODE_RANKS`); how it's stored: "Mode ranks" below; the screens are PR 5. Bots never count: a
+  math is core `mode-ranks.ts` (`MODE_RANKS`); how it's stored: "Mode ranks" below; the screens: R2 (Dec 5). Bots never count: a
   squad's strength is its people's mean (ranked fill bots play at it), each member's step scaled by their share (softened, so
   teammates' RP differ only a little); last place (among the real players who stayed, behind a real player: both modes since Dec 5) never
   gains RP, and 1st wins over last; a loss's catch-up
@@ -361,7 +361,10 @@ The design: [docs/ideas/mode-ranks.md](../ideas/mode-ranks.md); the calls:
 [2026-12-05-mode-ranks-live.md](../decisions/2026-12-05-mode-ranks-live.md) (on for players, the last-place and seed fixes, the leave
 lockouts, and what 50 v 50's rank rests on in the judges' scores).
 The math is core's `mode-ranks.ts` (`MODE_RANKS`); the server's `mode-ranks.ts` decides when it runs, `mode-ranks-schema.ts` stores and
-reads it. No screens yet (PR 5). Squads: its own section below.
+reads it. On screen since R2 (Dec 5, [the note](../decisions/2026-12-05-mode-ranks-screens.md); the pages: [hub.md](hub.md)): the 50 v 50
+podium's rank box and Squads' rank line (`GET /api/xp`'s `rank`; Squads' `waiting` asked again every `MODE_RANK_WAIT.waitAskMs`), the profile card's
+mode entries and rows' RP, home's line and each mode's leave warning and lock (`/api/me`'s `crowdRank`, `squadsRank`, `modeLeaves`), the
+ladder's mode tabs and the Handbook's lines. Squads: its own section below.
 - **Gated:** recorded only while `modeRanksOn`: `MODE_RANKS_LIVE.crowd` (settings.ts; **on for players since Dec 5**, Eric: "Everything's
   just ranked by default"), always on a test server (`TEST_SWITCHES` "1": the e2e suite runs it), never while `PAUSE_MODE_RANKS` rests
   it (nothing read at a seat, moved, or shown on the ladder, a profile or a result, and no leave lockout).

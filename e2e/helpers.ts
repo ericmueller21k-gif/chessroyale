@@ -1207,7 +1207,8 @@ export async function endGaps(page: Page, root: string) {
 
 /**
  * One frame of a crate opening, as `watchOpening` records it. `line`: the gold line's opacity. `rise`: on the frames the item shows over
- * the box, the item's middle and the box's top and bottom (client px).
+ * the box, the item's middle and the box's top and bottom (client px), and on the first of them `start`, the item's middle at its rise's
+ * first moment (Dec 5: read from its animation, not this frame's place, which a late frame on a busy machine caught already 124 px up).
  */
 export type OpeningFrame = {
   t: number;
@@ -1216,7 +1217,7 @@ export type OpeningFrame = {
   banner: boolean;
   room: number | null;
   line: number | null;
-  rise: { y: number; top: number; bottom: number } | null;
+  rise: { y: number; top: number; bottom: number; start?: number } | null;
   shown: boolean;
 };
 
@@ -1228,7 +1229,7 @@ export type OpeningFrame = {
  */
 export async function watchOpening(page: Page): Promise<() => Promise<OpeningFrame[]>> {
   await page.evaluate(() => {
-    const rec = { frames: [] as unknown[], done: false };
+    const rec = { frames: [] as unknown[], done: false, riseRead: false };
     (window as unknown as { __opening: typeof rec }).__opening = rec;
     const t0 = performance.now();
     const sample = () => {
@@ -1243,7 +1244,18 @@ export async function watchOpening(page: Page): Promise<() => Promise<OpeningFra
       if (item && box && body && Number(getComputedStyle(item).opacity) > 0.01 && Number(getComputedStyle(box).opacity) > 0.5 && Number(getComputedStyle(body).opacity) > 0.5) {
         const i = item.getBoundingClientRect();
         const b = body.getBoundingClientRect();
-        rise = { y: Math.round(i.top + i.height / 2), top: Math.round(b.top), bottom: Math.round(b.bottom) };
+        rise = { y: Math.round(i.top + i.height / 2), top: Math.round(b.top), bottom: Math.round(b.bottom) } as { y: number; top: number; bottom: number; start?: number };
+        // (Where the rise began, on the first frame it shows: its animation set to its first moment and back, in this one task, so no
+        // frame is drawn between and its clock is where it was. The first frame itself can come any time into the rise: Dec 5, #1255.)
+        const a = item.getAnimations()[0];
+        if (a && !rec.riseRead) {
+          rec.riseRead = true;
+          const was = a.currentTime;
+          a.currentTime = Number(a.effect!.getTiming().delay);
+          const s = item.getBoundingClientRect();
+          rise.start = Math.round(s.top + s.height / 2);
+          a.currentTime = was;
+        }
       }
       rec.frames.push({
         t: Math.round(performance.now() - t0),
@@ -1297,7 +1309,7 @@ export function expectOpeningStart(frames: OpeningFrame[], { pullPx, stillMs }: 
   expect(up && moves && moves.t - up.t, `the strip still ${stillMs} ms from its first frame shown ${up && at(up)} to its first move ${moves && at(moves)}`).toBeGreaterThanOrEqual(stillMs - 20);
   expect(moves!.t - up!.t, `…and no longer ${at(moves!)}`).toBeLessThanOrEqual(stillMs + 250);
   const rise = frames.find((f) => f.rise);
-  if (rise) expect(rise.rise!.y >= rise.rise!.top && rise.rise!.y <= rise.rise!.bottom, `the item's rise begins in its box ${at(rise)}`).toBe(true);
+  if (rise) expect(rise.rise!.start! >= rise.rise!.top && rise.rise!.start! <= rise.rise!.bottom, `the item's rise begins in its box ${at(rise)}`).toBe(true);
   for (const f of frames.filter((f) => f.opening)) expect(f.x, `the strip still under Opening… ${at(f)}`).toBe(0);
   // (The first strip only: Transcendent's banner and its second strip come after it stops.)
   const banner = frames.findIndex((f) => f.banner);

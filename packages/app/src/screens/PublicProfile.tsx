@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
+import { pawnColorOf, rankView, sideOfPawn, type RankView } from "@chessroyale/core";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { BossArt } from "../components/BossPortrait.tsx";
 import { InviteButton, useProfileActions } from "../components/Friends.tsx";
@@ -13,6 +13,7 @@ import { account, fetchProfile, onAccountChange, type PublicProfile } from "../a
 import type { ProfileTarget } from "../profile-nav.ts";
 import { yourRankShown } from "../ranked.ts";
 import {
+  modeStats,
   RANKED_MODES,
   RECENT_SHOWN,
   hasOwnIcon,
@@ -237,14 +238,13 @@ function PlainBadge({ text }: { text: string }) {
 function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: boolean; loading: boolean; wide: boolean }) {
   const [mode, setMode] = useState<RankedModeId>("1v1");
   const current = RANKED_MODES.find((m) => m.id === mode)!;
-  const r = p?.ranked1v1;
-  const real = r?.rank ?? rankView(null);
-  // (Your own: an admin's `?rank=` in its place, shown even before a game, so every emblem can be seen.)
-  const rank = own ? yourRankShown(real) : real;
   const banned = !!p?.banned;
+  // (The picked mode's entry: 1 v 1's record, or 50 v 50's or Squads' (R2, Dec 5); null: that mode's rank isn't shown right now.)
+  const entry = modeEntry(p, mode, own);
+  const rank = entry?.rank ?? rankView(null);
   const state = loading ? "ranked" : rankedState(rank, banned);
-  const one = mode === "1v1" && state !== "banned";
-  const soon = mode !== "1v1" && state !== "banned";
+  const shown = state !== "banned" && (loading || !!entry);
+  const resting = !loading && state !== "banned" && !entry;
   const title = state === "unranked" ? "Unranked" : tierTitle(rank);
   // (Rank points: none in placements or before a first game.)
   const rp = loading ? "00" : rank.placement ? null : String(rank.points);
@@ -276,9 +276,9 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
         </Menu>
         <span class="pp-season">Season 1</span>
       </div>
-      {/* (All three layers sit in one cell, so the card is as tall as the tallest in every mode: 1 v 1's, which has the most.) */}
+      {/* (Every layer sits in one cell, so the card keeps one height in every mode: each mode's rank uses the same layer.) */}
       <div class="pp-body">
-        <div class={`pp-layer pp-one${one ? "" : " off"}`} aria-hidden={one ? undefined : "true"}>
+        <div class={`pp-layer pp-one${shown ? "" : " off"}`} data-mode={mode} aria-hidden={shown ? undefined : "true"}>
           <div class="pp-rk-main">
             {/* (The emblem's art in whole steps of its 48 px: 96 on a phone, 144 on a computer; the card's CSS shows it at the mockup's size.) */}
             <span class="pp-emblem">{loading ? null : state === "ranked" ? <RankEmblem rank={rank} scale={wide ? 3 : 2} /> : <PlainBadge text={state === "placement" ? `${rank.placement!.played}/${rank.placement!.of}` : "?"} />}</span>
@@ -295,17 +295,11 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
                   </>
                 )}
               </span>
-              <span class={`pp-peak${sk}`}>{loading ? "Peak rank: Platinum III" : peakLine(r?.peak)}</span>
+              <span class={`pp-peak${sk}`}>{loading ? "Peak rank: Platinum III" : peakLine(entry?.peak)}</span>
             </div>
           </div>
           <div class="pp-stats">
-            {(
-              [
-                [loading ? "00%" : winRate(r?.wins ?? 0, r?.games ?? 0), "Win rate"],
-                [loading ? "00 – 00" : recordText(r?.wins ?? 0, r?.losses ?? 0), "W / L"],
-                [loading ? "0" : streakText(r ? r.streak : 0), "Win streak"],
-              ] as const
-            ).map(([v, k]) => (
+            {(loading ? LOADING_STATS : (entry?.stats ?? LOADING_STATS)).map(([v, k]) => (
               <div key={k} class="pp-stat">
                 <strong class={sk}>{v}</strong>
                 <span>{k}</span>
@@ -313,9 +307,9 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
             ))}
           </div>
         </div>
-        {soon && (
+        {resting && (
           <div class="pp-layer pp-center">
-            <p class="pp-soon">Coming soon</p>
+            <p class="pp-soon">Not ranked right now</p>
           </div>
         )}
         {state === "banned" && (
@@ -326,6 +320,37 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
       </div>
     </section>
   );
+}
+
+const LOADING_STATS: readonly (readonly [string, string])[] = [
+  ["00%", "Win rate"],
+  ["00 – 00", "W / L"],
+  ["0", "Win streak"],
+];
+
+/**
+ * The card's entry for a mode: its rank, peak and three stats. 1 v 1: win rate, W / L and the win streak (your own: an admin's `?rank=`
+ * in its place). 50 v 50 and Squads (R2, Dec 5): matches, 1st places and the share of 1st places. Null: that mode's rank isn't on the
+ * profile (banned, an older server, or the mode's rank resting).
+ */
+function modeEntry(p: PublicProfile | null, mode: RankedModeId, own: boolean): { rank: RankView; peak: RankView | null | undefined; stats: readonly (readonly [string, string])[] } | null {
+  if (!p) return null;
+  if (mode === "1v1") {
+    const r = p.ranked1v1;
+    const real = r?.rank ?? rankView(null);
+    return {
+      rank: own ? yourRankShown(real) : real,
+      peak: r?.peak,
+      stats: [
+        [winRate(r?.wins ?? 0, r?.games ?? 0), "Win rate"],
+        [recordText(r?.wins ?? 0, r?.losses ?? 0), "W / L"],
+        [streakText(r ? r.streak : 0), "Win streak"],
+      ],
+    };
+  }
+  const m = mode === "50v50" ? p.crowdRank : p.squadsRank;
+  if (!m) return null;
+  return { rank: m.rank, peak: m.peak, stats: modeStats(m) };
 }
 
 // ---------------- Recent Matches ----------------

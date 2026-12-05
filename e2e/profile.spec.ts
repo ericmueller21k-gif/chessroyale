@@ -470,6 +470,9 @@ test("rides for an admin (Oct 31; admins own one of every item): the Ride tab ha
   await chirp.click();
   await expect(chirp.locator(".locker-worn")).toHaveText("Worn");
   await expect(page.locator('.locker-preview .avatar.riding[data-ride="riding-chirp"]')).toHaveCount(1);
+  // (Saved before leaving the page: "Worn" shows at the tap, before the server has it (Nov 30), and the page's load below cut the save
+  // off, so the town read your old look and you walked on foot. Dec 5, #1257.)
+  await expect(page.locator(".locker-saving")).toHaveText("");
   // In the town square, as the town reads anyone's look: your pawn on the admin copy's ride, in its red.
   await page.goto("/town?sky=day");
   await expect.poll(() => page.evaluate(() => (window as unknown as { __townRide?: () => { you: { ride: string | null; color: string | null; ready: boolean } } | null }).__townRide?.()?.you ?? null), { timeout: 20_000 }).toEqual(
