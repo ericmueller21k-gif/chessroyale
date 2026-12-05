@@ -1489,3 +1489,15 @@ for one boss (Big Boy's hand number for his feet, Oct 25) or one size (the stage
 slid a wide one aside, put its frame's bottom on the line whatever the empty rows under its feet, and sized the stage from constants that
 only held where they were measured. Fixed by measuring each boss's body from his drawing, keeping it on the middle, measuring the room the
 grid leaves, and leaving out every drawn ground shadow in one place. docs/decisions/2026-12-04-boss-stage-center.md.
+
+## The town back after a lost context, on a busy runner (Dec 5, 2026)
+
+**What happened:** town-street-render.spec.ts:258 (Eric's Nov 13 rule: a lost context draws nothing until it's back) passed only on its
+retry on main, and failed twice on one PR's runs the same day; locally, under CPU load, 8 of 8 failed.
+
+**Why:** phase 1c (Nov 28) made "back" a load: the town's files fetched again and everything uploaded and warmed under the loading card.
+That PR updated town-street-load.spec.ts's check of a lost context (a 30 s wait, the card read) but not this older test, which still
+polled `lost` with expect.poll's default 5 s, the timing of a few textures made again.
+
+**The fix:** the test waits for what the game does: the card up as the context returns, then the card lifting with a load's budget.
+docs/decisions/2026-12-05-town-webgl-back.md.
