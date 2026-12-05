@@ -332,7 +332,7 @@ test("the Ranked Standing menu: 1v1, 50 v 50, Squads; 50 v 50 shows its own rank
     await expect(ranked.locator(".pp-tier")).toHaveText("Silver II");
     await expect(ranked.locator(".pp-rp")).toHaveText("30 RP");
     await expect(ranked.locator(".pp-peak")).toHaveText("Peak rank: Gold V");
-    await expect(ranked.locator(".pp-stat")).toHaveText(["21Matches", "21st places", "10%Win rate"]);
+    await expect(ranked.locator(".pp-stat")).toHaveText(["21Matches", "21st places", "10%1st %"]);
     expectSameBoxes(await layout(page), before, `${vp.width}: 50 v 50`);
     // Squads, its rank resting (none on the profile): says so in the middle of the card's body.
     await trigger.click();

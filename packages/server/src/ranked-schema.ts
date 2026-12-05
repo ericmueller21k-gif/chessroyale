@@ -302,17 +302,21 @@ export async function marksOf(sql: Sql, userId: string, mode: LeaveMode = "1v1")
   return rows.map((r) => ({ kind: r.kind === "leave" ? "leave" : "dodge", at: r.at, games: r.games, rp: r.rp }));
 }
 
+/** What the leave rules read of a person's row in their mode. */
+type LeavesRow = { games: number; last_at: number | null; ladder: number | null };
+
 /**
  * A player's standing with ranked's leave rules in one mode at `now` (that mode's marks and their ranked games, or counted matches, in
- * it: ranked_1v1's row for 1 v 1, ranked_modes' for 50 v 50 and Squads).
+ * it: ranked_1v1's row for 1 v 1, ranked_modes' for 50 v 50 and Squads). `read`: that row, read already (/api/me shares one read of a
+ * mode's row with its summary).
  */
-export async function rankedLeaves(sql: Sql, userId: string, now: number, mode: LeaveMode = "1v1"): Promise<RankedLeaves> {
-  type Row = { games: number; last_at: number | null; ladder: number | null };
+export async function rankedLeaves(sql: Sql, userId: string, now: number, mode: LeaveMode = "1v1", read?: Promise<LeavesRow | null>): Promise<RankedLeaves> {
   const [marks, row] = await Promise.all([
     marksOf(sql, userId, mode),
-    mode === "1v1"
-      ? sql.first<Row>("SELECT games, last_at, ladder FROM ranked_1v1 WHERE user_id = ?", userId)
-      : sql.first<Row>("SELECT games, last_at, ladder FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode),
+    read ??
+      (mode === "1v1"
+        ? sql.first<LeavesRow>("SELECT games, last_at, ladder FROM ranked_1v1 WHERE user_id = ?", userId)
+        : sql.first<LeavesRow>("SELECT games, last_at, ladder FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode)),
   ]);
   const games = row?.games ?? 0;
   const last = marks.find((m) => m.kind === "dodge");

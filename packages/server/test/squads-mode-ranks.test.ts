@@ -257,6 +257,15 @@ describe("the Squads object: the read as a person takes a seat", () => {
     expect(seatOf(O.record(), ann)!.rating).toBe(1700);
   });
 
+  it("a matchmade lobby says it counts for the rank (the match menu's cost line, #1258's review M1); a test lobby doesn't", async () => {
+    for (const [test, ranked] of [[false, true], [true, undefined]] as const) {
+      const O = await squadsObject(TEST, test);
+      const ws = await O.hello(await O.user(1700));
+      const lobby = [...ws.sent].reverse().find((m) => m.t === "lobby") as { lobby: { ranked?: true } } | undefined;
+      expect(lobby?.lobby.ranked).toBe(ranked);
+    }
+  });
+
   it("a reward queued during a pass is written by the next, while another's rank still waits; not done until it's written (#1116's S2)", async () => {
     const { sql, d1, user } = await setup();
     const people: Person[] = [];

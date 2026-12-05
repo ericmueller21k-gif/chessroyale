@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { CROWD_VOTES, type ModeRankResult, type Settings } from "@chessroyale/core";
-import { modeRankParts } from "../ranked.ts";
+import { CROWD_VOTES, type Settings } from "@chessroyale/core";
+import { crowdOthersReal, modeRankParts, type ShownModeRank } from "../ranked.ts";
 import { inCheck, legalMoves } from "@chessroyale/chess";
 import { Avatar } from "./Items.tsx";
 import { PlayerName } from "./PlayerName.tsx";
@@ -72,7 +72,7 @@ export function CrowdPodium({
   gameWinner?: "w" | "b" | null;
   onAgain?: () => void;
   /** Your 50 v 50 rank from this match (undefined: still coming; null: none, an unranked match). */
-  rank?: ModeRankResult | null;
+  rank?: ShownModeRank | null;
 }) {
   const s = match.settings;
   const rows = [...match.standings()].sort((a, b) => (a.placement ?? 999) - (b.placement ?? 999));
@@ -132,7 +132,7 @@ export function CrowdPodium({
           <span class="muted">{perMove(me?.perMove)} a move</span>
         </span>
         {/* (Your rank and its change (R2, Dec 5), in a box of one width whatever it says, so nothing moves as it comes.) */}
-        <RankBox rank={rank} othersReal={rows.some((r) => !r.isYou && !r.isBot)} />
+        <RankBox rank={rank} othersReal={crowdOthersReal(rows)} />
       </div>
       {/* (Play again, gold, between your row and the table, so it's in reach without scrolling past everyone: Dec 3, the first-hour review.) */}
       {onAgain && (
@@ -170,7 +170,7 @@ export function CrowdPodium({
 }
 
 /** Your row's rank box: the change over the rank ("+18 RP" over "Gold II – 45"), greyed while it's coming or for an unranked match. */
-function RankBox({ rank, othersReal }: { rank: ModeRankResult | null | undefined; othersReal: boolean }) {
+function RankBox({ rank, othersReal }: { rank: ShownModeRank | null | undefined; othersReal: boolean }) {
   const p = modeRankParts(rank, othersReal);
   const tier = rank && !rank.waiting && rank.counted && !rank.rank.placement ? rank.rank.color : undefined;
   return (

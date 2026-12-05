@@ -362,9 +362,14 @@ The design: [docs/ideas/mode-ranks.md](../ideas/mode-ranks.md); the calls:
 lockouts, and what 50 v 50's rank rests on in the judges' scores).
 The math is core's `mode-ranks.ts` (`MODE_RANKS`); the server's `mode-ranks.ts` decides when it runs, `mode-ranks-schema.ts` stores and
 reads it. On screen since R2 (Dec 5, [the note](../decisions/2026-12-05-mode-ranks-screens.md); the pages: [hub.md](hub.md)): the 50 v 50
-podium's rank box and Squads' rank line (`GET /api/xp`'s `rank`; Squads' `waiting` asked again every `MODE_RANK_WAIT.waitAskMs`), the profile card's
-mode entries and rows' RP, home's line and each mode's leave warning and lock (`/api/me`'s `crowdRank`, `squadsRank`, `modeLeaves`), the
-ladder's mode tabs and the Handbook's lines. Squads: its own section below.
+podium's rank box and Squads' rank line (`GET /api/xp`'s `rank`; Squads' `waiting` asked again every `MODE_RANK_WAIT.waitAskMs` while a
+screen shows the line, resting otherwise, and after `waitMinutes` "Your rank will show on your profile"; a match that didn't count with
+other people in it reads "Gold II – 45 (no change)"), the profile card's
+mode entries and rows' RP, home's line and each mode's leave warning and lock (`/api/me`'s `crowdRank`, `squadsRank`, `modeLeaves`; one
+read of each mode's row for its rank and its leaves), the ladder's mode tabs and the Handbook's lines. The match menu's Resign confirm in a
+ranked lobby (the lobby's message says `ranked`: `crowdRankedLobby` in `lobby.ts`, `squadsRankedLobby` in `squads-lobby.ts`) adds what
+leaving costs when your leaves count (`modeLeaveCost`: "Leaving puts you in the lowest place still open and costs 10 RP more."; in
+placements "…goes on your record."). Squads: its own section below.
 - **Gated:** recorded only while `modeRanksOn`: `MODE_RANKS_LIVE.crowd` (settings.ts; **on for players since Dec 5**, Eric: "Everything's
   just ranked by default"), always on a test server (`TEST_SWITCHES` "1": the e2e suite runs it), never while `PAUSE_MODE_RANKS` rests
   it (nothing read at a seat, moved, or shown on the ladder, a profile or a result, and no leave lockout).
@@ -473,7 +478,7 @@ entry says the same.
 | The mode ranks' math (50 v 50, Squads: the field's Glicko-1 at each mode's spread, pair results, RP, placements, seeding, the leaver's and fill bots) | `packages/core/src/mode-ranks.ts`; numbers `MODE_RANKS`, `MODE_RANKS_LIVE` |
 | The per-cut windows (each person's points a move at each cut, then at the end) | `packages/core/src/match.ts` (`perMoveWindow`, `endStage`, `finishGame`) |
 | 50 v 50 recorded: the gate, the join's read, the entrants, the one write (`recordModeResult`), the results screen's answer | `packages/server/src/mode-ranks.ts`; called from `lobby-do.ts` (`readModeSeat`, `writeResult`), `lobby.ts` (`keepModeSeat`, `giveSeat`), `api.ts` |
-| Squads recorded: the ranked lobby, its entrants, when a place can be written (`squadsRankedLobby`, `squadsEntrantsOf`, `squadsSettled`) | `packages/server/src/mode-ranks.ts`; the read at a seat `squads-do.ts` (`readModeSeat`), kept in `squads-lobby.ts` (`connect`, `rankedFill`, `seatBotSkill`), written by `squads-do.ts` (`writeRewardQueue`, `squadsRankOf`, `writeReward`) |
+| Squads recorded: the ranked lobby, its entrants, when a place can be written (`squadsRankedLobby` (in `squads-lobby.ts`), `squadsEntrantsOf`, `squadsSettled`) | `packages/server/src/mode-ranks.ts`; the read at a seat `squads-do.ts` (`readModeSeat`), kept in `squads-lobby.ts` (`connect`, `rankedFill`, `seatBotSkill`), written by `squads-do.ts` (`writeRewardQueue`, `squadsRankOf`, `writeReward`) |
 | The table and column, each mode's top tiers' place, the profile's read, download, delete, a guest's merge | `packages/server/src/mode-ranks-schema.ts`; the ladder's 50 v 50 source in `ladder.ts` |
 | The game's rules and the protocol (pure, shared with the app) | `packages/chess/src/duel/` (`@chessroyale/chess/duel`) |
 | The game's room (pure) and object | `packages/server/src/duel-room.ts`, `duel-do.ts` (binding `DUELS`, migration v6) |
@@ -483,7 +488,7 @@ entry says the same.
 | Leaving early: the math (fees, dodge levels, the last 20, the standing) | `packages/core/src/ranked-leaves.ts`; numbers `LEAVES` |
 | Leaving early in 50 v 50 and Squads: the lock at PLAY and a party's Find match (`modeLockOf`; `rankedLeaves` and `marksOf` with the mode; core `LeaveMode`, `lockedLine`, `partyLockedLine`) | `packages/server/src/mode-ranks.ts`, `index.ts` (`/api/play`, `/api/squads/play`, `lockedAnswer`), `squads-do.ts` (`SquadsParty.lockedMember`), `ranked-schema.ts`; `packages/core/src/ranked-leaves.ts` |
 | Leaving early: who left (`conductOf`), the room's record of it, recording it, reading it | `packages/chess/src/duel/rules.ts`, `packages/server/src/duel-room.ts`, `ranked.ts` (`recordDuel`, `recordDodges`, `purgeConduct`), `ranked-schema.ts` (`marksOf`, `rankedLeaves`) |
-| Leaving early on screen: home's line and note, the confirms, the stage's countdown | `packages/app/src/ranked.ts` (`leavesLine`, `leavesNote`, `abortNote`, `resignNote`), `screens/Home.tsx` (`LeavesLine`, PLAY), `App.tsx` (the note), `screens/Duel.tsx`, `duel.ts` |
+| Leaving early on screen: home's line and note, the confirms, the stage's countdown | `packages/app/src/ranked.ts` (`leavesLine`, `leavesNote`, `abortNote`, `resignNote`; 50 v 50's and Squads' `modeLeaveCost`, used by `match-exit.ts` and `screens/squads-exit.ts`), `screens/Home.tsx` (`LeavesLine`, PLAY), `App.tsx` (the note), `screens/Duel.tsx`, `duel.ts` |
 | Fair play's checks of 1 v 1 games (the devices' numbers, the engine server, the level) | `packages/server/src/fairplay-duel.ts`, core `duel-fairplay.ts`, chess `duel/judge.ts`, app `duel-judge.ts`; the case page in `admin.ts` |
 | The app: queue, online game, bot game, the way in | `packages/app/src/duel.ts` |
 | The screens (`DuelFront`: the stage, then the board); the stage; the vote on the board; the hint; the rank pill; the emblem | `packages/app/src/screens/Duel.tsx`, `components/DuelStage.tsx`, `DuelVote.tsx`, `VoteHint.tsx`, `DuelRankPill.tsx`, `RankEmblem.tsx`; styles `dv-` and `re-` in `styles.css` |

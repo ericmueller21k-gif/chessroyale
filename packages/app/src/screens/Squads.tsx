@@ -21,7 +21,7 @@ import { CROWD_FRAME, FlagIcon, MatchMenu, type MatchExit } from "../components/
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
-import { modeRankLine } from "../ranked.ts";
+import { modeRankLine, squadsOthersReal } from "../ranked.ts";
 import { EndHeadline, EndRewards } from "../components/EndScreen.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
 
@@ -298,7 +298,7 @@ function SquadsRank({ client }: { client: SquadsClient }) {
   const rank = useGameRank(client.placed ?? client, { code: test ? null : client.code });
   const mine = client.mySquad?.id ?? client.placed?.squadId;
   const lobby = client.lobby;
-  const othersReal = !!lobby?.squads.some((sq) => sq.id !== mine && sq.seats.some((id) => lobby.players.some((p) => p.id === id && !p.isBot)));
+  const othersReal = squadsOthersReal(lobby, mine);
   const tier = rank && !rank.waiting && rank.counted && !rank.rank.placement ? rank.rank.color : undefined;
   return (
     <p class={`sq-rank-line${rank === undefined || rank?.waiting ? " wait" : ""}`} data-testid="sq-rank" style={tier ? { "--tier": tier } : undefined}>

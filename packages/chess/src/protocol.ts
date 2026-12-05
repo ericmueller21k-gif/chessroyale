@@ -877,6 +877,11 @@ export type ServerMessage = { now: number } & (
       filledAt?: number;
       /** A Boss Battle party's battle: each member's seat (player id → seat: their color), and its leader now. */
       party?: { seats: Record<string, number>; leader: string | null };
+      /**
+       * A matchmade 50 v 50 that counts for the mode's rank (server mode-ranks.ts crowdRankedLobby), for the match menu's cost line (Dec 5).
+       * Whether the rank is recorded at all, and your leaves, come from /api/me. Optional: an older server doesn't send it.
+       */
+      ranked?: true;
     }
   /**
    * Can't join (or play on). `ended`: the match is over (or long gone), so the app goes home with a note. `banned`:

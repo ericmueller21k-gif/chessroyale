@@ -10,8 +10,9 @@ just ranked by default"). How it works: [hub.md](../areas/hub.md) and [ranked.md
 2. **The leave lock's warning** works as 1 v 1's: from `LEAVES.noteAt` marks in a mode, home's note says "Finish 50 v 50 matches to
    clear your leaves." and the line above PLAY says how many more leaves lock it ("2 more leaves lock 50 v 50 for 24 h"); locked, the line
    counts down and PLAY greys. 50 v 50 with bots is never locked. These modes have no delayed queue (#1252's call 3).
-3. **The in-match Leave and Resign confirms** are unchanged: the app doesn't know whether a lobby counts for the rank, and a wrong cost
-   line is worse than none. A follow-up if the director wants it (the lobby would have to say so).
+3. ~~**The in-match Leave and Resign confirms** are unchanged: the app doesn't know whether a lobby counts for the rank, and a wrong cost
+   line is worse than none.~~ Replaced the same day by the follow-up: the lobby now says so, and Resign's confirm adds the cost
+   ([2026-12-05-mode-ranks-screens-2.md](2026-12-05-mode-ranks-screens-2.md)).
 4. **The podium's box** shows the change over the rank ("−6 RP" over "Gold II – 45"; "Placement" over "1 of 3"; "No change" over
    "Only bots"), one fixed width (100 px; 84 px to 400 px wide, where your row also tightens so "You · out at move N" stays whole from 360 px).
 5. **Squads' line** sits under your squad's place on the knocked-out card and the results, there from the first frame. While the other

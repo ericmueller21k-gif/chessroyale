@@ -454,6 +454,13 @@ export interface SquadsRecord {
   viewsSentAt?: number;
 }
 
+/**
+ * A Squads lobby whose placements count for the mode rank: matchmade (the queue, `auto`), not a test lobby, no test control used. (Here,
+ * beside the lobby, so its message can say so: the match menu's cost line, Dec 5. Its people's records are read as they take their
+ * seats: squads-do.ts.)
+ */
+export const squadsRankedLobby = (rec: Pick<SquadsRecord, "auto" | "test" | "testUsed">): boolean => !!rec.auto && !rec.test && !rec.testUsed;
+
 export function newSquadsRecord(code: string, now: number, seed: number, opts: { auto?: boolean; fillAt?: number | null; test?: SquadsRecord["test"]; keepMs?: number } = {}): SquadsRecord {
   return {
     v: 1,
@@ -2827,6 +2834,7 @@ export class SquadsCore {
       clocks: this.clocksView(),
       wallets: this.walletsView(),
       ...(this.r.test ? { test: { start: this.r.test.start, used: true } } : this.r.testUsed ? { test: { start: 0 as SquadsRound, used: true } } : {}),
+      ...(squadsRankedLobby(this.r) ? { ranked: true as const } : {}),
     };
   }
 

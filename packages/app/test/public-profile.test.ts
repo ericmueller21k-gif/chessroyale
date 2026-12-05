@@ -189,9 +189,9 @@ describe("Recent Matches", () => {
     expect(modeStats({ games: 24, wins: 3 })).toEqual([
       ["24", "Matches"],
       ["3", "1st places"],
-      ["13%", "Win rate"],
+      ["13%", "1st %"],
     ]);
-    expect(modeStats({ games: 0, wins: 0 })[2]).toEqual(["—", "Win rate"]);
+    expect(modeStats({ games: 0, wins: 0 })[2]).toEqual(["—", "1st %"]);
   });
 
   it("50 v 50: WIN or LOSS by its team's result, titled '50 v 50' with a mode icon", () => {

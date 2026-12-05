@@ -97,11 +97,14 @@ export const peakLine = (peak: RankView | null | undefined): string => `Peak ran
 /** Wins over games, whole percent ("58%"); "—" before a first game. */
 export const winRate = (wins: number, games: number): string => (games > 0 ? `${Math.round((100 * wins) / games)}%` : "—");
 
-/** A 50 v 50's or Squads' three stats on the card (R2): counted matches, 1st places and their share ("—" before a first match). */
+/**
+ * A 50 v 50's or Squads' three stats on the card (R2): counted matches, 1st places and their share ("—" before a first match), labeled
+ * "1st %" as the ladder's column (in 50 v 50 a "win" can also be your team's: the review of #1258, N4).
+ */
 export const modeStats = (m: Pick<ModeSummary, "games" | "wins">): readonly (readonly [string, string])[] => [
   [String(m.games), "Matches"],
   [String(m.wins), "1st places"],
-  [winRate(m.wins, m.games), "Win rate"],
+  [winRate(m.wins, m.games), "1st %"],
 ];
 
 /** "34 – 25". */

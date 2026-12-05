@@ -46,13 +46,6 @@ export async function modeLockOf(env: object & { TEST_SWITCHES?: string }, sql: 
 }
 
 /**
- * A lobby whose 50 v 50 counts for the mode rank: matchmade (not a private lobby), a 50 v 50 (not a raid), not a Boss Battle party's,
- * not one a test switch made. (Its people's records are read only here; a match resting on one device's word is left out at the end.)
- */
-export const crowdRankedLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "overrides">): boolean =>
-  !!rec.auto && !rec.party && rec.overrides?.mode === "crowd" && !rec.overrides.raid && !rec.overrides.tested;
-
-/**
  * A player's record in a mode, read for the lobby as they take their seat and again, fresh, as their result is written: their stored
  * row, or a new one seeded from their ranked records elsewhere (core seedModeRating: 50 v 50 from the 1 v 1 rating; Squads from the
  * 50 v 50 rating, else the 1 v 1 rating; else the start). Never from the account's Rating, which casual play moves (the audit's pass 3,
@@ -353,12 +346,6 @@ export async function gameRankOf(sql: Sql, userId: string, code: unknown, since:
 }
 
 // ---------------- Squads (PR 4) ----------------
-
-/**
- * A Squads lobby whose placements count for the mode rank: matchmade (the queue, `auto`), not a test lobby, no test control used. (Its
- * people's records are read only here, as they take their seats: squads-do.ts.)
- */
-export const squadsRankedLobby = (rec: Pick<SquadsRecord, "auto" | "test" | "testUsed">): boolean => !!rec.auto && !rec.test && !rec.testUsed;
 
 /** A kept seat as a record for the others' expected results (each person's own is read fresh when their result is written). */
 const seatRecord = (seat: ModeSeat): ModeRecord => ({ rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt });
