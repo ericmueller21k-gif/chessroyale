@@ -4,6 +4,7 @@ import { expect, type Browser, type Page, type Route } from "@playwright/test";
 import { RANKED_1V1, MODE_RANKS, rankView, type LadderAnswer, type ModeRankResult, type RankView } from "@chessroyale/core";
 import { named, pickMove, soloFromHome, submitMove, test } from "../../e2e/helpers.ts";
 import { KEY_SIZES } from "../key-sizes.mjs";
+import { modeRankLine } from "../../packages/app/src/ranked.ts";
 
 /**
  * 50 v 50's and Squads' ranks on screen (R2, Dec 5; docs/ideas/mode-ranks.md section 4): home with each mode picked, the profile card's
@@ -153,6 +154,34 @@ for (const mobile of [true, false]) {
   });
 }
 
+/**
+ * The match menu's Resign confirm in a ranked 50 v 50 (#1258's review, M1): a solo 50 v 50 told it's an online, ranked one (`modeRanked`,
+ * the lobby's word), your 50 v 50 rank placed and its leave rules on (/api/me faked), so the confirm adds what leaving costs.
+ */
+for (const mobile of [true, false]) {
+  test(`resign confirm (${mobile ? "touch" : "mouse"})`, async ({ browser }) => {
+    test.setTimeout(5 * 60_000);
+    const sizes = KEY_SIZES.filter((s) => s.mobile === mobile);
+    const c = await ctx(browser, sizes[0]!);
+    const page = await c.newPage();
+    await named(page, "Tess");
+    await fakeProfile(page, { ...LEAVES6, marks: 0 });
+    await page.goto("/?debug&pace=quick&mode=crowd&rounds=2&clock=60&augments=0&nolanding");
+    await soloFromHome(page);
+    await page.waitForFunction(() => (window as any).match?.phase?.kind === "play", null, { timeout: 90_000 });
+    await page.evaluate(() => Object.assign((window as any).match, { serverPaced: true, seatToBot: true, modeRanked: true }));
+    await page.getByRole("button", { name: "Match options" }).click();
+    await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+    await expect(page.getByRole("alertdialog").locator(".mm-confirm-note")).toContainText("costs");
+    for (const s of sizes) {
+      await page.setViewportSize({ width: s.width, height: s.height });
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${OUT}/resign-confirm--${s.width}x${s.height}.png` });
+    }
+    await c.close();
+  });
+}
+
 /** One sheet per screen: its stills at every key size there are, side by side, labeled (as scripts/key-sizes.mjs's sizesSheet). */
 test.afterAll(async ({ browser }) => {
   const files = readdirSync(OUT).filter((f) => f.endsWith(".png") && f.includes("--"));
@@ -174,6 +203,15 @@ test.afterAll(async ({ browser }) => {
   }
 });
 
+/** The ranked Squads lines (ranked.ts modeRankLine): [still's name, text, class, tier color]. */
+const SQUADS_GOLD = rv("Gold", 2, 45);
+const SQUADS_LINES: readonly (readonly [string, string, string, string])[] = [
+  ["wait", modeRankLine({ mode: "squads", counted: false, rp: null, rank: SQUADS_GOLD, waiting: true }, true), " wait", ""],
+  ["gain", modeRankLine({ mode: "squads", counted: true, rp: 18, rank: SQUADS_GOLD }, true), "", SQUADS_GOLD.color],
+  ["bots", modeRankLine({ mode: "squads", counted: false, rp: null, rank: SQUADS_GOLD }, false), "", ""],
+  ["late", modeRankLine({ mode: "squads", counted: false, rp: null, rank: SQUADS_GOLD, late: true }, true), "", ""],
+];
+
 /** Squads' results (a test lobby straight at the final, ended by Next round): your rank's line under your squad's place. */
 for (const mobile of [true, false]) {
   test(`squads results (${mobile ? "touch" : "mouse"})`, async ({ browser }) => {
@@ -193,6 +231,22 @@ for (const mobile of [true, false]) {
       await page.waitForTimeout(700);
       await page.getByTestId("sq-rank").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${OUT}/squads-results--${s.width}x${s.height}.png` });
+      // (#1258's review, M4: a test lobby's line is always "Unranked match", so the ranked lines are written into the same element, with
+      // their own class and color, and each is measured whole: its text never wider than its box.)
+      for (const [name, text, cls, tier] of SQUADS_LINES) {
+        const cut = await page.getByTestId("sq-rank").evaluate(
+          (el, [text, cls, tier]) => {
+            el.textContent = text;
+            el.className = `sq-rank-line${cls}`;
+            if (tier) el.setAttribute("style", `--tier: ${tier}`);
+            else el.removeAttribute("style");
+            return el.scrollWidth > el.clientWidth;
+          },
+          [text, cls, tier] as const,
+        );
+        console.log(`squads line ${name} at ${s.width}x${s.height}: ${cut ? "CUT" : "whole"}`);
+        await page.screenshot({ path: `${OUT}/squads-${name}--${s.width}x${s.height}.png` });
+      }
     }
     await c.close();
   });

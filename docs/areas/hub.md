@@ -237,6 +237,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     `homeModeRankLine`, from `/api/me`'s `crowdRank` and `squadsRank`; 1 v 1's while that mode's rank isn't recorded). With a mode picked,
     its own leaves warn as 1 v 1's do: the line above PLAY says how many more lock it, then counts the lock down with PLAY greyed
     (`modeLeavesLine`, `/api/me`'s `modeLeaves`), and home's note says "Finish 50 v 50 matches to clear your leaves." (`modeLeavesNote`).
+    In a ranked lobby the match menu's Resign confirm says what leaving costs that mode's rank (`modeLeaveCost`; ranked.md, "Mode ranks").
     1 v 1's (`RankLine`, `homeRankLine()` in `ranked.ts`): the tier and division in the tier's
     color, then the RP ("Gold III – 45"), "Placement 2/5", or "Unranked" before your first ranked game (a blank line of the
     same height while your account loads). No rating rank's name: `RATING_RANKS` is retired
@@ -319,7 +320,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     one on the wide page, a dash for none or if banned or boss-flagged; on your own profile's card too); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
     own page, for a guest, while loading and for someone you blocked; then three cards: **Ranked Standing** (1v1 / 50 v 50 /
     Squads menu, "Season 1": the mode's emblem, tier and division, RP, peak rank, then 1 v 1's win rate, W / L and win streak, or 50 v 50's and
-    Squads' matches, 1st places and win rate (R2, Dec 5: `crowdRank`, `squadsRank`, `modeStats`); "Placement 2/5", "Unranked", "Banned" and
+    Squads' matches, 1st places and "1st %" (their share, the ladder's word; R2, Dec 5: `crowdRank`, `squadsRank`, `modeStats`); "Placement 2/5", "Unranked", "Banned" and
     "Not ranked right now" (a mode's rank resting) in the same room), **Recent Matches** (the last five games in any mode, a ranked 1 v 1's,
     50 v 50's or Squads' RP change; "View all" opens today's list; a Hidden Boss fight's row, titled "Hidden Boss", shows his three forms' faces in the RP's place,
     the beaten ones grayed: `RecluseForms` in `ProfileParts.tsx`, `recluseFormsShown`, the final form's face `FINAL_FORM` in portraits.gen.ts; View all's rows the same, "Hidden Boss" with no "unranked", 20 px faces, one line at 360) and **Equipped Cosmetics** (one row of compact tiles, three or four, each a picture, name, "<Slot> · <colors>" and a rarity pill; "View all" opens each
