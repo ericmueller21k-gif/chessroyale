@@ -41,7 +41,7 @@ export function teasePath(t: Tease, land: number, spinMs: number = CRATE_OPEN.sp
   const pf = t === "shoot" ? land + 0.12 : t === "back" ? land + 0.2 : edge - 0.015;
   const over = OVERSHOOT / TILE_STEP;
   // (Rocking: toward the edge and back, twice, from rest to rest: 1 - cos.)
-  const rock = (v: number) => ((1 - Math.cos(2 * Math.PI * 2 * v)) / 2) * 0.055 * Math.sign(edge - p1) * (1 - 0.35 * v);
+  const rock = (v: number) => ((1 - Math.cos(2 * Math.PI * 2 * v)) / 2) * 0.085 * Math.sign(edge - p1) * (1 - 0.35 * v);
   const line = (ms: number): number => {
     if (ms <= spinMs) return NaN;
     const b = ms - spinMs;

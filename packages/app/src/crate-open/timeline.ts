@@ -81,6 +81,9 @@ export function clickTimes(spinMs: number, width: number, land: number, pullPx =
   return out;
 }
 
+/** A rider tile's shadow filling in with its ride (Dec 5 mockup): the beat it holds before its beam, and how long the fill takes. */
+export const RIDER_FILL = { holdMs: 520, fillMs: 380 } as const;
+
 /** Legendary and Mythic get the big ending (more light, a flash, the stage jolting, the bigger sting). */
 export const isBig = (t: ItemTier) => t === "legendary" || t === "mythic";
 /** How much light each tier gets (0 to 1): a Common's beam is short and soft, a Mythic's fills the screen. */

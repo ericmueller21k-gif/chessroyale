@@ -1043,6 +1043,7 @@ function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
   if (tile.kind === "rider") {
     return (
       <span class="spin-tile rider" style={{ "--tier": tierInfo("mythic").color }}>
+        <span class="rider-dark" />
         <span class="rider-art">
           <span class="rider-fill">
             <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
@@ -1050,6 +1051,7 @@ function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
           <span class="rider-shade">
             <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
           </span>
+          <span class="rider-flash" />
         </span>
         <span class="spin-tile-name rider-names">
           <span class="rider-q">???</span>

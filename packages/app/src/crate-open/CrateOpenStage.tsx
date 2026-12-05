@@ -24,11 +24,8 @@ import { CRATE_OPEN, tierInfo, type ItemTier } from "@chessroyale/core";
 import { lightMasks } from "../components/recluse-light.ts";
 import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
-import { BONUS, OVERSHOOT, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
+import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
 import { pathClicks, type StripPath } from "./tease.ts";
-
-/** A rider tile's shadow filling in with its ride (Dec 5 mockup): the beat it holds before its beam, and how long the fill takes. */
-export const RIDER_FILL = { holdMs: 520, fillMs: 380 } as const;
 import { media, UPRIGHT_TOUCH } from "../media";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -558,8 +555,10 @@ function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", { f
     if (win) {
       const q = (s: string) => win.querySelector(s)!;
       const fill = T.stop + 80;
+      at(q(".rider-dark"), [{ opacity: 1 }, { opacity: 0 }], fill, RIDER_FILL.fillMs, { easing: "ease-in" });
       at(q(".rider-shade"), [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.08)" }], fill, RIDER_FILL.fillMs, { easing: "ease-in" });
       at(q(".rider-fill"), [{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "scale(1.06)", offset: 0.7 }, { opacity: 1, transform: "scale(1)" }], fill, RIDER_FILL.fillMs + 120, { easing: "cubic-bezier(.2,1.4,.4,1)" });
+      at(q(".rider-flash"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)", offset: 0.3 }, { opacity: 0, transform: "scale(1.5)" }], fill - 40, RIDER_FILL.fillMs + 260, { easing: "ease-out" });
       at(q(".rider-q"), [{ opacity: 1 }, { opacity: 0 }], fill, 160);
       at(q(".rider-n"), [{ opacity: 0 }, { opacity: 1 }], fill + 160, 200);
       at($(".cox-line-flare"), [{ opacity: 0, transform: "scaleY(0.6)" }, { opacity: 1, transform: "scaleY(1.3)", offset: 0.3 }, { opacity: 0, transform: "scaleY(1)" }], fill + RIDER_FILL.fillMs - 120, 420);

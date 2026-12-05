@@ -78,11 +78,20 @@ export function usePaint(finish: Finish, box: Box): Paint {
   const defs = (
     <>
       {bands && (
-        <linearGradient id={`${id}-g`} gradientUnits="userSpaceOnUse" x1={box[0]} y1={box[1]} x2={box[0] + box[2]} y2={box[1] + box[3]}>
+        <linearGradient id={`${id}-${c.stars ? "b" : "g"}`} gradientUnits="userSpaceOnUse" x1={box[0]} y1={box[1]} x2={box[0] + box[2]} y2={box[1] + box[3]}>
           {bands.map((s, i) => (
             <stop key={i} offset={i / (bands.length - 1)} stop-color={s} />
           ))}
         </linearGradient>
+      )}
+      {bands && c.stars && (
+        // (Galaxy: the bands with a few fixed stars over them, one tile the size of the item's box, so nothing repeats or moves.)
+        <pattern id={`${id}-g`} patternUnits="userSpaceOnUse" x={box[0]} y={box[1]} width={box[2]} height={box[3]}>
+          <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill={`url(#${id}-b)`} transform={`translate(${-box[0]} ${-box[1]})`} />
+          {stars(finish.seed, box[2], box[3]).map(([sx, sy, r], i) => (
+            <circle key={i} cx={sx} cy={sy} r={r} fill="#fff" opacity={r > 0.9 ? 0.95 : 0.7} />
+          ))}
+        </pattern>
       )}
       {!bands && sheen && (
         <linearGradient id={`${id}-g`} x1="0" y1="0" x2="1" y2="1">
@@ -118,6 +127,13 @@ export function usePaint(finish: Finish, box: Box): Paint {
     box,
     look,
   };
+}
+
+/** Galaxy's stars (Dec 5 mockup): a few points in a `w` × `h` tile, fixed by the item's seed. */
+function stars(seed: number, w: number, h: number): [number, number, number][] {
+  const rng = mulberry32((seed || 1) * 7 + 31);
+  const n = Math.round((w * h) / 140);
+  return Array.from({ length: n }, () => [rng() * w, rng() * h, 0.4 + rng() * 0.8]);
 }
 
 /** A path mirrored across the pawn's square (x to 100 - x): a part drawn once for both sides. */

@@ -9112,8 +9112,21 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
  * Filters on one tile's drawing, rasterized once: the strip moves it by transform.
  */
 .spin-tile.rider {
-  background: radial-gradient(circle at 50% 42%, #2c2350, #0c0a1c 72%);
+  position: relative;
   border-color: #b9a6ff;
+}
+.rider-dark {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: radial-gradient(circle at 50% 42%, #33296a, #0c0a1c 75%);
+}
+.spin-tile.rider > .rider-art,
+.spin-tile.rider > .rider-names {
+  position: relative;
+}
+.spin-tile.rider.open .rider-dark {
+  opacity: 0;
 }
 .rider-art {
   display: grid;
@@ -9127,8 +9140,15 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .rider-fill {
   opacity: 0;
 }
+.rider-flash {
+  opacity: 0;
+  margin: -14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 240, 255, 0.85) 30%, color-mix(in srgb, var(--tier) 60%, transparent) 55%, transparent 72%);
+  pointer-events: none;
+}
 .rider-shade .item-art svg {
-  filter: grayscale(1) brightness(0.22) contrast(1.6) drop-shadow(0 0 1px rgba(214, 200, 255, 0.95)) drop-shadow(0 0 5px rgba(150, 110, 255, 0.6));
+  filter: grayscale(1) brightness(0.42) contrast(1.15) drop-shadow(0 0 1px rgba(214, 200, 255, 0.95)) drop-shadow(0 0 5px rgba(150, 110, 255, 0.6));
 }
 .spin-tile.rider.flat .rider-shade .item-art svg {
   filter: brightness(0) drop-shadow(0 0 1px rgba(214, 200, 255, 0.95)) drop-shadow(0 0 5px rgba(150, 110, 255, 0.6));

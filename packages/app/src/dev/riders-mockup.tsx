@@ -43,7 +43,7 @@ function Tiles() {
     for (const m of ["flat", "open"]) document.querySelectorAll(`.tile-${m} .spin-tile`).forEach((t) => t.classList.add(m));
   });
   return (
-    <div style={{ padding: 12, display: "grid", gap: 12, transform: "scale(0.74)", transformOrigin: "0 0", width: 530 }}>
+    <div style={{ padding: 12, display: "grid", gap: 12 }}>
       <h1 class="ff-title" style={{ margin: 0, fontSize: 20 }}>
         Rider tiles
       </h1>
@@ -82,7 +82,7 @@ function stripTiles(tease: Tease | "land", rider: string, pawn: boolean): Tile[]
 function Strip() {
   const tease = (q.get("tease") ?? "shoot") as Tease | "land";
   const rider = q.get("rider") ?? "shopping-cart";
-  const pawn = q.get("pawn") !== "0";
+  const pawn = q.get("pawn") === "1";
   const [tiles] = useState(() => stripTiles(tease, rider, pawn));
   const [go, setGo] = useState(false);
   useEffect(() => {
@@ -157,11 +157,11 @@ function Colors() {
       <div class="locker-cell">
         <button type="button" class={`locker-item${frameClass(d.tier)}`} style={{ "--tier": tierInfo(d.tier).color }}>
           <span class="locker-art">
-            <ItemArt def={def} finish={{ color, color2: color, blemish: 20, seed: 5 }} />
+            <ItemArt def={def} finish={{ color, color2: color, blemish: 30, seed: 5 }} />
           </span>
           <strong>{d.name}</strong>
           <span class="small">{NAMES[color]}</span>
-          <span class="small muted">80.0%</span>
+          <span class="small muted">70.0%</span>
         </button>
       </div>
     );
@@ -182,6 +182,26 @@ function Colors() {
   );
 }
 
+/** The colors big, as the item's preview card shows a ride (about 150 px), on a boss ride and a crate rider. */
+function ColorsBig() {
+  const rides = (q.get("rides") ?? "balloon-pup,shopping-cart").split(",");
+  return (
+    <div style={{ padding: 12, display: "grid", gap: 10, gridTemplateColumns: "1fr 1fr" }}>
+      {COLORS.flatMap((c) =>
+        rides.map((def) => (
+          <div class="ff-window" style={{ display: "grid", justifyItems: "center", padding: 8, gap: 2 }}>
+            <span style={{ width: 150, height: 150, display: "grid" }}>
+              <ItemArt def={def} finish={{ color: c, color2: c, blemish: 30, seed: 5 }} />
+            </span>
+            <strong style={{ color: "#fff", font: "800 14px system-ui" }}>{NAMES[c]}</strong>
+            <span style={{ color: "#c7d2fe", font: "12px system-ui" }}>{itemDef(def)!.name}</span>
+          </div>
+        )),
+      )}
+    </div>
+  );
+}
+
 /** For the frames script: stop every running animation of the opening at `ms` from its start. */
 (window as unknown as { __seek: (ms: number) => void }).__seek = (ms: number) => {
   for (const a of (globalThis as { __crateAnims?: Animation[] }).__crateAnims ?? []) {
@@ -191,4 +211,4 @@ function Colors() {
 };
 void capture;
 
-render(view === "tiles" ? <Tiles /> : view === "colors" ? <Colors /> : <Strip />, document.getElementById("app")!);
+render(view === "tiles" ? <Tiles /> : view === "colors" ? <Colors /> : view === "colors-big" ? <ColorsBig /> : <Strip />, document.getElementById("app")!);
