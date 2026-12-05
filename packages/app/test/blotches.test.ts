@@ -44,3 +44,15 @@ describe("blotches", () => {
     expect(blotchPath(5, 100, [TUBE], BOX)).toBe("M68 16h28v88h-28Z");
   });
 });
+
+describe("the polka dots (0% with blemishes off, Dec 5)", () => {
+  it("scatter small round dots, each wholly inside the item, the same for the same seed", async () => {
+    const { dotsPath } = await import("../src/components/blotches.ts");
+    const path = dotsPath(9, [TUBE], BOX);
+    const dots = [...path.matchAll(/M(-?[\d.]+) (-?[\d.]+)a([\d.]+)/g)].map((m) => ({ x: Number(m[1]) + Number(m[3]), y: Number(m[2]), r: Number(m[3]) }));
+    expect(dots.length).toBeGreaterThan(3);
+    for (const d of dots) for (const [dx, dy] of [[0, 0], [d.r, 0], [-d.r, 0], [0, d.r], [0, -d.r]]) expect(inTube(d.x + dx!, d.y + dy!)).toBe(true);
+    expect(dotsPath(9, [TUBE], BOX)).toBe(path);
+    expect(dotsPath(10, [TUBE], BOX)).not.toBe(path);
+  });
+});
