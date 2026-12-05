@@ -8,7 +8,7 @@ import type { BossView } from "../game.ts";
 import type { PieceDecor } from "../board/types.ts";
 import type { Character } from "../characters/sprite.ts";
 import { BossFace, drawnX, playInPlace } from "./BossCharacter.tsx";
-import { BossEffect, BossMoment, type BoardItem } from "./BossEffect.tsx";
+import { BossEffect, BossMoment, frameImage, type BoardItem } from "./BossEffect.tsx";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { bannerLength } from "./FightBanner.tsx";
 import { squareXY } from "./GodKing.tsx";
@@ -280,11 +280,50 @@ export function Cast({ boss, anim, since, now, then = "idle", runKey, class: cls
   // (Facing the board, as everywhere it stands (Nov 17, kits.ts `placeFacing`): a drawing that faces away mirrored about its feet, so
   // its feet stay on the corner and what it throws leaves the hand that's drawn: casterPoint.)
   const mirror = !!kit && placeFacing(kit, kit.ch, "caster").mirror;
+  // (Its frame's shape and its feet, its bar's size and how far in from its frame's left its drawing starts as it's turned: the corner's box
+  // is worked out from them, styles.css `.pm-caster`. Eric, Dec 5: docs/decisions/2026-12-05-boss-room-every-size.md.)
+  const fit = kit
+    ? {
+        "--pm-w": String(kit.ch.w),
+        "--pm-h": String(kit.ch.h),
+        "--pm-fx": `${(100 * kit.ch.foot[0]) / kit.ch.w}%`,
+        "--pm-foot": String(kit.ch.foot[0]),
+        "--pm-fy": String(kit.ch.foot[1]),
+        "--pm-scale": String(kit.barScale ?? 1),
+        "--pm-dl": String(castLeft(kit.ch, [anim, then], mirror)),
+      }
+    : {};
   return (
-    <span class={`pm-caster ${cls}${mirror ? " pm-mirror" : ""}`} style={mirror ? { ...style, "--pm-fx": `${(100 * kit!.ch.foot[0]) / kit!.ch.w}%` } : style}>
+    <span class={`pm-caster ${cls}${mirror ? " pm-mirror" : ""}`} style={{ ...style, ...fit }}>
       <BossMoment boss={boss} anim={anim} since={since} then={then} />
     </span>
   );
+}
+
+/**
+ * How far in from its frame's left a figure's drawing starts in any frame of `anims`, a share of its frame's width, turned about its feet
+ * (`mirror`) as `Cast` turns it: the corner keeps that drawing inside the board's left edge (styles.css `.pm-caster`). Once a figure.
+ */
+const lefts = new Map<string, number>();
+export function castLeft(ch: Character, anims: readonly string[], mirror: boolean): number {
+  const key = `${ch.id}|${anims.join(",")}|${mirror ? 1 : 0}`;
+  let at = lefts.get(key);
+  if (at !== undefined) return at;
+  let left = ch.w, right = -1;
+  if (typeof ImageData !== "undefined")
+    for (const a of anims)
+      for (const f of ch.anims[a]?.frames ?? []) {
+        const d = frameImage(ch, f).data;
+        for (let y = 0; y < ch.h; y++)
+          for (let x = 0; x < ch.w; x++)
+            if (d[(y * ch.w + x) * 4 + 3]) {
+              if (x < left) left = x;
+              if (x > right) right = x;
+            }
+      }
+  at = right < 0 ? 0 : (mirror ? 2 * ch.foot[0] - (right + 1) : left) / ch.w;
+  lefts.set(key, at);
+  return at;
 }
 
 /**

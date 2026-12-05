@@ -20,7 +20,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   [2026-11-09-boss-result-v2.md](../decisions/2026-11-09-boss-result-v2.md)): no God King, the boss on the left (his bow, his line),
   your pawn on the right facing him (your XP is in the bar under the row now). A loss: his `kingAttack` plays
   where he stands (landing to laugh, 1.9 s) and your pawn jolts at each lash; a win: his defeat; a draw: both stand. Your pawn's art is
-  centered in its column (Nov 11). 16 px between his figure and your pawn at rest (12 under 360): on the end screen the row's gap is 48 px, or more for a boss drawn further right in his idle, defeat or victory (`--rd-reach`, ResultDuo, from his frames; Smudgy 50, Folio 52, Nov 25), so no number is tuned by hand to the bosses of the day; at 360 px your pawn's column gives up its empty right side so the row fits its column (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)); e2e/boss-result.spec.ts's victory meets Smudgy, the nearest, and checks 360 × 740 too; his blow lands on your pawn but never passes it. A level reached during the bar's fill: your pawn hops. Tests: `e2e/boss-result.spec.ts`,
+  centered in its column (Nov 11). **Every boss's whole drawing in its half, your pawn in the other (Dec 5, Eric: Chandy was drawn half off the left edge; [2026-12-05-boss-room-every-size.md](../decisions/2026-12-05-boss-room-every-size.md)):** the row is the XP bar's width (`.rd-room`, a container); ResultDuo gives how far left and right of his feet he's drawn in the figures this result shows (`--rd-l`, `--rd-reach`: his idle, plus his victory on a loss or his defeat on a win, props included); his drawing's middle at the left half's middle, your pawn's at the right half's, each moved only as far as keeping him whole in the row and 16 px between them needs; where that doesn't fit at his 2.25 (the Hidden Boss 1.25: `--rd-kmax`) the pair is drawn smaller together (`--rd-k`). **Your pawn at 3/4 of this boss's body (Dec 5, Eric: "measure ... the boss's head and ... his feet"; [2026-12-05-pawn-three-quarters.md](../decisions/2026-12-05-pawn-three-quarters.md)):** its drawing is `--pawn-share` (0.75, styles.css) of his body's height as he's drawn there, head to feet: `bodyHeight` (characters/body.ts) from his idle's pixels, the columns over his feet only, so a prop held out or slung behind him (Chandy's rifle) isn't his head; ResultDuo passes it as `--rd-bh`. The 16 px are between the two drawings (your pawn's art box may lie over his frame's empty room), so a wide prop doesn't shrink the pair. No number per boss; e2e/boss-result.spec.ts's victory meets Smudgy, the nearest, and checks 360 × 740 too; his blow lands on your pawn but never passes it. A level reached during the bar's fill: your pawn hops. Tests: `e2e/boss-result.spec.ts`,
   `e2e/formats.spec.ts` (after a Last Stand); frames: `node scripts/frames-boss-result.mjs <dir> <boss> <win|loss|draw|resign> [width]`.
   XP's rules and storage: [accounts.md](accounts.md), "XP and levels".
   Nov 25 (round 2c): on a computer, no move of yours to review (resigned at once, the mate test) makes the result's column the page's,
@@ -967,6 +967,12 @@ below):
   With no eval bar (every player's board: the board takes its 24 px) he stands 24 px further out (`--bs-out`), as far
   from the board as beside the bar, so no boss's drawing goes under the board; Folio, the widest toward the board, stands
   6 sprite px further still (`--bs-head` adds its head's reach). `e2e/boss-side.spec.ts`; docs/decisions/2026-10-28-folio-desktop-fixes.md.
+  Since Dec 5 `--bs-head` is worked out for every boss from his drawing (BossCharacter.tsx `sideHead`: SIDE_REACH out from his box's
+  middle, with his box's shift, past Sawyer's 44), set on the arena from 900 to 1099 px: Timber's saw was 9 px past a 1024 px window's edge.
+- **Every boss, every key size** (Eric, Dec 5; [2026-12-05-boss-room-every-size.md](../decisions/2026-12-05-boss-room-every-size.md)): the
+  sheet is `node scripts/stills-boss-room.mjs <dir>` (every boss × `KEY_SIZES`: the battle, a phone's corner cast, the result; it lists any
+  figure past the window). Guard: `e2e/boss-side.spec.ts`, "every key size (Eric, Dec 5): …", every boss in the battle and on the result,
+  with the God King and your pawn, inside the window at every key size.
 - **What a boss screen draws each frame** (Oct 15; DECISIONS.md, "The boss screen draws only what changed"): the boss
   screen (`Boss.tsx`) and the Hidden Boss's phase change and phase 2 (`Recluse2.tsx`) keep a clock that ticks every
   frame for what moves with it: the board and everything drawn over it (moments, effects, banners, Lights out), the
@@ -1067,7 +1073,9 @@ below):
 ### A boss battle on a computer: casts where it stands, the figures' size (Nov 4, 2026)
 
 - **Casts in place.** On a phone a boss steps up to the board's top-left corner to cast (`.pm-caster`, just under the bar where it
-  stands). On a computer it casts where it stands, by the board's bottom-left corner, its words with it: `Cast` in
+  stands; since Dec 5 in his own frame's shape, sized from his bar's size against Boingo's and nudged right only where his drawing would
+  start past the window's edge: `Cast`'s `--pm-*` and `castLeft`; a hand-set corner is a `.pm-by-*` rule's `--pm-left`, `--pm-top`,
+  `--pm-width`). On a computer it casts where it stands, by the board's bottom-left corner, its words with it: `Cast` in
   `components/PowerParts.tsx` (an `InPlace` run on a computer), used by every corner cast (`cast()` in BossPowers, Hollow's darkness,
   Chub & Chirp's race, Grex's fireproof). A flight (ice bolt, pie, spark, darkness, block) leaves from the board's left edge at his
   hands (`SIDE_FROM`). His figure hides only while a moment draws him elsewhere (`.boss-moment`: on the board). Before, the computer drew

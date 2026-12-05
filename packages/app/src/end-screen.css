@@ -862,15 +862,10 @@
    a jump's landing: `--rd-below`, ResultDuo, 4 to 8 of them), which hang under his box, and the rewards' gap under the row (12 px) was
    less than that for most bosses at 2.25 (Big Boy's 6 rows, 13.5 px, crossed the XP bar's top). The row keeps the rest under it. */
 .es-screen .results-duo {
-  --rd-k: 2.25;
   padding-bottom: max(0px, calc(var(--rd-below, 0) * var(--rd-k) * 1px - var(--es-gap)));
 }
-.es-screen .results-duo:has(.ch-recluse) {
-  --rd-k: 1.25;
-  --rd-bw: 96px;
-}
 .es-screen .results-duo .boss-char.place-results:not(.ch-recluse) {
-  --bc-scale: 2.25;
+  --bc-scale: var(--rd-k);
   width: var(--rd-bw);
   /* (From his head to his feet: his frame's empty rows above his idle's first drawn one (`--rd-top`, ResultDuo) left out of the box.) */
   height: calc((var(--bc-fy) - var(--rd-top, 0)) * var(--bc-scale) * 1px);
@@ -882,34 +877,72 @@
 .es-screen .rd-boss {
   margin-bottom: 0;
 }
-/* The row's gap: 48 px, or more where a boss's drawing reaches further right than that leaves room for (Nov 25, main's retry-passes:
-   Smudgy's defeat came to 14.3 px of your pawn at 2.25). `--rd-reach` (ResultDuo): how far right of his feet he's drawn in any figure
-   the result shows him in (his idle, defeat and victory), in his frame's px; his feet are his box's middle (`--rd-bw`: 104, the Hidden
-   Boss's 96), and your pawn's art box stands (176 - 68 × 1.8) / 2 px into its column. So 16 px between them for every boss, worked out
-   from his drawing, not a number tuned by hand to the bosses of the day (it went stale at each new scale: Nov 9, Nov 11, Nov 25). */
+/* Every boss's whole drawing in its half, your pawn in the other (Eric, Dec 5, Chandy drawn half off the left edge with room to his right:
+   "he clearly could be moved over to the right a bit"; docs/decisions/2026-12-05-boss-room-every-size.md). One rule from the drawings, no
+   number per boss. The row is the XP bar's width (`.rd-room`, a container: 100cqw). From ResultDuo: `--rd-l` and `--rd-reach`, how far
+   left and right of his feet he's drawn in his idle, defeat and victory (his props too: Chandy's rifle, Folio's wings), his frame's px;
+   `--rd-bh`, his body's height from his head to his feet (bodyHeight, characters/body.ts: his props left out).
+   - Your pawn's drawing is 3/4 of his body's height as he's drawn here (Eric, Dec 5: "about 3/4 the height of" the boss, "measure ... the
+     boss's head and ... his feet"; docs/decisions/2026-12-05-pawn-three-quarters.md). Its drawing is 0.711 of its art box's height and
+     0.544 of its width, 0.228 in from each side (the pawn's own drawing: 10.25 to 34.75 across and 8.25 to 40.25 down of 45).
+   - `--rd-k`, his scale: 2.25 (the Hidden Boss 1.25: `--rd-kmax`), or less only where his drawing, 16 px and your pawn's drawing don't
+     fit the row by width (his props wide or not, your pawn stays 3/4 of him: both are drawn at his scale). The 16 px are between his drawing
+     and your pawn's art box (what your pawn wears can fill it); the art box keeps inside the row.
+   - His drawing's middle at the left half's middle (25cqw), moved right only as far as his whole drawing needs to stay in the row, and
+     left only as far as 16 px to your pawn needs; your pawn's drawing's middle at the right half's (75cqw), moved right only for those
+     16 px and left only to keep its art box in the row. */
+.es-screen .rd-room {
+  width: 100%;
+  max-width: 420px;
+  container-type: inline-size;
+}
 .es-screen .results-duo {
   --rd-bw: 104px;
-  gap: max(48px, round(up, calc(var(--rd-reach, 0) * var(--rd-k) * 1px - var(--rd-bw) / 2 - (176px - 68px * 1.8) / 2 + 16px), 1px));
-  padding-left: 24px;
+  --rd-kmax: 2.25;
+  /* (16 px between them, and a pixel for the scale's rounding: a pair shrunk to fit lands on the gap exactly.) */
+  --rd-g: 17px;
+  /* (Your pawn's art box in his frame's px: its drawing 3/4 of his body.) */
+  --rd-q: calc(var(--pawn-share) * var(--rd-bh, 70) / 0.711);
+  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q)) * 1px)));
+  --rd-pk: calc(var(--rd-q) * var(--rd-k) / 68);
+  --rd-s: calc((var(--rd-l, 0) + var(--rd-reach, 0)) * var(--rd-k) * 1px);
+  /* (Your pawn's art box: the 16 px are kept to it, not to the bare pawn inside it, since what your pawn wears can fill it. Dec 5, the
+     first CI run: the art box's empty side over his room left 11.9 px to Smudgy's defeat.) */
+  --rd-p: calc(var(--rd-q) * var(--rd-k) * 1px);
+  --rd-cb: max(var(--rd-s) / 2, min(25cqw, 100cqw - var(--rd-p) - var(--rd-g) - var(--rd-s) / 2));
+  --rd-fx: calc(var(--rd-cb) - var(--rd-s) / 2 + var(--rd-l, 0) * var(--rd-k) * 1px);
+  --rd-cp: min(100cqw - var(--rd-p) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-p) / 2));
+  --rd-yw: min(176px, 2 * (100cqw - var(--rd-cp)));
+  justify-content: flex-start;
+  gap: 0;
+  padding-left: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
-.es-screen .rd-you .you-pawn {
-  --pk: 1.8;
-  --pw: calc(68px * var(--pk));
+.es-screen .results-duo:has(.ch-recluse) {
+  --rd-kmax: 1.25;
+  --rd-bw: 96px;
 }
-/* (The small phone, Dec 2, the layout audit's item 4: the row is 24 + 104 + 48 + 176 = 352 px in a 332 px column, and the page scrolled
-   6 px sideways. Your pawn's column gives up the empty room right of its art: it shrinks to the art's right edge at the least, and the
-   pawn keeps the place it has in a full column, so the gap to the boss stays as the row's gap above works it out. From 380 px up the
-   column is whole and the pawn is centered in it as before.) */
-.es-screen .results-duo {
-  max-width: 100%;
+.es-screen .results-duo .boss-char.place-results.ch-recluse {
+  --bc-scale: var(--rd-k);
+}
+.es-screen .rd-boss {
+  margin-left: calc(var(--rd-fx) - var(--rd-bw) / 2);
 }
 .es-screen .rd-you {
-  flex: 0 1 176px;
-  min-width: calc((176px - 58px) / 2 + 29px + 68px * 1.8 / 2);
+  flex: none;
+  width: var(--rd-yw);
+  min-width: 0;
+  margin-left: calc(var(--rd-cp) - var(--rd-yw) / 2 - var(--rd-fx) - var(--rd-bw) / 2);
   align-items: flex-start;
 }
 .es-screen .rd-you > .rd-pawn {
-  margin-left: calc((176px - 58px) / 2);
+  margin-left: calc((var(--rd-yw) - 58px) / 2);
+}
+.es-screen .rd-you .you-pawn {
+  --pk: var(--rd-pk);
+  --pw: calc(68px * var(--pk));
 }
 /* Squads' middle: your squad's tag and members, in a row. */
 .es-squad {

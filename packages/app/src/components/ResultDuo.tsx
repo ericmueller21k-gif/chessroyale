@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { KING_ATTACK } from "@chessroyale/chess";
 import type { GameView } from "../game.ts";
 import { drawnBox } from "../screens/TowerBar.tsx";
+import { bodyHeight } from "../characters/body.ts";
 import { bossKit, liveKingAttack, placeFacing } from "../characters/kits.ts";
 import { turned } from "../characters/sprite-kit.ts";
 import { pawnLook } from "../looks.ts";
@@ -52,34 +53,44 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
   const attacking = stage === "on" && !!ka && !!ch;
   // (The pawn's jolts, by CSS, from the first lash: its delay from its first drawing, decided once, so a redraw never moves it.)
   const [lashIn] = useState(() => at + (KING_ATTACK.lashAt - KING_ATTACK.landAt) - Date.now());
-  // (How far right of his feet he's drawn in any figure the result shows him in, his frame's px: the row's gap keeps 16 px from it to
+  // (How far right of his feet he's drawn in any figure this result shows him in, his frame's px: the row's gap keeps 16 px from it to
   // your pawn, end-screen.css. Mirrored where his place turns him, as BossCharacter draws him.)
-  const fig = kit ? drawnBox(boss.name, kit.ch, [kit.anims.idle ?? "idle", kit.anims.defeat ?? "defeat", kit.anims.victory ?? "victory"]) : null;
-  const reach = kit && fig ? (placeFacing(kit, kit.ch, "results").mirror ? kit.ch.foot[0] - fig.left : fig.right - kit.ch.foot[0]) : 0;
+  // (Only the figures this result shows him in: his defeat on your win, his victory on your loss, his idle in every one. Chandy's victory
+  // reaches far less right than his fall, so the row needn't keep room for a figure he never shows: Dec 5.)
+  const shows = [kit?.anims.idle ?? "idle", ...(result === "crowd" ? [kit?.anims.defeat ?? "defeat"] : result === "boss" ? [kit?.anims.victory ?? "victory"] : [])];
+  const fig = kit ? drawnBox(boss.name, kit.ch, shows) : null;
+  const turn = !!kit && placeFacing(kit, kit.ch, "results").mirror;
+  const reach = kit && fig ? (turn ? kit.ch.foot[0] - fig.left : fig.right - kit.ch.foot[0]) : 0;
+  // (And how far left of them, his props included (Chandy's rifle, Wrangler's rope): the row stands his whole drawing in its half, end-screen.css.)
+  const back = kit && fig ? (turn ? fig.right - kit.ch.foot[0] : kit.ch.foot[0] - fig.left) : 0;
+  // (`--rd-bh`: his body's height from his head to his feet, his frame's px: your pawn is drawn at 3/4 of it, Eric, Dec 5.)
+  // (The row's room: the XP bar's width, a container its places are worked out in. Eric, Dec 5: docs/decisions/2026-12-05-boss-room-every-size.md.)
   return (
-    <div
-      class={`results-duo rd-is-${result}${attacking ? " rd-attacking" : ""}`}
-      data-attack={ka ? stage : undefined}
-      style={{ "--rd-below": kit ? kit.ch.h - kit.ch.foot[1] : 0, "--rd-reach": reach }}
-    >
-      {/* (`--rd-below`: his frame's rows under his feet, which hang under his box; the end screen keeps room for them under the row.) */}
-      {/* (`--rd-top`: the first drawn row of his idle in his frame: the end screen's box starts at his head, not at the frame's empty top,
-          Nov 25. His frame stays anchored at his feet.) */}
-      <div class="rd-boss" style={{ "--rd-top": kit ? drawnBox(boss.name, kit.ch, kit.anims.idle ?? "idle").top : 0 }}>
-        <BossCharacter match={match} place="results" />
-        {attacking && (
-          <span
-            class={`rd-attack${mirrored && !reads ? " flip" : ""}`}
-            aria-hidden="true"
-            style={{ "--ra-w": ch!.w, "--ra-h": ch!.h, "--ra-fx": ch!.foot[0], "--ra-fy": ch!.foot[1] }}
-          >
-            <SpriteAnim ch={ch!} anim={ka!.anim} since={at - KING_ATTACK.landAt} sounds={ka!.sounds ?? kit!.sounds} id={`result-${boss.id}`} />
-          </span>
-        )}
-      </div>
-      <div class="rd-you">
-        <div class={`rd-pawn${ka && stage !== "done" ? " rd-hit" : ""}`} style={ka && stage !== "done" ? { animationDelay: `${Math.round(lashIn)}ms` } : undefined}>
-          <YourPawn look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={boss.crowdSide} hopAt={hopAt} />
+    <div class="rd-room">
+      <div
+        class={`results-duo rd-is-${result}${attacking ? " rd-attacking" : ""}`}
+        data-attack={ka ? stage : undefined}
+        style={{ "--rd-below": kit ? kit.ch.h - kit.ch.foot[1] : 0, "--rd-reach": reach, "--rd-l": back, "--rd-bh": kit ? bodyHeight(kit.ch, kit.anims.idle ?? "idle") : 70 }}
+      >
+        {/* (`--rd-below`: his frame's rows under his feet, which hang under his box; the end screen keeps room for them under the row.) */}
+        {/* (`--rd-top`: the first drawn row of his idle in his frame: the end screen's box starts at his head, not at the frame's empty top,
+            Nov 25. His frame stays anchored at his feet.) */}
+        <div class="rd-boss" style={{ "--rd-top": kit ? drawnBox(boss.name, kit.ch, kit.anims.idle ?? "idle").top : 0 }}>
+          <BossCharacter match={match} place="results" />
+          {attacking && (
+            <span
+              class={`rd-attack${mirrored && !reads ? " flip" : ""}`}
+              aria-hidden="true"
+              style={{ "--ra-w": ch!.w, "--ra-h": ch!.h, "--ra-fx": ch!.foot[0], "--ra-fy": ch!.foot[1] }}
+            >
+              <SpriteAnim ch={ch!} anim={ka!.anim} since={at - KING_ATTACK.landAt} sounds={ka!.sounds ?? kit!.sounds} id={`result-${boss.id}`} />
+            </span>
+          )}
+        </div>
+        <div class="rd-you">
+          <div class={`rd-pawn${ka && stage !== "done" ? " rd-hit" : ""}`} style={ka && stage !== "done" ? { animationDelay: `${Math.round(lashIn)}ms` } : undefined}>
+            <YourPawn look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={boss.crowdSide} hopAt={hopAt} />
+          </div>
         </div>
       </div>
     </div>

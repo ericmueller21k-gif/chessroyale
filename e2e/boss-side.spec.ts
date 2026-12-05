@@ -4,6 +4,7 @@ import { BOSS_KITS, placeFacing } from "../packages/app/src/characters/kits.ts";
 import { GOD_KING } from "../packages/app/src/characters/god-king.ts";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { renderFrame, type Character } from "../packages/app/src/characters/sprite.ts";
+import { bodyHeight } from "../packages/app/src/characters/body.ts";
 import { BOARD_SEL, asAdmin, bossAloneFromHome, settled, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /**
@@ -296,3 +297,114 @@ test("Eric's rule (Nov 15): a boss's words beside the board keep their size and 
     }
   }
 });
+
+/**
+ * Every boss, every key size, with your pawn (Eric, Dec 5, Chandy on the result screen drawn half off the left edge with room to his
+ * right: "we haven't actually audited and gone and looked at every boss on every different screen size with a pawn"; KEY_SIZES in
+ * scripts/key-sizes.mjs; docs/decisions/2026-12-05-boss-room-every-size.md). Every boss with a character: the battle (his bar or his side,
+ * the God King and your pawn) and the result screen after a resign (his idle, defeat and victory, the frames the row stands him by,
+ * end-screen.css), drawn inside the window at each key size and nothing scrolling sideways. The phone project takes the touch sizes
+ * (the phones and the tablet both ways), the computer project the windows.
+ */
+const KEY = { phone: [[360, 640], [390, 844], [430, 932], [768, 1024], [1024, 768]], desktop: [[900, 700], [1366, 768], [1920, 1080]] } as const;
+/** The drawn box of every frame of `anims` (frame px), as restBoxes. */
+function animBoxes(ch: Character, anims: readonly string[]): number[][] {
+  const out: number[][] = [];
+  for (const a of anims)
+    for (const f of ch.anims[a]?.frames ?? []) {
+      const { w, h, data } = renderFrame(ch, f);
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++)
+          if (data[(y * w + x) * 4 + 3]! > 0) ((x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y)));
+      if (x1 >= 0) out.push([x0, y0, x1 + 1, y1 + 1]);
+    }
+  return out;
+}
+for (const [name, kit] of Object.entries(BOSS_KITS)) {
+  const id = kit.ch.id;
+  test(`every key size (Eric, Dec 5): ${id} whole in the window in the battle and on the result screen, with the God King and your pawn`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const project = test.info().project.name as keyof typeof KEY;
+    await asAdmin(page);
+    await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=${id}${id === "recluse" ? "&form=adult" : ""}`);
+    await bossAloneFromHome(page);
+    await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
+    const rest = { bar: restBoxes(kit.bar ?? kit.ch), side: restBoxes(kit.ch) };
+    // (A resign is a loss: the result shows him in his idle and his victory, the frames ResultDuo stands him by; his defeat, a win's.)
+    const shown = [kit.anims.idle ?? "idle", kit.anims.victory ?? "victory"];
+    const result = animBoxes(kit.ch, shown);
+    const look = () =>
+      page.evaluate(async (fh) => {
+        const box = (e: Element | null | undefined) => {
+          const b = e?.getBoundingClientRect();
+          return b && b.width > 0 ? [b.left, b.top, b.right, b.bottom] : null;
+        };
+        const fig = [...document.querySelectorAll<HTMLElement>(".boss-char")].find((x) => x.getBoundingClientRect().width > 0);
+        const cv = fig?.querySelector(".boss-char-sprite");
+        const king = [...document.querySelectorAll(".boss-dock .gk-unit .gk-canvas")].find((x) => x.getBoundingClientRect().width > 0);
+        // (The result screen: his frame's scale on the page, and your pawn's drawn height from its painted pixels.)
+        let scale = 0, pawnDrawn = 0;
+        const piece = document.querySelector<HTMLElement>(".results-duo .you-pawn-bob piece");
+        if (cv instanceof HTMLCanvasElement && piece) {
+          scale = cv.getBoundingClientRect().height / fh;
+          const img = new Image();
+          img.src = getComputedStyle(piece).backgroundImage.slice(5, -2);
+          await img.decode();
+          const N = 450, c = document.createElement("canvas");
+          c.width = c.height = N;
+          const g = c.getContext("2d")!;
+          g.drawImage(img, 0, 0, N, N);
+          const pd = g.getImageData(0, 0, N, N).data;
+          let y0 = N, y1 = -1;
+          for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (pd[(y * N + x) * 4 + 3]! > 8) ((y0 = Math.min(y0, y)), (y1 = Math.max(y1, y)));
+          pawnDrawn = ((y1 + 1 - y0) / N) * piece.getBoundingClientRect().height;
+        }
+        return {
+          scale,
+          pawnDrawn,
+          place: fig?.classList.contains("place-bar") ? "bar" : "side",
+          mirror: !!cv && new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0,
+          boss: box(cv),
+          king: box(king),
+          you: box(document.querySelector(".boss-dock .you-pawn-bob, .results-duo .you-pawn-hop")),
+          win: [innerWidth, innerHeight],
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      }, kit.ch.h);
+    const check = async (screen: string, boxes: (place: string) => number[][], ch: (place: string) => Character) => {
+      for (const [w, h] of KEY[project]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.waitForTimeout(400);
+        const r = await look();
+        const at = `${screen}, ${w} × ${h}`;
+        const inside = (b: number[], what: string) => {
+          const [x0, y0, x1, y1] = b.map(Math.round);
+          expect([x0! >= 0, y0! >= 0, x1! <= r.win[0]!, y1! <= r.win[1]!], `${at}: ${what} ${[x0, y0, x1, y1]} inside the window ${r.win}`).toEqual([true, true, true, true]);
+        };
+        expect(r.boss, `${at}: ${name} drawn`).not.toBeNull();
+        const c = ch(r.place);
+        inside(onPage(boxes(r.place), r.boss!, c.w, c.h, r.mirror), name);
+        if (screen === "the battle") {
+          expect(r.king, `${at}: the God King drawn`).not.toBeNull();
+          inside(onPage(KING_BOXES, r.king!, GOD_KING.w, GOD_KING.h), "the God King");
+        }
+        expect(r.you, `${at}: your pawn drawn`).not.toBeNull();
+        inside(r.you!, "your pawn");
+        if (screen === "the result") {
+          // (Your pawn's drawing 3/4 of his body's, head to feet, as both are drawn here: Eric, Dec 5. His body from his idle's pixels at
+          // his scale here: the pose he rests in after a loss may raise an arm or a prop over his head, Tiger's and Don Dough's.)
+          const body = bodyHeight(kit.ch, kit.anims.idle ?? "idle") * r.scale;
+          expect(Math.abs(r.pawnDrawn / body - 0.75), `${at}: your pawn ${r.pawnDrawn.toFixed(1)} px tall beside his body's ${body.toFixed(1)} px`).toBeLessThanOrEqual(0.04);
+        }
+        expect(r.sideways, `${at}: no sideways scroll`).toBeLessThanOrEqual(0);
+      }
+    };
+    await check("the battle", (p) => (p === "bar" ? rest.bar : rest.side), (p) => (p === "bar" ? (kit.bar ?? kit.ch) : kit.ch));
+    await page.evaluate(() => (window as any).match.resign());
+    await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 30_000 }).toBe("results");
+    // (His attack where he stands plays first, on a loss; then his victory, at rest.)
+    await expect(page.locator(".results-duo")).not.toHaveAttribute("data-attack", /^(wait|on)$/, { timeout: 15_000 });
+    await check("the result", () => result, () => kit.ch);
+  });
+}
