@@ -595,6 +595,13 @@ test("the zoom pair greys at each end, a phone's controls are 44 px, a pinch ste
   await expect(zin).toBeDisabled();
   await pinch(240, 60);
   await step(3, "a long pinch goes on stepping: three steps out");
+  // A pinch on a busy page (Dec 5, a flake on CI): the page handles the first finger late (its touch stamped 400 ms before) and runs a
+  // frame before it handles the second, stamped 5 ms after the first. It's still one pinch, and the first finger never runs you.
+  const t = Date.now() / 1000 - 0.4;
+  const a = { x: cx - 50, y, id: 1 };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a], timestamp: t });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a, { x: cx + 50, y, id: 2 }], timestamp: t + 0.005 });
+  await touch("touchEnd");
   await page.waitForTimeout(600);
   expect(await you(page), "no finger of a pinch walks you").toEqual(at);
   const c = await cam(page);

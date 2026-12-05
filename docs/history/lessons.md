@@ -1489,3 +1489,17 @@ for one boss (Big Boy's hand number for his feet, Oct 25) or one size (the stage
 slid a wide one aside, put its frame's bottom on the line whatever the empty rows under its feet, and sized the stage from constants that
 only held where they were measured. Fixed by measuring each boss's body from his drawing, keeping it on the middle, measuring the room the
 grid leaves, and leaving out every drawn ground shadow in one place. docs/decisions/2026-12-04-boss-stage-center.md.
+
+## A pinch that ran you a square (Dec 5, 2026)
+
+**What happened:** town-controls.spec.ts:599 ("no finger of a pinch walks you") passed only on its retry in PR #1274's run: after three
+two-finger pinches, the pawn stood one square north of where it began. Eric's rule (Dec 4): neither finger of a pinch walks you.
+
+**Why:** the browser hands over a pinch's two downs as two events, one per finger, as a phone does. On a busy page a frame can run between
+them. The hold-to-run check in that frame counted from the first finger's touch time, which the late page saw as long past the hold time,
+so it ran you before the second finger was handled. The Nov 14 fix judged the release on the touch's own times but left the frame's
+check judging on the clock. A run that frame starts also took away the first-time hint for good.
+
+**The fix:** the frame's check counts from the first frame that saw the press, and a second finger stamped before the hold time takes back
+a run a frame started; the hint waits until the run is settled. The spec now pinches on a busy page too (first finger stamped 400 ms
+back): the old code walked in 3 runs out of 3. docs/decisions/2026-12-05-town-pinch-walk.md.

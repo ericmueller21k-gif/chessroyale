@@ -723,6 +723,13 @@ export class Walker {
     out.last = n === this.queue.length + 1;
     return n;
   }
+  /** Stands it on `sq` at once, its path and the step it's on dropped (a run taken back: a pinch's first finger, Dec 5, Town.tsx). */
+  standOn(sq: Sq): void {
+    this.step = null;
+    this.queue = [];
+    this.c = sq.c;
+    this.r = sq.r;
+  }
   /** Drops the rest of its path: it stops once the step it's on ends (Grex's crew in the way, Nov 4). */
   halt(): void {
     this.queue = [];
