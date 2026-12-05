@@ -187,7 +187,7 @@ describe("a party with a locked member waits with its line until the lock ends o
     await P.send(annWs, { t: "queue" });
     expect(P.asked).toEqual([]);
     expect(P.busy(annWs)).toBe(partyLockedLine("Ann"));
-    expect(partyLockedLine("Ann")).toBe("Ann is locked out for leaving too many matches early.");
+    expect(partyLockedLine("Ann")).toBe("Ann is locked out for leaving matches early.");
     expect((await P.party.status())!.state).toBe("queueing");
     // Asked again each minute while it holds no ticket: still locked, still waiting.
     vi.setSystemTime(T0 + 61_000);

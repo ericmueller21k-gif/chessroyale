@@ -141,7 +141,7 @@ export function lockedLine(lock: LeaveStanding["lock"], s: Leaves = LEAVES, mode
  * A party's line while one of its members is locked out of its mode (the party waits, asking again, until the lock ends or they leave
  * the party). Short, about as long as the servers' busy line it stands in for, so the party's queue screen keeps its shape.
  */
-export const partyLockedLine = (name: string): string => `${name} is locked out for leaving too many matches early.`;
+export const partyLockedLine = (name: string): string => `${name} is locked out for leaving matches early.`;
 
 /** Where a player stands with the leave rules, as /api/me and the queue read it: their standing, and home's note after a dodge. */
 export interface RankedLeaves extends LeaveStanding {

@@ -388,7 +388,7 @@ reads it. No screens yet (PR 5). Squads: its own section below.
   **The lockout (Dec 5):** 1 v 1's leave rules from the mode's own marks (`rankedLeaves(sql, id, now, "crowd")`, `LEAVES`): with
   `lockAt` (8) marks among the last `window` (20) counted matches, 50 v 50 is locked for `lockHours` (24) from the latest. PLAY refuses
   it (403 `{ message, lockedUntil, lock }`, as 1 v 1's; `lockedLine(lock, LEAVES, "crowd")`), read as the search starts (`modeLockOf`);
-  a party with a locked member waits in line with "Bo is locked out for leaving too many matches early." (`partyLockedLine`), asking
+  a party with a locked member waits in line with "Bo is locked out for leaving matches early." (`partyLockedLine`), asking
   again each minute, until the lock ends or they leave it, so a party of one can't get round it. No delayed queue in this mode (the
   decision note says why); none while the ranks or `PAUSE_LEAVE_PENALTIES` rest. Squads the same, from its own marks.
 - **A rank that can't be written:** once its result has been failing past `MATCH_SAVE.strictMinutes`, the result row goes in alone
