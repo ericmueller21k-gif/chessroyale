@@ -420,6 +420,11 @@ describe("Eric, Nov 28: every power banner has one look", () => {
     expect(css).toMatch(/\n\.fb-text \{\s*font-family: "Banner Inter", "Arial Black", "Helvetica Neue", Impact/);
     expect(css).toMatch(/@font-face \{\s*font-family: "Banner Inter";\s*src: url\("\/fonts\/inter-black-italic\.woff2"\) format\("woff2"\);\s*font-weight: 900;\s*font-style: italic;/);
     expect(readdirSync(new URL("../public/fonts/", import.meta.url))).toContain("inter-black-italic.woff2");
+    // (Dec 5: every title's shadow and glow a filter, the whole title's shape: as text-shadow, Safari drew the shadow from the outline
+    // alone, a hollow ghost copy behind the title.)
+    const titles = [...css.matchAll(/\n([^\n{}]*\b(?:fb-text|kc-text)\b[^\n{}]*)\{([^}]*)\}/g)];
+    expect(titles.filter(([, , body]) => /text-shadow:/.test(body!)).map(([, sel]) => sel)).toEqual([]);
+    expect(css).toMatch(/\n\.fb-text \{[^}]*filter: drop-shadow\(5px 5px 0 #1a0a00\) drop-shadow\(/);
     expect(css).toMatch(/\n\.fb-sub \{[^}]*text-transform: uppercase;/);
     expect(css).not.toMatch(/\.fight-banner\.power-cut \.fb-sub \{[^}]*text-transform/);
     // (The fit measures in the faces the banner draws.)
