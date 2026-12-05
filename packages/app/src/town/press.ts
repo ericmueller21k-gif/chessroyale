@@ -14,6 +14,10 @@
  * flaky round 3): a frame that runs while a quick tap's release still waits in the queue turns the press into a run (`hold`), but the
  * release, stamped before the hold time, says it was a tap after all, and `up` answers as for one: on what the finger pressed, as the
  * run has moved the camera under a finger that never moved (one that did, past `dragPx`, was no tap: nothing).
+ * The frame's check (`hold`) also counts from the first frame that saw the press, never from earlier (Dec 5, a pinch that walked you on
+ * CI): a busy page handles a press late, and a frame can run before the second finger's down that came with it. Counted from the
+ * finger's own time, that frame saw a hold that had already passed and ran you a square before the pinch began. Counted from the
+ * frame, the page always has the hold time to handle what came with the press. With the page keeping up, that is at most a frame later.
  * Today's town passes no hold time (Infinity): its presses are taps and drags, as before.
  */
 export type PressUp = "walk" | "cancel" | "drag" | "run" | "none";
@@ -32,6 +36,8 @@ export class Press {
   private byFrame = false;
   /** The finger went past `dragPx` from where it went down while running (a run's finger steers; it never drags). */
   private far = false;
+  /** When the frame's check first saw this press (-1: not yet). The hold counts from here too. */
+  private seen = -1;
 
   constructor(
     private readonly dragPx: number,
@@ -47,6 +53,7 @@ export class Press {
     this.key = key;
     this.byFrame = false;
     this.far = false;
+    this.seen = -1;
   }
 
   /**
@@ -59,12 +66,19 @@ export class Press {
       if (now - this.t0 >= this.holdMs) this.state = "run";
       else if (Math.hypot(x - this.x0, y - this.y0) > this.dragPx) this.state = "look";
     } else if (this.state === "run" && Math.hypot(x - this.x0, y - this.y0) > this.dragPx) this.far = true;
+    // (A move stamped past the hold time bears out a run the frame's check made: no tap, no pinch, can come before it now.)
+    if (this.state === "run" && now - this.t0 >= this.holdMs) this.byFrame = false;
     return this.state === "look";
   }
 
-  /** The frame's check (at `now`): true the moment a press held still becomes a run (once a press). */
+  /**
+   * The frame's check (at `now`): true the moment a press held still becomes a run (once a press). The hold counts from the press's own
+   * time or from the first frame that saw it, whichever is later, so a second finger queued behind a late press is handled first.
+   */
   hold(now: number): boolean {
-    if (this.state !== "press" || now - this.t0 < this.holdMs) return false;
+    if (this.state !== "press") return false;
+    if (this.seen < 0) this.seen = now;
+    if (now - Math.max(this.t0, this.seen) < this.holdMs) return false;
     this.state = "run";
     this.byFrame = true;
     return true;
@@ -86,6 +100,23 @@ export class Press {
 
   running(): boolean {
     return this.state === "run";
+  }
+
+  /**
+   * A run only the frame's check made, not yet borne out by the finger's own times: it can still turn out a tap (`up`) or one finger
+   * of a pinch (`pinched`). Your first walk doesn't count it (Town.tsx, the first-time hint).
+   */
+  unsure(): boolean {
+    return this.state === "run" && this.byFrame;
+  }
+
+  /**
+   * A second finger went down at `at` (its own time). True when this press was one finger of a pinch all along (Dec 5): a run only the
+   * frame's check made, the second finger stamped before the hold time. A busy page handled the two late, with a frame between them;
+   * the caller takes the run back. A second finger after a real hold ends the run as letting go would.
+   */
+  pinched(at: number): boolean {
+    return this.unsure() && at - this.t0 < this.holdMs;
   }
 
   /**

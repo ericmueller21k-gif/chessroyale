@@ -717,7 +717,7 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
 /** Equips a shop item you own (a God King effect). */
 export async function equipShopItem(item: string): Promise<void> {
   if (!state.profile) return;
-  const shop = await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item }) });
+  const shop = await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item }), keepalive: true });
   set({ profile: { ...state.profile, shop } });
 }
 
@@ -991,7 +991,8 @@ async function saveLook(user: string): Promise<void> {
     for (let next = Object.keys(lookUnsent)[0] as ItemSlot | undefined; next; next = Object.keys(lookUnsent)[0] as ItemSlot | undefined) {
       const item = lookUnsent[next]!;
       delete lookUnsent[next];
-      const locker = await api<Locker>("/api/locker/equip", { method: "POST", body: JSON.stringify({ slot: next, item }) });
+      // (`keepalive`: a save outlives a page reloaded or left as it goes, Dec 5; its body is a few dozen bytes, far under the 64 KB cap.)
+      const locker = await api<Locker>("/api/locker/equip", { method: "POST", body: JSON.stringify({ slot: next, item }), keepalive: true });
       // (Saved: this slot's pick stands as the server's, unless it was tapped again meanwhile.)
       if (lookWanted && !(next in lookUnsent)) delete lookWanted.picks[next];
       if (state.profile?.user.id === user) set({ profile: { ...state.profile, locker } });

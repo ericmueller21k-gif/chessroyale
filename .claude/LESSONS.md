@@ -381,6 +381,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **The flaky causes of Nov 14** (`docs/decisions/2026-11-14-flaky-round3.md`):
   - A gesture is judged on the input's own times (`e.timeStamp`), at every step: a frame's check on `performance.now()` can run before
     a release that already happened. Check what the tool really sends before blaming it (Playwright's tap sends start and end together).
+    And a frame's check counts from the first frame that saw the input: a frame can run between two events that came together (a
+    pinch's two downs, Dec 5, [story](../docs/history/lessons.md#a-pinch-that-ran-you-a-square-dec-5-2026)). Whatever a frame decides
+    early, an event stamped before the decision can take back.
   - A hook that subscribes in `useEffect` misses a change between its render and the effect: compare with what the render read and
     draw it then (`useServerStatus`, `useAccount`). The same goes for a timer that redraws at a moment: pick the moment at drawing time
     and clamp its delay to 0, never "the next one after now" inside the effect, which can be past the last on a busy device (Squads'
@@ -599,3 +602,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   the game takes a pick up to `lateGraceMs` (300 ms) past a deadline as made in time, so what starts at the deadline on screen (an amber
   clock, Extra time) starts for the game only that much later. A test that needs the later state waits in the page for
   `Date.now() > deadline + lateGraceMs` before it acts.
+- **A wait for something the game does under its loading card waits for the card** (Dec 5, [story](../docs/history/lessons.md#the-town-back-after-a-lost-context-on-a-busy-runner-dec-5-2026)):
+  a town load (the first, or again after a lost context) has no time cap, so a test waits for `.town-loading` to go with a load's budget
+  (40 s, as `openStreet`), never an `expect.poll` default of 5 s. A PR that turns a quick step into a load greps the specs for every wait on it.
