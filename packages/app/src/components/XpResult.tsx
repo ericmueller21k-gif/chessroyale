@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import type { ModeRankResult, XpGrant } from "@chessroyale/core";
+import type { XpGrant } from "@chessroyale/core";
+import type { ShownModeRank } from "../ranked.ts";
 import { followGameRank, gameXp } from "../xp.ts";
 
 /*
@@ -23,8 +24,8 @@ export function useGameXp(match: object, opts: { code?: string | null; solo?: bo
  * A result screen's 50 v 50 or Squads rank (R2, Dec 5), asked with its XP (useGameXp, which the screen also calls): undefined while it's
  * coming, null for none (an unranked match, a solo game).
  */
-export function useGameRank(match: object, opts: { code?: string | null; solo?: boolean }): ModeRankResult | null | undefined {
-  const [rank, setRank] = useState<ModeRankResult | null | undefined>(opts.solo ? null : undefined);
+export function useGameRank(match: object, opts: { code?: string | null; solo?: boolean }): ShownModeRank | null | undefined {
+  const [rank, setRank] = useState<ShownModeRank | null | undefined>(opts.solo ? null : undefined);
   useEffect(() => {
     if (opts.solo) return setRank(null);
     void gameXp(match, opts);

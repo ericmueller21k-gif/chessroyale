@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { CROWD_VOTES, type ModeRankResult, type Settings } from "@chessroyale/core";
-import { modeRankParts } from "../ranked.ts";
+import { CROWD_VOTES, type Settings } from "@chessroyale/core";
+import { modeRankParts, type ShownModeRank } from "../ranked.ts";
 import { inCheck, legalMoves } from "@chessroyale/chess";
 import { Avatar } from "./Items.tsx";
 import { PlayerName } from "./PlayerName.tsx";
@@ -72,7 +72,7 @@ export function CrowdPodium({
   gameWinner?: "w" | "b" | null;
   onAgain?: () => void;
   /** Your 50 v 50 rank from this match (undefined: still coming; null: none, an unranked match). */
-  rank?: ModeRankResult | null;
+  rank?: ShownModeRank | null;
 }) {
   const s = match.settings;
   const rows = [...match.standings()].sort((a, b) => (a.placement ?? 999) - (b.placement ?? 999));
@@ -170,7 +170,7 @@ export function CrowdPodium({
 }
 
 /** Your row's rank box: the change over the rank ("+18 RP" over "Gold II – 45"), greyed while it's coming or for an unranked match. */
-function RankBox({ rank, othersReal }: { rank: ModeRankResult | null | undefined; othersReal: boolean }) {
+function RankBox({ rank, othersReal }: { rank: ShownModeRank | null | undefined; othersReal: boolean }) {
   const p = modeRankParts(rank, othersReal);
   const tier = rank && !rank.waiting && rank.counted && !rank.rank.placement ? rank.rank.color : undefined;
   return (

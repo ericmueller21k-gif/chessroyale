@@ -816,6 +816,14 @@ export interface PartyLobby {
   tower?: { fight: string; told?: string[] };
 }
 
+/**
+ * A lobby whose 50 v 50 counts for the mode rank: matchmade (not a private lobby), a 50 v 50 (not a raid), not a Boss Battle party's,
+ * not one a test switch made. (Here, beside the lobby, so its message can say so: the
+ * match menu's cost line, Dec 5. Its people's records are read in lobby-do.ts; a match resting on one device's word is left out at the end.)
+ */
+export const crowdRankedLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "overrides">): boolean =>
+  !!rec.auto && !rec.party && rec.overrides?.mode === "crowd" && !rec.overrides.raid && !rec.overrides.tested;
+
 export function newLobbyRecord(code: string, now: number, overrides?: LobbyRecord["overrides"], party?: PartyLobby): LobbyRecord {
   return {
     ...(party ? { party } : {}),
@@ -1092,6 +1100,7 @@ export class LobbyCore {
         ? { auto: true, fillAt: this.r.auto.fillAt, ...(this.r.auto.botsOff ? { botsOff: true } : {}), ...(this.r.auto.filledAt ? { filledAt: this.r.auto.filledAt } : {}) }
         : {}),
       ...(this.r.party ? { party: { seats: { ...this.r.party.seats }, leader: this.partyLeader() } } : {}),
+      ...(crowdRankedLobby(this.r) ? { ranked: true as const } : {}),
     };
   }
 

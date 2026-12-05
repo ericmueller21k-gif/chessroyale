@@ -56,7 +56,7 @@ import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./fri
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
 import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
-import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary } from "./mode-ranks-schema.ts";
+import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
 import { userStreak } from "./rewards.ts";
@@ -1494,7 +1494,10 @@ export async function profile(
   // (A mode's rank and leaves only while it's recorded: `opts.modes`, the caller's modeRanksOn.)
   const now = Date.now();
   const modeOn = (m: RankMode) => !!opts.modes?.[m];
-  const modeLeave = (m: RankMode) => (opts.leaves === false || !modeOn(m) ? null : rankedLeaves(sql, user.id, now, m).catch(() => null));
+  // (One read of each mode's row for its summary and its leave rules: the review of #1258, N2.)
+  const modeRow = { crowd: modeOn("crowd") ? readModeRow(sql, user.id, "crowd") : null, squads: modeOn("squads") ? readModeRow(sql, user.id, "squads") : null };
+  const modeLeave = (m: RankMode) => (opts.leaves === false || !modeRow[m] ? null : rankedLeaves(sql, user.id, now, m, modeRow[m]!).catch(() => null));
+  const modeRank = (m: RankMode) => (modeRow[m] ? modeSummary(sql, user.id, m, now, modeRow[m]!).catch(() => null) : null);
   const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves] = await Promise.all([
     (opts.after ?? Promise.resolve()).then(() =>
       Promise.all([
@@ -1523,8 +1526,8 @@ export async function profile(
     opts.leaves === false ? null : rankedLeaves(sql, user.id, Date.now()).catch(() => null),
     pointsBackNotice(sql, user.id).catch(() => null),
     userStreak(sql, user.id, Date.now()).catch(() => null),
-    modeOn("crowd") ? modeSummary(sql, user.id, "crowd", now).catch(() => null) : null,
-    modeOn("squads") ? modeSummary(sql, user.id, "squads", now).catch(() => null) : null,
+    modeRank("crowd"),
+    modeRank("squads"),
     modeLeave("crowd"),
     modeLeave("squads"),
   ]);

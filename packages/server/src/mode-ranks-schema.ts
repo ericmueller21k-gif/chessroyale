@@ -111,13 +111,22 @@ export async function modeRankOf(sql: Sql, mode: RankMode, row: { games: number;
   return rankView(row ? { ...row, place: await modeTopPlace(sql, mode, row.ladder, now) } : row, modeRankSettings(mode));
 }
 
+/** What a mode's summary and its leave rules read of a person's row (one read for both on /api/me: the review of #1258, N2). */
+export interface ModeRowRead {
+  games: number;
+  wins: number;
+  ladder: number | null;
+  peak: number | null;
+  last_at: number | null;
+}
+
+/** A person's row in a mode, as `ModeRowRead` (null: none yet). */
+export const readModeRow = (sql: Sql, userId: string, mode: RankMode): Promise<ModeRowRead | null> =>
+  sql.first<ModeRowRead>("SELECT games, wins, ladder, peak, last_at FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode);
+
 /** What a profile shows of a player's rank in one mode (core's ModeSummary): the rank, counted matches, 1st places and the peak. */
-export async function modeSummary(sql: Sql, userId: string, mode: RankMode, now = Date.now()): Promise<ModeSummary> {
-  const row = await sql.first<{ games: number; wins: number; ladder: number | null; peak: number | null }>(
-    "SELECT games, wins, ladder, peak FROM ranked_modes WHERE user_id = ? AND mode = ?",
-    userId,
-    mode,
-  );
+export async function modeSummary(sql: Sql, userId: string, mode: RankMode, now = Date.now(), read?: Promise<ModeRowRead | null>): Promise<ModeSummary> {
+  const row = await (read ?? readModeRow(sql, userId, mode));
   const peak = row && row.ladder !== null ? (row.peak ?? row.ladder) : null;
   const [rank, peakRank] = await Promise.all([modeRankOf(sql, mode, row, now), peak === null ? null : modeRankOf(sql, mode, { games: row!.games, ladder: peak }, now)]);
   return { rank, games: row?.games ?? 0, wins: row?.wins ?? 0, peak: peakRank };

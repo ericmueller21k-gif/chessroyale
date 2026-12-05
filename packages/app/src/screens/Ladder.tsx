@@ -55,6 +55,8 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
     if (list.current) list.current.scrollTop = 0;
     // (Another mode's kept answer at once, else its greyed rows while it loads: the page keeps its shape.)
     setAnswer(keptLadder(m));
+    // (A note from the mode left behind (a resting mode's reason) isn't this one's: #1258's review, N5.)
+    setNote(null);
     setMode(m);
   };
   const modeName = MODES.find((m) => ladderModeOf(m.id) === mode)!.label;

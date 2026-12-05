@@ -4,7 +4,7 @@ import { type FairMove } from "@chessroyale/anticheat";
 import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
 import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@chessroyale/chess/squads";
 import openings from "@chessroyale/chess/data/openings.json";
-import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
+import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsRankedLobby, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
 import { CROWD_PARTY_LINES, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newPartyRecord, partyClosing, towerPlanKey, type BossStart, type PartyRecord, type TowerPartyPlan } from "./squads-party.ts";
 import { crowdInviteOpen } from "./friends.ts";
 import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
@@ -14,7 +14,7 @@ import { d1Sql, ensureSchema, grantReward, recordResult, type Sql } from "./acco
 import { cond, opKeys, type Cond, type Outcome } from "./ledger.ts";
 import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
-import { LOBBY_CODE, endRankWait, modeLockOf, modeRanksOn, modeRecordOf, modeSeatOf, recordModeRank, squadsEntrantsOf, squadsRankedLobby, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
+import { LOBBY_CODE, endRankWait, modeLockOf, modeRanksOn, modeRecordOf, modeSeatOf, recordModeRank, squadsEntrantsOf, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";

@@ -502,6 +502,8 @@ export interface GameView {
   readonly towerParty?: TowerStripInfo | null;
   /** Online: a bot takes the seat you leave (the lobby fills seats with bots); else the match goes on without it. */
   readonly seatToBot?: boolean;
+  /** Online: a matchmade 50 v 50 that counts for the mode's rank (the lobby says so; Dec 5), for the Resign confirm's cost line. */
+  readonly modeRanked?: boolean;
   /**
    * Resign (or leave: see `exit`). Solo: the match stops here (every timer, engine search and worker with it) and the
    * results show at once. Online: the server takes you out of the match (a bot in your seat) and its answer brings the

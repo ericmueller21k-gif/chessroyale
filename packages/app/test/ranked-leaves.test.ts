@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LEAVES, RANKED_1V1, leaveStanding, rankView, type ModeRankResult, type RankedLeaves } from "@chessroyale/core";
-import { abortNote, leavesLine, leavesNote, modeLeavesLine, modeLeavesNote, modeRankLine, modeRankParts, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
+import { abortNote, leavesLine, leavesNote, modeLeaveCost, modeLeavesLine, modeLeavesNote, modeRankLine, modeRankParts, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
 
 /** Ranked's leave rules on screen (L1): home's line and note, and the match menu's confirms, from the server's standing. */
 
@@ -63,6 +63,16 @@ describe("the match menu's confirms in a ranked 1 v 1", () => {
   });
 });
 
+describe("the match menu's Resign confirm in a ranked 50 v 50 or Squads lobby (#1258's review, M1)", () => {
+  it("what leaving costs the rank, in the Handbook's words; nothing with no leave rules to go by", () => {
+    expect(modeLeaveCost("crowd", clean, true)).toBe(`Leaving puts you in the lowest place still open and costs ${LEAVES.leaveRp} RP more.`);
+    expect(modeLeaveCost("crowd", clean, false)).toBe("Leaving puts you in the lowest place still open and goes on your record.");
+    expect(modeLeaveCost("squads", clean, true)).toBe(`Leaving counts as the lowest place your squad could still finish and costs ${LEAVES.leaveRp} RP more.`);
+    expect(modeLeaveCost("squads", clean, false)).toBe("Leaving counts as the lowest place your squad could still finish and goes on your record.");
+    expect(modeLeaveCost("crowd", null, true)).toBeNull();
+  });
+});
+
 describe("50 v 50's and Squads' leaves on home (Dec 5: each mode's own marks; no delayed queue)", () => {
   it("nothing below LEAVES.noteAt marks; from it, how many more lock the mode; a lock counts down", () => {
     expect(modeLeavesLine("crowd", clean, NOW)).toBeNull();
@@ -93,6 +103,9 @@ describe("a 50 v 50's or Squads' result's rank (R2)", () => {
     expect(modeRankParts(r({ counted: false, rp: null }), true)).toMatchObject({ big: "No change", small: "Gold II – 45" });
     expect(modeRankParts(undefined, true)).toMatchObject({ small: "Updating…", tone: "wait" });
     expect(modeRankParts(null, true)).toMatchObject({ big: "— RP", small: "Unranked" });
+    // (Zero reads "+0 RP", as 1 v 1's "(+0)": #1258's review, N3.)
+    expect(modeRankParts(r({ rp: 0 }), true)).toMatchObject({ big: "+0 RP", tone: "none" });
+    expect(modeRankParts({ ...r({ rp: null, counted: false }), late: true }, true)).toMatchObject({ small: "See profile", tone: "none" });
   });
   it("in one line, as 1 v 1's result says it", () => {
     expect(modeRankLine(r({}), true)).toBe("Gold II – 45 (+18)");
@@ -100,8 +113,12 @@ describe("a 50 v 50's or Squads' result's rank (R2)", () => {
     expect(modeRankLine(r({ rp: null, rank: placing }), true)).toBe("Placement 2/3");
     expect(modeRankLine(r({ rp: null }), true)).toBe("Placed: Gold II – 45");
     expect(modeRankLine(r({ counted: false, rp: null }), false)).toBe("No rank change: no other players");
+    // (Others were real but it didn't count: the rank, then "(no change)" in the counted line's form. #1258's review, M5.)
+    expect(modeRankLine(r({ counted: false, rp: null }), true)).toBe("Gold II – 45 (no change)");
     expect(modeRankLine(r({ mode: "squads", counted: false, rp: null }), false)).toBe("No rank change: only bot squads");
     expect(modeRankLine(r({ mode: "squads", rp: null, waiting: true }), true)).toBe("Rank updates when every squad is placed");
     expect(modeRankLine(null, true)).toBe("Unranked match");
+    // (A Squads wait past its deadline: it stops promising an update. #1258's review, M2.)
+    expect(modeRankLine({ ...r({ mode: "squads", rp: null, counted: false }), late: true }, true)).toBe("Your rank will show on your profile");
   });
 });
