@@ -14,7 +14,7 @@ export const STRANGER_LINES: Partial<Record<Beat, readonly string[]>> = {
   move: ["Hm.", "Is that all?", "Go on."],
   capture: ["Taken. Next.", "That's the best this world has?", "You left it open."],
   hurt: ["Not bad. For this place.", "Hm. A spark of something."],
-  strike: ["Down.", "Fallen.", "Next."],
+  strike: ["Down.", "Fallen.", "Gone."],
   thinking: ["Even the air is wrong here.", "Something strong hides here.", "My way home is past the best."],
   check: ["Check. I expected more.", "Check. Is this your best?"],
   smug: ["Back home, children play better.", "This is the strength of your world?"],

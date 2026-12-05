@@ -27,7 +27,7 @@ export const ZEBRA_LINES: Partial<Record<Beat, readonly string[]>> = {
   bigCheer: ["Out of the oven! A queen, no less!", "Told you. Never rush good dough."],
   squashed: ["Hey! That was proofing!", "My dough! You flattened my dough!", "Rude. That was a good batch."],
   ultimateWarn: ["Time to get fancy.", "Get the good flour out.", "Something special's in the oven."],
-  ultimate: ["Gold plated. Pawns, hooves off the lady.", "Solid gold. Hands off.", "Shiny, huh? Don't touch."],
+  ultimate: ["Gold plated. Pawns, hooves off the lady.", "Solid gold. No pawn's touching her.", "Shiny, huh? Your pawns can look, not touch."],
   clink: ["Ha! Pawns can't touch gold.", "Boing. Try a bigger piece, kid.", "That's real gold, pal. Not for pawns."],
   victory: ["Nothing here but a bakery. Move along.", "Fresh bread, fresh win."],
   defeat: ["My roll… my hat… my whole operation…", "Okay. You win. Don't tell the crew."],

@@ -6,7 +6,9 @@
  * line (shops/challenge.ts `lineOf`) and the battle's entrance (boss-beats.ts `pickLine`). Once a place's lines are all said, it says
  * nothing, except the battle's entrance: where a long walk in the town used up every one, it says the one said longest ago rather
  * than start the battle in silence. One memory on this device; a new visit starts as the town opens or the boss select shows (`newVisit`), and with the
- * second battle of a visit (a rematch, the tower's next floor: `battleStarts`), so the visit ends with its battle.
+ * second battle with no town between (a rematch, the Hidden Boss's second form: `battleStarts`), so the visit ends with its battle. A
+ * tower floor's visit starts as the town reopens after the last floor's match. The entrance picks from this device's memory, so two
+ * players in one online raid can see different entrance lines; nothing judged or scored reads it.
  * docs/decisions/2026-12-05-banners-and-lines-once.md; docs/areas/bosses.md, "Lines said once a visit".
  */
 

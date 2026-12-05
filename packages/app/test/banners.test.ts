@@ -425,6 +425,10 @@ describe("Eric, Nov 28: every power banner has one look", () => {
     const titles = [...css.matchAll(/\n([^\n{}]*\b(?:fb-text|kc-text)\b[^\n{}]*)\{([^}]*)\}/g)];
     expect(titles.filter(([, , body]) => /text-shadow:/.test(body!)).map(([, sel]) => sel)).toEqual([]);
     expect(css).toMatch(/\n\.fb-text \{[^}]*filter: drop-shadow\(5px 5px 0 #1a0a00\) drop-shadow\(/);
+    // (A drop-shadow's blur is σ, text-shadow's is 2σ: every glow halves `--fb-glow` so it stays as tight, and as cheap, as the old one.)
+    const glows = titles.flatMap(([, , body]) => [...body!.matchAll(/drop-shadow\((?:-?\d+px|0) 0 (.*?) (?:rgba|#)/g)].map((m) => m[1]!));
+    expect(glows.length).toBeGreaterThanOrEqual(11);
+    expect(glows.filter((g) => !g.startsWith("calc(var(--fb-glow, 24px) / 2)"))).toEqual([]);
     expect(css).toMatch(/\n\.fb-sub \{[^}]*text-transform: uppercase;/);
     expect(css).not.toMatch(/\.fight-banner\.power-cut \.fb-sub \{[^}]*text-transform/);
     // (The fit measures in the faces the banner draws.)

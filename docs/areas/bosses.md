@@ -106,9 +106,11 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   of its own picks one not yet said: the town's bubbles (`town/world.ts` `pickLines`), the select stage (`selectLine`), the building's
   line (`challenge.ts` `lineOf`: its own lines, then its town lines) and the battle's entrance (`boss-beats.ts` `pickLine`, picked once
   for the moment). A place whose lines are all said says nothing, except the battle's entrance, which says the one said longest ago
-  rather than begin in silence. A new visit starts as the town opens (`createTown`) or the select shows, and with a visit's second battle
-  (a rematch, the next floor: `battleStarts`, from `resetBeats`). The battle's other beats keep their pick by the moment's key (the
-  same on every device); a beat that can come more than once in a game has at least three lines. [Dec 5](../decisions/2026-12-05-banners-and-lines-once.md).
+  rather than begin in silence. A new visit starts as the town opens (`createTown`, also as it reopens after a tower floor's match) or
+  the select shows, and with a second battle with no town between (a rematch, the Hidden Boss's second form: `battleStarts`, from
+  `resetBeats`). The entrance reads this device's memory, so two players in one online raid can see different entrance lines. The
+  battle's other beats keep their pick by the moment's key (the same on every device); no beat that can come more than once in a game
+  has a single line, but Dash's rush `close` and `far` (said once a rush). [Dec 5](../decisions/2026-12-05-banners-and-lines-once.md).
 - **A boss can be rested** (`PAUSE_BOSS_<ID>`, [ops.md](ops.md) "Kill switches"): the boss menu hides him, a raid
   lobby picked for him is refused, and every match's pick skips him (`rosterWithout` in `boss.ts`, a lobby's or solo
   game's `bossesOff`). The Crowd's boss final meets another while his boss rests, and its vote card names none.

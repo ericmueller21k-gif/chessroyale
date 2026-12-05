@@ -2,7 +2,7 @@
  * What a boss character does, from the match state every player shares (the board, its history, the boss's last
  * move, the result): which animation plays, which loop it settles into, and the odd taunt. Everything here is a pure
  * function of that shared state, so online every player sees the same animation and the same line at the same
- * moment, with nothing added to the protocol. Lines are picked by a hash of the moment (its key), not at random.
+ * moment (but the entrance's line: said.ts), with nothing added to the protocol. Lines are picked by a hash of the moment (its key), not at random.
  */
 import { onceFor } from "./said.ts";
 import { fenAtPly, inCheck, type Base } from "@chessroyale/chess";
