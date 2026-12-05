@@ -12,7 +12,7 @@ import { bossAlone, cutCountdown, isCrowd, isCrowdFifty, nextCutValue, shortCoun
 import { roundsInStage } from "@chessroyale/core";
 import { sideToMove } from "@chessroyale/chess";
 import { BossBar } from "./Boss.tsx";
-import { TowerBar, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
+import { TowerBar, TowerItemSlot, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
 
 /**
  * Your total time left (the bank), ticking down while you think. Each move
@@ -154,7 +154,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
             ) : boss && (match.tower || match.towerParty) ? (
               // (A Battle Tower floor: the run's strip in place of "BOSS · move 1", its lives at the strip's right end.)
               <>
-                <TowerStrip match={match} />
+                <TowerStrip match={match} item />
                 <TowerStripLives match={match} />
               </>
             ) : boss ? (
@@ -278,6 +278,7 @@ function BossTools({ match, crowd }: { match: GameView; crowd: boolean }) {
           <TowerStrip match={match} />
         </div>
       )}
+      {(match.tower || match.towerParty) && <TowerItemSlot match={match} />}
       <span class="match-tools">
         <BrainDebug match={match} hidden />
         <UltimateTest match={match} icon />

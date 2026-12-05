@@ -13,6 +13,8 @@ import { BossPortrait } from "../components/BossPortrait.tsx";
 import { portraitName } from "../characters/portraits.ts";
 import { livesOf, towerBoss } from "../tower.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
+import { TowerItemChip } from "../components/TowerItemChip.tsx";
+import { account } from "../account.ts";
 import type { BossView, GameView } from "../game.ts";
 import { sideOf } from "../boss-side.ts";
 import "../tower.css";
@@ -59,17 +61,30 @@ export function speakerOf(side: { bosses: readonly { id?: string }[]; toMove: nu
  * The run's strip (Eric, Nov 20; Nov 21: the hearts moved out of it): "Battle Tower · Floor 4", centered. No floor count (nobody is to know
  * how many floors there are), no next floor and no moves left (the boss card says those). The beaten bosses stay on the tower's own card.
  */
-export function TowerStrip({ match }: { match: GameView }) {
+export function TowerStrip({ match, item = false }: { match: GameView; item?: boolean }) {
   // (A solo floor's run, or a party floor's: Nov 20.)
   const play = match.tower ?? match.towerParty;
   if (!play) return null;
+  // (A phone's top line (`item`): the item you carry into the floor under the title, Dec 5 (TowerItem.tsx); a computer's is in the
+  // tools' row, TowerItemSlot. Carried or not is the floor's from its first frame, so the line never comes or goes in a floor.)
+  const chip = item && match.boss?.towerItems?.some((i) => i.holder === itemHolder(match)) ? <TowerItemChip boss={match.boss} holder={itemHolder(match)} phase={match.phase} /> : null;
   return (
-    <span class="tw-strip" data-tower-floor={play.floor}>
+    <span class={`tw-strip${chip ? " tw-strip-item" : ""}`} data-tower-floor={play.floor}>
       <span class="tw-strip-top">
         Battle Tower<span> · Floor {play.floor}</span>
       </span>
+      {chip}
     </span>
   );
+}
+
+/** Whose item is yours on this floor: solo's "you", or your account on a party floor (each member's item is their own). */
+export const itemHolder = (match: GameView): string | null => (match.towerParty ? (account().profile?.user.id ?? null) : "you");
+
+/** A computer's place for the item you carry (Dec 5): the tools' row of the column beside the board, left of the tools (tower.css). */
+export function TowerItemSlot({ match }: { match: GameView }) {
+  if (!match.boss || !(match.tower || match.towerParty)) return null;
+  return <TowerItemChip boss={match.boss} holder={itemHolder(match)} phase={match.phase} />;
 }
 
 /** The run's lives (Eric, Nov 21: two pixel hearts, a spent one hollow, no word): the strip's right end on a phone (TowerStripLives). */

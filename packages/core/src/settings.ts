@@ -186,6 +186,12 @@ export interface Settings {
    */
   bossWinTest?: boolean;
   /**
+   * Test switch, solo (?item=1; a Battle Tower floor carrying a piece item): the battle starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3
+   * Nf6 (your e-pawn gone, b1 and g1 empty) with you White to move, and the item's own rule (move 10, move 12, 2 pawns behind) holds at
+   * once: it lands as your first turn begins (chess tower-items.ts).
+   */
+  towerItemTest?: boolean;
+  /**
    * Testing only (e2e): the Hidden Boss's cutscene's hold (ms) instead of RECLUSE_CUTSCENE.holdMs; the scene plays sped up to fit it
    * (fitCutscene). Solo: `?cutscene=SECONDS`; online: the lobby server's CUTSCENE_HOLD_MS where TEST_SWITCHES is on.
    */

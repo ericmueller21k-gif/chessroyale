@@ -206,7 +206,7 @@ import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import { itemStep, itemsOf } from "./tower-items.ts";
 import { mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings } from "@chessroyale/core";
-import { MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
+import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
 export * from "./runner-tools.ts";
@@ -454,7 +454,7 @@ export class MatchRunner {
     // moves first. A boss who always plays Black (Hollow): if the usual pick made the crowd Black, he claims the dark side
     // before move 1.
     const opening = bossRules(def)?.opening;
-    const claimed = !!opening?.crowdWhite && crowdSide === "b" && !this.settings.bossMateTest && !this.settings.bossWinTest;
+    const claimed = !!opening?.crowdWhite && crowdSide === "b" && !this.settings.bossMateTest && !this.settings.bossWinTest && !this.settings.towerItemTest;
     if (!this.settings.raidOpening || opening?.fromStart) this.boards.set(id, newBoard(id, BOSS_OPENING, 0, board.generation));
     if (opening?.crowdWhite) crowdSide = "w";
     // Anything else the boss does to the board before move 1 (Big Boy eats one of the crowd's center pawns).
@@ -468,6 +468,12 @@ export class MatchRunner {
     // (Test switch: the crowd White to move, mating in one. Instead of any other set-up.)
     if (this.settings.bossWinTest) {
       this.boards.set(id, newBoard(id, { ...BOSS_OPENING, moves: [...WIN_TEST_MOVES] }, WIN_TEST_MOVES.length, board.generation));
+      crowdSide = "w";
+      setUp = null;
+    }
+    // (Test switch: a tower piece item's landing at once, the crowd White a pawn gone. Instead of any other set-up.)
+    if (this.settings.towerItemTest) {
+      this.boards.set(id, newBoard(id, { ...BOSS_OPENING, moves: [...ITEM_TEST_MOVES] }, ITEM_TEST_MOVES.length, board.generation));
       crowdSide = "w";
       setUp = null;
     }

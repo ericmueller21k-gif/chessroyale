@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { TOWER_SHOP, itemNote, ticketsWords, type ShopItemView } from "@chessroyale/core";
+import { TOWER_SHOP, itemNote, pausedLine, ticketsWords, type ShopItemView } from "@chessroyale/core";
 import { TicketIcon } from "../components/Ticket.tsx";
 import { newRequestId } from "../account.ts";
 import { TOWER_WORDS, towerApi, type TowerShop as Shop } from "../tower.ts";
@@ -35,8 +35,10 @@ export function TowerShop({ onTalk }: { onTalk: () => void }) {
     const a = await towerApi.buy(item.id, shop.roll, newRequestId());
     if (!alive.current) return;
     setBusy(false);
-    const said = a.body as { message?: string | null; shop?: Shop };
+    const said = a.body as { message?: string | null; shop?: Shop; paused?: string };
     if (said.shop) setShop(said.shop);
+    // (The shop began resting since the card was read: every Buy greys now, with why.)
+    else if (said.paused === "shop") setShop({ ...shop, paused: true });
     setMsg(said.message ?? (a.ok ? null : TOWER_WORDS.offline));
   };
   // (Three rows always: blank ones until the counter is read.)
@@ -61,8 +63,9 @@ export function TowerShop({ onTalk }: { onTalk: () => void }) {
               )}
             </p>
             <p class="tws-line">{i?.line ?? " "}</p>
-            <button type="button" class="town-btn tws-buy" disabled={!i || i.state !== "buy" || busy} onClick={() => i && void buy(i)}>
-              {i ? (itemNote(i) ?? "Buy") : " "}
+            {/* (While the shop rests (PAUSE_SHOP), a Buy greys with why: nothing hidden. The review of #1276, m4.) */}
+            <button type="button" class="town-btn tws-buy" disabled={!i || i.state !== "buy" || busy || !!shop?.paused} onClick={() => i && void buy(i)}>
+              {i ? (itemNote(i) ?? (shop?.paused ? pausedLine("shop") : "Buy")) : " "}
             </button>
           </li>
         ))}

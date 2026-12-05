@@ -1056,3 +1056,80 @@
   font: 600 11.5px/15px Archivo, sans-serif;
   color: #c9ccd6;
 }
+
+/* ---- The item you carry into a floor (Dec 5, the seal's shop, step 2; TowerItem.tsx): its piece and name, greyed with when it lands until
+   it has, then lit. A phone: a second line under the strip's title (the top line's height holds both). A computer: the tools' row of the
+   column beside the board, left of the tools (its first column was empty). One size whatever it says; nothing comes or goes in a floor. ---- */
+.tw-strip.tw-strip-item {
+  flex-direction: column;
+  gap: 0;
+}
+.tw-strip.tw-strip-item .tw-strip-top {
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 19px;
+}
+.ti-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  height: 15px;
+  font: 700 11px/15px Archivo, sans-serif;
+  color: var(--fd-sub, var(--muted));
+  white-space: nowrap;
+  opacity: 0.6;
+}
+.ti-chip.ti-landed {
+  opacity: 1;
+  color: var(--fd-text, inherit);
+}
+.ti-chip .ti-words {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ti-chip .ti-name::after {
+  content: " ·";
+  font-weight: 600;
+}
+.ti-chip .ti-wait {
+  font-weight: 600;
+}
+.ti-chip.ti-landed .ti-wait {
+  color: #7fd27f;
+}
+/* A piece drawn alone: a square of the board's art. */
+.ti-piece.hb-pieces {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+}
+.ti-piece.hb-pieces piece {
+  width: 100%;
+  height: 100%;
+}
+.ti-chip:not(.ti-landed) .ti-piece {
+  filter: grayscale(1);
+}
+/* The landing's banner: the piece on its left, in the boss's place. */
+.kc-portrait .ti-face.hb-pieces {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+}
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    font-size: 12px;
+  }
+}

@@ -58,8 +58,10 @@ const yourRank = (side: Side, n: number) => (side === "w" ? n : 9 - n);
  * check; the Extra Pawn once it has fewer than 8 pawns, the Bishop after its `bishopAfter`th move, the Knight after its `knightAfter`th
  * while it's `knightBehind` pawns or more behind in material.
  */
-export function itemRuleHolds(id: PieceItemId, fen: string, crowd: Side, crowdMoves: number, s: ItemSettings = SETTINGS): boolean {
+export function itemRuleHolds(id: PieceItemId, fen: string, crowd: Side, crowdMoves: number, s: ItemSettings = SETTINGS, now = false): boolean {
   if (sideToMove(fen) !== crowd || inCheck(fen)) return false;
+  // (The test switch, settings.towerItemTest: the move and behind rules hold at once; a ninth pawn still never.)
+  if (now && id !== "extra-pawn") return true;
   switch (id) {
     case "extra-pawn":
       return [...(fen.split(" ")[0] ?? "")].filter((c) => c === letter(crowd, "p")).length < 8;
@@ -221,7 +223,7 @@ function dueItem(b: Battle, env: ItemEnv): ItemAsk | null {
   let ask: ItemAsk | null = null;
   for (let index = 0; index < listed.length && !ask; index++) {
     const id = listed[index]!.item;
-    if (!isPieceItem(id) || kept[index]?.landed || !itemRuleHolds(id, fen, boss.crowdSide, boss.crowdMoves)) continue;
+    if (!isPieceItem(id) || kept[index]?.landed || !itemRuleHolds(id, fen, boss.crowdSide, boss.crowdMoves, SETTINGS, !!b.settings.towerItemTest)) continue;
     const candidates = itemCandidates(id, fen, boss.crowdSide, boss.powers.seed, boss.crowdMoves, env.marked(b, fen));
     if (candidates.length) ask = { index, item: id, candidates };
   }

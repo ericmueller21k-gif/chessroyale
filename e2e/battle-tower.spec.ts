@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
 import { BATTLE_TOWER, TOWER_SHOP, floorBossCount, floorTickets } from "@chessroyale/core";
-import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes } from "./helpers.ts";
+import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId } from "./helpers.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 import { memProbe } from "./mem-probe.js";
@@ -296,16 +296,18 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   const shop = await tapRoom(page, "aside", "Shop");
   // (His card shows with you in front of his counter.)
   expect(await page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ near: true });
-  // (His shop, Dec 5: your tickets (none yet), the counter's three, each greyed with why (nothing for sale in this step: "Coming soon";
-  // nothing hidden), the line saying when they change; in the middle of the room, whole on screen, and one size loaded or not.)
+  // (His shop, Dec 5: your tickets (none yet), the counter's three, each greyed with why (no tickets: "Not enough tickets" for a piece
+  // item, step 2's; "Coming soon" for the rest; nothing hidden), the line saying when they change; in the middle of the room, whole on
+  // screen, and one size loaded or not.)
   const card = shop.getByTestId("tower-shop");
   await expect(card).toHaveAttribute("data-ready", "");
   await expect(shop.getByTestId("tower-tickets")).toHaveText("0 tickets");
   const items = shop.locator(".tws-item");
   await expect(items).toHaveCount(TOWER_SHOP.show);
-  for (const b of await items.getByRole("button").all()) {
-    await expect(b).toBeDisabled();
-    await expect(b).toHaveText("Coming soon");
+  for (const it of await items.all()) {
+    const id = (await it.getAttribute("data-item")) as keyof typeof TOWER_SHOP.items;
+    await expect(it.getByRole("button")).toBeDisabled();
+    await expect(it.getByRole("button")).toHaveText(TOWER_SHOP.items[id].ready ? (TOWER_SHOP.items[id].unlockAfter > 0 ? `Unlocks after floor ${TOWER_SHOP.items[id].unlockAfter}` : "Not enough tickets") : "Coming soon");
   }
   await expect(shop.locator(".tws-foot")).toHaveText("New items each time you clear a floor.");
   const box = (await shop.boundingBox())!;
@@ -1142,4 +1144,76 @@ test("memory across two floors on a slowed phone (Eric, Nov 27: the game reloade
   }
   expect(loads, "no page reload").toBe(1);
   console.log(`town ${JSON.stringify(town)}\n${rows.map((r) => JSON.stringify(r)).join("\n")}`);
+});
+
+test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes into your floor, greyed in the top line with when it lands; as your turn begins it lands (its banner, the piece dropping onto a square its rule allows), lit, and the server uses it once; each item", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(8 * 60_000);
+  // (?item=1: the floor starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6, your e-pawn gone and b1 and g1 empty, and the item's own
+  // rule (move 10, move 12, 2 pawns behind) holds at once, so each lands as your first turn begins.)
+  await intoTower(page, "&item=1");
+  const uid = await pageAccountId(page);
+  const ITEMS = [
+    { id: "reinforcement-bishop", piece: "B", ranks: [1], wait: `Waiting: move ${TOWER_SHOP.pieces.bishopAfter}` },
+    { id: "comeback-knight", piece: "N", ranks: [1, 2, 3, 4], wait: `Waiting: ${TOWER_SHOP.pieces.knightBehind} pawns behind` },
+    { id: "extra-pawn", piece: "P", ranks: [3], wait: "Waiting: a pawn lost" },
+  ] as const;
+  const held = async (id: string) => (await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = ?", uid, id))[0]?.n ?? 0;
+  for (const it of ITEMS) {
+    const name = TOWER_SHOP.items[it.id].name;
+    // (Leaving a match puts the address back to "/", its test switches with it: a reload brings you back to the tower's lobby, ?item=1 on.)
+    if (it !== ITEMS[0]) {
+      await page.goto("/town?debug&pace=quick&sky=day&item=1");
+      await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 40_000 });
+      await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    }
+    await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, ?, 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", uid, it.id);
+    // (Recorded from before the floor begins, every change: the chip's states in order, its words, the banner, the drop.)
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__item = { chip: [] as string[], words: [] as string[], banner: "", drop: false };
+      const look = () => {
+        const chip = document.querySelector(".tw-strip .ti-chip");
+        const state = chip?.getAttribute("data-landed") ?? "";
+        if (state && w.__item.chip.at(-1) !== state) w.__item.chip.push(state);
+        const words = chip?.getAttribute("aria-label") ?? "";
+        if (words && w.__item.words.at(-1) !== words) w.__item.words.push(words);
+        const b = document.querySelector(".pm-item .fight-banner");
+        if (b && !w.__item.banner) {
+          w.__item.banner = b.getAttribute("aria-label") ?? "";
+          w.__item.chipAtBanner = state;
+        }
+        // (The board while the piece falls: the piece not on it yet.)
+        if (document.querySelector("[data-item-drop]") && w.__item.dropBoard === undefined) w.__item.dropBoard = w.match?.phase?.board?.fen ?? null;
+        if (document.querySelector("[data-item-drop]")) w.__item.drop = true;
+      };
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
+    const clerk = await tapRoom(page, "keeper", "Clerk");
+    await clerk.getByRole("button", { name: /^(Start|Continue: floor 1)$/ }).click();
+    await floorThenMatch(page, 1, 1);
+    // (Lit, on a square its rule allows; the chip greyed with when it lands from the floor's first frame, then lit.)
+    const chip = page.locator(".tw-strip .ti-chip");
+    await expect(chip).toHaveAttribute("data-landed", "1");
+    await expect(chip).toHaveAttribute("data-tower-item", it.id);
+    const seen = await page.evaluate(() => (window as any).__item);
+    expect(seen.chip, it.id).toEqual(["0", "1"]);
+    expect(seen.words, it.id).toEqual([`${name}: ${it.wait}`, `${name}: landed`]);
+    expect(seen.banner, it.id).toBe(`Tower item: ${name.toUpperCase()}! ${{ "extra-pawn": "A pawn joins your side", "reinforcement-bishop": "A bishop joins your back rank", "comeback-knight": "A knight joins your side" }[it.id]}`);
+    expect(seen.drop, it.id).toBe(true);
+    // (Greyed under its banner: the chip lights as the piece comes down, never as the rules' state changes.)
+    expect(seen.chipAtBanner, it.id).toBe("0");
+    const landed = await page.evaluate(() => (window as any).match.boss.towerItems[0].landed);
+    expect(it.ranks, it.id).toContain(Number(landed.square[1]));
+    const board = (await fen(page))!.split(" ")[0]!.split("/");
+    expect(board[8 - Number(landed.square[1])]!.replace(/\d/g, (d: string) => ".".repeat(Number(d)))[landed.square.charCodeAt(0) - 97], it.id).toBe(it.piece);
+    // (Used once on the server, as it landed.)
+    await expect.poll(() => held(it.id), { timeout: 20_000 }).toBe(0);
+    await still(page, `item-${it.id}-landed`);
+    // (Left before your 2nd move: free; the item, landed, stays used.)
+    await page.getByRole("button", { name: "Match options" }).click();
+    await page.getByRole("button", { name: "Leave the match" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+    await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 60_000 });
+    expect(await held(it.id)).toBe(0);
+  }
 });
