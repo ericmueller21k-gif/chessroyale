@@ -18,7 +18,7 @@ export const STRIPS = { crate: { tiles: 46, land: 38 }, fischer: { tiles: 30, la
  * crate's present drops in, shakes and opens; without it (Fischer Random's second strip) the beam comes straight up out of the winning
  * tile. `pull`: the first strip's pull-back (CRATE_OPEN.pullMs; the second strip, under its banner, starts at once).
  */
-export function timeline(spinMs: number = CRATE_OPEN.spinMs, box = true, pull = box) {
+export function timeline(spinMs: number = CRATE_OPEN.spinMs, box = true, pull = box, hold = 0) {
   const pullMs = pull ? CRATE_OPEN.pullMs : 0;
   const spinAt = pullMs; // the spin's first frame: every beat after it as it was from it
   const settleMs = 220; // the strip's overshoot settling back onto the winner (the last click)
@@ -27,7 +27,8 @@ export function timeline(spinMs: number = CRATE_OPEN.spinMs, box = true, pull = 
   const dropMs = 260;
   const landAt = dropAt + dropMs; // it lands (a thud, a squash)
   const shakeMs = 440; // it shakes harder and harder, light leaking from its seams
-  const burstAt = box ? landAt + shakeMs : stop + 260; // the lid bursts off (or the tile flares), the beam shoots up (the sting)
+  // (`hold`, Dec 5 mockup: a beat between the stop and a tile's beam, a rider tile's shadow filling in with its ride.)
+  const burstAt = box ? landAt + shakeMs : stop + 260 + hold; // the lid bursts off (or the tile flares), the beam shoots up (the sting)
   const riseAt = burstAt + 180; // the item rises into the beam
   const riseMs = 650;
   const cardAt = riseAt + riseMs - 120; // the reveal card forms round it

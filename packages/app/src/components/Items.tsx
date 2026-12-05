@@ -1415,12 +1415,15 @@ export function ItemArt({
   live = false,
   kept = false,
   later = false,
+  bare = false,
 }: {
   def: string;
   finish: Finish;
   side?: "w" | "b";
   class?: string;
   live?: boolean;
+  /** A ride on its own, no pawn on it (Dec 5 mockup: a boss crate's rider tile). */
+  bare?: boolean;
   /** Its drawing kept for the session (item-art-cache.ts): set from the kept markup when there is one, kept once drawn otherwise. */
   kept?: boolean;
   /** Drawn before the first paint only if it's in view then, otherwise a slice a frame after it, in order (the locker's cells). Its box is there from the start. */
@@ -1460,7 +1463,7 @@ export function ItemArt({
         <svg key="kept" viewBox={vb} aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />
       ) : (
         <svg key="drawn" ref={svg} viewBox={vb} aria-hidden="true">
-          {ready && <ArtInside def={def} finish={finish} side={side} d={d} />}
+          {ready && <ArtInside def={def} finish={finish} side={side} d={d} bare={bare} />}
         </svg>
       )}
     </span>
@@ -1468,11 +1471,11 @@ export function ItemArt({
 }
 
 /** What's inside an item's framed svg: a ride with a pawn on it (its drawing `d` once loaded), or the item. */
-function ArtInside({ def, finish, side, d }: { def: string; finish: Finish; side: "w" | "b"; d: RiderDraft | undefined }) {
+function ArtInside({ def, finish, side, d, bare = false }: { def: string; finish: Finish; side: "w" | "b"; d: RiderDraft | undefined; bare?: boolean }) {
   const ride = rideCells(def);
   return ride ? (
     <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side={side} anim="idle" f={0}>
-      <PawnShape side={side} />
+      {!bare && <PawnShape side={side} />}
     </RideLayers>
   ) : (
     <ItemLayer def={def} finish={finish} side={side} />

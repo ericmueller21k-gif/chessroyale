@@ -54,7 +54,21 @@ export const ITEM_COLORS: readonly { id: string; name: string; hex: string; hex2
   { id: "pearl", name: "Pearl", hex: "#f5f2ec", hex2: "#d9c8f2", weight: 0.5 },
 ];
 
-export const itemColor = (id: string) => ITEM_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
+/**
+ * The boss rides' exclusive colors (Dec 5, mockup: Eric, "the only way to unlock those color schemes is ... open a big boy crate, get
+ * into the transcendent crate within it"): a boss's own ride won from its own crate comes in Pearl or one of these. They're kept out of
+ * ITEM_COLORS, so no roll anywhere else can give them. `stops`: a banded fill, painted once across the whole item (item-paint.tsx).
+ * Rainbow is Eric's; Gold Leaf, Aurora and Galaxy are the candidates for the third.
+ */
+export const EXCLUSIVE_COLORS: readonly { id: string; name: string; hex: string; hex2?: string; stops: readonly string[]; weight: 0 }[] = [
+  { id: "rainbow", name: "Rainbow", hex: "#f2c14e", stops: ["#ff4d5e", "#ff9a3d", "#ffd84d", "#4fd67a", "#3fa9ff", "#8a63ff", "#e45cd0"], weight: 0 },
+  { id: "gold-leaf", name: "Gold Leaf", hex: "#d9a520", stops: ["#9a6a08", "#f6d36a", "#fff4c4", "#d9a520", "#8a5c06", "#f3cf63", "#c48d12"], weight: 0 },
+  { id: "aurora", name: "Aurora", hex: "#3fc9b0", stops: ["#1fd6a0", "#3fc9e8", "#5b7cff", "#a25cff", "#4fe0b8"], weight: 0 },
+  { id: "galaxy", name: "Galaxy", hex: "#3a2a7a", stops: ["#120c35", "#3a2a8a", "#8a3fc8", "#e070d8", "#3a2a8a", "#120c35"], weight: 0 },
+];
+
+export const itemColor = (id: string): { id: string; name: string; hex: string; hex2?: string; stops?: readonly string[] } =>
+  ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
 
 /**
  * Items whose second color isn't stored but drawn from the item's own seed: the Gift-Wrap Tube's second stripe color

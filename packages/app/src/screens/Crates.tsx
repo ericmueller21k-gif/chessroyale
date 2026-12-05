@@ -118,7 +118,7 @@ export function NotTradeable() {
  * How each crate looks: its own box on the crate page, and the box each tier comes in on the strip (Winter's
  * presents, Beta's supply boxes; Eric, Oct 11: only the container is new, everything else is reused).
  */
-const CRATE_LOOKS: Record<CrateLook, { Crate: () => JSX.Element; Box: (p: { color: string }) => JSX.Element; box: string; boxes: string; lid: number }> = {
+export const CRATE_LOOKS: Record<CrateLook, { Crate: () => JSX.Element; Box: (p: { color: string }) => JSX.Element; box: string; boxes: string; lid: number }> = {
   // (`lid`: where the box's lid ends, as a share of its drawing's height: the opening's lid flies off there. The mockup's, measured.)
   winter: { Crate: WinterCrateArt, Box: PresentArt, box: "present", boxes: "Presents", lid: 0.46 },
   beta: { Crate: BetaCrateArt, Box: SupplyBoxArt, box: "supply box", boxes: "Supply boxes", lid: 0.36 },
@@ -1000,10 +1000,13 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
 
 // ---------------- Opening ----------------
 
-type Tile =
+export type Tile =
   | { kind: "item"; def: string; finish: { color: string; color2?: string; blemish: number; seed: number } }
   | { kind: "present"; tier: PresentTier }
-  | { kind: "fischer" };
+  | { kind: "fischer" }
+  // (A boss crate's rider tile, Dec 5 mockup: a crate rider's shape in shadow; `pawn`, with a pawn on it; its real colors under the
+  // shadow, shown if the strip lands on it.)
+  | { kind: "rider"; def: string; pawn: boolean; finish: { color: string; color2?: string; blemish: number; seed: number } };
 
 function pickWeighted<T extends { weight: number }>(list: readonly T[]): T {
   let r = Math.random() * list.reduce((s, x) => s + x.weight, 0);
@@ -1035,8 +1038,26 @@ const itemTile = (list: readonly { item: string; weight: number }[]) => (): Tile
  * One strip tile, drawn again only when its own tile changes (Nov 27, the smoother opening): the server's answer changes only the
  * winning tile, so the other 45 (and their 45 blurred copies) aren't redrawn on the frames just before the spin.
  */
-const TileView = memo(TileDrawing, (a, b) => a.tile === b.tile && a.look === b.look);
+export const TileView = memo(TileDrawing, (a, b) => a.tile === b.tile && a.look === b.look);
 function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
+  if (tile.kind === "rider") {
+    return (
+      <span class="spin-tile rider" style={{ "--tier": tierInfo("mythic").color }}>
+        <span class="rider-art">
+          <span class="rider-fill">
+            <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
+          </span>
+          <span class="rider-shade">
+            <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
+          </span>
+        </span>
+        <span class="spin-tile-name rider-names">
+          <span class="rider-q">???</span>
+          <span class="rider-n">{itemDef(tile.def)!.name}</span>
+        </span>
+      </span>
+    );
+  }
   if (tile.kind === "fischer") {
     return (
       <span class="spin-tile fischer">
