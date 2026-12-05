@@ -164,6 +164,31 @@ describe("a ranked Squads lobby: the join's read and its bots", () => {
     expect(botSquads(L.core.record)).toHaveLength(6);
   });
 
+  it("the lobby says it counts (its view's `ranked`, the cost line) only with two squads or more with a person: never one squad, or one person, alone", () => {
+    // (#1263's review, B1: the server's own rule, core squadsCounts over the squads its ranks are written from. A seat with no record
+    // read is a guest's in 50 v 50 (Squads refuses guests), a read that failed, or one taken with the ranks off.)
+    const seat = { rating: 1700, rd: 80, lastAt: null };
+    /** A matchmade lobby with `people` ([name, their party's pass or none, whether their record was read]), to its fill. */
+    const filled = (people: readonly (readonly [string, string | null, boolean])[]) => {
+      const L = squadsLobby({ seed: 3 });
+      const passes = [...new Set(people.flatMap(([, pass]) => (pass ? [pass] : [])))];
+      L.core.reserve(passes.map((pass) => ({ size: people.filter(([, p]) => p === pass).length, pass })), 20_000);
+      const ids = people.map(([name, pass, read]) => (L.core.connect(undefined, { name, v: SQUADS_PROTOCOL, userId: name, ...(pass ? { party: pass } : {}), ...(read ? { modeSeat: seat } : {}) }) as { playerId: string }).playerId);
+      L.advance(60_000);
+      expect(L.core.record.phase).toBe("filled");
+      return { L, ranked: ids.map((id) => L.last(id, "lobby")?.lobby.ranked) };
+    };
+    // Your own matchmade party alone with bot squads; one person read among people who weren't: nothing counts.
+    expect(filled([["Ann", "high", true], ["Bo", "high", true], ["Cy", "high", true]]).ranked).toEqual([undefined, undefined, undefined]);
+    expect(filled([["Ann", null, true], ["Bo", null, false], ["Cy", null, false]]).ranked).toEqual([undefined, undefined, undefined]);
+    // Another squad with one person read: it counts for everyone.
+    const two = filled([["Ann", "high", true], ["Bo", "high", false], ["Cy", "high", false], ["Di", "low", true], ["Ed", "low", false], ["Flo", "low", false]]);
+    expect(two.ranked).toEqual([true, true, true, true, true, true]);
+    // A test control used: not a ranked lobby, so never.
+    two.L.core.record.testUsed = true;
+    expect(two.L.core.lobbyView(null).ranked).toBeUndefined();
+  });
+
   it("a person's seat a bot plays (left, or three misses) plays at their level; anyone else's at replacementBotSkill; a bot at its own", () => {
     const person = { id: "p1", name: "Ann", isBot: false, skill: null, partyId: "s:p1", misses: 0, missStreak: 3, replacedByBot: true };
     const modes = { p1: { rating: 2000, rd: 60, lastAt: null } };
@@ -255,15 +280,6 @@ describe("the Squads object: the read as a person takes a seat", () => {
     const token = O.record().humans.find((h) => O.record().accounts[h.id] === ann)!.token;
     await O.hello(ann, token);
     expect(seatOf(O.record(), ann)!.rating).toBe(1700);
-  });
-
-  it("a matchmade lobby says it counts for the rank (the match menu's cost line, #1258's review M1); a test lobby doesn't", async () => {
-    for (const [test, ranked] of [[false, true], [true, undefined]] as const) {
-      const O = await squadsObject(TEST, test);
-      const ws = await O.hello(await O.user(1700));
-      const lobby = [...ws.sent].reverse().find((m) => m.t === "lobby") as { lobby: { ranked?: true } } | undefined;
-      expect(lobby?.lobby.ranked).toBe(ranked);
-    }
   });
 
   it("a reward queued during a pass is written by the next, while another's rank still waits; not done until it's written (#1116's S2)", async () => {
