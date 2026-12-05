@@ -23,3 +23,9 @@ Director's calls (Eric can override; record them in one short note in docs/decis
 - Privacy policy: one plain line (the country shown, where it comes from, how to turn it off). Download and erase include it.
 - Mockup first: one still of the 1v1 name rows with flags at every key size (long name included), to the director before building.
 Lane: targeted (an optional protocol field, a stored setting: if it needs a D1 column, that part is full lane: say so).
+
+## Director's calls on the mockup (Dec 6 00:10)
+- Mockup accepted (stills in notes/assets/country-flags/): flag after the name in DuelStrip only, D1 columns `country` + `flag_off`, Twemoji flag-only font hosted by us for Windows (attribution line on the credits/legal page), Settings "1 V 1" section with "Show my flag" (on) and "Country" (greyed when off).
+- Fix before building: a short name must not be cut where it fits today. At 360 px "Ann" became "A…". Win the ~23 px back from the row (narrow the gap after the rank pill, or the pill's padding) so names that fit today still fit; only long names ellipsize (Eric: "if your name's really long, then it just gets cut off"). Check 360x640 and 900x700 in the key-size sheet.
+- Face-off screen: no flags (Eric: "the only place it shows up should be 1v1" means the game's name rows).
+- Build is full lane (D1 schema): xhigh, full-e2e label, independent review. Starts when the xhigh slot frees (after tower shop step 2).
