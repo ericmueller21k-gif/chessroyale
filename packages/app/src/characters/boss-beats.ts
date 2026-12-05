@@ -207,6 +207,12 @@ function before(history: readonly string[], back = 1, bases?: readonly Base[]): 
   return history.length >= back ? fenAtPly(history, history.length - back, bases) : null;
 }
 
+/** The battle's end: his defeat on your win, his victory on your loss, his smug look then his rest on a draw (no line). One source for the
+ *  beat and for the result screen's room for the figures it shows (ResultDuo, `resultFigures`). */
+export function overBeat(r: "crowd" | "boss" | "draw"): { anim: Beat; loop: Loop; key: string; line: boolean } {
+  return r === "crowd" ? { anim: "defeat", loop: "defeat", key: "over:crowd", line: true } : r === "boss" ? { anim: "victory", loop: "victory", key: "over:boss", line: true } : { anim: "smug", loop: "idle", key: "over:draw", line: false };
+}
+
 export function bossBeat(cfg: BeatLines, s: BeatState): BeatResult {
   const ply = s.history.length;
   const bossSide = s.crowdSide === "w" ? "b" : "w";
@@ -215,8 +221,8 @@ export function bossBeat(cfg: BeatLines, s: BeatState): BeatResult {
   const now = mood(fen, s.crowdSide);
   const out = (anim: Beat, loop: Loop, key: string, line = true): BeatResult => ({ anim, loop, key, line: line ? pickLine(cfg, anim, key) : null });
   if (s.stage === "over" || s.result) {
-    const r = s.result ?? "draw";
-    return r === "crowd" ? out("defeat", "defeat", "over:crowd") : r === "boss" ? out("victory", "victory", "over:boss") : out("smug", "idle", "over:draw", false);
+    const o = overBeat(s.result ?? "draw");
+    return out(o.anim, o.loop, o.key, o.line);
   }
   // (Its brain loading, before the intro: at rest, no line.)
   if (s.stage === "loading") return out("idle", "idle", "loading", false);
