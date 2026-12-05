@@ -832,6 +832,7 @@
         "packages/app/src/screens/AutoChess.tsx",
         "packages/app/src/components/AcStarArt.tsx",
         "packages/app/src/components/FloatGold.tsx",
+        "packages/app/src/components/AcHits.tsx",
         "packages/chess/src/hunchess/**"
       ],
       "specs": ["e2e/autochess.spec.ts", "e2e/autochess-board.spec.ts", "e2e/home-layout.spec.ts"]

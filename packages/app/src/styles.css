@@ -24339,6 +24339,36 @@ button.sq-tiny {
  * later "+5" where a pawn cashes in): the number rises a little and fades, one CSS animation on one box. On the board it sits on its
  * square (eighths of --board-size, as the other marks do); on the bench over its slot.
  */
+/* The round's damage flying at the loser's pawn (Dec 5, components/AcHits.tsx): one layer fixed over the window that takes no taps; each
+   particle a small round box moved by its own Element.animate (transform and opacity), see-through until its animation runs and once it
+   lands. A white piece's are white with a soft dark edge (they read on light squares), a black piece's dark with a light edge. Its "−N"
+   is the God King's strike number (.ks-hp). */
+.ac-hits {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ac-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.ac-spark.w {
+  background: radial-gradient(circle at 38% 34%, #fff 0 40%, #f1f1f1 62%, #cfcfcf 100%);
+  box-shadow: 0 0 0 1px rgba(30, 30, 30, 0.5), 0 0 6px 1px rgba(255, 255, 255, 0.7);
+}
+.ac-spark.b {
+  background: radial-gradient(circle at 38% 34%, #6a6a6a 0 18%, #262626 55%, #0b0b0b 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75), 0 0 6px 1px rgba(0, 0, 0, 0.5);
+}
+.ac-hit-n {
+  z-index: 1;
+}
 .ac-float {
   position: absolute;
   display: grid;
