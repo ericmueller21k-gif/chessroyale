@@ -17,6 +17,8 @@ import { CREW_SHEETS } from "./grex-crew-sheets.ts";
 import type { ShopPlace } from "./room.ts";
 import { ZEBRA_BATTLE_START } from "./zebra-lines.ts";
 import { BIRDIE_LINES } from "../../characters/birdie-lines.ts";
+import { SELECT_LINES } from "../../characters/boss-select.ts";
+import { noteSaid, unsaid } from "../../characters/said.ts";
 import { timelineAt, type Timeline, type TimelineNow } from "./timeline.ts";
 
 /** Grex's machine guys' step-off and the dozer's wake (their baked sheets' frames: times and cues), for his intro's cues. */
@@ -210,6 +212,8 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
   folio: {
     name: "Folio",
     line: "Every game's a draft. Write one?",
+    // (Dec 5: more than its one, so it says one not yet said this visit: characters/said.ts.)
+    lines: ["Every game's a draft. Write one?", "You found the quiet room. Welcome.", "This page is clean. Let's write on it."],
     layout: "across",
     custom: true,
     chant: ["It's quiet in here. Stay as long as you like.", "Come back whenever it gets too loud out there.", "Take your time. The page will wait.", "Think as long as you need. I'm in no hurry.", "Quiet helps. So does a clean page."],
@@ -406,9 +410,19 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
 export const introOf = (id: HomeId): BossIntro | null => BOSS_INTROS[id] ?? null;
 /** The room's camera through a boss's challenge: its own (Ginger's), or CHALLENGE_FEEL.cam for its layout. */
 export const introCam = (def: BossIntro, layout: IntroLayout = def.layout): { readonly south: number; readonly west: number; readonly zoom: number } => def.cam ?? CHALLENGE_FEEL.cam[layout];
-/** Its line this time: one of its `lines` (picked by `rand`: Math.random as the room opens), or its `line`. */
-export const lineOf = (def: BossIntro, rand: () => number = Math.random): string =>
-  def.lines?.length ? def.lines[Math.min(def.lines.length - 1, Math.floor(rand() * def.lines.length))]! : def.line;
+/**
+ * Its line this time (picked as the room opens, by `rand`): one of its `lines`, or its `line`, not yet said this visit (Eric, Dec 5:
+ * "he should only say that once", characters/said.ts); all said, one of its town lines (SELECT_LINES, by `home`) not yet said; none
+ * left, null: it says nothing.
+ */
+export function lineOf(def: BossIntro, rand: () => number = Math.random, home?: HomeId): string | null {
+  const own = unsaid(def.lines?.length ? def.lines : [def.line]);
+  const left = own.length ? own : unsaid(home ? (SELECT_LINES[home] ?? []) : []);
+  if (!left.length) return null;
+  const line = left[Math.min(left.length - 1, Math.floor(rand() * left.length))]!;
+  noteSaid(line);
+  return line;
+}
 /** Its channel line this time (one of its `chant`, picked by `rand`: Math.random as the room opens), or null: it has none. */
 export const chantOf = (def: BossIntro, rand: () => number = Math.random): string | null =>
   def.chant?.length ? def.chant[Math.min(def.chant.length - 1, Math.floor(rand() * def.chant.length))]! : null;

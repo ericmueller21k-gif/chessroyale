@@ -961,8 +961,8 @@ function startRoom(
   const marks = found && ci?.def.seated ? seatedMarks(found) : found;
   /** Its channel line this time (Hollow's: one of four, at random), or null. */
   const chant = ci ? chantOf(ci.def) : null;
-  /** Its line this time (Grex's: one of his four calls, at random). */
-  const introLine = ci ? lineOf(ci.def) : "";
+  /** Its line this time (Grex's: one of his four calls, at random), one not yet said this visit; null: none left, it says nothing. */
+  const introLine = ci ? lineOf(ci.def, Math.random, ci.home) : null;
   /** Hollow's dark (his intro's art and timing), or null: any other room or boss. */
   const dk = ci?.dark ?? null;
   const da = ci?.anims && isDark(ci.anims) ? ci.anims : null;
@@ -4550,7 +4550,7 @@ function startRoom(
       // (Away: the town's "zzz" over your tag, at the town's tag size.)
       if (zzz()) drawZzz(g, youHead.x + 9, youHead.y + 10, 1, now, tagA);
     }
-    if (ci && introNow?.line && bossHead.on) drawBubble(introLine, bossHead.x, bossHead.y, bossHead.px);
+    if (ci && introLine && introNow?.line && bossHead.on) drawBubble(introLine, bossHead.x, bossHead.y, bossHead.px);
     // (Rolling Dough: a guard's or the counter zebra's line, the back table's chatter, the talk beat's lines. In Don Dough's challenge,
     // Beanie's line after his pop, over him where he watches: intros/zebra.ts's `crewLine` beat.)
     if (!ci && say && headOf(say.who)) drawBubble(say.text, sayHead.x, sayHead.y, sayHead.px);

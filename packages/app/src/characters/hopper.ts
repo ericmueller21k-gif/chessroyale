@@ -1148,9 +1148,9 @@ export const HOPPER_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   spinSmall: ["A little something. Thanks!", "Small prize. Still a prize."],
   spinEmpty: ["Nothing? Not even a pawn?", "Empty reel. Empty tummy.", "Well, it was fun to spin."],
   carrotsAll: ["Five carrots! That's the game!", "All five! Good game, everyone!"],
-  pawnBounce: ["Boing! Back you go!"],
-  turfHop: ["Hop, hop, hop… mine!"],
-  doubleHop: ["Again, Chirp! Again!"],
+  pawnBounce: ["Boing! Back you go!", "Bounce! Off you go!", "Chirp says no thank you!"],
+  turfHop: ["Hop, hop, hop… mine!", "Our turf now, Chirp!", "Hop! That square's ours."],
+  doubleHop: ["Again, Chirp! Again!", "One more hop!", "Chirp wants another go!"],
   kingAttack: ["Eat your veggies, your majesty!", "Carrots away! And away! And away!", "Open wide, King!"],
 };
 /** How often each moment speaks (the lines' draft: about 5 moves, 5 captures and 5 lost pieces a game have a line). */

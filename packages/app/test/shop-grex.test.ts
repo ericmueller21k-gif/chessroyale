@@ -23,6 +23,7 @@ import { CREW_FORK_AT, CREW_SHEETS, CREW_STEP_OFF } from "../src/town/shops/grex
 import { Machine, along, forkLegs, liftLegs, routeLength, type Leg } from "../src/town/shops/grex-crew.ts";
 import { inTalkRange, isFloor, lightsAt, makeRoom, squaresOf, tapTarget, walkable } from "../src/town/shops/room.ts";
 import { SHOPS, holdLine, priceLine, prizeRows, shopOf } from "../src/town/shops/shops.ts";
+import { newVisit } from "../src/characters/said.ts";
 import { CHALLENGE_FEEL, crewAnims, crewAt, crewCues, crewTimes, introAt, introBeats, introCues, introLength, introOf, lineOf, marksOf, type IntroStep } from "../src/town/shops/challenge.ts";
 import { SIDEKICK_SHEETS } from "../src/town/sidekick-sheets.ts";
 import { BOTS } from "../src/town/world.ts";
@@ -277,7 +278,9 @@ describe("his challenge intro (Nov 4: Eric's design)", () => {
     expect(intro).toMatchObject({ name: "Grex", layout: "across", custom: true });
     expect(intro.lines).toEqual(["Boys! We got a challenger!", "Take five, everybody. We're playing chess.", "Who wants a fifteen-minute break?", "Forks down, boys. Somebody wants a game."]);
     expect(intro.line).toBe(intro.lines![0]);
-    expect(intro.lines!.map((_, i) => lineOf(intro, () => (i + 0.5) / 4))).toEqual(intro.lines);
+    // (Each in a visit of its own: a visit says a line once, characters/said.ts.)
+    expect(intro.lines!.map((_, i) => (newVisit(), lineOf(intro, () => (i + 0.5) / 4)))).toEqual(intro.lines);
+    newVisit();
     expect(lineOf(intro, () => 0.999999)).toBe(intro.lines![3]);
   });
 

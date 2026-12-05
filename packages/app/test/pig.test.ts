@@ -294,7 +294,8 @@ describe("his lines", () => {
     expect(PIG_LINES).not.toHaveProperty("hold");
     expect(PIG_LINES).not.toHaveProperty("spent");
     expect(PIG_LINES).not.toHaveProperty("ultimateWarn");
-    expect(PIG_LINES.ready).toEqual(["I've got you in my sights."]);
+    // (Dec 5: three, so a game's second fill says another.)
+    expect(PIG_LINES.ready).toEqual(["I've got you in my sights.", "Rope's ready. Hold still.", "Got a loop with yer name on it."]);
     expect(PIG_LINES.ultimate).toContain("Too small for all six of us.");
     expect(PIG_LINES.smug!.some((l) => /snort/i.test(l))).toBe(true);
   });
@@ -309,7 +310,8 @@ describe("his lines", () => {
 
   it("his meter full: his line once a fill, then his ready loop (both ropes swinging, no throw) until he fires", () => {
     const base: BeatState = { stage: "crowd", fen: START_FEN, history: [], crowdSide: "w", lastMove: null };
-    expect(bossBeat(kit, { ...base, ready: 0 })).toEqual({ anim: "ready", loop: "ready", key: "ready:0", line: "I've got you in my sights." });
+    expect(bossBeat(kit, { ...base, ready: 0 })).toMatchObject({ anim: "ready", loop: "ready", key: "ready:0" });
+    expect(PIG_LINES.ready).toContain(bossBeat(kit, { ...base, ready: 0 }).line);
     // Later turns of the same fill: the same moment (said once; the loop runs by the clock).
     expect(bossBeat(kit, { ...base, history: ["e2e4", "d7d5"], ready: 0 }).key).toBe("ready:0");
     // His move while he waits: its own beat, then back to the ready loop; thinking as ever.
