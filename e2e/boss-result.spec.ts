@@ -158,9 +158,10 @@ test("a boss battle won: Victory!, no trophy or skull, no record text, the boss'
     await page.setViewportSize({ width: 360, height: 740 });
     await page.waitForTimeout(300);
     const small = await page.evaluate(() => {
+      // (The column is the rewards' column, the room's parent: the row's own parent is its room (.rd-room, Dec 5), as wide as the row.)
       const row = document.querySelector(".results-duo")!.getBoundingClientRect();
-      const col = document.querySelector(".results-duo")!.parentElement!.getBoundingClientRect();
-      return { sideways: document.documentElement.scrollWidth - innerWidth, past: Math.max(0, Math.round(row.right - col.right)) };
+      const col = document.querySelector(".rd-room")!.parentElement!.getBoundingClientRect();
+      return { sideways: document.documentElement.scrollWidth - innerWidth, past: Math.max(0, Math.round(row.right - col.right), Math.round(col.left - row.left)) };
     });
     expect(small, "360 × 740: the row in its column, no sideways scroll").toEqual({ sideways: 0, past: 0 });
     const gap = (await duoSamples(page)).at(-1)!.gap!;

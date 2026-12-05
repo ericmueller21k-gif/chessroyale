@@ -53,6 +53,17 @@
 .es-title.es-title-long {
   font-size: 15px;
 }
+/* Clear of the match's gear (Dec 5: at 360 px "You resigned" ran under it and read "You resignec"; docs/decisions/2026-12-05-small-fixes.md).
+   The gear stands over the screen's top corner (.mm-corner: 44 px in the gutter), so a centered title has the window less that corner
+   on both sides. Each title keeps its own size wherever that holds it (every title at every key size but the smallest phone), else takes
+   the size that does, by its letter count (--es-n, EndHeadline; the pixel type's letters are 1 em wide). From the window's width, so
+   it's set from the first frame and never changes. */
+.results-top > .es-head > .es-title[style] {
+  font-size: min(22px, (100vw - 2 * (var(--gutter, 14px) + 48px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
+}
+.results-top > .es-head > .es-title.es-title-long[style] {
+  font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 48px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
+}
 .es-line {
   margin: 0;
   height: 22px;
@@ -879,7 +890,8 @@
 }
 /* Every boss's whole drawing in its half, your pawn in the other (Eric, Dec 5, Chandy drawn half off the left edge with room to his right:
    "he clearly could be moved over to the right a bit"; docs/decisions/2026-12-05-boss-room-every-size.md). One rule from the drawings, no
-   number per boss. The row is the XP bar's width (`.rd-room`, a container: 100cqw). From ResultDuo: `--rd-l` and `--rd-reach`, how far
+   number per boss. The row is its column's width, at most 420 px (`.rd-room`, a container: 100cqw; nothing between it and the sprite or
+   your pawn may be a container, or their cqw would read that one). From ResultDuo: `--rd-l` and `--rd-reach`, how far
    left and right of his feet he's drawn in his idle, defeat and victory (his props too: Chandy's rifle, Folio's wings), his frame's px;
    `--rd-bh`, his body's height from his head to his feet (bodyHeight, characters/body.ts: his props left out).
    - Your pawn's drawing is 3/4 of his body's height as he's drawn here (Eric, Dec 5: "about 3/4 the height of" the boss, "measure ... the

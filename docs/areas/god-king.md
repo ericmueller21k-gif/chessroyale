@@ -34,7 +34,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   his figure animates on its own canvas loop, his words in their own box (`VoiceBubble` on `kingVoice`), so a screen
   drawn every frame doesn't draw him with it.
 - **His words stand above his head** where there's room up to the next panel, else beside him on the side with more room (a phone:
-  left of him, over the moves panel), never over his head (Eric, Dec 2; `speech-place.ts`, the same placement as the bosses';
+  left of him, over the moves panel; past your pawn when it stands beside him, Dec 5), never over his head or your pawn (Eric, Dec 2; `speech-place.ts`, the same placement as the bosses';
   docs/decisions/2026-12-02-bubbles-above-heads.md). Above him they keep off the chat and a party's teammates and their checks,
   rising up to 24 px over a computer's taller team, with the pop-in's 6 px dip clear too (Dec 3, docs/decisions/2026-12-03-words-over-team.md;
   guard: `e2e/hidden-boss-room.spec.ts`, a line said in each of his idle loop's low frames).

@@ -53,7 +53,12 @@ export type EndTone = "win" | "loss" | "draw";
 export function EndHeadline({ title, line, tone, plain = false }: { title: ComponentChildren; line: string; tone: EndTone; plain?: boolean }) {
   return (
     <div class={`es-head es-${tone}${plain ? " es-plain" : ""}`}>
-      <h1 class={`boss-title es-title${typeof title === "string" && title.length > 12 ? " es-title-long" : ""}`} data-testid="es-title">
+      {/* (Its letter count, so a title fits clear of the match's gear: end-screen.css, `.results-top > .es-head > .es-title`.) */}
+      <h1
+        class={`boss-title es-title${typeof title === "string" && title.length > 12 ? " es-title-long" : ""}`}
+        style={typeof title === "string" ? { "--es-n": String(title.length) } : undefined}
+        data-testid="es-title"
+      >
         {title}
       </h1>
       {/* (The match's line when it has one. A screen whose headline has none (you resigned, out in the crowd) never gets one later, so
