@@ -105,8 +105,11 @@ writing any game text, Handbook, legal page or line a player sees.
     (the director decides when). Flakes only: "Re-run failed jobs" once; a test that fails again is real. Locally, run
     just the specs you're working on, and the `@perf` specs (frame budgets, which CI leaves out:
     `npx playwright test --grep @perf --project phone`), under the shared e2e lock.
-  - **The director checks main's full run after every merge** and fixes red forward right away, before the next merge
-    (or reverts). A red spec: re-run it once; if it's real, find the PR that caused it and fix it forward.
+  - **Merge on the PR's own green; one main run covers the batch (Eric, Dec 5: "There's got to be a way that you don't have to
+    single file everything").** A PR whose own run is green with no flaky test merges right away, without waiting for main's run
+    on the merge before it: each PR's run already tests it in its own copy of the game with main mixed in, and a waiting main run
+    covers every push before it. The director checks each main run and fixes red forward right away (or reverts): a red spec names
+    the PR that caused it. While main is red, only fixes for that red merge. `docs/decisions/2026-12-05-merge-on-green.md`.
   - **Light lane** (numbers or data in settings or vote data, copy, CSS-only, docs, and small UI and layout moves:
     markup and CSS that move or resize things, no new logic): `check` and the PR's e2e run, plus the live check after the
     deploy. No sims: estimate instead. Eric, Oct 29 (a 30-line layout move cost a helper about 470k tokens, nearly all of
