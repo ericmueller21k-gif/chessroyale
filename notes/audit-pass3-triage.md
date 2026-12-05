@@ -80,4 +80,4 @@ sends local mutes only, duplicated fetch/socket loops).
 `SHOP_FREE` off and `PAYMENTS.live` on together; `MODE_RANKS_LIVE` stays off until 1 and 2 land.
 
 ## Order
-The #1249 reviewer (xhigh) runs now. Then A (xhigh, alone); then B and C together (high); then D (xhigh, alone). Should-fix after.
+The #1249 reviewer (xhigh) runs now. Then R1 (Eric, Dec 5: turn on ranked 50 v 50 and Squads; takes items 1 and 2: notes/briefs/mode-ranks-live.md, xhigh alone), then R2 (their screens, hub, mockup first) beside A or B+C, then A, B+C, D. Should-fix after.
