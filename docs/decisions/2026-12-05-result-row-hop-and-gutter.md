@@ -7,6 +7,7 @@ Eric's rule: 16 px between the boss and your pawn, 16 px screen gutters (docs/ru
   is drawn about 3% smaller.
 - **The gutter.** The result screen's sides are 14 px, and a boss drawn up to the row's edge painted at 14 (Wrangler's taunt, Grex, Folio,
   Timber, Dash, Chandy). `.rd-room` gets 2 px more on each side. His 104 px box is now fitted too (Hollow's hung 0.25 px past the gutter).
+  His words start at his box's edge (they began 4 px left of it), so they stay in the gutter with his box (CI: Hollow's bubble at 14 px).
 Out of scope, for the director: a loss's king attack (the `on` stage) still paints 7–14 px from the left edge for some bosses (Hollow,
 Big Boy, Grex, Smudgy, Timber, Wrangler). The rule's checks skip the attack.
 Check: `formats.spec.ts:235` now reaches a level-up (`xp=990&xpgame=12`), samples the hop, and checks his painted pixels and the hopping

@@ -28590,9 +28590,10 @@ body.mo-on .mm-scrim {
     animation: none;
   }
 }
-/* The boss's words start at his box's left edge (his tail over his middle): inside the gutter on a phone, the row is centered. */
+/* The boss's words start at his box's left edge (his tail over his middle): inside the gutter on a phone, the row is centered. (At the edge
+   itself, not 4 px left of it: the row keeps his box inside the 16 px gutter, end-screen.css, and his words with it. Dec 5: 14 px at 390.) */
 .results-duo .boss-char .bc-bubble {
-  left: -4px;
+  left: 0;
   translate: 0 0;
   max-width: min(220px, calc(100vw - 32px));
 }
