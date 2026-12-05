@@ -4,7 +4,7 @@ Eric, Dec 5 (solo Boss alone, iPhone; stills on claude/director-notes, notes/ass
 
 - *"He said upgrade online, even though he already had all of his upgrades."* Every move of his meter's (scatter shot, beam, shields,
   rapid fire, the Lock-on Shot's aim and its shot) used the kit's `power` lines, the upgrade window's. They now say their own,
-  `CHANDY_SHOT_LINES` ("Try this one.", "Hold still.", "Watch this."; placeholders in his voice, like the rest); `power` is the upgrade's
+  `CHANDY_SHOT_LINES` ("Try this one.", "Weapons free.", "Watch this."; placeholders in his voice, like the rest); `power` is the upgrade's
   alone. No lock comes once he's whole (2026-12-05-chandy-whole-stops-locking.md), so "Locked." stops with it.
 - *"Every time he locks on, he jumps down on the board ... it gets a little repetitive."* The lock's moment plays his `point` where he
   stands (`pm-stay`): in a phone's bar (its point ends pointing down at the board) and beside the board on a computer, as before there.

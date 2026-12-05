@@ -33,7 +33,7 @@ export const CHANDY_LINES: Partial<Record<Beat, readonly string[]>> = {
  * lock's words, which were wrong once his rifle was whole (Eric, Dec 5: "He said upgrade online, even though he already had all of his
  * upgrades"). Picked by the moment (components/Chandy.tsx).
  */
-export const CHANDY_SHOT_LINES = ["Try this one.", "Hold still.", "Watch this."] as const;
+export const CHANDY_SHOT_LINES = ["Try this one.", "Weapons free.", "Watch this."] as const;
 
 /**
  * His line as your mate is held for his Dodge (Eric, Nov 26: "he's says something like, I'm not I've got one last trick up my sleeve,
