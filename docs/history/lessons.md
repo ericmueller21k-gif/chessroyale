@@ -1489,3 +1489,29 @@ for one boss (Big Boy's hand number for his feet, Oct 25) or one size (the stage
 slid a wide one aside, put its frame's bottom on the line whatever the empty rows under its feet, and sized the stage from constants that
 only held where they were measured. Fixed by measuring each boss's body from his drawing, keeping it on the middle, measuring the room the
 grid leaves, and leaving out every drawn ground shadow in one place. docs/decisions/2026-12-04-boss-stage-center.md.
+
+## The town back after a lost context, on a busy runner (Dec 5, 2026)
+
+**What happened:** town-street-render.spec.ts:258 (Eric's Nov 13 rule: a lost context draws nothing until it's back) passed only on its
+retry on main, and failed twice on one PR's runs the same day; locally, under CPU load, 8 of 8 failed.
+
+**Why:** phase 1c (Nov 28) made "back" a load: the town's files fetched again and everything uploaded and warmed under the loading card.
+That PR updated town-street-load.spec.ts's check of a lost context (a 30 s wait, the card read) but not this older test, which still
+polled `lost` with expect.poll's default 5 s, the timing of a few textures made again.
+
+**The fix:** the test waits for what the game does: the card up as the context returns, then the card lifting with a load's budget.
+docs/decisions/2026-12-05-town-webgl-back.md.
+
+## A pinch that ran you a square (Dec 5, 2026)
+
+**What happened:** town-controls.spec.ts:599 ("no finger of a pinch walks you") passed only on its retry in PR #1274's run: after three
+two-finger pinches, the pawn stood one square north of where it began. Eric's rule (Dec 4): neither finger of a pinch walks you.
+
+**Why:** the browser hands over a pinch's two downs as two events, one per finger, as a phone does. On a busy page a frame can run between
+them. The hold-to-run check in that frame counted from the first finger's touch time, which the late page saw as long past the hold time,
+so it ran you before the second finger was handled. The Nov 14 fix judged the release on the touch's own times but left the frame's
+check judging on the clock. A run that frame starts also took away the first-time hint for good.
+
+**The fix:** the frame's check counts from the first frame that saw the press, and a second finger stamped before the hold time takes back
+a run a frame started; the hint waits until the run is settled. The spec now pinches on a busy page too (first finger stamped 400 ms
+back): the old code walked in 3 runs out of 3. docs/decisions/2026-12-05-town-pinch-walk.md.

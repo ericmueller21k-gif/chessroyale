@@ -14,12 +14,14 @@ const PROFILE = { user: { id: "u", name: "P", icon: "", signedIn: true, email: n
 function server() {
   const stored: Locker = structuredClone(LOCKER);
   const sent: { slot: string; item: string | null }[] = [];
+  const keep: (boolean | undefined)[] = [];
   const waiting: { go: (ok: boolean) => void }[] = [];
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
     if (path.startsWith("/api/me")) return Response.json(PROFILE);
     const b = JSON.parse(String(init?.body)) as { slot: "head" | "weapon"; item: string | null };
     sent.push(b);
+    keep.push(init?.keepalive);
     const ok = await new Promise<boolean>((go) => waiting.push({ go }));
     if (!ok) return Response.json({ message: "nope" }, { status: 500 });
     Object.assign(stored, withPicks(stored, { [b.slot]: b.item }));
@@ -29,7 +31,7 @@ function server() {
     await vi.waitFor(() => expect(waiting.length).toBeGreaterThan(0));
     waiting.shift()!.go(ok);
   };
-  return { sent, next };
+  return { sent, keep, next };
 }
 
 beforeEach(() => {
@@ -64,6 +66,8 @@ describe("a locker pick", () => {
     ]);
     expect(account().profile?.locker?.equipped.head).toBe("b");
     expect(account().lookSave).toBeNull();
+    // (Each save outlives a page reloaded or left as it goes, Dec 5.)
+    expect(s.keep).toEqual([true, true]);
   });
 
   it("a failed save puts back the look the server last answered, and says so", async () => {

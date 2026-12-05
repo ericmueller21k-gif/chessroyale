@@ -139,7 +139,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   headless tests: `failIfMajorPerformanceCaveat` refuses the first context), none, which halves a frame there (Oct 30,
   later). **It never falls back to today's town** (Eric, Nov 13: he saw the old town on his iPhone; `town/gl-fail.ts`,
   [2026-11-13-town-no-old-fallback.md](../decisions/2026-11-13-town-no-old-fallback.md)). Context lost: nothing drawn until it's back
-  (textures made again), however often; lost while the page is hidden (iOS drops WebGL in the background) it waits for the page to
+  (then everything loaded again under the loading card, no time cap: `restoreTown`), however often; lost while the page is hidden (iOS drops WebGL in the background) it waits for the page to
   show, then gets 5 s (`LOST_WAIT_MS`) to come back. Not back, or WebGL failing as it starts (no context, its shader fails): the
   street town reloads once (`/town`, the same query); failing again within 2 minutes of that (`RETRY_WINDOW_MS`, the time kept in
   the tab's session storage), the town's box shows the loading card's look with "The town didn't load. Please retry." and a
@@ -1375,7 +1375,9 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   - **A pinch steps the zoom** (Dec 4, `town/pinch.ts`, pure): two fingers on the map zoom in a step each time they spread by
     `streetPinchRatio` (1.5) and out a step each time they close by it, measured from the last step, so a pinch lands on the same five
     steps as − and +. Fingers closer than `streetPinchMinPx` (40) count as that far apart. The second finger drops the first one's tap,
-    look round or run, and neither finger walks you as it lifts.
+    look round or run, and neither finger walks you as it lifts. On a busy page (Dec 5): the frame's hold check counts from the first
+    frame that saw the press, and a second finger stamped before the hold time takes back a run a frame started (`press.ts pinched`,
+    `Walker.standOn`); the hint ignores that run till it's settled (`unsure`). [2026-12-05-town-pinch-walk.md](../decisions/2026-12-05-town-pinch-walk.md).
   - **The opening zoom step** is the third (`streetZoomStart` 2, Eric: "number three"); the park's step out goes from there to the
     overview, never further (`streetZoomParkMax`). The rows' culling stays at the in and mockup steps (`zoom <= 1`).
   - **The minimap** (`town/minimap.ts`, `TownMap.tsx`), built from the plan's data (`street.ts`: ground, lots, walls, park,

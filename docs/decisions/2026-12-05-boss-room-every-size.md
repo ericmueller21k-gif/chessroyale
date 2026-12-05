@@ -23,7 +23,7 @@ Everything else was whole at every size.
 
 ## The rule, in shared code (no number per boss)
 
-- **The result screen** (`ResultDuo.tsx`, `end-screen.css`): the row is the XP bar's width (a container, at most 420 px). ResultDuo gives
+- **The result screen** (`ResultDuo.tsx`, `end-screen.css`): the row is its column's width (a container, at most 420 px). ResultDuo gives
   how far left and right of his feet he's drawn in the figures this result shows him in (his idle, plus his victory on a loss or his
   defeat on a win: his props and swings included). His whole drawing's middle stands at the left half's middle and your pawn's at the right
   half's; he moves right only as far as his whole drawing needs to stay in the row, and left only as far as 16 px to your pawn needs.
@@ -35,9 +35,10 @@ Everything else was whole at every size.
   another's box; a boss without a corner set by hand is sized from his bar's size against Boingo's (26% of the board for his 72 px at 1.12)
   with his feet where Boingo's stand (10% across, 16.5% down), so his size against the board is his bar's. Then he's nudged right only as
   far as his drawing needs to start inside the window's left edge (`castLeft`: the cast's and its after-idle's frames, turned as he
-  stands). The hand-set corners (Wrangler, Alfil, Chub & Chirp, Smudgy, Moo, Puddles, Babur, Folio, Timber, Hollow) keep their places as
-  custom properties; only Timber's moves (by 7 to 12 px). The hand-tied throws (Chub's carrots, Babur's hoops, Smudgy's brush, Hollow's
-  darkness) leave from boxes that didn't move.
+  stands). The hand-set corners (Wrangler, Alfil, Chub & Chirp, Smudgy, Moo, Puddles, Babur, Folio, Timber, Hollow, Sawyer) keep their
+  places as custom properties; Timber's moves by 7 to 12 px, Hollow's by up to 2.5 px (390 and 430) and Wrangler's warning by about 24 px
+  at 390, each only to be whole on the screen. The hand-tied throws (Chub's carrots, Babur's hoops, Smudgy's brush) leave from boxes that
+  didn't move, and Hollow's darkness leaves his chest in his nudged box (`casterNudge`; Dec 5, docs/decisions/2026-12-05-small-fixes.md).
 - **Beside the board from 900 to 1099 px** (`BossCharacter.tsx` `sideHead`): `--bs-head`, how much further than Sawyer's 44 sprite px his
   drawing reaches out from his box's middle (SIDE_REACH, turned as he stands, with his box's shift), worked out from his drawing for every
   boss. Folio's hand-set 14 px goes.

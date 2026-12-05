@@ -71,6 +71,28 @@ describe("choosePlace", () => {
     expect(tops[0], "the same place for either frame").toBe(tops[1]);
   });
 
+  it("never over your pawn: past it, beside the God King's head, when it stands right beside him (a phone's strip, 360 x 640, Dec 5)", () => {
+    // (Measured in Boss alone: his head, your clock's row above them, the moves panel, your pawn left of him. His words fell back to their
+    // own place, left of him over your pawn, as the pawn was soft beside him.)
+    const king: Box = { left: 273, top: 508, right: 328, bottom: 524 };
+    const phone: Box = { left: 4, top: 4, right: 356, bottom: 636 };
+    const row: Box = { left: 25, top: 469, right: 329, bottom: 503 };
+    const moves: Box = { left: 25, top: 509, right: 213, bottom: 634 };
+    const pawn: Box = { left: 213, top: 509, right: 271, bottom: 571 };
+    expect(choosePlace(195, 60, king, phone, [row], [moves]), "without the figures: no place by his head, its own place over the pawn").toBeNull();
+    const p = choosePlace(195, 60, king, phone, [row], [moves], [pawn])!;
+    expect(p.tail).toBe("right");
+    const b = box(p, 195, 60);
+    expect(b.right).toBe(pawn.left - BUBBLE_GAP);
+    for (const o of [pawn, row, king]) expect(overlaps(b, o), JSON.stringify(o)).toBe(false);
+    // (Its tail level with his head.)
+    expect(p.top + p.at).toBeGreaterThanOrEqual(king.top);
+    expect(p.top + p.at).toBeLessThanOrEqual(king.bottom);
+    // (Above him, never over it either.)
+    const q = choosePlace(120, 40, { left: 300, top: 300, right: 340, bottom: 320 }, phone, [], [], [{ left: 240, top: 250, right: 400, bottom: 290 }])!;
+    expect(overlaps(box(q, 120, 40), { left: 240, top: 250, right: 400, bottom: 290 })).toBe(false);
+  });
+
   it("stays on the screen and never over a hard panel; null when nothing fits", () => {
     const all: Box = { left: 0, top: 0, right: 1366, bottom: 768 };
     expect(choosePlace(200, 52, head, screen, [{ ...all, bottom: 399 }, { ...all, top: 441 }, { ...all, right: 399 }, { ...all, left: 461 }], [])).toBeNull();

@@ -365,7 +365,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   (`.locker-saving`, its place always there) until saved; the saves go one at a time, so a second tap while one saves wins; a failed save puts
   back the server's last look, "Not saved: your last look is back." Guards: `packages/app/test/locker-pick.test.ts`, `e2e/shop.spec.ts`
   ("a locker tap shows its pick before the save answers…"). A test that leaves the page after a tap (a `goto`, a reload) first waits for
-  `.locker-saving` to empty: Worn shows before the save is done, and a page load cut it off, so the town read the old look (Dec 5).
+  `.locker-saving` to empty: Worn shows before the save is done, and a page load cut it off, so the town read the old look (Dec 5). Each
+  equip save (the locker's and a God King effect's) is sent with `keepalive`, so a reload or leaving mid-save no longer loses it (Dec 5).
 - **Admins own one of every item** (`ADMIN_EMAILS`; Oct 31): every crate item and God King effect they don't really own,
   as an admin copy (`core/admin-copies.ts`: red, emerald second color, 100% purity, id `admin:<item>`), tagged "Admin" in
   the locker. Never stored: the server adds them in `lockerState` and `shopState`, accepts them in `equipLocker` and

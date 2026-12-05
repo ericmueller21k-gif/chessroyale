@@ -271,7 +271,11 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
         const back = new Promise((ok) => cv.addEventListener("webglcontextrestored", ok, { once: true }));
         ext.restoreContext();
         await back;
+        // (The card is up from the moment the context is back, and the town not drawn: town-street-load.spec.ts's lossCheck reads the same.)
+        await new Promise((ok) => requestAnimationFrame(ok));
+        return { card: !!document.querySelector(".town-loading [role=progressbar]"), lost: (window as unknown as P).__townPaint().lost };
       }
+      return null;
     }, restore);
   type P = { __townPaint: () => { backend: string; lost: boolean } };
   const paint = () => page.evaluate(() => (window as unknown as P).__townPaint());
@@ -293,9 +297,13 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
     });
   await mark();
   for (let i = 0; i < 2; i++) {
-    await lose(true);
-    // Back: drawing again with WebGL (its textures made again), the world not blank, still the street town, the same page.
-    await expect.poll(async () => (await paint())?.lost, { message: "back" }).toBe(false);
+    expect(await lose(true), "the context back: the loading card up again and nothing drawn yet").toEqual({ card: true, lost: true });
+    // Back: drawing again with WebGL, the world not blank, still the street town, the same page. Since Nov 28 (phase 1c) "back" is a load:
+    // the town's files fetched again and everything uploaded and warmed under the loading card, with no time cap (Eric's "load first, then
+    // show"). So this waits for that card to lift, with the first load's budget (`openStreet`), and then the town draws at once. (Until Dec 5
+    // it polled `lost` for 5 s, written when back was a few textures made again: on a busy runner the load outlasted it, main's run, Dec 5.)
+    await expect(page.locator(".town-loading"), "the town's pictures on the GPU again: the loading card lifts").toHaveCount(0, { timeout: 40_000 });
+    expect((await paint())!.lost, "back").toBe(false);
     expect((await paint())!.backend).toBe("webgl");
     expect(await colors(), "the world drawn again with WebGL").toBeGreaterThan(40);
     expect(await you(page)).toEqual([22, 25]);
