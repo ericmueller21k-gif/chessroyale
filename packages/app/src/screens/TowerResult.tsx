@@ -139,9 +139,10 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
     state: left ? "out" : top ? "top" : won ? "won" : lives >= 0 ? "lost" : "out",
     party: true,
     waiting: false,
-    // (A party floor's tickets: each member's own, paid by the match room as it writes their climb (server tower.ts partyFloorWrite).)
-    stack: won,
-    ...(won ? { tickets: { earned: floorTickets(floor), total: null } } : {}),
+    // (A party floor's tickets: each member's own, paid by the match room as it writes their climb (server tower.ts partyFloorWrite); none
+    // for someone helping in another's climb (`mine` "none": no climb of theirs moved, as no crate or best).)
+    stack: won && tp.mine !== "none",
+    ...(won && tp.mine !== "none" ? { tickets: { earned: floorTickets(floor), total: null } } : {}),
   };
 }
 

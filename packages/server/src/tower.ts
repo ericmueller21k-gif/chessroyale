@@ -603,10 +603,10 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   );
   if (!applied) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind, opts.signedInOnly);
   await bestAfter(sql, userId, outcome, floor, before.floors[floor - 1] ?? [], now);
-  // (A floor won pays its tickets (Dec 5; tower-shop.ts payTickets): after the result is taken, so only a floor really won pays; once,
-  // by the floor's id, so the same result sent again (resultAgain) pays only what this missed.)
-  const tickets = outcome === "won" ? await floorTicketsPaid(sql, userId, body.fight, floor, now, opts.signedInOnly) : undefined;
   await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now), now);
+  // (A floor won pays its tickets (Dec 5; tower-shop.ts payTickets): after the result is taken, so only a floor really won pays; once,
+  // by the floor's id, so the same result sent again (resultAgain) pays only what this missed. Last: a failure here leaves nothing else undone.)
+  const tickets = outcome === "won" ? await floorTicketsPaid(sql, userId, body.fight, floor, now, opts.signedInOnly) : undefined;
   return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, opts.pool, kind, row.squad === 1)) } };
 }
 

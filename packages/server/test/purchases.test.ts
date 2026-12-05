@@ -98,7 +98,8 @@ describe("the migration, on a copy of the schema as it was before (live data, ev
     const rowsBefore = (t: string) => db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all();
     const kept = Object.fromEntries(["wallets", "ledger", "ledger_accounts", "results"].map((t) => [t, rowsBefore(t)]));
     // (The wallet's rows gain the coin boost's three counts, at 0: payments PR 4, Nov 26.)
-    kept.wallets = kept.wallets!.map((r) => ({ ...(r as object), boost_crates: 0, boost_minutes: 0, crate_bonus: 0 }));
+    // (And the Battle Tower's Tickets, at 0: Dec 5.)
+    kept.wallets = kept.wallets!.map((r) => ({ ...(r as object), boost_crates: 0, boost_minutes: 0, crate_bonus: 0, tickets: 0 }));
     // (A result's row gains the Hidden Boss's forms count, NULL on every older row (no backfill): #990, Nov 27.)
     // (And a 50 v 50's rank points, NULL on every older row (no backfill): mode ranks PR 3, Nov 30. And whether a Squads rank is still
     // to come, NULL on every older row: mode ranks PR 4's review fixes, Dec 2.)
