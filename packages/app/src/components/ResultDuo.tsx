@@ -52,9 +52,12 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
   const attacking = stage === "on" && !!ka && !!ch;
   // (The pawn's jolts, by CSS, from the first lash: its delay from its first drawing, decided once, so a redraw never moves it.)
   const [lashIn] = useState(() => at + (KING_ATTACK.lashAt - KING_ATTACK.landAt) - Date.now());
-  // (How far right of his feet he's drawn in any figure the result shows him in, his frame's px: the row's gap keeps 16 px from it to
+  // (How far right of his feet he's drawn in any figure this result shows him in, his frame's px: the row's gap keeps 16 px from it to
   // your pawn, end-screen.css. Mirrored where his place turns him, as BossCharacter draws him.)
-  const fig = kit ? drawnBox(boss.name, kit.ch, [kit.anims.idle ?? "idle", kit.anims.defeat ?? "defeat", kit.anims.victory ?? "victory"]) : null;
+  // (Only the figures this result shows him in: his defeat on your win, his victory on your loss, his idle in every one. Chandy's victory
+  // reaches far less right than his fall, so the row needn't keep room for a figure he never shows: Dec 5.)
+  const shows = [kit?.anims.idle ?? "idle", ...(result === "crowd" ? [kit?.anims.defeat ?? "defeat"] : result === "boss" ? [kit?.anims.victory ?? "victory"] : [])];
+  const fig = kit ? drawnBox(boss.name, kit.ch, shows) : null;
   const turn = !!kit && placeFacing(kit, kit.ch, "results").mirror;
   const reach = kit && fig ? (turn ? kit.ch.foot[0] - fig.left : fig.right - kit.ch.foot[0]) : 0;
   // (And how far left of them, his props included (Chandy's rifle, Wrangler's rope): the row stands his whole drawing in its half, end-screen.css.)

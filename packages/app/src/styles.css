@@ -26648,12 +26648,10 @@ body.mo-on .mm-scrim {
 }
 /* Beside the board on a computer its wing reaches 45 sprite px toward the board (its frame 97 wide, its feet at 52), the most
    of any boss: it stands 6 sprite px further out than its feet would put it, so its tip clears the board as the others do.
-   Its head then reaches 58 sprite px out, 14 past Sawyer's 44 that the window's room is sized for (--bs-head). */
+   Its head then reaches 58 sprite px out, 14 past Sawyer's 44 that the window's room is sized for (--bs-head, worked out from its
+   drawing since Dec 5: BossCharacter.tsx sideHead). */
 .boss-char.place-side.ch-folio {
   --bc-shift: calc(-6 * var(--bc-scale));
-}
-.screen.game:has(.board-row > .boss-side .ch-folio) {
-  --bs-head: 14px;
 }
 /* Its banners: ruled lines of its ink-blue page, a vermilion edge (its seal). */
 .fight-banner.power-cut.folio .fb-band {

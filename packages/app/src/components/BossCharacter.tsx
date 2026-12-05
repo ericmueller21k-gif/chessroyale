@@ -24,6 +24,7 @@ import { KING_REACH, SIDE_FEEL, SIDE_REACH, SIDE_SWING, sideSizes } from "../cha
 import { GOD_KING } from "../characters/god-king.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
+import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 
 /**
  * A raid boss as a character (if it has one: see characters/kits.ts), standing across the board from the God King: on a
@@ -656,6 +657,28 @@ export function BossSide({ match, children }: { match: GameView; children?: Comp
   );
 }
 
+/**
+ * From 900 to 1099 px he stands at 1× and the window keeps room left of the board for a drawing 44 sprite px out from his box's middle
+ * (Sawyer's; styles.css `--bs-reach`). `--bs-head`: how much further his own drawing reaches out, at rest and where each beat ends
+ * (SIDE_REACH, turned as he stands, and moved as his box moves it: Timber's and Folio's `--bc-shift`), so every boss is whole in the
+ * window there (Eric, Dec 5: Timber's saw was 9 px past the left edge of a tablet held across; docs/decisions/2026-12-05-boss-room-every-size.md).
+ * Worked out from his drawing, no number per boss. Elsewhere none.
+ */
+function sideHead(side: HTMLElement, name: string, at: CSSStyleDeclaration) {
+  const kit = bossKit(name);
+  const box = side.querySelector(".boss-char")?.getBoundingClientRect();
+  const sprite = side.querySelector(".boss-char-sprite");
+  const drawn = kit ? SIDE_REACH[kit.ch.id] : undefined;
+  if (!matchMedia(media(COMPUTER_LAYOUT)).matches || !kit || !box?.width || !sprite || !drawn) return void at.removeProperty("--bs-head");
+  const mirror = placeFacing(kit, kit.ch, "side").mirror;
+  const cv = figureRestBox(sprite, kit.ch, mirror);
+  const sx = cv.width / kit.ch.w;
+  if (!sx) return;
+  const feetX = mirror ? cv.right - kit.ch.foot[0] * sx : cv.left + kit.ch.foot[0] * sx;
+  const out = (mirror ? drawn[2] : drawn[0]) * sx - (feetX - (box.left + box.width / 2));
+  at.setProperty("--bs-head", `${Math.max(0, Math.ceil(out - 44 * sx))}px`);
+}
+
 /** Where the figures beside the board are sized (styles.css reads `--side-s` and `--king-k` there): a computer from 1100 px wide. */
 export const SIDES = "(min-width: 1100px) and (min-height: 600px)";
 /**
@@ -675,6 +698,7 @@ function fitSides(side: HTMLElement | null, name: string) {
   const at = (screen.closest<HTMLElement>(".arena") ?? screen).style;
   if (!matchMedia(media(SIDES)).matches) {
     for (const v of vars) at.removeProperty(v);
+    sideHead(side, name, at);
     return;
   }
   const rect = (e: Element | null | undefined) => {
