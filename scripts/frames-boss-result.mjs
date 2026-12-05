@@ -81,6 +81,7 @@ const sampling = p.evaluate(
           past: bs && pawn ? Math.round(bs[1] - pawn.right) : null,
           br: bs && !attack ? bs[1] : null,
           pl: pawn ? pawn.left : null,
+          bl: document.querySelector(".results-duo .boss-char")?.getBoundingClientRect().left ?? null,
         });
         if (performance.now() - t0 < 4000) requestAnimationFrame(tick);
         else resolve(out);
@@ -115,6 +116,8 @@ for (const st of ["-", "wait", "on", "done"]) {
   // (The worst case whatever the timing: his rightmost painted column in any frame against your pawn's art box's leftmost edge in any frame, the hop's widest.)
   const brs = ss.map((s) => s.br).filter((v) => v !== null), pls = ss.map((s) => s.pl).filter((v) => v !== null);
   if (brs.length && pls.length) console.log(`${st}: worst-case gap ${Math.round((Math.min(...pls) - Math.max(...brs)) * 10) / 10} px`);
+  const bls = ss.map((s) => s.bl).filter((v) => v !== null);
+  if (bls.length) console.log(`${st}: his box's leftmost ${Math.round(Math.min(...bls) * 10) / 10} px`);
   console.log(`${st}: max past the pawn ${Math.max(...ss.map((s) => s.past ?? -1e9))}; min gap ${Math.min(...gaps)} px; leftmost ${Math.min(...ss.map((s) => s.left ?? 1e9))}; rightmost ${Math.max(...ss.map((s) => s.right ?? 0))}; vw ${p.viewportSize().width}`);
 }
 // Stills: the row now (after 4 s: at rest), and, for a loss, a fresh run's mid-attack frames are in the timeline above.

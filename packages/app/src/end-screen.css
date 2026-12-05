@@ -922,7 +922,13 @@
   /* (Your pawn's hop as a level is reached (fd-hop, styles.css) widens its art box to 1.13 at its landing, about its middle: the 16 px and
      the row's edge are kept to that widest box, so they hold through the hop (Dec 5: 7 to 15 px on a draw for several bosses).) */
   --rd-hop: 1.13;
-  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px)));
+  /* (His box, `--rd-bw` about his feet, keeps inside the row as well as his drawing: the second fit is for a boss drawn less than half his box
+     left of his feet (Hollow, Dec 5: his box 0.25 px past the gutter at 390 once your pawn's hop took its room).) */
+  --rd-k: min(
+    var(--rd-kmax),
+    tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px)),
+    tan(atan2(100cqw - var(--rd-g) - var(--rd-bw) / 2, (var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px))
+  );
   --rd-pk: calc(var(--rd-q) * var(--rd-k) / 68);
   --rd-s: calc((var(--rd-l, 0) + var(--rd-reach, 0)) * var(--rd-k) * 1px);
   /* (Your pawn's art box: the 16 px are kept to it, not to the bare pawn inside it, since what your pawn wears can fill it. Dec 5, the
@@ -930,7 +936,7 @@
   --rd-p: calc(var(--rd-q) * var(--rd-k) * 1px);
   /* (The art box at the hop's widest: the room your pawn takes in the row.) */
   --rd-ph: calc(var(--rd-p) * var(--rd-hop));
-  --rd-cb: max(var(--rd-s) / 2, min(25cqw, 100cqw - var(--rd-ph) - var(--rd-g) - var(--rd-s) / 2));
+  --rd-cb: max(var(--rd-s) / 2 + max(0px, var(--rd-bw) / 2 - var(--rd-l, 0) * var(--rd-k) * 1px), min(25cqw, 100cqw - var(--rd-ph) - var(--rd-g) - var(--rd-s) / 2));
   --rd-fx: calc(var(--rd-cb) - var(--rd-s) / 2 + var(--rd-l, 0) * var(--rd-k) * 1px);
   --rd-cp: min(100cqw - var(--rd-ph) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-ph) / 2));
   --rd-yw: min(176px, 2 * (100cqw - var(--rd-cp)));
