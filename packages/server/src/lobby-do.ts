@@ -967,7 +967,7 @@ export class Lobby extends DurableObject<Env> {
  * lobby a test switch made (except ?xpgame=MINUTES: that long, with enough moves). A friends' lobby (not matchmade) pays the win
  * once an XP day per set of opponents (`opponents`: player ids, xpOpponents; only those with accounts count). A match where one
  * device's word stood alone (`unvouched`) pays as a solo game, and so does a judge's whose job went unchecked (unauditedFor). A Boss
- * Battle party's, a tower party floor's, the Hidden Boss's room's and a one-person raid's pay by SOLO_PAY too (soloPayRoom: no coins, its
+ * Battle party's, a tower party floor's, the Hidden Boss's room's and a one-person raid's pay by SOLO_PAY too (soloPayRoom: coins only from the day's SOLO_PAY.coinsPerDay, its
  * levels wait). Keyed by the match (its code and start).
  */
 export function lobbyXpGame(
@@ -1018,7 +1018,7 @@ export function lobbyXpGame(
  * (`tower`) and the Hidden Boss's room (`room`: his first phase), and a boss raid everyone who took a seat in is one person (`alone`: one
  * account, or one device for a guest; bots beside them). The tower's floors and his room were left out on Dec 3 because our server was to
  * play their bosses (the design's PR 3); until it does, their bosses' moves are the host's alone, the same farm as a Boss Battle party's
- * (the outside audit of Dec 4, finding 1). Its results pay no coins and drop no boss token, and the levels they reach wait (xp.ts
+ * (the outside audit of Dec 4, finding 1). Its results pay coins only from the day's SOLO_PAY.coinsPerDay and drop no boss token, and the levels they reach wait (xp.ts
  * grantXp). Keyed to the room's kind, never to `unvouched` in general: an honest room that lost its checker to a blip keeps XP's "solo"
  * cap. A seat that left before move 1 (`early`) doesn't count, as in `ranked()`: it never checked a boss move, so a second account that
  * resigns at the start can't make a raid two people's (the review of #1204, S1). One that leaves after move 1 still counts: it looks the

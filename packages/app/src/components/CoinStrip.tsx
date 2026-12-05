@@ -1,7 +1,7 @@
 import { Fragment, type RefObject } from "preact";
 import { createPortal } from "preact/compat";
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { END_SCREEN, coinStripView, soloCoinInfo, type SoloPay, type XpGrant } from "@chessroyale/core";
+import { END_SCREEN, SOLO_PAY, coinStripView, soloCoinInfo, type SoloPay, type XpGrant } from "@chessroyale/core";
 import coinUrl from "../coin/coin.png?url";
 import { play, warmSounds } from "../sound.ts";
 
@@ -252,7 +252,7 @@ export function CoinStrip({ xp, none, api }: { xp: XpGrant | null | undefined; n
   }, [view?.why, total]);
   useLayoutEffect(() => () => run.current?.stop(), []);
 
-  const [about, setAbout] = useState<SoloPay | null>(null);
+  const [about, setAbout] = useState<{ kind: SoloPay; pays: boolean } | null>(null);
   const state = xp === undefined ? "wait" : view!.why ? "none" : "ready";
   // (The (i): its tap area the whole strip (its ::after), a button, so a tap on it never skips the end screen's run.)
   const info = view?.info ? (
@@ -325,7 +325,7 @@ export function CoinStrip({ xp, none, api }: { xp: XpGrant | null | undefined; n
           </span>
         </div>
       )}
-      {about && createPortal(<SoloCoinInfo kind={about} onClose={() => setAbout(null)} />, document.body)}
+      {about && createPortal(<SoloCoinInfo kind={about.kind} pays={about.pays} onClose={() => setAbout(null)} />, document.body)}
     </div>
   );
 }
@@ -335,8 +335,9 @@ export function CoinStrip({ xp, none, api }: { xp: XpGrant | null | undefined; n
  * app's normal card in the middle of the screen, as the sign-up prompt's (`fd-sheet su-card`), light and dark mode. OK, the ✕, Escape or a
  * tap outside close it. Escape heard as the card is drawn (a layout effect, capture: LESSONS, "Escapes lost as a pop-up opened").
  */
-export function SoloCoinInfo({ kind, onClose }: { kind: SoloPay; onClose: () => void }) {
-  const t = soloCoinInfo(kind);
+export function SoloCoinInfo({ kind, pays, onClose }: { kind: SoloPay; pays: boolean; onClose: () => void }) {
+  // (`pays` false: the card's "don't earn coins" form, matching a line that says so.)
+  const t = soloCoinInfo(kind, pays ? SOLO_PAY : { coinsPerDay: 0 });
   const ok = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     ok.current?.focus();

@@ -153,7 +153,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   `gameCoins`, the numbers `PLAY_COINS`; the payments design's section 6): every counted game pays coins with its XP, in `grantXp`'s
   own batch (`server/play-coins.ts`): `coins:<game>:<ledger id>` (reason `play`: 1.8 of XP's minutes, at least 1 online, until the XP
   day's 300) and `coinsbonus:<game>:<ledger id>` (reason `play-bonus`: a win 15, a ranked draw 5, a 50 v 50 team's top 3 +10, Squads
-  40/25/15/5, by the day's steps: full to 150 earned, half to 350, a quarter to 550, none past; 600 a day at most). Each op's guard
+  40/25/15/5, by the day's steps: full to 150 earned, half to 350, a quarter to 550, none past; 600 a day at most from these games, and games on one device's word add up to 30 more: SOLO_PAY below). Each op's guard
   reads the XP day's totals in the same statement (the ledger's own sums, from `xpDayStart`, no table of their own), the play op the
   day's 300, the bonus op the day's paid bonus as read and, with a win, XP's win op (its friends'-lobby rule); one refused (a game
   landing at the same moment) is worked out again and tried alone (up to 4 tries in all with these guards, then one more with the bonus
@@ -175,10 +175,12 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   in the same statement (and, where XP's solo cap timed it, its XP time op); never boosted, so no boost minutes go. Its coins answer
   `soloPay` with the kind and `today.solo` (the day's allowance used). The strip shows the count with "Solo games earn up to 30 coins a
   day." ("Boss battles with friends …", "Boss raids on your own …", "Battle Tower floors …", "This boss fight …") in the parts' place,
-  or, with none left, "You've earned today's 30 coins from solo games." ("… from games like this." for the rooms), each with an (i) whose
-  tap (the whole strip) opens the app's normal card (`fd-sheet su-card`, never the blue window): coins can be bought with real money and
+  or, once the day's are used (the game that uses them up shows its count with it), "You've earned today's 30 coins from solo games."
+  ("… 30 coins, shared with solo games." for the rooms), each with an (i) whose tap (the whole strip) opens the app's normal card (`fd-sheet su-card`, never the blue window): coins can be bought with real money and
   such a game can't be checked, so it pays a little (core `SOLO_COIN_LINES`, `soloCoinInfo`; `CoinStrip.tsx` `SoloCoinInfo`). 0 turns it
-  off: the coins answer `none` with the kind and the strip's Dec 3 lines ("Games on your device don't earn coins.", …), with the (i).
+  off: the coins answer `none` with the kind and the strip's Dec 3 lines ("Games on your device don't earn coins.", …), with the (i)
+  in its "don't earn coins" form (so does a row saved Dec 3 to 5). A game that paid none with the day not full (under a counted
+  minute) says "This game was too short to earn coins.", with no (i).
   XP, the daily reward and quests as before. `tokensPerDay` is 0 and only 0 is built (`satisfies 0` in boss-tokens.ts fails the typecheck
   on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so

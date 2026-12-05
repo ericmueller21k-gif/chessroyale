@@ -220,13 +220,16 @@ describe("the end screen's coin strip (Nov 25): its view of a game's grant", () 
 
   it("the strip for a game on one device's word (Eric, Dec 5): its coins and what such games earn, or the line that the day's are earned, or (switched off) that they don't earn coins; each with the (i) and its pop-up's words", () => {
     const sp = (play: number, solo: number, kind: SoloPay = "device"): PlayCoins => ({ play, bonus: 0, parts: [], step: null, today: { play: 0, bonus: 0, solo }, soloPay: kind });
-    expect(coinStripView(grant(sp(18, 18)))).toEqual({ total: 18, parts: [], today: "", why: null, line: "Solo games earn up to 30 coins a day.", info: "device" });
-    expect(coinStripView(grant(sp(12, 30)))).toMatchObject({ total: 12, line: "Solo games earn up to 30 coins a day." });
-    expect(coinStripView(grant(sp(0, 30)))).toEqual({ total: 0, parts: [], today: "", why: "You've earned today's 30 coins from solo games.", info: "device" });
-    expect(coinStripView(grant(sp(0, 0)))).toMatchObject({ total: 0, why: "No coins this game.", info: "device" });
-    expect(coinStripView(grant(sp(9, 9, "party")))).toMatchObject({ line: "Boss battles with friends earn up to 30 coins a day.", info: "party" });
-    expect(coinStripView(grant(sp(0, 30, "alone"))).why).toBe("You've earned today's 30 coins from games like this.");
-    expect(coinStripView(grant({ ...pc(0, 0, [], 40), none: "room" }))).toMatchObject({ why: COIN_NONE_LINES.room, info: "room" });
+    const dev = { kind: "device", pays: true };
+    expect(coinStripView(grant(sp(18, 18)))).toEqual({ total: 18, parts: [], today: "", why: null, line: "Solo games earn up to 30 coins a day.", info: dev });
+    expect(coinStripView(grant(sp(0, 30)))).toEqual({ total: 0, parts: [], today: "", why: "You've earned today's 30 coins from solo games.", info: dev });
+    // (Under a counted minute, the day not full: a whole sentence, and no (i), as the allowance isn't why.)
+    expect(coinStripView(grant(sp(0, 0)))).toEqual({ total: 0, parts: [], today: "", why: "This game was too short to earn coins." });
+    expect(coinStripView(grant(sp(9, 9, "party")))).toMatchObject({ line: "Boss battles with friends earn up to 30 coins a day.", info: { kind: "party", pays: true } });
+    expect(coinStripView(grant(sp(0, 30, "alone"))).why).toBe("You've earned today's 30 coins, shared with solo games.");
+    // (A kind as the reason, a row saved Dec 3 to 5 or the allowance off: its card in the "don't earn coins" form, as its line.)
+    expect(coinStripView(grant({ ...pc(0, 0, [], 40), none: "room" }))).toMatchObject({ why: COIN_NONE_LINES.room, info: { kind: "room", pays: false } });
+    expect(coinStripView(grant({ ...pc(0, 0, [], 40), none: "device" }))).toMatchObject({ why: COIN_NONE_LINES.device, info: { kind: "device", pays: false } });
     // (XP's limit took the game's minutes: its own line, no (i).)
     expect(coinStripView(grant({ ...sp(0, 0), none: "limit" }))).toEqual({ total: 0, parts: [], today: "PLAY TODAY 0/300", why: COIN_NONE_LINES.limit });
     // (Two lines of the strip at most: the phone's narrowest takes about 30 of the line's letters a line, the why's 36.)
@@ -242,6 +245,14 @@ describe("the end screen's coin strip (Nov 25): its view of a game's grant", () 
       "Coins can also be bought with real money, and we can't check a boss whose moves come from one player's device, so games like this and solo games share up to 30 coins a day.",
     );
     expect(soloCoinInfo("device", { coinsPerDay: 0 }).body).toMatch(/so solo games don't earn coins\.$/);
+  });
+
+  it("the game that uses up the day's 30 (Eric, Dec 5: \"after that, it can just say you've reached your maximum\"): its coins with the 'earned' line in the same place", () => {
+    const sp = (play: number, solo: number, kind: SoloPay = "device"): PlayCoins => ({ play, bonus: 0, parts: [], step: null, today: { play: 0, bonus: 0, solo }, soloPay: kind });
+    expect(coinStripView(grant(sp(8, 30)))).toEqual({ total: 8, parts: [], today: "", why: null, line: "You've earned today's 30 coins from solo games.", info: { kind: "device", pays: true } });
+    expect(coinStripView(grant(sp(8, 30, "tower"))).line).toBe("You've earned today's 30 coins, shared with solo games.");
+    // (One short of it: still what such games earn.)
+    expect(coinStripView(grant(sp(8, 29))).line).toBe("Solo games earn up to 30 coins a day.");
   });
 
   it("no coins: why, in the strip's words (the grant's reason, the coins' own, or the screen's XP line)", () => {

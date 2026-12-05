@@ -45,3 +45,13 @@ offline for the day ... with the information thing."* Brief H (`notes/briefs/sol
 - e2e `xp.spec.ts`: the level-up game's coins 0 → 22, the strip's why → its line, then the (i)'s card (and the strip's box the same after
   it); the strip test's account coins 0 → 22. `xp-rewards.spec.ts`, `quests.spec.ts`: "earns coins" → "earns full coins". None guards a
   rule in `docs/rules/eric.md`.
+
+## The review's fixes (Dec 5, notes/review-solo-coins-small.md)
+
+- The game that uses up the 30 shows its coins with "You've earned today's 30 coins from solo games." in the parts' place (the
+  director's call on N4, from Eric's "after that, it can just say you've reached your maximum"). Same box; nothing moves.
+- A room's "used up" line is "You've earned today's 30 coins, shared with solo games." The brief's "…from solo games and games like
+  this." is 67 letters and would take three lines of the strip on the narrowest phone (the core test caps these lines at 56, two
+  lines); this one says the same in 55.
+- A game that paid nothing with the day not full says "This game was too short to earn coins." with no (i), since the allowance isn't why.
+- A line that says such games don't earn coins (the allowance off, or a row saved Dec 3 to 5) opens its card in the same form.

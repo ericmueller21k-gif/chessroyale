@@ -26,7 +26,7 @@ import { dailyOp, firstDailyKeyOp, gameRewards, payLevels, payStreak, streakWait
  * They all go in one batch, with phase 2's daily reward (rewards.ts: `daily:<XP day>:<ledger id>`, once a day, for a game of
  * XP.dailyMinMoves of your own moves); then the level rewards owed at the XP it reached (rewards.ts payLevels: `lvl:<n>:<ledger id>`,
  * once per level; every 2nd level pays since Nov 20; those it reached and SOLO_PAY.waitingPerGame owed from before), except for a game whose
- * pay rests on one device's word (`soloPay`, SOLO_PAY, Dec 3: no coins, and its levels and its day's streak prize stay owed for the next
+ * pay rests on one device's word (`soloPay`, SOLO_PAY, Dec 3: coins only from the day's SOLO_PAY.coinsPerDay since Dec 5, and its levels and its day's streak prize stay owed for the next
  * games that earn coins). Then the day streak's prizes (rewards.ts payStreak, Dec 3): the day's whose daily reward it paid, and those owed.
  * Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
  * xp_parts, xp_none: `xpColumns`), so an online result screen can ask for it (GET /api/xp?game=CODE).

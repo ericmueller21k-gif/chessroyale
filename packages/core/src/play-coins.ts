@@ -260,15 +260,15 @@ export const COIN_NONE_LINES: Readonly<Record<CoinNone, string>> = {
  * The strip's lines for a game whose pay rests on one device's word (SOLO_PAY.coinsPerDay, Eric, Dec 5: "Just say offline games earn no
  * coins with a little i ... you've reached your maximum coins that can be earned offline for the day"): what such games earn, beside the
  * coins this one paid (`earn`), and the line once the day's are earned (`full`). "Solo games", never "offline": these games need no
- * other player, and they're played online too. All these kinds share one allowance, so a kind other than the device's says "games like
- * this" once it's used. Each has an (i) for `SOLO_COIN_INFO`.
+ * other player, and they're played online too. All these kinds share one allowance, so a kind other than the device's says it's "shared with
+ * solo games" once it's used (Dec 5, review N6: "from games like this" read as if only this kind had counted). Each has an (i) for `soloCoinInfo`.
  */
 export const SOLO_COIN_LINES: Readonly<Record<SoloPay, { earn: string; full: string }>> = {
   device: { earn: `Solo games earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from solo games.` },
-  party: { earn: `Boss battles with friends earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from games like this.` },
-  alone: { earn: `Boss raids on your own earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from games like this.` },
-  room: { earn: `This boss fight earns up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from games like this.` },
-  tower: { earn: `Battle Tower floors earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins from games like this.` },
+  party: { earn: `Boss battles with friends earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins, shared with solo games.` },
+  alone: { earn: `Boss raids on your own earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins, shared with solo games.` },
+  room: { earn: `This boss fight earns up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins, shared with solo games.` },
+  tower: { earn: `Battle Tower floors earn up to ${SOLO_PAY.coinsPerDay} coins a day.`, full: `You've earned today's ${SOLO_PAY.coinsPerDay} coins, shared with solo games.` },
 };
 
 /**
@@ -304,8 +304,11 @@ export interface CoinStripView {
   boost?: { times: string; left: number };
   /** A game on one device's word that paid (SOLO_PAY, Dec 5): its line in the parts' place (SOLO_COIN_LINES' `earn`; no day's play line). */
   line?: string;
-  /** The (i) beside the line or the why: the pop-up of this kind (soloCoinInfo). Absent: no (i). */
-  info?: SoloPay;
+  /**
+   * The (i) beside the line or the why: the pop-up of this kind (soloCoinInfo), in its "don't earn coins" form when `pays` is false (a
+   * game whose reason is the kind itself: the allowance off, or a row saved Dec 3 to 5). Absent: no (i).
+   */
+  info?: { kind: SoloPay; pays: boolean };
 }
 
 /**
@@ -322,14 +325,20 @@ export function coinStripView(xp: XpGrant | null, none?: string, s = PLAY_COINS)
   }
   const reason = c?.none ?? xp.none;
   // (SOLO_PAY's kind as the reason (its allowance off, or a row from Dec 3 to 5): its line, with the (i).)
-  if (reason) return { ...off(COIN_NONE_LINES[reason]), ...(isSoloPay(reason) ? { info: reason } : {}) };
+  // (Its card says such games don't earn coins, as its line does, whatever the allowance is now.)
+  if (reason) return { ...off(COIN_NONE_LINES[reason]), ...(isSoloPay(reason) ? { info: { kind: reason, pays: false } } : {}) };
   if (!c) return off("No coins for this game.");
   // (A game on one device's word, Dec 5: the coins it paid with what such games earn, or the line that the day's are earned. Never the
   // day's play line: these coins are apart from it.)
+  // (The game that uses up the day's (Eric: "after that, it can just say you've reached your maximum"): its coins with the `full` line in
+  // the same place. One that paid none for another reason (under a counted minute): a whole sentence, no (i), as the allowance isn't why.)
   if (c.soloPay) {
-    if (c.play > 0) return { total: c.play, parts: [], today: "", why: null, line: SOLO_COIN_LINES[c.soloPay].earn, info: c.soloPay };
-    if ((c.today.solo ?? 0) >= SOLO_PAY.coinsPerDay) return { total: 0, parts: [], today: "", why: SOLO_COIN_LINES[c.soloPay].full, info: c.soloPay };
-    return { total: 0, parts: [], today: "", why: "No coins this game.", info: c.soloPay };
+    const lines = SOLO_COIN_LINES[c.soloPay];
+    const full = (c.today.solo ?? 0) >= SOLO_PAY.coinsPerDay;
+    const info = { kind: c.soloPay, pays: true };
+    if (c.play > 0) return { total: c.play, parts: [], today: "", why: null, line: full ? lines.full : lines.earn, info };
+    if (full) return { total: 0, parts: [], today: "", why: lines.full, info };
+    return { total: 0, parts: [], today: "", why: "This game was too short to earn coins." };
   }
   // (A coin boost's extra, Nov 26: in the total, the parts' last, and the badge.)
   const extra = c.boost?.coins ?? 0;
