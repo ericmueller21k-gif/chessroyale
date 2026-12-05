@@ -470,6 +470,49 @@ describe("the hunt (Eric, Nov 24: \"aggressively trying to capture a piece and u
   });
 });
 
+describe("whole, he stops locking (Eric, Dec 5: \"once the game sees he's got all of his upgrades, just stop locking on\")", () => {
+  it("the fifth upgrade ends every lock; after it his moves lock nothing and steer nothing", async () => {
+    const r = battle(3);
+    await crowdMove(r);
+    // (Black to move, four upgrades, two locks: the knight on d5 he takes now and your rook on a1.)
+    onPosition(r, "4k3/8/5n2/3N4/8/8/8/R3K3 b - - 0 1", "w", { upgrades: 4, unlocked: CHANDY_MOVES.slice(0, 4), locks: [{ square: "d5", piece: "n", at: 0 }, { square: "a1", piece: "r", at: 0 }], taught: true, marked: 2 });
+    r.applyBossMove("f6d5");
+    expect([cOf(r).upgrades, cOf(r).locks]).toEqual([S.upgradesMax, []]);
+    // (A few turns more: no lock, no lockOn, nothing steered.)
+    for (let i = 0; i < 3 && !r.boss!.result; i++) {
+      await crowdMove(r);
+      expect(r.bossLocks()).toBeNull();
+      await r.playBoss();
+      expect(cOf(r).locks).toEqual([]);
+    }
+    expect(r.boss!.powers!.events.filter((e) => e.kind === "lockOn")).toEqual([]);
+  });
+
+  it("whole, a piece that hangs isn't locked (the passive), and a lock left over steers nothing", async () => {
+    const r = battle(5);
+    await crowdMove(r);
+    // (The re-lock's position: your bishop on e4 hangs to his knight; a lock left on h1 from before.)
+    onPosition(r, "4k3/8/5n2/8/4B3/8/8/4K2N b - - 0 1", "w", { taught: true, marked: 2, upgrades: S.upgradesMax, unlocked: [...CHANDY_MOVES], locks: [{ square: "h1", piece: "n", at: 0 }], moves: 1 });
+    expect(r.bossLocks()).toBeNull();
+    r.applyBossMove("e8d8");
+    expect(cOf(r).locks.map((l) => l.square)).not.toContain("e4");
+    expect(r.boss!.powers!.events.filter((e) => e.kind === "lockOn")).toEqual([]);
+  });
+
+  it("whole, the Lock-on Shot still aims and fires, its victim unlocked: its shatter is no upgrade", async () => {
+    const r = battle(8);
+    await crowdMove(r);
+    onPosition(r, "4k3/pppp4/8/8/8/8/3P4/3QK2R b - - 0 1", "w", { upgrades: S.upgradesMax, unlocked: [...CHANDY_MOVES], due: "queenlock", meter: S.meterEvery, taught: true, marked: 2 });
+    expect(landDue(r, "queenlock", null)).toBe("d1");
+    expect(cOf(r).aim).toMatchObject({ square: "d1", victim: "d2" });
+    expect(cOf(r).locks).toEqual([]);
+    expect(r.boss!.powers!.events.filter((e) => e.kind === "queenAim").map((e) => e.square)).toEqual(["d1"]);
+    expect(r.boss!.powers!.events.filter((e) => e.kind === "lockOn")).toEqual([]);
+    await crowdMove(r, () => "e1f2");
+    expect([cOf(r).shot?.square, cOf(r).upgrades, cOf(r).locks]).toEqual(["d2", S.upgradesMax, []]);
+  });
+});
+
 describe("the Lock-on Shot's victim (Eric, Nov 24: \"we should already know ... which piece you're most likely to sacrifice. So have him mark that piece as well\")", () => {
   it("is the piece already in front of the target; else the cheapest you can put there (never your king); else nothing", () => {
     expect(shotVictim("4k3/8/8/8/8/8/3P4/3QK3 w - - 0 1", "d1", "w", 1, 0)).toBe("d2");
