@@ -234,7 +234,8 @@ function rankOf(match: object): RankSlot {
 /**
  * A Squads rank still waiting on the other squads' places: asked again every MODE_RANK_WAIT.waitAskMs, for at most its waitMinutes from
  * the first answer. It rests while nothing shows the rank (the review of #1258, M3: home, the queue), and followGameRank starts it again.
- * At the deadline the line stops promising an update and points to the profile (`late`; M2).
+ * At the deadline the line stops promising an update and points to the profile (`late`; M2). An answer with no rank (ranks paused
+ * meanwhile) ends it, unranked.
  */
 function waitForRank(code: string, slot: RankSlot): void {
   const w = (slot.wait ??= { code, until: Date.now() + MODE_RANK_WAIT.waitMinutes * 60_000, asking: false });
@@ -248,6 +249,13 @@ function waitForRank(code: string, slot: RankSlot): void {
         return;
       }
       const a = await onlineGameXp(w.code).catch(() => null);
+      // (Ranks paused meanwhile (PAUSE_MODE_RANKS): the answer has its XP and no rank, so nothing will come. Unranked now, instead of
+      // asking until the deadline and pointing to the profile: #1263's review, N1.)
+      if (a?.xp && !a.rank) {
+        slot.set(null);
+        w.asking = false;
+        return;
+      }
       if (a?.rank && !a.rank.waiting) {
         slot.set(a.rank);
         w.asking = false;

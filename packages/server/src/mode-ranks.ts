@@ -16,10 +16,9 @@
  *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill). Too many marks lock the mode's queue (`modeLockOf`), as 1 v 1's.
  */
 import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
-import { worstPlacement } from "@chessroyale/chess/squads";
 import { recordResult, stmt, type MatchResult, type Sql, type Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
-import type { LobbyRecord, ModeSeat } from "./lobby.ts";
+import type { ModeSeat } from "./lobby.ts";
 import type { SquadsRecord } from "./squads-lobby.ts";
 import { modeRankOf, modeRecordFromRow, type ModeRow } from "./mode-ranks-schema.ts";
 import { rankedLeaves } from "./ranked-schema.ts";
@@ -69,41 +68,6 @@ export type { ModeSeat };
 
 /** A person's 50 v 50 record as the lobby keeps it (LobbyRecord.modes): what the other players' expected results need, rounded. */
 export const modeSeatOf = (r: ModeRecord): ModeSeat => ({ rating: Math.round(r.rating * 100) / 100, rd: Math.round(r.rd * 100) / 100, lastAt: r.lastAt });
-
-/** How a person who left the match is placed for the rank: mid-match (a result was taken: the last place still open), or not at all. */
-const LEFT_MID_MATCH = new Set(["resigned", "away", "kicked", "afk"]);
-
-/**
- * The entrants of a public 50 v 50 for the mode ranks, from the lobby's own record (core CrowdEntrant): every person whose record was
- * read as they took their seat (LobbyRecord.modes; bots never), with
- *   - their place: as placed (a leaver's: the last place still open when they left, their result's); a person not placed yet (a leaver's
- *     write comes mid-match) is 0, ahead of every place there is, as they will be of the leaver's;
- *   - their windows (the runner's PlayerState.perMoveAt; a leaver's don't count);
- *   - their party (a matchmade party of 2 or more: its members aren't in each other's field);
- *   - whether they left mid-match. A person who left before move 1 was never in it, and isn't here; one who left once out keeps their place.
- * Their records carry only what the others' expected results need (each person's own is read fresh when their result is written).
- */
-export function crowdEntrantsOf(rec: Pick<LobbyRecord, "modes" | "left" | "runner" | "placements" | "crowdParties">): CrowdEntrant[] {
-  const out: CrowdEntrant[] = [];
-  const players = new Map((rec.runner?.state.players ?? []).map((p) => [p.id, p]));
-  const parties = Object.entries(rec.crowdParties ?? {}).filter(([, p]) => p.ids.length >= 2);
-  for (const [id, seat] of Object.entries(rec.modes ?? {})) {
-    const record: ModeRecord = { rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt };
-    const party = parties.find(([, p]) => p.ids.includes(id))?.[0] ?? null;
-    const left = rec.left?.find((l) => l.id === id);
-    if (left?.how === "early") continue;
-    if (left?.result && LEFT_MID_MATCH.has(left.how)) {
-      // (Half a place behind their result's: behind anyone who stayed and was placed the same at a later cut, equal with another leaver
-      // there. The review of #1111, S2: a stayer cut last at the next cut would otherwise tie the one who quit.)
-      out.push({ id, record, party, place: left.result.placement + 0.5, perMoveAt: [], left: true });
-      continue;
-    }
-    const p = players.get(id);
-    if (!p || p.isBot) continue;
-    out.push({ id, record, party, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
-  }
-  return out;
-}
 
 /** What `recordCrowdResult` needs for one person's rank: their id in the match, everyone's entrants, and how they left. */
 export interface CrowdRankWork {
@@ -346,38 +310,6 @@ export async function gameRankOf(sql: Sql, userId: string, code: unknown, since:
 }
 
 // ---------------- Squads (PR 4) ----------------
-
-/** A kept seat as a record for the others' expected results (each person's own is read fresh when their result is written). */
-const seatRecord = (seat: ModeSeat): ModeRecord => ({ rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt });
-
-/**
- * The squads of a ranked Squads lobby for the mode ranks (core SquadEntrant), from the lobby's own record: each squad's place (as
- * placed; one not placed yet: the worst it can still finish, worstPlacement, which is final once the lobby is over and, before then,
- * only ever used where it's certain: squadsSettled), and its people: every person whose Squads record was read as they took their
- * seat (SquadsRecord.modes; bots never), a leaver with their own place (the worst the squad could still finish when they left: their
- * `leftAs` result), everyone else the squad's. A squad whose own match rested on its own party's devices (`unvouched`, by squad) has no
- * people here: it isn't compared with, and its people's ranks don't move (as a 50 v 50 resting on one device's word). Nor does a squad
- * whose every person left before the bracket (`leftAs` "early"): it played as bots alone (the review of #1116, S3). A person who left
- * early from a squad that still has someone stays in its strength, since their seat's bot plays at their level.
- */
-export function squadsEntrantsOf(rec: Pick<SquadsRecord, "squads" | "modes" | "placed" | "bracket" | "humans" | "unvouched">): SquadEntrant[] {
-  return rec.squads.map((sq) => {
-    const people = rec.unvouched?.[sq.id]
-      ? []
-      : sq.players.flatMap((p) => {
-          const seat = p.isBot ? undefined : rec.modes?.[p.id];
-          if (!seat) return [];
-          const left = rec.humans.find((h) => h.id === p.id)?.leftAs;
-          const place = left?.how === "resigned" ? left.result?.placement : undefined;
-          return [{ id: p.id, record: seatRecord(seat), early: left?.how === "early", ...(place !== undefined ? { place } : {}) }];
-        });
-    return {
-      id: String(sq.id),
-      place: rec.placed[sq.id] ?? (rec.bracket ? worstPlacement(rec.bracket, sq.id) : 5),
-      people: people.every((p) => p.early) ? [] : people.map(({ early: _, ...p }) => p),
-    };
-  });
-}
 
 /**
  * Whether a person's Squads result can be worked out now: every other squad with people is either placed, or still in the bracket

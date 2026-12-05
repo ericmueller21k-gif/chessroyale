@@ -296,12 +296,20 @@ export function crowdPairScore(me: CrowdEntrant, opp: CrowdEntrant, m: ModeRankR
   return m.placeWeight * place + (1 - m.placeWeight) * score;
 }
 
+/** Whether `o` is in `me`'s 50 v 50 field (crowdField): another real player outside their party. */
+const inCrowdField = (me: CrowdEntrant, o: CrowdEntrant): boolean => o.record !== null && o.id !== me.id && (me.party === null || o.party !== me.party);
+
 /** The field a real player in a 50 v 50 is measured against: every other real player outside their party, at `now`. */
 export function crowdField(me: CrowdEntrant, entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd, s: RankSettings = modeRankSettings("crowd", m)): FieldOpponent[] {
-  return entrants
-    .filter((o) => o.record !== null && o.id !== me.id && (me.party === null || o.party !== me.party))
-    .map((o) => ({ rating: modeRatingNow(o.record!, now, s), score: crowdPairScore(me, o, m) }));
+  return entrants.filter((o) => inCrowdField(me, o)).map((o) => ({ rating: modeRatingNow(o.record!, now, s), score: crowdPairScore(me, o, m) }));
 }
+
+/**
+ * Whether a 50 v 50 counts for the ranks of the real players in it: some real player has someone in their field (crowdField). Then it
+ * counts for every one of them, since a field is empty only when everyone else is in your own party. The lobby tells the app so
+ * (its message's `ranked`: the match menu's cost line), from the same entrants its results are written with (#1263's review, B1).
+ */
+export const crowdCounts = (entrants: readonly CrowdEntrant[]): boolean => entrants.some((me) => me.record !== null && entrants.some((o) => inCrowdField(me, o)));
 
 /** A 50 v 50's last-place rule (lastPlaceRule) over its real players: is a real player placed at `place` last? */
 export const crowdIsLast = (entrants: readonly CrowdEntrant[]): ((place: number) => boolean) =>
@@ -416,6 +424,12 @@ function squadMemberRank(p: SquadPerson, mine: SquadEntrant, squads: readonly Sq
 }
 
 const squadStrengths = (squads: readonly SquadEntrant[], now: number, s: RankSettings) => new Map(squads.map((q) => [q.id, squadStrength(q, now, s)]));
+
+/**
+ * Whether a Squads lobby counts for the ranks of its people: two squads or more with a person (each person's field is every other squad
+ * with one: squadMemberRank). Then it counts for every one of them. The lobby tells the app so, as 50 v 50's does (crowdCounts).
+ */
+export const squadsCounts = (squads: readonly Pick<SquadEntrant, "people">[]): boolean => squads.filter((q) => q.people.length > 0).length >= 2;
 
 /**
  * A Squads lobby's last-place rule (lastPlaceRule, as 50 v 50's): over every person, each at their own place (a leaver's: the worst

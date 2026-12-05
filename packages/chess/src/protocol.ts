@@ -878,8 +878,10 @@ export type ServerMessage = { now: number } & (
       /** A Boss Battle party's battle: each member's seat (player id → seat: their color), and its leader now. */
       party?: { seats: Record<string, number>; leader: string | null };
       /**
-       * A matchmade 50 v 50 that counts for the mode's rank (server mode-ranks.ts crowdRankedLobby), for the match menu's cost line (Dec 5).
-       * Whether the rank is recorded at all, and your leaves, come from /api/me. Optional: an older server doesn't send it.
+       * This match counts for the 50 v 50 rank, for the match menu's cost line (Dec 5): a matchmade 50 v 50 (server lobby.ts
+       * crowdRankedLobby) with someone to compare with (core crowdCounts: another real player outside your party, as its results are
+       * written; #1263's review, B1). Whether the rank is recorded at all, and your leaves, come from /api/me. Optional: an older server
+       * doesn't send it.
        */
       ranked?: true;
     }

@@ -1,7 +1,7 @@
 import type { ExitKind, GameView } from "./game.ts";
 import type { MatchExit } from "./components/MatchMenu.tsx";
 import { livesLeftWords } from "./tower.ts";
-import { crowdOthersReal, yourModeLeaveCost } from "./ranked.ts";
+import { yourModeLeaveCost } from "./ranked.ts";
 
 /**
  * Leaving the match on screen (Resign, or Leave): the app's own handler (App.tsx registers it: it knows where to go
@@ -56,8 +56,8 @@ export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" 
   }
   if (!online) return m.boss && m.totalPlayers === 1 ? "The game ends here and counts as a loss." : "The match ends here for you and counts as a loss.";
   const note = m.seatToBot ? "You'll leave this match and it counts as a loss. A bot takes your seat." : "You'll leave this match and it counts as a loss. It goes on without you.";
-  // (A ranked 50 v 50 (the lobby says so): what leaving costs the rank, in 1 v 1's form, when your leaves count (Dec 5). Only with
-  // another person in the match: with bots alone the server counts nothing, so nothing is promised (#1263's review B1).)
-  const cost = m.modeRanked && crowdOthersReal(m.standings()) ? yourModeLeaveCost("crowd") : null;
+  // (A 50 v 50 that counts for the rank (the server says so: someone to compare with, outside your party; never bots, guests or your
+  // own party alone): what leaving costs it, in 1 v 1's form, when your leaves count (Dec 5; #1263's review, B1).)
+  const cost = m.modeRanked ? yourModeLeaveCost("crowd") : null;
   return cost ? `${note} ${cost}` : note;
 }
