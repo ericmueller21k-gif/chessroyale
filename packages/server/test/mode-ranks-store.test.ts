@@ -6,8 +6,8 @@ import { setCase } from "../src/fairplay.ts";
 import { forgetLadderTops, handleLadder } from "../src/ladder.ts";
 import { marksOf, rankedLeaves } from "../src/ranked-schema.ts";
 import { forgetModeTopPlaces, modeSummary } from "../src/mode-ranks-schema.ts";
-import { crowdEntrantsOf, gameRankOf, matchKey, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type CrowdRankWork } from "../src/mode-ranks.ts";
-import { crowdRankedLobby, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
+import { gameRankOf, matchKey, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type CrowdRankWork } from "../src/mode-ranks.ts";
+import { crowdEntrantsOf, crowdRankedLobby, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**

@@ -161,14 +161,9 @@ export function homeModeRankLine(mode: RankMode | "1v1" | null): HomeRankLine {
 }
 
 /**
- * A 50 v 50's or Squads' result's rank, in two parts for a small fixed box (the podium's): `big` the change ("+18 RP", "Placed",
- * "No change") and `small` the rank or why ("Gold II – 45", "Only bots"). `r`: the server's answer (undefined while it's coming;
- * null: none, an unranked match). `othersReal`: whether anyone else in the match was a person (false: say so when nothing moved).
- */
-/**
- * Whether a 50 v 50's or Squads' result can move a rank: someone real besides you to compare with (the server counts a match only then,
- * `recordModeResult`'s `counted`). 50 v 50: another person on the standings. Squads: another squad with a person in it. The results
- * screens and the Resign confirm's cost line read it (Dec 5, #1263's review B1: a bots-only match charges nothing, so it says nothing).
+ * Whether anyone else in a 50 v 50 or Squads match was a person, for a result's words when its rank didn't move ("Only bots"): 50 v 50,
+ * another person on the standings; Squads, another squad with a person in it. (The Resign confirm's cost line reads the server's word
+ * instead, the lobby's `ranked`, which also knows your party and who's a guest: #1263's review, B1.)
  */
 export const crowdOthersReal = (rows: readonly { isYou?: boolean; isBot: boolean }[]) => rows.some((r) => !r.isYou && !r.isBot);
 export function squadsOthersReal(
@@ -178,11 +173,16 @@ export function squadsOthersReal(
   return !!lobby?.squads.some((sq) => sq.id !== mine && sq.seats.some((id) => lobby.players.some((p) => p.id === id && !p.isBot)));
 }
 
+/**
+ * A 50 v 50's or Squads' result's rank, in two parts for a small fixed box (the podium's): `big` the change ("+18 RP", "Placed",
+ * "No change") and `small` the rank or why ("Gold II – 45", "Only bots"). `r`: the server's answer (undefined while it's coming;
+ * null: none, an unranked match). `othersReal`: whether anyone else in the match was a person (false: say so when nothing moved).
+ * (The podium is 50 v 50's, which never waits past a deadline, so a wait's `late` has no words here: #1263's review, N2.)
+ */
 export function modeRankParts(r: ShownModeRank | null | undefined, othersReal: boolean): { big: string; small: string; tone: "gain" | "loss" | "none" | "wait" } {
   // (Short words: the box is narrow, so your row's middle keeps its room on a 360 px phone.)
   if (r === undefined) return { big: "— RP", small: "Updating…", tone: "wait" };
   if (r === null) return { big: "— RP", small: "Unranked", tone: "none" };
-  if (r.late) return { big: "— RP", small: "See profile", tone: "none" };
   if (r.waiting) return { big: "— RP", small: "Waiting…", tone: "wait" };
   if (!r.counted) return { big: "No change", small: othersReal ? r.rank.label : "Only bots", tone: "none" };
   if (r.rank.placement) return { big: "Placement", small: `${r.rank.placement.played} of ${r.rank.placement.of}`, tone: "none" };

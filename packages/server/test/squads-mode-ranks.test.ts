@@ -7,9 +7,9 @@ import { randomCode } from "../src/codes.ts";
 import { setCase } from "../src/fairplay.ts";
 import { forgetLadderTops, handleLadder } from "../src/ladder.ts";
 import { forgetModeTopPlaces } from "../src/mode-ranks-schema.ts";
-import { LOBBY_CODE, gameRankOf, matchKey, modeSeatOf, recordModeResult, squadsEntrantsOf, type ModeSeat } from "../src/mode-ranks.ts";
+import { LOBBY_CODE, gameRankOf, matchKey, modeSeatOf, recordModeResult, type ModeSeat } from "../src/mode-ranks.ts";
 import { gameXpOf } from "../src/xp.ts";
-import { newSquadsRecord, seatBotSkill, type SquadsRecord, type SquadsReward } from "../src/squads-lobby.ts";
+import { newSquadsRecord, seatBotSkill, squadsEntrantsOf, type SquadsRecord, type SquadsReward } from "../src/squads-lobby.ts";
 import { memoryDb } from "./memory-db.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
