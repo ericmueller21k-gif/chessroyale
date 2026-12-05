@@ -466,6 +466,8 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   can't pass; test a tool many times in a row on its own result.
 - A crate opening is watched frame by frame from every place it opens (its page, a shop's "Open now", the claw machine), and nothing
   under it draws while it's up (`crate-open/cover.ts`; `watchOpening` and `expectOpeningStart` in e2e/helpers.ts). Dec 2.
+- Where an animation starts is read from the animation (set to its first moment and back in one task), not from the first frame a test
+  happens to get: on a busy runner that frame came about 120 px into the item's rise (Dec 5).
 - Read an element's size before animating it: a paused animation with a delay already holds its first keyframe (the box read 340 px up).
   An element's CSS is its animation's first frame, or it flashes as the animation is made. Dec 2.
 
