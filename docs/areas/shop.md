@@ -197,7 +197,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   - **Earning** (Eric's rules): a boss battle (a Boss raid online, a Battle Tower party floor, the Hidden Boss's room; not the Crowd's
     boss final), won or lost, **counts once it reaches 10 of your moves or 5 minutes**. **Since Dec 3 none drops in a battle whose pay
     rests on one device's word** (`SOLO_PAY.tokensPerDay` 0, Eric's option 2: a Solo raid, Boss alone, a boss in his home, a Boss Battle
-    party, a boss raid on your own; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)): the solo finish
+    party, a Battle Tower party's floor and the Hidden Boss's room (Dec 4, until our server plays their bosses), a boss raid on your own; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)): the solo finish
     still counts (the town chat's line) and answers no token; the room skips `countBossBattle` for `soloPayRoom`. Per account, over a **rolling 24 hours**: the first
     counted battle with no token in the window always drops one; after that 25% a battle, up to 3 in the window. Which boss's token:
     one of the live bosses (`dropBosses`: playable for players, not the Hidden Boss, not Timber while he's admins first, not one resting),

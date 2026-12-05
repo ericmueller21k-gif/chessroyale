@@ -306,6 +306,10 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `MATCH_SAVE.strictMinutes`, then the floor is written without it, logged; `partyFloorWrite`, keyed by the floor's id): the party's result for those
   still in it, a leave for those who left (free before the party's 2nd move, else a loss), a free leave for anyone who never came; a win
   raises the party best and pays a crate on `TOWER_PARTY.crateFloors` (once an account). A device can't finish or leave a party floor.
+  **Its pay (Dec 4, the outside audit's finding 1):** the boss's moves are the host's alone (no checker is drawn from a party), so a party
+  floor pays as a Boss Battle party does (`SOLO_PAY`, `soloPayRoom` "tower", strip line "Battle Tower floors don't earn coins."): XP under the solo caps, no
+  coins, no boss token, its levels wait. The crates stay (4 an account, once ever): Eric's call, Dec 4
+  ([2026-12-04-audit-party-pay.md](../decisions/2026-12-04-audit-party-pay.md)).
 - **Climbing on together:** two or more members of a run, all holding an open copy of it, nobody new: on together from the lowest floor any
   of them reached with the party (`members.party`, set only by the party's writes; a copy played on alone keeps the deal there, `partyMet`,
   copied as its first floor alone begins), the copies above it going back to it, each named in the plan and asked first (the review of
