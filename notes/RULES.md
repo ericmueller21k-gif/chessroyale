@@ -297,3 +297,4 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
   batch jobs (up to 40) don't count, because they don't use the weekly usage. Before the wind-down (the last hours of a week), more
   may run when Eric asks to use up the week.
 - Every online mode is ranked by default; there are no unranked modes (Eric, Dec 5: "Everything's just ranked by default"). Ranked 50 v 50 and Squads go live (job R1).
+- One more Opus helper at high may run beside the usual limit, for about a day, to work through the big list (Eric, Dec 5 ~01:30 UTC: "one more opus at high can be deployed for the next day"). So: an xhigh job plus one high, or two medium/high plus one more high. Back to the usual limit after about Dec 6 02:00 UTC unless Eric extends it.
