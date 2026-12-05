@@ -86,7 +86,7 @@ import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
 import { BonusStage, CrateStage, OpenLayer, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { BONUS, STRIPS } from "../crate-open/timeline.ts";
-import { rollTease, teasePath, teaseRider } from "../crate-open/tease.ts";
+import { rollTease, teasePath, teaseRider, type Tease } from "../crate-open/tease.ts";
 import { useAccount } from "./Profile.tsx";
 import { testParams } from "../test-switches.ts";
 import { haptic } from "../haptics.ts";
@@ -1156,6 +1156,7 @@ export function CrateOpening({
   resume,
   onClose,
   opener = openCrate,
+  tease: forceTease,
 }: {
   crate: CrateDef;
   force: OpenForce;
@@ -1164,6 +1165,8 @@ export function CrateOpening({
   onClose: () => void;
   /** The roll (the server's; the dev preview page's own fake one, for its frames). */
   opener?: (crate: string, force: OpenForce) => Promise<Opened>;
+  /** The dev preview page's tease, for its frames (when the strip lands on a box); the game rolls its own (rollTease). */
+  tease?: Tease;
 }) {
   const [result, setResult] = useState<Opened | null>(resume ?? null);
   // "Open another": only while you hold one more (greyed at none), a series crate also a key (Nov 9). (A Welcome Crate: another only
@@ -1293,7 +1296,7 @@ export function CrateOpening({
     const landed = landedOn(crate, roll);
     one[land] = landed === FISCHER ? { kind: "fischer" } : landed === RIDER ? riderTile(item.def, finish) : { kind: "present", tier };
     // A boss crate's tease (Dec 5): a rider tile beside the winning box, the strip teetering on it; never under reduced motion.
-    const tease = reducedMotion() ? null : rollTease(crate, landed);
+    const tease = reducedMotion() ? null : forceTease && rollTease(crate, landed, () => 0) ? forceTease : rollTease(crate, landed);
     if (tease) {
       const r = teaseRider(tease, land);
       one[r] = riderTile(crate.riders![Math.floor(Math.random() * crate.riders!.length)]!);

@@ -210,6 +210,14 @@ describe("the Handbook's numbers come from the settings", () => {
     const tables = crates.blocks.filter((b) => b.kind === "table");
     expect(tables.map((b) => (b.kind === "table" ? inlineText(b.head[0]!) : ""))).toEqual(["Box", "Color", "Purity"]);
     expect(text("crates")).toContain("The Mythic Crate is all Transcendent spins");
+    // (The boss crates' column and their rider tile, Dec 5: Common 38%, Rider 2%, the five rides and the boss ride's colors.)
+    const box = tables[0]!;
+    const rows = box.kind === "table" ? box.rows.map((r) => r.map(inlineText)) : [];
+    expect(box.kind === "table" && box.head.map(inlineText).at(-1)).toBe("Boss crates");
+    expect(rows.find((r) => r[0] === "Common")).toEqual(["Common", "40%", "40%", "38%"]);
+    expect(rows.find((r) => r[0] === "Rider")).toEqual(["Rider", "–", "–", "2%"]);
+    expect(text("crates")).toContain("Landing on Rider gives one of 5 rides, each as likely: Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket.");
+    expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow or Galaxy, each as likely, and Rainbow and Galaxy come from no other crate.");
   });
 });
 

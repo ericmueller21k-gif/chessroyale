@@ -146,8 +146,8 @@ function Strip() {
   );
 }
 
-const COLORS = ["pearl", "rainbow", "gold-leaf", "aurora", "galaxy"];
-const NAMES: Record<string, string> = { pearl: "Pearl", rainbow: "Rainbow", "gold-leaf": "Gold Leaf", aurora: "Aurora", galaxy: "Galaxy" };
+const COLORS = ["pearl", "rainbow", "galaxy"];
+const NAMES: Record<string, string> = { pearl: "Pearl", rainbow: "Rainbow", galaxy: "Galaxy" };
 
 function Colors() {
   const rides = (q.get("rides") ?? "balloon-pup,shopping-cart").split(",");
@@ -171,7 +171,7 @@ function Colors() {
       <h1 class="ff-title" style={{ margin: 0, fontSize: 20 }}>
         Boss ride colors
       </h1>
-      <p style={{ margin: 0, color: "#c7d2fe", font: "12px system-ui" }}>Each row: {rides.map((r) => itemDef(r)!.name).join(" and ")}, as locker cells. Pearl exists; Rainbow is new; the third is one of the last three.</p>
+      <p style={{ margin: 0, color: "#c7d2fe", font: "12px system-ui" }}>Each row: {rides.map((r) => itemDef(r)!.name).join(" and ")}, as locker cells. Pearl, Rainbow and Galaxy: a boss ride from its own crate.</p>
       <div class="locker-grid" style={{ gridTemplateColumns: "repeat(3, minmax(96px, 1fr))" }}>
         {COLORS.flatMap((c) => [
           ...rides.map((r) => cell(r, c)),

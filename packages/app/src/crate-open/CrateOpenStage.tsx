@@ -560,7 +560,7 @@ function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", { f
       at(q(".rider-dark"), [{ opacity: 1 }, { opacity: 0 }], fill, RIDER_FILL.fillMs, { easing: "ease-in" });
       at(q(".rider-shade"), still([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.08)" }]), fill, RIDER_FILL.fillMs, { easing: "ease-in" });
       at(q(".rider-fill"), still([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "scale(1.06)", offset: 0.7 }, { opacity: 1, transform: "scale(1)" }]), fill, RIDER_FILL.fillMs + 120, { easing: "cubic-bezier(.2,1.4,.4,1)" });
-      if (!reduced) at(q(".rider-flash"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)", offset: 0.3 }, { opacity: 0, transform: "scale(1.5)" }], fill - 40, RIDER_FILL.fillMs + 260, { easing: "ease-out" });
+      if (!reduced) at(q(".rider-flash"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 0.8, transform: "scale(1)", offset: 0.3 }, { opacity: 0, transform: "scale(1.3)" }], fill - 40, RIDER_FILL.fillMs + 260, { easing: "ease-out" });
       at(q(".rider-q"), [{ opacity: 1 }, { opacity: 0 }], fill, 160);
       at(q(".rider-n"), [{ opacity: 0 }, { opacity: 1 }], fill + 160, 200);
       at($(".cox-line-flare"), [{ opacity: 0, transform: "scaleY(0.6)" }, { opacity: 1, transform: "scaleY(1.3)", offset: 0.3 }, { opacity: 0, transform: "scaleY(1)" }], fill + RIDER_FILL.fillMs - 120, 420);
