@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 5 23:24: tower shop step 2 helper session_01JuCWRvrgjmZtTSj6wXupWL (xhigh). Check-in 23:30.
 - Dec 5 23:22: wrote notes/briefs/tower-shop-2-piece-items.md; starting it (xhigh) beside epic-landing (high).
 - Dec 5 23:20: merged #1279 (result row: draw beat, hop, gutter; 1371/0/0 on f0717685) → main a89b9471 (run watched). Follow-up queued: the king attack on a loss paints 7–14 px from the edge for some bosses.
 - Dec 5 22:55: seal-shop-look mockups done (session_01JuCWRtrEebr1ohtJJupBqL idle, waiting for the pick; it builds after); stills sent to Eric, asked A/B/C. #1279 follow-ups done (head f0717685), body updated, readied, CI running. Started epic-landing mockups session_01JuCWRw2d2n7Yt9FJyJML8U (high). Next: tower shop step 2 (xhigh) brief; country-flags; small-phone result screen.
