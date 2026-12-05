@@ -24735,6 +24735,33 @@ button.sq-tiny {
 .ac-badge {
   display: inline-block;
 }
+/* A bench slot's number (Eric, Dec 5): faint, sunk into the slot's middle, smaller than any piece, so a piece set there covers it. */
+.ac-slot-n {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 calc(var(--tile, 44px) * 0.34) / 1 "Archivo Black", Archivo, sans-serif;
+  color: rgba(0, 0, 0, 0.13);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+  user-select: none;
+}
+/* "0/6 pieces" beside the level (Eric, Dec 5): the count in the level's weight, "pieces" small. */
+.ac-lvrow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ac-count {
+  font-size: 10.5px;
+  color: var(--fd-sub);
+}
+.ac-count .ac-badge {
+  font-weight: 800;
+  color: var(--fd-text);
+}
 .ac-badge.pop {
   animation: ac-pop 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
@@ -25004,9 +25031,10 @@ button.sq-tiny {
   text-align: center;
 }
 .ac-clock .ac-step {
-  font-size: calc(var(--hex-h) * 0.2);
+  /* (Smaller than the time, so PLANNING and LOCKED IN stay clear of the hexagon's slanted sides: Eric, Dec 5.) */
+  font-size: calc(var(--hex-h) * 0.16);
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ac-gold-hi);
 }
