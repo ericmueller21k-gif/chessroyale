@@ -7432,6 +7432,48 @@ export interface AutoChessSettings {
   readonly hp: number;
   readonly damagePerRound: number;
   readonly piecesPerDamage: number;
+  /**
+   * The round's damage flying at the loser's pawn (Eric, Dec 5: "particles come out from each piece... a slow, kind of lob, and then a sped
+   * up... beeline at your pawn... and when they hit it... a little hop... and then it shows a minus"). As the result shows, each piece the
+   * winner has left (not the king, unless it is all they have) sends a burst of small round particles in its color: each lobs up and out
+   * toward the pawn's side, hangs a moment, then darts straight at the pawn. The damage is split across the pieces by `values` (whole
+   * numbers by largest remainder; every piece at least 1 when the damage is at least the number of pieces), and as each piece's burst lands
+   * the pawn hops (the usual hop, `hopSeconds` long), its "−N" pops and the HP bar drops by it.
+   * docs/decisions/2026-12-05-autochess-hit-particles.md.
+   * - `values`: each kind's weight in the split (the chess values; the king's counts only when it fires alone).
+   * - `perHp`, `minEach`, `maxEach`, `maxAll`: particles a piece sends: about `perHp` for each HP of its share, at least `minEach` (a piece
+   *   with no share still sends these), at most `maxEach`; all pieces together at most `maxAll` (then every count is scaled down).
+   * - `firstHitMs`: the closest piece's burst lands this long after the result shows; the others follow, farthest last, `spreadMs` after it in
+   *   all, at most `maxGapMs` apart. Each burst launches `launchStagger` of its delay late, so the far ones don't hang for long.
+   * - `jitterMs`: a particle leaves up to this late; `landMs`: a burst's particles land within this of each other.
+   * - `lobMs`: a lob's time (a random time between the two); `dartSpeed`: the dart's speed in board squares a second (`dartMs` its least and
+   *   most time). Between them a particle hangs, drifting up a little.
+   * - `lobUp`, `lobOut`: how high and how far toward the pawn's side the lob goes, in board squares (a random amount between the two each);
+   *   both shrink to keep every path inside the window, `edge` px from its sides.
+   * - `size`: a particle's width as a share of a board square (`sizePx` its least and most, in px).
+   */
+  readonly hit: {
+    readonly values: Readonly<Record<"p" | "n" | "b" | "r" | "q" | "k", number>>;
+    readonly perHp: number;
+    readonly minEach: number;
+    readonly maxEach: number;
+    readonly maxAll: number;
+    readonly firstHitMs: number;
+    readonly spreadMs: number;
+    readonly maxGapMs: number;
+    readonly launchStagger: number;
+    readonly jitterMs: number;
+    readonly landMs: number;
+    readonly lobMs: readonly [number, number];
+    readonly dartSpeed: number;
+    readonly dartMs: readonly [number, number];
+    readonly lobUp: readonly [number, number];
+    readonly lobOut: readonly [number, number];
+    readonly edge: number;
+    readonly size: number;
+    readonly sizePx: readonly [number, number];
+    readonly hopSeconds: number;
+  };
   /** Gold at the start of round 1, before its income. */
   readonly startGold: number;
   /** A round's income: `first` in round 1, `step` more each round, up to `max` (10, 12, ... 20 since the TFT-style economy; was 100, 120, ... 200). */
@@ -7563,6 +7605,28 @@ export const AUTOCHESS: AutoChessSettings = {
   hp: 24,
   damagePerRound: 1,
   piecesPerDamage: 3,
+  hit: {
+    values: { p: 1, n: 3, b: 3, r: 5, q: 9, k: 1 },
+    perHp: 5,
+    minEach: 3,
+    maxEach: 14,
+    maxAll: 60,
+    firstHitMs: 850,
+    spreadMs: 600,
+    maxGapMs: 180,
+    launchStagger: 0.6,
+    jitterMs: 90,
+    landMs: 70,
+    lobMs: [420, 540],
+    dartSpeed: 14,
+    dartMs: [160, 380],
+    lobUp: [0.9, 2.1],
+    lobOut: [0.2, 1.4],
+    edge: 6,
+    size: 0.17,
+    sizePx: [5, 11],
+    hopSeconds: 0.6,
+  },
   startGold: 0,
   income: { first: 10, step: 2, max: 20 },
   interest: { per: 10, gold: 1, max: 5 },
