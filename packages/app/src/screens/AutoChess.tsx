@@ -384,7 +384,7 @@ function PieceCount({ count, max, who }: { count: number; max: number; who: stri
   }, [count, full]);
   return (
     <span class="ac-count" aria-label={`${who} ${count} of ${max} pieces on the board`}>
-      <b key={pops} class={`ac-badge${pops ? " pop" : ""}`}>
+      <b key={pops} class={`ac-count-n${pops ? " pop" : ""}`}>
         {count}/{max}
       </b>{" "}
       pieces

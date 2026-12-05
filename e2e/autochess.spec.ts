@@ -332,7 +332,7 @@ test("buying: a greyed offer says why (gold, the one-queen limit), in a few word
   expect(await goldOf(page)).toBe(8);
   expect(await soundCount(page, "sell")).toBe(1);
   await expect(say(page)).toHaveText("Sold for 7");
-  // Buy a pawn (1) and sell it by dragging it onto the shop: 75% of 1, to the nearest whole gold, is 1.
+  // Buy a pawn (1) and sell it by dragging it onto the shop: a 1-gold piece sells for 0 (Eric, Dec 5).
   const now = await offers(page);
   const pawnSlot = now.findIndex((o) => o.kind === "p");
   const pawnSquare = now[pawnSlot]!.square;
@@ -341,7 +341,7 @@ test("buying: a greyed offer says why (gold, the one-queen limit), in a few word
   expect(await goldOf(page)).toBe(7);
   await dragMouse(page, await center(page, pawnSquare), await shopMiddle(page));
   await expect(piece(page, "white", "pawn", pawnSquare)).toHaveCount(0);
-  expect(await goldOf(page)).toBe(8);
+  expect(await goldOf(page)).toBe(7);
   expect(await soundCount(page, "sell")).toBe(2);
   // The last 2 seconds are locked: "Locked" under the clock, and nothing is bought, sold or moved; the shop and the silhouettes dim.
   await expect(stepLabel(page)).toHaveText("Locked", { timeout: 15_000 });
@@ -1284,8 +1284,8 @@ test("a drag with a finger: a placed piece onto the shop sells it", async ({ pag
   await expect(piece(page, "white", "pawn", "h3")).toBeVisible();
   await dragTouch(page, await center(page, "h3"), await shopMiddle(page));
   await expect(piece(page, "white", "pawn", "h3")).toHaveCount(0);
-  // (10 gold, a pawn bought for 1, sold for 1: 75% of 1, to the nearest gold.)
-  expect(await goldOf(page)).toBe(10);
+  // (10 gold, a pawn bought for 1, sold for 0: a 1-gold piece sells for nothing, Eric Dec 5.)
+  expect(await goldOf(page)).toBe(9);
   expect(errors).toEqual([]);
 });
 

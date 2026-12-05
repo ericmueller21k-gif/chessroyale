@@ -24758,12 +24758,18 @@ button.sq-tiny {
   font-size: 10.5px;
   color: var(--fd-sub);
 }
-.ac-count .ac-badge {
+.ac-count-n {
+  display: inline-block;
   font-weight: 800;
   color: var(--fd-text);
 }
-.ac-badge.pop {
+.ac-count-n.pop {
   animation: ac-pop 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-count-n.pop {
+    animation: none;
+  }
 }
 .ac-tag {
   align-self: flex-start;
