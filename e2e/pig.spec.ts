@@ -269,7 +269,6 @@ test("Wrangler's SHOWDOWN! (?power=showdown): the line-up yanked into the middle
   await yourMove(page);
   // His meter (the test switch: full from turn 2): his line in his text box, and his ready loop until he fires.
   const ready = await watchFor(page, {
-    // (One of his ready lines: three since Dec 5.)
     line: { selector: ".bc-bubble", text: /I've got you in my sights\./ },
     loop: { selector: '.boss-char[data-anim="ready"]' },
   });
