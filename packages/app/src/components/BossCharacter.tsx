@@ -216,13 +216,17 @@ export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "
     const frame = frameAt(shot, now - since);
     return { anim: shotName, frame, tag: `${beat.key}:${frame}` };
   }
-  // (A loop by another name in its kit: the Hidden Boss beaten slumps in his collapseLoop.)
+  // (A loop by another name in its kit: the Hidden Boss beaten slumps in his collapseLoop.) A loop the character has no drawing for
+  // (Chandy's thinking, smug, victory) rests in the kit's own idle: at his figure's stage or powered up as he is (stagedKit, poweredKit),
+  // never the plain one (Eric, Dec 5: "the upgraded gun should be persistent through all of his animations").
   const loopName = kit.loops?.[beat.loop] ?? beat.loop;
-  const loop = kit.ch.anims[loopName] ?? kit.ch.anims.idle!;
+  const rest = kit.loops?.idle && kit.ch.anims[kit.loops.idle] ? kit.loops.idle : "idle";
+  const name = kit.ch.anims[loopName] ? loopName : rest;
+  const loop = kit.ch.anims[name]!;
   const total = length(loop);
   const cycle = Math.floor(now / total);
   const frame = frameAt(loop, now - cycle * total);
-  return { anim: kit.ch.anims[loopName] ? loopName : "idle", frame, tag: `${loopName}:${cycle}:${frame}` };
+  return { anim: name, frame, tag: `${loopName}:${cycle}:${frame}` };
 }
 
 /** How much a reaction's line matters (speech.tsx): the battle's start and end over the rest, which wait their turn. */
