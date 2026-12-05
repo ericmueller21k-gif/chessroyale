@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 5 16:52: #997 crate riders (HELD for Eric, Winter Crate) had a conflict with main: merged main in (2885da87; shop.md + crates.test, Hollow's Smog name kept), unit tests 65/65 + typecheck pass, CI running.
 - Dec 5 16:42: check-in: nothing changed; still waiting on Eric. Next check-in 20:40.
 - Dec 5 14:41: check-in: nothing changed; still waiting on Eric (#1273 guard OK, seal OK). Fixed #1274's title (stray "Title:"). Check-ins now every 2 h.
 - Dec 5 13:58: #1275 GREEN a05fe4d (335 passed, 0 flaky). Held: main red, only #1273 may merge. Order once Eric OKs #1273: #1273 → #1272 → #1275 → merge main into #1274, re-run.
