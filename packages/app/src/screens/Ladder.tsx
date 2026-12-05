@@ -1,17 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { LADDER, PLAYER_COUNTS, type LadderAnswer, type LadderRow, type RankView } from "@chessroyale/core";
+import { LADDER, PLAYER_COUNTS, type LadderAnswer, type LadderMode, type LadderRow, type RankView } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
-import { SIGN_IN_LINE, cameBack, keptLadder, loadLadder, openFromLadder, placeText, placementLine, recordLine, totalLine, winPct } from "../ladder.ts";
-import { MODES } from "./Home.tsx";
+import { SIGN_IN_LINE, cameBack, firstLadderMode, keptLadder, ladderModeOf, loadLadder, openFromLadder, placeText, placementLine, recordLine, showLadderMode, totalLine, winPct } from "../ladder.ts";
+import { MODES, chosenHomeMode } from "./Home.tsx";
 import "../ladder.css";
 
 /**
  * The season ladder (/ladder; Eric, Nov 25: "a ladder board for all rank modes for the current season"; on the mockup: "Looks
  * great mockup should be scrollable to the top 200"; docs/decisions/2026-11-25-ladder.md). From the top, fixed: Back and "Ladder",
- * the season and how many are ranked, a tab per ranked mode in home's RANKED row's order (50 v 50 · 1 v 1 · Squads, 1 v 1 in the
- * middle and picked; a mode with no ranks of its own yet greyed, its reason on a tap, never hidden), the columns' names. Then the
+ * the season and how many are ranked, a tab per ranked mode in home's RANKED row's order (50 v 50 · 1 v 1 · Squads; R2, Dec 5: each
+ * its own ladder, the one picked from `?mode=`, else home's pick, else 1 v 1; a tap picks another, as `?mode=` on /ladder), the columns'
+ * names (50 v 50 and Squads: 1st places in W – L's place, a 1st-place share in the streak's). Then the
  * list, the only part that scrolls: the top LADDER.size, one scroll, place (the top three a medal), their head, name and rank (the
  * tier's color), the emblem, W – L and win %; on a computer also games and streak. At the foot, always: your own row (your exact
  * place, wherever it is), or how many placement games are left, or Sign in. A row's tap opens that player's profile (yours too, as
@@ -22,29 +23,42 @@ import "../ladder.css";
 /** Greyed rows while the list loads (enough to fill a tall phone). */
 const GHOST_ROWS = 10;
 
-/** Why a ranked mode's tab is greyed: it has no ranks of its own yet. */
-const soonLine = (label: string) => `${label} has no ranks of its own yet. Its ladder starts when its ranks do.`;
-
 export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => void }) {
   // (Back from a profile a row opened: how far down the list was, and the answer it showed if that's under a minute old, else asked again.)
   const [back] = useState(cameBack);
-  const [answer, setAnswer] = useState<LadderAnswer | null>(() => (back === null ? null : keptLadder("1v1")));
+  const [mode, setMode] = useState<LadderMode>(() => firstLadderMode(chosenHomeMode(), back !== null));
+  const [answer, setAnswer] = useState<LadderAnswer | null>(() => (back === null ? null : keptLadder(mode)));
   const [failed, setFailed] = useState(false);
   const [asks, setAsks] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   // (No address of its own here: the side menu and home's LADDER set /ladder (App's nav.ladder); over the town it stays /town.)
   useEffect(() => {
-    if (answer) return;
+    if (answer && answer.mode === mode) return;
     let live = true;
     setFailed(false);
-    loadLadder("1v1")
+    loadLadder(mode)
       .then((a) => live && setAnswer(a))
-      .catch(() => live && setFailed(true));
+      .catch((e: unknown) => {
+        if (!live) return;
+        setFailed(true);
+        // (A mode's ladder while its rank rests answers 404 with its reason.)
+        if (e instanceof Error && e.message && e.message !== "The ladder didn't load.") setNote(e.message);
+      });
     return () => {
       live = false;
     };
-  }, [asks]);
+  }, [asks, mode]);
+  const pick = (m: LadderMode) => {
+    if (m === mode) return;
+    showLadderMode(m);
+    if (list.current) list.current.scrollTop = 0;
+    // (Another mode's kept answer at once, else its greyed rows while it loads: the page keeps its shape.)
+    setAnswer(keptLadder(m));
+    setMode(m);
+  };
+  const modeName = MODES.find((m) => ladderModeOf(m.id) === mode)!.label;
+  const places = mode !== "1v1";
   // (Back from a profile: the list where it was, on the rows' first frame, whether they were kept or asked again.)
   const scrollTo = useRef(back);
   useLayoutEffect(() => {
@@ -78,21 +92,11 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
       </div>
       <div class="ld-tabs" role="tablist" aria-label="Ranked mode">
         {MODES.map((m) => {
-          const soon = m.id === "1v1" ? null : soonLine(m.label);
+          const id = ladderModeOf(m.id);
           return (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              data-mode={m.id}
-              aria-selected={!soon}
-              aria-disabled={soon ? true : undefined}
-              class={soon ? "off" : "on"}
-              title={soon ?? undefined}
-              onClick={() => soon && setNote(soon)}
-            >
+            <button key={m.id} type="button" role="tab" data-mode={m.id} aria-selected={id === mode} class={id === mode ? "on" : ""} onClick={() => pick(id)}>
               {m.label}
-              <span>{soon ? "No ranks yet" : "Ranked"}</span>
+              <span>Ranked</span>
             </button>
           );
         })}
@@ -100,26 +104,26 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
       <div class="ld-cols" aria-hidden="true">
         <span class="ld-c-place">#</span>
         <span class="ld-c-player">Player</span>
-        <span class="ld-c-wide">Games</span>
-        <span class="ld-c-wide">Streak</span>
-        <span class="ld-c-rec">W – L</span>
+        <span class="ld-c-wide">{places ? "Matches" : "Games"}</span>
+        <span class="ld-c-wide">{places ? "1st %" : "Streak"}</span>
+        <span class="ld-c-rec">{places ? "1st" : "W – L"}</span>
       </div>
       <div
         ref={list}
         class={`ld-list${rows ? "" : " ld-loading"}`}
         role="list"
-        aria-label={`Season ${answer?.season ?? LADDER.season} ladder, 1 v 1`}
+        aria-label={`Season ${answer?.season ?? LADDER.season} ladder, ${modeName}`}
         aria-busy={rows ? undefined : true}
       >
         {rows ? (
           rows.length ? (
             rows.map((r) => (
               <div key={r.uid} class="ld-item" role="listitem">
-                <Row r={r} you={r.uid === mine} onOpen={open} />
+                <Row r={r} you={r.uid === mine} places={places} onOpen={open} />
               </div>
             ))
           ) : (
-            <p class="ld-empty">Nobody is on the ladder yet. Finish your placement games in 1 v 1 to be the first.</p>
+            <p class="ld-empty">Nobody is on the ladder yet. Finish your placement {places ? "matches" : "games"} in {modeName} to be the first.</p>
           )
         ) : failed ? (
           <div class="ld-empty">
@@ -155,14 +159,14 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
                 <span class="ld-name-text">{playerName()}</span>
                 <span class="ld-tag">You</span>
               </strong>
-              <span class="ld-sub">{placementLine(you.placement)}</span>
+              <span class="ld-sub">{placementLine(you.placement, places)}</span>
             </span>
             <span class="ld-badge" aria-hidden="true">
               {you.placement.played}/{you.placement.of}
             </span>
           </div>
         ) : (
-          <Row r={you} you pin onOpen={open} />
+          <Row r={you} you pin places={places} onOpen={open} />
         )}
       </div>
       {note && (
@@ -192,15 +196,20 @@ function Place({ n }: { n: number }) {
   return <span class={`ld-place${n >= 1000 ? " long" : ""}`}>{n.toLocaleString("en-US")}</span>;
 }
 
-/** A player's row: a button (it opens their profile), in the list inside its `listitem`, pinned on its own. */
-function Row({ r, you = false, pin = false, onOpen }: { r: LadderRow; you?: boolean; pin?: boolean; onOpen: (r: LadderRow) => void }) {
-  const games = r.wins + r.losses + r.draws;
+/**
+ * A player's row: a button (it opens their profile), in the list inside its `listitem`, pinned on its own. `places`: a 50 v 50 or Squads
+ * ladder's, its record 1st places of its matches.
+ */
+function Row({ r, you = false, pin = false, places = false, onOpen }: { r: LadderRow; you?: boolean; pin?: boolean; places?: boolean; onOpen: (r: LadderRow) => void }) {
+  const games = places ? r.games : r.wins + r.losses + r.draws;
+  const record = places ? `${r.wins} 1st` : recordLine(r);
+  const share = places ? (r.games > 0 ? `${Math.round((100 * r.wins) / r.games)}%` : "–") : winPct(r);
   return (
     <button
       type="button"
       class={`ld-row${r.place <= 3 ? ` top t${r.place}` : ""}${you ? " you" : ""}${pin ? " ld-pin" : ""}`}
       data-uid={r.uid}
-      aria-label={`${placeText(r.place)} ${r.name}${you ? " (You)" : ""}, ${r.rank.label}, ${recordLine(r)}`}
+      aria-label={`${placeText(r.place)} ${r.name}${you ? " (You)" : ""}, ${r.rank.label}, ${places ? `${r.wins} 1st places in ${r.games}` : recordLine(r)}`}
       onClick={() => onOpen(r)}
     >
       <Place n={r.place} />
@@ -214,10 +223,10 @@ function Row({ r, you = false, pin = false, onOpen }: { r: LadderRow; you?: bool
       </span>
       <RankEmblem rank={r.rank} class="ld-emblem" />
       <span class="ld-wide">{games}</span>
-      <span class="ld-wide">{r.streak > 0 ? `W${r.streak}` : "–"}</span>
+      <span class="ld-wide">{places ? share : r.streak > 0 ? `W${r.streak}` : "–"}</span>
       <span class="ld-rec">
-        <strong>{recordLine(r)}</strong>
-        <span>{winPct(r)}</span>
+        <strong>{record}</strong>
+        <span>{places ? `of ${r.games}` : share}</span>
       </span>
     </button>
   );

@@ -68,11 +68,42 @@ export const rankLine = (rank: RankView) => rank.label;
 export const placeText = (n: number) => `#${n.toLocaleString("en-US")}`;
 /** "12,408 ranked players". */
 export const totalLine = (n: number) => `${n.toLocaleString("en-US")} ranked player${n === 1 ? "" : "s"}`;
-/** Your pinned row's words while you're still placing. */
-export const placementLine = (p: { played: number; of: number }) => {
+/** Your pinned row's words while you're still placing (`matches`: 50 v 50 and Squads say matches). */
+export const placementLine = (p: { played: number; of: number }, matches = false) => {
   const left = p.of - p.played;
-  return `Play ${left} more placement game${left === 1 ? "" : "s"} to join the ladder`;
+  return `Play ${left} more placement ${matches ? "match" : "game"}${left === 1 ? "" : matches ? "es" : "s"} to join the ladder`;
 };
+
+/** Home's RANKED row's mode as the ladder names it ("crowd" is 50 v 50's). */
+export const ladderModeOf = (m: string | null | undefined): LadderMode => (m === "crowd" || m === "50v50" ? "50v50" : m === "squads" ? "squads" : "1v1");
+
+/**
+ * The ladder's first tab (R2, Dec 5): the address's `?mode=` (50v50, 1v1 or squads; a link or a reload on /ladder), else the mode
+ * picked on home, else 1 v 1.
+ */
+export function firstLadderMode(homePick: string | null, back = false): LadderMode {
+  const q = new URLSearchParams(globalThis.location?.search ?? "").get("mode");
+  // (Back from a profile a row opened: the tab it was opened from.)
+  const m = q === "50v50" || q === "1v1" || q === "squads" ? q : back && shownMode ? shownMode : ladderModeOf(homePick);
+  shownMode = m;
+  return m;
+}
+
+/** The tab last picked this visit (Back from a profile comes to it). */
+let shownMode: LadderMode | null = null;
+
+/** A tab picked: the address says it (`?mode=`) while the page is /ladder (over the town it stays /town). */
+export function showLadderMode(m: LadderMode): void {
+  shownMode = m;
+  try {
+    if (location.pathname !== "/ladder") return;
+    const u = new URL(location.href);
+    u.searchParams.set("mode", m);
+    history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+  } catch {
+    // (No history here: the tab is picked all the same.)
+  }
+}
 /** Your pinned row's words when you're signed out (or a guest where online play needs signing in). */
 export const SIGN_IN_LINE = "Sign in to join the ladder";
 
