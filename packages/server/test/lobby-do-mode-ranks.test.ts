@@ -126,16 +126,7 @@ describe("the join's read", () => {
   });
 });
 
-describe("the lobby's word to the app", () => {
-  it("a public 50 v 50 says it counts for the rank (the match menu's cost line, #1258's review M1); a private lobby doesn't", async () => {
-    const lastLobby = (ws: { sent: { t: string }[] }) => [...ws.sent].reverse().find((m) => m.t === "lobby") as { ranked?: true } | undefined;
-    for (const [kind, ranked] of [["public", true], ["private", undefined]] as const) {
-      const L = await lobbyOf({ TEST_SWITCHES: "1" }, kind);
-      const ws = await L.hello("Ann", await account(L.sql, "Ann", 1700));
-      expect(lastLobby(ws)?.ranked).toBe(ranked);
-    }
-  });
-});
+// (The lobby's word to the app, its message's `ranked`, is the lobby's own: mode-ranks-store.test.ts, "the lobby says it counts".)
 
 describe("writing a result with its rank", () => {
   /** A finished public 50 v 50's record: two real players (p1 1st, p2 2nd), their records as read at join. */

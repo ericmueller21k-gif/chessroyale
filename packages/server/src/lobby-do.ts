@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdRankedLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
@@ -31,7 +31,7 @@ import type { Sql } from "./accounts.ts";
 import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { socketAllows } from "./socket-limits.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
-import { crowdEntrantsOf, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
+import { modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
 
 const library = openings as unknown as Opening[];
 

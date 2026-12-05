@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CROWD_CUTS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, crowdPairScore, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
+import { CROWD_CUTS, DEFAULT_SETTINGS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, crowdPairScore, modeSettings, mulberry32, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, profile, publicProfile, recordResult, schemaParts, signInWithIdentity, type MatchResult, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { setCase } from "../src/fairplay.ts";
 import { forgetLadderTops, handleLadder } from "../src/ladder.ts";
 import { marksOf, rankedLeaves } from "../src/ranked-schema.ts";
 import { forgetModeTopPlaces, modeSummary } from "../src/mode-ranks-schema.ts";
-import { crowdEntrantsOf, gameRankOf, matchKey, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type CrowdRankWork } from "../src/mode-ranks.ts";
-import { crowdRankedLobby, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
+import { gameRankOf, matchKey, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type CrowdRankWork } from "../src/mode-ranks.ts";
+import { LobbyCore, crowdEntrantsOf, crowdRankedLobby, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
+import { library } from "./lobby-fixture.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -118,6 +119,42 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
     expect(crowdRankedLobby(rec({ auto: { fillAt: T0 }, overrides: { mode: "crowd", tested: true } as LobbyRecord["overrides"] }))).toBe(false);
     expect(crowdRankedLobby(rec({ auto: { fillAt: T0 }, overrides: { mode: "classic" } as LobbyRecord["overrides"] }))).toBe(false);
     expect(crowdRankedLobby(rec({ auto: { fillAt: T0 }, overrides: crowd, party: {} as LobbyRecord["party"] }))).toBe(false);
+  });
+
+  it("the lobby says it counts (its message's `ranked`, the cost line) only with someone to compare with: never bots, your party or guests alone", () => {
+    // (#1263's review, B1: the server's own rule, core crowdCounts over the entrants its results are written with.)
+    const seat = { rating: 1600, rd: 80, lastAt: null };
+    /** A 50 v 50 (`auto`: matchmade) with `people` seated (a matchmade party's members by its pass; `read`: their record kept), to its start. */
+    const lobbyWith = (people: { read: boolean; pass?: string }[], auto = true) => {
+      let now = T0;
+      const inbox = new Map<string, { t: string; ranked?: true }[]>();
+      const send = (id: string, m: { t: string }) => inbox.set(id, [...(inbox.get(id) ?? []), m]);
+      const core = new LobbyCore(newLobbyRecord("ABCDE", now, { mode: "crowd" } as LobbyRecord["overrides"]), { now: () => now, send }, library, mulberry32(7), { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }) });
+      if (auto) core.setAuto(now + 60_000);
+      for (const pass of new Set(people.flatMap((p) => p.pass ?? []))) core.reserveParty(people.filter((p) => p.pass === pass).length, pass, 50_000);
+      people.forEach((p, i) => {
+        core.connect(undefined, `P${i + 1}`, "phone", false, 1500, undefined, `u${i + 1}`, null, null, false, p.pass ? { pass: p.pass } : {});
+        if (p.read) core.keepModeSeat(`p${i + 1}`, seat);
+      });
+      if (!auto) core.message("p1", { t: "start" });
+      for (let i = 0; i < 40 && core.record.phase === "lobby"; i++) {
+        now += 5_000;
+        if (core.nextAlarm !== null && core.nextAlarm <= now) core.alarm();
+      }
+      expect(core.record.phase).not.toBe("lobby");
+      return (id: string) => [...(inbox.get(id) ?? [])].reverse().find((m) => m.t === "lobby")?.ranked;
+    };
+    // Alone with bots; your own matchmade party alone; one person read among guests (no account, nothing read): nothing counts.
+    expect(lobbyWith([{ read: true }])("p1")).toBeUndefined();
+    const party = lobbyWith([{ read: true, pass: "PASS" }, { read: true, pass: "PASS" }]);
+    expect([party("p1"), party("p2")]).toEqual([undefined, undefined]);
+    const guests = lobbyWith([{ read: true }, { read: false }, { read: false }]);
+    expect([guests("p1"), guests("p2"), guests("p3")]).toEqual([undefined, undefined, undefined]);
+    // One real player outside the party: it counts for everyone in it.
+    const one = lobbyWith([{ read: true, pass: "PASS" }, { read: true, pass: "PASS" }, { read: true }]);
+    expect([one("p1"), one("p2"), one("p3")]).toEqual([true, true, true]);
+    // A private lobby never counts, whoever is in it.
+    expect(lobbyWith([{ read: true }, { read: true }], false)("p1")).toBeUndefined();
   });
 });
 
