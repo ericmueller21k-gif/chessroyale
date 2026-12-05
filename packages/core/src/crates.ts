@@ -58,8 +58,8 @@ export const ITEM_COLORS: readonly { id: string; name: string; hex: string; hex2
  * The boss rides' exclusive colors (Eric, Dec 5: "the only way to unlock those color schemes is ... open a big boy crate, get into the
  * transcendent crate within it"; docs/decisions/2026-12-05-boss-crate-riders.md): a boss's own ride won from its own crate comes in
  * Pearl or one of these (BOSS_CRATE_RIDERS.exclusiveColors, rollCrate). They're kept out of ITEM_COLORS, so no other roll can give
- * them. `stops`: a banded fill, painted once across the whole item (item-paint.tsx). Rainbow is Eric's; Galaxy is the third until he
- * picks (the mockup's Gold Leaf and Aurora are left out).
+ * them. `stops`: a banded fill, painted once across the whole item (item-paint.tsx). Rainbow is Eric's, and he picked Galaxy as the
+ * third (Dec 5; the mockup's Gold Leaf and Aurora are gone).
  */
 export const EXCLUSIVE_COLORS: readonly { id: string; name: string; hex: string; hex2?: string; stops: readonly string[]; stars?: true; weight: 0 }[] = [
   { id: "rainbow", name: "Rainbow", hex: "#f2c14e", stops: ["#ff4d5e", "#ff9a3d", "#ffd84d", "#4fd67a", "#3fa9ff", "#8a63ff", "#e45cd0"], weight: 0 },

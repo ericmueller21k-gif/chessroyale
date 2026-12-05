@@ -207,7 +207,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     (`exclusiveColors`). Rainbow and Galaxy are `EXCLUSIVE_COLORS`, kept out of `ITEM_COLORS`, so no other roll gives them; `itemColor`
     knows them (the locker, profiles and looks from other players read them by name; `cleanLook` keeps them); their paint is banded
     (`stops`) in `item-paint.tsx`, Galaxy's stars fixed. The locker sorts them after every ordinary color. Hollow's Smog's glow (its second
-    color) rolls as ever. Galaxy is the third color until Eric picks.
+    color) rolls as ever. Galaxy is the third color (Eric, Dec 5).
   - **On the strip** (`CrateOpening` in Crates.tsx; `crate-open/tease.ts`): rider tiles show among the decoys three times as often as they
     land (as Transcendent's), each a ride alone in shadow (`TileView` `kind: "rider"`, `ItemArt bare`, framed on its measured side cell,
     `ride-cells.ts`). Landing on one: no box; its shadow fills in with the ride, its name shows, then the beam (`RIDER_FILL` in

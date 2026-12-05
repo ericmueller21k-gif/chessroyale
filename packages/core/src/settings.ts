@@ -4577,7 +4577,7 @@ export const BOSS_CRATE_RIDERS = {
   tease: 0.1,
   /** How likely each tease is (Eric: "it either like shoots, or it like bounces back, or it like moves forward and it misses it"). */
   teases: { shoot: 1, back: 1, miss: 1 },
-  /** The boss's own ride's colors from its own crate, each as likely (Pearl, Rainbow and Galaxy until Eric picks the third). */
+  /** The boss's own ride's colors from its own crate, each as likely (Pearl, Rainbow and Galaxy: Eric confirmed Galaxy, Dec 5). */
   exclusiveColors: ["pearl", "rainbow", "galaxy"] as readonly string[],
 } as const;
 
