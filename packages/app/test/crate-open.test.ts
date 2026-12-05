@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_CRATES, BOSS_CRATE_RIDERS, CRATES, CRATE_OPEN, FISCHER, RIDER, TIERS, liveStrip, mulberry32 } from "@chessroyale/core";
 import { STRIPS, TILE_STEP, clickTimes, cues, tickLevel, timeline } from "../src/crate-open/timeline.ts";
-import { TEASES, pathClicks, rollTease, teasePath, teaseRider } from "../src/crate-open/tease.ts";
+import { TEASE, TEASES, pathClicks, rollTease, rollTeaseWay, teasePath, teaseRider, teaseTiles } from "../src/crate-open/tease.ts";
 import { CRATE_SOUNDS, TIER_SOUNDS, crateSound, renderCues } from "../src/crate-open/sounds.ts";
 import { holdOpening, onOpeningUp, openingUp } from "../src/crate-open/cover.ts";
 
@@ -176,5 +176,34 @@ describe("the boss crates' tease", () => {
       expect(clicks.length, t).toBe(edges);
       expect(clicks).toEqual([...clicks].sort((a, b) => a - b));
     }
+  });
+
+  it("a rider landing plays as the tease until its last move, then rests on the rider; the box beside it; one click a tile edge", () => {
+    const land = STRIPS.crate.land;
+    const width = 360;
+    const line = (x: number) => (x + width / 2) / TILE_STEP;
+    for (const t of TEASES) {
+      const tease = teasePath(t, land);
+      const win = teasePath(t, land, undefined, undefined, true);
+      expect(win.extraMs, t).toBe(tease.extraMs);
+      const a = teaseTiles(t, land);
+      const b = teaseTiles(t, land, true);
+      expect(b.rider, t).toBe(land);
+      expect(Math.abs(b.box - land), t).toBe(1);
+      // (Eric, Dec 5: "most of the same animation... then it instead at the last second hits it": from the slow-down onto the rider through
+      // its teeter, the line sits on the rider exactly as the tease's does.)
+      for (let ms = CRATE_OPEN.spinMs + 1; ms <= CRATE_OPEN.spinMs + TEASE.teeterMs; ms += 5) {
+        expect(line(win.at(ms, width)) - b.rider, `${t} ${ms}`).toBeCloseTo(line(tease.at(ms, width)) - a.rider, 9);
+      }
+      // (At rest, the line is on the rider.)
+      expect(Math.floor(line(win.at(CRATE_OPEN.spinMs + win.extraMs + 400, width))), t).toBe(land);
+      const clicks = pathClicks(win, width, CRATE_OPEN.spinMs + win.extraMs);
+      let far = -Infinity;
+      for (let ms = 0; ms <= CRATE_OPEN.spinMs + win.extraMs; ms++) far = Math.max(far, win.at(ms, width));
+      expect(clicks.length, t).toBe(Math.floor(line(far)) - Math.floor(line(Math.max(0, win.at(0, width)))));
+    }
+    // (The way, by the teases' weights.)
+    expect(rollTeaseWay(() => 0)).toBe("shoot");
+    expect(rollTeaseWay(() => 0.99)).toBe("miss");
   });
 });

@@ -15,7 +15,7 @@ import { unlockAudio } from "../sound.ts";
  * Query: `tier=`, `look=beta|winter|hunchess`, `fischer=0|1` (Legendary and Mythic come through Fischer Random in the game: on by
  * default for them), `delay=` (ms the fake server takes: 300), `capture=1` (opens at once, no controls), `bonus=<crate id>` (the
  * opening also gives that bonus crate, Nov 24: its card after the item's). A boss crate (Dec 5): `look=boss`; `rider=<id>` lands on its
- * rider tile with that crate rider; `tease=shoot|back|miss` teases a box's landing that way.
+ * rider tile with that crate rider; `tease=shoot|back|miss` teases a box's landing that way (with `rider=`, the way its landing teases).
  */
 const q = new URLSearchParams(location.search);
 const capture = q.get("capture") === "1";

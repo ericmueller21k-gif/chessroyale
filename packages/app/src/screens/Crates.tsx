@@ -86,7 +86,7 @@ import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
 import { BonusStage, CrateStage, OpenLayer, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { BONUS, STRIPS } from "../crate-open/timeline.ts";
-import { rollTease, teasePath, teaseRider, type Tease } from "../crate-open/tease.ts";
+import { rollTease, rollTeaseWay, teasePath, teaseTiles, type Tease } from "../crate-open/tease.ts";
 import { useAccount } from "./Profile.tsx";
 import { testParams } from "../test-switches.ts";
 import { haptic } from "../haptics.ts";
@@ -1165,7 +1165,7 @@ export function CrateOpening({
   onClose: () => void;
   /** The roll (the server's; the dev preview page's own fake one, for its frames). */
   opener?: (crate: string, force: OpenForce) => Promise<Opened>;
-  /** The dev preview page's tease, for its frames (when the strip lands on a box); the game rolls its own (rollTease). */
+  /** The dev preview page's tease, for its frames (a box's landing, or the way a rider landing teases); the game rolls its own. */
   tease?: Tease;
 }) {
   const [result, setResult] = useState<Opened | null>(resume ?? null);
@@ -1295,20 +1295,27 @@ export function CrateOpening({
     // Where the first strip lands (core's landedOn: the roll's Fischer Random, a crate rider won on the rider tile, or the item's box).
     const landed = landedOn(crate, roll);
     one[land] = landed === FISCHER ? { kind: "fischer" } : landed === RIDER ? riderTile(item.def, finish) : { kind: "present", tier };
-    // A boss crate's tease (Dec 5): a rider tile beside the winning box, the strip teetering on it; never under reduced motion.
-    const tease = reducedMotion() ? null : forceTease && rollTease(crate, landed, () => 0) ? forceTease : rollTease(crate, landed);
+    // A boss crate's tease (Dec 5): a rider tile beside the winning box, the strip teetering on it. A rider landing plays as a tease
+    // until its last move (Eric, Dec 5), so it always has one. Never under reduced motion.
+    const lands = landed === RIDER;
+    const tease = reducedMotion()
+      ? null
+      : lands
+        ? (forceTease ?? rollTeaseWay())
+        : forceTease && rollTease(crate, landed, () => 0)
+          ? forceTease
+          : rollTease(crate, landed);
     if (tease) {
-      const r = teaseRider(tease, land);
-      one[r] = riderTile(crate.riders![Math.floor(Math.random() * crate.riders!.length)]!);
-      // (Its other neighbor a plain box, so the tease reads against boxes.)
-      const other = 2 * land - r;
-      if (one[other]!.kind !== "present") one[other] = { kind: "present", tier: "common" };
+      const { rider, box } = teaseTiles(tease, land, lands);
+      if (!lands) one[rider] = riderTile(crate.riders![Math.floor(Math.random() * crate.riders!.length)]!);
+      // (The box it goes to, or would have gone to, and that box's other neighbor are boxes, so the tease reads against boxes.)
+      for (const k of [box, 2 * box - rider]) if (k !== land && one[k]!.kind !== "present") one[k] = { kind: "present", tier: "common" };
     }
     return {
       tier,
       one,
-      rider: landed === RIDER,
-      path: tease ? teasePath(tease, land) : undefined,
+      rider: lands,
+      path: tease ? teasePath(tease, land, undefined, undefined, lands) : undefined,
       // Only Fischer Random spins again; a present opens straight to its item (Eric, Oct 7).
       two: roll.fischer ? stripTiles(itemTile(fischerOdds(crate)), { kind: "item", def: item.def, finish }, STRIPS.fischer.tiles, STRIPS.fischer.land) : [],
     };
