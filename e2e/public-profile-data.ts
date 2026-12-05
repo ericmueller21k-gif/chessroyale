@@ -81,6 +81,9 @@ export function demoProfile(over: Record<string, unknown> = {}) {
       streak: 3,
       recent: mockupRankedGames(),
     },
+    // (50 v 50's own rank, R2; Squads' resting, so the card says so.)
+    crowdRank: { rank: rankAt("silver", 2, 30), games: 21, wins: 2, peak: rankAt("gold", 5, 0) },
+    squadsRank: null,
     crowd: { games: 12, wins: 3, avgPlace: 21.4, best: 1, cutsSurvivedPct: 80, brilliant: 4 },
     boss: { raids: 6, bossesBeaten: 2, strikesSurvived: 9, lastStands: 1, survivedPct: 50, brilliant: 2 },
     ratingHistory: [],

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { LADDER, PLAYER_COUNTS, RANKED_1V1, rankView } from "@chessroyale/core";
+import { LADDER, LEAVES, PLAYER_COUNTS, RANKED_1V1, rankView } from "@chessroyale/core";
 import { localSql, named, openBossRaid, switchesOff, test, watchFor, pickMode } from "./helpers.ts";
 
 /**
@@ -175,6 +175,51 @@ test("ranked's leave rules (L1): a lockout greys 1 v 1's PLAY with its countdown
   leaves = () => ({ ...standing, marks: 3, lock: null, lockedUntil: null, delaySec: 120 });
   await page.goto("/?mode=1v1&nolanding");
   await expect(line).toHaveText("3 leaves in your last 20: +2 min queue");
+  await expect(play).toBeEnabled();
+});
+
+test("50 v 50's and Squads' ranks on home (R2, Dec 5): the line under your name reads the picked mode's rank; each mode's own leaves warn above PLAY, then lock it with a countdown, one line from 320 px", async ({ page }) => {
+  await named(page, "Moder");
+  // (The server's answer, faked: a Gold II 50 v 50 rank, Squads in placements; each mode's leave standing.)
+  const gold = rankView({ games: 10, ladder: (2 * RANKED_1V1.divisions + 3) * RANKED_1V1.pointsPerDivision + 45 }, RANKED_1V1);
+  const placing = rankView({ games: 1, ladder: null }, { ...RANKED_1V1, placements: { ...RANKED_1V1.placements, games: 3 } });
+  const clean = { marks: 0, level: 0, lock: null, lockedUntil: null, delaySec: 0, nextDodge: { rp: 0, lockoutMin: 0 }, dodged: null };
+  let modeLeaves: Record<string, unknown> = { crowd: clean, squads: clean };
+  await page.route("**/api/me*", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    if (body?.user) Object.assign(body, { crowdRank: { rank: gold, games: 12, wins: 1, peak: gold }, squadsRank: { rank: placing, games: 1, wins: 0, peak: null }, modeLeaves });
+    await route.fulfill({ response: res, json: body });
+  });
+  const sub = page.locator(".fd-hero-sub");
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  const line = page.locator(".fd-go > .fd-hint");
+  await page.goto("/?mode=crowd&nolanding");
+  await expect(sub).toHaveText("50 v 50 · Gold II – 45");
+  await page.getByRole("radiogroup", { name: "RANKED" }).getByRole("radio", { name: /^Squads/ }).click();
+  await expect(sub).toHaveText("Squads · Placement 1/3");
+  // (1 v 1 picked: its own rank, as ever.)
+  await page.getByRole("radiogroup", { name: "RANKED" }).getByRole("radio", { name: /^1 v 1/ }).click();
+  await expect(sub).not.toContainText("·");
+  // From LEAVES.noteAt marks: how many more lock it (PLAY on); at the lock, its countdown (PLAY greyed). Bots never lock.
+  modeLeaves = { crowd: { ...clean, marks: LEAVES.lockAt - 2 }, squads: { ...clean, marks: LEAVES.lockAt, lock: "leaves", lockedUntil: Date.now() + 23 * 3_600_000 + 59 * 60_000 + 50_000 } };
+  for (const width of desktop() ? [1280] : [390, 320]) {
+    if (!desktop()) await page.setViewportSize({ width, height: 740 });
+    await page.goto("/?mode=crowd&nolanding");
+    await expect(line).toHaveText(`2 more leaves lock 50 v 50 for ${LEAVES.lockHours} h`);
+    await expect(play).toBeEnabled();
+    await page.goto("/?mode=squads&nolanding");
+    await expect(line).toHaveText(/^Too many leaves: Squads opens in 23:59:\d\d$/);
+    await expect(play).toBeDisabled();
+    const words = line.locator(".fd-leaves");
+    expect(await words.evaluate((e) => e.scrollWidth - e.clientWidth), `${width}`).toBeLessThanOrEqual(0);
+    expect((await words.boundingBox())!.height, `${width}: one line`).toBeLessThan(20);
+    expect(await sub.evaluate((e) => e.scrollWidth - e.clientWidth), `${width}: the rank line whole`).toBeLessThanOrEqual(0);
+    expect(await sideways(page), `${width}`).toBe(0);
+  }
+  await page.goto("/?mode=crowd&nolanding");
+  await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Bots/ }).click();
+  await expect(line).toHaveText(/^Start at once with \d+ bots$/);
   await expect(play).toBeEnabled();
 });
 
@@ -718,7 +763,7 @@ test("test rank and level (Eric, Oct 28; the level real since Nov 9): an admin's
   }
 });
 
-test("the season ladder (Eric, Nov 25): home's LADDER › on a phone, the side menu's Ladder on a computer; tabs in the RANKED row's order, 1 v 1 picked; the top 200 in one scroll; your row pinned with your place below them", async ({ page }) => {
+test("the season ladder (Eric, Nov 25): home's LADDER › on a phone, the side menu's Ladder on a computer; tabs in the RANKED row's order, 1 v 1 picked, 50 v 50's own a tap away (R2); the top 200 in one scroll; your row pinned with your place below them", async ({ page }) => {
   await named(page, "Laddie");
   // (Home first: its account, and the server's tables, made before the test writes to them.)
   await page.goto("/");
@@ -756,13 +801,20 @@ test("the season ladder (Eric, Nov 25): home's LADDER › on a phone, the side m
     await expect(page.locator(".ld-season")).toHaveText(`Season ${LADDER.season}`);
     await expect(page.locator(".ld-season")).not.toContainText(/ranked player|Loading/);
   }
-  // 50 v 50 · 1 v 1 · Squads, as home's row; 1 v 1 in the middle, picked; the others greyed, not hidden, and a tap says why.
+  // 50 v 50 · 1 v 1 · Squads, as home's row; 1 v 1 in the middle, picked (nothing picked on home).
   const tabs = page.getByRole("tablist", { name: "Ranked mode" }).getByRole("tab");
-  await expect(tabs).toHaveText(["50 v 50No ranks yet", "1 v 1Ranked", "SquadsNo ranks yet"]);
+  await expect(tabs).toHaveText(["50 v 50Ranked", "1 v 1Ranked", "SquadsRanked"]);
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-  // (A finger taps a greyed tab as any: `force`, since Playwright won't click what's aria-disabled.)
-  await tabs.nth(0).click({ force: true });
-  await expect(page.locator(".ld-note")).toHaveText("50 v 50 has no ranks of its own yet. Its ladder starts when its ranks do.");
+  // (R2, Dec 5: each mode its own ladder, picked by a tap and named in the address; 1st places of matches in W – L's place; your row
+  // the placement matches left. Then 1 v 1 again, its kept list.)
+  await tabs.nth(0).click();
+  await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/ladder\?(.*&)?mode=50v50/);
+  await expect(page.locator(".ld-cols .ld-c-rec")).toHaveText("1st");
+  await expect(page.locator(".ld-mine")).toContainText(/Play \d more placement match(es)? to join the ladder/);
+  await tabs.nth(1).click();
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".ld-cols .ld-c-rec")).toHaveText("W – L");
   // The top 200, one list: nothing in it but its rows (no "next" button), each a listitem holding the row's button, the places in order from 1.
   const rows = page.locator(".ld-list > [role=listitem]");
   await expect(rows).toHaveCount(LADDER.size);
