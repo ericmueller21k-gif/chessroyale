@@ -17,3 +17,15 @@ piece, never check):
 5. Slow Start (mid): this floor's bosses' first power and ultimate meter come 5 turns later.
 Later ideas: blocks (Mercenary's), a peek at the boss's next power.
 Needs drawn later (Eric: not yet): the ticket icon, five item icons, where tickets show (lobby, floor room, the match's top bar).
+
+## Eric, Dec 5 (second message): OK on the above, plus
+- "Tickets are a good idea… we can draw our own tickets." The win's tickets come out on the RESULT SCREEN (not dispensed in the room):
+  "they just kind of shoot out in different directions and then… land… or… stacks of 5… a single stack." Keep it small: tickets shoot
+  out and settle into one stack, with a count.
+- **God King: Cleanse** (bought at the shop, used in a match by tapping the God King; greyed until owned): clears everything on the board
+  right now (frozen pieces thaw, fire under pieces, darkness, marks, and the like). It doesn't stop what a boss has scheduled (the Stranger's
+  ult's later turns still come). Effect: a radiating white or green cleansing pulse from him. Needs each boss kit to say what Cleanse
+  clears (enforced by the boss kit test). More God King items from this shop later ("upgrade him or buy stuff for him").
+- Some items greyed with "Unlocks after floor N" until reached. Prices and unlock floors are tuned after the shop is built.
+- Build order after the seal's OK: (1) shop + Tickets + result-screen stack + rotating 3; (2) piece items; (3) Extra Life, Slow Start;
+  (4) Cleanse + animation. One PR each.
