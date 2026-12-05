@@ -19,6 +19,9 @@ import { unlockAudio } from "../sound.ts";
  */
 const q = new URLSearchParams(location.search);
 const capture = q.get("capture") === "1";
+// (MOCKUP, Dec 5: the epic landings' directions, epic.tsx; and the frames script holds the stop's timer to call it itself.)
+(globalThis as { __epic?: string | null }).__epic = q.get("epic");
+if (q.get("hold") === "1") (globalThis as { __holdStop?: boolean }).__holdStop = true;
 
 function fakeRoll(look: string, tier: ItemTier, fischer: boolean, delay: number) {
   const crate = look === "boss" ? BOSS_CRATES[0]! : (CRATES.find((c) => c.look === look) ?? CRATES[0]!);

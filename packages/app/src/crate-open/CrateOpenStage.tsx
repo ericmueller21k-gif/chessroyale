@@ -26,12 +26,13 @@ import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
 import { pathClicks, type StripPath } from "./tease.ts";
+import { EPIC, EpicLayer, buildEpic, epicOf } from "./epic.tsx";
 import { media, UPRIGHT_TOUCH } from "../media";
 
 export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The capture hooks (the preview page's frames script): every running stage's animations, to stop the clock anywhere. */
-type Hooks = { __crateAnims?: Animation[] };
+type Hooks = { __crateAnims?: Animation[]; __holdStop?: boolean; __crateStop?: () => void };
 const hooks = globalThis as Hooks;
 
 /**
@@ -223,7 +224,9 @@ export function CrateStage({
   const color = tier ? tierInfo(tier).color : "#c7d2fe";
   // (A rider tile won on a crate's first strip, Dec 5 mockup: its beam, with the pull-back, after its shadow fills in.)
   const rider = ending === "beam" && pull === true;
-  const T = timeline(CRATE_OPEN.spinMs + (path?.extraMs ?? 0), ending !== "beam", pull ?? ending !== "beam", rider ? RIDER_FILL.holdMs : 0);
+  // (MOCKUP, Dec 5: the epic landings' directions, ?epic= on the dev preview page: epic.tsx.)
+  const epic = epicOf();
+  const T = timeline(CRATE_OPEN.spinMs + (path?.extraMs ?? 0), ending !== "beam", pull ?? ending !== "beam", rider ? RIDER_FILL.holdMs + (epic ? EPIC[epic].hold : 0) : 0);
   const reduced = reducedMotion();
   // The first strip (the one with a pull-back) waits unseen, laid out, until it starts (Dec 2): then it shows and holds still.
   const [shown, setShown] = useState(T.pullMs === 0);
@@ -258,6 +261,10 @@ export function CrateStage({
     if (ending === "none") b.ending.forEach((a) => a.cancel());
     const all = [...b.anims, ...(ending === "none" ? [] : b.ending)];
     const light = ending !== "none" && tier ? buildTierLight(root, b.T, tier, reduced) : [];
+    // (MOCKUP: a Transcendent landing's banner waits for the direction's moment.)
+    const kind = !epic ? null : rider ? "rider" : ending === "none" ? "transcendent" : null;
+    if (kind === "transcendent") b.T = { ...b.T, bannerAt: b.T.bannerAt + EPIC[epic!].banner };
+    if (kind) light.push(...buildEpic(root, b.T, kind, epic!, reduced));
     for (const a of light) all.push((a.pause(), a));
     let ran = false;
     // (Shown on the next frame; then, timed from the frame after, the strip holds still `CRATE_OPEN.stillMs` and its clock starts: the
@@ -276,7 +283,8 @@ export function CrateStage({
         hooks.__crateAnims = all;
         const clicks = path ? pathClicks(path, b.width, b.T.spinMs) : clickTimes(b.T.spinMs, b.width, land, reduced ? 0 : b.T.pullPx);
         stopSound = playCrateCues(cues(b.T, clicks, ending === "none" ? "transcendent" : tier), lead);
-        if (onStop) timers.push(setTimeout(onStop, lead + b.T.bannerAt));
+        if (onStop && hooks.__holdStop) hooks.__crateStop = onStop;
+        else if (onStop) timers.push(setTimeout(onStop, lead + b.T.bannerAt));
         if (ending !== "none" && onCard) timers.push(setTimeout(onCard, lead + b.T.cardAt + b.T.cardMs));
       });
     });
@@ -341,6 +349,7 @@ export function CrateStage({
             </div>
           )}
           <div class="cox-reel-dim" />
+          {epic && <div class="ce-reel-dark" />}
           <div class="cox-reel-shade" />
         </div>
         <div class="cox-line">
@@ -360,6 +369,7 @@ export function CrateStage({
         <div class="cox-item-glow" />
         {item}
       </div>
+      {epic && <EpicLayer kind={rider ? "rider" : ending === "none" ? "transcendent" : null} />}
       <div class="cox-whiteout" />
     </div>
   );
@@ -553,7 +563,7 @@ function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", { f
     // A rider tile (Dec 5): its shadow fills in with the ride, its name with the ride's, a flash over it, before the beam. (Reduced
     // motion: the fades alone.)
     const win = root.querySelector(".cox-track.sharp .cox-win .rider");
-    const fill = T.stop + 80;
+    const fill = T.stop + 80 + (epicOf() ? EPIC[epicOf()!].fill : 0);
     if (win) {
       const q = (s: string) => win.querySelector(s)!;
       const still = (kf: Keyframe[]) => (reduced ? kf.map(({ transform: _, ...k }) => k) : kf);
