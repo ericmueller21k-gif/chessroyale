@@ -241,7 +241,7 @@ describe("the end screen's coin strip (Nov 25): its view of a game's grant", () 
     expect(soloCoinInfo("party").body).toBe(
       "Coins can also be bought with real money, and we can't check a boss whose moves come from one player's device, so games like this and solo games share up to 30 coins a day.",
     );
-    expect(soloCoinInfo("device", { ...SOLO_PAY, coinsPerDay: 0 }).body).toMatch(/so solo games don't earn coins\.$/);
+    expect(soloCoinInfo("device", { coinsPerDay: 0 }).body).toMatch(/so solo games don't earn coins\.$/);
   });
 
   it("no coins: why, in the strip's words (the grant's reason, the coins' own, or the screen's XP line)", () => {

@@ -275,7 +275,7 @@ export const SOLO_COIN_LINES: Readonly<Record<SoloPay, { earn: string; full: str
  * The (i)'s pop-up beside those lines (Eric, Dec 5: "a little pop-up, not a blue pop-up, just a normal one ... because coins can be
  * purchased with real money ... concise"): why such a game pays only a little, in one sentence. The device's kind, or the rooms'.
  */
-export function soloCoinInfo(kind: SoloPay, s = SOLO_PAY): { title: string; body: string } {
+export function soloCoinInfo(kind: SoloPay, s: { coinsPerDay: number } = SOLO_PAY): { title: string; body: string } {
   const pays = s.coinsPerDay > 0;
   if (kind === "device")
     return {
