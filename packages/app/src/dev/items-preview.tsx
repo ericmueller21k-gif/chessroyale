@@ -72,8 +72,44 @@ const SheetCard = ({ def, i }: { def: string; i: number }) => {
   );
 };
 
+/**
+ * `?looks=1` (Dec 5): the purity looks sheet: each item (`?items=`) as a card and worn small, at each purity of `?purities=` (default
+ * 0, 0 with blemishes off, 1, 12, 24, 25, 60, 85, 95). "0off" is 0% with PURITY_LOOK's blemishes switched off (the polka dots).
+ */
+const looks = q.get("looks") === "1";
+const lookCols = (q.get("purities") ?? "0,0off,1,12,24,25,60,85,95").split(",");
+const LooksSheet = () => (
+  <div style="padding:12px;display:grid;gap:8px;background:#23262d;width:max-content">
+    <div style="display:flex;gap:6px;color:#fff;font:bold 13px sans-serif;padding-left:110px">
+      {lookCols.map((c) => (
+        <div style="width:104px;text-align:center">{c === "0off" ? "0% (switch off)" : `${c}%`}</div>
+      ))}
+    </div>
+    {sheetDefs.map((d, i) => (
+      <div style="display:flex;gap:6px;align-items:center">
+        <div style="width:104px;color:#fff;font:12px sans-serif">{d.name}</div>
+        {lookCols.map((c) => {
+          const f = { color: palette[i % palette.length]!, color2: palette[(i + 3) % palette.length]!, blemish: 100 - parseFloat(c), seed: 5 + i, ...(c.endsWith("off") ? { blemishes: false } : {}) };
+          return (
+            <div style="width:104px;background:#3a3f48;border-radius:6px">
+              <div style="width:104px;height:104px">
+                <ItemArt def={d.id} finish={f} live={live} />
+              </div>
+              <div style="width:44px;height:44px;position:relative;margin:0 auto 4px">
+                <Avatar look={{ [d.slot]: { def: d.id, ...f } }} side="w" ride />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    ))}
+  </div>
+);
+
 render(
-  sheet ? (
+  looks ? (
+    <LooksSheet />
+  ) : sheet ? (
     <div style={`padding:12px;display:flex;flex-wrap:wrap;gap:10px;width:${q.get("width") ?? 960}px`}>
       {sheetDefs.map((d, i) => (
         <SheetCard def={d.id} i={i} />
