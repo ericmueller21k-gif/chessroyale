@@ -17180,8 +17180,9 @@ img.qicon {
      from what Cast gives it (PowerParts.tsx): its frame's shape (--pm-w × --pm-h, never another box's, which squeezed it), its size against
      Boingo's (26% of the board for his 72 px frame at his bar's 1.12) as its bar's is (--pm-scale), its feet 10% across and 16.5% down
      the board; a boss whose corner was set by hand sets --pm-left, --pm-top and --pm-width (its .pm-by-* rule). Then nudged right only as
-     far as its drawing needs to start inside the board's left edge (--pm-dl, how far in from its frame's left it's drawn), so it's whole
-     on the screen. */
+     far as its drawing needs to start inside the window's left edge (--pm-dl, how far in from its frame's left it's drawn; the board
+     is centered in the window on a phone and an upright tablet, so its left edge is (100vw - 100%) / 2 in), so it's whole on the screen
+     (Timber's saw was cut off). Over the board's edge is fine (Eric, Nov 4). */
   --pm-width: calc(26% * var(--pm-w, 72) * var(--pm-scale, 1.12) / 80.64);
   --pm-left: calc(10% - var(--pm-foot, 36) / var(--pm-w, 72) * var(--pm-width));
   --pm-top: calc(16.5% - var(--pm-fy, 90) / var(--pm-w, 72) * var(--pm-width));
@@ -17191,7 +17192,7 @@ img.qicon {
   top: var(--pm-top);
   width: var(--pm-width);
   aspect-ratio: var(--pm-w, 72) / var(--pm-h, 94);
-  margin-left: max(0%, -1 * (var(--pm-left) + var(--pm-dl, 1) * var(--pm-width)));
+  margin-left: max(0%, -1 * ((100vw - 100%) / 2 + var(--pm-left) + var(--pm-dl, 1) * var(--pm-width)));
   pointer-events: none;
   filter: drop-shadow(0 0.8cqw 0 rgba(0, 0, 0, 0.3));
 }
