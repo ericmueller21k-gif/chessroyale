@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { CROWD_VOTES, type Settings } from "@chessroyale/core";
-import { modeRankParts, type ShownModeRank } from "../ranked.ts";
+import { crowdOthersReal, modeRankParts, type ShownModeRank } from "../ranked.ts";
 import { inCheck, legalMoves } from "@chessroyale/chess";
 import { Avatar } from "./Items.tsx";
 import { PlayerName } from "./PlayerName.tsx";
@@ -132,7 +132,7 @@ export function CrowdPodium({
           <span class="muted">{perMove(me?.perMove)} a move</span>
         </span>
         {/* (Your rank and its change (R2, Dec 5), in a box of one width whatever it says, so nothing moves as it comes.) */}
-        <RankBox rank={rank} othersReal={rows.some((r) => !r.isYou && !r.isBot)} />
+        <RankBox rank={rank} othersReal={crowdOthersReal(rows)} />
       </div>
       {/* (Play again, gold, between your row and the table, so it's in reach without scrolling past everyone: Dec 3, the first-hour review.) */}
       {onAgain && (

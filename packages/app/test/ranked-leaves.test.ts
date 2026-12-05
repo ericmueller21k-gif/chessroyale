@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LEAVES, RANKED_1V1, leaveStanding, rankView, type ModeRankResult, type RankedLeaves } from "@chessroyale/core";
-import { abortNote, leavesLine, leavesNote, modeLeaveCost, modeLeavesLine, modeLeavesNote, modeRankLine, modeRankParts, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
+import { abortNote, crowdOthersReal, squadsOthersReal, leavesLine, leavesNote, modeLeaveCost, modeLeavesLine, modeLeavesNote, modeRankLine, modeRankParts, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
 
 /** Ranked's leave rules on screen (L1): home's line and note, and the match menu's confirms, from the server's standing. */
 
@@ -70,6 +70,26 @@ describe("the match menu's Resign confirm in a ranked 50 v 50 or Squads lobby (#
     expect(modeLeaveCost("squads", clean, true)).toBe(`Leaving counts as the lowest place your squad could still finish and costs ${LEAVES.leaveRp} RP more.`);
     expect(modeLeaveCost("squads", clean, false)).toBe("Leaving counts as the lowest place your squad could still finish and goes on your record.");
     expect(modeLeaveCost("crowd", null, true)).toBeNull();
+  });
+});
+
+describe("the cost line only where the server counts the match (#1263's review B1)", () => {
+  it("50 v 50: another person on the standings; bots alone don't count", () => {
+    expect(crowdOthersReal([{ isYou: true, isBot: false }, { isBot: true }, { isBot: true }])).toBe(false);
+    expect(crowdOthersReal([{ isYou: true, isBot: false }, { isBot: true }, { isBot: false }])).toBe(true);
+  });
+  it("Squads: another squad with a person in it; bot squads alone don't count, nor a person in your own squad", () => {
+    const players = [
+      { id: "me", isBot: false },
+      { id: "mate", isBot: false },
+      { id: "b1", isBot: true },
+      { id: "b2", isBot: true },
+      { id: "p2", isBot: false },
+    ];
+    const bots = { squads: [{ id: 1, seats: ["me", "mate"] }, { id: 2, seats: ["b1", "b2"] }], players };
+    expect(squadsOthersReal(bots, 1)).toBe(false);
+    expect(squadsOthersReal({ squads: [...bots.squads, { id: 3, seats: ["p2"] }], players }, 1)).toBe(true);
+    expect(squadsOthersReal(null, 1)).toBe(false);
   });
 });
 

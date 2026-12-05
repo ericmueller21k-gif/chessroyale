@@ -16,3 +16,8 @@ From the review of #1258 (`notes/review-mode-ranks-screens.md` on `claude/direct
    screen shows the line, asking again when one does, with the same deadline.
 4. **Zero reads "+0 RP"** on the podium, as 1 v 1's "(+0)". **The profile card's share is "1st %"**, the ladder's word.
 5. **The real Squads lines fit**: measured at every key size on the results screen, none cut, so none was shortened.
+
+- Review B1 (director, Dec 5): the Resign cost line shows only when the match can move a rank: another person on a 50 v 50's standings, or
+  another squad with a person in it (`crowdOthersReal` / `squadsOthersReal` in ranked.ts, which the results screens use too). A bots-only
+  match charges nothing, so it promises nothing. Accepted, rarer: everyone else is in your own party, or every other person is a guest;
+  the app can't see those, and the line then over-promises.

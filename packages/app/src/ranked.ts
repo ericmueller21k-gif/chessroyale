@@ -165,6 +165,19 @@ export function homeModeRankLine(mode: RankMode | "1v1" | null): HomeRankLine {
  * "No change") and `small` the rank or why ("Gold II – 45", "Only bots"). `r`: the server's answer (undefined while it's coming;
  * null: none, an unranked match). `othersReal`: whether anyone else in the match was a person (false: say so when nothing moved).
  */
+/**
+ * Whether a 50 v 50's or Squads' result can move a rank: someone real besides you to compare with (the server counts a match only then,
+ * `recordModeResult`'s `counted`). 50 v 50: another person on the standings. Squads: another squad with a person in it. The results
+ * screens and the Resign confirm's cost line read it (Dec 5, #1263's review B1: a bots-only match charges nothing, so it says nothing).
+ */
+export const crowdOthersReal = (rows: readonly { isYou?: boolean; isBot: boolean }[]) => rows.some((r) => !r.isYou && !r.isBot);
+export function squadsOthersReal(
+  lobby: { squads: readonly { id: number; seats: readonly string[] }[]; players: readonly { id: string; isBot: boolean }[] } | null | undefined,
+  mine: number | undefined,
+): boolean {
+  return !!lobby?.squads.some((sq) => sq.id !== mine && sq.seats.some((id) => lobby.players.some((p) => p.id === id && !p.isBot)));
+}
+
 export function modeRankParts(r: ShownModeRank | null | undefined, othersReal: boolean): { big: string; small: string; tone: "gain" | "loss" | "none" | "wait" } {
   // (Short words: the box is narrow, so your row's middle keeps its room on a 360 px phone.)
   if (r === undefined) return { big: "— RP", small: "Updating…", tone: "wait" };
