@@ -298,3 +298,4 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
   may run when Eric asks to use up the week.
 - Every online mode is ranked by default; there are no unranked modes (Eric, Dec 5: "Everything's just ranked by default"). Ranked 50 v 50 and Squads go live (job R1).
 - One more Opus helper at high may run beside the usual limit, for about a day, to work through the big list (Eric, Dec 5 ~01:30 UTC: "one more opus at high can be deployed for the next day"). So: an xhigh job plus one high, or two medium/high plus one more high. Back to the usual limit after about Dec 6 02:00 UTC unless Eric extends it.
+- MERGE ON GREEN (Eric, Dec 5): a PR green with 0 flaky on its own run merges right away; no waiting for main's run between merges. Check every main run; red -> fix forward at once or revert; while main is red only that fix merges. docs/decisions/2026-12-05-merge-on-green.md.
