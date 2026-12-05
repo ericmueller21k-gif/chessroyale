@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, type Browser, type Page, type Route } from "@playwright/test";
-import { RANKED_1V1, MODE_RANKS, rankView, type LadderAnswer, type ModeRankResult, type RankView } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, MODE_RANKS, rankView, type LadderAnswer, type ModeRankResult, type RankView } from "@chessroyale/core";
 import { named, pickMove, soloFromHome, submitMove, test } from "../../e2e/helpers.ts";
 import { KEY_SIZES } from "../key-sizes.mjs";
 import { modeRankLine } from "../../packages/app/src/ranked.ts";
@@ -177,6 +177,59 @@ for (const mobile of [true, false]) {
       await page.setViewportSize({ width: s.width, height: s.height });
       await page.waitForTimeout(600);
       await page.screenshot({ path: `${OUT}/resign-confirm--${s.width}x${s.height}.png` });
+    }
+    await c.close();
+  });
+}
+
+/**
+ * The Squads Resign confirm (#1263's review, M1): its sentence is the longest (six lines at 360 px against 50 v 50's four). A test lobby
+ * mid-bracket told it counts for the rank (its `lobby` messages carry `ranked`, as a counted lobby's do), your Squads rank placed and its
+ * leave rules on (/api/me faked), so the confirm adds "…and costs 10 RP more." Each size checks the box and its buttons whole on screen.
+ */
+for (const mobile of [true, false]) {
+  test(`squads resign confirm (${mobile ? "touch" : "mouse"})`, async ({ browser }) => {
+    test.setTimeout(5 * 60_000);
+    const sizes = KEY_SIZES.filter((s) => s.mobile === mobile);
+    const c = await ctx(browser, sizes[0]!);
+    const page = await c.newPage();
+    await named(page, "Tess");
+    await page.route(/\/api\/me(\?|$)/, async (route: Route) => {
+      const r = await route.fetch();
+      const body = await r.json();
+      await route.fulfill({ response: r, json: { ...body, crowdRank: CROWD, squadsRank: CROWD, modeLeaves: { crowd: null, squads: { ...LEAVES6, marks: 0 } } } });
+    });
+    await page.routeWebSocket(/\/api\/squads\/lobby\/[A-Za-z2-9]{5}\/ws/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => server.send(m));
+      server.onMessage((m) => {
+        const msg = typeof m === "string" && m.includes('"lobby"') ? JSON.parse(m) : null;
+        ws.send(msg?.t === "lobby" ? JSON.stringify({ ...msg, lobby: { ...msg.lobby, ranked: true } }) : m);
+      });
+    });
+    await page.goto("/squads/test/relay?nolanding&debug&clock=90,0,3,0");
+    await page.getByRole("button", { name: "Skip votes" }).click({ timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).squads?.lobby?.phase ?? null), { timeout: 20_000 }).toBe("bracket");
+    await expect(page.locator(".sq-game")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Match options" }).click();
+    await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm.locator(".mm-confirm-note")).toContainText(`costs ${LEAVES.leaveRp} RP more.`);
+    for (const s of sizes) {
+      await page.setViewportSize({ width: s.width, height: s.height });
+      await page.waitForTimeout(600);
+      // (Whole: the box inside the screen, its sentence not cut inside it, and each button inside the box and the screen.)
+      const fit = await confirm.evaluate((box) => {
+        const inside = (r: DOMRect, o: { left: number; top: number; right: number; bottom: number }) => r.left >= o.left - 0.5 && r.top >= o.top - 0.5 && r.right <= o.right + 0.5 && r.bottom <= o.bottom + 0.5;
+        const view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+        const b = box.getBoundingClientRect();
+        const note = box.querySelector(".mm-confirm-text") as HTMLElement;
+        const buttons = [...box.querySelectorAll(".mm-confirm-actions button")].map((x) => x.getBoundingClientRect());
+        return { box: inside(b, view), note: note.scrollHeight <= note.clientHeight + 1 && inside(note.getBoundingClientRect(), b), buttons: buttons.length === 2 && buttons.every((r) => inside(r, b) && inside(r, view)) };
+      });
+      console.log(`squads resign confirm at ${s.width}x${s.height}: ${JSON.stringify(fit)}`);
+      expect(fit, `${s.width}x${s.height}`).toEqual({ box: true, note: true, buttons: true });
+      await page.screenshot({ path: `${OUT}/squads-resign-confirm--${s.width}x${s.height}.png` });
     }
     await c.close();
   });
