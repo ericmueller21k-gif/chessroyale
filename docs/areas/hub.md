@@ -233,7 +233,11 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     (with "N new") opens the friends list. The full Boss raid screen's Play with friends makes a raid, as before (the
     Boss Battle form has none).
   - **The rank line under your name** (Oct 28, Eric: "get rid of the novice weighty … we're going with the new ranking
-    system"): your ranked 1 v 1 rank (`RankLine`, `homeRankLine()` in `ranked.ts`): the tier and division in the tier's
+    system"): your ranked 1 v 1 rank, or with 50 v 50 or Squads picked that mode's own, its name first ("50 v 50 · Gold II – 45"; R2, Dec 5,
+    `homeModeRankLine`, from `/api/me`'s `crowdRank` and `squadsRank`; 1 v 1's while that mode's rank isn't recorded). With a mode picked,
+    its own leaves warn as 1 v 1's do: the line above PLAY says how many more lock it, then counts the lock down with PLAY greyed
+    (`modeLeavesLine`, `/api/me`'s `modeLeaves`), and home's note says "Finish 50 v 50 matches to clear your leaves." (`modeLeavesNote`).
+    1 v 1's (`RankLine`, `homeRankLine()` in `ranked.ts`): the tier and division in the tier's
     color, then the RP ("Gold III – 45"), "Placement 2/5", or "Unranked" before your first ranked game (a blank line of the
     same height while your account loads). No rating rank's name: `RATING_RANKS` is retired
     ([2026-10-28-ranked-tiers.md](../decisions/2026-10-28-ranked-tiers.md)).
@@ -300,8 +304,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   is on screen without scrolling (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)).
 - **Player counts hidden** (Eric, Nov 29, [decision](../decisions/2026-11-29-hide-player-counts.md)): `PLAYER_COUNTS.show` (settings.ts, off) hides every count of how
   many players there are (the ladder's total, home's online count, the Colosseum's viewers); `true` brings them all back. The server still sends them.
-- **The season ladder** (`/ladder`, Nov 25, [decision](../decisions/2026-11-25-ladder.md); server: [ranked.md](ranked.md)): home's **LADDER ›** (end of the RANKED label, out of the flow), the side menu's **Ladder** (over the town in Chess Town). Tabs in the RANKED row's order, 1 v 1 picked
-  (50 v 50, Squads greyed, a tap says why); its season line just "SEASON 1" (the "N ranked players" after it hidden by `PLAYER_COUNTS.show`, Nov 29); the top `LADDER.size` (200) in one scroll; your row always pinned (your place, placements, or Sign in); greyed rows
+- **The season ladder** (`/ladder`, Nov 25, [decision](../decisions/2026-11-25-ladder.md); server: [ranked.md](ranked.md)): home's **LADDER ›** (end of the RANKED label, out of the flow), the side menu's **Ladder** (over the town in Chess Town). Tabs in the RANKED row's order, each mode its own ladder since R2 (Dec 5,
+  [decision](../decisions/2026-12-05-mode-ranks-screens.md)): it opens on `?mode=` (50v50, 1v1 or squads; kept on /ladder, `front-steps.ts`), else
+  home's pick, else 1 v 1 (`firstLadderMode`), Back from a profile on the tab it came from; a mode's columns are 1st places of matches (and Matches, 1st % on a computer); its season line just "SEASON 1" (the "N ranked players" after it hidden by `PLAYER_COUNTS.show`, Nov 29); the top `LADDER.size` (200) in one scroll; your row always pinned (your place, placements, or Sign in); greyed rows
   while it loads; a row opens that profile (yours as others see it), whose own Back (`profile-nav.ts` `profileBack`) returns to the same place in the list (`ladder.ts`
   `cameBack`; the answer kept a minute, then asked again). Your own row in the list is the server's (fresh). Tests: `test/ladder.test.ts`, `home-ranked.spec.ts`.
 - **Profiles** ([docs/decisions/2026-10-28-public-profile.md](../decisions/2026-10-28-public-profile.md), [2026-10-29-public-profile-fit.md](../decisions/2026-10-29-public-profile-fit.md)). Two screens:
@@ -313,9 +318,10 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     and under it "Battle Tower: best solo floor 12 · best squad floor 30" (Dec 4, `towerBests`, `TowerBests` in `ProfileParts.tsx`: two lines on a phone,
     one on the wide page, a dash for none or if banned or boss-flagged; on your own profile's card too); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
     own page, for a guest, while loading and for someone you blocked; then three cards: **Ranked Standing** (1v1 / 50 v 50 /
-    Squads menu, "Season 1": the 1v1 emblem, tier and division, RP, peak rank, win rate, W / L, win streak; "Placement 2/5",
-    "Unranked", "Banned" and "Coming soon" in the same room), **Recent Matches** (the last five games in any mode, a ranked 1 v 1's
-    RP change; "View all" opens today's list; a Hidden Boss fight's row, titled "Hidden Boss", shows his three forms' faces in the RP's place,
+    Squads menu, "Season 1": the mode's emblem, tier and division, RP, peak rank, then 1 v 1's win rate, W / L and win streak, or 50 v 50's and
+    Squads' matches, 1st places and win rate (R2, Dec 5: `crowdRank`, `squadsRank`, `modeStats`); "Placement 2/5", "Unranked", "Banned" and
+    "Not ranked right now" (a mode's rank resting) in the same room), **Recent Matches** (the last five games in any mode, a ranked 1 v 1's,
+    50 v 50's or Squads' RP change; "View all" opens today's list; a Hidden Boss fight's row, titled "Hidden Boss", shows his three forms' faces in the RP's place,
     the beaten ones grayed: `RecluseForms` in `ProfileParts.tsx`, `recluseFormsShown`, the final form's face `FINAL_FORM` in portraits.gen.ts; View all's rows the same, "Hidden Boss" with no "unranked", 20 px faces, one line at 360) and **Equipped Cosmetics** (one row of compact tiles, three or four, each a picture, name, "<Slot> · <colors>" and a rarity pill; "View all" opens each
     item's purity and Shiny). One column on a phone; from 744 px wide two (header, Ranked beside Recent, Cosmetics). Nothing private: no
     email, sign-in method, age, the hidden 1 v 1 rating or fair-play details; the icon is public since Oct 28. Its words are in
