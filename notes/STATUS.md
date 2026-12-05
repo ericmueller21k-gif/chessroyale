@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 5 11:35: #1273 GREEN a48a3b6a (49/0/0, town specs). Merge on Eric's OK (guard edit).
 - Dec 5 11:32: check-in. Waiting on Eric: OK for #1273 (guard edit) and OK on the seal. Started ranked helper session_01JuCWRtKop7DkpBs7UnHhUF (Opus xhigh, brief mode-ranks-followup-2.md: rare-lobby cost line via server 'counted', M1 sheet, N1, N2). Next 12:00.
 - Dec 5 11:25: flake fix → PR #1273 (a48a3b6; test only: since phase 1c 'back' is a load under the loading card with no cap, test polled lost 5 s; now asserts card up + lost right after restore, waits for the card to lift within 40 s). It EDITS an eric.md guard (Nov 13 town rule) → ASKED ERIC for OK before merge. Helper archived. #1272 green, held behind main red.
 - Dec 5 11:20: #1272 GREEN at c9490e09 (1371/0/0). HELD: main red until the town flake fix merges; then merge #1272.
