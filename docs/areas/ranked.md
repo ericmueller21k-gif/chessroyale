@@ -362,7 +362,7 @@ The design: [docs/ideas/mode-ranks.md](../ideas/mode-ranks.md); the calls:
 lockouts, and what 50 v 50's rank rests on in the judges' scores).
 The math is core's `mode-ranks.ts` (`MODE_RANKS`); the server's `mode-ranks.ts` decides when it runs, `mode-ranks-schema.ts` stores and
 reads it. On screen since R2 (Dec 5, [the note](../decisions/2026-12-05-mode-ranks-screens.md); the pages: [hub.md](hub.md)): the 50 v 50
-podium's rank box and Squads' rank line (`GET /api/xp`'s `rank`; Squads' `waiting` asked again every `XP.rankWaitAskMs`), the profile card's
+podium's rank box and Squads' rank line (`GET /api/xp`'s `rank`; Squads' `waiting` asked again every `MODE_RANK_WAIT.waitAskMs`), the profile card's
 mode entries and rows' RP, home's line and each mode's leave warning and lock (`/api/me`'s `crowdRank`, `squadsRank`, `modeLeaves`), the
 ladder's mode tabs and the Handbook's lines. Squads: its own section below.
 - **Gated:** recorded only while `modeRanksOn`: `MODE_RANKS_LIVE.crowd` (settings.ts; **on for players since Dec 5**, Eric: "Everything's

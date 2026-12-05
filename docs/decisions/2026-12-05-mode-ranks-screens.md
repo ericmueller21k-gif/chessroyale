@@ -15,8 +15,8 @@ just ranked by default"). How it works: [hub.md](../areas/hub.md) and [ranked.md
 4. **The podium's box** shows the change over the rank ("−6 RP" over "Gold II – 45"; "Placement" over "1 of 3"; "No change" over
    "Only bots"), one fixed width (100 px; 84 px to 400 px wide, where your row also tightens so "You · out at move N" stays whole from 360 px).
 5. **Squads' line** sits under your squad's place on the knocked-out card and the results, there from the first frame. While the other
-   squads are still being placed the server says `waiting`; the screen asks again every `XP.rankWaitAskMs` (5 s) for at most
-   `XP.rankWaitMinutes` (15).
+   squads are still being placed the server says `waiting`; the screen asks again every `MODE_RANK_WAIT.waitAskMs` (5 s) for at most
+   its `waitMinutes` (15).
 6. **The profile card's mode entries** use 1 v 1's layer: tier, RP, peak, then Matches, 1st places and Win rate (the share of 1st places).
    A mode whose rank isn't on the profile (resting, an older server) says "Not ranked right now" where "Coming soon" was.
 7. **The ladder** has all three tabs live. It opens on the address's `?mode=` (kept on /ladder), else home's pick, else 1 v 1; Back from a

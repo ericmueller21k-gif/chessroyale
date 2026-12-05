@@ -1,4 +1,4 @@
-import { SOLO_ABANDON, XP, ownMoves, type ModeRankResult, type OwnTurn, type XpGrant } from "@chessroyale/core";
+import { MODE_RANK_WAIT, SOLO_ABANDON, XP, ownMoves, type ModeRankResult, type OwnTurn, type XpGrant } from "@chessroyale/core";
 import { endSoloLive, keepSoloLive, keepSoloResult, markSoloGameReal, onlineGameXp, refreshProfile, startSoloGame, type SoloRealFacts } from "./account.ts";
 import { testParams } from "./test-switches.ts";
 import { accountReady } from "./boss-tokens.ts";
@@ -228,11 +228,11 @@ function rankOf(match: object): RankSlot {
   return r;
 }
 
-/** A Squads rank still waiting on the other squads' places: asked again every XP.rankWaitAskMs, for at most XP.rankWaitMinutes. */
+/** A Squads rank still waiting on the other squads' places: asked again every MODE_RANK_WAIT.waitAskMs, for at most its waitMinutes. */
 async function waitForRank(code: string, slot: RankSlot): Promise<void> {
-  const until = Date.now() + XP.rankWaitMinutes * 60_000;
+  const until = Date.now() + MODE_RANK_WAIT.waitMinutes * 60_000;
   while (Date.now() < until) {
-    await sleep(XP.rankWaitAskMs);
+    await sleep(MODE_RANK_WAIT.waitAskMs);
     const a = await onlineGameXp(code).catch(() => null);
     if (a?.rank && !a.rank.waiting) {
       slot.set(a.rank);
