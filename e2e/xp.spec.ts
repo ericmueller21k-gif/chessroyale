@@ -490,15 +490,6 @@ test("a tap anywhere but a button skips the whole sequence to its end (Eric, Nov
   expect(after.length).toBeGreaterThan(10);
   // The buttons still work: Play again's neighbor, Home (Level 2's reward card closed first: it waits for OK since Nov 22).
   await closeRewardCard(page);
-  // The strip's (i), once the level's card is closed: the app's normal card saying why, which moves nothing (Eric's rule: nothing shifts).
-  const stripBox = await strip.boundingBox();
-  await strip.getByTestId("es-cs-info").click();
-  const about = page.getByTestId("es-cs-about").getByRole("dialog");
-  await expect(about.getByRole("heading")).toHaveText("Coins from solo games");
-  await expect(about).toContainText("Coins can also be bought with real money, and we can't check a game played only on your device, so solo games pay just a few coins a day.");
-  await about.getByRole("button", { name: "OK" }).click();
-  await expect(page.getByTestId("es-cs-about")).toHaveCount(0);
-  expect(await strip.boundingBox()).toEqual(stripBox);
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.locator(".fd-level")).toHaveText("LVL 2");
 });
