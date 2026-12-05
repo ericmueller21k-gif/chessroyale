@@ -368,7 +368,9 @@ describe("the tower's shopkeeper", () => {
 
   it("stands where the art puts him, the clerk's mirror across the room, his tag Shop and his lines in hand", () => {
     expect([a.keeper, a.at]).toEqual([SHOP_TOWER_SHOPKEEPER, SHOP_TOWER_SHOPKEEPER_AT]);
-    expect(a.at).toEqual([N - 1 - SHOP_TOWER_CLERK_AT[0], SHOP_TOWER_CLERK_AT[1]]);
+    // (Across the room from the clerk, a little nearer his counter, his tag clear of his sign: tower-art.ts.)
+    expect(a.at[0]).toBe(N - 1 - SHOP_TOWER_CLERK_AT[0]);
+    expect(a.at[1] > SHOP_TOWER_CLERK_AT[1] && a.at[1] < 3).toBe(true);
     expect(a.name).toBe("Shop");
     expect(a.says.length).toBeGreaterThan(0);
     // (His sign's face fits inside his shelf, and is big enough to write SHOP on.)

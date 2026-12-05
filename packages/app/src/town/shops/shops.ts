@@ -182,7 +182,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     talkAt: [{ c: 1, r: 4 }, { c: 2, r: 4 }, { c: 3, r: 4 }],
     aside: {
       name: "Shop",
-      at: [6.5, 2.4],
+      at: [6.5, 2.7],
       keeper: [{ c: 6, r: 2 }, { c: 7, r: 2 }],
       talk: ["shop-counter", "shop-shelf"],
       talkAt: [{ c: 6, r: 4 }, { c: 7, r: 4 }, { c: 8, r: 4 }],

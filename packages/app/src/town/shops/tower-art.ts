@@ -947,7 +947,12 @@ export const SHOP_TOWER_SHOPKEEPER: readonly { c: number; r: number }[] = [
   { c: 6, r: 2 },
   { c: 7, r: 2 },
 ];
-export const SHOP_TOWER_SHOPKEEPER_AT = [6.5, 2.4] as const;
+/**
+ * (The game's, Dec 5) The clerk's mirror across the room, but nearer his counter than the clerk is (2.7, the art's 2.4): his head a few px
+ * lower on the screen, so his tag, which keeps its size on every screen, stays clear of his SHOP sign; his face and bow tie still clear
+ * the counter.
+ */
+export const SHOP_TOWER_SHOPKEEPER_AT = [6.5, 2.7] as const;
 /** The camera's fixed look at the town's zoom (the room seen whole). */
 export const SHOP_TOWER_CAM = { x: 4.5, y: 4.0 } as const;
 

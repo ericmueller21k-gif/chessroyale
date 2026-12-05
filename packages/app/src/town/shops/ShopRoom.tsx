@@ -2748,7 +2748,13 @@ function startRoom(
       g.restore();
     } else g.drawImage(img, 0, 0, img.width, h, x, y, w, h * s);
     if (art.sign && u.name === art.sign.piece) signWords(art.sign, x, y, s);
-    if (art.signs) for (const sg of art.signs) if (u.name === sg.piece) signWords(sg, x, y, s);
+    if (art.signs)
+      for (const sg of art.signs)
+        if (u.name === sg.piece) {
+          signWords(sg, x, y, s);
+          // (Its frame's bottom on screen, the face's 5 px of bevel and frame under it: the second keeper's tag keeps below it.)
+          signLow = Math.max(signLow, y + (sg.face.y + sg.face.h + 5) * s);
+        }
     // (Birdie's split-flap board: moved on, its flaps drawn over the board, smoothed from its own finer pixels.)
     if (art.flaps && u.name === art.flaps.piece) {
       const fl = art.flaps;
@@ -3012,6 +3018,12 @@ function startRoom(
   // ---- The room's second keeper (ShopDef `aside`: the Battle Tower's seal, Dec 5), drawn at his art's own size (a room pixel each, as
   // the clerk is): his idle on and on, his wave once as his card opens, his talk while his line shows; his tag over his idle's top.
   const asideBox = { x0: 0, y0: 0, x1: 0, y1: 0, on: false, hx: 0, hy: 0, px: 0 };
+  /**
+   * The lowest written sign's frame bottom on screen this frame (RoomArt `signs`; -Infinity: none drawn). The second keeper's tag stands
+   * under it, never on it (Dec 5, the director: the seal's "Shop" tag sat on his SHOP sign on a phone): tags keep their size on every
+   * screen while the room scales, so on a small one his tag reaches up to the sign.
+   */
+  let signLow = -Infinity;
   const asideFr = loaded.aside;
   const asideCh = art.aside ?? null;
   /** Each of his animations' frame ends (ms from its start). */
@@ -4564,6 +4576,7 @@ function startRoom(
     // drawn before the first piece nearer than them.
     you.pose(now, pose);
     figN = 0;
+    signLow = -Infinity;
     // (A Shopkeeper on the counter's top stands on its row: drawn just after the counter.)
     addFig(def.at[1] + (def.lift ? 0.005 : 0), 0);
     // (The room's second keeper, behind his own counter: the Battle Tower's seal.)
@@ -4622,8 +4635,8 @@ function startRoom(
     rc?.mark(RP.lights);
     // (The keeper's tag: "Shopkeeper", or its own name: the Battle Tower's "Clerk".)
     if (kidBox.on && !ci && !cave) drawTag(def.name ?? "Shopkeeper", "sidekick", kidBox.hx, kidBox.hy);
-    // (The second keeper's: the Battle Tower seal's "Shop".)
-    if (asideBox.on && !ci) drawTag(def.aside!.name, "sidekick", asideBox.hx, asideBox.hy);
+    // (The second keeper's: the Battle Tower seal's "Shop", its pill (20.7 px tall over its foot) 2 px under his sign's frame.)
+    if (asideBox.on && !ci) drawTag(def.aside!.name, "sidekick", asideBox.hx, Math.max(asideBox.hy, signLow + 23));
     // (Hollow's intro: your tag fades as the drain starts, so the dark isn't broken by a bright label.)
     const tagA = darkNow?.tag ?? 1;
     if (youHead.on && tagA > 0) {
