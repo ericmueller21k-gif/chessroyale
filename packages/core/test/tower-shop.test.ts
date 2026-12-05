@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, TOWER_ITEM_IDS, TOWER_SHOP, floorTickets, isTowerItem, itemNote, itemState, shopItems, shopStock, ticketsWords, towerItem, type TowerItemDef } from "../src/index.ts";
+import { BATTLE_TOWER, PIECE_ITEMS, TOWER_ITEM_IDS, TOWER_SHOP, isPieceItem, pieceItemWait, floorTickets, isTowerItem, itemNote, itemState, shopItems, shopStock, ticketsWords, towerItem, type TowerItemDef } from "../src/index.ts";
 
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; core tower-shop.ts; docs/decisions/2026-12-05-tower-tickets.md): a floor
@@ -63,9 +63,11 @@ describe("each item's state on the card (nothing hidden: greyed with why)", () =
     expect(itemNote({ state: "locked", unlockAfter: 10 })).toBe("Unlocks after floor 10");
     expect(itemNote({ state: "buy", unlockAfter: 0 })).toBeNull();
   });
-  it("in this build every item is Coming soon (step 1: nothing buyable yet), whatever you hold", () => {
-    for (const id of TOWER_ITEM_IDS) expect(itemState(towerItem(id), { tickets: 10_000, best: 99, held: 0 })).toBe("soon");
-    expect(shopItems(shopStock("u", 3), { tickets: 10_000, best: 99, held: 0 }).map((i) => i.state)).toEqual(["soon", "soon", "soon"]);
+  it("in this build the three piece items are for sale (step 2) and the rest Coming soon, whatever you hold", () => {
+    const pieces = ["extra-pawn", "reinforcement-bishop", "comeback-knight"];
+    for (const id of TOWER_ITEM_IDS) expect(itemState(towerItem(id), { tickets: 10_000, best: 99, held: 0 }), id).toBe(pieces.includes(id) ? "buy" : "soon");
+    expect(Object.keys(PIECE_ITEMS).sort()).toEqual([...pieces].sort());
+    for (const id of pieces) expect(isPieceItem(id) && pieceItemWait(id)).toMatch(/^Waiting: /);
   });
   it("ticketsWords", () => {
     expect([0, 1, 2, 23].map(ticketsWords)).toEqual(["0 tickets", "1 ticket", "2 tickets", "23 tickets"]);

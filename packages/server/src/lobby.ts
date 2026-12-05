@@ -459,7 +459,7 @@ export interface LobbyRecord {
    * A Battle Tower party's floor's ends for its members' copies, waiting to be written (lobby-do.ts writeTowerEnds; server tower.ts
    * partyFloorWrite), one a member; `failedAt`: its first failed try (a crate's grant stops holding it up MATCH_SAVE.strictMinutes on).
    */
-  towerQueue?: { fight: string; end: PartyFloorEnd; failedAt?: number }[];
+  towerQueue?: ({ fight: string; end: PartyFloorEnd; failedAt?: number } | { fight: string; use: { uid: string; item: string }; failedAt?: number })[];
   /** The match's end has been queued for profiles (saveQueue): everyone's results, once. */
   resultsSaved?: boolean;
   /** Results waiting to be written (lobby-do.ts), oldest first; each leaves only once written. */
@@ -811,9 +811,10 @@ export interface PartyLobby {
   room?: true;
   /**
    * A Battle Tower party's floor (Nov 20; server tower.ts): its id on every member's copy of the climb (`fight`), and the accounts whose
-   * copies have been told how it ended for them (`told`: takeTowerEnds), each once.
+   * copies have been told how it ended for them (`told`: takeTowerEnds), each once; and the items that have landed and been sent to be
+   * used (`used`: their places in settings.towerItems; takeItemUses), each once.
    */
-  tower?: { fight: string; told?: string[] };
+  tower?: { fight: string; told?: string[]; used?: number[] };
 }
 
 /**
@@ -1742,6 +1743,26 @@ export class LobbyCore {
       for (const a of Object.values(this.r.party!.admits)) add(a.userId, (uid) => ({ uid, outcome: "left", moves: 0 }));
     }
     if (out.length) t.told = [...told];
+    return out;
+  }
+
+  /**
+   * A Battle Tower party's floor: each member's carried item that has landed since last asked (Dec 5, the seal's shop, step 2; chess
+   * tower-items.ts), once each, for its Durable Object to use it from their `tower_items` (tower-shop.ts useTowerItem): as it lands,
+   * whatever the floor's end ("a floor lost or left after the item landed still uses it"). `uid`: its holder's account.
+   */
+  takeItemUses(): { uid: string; item: string }[] {
+    const t = this.r.party?.tower;
+    const plays = this.runner?.state.towerItems;
+    if (!t || !plays?.length) return [];
+    const used = new Set(t.used ?? []);
+    const out: { uid: string; item: string }[] = [];
+    plays.forEach((p, i) => {
+      if (!p.landed || used.has(i)) return;
+      used.add(i);
+      out.push({ uid: p.holder, item: p.item });
+    });
+    if (out.length) t.used = [...used];
     return out;
   }
 

@@ -208,15 +208,20 @@ describe("the seal's counter (Eric, Dec 5: three items, re-rolled each time you 
     expect((await towerShopState(sql, h.id, 0)).items).toEqual(s.items);
   });
 
-  it("in this build every item shows greyed Coming soon and can't be bought, whatever you hold", async () => {
+  it("in this build the three piece items can be bought (step 2) and the rest show greyed Coming soon, whatever you hold", async () => {
     const sql = await world();
     const ann = await signedIn(sql, "ann@example.com");
     await payTickets(sql, ann.id, { fight: "a".repeat(18), floor: 99, now: T0 });
     const s = await towerShopState(sql, ann.id, 99);
-    expect(s.items.map((i) => i.state)).toEqual(["soon", "soon", "soon"]);
-    const a = await buyTowerItem(sql, ann.id, T0, { item: s.items[0]!.id, roll: s.roll, request: "req-000001" }, { best: 99 });
-    expect(a).toMatchObject({ status: 409, body: { message: "Coming soon" } });
-    expect(await ticketsOf(sql, ann.id)).toBe(floorTickets(99));
+    const pieces: string[] = ["extra-pawn", "reinforcement-bishop", "comeback-knight"];
+    // (floorTickets(99) is 12: the Extra Pawn (10) is affordable, the dearer ones "short".)
+    for (const i of s.items) expect(i.state, i.id).toBe(!pieces.includes(i.id) ? "soon" : towerItem(i.id).price <= floorTickets(99) ? "buy" : "short");
+    const soon = s.items.find((i) => i.state === "soon");
+    if (soon) {
+      const a = await buyTowerItem(sql, ann.id, T0, { item: soon.id, roll: s.roll, request: "req-000001" }, { best: 99 });
+      expect(a).toMatchObject({ status: 409, body: { message: "Coming soon" } });
+      expect(await ticketsOf(sql, ann.id)).toBe(floorTickets(99));
+    }
   });
 });
 

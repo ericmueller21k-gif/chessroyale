@@ -132,6 +132,47 @@ export async function ticketsPaidFor(sql: Sql, userId: string, fight: string): P
   return a ? paidBy(sql, userId, ticketsOpId(fight, a.account)) : null;
 }
 
+// ---------------- Using a carried item (step 2, Dec 5: the piece items) ----------------
+
+/** A floor's item-use op's key: once per floor (its fight id) and account (its ledger id). */
+const useOpId = (fight: string, account: string) => `tower-use:${fight}:${account}`;
+
+/** The item an account carries now (one at most: TOWER_SHOP.carry; a guest's merged in could make more: the first by id), or null. */
+export async function carriedItem(sql: Sql, userId: string): Promise<TowerItemId | null> {
+  return (await carriedItems(sql, [userId]))[0]?.item ?? null;
+}
+
+/**
+ * The items these accounts carry into a floor, one each (the first by id of what they hold: the review of #1276, nit 2, `n > 0`), in the
+ * order given: a party's START (tower.ts preparePartyFloor), `holder` each one's account. Accounts carrying none are left out.
+ */
+export async function carriedItems(sql: Sql, uids: readonly string[]): Promise<{ item: TowerItemId; holder: string }[]> {
+  if (!uids.length) return [];
+  const rows = await sql.all<{ user_id: string; item: string }>(`SELECT user_id, item FROM tower_items WHERE n > 0 AND user_id IN (${uids.map(() => "?").join(", ")}) ORDER BY item`, ...uids);
+  return uids.flatMap((u) => {
+    const item = rows.find((r) => r.user_id === u && isTowerItem(r.item))?.item;
+    return item && isTowerItem(item) ? [{ item, holder: u }] : [];
+  });
+}
+
+/**
+ * A carried item landed on a floor (`fight`: its id): taken from `tower_items` once, whatever the floor's end (Eric's design: "a floor lost
+ * or left after the item landed still uses it"), however often it's sent (the device's call and its result's `used`; a party room's
+ * retry): op `tower-use:<fight>:<ledger id>`, only while one is held (`n > 0`). True: used now or already; false: none held to use.
+ */
+export async function useTowerItem(sql: Sql, userId: string, fight: string, item: TowerItemId, now: number): Promise<boolean> {
+  const a = await ledgerAccount(sql, userId);
+  if (!a) return false;
+  const out = await applyOp(sql, a, {
+    id: useOpId(fight, a.account),
+    reason: "tower-item",
+    now,
+    when: cond("EXISTS (SELECT 1 FROM tower_items WHERE user_id = ? AND item = ? AND n > 0)", userId, item),
+    legs: [leg.towerItems(userId, item, -1, `tower:${fight}`)],
+  });
+  return out !== "refused";
+}
+
 /** The seal's card: your tickets, the items you carry, and the counter (each item with its state for you: core itemState). */
 export interface TowerShopState {
   tickets: number;
