@@ -673,7 +673,7 @@ function sideHead(side: HTMLElement, name: string, at: CSSStyleDeclaration) {
   const mirror = placeFacing(kit, kit.ch, "side").mirror;
   const cv = figureRestBox(sprite, kit.ch, mirror);
   const sx = cv.width / kit.ch.w;
-  if (!sx) return;
+  if (!sx) return void at.removeProperty("--bs-head");
   const feetX = mirror ? cv.right - kit.ch.foot[0] * sx : cv.left + kit.ch.foot[0] * sx;
   const out = (mirror ? drawn[2] : drawn[0]) * sx - (feetX - (box.left + box.width / 2));
   at.setProperty("--bs-head", `${Math.max(0, Math.ceil(out - 44 * sx))}px`);
@@ -701,6 +701,7 @@ function fitSides(side: HTMLElement | null, name: string) {
     sideHead(side, name, at);
     return;
   }
+  at.removeProperty("--bs-head");
   const rect = (e: Element | null | undefined) => {
     const b = e?.getBoundingClientRect();
     return b?.width ? b : null;
