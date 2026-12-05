@@ -156,6 +156,10 @@
     inset 0 2px 0 rgba(255, 255, 255, 0.28),
     inset 0 -26px 26px -18px color-mix(in srgb, var(--tier) 70%, transparent);
 }
+/* (A boss crate's rider tile, Dec 5 mockup: dark, its shape lit at the rim; styles.css `.spin-tile.rider`.) */
+.cox-track .spin-tile.rider {
+  border-color: #d8ccff;
+}
 .cox-track .spin-tile.fischer {
   background: linear-gradient(180deg, #3b1f6e, #160a33);
   border-color: #e9d5ff;

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CRATES, FAIRPLAY, GLOBAL_CHAT, SHOP_ITEMS } from "@chessroyale/core";
+import { CRATES, FAIRPLAY, GLOBAL_CHAT, SHOP_ITEMS, floorTickets } from "@chessroyale/core";
 import {
   DELETED_ID,
   buyItem,
@@ -199,10 +199,12 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   solo_battles: "user_id id started_at",
   solo_games: "user_id id started_at test_minutes real_at mode players team boss_id boss_elo boss_level",
   tower_best: "user_id kind floor at",
+  tower_items: "user_id item n",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at squad peak",
+  tower_shop: "user_id roll at",
   users:
     "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers name_held buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off",
-  wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus",
+  wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus tickets",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };
 
@@ -255,7 +257,7 @@ describe("download my data", () => {
     ]);
     expect(d.results[0]).not.toHaveProperty("held");
     // (Nov 9: crates are held by series; the placement's 2 are Winter Crates, in the XP store's seriesCrates.)
-    expect(d.shop.wallet).toEqual({ coins: 50, crates: 0, crate_keys: 1, xp: 0, boss_picks: 0, boost_crates: 0, boost_minutes: 0, crate_bonus: 0 });
+    expect(d.shop.wallet).toEqual({ coins: 50, crates: 0, crate_keys: 1, xp: 0, boss_picks: 0, boost_crates: 0, boost_minutes: 0, crate_bonus: 0, tickets: floorTickets(1) });
     expect(d.xp.seriesCrates).toContainEqual({ crate: "winter-1", n: 2 });
     expect(d.bossTokens.tokens).toEqual([{ boss: "gingerbread", n: 1 }, { boss: "tiger", n: 2 }]);
     expect(d.bossTokens.drops).toEqual([{ boss: "gingerbread", at: new Date(T0 + 4).toISOString(), battle: "ABCDE" }]);
@@ -283,6 +285,8 @@ describe("download my data", () => {
     // (The unlocks are bosses only; his farewell seen is listed apart, never as a boss unlocked: the review of #1079, 2.)
     expect(d.tower.unlocked).toEqual([{ boss: "stranger", at: new Date(T0 + 18).toISOString() }]);
     expect(d.tower.farewellSeen).toEqual([{ boss: "stranger", at: new Date(T0 + 19).toISOString() }]);
+    // (The seal's shop, Dec 5: floor 1's tickets (the wallet's above too), nothing carried, the counter re-rolled once.)
+    expect(d.tower.shop).toEqual({ tickets: floorTickets(1), carrying: [], shopRoll: 1 });
     // Nothing of anyone else's but the names the app shows her: no other email, no report about her, no hash.
     const text = JSON.stringify(d);
     for (const secret of ["bo@example.com", "cy@example.com", "Offensive name or icon", "token_hash", "code_hash", DEVICE, "more bosses", "bang", "taunting", "eric@example.com", "spamming"]) {

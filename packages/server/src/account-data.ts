@@ -39,6 +39,7 @@ import { cond, eraseMoves, ledgerDownload, type Cond } from "./ledger.ts";
 import { barCutoff, closedBefore, closedIdentityRows, countRows, purchasesDownload, refundsErase } from "./purchases.ts";
 import { questDeletes, questsDownload } from "./quests.ts";
 import { towerDeletes, towerDownload } from "./tower.ts";
+import { towerShopDeletes, towerShopDownload } from "./tower-shop.ts";
 import { guestCrowdDeletes, guestCrowdDownload } from "./guest-crowd.ts";
 import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
 
@@ -119,7 +120,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
     name: "shop",
     tables: ["wallets", "inventory", "equipped", "chat_picks"],
     export: async (sql, u) => ({
-      wallet: await sql.first("SELECT coins, crates, crate_keys, xp, boss_picks, boost_crates, boost_minutes, crate_bonus FROM wallets WHERE user_id = ?", u.id),
+      wallet: await sql.first("SELECT coins, crates, crate_keys, xp, boss_picks, boost_crates, boost_minutes, crate_bonus, tickets FROM wallets WHERE user_id = ?", u.id),
       items: await all(sql, "SELECT item_id, acquired_at FROM inventory WHERE user_id = ?", u.id),
       equipped: await all(sql, "SELECT slot, item_id FROM equipped WHERE user_id = ?", u.id),
       chatPicks: await sql.first("SELECT lines, emoji FROM chat_picks WHERE user_id = ?", u.id),
@@ -172,11 +173,13 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // every floor dealt, when it began and last changed, when a floor under way began, the last floor result your device sent), your best floor of each kind and
     // the bosses you unlocked by beating them there (Nov 27), with when, and each boss's farewell you've seen in the floor
     // room, with when (`farewellSeen`, Nov 29). Never a
-    // run's seed or the bosses still to deal: they're the game's dealing, not about you (and would show the floors to come).
+    // run's seed or the bosses still to deal: they're the game's dealing, not about you (and would show the floors to come). The shop
+    // (Dec 5, tower-shop.ts): your tickets (the wallet's too, above), the items you carry, and how many floors its counter has re-rolled for.
     name: "tower",
-    tables: ["tower_runs", "tower_best", "boss_unlocks"],
-    export: (sql, u) => towerDownload(sql, u.id),
-    erase: (u) => towerDeletes(u.id),
+    tables: ["tower_runs", "tower_best", "boss_unlocks", "tower_items", "tower_shop"],
+    export: async (sql, u) => ({ ...(await towerDownload(sql, u.id)), shop: await towerShopDownload(sql, u.id) }),
+    // (The tickets and carried items go with the ledger's store, below.)
+    erase: (u) => [...towerDeletes(u.id), ...towerShopDeletes(u.id)],
   },
   {
     // The engine server's per-account cap (engine-calls.ts, Nov 10): how many times today the account called its open routes.

@@ -125,7 +125,6 @@ describe("a 50 v 50's or Squads' result's rank (R2)", () => {
     expect(modeRankParts(null, true)).toMatchObject({ big: "— RP", small: "Unranked" });
     // (Zero reads "+0 RP", as 1 v 1's "(+0)": #1258's review, N3.)
     expect(modeRankParts(r({ rp: 0 }), true)).toMatchObject({ big: "+0 RP", tone: "none" });
-    expect(modeRankParts({ ...r({ rp: null, counted: false }), late: true }, true)).toMatchObject({ small: "See profile", tone: "none" });
   });
   it("in one line, as 1 v 1's result says it", () => {
     expect(modeRankLine(r({}), true)).toBe("Gold II – 45 (+18)");

@@ -1546,6 +1546,31 @@ export const BATTLE_TOWER = {
 } as const;
 
 /**
+ * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; notes/briefs/tower-shop-design.md; docs/decisions/2026-12-05-tower-tickets.md;
+ * core tower-shop.ts). Tickets are the tower's own currency, kept on the account across climbs and written only by the server (the
+ * ledger's `tickets`). A floor WON pays `tickets.base`, plus `tickets.step` for every `tickets.every` floors above the first ones (floors 1
+ * to 10: 3, 11 to 20: 4, ..., 91 to 99: 12); a floor lost, drawn or left pays none. The seal's card shows `show` items of `items`, the
+ * same ones until you clear your next floor (seeded on the server). You carry at most `carry` item at a time, into your next floor; its
+ * effect is the item's own (steps 2 to 4 of the build). `ready`: the effect is built (false: "Coming soon", greyed, not for sale);
+ * `unlockAfter`: greyed "Unlocks after floor N" until your best floor reaches N (0: from the start); `perClimb`: at most that many a
+ * climb (Extra Life's, enforced with its effect). Prices and unlock floors are the director's first guesses: Eric tunes them from play
+ * ("Prices and unlock floors are tuned after the shop is built").
+ */
+export const TOWER_SHOP = {
+  tickets: { base: 3, every: 10, step: 1 },
+  show: 3,
+  carry: 1,
+  items: {
+    "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your side as the floor starts.", price: 10, unlockAfter: 0, ready: false },
+    "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 15, unlockAfter: 0, ready: false },
+    cleanse: { name: "Cleanse", line: "Tap the God King once to clear the board of the bosses' effects.", price: 20, unlockAfter: 0, ready: false },
+    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank after your 10th move.", price: 25, unlockAfter: 5, ready: false },
+    "comeback-knight": { name: "Comeback Knight", line: "A knight joins you if you fall 2 pawns behind after move 12.", price: 35, unlockAfter: 10, ready: false },
+    "extra-life": { name: "Extra Life", line: "One more life for this climb.", price: 45, unlockAfter: 10, ready: false, perClimb: 1 },
+  },
+} as const;
+
+/**
  * Boss powers (boss-powers.ts in the chess package). Turns are the crowd's moves. Every power is decided on the
  * server from the match's seed and the position, never breaks check and never leaves the crowd without a move.
  */
@@ -4564,6 +4589,22 @@ export const PURITY_LOOK = {
   /** The blemish's share of the item (%) just above 0%: it grows evenly from none at `cleanFrom` to this. */
   maxCover: 20,
 };
+
+/**
+ * The boss crates' random riders (Eric, Dec 5; docs/decisions/2026-12-05-boss-crate-riders.md; core's `RIDER`, crates.ts). The five
+ * crate riders (`CRATE_RIDES`) come only from boss crates, through a rider tile on the strip. The boss's own ride, won from its own
+ * crate's Transcendent spin (its odds unchanged), always comes in one of `exclusiveColors`, and nothing else can roll Rainbow, Gold Leaf, Aurora or Galaxy.
+ */
+export const BOSS_CRATE_RIDERS = {
+  /** The rider tile's weight on a boss crate's strip, out of 100 ("I'd rather it be 2%"), taken from Common's 40. */
+  tile: 2,
+  /** The share of boss-crate opens that tease (presentation only): the strip teeters on a rider tile, then goes on to the winner. */
+  tease: 0.1,
+  /** How likely each tease is (Eric: "it either like shoots, or it like bounces back, or it like moves forward and it misses it"). */
+  teases: { shoot: 1, back: 1, miss: 1 },
+  /** The boss's own ride's colors from its own crate, each as likely (Eric, Dec 5: all five of the mockup's). */
+  exclusiveColors: ["pearl", "rainbow", "gold-leaf", "aurora", "galaxy"] as readonly string[],
+} as const;
 
 /**
  * The Mythic Crate (Eric, Nov 9: "the exceedingly rare crate"; Nov 10: "that one secret crate... the super secret item is the banana

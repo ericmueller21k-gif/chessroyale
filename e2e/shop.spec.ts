@@ -1350,6 +1350,12 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await expect(page.locator(".boss-crate-row")).toHaveCount(1);
   // Open it as any crate opens: the strip spins, then the reveal (an item from Babur's crate).
   await row.click();
+  // (Its rider tile, Dec 5: Rider 2%, the five crate riders at 0.40% each, and the boss's ride's colors.)
+  const riderRow = page.locator('.tier-row[data-tier="rider"]');
+  await expect(riderRow.locator(".tier-pct")).toHaveText("2.0%");
+  await expect(riderRow).toContainText("5 items · 0.40% each");
+  await expect(page.locator('.tier-row[data-tier="common"] .tier-pct')).toHaveText("38%");
+  await expect(page.locator(".odds-exclusive")).toHaveText("Balloon Pup from this crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else.");
   const open = page.getByRole("button", { name: /^▶ Open$/ });
   await expect(open).toBeEnabled();
   await open.click();
@@ -1370,7 +1376,8 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   // Two items from Babur's crate in the locker now, the crates gone.
   locker = await lockerNow();
   expect(mine(locker)).toHaveLength(2);
-  for (const it of mine(locker)) expect(bossCrateOf("tiger")!.items).toContain(it.def);
+  // (Or one of its riders, from the rider tile: Dec 5.)
+  for (const it of mine(locker)) expect([...bossCrateOf("tiger")!.items, ...bossCrateOf("tiger")!.riders!]).toContain(it.def);
   expect(locker.bossCrates).toEqual({});
   expect(errors).toEqual([]);
 });

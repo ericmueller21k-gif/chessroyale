@@ -1415,12 +1415,15 @@ export function ItemArt({
   live = false,
   kept = false,
   later = false,
+  bare = false,
 }: {
   def: string;
   finish: Finish;
   side?: "w" | "b";
   class?: string;
   live?: boolean;
+  /** A ride on its own, no pawn on it (Dec 5 mockup: a boss crate's rider tile). */
+  bare?: boolean;
   /** Its drawing kept for the session (item-art-cache.ts): set from the kept markup when there is one, kept once drawn otherwise. */
   kept?: boolean;
   /** Drawn before the first paint only if it's in view then, otherwise a slice a frame after it, in order (the locker's cells). Its box is there from the start. */
@@ -1446,8 +1449,10 @@ export function ItemArt({
   useLayoutEffect(() => {
     if (key && ready && !markup && (!ride || d) && svg.current && !artKept(key)) keepArt(key, svg.current.innerHTML);
   });
-  const [x, y, w, h] = FRAMES[def] ?? ride?.frame ?? [0, 0, 100, 100];
-  const s = Math.max(w, h) * 1.12;
+  // (A bare ride, Dec 5: framed on its side view's box as measured ahead (ride-cells.ts: the ride round every frame, no pawn), so its
+  // shape fills the tile; nothing measured in the page.)
+  const [x, y, w, h] = FRAMES[def] ?? (bare && ride ? ride.side.cell : ride?.frame) ?? [0, 0, 100, 100];
+  const s = Math.max(w, h) * (bare && ride ? 1.08 : 1.12);
   const vb = `${x + w / 2 - s / 2} ${y + h / 2 - s / 2} ${s} ${s}`;
   return (
     <span
@@ -1460,7 +1465,7 @@ export function ItemArt({
         <svg key="kept" viewBox={vb} aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />
       ) : (
         <svg key="drawn" ref={svg} viewBox={vb} aria-hidden="true">
-          {ready && <ArtInside def={def} finish={finish} side={side} d={d} />}
+          {ready && <ArtInside def={def} finish={finish} side={side} d={d} bare={bare} />}
         </svg>
       )}
     </span>
@@ -1468,11 +1473,11 @@ export function ItemArt({
 }
 
 /** What's inside an item's framed svg: a ride with a pawn on it (its drawing `d` once loaded), or the item. */
-function ArtInside({ def, finish, side, d }: { def: string; finish: Finish; side: "w" | "b"; d: RiderDraft | undefined }) {
+function ArtInside({ def, finish, side, d, bare = false }: { def: string; finish: Finish; side: "w" | "b"; d: RiderDraft | undefined; bare?: boolean }) {
   const ride = rideCells(def);
   return ride ? (
     <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side={side} anim="idle" f={0}>
-      <PawnShape side={side} />
+      {!bare && <PawnShape side={side} />}
     </RideLayers>
   ) : (
     <ItemLayer def={def} finish={finish} side={side} />

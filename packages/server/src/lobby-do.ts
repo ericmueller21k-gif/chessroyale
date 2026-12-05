@@ -1,10 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdRankedLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
+import { payTickets } from "./tower-shop.ts";
 import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { forgetLobby, recordWait, reportLobby, type LiveMode } from "./live.ts";
@@ -30,7 +31,7 @@ import type { Sql } from "./accounts.ts";
 import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { socketAllows } from "./socket-limits.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
-import { crowdEntrantsOf, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
+import { modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
 
 const library = openings as unknown as Opening[];
 
@@ -1065,7 +1066,7 @@ export interface SaveContext {
  * without its crate (logged), so a lasting fault in the ledger never costs the party's floor. `crate`: the grant (tests stand one in).
  */
 export async function writeTowerEnds(
-  c: Pick<SaveContext, "sql" | "paused" | "off" | "testSwitches">,
+  c: Pick<SaveContext, "sql" | "paused" | "off" | "testSwitches"> & { signedInOnly?: boolean },
   rec: LobbyRecord,
   now = Date.now(),
   crate: (sql: Sql, uid: string, floor: number) => Promise<unknown> = (sql, uid, floor) => grantReward(sql, uid, 0, 1, towerCrateKey(floor), now),
@@ -1080,8 +1081,15 @@ export async function writeTowerEnds(
         console.log(`towerCrate for ${rec.code}: floor ${floor} written without its crate (${String(e)})`);
         countCall("lobby.towerCrateFailed");
       });
+    // (A won floor's tickets (Dec 5), as its crate: held up by a failure for MATCH_SAVE.strictMinutes, then the floor written without them.)
+    const tickets = (uid: string, fight: string, floor: number) =>
+      payTickets(c.sql, uid, { fight, floor, now, ...(c.signedInOnly ? { signedInOnly: true } : {}) }).catch((e: unknown) => {
+        if (!lenient) throw e;
+        console.log(`towerTickets for ${rec.code}: floor ${floor} written without its tickets (${String(e)})`);
+        countCall("lobby.towerTicketsFailed");
+      });
     try {
-      await partyFloorWrite(c.sql, now, t.fight, t.end, { pool: towerPool(c.off, undefined, { unfinished: !!c.testSwitches }), ...(c.paused ? {} : { crate: pay }) });
+      await partyFloorWrite(c.sql, now, t.fight, t.end, { pool: towerPool(c.off, undefined, { unfinished: !!c.testSwitches }), ...(c.paused ? {} : { crate: pay }), tickets });
       rec.towerQueue!.splice(rec.towerQueue!.indexOf(t), 1);
       written++;
     } catch (e) {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BATTLE_TOWER, finishFloor, floorSettings, newRun, pauseVariable, startFloor, towerPool } from "@chessroyale/core";
+import { BATTLE_TOWER, finishFloor, floorSettings, floorTickets, newRun, pauseVariable, startFloor, towerPool } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -336,7 +336,9 @@ describe("a floor's result: only for the floor started, once", () => {
     expect((await towerState(sql, ann.id, POOL)).runs.solo!.floor).toBe(99);
     const fight = body<{ fight: { id: string } }>(await startTowerFloor(sql, ann.id, t + 1, { pool: POOL })).fight.id;
     const top = await finish(sql, ann, fight, "won", t + 1 + MIN_WIN);
-    expect(top).toEqual({ status: 200, body: { outcome: "won", floor: 99, status: "top", lives: 2, lost: [], run: null, best: 99, squad: false } });
+    // (With its tickets, Dec 5: floor 99's, and every floor's of the climb in all.)
+    const all = Array.from({ length: BATTLE_TOWER.floors }, (_, i) => floorTickets(i + 1)).reduce((a, b) => a + b, 0);
+    expect(top).toEqual({ status: 200, body: { outcome: "won", floor: 99, status: "top", lives: 2, lost: [], run: null, best: 99, squad: false, tickets: { earned: floorTickets(99), total: all } } });
     expect((await rows(sql, ann.id)).map((r) => [r.floor, r.status])).toEqual([[99, "top"]]);
     expect(JSON.parse((await rows(sql, ann.id))[0]!.met).floors).toHaveLength(99);
     expect((await startTowerFloor(sql, ann.id, t + MIN_WIN * 2, { pool: POOL })).status).toBe(404);
@@ -656,6 +658,8 @@ describe("download my data and deleting the account", () => {
       bests: { solo: 2, squad: 0 },
       unlocked: [{ boss: "stranger", at: expect.any(String) }],
       farewellSeen: [{ boss: "stranger", at: new Date(t + 1).toISOString() }],
+      // (The seal's shop, Dec 5: the tickets of the two floors won, nothing carried, the counter re-rolled twice.)
+      shop: { tickets: floorTickets(1) + floorTickets(2), carrying: [], shopRoll: 2 },
     });
     expect(JSON.stringify(d.tower)).not.toMatch(/seed|deck/);
     await deleteAccount(sql, ann, t + 3);

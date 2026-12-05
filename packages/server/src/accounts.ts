@@ -64,6 +64,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, holdsPartyCopy, towerBests, towerMoves } from "./tower.ts";
+import { TOWER_SHOP_SCHEMA, towerShopMoves } from "./tower-shop.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
@@ -252,6 +253,8 @@ const SCHEMA = [
   ...PURCHASES_SCHEMA,
   // The Battle Tower (Nov 19): each account's climbs and best floors (tower.ts).
   ...TOWER_SCHEMA,
+  // The Battle Tower's shop (Dec 5): the items you carry and the seal's counter's roll (tower-shop.ts). Tickets are the wallet's, below.
+  ...TOWER_SHOP_SCHEMA,
   // The boss results guard (Nov 30): each boss battle's result and the flags it raised (fairplay-bosses.ts).
   ...FAIRPLAY_BOSSES_SCHEMA,
   // The judges' checks replayed on the residents' host once the day's are spent (Dec 4): the queue (judge-replays.ts).
@@ -327,6 +330,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "wallets", column: "boost_crates", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "wallets", column: "boost_minutes", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "wallets", column: "crate_bonus", type: "INTEGER NOT NULL DEFAULT 0" },
+  // The Battle Tower's Tickets (Dec 5, 2026; tower-shop.ts): earned per floor won, spent at the seal's shop. Moved only through the ledger
+  // (asset kind "tickets"). Every row from before has none.
+  { table: "wallets", column: "tickets", type: "INTEGER NOT NULL DEFAULT 0" },
   // A game's XP (Nov 9, 2026; xp.ts): the player's time in it and their own moves (online: as the match room counted them; solo: the
   // server's clock between the game's start and its result, and the device's count of moves), and what the result screen showed: their XP before, the parts (JSON [{label, xp}]) or why none
   // ("short", "resigned", "left", "guest", "test", "banned"). NULL on every result from before (and a solo result from an app before XP).
@@ -975,6 +981,8 @@ async function signInOnce(
         // (The Battle Tower, Nov 19: the guest's climbs and bests; of two open runs of a kind, the higher floor's stays open.)
         // (Its party copies' others name the account in its place: only read through when the guest holds a party copy.)
         ...towerMoves(current.id, owner.id, now, { party: await holdsPartyCopy(sql, current.id) }),
+        // (The seal's counter, Dec 5: the account keeps its own; its tickets and carried items moved with the balances above.)
+        ...towerShopMoves(current.id, owner.id),
         // (The guest's calls to the engine server today: the account's own count stands.)
         stmt("DELETE FROM engine_calls WHERE user_id = ?", current.id),
         // (The guest's 50 v 50 claim today, Dec 2: the account plays without one; the device's day stays used.)

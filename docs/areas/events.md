@@ -85,7 +85,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   after it gets their place's prize through the checks and a sign-off of its own, the paid prizes staying as paid, and nobody else gets
   a prize while it waits.
 - **The secret chest.** 1st place wins one chest per account, ever (`event_chests`, keyed by account; a second win pays the coins only).
-  It holds one ride drawn at random from the rides the winner doesn't own yet (any ride if they own them all), in its normal colors,
+  It holds one ride drawn at random from the rides the winner doesn't own yet (any ride if they own them all), in its normal colors (never
+  one of the five crate riders, which come only from a boss crate's rider tile: Eric, Dec 5; `cupChestRides`),
   never tradeable (`tradeable()` refuses the `weekly-chest` crate's items). Its contents stay hidden until it's opened from home's
   prize note (`Open the chest`). The ledger moves it in and out with the coins (`eventChestIn` / `eventChestOut`).
 - **Home.** Boss Battle, Auto chess and Events side by side, a third wide each, the row the same height as before. The Events card's

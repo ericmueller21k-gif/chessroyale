@@ -24,10 +24,11 @@ import { CRATE_OPEN, tierInfo, type ItemTier } from "@chessroyale/core";
 import { lightMasks } from "../components/recluse-light.ts";
 import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
-import { BONUS, OVERSHOOT, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
+import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
+import { pathClicks, type StripPath } from "./tease.ts";
 import { media, UPRIGHT_TOUCH } from "../media";
 
-const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The capture hooks (the preview page's frames script): every running stage's animations, to stop the clock anywhere. */
 type Hooks = { __crateAnims?: Animation[] };
@@ -181,7 +182,13 @@ export function CrateStage({
   onShown,
   onStop,
   onCard,
+  path,
+  pull,
 }: {
+  /** The strip's own path (a boss crate's tease, Dec 5 mockup: tease.ts), in place of the plain spin. */
+  path?: StripPath;
+  /** The pull-back (default: with a box). */
+  pull?: boolean;
   /** How many tiles, which one it lands on, and each tile (drawn twice: the strip and its blurred copy). */
   tiles: number;
   land: number;
@@ -214,7 +221,9 @@ export function CrateStage({
   const built = useRef<{ T: Timeline; anims: Animation[]; ending: Animation[]; width: number } | null>(null);
   const started = useRef(false);
   const color = tier ? tierInfo(tier).color : "#c7d2fe";
-  const T = timeline(undefined, ending !== "beam");
+  // (A rider tile won on a crate's first strip, Dec 5 mockup: its beam, with the pull-back, after its shadow fills in.)
+  const rider = ending === "beam" && pull === true;
+  const T = timeline(CRATE_OPEN.spinMs + (path?.extraMs ?? 0), ending !== "beam", pull ?? ending !== "beam", rider ? RIDER_FILL.holdMs : 0);
   const reduced = reducedMotion();
   // The first strip (the one with a pull-back) waits unseen, laid out, until it starts (Dec 2): then it shows and holds still.
   const [shown, setShown] = useState(T.pullMs === 0);
@@ -227,7 +236,7 @@ export function CrateStage({
     const width = root.querySelector<HTMLElement>(".cox-reel-window")!.offsetWidth;
     const kind = ending === "none" ? null : (ending ?? "box");
     const rise = kind && riseFrom(root, kind, lid);
-    const strip = buildStrip(root, T, land, width, reduced);
+    const strip = buildStrip(root, T, land, width, reduced, path);
     const end = kind && rise ? buildEnding(root, T, kind, rise, reduced) : [];
     for (const a of [...strip, ...end]) a.pause();
     built.current = { T, anims: strip, ending: end, width };
@@ -265,7 +274,8 @@ export function CrateStage({
         const start = performance.now() + lead;
         for (const a of all) a.startTime = start;
         hooks.__crateAnims = all;
-        stopSound = playCrateCues(cues(b.T, clickTimes(b.T.spinMs, b.width, land, reduced ? 0 : b.T.pullPx), ending === "none" ? "transcendent" : tier), lead);
+        const clicks = path ? pathClicks(path, b.width, b.T.spinMs) : clickTimes(b.T.spinMs, b.width, land, reduced ? 0 : b.T.pullPx);
+        stopSound = playCrateCues(cues(b.T, clicks, ending === "none" ? "transcendent" : tier), lead);
         if (onStop) timers.push(setTimeout(onStop, lead + b.T.bannerAt));
         if (ending !== "none" && onCard) timers.push(setTimeout(onCard, lead + b.T.cardAt + b.T.cardMs));
       });
@@ -421,7 +431,7 @@ function animator(out: Animation[]): At {
  * The strip: the pull-back (Nov 27: eased `T.pullPx` against the spin's way over `T.pullMs`, the rubber band drawn), its travel from
  * there (a cubic ease-out: let go at full speed; an overshoot settling back), the blurred copy fading, the line, the winner lifting.
  */
-function buildStrip(root: HTMLElement, T: Timeline, land: number, width: number, reduced: boolean): Animation[] {
+function buildStrip(root: HTMLElement, T: Timeline, land: number, width: number, reduced: boolean, path?: StripPath): Animation[] {
   const $ = (s: string) => root.querySelector(s) as HTMLElement;
   const out: Animation[] = [];
   const at = animator(out);
@@ -433,14 +443,23 @@ function buildStrip(root: HTMLElement, T: Timeline, land: number, width: number,
   kf.push({ transform: "translate3d(0px,0,0)", offset: 0 });
   // (The pull-back, eased in and out: the strip still until it moves, back `pull` px; with reduced motion it just waits.)
   if (T.pullMs > 0) for (let i = 1; i <= 8; i++) kf.push({ transform: `translate3d(${(pull * smooth(i / 8)).toFixed(2)}px,0,0)`, offset: ((i / 8) * T.spinAt) / total });
-  for (let i = 1; i <= 60; i++) {
-    const u = i / 60;
-    kf.push({ transform: `translate3d(${(pull - (peak + pull) * stripEase(u)).toFixed(2)}px,0,0)`, offset: (T.spinAt + u * T.spinMs) / total });
-  }
-  // (The settle: back onto the stop, eased.)
-  for (let i = 1; i <= 6; i++) {
-    const v = i / 6;
-    kf.push({ transform: `translate3d(${-(peak - OVERSHOOT * smooth(v))}px,0,0)`, offset: (T.spinAt + T.spinMs + v * T.settleMs) / total });
+  if (path) {
+    // (A tease's own path, every 16 ms: its rocking needs more points than the plain ease's 60.)
+    const n = Math.ceil((T.spinMs + T.settleMs) / 16);
+    for (let i = 1; i <= n; i++) {
+      const ms = (i / n) * (T.spinMs + T.settleMs);
+      kf.push({ transform: `translate3d(${(-path.at(ms, width)).toFixed(2)}px,0,0)`, offset: (T.spinAt + ms) / total });
+    }
+  } else {
+    for (let i = 1; i <= 60; i++) {
+      const u = i / 60;
+      kf.push({ transform: `translate3d(${(pull - (peak + pull) * stripEase(u)).toFixed(2)}px,0,0)`, offset: (T.spinAt + u * T.spinMs) / total });
+    }
+    // (The settle: back onto the stop, eased.)
+    for (let i = 1; i <= 6; i++) {
+      const v = i / 6;
+      kf.push({ transform: `translate3d(${-(peak - OVERSHOOT * smooth(v))}px,0,0)`, offset: (T.spinAt + T.spinMs + v * T.settleMs) / total });
+    }
   }
   for (const tr of root.querySelectorAll(".cox-track")) at(tr, kf, 0, total);
   // The blurred copy over it from the spin's first frame (not the still strip's or the pull-back's: only `forwards`), fading as it
@@ -531,8 +550,25 @@ function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", { f
     at($(".cox-flash"), [{ opacity: 0, transform: "scale(0.4)" }, { opacity: 1, transform: "scale(1.2)", offset: 0.2 }, { opacity: 0, transform: "scale(1.9)" }], T.burstAt, 450);
     at($(".cox-pool"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)" }], T.landAt + 100, T.burstAt - T.landAt, { easing: "ease-in" });
   } else {
-    // Fischer Random's: no box; the winning tile flares and the light comes up out of it.
-    at($(".cox-pool"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)" }], T.stop, T.burstAt - T.stop, { easing: "ease-in" });
+    // A rider tile (Dec 5): its shadow fills in with the ride, its name with the ride's, a flash over it, before the beam. (Reduced
+    // motion: the fades alone.)
+    const win = root.querySelector(".cox-track.sharp .cox-win .rider");
+    const fill = T.stop + 80;
+    if (win) {
+      const q = (s: string) => win.querySelector(s)!;
+      const still = (kf: Keyframe[]) => (reduced ? kf.map(({ transform: _, ...k }) => k) : kf);
+      at(q(".rider-dark"), [{ opacity: 1 }, { opacity: 0 }], fill, RIDER_FILL.fillMs, { easing: "ease-in" });
+      at(q(".rider-shade"), still([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.08)" }]), fill, RIDER_FILL.fillMs, { easing: "ease-in" });
+      at(q(".rider-fill"), still([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "scale(1.06)", offset: 0.7 }, { opacity: 1, transform: "scale(1)" }]), fill, RIDER_FILL.fillMs + 120, { easing: "cubic-bezier(.2,1.4,.4,1)" });
+      if (!reduced) at(q(".rider-flash"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 0.8, transform: "scale(1)", offset: 0.3 }, { opacity: 0, transform: "scale(1.3)" }], fill - 40, RIDER_FILL.fillMs + 260, { easing: "ease-out" });
+      at(q(".rider-q"), [{ opacity: 1 }, { opacity: 0 }], fill, 160);
+      at(q(".rider-n"), [{ opacity: 0 }, { opacity: 1 }], fill + 160, 200);
+      at($(".cox-line-flare"), [{ opacity: 0, transform: "scaleY(0.6)" }, { opacity: 1, transform: "scaleY(1.3)", offset: 0.3 }, { opacity: 0, transform: "scaleY(1)" }], fill + RIDER_FILL.fillMs - 120, 420);
+    }
+    // Fischer Random's (and a rider tile's): no box; the winning tile flares and the light comes up out of it. A rider's pool rises once
+    // its shadow has filled in, not over the fill (the mockup's risk 3: the pool washed the ride out as it filled).
+    const pool = win ? fill + RIDER_FILL.fillMs : T.stop;
+    at($(".cox-pool"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)" }], pool, Math.max(120, T.burstAt - pool), { easing: "ease-in" });
   }
 
   // ---- The light: the beam shooting up (reduced: fading up), the rays fanning out behind it, motes rising in it.
