@@ -1449,18 +1449,10 @@ export function ItemArt({
   useLayoutEffect(() => {
     if (key && ready && !markup && (!ride || d) && svg.current && !artKept(key)) keepArt(key, svg.current.innerHTML);
   });
-  // (A bare ride, Dec 5 mockup: framed on its own drawing, measured once drawn, so its shape fills the tile.)
-  useLayoutEffect(() => {
-    const el = svg.current;
-    const g = el?.querySelector<SVGGraphicsElement>(":scope > g");
-    if (!bare || !d || !ready || !el || !g) return;
-    const b = g.getBBox();
-    const s = Math.max(b.width, b.height) * 1.08;
-    el.setAttribute("viewBox", `${b.x + b.width / 2 - s / 2} ${b.y + b.height / 2 - s / 2} ${s} ${s}`);
-    box.current!.style.setProperty("--sw", String(Math.max(0.4, s / 100)));
-  }, [bare, d, ready]);
-  const [x, y, w, h] = FRAMES[def] ?? ride?.frame ?? [0, 0, 100, 100];
-  const s = Math.max(w, h) * 1.12;
+  // (A bare ride, Dec 5: framed on its side view's box as measured ahead (ride-cells.ts: the ride round every frame, no pawn), so its
+  // shape fills the tile; nothing measured in the page.)
+  const [x, y, w, h] = FRAMES[def] ?? (bare && ride ? ride.side.cell : ride?.frame) ?? [0, 0, 100, 100];
+  const s = Math.max(w, h) * (bare && ride ? 1.08 : 1.12);
   const vb = `${x + w / 2 - s / 2} ${y + h / 2 - s / 2} ${s} ${s}`;
   return (
     <span

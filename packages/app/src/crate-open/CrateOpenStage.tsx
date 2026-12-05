@@ -28,7 +28,7 @@ import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stri
 import { pathClicks, type StripPath } from "./tease.ts";
 import { media, UPRIGHT_TOUCH } from "../media";
 
-const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The capture hooks (the preview page's frames script): every running stage's animations, to stop the clock anywhere. */
 type Hooks = { __crateAnims?: Animation[] };
@@ -550,21 +550,25 @@ function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", { f
     at($(".cox-flash"), [{ opacity: 0, transform: "scale(0.4)" }, { opacity: 1, transform: "scale(1.2)", offset: 0.2 }, { opacity: 0, transform: "scale(1.9)" }], T.burstAt, 450);
     at($(".cox-pool"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)" }], T.landAt + 100, T.burstAt - T.landAt, { easing: "ease-in" });
   } else {
-    // A rider tile (Dec 5 mockup): its shadow fills in with the ride, its name with the ride's, a flash over it, before the beam.
+    // A rider tile (Dec 5): its shadow fills in with the ride, its name with the ride's, a flash over it, before the beam. (Reduced
+    // motion: the fades alone.)
     const win = root.querySelector(".cox-track.sharp .cox-win .rider");
+    const fill = T.stop + 80;
     if (win) {
       const q = (s: string) => win.querySelector(s)!;
-      const fill = T.stop + 80;
+      const still = (kf: Keyframe[]) => (reduced ? kf.map(({ transform: _, ...k }) => k) : kf);
       at(q(".rider-dark"), [{ opacity: 1 }, { opacity: 0 }], fill, RIDER_FILL.fillMs, { easing: "ease-in" });
-      at(q(".rider-shade"), [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.08)" }], fill, RIDER_FILL.fillMs, { easing: "ease-in" });
-      at(q(".rider-fill"), [{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "scale(1.06)", offset: 0.7 }, { opacity: 1, transform: "scale(1)" }], fill, RIDER_FILL.fillMs + 120, { easing: "cubic-bezier(.2,1.4,.4,1)" });
-      at(q(".rider-flash"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)", offset: 0.3 }, { opacity: 0, transform: "scale(1.5)" }], fill - 40, RIDER_FILL.fillMs + 260, { easing: "ease-out" });
+      at(q(".rider-shade"), still([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.08)" }]), fill, RIDER_FILL.fillMs, { easing: "ease-in" });
+      at(q(".rider-fill"), still([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "scale(1.06)", offset: 0.7 }, { opacity: 1, transform: "scale(1)" }]), fill, RIDER_FILL.fillMs + 120, { easing: "cubic-bezier(.2,1.4,.4,1)" });
+      if (!reduced) at(q(".rider-flash"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)", offset: 0.3 }, { opacity: 0, transform: "scale(1.5)" }], fill - 40, RIDER_FILL.fillMs + 260, { easing: "ease-out" });
       at(q(".rider-q"), [{ opacity: 1 }, { opacity: 0 }], fill, 160);
       at(q(".rider-n"), [{ opacity: 0 }, { opacity: 1 }], fill + 160, 200);
       at($(".cox-line-flare"), [{ opacity: 0, transform: "scaleY(0.6)" }, { opacity: 1, transform: "scaleY(1.3)", offset: 0.3 }, { opacity: 0, transform: "scaleY(1)" }], fill + RIDER_FILL.fillMs - 120, 420);
     }
-    // Fischer Random's: no box; the winning tile flares and the light comes up out of it.
-    at($(".cox-pool"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)" }], T.stop, T.burstAt - T.stop, { easing: "ease-in" });
+    // Fischer Random's (and a rider tile's): no box; the winning tile flares and the light comes up out of it. A rider's pool rises once
+    // its shadow has filled in, not over the fill (the mockup's risk 3: the pool washed the ride out as it filled).
+    const pool = win ? fill + RIDER_FILL.fillMs : T.stop;
+    at($(".cox-pool"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1)" }], pool, Math.max(120, T.burstAt - pool), { easing: "ease-in" });
   }
 
   // ---- The light: the beam shooting up (reduced: fading up), the rays fanning out behind it, motes rising in it.
