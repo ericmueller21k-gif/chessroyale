@@ -13,7 +13,9 @@ ranked." `MODE_RANKS_LIVE` is on for both; `PAUSE_MODE_RANKS` stays the kill swi
    else 1 v 1), else 1500, and never from `users.rating`. `seedRating` stays, since it clamps the seed and 1 v 1's sim seeds through it.
 3. **Leaves:** each mode's marks lock that mode alone, by `LEAVES`' numbers (8 among its last 20 counted matches lock it for 24 hours).
    PLAY is refused (403, 1 v 1's shape), and a party with a locked member waits with a line naming them, so a party of one can't get
-   round it. The lock is read as the search starts, not on asks in line. **No delayed queue in these modes:** a bot at the leaver's own
+   round it. The lock is read on every ask, a ticket or not (the matchmaker starts a new search for a ticket it never issued, and a
+   lock can begin while the player is in line; #1252's review, F1). A leave is marked only in a match with someone to compare with
+   (held or not), since only counted matches clear the window (F2). **No delayed queue in these modes:** a bot at the leaver's own
    level takes the seat, so a leave costs the others little, and the fee and the lock carry the penalty. A hold of minutes would also
    read as "Servers are busy" on today's queue screens and would need the shared matchmaker changed. `rankedLeaves(…, mode)` already
    works out `delaySec` if the director wants it later, and it's ready for home's line (R2).

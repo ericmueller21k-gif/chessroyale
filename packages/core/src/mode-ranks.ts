@@ -174,7 +174,8 @@ export interface PlacedSeat {
 /**
  * Eric's last-place rule (50 v 50 since Nov 29; Squads since Dec 5, PR 4's N1): which real players are last, and so never gain RP. Last
  * is at or below the worst place among the real players who stayed (a bot cut below, or a leaver placed below, doesn't lift you off it;
- * a leaver placed at or below it is last too), but only for a player some real player finished strictly ahead of. A lone finisher whose
+ * a leaver placed at or below it is last too), but only for a player some real player is placed strictly ahead of (one who stayed, or a
+ * leaver placed ahead: the safer reading, kept on purpose; #1252's review, N2). A lone finisher whose
  * rivals all left, and a field all tied, have nobody ahead, so none of them is last (the audit's pass 3, #1: they were both 1st and last,
  * and the rule took a winner's RP). Nobody real stayed: nobody is last.
  */
@@ -300,17 +301,6 @@ export function crowdField(me: CrowdEntrant, entrants: readonly CrowdEntrant[], 
   return entrants
     .filter((o) => o.record !== null && o.id !== me.id && (me.party === null || o.party !== me.party))
     .map((o) => ({ rating: modeRatingNow(o.record!, now, s), score: crowdPairScore(me, o, m) }));
-}
-
-/**
- * 50 v 50's last-place line for Eric's rule: the worst place among the real players who didn't leave. Bots and leavers placed below
- * don't count (a bot cut below you, or a leaver given the last place still open, doesn't lift you off it). Nobody real stayed: Infinity.
- * Who is last is crowdIsLast's (at or below this line, with a real player strictly ahead).
- */
-export function crowdLastPlace(entrants: readonly CrowdEntrant[]): number {
-  let worst = -Infinity;
-  for (const e of entrants) if (e.record !== null && !e.left) worst = Math.max(worst, e.place);
-  return worst === -Infinity ? Infinity : worst;
 }
 
 /** A 50 v 50's last-place rule (lastPlaceRule) over its real players: is a real player placed at `place` last? */

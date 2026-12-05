@@ -4,7 +4,7 @@ import { createGuest, ensureSchema, publicProfile, recordResult, schemaParts, si
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { setCase } from "../src/fairplay.ts";
 import { forgetLadderTops, handleLadder } from "../src/ladder.ts";
-import { marksOf } from "../src/ranked-schema.ts";
+import { marksOf, rankedLeaves } from "../src/ranked-schema.ts";
 import { forgetModeTopPlaces, modeSummary } from "../src/mode-ranks-schema.ts";
 import { crowdEntrantsOf, crowdRankedLobby, gameRankOf, matchKey, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type CrowdRankWork } from "../src/mode-ranks.ts";
 import { newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
@@ -295,6 +295,31 @@ describe("leaving mid-match", () => {
     expect(await rp(third)).toEqual([0]);
     expect(await rp(held)).toEqual([0]);
     expect(await rp(off)).toEqual([]);
+  });
+
+  it("nobody to compare with (a party of friends with bots, or a held player alone): no mark, so such leaves never lock 50 v 50 (#1252's review, F2)", async () => {
+    const { sql, user } = await setup();
+    const [me, held] = [await user("Me"), await user("Held")];
+    await store(sql, me, settled(1500));
+    await store(sql, held, settled(1500));
+    // Me and a friend in one party; the other 98 seats bots (not listed). Party members aren't in each other's field.
+    const friends: CrowdEntrant[] = [
+      { id: "me", record: settled(1500), party: "P1", place: 2, perMoveAt: [], left: true },
+      { id: "o0", record: settled(1500), party: "P1", place: 1, perMoveAt: [], left: false },
+    ];
+    expect(crowdRankOf("me", settled(1500), friends, T0)).toBeNull();
+    const lobbies = ["AAAAA", "BBBBB", "CCCCC", "DDDDD", "EEEEE", "FFFFF", "GGGGG", "HHHHH", "JJJJJ"];
+    expect(lobbies.length).toBeGreaterThan(LEAVES.lockAt);
+    for (const [i, code] of lobbies.entries()) {
+      expect(await recordCrowdResult(sql, me, result(code, 2), T0 + i * MIN, T0 + i * MIN - MIN, work(friends, { leave: true }))).toBeNull();
+    }
+    expect(await results(sql, me)).toHaveLength(lobbies.length);
+    expect(await sql.all("SELECT 1 FROM ranked_conduct WHERE user_id = ?", me)).toEqual([]);
+    expect((await rankedLeaves(sql, me, T0 + lobbies.length * MIN, "crowd")).lockedUntil).toBeNull();
+    // Held with nobody to compare with: no mark either (held with a field is marked: the case above).
+    const alone: CrowdEntrant[] = [{ id: "me", record: settled(1500), party: null, place: 1, perMoveAt: [], left: true }];
+    expect(await recordCrowdResult(sql, held, { ...result("AAAAA", 1), held: true }, T0, T0 - MIN, work(alone, { leave: true, held: true }))).toBeNull();
+    expect(await sql.all("SELECT 1 FROM ranked_conduct WHERE user_id = ?", held)).toEqual([]);
   });
 });
 

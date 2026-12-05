@@ -382,12 +382,13 @@ reads it. No screens yet (PR 5). Squads: its own section below.
   the room keeps the result and tries again later. Its time is the result's; `last_at` never moves back.
 - **Leaving:** a leave mid-match is the last place still open (as ever), its result the place part only, then `LEAVES.leaveRp` more
   (none in placements, the match that completes them included, nor while held) and a mark (`ranked_conduct`, mode "crowd"; none with
-  `PAUSE_LEAVE_PENALTIES`). 1 v 1's lockouts and window read 1 v 1's marks only (`marksOf`). Leaving before move 1 records nothing,
+  `PAUSE_LEAVE_PENALTIES`, and none in a match with nobody to compare with, held or not, since only counted matches clear the window:
+  #1252's review, F2). 1 v 1's lockouts and window read 1 v 1's marks only (`marksOf`). Leaving before move 1 records nothing,
   as before. The bot that takes a leaver's seat plays at their 50 v 50 rating (`leaverBotSkill`), not `LEAVING.botSkill`. A leaver is
   placed half a place behind their result (`crowdEntrantsOf`), so anyone who stayed and was cut at that place later is ahead of them.
   **The lockout (Dec 5):** 1 v 1's leave rules from the mode's own marks (`rankedLeaves(sql, id, now, "crowd")`, `LEAVES`): with
   `lockAt` (8) marks among the last `window` (20) counted matches, 50 v 50 is locked for `lockHours` (24) from the latest. PLAY refuses
-  it (403 `{ message, lockedUntil, lock }`, as 1 v 1's; `lockedLine(lock, LEAVES, "crowd")`), read as the search starts (`modeLockOf`);
+  it (403 `{ message, lockedUntil, lock }`, as 1 v 1's; `lockedLine(lock, LEAVES, "crowd")`), read on every ask, a ticket or not (`modeLockOf`; #1252's review, F1);
   a party with a locked member waits in line with "Bo is locked out for leaving matches early." (`partyLockedLine`), asking
   again each minute, until the lock ends or they leave it, so a party of one can't get round it. No delayed queue in this mode (the
   decision note says why); none while the ranks or `PAUSE_LEAVE_PENALTIES` rest. Squads the same, from its own marks.
@@ -583,7 +584,7 @@ kill switch `PAUSE_MODE_RANKS`; their leave lockouts are `LEAVES`' numbers.
   `packages/chess/test/crowd.test.ts` (every person's windows at each cut and at the end), `packages/server/test/mode-ranks-store.test.ts`
   (the migration and the board index's plans, the gate, the join's read and seed, one write: a retry never counts twice, two matches
   close together in either order, `last_at` never back, a record that keeps changing; placements, the hold, nobody to compare with, a
-  deleted account; leaves, their fee and mark, placements, a player in review rated as anyone, `PAUSE_LEAVE_PENALTIES`; the entrants; download, delete, a guest's
+  deleted account; leaves, their fee and mark, placements, no mark with nobody to compare with (a party of friends with bots), a player in review rated as anyone, `PAUSE_LEAVE_PENALTIES`; the entrants; download, delete, a guest's
   merge; the ladder, the profile, the results screen's answer), `lobby-do-mode-ranks.test.ts` (the read at a seat, once, off, paused,
   private; `writeResult` with and without a rank), `resign.test.ts` (the leaver's bot at their level), `account-data.test.ts` and
   `purchases.test.ts` (the columns pinned; the live schema's migration).
@@ -597,11 +598,11 @@ kill switch `PAUSE_MODE_RANKS`; their leave lockouts are `LEAVES`' numbers.
   during the votes); N1: an unkeyed
   rank refused, a bad code to one plain write, every lobby code passing; the ladder, the profile per mode, the results answer, the
   account's data), `resign.test.ts` (N2: a 50 v 50 seat read as the match starts keeps none; one per account); e2e
-  `squads.spec.ts` (a matchmade lobby alone with bots: a leave mid-bracket's mark, its unranked 5th, the results answer's rank).
+  `squads.spec.ts` (a matchmade lobby alone with bots: a leave mid-bracket: no mark, nobody to compare with; its unranked 5th, the results answer's rank).
 - Mode ranks live (Dec 5): `packages/core/test/mode-ranks.test.ts` (a lone finisher and a field all tied: nobody last; 1st wins over
   last; Squads' last place; the seed from ranked records only), `packages/server/test/mode-leaves.test.ts` (each mode's standing from its
-  own marks; the lock gated on the ranks and `PAUSE_LEAVE_PENALTIES`; 50 v 50's and Squads' PLAY refused, a raid, the other mode and an
-  ask in line not; a party of one held, a Squads party until the member leaves), the "switched off" cases in `mode-ranks-store`,
+  own marks; the lock gated on the ranks and `PAUSE_LEAVE_PENALTIES`; 50 v 50's and Squads' PLAY refused, an ask with a ticket too, a raid and
+  the other mode not; the gate with the live switch alone and switched off; a party of one held, a Squads party until the member leaves), the "switched off" cases in `mode-ranks-store`,
   `lobby-do-mode-ranks` and `squads-mode-ranks` (`MODE_RANKS_LIVE` set off for the test).
 
 ## Open items

@@ -460,6 +460,17 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     expect((await results(sql, cy.user))[0]).toMatchObject({ placement: 1, rp: want("cy", settled(1500), rec, T0).change.points });
     expect((await results(sql, cy.user))[0]!.rp).toBeGreaterThan(0);
     expect(await sql.all("SELECT 1 FROM ranked_conduct WHERE user_id = ?", cy.user)).toEqual([]);
+    // A squad of friends with only bots against them: nobody to compare with, so no mark (#1252's review, F2: only counted matches clear
+    // the window, so such leaves would mark and never clear).
+    const { sql: sql2, people: friends } = await world([{ id: "ann", squad: 0, stored: settled(1500) }, { id: "cy", squad: 0, stored: settled(1500) }]);
+    const r2 = lobby(friends, DONE, { phase: "results" });
+    const h2 = r2.humans.find((x) => x.id === "ann")!;
+    h2.left = true;
+    h2.leftAs = { how: "resigned", result: { placement: 5, players: 8 } };
+    r2.rewardQueue = [reward(friends[0]!, 5, T0 - 30 * MIN, { resigned: true }), reward(friends[1]!, 1, T0)];
+    expect(await writeRewardQueue(sql2, r2, true, false, undefined, undefined, ON)).toMatchObject({ written: 2, failure: null });
+    expect(await results(sql2, friends[0]!.user)).toMatchObject([{ placement: 5, rp: null }]);
+    expect(await sql2.all("SELECT 1 FROM ranked_conduct")).toEqual([]);
   });
 
   it("only the rank waits: a round-1 loser's XP, coins and row go in at once, its rank once its place can be compared (#1116's S1)", async () => {

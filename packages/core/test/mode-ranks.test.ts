@@ -6,7 +6,6 @@ import { mulberry32 } from "../src/rng.ts";
 import {
   crowdField,
   crowdIsLast,
-  crowdLastPlace,
   crowdPairScore,
   crowdRankOf,
   crowdRanks,
@@ -287,7 +286,7 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
     expect(bot.next.rating).toBeGreaterThan(1200);
     // ... and 99th of 100 with a leaver (a 1900, the last place still open when they left) at 100th.
     const withLeaver = [...field(99, 1900, 1200, 99, 1200, [1, 1]), seat("gone", 100, settled(1900), { left: true, perMoveAt: [1] })];
-    expect(crowdLastPlace(withLeaver)).toBe(99);
+    expect([crowdIsLast(withLeaver)(99), crowdIsLast(withLeaver)(98)]).toEqual([true, false]);
     const leaver = crowdRanks(withLeaver, NOW, flat);
     expect(leaver.get("me")!.change.points).toBe(0);
     expect(leaver.get("me")!.next.rating).toBeGreaterThan(1200);
@@ -297,7 +296,7 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
     expect(crowdRanks(small, NOW, flat).get("me")!.change.points).toBe(0);
     expect(crowdRanks(small.slice(0, 2), NOW, flat).get("me")!.change.points).toBe(0);
     // Nobody real stayed: nobody is last.
-    expect(crowdLastPlace([seat("x", 2, settled(1500), { left: true }), seat("b", 1, null)])).toBe(Infinity);
+    expect(crowdIsLast([seat("x", 2, settled(1500), { left: true }), seat("b", 1, null)])(2)).toBe(false);
   });
 
   it("ties for last: every real player sharing the worst place gains no RP (bots tied or below don't change it)", () => {
@@ -325,13 +324,12 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
     expect(gone.change.points!).toBeLessThan(0);
     expect(gone).toEqual(stayed);
     expect(modeMatch(lobby[9]!.record!, crowdField(lobby[9]!, lobby, NOW), { first: false }, NOW, "crowd")).toEqual(gone);
-    expect(crowdLastPlace(lobby)).toBe(9);
+    expect([crowdIsLast(lobby)(9), crowdIsLast(lobby)(10), crowdIsLast(lobby)(8)]).toEqual([true, true, false]);
   });
 
   it("a lone finisher whose rivals all left isn't last: nobody real finished ahead (the audit's pass 3, #1)", () => {
     // The winner, every other real player gone mid-match (each placed in the last place still open when they left).
     const won = [seat("me", 1, settled(1500), { perMoveAt: [1] }), seat("gone", 60.5, settled(1500), { left: true }), seat("gone2", 90.5, settled(1500), { left: true }), seat("bot", 2, null)];
-    expect(crowdLastPlace(won)).toBe(1);
     expect(crowdIsLast(won)(1)).toBe(false);
     // (Before: both 1st and last, so a winner beating their expected was clamped to 0.)
     expect(crowdRanks(won, NOW).get("me")!.change.points!).toBeGreaterThan(0);

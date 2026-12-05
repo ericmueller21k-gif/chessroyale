@@ -61,7 +61,7 @@ test("a party of two: one code, the leader queues, both sit in one squad; bots f
   bo.close();
 });
 
-test("a matchmade lobby records its Squads rank (mode ranks PR 4; a test server records it): two solos (two parties, one squad), one leaves mid-bracket: no other squad with a person, so no rank change; its mark; the results screen's answer", async ({ baseURL, page }) => {
+test("a matchmade lobby records its Squads rank (mode ranks PR 4; a test server records it): two solos (two parties, one squad), one leaves mid-bracket: no other squad with a person, so no rank change and no mark; the results screen's answer", async ({ baseURL, page }) => {
   test.setTimeout(180_000);
   const base = baseURL!;
   // Two parties of one (a party alone in a lobby rests on its own devices' word, and isn't ranked), in one queue: one lobby, one squad.
@@ -86,11 +86,13 @@ test("a matchmade lobby records its Squads rank (mode ranks PR 4; a test server 
   await a.until(() => a.lobby?.phase === "bracket", 120_000, "the bracket");
   a.send({ t: "leave" });
   await expect.poll(() => a.closed).toBe(true);
-  // Written through the rank's path: the leave's mark (no fee: nothing to compare with, so not a placement match), her 5th with no rank
-  // points, no rank row.
+  // Written through the rank's path: her 5th with no rank points, no rank row, and no leave's mark (nothing to compare with, so not a
+  // counted match, and only counted matches clear the window: #1252's review, F2).
   const me = ((await (await fetch(`${base}/api/me`, { headers: { cookie: ann.cookie } })).json()) as { user: { id: string } }).user.id;
-  await expect.poll(() => localSql(page, "SELECT mode, kind, rp FROM ranked_conduct WHERE user_id = ?", me), { timeout: 20_000 }).toEqual([{ mode: "squads", kind: "leave", rp: 0 }]);
-  expect(await localSql(page, "SELECT mode, placement, rp, ranked FROM results WHERE user_id = ? AND lobby = ?", me, lobby)).toEqual([{ mode: "squads", placement: 5, rp: null, ranked: 0 }]);
+  await expect
+    .poll(() => localSql(page, "SELECT mode, placement, rp, ranked, rank_wait FROM results WHERE user_id = ? AND lobby = ?", me, lobby), { timeout: 20_000 })
+    .toEqual([{ mode: "squads", placement: 5, rp: null, ranked: 0, rank_wait: null }]);
+  expect(await localSql(page, "SELECT 1 FROM ranked_conduct WHERE user_id = ?", me)).toEqual([]);
   expect(await localSql(page, "SELECT games FROM ranked_modes WHERE user_id = ?", me)).toEqual([]);
   // The results screen's answer, beside its XP: not counted, "Placement 0/3".
   const answer = (await (await fetch(`${base}/api/xp?game=${lobby}`, { headers: { cookie: ann.cookie } })).json()) as { rank?: unknown };

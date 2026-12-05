@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LEAVES, lockedLine, partyLockedLine } from "@chessroyale/core";
+import { LEAVES, MODE_RANKS_LIVE, lockedLine, partyLockedLine } from "@chessroyale/core";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { modeLockOf } from "../src/mode-ranks.ts";
@@ -73,6 +73,15 @@ describe("each mode's standing from its own marks", () => {
     expect(await modeLockOf(paused, sql, ann.id, "crowd", T0)).toBeNull();
     expect(await modeLockOf(TEST, sql, ann.id, "crowd", T0 + LEAVES.lockHours * 3_600_000)).toBeNull();
     expect(await modeLockOf(TEST, sql, ann.id, "squads", T0)).toBeNull();
+    // The gate itself (#1252's review, N6): the live switch alone locks, with no test server; switched off, nothing does.
+    expect(MODE_RANKS_LIVE.crowd).toBe(true);
+    expect(await modeLockOf({}, sql, ann.id, "crowd", T0)).toMatchObject({ lock: "leaves" });
+    MODE_RANKS_LIVE.crowd = false;
+    try {
+      expect(await modeLockOf({}, sql, ann.id, "crowd", T0)).toBeNull();
+    } finally {
+      MODE_RANKS_LIVE.crowd = true;
+    }
   });
 });
 
@@ -100,7 +109,7 @@ describe("the queues refuse a locked player, as 1 v 1's", () => {
     return { sql, post };
   }
 
-  it("50 v 50's PLAY (Default and Bots off) and Squads' PLAY: 403 with the mode's line and until when; a raid, the other mode and an ask in line pass", async () => {
+  it("50 v 50's PLAY (Default and Bots off) and Squads' PLAY: 403 with the mode's line and until when, an ask with a ticket too; a raid and the other mode pass", async () => {
     const w = await world();
     const ann = await player(w.sql, "Ann");
     await leaves(w.sql, ann.id, "crowd", LEAVES.lockAt);
@@ -112,7 +121,10 @@ describe("the queues refuse a locked player, as 1 v 1's", () => {
     expect(lockedLine("leaves", LEAVES, "crowd")).toBe(`You've left too many 50 v 50 matches early, so 50 v 50 is locked for ${LEAVES.lockHours} hours.`);
     expect((await w.post(ann, "/api/play?mode=raid")).asked).toEqual(["raid-default"]);
     expect((await w.post(ann, "/api/squads/play")).asked).toEqual(["squads-default"]);
-    expect((await w.post(ann, "/api/play?ticket=ticket-0001")).asked).toEqual(["crowd-default"]);
+    // An ask with a ticket is read too: the matchmaker would start a new search for a ticket it never issued (#1252's review, F1).
+    for (const path of ["/api/play?ticket=x", "/api/play?ticket=ticket-0001", "/api/play?type=botsoff&ticket=ticket-0001"]) {
+      expect(await w.post(ann, path), path).toMatchObject({ status: 403, body: { lock: "leaves" }, asked: [] });
+    }
     // The leave rules resting (PAUSE_LEAVE_PENALTIES) or the ranks (PAUSE_MODE_RANKS): no lock.
     expect((await w.post(ann, "/api/play", { PAUSE_LEAVE_PENALTIES: "1" })).asked).toEqual(["crowd-default"]);
     expect((await w.post(ann, "/api/play", { PAUSE_MODE_RANKS: "1" })).asked).toEqual(["crowd-default"]);
@@ -120,6 +132,9 @@ describe("the queues refuse a locked player, as 1 v 1's", () => {
     const bo = await player(w.sql, "Bo");
     await leaves(w.sql, bo.id, "squads", LEAVES.lockAt);
     expect(await w.post(bo, "/api/squads/play")).toMatchObject({ status: 403, body: { message: lockedLine("leaves", LEAVES, "squads"), lock: "leaves" }, asked: [] });
+    for (const path of ["/api/squads/play?ticket=x", "/api/squads/play?ticket=ticket-0001"]) {
+      expect(await w.post(bo, path), path).toMatchObject({ status: 403, body: { lock: "leaves" }, asked: [] });
+    }
     expect((await w.post(bo, "/api/play")).asked).toEqual(["crowd-default"]);
   });
 });

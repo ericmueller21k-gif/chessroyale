@@ -36,7 +36,7 @@ export function modeRanksOn(env: object & { TEST_SWITCHES?: string }, mode: Rank
  * A player's lockout from a mode's ranked queue (Dec 5): ranked's leave rules from that mode's own marks (ranked-schema.ts rankedLeaves
  * with the mode; core leaveStanding, LEAVES: 1 v 1's code and numbers), so too many leaves among their last LEAVES.window counted
  * matches lock that mode for LEAVES.lockHours. Only while the mode's rank is recorded (modeRanksOn) and the leave rules aren't resting
- * (PAUSE_LEAVE_PENALTIES). Asked as the solo queue's PLAY is first pressed (index.ts) and as a party first asks for seats (squads-do.ts).
+ * (PAUSE_LEAVE_PENALTIES). Asked on every ask of the solo queue's PLAY, a ticket or not (index.ts), and as a party first asks for seats (squads-do.ts).
  * Null: not locked, or a read that failed (it locks nobody).
  */
 export async function modeLockOf(env: object & { TEST_SWITCHES?: string }, sql: Sql, userId: string, mode: RankMode, now: number): Promise<RankedLeaves | null> {
@@ -234,7 +234,7 @@ export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { l
  * yet (it then names this match as its last_match); a leave's mark, only with that write; their result row (recordResult, keyed by the
  * lobby since `since`), only with that write, carrying the rank points it moved. A try whose rank didn't go in (another match of theirs
  * landed in between) wrote nothing: read again, worked out again, `tries` times. Held, or nobody to compare with: their result alone
- * (and a leave's mark, rp 0, only with it). Once the result is in it returns the change this try worked out (null: nothing to move); a
+ * (and, held with someone to compare with, a leave's mark, rp 0, only with it). Once the result is in it returns the change this try worked out (null: nothing to move); a
  * call after one whose answer was lost finds the result in and writes nothing more. A lobby code that fails LOBBY_CODE: the result
  * alone, once, unranked (it has no key to guard a rank or a retry: #1111's review, N1).
  */
@@ -251,11 +251,14 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
   for (let attempt = 0; attempt < tries; attempt++) {
     const fresh = await modeRecordOf(sql, userId, mode);
     // (No account: recordResult writes nothing for it either.)
-    const done = fresh && !work.held ? work.rankOf(fresh.record) : null;
+    // (`counted`: the match had someone to compare with, held or not. Only such a match marks a leave, since only counted matches clear
+    // the window: a leave among friends in otherwise-bot lobbies would mark and never clear. #1252's review, F2.)
+    const counted = fresh ? work.rankOf(fresh.record) : null;
+    const done = work.held ? null : counted;
     const leaving = work.leave && work.penalties;
     if (!done || !fresh) {
       // Nothing to move: the result alone, and a leave's mark (no fee) only with it.
-      const pre = leaving && fresh ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
+      const pre = leaving && fresh && counted ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
       await recordResult(sql, userId, r, at, { since }, { pre, rp: null, party: work.party ?? null });
       return null;
     }
@@ -277,7 +280,7 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
  * recordModeResult's write, from their own row read fresh, in one batch: their rank, only if their row's games and ladder are still
  * what was read and that result still waits (it then names this match as its last_match); a leave's mark, only with that write; and
  * the result row's rank points and `ranked`, its wait over, only with that write. Held, or nobody to compare with: the row's wait over
- * (`ranked` as given, rp null), and a leave's mark (rp 0) only with it. A try whose rank didn't go in (another match of theirs landed in
+ * (`ranked` as given, rp null), and, held with someone to compare with, a leave's mark (rp 0) only with it. A try whose rank didn't go in (another match of theirs landed in
  * between) wrote nothing: read again, `tries` times. Nothing waits (a call after one whose answer was lost, or the row gone with its
  * account): nothing more is written. `ranked`: the row's label on the profile once its rank is written (core: another squad with a
  * person to compare with, and not held).
@@ -300,11 +303,14 @@ export async function recordModeRank(sql: Sql, userId: string, mode: RankMode, l
   for (let attempt = 0; attempt < tries; attempt++) {
     if (!(await waits())) return null;
     const fresh = await modeRecordOf(sql, userId, mode);
-    const done = fresh && !work.held ? work.rankOf(fresh.record) : null;
+    // (`counted`: the match had someone to compare with, held or not. Only such a match marks a leave, since only counted matches clear
+    // the window: a leave among friends in otherwise-bot lobbies would mark and never clear. #1252's review, F2.)
+    const counted = fresh ? work.rankOf(fresh.record) : null;
+    const done = work.held ? null : counted;
     const leaving = work.leave && work.penalties;
     if (!done || !fresh) {
       // Nothing to move: the wait over, and a leave's mark (no fee) only with it (both only while it waits).
-      const mark = leaving && fresh ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, RANK_WAITS, userId, lobby, since)] : [];
+      const mark = leaving && fresh && counted ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, RANK_WAITS, userId, lobby, since)] : [];
       await sql.batch([...mark, settle(null, "1")]);
       return null;
     }

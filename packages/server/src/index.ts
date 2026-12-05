@@ -379,8 +379,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const may = await mayPlay(request, env, waitUntil, raid ? false : { leaving: url.searchParams.get("from")?.toUpperCase() });
       if (may instanceof Response) return may;
       // (Ranked's leave rules in 50 v 50, Dec 5: too many leaves among its own last matches lock its queue, refused as 1 v 1's lockout
-      // is. Read as PLAY is first pressed, never on an ask in line; a raid is never ranked.)
-      if (!raid && !url.searchParams.get("ticket") && may.uid && env.DB) {
+      // is. Read on every ask, a ticket or not: the matchmaker starts a new search for a ticket it never issued, and a lock can begin
+      // while the player is in line (#1252's review, F1). A raid is never ranked.)
+      if (!raid && may.uid && env.DB) {
         const locked = await modeLockOf(env, d1Sql(env.DB), may.uid, "crowd", Date.now());
         if (locked) return lockedAnswer(locked, "crowd");
       }
@@ -560,8 +561,8 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
   if (url.pathname === "/api/squads/play" && request.method === "POST") {
     const may = await mayPlay(request, env, waitUntil);
     if (may instanceof Response) return may;
-    // (Ranked's leave rules in Squads, Dec 5: as 50 v 50's, from Squads' own marks; read as PLAY is first pressed.)
-    if (!url.searchParams.get("ticket") && may.uid && env.DB) {
+    // (Ranked's leave rules in Squads, Dec 5: as 50 v 50's, from Squads' own marks; read on every ask, a ticket or not, as 50 v 50's.)
+    if (may.uid && env.DB) {
       const locked = await modeLockOf(env, d1Sql(env.DB), may.uid, "squads", Date.now());
       if (locked) return lockedAnswer(locked, "squads");
     }
@@ -736,9 +737,9 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
   return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: "That game has ended." }, 404);
 }
 
-/** A queue's refusal while ranked's leave rules lock a mode (403 { message, lockedUntil, lock }, as 1 v 1's; the app shows the message). */
+/** A queue's refusal while ranked's leave rules lock a mode (403 { message, lockedUntil, lock }, as 1 v 1's; the app shows the message). Counted per mode (1 v 1's keeps its name). */
 function lockedAnswer(leaves: RankedLeaves, mode: LeaveMode): Response {
-  countCall("ranked.locked");
+  countCall(mode === "1v1" ? "ranked.locked" : `ranked.locked.${mode}`);
   return json({ message: lockedLine(leaves.lock, LEAVES, mode), lockedUntil: leaves.lockedUntil, lock: leaves.lock }, 403);
 }
 
