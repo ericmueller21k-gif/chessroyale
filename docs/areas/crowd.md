@@ -72,8 +72,8 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   round of a pair already seen together that match, is scored by the engine server too, the round waiting for it. One device's answer
   is checked by the engine server, or waits for its partner's; it's used alone only when the partner never answers, and then that round
   keeps no fair-play evidence. An audit the server can't make makes the match pay as a solo game. Two accounts that always agree can
-  have a lie stand only on their first round together each match (80% of the time). The 50 v 50's rank stays off
-  (`MODE_RANKS_LIVE.crowd` false) until the audit has run a while.
+  have a lie stand only on their first round together each match (80% of the time). The 50 v 50's rank is on for players since Dec 5
+  (Eric); what it rests on in these scores: [the decision note](../decisions/2026-12-05-mode-ranks-live.md).
 - **The opening allowance** (Eric, Oct 15; docs/decisions/2026-10-15-opening-allowance-and-ties.md;
   `OPENING_ALLOWANCE`, `reports/opening-allowance.md`). A pick's **counted loss** is its raw loss less
   `openingAllowance(n)`: `points` (8) through move `flatThrough` (10), then in a line to nothing at `goneBy` (14). `n`

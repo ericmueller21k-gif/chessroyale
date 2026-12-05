@@ -4151,9 +4151,10 @@ export const RANKED_1V1 = {
    */
   colors: { recentGames: 10, maxInRow: 2 },
   /**
-   * The hidden rating: Glicko-1, each game its own rating period. A new player starts at their account's rating (from
-   * other modes, clamped to `seedMin`-`seedMax`) or `start`, with `startRd`; the deviation shrinks with each game to
-   * `minRd`, and grows back with idle days (`rdPerDay`: sqrt(RD² + c² × days)).
+   * The hidden rating: Glicko-1, each game its own rating period. A new player starts at `start` (never the account's Rating
+   * from other modes, since Dec 3), with `startRd`; a new 50 v 50 or Squads rank from the player's ranked rating in another mode,
+   * clamped to `seedMin`-`seedMax` (core mode-ranks.ts seedModeRating). The deviation shrinks with each game to `minRd`, and grows
+   * back with idle days (`rdPerDay`: sqrt(RD² + c² × days)).
    */
   rating: { start: 1500, seedMin: 800, seedMax: 2400, startRd: 350, minRd: 60, rdPerDay: 18 },
   /**
@@ -4281,13 +4282,13 @@ export const MODE_RANKS = {
 };
 
 /**
- * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). 50 v 50's is off until `engine` and `fairplay`
- * have looked at the judge's scores it rests on (the design's risk 1: "no ranked launch until scoring is trustworthy"); Squads' (placement
- * alone, but its bots' moves come from players' devices) until the director's look. The director turns each on. Off, a test server
- * (TEST_SWITCHES "1": the e2e suite, local runs) still records it, so the whole path is tested; on, the kill switch PAUSE_MODE_RANKS still
- * rests it everywhere (server mode-ranks.ts modeRanksOn). docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
+ * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
+ * non-ranked modes available right now. Everything's just ranked by default"; docs/decisions/2026-12-05-mode-ranks-live.md, which says
+ * what 50 v 50's rank rests on in the judges' scores). Off, a test server (TEST_SWITCHES "1": the e2e suite, local runs) still records
+ * it; on or off, the kill switch PAUSE_MODE_RANKS rests it everywhere (server mode-ranks.ts modeRanksOn), and with it the mode's leave
+ * lockouts. docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
  */
-export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: false, squads: false };
+export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: true, squads: true };
 
 /**
  * Rank Protection's points back (Eric, Dec 1 and 2; docs/decisions/2026-12-02-rank-protection.md; server rank-protection.ts): when a

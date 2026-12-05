@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, modeSettings, pausedLine, squadsRankOf as squadsRankOfPlayer, type SquadEntrant } from "@chessroyale/core";
+import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, modeSettings, partyLockedLine, pausedLine, squadsRankOf as squadsRankOfPlayer, type RankMode, type SquadEntrant } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
 import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@chessroyale/chess/squads";
@@ -14,7 +14,7 @@ import { d1Sql, ensureSchema, grantReward, recordResult, type Sql } from "./acco
 import { cond, opKeys, type Cond, type Outcome } from "./ledger.ts";
 import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
-import { LOBBY_CODE, endRankWait, modeRanksOn, modeRecordOf, modeSeatOf, recordModeRank, squadsEntrantsOf, squadsRankedLobby, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
+import { LOBBY_CODE, endRankWait, modeLockOf, modeRanksOn, modeRecordOf, modeSeatOf, recordModeRank, squadsEntrantsOf, squadsRankedLobby, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -1034,13 +1034,20 @@ export class SquadsParty extends DurableObject<Env> {
       const part = this.record.kind === "crowd" ? "crowd" : "squads";
       const mm = this.env.MATCHMAKER.get(this.env.MATCHMAKER.idFromName(queue));
       const info = { size: want.size, pass: want.pass };
+      // Ranked's leave rules (Dec 5): a member locked out of the mode (mode-ranks.ts modeLockOf: too many leaves among their last matches
+      // in it) holds the party the same way, with its line, until the lock ends or they leave the party: a party never takes a locked
+      // player in. Read before the party holds a ticket in line, as the solo queue's PLAY is.
+      const locked = !want.ticket && !isPaused(this.env, part) ? await this.lockedMember(part) : null;
+      if (!this.record) return;
       // (A 50 v 50 party asks exactly as PLAY does, /api/play's Default: the same lobbies, the party's seats held whole under its pass.)
       const answer = isPaused(this.env, part)
         ? { busy: true as const, ticket: want.ticket ?? "", position: 0, waitSeconds: 60, retryMs: 60_000, message: pausedLine(part) }
-        : await (part === "crowd"
-            ? mm.next(JSON.parse(JSON.stringify(modeSettings("crowd", { augments: true }))), this.record.fillMs, { botsOff: false, crowdWaitsForFull: true, ...(pooled ? { engine: true } : {}) }, want.ticket, info)
-            : mm.next({}, this.record.fillMs, { squads: true, ...(pooled ? { engine: true } : {}) }, want.ticket, info)
-          ).catch(() => null);
+        : locked !== null
+          ? { busy: true as const, ticket: "", position: 0, waitSeconds: 60, retryMs: 60_000, message: partyLockedLine(locked) }
+          : await (part === "crowd"
+              ? mm.next(JSON.parse(JSON.stringify(modeSettings("crowd", { augments: true }))), this.record.fillMs, { botsOff: false, crowdWaitsForFull: true, ...(pooled ? { engine: true } : {}) }, want.ticket, info)
+              : mm.next({}, this.record.fillMs, { squads: true, ...(pooled ? { engine: true } : {}) }, want.ticket, info)
+            ).catch(() => null);
       if (!this.record) return;
       const core = this.core();
       core.answered(want.pass, answer);
@@ -1048,6 +1055,17 @@ export class SquadsParty extends DurableObject<Env> {
     } finally {
       this.asking = false;
     }
+  }
+
+  /** The name of a member locked out of the party's mode now (mode-ranks.ts modeLockOf; the first in the party's order); null: none. */
+  private async lockedMember(mode: RankMode): Promise<string | null> {
+    if (!this.env.DB || !this.record) return null;
+    const sql = d1Sql(this.env.DB);
+    const now = Date.now();
+    const members = this.record.members.filter((m) => m.userId && !m.bot);
+    const locks = await Promise.all(members.map((m) => modeLockOf(this.env, sql, m.userId!, mode, now)));
+    const i = locks.findIndex((l) => l !== null);
+    return i < 0 ? null : members[i]!.name;
   }
 }
 
