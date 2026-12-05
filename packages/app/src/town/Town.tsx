@@ -2296,7 +2296,8 @@ function startTown(
   let hintY = NaN;
   const hintTick = () => {
     if (!hintEl) return;
-    if (town.you.walker.moving()) {
+    // (A run only a frame's check made may still be one finger of a pinch, taken back: press.ts `unsure`.)
+    if (town.you.walker.moving() && !press.unsure()) {
       hintEl.style.display = "none";
       hintEl = null;
       noteMoved();
@@ -2711,6 +2712,8 @@ function startTown(
   let closing = false;
   /** What the press's finger went down on (a tap a busy frame took for a run walks to it: press.ts). */
   let downHit: Hit | null = null;
+  /** Your square when the press's finger went down (a pinch takes back a run a busy frame started: press.ts `pinched`). */
+  const downSq = { c: 0, r: 0 };
   const local = (e: PointerEvent) => {
     const rc = box.getBoundingClientRect();
     return { x: e.clientX - rc.left, y: e.clientY - rc.top };
@@ -2861,6 +2864,9 @@ function startTown(
     // finger walks you when it lifts. (A third finger is ignored.)
     if (pinch.on) return;
     if (drag && e.pointerId !== drag.id) {
+      // (Both fingers came together, but a busy page ran a frame between their downs and it made the first a run: you stand where it found
+      // you, Dec 5.)
+      if (press.pinched(evAt(e))) town.you.walker.standOn(downSq);
       pinchA = drag.id;
       pinchB = e.pointerId;
       pinchBx = e.clientX;
@@ -2874,6 +2880,8 @@ function startTown(
     cv.setPointerCapture?.(e.pointerId);
     fingerAt.x = e.clientX;
     fingerAt.y = e.clientY;
+    downSq.c = town.you.walker.hereC();
+    downSq.r = town.you.walker.hereR();
     // Pixels per square at the focus point, across and along (for the drag).
     const v = r.view;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: camX, cy: camY, kx: v.kf, ky: Math.max(8, rowSpan(r)) };

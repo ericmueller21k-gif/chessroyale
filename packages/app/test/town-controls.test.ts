@@ -49,6 +49,7 @@ describe("three gestures (Eric, Nov 5: \"if you hold it in the direction … rig
   it("a press held still past the hold time is a run (the frame's check says so once); letting go ends it, no walk", () => {
     const p = new Press(DRAG, HOLD);
     p.down(100, 200, "sq:3,4", 1000);
+    expect(p.hold(1000)).toBe(false);
     expect(p.hold(1000 + HOLD - 1)).toBe(false);
     expect(p.hold(1000 + HOLD)).toBe(true);
     expect(p.hold(1000 + HOLD + 16)).toBe(false);
@@ -58,27 +59,72 @@ describe("three gestures (Eric, Nov 5: \"if you hold it in the direction … rig
     expect(p.gesture()).toBe("idle");
   });
   it("judged on the touch's own times (Nov 14): a quick tap whose release waited behind a slow frame is a tap, not a run", () => {
-    // (The page handles the press late, on a busy frame; the frame after it runs before the release that came with it.)
+    // (The page handles the press late, on a busy frame; the frames after it watch it for the hold time while the release that came with
+    // it still waits. Dec 5: the hold counts from the first frame that saw the press, so it takes the hold time of frames to get here.)
     const p = new Press(DRAG, HOLD);
+    const late = () => (p.hold(1000 + 400), p.hold(1000 + 400 + HOLD));
     p.down(100, 200, "home:alfil", 1000);
-    expect(p.hold(1000 + 400)).toBe(true);
+    expect(late()).toBe(true);
     expect(p.up("home:alfil", 1000 + 30)).toBe("walk");
     p.down(100, 200, "home:alfil", 1000);
-    p.hold(1000 + 400);
+    late();
     // (What it pressed, whatever is under it now: the run moved the camera, not the finger.)
     expect(p.up("sq:9,9", 1000 + 30)).toBe("walk");
     p.down(100, 200, "home:alfil", 1000);
-    p.hold(1000 + 400);
+    late();
     p.move(100 + DRAG + 1, 200, 1000 + 20);
     expect(p.up("home:alfil", 1000 + 30)).toBe("none");
     // A real hold still ends as a run: its release is stamped past the hold time.
     p.down(100, 200, "home:alfil", 1000);
+    p.hold(1000);
     p.hold(1000 + HOLD);
     expect(p.up("home:alfil", 1000 + HOLD + 5)).toBe("run");
     // And a run a late move made (on the move's own time) stays one, whenever the release.
     p.down(100, 200, "home:alfil", 1000);
     p.move(101, 200, 1000 + HOLD);
     expect(p.up("home:alfil", 1000 + 30)).toBe("run");
+  });
+  it("a pinch on a busy page (Dec 5): a press the page handles late is no run until frames have watched it for the hold time, so the second finger that came with it is handled first and nothing runs", () => {
+    // (Both fingers down at 1000; the page busy till 1400. The first frame after the first finger's down runs before the second's.)
+    const p = new Press(DRAG, HOLD);
+    p.down(100, 200, "sq:3,4", 1000);
+    expect(p.hold(1000 + 400), "the first frame to see it: no run, however old the touch").toBe(false);
+    expect(p.hold(1000 + 400 + HOLD - 1)).toBe(false);
+    p.cancel(); // (the second finger: a pinch)
+    expect(p.hold(1000 + 400 + HOLD)).toBe(false);
+    expect(p.gesture()).toBe("idle");
+    // With no second finger, the frames' hold time makes it a run.
+    p.down(100, 200, "sq:3,4", 1000);
+    p.hold(1000 + 400);
+    expect(p.hold(1000 + 400 + HOLD)).toBe(true);
+  });
+  it("one pinch all along (Dec 5): a run only the frame's check made, then a second finger stamped before the hold time, is a pinch; the run is taken back, and your first walk is not counted till the finger's own times bear the run out", () => {
+    const p = new Press(DRAG, HOLD);
+    // (The page held both downs back, then ran the hold time of frames before the second: the first's press became a run.)
+    p.down(100, 200, "sq:3,4", 1000);
+    p.hold(1400);
+    expect(p.hold(1400 + HOLD)).toBe(true);
+    expect(p.unsure(), "not your first walk yet").toBe(true);
+    expect(p.pinched(1000 + 5), "the second finger 5 ms after the first: one pinch").toBe(true);
+    expect(p.pinched(1000 + HOLD), "a second finger after a real hold: a run, then a pinch").toBe(false);
+    // A move stamped past the hold time bears the run out.
+    p.move(101, 200, 1000 + HOLD + 10);
+    expect(p.unsure()).toBe(false);
+    expect(p.pinched(1000 + 5)).toBe(false);
+    // A run a move made (on the finger's own time) is never unsure.
+    p.down(100, 200, "sq:3,4", 1000);
+    p.move(101, 200, 1000 + HOLD);
+    expect([p.running(), p.unsure(), p.pinched(1000 + 5)]).toEqual([true, false, false]);
+    // The walker stands where the first finger found it, at once: the step it was on and its path gone.
+    const w = new Walker({ c: 5, r: 5 }, 100, false);
+    w.go([{ c: 5, r: 6 }, { c: 5, r: 7 }]);
+    w.update(0);
+    w.update(150);
+    expect(w.here()).toEqual({ c: 5, r: 7 });
+    w.standOn({ c: 5, r: 5 });
+    expect([w.here(), w.moving()]).toEqual([{ c: 5, r: 5 }, false]);
+    w.update(400);
+    expect(w.here()).toEqual({ c: 5, r: 5 });
   });
   it("a move that comes in after the hold time (no frame between) makes it a run, not a look round, however far", () => {
     const p = new Press(DRAG, HOLD);
@@ -89,7 +135,9 @@ describe("three gestures (Eric, Nov 5: \"if you hold it in the direction … rig
   it("no rotation while running: a run's finger moving any way, any distance, is never a drag", () => {
     const p = new Press(DRAG, HOLD);
     p.down(100, 200, "sq:3,4", 0);
+    p.hold(0);
     p.hold(HOLD);
+    expect(p.running()).toBe(true);
     for (const [x, y] of [[500, 200], [100, -300], [-200, 900], [100, 200]] as const) {
       expect(p.move(x, y, HOLD + 100)).toBe(false);
       expect(p.dragged()).toBe(false);
