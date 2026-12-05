@@ -1,7 +1,7 @@
 # Dec 5 small fixes (four items). Opus, high. Targeted lane, one PR
 
 Read CLAUDE.md, `notes/briefs/rules-common.md`, `.claude/LESSONS.md`, `docs/rules/eric.md`, `docs/rules/writing.md`, and the area pages
-for what you touch (`docs/areas/bosses.md`, `docs/areas/the-match.md` or the results page, `docs/areas/accounts.md` / the shop's).
+for what you touch (`docs/areas/bosses.md`, `docs/areas/god-king.md`, `docs/areas/shop.md`, `docs/areas/accounts.md`).
 Branch `claude/dec5-small-fixes` from main (main has #1262 merged: the boss room at every size). Push at each real step.
 
 1. **#1262's review minors** (`notes/review-boss-room-every-size.md` on claude/director-notes, read it):
