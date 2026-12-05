@@ -13,16 +13,20 @@
  *   - **The Weekly Cup** (docs/areas/events.md): a PAGE when an event's clock fails its step twice in a row (players may be stuck
  *     between rounds: event-do.ts writes the line), or a board's game hasn't answered by its check (its round waits); a quiet note once when an event waits for a person's sign-off (nothing is paid
  *     before it), and the digest's line every day it still waits.
+ *   - **The judges' replays** (Dec 5, judge-replays.ts): a PAGE when the oldest check has waited JUDGE_REPLAY.alertHours (the residents'
+ *     host is off, down, paused or full), "recovered" (no ping) once it's under; a PAGE when checks expired unreplayed (at most hourly
+ *     while they keep expiring); and the digest's line every day: how many wait, the oldest, how many were dropped.
  * Its state (each signal's last count, streaks, what's paging, the day's digest) is one JSON row in D1's `meta` ("alerts"). D1's
  * own page can't keep state in D1, so its repeat is held in this instance's memory only.
  * Text players can write (error messages, report notes) goes only inside a code block, and no post can ping anyone but the page's.
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
+import { ALERTS, CHAT_MOD, FAIRPLAY, JUDGE_REPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { health } from "./health.ts";
 import { fairPlayDigest } from "./admin.ts";
 import { ERASE_FAILED_OP } from "./account-data.ts";
 import { BOARD_STUCK, STEP_FAILED, awaitingSignOff } from "./events.ts";
+import { replayDrops, replayQueue } from "./judge-replays.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -73,6 +77,8 @@ export interface AlertState {
   cup?: { waiting: string[]; stepAt: number };
   /** Chat reports: the newest one a post has counted (its time), so each check posts only when new ones came in. */
   chatReportAt?: number;
+  /** The judges' replays: when the late page went (0: not paging), the newest drop a page counted, and when that page went. */
+  replays?: { late: number; dropSeen: number; dropSent: number };
 }
 
 const fresh = (): SignalState => ({ seen: null, high: 0, low: 0, pagedAt: 0, lastSent: 0, last: [] });
@@ -331,6 +337,35 @@ export async function checkAlerts(env: AlertEnvFull, sql: Sql, now: number, opts
     else if (n !== null && (await send("chat-reports", quiet(`💬 ${chatReportsLine(n)} <${new URL(ALERTS.opsPage).origin}/admin/fairplay>`)))) state.chatReportAt = newest;
   }
 
+  // The judges' replays (Dec 5, the review of #1249, V1): nothing else tells anyone when they stop, and every check waiting then expires
+  // after a day striking no one.
+  const rs = (state.replays ??= { late: 0, dropSeen: now, dropSent: 0 });
+  const queue = await replayQueue(sql, now).catch(() => null);
+  if (queue) {
+    const late = (queue.oldestMs ?? 0) >= JUDGE_REPLAY.alertHours * HOUR;
+    if (late && !rs.late) {
+      if (await send("page:replays", loud(env, `🚨 **PAGE: ${replayStall(queue)}** <${ALERTS.opsPage}>`))) {
+        rs.late = now;
+        state.log.push({ at: now, signal: "replays", what: "page" });
+      }
+    } else if (!late && rs.late) {
+      if (await send("recovered:replays", quiet(`✅ **Recovered:** the judges' replays are under ${JUDGE_REPLAY.alertHours} hours behind again (paged ${clock(rs.late)}).`))) {
+        rs.late = 0;
+        state.log.push({ at: now, signal: "replays", what: "recovered" });
+      }
+    }
+  }
+  const drops = await replayDrops(sql, rs.dropSeen + 1).catch(() => []);
+  if (drops.length && now - rs.dropSent >= ALERTS.page.repeatMs) {
+    const n = drops.reduce((t, d) => t + d.n, 0);
+    const text = `🚨 **PAGE: ${n} judges' check${n === 1 ? "" : "s"} expired unreplayed** (since ${clock(drops[0]!.at)}): past ${JUDGE_REPLAY.keepHours} hours a check strikes no one, so any lies in them stand. Is the residents' host up, and PAUSE_RESIDENTS off? <${ALERTS.opsPage}>`;
+    if (await send("page:replays-dropped", loud(env, text))) {
+      rs.dropSeen = drops[drops.length - 1]!.at;
+      rs.dropSent = now;
+      state.log.push({ at: now, signal: "replays dropped", what: "page" });
+    }
+  }
+
   // The morning digest: the first check at or after the hour, once a Central day.
   const today = centralDay(now);
   if (state.digestDay !== today && centralHour(now) >= ALERTS.digest.hour) {
@@ -371,6 +406,17 @@ export async function chatReportsWaiting(sql: Sql, now: number): Promise<number>
   );
 }
 
+const hours = (ms: number) => `${Math.round(ms / HOUR)} h`;
+
+/** The late page's words. */
+const replayStall = (q: { waiting: number; oldestMs: number | null }) =>
+  `the judges' replays are behind: ${q.waiting} check${q.waiting === 1 ? "" : "s"} waiting, the oldest ${hours(q.oldestMs ?? 0)}.` +
+  ` At ${JUDGE_REPLAY.keepHours} hours a check expires unreplayed and strikes no one. Is the residents' host up, and PAUSE_RESIDENTS off?`;
+
+/** The digest's line for the judges' replays (judge-replays.ts). */
+export const replaysLine = (q: { waiting: number; oldestMs: number | null } | null, dropped: number) =>
+  `**Judges' replays:** ${q ? `${q.waiting} waiting${q.oldestMs !== null ? `, the oldest ${hours(q.oldestMs)}` : ""}` : "the queue didn't read"}, ${dropped} dropped unreplayed in 24 h.`;
+
 export const chatReportsLine = (n: number) => `**${n} chat report${n === 1 ? "" : "s"} waiting** for a moderator.`;
 
 // ---------------- The digest ----------------
@@ -381,7 +427,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
   const since = hourOf(now - DAY);
   const fallback = TOWN_GL_FALLBACK.kind;
   const safe = <T>(p: Promise<T>, none: T) => p.catch(() => none);
-  const [before, newKinds, fair, stuck, cupWaiting, chatWaiting] = await Promise.all([
+  const [before, newKinds, fair, stuck, cupWaiting, chatWaiting, replays, dropped] = await Promise.all([
     safe(sql.first<{ n: number | null }>("SELECT SUM(count) AS n FROM ops_errors WHERE hour >= ? AND hour < ? AND kind != ?", since - DAY, since, fallback), null),
     // (New: not seen in the week before the last 24 hours.)
     safe(
@@ -405,6 +451,9 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     safe(awaitingSignOff(sql), []),
     // (Chat reports no person has acted on yet.)
     safe(chatReportsWaiting(sql, now), 0),
+    // (The judges' checks waiting for the residents' host, and those dropped unreplayed.)
+    safe(replayQueue(sql, now), null),
+    safe(replayDrops(sql, now - DAY), []),
   ]);
   const pages = state.log.filter((l) => now - l.at < DAY);
   const counts = (o: Record<string, number>) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(", ") || "none";
@@ -424,6 +473,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     ...(cupWaiting.length ? [`**Weekly Cup:** waiting for sign-off: ${cupWaiting.map((e) => `${e.id} (over since ${central(e.ended_at ?? e.starts_at, { weekday: "short", hour: "numeric", minute: "2-digit" })} Central)`).join(", ")}. Nothing is paid until a person signs it off. <${new URL(ALERTS.opsPage).origin}/admin/events>`] : []),
     ...(stuck?.n ? [`**Closed accounts:** ${stuck.n} past their ${PAYMENTS.closed.keepDays} days not erased yet: the scheduled erase failed, and it's tried again after the others due. The errors are on the ops page; each account's page has the mark. <${new URL(ALERTS.opsPage).origin}/admin/payments>`] : []),
     `**Engine server:** ${h.engine.on ? "on" : "off"}, ${h.engine.searches} of ${h.engine.cap} searches today${h.engine.lastFail && now - h.engine.lastFail.at < DAY ? `, last failure ${clock(h.engine.lastFail.at)}` : ""}${h.engine.recluse.noResults || h.engine.recluse.noResultsYesterday ? `; the Hidden Boss's fights with no result (UTC days): yesterday ${h.engine.recluse.noResultsYesterday}, today so far ${h.engine.recluse.noResults}` : ""}. **Fair play's re-checks:** ${h.fairplay.searches} of ${h.fairplay.cap}.`,
+    replaysLine(replays, dropped.reduce((t, d) => t + d.n, 0)),
     `<${ALERTS.opsPage}>`,
   ];
   const head = lines.join("\n");
