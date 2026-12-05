@@ -835,7 +835,8 @@
    number per boss. The row is the XP bar's width (`.rd-room`, a container: 100cqw). From ResultDuo: `--rd-l` and `--rd-reach`, how far
    left and right of his feet he's drawn in his idle, defeat and victory (his props too: Chandy's rifle, Folio's wings), his frame's px.
    - `--rd-k`, his scale: 2.25 (the Hidden Boss 1.25: `--rd-kmax`), or less where his drawing, 16 px and your pawn don't fit the row
-     (Chandy on a phone); your pawn scales with him (1.8 at 2.25), so the two keep their sizes against each other on every screen.
+     (Chandy on a phone); your pawn scales with him (`--pawn-bpx`, styles.css: its art box in a boss's sprite px, so its drawing is 3/4
+     of the average boss's height, Eric, Dec 5), so the two keep their sizes against each other on every screen.
    - His drawing's middle at the left half's middle (25cqw), moved right only as far as his whole drawing needs to stay in the row, and
      left only as far as 16 px to your pawn needs; your pawn's middle at the right half's (75cqw), moved right only for those 16 px.
    - Your pawn's column is centered on it and never runs past the row (at most 176 px, as before). */
@@ -849,13 +850,15 @@
   --rd-kmax: 2.25;
   /* (16 px between them, and a pixel for the scale's rounding: a pair shrunk to fit lands on the gap exactly.) */
   --rd-g: 17px;
-  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0)) * 1px + 68px * 1.8 / var(--rd-kmax))));
-  --rd-pk: calc(1.8 * var(--rd-k) / var(--rd-kmax));
+  /* (A boss's sprite px on the screen at his scale: `--rd-k` / `--rd-kmax` × 2.25, the Hidden Boss's finer frame drawn at 1.25 for 2.25.) */
+  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0)) * 1px + var(--pawn-bpx) * 2.25px / var(--rd-kmax))));
+  --rd-pk: calc(var(--pawn-bpx) / 68 * 2.25 * var(--rd-k) / var(--rd-kmax));
   --rd-s: calc((var(--rd-l, 0) + var(--rd-reach, 0)) * var(--rd-k) * 1px);
   --rd-p: calc(68px * var(--rd-pk));
   --rd-cb: max(var(--rd-s) / 2, min(25cqw, 100cqw - var(--rd-p) - var(--rd-g) - var(--rd-s) / 2));
   --rd-fx: calc(var(--rd-cb) - var(--rd-s) / 2 + var(--rd-l, 0) * var(--rd-k) * 1px);
-  --rd-cp: max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-p) / 2);
+  /* (Never past the row's right edge: your pawn's art box is wider than a quarter of a phone's row.) */
+  --rd-cp: min(100cqw - var(--rd-p) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-p) / 2));
   --rd-yw: min(176px, 2 * (100cqw - var(--rd-cp)));
   justify-content: flex-start;
   gap: 0;

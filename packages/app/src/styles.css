@@ -6,6 +6,14 @@
    */
   --banner-h: calc(var(--maint-h, 0px) + var(--qbar-h, 0px));
   --app-h: calc(100dvh - var(--banner-h));
+  /*
+   * Your pawn's size against the bosses (Eric, Dec 5: "about 3/4 the height of the average boss"): its art box in a boss's sprite px,
+   * for any screen that draws your pawn at a boss's scale (the result screen: end-screen.css, `--rd-pk`). The bosses' idles average
+   * 77.2 sprite px tall (the 21 of Dec 5, the Hidden Boss at his 1.25 for 2.25), and the pawn's drawing is 0.711 of its box: so its
+   * drawing is 0.75 of that average. docs/decisions/2026-12-05-pawn-three-quarters.md; guard: e2e/boss-side.spec.ts.
+   */
+  --pawn-share: 0.75;
+  --pawn-bpx: calc(var(--pawn-share) * 77.2 / 0.711);
   --bg: #16181d;
   --surface: #20232a;
   --surface-2: #2a2e37;
