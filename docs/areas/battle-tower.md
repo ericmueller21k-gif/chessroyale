@@ -162,28 +162,39 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, kept on the account across climbs,
   moved only through the ledger (asset kind `tickets`; [accounts.md](accounts.md)). A floor WON pays core `floorTickets(floor)`:
   `TOWER_SHOP.tickets` (3 on floors 1 to 10, then 1 more every 10 floors); lost, drawn or left pays 0. Once per floor and account
-  (server `tower-shop.ts` `payTickets`, op `tower-tickets:<fight>:<ledger id>`): the solo finish pays after the result is taken and answers
-  `tickets: {earned, total}`; the same result sent again (`resultAgain`) answers what it paid and pays only a pay that was missed. A party
-  floor's room pays each copy's holder (and a host's climb's host) before writing their copy, as a crate floor's crate (`partyFloorWrite`
-  `tickets`, `writeTowerEnds`: a ledger fault holds the end for `MATCH_SAVE.strictMinutes`, then it's written without them). Where signing in
-  is set up only a signed-in account earns them, as XP and boss tokens.
+  (server `tower-shop.ts` `ticketsOp`, op `tower-tickets:<fight>:<ledger id>`). The solo finish pays in the result's own batch
+  (`takeWithTickets`: the op first, its guard the floor still under way, then the result's write), so a result taken is always a floor paid,
+  whatever later writes over the row's `last` (the review of #1276, M1), and answers `tickets: {earned, total}`; the same result sent again
+  (`resultAgain`) only reads what it paid (`ticketsPaidFor`). A party floor's room pays each copy's holder (and a host's climb's host) before
+  writing their copy, as a crate floor's crate (`payTickets`; `partyFloorWrite` `tickets`, `writeTowerEnds`: a ledger fault holds the end for
+  `MATCH_SAVE.strictMinutes`, then it's written without them). Where signing in is set up only a signed-in account earns them, as XP and
+  boss tokens. A solo floor's tickets rest on the device's word and are uncapped (unlike SOLO_PAY's coins and tokens), because they only buy
+  tower help: revisit if tickets ever buy anything outside the tower.
 - **The seal's counter:** `TOWER_SHOP.show` (3) of `TOWER_SHOP.items` (Extra Pawn, Slow Start, Cleanse, Reinforcement Bishop, Comeback
-  Knight, Extra Life), drawn by core `shopStock(account id, roll)`: `tower_shop.roll` is the floors cleared since the shop began, raised by the
+  Knight, Extra Life), drawn by core `shopStock(ledger id, roll)`: the account's ledger id is random and private (never the public account
+  id, from which anyone could draw it), and the shuffle starts from the ids sorted by id (a price change never re-deals it; the card lists by
+  price). `tower_shop.roll` is the floors cleared since the shop began, raised by the
   same op that pays a floor, so the three change only when you clear a floor. Each item's state for you (core `itemState`): "Coming soon"
   (`ready` false: its effect isn't built), "Unlocks after floor N" (`unlockAfter` above your best floor, solo or squad), "You're carrying an
   item" (`TOWER_SHOP.carry`: 1 at a time, into your next floor), "Not enough tickets", else Buy.
 - **The buy path** (built for steps 2 to 4, nothing `ready` yet): `POST /api/tower/shop/buy {item, roll, request}` (op `tower-buy:<ledger
   id>:<request>`: the price off your tickets, the item into `tower_items`; the ledger's guard checks the tickets, room to carry and the roll in
-  the buy's own statement; a tap's retry buys once; PAUSE_SHOP refuses). `GET /api/tower/shop` answers the card.
+  the buy's own statement; a tap's retry buys once and is answered as bought even while PAUSE_SHOP rests the shop, which otherwise refuses;
+  a refusal says why from the card as it is then: "The shop has new items" only when the counter moved, else the item's own note).
+  `GET /api/tower/shop` answers the card. Step 2 greys every Buy while the shop rests (the GET carries `paused`).
 - **The card** (`town/TowerShop.tsx`, ShopRoom's `asideCard`): in the middle of the room as the clerk's panel (`town-mid`), one size loaded or
   not: your tickets, the three items (name, price, what it does, its button greyed with why), "New items each time you clear a floor." and
   Talk. **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): the tickets (drawn in code) shoot
-  out a few ways and fall into one stack, then "+3" lands (the end screen's `es-land`) with "You have 26 tickets."; one 52 px row, kept
-  from the match's win, so nothing moves when the server answers. Where the count shows: the card and the result screen (the lobby and the
+  out a few ways and fall into one stack, then "+3" lands (the end screen's `es-land`) with "You have 26 tickets." beside it, and the
+  result's line ("Next: floor 2 …") under them, beside the stack too (`TicketStack` `under`): no row of its own, about 40 px, kept from the
+  match's win, so nothing moves when the server answers. Measured at 360 x 640 after a real signed-in win (the review of #1276, m1), the
+  button ends at 588 with no quest rows and 630 with one, and at 676 with two: the shared rewards block then leaves 61 px, and the tower's
+  line was already 12 px over before tickets. Where the count shows: the card and the result screen (the lobby and the
   match's top bar wait for Eric).
 - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md). Checks: core `tower-shop.test.ts`, server
-  `tower-shop.test.ts` (paid once, a missed pay paid by the retry, a loss none, guests, the party's room and its retry, the counter's roll,
-  the buy path, the merge, the download and deleting), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts`
+  `tower-shop.test.ts` (paid once, the result and its pay one batch (a failed pay takes nothing; a later floor never loses it), a loss none,
+  guests, the party's room and its retry, the counter's roll and its seed, the buy path and why a refused buy says what it says, the merge,
+  the download and deleting), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts`
   ("the seal's shop": the card; "an admin's Win this match": the stack).
 
 ## The solo flow (built, PR 10's battle; PR 11b's flow, Eric, Nov 19)

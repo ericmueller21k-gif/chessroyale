@@ -150,9 +150,13 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
 export function TowerResult({ end, onBack }: { end: TowerEndView; onBack: () => void }) {
   return (
     <div class="tw-result" data-tower-result={end.state} data-tower-party={end.party ? "" : undefined}>
-      {/* (A won floor's tickets, shot out and settled into one stack: Eric, Dec 5. Its box from the start; drawn again once paid.) */}
-      {end.stack && <TicketStack key={end.tickets ? "paid" : "wait"} earned={end.tickets?.earned ?? 0} total={end.tickets?.total ?? null} />}
-      <p class="tw-result-sub">{end.sub}</p>
+      {/* (A won floor's tickets, shot out and settled into one stack: Eric, Dec 5. Its box from the start; drawn again once paid. The floor's
+          line goes beside the stack, under its count, so the stack adds no row: the review of #1276, m1.) */}
+      {end.stack ? (
+        <TicketStack key={end.tickets ? "paid" : "wait"} earned={end.tickets?.earned ?? 0} total={end.tickets?.total ?? null} under={<p class="tw-result-sub">{end.sub}</p>} />
+      ) : (
+        <p class="tw-result-sub">{end.sub}</p>
+      )}
       <div class="actions">
         <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} disabled={end.waiting} onClick={onBack}>
           Back to the Battle Tower

@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import "../tickets.css";
 
@@ -34,11 +35,13 @@ export const TOSS_MS = 900;
 /**
  * A floor's tickets on the result screen (Eric, Dec 5: "they just kind of shoot out in different directions and then... land... a single
  * stack"): `earned` tickets (at most STACK_MAX drawn) shoot out from the middle, each its own way, then fall into one stack, a little
- * apart, and its count pops beside it ("+4"; the end screen's `es-land`, reused), `total` under the count: "You have 23 tickets." (null:
- * not known, the row kept). One row, 52 px. CSS only, one animation per ticket, nothing per frame; with reduced motion they're drawn stacked. The box keeps
- * its size before, during and after (`earned` 0: empty, the box still there), so nothing on the screen moves.
+ * apart, and its count pops beside it ("+4"; the end screen's `es-land`, reused), with `total` after it: "You have 23 tickets." (null: not
+ * known, the line kept). `under`: the line under the count, beside the pile too (the result screen's "Next: floor 4 …"), so the stack adds
+ * no row of its own and the screen's button stays on a small phone's screen (the review of #1276, m1). About 40 px tall. CSS only, one
+ * animation per ticket, nothing per frame; with reduced motion they're drawn stacked. The box keeps its size before, during and after
+ * (`earned` 0: empty, the box still there), so nothing on the screen moves.
  */
-export function TicketStack({ earned, total }: { earned: number; total: number | null }) {
+export function TicketStack({ earned, total, under }: { earned: number; total: number | null; under?: ComponentChildren }) {
   // (Decided once, as the stack first draws: a redraw never restarts it.)
   const [n] = useState(() => Math.min(STACK_MAX, Math.max(0, earned)));
   const landed = (n - 1) * TOSS_GAP_MS + TOSS_MS;
@@ -63,18 +66,21 @@ export function TicketStack({ earned, total }: { earned: number; total: number |
               "--d": `${i * TOSS_GAP_MS}ms`,
             }}
           >
-            <TicketIcon w={36} />
+            <TicketIcon w={30} />
           </span>
         ))}
       </div>
-      {/* (Its count and your tickets now beside the pile, one row: the screen's button stays where it was on a small phone.) */}
+      {/* (Its count and your tickets now on one line beside the pile, and the line under them beside it too.) */}
       <div class="tk-words">
-        <span class="tk-count" style={{ "--d": `${landed}ms` }}>
-          {earned > 0 ? `+${earned}` : " "}
-        </span>
-        <p class="tk-total" style={{ "--d": `${landed}ms` }}>
-          {earned > 0 && total !== null ? `You have ${total} ${total === 1 ? "ticket" : "tickets"}.` : " "}
+        <p class="tk-line">
+          <span class="tk-count" style={{ "--d": `${landed}ms` }}>
+            {earned > 0 ? `+${earned}` : " "}
+          </span>
+          <span class="tk-total" style={{ "--d": `${landed}ms` }}>
+            {earned > 0 && total !== null ? `You have ${total} ${total === 1 ? "ticket" : "tickets"}.` : " "}
+          </span>
         </p>
+        {under}
       </div>
     </div>
   );

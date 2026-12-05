@@ -34,32 +34,42 @@
   fill: var(--tk-mark);
 }
 
-/* ---- A won floor's stack (TicketStack): one box of one size, the tickets shot out from its middle and fallen into one pile. ---- */
+/* ---- A won floor's stack (TicketStack): one box of one size, the tickets shot out from its middle and fallen into one pile. Beside it, its
+   count with your tickets on one line and the result's line under them (the review of #1276, m1: no row of its own, so the result screen's
+   button stays on a 360 x 640 screen). ---- */
 .tk-stack {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  height: 52px;
-  margin: 4px 0 2px;
+  gap: 10px;
+  min-height: 40px;
+  max-width: 100%;
 }
 .tk-pile {
   position: relative;
   flex: none;
-  width: 40px;
-  height: 46px;
+  width: 34px;
+  height: 40px;
 }
 .tk-words {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  min-width: 132px;
+  gap: 2px;
+  min-width: 0;
   text-align: left;
+}
+.tk-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  min-height: 20px;
 }
 .tk-fly {
   position: absolute;
   left: 2px;
-  bottom: 4px;
+  bottom: 1px;
   line-height: 0;
   transform: translate(0, var(--sy)) rotate(var(--rs));
   animation: tk-toss 900ms var(--d, 0ms) both;
@@ -89,17 +99,14 @@
 }
 /* Its count, once the last has landed: the end screen's own land (es-land). */
 .tk-count {
-  min-height: 22px;
   font:
-    900 22px/1 Archivo,
+    900 20px/1 Archivo,
     system-ui,
     sans-serif;
   color: var(--tk-text);
   animation: es-land 380ms ease-out var(--d, 0ms) both;
 }
 .tk-total {
-  margin: 3px 0 0;
-  min-height: 1.3em;
   font-size: 13px;
   line-height: 1.3;
   color: var(--muted);
