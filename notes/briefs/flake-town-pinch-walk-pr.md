@@ -28,8 +28,8 @@ square and no longer loses the hint. No new text.
 
 ## Tests
 Local, on CI's Chromium 141: the old code with the new step failed 3 of 3, with CI's error. With the fix, the test passed 10 of 10
-(`--repeat-each 10 --workers 2 --retries 0`). The busy-page emulations moved you 0 times in 24 (before: 7 of 14). Unit tests (42) and the
-typecheck pass.
+(`--repeat-each 10 --workers 2 --retries 0`). In the busy-page emulations the old code walked you in every run (5 of 5, the e2e step's
+3 included); with the fix, 0 of 24 pinches moved you. Unit tests (42) and the typecheck pass.
 
 **Lane:** targeted (touch input in the town). CI runs the town area's specs (`node e2e/ci-select.mjs`: town-controls plus 27 more).
 
