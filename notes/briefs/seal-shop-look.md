@@ -24,3 +24,8 @@ but like an actual shop page."
 
 Keep it light: CSS and markup over new logic (CLAUDE.md, "Simple beats flashy"). Commit messages end only with
 `Claude-Session: <your session URL>`. Don't open a PR.
+
+## Eric's pick (Dec 5, 23:40 UTC)
+"B FOR THE SEAL IS CLEAN, why the talk button? Id make the buy for x in the center in the bottom card, remove talk it seems pointless?"
+Build **B**. In the bottom card, "Buy for N" is centered alone; **remove the Talk button** from the shop page. His lines stay in his
+speech bubble at the top (tapping the seal shows his next line, director's call), so nothing he says is lost.

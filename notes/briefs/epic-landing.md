@@ -20,3 +20,8 @@ calm version. Push GIFs and a README to `claude/director-notes` under `notes/ass
 pick and you build it (every key size, the crate-open specs, a short decision note).
 
 Commit messages end only with `Claude-Session: <your session URL>`. Don't open a PR.
+
+## Eric's pick (Dec 5, 23:40 UTC)
+"Shockwave is cool." Build **B (Shockwave)** for both the rider landing and Transcendent, from branch `claude/epic-landing-mockup`
+(`crate-open/epic.tsx`, the B direction): take out the `?epic=` switch and the A and C code, keep reduced motion's calm version, check
+the `@perf` specs and every key size.
