@@ -62,6 +62,18 @@ let pastKept: { at: number; v: Awaited<ReturnType<typeof pastEvents>> } | null =
 /** The list's events with their counts (events.ts currentEvents), kept as a page's public part is: every entrant asks every few seconds. */
 let listKept: { at: number; v: Awaited<ReturnType<typeof currentEvents>> } | null = null;
 
+/**
+ * Drops every kept copy (the list, the pages, the live window's board, Past winners): the next read goes to D1. For the e2e's own writes
+ * (`POST /api/e2e/sql`, index.ts): they change the events' rows behind this file's back, so a copy kept from a read just before (any
+ * test's home visit asks for the list) would hide them for up to PAGE_KEEP.idle (events.spec:177 on main, Dec 5).
+ */
+export function forgetKept(): void {
+  pages.clear();
+  listKept = null;
+  featuredKept = null;
+  pastKept = null;
+}
+
 /** The request's country; a test server (TEST_SWITCHES) with none counts as the US (a local run has no Cloudflare country). */
 const countryFor = (request: Request, env: Env) => countryOf(request) ?? (env.TEST_SWITCHES === "1" ? "US" : null);
 
