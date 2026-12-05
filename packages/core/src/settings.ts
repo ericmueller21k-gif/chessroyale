@@ -1963,12 +1963,12 @@ export const BOSS_POWERS = {
    * his turns, he marks two of his pawns, anywhere (they glow), then plays his move. His next turn, the fusion is his
    * move: both are lifted off and an elephant (a bishop in every way) lands on one of their two squares, the engine's
    * pick (each position searched at tusksNodes: the one best for him), and the crowd's turn begins. The crowd taking
-   * one on its turn between stops it. At most tusksMax elephants a battle. Which two: the engine's pick the same way
+   * one on its turn between stops it. At most tusksMax elephants a battle (one since Dec 5). Which two: the engine's pick the same way
    * among tusksLooks pairs, as if they fused at once (tusksPairs).
    */
   tusksFirst: 3,
   tusksEvery: 8,
-  tusksMax: 2,
+  tusksMax: 1, // (Eric, Dec 5: "only ever fuses once per game… way too strong"; was 2.)
   tusksLooks: 5,
   tusksNodes: 30_000,
   /**
