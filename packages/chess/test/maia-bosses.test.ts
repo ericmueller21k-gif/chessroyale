@@ -133,6 +133,12 @@ describe("every boss on the Maia path", () => {
             expect(id).toBe("hopper");
             expect(maia.asks.at(-1)!.fen).toBe(fen);
             played.race++;
+          } else if (note.why === "landing") {
+            // Alfil's landing guard (his move just before the Slam's or a fusion's pieces land): Maia was asked, and its pick gave way
+            // to a move of his own search judged with the pieces down. (Reached since Dec 5's one fusion a battle changed this game's path.)
+            expect(id).toBe("alfil");
+            expect(maia.asks.at(-1)!.fen).toBe(fen);
+            played.special++;
           } else if (note.why === "power") {
             // Wrangler's moves after his showdown's duel: the engine's best, as its search scored them; Moo's moves during
             // his Full Moon: the engine at full strength. Maia not asked.
