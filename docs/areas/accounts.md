@@ -147,7 +147,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   review of #1192: [2026-12-03-solo-check-tied.md](../decisions/2026-12-03-solo-check-tied.md); its delta review:
   [2026-12-03-solo-check-delta.md](../decisions/2026-12-03-solo-check-delta.md)). **Still open:** the check stops a record that isn't
   shaped like a game, and any record that passes, made up or recorded from a real game, can be sent again; so since Dec 3 a solo result
-  pays no coins and its levels wait (`SOLO_PAY`, below). A test server's `?xpgame` game keeps the device's move count. Fair play's
+  pays only a small allowance of coins (none Dec 3 to 5) and its levels wait (`SOLO_PAY`, below). A test server's `?xpgame` game keeps the device's move count. Fair play's
   boss results guard keeps what the device said. A friends' lobby's win pays once an XP day per opponent. A match that rested on one device's word (Nov 10: a host scoring alone, a boss move nobody checked) pays as a solo game, under both solo caps; in the Hidden Boss's phase 2 online, a move of his from a device or the server's quick move does so for its board players only (`phase2Unvouched`, Nov 13). A Squads squad on its own party's devices' word (a lobby of one party and bots) isn't solo-capped for XP: since Nov 25 only its coins go the solo way (the review's m2; Play coins, below). Merging a guest adds its XP; deleting closes it in the ledger; the download has it all.
 - **Play coins** (Nov 25; [2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md); the rules in core's `play-coins.ts`
   `gameCoins`, the numbers `PLAY_COINS`; the payments design's section 6): every counted game pays coins with its XP, in `grantXp`'s
@@ -162,16 +162,25 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   (ranked: 3 tries at once, then the room's retry from its kept ranks; Squads and 50 v 50: held up to `MATCH_SAVE.strictMinutes`). A
   game the code before Nov 25 paid coins for (`ranked:<duel id>:<color>`, a Squads reward's coins leg) pays none again. XP's eligibility, plus none while fair play holds the
   player (review or banned: `held`). Solo (and an online game on one device's word, a Squads squad on its own party's devices' word
-  too): the minutes XP paid under its solo cap, no minimum, no bonus. **A game whose pay rests on one device's word pays none** (Dec 3,
-  Eric's option 2; `SOLO_PAY` in settings.ts, `XpGame.soloPay`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)):
+  too): the minutes XP paid under its solo cap, no minimum, no bonus. **A game whose pay rests on one device's word pays from a small
+  allowance only** (Dec 3, Eric's option 2, none; Dec 5, Eric, up to `SOLO_PAY.coinsPerDay` 30 a day: `SOLO_PAY` in settings.ts,
+  `XpGame.soloPay`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md),
+  [2026-12-05-solo-coins-small.md](../decisions/2026-12-05-solo-coins-small.md)):
   every result `POST /api/results` takes (`device`: Solo, a Solo raid, Boss alone, a boss in his home, a tower floor played alone), a
   Boss Battle party's room (`party`), a Battle Tower party's floor (`tower`), the Hidden Boss's room (`room`, Dec 4: until our server plays his
   first phase; the outside audit's finding 1, [2026-12-04-audit-party-pay.md](../decisions/2026-12-04-audit-party-pay.md)) and a boss raid
-  whose seats were all one account's (`alone`; lobby-do.ts `soloPayRoom`, keyed to the room's kind, never to `unvouched` in general). Its
-  coins answer `none` with that kind (the strip: "Games on your device don't earn coins.", "Boss battles with friends don't earn coins.",
-  "Boss raids on your own don't earn coins.", "Battle Tower floors don't earn coins." and "This boss fight doesn't earn coins."), so no boost minutes go either;
-  XP, the daily reward and quests as before. `SOLO_PAY.coinsPerDay` and `tokensPerDay` are 0 and only 0 is built (`satisfies 0` fails
-  the typecheck on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
+  whose seats were all one account's (`alone`; lobby-do.ts `soloPayRoom`, keyed to the room's kind, never to `unvouched` in general). All
+  these kinds share one allowance: `coins:<game>:<ledger id>` with reason `play-solo` (apart from the day's 300), the solo rule's coins
+  (1.8 of the minutes XP paid, no minimum, no bonus) held to what's left of the XP day's 30, its guard reading the day's `play-solo` sum
+  in the same statement (and, where XP's solo cap timed it, its XP time op); never boosted, so no boost minutes go. Its coins answer
+  `soloPay` with the kind and `today.solo` (the day's allowance used). The strip shows the count with "Solo games earn up to 30 coins a
+  day." ("Boss battles with friends …", "Boss raids on your own …", "Battle Tower floors …", "This boss fight …") in the parts' place,
+  or, with none left, "You've earned today's 30 coins from solo games." ("… from games like this." for the rooms), each with an (i) whose
+  tap (the whole strip) opens the app's normal card (`fd-sheet su-card`, never the blue window): coins can be bought with real money and
+  such a game can't be checked, so it pays a little (core `SOLO_COIN_LINES`, `soloCoinInfo`; `CoinStrip.tsx` `SoloCoinInfo`). 0 turns it
+  off: the coins answer `none` with the kind and the strip's Dec 3 lines ("Games on your device don't earn coins.", …), with the (i).
+  XP, the daily reward and quests as before. `tokensPerDay` is 0 and only 0 is built (`satisfies 0` in boss-tokens.ts fails the typecheck
+  on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so
   `GET /api/xp` answers it. Ranked's own coins and Squads' placement coins are gone ([ranked.md](ranked.md), [squads.md](squads.md)).
 - **The coin boost and the Crate Bonus** (Nov 26; server `coin-boost.ts`; [shop.md](shop.md)): the wallet's `boost_crates`, `boost_minutes`, `crate_bonus`, moved only by the ledger (kinds `boost_crate`, `boost_min`, `crate_bonus`; merged, erased and downloaded with the wallet). A daily's completion op carries its drop's leg (rolled from the op's key); `boost-open:<ledger id>:<request>` opens a crate; `boost:<game>:<ledger id>` (reason `coin-boost`, after the game's coins settle, guarded by the minutes left and the coin ops' amounts; refused, worked out again up to 3 times) pays a game's extra once; `lvlbonus:<level>:<ledger id>` (reason `crate-bonus`) doubles a paying level's crates beside its `lvl:` op. The grant answers `PlayCoins.boost` and `XpRewards.doubled` / `QuestPaid.boost`, `crateBonus`.
@@ -179,7 +188,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   with a `daily:` op, one miss in any 7 forgiven, two in a row end it; no table of its own. Day 3 of each week pays a crate key, day 7 a boss crate pick
   (`streak:<day>:<ledger id>`, reason "streak", one op a day), right after the game that paid that day's daily reward, so never twice. `/api/me` sends
   `streak` (today's and the longest; one read beside the others), the public profile `bestStreak`; the result's rewards `streak` (its days, key, pick).
-  A day a game on one device's word paid (SOLO_PAY) counts, but its prize waits like its levels: games that earn coins pay those owed, oldest
+  A day a game on one device's word paid (SOLO_PAY) counts, but its prize waits like its levels: games that earn full coins pay those owed, oldest
   first, `SOLO_PAY.waitingPerGame` a game (`payStreak`; the device card's `streak.wait`, via `streakWaiting`); only days from `STREAK.prizesFrom`
   owe one ([decision](../decisions/2026-12-03-streak-prizes-wait.md)). Tests: `server/test/streak.test.ts`, `core/test/streak.test.ts`.
 - **The daily reward and level rewards** (Nov 9, phase 2; `server/rewards.ts`, decisions `2026-11-09-xp-phase2-*.md`): the XP day's first
@@ -191,8 +200,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   once per level (`lvl:<n>:<ledger id>`): a counted game pays the paying levels it reached and `SOLO_PAY.waitingPerGame` (2) owed from
   before it, lowest first, less what it paid already (a replay pays nothing more; the review of #1204, S2, Dec 3; at most 20 a game).
   **Levels wait** after a game whose pay rests on one device's word (`SOLO_PAY.levelsWait`, Dec 3): its grant doesn't call `payLevels`, so
-  they stay owed for the games that earn coins, and its rewards name the paying levels it reached (`XpRewards.wait`: `waitingLevels`, read
-  as they stand), which the card shows as its title and "The crate and key from leveling up come with your next game that earns coins."
+  they stay owed for the games that earn full coins (not those on one device's word, though they pay a few coins since Dec 5), and its rewards name the paying levels it reached (`XpRewards.wait`: `waitingLevels`, read
+  as they stand), which the card shows as its title and "The crate and key from leveling up come with your next game that earns full coins."
   (core's `waitLine`), or "within your next N games" when more wait than a game pays (`wait.games`). The ledger's older
   `level:<n>` ops are levels of 1,000: counted as today's by reward, the nth crate and key and the nth pick (`paidLevels`), so none is
   paid again ([2026-11-20-levels-500.md](../decisions/2026-11-20-levels-500.md)). Both go through the ledger in the game's XP grant; what a game paid is kept on its result
