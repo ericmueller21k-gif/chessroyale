@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CROWD_CUTS, LEAVES, MODE_RANKS, RANKED_1V1, crowdPairScore, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
+import { CROWD_CUTS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, crowdPairScore, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, publicProfile, recordResult, schemaParts, signInWithIdentity, type MatchResult, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { setCase } from "../src/fairplay.ts";
@@ -83,12 +83,30 @@ describe("the table and its column (the migration)", () => {
   });
 });
 
+/** Runs `fn` with players' switch for `mode` (MODE_RANKS_LIVE) set to `on`, then puts it back: on since Dec 5, the off case still tested. */
+async function withLive<T>(mode: keyof typeof MODE_RANKS_LIVE, on: boolean, fn: () => Promise<T> | T): Promise<T> {
+  const was = MODE_RANKS_LIVE[mode];
+  MODE_RANKS_LIVE[mode] = on;
+  try {
+    return await fn();
+  } finally {
+    MODE_RANKS_LIVE[mode] = was;
+  }
+}
+
 describe("whether it's recorded: the setting, test servers and the kill switch", () => {
-  it("off for players until MODE_RANKS_LIVE; always on a test server; PAUSE_MODE_RANKS rests it everywhere", () => {
-    expect(modeRanksOn({}, "crowd", T0)).toBe(false);
-    expect(modeRanksOn({ ...TEST }, "crowd", T0)).toBe(true);
-    const paused: object = { ...TEST, PAUSE_MODE_RANKS: "1" };
+  it("on for players since Dec 5 (MODE_RANKS_LIVE); switched off, only a test server records; PAUSE_MODE_RANKS rests it everywhere", async () => {
+    expect(MODE_RANKS_LIVE).toEqual({ crowd: true, squads: true });
+    expect(modeRanksOn({}, "crowd", T0)).toBe(true);
+    expect(modeRanksOn({}, "squads", T0)).toBe(true);
+    await withLive("crowd", false, () => {
+      expect(modeRanksOn({}, "crowd", T0)).toBe(false);
+      expect(modeRanksOn({ ...TEST }, "crowd", T0)).toBe(true);
+    });
+    const paused: object = { PAUSE_MODE_RANKS: "1" };
+    const pausedTest: object = { ...TEST, PAUSE_MODE_RANKS: "1" };
     expect(modeRanksOn(paused, "crowd", T0)).toBe(false);
+    expect(modeRanksOn(pausedTest, "crowd", T0)).toBe(false);
   });
 
   it("only a public 50 v 50: matchmade, not a raid, not a Boss Battle party's, not a test switch's", () => {
@@ -385,7 +403,8 @@ describe("the ladder, the profile and the results screen", () => {
   it("GET /api/ladder?mode=50v50: only while recorded; its placed players in ladder order, each place and rank its own", async () => {
     const { d1, ids } = await ladderWorld();
     const ask = async (env: object) => handleLadder(new Request("https://x/api/ladder?mode=50v50"), { DB: d1, ...env } as never, T0);
-    expect((await ask({}))!.status).toBe(404);
+    expect((await withLive("crowd", false, () => ask({})))!.status).toBe(404);
+    expect((await ask({}))!.status).toBe(200);
     expect((await ask({ ...TEST, PAUSE_MODE_RANKS: "1" }))!.status).toBe(404);
     const a = (await (await ask(TEST))!.json()) as { mode: string; total: number; rows: { uid: string; place: number; games: number; wins: number; rank: { ladder: number } }[] };
     expect(a.mode).toBe("50v50");

@@ -1609,7 +1609,7 @@ export interface PublicProfile {
   ranked1v1: RankedSummary | null;
   /**
    * The 50 v 50 rank (PR 3, Nov 30; mode-ranks-schema.ts modeSummary): the rank, counted matches, 1st places and the peak. Null when
-   * banned, and while 50 v 50's rank isn't recorded (mode-ranks.ts modeRanksOn: off for players until the director turns it on).
+   * banned, and while 50 v 50's rank isn't recorded (mode-ranks.ts modeRanksOn: on for players since Dec 5; off while PAUSE_MODE_RANKS).
    */
   crowdRank: ModeSummary | null;
   /** The Squads rank (PR 4, Nov 30): as `crowdRank`, while Squads' rank is recorded. */

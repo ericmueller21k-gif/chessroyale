@@ -193,7 +193,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 /**
  * `GET /api/ladder?mode=1v1`, `?mode=50v50` or `?mode=squads` (null for any other path). The rows and count kept in this Worker (`tops`)
  * or read and kept; your standing read for you, and your copy of the list made with it (ladderFor). A mode rank's only while it's
- * recorded (mode-ranks.ts modeRanksOn: off for players until the director turns it on, and while PAUSE_MODE_RANKS rests it). Any other
+ * recorded (mode-ranks.ts modeRanksOn: on for players since Dec 5; not while PAUSE_MODE_RANKS rests it). Any other
  * mode, or a mode rank's while it's off: 404.
  */
 export async function handleLadder(request: Request, env: AccountEnv & AdminEnv & { TEST_SWITCHES?: string }, now = Date.now()): Promise<Response | null> {

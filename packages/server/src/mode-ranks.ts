@@ -25,8 +25,8 @@ import { modeRankOf, modeRecordFromRow, type ModeRow } from "./mode-ranks-schema
 import { rankedLeaves } from "./ranked-schema.ts";
 
 /**
- * Whether a mode's rank is recorded here now: never while the kill switch PAUSE_MODE_RANKS rests it; else for players once the
- * director turns it on (MODE_RANKS_LIVE), and always on a test server (TEST_SWITCHES "1"), so the e2e suite runs the whole path.
+ * Whether a mode's rank is recorded here now: never while the kill switch PAUSE_MODE_RANKS rests it; else for players while it's on
+ * (MODE_RANKS_LIVE: both modes since Dec 5), and always on a test server (TEST_SWITCHES "1"), so the e2e suite runs the whole path.
  */
 export function modeRanksOn(env: object & { TEST_SWITCHES?: string }, mode: RankMode, now?: number): boolean {
   return !isPaused(env, "mode-ranks", now) && (MODE_RANKS_LIVE[mode] || env.TEST_SWITCHES === "1");

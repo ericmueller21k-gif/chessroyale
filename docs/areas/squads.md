@@ -385,7 +385,8 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   Someone who disconnects or leaves drops out; back, their screen says again what it shows. Viewing stays free: anyone
   may watch any board once they've moved (ROADMAP.md keeps the question of limiting a teammate's board open for
   players).
-- **The Squads rank** (mode ranks PR 4, Nov 30; off for players, recorded on a test server: [ranked.md](ranked.md), "Mode ranks").
+- **The Squads rank** (mode ranks PR 4, Nov 30; on for players since Dec 5: [ranked.md](ranked.md), "Mode ranks"). Too many leaves
+  lock Squads' queue and a party's Find match, as 1 v 1's lock 1 v 1.
   In a matchmade lobby, each person's Squads record is read as they take their seat (`SquadsRecord.modes`); at the fill, a squad
   with people has its bots play at their mean rating, and a person's seat a bot plays (left, three misses) at theirs
   (`seatBotSkill`). Each reward carries its time (`queuedAt`) and goes in at once (XP, coins, crates, its results row); its person's

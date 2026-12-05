@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CROWD_CUTS, MATCH_SAVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
+import { CROWD_CUTS, MATCH_SAVE, MODE_RANKS_LIVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import { modeSeatOf } from "../src/mode-ranks.ts";
@@ -75,6 +75,17 @@ async function lobbyOf(env: Record<string, string>, kind: "public" | "private" =
   return { sql, hello, record };
 }
 
+/** Runs `fn` with players' switch for `mode` (MODE_RANKS_LIVE) set to `on`, then puts it back: on since Dec 5, the off case still tested. */
+async function withLive<T>(mode: keyof typeof MODE_RANKS_LIVE, on: boolean, fn: () => Promise<T> | T): Promise<T> {
+  const was = MODE_RANKS_LIVE[mode];
+  MODE_RANKS_LIVE[mode] = on;
+  try {
+    return await fn();
+  } finally {
+    MODE_RANKS_LIVE[mode] = was;
+  }
+}
+
 const seatOf = (rec: LobbyRecord, userId: string) => {
   const pid = Object.entries(rec.accounts ?? {}).find(([, u]) => u === userId)?.[0];
   return pid ? rec.modes?.[pid] : undefined;
@@ -98,14 +109,20 @@ describe("the join's read", () => {
     expect(seatOf(L.record(), ann)!.rating).toBe(1700);
   });
 
-  it("none for players while it's off (MODE_RANKS_LIVE), none while PAUSE_MODE_RANKS rests it, none in a private lobby", async () => {
-    for (const [env, kind] of [[{}, "public"], [{ TEST_SWITCHES: "1", PAUSE_MODE_RANKS: "1" }, "public"], [{ TEST_SWITCHES: "1" }, "private"]] as const) {
+  it("none for players while it's switched off (MODE_RANKS_LIVE), none while PAUSE_MODE_RANKS rests it, none in a private lobby", async () => {
+    const seated = async (env: Record<string, string>, kind: "public" | "private") => {
       const L = await lobbyOf(env, kind);
       const ann = await account(L.sql, "Ann", 1700);
       await L.hello("Ann", ann);
       expect(L.record().humans).toHaveLength(1);
-      expect(L.record().modes).toBeUndefined();
+      return L.record().modes;
+    };
+    expect(await withLive("crowd", false, () => seated({}, "public"))).toBeUndefined();
+    for (const [env, kind] of [[{ TEST_SWITCHES: "1", PAUSE_MODE_RANKS: "1" }, "public"], [{ PAUSE_MODE_RANKS: "1" }, "public"], [{ TEST_SWITCHES: "1" }, "private"]] as const) {
+      expect(await seated(env, kind)).toBeUndefined();
     }
+    // On for players since Dec 5: a public 50 v 50 off a test server reads each person's record as they take their seat.
+    expect(Object.values((await seated({}, "public")) ?? {})).toHaveLength(1);
   });
 });
 
