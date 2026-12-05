@@ -654,8 +654,23 @@ const SS_FOOT = 81;
 const SS_H = SS_FOOT + 4;
 /** The sign over the shelf: its board (a gold frame 3 px, a dark line, then the cream plate), centered on the shop. */
 const SS_SIGN = { x: 24, y: 3, w: 63, h: 28 } as const;
+/**
+ * (The game's, Dec 5) Rows taken out, the cupboard under the shelves and most of the sign's posts, everything above them dropped as
+ * many rows: seen from the room's tilted camera the 80 px shelf's sign covered the "Best floors" board's foot (its stills); 66 px clears it.
+ */
+const SS_CUT: readonly (readonly [number, number])[] = [
+  [31, 33],
+  [68, 76],
+  [78, 79],
+];
+const SS_DROP = SS_CUT.reduce((n, [a, b]) => n + b - a + 1, 0);
 /** Where the game writes "SHOP": the sign's blank cream face, inside the plate's bevel (x, y, w, h in shop-shelf's pixels). */
-export const SHOP_TOWER_SHOP_SIGN = { x: SS_SIGN.x + 5, y: SS_SIGN.y + 5, w: SS_SIGN.w - 10, h: SS_SIGN.h - 10 } as const;
+export const SHOP_TOWER_SHOP_SIGN = { x: SS_SIGN.x + 5, y: SS_SIGN.y + 5 + SS_DROP, w: SS_SIGN.w - 10, h: SS_SIGN.h - 10 } as const;
+/** A canvas with SS_CUT's rows taken out, the rows over them moved down (its size kept, empty rows on top). */
+const ssCut = (c: Cv): Cv => {
+  const keep = c.filter((_, y) => !SS_CUT.some(([a, b]) => y >= a && y <= b));
+  return [...Array.from({ length: c.length - keep.length }, () => Array<string>(c[0]!.length).fill(".")), ...keep];
+};
 {
   const f = cv(CW, SS_H);
   // The sign: a gold frame lit on its top and left, gold studs, a dark line, the cream plate (blank).
@@ -734,7 +749,7 @@ export const SHOP_TOWER_SHOP_SIGN = { x: SS_SIGN.x + 5, y: SS_SIGN.y + 5, w: SS_
         put(lips, x, y, "G");
         put(lips, x, y + 1, x === 101 || x === 52 ? "h" : "g");
       }
-  def("shop-shelf", [3, 1], CW, SS_H, [Math.floor(CW / 2), SS_FOOT], [[groundShadow(CW / 2, SS_FOOT, CW / 2 - 2, 3), cropBit(f)!, cropBit(g)!, cropBit(lips, false)!]]);
+  def("shop-shelf", [3, 1], CW, SS_H, [Math.floor(CW / 2), SS_FOOT], [[groundShadow(CW / 2, SS_FOOT, CW / 2 - 2, 3), cropBit(ssCut(f))!, cropBit(ssCut(g))!, cropBit(ssCut(lips), false)!]]);
 }
 
 // ==== The front: the hem (the front wall's low top, seen from inside) and the way out (glass doors in gold frames, open on the street).
