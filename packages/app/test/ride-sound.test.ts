@@ -476,6 +476,12 @@ describe("a ride's HunChess colorway sounds as its ride (Eric, Nov 22: the gold 
 describe("every ride has a sound (Dec 2)", () => {
   /** Made and heard, but waiting for Eric's second listen (Dec 2: he'll listen again): silent until he OKs them, never missing. */
   const WAITING = ["riding-chirp", "alfil-howdah", "balloon-pup", "bigboy-buggy", "folio-crane"];
+  /**
+   * Rides that may ship silent; their sounds are still to make (Eric, Dec 5: "When I said all of them need sound, that just means,
+   * like, that we just need to remember to get those added to the game"). This list is the reminder: take a ride off it when its
+   * sound is wired. docs/decisions/2026-12-05-ride-sounds-reminder.md.
+   */
+  const SOUND_TO_MAKE = ["shopping-cart", "robot-vacuum", "magic-carpet", "skateboard", "rocket"];
   const RIDES = ITEM_DEFS.filter((d) => d.slot === "ride" && !hunchessBase(d.id)).map((d) => d.id);
   /**
    * The loudest Eric has OK'd, measured from the files (dBFS): the Dozer's RMS -20.1 and peak -3.8, the pogo's RMS -19.9 and loudest
@@ -519,7 +525,8 @@ describe("every ride has a sound (Dec 2)", () => {
 
   it("every ride in crates.ts has an entry in RIDE_SOUND, or waits for Eric; a waiting one has none yet", () => {
     expect(RIDES.length).toBeGreaterThan(15);
-    expect(RIDES.filter((id) => !RIDE_SOUND.rides[id] && !WAITING.includes(id)), "rides with no sound").toEqual([]);
+    expect(RIDES.filter((id) => !RIDE_SOUND.rides[id] && !WAITING.includes(id) && !SOUND_TO_MAKE.includes(id)), "rides with no sound").toEqual([]);
+    expect(SOUND_TO_MAKE.filter((id) => !RIDES.includes(id) || RIDE_SOUND.rides[id]), "still to make, yet no ride or already wired").toEqual([]);
     expect(WAITING.filter((id) => !RIDES.includes(id) || RIDE_SOUND.rides[id]), "waiting, yet no ride or already wired").toEqual([]);
     expect(Object.keys(RIDE_SOUND.rides).filter((id) => !RIDES.includes(id)), "a sound for no ride").toEqual([]);
   });
