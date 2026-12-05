@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PLAY_COINS, XP } from "../src/settings.ts";
-import { COIN_NONE_LINES, bonusEarnedAt, bonusFor, bonusMax, bonusPaidAt, bonusStep, coinParts, coinStripView, gameCoins, playCoinsFor, readPlayCoins, splitBonus, type CoinDay, type CoinPart, type PlayCoins } from "../src/play-coins.ts";
+import { PLAY_COINS, SOLO_PAY, XP } from "../src/settings.ts";
+import { COIN_NONE_LINES, SOLO_COIN_LINES, bonusEarnedAt, bonusFor, bonusMax, bonusPaidAt, bonusStep, coinParts, coinStripView, gameCoins, playCoinsFor, readPlayCoins, soloCoinInfo, splitBonus, type CoinDay, type CoinPart, type PlayCoins, type SoloPay } from "../src/play-coins.ts";
 import { XP_NONE_LINES, gameXp, type XpFacts, type XpGrant, type XpNone } from "../src/xp.ts";
 
 const min = 60_000;
@@ -44,20 +44,33 @@ describe("play coins (PLAY_COINS, Nov 25; the payments design's section 6)", () 
     expect(held).toEqual({ play: 0, bonus: 0, parts: [], step: null, today: { play: 40, bonus: 20 }, none: "held" });
   });
 
-  it("a game whose pay rests on one device's word (SOLO_PAY, Dec 3): none, its kind the reason, a win too; XP's own reason first; kept as stored; the strip's words", () => {
+  it("a game whose pay rests on one device's word (SOLO_PAY, Dec 5: up to 30 coins a day): every kind the same, by the solo rule (no bonus, no minimum of 1), from one allowance apart from the day's 300; XP's reason and fair play's hold first; kept as stored", () => {
+    expect(SOLO_PAY.coinsPerDay).toBe(30);
     for (const kind of ["device", "party", "alone", "room", "tower"] as const) {
+      // (30 minutes and a win: 54 by the minutes, held to the day's 30; no win bonus; the day's play and bonus untouched.)
       expect(gameCoins({ xp: xp(30, { won: true }), solo: true, paidMinutes: 30, soloPay: kind, result: { won: true } }, { play: 40, bonus: 15 })).toEqual({
-        play: 0,
+        play: 30,
         bonus: 0,
         parts: [],
         step: null,
-        today: { play: 40, bonus: 15 },
-        none: kind,
+        today: { play: 40, bonus: 15, solo: 30 },
+        soloPay: kind,
       });
-      expect(readPlayCoins(JSON.stringify(gameCoins({ xp: xp(30), soloPay: kind }, fresh)))?.none).toBe(kind);
+      // (What's left of the day's 30, then none.)
+      expect(gameCoins({ xp: xp(10), soloPay: kind }, { play: 0, bonus: 0, solo: 20 })).toMatchObject({ play: 10, today: { solo: 30 }, soloPay: kind });
+      expect(gameCoins({ xp: xp(10), soloPay: kind }, { play: 0, bonus: 0, solo: 30 })).toEqual({ play: 0, bonus: 0, parts: [], step: null, today: { play: 0, bonus: 0, solo: 30 }, soloPay: kind });
+      const stored = readPlayCoins(JSON.stringify(gameCoins({ xp: xp(5), soloPay: kind }, fresh)));
+      expect(stored).toEqual({ play: 9, bonus: 0, parts: [], step: null, today: { play: 0, bonus: 0, solo: 9 }, soloPay: kind });
+      // (0 turns it off: none, the kind the reason, as from Dec 3.)
+      expect(gameCoins({ xp: xp(30), soloPay: kind }, fresh, PLAY_COINS, { coinsPerDay: 0 })).toEqual({ play: 0, bonus: 0, parts: [], step: null, today: { play: 0, bonus: 0, solo: 0 }, none: kind });
     }
+    // (The solo rule: the minutes XP paid, under a minute none.)
+    expect(gameCoins({ xp: xp(20), solo: true, paidMinutes: 4, soloPay: "device" }, fresh).play).toBe(7);
+    expect(gameCoins({ xp: xp(0.5), soloPay: "party" }, fresh).play).toBe(0);
     expect(gameCoins({ xp: xp(15, { moves: 3 }), soloPay: "device" }, fresh).none).toBe("short");
-    expect(gameCoins({ xp: xp(15), soloPay: "device", held: true }, fresh).none).toBe("device");
+    expect(gameCoins({ xp: xp(15), soloPay: "device", held: true }, fresh).none).toBe("held");
+    // (A row from Dec 3 to 5 reads as it was.)
+    expect(readPlayCoins(JSON.stringify({ play: 0, bonus: 0, parts: [], step: null, today: { play: 0, bonus: 0 }, none: "device" }))?.none).toBe("device");
     expect([COIN_NONE_LINES.device, COIN_NONE_LINES.party, COIN_NONE_LINES.alone, COIN_NONE_LINES.room, COIN_NONE_LINES.tower]).toEqual(["Games on your device don't earn coins.", "Boss battles with friends don't earn coins.", "Boss raids on your own don't earn coins.", "This boss fight doesn't earn coins.", "Battle Tower floors don't earn coins."]);
   });
 
@@ -203,6 +216,32 @@ describe("the end screen's coin strip (Nov 25): its view of a game's grant", () 
     expect(splitBonus([{ label: "Win", coins: 15 }], 4)).toEqual([{ label: "Win", coins: 4 }]);
     expect(splitBonus([{ label: "Win", coins: 15 }], 0)).toEqual([]);
     for (let paid = 0; paid <= 25; paid++) expect(splitBonus([{ label: "Win", coins: 15 }, { label: "Top 3", coins: 10 }], paid).reduce((n, p) => n + p.coins, 0)).toBe(paid);
+  });
+
+  it("the strip for a game on one device's word (Eric, Dec 5): its coins and what such games earn, or the line that the day's are earned, or (switched off) that they don't earn coins; each with the (i) and its pop-up's words", () => {
+    const sp = (play: number, solo: number, kind: SoloPay = "device"): PlayCoins => ({ play, bonus: 0, parts: [], step: null, today: { play: 0, bonus: 0, solo }, soloPay: kind });
+    expect(coinStripView(grant(sp(18, 18)))).toEqual({ total: 18, parts: [], today: "", why: null, line: "Solo games earn up to 30 coins a day.", info: "device" });
+    expect(coinStripView(grant(sp(12, 30)))).toMatchObject({ total: 12, line: "Solo games earn up to 30 coins a day." });
+    expect(coinStripView(grant(sp(0, 30)))).toEqual({ total: 0, parts: [], today: "", why: "You've earned today's 30 coins from solo games.", info: "device" });
+    expect(coinStripView(grant(sp(0, 0)))).toMatchObject({ total: 0, why: "No coins this game.", info: "device" });
+    expect(coinStripView(grant(sp(9, 9, "party")))).toMatchObject({ line: "Boss battles with friends earn up to 30 coins a day.", info: "party" });
+    expect(coinStripView(grant(sp(0, 30, "alone"))).why).toBe("You've earned today's 30 coins from games like this.");
+    expect(coinStripView(grant({ ...pc(0, 0, [], 40), none: "room" }))).toMatchObject({ why: COIN_NONE_LINES.room, info: "room" });
+    // (XP's limit took the game's minutes: its own line, no (i).)
+    expect(coinStripView(grant({ ...sp(0, 0), none: "limit" }))).toEqual({ total: 0, parts: [], today: "PLAY TODAY 0/300", why: COIN_NONE_LINES.limit });
+    // (Two lines of the strip at most: the phone's narrowest takes about 30 of the line's letters a line, the why's 36.)
+    for (const l of Object.values(SOLO_COIN_LINES)) {
+      expect(l.earn.length, l.earn).toBeLessThanOrEqual(56);
+      expect(l.full.length, l.full).toBeLessThanOrEqual(56);
+    }
+    expect(soloCoinInfo("device")).toEqual({
+      title: "Coins from solo games",
+      body: "Coins can also be bought with real money, and we can't check a game played only on your device, so solo games pay just a few coins a day.",
+    });
+    expect(soloCoinInfo("party").body).toBe(
+      "Coins can also be bought with real money, and we can't check a boss whose moves come from one player's device, so games like this and solo games share up to 30 coins a day.",
+    );
+    expect(soloCoinInfo("device", { ...SOLO_PAY, coinsPerDay: 0 }).body).toMatch(/so solo games don't earn coins\.$/);
   });
 
   it("no coins: why, in the strip's words (the grant's reason, the coins' own, or the screen's XP line)", () => {

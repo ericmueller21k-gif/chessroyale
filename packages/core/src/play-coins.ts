@@ -171,16 +171,16 @@ export function coinParts(r: CoinResult | undefined, solo = false, s = PLAY_COIN
  * One game's coins (PLAY_COINS): none for a game XP gives no minutes (its reasons) or a player fair play holds; else its play
  * coins under the day's `perDay` and its bonus by the day's steps. `day`: the XP day's totals before this game.
  */
-export function gameCoins(g: CoinGame, day: CoinDay, s = PLAY_COINS): PlayCoins {
+export function gameCoins(g: CoinGame, day: CoinDay, s = PLAY_COINS, sp: { coinsPerDay: number } = SOLO_PAY): PlayCoins {
   const today: CoinDay = { play: Math.max(0, day.play), bonus: Math.max(0, day.bonus), ...(g.soloPay ? { solo: Math.max(0, day.solo ?? 0) } : {}) };
   // (XP's reason first, else SOLO_PAY's kind while its allowance is off, else fair play's hold: one check, which also tells the type the
   // game has minutes past it.)
-  const off = g.soloPay && SOLO_PAY.coinsPerDay <= 0 ? g.soloPay : undefined;
+  const off = g.soloPay && sp.coinsPerDay <= 0 ? g.soloPay : undefined;
   if (g.xp.none !== undefined || off || g.held) return { play: 0, bonus: 0, parts: [], step: null, today, none: g.xp.none ?? off ?? "held" };
   const minutes = Math.max(0, Math.min(g.xp.minutes, g.paidMinutes ?? g.xp.minutes));
   // (A game on one device's word, Dec 5: play coins by the solo rule from the day's small allowance, apart from the day's perDay; no bonus.)
   if (g.soloPay) {
-    const play = Math.max(0, Math.min(playCoinsFor(minutes, true, s), SOLO_PAY.coinsPerDay - today.solo!));
+    const play = Math.max(0, Math.min(playCoinsFor(minutes, true, s), sp.coinsPerDay - today.solo!));
     return { play, bonus: 0, parts: [], step: null, today: { ...today, solo: today.solo! + play }, soloPay: g.soloPay };
   }
   const solo = !!g.solo;
