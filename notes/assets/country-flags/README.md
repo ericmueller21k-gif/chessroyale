@@ -1,0 +1,1 @@
+Country-flag mockup (hub helper, Dec 5): name-rows-key-sizes.png is the real 1 v 1 game at every key size with flags injected (US for Ann, DE for a 16-letter name, the server's cap); strips-zoom.png the strips at 2x (phone, laptop); settings-row.png the Settings "1 V 1" section (phone on, phone off greyed in dark, laptop).
