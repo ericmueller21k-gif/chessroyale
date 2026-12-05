@@ -69,6 +69,13 @@ export interface ShopDef {
   lift?: number;
   /** The squares the Shopkeeper stands on (nobody else can): you talk to it from the floor in front of the counter under them. */
   keeper: readonly Sq[];
+  /**
+   * A second keeper with a shop of his own in the room (the Battle Tower's seal, Dec 5: "another shopkeeper ... on the other side",
+   * across the lobby from the clerk), drawn from the room art's `aside` character at its own size, standing at `at`: his tag (`name`),
+   * his squares (`keeper`), the pieces whose squares mean him when tapped (`talk`), where you talk to him (`talkAt`), and what he says
+   * to Talk, one at random each time, in a bubble over him (his shop's own card comes later).
+   */
+  aside?: { readonly name: string; readonly at: readonly [number, number]; readonly keeper: readonly Sq[]; readonly talk: readonly string[]; readonly talkAt: readonly Sq[]; readonly says: readonly string[] };
   /** What the crate can give (its items' ids in core's ITEM_DEFS): the boss's ride first, always. */
   prizes: readonly string[];
   /**
@@ -160,7 +167,31 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // clerk, or if you click on the penguin guy ... but not anywhere else on this floor"): `talkAt`, row 4 under the counter's three squares,
   // the counter's whole front (every other Shopkeeper's is under his own two columns: room.ts frontOf, Nov 21). A tap on him or the
   // counter walks you there.
-  tower: { home: "tower", boss: "Battle Tower", name: "Clerk", crate: null, kid: "towerclerk", at: [2.5, 2.4], tall: 57, keeper: [{ c: 2, r: 2 }, { c: 3, r: 2 }], talkAt: [{ c: 1, r: 4 }, { c: 2, r: 4 }, { c: 3, r: 4 }], prizes: [], roof: "store", chatTone: "day" },
+  // The seal (Dec 5, Eric: "another shopkeeper who is on the other side ... he has his little shop there, and then it should say shop
+  // above it"): the clerk's mirror across the lobby, behind his own counter at the back right, his "Shop" tag; Talk has him say a line
+  // until his shop opens (its card, the currency and the items come later). You talk to him from the three squares under his counter.
+  tower: {
+    home: "tower",
+    boss: "Battle Tower",
+    name: "Clerk",
+    crate: null,
+    kid: "towerclerk",
+    at: [2.5, 2.4],
+    tall: 57,
+    keeper: [{ c: 2, r: 2 }, { c: 3, r: 2 }],
+    talkAt: [{ c: 1, r: 4 }, { c: 2, r: 4 }, { c: 3, r: 4 }],
+    aside: {
+      name: "Shop",
+      at: [6.5, 2.4],
+      keeper: [{ c: 6, r: 2 }, { c: 7, r: 2 }],
+      talk: ["shop-counter", "shop-shelf"],
+      talkAt: [{ c: 6, r: 4 }, { c: 7, r: 4 }, { c: 8, r: 4 }],
+      says: ["I'm still stocking the shelves. Come back soon!", "Good things are coming to this counter. Give me a little time.", "The clerk sends you up, and I'll make sure you're ready. Soon."],
+    },
+    prizes: [],
+    roof: "store",
+    chatTone: "day",
+  },
   zebra: { home: "zebra", boss: "Don Dough", crate: null, says: ZEBRA_BACK_LINES, kid: "zebrakeeper", at: [12.5, 7.3], tall: 73, flip: true, keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], prizes: [], roof: "bakery", chatTone: "day" },
 };
 
