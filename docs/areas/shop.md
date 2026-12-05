@@ -24,8 +24,9 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   settings.ts, core's `play-coins.ts`, server `play-coins.ts` via `xp.ts grantXp`; the storage and guards: [accounts.md](accounts.md),
   "Play coins"). 1.8 a counted minute (at most 54 a game) until 300 an XP day; a bonus past that for a win 15, a ranked draw 5, a
   50 v 50 team's top 3 +10, Squads 1st 40, 2nd 25, 3rd-4th 15, 5th-8th 5, paid by the day's steps (full, half, a quarter, none past
-  550 earned): 600 a day at most. Solo: none since Dec 3 (`SOLO_PAY`, Eric's option 2: a game on your device, a Boss Battle party, a
-  boss raid on your own; the strip says why; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)); an online
+  550 earned): 600 a day at most. Solo: none from Dec 3 (`SOLO_PAY`, Eric's option 2: a game on your device, a Boss Battle party, a
+  boss raid on your own; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)), and since Dec 5 up to 30 a day,
+  all these games together, by their minutes with no bonus or boost; the strip says so with an (i) ([2026-12-05-solo-coins-small.md](../decisions/2026-12-05-solo-coins-small.md)); an online
   game that rested on one device's word otherwise: the minutes XP paid under its solo cap, no bonus. Ranked's and Squads' own coins are gone (Squads'
   crates stay). **The coin strip** (Nov 25, PR 3; [2026-11-25-coin-strip.md](../decisions/2026-11-25-coin-strip.md);
   `components/CoinStrip.tsx`, timings `END_SCREEN.coins`, the view core's `coinStripView`): every end screen with an XP box shows the
