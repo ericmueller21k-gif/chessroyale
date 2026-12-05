@@ -65,7 +65,6 @@ None guards a rule in `docs/rules/eric.md`.
 - `folio-wired.test.ts`: its seven lines word for word → the first of each beat as written, four or more entrance lines, three or more for each other beat, unique, no "he"; power lines `toBe` the first → one of the beat's pool; "its select line is its entrance" → its own four.
 - `shop-grex.test.ts`: Grex's four calls, each now in a visit of its own (`newVisit()` between picks).
 - `hopper.test.ts`: 63 lines → 69; `pawnBounce`, `turfHop` and `doubleHop` → three each.
-- `pig.test.ts`: his meter's line `toEqual` the first → one of the pool (`ready` stays his one line).
 - `e2e/folio.spec.ts`: power, fold and revision lines `[0]` → any of the pool; the warning "said once" counts any of its pool.
 - `e2e/boss-select.spec.ts`: Folio's bubble `toBe` its one line → one of `SELECT_LINES.folio`.
 
