@@ -362,7 +362,11 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
         if (e.getBoundingClientRect().right <= innerWidth + 0.5) return false;
         for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") return false;
         return true;
-      }).slice(0, 5).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`), podRight: pageBox.right, podLeft: pageBox.left, youRow: (document.querySelector(".pod-you") as HTMLElement).innerText };
+      }).slice(0, 5).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`), podRight: pageBox.right, podLeft: pageBox.left, youRow: (document.querySelector(".pod-you") as HTMLElement).innerText, rankBox: (() => {
+        const b = document.querySelector('[data-testid="pod-rank"]') as HTMLElement;
+        const mid = document.querySelector(".pod-you-mid > span") as HTMLElement;
+        return { big: b.querySelector("strong")!.textContent, small: b.querySelector(".small")!.textContent, width: b.getBoundingClientRect().width, clip: [...b.children].some((c) => c.scrollWidth > c.clientWidth + 1), midClip: mid.scrollWidth > mid.clientWidth + 1 };
+      })() };
     });
     const at = `${w} px`;
     expect(pod.steps.map((s) => s.cls.match(/pod-(\d)/)![1]), at).toEqual(["2", "1", "3"]);
@@ -376,6 +380,12 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
     expect(pod.bestH, `${at}: the best player's line is one line`).toBeLessThan(pod.bestLine * 1.6);
     expect(pod.youRow, at).toMatch(/^\d+(st|nd|rd|th)/);
     expect(pod.youRow, at).toContain("RP");
+    // Your rank's box (R2, Dec 5): a solo game is unranked, said in the box's own fixed width (84 px on a phone to 400 px, else 100), its
+    // words whole, and your row's middle whole beside it from 360 px.
+    expect([pod.rankBox.big, pod.rankBox.small], at).toEqual(["— RP", "Unranked"]);
+    expect(Math.round(pod.rankBox.width), at).toBe(w <= 400 ? 84 : 100);
+    expect(pod.rankBox.clip, at).toBe(false);
+    if (w >= 360) expect(pod.rankBox.midClip, `${at}: "You · out at move N" whole`).toBe(false);
     expect(pod.rows, at).toBe(100);
     expect(Math.round(pod.chart.h), `${at}: the chart's box`).toBe(330);
     expect(pod.you.top, `${at}: your row in the chart's view`).toBeGreaterThanOrEqual(pod.chart.top - 0.5);

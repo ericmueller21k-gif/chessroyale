@@ -13,7 +13,7 @@ import { ResultDuo } from "../components/ResultDuo.tsx";
 import { FlagIcon, MOUSE_LAYOUT, MatchMenu } from "../components/MatchMenu.tsx";
 import { exitFor } from "../match-exit.ts";
 import { TokenBox } from "../components/TokenBox.tsx";
-import { useGameXp } from "../components/XpResult.tsx";
+import { useGameRank, useGameXp } from "../components/XpResult.tsx";
 import { EndHeadline, EndDuo, EndRewards, type EndTone } from "../components/EndScreen.tsx";
 import { partsOf } from "../boss-side.ts";
 import { NO_RESULT_LINE } from "./Recluse2.tsx";
@@ -35,7 +35,10 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
-  const xp = useGameXp(match, match.serverPaced ? { code: (match as { code?: string }).code ?? null } : { solo: true });
+  const xpAsk = match.serverPaced ? { code: (match as { code?: string }).code ?? null } : { solo: true };
+  const xp = useGameXp(match, xpAsk);
+  // (A 50 v 50's rank, asked with its XP: R2, Dec 5.)
+  const rank = useGameRank(match, xpAsk);
   // A computer has the side bar (its Settings); a boss battle's gear is left out there (Eric, round 2).
   const sidebar = useMedia(MOUSE_LAYOUT);
   // Out at a cut (Crowd): the breakdown measures you against the line you missed.
@@ -162,7 +165,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         <ResultDuo match={match} result={bossResult!} hopAt={hopAt} />
       )
     ) : podium ? (
-      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} />
+      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} rank={rank} />
     ) : (
       <div class={`trophy${resigned ? " resigned" : ""}`} aria-hidden="true">
         {resigned ? <FlagIcon size={56} /> : placement === 1 ? "🏆" : placement <= 4 ? "🥈" : "♟️"}

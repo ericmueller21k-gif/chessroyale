@@ -4290,6 +4290,12 @@ export const MODE_RANKS = {
  * it; on or off, the kill switch PAUSE_MODE_RANKS rests it everywhere (server mode-ranks.ts modeRanksOn), and with it the mode's leave
  * lockouts. docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
  */
+/**
+ * A Squads result's rank on its screen (R2, Dec 5): it waits until its place can be compared with every other squad's (at most the rest
+ * of its round), so the screen asks again every `waitAskMs` while the answer says `waiting`, for at most `waitMinutes`.
+ */
+export const MODE_RANK_WAIT = { waitAskMs: 5000, waitMinutes: 15 };
+
 export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: true, squads: true };
 
 /**

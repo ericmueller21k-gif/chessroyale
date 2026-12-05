@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CROWD_CUTS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, crowdPairScore, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
-import { createGuest, ensureSchema, publicProfile, recordResult, schemaParts, signInWithIdentity, type MatchResult, type Sql } from "../src/accounts.ts";
+import { createGuest, ensureSchema, profile, publicProfile, recordResult, schemaParts, signInWithIdentity, type MatchResult, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { setCase } from "../src/fairplay.ts";
 import { forgetLadderTops, handleLadder } from "../src/ladder.ts";
@@ -452,6 +452,22 @@ describe("the ladder, the profile and the results screen", () => {
     // Banned: none, as 1 v 1's.
     await setCase(sql, ids[2]!, "banned", "admin:test", "a test", T0);
     expect((await publicProfile(sql, ids[2]!, T0, undefined, { modeRanks: true }))!.crowdRank).toBeNull();
+  });
+
+  it("your own profile (GET /api/me, R2): each mode's entry and its leave standing, only for a mode the caller says is recorded", async () => {
+    const { sql, ids } = await ladderWorld();
+    const user = (await sql.first<Parameters<typeof profile>[1]>("SELECT * FROM users WHERE id = ?", ids[2]!))!;
+    const on = await profile(sql, user, undefined, { modes: { crowd: true, squads: true } });
+    expect(on.crowdRank).toEqual(await modeSummary(sql, ids[2]!, "crowd", Date.now()));
+    expect(on.squadsRank).toMatchObject({ games: 0, wins: 0, peak: null });
+    expect(on.modeLeaves.crowd).toMatchObject({ marks: 0, lockedUntil: null });
+    expect(on.modeLeaves.squads).toMatchObject({ marks: 0 });
+    const off = await profile(sql, user, undefined, { modes: { crowd: false } });
+    expect([off.crowdRank, off.squadsRank, off.modeLeaves.crowd, off.modeLeaves.squads]).toEqual([null, null, null, null]);
+    // (The leave rules resting, PAUSE_LEAVE_PENALTIES: the ranks still, no standing.)
+    const rest = await profile(sql, user, undefined, { modes: { crowd: true }, leaves: false });
+    expect(rest.crowdRank).not.toBeNull();
+    expect(rest.modeLeaves.crowd).toBeNull();
   });
 
   it("the results screen's answer: the rank now, whether this match counted (until the next one does) and its rank points", async () => {
