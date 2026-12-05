@@ -17194,6 +17194,24 @@ img.qicon {
   transform: scaleX(-1);
   transform-origin: var(--pm-fx) 100%;
 }
+/* A boss that stands where it fits (kits.ts castFit, PowerParts.tsx Cast; Chandy first, Dec 5): its own frame's shape at its bar's size
+   (--pm-scale px a frame pixel), never squeezed into the box above; its frame whole over the board's top, on the side casterSide picks
+   (away from what it acts on), its feet 16% down the board, as the box above stands a figure. Turned to face the other way about its
+   frame's middle, so its drawing stays inside its frame and so over the board. */
+.pm-caster.pm-fit {
+  aspect-ratio: auto;
+  width: calc(var(--pm-w) * var(--pm-scale) * 1px);
+  height: calc(var(--pm-h) * var(--pm-scale) * 1px);
+  left: 0;
+  top: calc(16% - var(--pm-fy) * var(--pm-scale) * 1px);
+}
+.pm-caster.pm-fit.pm-right {
+  left: auto;
+  right: 0;
+}
+.pm-caster.pm-fit.pm-mirror .boss-moment {
+  transform-origin: 50% 100%;
+}
 /* A computer: the boss casts where it stands, by the board's bottom-left corner, its words beside it (PowerParts.tsx, Cast; Eric,
    Nov 4: Hollow's darkness drew him at the board's top-left, half off the window). Its figure there hides only while a moment draws
    it somewhere else (`.boss-moment`: on the board, Wrangler's leap, Boingo's funhouse, Hollow's Lights out…). */
