@@ -851,9 +851,9 @@ export async function hadDailyBefore(page: Page) {
 }
 
 /**
- * The coin strip's own checks (its look, count and sounds) on a game played on the device, which pays no coins since Dec 3 (SOLO_PAY,
- * Eric's option 2): the server's real answer to the result, with `play` play coins put in its grant for the screen to show. The
- * account's coins stay the server's (none).
+ * The coin strip's own checks (its look, count and sounds) on a game played on the device, which pays only from the day's small
+ * SOLO_PAY.coinsPerDay (Dec 3 to 5: none): the server's real answer to the result, with `play` play coins put in its grant for the screen
+ * to show as an online game's strip (the day's play line and its parts). The account's coins stay the server's.
  */
 export async function showSoloCoins(page: Page, play: number) {
   await page.route("**/api/results", async (route) => {
