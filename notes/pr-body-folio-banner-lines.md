@@ -23,10 +23,10 @@
 - The battle's other beats keep their pick by the moment's key, the same on every device.
 
 **New lines** (each boss's first line per beat kept as written):
-- **Folio, entrance:** "Every game's a draft. Write one?" (kept), "I'll be honest with you all game.", "Write carefully. I keep every page.", "Fold the corner if you need to stop. I won't.", "I read every move twice. Go ahead."
+- **Folio, entrance:** "Every game's a draft. Write one?" (kept), "I'll be honest with you all game.", "Write carefully. I keep every page.", "Fold a corner. I'll wait.", "I read every move twice. Go ahead."
 - **Folio, power:** "That one's marked. I won't hide it.", "A little ink. You know what it means."
 - **Folio, fold:** "Creased flat. It can rest a while.", "Tucked away for now."
-- **Folio, ultimateWarn:** "The page is about to fold.", "See the pencil line? That's where it folds."
+- **Folio, ultimateWarn:** "The page is about to fold.", "See the pencil? It folds there."
 - **Folio, revision:** "Neither of us meant that. Once more.", "Crossed out. We'll try that line again."
 - **Folio, town and select:** "I was a letter once. Nobody sent it.", "Mind the edges. I'm sharper than I look.", "Sit a while. The page is still blank."
 - **Folio, building:** "You found the quiet room. Welcome.", "This page is clean. Let's write on it."
@@ -37,7 +37,7 @@
   - doubleHop: "One more hop!", "Chirp wants another go!"
 - **Don Dough:**
   - ultimateWarn: "Get the good flour out.", "Something special's in the oven."
-  - ultimate: "Solid gold. No pawn's touching her.", "Shiny, huh? Your pawns can look, not touch."
+  - ultimate: "Solid gold. No pawn's touching her.", "Pawns can look. No touching."
 - **Chandy:**
   - strike: "Target down.", "Right on the mark."
   - ultimateWarn: "My scope is on you now.", "Lining up the shot. Run if you like."
