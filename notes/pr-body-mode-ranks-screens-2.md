@@ -42,7 +42,7 @@ The script is `scripts/screen-stills/mode-ranks.spec.ts` (new: "resign confirm";
 
 ## Tests
 - Typecheck is clean (every project).
-- Unit tests: app and core pass (276 files, 3,960 tests). The touched server tests pass (13 files, including `me-round-trips`,
+- Unit tests: app and core pass (276 files, 3,960 tests). The touched server tests pass (11 files: `me-round-trips`,
   `mode-ranks-store`, `lobby-do-mode-ranks`, `squads-mode-ranks`, `ranked-store`, `mode-leaves`, `lobby`, `squads-lobby` and `matchmaker`).
 - New unit checks:
   - `ranked-leaves.test.ts`: the cost lines, "(no change)", "+0 RP" and the end line.
