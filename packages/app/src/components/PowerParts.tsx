@@ -2,7 +2,8 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import type { ComponentChildren, JSX } from "preact";
 import type { ChandyMove, PowerEvent, PowerEventKind, WaterGrowth } from "@chessroyale/core";
-import { bossKit, placeFacing, type BossKit } from "../characters/kits.ts";
+import { bossKit, facingOf, placeFacing, type BossKit } from "../characters/kits.ts";
+import { mirrorFor } from "../characters/sprite-kit.ts";
 import type { BossView } from "../game.ts";
 import type { PieceDecor } from "../board/types.ts";
 import type { Character } from "../characters/sprite.ts";
@@ -91,8 +92,11 @@ export interface MomentProps {
    * in it grows in place. Every window is in POWER_BANNERS (boss-timing.ts; a test keeps them the same). Null outside.
    */
   banner: (text: string, sub?: string, tone?: string, until?: number, from?: number) => JSX.Element | null;
-  /** The boss casting by the board's top-left corner, its animation's `hit` cue landing at `hitAt` (ms into the moment). */
-  cast: (hit: string, hitAt: number) => JSX.Element | null;
+  /**
+   * The boss casting by the board's top-left corner, its animation's `hit` cue landing at `hitAt` (ms into the moment). `toward`: the
+   * squares it acts on, for a kit that stands where it fits (BossKit.castFit: casterSide).
+   */
+  cast: (hit: string, hitAt: number, toward?: readonly string[]) => JSX.Element | null;
   /** The boss's animation for this moment, from its kit (e.g. freezeCast, pieThrow, check, blizzard, funhouse); null without one. */
   anim: () => string | null;
 }
@@ -240,17 +244,41 @@ const computer = typeof matchMedia === "function" ? matchMedia(media(COMPUTER_LA
 export const onComputer = () => !!computer?.matches;
 
 /**
+ * Which side of the board's top a boss casting on a phone stands on (BossKit.castFit): the side away from the middle of the squares it
+ * acts on as they're drawn, so it faces them across the board (Eric, Dec 5: "if he's doing something with a piece on the left, but it's
+ * on mobile, and he can't go to the left because there's no room, then he should be standing to the right where there's room and
+ * pointing ... redrawing him so he faces the left"). None given: the left, as ever.
+ */
+export function casterSide(squares: readonly string[], orientation: "white" | "black"): "left" | "right" {
+  if (!squares.length) return "left";
+  const x = squares.reduce((sum, sq) => sum + squareXY(sq, orientation).x, 0) / squares.length;
+  return x < 400 ? "right" : "left";
+}
+
+/**
  * The boss casting for a moment, its `anim` from `since` (timed so its cue lands on the effect). On a phone it steps up to the
  * board's top-left corner (`.pm-caster`, just under the bar where it stands; its usual spot empty meanwhile). On a computer it
  * casts where it stands, by the board's bottom-left corner, its words beside it (Eric, Nov 4: Hollow's darkness drew him at the
  * board's top-left, half off the window, his words left at the bottom: docs/decisions/2026-11-04-battle-desktop-fixes.md).
+ * A kit that stands where it fits (BossKit.castFit; Chandy first, Dec 5) is drawn in its own frame's shape at its bar's size, whole over
+ * the board's top on the side away from what it acts on (`toward`, casterSide), facing it: never squeezed into a box of another shape.
  */
-export function Cast({ boss, anim, since, now, then = "idle", runKey, class: cls = "", style }: { boss: string; anim: string; since: number; now: number; then?: string; runKey: string; class?: string; style?: Record<string, string> }) {
+export function Cast({ boss, anim, since, now, then = "idle", runKey, class: cls = "", style, toward = [], orientation = "white" }: { boss: string; anim: string; since: number; now: number; then?: string; runKey: string; class?: string; style?: Record<string, string>; toward?: readonly string[]; orientation?: "white" | "black" }) {
   if (onComputer()) return <InPlace runKey={runKey} anims={[anim]} since={since} />;
   if (now < since) return null;
+  const kit = bossKit(boss);
+  if (kit?.castFit) {
+    const side = casterSide(toward, orientation);
+    const flip = mirrorFor(facingOf(kit, kit.ch), side === "left" ? "right" : "left");
+    const fit = { "--pm-w": String(kit.ch.w), "--pm-h": String(kit.ch.h), "--pm-fy": String(kit.ch.foot[1]), "--pm-scale": String(kit.barScale ?? 1) };
+    return (
+      <span class={`pm-caster pm-fit pm-${side} ${cls}${flip ? " pm-mirror" : ""}`} data-side={side} style={{ ...style, ...fit }}>
+        <BossMoment boss={boss} anim={anim} since={since} then={then} />
+      </span>
+    );
+  }
   // (Facing the board, as everywhere it stands (Nov 17, kits.ts `placeFacing`): a drawing that faces away mirrored about its feet, so
   // its feet stay on the corner and what it throws leaves the hand that's drawn: casterPoint.)
-  const kit = bossKit(boss);
   const mirror = !!kit && placeFacing(kit, kit.ch, "caster").mirror;
   return (
     <span class={`pm-caster ${cls}${mirror ? " pm-mirror" : ""}`} style={mirror ? { ...style, "--pm-fx": `${(100 * kit!.ch.foot[0]) / kit!.ch.w}%` } : style}>

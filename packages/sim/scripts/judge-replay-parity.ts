@@ -1,7 +1,7 @@
 /**
  * Verify after for the judges' audits (docs/decisions/2026-12-04-judge-verify-after.md): once the day's checks are spent, an audit's job
  * is replayed minutes later on the residents' host. Does the host's replay give the engine server's numbers, so the live audit's line
- * (JUDGES.soloBlame, 50 points) means the same after the fact? Measured on recorded jobs, as notes/design-solo-pay-server-bosses.md
+ * (JUDGES.soloBlame, 60 points since Dec 5) means the same after the fact? Measured on recorded jobs, as notes/design-solo-pay-server-bosses.md
  * section 15.2 did for boss requests:
  *
  *   record: realistic jobs (judge-determinism.ts's builder: a library opening, 0 to 30 plies of good-but-varied play, 3 to 10 people's
@@ -20,7 +20,7 @@
  *   npx tsx packages/sim/scripts/judge-replay-parity.ts score wasm <name>
  *   npx tsx packages/sim/scripts/judge-replay-parity.ts summary
  */
-import { DEFAULT_SETTINGS, mulberry32, shuffle } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, JUDGES, mulberry32, shuffle } from "@chessroyale/core";
 import {
   applyMove,
   distanceFrom,
@@ -169,7 +169,7 @@ function summary() {
   // (The host's build against the engine server's: the worst difference between their verdicts' losses, a job.)
   const apart = ids.filter((id) => w.has(id)).map((id) => distanceFrom(verdictOf(id, a.get(id)!.answers)!, verdictOf(id, w.get(id)!.answers))).sort((x, y) => x - y);
   const pct = (xs: number[], p: number) => (xs.length ? xs[Math.min(xs.length - 1, Math.floor(p * xs.length))]!.toFixed(1) : "-");
-  const row = (label: string, xs: number[]) => `| ${label} | ${xs.length} | ${pct(xs, 0.5)} | ${pct(xs, 0.9)} | ${pct(xs, 0.99)} | ${xs.length ? xs[xs.length - 1]!.toFixed(1) : "-"} | ${xs.filter((x) => x >= 50).length} |`;
+  const row = (label: string, xs: number[]) => `| ${label} | ${xs.length} | ${pct(xs, 0.5)} | ${pct(xs, 0.9)} | ${pct(xs, 0.99)} | ${xs.length ? xs[xs.length - 1]!.toFixed(1) : "-"} | ${xs.filter((x) => x >= JUDGES.soloBlame).length} |`;
   const ms = (run: Map<string, { ms: number }>) => [...run.values()].map((r) => r.ms).sort((x, y) => x - y);
   const groups = ids.map((id) => jobs.get(id)!.groups.length);
   const searches = groups.reduce((s, g) => s + g, 0);
@@ -194,16 +194,16 @@ process; B in another order, with an unrelated search before every request.
 ## How far an honest device is from each reference
 
 The worst difference in any move's loss between the device's board and the verdict built from the reference's numbers (points; what an
-audit compares with \`JUDGES.soloBlame\`, 50):
+audit compares with \`JUDGES.soloBlame\`, ${JUDGES.soloBlame}):
 
-| Reference | Jobs | Median | 90th | 99th | Max | 50 or more |
+| Reference | Jobs | Median | 90th | 99th | Max | ${JUDGES.soloBlame} or more |
 |---|---:|---:|---:|---:|---:|---:|
 ${row("Native Stockfish 17.1, 2M nodes (the engine server, and the host's copy)", native)}
 ${row("Stockfish 19 WebAssembly, full network, 2M nodes (the host's own build)", wasmD)}
 
 And the two references against each other (the worst difference between their verdicts' losses, a job):
 
-| Comparison | Jobs | Median | 90th | 99th | Max | 50 or more |
+| Comparison | Jobs | Median | 90th | 99th | Max | ${JUDGES.soloBlame} or more |
 |---|---:|---:|---:|---:|---:|---:|
 ${row("Native 17.1 against WebAssembly 19, both 2M", apart)}
 

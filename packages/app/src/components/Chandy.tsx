@@ -26,7 +26,7 @@ import { BOSS_POWERS, SPEECH, bossInText, type ChandyMove, type DodgeLine } from
 import type { BossView, DodgeRun } from "../game.ts";
 import { BoardEffects, onEachFrame, prewarm, prewarmAnims, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
 import { CHANDY, CHANDY_BAR, CHANDY_CLONE, CHANDY_RIFLE, type RifleStage } from "../characters/chandy.ts";
-import { CHANDY_MATE_LINES } from "../characters/chandy-lines.ts";
+import { CHANDY_MATE_LINES, CHANDY_SHOT_LINES } from "../characters/chandy-lines.ts";
 import { CHANDY_MATE } from "../characters/chandy-mate.ts";
 import { useEffect, useLayoutEffect } from "preact/hooks";
 import { CRITICAL, Say, bossVoice } from "../speech.tsx";
@@ -36,10 +36,11 @@ import { FightBanner } from "./FightBanner.tsx";
 import { GodKingPortrait } from "./GodKing.tsx";
 
 import { spriteCanvas } from "../characters/sprite-kit.ts";
+import { cueAt } from "../characters/sprite.ts";
 import { EFFECTS, type EffectName } from "../characters/power-art.ts";
 import { ChandyDodge, type DodgeView } from "./ChandyDodge.tsx";
 import { ChandyUpgrade } from "./ChandyUpgrade.tsx";
-import type { BoardLayerProps, BossUi, Moment, MomentProps, MomentUi } from "./PowerParts.tsx";
+import { InPlace, hash, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
 
 /** His moves' names, as the upgrade window and his banners say them (the queen lock is the Lock-on Shot since Nov 24: it may aim at a rook). */
 export const CHANDY_MOVE_NAMES: Record<ChandyMove, string> = { scatter: "Scatter shot", beam: "Beam", shields: "Shields", rapidfire: "Rapid fire", queenlock: "Lock-on Shot" };
@@ -178,21 +179,30 @@ function ChandyLayer({ boss, orientation, moments, now }: BoardLayerProps) {
 
 // ---------------- His moments ----------------
 
-/** A move of his meter's: his banner (your pawn on it), his shot from the board's corner. */
+/** What a move of his meter's acts on (its squares, else its square): on a phone he stands across the board from them, facing them (casterSide). */
+const toward = (m: Pick<Moment, "square" | "squares">): readonly string[] => (m.squares?.length ? m.squares : m.square ? [m.square] : []);
+
+/** A move of his meter's: his banner (your pawn on it), his shot from the board's top, on the side facing what it hits. */
 const moveMoment =
   (title: string, sub: (m: Moment) => string) =>
   ({ moment, banner, cast }: MomentProps) => (
     <div class={`power-moment pm-chandy pm-ch-${moment.kind}`} data-square={moment.square ?? ""} data-squares={(moment.squares ?? []).join(",")}>
       {banner(title, sub(moment), "chandy", FIRE_AT)}
-      {cast("fire", FIRE_AT)}
+      {cast("fire", FIRE_AT, toward(moment))}
     </div>
   );
 
-/** A lock snapping on: he points (the crosshair is the board layer's). */
-function lockMoment({ moment, cast }: MomentProps) {
+/**
+ * A lock snapping on: he points from where he stands, his phone bar or beside the board (Eric, Dec 5: "Every time he locks on, he jumps
+ * down on the board ... it gets a little repetitive ... he can always just stand still and do his normal pointing animation"), the
+ * crosshair the board layer's, snapping on at his point's `lock` cue. His jumps to the board's corner stay for his meter's moves.
+ */
+function lockMoment({ moment, kit, anim }: MomentProps) {
+  const a = anim();
+  const run = a ? kit!.ch.anims[a] : undefined;
   return (
-    <div class="power-moment pm-chandy pm-ch-lock" data-square={moment.square ?? ""}>
-      {cast("lock", POINT_AT)}
+    <div class="power-moment pm-stay pm-chandy pm-ch-lock" data-square={moment.square ?? ""}>
+      {a && run && <InPlace runKey={`${moment.key}:point`} anims={[a]} since={moment.at + POINT_AT - (cueAt(run, "lock") ?? 0)} />}
     </div>
   );
 }
@@ -211,22 +221,25 @@ function upgradeMoment({ moment }: MomentProps) {
 function shotMoment({ moment, cast }: MomentProps) {
   return (
     <div class="power-moment pm-chandy pm-ch-shot" data-square={moment.square ?? ""} data-fizzled={moment.fizzled?.length ? "1" : "0"}>
-      {cast("fire", FIRE_AT)}
+      {cast("fire", FIRE_AT, moment.square ? [moment.square] : [])}
     </div>
   );
 }
 
+/** A move of his meter's line as it fires: his shot's own (CHANDY_SHOT_LINES), never an upgrade's (Eric, Dec 5). */
+const shotLine = (_kit: unknown, m: Pick<Moment, "key">): string => CHANDY_SHOT_LINES[hash(m.key) % CHANDY_SHOT_LINES.length]!;
+
 const MOMENTS: Record<"lockOn" | "upgrade" | "scatterShot" | "beam" | "shields" | "rapidFire" | "queenAim" | "queenShot" | "dodge" | "dodgeWin", MomentUi> = {
   // (His moves as your turn begins, after his move: the upgrade it earned first, then his meter's move, then a new lock.)
   upgrade: { order: 0, kit: "power", view: upgradeMoment },
-  scatterShot: { order: 1, kit: "power", lineAt: FIRE_AT, view: moveMoment("SCATTER SHOT!", () => CHANDY_WORDS.scatter) },
-  beam: { order: 1, kit: "power", lineAt: FIRE_AT, view: moveMoment("BEAM!", (m) => CHANDY_WORDS.beam(m.square)) },
-  shields: { order: 1, kit: "power", lineAt: FIRE_AT, view: moveMoment("SHIELDS!", () => CHANDY_WORDS.shields) },
-  rapidFire: { order: 1, kit: "power", lineAt: FIRE_AT, view: moveMoment("RAPID FIRE!", () => CHANDY_WORDS.rapid) },
-  queenAim: { order: 1, kit: "power", lineAt: FIRE_AT, view: moveMoment("LOCK-ON SHOT!", (m) => CHANDY_WORDS.aim(m.shape)) },
+  scatterShot: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("SCATTER SHOT!", () => CHANDY_WORDS.scatter) },
+  beam: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("BEAM!", (m) => CHANDY_WORDS.beam(m.square)) },
+  shields: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("SHIELDS!", () => CHANDY_WORDS.shields) },
+  rapidFire: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("RAPID FIRE!", () => CHANDY_WORDS.rapid) },
+  queenAim: { order: 1, kit: "power", line: shotLine, lineAt: FIRE_AT, view: moveMoment("LOCK-ON SHOT!", (m) => CHANDY_WORDS.aim(m.shape)) },
   lockOn: { order: 2, kit: "powerHit", view: lockMoment },
   // (At the start of his turn: the dock says what the shot did.)
-  queenShot: { order: 0, kit: "power", dock: (m) => CHANDY_WORDS.shot(m.shape, !!m.fizzled?.length), view: shotMoment },
+  queenShot: { order: 0, kit: "power", line: shotLine, dock: (m) => CHANDY_WORDS.shot(m.shape, !!m.fizzled?.length), view: shotMoment },
   // (Dodge plays on a screen of its own; its hit ends the battle.)
   dodge: { order: 3, kit: "ultimate", view: () => null },
   dodgeWin: { order: 3, kit: "ultimateHit", view: () => null },

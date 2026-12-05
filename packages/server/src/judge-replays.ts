@@ -65,9 +65,10 @@ export function replaySearches(moves: readonly string[], nodes: number): ReplayS
 
 /**
  * The oldest checks waiting (GET /api/admin/residents/replay), at most `limit` (JUDGE_REPLAY.listMax): none past its keep, none taken in
- * the last JUDGE_REPLAY.retryMinutes (each listed is marked taken, so a second loop or a retry doesn't search it again meanwhile).
+ * the last JUDGE_REPLAY.retryMinutes (each listed is marked taken, so a second loop or a retry doesn't search it again meanwhile; not when
+ * `take` is false, an admin looking).
  */
-export async function replayList(sql: Sql, limit: number, now: number): Promise<{ jobs: ReplayAsk[] }> {
+export async function replayList(sql: Sql, limit: number, now: number, take = true): Promise<{ jobs: ReplayAsk[] }> {
   const want = Math.max(1, Math.min(JUDGE_REPLAY.listMax, Math.floor(limit) || 1));
   const rows = await sql.all<{ id: string; fen: string; moves: string; nodes: number }>(
     "SELECT id, fen, moves, nodes FROM judge_replays WHERE created_at >= ? AND (taken_at IS NULL OR taken_at < ?) ORDER BY created_at LIMIT ?",
@@ -75,7 +76,7 @@ export async function replayList(sql: Sql, limit: number, now: number): Promise<
     now - JUDGE_REPLAY.retryMinutes * 60_000,
     want,
   );
-  if (rows.length) await sql.run(`UPDATE judge_replays SET taken_at = ? WHERE id IN (${rows.map(() => "?").join(", ")})`, now, ...rows.map((r) => r.id));
+  if (take && rows.length) await sql.run(`UPDATE judge_replays SET taken_at = ? WHERE id IN (${rows.map(() => "?").join(", ")})`, now, ...rows.map((r) => r.id));
   return { jobs: rows.map((r) => ({ id: r.id, fen: r.fen, searches: replaySearches(JSON.parse(r.moves) as string[], r.nodes) })) };
 }
 
@@ -106,6 +107,7 @@ export async function replayVerdict(sql: Sql, body: unknown, now: number): Promi
   if (row.created_at < keepFrom(now)) {
     await sql.run("DELETE FROM judge_replays WHERE id = ?", row.id);
     countCall("judges.replayExpired");
+    await noteDropped(sql, 1, now).catch(() => undefined);
     return { ok: false, status: 409, message: "Past its keep: deleted unreplayed." };
   }
   const searches = replaySearches(JSON.parse(row.moves) as string[], row.nodes);
@@ -152,8 +154,32 @@ export async function purgeReplays(sql: Sql, now: number): Promise<number> {
   if (n) {
     await sql.run("DELETE FROM judge_replays WHERE created_at < ?", keepFrom(now));
     countCall("judges.replayExpired", n);
+    await noteDropped(sql, n, now);
   }
   return n;
+}
+
+/**
+ * Checks dropped unreplayed, for the alerts (alerts.ts, Dec 5: the review of #1249, V1): one small row in D1's `meta`, each drop's time
+ * and count over the last two days (the counters on the ops page reset with the instance). Written only when checks expire.
+ */
+const DROPPED = "judge_replays_dropped";
+type Drops = { at: number; n: number }[];
+
+async function noteDropped(sql: Sql, n: number, now: number): Promise<void> {
+  const drops = [...(await replayDrops(sql, now - 2 * 24 * HOUR)), { at: now, n }];
+  await sql.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", DROPPED, JSON.stringify(drops));
+}
+
+/** The drops since `since` (oldest first). */
+export async function replayDrops(sql: Sql, since: number): Promise<Drops> {
+  const row = await sql.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", DROPPED);
+  try {
+    const drops = row ? (JSON.parse(row.value) as Drops) : [];
+    return Array.isArray(drops) ? drops.filter((d) => typeof d?.at === "number" && typeof d.n === "number" && d.at >= since) : [];
+  } catch {
+    return [];
+  }
 }
 
 /** The queue for the residents' report and the ops page: how many wait, and the oldest's age (ms). */

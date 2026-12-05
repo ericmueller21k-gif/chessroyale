@@ -192,6 +192,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   pop-up opening by itself (this week's rows made by the test, as the cron would). Every other test's browser keeps the
   Cup out of its way (`hunchess.events.quiet`, set by e2e/helpers.ts: no pop-up by itself, no Cup board in the live window); a test of
   them sets `hunchess.events.test`. The spec's own event is cancelled after each test, pass or fail.
+  A test's write through `POST /api/e2e/sql` drops the server's kept copies of the list and pages (`forgetKept`, events-api.ts), so a
+  row it makes shows on the next read, never up to 20 s later (Dec 5: events.spec:177 failed on a server whose list was read just before).
 
 ## Rules for this area
 

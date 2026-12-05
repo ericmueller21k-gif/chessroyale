@@ -358,7 +358,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // shop and locker answers carry their admin copies, and others see the ones they wear.
   const admins: AdminCheck = (u) => isAdmin(env as AdminEnv, u);
   // (Ranked's leave rules on the profile, L1: none while PAUSE_LEAVE_PENALTIES is on.)
-  const leaves = { leaves: !isPaused(env, "leave-penalties") };
+  // (And 50 v 50's and Squads' ranks and leave rules on your own profile, R2: each only while that mode's rank is recorded.)
+  const leaves = { leaves: !isPaused(env, "leave-penalties"), modes: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) } };
 
   // GET /api/live: the live line (online, matches running, in queue, the playing-now list, typical waits). Polled by
   // the front door every few seconds and by matches every 30 s, so it also marks you as online.

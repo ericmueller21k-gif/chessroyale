@@ -420,7 +420,8 @@ export async function handleResidents(
   }
   // (The judges' checks the day's budget couldn't make live: the program replays them on the engine server's own Stockfish; judge-replays.ts.)
   if (url.pathname.endsWith("/replay")) {
-    if (request.method === "GET") return json(await replayList(sql, Number(url.searchParams.get("limit") ?? JUDGE_REPLAY.listMax), now));
+    // (An admin looking marks nothing taken: only the program's list holds its checks back for retryMinutes; the review of #1249, V5.)
+    if (request.method === "GET") return json(await replayList(sql, Number(url.searchParams.get("limit") ?? JUDGE_REPLAY.listMax), now, !who.startsWith("admin:")));
     if (request.method !== "POST" || who.startsWith("admin:")) return json({ message: "GET, or POST from the program" }, 405);
     if (residentsPaused(env)) return residentsPausedResponse();
     if (Number(request.headers.get("content-length") ?? 0) > JUDGE_BODY_MAX) return json({ message: "Too large" }, 413);

@@ -1,12 +1,12 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { GUEST_LINES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type RankedLeaves } from "@chessroyale/core";
+import { GUEST_LINES, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
 import { ALREADY_PLAYING, Matchmaker } from "./matchmaker.ts";
 import { DuelGame, refusedSocket } from "./duel-do.ts";
 import { EventRoom } from "./event-do.ts";
-import { handleEventsApi } from "./events-api.ts";
+import { forgetKept, handleEventsApi } from "./events-api.ts";
 import { eventsCron } from "./events-cron.ts";
 import { inCupPlay } from "./events.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
@@ -23,6 +23,7 @@ import { purgeReplays } from "./judge-replays.ts";
 import { eraseOldSales, retryRefunds } from "./purchases.ts";
 import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
+import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck, isResident } from "./fairplay.ts";
@@ -302,7 +303,10 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
   // POST /api/e2e/sql: the e2e tests' writes to the local database, on its one writer (e2e-sql.ts; the e2e's local server only).
   // (And GET /api/e2e/sw.js: the next deploy's service worker, for a test of a tab left open across a deploy.)
   if (rawEnv.E2E_SQL) {
-    const res = (await e2eSql(request, url, rawEnv)) ?? (await e2eWorker(url, rawEnv));
+    const sql = await e2eSql(request, url, rawEnv);
+    // (The test's write is seen at once: the Weekly Cup's copies kept a few seconds are dropped, events-api.ts forgetKept.)
+    if (sql) forgetKept();
+    const res = sql ?? (await e2eWorker(url, rawEnv));
     if (res) return res;
   }
   // GET /api/status → { paused, banner }: the kill switches that are off and the maintenance banner (kill-switches.ts).
@@ -377,6 +381,13 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       // (50 v 50: a guest too, once a day, Dec 2: guest-crowd.ts. Its lobby claims the day as the guest takes a seat.)
       const may = await mayPlay(request, env, waitUntil, raid ? false : { leaving: url.searchParams.get("from")?.toUpperCase() });
       if (may instanceof Response) return may;
+      // (Ranked's leave rules in 50 v 50, Dec 5: too many leaves among its own last matches lock its queue, refused as 1 v 1's lockout
+      // is. Read on every ask, a ticket or not: the matchmaker starts a new search for a ticket it never issued, and a lock can begin
+      // while the player is in line (#1252's review, F1). A raid is never ranked.)
+      if (!raid && may.uid && env.DB) {
+        const locked = await modeLockOf(env, d1Sql(env.DB), may.uid, "crowd", Date.now());
+        if (locked) return lockedAnswer(locked, "crowd");
+      }
       const fill = Math.max(3, Math.min(600, Number(env.MATCH_FILL_SECONDS ?? 60) || 60));
       const type = url.searchParams.get("type") === "botsoff" ? "botsoff" : "default";
       // ?pool=NAME: a queue of its own (a test switch: tests run several queues at once without meeting). Split by
@@ -553,6 +564,11 @@ async function squadsRoute(request: Request, env: Env, url: URL, waitUntil: Wait
   if (url.pathname === "/api/squads/play" && request.method === "POST") {
     const may = await mayPlay(request, env, waitUntil);
     if (may instanceof Response) return may;
+    // (Ranked's leave rules in Squads, Dec 5: as 50 v 50's, from Squads' own marks; read on every ask, a ticket or not, as 50 v 50's.)
+    if (may.uid && env.DB) {
+      const locked = await modeLockOf(env, d1Sql(env.DB), may.uid, "squads", Date.now());
+      if (locked) return lockedAnswer(locked, "squads");
+    }
     const mm = env.MATCHMAKER.get(env.MATCHMAKER.idFromName(await queue(may.pooled)), region ? { locationHint: REGION_HINT[region] } : undefined);
     const ticket = url.searchParams.get("ticket");
     try {
@@ -641,10 +657,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
             ? { uid: may.uid, drop: cup, notBefore: null, pool: may.pooled }
             : undefined;
         const answer = await (await queue(false)).duelNext(ticket, undefined, recheck);
-        if (check?.leaves.lockedUntil && !("code" in answer)) {
-          countCall("ranked.locked");
-          return json({ message: lockedLine(check.leaves.lock), lockedUntil: check.leaves.lockedUntil, lock: check.leaves.lock }, 403);
-        }
+        if (check?.leaves.lockedUntil && !("code" in answer)) return lockedAnswer(check.leaves, "1v1");
         if (cup && !("code" in answer)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
         return json(answer);
       }
@@ -656,10 +669,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // Ranked's leave rules (L1): a lockout refuses the search (until when, and why); the delayed queue holds the ticket from
       // pairing for its wait. The server's own record, never the app's word; none while PAUSE_LEAVE_PENALTIES is on.
       const leaves = isPaused(env, "leave-penalties") ? null : await rankedLeaves(sql, me.id, now);
-      if (leaves?.lockedUntil) {
-        countCall("ranked.locked");
-        return json({ message: lockedLine(leaves.lock), lockedUntil: leaves.lockedUntil, lock: leaves.lock }, 403);
-      }
+      if (leaves?.lockedUntil) return lockedAnswer(leaves, "1v1");
       // (A Weekly Cup entrant playing in a running event: no ranked search, so neither game ever ends the other. The audit's issue 2.)
       if (await inCupPlay(sql, me.id, now).catch(() => false)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
       if (leaves?.delaySec) countCall("ranked.delayed");
@@ -728,6 +738,12 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
   if (m[2]) return (await stub.exists()) ? stub.fetch(request) : json({ message: "That game has ended." }, 404);
   const status = request.method === "GET" ? await stub.status() : null;
   return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: "That game has ended." }, 404);
+}
+
+/** A queue's refusal while ranked's leave rules lock a mode (403 { message, lockedUntil, lock }, as 1 v 1's; the app shows the message). Counted per mode (1 v 1's keeps its name). */
+function lockedAnswer(leaves: RankedLeaves, mode: LeaveMode): Response {
+  countCall(mode === "1v1" ? "ranked.locked" : `ranked.locked.${mode}`);
+  return json({ message: lockedLine(leaves.lock, LEAVES, mode), lockedUntil: leaves.lockedUntil, lock: leaves.lock }, 403);
 }
 
 /** The asking account and its standing with ranked's leave rules (L1), for an ask that carries a ticket; null: no account, or no database. */

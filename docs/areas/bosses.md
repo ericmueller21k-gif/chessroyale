@@ -1145,6 +1145,14 @@ top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss
   SHOT!"), the dock's result line (`CHANDY_WORDS.shot`: never "queen" unless the piece is one), the weapon screen and the FAQ; the
   God King's warning as it's aimed (`shotQueen`/`shotRook`: a piece in front of it, never "out of the line", since the round follows
   its target), said as the aim's banner fires (Boss.tsx), quiet when no move can block (`shotSaves`). chandy-wired.test.ts has the words.
+  **Eric's playtest, Dec 5** (docs/decisions/2026-12-05-chandy-whole-stops-locking.md, 2026-12-05-chandy-dec5-screens.md): once his
+  rifle is whole his locks end and none come (no hunt, no victim lock, no steering); his meter's moves say their own lines
+  (`CHANDY_SHOT_LINES`), never "Upgrade online." (now the upgrade window's alone); a lock is pointed from where he stands, his bar or
+  beside the board (`lockMoment`: `pm-stay`, his `point` in place), never a jump to the board's corner; his meter's moves on a phone
+  cast in his own frame's shape at his bar's size (kits.ts `castFit`, PowerParts.tsx `Cast`/`casterSide`, styles.css `.pm-fit`), whole
+  over the board's top on the side away from what they hit, facing it (was squeezed into the shared 72:94 box). Every figure that rests in
+  a loop it has no drawing for (his thinking, smug, victory) rests in the kit's own idle, at his rifle's stage (BossCharacter.tsx
+  `showing`), and a phone's cast ends in it too: the bare rifle no longer shows while he thinks.
 - **Birdie** (Nov 23; rules 2026-11-23-birdie-rules.md, his fall 2026-11-23-birdie-fall.md, art 2026-11-23-birdie-art.md): rules
   `bosses/birdie.ts` (and `birdieBattle`: the ride and the fall after the crowd's move; the ride every time the warning comes due, a
   saved piece's a miss, `ride.missed`, 2026-11-24-birdie-train-miss.md), screens `components/Birdie.tsx` (his moments,

@@ -3829,9 +3829,11 @@ export const JUDGES: JudgeConfig = {
   /**
    * A spot check (one judge's answer, checked on the engine server afterwards) blames it only when some move's loss
    * is at least this many points off the server's: beyond the worst honest difference measured (see
-   * reports/judge-determinism.md), so only a gross lie is caught this way.
+   * reports/judge-determinism.md), so only a gross lie is caught this way. 60 since Dec 5: against native Stockfish 17.1 (the engine
+   * server's) one honest phone in 300 jobs came out 50.3 off; to be measured on 2,000+ jobs once there's traffic, then set
+   * (docs/decisions/2026-12-05-solo-blame-60.md).
    */
-  soloBlame: 50,
+  soloBlame: 60,
   /**
    * Strikes before a device is given no more jobs this match. Each strike also goes on the account's fair-play record with the match's
    * results: a watch case, a person to look (lobby-do.ts writeResult; the outside review of Dec 3, issue 3).
@@ -4151,9 +4153,10 @@ export const RANKED_1V1 = {
    */
   colors: { recentGames: 10, maxInRow: 2 },
   /**
-   * The hidden rating: Glicko-1, each game its own rating period. A new player starts at their account's rating (from
-   * other modes, clamped to `seedMin`-`seedMax`) or `start`, with `startRd`; the deviation shrinks with each game to
-   * `minRd`, and grows back with idle days (`rdPerDay`: sqrt(RD² + c² × days)).
+   * The hidden rating: Glicko-1, each game its own rating period. A new player starts at `start` (never the account's Rating
+   * from other modes, since Dec 3), with `startRd`; a new 50 v 50 or Squads rank from the player's ranked rating in another mode,
+   * clamped to `seedMin`-`seedMax` (core mode-ranks.ts seedModeRating). The deviation shrinks with each game to `minRd`, and grows
+   * back with idle days (`rdPerDay`: sqrt(RD² + c² × days)).
    */
   rating: { start: 1500, seedMin: 800, seedMax: 2400, startRd: 350, minRd: 60, rdPerDay: 18 },
   /**
@@ -4281,13 +4284,19 @@ export const MODE_RANKS = {
 };
 
 /**
- * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). 50 v 50's is off until `engine` and `fairplay`
- * have looked at the judge's scores it rests on (the design's risk 1: "no ranked launch until scoring is trustworthy"); Squads' (placement
- * alone, but its bots' moves come from players' devices) until the director's look. The director turns each on. Off, a test server
- * (TEST_SWITCHES "1": the e2e suite, local runs) still records it, so the whole path is tested; on, the kill switch PAUSE_MODE_RANKS still
- * rests it everywhere (server mode-ranks.ts modeRanksOn). docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
+ * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
+ * non-ranked modes available right now. Everything's just ranked by default"; docs/decisions/2026-12-05-mode-ranks-live.md, which says
+ * what 50 v 50's rank rests on in the judges' scores). Off, a test server (TEST_SWITCHES "1": the e2e suite, local runs) still records
+ * it; on or off, the kill switch PAUSE_MODE_RANKS rests it everywhere (server mode-ranks.ts modeRanksOn), and with it the mode's leave
+ * lockouts. docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
  */
-export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: false, squads: false };
+/**
+ * A Squads result's rank on its screen (R2, Dec 5): it waits until its place can be compared with every other squad's (at most the rest
+ * of its round), so the screen asks again every `waitAskMs` while the answer says `waiting`, for at most `waitMinutes`.
+ */
+export const MODE_RANK_WAIT = { waitAskMs: 5000, waitMinutes: 15 };
+
+export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: true, squads: true };
 
 /**
  * Rank Protection's points back (Eric, Dec 1 and 2; docs/decisions/2026-12-02-rank-protection.md; server rank-protection.ts): when a
@@ -5191,9 +5200,15 @@ export const JUDGE_REPLAY = {
   /**
    * A job waits for the host at most this long, then it's deleted unreplayed and strikes no one (the Worker's 15-minute schedule; a late
    * answer for it is refused). A day: the host's evening backlog drains overnight, and a host that's off or down can't grow the queue
-   * past one day's jobs (about 2 KB each).
+   * past one day's jobs (about 3.3 KB each, as measured).
    */
   keepHours: 24,
+  /**
+   * Alerts (alerts.ts, Dec 5): a PAGE when the oldest waiting job has waited this long (the host is off, down, paused or full, and the
+   * queue's jobs start expiring unreplayed at keepHours), and one when jobs expired unreplayed (at most once an hour while they keep
+   * expiring). The morning digest has the queue's line every day.
+   */
+  alertHours: 12,
   /** The most jobs the host takes at once; a job it took is listed again only after `retryMinutes` (its answer never came). */
   listMax: 10,
   retryMinutes: 10,

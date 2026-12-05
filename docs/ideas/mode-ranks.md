@@ -91,7 +91,7 @@ and finishing high pays more.
   (`lossCatchUp` 2): a near-expected finish in a strong lobby costs little whatever the rank, a full loss among equals takes all of
   it. `perMatch` 20: about ±20 for a typical match with a full field, as a 1 v 1 game; one other real player, half of that.
   Finishing above `E` never takes RP, below never gives it; a 1st place never loses RP (the hidden rating can still drop), and
-  **50 v 50's last place** (the worst place among the real players who didn't leave, `crowdLastPlace`: a bot cut below or a
+  **50 v 50's last place** (the worst place among the real players who didn't leave, `crowdIsLast`: a bot cut below or a
   leaver below doesn't lift you off it; ties all count) **never gains RP** (Eric's rule; the hidden rating may still rise).
 
 | A 50 v 50 of 100 real players, all settled (worked out by PR 1b's code, place alone) | E | Finish | RP | Hidden rating |

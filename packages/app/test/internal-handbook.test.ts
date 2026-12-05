@@ -744,6 +744,12 @@ describe("the FAQ: leaving or resigning", () => {
     expect(faqAnchors(faqPage())).toContain("leaving");
   });
 
+  it("says a ranked 50 v 50 or Squads leave costs LEAVES.leaveRp and locks that mode at LEAVES.lockAt (Dec 5, the mode ranks live)", () => {
+    expect(text()).toContain(
+      `leaving once it's under way (a 50 v 50 after move 1, Squads once the bracket is drawn) also goes on your record for that mode and, once you're placed, costs ${LEAVES.leaveRp} RP. With ${LEAVES.lockAt} or more among your last ${LEAVES.window} ranked matches of that mode, it's locked for ${LEAVES.lockHours} hours, and a party you're in waits until then.`,
+    );
+  });
+
   it("says a solo game left after SOLO_ABANDON.minMoves of your moves counts as a loss, unless you come back and resume it (Nov 22, step 2)", () => {
     expect(text()).toContain(`Leaving a solo game after ${SOLO_ABANDON.minMoves} moves counts as a loss, unless you come back and resume it.`);
     expect(text()).toContain(`"You have a game in progress" offers Resume or Forfeit (a loss; under ${SOLO_ABANDON.minMoves} moves, nothing counts).`);

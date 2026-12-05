@@ -351,12 +351,13 @@ export function PowerMoment({ boss: inView, moment, now: wall, orientation, side
     return on ? <PowerBanner key={moment.key} boss={boss} side={side} text={text} sub={sub} tone={tone} ms={shown} /> : null;
   };
   /** The boss casting (by the board's top-left corner on a phone, where it stands on a computer: Cast), its animation's `hit` cue landing at `hitAt` (ms into the moment). */
-  const cast = (hit: string, hitAt: number) => {
+  const cast = (hit: string, hitAt: number, toward?: readonly string[]) => {
     const anim = kitAnim(kit, moment.kind);
     if (!anim) return null;
     const a = kit!.ch.anims[anim]!;
     const since = moment.at + hitAt - (cueAt(a, hit) ?? 0);
-    return <Cast boss={boss.name} anim={anim} since={since} now={now} runKey={`${moment.key}:cast`} class={`pm-by-${kit!.ch.id}`} />;
+    // (After its cast, its idle at its figure's stage, as it's drawn now: never the plain one, Chandy's bare rifle.)
+    return <Cast boss={boss.name} anim={anim} since={since} now={now} then={kit!.loops?.idle && kit!.ch.anims[kit!.loops.idle] ? kit!.loops.idle : "idle"} runKey={`${moment.key}:cast`} class={`pm-by-${kit!.ch.id}`} toward={toward} orientation={orientation} />;
   };
   return MOMENT_UI()[moment.kind].view({ boss, moment, now, t, orientation, side, kit, banner, cast, anim: () => kitAnim(kit, moment.kind) });
 }

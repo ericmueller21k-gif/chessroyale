@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -141,6 +141,19 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(t).toContain("Two more votes come during the game, and only the players still in vote.");
     expect(t).toContain("Starting over makes the game longer, and everyone keeps their score.");
     expect(t).toContain(`When 4 are left on each side, you vote on the time: keep it the same, double it, or give each player ${CROWD_MIDGAME.extraTimes} extra ${CROWD_MIDGAME.extraSeconds}-second periods`);
+  });
+
+  it("50 v 50's and Squads' own ranks and their leaving costs (R2, Dec 5), every number from MODE_RANKS and LEAVES", () => {
+    for (const [id, name, mode] of [["crowd", "50 v 50", "crowd"], ["squads", "Squads", "squads"]] as const) {
+      const t = text(id);
+      expect(t).toContain("has a rank of its own, on the same tiers as 1 v 1.");
+      expect(t).toContain(`our first ${MODE_RANKS[mode].placements} matches place you.`);
+      expect(t).toContain(`costs ${LEAVES.leaveRp} RP more. Leave ${LEAVES.lockAt} of your last ${LEAVES.window} ranked matches and ${name} is locked for ${LEAVES.lockHours} hours.`);
+    }
+    const other = handbookPage({ ...HANDBOOK_DEFAULTS, leaves: { ...LEAVES, leaveRp: 12, lockAt: 6, lockHours: 12 }, modeRanks: { ...MODE_RANKS, crowd: { ...MODE_RANKS.crowd, placements: 5 } } });
+    const o = plainText(other.sections.find((s) => s.id === "crowd")!.blocks);
+    expect(o).toContain("your first 5 matches place you.");
+    expect(o).toContain("costs 12 RP more. Leave 6 of your last 20 ranked matches and 50 v 50 is locked for 12 hours.");
   });
 
   it("Squads' clocks and tokens", () => {

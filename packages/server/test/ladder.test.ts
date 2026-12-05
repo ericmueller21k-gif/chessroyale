@@ -318,7 +318,9 @@ describe("GET /api/ladder", () => {
     const { sql, d1 } = await setup();
     await players(sql, [3000]);
     expect((await call({ DB: d1 })).body.rows).toHaveLength(1);
-    expect((await call({ DB: d1 }, { mode: "squads" })).status).toBe(404);
+    // (A mode with no rank is refused; Squads' and 50 v 50's ladders answer since Dec 5, MODE_RANKS_LIVE: mode-ranks-store and squads-mode-ranks.)
+    expect((await call({ DB: d1 }, { mode: "classic" })).status).toBe(404);
+    expect((await call({ DB: d1 }, { mode: "squads" })).status).toBe(200);
     expect((await call({ DB: d1 }, { method: "POST" })).status).toBe(404);
     expect((await call({})).status).toBe(503);
     expect(await handleLadder(new Request("https://hunchess.test/api/ladderx"), { DB: d1 } as never)).toBeNull();

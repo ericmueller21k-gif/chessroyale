@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { leaveStanding, type RankedLeaves } from "@chessroyale/core";
-import { abortNote, leavesLine, leavesNote, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
+import { LEAVES, RANKED_1V1, leaveStanding, rankView, type ModeRankResult, type RankedLeaves } from "@chessroyale/core";
+import { abortNote, leavesLine, leavesNote, modeLeavesLine, modeLeavesNote, modeRankLine, modeRankParts, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
 
 /** Ranked's leave rules on screen (L1): home's line and note, and the match menu's confirms, from the server's standing. */
 
@@ -60,5 +60,48 @@ describe("the match menu's confirms in a ranked 1 v 1", () => {
     expect(resignNote(clean, 0, false)).toBe("It counts as a loss, and resigning this early goes on your record.");
     expect(resignNote(clean, 3, true)).toBe("It counts as a loss.");
     expect(resignNote(null, 1, true)).toBe("It counts as a loss.");
+  });
+});
+
+describe("50 v 50's and Squads' leaves on home (Dec 5: each mode's own marks; no delayed queue)", () => {
+  it("nothing below LEAVES.noteAt marks; from it, how many more lock the mode; a lock counts down", () => {
+    expect(modeLeavesLine("crowd", clean, NOW)).toBeNull();
+    expect(modeLeavesLine("crowd", null, NOW)).toBeNull();
+    expect(modeLeavesLine("crowd", { ...clean, marks: LEAVES.noteAt - 1, delaySec: 120 }, NOW)).toBeNull();
+    expect(modeLeavesLine("crowd", { ...clean, marks: LEAVES.lockAt - 2 }, NOW)).toBe(`2 more leaves lock 50 v 50 for ${LEAVES.lockHours} h`);
+    expect(modeLeavesLine("squads", { ...clean, marks: LEAVES.lockAt - 1 }, NOW)).toBe(`1 more leave locks Squads for ${LEAVES.lockHours} h`);
+    expect(modeLeavesLine("squads", { ...clean, marks: 8, lock: "leaves", lockedUntil: NOW + 24 * 60 * M }, NOW)).toBe("Too many leaves: Squads opens in 24:00:00");
+  });
+  it("home's note from LEAVES.noteAt marks", () => {
+    expect(modeLeavesNote("crowd", { ...clean, marks: LEAVES.noteAt - 1 })).toBeNull();
+    expect(modeLeavesNote("crowd", { ...clean, marks: LEAVES.noteAt })).toBe("Finish 50 v 50 matches to clear your leaves.");
+    expect(modeLeavesNote("squads", { ...clean, marks: LEAVES.noteAt })).toBe("Finish Squads matches to clear your leaves.");
+  });
+});
+
+describe("a 50 v 50's or Squads' result's rank (R2)", () => {
+  const gold = rankView({ games: 10, ladder: (2 * RANKED_1V1.divisions + 3) * RANKED_1V1.pointsPerDivision + 45 }, RANKED_1V1);
+  const placing = rankView({ games: 2, ladder: null }, { ...RANKED_1V1, placements: { ...RANKED_1V1.placements, games: 3 } });
+  const r = (patch: Partial<ModeRankResult>): ModeRankResult => ({ mode: "50v50", counted: true, rp: 18, rank: gold, ...patch });
+  it("the change over the rank, in the podium's box", () => {
+    expect(gold.label).toBe("Gold II – 45");
+    expect(modeRankParts(r({}), true)).toEqual({ big: "+18 RP", small: "Gold II – 45", tone: "gain" });
+    expect(modeRankParts(r({ rp: -6 }), true)).toMatchObject({ big: "−6 RP", tone: "loss" });
+    expect(modeRankParts(r({ rp: null, rank: placing }), true)).toMatchObject({ big: "Placement", small: "2 of 3" });
+    expect(modeRankParts(r({ rp: null }), true)).toMatchObject({ big: "Placed", small: "Gold II – 45" });
+    expect(modeRankParts(r({ counted: false, rp: null }), false)).toMatchObject({ big: "No change", small: "Only bots" });
+    expect(modeRankParts(r({ counted: false, rp: null }), true)).toMatchObject({ big: "No change", small: "Gold II – 45" });
+    expect(modeRankParts(undefined, true)).toMatchObject({ small: "Updating…", tone: "wait" });
+    expect(modeRankParts(null, true)).toMatchObject({ big: "— RP", small: "Unranked" });
+  });
+  it("in one line, as 1 v 1's result says it", () => {
+    expect(modeRankLine(r({}), true)).toBe("Gold II – 45 (+18)");
+    expect(modeRankLine(r({ rp: -6 }), true)).toBe("Gold II – 45 (−6)");
+    expect(modeRankLine(r({ rp: null, rank: placing }), true)).toBe("Placement 2/3");
+    expect(modeRankLine(r({ rp: null }), true)).toBe("Placed: Gold II – 45");
+    expect(modeRankLine(r({ counted: false, rp: null }), false)).toBe("No rank change: no other players");
+    expect(modeRankLine(r({ mode: "squads", counted: false, rp: null }), false)).toBe("No rank change: only bot squads");
+    expect(modeRankLine(r({ mode: "squads", rp: null, waiting: true }), true)).toBe("Rank updates when every squad is placed");
+    expect(modeRankLine(null, true)).toBe("Unranked match");
   });
 });

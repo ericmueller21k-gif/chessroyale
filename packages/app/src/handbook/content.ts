@@ -44,6 +44,7 @@ import {
   GUEST,
   LEAVES,
   LEAVING,
+  MODE_RANKS,
   PLAY_COINS,
   PURITY_BANDS,
   QUESTS,
@@ -84,6 +85,8 @@ export interface HandbookSources {
   /** The season shown (LADDER.season: none is stored yet, Dec 3). */
   season: number;
   leaves: typeof LEAVES;
+  /** 50 v 50's and Squads' own ranks (R2, Dec 5): their placement matches. */
+  modeRanks: typeof MODE_RANKS;
   squads: SquadsSettings;
   roster: readonly BossDef[];
   bossClock: typeof BOSS_CLOCK;
@@ -119,6 +122,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   ranked: RANKED_1V1,
   season: LADDER.season,
   leaves: LEAVES,
+  modeRanks: MODE_RANKS,
   squads: SQUADS,
   timeout: TIMEOUT_MOVE,
   roster: BOSS_ROSTER,
@@ -255,6 +259,8 @@ ${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${voteW
 - **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.
 ${midLines}- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
 - **You can play** in the solo queue, in a party with up to ${n(src.crowdPartyMax - 1, "friend")}, or against bots.
+- **Online 50 v 50 has a rank of its own,** on the same tiers as 1 v 1. Where you finish and how well you pick, compared with the other people in the match outside your party, move it. Bots don't count, and your first ${n(src.modeRanks.crowd.placements, "match", "matches")} place you.
+- **Leaving a match early** puts you in the lowest place still open and costs ${n(src.leaves.leaveRp, "RP", "RP")} more. Leave ${num(src.leaves.lockAt)} of your last ${num(src.leaves.window)} ranked matches and 50 v 50 is locked for ${n(src.leaves.lockHours, "hour")}.
 `,
   };
 }
@@ -274,6 +280,8 @@ function squads(src: HandbookSources): HandbookSection {
 - **The final is a team vote on one board.** Your whole squad picks, and the most-picked move is played.
 - **Each squad has one clock for the whole tournament,** voted before round 1: ${clocks}.
 - **If you don't move in time, a move is played for you.** The first ${n(src.timeout.safeAllowed, "time")} in a match it's a weak move that won't give a piece away, and after that it's a random move, so it always pays to play your own.
+- **Squads has a rank of its own,** on the same tiers as 1 v 1. Only your squad's place counts, compared with the other squads that have people in them, so your rank moves once the squads around you are placed. Your first ${n(src.modeRanks.squads.placements, "match", "matches")} place you.
+- **Leaving after the bracket starts** counts as the lowest place your squad could still finish and costs ${n(src.leaves.leaveRp, "RP", "RP")} more. Leave ${num(src.leaves.lockAt)} of your last ${num(src.leaves.window)} ranked matches and Squads is locked for ${n(src.leaves.lockHours, "hour")}.
 `,
   };
 }

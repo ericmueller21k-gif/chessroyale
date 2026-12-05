@@ -1458,6 +1458,17 @@ export interface Profile {
    * note after a dodge. Null while PAUSE_LEAVE_PENALTIES is on (nothing applies).
    */
   leaves: RankedLeaves | null;
+  /**
+   * The 50 v 50 and Squads ranks (R2, Dec 5; mode-ranks-schema.ts modeSummary): each mode's rank, counted matches, 1st places and peak,
+   * as the public profile's `crowdRank` and `squadsRank`; null while that mode's rank isn't recorded (mode-ranks.ts modeRanksOn).
+   */
+  crowdRank: ModeSummary | null;
+  squadsRank: ModeSummary | null;
+  /**
+   * Each mode's leave rules (Dec 5: its own marks lock it alone; rankedLeaves with the mode), for home's line and note with that mode
+   * picked. A mode's null while its rank isn't recorded or PAUSE_LEAVE_PENALTIES rests the rules. No delayed queue in these modes.
+   */
+  modeLeaves: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
   /** The day streak (Dec 3; rewards.ts userStreak, core's streak.ts): today's and the longest. Missing if it couldn't be read. */
   streak?: StreakView;
 }
@@ -1466,7 +1477,12 @@ export interface Profile {
  * Your profile. `admins`: who's an admin (admin.ts): an admin's shop and locker have one of every item, never stored. `opts.after`: a
  * write the results wait for (GET /api/me: a solo game left, recorded as a loss first: xp.ts abandonSoloGame), beside the other reads.
  */
-export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMINS, opts: { leaves?: boolean; after?: Promise<unknown> } = {}): Promise<Profile> {
+export async function profile(
+  sql: Sql,
+  user: User,
+  admins: AdminCheck = NO_ADMINS,
+  opts: { leaves?: boolean; after?: Promise<unknown>; modes?: Partial<Record<RankMode, boolean>> } = {},
+): Promise<Profile> {
   const admin = admins(user);
   // The Welcome Crate's backfill (Nov 6): an account that has finished enough games gets it here, on its next sign-in or app load,
   // once ever (welcome.ts). Never in the way of the profile. The locker's holdings are read after it; nothing else waits on it.
@@ -1475,7 +1491,11 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
   // (The results: each mode's numbers added up, the latest rating that counts and the 10 latest games, never every row of the account: the
   // outside audit of Dec 4, finding 6, as GET /api/me runs this on every app load.)
-  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak] = await Promise.all([
+  // (A mode's rank and leaves only while it's recorded: `opts.modes`, the caller's modeRanksOn.)
+  const now = Date.now();
+  const modeOn = (m: RankMode) => !!opts.modes?.[m];
+  const modeLeave = (m: RankMode) => (opts.leaves === false || !modeOn(m) ? null : rankedLeaves(sql, user.id, now, m).catch(() => null));
+  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves] = await Promise.all([
     (opts.after ?? Promise.resolve()).then(() =>
       Promise.all([
         sql.all<ModeSums>(
@@ -1503,6 +1523,10 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     opts.leaves === false ? null : rankedLeaves(sql, user.id, Date.now()).catch(() => null),
     pointsBackNotice(sql, user.id).catch(() => null),
     userStreak(sql, user.id, Date.now()).catch(() => null),
+    modeOn("crowd") ? modeSummary(sql, user.id, "crowd", now).catch(() => null) : null,
+    modeOn("squads") ? modeSummary(sql, user.id, "squads", now).catch(() => null) : null,
+    modeLeave("crowd"),
+    modeLeave("squads"),
   ]);
   const stats = (ms: readonly ModeSums[]): ModeStats => {
     const sum = (k: "matches" | "wins" | "finals" | "total" | "team_wins") => ms.reduce((s, m) => s + (m[k] ?? 0), 0);
@@ -1537,6 +1561,9 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     ranked1v1,
     xp,
     leaves,
+    crowdRank,
+    squadsRank,
+    modeLeaves: { crowd: crowdLeaves, squads: squadsLeaves },
     recent: rows.map((r) => ({
       mode: r.mode,
       online: !!r.online,
@@ -1612,7 +1639,7 @@ export interface PublicProfile {
   ranked1v1: RankedSummary | null;
   /**
    * The 50 v 50 rank (PR 3, Nov 30; mode-ranks-schema.ts modeSummary): the rank, counted matches, 1st places and the peak. Null when
-   * banned, and while 50 v 50's rank isn't recorded (mode-ranks.ts modeRanksOn: off for players until the director turns it on).
+   * banned, and while 50 v 50's rank isn't recorded (mode-ranks.ts modeRanksOn: on for players since Dec 5; off while PAUSE_MODE_RANKS).
    */
   crowdRank: ModeSummary | null;
   /** The Squads rank (PR 4, Nov 30): as `crowdRank`, while Squads' rank is recorded. */

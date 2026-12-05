@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CROWD_CUTS, MATCH_SAVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
+import { CROWD_CUTS, MATCH_SAVE, MODE_RANKS_LIVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import { modeSeatOf } from "../src/mode-ranks.ts";
@@ -75,19 +75,32 @@ async function lobbyOf(env: Record<string, string>, kind: "public" | "private" =
   return { sql, hello, record };
 }
 
+/** Runs `fn` with players' switch for `mode` (MODE_RANKS_LIVE) set to `on`, then puts it back: on since Dec 5, the off case still tested. */
+async function withLive<T>(mode: keyof typeof MODE_RANKS_LIVE, on: boolean, fn: () => Promise<T> | T): Promise<T> {
+  const was = MODE_RANKS_LIVE[mode];
+  MODE_RANKS_LIVE[mode] = on;
+  try {
+    return await fn();
+  } finally {
+    MODE_RANKS_LIVE[mode] = was;
+  }
+}
+
 const seatOf = (rec: LobbyRecord, userId: string) => {
   const pid = Object.entries(rec.accounts ?? {}).find(([, u]) => u === userId)?.[0];
   return pid ? rec.modes?.[pid] : undefined;
 };
 
 describe("the join's read", () => {
-  it("a public 50 v 50 on a test server: each person's record as they take their seat, seeded from the account, kept once", async () => {
+  it("a public 50 v 50 on a test server: each person's record as they take their seat, seeded from 1 v 1 (never the Rating), kept once", async () => {
     const L = await lobbyOf({ TEST_SWITCHES: "1" });
-    const ann = await account(L.sql, "Ann", 1700);
-    const bo = await account(L.sql, "Bo", null);
+    // (Each with an account Rating, which moves in casual play and so never seeds a rank: Ann's seed is her 1 v 1 rating, Bo's the start.)
+    const ann = await account(L.sql, "Ann", 2300);
+    await L.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws) VALUES (?, 1700, 80, 30, 15, 15, 0)", ann);
+    const bo = await account(L.sql, "Bo", 2000);
     await L.hello("Ann", ann);
     await L.hello("Bo", bo);
-    expect(seatOf(L.record(), ann)).toEqual(modeSeatOf(newModeRecord("crowd", { account: 1700 })));
+    expect(seatOf(L.record(), ann)).toEqual(modeSeatOf(newModeRecord("crowd", { duel: 1700 })));
     expect(seatOf(L.record(), bo)).toEqual({ rating: RANKED_1V1.rating.start, rd: RANKED_1V1.rating.startRd, lastAt: null });
     // Coming back to the seat (or a stored row appearing meanwhile) changes nothing: the match keeps what it read first.
     await L.sql.run("INSERT INTO ranked_modes (user_id, mode, rating, rd, games, wins) VALUES (?, 'crowd', 2400, 60, 9, 0)", ann);
@@ -96,14 +109,20 @@ describe("the join's read", () => {
     expect(seatOf(L.record(), ann)!.rating).toBe(1700);
   });
 
-  it("none for players while it's off (MODE_RANKS_LIVE), none while PAUSE_MODE_RANKS rests it, none in a private lobby", async () => {
-    for (const [env, kind] of [[{}, "public"], [{ TEST_SWITCHES: "1", PAUSE_MODE_RANKS: "1" }, "public"], [{ TEST_SWITCHES: "1" }, "private"]] as const) {
+  it("none for players while it's switched off (MODE_RANKS_LIVE), none while PAUSE_MODE_RANKS rests it, none in a private lobby", async () => {
+    const seated = async (env: Record<string, string>, kind: "public" | "private") => {
       const L = await lobbyOf(env, kind);
       const ann = await account(L.sql, "Ann", 1700);
       await L.hello("Ann", ann);
       expect(L.record().humans).toHaveLength(1);
-      expect(L.record().modes).toBeUndefined();
+      return L.record().modes;
+    };
+    expect(await withLive("crowd", false, () => seated({}, "public"))).toBeUndefined();
+    for (const [env, kind] of [[{ TEST_SWITCHES: "1", PAUSE_MODE_RANKS: "1" }, "public"], [{ PAUSE_MODE_RANKS: "1" }, "public"], [{ TEST_SWITCHES: "1" }, "private"]] as const) {
+      expect(await seated(env, kind)).toBeUndefined();
     }
+    // On for players since Dec 5: a public 50 v 50 off a test server reads each person's record as they take their seat.
+    expect(Object.values((await seated({}, "public")) ?? {})).toHaveLength(1);
   });
 });
 

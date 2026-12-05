@@ -79,7 +79,7 @@ export function CrowdPartyScreen({
     leaderName: client.isLeader ? "You" : (leader?.name ?? "the leader"),
     leading: client.isLeader,
     idle: !searching && !asking,
-    ...(asking ? { asking: { busy: p?.busy ? p.busy.waitSeconds : null } } : {}),
+    ...(asking ? { asking: p?.busy ? { busy: p.busy.waitSeconds, line: p.busy.message } : { busy: null } } : {}),
     onInvite: () => setSheet(true),
     onFind: () => client.queue(),
     onCancel: () => client.cancel(),

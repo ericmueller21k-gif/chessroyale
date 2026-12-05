@@ -18,6 +18,7 @@ import type { MomentProps } from "../src/components/PowerParts.tsx";
 import { refusedLine } from "../src/refused.ts";
 import type { BossView, GameView } from "../src/game.ts";
 import { lookKey, weaponView } from "../src/components/ChandyWeapon.tsx";
+import { showing } from "../src/components/BossCharacter.tsx";
 
 const fire = CHANDY.anims.fire!;
 const fireCue = (() => {
@@ -218,6 +219,23 @@ describe("his kit and his words", () => {
     expect(at3.loops?.idle).toBe("idle_s3");
     expect(stagedKit(kit, 0)).toBe(kit);
     for (let s = 1; s <= BOSS_POWERS.chandy.upgradesMax; s++) for (const a of Object.values(stagedKit(kit, s).anims)) expect(CHANDY.anims[a!], a).toBeTruthy();
+  });
+
+  it("every frame his figure shows is at the rifle's stage, its moment and the loop after it: thinking too (Eric, Dec 5: the plain gun came back before his move)", () => {
+    const kit = BOSS_KITS.Chandy!;
+    const beats = ["entrance", "idle", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "victory", "strike", "power", "powerHit", "ultimateWarn", "ultimate"] as const;
+    const loops = ["idle", "thinking", "smug", "rattled", "defeat", "victory"] as const;
+    // (Beside the board and in a phone's bar, his own drawing there: BossCharacter's kit.)
+    for (const k of [kit, { ...kit, ch: kit.bar! }])
+      for (let s = 1; s <= BOSS_POWERS.chandy.upgradesMax; s++) {
+        const at = stagedKit(k, s);
+        for (const anim of beats)
+          for (const loop of loops)
+            for (const t of [0, 400, 60_000]) {
+              const shown = showing(at, { anim, loop, key: `${anim}:${loop}` }, 1_000_000 + t, 1_000_000).anim;
+              expect(shown, `${k.ch.id} ${anim} then ${loop}, ${t} ms, stage ${s}`).toMatch(new RegExp(`_s${s}$`));
+            }
+      }
   });
 
   it("the dock says why a move is refused: the beam, a scatter square, a shield, a dizzy piece", () => {
