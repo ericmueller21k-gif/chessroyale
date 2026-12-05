@@ -64,8 +64,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Unit tests (all but packages/chess, which `chess` runs)
-        run: npx vitest run --exclude "packages/chess/test/**"
+      # (Nov 30, Eric's OK: the boss parity file runs in chess half 2, the shorter half: `PARITY` below. The pipeline audit's Q1.)
+      - name: Unit tests (all but packages/chess and the boss parity file, which `chess` runs)
+        run: npx vitest run --exclude "packages/chess/test/**" --exclude packages/server/test/boss-kit-parity.test.ts
 
   # (Two halves since Nov 19: the tower's kit and layer tests doubled this job, which then set check's time; the sweep's N2,
   # Eric's OK. Every test still runs on every PR, half on each runner.) Split by time since Nov 23 (Eric: "Yes, rebalance"):
@@ -80,13 +81,18 @@ jobs:
         shard: [1, 2]
     env:
       # (Nov 27, docs/decisions/2026-11-27-kit-side-sample.md: a pull request plays 1 in 4 of boss-kit-side's pairs, rotated by its
-      # number so any four PRs in a row play them all; every push to main plays every pair.)
+      # number so any four PRs in a row play them all; every push to main plays every pair. Since Nov 30 the parity file's battles
+      # too: docs/decisions/2026-11-30-migration-checks.md.)
       KIT_PAIR_SHARE: ${{ github.event_name == 'pull_request' && '4' || '' }}
       KIT_PAIR_ROTATE: ${{ github.event.pull_request.number || 0 }}
+      # (Nov 30, docs/decisions/2026-11-30-migration-checks.md: the four layer twins retired, their migrations done.)
       HALF1: >-
         packages/chess/test/boss-kit-side.test.ts packages/chess/test/several-bosses.test.ts
-        packages/chess/test/boss-kit.test.ts packages/chess/test/square-layer-twin.test.ts
-        packages/chess/test/edge-layer-twin.test.ts packages/chess/test/held-layer-twin.test.ts
+        packages/chess/test/boss-kit.test.ts
+      # (Nov 30, Eric's OK: the boss architecture's parity file, off the unit job, the long pole then; half 2 runs it. The unit
+      # job's --exclude lists the same file. boss-step-answers.test.ts, which replayed its battles, is folded into it.)
+      PARITY: >-
+        packages/server/test/boss-kit-parity.test.ts
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -101,8 +107,8 @@ jobs:
         name: packages/chess's tests (half 1 of 2, the slowest files)
         run: npx vitest run $HALF1
       - if: ${{ matrix.shard == 2 }}
-        name: packages/chess's tests (half 2 of 2, the rest)
-        run: npx vitest run packages/chess/test $(for f in $HALF1; do printf -- '--exclude %s ' "$f"; done)
+        name: packages/chess's tests (half 2 of 2, the rest) and the boss parity file
+        run: npx vitest run packages/chess/test $PARITY $(for f in $HALF1; do printf -- '--exclude %s ' "$f"; done)
 
   # (The name every reader and rule knows: green only when both jobs are.)
   check:

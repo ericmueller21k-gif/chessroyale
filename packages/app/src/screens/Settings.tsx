@@ -6,8 +6,10 @@ import { FriendSettings } from "../components/Friends.tsx";
 import { openReport } from "../components/Problems.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
+import { PurchasesSheet } from "./Coins.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { account, signOut, tooYoung } from "../account.ts";
+import { account, limitedGuest, saveEmailChoices, signOut, tooYoung } from "../account.ts";
+import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
@@ -20,6 +22,8 @@ import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
+import { BATTLE_TOWER } from "@chessroyale/core";
+import { towerApi } from "../tower.ts";
 
 /** A setting you switch on or off: a title, what it does, and the switch. */
 function Toggle({ title, checked, disabled, onChange, children }: { title: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; children?: ComponentChildren }) {
@@ -127,7 +131,7 @@ function BoardColorsChoice() {
     <div class="ps-picker">
       <span class="fd-toggle-text">
         <strong>Board colors</strong>
-        <span>The dark squares, on every board you see. Only you see them: other players keep their own.</span>
+        <span>The color of the dark squares on every board. Only you see your choice.</span>
       </span>
       <div class="bcol-list" role="radiogroup" aria-label="Board colors">
         {BOARD_COLORS.map((id) => (
@@ -204,12 +208,49 @@ function SoundReport() {
 }
 
 /**
+ * The Battle Tower floor (admins; Eric, Nov 28: "give me something where I can punch in a number, and whatever number is there, it goes
+ * to that level on the Battle Tower"): a floor from 1 to the top and Set, which makes it your solo climb's next floor, lives full (server
+ * tower.ts setTowerFloor, admins only there too). Its line keeps its space, so nothing moves when it says what happened.
+ */
+function TowerFloorJump() {
+  const [floor, setFloor] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [line, setLine] = useState("");
+  const n = Number(floor);
+  const ok = Number.isInteger(n) && n >= 1 && n <= BATTLE_TOWER.floors;
+  const set = async () => {
+    setBusy(true);
+    setLine("");
+    const a = await towerApi.adminFloor(n);
+    setBusy(false);
+    setLine(a.ok ? `Floor ${a.body.floor} is next: talk to the clerk.` : (a.body.message ?? "That didn't work. Try again."));
+  };
+  return (
+    <div class="tower-jump">
+      <span class="fd-toggle-text">
+        <strong>Battle Tower floor</strong>
+        <span>1 to {BATTLE_TOWER.floors}. Your solo climb goes on from this floor, lives full.</span>
+      </span>
+      <div class="fd-field tower-jump-row">
+        <input type="number" inputMode="numeric" min={1} max={BATTLE_TOWER.floors} step={1} value={floor} aria-label="Battle Tower floor" placeholder="Floor" onInput={(e) => setFloor(e.currentTarget.value)} />
+        <button type="button" class="fd-btn small primary" disabled={!ok || busy} onClick={() => void set()}>
+          Set
+        </button>
+      </div>
+      <p class="fd-note tower-jump-line" role="status">
+        {line}
+      </p>
+    </div>
+  );
+}
+
+/**
  * Settings (Eric, Oct 15: "smoothness, quickness, with some variety offered"): the theme, sound (the move, capture and
  * reveal sounds, vibration), the board (its colors, animations, motion trail, premoves, arrows and highlights), quick chat,
- * friends, how to play (and the FAQ), help (the feedback sheet: bugs, feedback, ideas), installing, your sign-in, privacy
- * and terms; and for admins, testing (practice mode, the eval bar, and the shelved Auto chess demo).
+ * friends, how to play (the HunChess Handbook, with the privacy policy and terms in it: Eric, Dec 1), help (the feedback sheet:
+ * bugs, feedback, ideas), installing and your sign-in; and for admins, testing (practice mode, the eval bar, and the shelved Auto chess demo).
  */
-export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => void; onFaq?: (section?: string) => void; onAutoChess?: () => void }) {
+export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: () => void; onHandbook?: () => void; onAutoChess?: () => void }) {
   const { config, profile, failed } = useAccount();
   const [, rerender] = useState(0);
   useEffect(() => onMuteChange(() => rerender((n) => n + 1)), []);
@@ -226,6 +267,7 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
   // (Squads: Quick board jump, read afresh as prefs change.)
   const jumpNext = squadsJumpNext();
   const [busy, setBusy] = useState(false);
+  const [purchases, setPurchases] = useState(false);
   // (Arrows and highlights are drawn with a mouse: greyed on a device without one.)
   const [mouse] = useState(() => typeof matchMedia === "function" && matchMedia("(any-pointer: fine)").matches);
   // (Vibration: greyed where the device has no way to vibrate, and on an iPhone, which gives web pages no tick: haptics.ts.)
@@ -257,19 +299,19 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
             setMuted(!on);
           }}
         >
-          Piece sounds, ticks, the reveal, and the queue's pops.
+          Every sound in the game.
         </Toggle>
         <Toggle title="Music" checked={!isMuted() && musicOn()} disabled={isMuted()} onChange={setMusicOn}>
-          {isMuted() ? "Off with the sound. Switch Sound on to hear it." : "Each boss's theme, through the battle."}
+          {isMuted() ? "Turn on Sound to hear the music." : "Each boss's theme during the battle."}
         </Toggle>
         <Toggle title="Vibration" checked={canVibrate && vibrationOn()} disabled={!canVibrate} onChange={setVibrationOn}>
-          {greyed ?? "A light tick as you pick up a piece and as you move, and a buzz at a few boss moments."}
+          {greyed ?? "A light tick when you pick up and move a piece, and a buzz at some boss moments."}
         </Toggle>
         <SoundPicker title="Move sound" options={PIECE_SOUNDS.move} chosen={pieceSound("move").id} pick={(id) => setPieceSound("move", id).id} hear={(id) => previewPieceSound("move", id)}>
-          What a piece makes as it lands, in every mode. Tap {"\u25B6\uFE0E"} to hear one.
+          The sound a piece makes as it lands. Tap {"\u25B6\uFE0E"} to hear one.
         </SoundPicker>
         <SoundPicker title="Capture sound" options={PIECE_SOUNDS.capture} chosen={pieceSound("capture").id} pick={(id) => setPieceSound("capture", id).id} hear={(id) => previewPieceSound("capture", id)}>
-          When a piece takes another. Pick any with any move sound.
+          The sound when a piece takes another.
         </SoundPicker>
         <SoundPicker
           title="Reveal sound"
@@ -281,7 +323,7 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
           }}
           hear={(id) => previewReel(id as ReelVoice)}
         >
-          The roulette while the crowd's move is chosen, then three tones as it lands.
+          The sound while the crowd's move is being chosen.
         </SoundPicker>
       </section>
 
@@ -296,7 +338,7 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
             setCrowdAnimations(on);
           }}
         >
-          Every pick shows on the board as a ghost piece on its square. Off: just the names over each picked square.
+          Each pick shows as a ghost piece on its square. When it's off, you see only names over the picked squares.
         </Toggle>
         <Toggle
           title="Motion trail"
@@ -307,7 +349,7 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
             setCrowdTrail(on);
           }}
         >
-          Watch every pick fly from its piece to its square.
+          Each pick flies from its piece to its square.
         </Toggle>
         <Toggle
           title="Premoves"
@@ -317,12 +359,12 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
             if (!on) clearAllPremoves();
           }}
         >
-          Move ahead while it's the other side's turn: your move plays the moment your turn comes. A phone holds one (a tap
-          cancels it); a computer lines up several (a right-click cancels them).
+          Make your move during the other side's turn, and it plays as soon as your turn comes. A phone holds one move (tap to
+          cancel it), and a computer can line up several (right-click to cancel).
         </Toggle>
         <Toggle title="Arrows and highlights" checked={boardMarksOn()} disabled={!mouse} onChange={setBoardMarksOn}>
-          With a mouse: right-drag for an arrow, right-click to color a square (hold Ctrl, Alt or Shift for other colors). A
-          left-click clears them. Only you see them.
+          With a mouse, right-drag to draw an arrow and right-click to color a square (hold Ctrl, Alt or Shift for other colors).
+          A left-click clears them, and only you see them.
         </Toggle>
       </section>
 
@@ -336,8 +378,7 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
       <section class="fd-section">
         <h2 class="fd-label">CHAT</h2>
         <Toggle title="Chat" checked={typedOn} onChange={(on) => (on ? turnOn.ask() : void setTypedOn(false))}>
-          Players' typed messages: the global chat on a computer. Off by default; we filter hate speech and slurs, and you can report
-          anyone by tapping their name. {account().profile?.user.signedIn ? "Kept with your account." : "Kept on this device."}
+          Messages other players type. We filter hate speech and slurs, and you can report anyone by tapping their name.
         </Toggle>
         {turnOn.notice}
       </section>
@@ -352,20 +393,18 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
             setChatOff(!on);
           }}
         >
-          Preset lines and emoji in online matches (no typing): pick yours in your profile, under Quick chat and emoji. Off: no messages show, and you send none.
+          Preset lines and emoji in online matches. Pick yours in your profile, under Quick chat and emoji. When it's off, you don't see or send any.
         </Toggle>
       </section>
 
       <FriendSettings />
 
-      {/* (How each mode works lives in one place, the FAQ: these open it.) */}
-      {onFaq && (
+      {/* (Everything lives in one place, the HunChess Handbook: how each mode works, fair play, the privacy policy and the terms.
+          Eric, Dec 1: "There's just way too much bloat in the settings.") */}
+      {onHandbook && (
         <section class="fd-section">
           <h2 class="fd-label">HOW TO PLAY</h2>
-          <button type="button" class="fd-row-link" onClick={() => onFaq("modes")}>
-            📖 How each mode works ›
-          </button>
-          <button type="button" class="fd-row-link" onClick={() => onFaq()}>
+          <button type="button" class="fd-row-link" onClick={onHandbook}>
             📖 HunChess Handbook ›
           </button>
           <button type="button" class="fd-row-link" onClick={() => { replayWalkthrough(); onBack(); }}>
@@ -420,22 +459,40 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
           ) : (
             <p class="fd-note">You're a guest on this device.</p>
           )}
+          {/* (Sign out everywhere, Dec 3, the accounts audit: every session of the account ends, this device's too, as after a sign-in on a
+              shared computer. Nothing hidden: a guest sees it greyed and can't tap it, as a guest has no other device to sign out.) */}
+          <button
+            type="button"
+            class={`fd-row-link settings-everywhere${u.signedIn ? "" : " guest-locked"}`}
+            disabled={!u.signedIn || busy}
+            onClick={() => {
+              setBusy(true);
+              void signOut(true).finally(() => setBusy(false));
+            }}
+          >
+            Sign out everywhere: every device signed in to this account ›
+          </button>
+          {/* (A guest where sign-in is set up: greyed, and a tap opens the sign-up prompt. Review m1.) */}
+          <button type="button" class={`fd-row-link settings-purchases${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setPurchases(true)}>
+            Purchases: what you've bought and each order number ›
+          </button>
+          {purchases && <PurchasesSheet onClose={() => setPurchases(false)} />}
           <AccountData />
         </section>
       )}
-
-      <section class="fd-section">
-        <h2 class="fd-label">PRIVACY AND TERMS</h2>
-        <a class="fd-row-link" href="/privacy">
-          Privacy policy: what we keep about you, and why ›
-        </a>
-        <a class="fd-row-link" href="/terms">
-          Terms of service ›
-        </a>
-        <a class="fd-row-link" href="/copyright">
-          Copyright: report a name or icon that copies your work ›
-        </a>
-      </section>
+      {/* (The two email boxes, Dec 2 (docs/decisions/2026-12-02-email-choices.md): a signed-in account's choices, changed here (the privacy
+          policy says so: the #1130 review's 5). Nothing hidden: a guest sees them greyed, at sign-up's defaults (the first ticked only in
+          the US). Never made: both off.) */}
+      {config?.accounts && u && (
+        <section class="fd-section">
+          <h2 class="fd-label">EMAIL</h2>
+          <Toggle title="Account and game updates" checked={u.signedIn ? !!profile?.emails?.updates : !!config.updatesTicked} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ updates: on })}>
+            Your account, fair play (like points returned after a cheater is caught) and game updates.
+          </Toggle>
+          <Toggle title="Events, sponsors and offers" checked={u.signedIn && !!profile?.emails?.offers} disabled={!u.signedIn} onChange={(on) => void saveEmailChoices({ offers: on })} />
+          <p class="fd-note">We don't send these emails yet, and we'll keep your choices for when we do. We always email sign-in codes and decisions about your account, such as a ban.</p>
+        </section>
+      )}
 
       {profile?.admin && (
         <section class="fd-section">
@@ -448,6 +505,7 @@ export function SettingsScreen({ onBack, onFaq, onAutoChess }: { onBack: () => v
           <Toggle title="Eval bar" checked={false} disabled onChange={() => undefined}>
             Off for now: the engine's winning chances in a bar beside the board, shown on no screen.
           </Toggle>
+          <TowerFloorJump />
           <SoundReport />
           {/* (Auto chess, the demo, shelved: Eric, Oct 19. Testers only; its screen is /autochess.) */}
           {onAutoChess && (

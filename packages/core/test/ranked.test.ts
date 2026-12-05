@@ -4,20 +4,28 @@ import {
   romanDivision,
   DUEL_ZONES,
   RANKED_1V1,
+  RANK_PROTECTION,
   colorHistoryGames,
   divisionsEnd,
   controlLabel,
   duelControl,
   expectedScore,
   firstGetsWhite,
+  gainFromNew,
   glickoUpdate,
+  isNewAccount,
   ladderRating,
+  lossToNew,
   mayBeTop,
   mulberry32,
   newRankedRecord,
+  pairCapped,
+  newCapped,
   pairRange,
+  pairUnranked,
   pairUp,
   placeLadder,
+  placementBack,
   pointsFor,
   rankView,
   rankSteps,
@@ -323,12 +331,15 @@ describe("a rated game", () => {
     expect(rankedGame(settled(2805), settled(2805), 0, DAY).change.after.label).toMatch(/^Radiant I – \d+$/);
   });
 
-  it("the floor: never below Wood 5 0", () => {
+  it("the floor: never below Wood 5 0, and the points are what the ladder really moved (Rank Protection gives back the stored points: the review of #1143, 3)", () => {
+    // (A full loss here is more than 5: the floor takes only the 5 there are.)
+    expect(rankedGame(settled(500), settled(500), 0, DAY).change.points).toBeLessThan(-5);
     const r = rankedGame(settled(5), settled(5), 0, DAY);
-    expect(r.change.points).toBeLessThan(-5);
+    expect(r.change.points).toBe(-5);
     expect(r.next.ladder).toBe(0);
     expect(r.change.after.label).toBe("Wood V – 0");
     expect(rankedGame(r.next, settled(0), 0, DAY).next.ladder).toBe(0);
+    expect(Object.is(rankedGame(r.next, settled(0), 0, DAY).change.points, 0)).toBe(true);
   });
 
   it("a draw counts as a game and moves the ladder by the adjustment only", () => {
@@ -387,6 +398,110 @@ describe("pairing by the hidden rating", () => {
     expect(pairUp([on("a", "u1", null), on("b", "u2", null)], now)).toHaveLength(1);
     // An odd one out waits.
     expect(pairUp([e("a", "u1", 1500, now), e("b", "u2", 1500, now), e("c", "u3", 1500, now)], now)).toHaveLength(1);
+  });
+});
+
+describe("farming between accounts (Dec 3, the ranked audit's issue 3): new accounts pay half, the same pair's daily limit", () => {
+  const N = RANKED_1V1.newAccounts;
+  const P = RANKED_1V1.pair;
+  const me: RankedRecord = { rating: 1600, rd: 60, games: 40, wins: 20, losses: 20, draws: 0, ladder: 1000, lastAt: 0 };
+  const opp = (games: number): RankedRecord => ({ rating: 1600, rd: 60, games, wins: 0, losses: 0, draws: 0, ladder: games >= 5 ? 1000 : null, lastAt: 0 });
+
+  it("an established player's win over a new account gains winShare of its points, rounded down; between new accounts, and a new account's own win, in full", () => {
+    expect(gainFromNew(20, { games: N.games }, { games: N.games - 1 })).toBe(Math.floor(20 * N.winShare));
+    expect(gainFromNew(19, { games: 40 }, { games: 0 })).toBe(Math.floor(19 * N.winShare));
+    expect(gainFromNew(20, { games: 40 }, { games: N.games })).toBe(20);
+    expect(gainFromNew(20, { games: 3 }, { games: 0 })).toBe(20);
+    expect(gainFromNew(-20, { games: 40 }, { games: 0 })).toBe(-20);
+    const full = rankedGame(me, opp(40), 1, 0).change.points!;
+    expect(full).toBeGreaterThan(0);
+    expect(rankedGame(me, opp(3), 1, 0).change.points).toBe(Math.floor(full * N.winShare));
+  });
+
+  it("past gamesPerDay rated games the pair is unranked; a gain stops at pointsPerDay gained from the other, a loss is untouched", () => {
+    expect(pairUnranked({ games: P.gamesPerDay - 1, gained: 0 })).toBe(false);
+    expect(pairUnranked({ games: P.gamesPerDay, gained: 0 })).toBe(true);
+    expect(pairCapped(25, { games: 1, gained: P.pointsPerDay - 10 })).toBe(10);
+    expect(pairCapped(25, { games: 2, gained: P.pointsPerDay + 5 })).toBe(0);
+    expect(pairCapped(-25, { games: 2, gained: P.pointsPerDay })).toBe(-25);
+    const full = rankedGame(me, opp(40), 1, 0).change.points!;
+    expect(rankedGame(me, opp(40), 1, 0, RANKED_1V1, { games: 1, gained: P.pointsPerDay - 3 }).change.points).toBe(Math.min(full, 3));
+    // (The hidden rating moves as ever: only the ladder's gain is capped.)
+    expect(rankedGame(me, opp(40), 1, 0, RANKED_1V1, { games: 1, gained: P.pointsPerDay }).next.rating).toBe(rankedGame(me, opp(40), 1, 0).next.rating);
+  });
+
+  it("all new accounts together give an established player at most newAccounts.pointsPerDay in the window (#1195's review, S5); nobody else is capped", () => {
+    expect(newCapped(12, { games: 40 }, { games: 0 }, N.pointsPerDay - 5)).toBe(5);
+    expect(newCapped(12, { games: 40 }, { games: N.games - 1 }, N.pointsPerDay)).toBe(0);
+    expect(newCapped(12, { games: 40 }, { games: N.games }, N.pointsPerDay)).toBe(12);
+    expect(newCapped(12, { games: 3 }, { games: 0 }, N.pointsPerDay)).toBe(12);
+    expect(newCapped(-12, { games: 40 }, { games: 0 }, N.pointsPerDay)).toBe(-12);
+    // (A net, the delta review's M2: what was lost to new accounts makes room again; after a bad run, more than pointsPerDay.)
+    expect(newCapped(12, { games: 40 }, { games: 0 }, N.pointsPerDay + 10 - 20)).toBe(10);
+    expect(newCapped(N.pointsPerDay + 30, { games: 40 }, { games: 0 }, -20)).toBe(N.pointsPerDay + 20);
+    const half = rankedGame(me, opp(3), 1, 0).change.points!;
+    expect(half).toBeGreaterThan(2);
+    expect(rankedGame(me, opp(3), 1, 0, RANKED_1V1, { games: 0, gained: 0, fromNew: N.pointsPerDay - 2 }).change.points).toBe(2);
+    expect(rankedGame(me, opp(3), 1, 0, RANKED_1V1, { games: 0, gained: 0, fromNew: 0 }).change.points).toBe(half);
+    // (With the pair's cap too, the smaller one holds.)
+    expect(rankedGame(me, opp(3), 1, 0, RANKED_1V1, { games: 1, gained: P.pointsPerDay - 1, fromNew: 0 }).change.points).toBe(1);
+  });
+});
+
+describe("Rank Protection's new accounts (Eric, Dec 2; RANKED_1V1.newAccounts)", () => {
+  const N = RANKED_1V1.newAccounts;
+  it("an established player's loss to an account with fewer than `games` rated games costs `lossShare` of its rank points; a new account's own loss costs in full; a gain never changes", () => {
+    const est = { games: N.games };
+    expect(isNewAccount(N.games - 1)).toBe(true);
+    expect(isNewAccount(N.games)).toBe(false);
+    expect(lossToNew(-20, est, { games: N.games - 1 })).toBe(-Math.floor(20 * N.lossShare));
+    expect(lossToNew(-15, est, { games: 0 })).toBe(-Math.floor(15 * N.lossShare));
+    expect(Object.is(lossToNew(-1, est, { games: 0 }), 0)).toBe(true);
+    expect(lossToNew(-20, est, { games: N.games })).toBe(-20);
+    expect(lossToNew(18, est, { games: 0 })).toBe(18);
+    // (The review of #1143, 5: two new accounts meet first, so half losses between them would lift new accounts as a whole.)
+    expect(lossToNew(-20, { games: N.games - 1 }, { games: 0 })).toBe(-20);
+    expect(lossToNew(-20, { games: 5 }, { games: 3 })).toBe(-20);
+    // Through a game: the same loss against a new account and an established one of the same rating.
+    const me: RankedRecord = { rating: 1600, rd: 60, games: 40, wins: 20, losses: 20, draws: 0, ladder: 1000, lastAt: 0 };
+    const opp = (games: number): RankedRecord => ({ rating: 1600, rd: 60, games, wins: 0, losses: 0, draws: 0, ladder: games >= 5 ? 1000 : null, lastAt: 0 });
+    const full = rankedGame(me, opp(40), 0, 0).change.points!;
+    const fresh = rankedGame(me, opp(3), 0, 0).change.points!;
+    expect(full).toBeLessThan(0);
+    expect(fresh).toBe(-Math.floor(-full * N.lossShare));
+    // (The hidden rating moves as Glicko says, the opponent's deviation weighing it: not this rule's.)
+    expect(rankedGame(me, opp(3), 0, 0).next.rating).toBe(rankedGame(me, opp(40), 0, 0).next.rating);
+    // A placed new account (7 games) losing to another new account: the full loss, as against anyone.
+    const newbie: RankedRecord = { ...me, games: 7 };
+    expect(rankedGame(newbie, opp(3), 0, 0).change.points).toBe(rankedGame(newbie, opp(40), 0, 0).change.points);
+  });
+
+  it("a placement loss gives back 2 × placementLoss × the loser's expected score, never more than placementLoss (a favored loser)", () => {
+    const L = RANK_PROTECTION.placementLoss;
+    expect(placementBack(0.5)).toBe(L);
+    expect(placementBack(0.17)).toBe(Math.round(2 * L * 0.17));
+    expect(placementBack(0.01)).toBe(Math.round(2 * L * 0.01));
+    for (const e of [0.51, 0.75, 0.97, 1]) expect(placementBack(e)).toBe(L);
+  });
+
+  it("new pairs with new across a wider gap; an established player meets a new one only when neither has their own kind in range, after crossAfterMs", () => {
+    const now = 1_000_000;
+    const e = (id: string, rating: number, games: number | undefined, waited = 0) => ({ id, uid: id, rating, rd: 60, at: now - waited, games });
+    const ids = (p: [{ id: string }, { id: string }][]) => p.map(([x, y]) => [x.id, y.id]);
+    // A new account (5 games) 120 points from an established player and 400 from another new account: the new one, at once.
+    expect(ids(pairUp([e("n1", 1500, 5, 1000), e("est", 1620, 40), e("n2", 1900, 6)], now))).toEqual([["n1", "n2"]]);
+    // Two new accounts beyond even the wider range wait; an established player in range waits too, until crossAfterMs.
+    expect(pairUp([e("n1", 1500, 5), e("est", 1550, 40)], now)).toEqual([]);
+    expect(pairUp([e("n1", 1500, 5, N.crossAfterMs - 1), e("est", 1550, 40)], now)).toEqual([]);
+    expect(ids(pairUp([e("n1", 1500, 5, N.crossAfterMs), e("est", 1550, 40)], now))).toEqual([["n1", "est"]]);
+    // After the wait, still not one who has their own kind in range: the established player meets the established one.
+    expect(ids(pairUp([e("n1", 1500, 5, N.crossAfterMs), e("est", 1550, 40), e("est2", 1560, 40)], now))).toEqual([["est", "est2"]]);
+    // Tickets with no games (from before Dec 2) pair as established players, as before.
+    expect(ids(pairUp([e("a", 1500, undefined), e("b", 1550, undefined)], now))).toEqual([["a", "b"]]);
+    // `anyKind` (the server's: a resident for a pooled player): after crossAfterMs, whatever else "est" could do; never before.
+    const anyKind = (a: { id: string }, b: { id: string }) => a.id === "n1" && b.id === "est";
+    expect(ids(pairUp([e("n1", 1500, 5, N.crossAfterMs - 1), e("est", 1550, 40), e("est2", 1560, 40)], now, undefined, undefined, anyKind))).toEqual([["est", "est2"]]);
+    expect(ids(pairUp([e("n1", 1500, 5, N.crossAfterMs), e("est", 1550, 40), e("est2", 1560, 40)], now, undefined, undefined, anyKind))).toEqual([["n1", "est"]]);
   });
 });
 

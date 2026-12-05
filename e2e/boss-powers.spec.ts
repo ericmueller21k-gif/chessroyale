@@ -2,15 +2,14 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, type SplatMark } from "@chessroyale/core";
 import { applyMove, behindSquares, choosePieThrow, followSplats, pieceAt } from "@chessroyale/chess";
-import { BOARD_SEL, createLobbyFromHome, engineTop, expectCoordsInSquares, submitMove, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { BOARD_SEL, createLobbyFromHome, engineTop, expectCoordsInSquares, pickMove, submitMove, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { engineMove, phase, powers, submit, yourMove } from "./boss-battle.ts";
 
 /**
  * Boss powers, played through: the gingerbread man's freeze and blizzard, Boingo's pie and funhouse, alone (solo) on a
  * phone and a computer, and the funhouse online. ?power= brings the ultimate early: warned as the second turn begins
  * (with the passive), unleashed on the third.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
 
 /**
  * The board as it stands (solo: from the runner, its moves since the start; else from the position alone), to ask of a
@@ -48,21 +47,15 @@ function lasts(board: { fen: string; history: string[] | null }, mv: string): bo
   return !c.isGameOver() && !seen.has(key(c));
 }
 
-/** The first of these moves after which the battle lasts (else any legal one; else the first). */
-function firstLasting(board: { fen: string; history: string[] | null }, moves: string[], legal?: string[] | null): string {
-  const all = legal ?? new Chess(board.fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
-  return moves.find((mv) => all.includes(mv) && lasts(board, mv)) ?? all.find((mv) => lasts(board, mv)) ?? moves[0]!;
-}
-
 /**
  * Waits for your move, then plays the engine's best allowed move (a power-up's hints follow the same rules). With
  * `lasting`, the best one after which the battle lasts (`lasts`): a test that needs the battle to last.
  */
 async function playBest(page: Page, lasting = false) {
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  await page.waitForTimeout(300);
+  await yourMove(page, { timeout: 60_000, settle: false, pause: 300 });
   // (The engine's answer is polled for, never awaited inside the page: see engineTop.)
-  const { top } = await engineTop(page);
+  const ranked = await engineTop(page);
+  const { top } = ranked;
   const { allowed, solo } = await page.evaluate(() => {
     const m = (window as any).match;
     return { allowed: (m.boss?.powers?.allowed ?? null) as string[] | null, solo: !!m.runner };
@@ -71,14 +64,10 @@ async function playBest(page: Page, lasting = false) {
   let move = solo ? (top[0]?.move ?? null) : ((allowed ? top.find((t) => allowed.includes(t.move))?.move : top[0]?.move) ?? allowed?.[0] ?? null);
   if (lasting && move) {
     const board = await boardNow(page);
-    if (!lasts(board, move)) move = firstLasting(board, top.map((t) => t.move), allowed);
+    if (!lasts(board, move)) move = await engineMove(page, { wait: false, keep: (mv) => lasts(board, mv), engine: ranked });
   }
   if (allowed && move && !allowed.includes(move)) throw new Error(`hint ${move} isn't allowed`);
-  await page.evaluate((mv) => {
-    const m = (window as any).match;
-    if (m.phase.kind === "play" && mv) m.submit(mv);
-  }, move);
-  await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
+  await submit(page, move, undefined, 20_000);
 }
 
 /**
@@ -354,12 +343,11 @@ async function playByHand(page: Page, how: "tap" | "drag", phone: boolean, lasti
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   await page.locator(".cc-banner", { hasText: "Round start" }).waitFor({ state: "detached", timeout: 15_000 }).catch(() => undefined);
   await page.waitForTimeout(400);
-  const { top } = await engineTop(page);
-  let move = top[0]!.move;
+  const ranked = await engineTop(page);
+  let move = ranked.top[0]!.move;
   if (lasting) {
     const board = await boardNow(page);
-    const allowed: string[] | null = await page.evaluate(() => (window as any).match.boss?.powers?.allowed ?? null);
-    if (!lasts(board, move)) move = firstLasting(board, top.map((t) => t.move), allowed);
+    if (!lasts(board, move)) move = await engineMove(page, { wait: false, keep: (mv) => lasts(board, mv), engine: ranked });
   }
   const plies: number = await page.evaluate(() => (window as any).match.runner.boards.get(0).history.length);
   const a = await squareOnScreen(page, move.slice(0, 2));
@@ -457,7 +445,12 @@ test("Boingo's pie (?power=pie): in your piece's face, two pies on the squares d
     const ok = (p.allowed ?? null) as string[] | null;
     const free = (m: string) => (!ok || ok.includes(m)) && !marked.has(m.slice(0, 2)) && !behind.has(m.slice(2, 4)) && !s.history.includes(m);
     const legal = new Chess(s.fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
-    const move = plan.find((m) => legal.includes(m) && free(m)) ?? legal.find(free) ?? (ok ?? legal)[0]!;
+    // (The shared picker: the plan's next move first, but never one that lets him mate at once while another doesn't. The plan's
+    // idle a3, h3, a4, h4 guard nothing: after 1.e4 e5 2.Nc3 Bc5 3.a3 Qh4, 4.h3 let in Qxf2# and the battle ended before a freeze
+    // (main, Nov 30). docs/decisions/2026-11-30-flake-pie.md)
+    const planned = plan.find((m) => legal.includes(m) && free(m));
+    const frees = legal.filter(free);
+    const move = pickMove(s.fen, { allowed: frees.length ? frees : ok, prefer: (m) => m.lan === planned });
     last = { turn: p.turn, fen: s.fen, move, marks: (p.splats ?? []).map((m: SplatMark) => ({ ...m })) };
     await submitMove(page, move, s.fen);
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
@@ -567,7 +560,7 @@ test("Boingo's funhouse at every angle (a computer: upside down): a move by tap 
   expect(errors).toEqual([]);
 });
 
-test("Boingo online: the funhouse turns the board for everyone and the host plays your move (unscored)", { tag: "@phone-only" }, async ({ page }) => {
+test("Boingo online: the funhouse turns the board for everyone and the host plays your move (unscored)", async ({ page }) => {
   test.setTimeout(6 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run is enough");
   await page.goto("/?debug&pace=quick&mode=raid&boss=clown&power=funhouse&bossMoves=4&clock=30");

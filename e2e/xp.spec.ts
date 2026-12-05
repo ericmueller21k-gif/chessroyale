@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { SOLO_ABANDON } from "@chessroyale/core";
-import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, submitMove } from "./helpers.ts";
+import { MOVE_PEAK } from "../packages/app/src/characters/synth.ts";
+import { test, aDeployLanded, asAdmin, bossAloneFromHome, endBattle, endGaps, engineTop, openSoloBoss, pickMove, showSoloCoins, submitMove, expectSameBoxes } from "./helpers.ts";
 
 /**
  * XP and levels on the end screen (Eric, Nov 9: "after a game, it shows your meter bar and then it shows it like moving. I don't want it
@@ -22,7 +23,7 @@ async function sampleXp(page: Page) {
     w.__xp = [];
     const rect = (sel: string) => {
       const r = document.querySelector(sel)?.getBoundingClientRect();
-      return r ? [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10) : null;
+      return r ? [r.x, r.y, r.width, r.height] : null;
     };
     const frame = () => {
       const fill = document.querySelector(".es-track-xp .es-fill") as HTMLElement | null;
@@ -103,8 +104,12 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   await expect(box.locator(".es-gain")).toHaveText("+170 XP");
   await expect(box.locator(".es-level")).toHaveText("Level 2");
   await expect(box.getByTestId("es-now-xp")).toHaveText("160 XP");
-  // Its coins (PLAY_COINS, Nov 25), paid with its XP by the server: 12 counted minutes' 22 play coins; a solo win pays no bonus.
+  // Its coins: a game on your device pays from the day's 30 (SOLO_PAY.coinsPerDay, Eric, Dec 5; Dec 3 to 5 none): 12 counted minutes' 22,
+  // and the strip says what such games earn, with an (i) (its card below).
   expect(await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins)).toBe(22);
+  const strip = page.getByTestId("es-coin-strip");
+  await expect(strip).toHaveAttribute("data-total", "22");
+  await expect(strip.getByTestId("es-cs-line")).toHaveText("Solo games earn up to 30 coins a day.");
   // (Never the minutes, Eric, Nov 9: "we dont want players to know they could just stall to get more XP"; the total counts them.)
   await expect(page.locator(".es-earned-xp .es-parts")).toHaveText("Win +50");
   await expect(page.locator(".es-earned-xp .es-parts")).not.toContainText("min");
@@ -150,7 +155,10 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   const loud = (n: string) => page.evaluate((n) => (window as any).__measureSound(n, 1.5), n) as Promise<{ peak: number; rms: number }>;
   const [move, levelUp, ding] = [await loud("move"), await loud("acLevel"), await loud("xpDing")];
   expect(move.peak).toBeGreaterThan(0.05);
-  expect(levelUp.peak, "the level-up's peak under half a move's (as every synthesized sound)").toBeLessThan(move.peak / 2);
+  // Half the reference move's peak, as every synthesized sound (characters/synth.ts, MOVE_PEAK: a fixed number, not today's
+  // move file. Ours since Dec 1 is as loud as the knock it replaced but peaks 1.3 dB lower; nothing else was re-leveled).
+  // (`__measureSound` renders through a gain of 0.9.)
+  expect(levelUp.peak, "the level-up's peak under half the reference move's (as every synthesized sound)").toBeLessThan((MOVE_PEAK * 0.9) / 2);
   expect(levelUp.rms, "the level-up's loudness under a move's").toBeLessThan(move.rms);
   expect(ding.peak, "the last note under the level-up").toBeLessThan(levelUp.peak);
   expect(ding.peak).toBeGreaterThan(0.01);
@@ -162,19 +170,30 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   // Nothing shifts: the number's box, the bar, the quests, the title and the buttons keep their places (to one another: a still may
   // scroll the page) and sizes from the first frame to the last. The quests alone take their rows as their answer comes (Eric, Nov 26:
   // no empty rows kept), and the buttons under them move once then, before anything counts: from the sequence's start, nothing moves.
+  // (Compared to 0.1 px with expectSameBoxes: once the column sits at a fractional place (centered beside the review board since Dec 2,
+  // #1167), the same box reads 341.1 one frame and 341.09999999999997 the next.)
   const shape = (x: Sample) => [x.box[0], x.box[1]! - x.title![1]!, x.box[2], x.box[3], x.earned[1]! - x.title![1]!, x.earned[3], x.quests[1]! - x.title![1]!, x.quests[3], x.actions![1]! - x.title![1]!, x.title![2], x.title![3], x.actions![3]];
   const run = all.filter((x) => !x.wait);
   expect(run.length, "the sequence's frames").toBeGreaterThan(20);
-  for (const x of run) expect(shape(x), "every part in its place and size").toEqual(shape(run[0]!));
+  for (const x of run) expectSameBoxes(shape(x), shape(run[0]!), "every part in its place and size");
   // (Before it: the same but the quests' height and the buttons' place.)
   const still = (x: Sample) => shape(x).filter((_, i) => i !== 7 && i !== 8);
-  for (const x of all) expect(still(x), "the rest in its place and size from the first frame").toEqual(still(all[0]!));
+  for (const x of all) expectSameBoxes(still(x), still(all[0]!), "the rest in its place and size from the first frame");
   // (Exactly the rows it moved: the heading and one row, no empty row kept.)
   expect(await page.getByTestId("es-quests").evaluate((e) => e.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.querySelector(".results-top") ?? document.body).zoom) || 1)), "one row, no empty one").toBeCloseTo(16 + 4 + 42, 0);
   expect(all[0]!.box[3]! / (await colZoom(page)), "the bar's fixed height").toBeCloseTo(BOX_H, 0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/xp-counted-${testInfo.project.name}.png` });
   // Home: the real level and its ring (Level 2, 32% of the way round). (Level 2's reward card first: it waits for OK since Nov 22.)
   await closeRewardCard(page);
+  // The strip's (i), once the level's card is closed: the app's normal card saying why, which moves nothing (Eric's rule: nothing shifts).
+  const stripBox = await strip.boundingBox();
+  await strip.getByTestId("es-cs-info").click();
+  const about = page.getByTestId("es-cs-about").getByRole("dialog");
+  await expect(about.getByRole("heading")).toHaveText("Coins from solo games");
+  await expect(about).toContainText("Coins can also be bought with real money, and we can't check a game played only on your device, so solo games pay just a few coins a day.");
+  await about.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByTestId("es-cs-about")).toHaveCount(0);
+  expect(await strip.boundingBox()).toEqual(stripBox);
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.locator(".fd-level")).toHaveText("LVL 2");
   const filled = await page.evaluate(() => {
@@ -214,7 +233,7 @@ async function sampleCoins(page: Page) {
           cs: strip.getAttribute("data-cs"),
           count: Math.round(count * 100) / 100,
           share: fill ? Math.round(new DOMMatrixReadOnly(getComputedStyle(fill).transform === "none" ? undefined : getComputedStyle(fill).transform).a * 10_000) / 10_000 : 0,
-          box: [r.x - t.x, r.y - t.bottom, r.width, r.height, t.width].map((v) => Math.round(v * 10) / 10),
+          box: [r.x - t.x, r.y - t.bottom, r.width, r.height, t.width],
           parts: [...strip.querySelectorAll(".es-cs-part")].map((p) => getComputedStyle(p).opacity === "1"),
         });
       }
@@ -237,14 +256,17 @@ test("the coin strip under the XP box (Nov 25): there from the first frame, the 
     const page = await ctx.newPage();
     await sampleCoins(page);
     await page.addInitScript(() => ((window as any).__soundLog = []));
-    // (A won Boss alone game counted as 12 minutes: 22 play coins; a solo win pays no bonus.)
+    // (A won Boss alone game counted as 12 minutes, shown as paying 22 play coins: since Dec 3 a game on your device pays none, so the
+    // grant's coins are put in its answer for the strip's own checks: showSoloCoins.)
+    await showSoloCoins(page, 22);
     await page.goto("/?debug&pace=quick&win=1&boss=gingerbread&xpgame=12&quests=squad-up,fifty-fifty,regular");
     await bossAloneFromHome(page);
     await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
     await submitMove(page, "h5f7");
     await expect(rewards(page)).toHaveAttribute("data-es", "done", { timeout: 120_000 });
     const strip = page.getByTestId("es-coin-strip");
-    // The grant's number: the account's coins (the server's), the strip's total, its parts (never the minutes) and the day.
+    // The grant's number: the strip's total, its parts (never the minutes) and the day. (The account's coins: the server's, the same 22
+    // since Dec 5: SOLO_PAY.coinsPerDay.)
     const paid = await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins);
     expect(paid, s.at).toBe(22);
     await expect(strip).toHaveAttribute("data-total", "22");
@@ -255,12 +277,12 @@ test("the coin strip under the XP box (Nov 25): there from the first frame, the 
     const all = (await page.evaluate(() => (window as any).__cs)) as CoinSample[];
     expect(all.at(-1)!.count, `${s.at}: the count ends at the grant's`).toBe(22);
     // Its place and size from the first frame to the last: right under the XP box (the one gap), its width and height.
-    for (const x of all) expect(x.box, `${s.at}: the strip in its place and size`).toEqual(all[0]!.box);
+    for (const x of all) expectSameBoxes(x.box, all[0]!.box, `${s.at}: the strip in its place and size`);
     const [dx, gap, w, h, trackW] = all[0]!.box as [number, number, number, number, number];
     // (In design px: the laptop's column is zoomed to fit the window.)
     const z = await colZoom(page);
     expect(Math.abs(dx), `${s.at}: under the XP box`).toBeLessThanOrEqual(0.5);
-    expect(w, `${s.at}: the XP box's width`).toBe(trackW);
+    expectSameBoxes(w, trackW, `${s.at}: the XP box's width`);
     expect(h / z, `${s.at}: the XP box's height`).toBeCloseTo(BOX_H, 0);
     expect(Math.abs(gap / z - 12), `${s.at}: the one gap under the XP box (${gap} px at ${z})`).toBeLessThanOrEqual(2);
     // It counts once the XP fill has ended (0.1 of 0 to 0.12: 60 XP of 500), never down, through many frames.
@@ -336,7 +358,7 @@ test('"No XP: you resigned before move 10.": resigning at once, no test switch o
 test("a turn you called the God King to play is one of your moves in the result the server counts (Eric, Nov 21)", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   // (Eric's floor, won by mate on move 12 with 3 calls, said "No XP: the game ended before move 10": the calls weren't counted.)
-  const sent: { moves?: unknown }[] = [];
+  const sent: { moves?: unknown; mode?: unknown; players?: unknown; bossLevel?: unknown }[] = [];
   page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/results" && sent.push(r.postDataJSON())));
   // (?win=1: from a mate in one, Qxf7; the God King plays the judge's best, the mate. A test switch: the game itself is a test game.)
   await page.goto("/?debug&pace=quick&win=1&boss=gingerbread");
@@ -349,6 +371,14 @@ test("a turn you called the God King to play is one of your moves in the result 
   // Your one move was the God King's, and it's yours: 1 (it was 0).
   await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(1);
   expect(sent[0]!.moves).toBe(1);
+  // (Fair play's boss results guard weighs a Boss alone result only with the boss's strength and you alone: the post carries both, the
+  // level as he played, Boss alone's Maia (the review of #1088, S7).)
+  const level = await page.evaluate(() => {
+    const m = (window as any).match;
+    return m.settings.bossAloneMaia > 0 ? m.settings.bossAloneMaia : m.runner.boss.elo;
+  });
+  expect(typeof level).toBe("number");
+  expect(sent[0]).toMatchObject({ mode: "boss", players: 1, bossLevel: level });
 });
 
 test("each other \"No XP\" line, in the same box and size (the server's answer faked): ended early, left, a guest, banned, the daily solo limit", async ({ page }) => {
@@ -488,14 +518,39 @@ const endsGame = (fen: string, lan: string): boolean => {
 };
 
 /**
+ * Your turn in the battle on screen. A battle that ended instead fails here at once and says how (main's run on Dec 4 read "results"
+ * where the test waited a minute for its turn, and nothing kept said whether Ginger had mated or the battle had stopped early): the
+ * result, the board and whether it's a mate by the rules of chess, the moves and the boss's powers so far.
+ */
+async function yourTurn(page: Page) {
+  let kind: string | null = null;
+  await expect.poll(async () => (kind = await page.evaluate(() => ((window as any).match?.phase?.kind as string | undefined) ?? null)), { timeout: 60_000 }).toMatch(/^(play|results)$/);
+  if (kind === "play") return;
+  const how = await page.evaluate(() => {
+    const m = (window as any).match;
+    const r = m.runner;
+    const board = r?.boards?.get(r.state.boards[0]);
+    const { bossResult, timeout, left } = m.phase;
+    return {
+      result: { bossResult, timeout, left },
+      fen: (board?.fen ?? null) as string | null,
+      moves: ((board?.history ?? []) as string[]).join(" "),
+      powers: ((r?.state.boss?.powers?.events ?? []) as { kind: string; turn: number }[]).map((e) => `${e.kind}@${e.turn}`).join(" "),
+    };
+  });
+  throw new Error(`The battle ended before the test's turn: ${JSON.stringify({ ...how, mate: how.fen ? new Chess(how.fen).isCheckmate() : null })}`);
+}
+
+/**
  * Plays your turns in a boss battle alone until `n` are yours, once it's your turn: the engine's best move the boss's powers allow
  * that doesn't end the game (pickMove's quiet one if none). The game must still be going after `n`: main's run on Nov 22, pickMove's
  * quiet knight and pawn moves only dodged a mate in one, and Ginger mated in a few before the 12th; main's run 45584074647 (Nov 25),
- * the engine's best move mated Ginger on your 9th, the battle was won (rightly nothing kept), and the reload's card never came.
+ * the engine's best move mated Ginger on your 9th, the battle was won (rightly nothing kept), and the reload's card never came. The
+ * best moves also fill his meter soonest, so a test that plays past about 10 turns takes his ultimate out (`ult=0`: Dec 4).
  */
 async function playOwnMoves(page: Page, n: number) {
   for (let i = 0; i < 3 * n && (await ownSoFar(page)) < n; i++) {
-    await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+    await yourTurn(page);
     const s = await page.evaluate(() => {
       const m = (window as any).match;
       return { fen: m.phase.board.fen as string, allowed: (m.runner.crowdAllowed() ?? null) as string[] | null, n: m.moves.length as number };
@@ -519,7 +574,8 @@ function pageLog(page: Page) {
   return log;
 }
 /**
- * Home → Boss Battle → START, and the battle's first turn. Failing within 30 s, never at the test's timeout, naming what the screen
+ * Home → Boss Battle → START, and the battle's first turn: from Boss Battle itself when it's on screen (a battle reloaded comes back on
+ * the page it was started from, its address /boss: front-steps.ts, Dec 3). Failing within 30 s, never at the test's timeout, naming what the screen
  * shows (the director, Nov 22: main's run waited 5 minutes on a START that never came, the page back on home): the address, the
  * headings, any card or dialog on screen, the match's phase, and the page's loads and errors so far.
  */
@@ -535,8 +591,10 @@ async function bossAloneNow(page: Page, log: ReturnType<typeof pageLog>) {
     throw new Error(`${what}: ${JSON.stringify({ ...(await screen()), loads: log.loads, errors: log.errors.slice(-5) })}`);
   };
   const ok = (l: import("@playwright/test").Locator) => l.waitFor({ timeout: 30_000 }).then(() => true, () => false);
-  if (!(await ok(page.getByRole("main").getByRole("button", { name: /^Boss Battle/ })))) await fail("Home's Boss Battle never came");
-  await openSoloBoss(page);
+  const home = page.getByRole("main").getByRole("button", { name: /^Boss Battle/ });
+  const boss = page.getByRole("heading", { name: "Boss Battle", exact: true });
+  if (!(await ok(home.or(boss).first()))) await fail("Home's Boss Battle never came");
+  if (!(await boss.isVisible())) await openSoloBoss(page);
   const start = page.getByRole("main").getByRole("button", { name: "START" });
   if (!(await ok(start))) await fail("Boss Battle's START never came");
   await start.click();
@@ -546,9 +604,11 @@ async function bossAloneNow(page: Page, log: ReturnType<typeof pageLog>) {
 
 test(`a solo battle left mid-game: the reload's card, "You have a game in progress", Resume (the same board) or Forfeit (past ${SOLO_ABANDON.minMoves} of your moves a loss on your profile; under it, nothing) (Eric, Nov 22)`, { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(6 * 60_000);
-  // (No test switch that makes a test game: those are never marked, nor kept.)
+  // (No test switch that makes a test game: those are never marked, nor kept. `ult=0`, which doesn't: no Blizzard this battle. Against
+  // the engine's best moves its meter is full by about your 12th move, and a turn sooner your 11th and 12th are the one or few pieces
+  // it leaves free, which Ginger can mate through: main's run on Dec 4, "Defeat" where the test waited for its turn.)
   const log = pageLog(page);
-  await page.goto("/?debug&boss=gingerbread");
+  await page.goto("/?debug&boss=gingerbread&ult=0");
   const marks: { game: string }[] = [];
   const forfeits: unknown[] = [];
   page.on("request", (r) => {
@@ -561,7 +621,6 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
     return ((await (await page.request.get(`/api/profile/${id}`)).json()) as { recent: { mode: string; online: boolean; won: boolean | null }[] }).recent;
   };
   const card = page.getByTestId("game-in-progress");
-  const yourTurn = () => expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
   const position = () => page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, moves: (window as any).match.moves.length as number }));
   // Under the mark: a reload shows the card; Forfeit records nothing, and the server was never told.
   await bossAloneNow(page, log);
@@ -578,10 +637,19 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
   expect(await recent()).toEqual([]);
   // Past the mark (12 moves): told once; a reload records nothing (the load names the game it keeps) and shows the card.
   await bossAloneNow(page, log);
+  // (The battle started after the reload has no ultimate either: the address kept its switches.)
+  expect(await page.evaluate(() => (window as any).match.settings.bossNoUltTest)).toBe(true);
   await playOwnMoves(page, 12);
   await expect.poll(() => marks.length, { timeout: 10_000 }).toBe(1);
-  expect(marks[0]).toMatchObject({ mode: "boss", players: 1, bossId: "gingerbread" });
-  await yourTurn();
+  // (With the boss's level as he plays, Boss alone's Maia, as the result has it: a game left after the mark is its loss at that level for
+  // fair play's boss results guard; without it the loss would go unweighed (the delta review of #1088, N-b).)
+  const level = await page.evaluate(() => {
+    const m = (window as any).match;
+    return m.settings.bossAloneMaia > 0 ? m.settings.bossAloneMaia : m.runner.boss.elo;
+  });
+  expect(typeof level).toBe("number");
+  expect(marks[0]).toMatchObject({ mode: "boss", players: 1, bossId: "gingerbread", bossLevel: level });
+  await yourTurn(page);
   const before = await position();
   // (The reload's account load slowed, and Resume tapped the moment the card shows, as a fast player would: Nov 23, main's run
   // 45088115360 had the card close and come back with nothing started.)
@@ -595,7 +663,7 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
   // Resume: the same battle, the same board, your turn; nothing recorded.
   await card.getByRole("button", { name: "Resume" }).click();
   await expect(card).toHaveCount(0);
-  await yourTurn();
+  await yourTurn(page);
   await expect(card).toHaveCount(0);
   expect(await position()).toEqual(before);
   expect(await recent()).toEqual([]);
@@ -650,11 +718,12 @@ test.describe(() => {
     let refused = 0;
     await page.route(/\/assets\/openings-[^/]*\.js$/, (r) => (loads === 1 ? (refused++, r.fulfill({ status: 500, body: "" })) : r.continue()));
     await page.goto("/?debug&pace=quick&mate=1&boss=gingerbread");
-    const reloaded = page.waitForEvent("framenavigated", { predicate: (f) => f === page.mainFrame(), timeout: 30_000 });
+    // (The new page's load, not a framenavigated: that fires for a pushState too, and opening Boss Battle pushes its address, /boss,
+    // since Dec 3. The old page's START, tapped as it unloads, goes nowhere: #1216's run 47190686658.)
+    const reloaded = page.waitForEvent("load", { timeout: 30_000 });
     await openSoloBoss(page);
-    // (The new page, not the old one's last frame: START tapped as it unloads goes nowhere.)
     await reloaded;
-    await page.waitForLoadState("load");
+    expect(new URL(page.url()).pathname, "the reload on Boss Battle's own address").toBe("/boss");
     await expect(page.getByRole("heading", { name: "Boss Battle", exact: true }), "back on Boss Battle, not home").toBeVisible();
     await page.getByRole("main").getByRole("button", { name: "START" }).click({ timeout: 20_000 });
     await expect(page.locator(".results h1")).toHaveText("Defeat", { timeout: 120_000 });

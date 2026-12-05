@@ -1,8 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { BOSS_BANNER, BANNER_PLUS_MS, DEFAULT_SETTINGS, SQUADS, bannerPlusMs, bossBannerMs, setBannerPlusSource, voteResultMs, type PowerEventKind } from "@chessroyale/core";
+import { BOSS_BANNER, BOSS_ROSTER, BANNER_PLUS_MS, DEFAULT_SETTINGS, SQUADS, bannerPlusMs, bossBannerMs, setBannerPlusSource, voteResultMs, type PowerEventKind } from "@chessroyale/core";
 import { CHANDY_FIRE_AT, ALFIL_BEATS, BLOCK, BOARD_SAW, BOSS_INTRO, BOUNCE, HOOPS_BEATS, HOPPER_BEATS, KING_COMMAND, KING_SUMMON, LAST_STAND, LIGHTS_OUT, POWER_BANNERS, POWER_FX, PULL, RECLUSE_FX, SAW_CUT, SHOWDOWN, SPLIT, START_FEN, bannerLeadMs, bannerWaitMs, bossIntroTimeline, bossShowMs, bossThinkMs, kingStrikeMs, lastStandMs, lightsOutTimeline, powerFxMs, powerMomentMs } from "@chessroyale/chess";
 import { WARN, PowerBanner, PowerMoment, momentAt, momentsOf } from "../src/components/BossPowers.tsx";
+import { BANNER_FONT, NAME_FONT, fitBanner } from "../src/components/PowerParts.tsx";
 import { HOPPER_UI } from "../src/components/Hopper.tsx";
 import { SMUDGY_UI } from "../src/components/Smudgy.tsx";
 import { MOO_UI } from "../src/components/Moo.tsx";
@@ -39,6 +40,8 @@ import type { BossView } from "../src/game.ts";
  * RANDOM! keep 2.5 s. docs/decisions/2026-10-16-banner-timing.md.
  */
 const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+/** A text's width in ems without a canvas (Archivo Black's capitals run about 0.6 to 0.95 em; M and W the widest). */
+const roughEms = (text: string, _weight: string, spacing: number) => [...text].reduce((w, c) => w + (/[MW]/.test(c) ? 0.95 : /[ I!.]/.test(c) ? 0.35 : 0.72) + spacing, 0);
 
 /** Every power moment's view, by kind (the rage warning and each boss's). */
 const VIEWS: Partial<Record<PowerEventKind, { ui: MomentUi; boss: string; name: string }>> = {};
@@ -358,7 +361,7 @@ describe("every banner longer by BANNER_PLUS_MS (Eric, Oct 24), the same for all
 
 /**
  * Eric, Nov 5: a power's banner shows your pawn on the right, never the God King (only his save, LastStand, has him), and a
- * boss's name is drawn whole on its banner (PowerParts' fitBigWord; the strip is taller than the king-cut's). Guards by source:
+ * boss's name is drawn whole on its banner (PowerParts' fitBanner; the strip is taller than the king-cut's). Guards by source:
  * the DOM isn't rendered in these tests. e2e/boss-powers.spec.ts checks the rendered banner too.
  */
 describe("Eric, Nov 5: a power's banner shows your pawn, never the God King", () => {
@@ -379,10 +382,61 @@ describe("Eric, Nov 5: a power's banner shows your pawn, never the God King", ()
     expect(boss).not.toMatch(/\{boss\.icon\}/);
     expect(boss).toMatch(/<BossTag boss=\{boss\} \/> plays/);
   });
-  it("a boss's name stays on one line and fits the words' share of the strip (fitBigWord), and the strip is taller for the stack", () => {
-    expect(parts).toMatch(/nameWide > room/);
+  it("a boss's name stays on one line and fits the words' share of the strip (fitBanner), and the strip is taller for the stack", () => {
+    // (Every boss's name, as the banner shows it, in the pixel face; its shadow is the 0.3 em.)
+    for (const b of BOSS_ROSTER) {
+      const name = b.name.replace(/^The /, "");
+      expect(fitBanner("PIE!", name, roughEms).nameSize * (roughEms(name, "400", 0.06) + 0.3), name).toBeLessThanOrEqual(42.01);
+    }
     expect(css).toMatch(/\.fight-banner\.power-cut \.fb-band \{\s*\/\*[^*]*\*\/\s*height: 44%;/);
-    expect(css).toMatch(/\.fight-banner\.power-cut \.kc-label \{\s*color: #fecaca;\s*white-space: nowrap;/);
+    expect(css).toMatch(/\.fight-banner\.power-cut \.kc-label \{[^}]*white-space: nowrap;/);
+  });
+});
+
+/**
+ * Eric, Nov 28 (the Stranger's STORM OF TWO WORLDS! on his phone): "All the words look different… his name looks weird… the worlds is,
+ * like, bigger than the rest." The title on one or two lines of one size, each fitting (Nov 29: in the old faces, Eric's pick).
+ */
+describe("Eric, Nov 28: every power banner has one look", () => {
+  it("the title: at most two lines, the whole title in order, one size for all of them, each line inside the words' share", () => {
+    for (const title of ["STORM OF TWO WORLDS!", "END OF THE LINE!", "MAMMOTH SLAM!", "CAMOUFLAGE!", "PIE!", "SUPER FREEZE!"]) {
+      const fit = fitBanner(title, "Stranger", roughEms);
+      expect(fit.lines.length, title).toBeLessThanOrEqual(2);
+      expect(fit.lines.join(" ")).toBe(title);
+      expect(fit.size).toBeLessThanOrEqual(8);
+      for (const line of fit.lines) expect(fit.size * (roughEms(line, "italic 900", 0.02) + 0.15), line).toBeLessThanOrEqual(42.01);
+    }
+    expect(fitBanner("STORM OF TWO WORLDS!", "Stranger", roughEms).lines).toEqual(["STORM OF", "TWO WORLDS!"]);
+    // (One size: set once on the title; no line, tone or "long" variant sizes it again.)
+    expect(css).not.toMatch(/\.kc-line \{[^}]*font-size/);
+    expect(css).not.toMatch(/\.fight-banner\.power-cut[^{]*\.(kc-text|fb-text) \{[^}]*(font-size|letter-spacing)/);
+    expect(css).not.toMatch(/power-cut\.long/);
+  });
+  it("Eric, Nov 29: the old look (the pixel name, the heavy italic title, the line in capitals), centered", () => {
+    // (No power-cut rule gives a part another face: each keeps the cut-in's own, `.kc-label`'s and `.fb-text`'s.)
+    expect(css).not.toMatch(/\.fight-banner\.power-cut[^{]*\.(kc-words|kc-label|kc-text|fb-text|fb-sub) \{[^}]*font-family/);
+    expect(css).toMatch(/\n\.kc-label \{\s*font-family: "Press Start 2P"/);
+    // (Dec 5: the title's face bundled, Inter's Black Italic, so an iPhone (no Arial Black) draws what the stills Eric picked drew.)
+    expect(css).toMatch(/\n\.fb-text \{\s*font-family: "Banner Inter", "Arial Black", "Helvetica Neue", Impact/);
+    expect(css).toMatch(/@font-face \{\s*font-family: "Banner Inter";\s*src: url\("\/fonts\/inter-black-italic\.woff2"\) format\("woff2"\);\s*font-weight: 900;\s*font-style: italic;/);
+    expect(readdirSync(new URL("../public/fonts/", import.meta.url))).toContain("inter-black-italic.woff2");
+    // (Dec 5: every title's shadow and glow a filter, the whole title's shape: as text-shadow, Safari drew the shadow from the outline
+    // alone, a hollow ghost copy behind the title.)
+    const titles = [...css.matchAll(/\n([^\n{}]*\b(?:fb-text|kc-text)\b[^\n{}]*)\{([^}]*)\}/g)];
+    expect(titles.filter(([, , body]) => /text-shadow:/.test(body!)).map(([, sel]) => sel)).toEqual([]);
+    expect(css).toMatch(/\n\.fb-text \{[^}]*filter: drop-shadow\(5px 5px 0 #1a0a00\) drop-shadow\(/);
+    // (A drop-shadow's blur is σ, text-shadow's is 2σ: every glow halves `--fb-glow` so it stays as tight, and as cheap, as the old one.)
+    const glows = titles.flatMap(([, , body]) => [...body!.matchAll(/drop-shadow\((?:-?\d+px|0) 0 (.*?) (?:rgba|#)/g)].map((m) => m[1]!));
+    expect(glows.length).toBeGreaterThanOrEqual(11);
+    expect(glows.filter((g) => !g.startsWith("calc(var(--fb-glow, 24px) / 2)"))).toEqual([]);
+    expect(css).toMatch(/\n\.fb-sub \{[^}]*text-transform: uppercase;/);
+    expect(css).not.toMatch(/\.fight-banner\.power-cut \.fb-sub \{[^}]*text-transform/);
+    // (The fit measures in the faces the banner draws.)
+    expect(BANNER_FONT).toBe('"Banner Inter", "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif');
+    expect(NAME_FONT).toBe('"Press Start 2P", ui-monospace, monospace');
+    // (Centered: the title's lines and the line under it.)
+    expect(css).toMatch(/\.fight-banner\.power-cut \.kc-line \{[^}]*text-align: center;/);
+    expect(css).toMatch(/\.fight-banner\.power-cut \.fb-sub \{[^}]*text-align: center;/);
   });
 });
 

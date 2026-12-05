@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, named, test, watchFor } from "./helpers.ts";
+import { BOARD_SEL, expectSameBoxes, named, pickMove, test, watchFor } from "./helpers.ts";
 
 /**
  * Move replay in Squads (Eric, Nov 5; docs/decisions/2026-11-05-move-replay.md), on the real server (wrangler dev,
@@ -69,10 +69,20 @@ async function tapSquare(page: Page, sq: string) {
   await page.mouse.click(box.x + (x + 0.5) * (box.width / 8), box.y + (y + 0.5) * (box.height / 8));
 }
 
-/** Your Relay move, tap, tap: the first quiet legal move, else (only captures legal, run 42849806128) the first non-promotion. */
-async function move(page: Page, fen: string) {
+/** The move `move` plays (pickMove over the non-promotions: a quiet one first, never one that lets the bot mate at once). */
+function relayMove(fen: string) {
   const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.promotion);
-  const mv = legal.find((m) => !m.captured) ?? legal[0]!;
+  expect(legal.length, `a move to make in ${fen}`).toBeGreaterThan(0);
+  const lan = pickMove(fen, { allowed: legal.map((m) => m.lan) });
+  return legal.find((m) => m.lan === lan)!;
+}
+
+/**
+ * Your Relay move, tap, tap: the first quiet legal move, else (only captures legal, run 42849806128) the first non-promotion; through the
+ * shared picker, so never one that lets the bot mate at once while another doesn't (docs/decisions/2026-11-30-pickmove-sweep.md).
+ */
+async function move(page: Page, fen: string) {
+  const mv = relayMove(fen);
   await tapSquare(page, mv.from);
   await tapSquare(page, mv.to);
   await expect.poll(async () => (await seen(page)).mine, { timeout: 5_000 }).toBe(mv.from + mv.to);
@@ -179,7 +189,7 @@ test("Relay: the replay button steps off, the last 2, all; your move on a board,
         const b = el.getBoundingClientRect();
         if (!b.width || !b.height) continue;
         const text = el.querySelector<HTMLElement>(".rp-tag-text")!;
-        out.push({ text: text.textContent ?? "", w: Math.round(b.width * 10) / 10, h: Math.round(b.height * 10) / 10, fs: parseFloat(getComputedStyle(text).fontSize) });
+        out.push({ text: text.textContent ?? "", w: b.width, h: b.height, fs: parseFloat(getComputedStyle(text).fontSize) });
       }
     }, 40);
     setTimeout(() => clearInterval(t), 120_000);
@@ -213,8 +223,7 @@ test("Relay: the replay button steps off, the last 2, all; your move on a board,
   expect(seenTags.length).toBeGreaterThan(0);
   const texts = new Set(seenTags.map((t) => t.text));
   expect([...texts].every((t) => ["Christopher…", "Bo"].includes(t))).toBe(true);
-  expect(new Set(seenTags.map((t) => t.w)).size).toBe(1);
-  expect(new Set(seenTags.map((t) => t.h)).size).toBe(1);
+  for (const t of seenTags) expectSameBoxes([t.w, t.h], [seenTags[0]!.w, seenTags[0]!.h]);
   if (texts.has("Christopher…") && texts.has("Bo")) {
     const fs = (x: string) => seenTags.find((t) => t.text === x)!.fs;
     expect(fs("Christopher…")).toBeLessThan(fs("Bo"));
@@ -230,7 +239,9 @@ test("Relay: the replay button steps off, the last 2, all; your move on a board,
   expect(third.duty!.replay).toBeGreaterThan(1);
   await expect(page.locator(".rp-over")).toBeVisible();
   await expect(page.locator(".sq-status")).toContainText(/replay \d of 2$/);
-  const mv = new Chess(third.fen!).moves({ verbose: true }).find((m) => !m.captured && !m.promotion)!;
+  // (A quiet move if there is one, else any but a promotion: the bots' positions are random, and now and then every legal move is a
+  // capture (main 5eeba04d, desktop: no quiet move, so undefined). A capture taps the same two squares.)
+  const mv = relayMove(third.fen!);
   await tapSquare(page, mv.from);
   await expect(page.locator(".rp-over")).toHaveCount(0, { timeout: 300 });
   await tapSquare(page, mv.to);

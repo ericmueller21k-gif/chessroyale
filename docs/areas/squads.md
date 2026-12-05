@@ -60,6 +60,10 @@ move.
   when a squad starts a new round. The Clock option (Eric, Oct 13: three chess time controls) sets the starting bank,
   the top-up, the free seconds a move (a delay), the increment and the cap on a move; each match carries its own
   (`delayMs`, `incrementMs`, `capMs`), so a match never changes clock under its players.
+  - **The line under the board** (Dec 4): a three-column grid; each squad sits outward of the free-seconds pill, which keeps one fixed
+    box, and each clock's drain arrow keeps its box (▼, ▼▼ or none). Mercenary's Time chip keeps its box on your side. Names and clocks never move.
+    On phones (up to 440 px) each squad is its color dot there (the name is in the score line above), so the line fits with "9:59 ▼▼"
+    on both sides; it's checked whole at 320 px (`e2e/squads-clocks.spec.ts`).
   - **The options** (`SQUADS.clocks`), on the cards in chess form (`clockLabel`: "Bullet 1+1"; `teamClockLine`;
     `teamClockDetail` for the result's banner; `matchClockLine` on each match's opening card):
 
@@ -77,7 +81,18 @@ move.
     move's time runs to the block if that came later. Two of a squad's moves being thought about at once (Relay's two
     movers each half) drain it twice as fast (`bankRunsOut`).
   - **The cap on a move** (the option's `capSeconds`, the match's `capMs`) bounds every move while the bank lasts. A
-    mover or picker who hasn't chosen by then misses (a random move it may play), the bank draining meanwhile.
+    mover or picker who hasn't chosen by then misses (the timeout move, below), the bank draining meanwhile.
+  - **A missed move, pick or vote** plays the timeout move (`TIMEOUT_MOVE`, `timeoutMove`; Eric, Dec 2, the same in every mode:
+    "a move that ... doesn't lose you the game, but it shouldn't be like a top engine move"; a random legal move until then). A half has
+    no engine, so it takes back a piece the other side's last move just took (a capture on that square netting a pawn or more by the
+    exchange check), else plays one at random of the moves that leave nothing to be taken and allow no mate in one (`timeoutAllowed`,
+    seeded as before; the board's `moves` give the last square, none right after an opening; docs/decisions/2026-12-02-timeout-move.md,
+    2026-12-03-timeout-move-floor.md).
+  - **The timeout limit** (Eric, Dec 3; `TIMEOUT_MOVE.safeAllowed` 2; docs/decisions/2026-12-03-timeout-limit.md): a player's first 2
+    misses in a match get the timeout move, every one after a legal move at random (`SquadsMatch.misses`, counted in `take`; Relay's
+    event `anyMove`, Pairs' `anyMove` per slot); the final's vote nobody picked counts per squad (`voteTimeouts`; "Nobody picked: a
+    random move" from the 3rd). No removal: the no-show rule (`noShowsBeforeBot`) already hands a seat to a bot, and the result is the
+    squad's.
   - **Move replay's free time** (Eric, Nov 5; docs/decisions/2026-11-05-move-replay.md): coming back to a board
     (Relay's rotation, Pairs' slots; your board last turn was another), a move's free seconds grow by
     `replaySecondsPerMove` (0.5 s) for each move played there since you last played it (`movesSinceLastPlayed` in
@@ -118,8 +133,8 @@ move.
     lobby in play across the deploy) finishes on 4: seat i on board (i + turn) mod 4, as before (`relaySeat` picks the
     rule by the match's board count).
   - **Pairs** (round 2, 2 boards): `pairSchedule`: partners 1+2, 1+3, 1+4 (and the other two), player 1's pair
-    alternating slots; slot 0 plays board 1, slot 1 board 2. Each picks; a coin plays one. A missed pick is a random
-    move other than the partner's. One move to play: it plays itself.
+    alternating slots; slot 0 plays board 1, slot 1 board 2. Each picks; a coin plays one. A missed pick is the timeout
+    move, never the partner's. One move to play: it plays itself.
   - **Same-move tokens** (Pairs; `tokens.ts`): each squad has `tokens.perMatch` (5) a match. Both partners on the same
     move with a token left: it plays (no coin) and a token burns, logged in the match's `tokenLog`. At 0, picks must
     differ (`choose`: "no_tokens"). After the half the server asks the judge (`judgeTokenUse` over the bot engine's
@@ -127,8 +142,8 @@ move.
     expected score, about two pawns from level), refunds it (`settleTokenUse`); no judge, no refund. Every use, its
     verdict and its numbers (pawns' worth: the gap over `pawnWorth`) make the post-match breakdown.
   - **The final** (one board): the whole squad to move votes (one duty, four players). Every pick made in time counts
-    once; the most picked move plays; a tie for the most, a seeded coin between the tied moves; nobody picked, a
-    random move (the "vote" event). Picks show live to their own squad only. No tokens.
+    once; the most picked move plays; a tie for the most, a seeded coin between the tied moves; nobody picked, the
+    timeout move (the "vote" event, `random: true`). Picks show live to their own squad only. No tokens.
   - **Move blocks** (Mercenary; `blocks.ts`; no block points to start, only the shop's, so none in round 1 and none in
     Classic: Eric, Oct 19, `docs/decisions/2026-10-19-squads-blocks-from-the-shop.md`): on its turn on a board, before its move there is settled, any of a
     squad's players with a duty there may block moves of the other squad (`placeBlock`): a piece to a square, by how
@@ -189,7 +204,8 @@ move.
     vote before you lock in), paid at once; one a player a half (the final: one for the squad). Its lines are your top
     moves in your position, your side to move (`tokenLines`: blocked moves out, never a reply), shown to you (the
     final: the whole squad, `assistShownTo`), worked out on each such device. Logged in the match's `assists`, and the
-    events' `assisted` say whose choice had them on screen (`isAssisted`): never brilliant, never fair-play evidence.
+    events' `assisted` say whose choice had them on screen (`isAssisted`): never brilliant, never fair-play evidence
+    (`engineToken`).
   - **The shield** acts as the half is played: the first block placed against its squad that would take effect (the
     mercy rules and lifts weighed first) is "shielded": not in effect, its points still spent.
   - **Bots** (`botShop`, `botUsesStockfish`, `botChipTap`): a squad of bots shops a few seconds into its window, saving
@@ -273,7 +289,8 @@ gives a match its own block banks (`MatchSetup.blockBanks`: 0 in Classic) withou
 - No engine in the game's rules, but a token's refund, which takes the judge's numbers as data. Bots may use the bot
   engine; only the sim judges picks.
 - Every random draw goes through `squadsRng` with its own name; never share a stream between decisions.
-- `squadsLegalMoves` uses chess.js internals for speed; the guard test in `squads-match.test.ts` must keep passing.
+- `squadsLegalMoves` keeps each position's moves, read from chess.js's internals for speed as `legalMoves` reads them (rules.ts);
+  the guard test in `rules.test.ts` must keep passing.
 - Every number in `SQUADS`, never in the rules.
 
 ## The server (phase 2)
@@ -292,8 +309,8 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   second connect takes over that seat; a seat token from another account is refused (`SQUADS_OTHER_ACCOUNT`).
 - **Bot work's trust** (Nov 10): a job never goes to two devices of one party, except a second party device as a
   checker when no outside device is free (agreement counts as one answer, `"one"`; disagreement goes to the server).
-  No answer is shared between lobbies for now (`TOP_CACHE` stays empty until the server picks its own top moves, ROADMAP);
-  every answer serves its own job.
+  No answer is shared between lobbies: every answer serves its own job (the never-written `TOP_CACHE` was taken out on Dec 3, the
+  online audit; sharing comes back only once the server picks its own top moves, ROADMAP).
 - **Parties.** `POST /api/squads/party` makes one (a 5-character code; the invite link is `/squads/party/CODE`). Up to
   4 connect to `/api/squads/party/CODE/ws`. The leader (the first in; the next if they leave or drop) sends `queue`:
   the party asks the matchmaker for seats for everyone connected under a fresh pass (again every
@@ -368,7 +385,16 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   Someone who disconnects or leaves drops out; back, their screen says again what it shows. Viewing stays free: anyone
   may watch any board once they've moved (ROADMAP.md keeps the question of limiting a teammate's board open for
   players).
-- **Placements and rewards** (unranked). When the bracket decides a squad's placement, each person on it gets a results
+- **The Squads rank** (mode ranks PR 4, Nov 30; on for players since Dec 5: [ranked.md](ranked.md), "Mode ranks"). Too many leaves
+  lock Squads' queue and a party's Find match, as 1 v 1's lock 1 v 1.
+  In a matchmade lobby, each person's Squads record is read as they take their seat (`SquadsRecord.modes`); at the fill, a squad
+  with people has its bots play at their mean rating, and a person's seat a bot plays (left, three misses) at theirs
+  (`seatBotSkill`). Each reward carries its time (`queuedAt`) and goes in at once (XP, coins, crates, its results row); its person's
+  rank follows in its own batch, at once when its place can be compared, else (another squad with people still able to finish level
+  with it) the rank alone waits in the queue for the rest of its round (`rankOnly`, `results.rank_wait`; Dec 2). A squad whose people
+  all left during the votes isn't compared with. A leave once the bracket is drawn: the worst place the squad could still finish, a
+  fee and a mark (mode "squads"); the teammates keep the squad's.
+- **Placements and rewards**. When the bracket decides a squad's placement, each person on it gets a results
   row (mode "squads", placement 1, 2, 3 or 5 of 8 squads) if signed in, and `SQUADS_LOBBY.rewards` (crates of the newest series
   since Nov 9, each opened with a crate key) if still playing their seat. **Coins since Nov 25** ([2026-11-25-play-coins.md](../decisions/2026-11-25-play-coins.md)):
   the lobby's play coins and its placement's bonus (`PLAY_COINS.bonus.squads`: 40, 25, 15, 5; never the win's 15 too), paid with its
@@ -465,10 +491,11 @@ bot lobby on Bullet in time; a test link's clock by name, old ids and numbers; a
 playing on to its results), `squads-mercenary-lobby.test.ts` (the Mode vote; every wallet to everyone; one shared wallet, purchases live to the
 squad, caps, putting back, closed once the match starts; the kit; catch-up; the Stockfish token and a shield through
 the server; bots' shopping; a whole Mercenary bot lobby's coins adding up), `squads-queue.test.ts` (the queue,
-parties, D1 rewards), `squads-do.test.ts` (the Durable Object: storage per match,
-restart, closing), `squads-watching.test.ts` (who's watching: a board shown, a switch, nobody, only your own board's news, a
+parties, D1 rewards), `squads-do.test.ts` (the Durable Object: storage per match, fair play's picks under their own key,
+restart, closing), `squads-fairplay.test.ts` (fair play: [fairplay.md](fairplay.md), "Squads"), `squads-watching.test.ts` (who's watching: a board shown, a switch, nobody, only your own board's news, a
 burst coalesced to one message a window, views naming no board, disconnecting, coming back, leaving, an app that never
-says); e2e `e2e/squads.spec.ts` (a party through the real server; a test lobby at the final);
+says); e2e `e2e/squads.spec.ts` (a party through the real server; a test lobby at the final; fair play's record of a real
+lobby's picks: [fairplay.md](fairplay.md), "Squads");
 `e2e/squads-test-tools.spec.ts` (the start link and Cheat lines, and a player without them); `e2e/squads-v2.spec.ts`
 (a token burned and refunded, a block and its arrow until they've moved, Cheat lines while blocking);
 `e2e/squads-clocks.spec.ts` (the Clock vote's cards in chess form, whole at 320 px; the winner on the match's card,
@@ -639,7 +666,10 @@ door's look; every class is `sq-`.
   each new position on an engine of its own (`ownEngine()`, never queued behind bot work). Nothing is sent; scoring,
   bots and the server never see it. A page whose `welcome` says no `test` never shows it, and the switch can't turn on.
 - **The Mode vote** is Crowd's vote board with three cards: Classic, Mercenary, and "Coming soon" (dashed and hatched,
-  its card disabled; a pawn dropped on it walks back).
+  its card disabled; a pawn dropped on it walks back). Players never see Mercenary (Dec 2): outside a test lobby its card
+  is a second "Coming soon" in the same place (`PLAYER_MODE_OPTIONS`), and the server refuses a vote for it, its bots vote
+  Classic and a result there counts as Classic (`squadsVotes`/`heldVotes`/`rulesFromVotes`/`botModeVotes` take
+  `mercenary`, true only for a test lobby: `SquadsCore.mercenaryOffered`).
 - **Mercenary on screen** (`components/MercenaryShop.tsx`; classes `mc-`):
   - **The shop** (`MercenaryShop`): a sheet at the foot of the screen while your squad's shop is open (nothing behind it
     dimmed), until your next match starts: the one line "Spend your coins on items for the next round or save them for
@@ -741,7 +771,7 @@ No engine in the game: no move scoring, no God King, no power-ups. Playing to wi
 - Screen: tiny boards across the top for every board in the lobby (the old TinyBoard/MiniBoard), your squad's 4
   highlighted, YOU and NEXT marked; your board full size; « » keep stepping through that board's moves. The tiny
   boards become tappable only after you have moved: tap to watch one full size, "Back to my board".
-- Missed move: a random legal move is played (Eric: not playing must always hurt), logged on the player's record;
+- Missed move: a random legal move is played (Eric: not playing must always hurt; since Dec 2 the timeout move, random again from a player's 3rd miss in a match), logged on the player's record;
   repeat no-shows are replaced by a bot.
 - Board win 1, draw ½. A squad that passes half the points (2 of 3) has clinched: the match ends at once.
 
@@ -749,7 +779,7 @@ No engine in the game: no move scoring, no God King, no power-ups. Playing to wi
 - The pair rule: both pick, each sees the other's pick, you can't pick the same move, a coin flip picks which plays
   (the existing reveal animation).
 - Partners change every turn (1+2 & 3+4, then 1+3 & 2+4, then 1+4 & 2+3) and your board alternates.
-- Missed pick: that slot becomes a random legal move, so the coin may play junk.
+- Missed pick: that slot becomes a random legal move, so the coin may play junk (since Dec 2 the timeout move, random again from a player's 3rd miss in a match).
 - Clinch at 1.5 of 2.
 
 ### Final, Pick and Block (4 v 4 on one board, always to the end)

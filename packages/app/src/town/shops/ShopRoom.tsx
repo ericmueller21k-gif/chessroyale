@@ -26,7 +26,7 @@
  * One requestAnimationFrame loop draws everything on one canvas (Canvas 2D); it stops when you go out or the tab is hidden. Every
  * frame of every piece is drawn into a canvas of its own as the room loads (behind the black fade), never in the loop.
  * Test hooks (test switches on): the canvas's `data-room` (its home), `data-you="c,r"`, `data-ready="1"`; `window.__shopAt("keeper"
- * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
+ * | "door" | "square", [c, r]?)` where to tap; `__shopLook("door")` the view to the door; `__shopCam()` the camera (its zoom: 0 Close, 1 the town's; `frames`, how many it has drawn); `__shopBench(n)` ms a draw; `__shopStill()` the back kept while the view rests (frames drawn from it, copies made) and how it was drawn (WebGL, the 2D floor's triangles); `__shopBackDiff()` the back drawn both ways, compared.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -35,6 +35,7 @@ import { renderFrame, type Character } from "../../characters/sprite.ts";
 import { mirrorFor } from "../../characters/sprite-kit.ts";
 import { artFacing } from "../../characters/sprites.ts";
 import { TOWN_ASKED, testSwitchesAllowed } from "../../test-switches.ts";
+import { setHooks } from "../../window-hooks.ts";
 import { newPt, newView, proj, setView, type CamPair } from "../camera.ts";
 import { SHOP_FEEL, TOWN_FEEL, type CamSet } from "../feel.ts";
 import { F as RF, FPS, P as RP, REC } from "../frame-report.ts";
@@ -47,12 +48,13 @@ import { TAG_STYLE, type TagKind } from "../tags.ts";
 import { Walker, type HomeId } from "../world.ts";
 import type { Rider } from "../rides.ts";
 import { rideSpeed } from "../../components/rides/scale.ts";
-import { STORE_PANELS, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";
-import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, priceLine, prizeRows, roomDef, wayText, type CrateWay, type ShopDef } from "./shops.ts";
-import { BossCrateArt, CrateOpening } from "../../screens/Crates.tsx";
+import { STORE_PANELS, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inAsideRange, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";
+import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, homeTheme, priceLine, prizeRows, roomDef, wayText, type CrateWay, type ShopDef } from "./shops.ts";
+import { roomMusicLoad } from "../../music.ts";
+import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
 import { bossCrateOf, type BossCrateDef } from "@chessroyale/core";
 import { ZEBRA_BACK_LINES, pickLine } from "./zebra-lines.ts";
-import { BackScene, FrontScene, SetupScene, WalkOut, ZEBRA_BACK_SET, ZEBRA_BACK_SET_SQUARES, ZEBRA_GUARDS, type BeatStep, type CarriedNow, type SceneClips, type SceneFig, type SceneSay, type SetupItem } from "./zebra-scene.ts";
+import { BackScene, FrontScene, SetupScene, WalkOut, ZEBRA_BACK_SET, ZEBRA_BACK_SET_SQUARES, ZEBRA_GUARDS, lineMs, type BeatStep, type CarriedNow, type SceneClips, type SceneFig, type SceneSay, type SetupItem } from "./zebra-scene.ts";
 import { iceAt, introCam, isIce, type IceNow } from "./challenge.ts";
 import type { BlitzNow } from "./challenge.ts";
 import { CHALLENGE_FEEL, attackStart, attackTime, bubbleSize, caveLight, chantOf, drainAt, frameAt as animFrame, castIntroAt, introAt, introCues, introLength, isDark, lineOf, marksFeel, marksOf, seatedMarks, type DarkNow, type DrawnMarks, type IntroNow } from "./challenge.ts";
@@ -64,7 +66,7 @@ import { isUp, levelZ, liftAt, makeLevels, squareOf, type LevelsArt } from "./le
 import { pressKey, squareUnder } from "./tap.ts";
 import { ElfLoop, elfB, pairLegs, stopJob, walkerLegs, type DispenseStop, type ElfPose } from "./ginger-elves.ts";
 import { HOLLOW, HOLLOW_HEART, hollowBuild } from "../../characters/hollow.ts";
-import { play, unlockAudio, type SoundName } from "../../sound.ts";
+import { play, warmCrateSounds, type SoundName } from "../../sound.ts";
 import { paintTable, playCue, slabFrontY, third, type Emis, type LoadedIntro } from "./intro.ts";
 import { folioTimes, isFolio, type FoldNow } from "./challenge.ts";
 import { prepareCrumple } from "./crumple-gl.ts";
@@ -78,6 +80,7 @@ import { CLAW_PLAY, clawPose, newPose as newClawPose } from "../../claw/view.ts"
 import { closeClawMachine, openClawMachine } from "../../claw/index.ts";
 import { rideMoving, rideStep } from "../../ride-sound.ts";
 import { chunk } from "../../stale.ts";
+import { onOpeningUp, openingUp } from "../../crate-open/cover.ts";
 
 /** A room's art, as its file exports it. */
 export interface RoomArt {
@@ -127,7 +130,9 @@ export interface RoomArt {
    * Words written on a piece's face, crisp at the screen's pixels (Boingo's price sign): its face's box in the piece's pixels, its lines,
    * and their ink (none: Boingo's purple; the Battle Tower's "Best floors" board: its slate).
    */
-  sign?: { readonly piece: string; readonly face: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }; readonly lines: readonly string[]; readonly ink?: string; readonly body?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly ink: string } };
+  sign?: RoomSign;
+  /** More signs written the same way (the Battle Tower's lobby: the seal's "SHOP" over his shop, Dec 5). */
+  signs?: readonly RoomSign[];
   claw?: { readonly at: { readonly col: number; readonly row: number; readonly w: number; readonly d: number }; readonly spot: Sq };
   /**
    * A split-flap board the game writes (Birdie's Station, Nov 23: shops/flap-board.ts): its piece, where its canvas goes in that piece's
@@ -150,7 +155,19 @@ export interface RoomArt {
    * animations the room plays (drawn once as the room loads); who does what is its `scene`'s (shops/zebra-scene.ts).
    */
   people?: Readonly<Record<string, { readonly ch: Character; readonly anims: readonly string[] }>>;
+  /**
+   * The room's second keeper (ShopDef `aside`: the Battle Tower's seal, Dec 5), drawn from his art at its own size: his `idle` on and
+   * on, his `wave` once as his card opens, his `talk` while his line shows.
+   */
+  aside?: Character;
   scene?: "zebra-front" | "zebra-back";
+  /**
+   * Someone seated at a table that stands up (`upright`) and is drawn after them, nearer: their part higher than the table's top (`top`,
+   * the room's px over their foot) is drawn again just after the table (row `z`), so the table hides only their lap, never their head
+   * and shoulders, as a table really would (Rolling Dough's back room, Don at its head: Eric, Nov 27, "his head gets covered up").
+   * Only while they're on their seat (`at`).
+   */
+  overTable?: { readonly who: string; readonly at: readonly [number, number]; readonly z: number; readonly top: number };
   /**
    * Only these pieces go see-through over you (its near wall and its door), though it has a floor's shape, or has none (the walk-up's
    * box rooms, Nov 13) (Rolling Dough's rooms: the
@@ -185,6 +202,14 @@ export interface RoomArt {
    * square) up from their feet, a ripple round them there, and a few drops of spray kick up as they go (`line` and `spray` its colors).
    */
   wade?: { readonly depth: number; readonly line: string; readonly spray: string };
+}
+/** Words written on a piece's face (RoomArt `sign`). */
+interface RoomSign {
+  readonly piece: string;
+  readonly face: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  readonly lines: readonly string[];
+  readonly ink?: string;
+  readonly body?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly ink: string };
 }
 /** Ginger's elves, as his art has them (shops/ginger-art.ts, shops/ginger-elves-art.ts). */
 interface ElvesArt {
@@ -286,7 +311,10 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   // (The Battle Tower's lobby, Nov 19: a 10 x 10 box room seen whole, its side walls one surface each (its scene, shops/tower-scene.ts,
   // the room's `fx`: Town.tsx); the empty "Best floors" board's head written by the game.)
   tower: () =>
-    chunk(import("./tower-art.ts")).then((m) => ({
+    // (The seal shopkeeper across the lobby from the clerk, his shop's sign "SHOP": Dec 5.)
+    Promise.all([chunk(import("./tower-art.ts")), chunk(import("../../characters/tower-shopkeeper.ts"))]).then(([m, k]) => ({
+      aside: k.SIDEKICK_TOWER_SHOPKEEPER,
+      signs: [{ piece: "shop-shelf", face: m.SHOP_TOWER_SHOP_SIGN, lines: ["SHOP"], ink: "#20232a" }],
       n: m.SHOP_TOWER_N,
       layout: m.SHOP_TOWER_LAYOUT,
       pieces: m.SHOP_TOWER_PIECES,
@@ -347,6 +375,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
         pools: m.SHOP_ZEBRA_BACK_POOLS,
         floor: m.SHOP_ZEBRA_BACK_FLOOR,
         upright: ["table"],
+        overTable: { who: "don", at: m.SHOP_ZEBRA_BACK_SEATS.kingpin.at, z: m.SHOP_ZEBRA_BACK_TABLE_ROW, top: m.SHOP_ZEBRA_BACK_TABLE_TOP },
         people: {
           don: { ch: d.BOSS_ZEBRA, anims: ["sitListen", "sitTalk", "sitScoff", "sitRelax", "idle"] },
           "crew-c": { ch: c.NPC_ZEBRA_CREW_C, anims: CREW },
@@ -403,9 +432,13 @@ export interface LoadedRoom {
   elves: Readonly<Record<ElfName, ElfFrames>> | null;
   /** Its people's frames (Rolling Dough's: RoomArt.people), each frame's top (its first drawn row, for a speech bubble), or null. */
   people: Readonly<Record<string, PersonFrames>> | null;
+  /** The second keeper's frames (RoomArt.aside: idle, wave, talk), or null: none. */
+  aside: PersonFrames | null;
 }
 /** A person's frames, by animation: each drawn once into a canvas, each one's ms and top row, and whether it loops. */
 type PersonFrames = Record<string, { frames: HTMLCanvasElement[]; ms: number[]; top: number[]; loop: boolean }>;
+/** The second keeper's animations the room plays (RoomArt.aside). */
+const ASIDE_ANIMS = ["idle", "wave", "talk"] as const;
 /** A room's key: its home's id, or "<id>-back" for its back room (ART's, the loads'). */
 export const roomKey = (home: HomeId, part: RoomPart = "front"): string => (part === "front" ? home : `${home}-${part}`);
 
@@ -533,7 +566,18 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
           ]),
         )
       : null;
-    return { def, art, frames, kid: { sheet, img }, crew: crewImgs, elves, people };
+    // (The room's second keeper: his idle, wave and talk, every frame.)
+    const sk = art.aside;
+    const aside = sk
+      ? (Object.fromEntries(
+          ASIDE_ANIMS.filter((a) => sk.anims[a]).map((a) => {
+            const an = sk.anims[a]!;
+            const drawn = an.frames.map((_, i) => toCanvasTop(sk, i, a));
+            return [a, { frames: drawn.map((d) => d.c), top: drawn.map((d) => d.top), ms: an.frames.map((f) => Math.max(16, f.ms)), loop: an.loop }];
+          }),
+        ) as PersonFrames)
+      : null;
+    return { def, art, frames, kid: { sheet, img }, crew: crewImgs, elves, people, aside };
   });
   p.catch(() => loading.delete(key));
   loading.set(key, p);
@@ -543,7 +587,7 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
 /** Which floor each room is on (the walk-up's stairs say "Go up" or "Go down" by it). */
 const FLOOR_OF: Readonly<Record<RoomPart, number>> = { front: 0, back: 0, landing: 1, top: 2 };
 /** The card open inside: the Shopkeeper's, the crate's, the way out's, or the door to the home's other room's. */
-export type ShopCard = "talk" | "crate" | "door" | "pass";
+export type ShopCard = "talk" | "aside" | "crate" | "door" | "pass";
 
 /** What the town's buttons and back button do while you're inside. */
 export interface ShopCtl {
@@ -657,6 +701,10 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
     setGot(null);
     setOpening(false);
   };
+  // (Its opening's sounds made ahead as its card shows, as a crate's page does as it opens: Dec 2.)
+  useEffect(() => {
+    if (got) warmCrateSounds();
+  }, [got]);
   // While the pop-up (or its opening) is up, Escape is Later, and only that: the card under it stays open, and you stay in the room.
   // (A layout effect, as every pop-up's: LESSONS.md, Nov 11. Capturing, so the room's and the town's own Escape never see it.)
   const gotOpen = !!got;
@@ -674,7 +722,7 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
     return () => removeEventListener("keydown", key, true);
   }, [gotOpen, opening]);
   const held = bossHoldings(def.home);
-  const label = card === "talk" ? (def.name ?? "Shopkeeper") : card === "crate" ? (def.crate ?? undefined) : card === "door" ? "Door" : card === "pass" ? (def.home === "recluse" ? "Stairs" : def.home === "tower" ? (passTo === "top" ? "Elevator" : "Way down") : "Door") : undefined;
+  const label = card === "talk" ? (def.name ?? "Shopkeeper") : card === "aside" ? def.aside?.name : card === "crate" ? (def.crate ?? undefined) : card === "door" ? "Door" : card === "pass" ? (def.home === "recluse" ? "Stairs" : def.home === "tower" ? (passTo === "top" ? "Elevator" : "Way down") : "Door") : undefined;
   // (Don Dough's card, Nov 11: his Challenge alone. It plays his beat, the walk-out, then the challenge: Eric, "when you hit challenge,
   // it just goes through the talk animation no matter what". The Hidden Boss's on his top floor, Nov 13: the room's own challenge, from
   // the town (`challengeCard`: HiddenRoom.tsx), the count, Challenge and Cancel.)
@@ -707,7 +755,9 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
               challengeCard
             ) : bossCard ? (
               <>
-                <button type="button" class="town-btn primary" disabled={!canChallenge} onClick={() => eng.current?.challenge()}>
+                {/* (His theme starts downloading the moment you tap Challenge, as by a boss's door (Eric, Nov 29): his beat and the
+                    walk-out play meanwhile, so it's ready by his splash. Until Dec 2 only the splash fetched it, too late on a slow device.) */}
+                <button type="button" class="town-btn primary" disabled={!canChallenge} onClick={() => (roomMusicLoad(homeTheme(def.home)), eng.current?.challenge())}>
                   Challenge
                 </button>
                 {!canChallenge && <div class="town-soon">Coming soon</div>}
@@ -720,6 +770,15 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
                 Talk
               </button>
             )}
+          </>
+        )}
+        {/* (The room's second keeper, the Battle Tower's seal: Talk has him say a line until his shop opens. Dec 5.) */}
+        {card === "aside" && def.aside && (
+          <>
+            <h2>{def.aside.name}</h2>
+            <button type="button" class="town-btn primary" onClick={() => eng.current?.asideTalk()}>
+              Talk
+            </button>
           </>
         )}
         {card === "door" && (
@@ -784,9 +843,8 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
               class="town-btn primary"
               ref={openNow}
               onClick={() => {
-                // (A tap: the moment a phone allows sound, so the strip's clicks are heard; as the Crates tab's Open.)
-                unlockAudio();
-                play("menuSelect");
+                // (The Crates tab's own Open tap: Crates.tsx `openTap`.)
+                openTap();
                 setOpening(true);
               }}
             >
@@ -908,7 +966,7 @@ function startRoom(
   const roomFx = fx;
   // (Ginger's igloo: its catwalk and staircases, a second walking level: levels.ts.)
   const lv = art.levels ? makeLevels(art.levels, art.n ?? 20) : null;
-  const room: Room = makeRoom(art.layout, def.keeper, art.n ?? 20, art.floor, def.talk, lv, def.talkAt ?? null, !!def.talkNear);
+  const room: Room = makeRoom(art.layout, def.keeper, art.n ?? 20, art.floor, def.talk, lv, def.talkAt ?? null, !!def.talkNear, def.aside ?? null);
   // (Rolling Dough's people stand on their squares: the guards by the door. Nobody walks through them.)
   for (const q of art.standing ?? []) room.blocked[q.r * room.n + q.c] = 1;
   // (The Battle Tower's floor table: solid, and a held arrow key walks you round it, Nov 21.)
@@ -945,8 +1003,8 @@ function startRoom(
   const marks = found && ci?.def.seated ? seatedMarks(found) : found;
   /** Its channel line this time (Hollow's: one of four, at random), or null. */
   const chant = ci ? chantOf(ci.def) : null;
-  /** Its line this time (Grex's: one of his four calls, at random). */
-  const introLine = ci ? lineOf(ci.def) : "";
+  /** Its line this time (Grex's: one of his four calls, at random), one not yet said this visit; null: none left, it says nothing. */
+  const introLine = ci ? lineOf(ci.def, Math.random, ci.home) : null;
   /** Hollow's dark (his intro's art and timing), or null: any other room or boss. */
   const dk = ci?.dark ?? null;
   const da = ci?.anims && isDark(ci.anims) ? ci.anims : null;
@@ -2422,7 +2480,8 @@ function startRoom(
     const s = (pt.k / SQ) * fg.k;
     const y = pt.y - fg.up * (pt.k / SQ);
     const a = fg.a ?? 1;
-    if (fg.w < 100 && fg.up === 0 && fg.h > 60 && a >= 1) shadows(pt.x, pt.y, pt.k, fg.w * s * 0.45);
+    // (Not under a seated figure's top part, drawn again over a table: its foot below what's drawn. RoomArt `overTable`.)
+    if (fg.w < 100 && fg.up === 0 && fg.h > 60 && fg.fy <= fg.h && a >= 1) shadows(pt.x, pt.y, pt.k, fg.w * s * 0.45);
     if (fg.elf) {
       // (The art's: an ellipse 16 x 4 of the room's pixels, #140c04 at 45%, under its feet on the floor, a step or the deck.)
       g.fillStyle = "#140c04";
@@ -2521,8 +2580,11 @@ function startRoom(
       }
     }
   };
+  /** (Tests) A seated figure's top part drawn over its table in the last frame (RoomArt `overTable`): its frame, its rows, its row. */
+  let overDrawn: { img: CanvasImageSource & { width: number; height: number }; rows: number; z: number } | null = null;
   /** Rolling Dough's people where they stand this frame, into `crewFigs` (each by its row among the pieces). */
   const collectPeople = (now: number) => {
+    overDrawn = null;
     if (!pf) return;
     if (setup) setup.figs(now, sceneFigs, carriedNow);
     else if (front) {
@@ -2540,6 +2602,13 @@ function startRoom(
       const img = an.frames[p.frame]!;
       const ch = art.people![p.name]!.ch;
       Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: img.height, fx: ch.foot[0], fy: ch.foot[1], k: 1, c: p.c, r: p.r, z: p.r, flip: p.flip, up: p.up ?? 0, a: p.a ?? 1 });
+      // (Seated at the table, which stands nearer and is drawn after him: his part over its top again, just after it. RoomArt `overTable`.)
+      const o = art.overTable;
+      const cut = o ? ch.foot[1] - o.top + (p.up ?? 0) : 0;
+      if (o && p.name === o.who && Math.abs(p.c - o.at[0]) < 0.01 && Math.abs(p.r - o.at[1]) < 0.01 && cut > 0 && crewN < CREW_MAX) {
+        Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: Math.min(img.height, cut), fx: ch.foot[0], fy: ch.foot[1], k: 1, c: p.c, r: p.r, z: o.z, flip: p.flip, up: p.up ?? 0, a: p.a ?? 1 });
+        overDrawn = { img, rows: Math.min(img.height, cut), z: o.z };
+      }
     }
     if (!setArt) return;
     // (The back room's set, kept before his table until it's picked up: the stools and the table on the floor, the board on the table.)
@@ -2678,7 +2747,14 @@ function startRoom(
       g.drawImage(img, 0, 0, img.width, h, 0, 0, w, h * s);
       g.restore();
     } else g.drawImage(img, 0, 0, img.width, h, x, y, w, h * s);
-    if (art.sign && u.name === art.sign.piece) signWords(x, y, s);
+    if (art.sign && u.name === art.sign.piece) signWords(art.sign, x, y, s);
+    if (art.signs)
+      for (const sg of art.signs)
+        if (u.name === sg.piece) {
+          signWords(sg, x, y, s);
+          // (Its frame's bottom on screen, the face's 5 px of bevel and frame under it: the second keeper's tag keeps below it.)
+          signLow = Math.max(signLow, y + (sg.face.y + sg.face.h + 5) * s);
+        }
     // (Birdie's split-flap board: moved on, its flaps drawn over the board, smoothed from its own finer pixels.)
     if (art.flaps && u.name === art.flaps.piece) {
       const fl = art.flaps;
@@ -2784,8 +2860,7 @@ function startRoom(
    * A sign's words (Boingo's price sign: "BOINGO'S POGO", "3 Boingo tokens"), written on its face in the room's own font, sized to fit
    * the face as drawn this frame (the art's pixels are too few for letters).
    */
-  const signWords = (x: number, y: number, s: number) => {
-    const sg = art.sign!;
+  const signWords = (sg: RoomSign, x: number, y: number, s: number) => {
     const fx = x + sg.face.x * s;
     const fy = y + sg.face.y * s;
     const fw = sg.face.w * s;
@@ -2939,6 +3014,49 @@ function startRoom(
     // (A cave: the counter is round the bend, out of sight from the mouth, so the tag goes with him behind the rock nearer the camera,
     // drawn now, not over everything.)
     if (cave && !challenge) drawTag(def.name ?? "Shopkeeper", "sidekick", kidBox.hx, kidBox.hy);
+  };
+  // ---- The room's second keeper (ShopDef `aside`: the Battle Tower's seal, Dec 5), drawn at his art's own size (a room pixel each, as
+  // the clerk is): his idle on and on, his wave once as his card opens, his talk while his line shows; his tag over his idle's top.
+  const asideBox = { x0: 0, y0: 0, x1: 0, y1: 0, on: false, hx: 0, hy: 0, px: 0 };
+  /**
+   * The lowest written sign's frame bottom on screen this frame (RoomArt `signs`; -Infinity: none drawn). The second keeper's tag stands
+   * under it, never on it (Dec 5, the director: the seal's "Shop" tag sat on his SHOP sign on a phone): tags keep their size on every
+   * screen while the room scales, so on a small one his tag reaches up to the sign.
+   */
+  let signLow = -Infinity;
+  const asideFr = loaded.aside;
+  const asideCh = art.aside ?? null;
+  /** Each of his animations' frame ends (ms from its start). */
+  const asideEnds: Record<string, number[]> = asideFr ? Object.fromEntries(Object.entries(asideFr).map(([a, x]) => [a, x.ms.reduce<number[]>((l, ms) => (l.push((l[l.length - 1] ?? 0) + ms), l), [])])) : {};
+  /** What he plays now, and since when (his idle runs on the clock); his line and till when it shows; his last line. */
+  let asidePlay: { anim: (typeof ASIDE_ANIMS)[number]; t0: number } = { anim: "idle", t0: 0 };
+  let asideSay: { text: string; until: number } | null = null;
+  let asideSaid: string | null = null;
+  const asidePlays = (anim: (typeof ASIDE_ANIMS)[number], now: number) => {
+    if (asideFr?.[anim]) asidePlay = { anim, t0: now };
+  };
+  const drawAside = (now: number) => {
+    asideBox.on = false;
+    const da = def.aside;
+    if (!da || !asideFr?.idle || !asideCh || !P(da.at[0], da.at[1])) return;
+    if (asideSay && now >= asideSay.until) asideSay = null;
+    // (His wave played once, or his line over: back to his idle.)
+    const ends = asideEnds[asidePlay.anim]!;
+    if ((asidePlay.anim === "wave" && now - asidePlay.t0 >= ends[ends.length - 1]!) || (asidePlay.anim === "talk" && !asideSay)) asidePlay = { anim: "idle", t0: 0 };
+    const an = asideFr[asidePlay.anim]!;
+    const e = asideEnds[asidePlay.anim]!;
+    const t = (now - asidePlay.t0) % e[e.length - 1]!;
+    let i = 0;
+    while (i < e.length - 1 && t >= e[i]!) i++;
+    const img = an.frames[i]!;
+    const s = pt.k / SQ;
+    const x0 = pt.x - asideCh.foot[0] * s;
+    const y0 = pt.y - asideCh.foot[1] * s;
+    shadows(pt.x, pt.y, pt.k, asideCh.w * s * 0.6);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, x0, y0, img.width * s, img.height * s);
+    const head = (asideCh.foot[1] - asideFr.idle.top[0]!) * s;
+    Object.assign(asideBox, { x0, y0, x1: x0 + img.width * s, y1: y0 + img.height * s, on: true, hx: pt.x, hy: pt.y - head - 2, px: head });
   };
   /**
    * You on your ride (town/rides.ts' frames, as the town's drawRider draws them): its idle standing, its move a cycle a step,
@@ -3938,7 +4056,7 @@ function startRoom(
     figK[i] = k;
   };
   const drawFigure = (k: number, now: number) =>
-    k >= 100 ? fxFigs[k - 100]!.draw(fxd, now) : k >= 8 ? drawCrewFig(k - 8) : k === 0 ? drawKid(now) : k === 1 ? drawYou(now) : k === 2 ? drawBoss(now) : k === 3 ? (ci?.ice ? drawIceCenter(now) : cw && ci?.crew ? drawCrewCenter(now) : rp ? drawRopeCenter() : drawCenter()) : k === 6 ? drawCast(true) : rp ? drawBucket(k === 4 ? "b" : "w") : drawStool(k === 4 ? marks!.bossStool : marks!.youStool);
+    k >= 100 ? fxFigs[k - 100]!.draw(fxd, now) : k >= 8 ? drawCrewFig(k - 8) : k === 0 ? drawKid(now) : k === 1 ? drawYou(now) : k === 2 ? drawBoss(now) : k === 3 ? (ci?.ice ? drawIceCenter(now) : cw && ci?.crew ? drawCrewCenter(now) : rp ? drawRopeCenter() : drawCenter()) : k === 6 ? drawCast(true) : k === 7 ? drawAside(now) : rp ? drawBucket(k === 4 ? "b" : "w") : drawStool(k === 4 ? marks!.bossStool : marks!.youStool);
   /** A figure drawn, and (`?report`) its time marked: you, the boss, the fight's set as props, everyone else as other players. */
   const drawFig = (k: number, now: number, rc: typeof REC) => {
     drawFigure(k, now);
@@ -4458,8 +4576,11 @@ function startRoom(
     // drawn before the first piece nearer than them.
     you.pose(now, pose);
     figN = 0;
+    signLow = -Infinity;
     // (A Shopkeeper on the counter's top stands on its row: drawn just after the counter.)
     addFig(def.at[1] + (def.lift ? 0.005 : 0), 0);
+    // (The room's second keeper, behind his own counter: the Battle Tower's seal.)
+    if (def.aside) addFig(def.aside.at[1], 7);
     // (In a challenge you're drawn a hair nearer than your row: in front of Timber's fog on the table's row, as of the boss.)
     addFig(levelZ(pose.y + youOy(now), liftAt(lv, pose.x, pose.y)) + (ci ? 0.002 : 0), 1);
     if (boss && marks) {
@@ -4514,6 +4635,8 @@ function startRoom(
     rc?.mark(RP.lights);
     // (The keeper's tag: "Shopkeeper", or its own name: the Battle Tower's "Clerk".)
     if (kidBox.on && !ci && !cave) drawTag(def.name ?? "Shopkeeper", "sidekick", kidBox.hx, kidBox.hy);
+    // (The second keeper's: the Battle Tower seal's "Shop", its pill (20.7 px tall over its foot) 2 px under his sign's frame.)
+    if (asideBox.on && !ci) drawTag(def.aside!.name, "sidekick", asideBox.hx, Math.max(asideBox.hy, signLow + 23));
     // (Hollow's intro: your tag fades as the drain starts, so the dark isn't broken by a bright label.)
     const tagA = darkNow?.tag ?? 1;
     if (youHead.on && tagA > 0) {
@@ -4523,10 +4646,11 @@ function startRoom(
       // (Away: the town's "zzz" over your tag, at the town's tag size.)
       if (zzz()) drawZzz(g, youHead.x + 9, youHead.y + 10, 1, now, tagA);
     }
-    if (ci && introNow?.line && bossHead.on) drawBubble(introLine, bossHead.x, bossHead.y, bossHead.px);
+    if (ci && introLine && introNow?.line && bossHead.on) drawBubble(introLine, bossHead.x, bossHead.y, bossHead.px);
     // (Rolling Dough: a guard's or the counter zebra's line, the back table's chatter, the talk beat's lines. In Don Dough's challenge,
     // Beanie's line after his pop, over him where he watches: intros/zebra.ts's `crewLine` beat.)
     if (!ci && say && headOf(say.who)) drawBubble(say.text, sayHead.x, sayHead.y, sayHead.px);
+    if (!ci && asideSay && asideBox.on) drawBubble(asideSay.text, asideBox.hx, asideBox.hy, asideBox.px);
     if (setup && ci?.def.crewLine && introNow?.cast?.crewLine?.on && headOf("crew-e")) drawBubble(ci.def.crewLine, sayHead.x, sayHead.y, sayHead.px);
     if (chant && introNow?.chant && bossHead.on) drawBubble(chant, bossHead.x, bossHead.y, bossHead.px);
     // (Ginger's board carriers call out as they come: over them, their size.)
@@ -4570,6 +4694,8 @@ function startRoom(
     const h = you.here();
     const to = c !== "pass" ? null : a >= 0 ? (doorUps[a]!.to as RoomPart) : (passAt(room, h.c, h.r)?.to ?? null);
     if (c === card && a === aimI && to === cardTo) return;
+    // (The second keeper's card opening: his wave, his hello.)
+    if (c === "aside" && card !== "aside") asidePlays("wave", performance.now());
     card = c;
     aimI = a;
     cardTo = to;
@@ -4604,7 +4730,7 @@ function startRoom(
     if (shut && shut !== key) shut = "";
     if (you.moving()) {
       // (A door's card opened from its picture stays while the step you were on ends.)
-      if (aimI < 0 && (card === "talk" || card === "door" || card === "pass")) setCard(null);
+      if (aimI < 0 && (card === "talk" || card === "aside" || card === "door" || card === "pass")) setCard(null);
       return;
     }
     // (Run to a door by its card's button: there, its action; stopped short of it (tapped elsewhere, someone in the way), nothing.)
@@ -4620,6 +4746,7 @@ function startRoom(
     if (onDoor(room, h.c, h.r)) setCard("door");
     else if (onPass(room, h.c, h.r)) setCard("pass");
     else if (inTalkRange(room, h.c, h.r)) setCard("talk");
+    else if (inAsideRange(room, h.c, h.r)) setCard("aside");
   };
   function placeCard() {
     if (!card) return;
@@ -4643,6 +4770,7 @@ function startRoom(
     let ay = cardFloor / 2 + cardH / 2 + 14;
     if (!cardMid) {
       if (card === "talk" && kidBox.on) ((ax = kidBox.hx), (ay = kidBox.hy - 16));
+      else if (card === "aside" && asideBox.on) ((ax = asideBox.hx), (ay = asideBox.hy - 16));
       // (A door's card opened from its picture: over the door, its tail pointing at it.)
       else if (aimI >= 0 && upBox(doorUps[aimI]!.u, doorBx)) ((ax = Math.max(0, Math.min(W, (doorBx.x0 + doorBx.x1) / 2))), (ay = Math.max(0, Math.min(H, doorBx.y0 + 6))));
       else if (youHead.on) ((ax = youHead.x), (ay = youHead.y - 16));
@@ -4683,9 +4811,12 @@ function startRoom(
     }
     keys.start();
   };
+  /** Frames drawn (the tests' `__shopCam().frames`: none under a crate opening, Dec 2). */
+  let framesN = 0;
   const frame = (now: number) => {
     raf = 0;
     if (!alive) return;
+    framesN++;
     // (`?report`, frame-report.ts: the room's frames go into the town's run, marked "in a room"; `?fps` counts them.)
     REC?.begin(now);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -4775,8 +4906,9 @@ function startRoom(
     onWarm();
   };
   warmTimer = window.setTimeout(warmed, S.warmMaxMs);
+  // (No frames under a crate opening, Dec 2: its "Open now" and the claw machine's open over this room. crate-open/cover.ts.)
   const run = () => {
-    if (raf || !alive || document.hidden) return;
+    if (raf || !alive || document.hidden || openingUp()) return;
     last = performance.now();
     raf = requestAnimationFrame(frame);
   };
@@ -4792,6 +4924,7 @@ function startRoom(
     run();
   };
   document.addEventListener("visibilitychange", onVisibility);
+  const offOpening = onOpeningUp((on) => (on ? halt() : run()));
   const ro = new ResizeObserver(() => {
     if (resize()) draw(performance.now());
   });
@@ -4807,6 +4940,8 @@ function startRoom(
   const squareAt = (x: number, y: number): Sq | null => squareUnder(room, v, camX, camY, SQ, x, y, pq);
   /** (x, y) is on the Shopkeeper's picture. */
   const onKid = (x: number, y: number): boolean => kidBox.on && x >= kidBox.x0 && x <= kidBox.x1 && y >= kidBox.y0 && y <= kidBox.y1;
+  /** (x, y) is on the room's second keeper's picture. */
+  const onAside = (x: number, y: number): boolean => asideBox.on && x >= asideBox.x0 && x <= asideBox.x1 && y >= asideBox.y0 && y <= asideBox.y1;
   /** Rolling Dough's front room: the guard whose picture (x, y) is on (as drawn this frame, a finger's 44 px across at least), or null. */
   const guardAt = (x: number, y: number): "guard-a" | "guard-b" | null => {
     if (!front || ci) return null;
@@ -4818,14 +4953,14 @@ function startRoom(
     return null;
   };
   /** What a press or its release at (x, y) is on (tap.ts `pressKey`): the same at both walks you, as in the town. */
-  const keyAt = (x: number, y: number): string => (onSlot(x, y) ? "claw-slot" : guardAt(x, y) ? `zebra-${guardAt(x, y)}` : onKid(x, y) ? pressKey(room, true, null) : doorTap(x, y) >= 0 ? `door-pic-${doorTap(x, y)}` : pressKey(room, false, squareAt(x, y)));
+  const keyAt = (x: number, y: number): string => (onSlot(x, y) ? "claw-slot" : guardAt(x, y) ? `zebra-${guardAt(x, y)}` : onKid(x, y) ? pressKey(room, true, null) : onAside(x, y) ? "aside" : doorTap(x, y) >= 0 ? `door-pic-${doorTap(x, y)}` : pressKey(room, false, squareAt(x, y)));
   /**
    * The door whose card a tap at (x, y) opens at once (its picture, from anywhere: Nov 20), or -1. Not the Shopkeeper over it, and not the
    * floor just inside a door: that still walks you there, its card showing as you arrive (as before). None while there are no cards
    * (`noCards`): the tap walks you to the floor under it, as before Nov 20.
    */
   const doorTap = (x: number, y: number): number => {
-    if (noCards() || onKid(x, y)) return -1;
+    if (noCards() || onKid(x, y) || onAside(x, y)) return -1;
     const i = doorAt(x, y);
     if (i < 0) return -1;
     const sq = squareAt(x, y);
@@ -4835,6 +4970,7 @@ function startRoom(
   const plan = (x: number, y: number) => {
     const here = you.here();
     if (onKid(x, y)) return tapTarget(room, here, def.keeper[0]!.c, def.keeper[0]!.r);
+    if (onAside(x, y)) return tapTarget(room, here, def.aside!.keeper[0]!.c, def.aside!.keeper[0]!.r);
     const sq = squareAt(x, y);
     if (!sq) return null;
     if (onCabinet(sq)) return { kind: "square" as const, dest: { c: art.claw!.spot.c, r: art.claw!.spot.r } };
@@ -4964,7 +5100,7 @@ function startRoom(
   cv.dataset.room = def.home;
   // (Rolling Dough: which of its rooms.)
   if (def.part) cv.dataset.part = def.part;
-  const hookAt = (kind: "keeper" | "door" | "pass" | "pic" | "square" | "slot" | "guard-a" | "guard-b", sq?: readonly [number, number] | DoorTo) => {
+  const hookAt = (kind: "keeper" | "aside" | "door" | "pass" | "pic" | "square" | "slot" | "guard-a" | "guard-b", sq?: readonly [number, number] | DoorTo) => {
     if (!testSwitchesAllowed()) return null;
     // (A door's picture (Nov 20; `sq`: where it leads, "out" the way out): a point on it, high on its picture, that a tap finds, or null.)
     if (kind === "pic") {
@@ -4995,10 +5131,19 @@ function startRoom(
       const b = cabHits.slot;
       return cab && b.on && clawE >= 0.5 ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : null;
     }
-    if (kind === "keeper") {
-      const x = (kidBox.x0 + kidBox.x1) / 2;
-      const y = kidBox.y0 + (kidBox.y1 - kidBox.y0) * 0.7;
-      return kidBox.on && x > 0 && x < W && y > 0 && y < H ? { x, y } : null;
+    // (The keeper: a point on his box that a tap finds, low on him first, and not under the chat box, a card or the buttons over the room,
+    // as a door's picture is: at a tablet across the town chat covers the tower clerk's head and chest. The review of #1242, finding 6.)
+    if (kind === "keeper" || kind === "aside") {
+      const kb = kind === "keeper" ? kidBox : asideBox;
+      if (!kb.on) return null;
+      const rc = cv.getBoundingClientRect();
+      for (const fy of [0.7, 0.85, 0.55, 0.4, 0.25])
+        for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+          const x = kb.x0 + (kb.x1 - kb.x0) * fx;
+          const y = kb.y0 + (kb.y1 - kb.y0) * fy;
+          if (x > 0 && x < W && y > 0 && y < H && document.elementFromPoint(rc.left + x, rc.top + y) === cv) return { x, y };
+        }
+      return null;
     }
     // (A door to another room: the first, or the one to the room named (the walk-up's landing: "front" down, "top" up).)
     const ps = kind === "pass" ? (typeof sq === "string" ? room.passes.find((q) => q.to === sq) : room.pass) : null;
@@ -5010,9 +5155,15 @@ function startRoom(
     return pt.x >= 0 && pt.x <= W && pt.y >= 0 && pt.y <= H ? { x: pt.x, y: pt.y } : null;
   };
   /** (Tests) The camera: its zoom, where it looks, and the claw machine's close-up (0 to 1), with the claw's pose and the play's stage. */
+  /** (Tests) The room's second keeper: what he plays, whether his line shows, and whether you stand where you talk to him; null: none. */
+  const hookAside = () => {
+    if (!testSwitchesAllowed() || !def.aside) return null;
+    const h = you.here();
+    return { anim: asidePlay.anim, saying: !!asideSay, line: asideSay?.text ?? null, near: inAsideRange(room, h.c, h.r) };
+  };
   const hookCam = () =>
     testSwitchesAllowed()
-      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], claw: Math.round(clawE * 1000) / 1000, clawPlay: cab ? { stage: CLAW_PLAY.stage, held: clawNow.held, fall: clawNow.fall?.into ?? null, inTray: clawNow.inTray, down: Math.round(clawNow.down * 100) / 100 } : null }
+      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], frames: framesN, claw: Math.round(clawE * 1000) / 1000, clawPlay: cab ? { stage: CLAW_PLAY.stage, held: clawNow.held, fall: clawNow.fall?.into ?? null, inTray: clawNow.inTray, down: Math.round(clawNow.down * 100) / 100 } : null }
       : null;
   const hookRide = () => (testSwitchesAllowed() ? { ...seen, stepMs: you.stepMs, foot: youFoot.on ? [youFoot.x, youFoot.y] : null } : null);
   /** (Tests) A challenge's state: its step ("walk" until you're both on your marks), where you and the boss stand, the line and the board showing. */
@@ -5250,22 +5401,23 @@ function startRoom(
       // (The walk-out: whether it's on, the set's things still kept, and what's carried where, how solid.)
       out: walkOut ? { kept: keptNow.slice(), carried: carriedNow.map((q) => ({ item: q.item, at: [q.c, q.r], a: q.a ?? 1 })) } : null,
       alpha: Object.fromEntries(sceneFigs.map((p) => [p.name, p.a ?? 1])),
+      // (Don's part drawn over his table, seated: its rows from his frame's top, and where in them his drawing starts (its first row with
+      // a pixel), so a test reads how much of him shows over the table. RoomArt `overTable`.)
+      over: overDrawn ? { z: overDrawn.z, rows: overDrawn.rows, from: firstRow(overDrawn.img) } : null,
     };
   };
-  const hooks = window as unknown as { __shopStill?: typeof hookStill; __shopAt?: typeof hookAt; __shopCam?: typeof hookCam; __shopBench?: typeof hookBench; __shopRide?: typeof hookRide; __shopIntro?: typeof hookIntro; __shopCrew?: typeof hookCrew; __shopElves?: typeof hookElves; __shopLook?: typeof hookLook; __shopZebra?: typeof hookZebra; __shopBackDiff?: typeof hookBackDiff };
-  hooks.__shopZebra = hookZebra;
-  hooks.__shopLook = hookLook;
-  hooks.__shopElves = hookElves;
-  hooks.__shopAt = hookAt;
-  hooks.__shopCrew = hookCrew;
-  hooks.__shopIntro = hookIntro;
-  hooks.__shopRide = hookRide;
-  hooks.__shopCam = hookCam;
-  hooks.__shopBench = hookBench;
-  hooks.__shopStill = hookStill;
-  hooks.__shopBackDiff = hookBackDiff;
-  // (Birdie's split-flap board: what it says, as its flaps will stand.)
-  (window as unknown as { __shopFlaps?: () => { title: string; rows: string[] } | null }).__shopFlaps = () => art.flaps?.board.text() ?? null;
+  /** (Tests) The first row of a picture with a pixel in it. */
+  const firstRow = (img: CanvasImageSource & { width: number; height: number }): number => {
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const q = c.getContext("2d")!;
+    q.drawImage(img, 0, 0);
+    const d = q.getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
+    return c.height;
+  };
+  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
@@ -5277,6 +5429,19 @@ function startRoom(
     /** Talk with no crate (Rolling Dough's counter zebra): he says his next line. The card stays open. */
     talk: () => {
       if (front && def.says?.length) front.keeper(performance.now(), (saidLast = pickLine(def.says, saidLast)));
+    },
+    /**
+     * The second keeper's Talk (the Battle Tower's seal, Dec 5): his card closes and he says one of his lines, a new one each time, in a
+     * bubble over him, talking as it shows.
+     */
+    asideTalk: () => {
+      const da = def.aside;
+      if (!da?.says.length) return;
+      const now = performance.now();
+      asideSaid = pickLine(da.says, asideSaid);
+      asideSay = { text: asideSaid, until: now + lineMs(asideSaid) };
+      asidePlays("talk", now);
+      close();
     },
     /** Don Dough's Challenge: his card steps aside and his beat plays (once a visit), then the walk-out, then the challenge. */
     challenge: () => {
@@ -5341,6 +5506,7 @@ function startRoom(
       // (Out of the Funhouse: its claw machine's controls close; any play is already done on the server.)
       if (cab) closeClawMachine();
       halt();
+      offOpening();
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       removeEventListener("keydown", onKey);
@@ -5349,18 +5515,9 @@ function startRoom(
       cv.removeEventListener("pointerup", onUp);
       cv.removeEventListener("pointercancel", onCancel);
       cv.removeEventListener("wheel", onWheel);
-      delete hooks.__shopAt;
-      delete hooks.__shopCam;
-      delete hooks.__shopLook;
-      delete hooks.__shopBench;
-      delete hooks.__shopStill;
-      delete hooks.__shopBackDiff;
+      offHooks();
       gb?.dispose();
       gb = null;
-      delete hooks.__shopRide;
-      delete hooks.__shopIntro;
-      delete hooks.__shopCrew;
-      delete hooks.__shopZebra;
     },
   };
 }

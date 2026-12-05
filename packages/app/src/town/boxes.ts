@@ -12,7 +12,7 @@
  * Squares (c, r) and positions (x, y) as world.ts: x east, y north, a square's middle at whole numbers. A box's own space (the art's):
  * `u` a column of its front picture (px), `t` 0 at the front line to 1 at the back, `h` px up; 37 px a square.
  */
-import { N, proj, toCam, wrapF, wrapFX, wrapFY, type Pt, type View } from "./camera.ts";
+import { TOWN_W, proj, toCam, wrapF, wrapFX, wrapFY, type Pt, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { building } from "./buildings.ts";
 import { HEDGE, hedgeFront, hedgeTop, shed } from "./dressing.ts";
@@ -104,10 +104,39 @@ function withRear(box: TownBox): TownBox {
   if (!b) rears.set(box, (b = { ...box, rear: box.left ?? box.right! }));
   return b;
 }
+/**
+ * (The test plan, phase 4's job D: plan.ts `doublePlan`.) A picture, and a box, of copy `copy` of the plan: the same art under that
+ * copy's own name (`<id>@<copy + 1>`), so its pictures are its own (their names, their caches, their place in the build's files), one
+ * object a copy. Copy 0, the plan's own, is the art itself.
+ */
+const twinChs = new WeakMap<Character, Character[]>();
+export function twinCh(ch: Character, copy = 0): Character {
+  if (!copy) return ch;
+  let all = twinChs.get(ch);
+  if (!all) twinChs.set(ch, (all = []));
+  return (all[copy] ??= { ...ch, id: `${ch.id}@${copy + 1}` });
+}
+const twinSides = new WeakMap<SideArt, SideArt[]>();
+const twinSide = <S extends SideArt | null | undefined>(s: S, copy: number): S => {
+  if (!s) return s;
+  let all = twinSides.get(s);
+  if (!all) twinSides.set(s, (all = []));
+  return (all[copy] ??= { ...s, ch: twinCh(s.ch, copy) }) as S;
+};
+const twinBoxes = new WeakMap<TownBox, TownBox[]>();
+export function twinBox(box: TownBox, copy = 0): TownBox {
+  if (!copy) return box;
+  let all = twinBoxes.get(box);
+  if (!all) twinBoxes.set(box, (all = []));
+  return (all[copy] ??= { ...box, id: `${box.id}@${copy + 1}`, front: twinCh(box.front, copy), left: twinSide(box.left, copy), right: twinSide(box.right, copy), ...(box.back ? { back: twinSide(box.back, copy) } : {}), ...(box.rear ? { rear: twinSide(box.rear, copy) } : {}) });
+}
 /** A lot's building as a box: a home's, an everyday design's, or a row's look-alike (round 4), drawn the street town's bigger size. */
 export function lotArt(l: StreetLot): TownBox {
+  return twinBox(lotBox(l), l.copy);
+}
+function lotBox(l: StreetLot): TownBox {
   // (A home: drawn bigger again where the street town asks, round 6: rows.ts homePx.)
-  if (l.kind === "home") return big(withRear(homeBox(l.id as ArtHomeId)), homePx(l.id as ArtHomeId));
+  if (l.kind === "home" || l.twin) return big(withRear(homeBox(l.id as ArtHomeId)), homePx(l.id as ArtHomeId));
   if (l.look) return big(lookalike(l.look));
   if (l.wall) return wallArt(l.wall);
   if (l.ring !== undefined) return ringBox(l.ring);
@@ -159,7 +188,7 @@ const gameHome = (id: string): HomeId => (id === "blitz" ? "dash" : id) as HomeI
  * Every box in the street town: the lots (homes and everyday buildings, as the plan has them), then the sheds and the hedges among
  * `props` (world.ts PROPS, by index). Their sides a neighbour covers are marked.
  */
-export function streetBoxes(props: readonly { kind: string; x: number; y: number; v: number }[]): BoxInst[] {
+export function streetBoxes(props: readonly { kind: string; x: number; y: number; v: number; copy?: number }[]): BoxInst[] {
   const out: BoxInst[] = [];
   const add = (kind: BoxKind, box: TownBox, facing: Facing, cx: number, cy: number, extra: Partial<BoxInst>) => {
     const p = place(facing, cx, cy, box.front.w, pxOf(box));
@@ -172,14 +201,14 @@ export function streetBoxes(props: readonly { kind: string; x: number; y: number
     if (l.dir && l.at) {
       const h = box.front.w / pxOf(box) / 2;
       out.push({ i: out.length, kind: l.kind, box, facing: l.facing, ox: l.at.x - l.dir.ux * h, oy: l.at.y - l.dir.uy * h, ux: l.dir.ux, uy: l.dir.uy, bx: -l.dir.uy, by: l.dir.ux, fx: 0, fy: 0, home: null, lot, prop: -1, hideL: false, hideR: false, tile: null, props: [] });
-    } else if (l.kind === "portal" && l.at) add(l.kind, box, "S", l.at.x, l.at.y, { lot, home: "coliseum" });
+    } else if (l.kind === "portal" && l.at) add(l.kind, box, "S", l.at.x, l.at.y, { lot, home: l.copy ? null : "coliseum" });
     else if (l.at) add(l.kind, box, l.facing, l.at.x, l.at.y, { lot, home: null });
     else if (l.facing === "S") add(l.kind, box, "S", l.c0 + l.w / 2 - 0.5 + (l.shift ?? 0), l.r0 - 0.5 + box.inset, { lot, home: l.kind === "home" ? gameHome(l.id) : null });
     else add(l.kind, box, "W", l.c0 - 0.5 + box.inset, l.r0 + l.w / 2 - 0.5, { lot, home: null });
   });
   props.forEach((pr, prop) => {
     if (pr.kind === "shed") {
-      const b = shed(pr.v);
+      const b = twinBox(shed(pr.v), pr.copy);
       add("shed", b, "S", pr.x, pr.y - 0.4, { prop });
     }
   });
@@ -192,7 +221,7 @@ export function streetBoxes(props: readonly { kind: string; x: number; y: number
     const out2: (typeof hedges)[] = [];
     for (const h of list) {
       const last = out2[out2.length - 1];
-      if (last && last.length < HEDGE_RUN && next(last[last.length - 1]!.pr, h.pr)) last.push(h);
+      if (last && last.length < HEDGE_RUN && (last[0]!.pr.copy ?? 0) === (h.pr.copy ?? 0) && next(last[last.length - 1]!.pr, h.pr)) last.push(h);
       else out2.push([h]);
     }
     return out2;
@@ -201,13 +230,13 @@ export function streetBoxes(props: readonly { kind: string; x: number; y: number
     const { box, tile } = hedgeRun(run.map((h) => h.pr.v));
     const a = run[0]!.pr;
     const z = run[run.length - 1]!.pr;
-    add("hedge", box, "S", (a.x + z.x) / 2, a.y - HEDGE.deep, { prop: run[0]!.i, props: run.map((h) => h.i), tile });
+    add("hedge", twinBox(box, a.copy), "S", (a.x + z.x) / 2, a.y - HEDGE.deep, { prop: run[0]!.i, props: run.map((h) => h.i), tile: twinCh(tile, a.copy) });
   }
   for (const run of runs(ns, (a, b) => a.x === b.x && b.y === a.y - 1)) {
     const { box, tile } = hedgeRun(run.map((h) => h.pr.v));
     const a = run[0]!.pr;
     const z = run[run.length - 1]!.pr;
-    add("hedge", box, "W", a.x - HEDGE.deep, (a.y + z.y) / 2, { prop: run[0]!.i, props: run.map((h) => h.i), tile });
+    add("hedge", twinBox(box, a.copy), "W", a.x - HEDGE.deep, (a.y + z.y) / 2, { prop: run[0]!.i, props: run.map((h) => h.i), tile: twinCh(tile, a.copy) });
   }
   for (const b of out) {
     // (W-facing: the front's middle is the line's middle too.)
@@ -379,11 +408,11 @@ let P: BoxPlan;
 let BI: BoxInst;
 let BX: TownBox;
 let V: View;
-let offX = 0;
-let offY = 0;
-let CUT = 0;
+// (The box being planned's offsets and near cut: 0, 1 and 2. In a typed array, not module `let`s, Nov 27: a module variable holding a
+// fraction is a new boxed number each time it's set, three a box a frame, a few hundred boxes: much of walking's garbage.)
+const OFF = new Float64Array(3);
 /** A world point of the box being planned into the camera's frame (`cq`). */
-const atCam = (x: number, y: number) => toCam(V, x + offX, y + offY, cq);
+const atCam = (x: number, y: number) => toCam(V, x + OFF[0]!, y + OFF[1]!, cq);
 function grow(x: number, y: number): void {
   if (x < P.minX) P.minX = x;
   if (x > P.maxX) P.maxX = x;
@@ -403,7 +432,7 @@ function planWall(w: WallPlan, ch: Character | null, u0: number, t0: number, u1:
   atCam(wp.x, wp.y);
   w.dx = (ax + cq.dx) / 2;
   w.dz = (az + cq.dz) / 2;
-  if (Math.max(az, cq.dz) < CUT) return;
+  if (Math.max(az, cq.dz) < OFF[2]!) return;
   // (A wall running past the camera, a row's beside you: only its part in front of the camera, cut where it passes the near plane.)
   let bx = cq.dx;
   let bz = cq.dz;
@@ -469,10 +498,10 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
   BI = b;
   BX = box;
   V = v;
-  CUT = cut;
+  OFF[2] = cut;
   // Every point from the camera, the nearest way round the wrap from the box's front line's middle.
-  offX = wrapFX(b.fx - camX) - b.fx;
-  offY = wrapFY(b.fy - camY) - b.fy;
+  OFF[0] = wrapFX(b.fx - camX) - b.fx;
+  OFF[1] = wrapFY(b.fy - camY) - b.fy;
   p.on = false;
   p.minX = p.minY = Infinity;
   p.maxX = p.maxY = -Infinity;
@@ -543,8 +572,9 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
     atCam(wp.x, wp.y);
     fp.dz = cq.dz;
     // In one piece when the affine through its first, second and last corners puts a quad's third within a pixel of where it is.
-    // (A hedge's top is thin: always one piece.)
-    fp.whole = fg.n === 3 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine;
+    // (A hedge's top is thin: always one piece. So is any face that isn't four-cornered: the two halves, box-draw.ts `halves`, are a
+    // quad's, and a fifth corner's part would be drawn through the wrong half's affine.)
+    fp.whole = fg.n !== 4 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine;
     fp.on = true;
     p.light[i] = faceLight(nw.x, nw.y, fg.nz, v.hc, v.hs);
     fdz[nOrd] = fp.dz;
@@ -583,16 +613,28 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
  * top whose drawn pixels span a fifth of its body (first frame). Worked out once a picture.
  */
 const solidTops = new WeakMap<TownBox, number>();
+/** (Nov 27) Each front's first frame's drawn pixels (1 a pixel, row by row), shared by every box with that front. */
+const frontPixels = new WeakMap<object, Uint8Array>();
+/** (Nov 28) A box's solid top as a visit on this build and layout worked it out (Town.tsx keeps them for the next visit). */
+export function setSolidTop(box: TownBox, t: number): void {
+  solidTops.set(box, t);
+}
 export function solidTop(box: TownBox): number {
   let t = solidTops.get(box);
   if (t === undefined) {
     const ch = box.front;
-    const rows = frameKeys(ch, ch.anims.idle!.frames[0]!);
+    let px = frontPixels.get(ch);
+    if (!px) {
+      const rows = frameKeys(ch, ch.anims.idle!.frames[0]!);
+      px = new Uint8Array(ch.w * ch.h);
+      for (let y = 0; y < ch.h; y++) for (let x = 0; x < ch.w; x++) if (rows[y]?.[x]) px[y * ch.w + x] = 1;
+      frontPixels.set(ch, px);
+    }
     const need = Math.max(4, 0.2 * (box.body.x1 - box.body.x0));
     t = 0;
     for (let y = 0; y < ch.h; y++) {
       let n = 0;
-      for (let x = box.body.x0; x <= box.body.x1; x++) if (rows[y]?.[x]) n++;
+      for (let x = box.body.x0; x <= box.body.x1; x++) if (x >= 0 && x < ch.w && px[y * ch.w + x]) n++;
       if (n >= need) {
         t = ch.foot[1] - y;
         break;
@@ -617,9 +659,9 @@ export function wholeFits(fg: FaceGeom, fp: FacePlan): number {
   if (!m) return Infinity;
   const X = AF[0]! * fg.tx[2]! + AF[2]! * fg.ty[2]! + AF[4]!;
   const Y = AF[1]! * fg.tx[2]! + AF[3]! * fg.ty[2]! + AF[5]!;
-  return Math.hypot(X - fp.x[2]!, Y - fp.y[2]!);
+  return Math.sqrt((X - fp.x[2]!) ** 2 + (Y - fp.y[2]!) ** 2);
 }
 const AF = new Float64Array(6);
 
 /** (Tests) Squares in the world: N. */
-export const WORLD = N;
+export const WORLD = TOWN_W;

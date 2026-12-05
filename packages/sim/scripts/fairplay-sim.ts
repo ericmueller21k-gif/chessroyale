@@ -18,26 +18,8 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import {
-  CROWD_KNOCKOUTS,
-  CROWD_STAGE_ROUNDS,
-  FAIRPLAY,
-  RATING_CURVE,
-  honestChance,
-  matchSignals,
-  moveEvidence,
-  mulberry32,
-  playerLevel,
-  referenceStrength,
-  skipReason,
-  crowdRate,
-  type FairLevel,
-  type FairLevels,
-  type FairMove,
-  type FairScore,
-  type FairSignals,
-  type FairSummary,
-} from "@chessroyale/core";
+import { CROWD_KNOCKOUTS, CROWD_STAGE_ROUNDS, FAIRPLAY, RATING_CURVE, mulberry32 } from "@chessroyale/core";
+import { looksHuman, honestChance, matchSignals, moveEvidence, playerLevel, referenceStrength, skipReason, crowdRate, type FairLevel, type FairLevels, type FairMove, type FairScore, type FairSignals, type FairSummary } from "@chessroyale/anticheat";
 import { pickDepth, randUint, skillPick } from "../src/skill.ts";
 import type { BankGame, BankPosition } from "./fairplay-bank.ts";
 import { MAIA_FILE, MAIA_RATINGS, type MaiaEntry } from "./fairplay-maia.ts";
@@ -45,8 +27,11 @@ import { MAIA_FILE, MAIA_RATINGS, type MaiaEntry } from "./fairplay-maia.ts";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const PLAYERS = Number(process.argv[2] ?? 2000);
 const MATCHES = Number(process.argv[3] ?? 5);
-const rng = mulberry32(2026);
+let seeded = mulberry32(2026);
+const rng = () => seeded();
 const rand = randUint(rng);
+/** Starts the draws again from `seed` (FAIRPLAY_RELEASE: each kind its own, so a shard plays a kind exactly as one box does). */
+const reseed = (seed: number) => void (seeded = mulberry32(seed));
 
 // ---------------- The bank ----------------
 
@@ -409,6 +394,87 @@ const quant = (xs: number[], q: number) => {
 };
 
 const t0 = Date.now();
+
+// FAIRPLAY_RELEASE=1 (the way out of the engine pool, Nov 30; FAIRPLAY.release; core looksHuman; the crowd's automatic release since Dec 2,
+// server fairplay.ts crowdPoolAct): each kind pooled at its first match and played through MATCHES matches, every one deep-checked in full
+// as a pooled player's are. After each, as the server does: the lock (playerLevel over the newest 20 pool matches at the ban level), then
+// the release. Two releases side by side (the #1139 delta review's D2): "every match", a look after each of the first LOOKS matches (the
+// server's rule before D2), and "one look", looksHuman over the first `release.lookAt` pool matches only (once those are deep-checked: the
+// rule since D2). The first release counts (a second pooling goes to a person). Each kind is seeded by its place, so SHARD=i/N (one kind
+// in every N) plays a kind as one box does; a shard writes its kinds' rows only. Writes reports/fairplay-release.md and stops.
+if (process.env.FAIRPLAY_RELEASE) {
+  const st: Settings = { signals: FAIRPLAY.signals, score: FAIRPLAY.score, levels: FAIRPLAY.levels, queueScore: FAIRPLAY.deep.queueScore, near: FAIRPLAY.deep.nearBestLoss };
+  const LOOKS = Number(process.env.FAIRPLAY_RELEASE_LOOKS ?? Math.max(1, MATCHES - 5));
+  const once = FAIRPLAY.release.lookAt;
+  const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
+  const rows = [
+    "# The way out of the engine pool: the simulation",
+    "",
+    `\`FAIRPLAY_RELEASE=1 npx tsx packages/sim/scripts/fairplay-sim.ts ${PLAYERS} ${MATCHES}\` (fairplay-sim.ts's players and bank; on GitHub's runners, one kind a runner: \`SHARD\`). Each player pooled before their first match and played through ${MATCHES} matches, every one deep-checked in full (as a pooled player's are). After each match, as the server does (\`crowdPoolAct\`): **the lock** (the newest 20 pool matches at the crowd's ban level: pooled until a person decides), then **the release** ("Looks human now", \`FAIRPLAY.release\`: the newest ${FAIRPLAY.release.matches} with ${FAIRPLAY.score.minCounted}+ counted moves, each deep-checked, at strength ${FAIRPLAY.release.maxPerf} or under and evidence ${FAIRPLAY.release.maxEvidence} or under, no more top-3 picks and no more engine-like ones than honest players that strong (\`top3\`, \`like\`), none since the pooling at the one-match bar). The first release counts: a second pooling goes to a person.`,
+    "",
+    `- **Every match** (the server's rule before the #1139 delta review's D2): a look after each of the first ${LOOKS} matches, each a new window of the newest ${FAIRPLAY.release.matches}.`,
+    `- **One look** (the rule since D2, \`release.lookAt\`): looksHuman over the first ${once} pool matches only, a fixed set, so it reads them once (when they're all deep-checked); the lock still after every match.`,
+    `- **Again within 5:** of those released by "every match", the share pooled again within 5 matches after it (the closer watch: their matches since the release at the ban level).`,
+    "",
+    `| Who | Players | Every match: out within ${once} / 40 / ${LOOKS} matches (per 1,000) | Every match: locked first (per 1,000) | Every match: out, then pooled again within 5 | One look: out (per 1,000) | One look: locked within ${LOOKS} (per 1,000) | Matches with ${FAIRPLAY.score.minCounted}+ counted moves in the first ${once} (median) |`,
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+  ];
+  const head = rows.length;
+  const H = 3_600_000;
+  const kinds = [...CHEATERS, ...HONEST.filter((k) => k.elo >= 1800), ...(maiaData ? MAIA : [])];
+  kinds.forEach((kind, ki) => {
+    if (ki % shards !== shard) return;
+    reseed(2026 + ki);
+    const subs = run([kind], Math.round(PLAYERS / 4));
+    const out = [0, 0, 0];
+    let locked = 0;
+    let again = 0;
+    let onceOut = 0;
+    let onceLocked = 0;
+    const enough: number[] = [];
+    for (const sub of subs) {
+      // (Each match measured against the strength before it, as the server does: the reference from the 10 matches before, the review
+      // of #1088, N7.)
+      const ms: (FairSummary & { at: number; deepDone: boolean })[] = [];
+      let lockAt = 0;
+      let outAt = 0;
+      let lookOut = false;
+      let repooled = false;
+      sub.movesByMatch.forEach((raw, m) => {
+        const at = (m + 1) * H;
+        const ref = referenceStrength(ms.slice(-10).map((x) => x.perf), null);
+        ms.push({ ...matchSignals(deepCheck(raw, st), ref, st.signals, st.score, st.near), at, deepDone: true });
+        if (m >= LOOKS) {
+          // (After a release by every match: the closer watch, their matches since it alone.)
+          if (outAt && m < outAt + 5 && playerLevel(ms.slice(outAt), at + 1, st.levels).level === "ban") repooled = true;
+          return;
+        }
+        const inPool = [...ms].reverse();
+        if (!lockAt && playerLevel(inPool.slice(0, 20), at + 1, st.levels).level === "ban") lockAt = m + 1;
+        if (outAt && m < outAt + 5 && playerLevel(ms.slice(outAt), at + 1, st.levels).level === "ban") repooled = true;
+        if (!lockAt && !outAt && looksHuman(inPool, 1)) outAt = m + 1;
+        if (m + 1 === once && !lockAt) lookOut = looksHuman(ms, 1);
+      });
+      [once, 40, LOOKS].forEach((k, i) => outAt && outAt <= k && out[i]!++);
+      if (lockAt && !outAt) locked++;
+      if (outAt && repooled) again++;
+      if (lookOut) onceOut++;
+      // (One look: locked before it, or after it when it didn't release them.)
+      if (lockAt && !lookOut) onceLocked++;
+      enough.push(ms.slice(0, once).filter((m) => m.counted >= FAIRPLAY.score.minCounted).length);
+    }
+    const n = subs.length;
+    rows.push(
+      `| ${kind.name} | ${n} | ${out.map((x) => per1000(x / n)).join(" / ")} | ${per1000(locked / n)} | ${out[2] ? pct(again / out[2]) : "–"} | ${per1000(onceOut / n)} | ${per1000(onceLocked / n)} | ${quant(enough, 0.5)} |`,
+    );
+    console.log(rows.at(-1));
+  });
+  const text = (shards > 1 ? rows.slice(head) : rows).join("\n") + "\n";
+  writeFileSync(root + "reports/fairplay-release.md", text);
+  console.log(text);
+  process.exit(0);
+}
+
 const honest = run(HONEST, PLAYERS);
 const cheaters = run(CHEATERS, Math.round(PLAYERS / 4));
 const cheatersSame = run(CHEATERS, Math.round(PLAYERS / 8), true, true);

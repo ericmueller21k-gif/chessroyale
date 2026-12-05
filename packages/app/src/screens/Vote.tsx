@@ -6,12 +6,16 @@ import {
   bossFinalOption,
   clampToZone,
   rosterWithout,
+  isMidgameVote,
+  CROWD_MIDGAME,
   voteHomeSpots,
   voteZoneAt,
   voteZoneBox,
   voteZoneCentre,
   voteZoneFor,
   voteZoneSpot,
+  VOTE_RESET,
+  VOTE_TAGS,
   type BoardSpot,
   type ItemLook,
   type PregameVote,
@@ -20,10 +24,10 @@ import {
 import { START_FEN } from "@chessroyale/chess";
 import { Avatar } from "../components/Items.tsx";
 import { Board } from "../components/Board.tsx";
-import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
+import { TimerBar, useNowAt } from "../components/Countdown.tsx";
 import { EvalBar } from "../components/EvalBar.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
-import type { GameView, VoteView } from "../game.ts";
+import { versus, type GameView, type VoteView } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { underBoardView } from "../prefs.ts";
 import { play } from "../sound.ts";
@@ -39,7 +43,7 @@ import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 const EMPTY_FEN = "8/8/8/8/8/8/8/8 w - - 0 1";
 /** How long a pawn takes to glide into its zone (the CSS transition on .vote-pawn). */
 const GLIDE_MS = 700;
-/** Between the votes: everyone's pawn walks back to its starting spot over the result's last this-many ms. */
+/** Between the votes: the banner fades over the result's last this-many ms (the pawns stay put: VOTE_RESET). */
 const RESET_MS = 650;
 /** After the last vote: the pawns and zones fade over the result's last this-many ms… */
 const LEAVE_MS = 950;
@@ -64,16 +68,54 @@ function zoneOnScreen(zone: number, orientation: Orientation) {
 }
 
 /**
- * Someone else's pawn: faint (a "ghost"), dressed as they are. It glides when its spot changes (CSS), and pawns
- * lower on the screen stand in front.
+ * A pawn's pop as a vote after the first opens (VOTE_RESET), as its CSS animation delay, taken once from when it's drawn: a pawn
+ * drawn again later picks up where its pop is (a negative delay; LESSONS, Nov 12), and one drawn after its pop is simply there.
+ * `popAt` null: no pop.
  */
-const VotePawn = memo(function VotePawn({ id, left, top, look, side, voted }: { id: string; left: number; top: number; look?: ItemLook; side: "w" | "b"; voted: boolean }) {
+function usePopDelay(popAt: number | null) {
+  const [delay] = useState(() => (popAt === null ? null : popAt - Date.now()));
+  return delay === null || delay <= -VOTE_RESET.popMs ? null : delay;
+}
+/**
+ * Every moment at which the vote screen's look changes (each time it compares the time with): the vote's close, each vote showing and
+ * its pawn landing, the crowd's walk to the winner and its line, the banner's and the board's cues before the next vote or the game,
+ * the "in N…" seconds, and the zone tags' show (VoteZoneTags).
+ */
+export function voteMoments(vote: VoteView, animate: boolean): number[] {
+  const out = [vote.until, vote.startsAt, vote.startsAt + VOTE_TAGS.showMs];
+  for (const v of vote.votes) out.push(v.at, v.at + GLIDE_MS);
+  const joined = vote.votes.filter((v) => v.joined);
+  const walkedAt = joined.length && animate ? Math.max(...joined.map((v) => v.at)) + GLIDE_MS : -Infinity;
+  out.push(walkedAt, Math.max(walkedAt, vote.until) + CROWD_LINE_MS);
+  const nextAt = vote.nextAt;
+  if (nextAt !== undefined && nextAt !== null && Number.isFinite(nextAt)) {
+    out.push(nextAt - RESET_MS, nextAt - LEAVE_MS, nextAt - DROP_MS);
+    for (let k = 0; k <= 120 && nextAt - k * 1000 > vote.startsAt; k++) out.push(nextAt - k * 1000);
+  }
+  return out.filter(Number.isFinite);
+}
+
+/** The class and style a popping pawn adds. */
+const popClass = (delay: number | null) => (delay === null ? "" : " fresh");
+const popStyle = (delay: number | null) => (delay === null ? {} : { animationDelay: `${delay}ms`, animationDuration: `${VOTE_RESET.popMs}ms` });
+
+/**
+ * Someone else's pawn: faint (a "ghost"), dressed as they are. It glides into a zone when it votes (CSS), and pawns
+ * lower on the screen stand in front. Each vote draws it anew on its side (keyed by the vote): nobody walks back.
+ */
+const VotePawn = memo(function VotePawn({ id, left, top, look, side, voted, popAt }: { id: string; left: number; top: number; look?: ItemLook; side: "w" | "b"; voted: boolean; popAt: number | null }) {
+  const delay = usePopDelay(popAt);
   return (
-    <span class={`vote-pawn${voted ? " in" : ""}`} data-id={id} style={{ left: `${left}%`, top: `${top}%`, zIndex: String(Math.round(top * 10)) }}>
+    <span class={`vote-pawn${voted ? " in" : ""}${popClass(delay)}`} data-id={id} style={{ left: `${left}%`, top: `${top}%`, zIndex: String(Math.round(top * 10)), ...popStyle(delay) }}>
       <Avatar look={look} side={side} />
     </span>
   );
 });
+
+/** Your pawn's pop (first, as the vote opens): its delay taken once, as it's drawn (keyed by the vote). */
+function MyPop({ popAt, children }: { popAt: number | null; children: (delay: number | null) => ComponentChildren }) {
+  return <>{children(usePopDelay(popAt))}</>;
+}
 
 /** A count that pops (a quick scale bump) each time it goes up: the tally bubbling up as votes land. */
 function PopCount({ n, class: cls }: { n: number; class: string }) {
@@ -92,6 +134,8 @@ export interface VotePlayer {
   isBot: boolean;
   team?: "w" | "b" | null;
   look?: ItemLook;
+  /** Cut (a 50 v 50): not in a vote during the game. */
+  out?: boolean;
 }
 
 /** What the vote board needs from a match: Crowd's (GameView) or Squads' (its lobby, as screens/Squads.tsx adapts it). */
@@ -100,7 +144,7 @@ export interface VoteHost {
   isYou(id: string): boolean;
   castVote(option: number): void;
   /** (A Crowd match's settings say which votes it holds: pregameVotes, through heldVotes; Squads passes its own `def`.) */
-  settings: { voteYouScale?: number } & Partial<Pick<Settings, "mode" | "crowdTeams" | "augments" | "crowdCuts">>;
+  settings: { voteYouScale?: number } & Partial<Pick<Settings, "mode" | "crowdTeams" | "augments" | "crowdCuts" | "crowdMidgame" | "moveClockSeconds" | "openingMoves" | "crowdStart">>;
   evaluate?: GameView["evaluate"];
 }
 
@@ -110,8 +154,9 @@ export interface VoteHost {
  * everyone else's is a faint ghost. Drag your pawn into one of the three zones (or tap a zone, or tap a card) to vote
  * (a tap on a zone takes your pawn there: Eric, Nov 2). Everyone's pawn glides into the zone they vote for as the votes come in, and each zone's count pops
  * as it goes up. When time's up the winning zone lights up and everyone who didn't vote walks into it ("No vote?
- * You're with the crowd"), then the banner names the winner; between the votes everyone walks back to their spot,
- * and after the last one the pawns fade and the real pieces drop into place for the game.
+ * You're with the crowd"), then the banner names the winner. Between the votes nobody walks back (Eric, Nov 28): the pawns
+ * stay in their zones, and as the next vote opens each is gone from there and pops up on its side (VOTE_RESET). After
+ * the last one the pawns fade and the real pieces drop into place for the game.
  */
 /**
  * The first-time hint for a pawn vote (the 1 v 1 core's, shared: once per device, whichever mode's vote comes first),
@@ -125,7 +170,7 @@ function FirstVoteHint({ open, done }: { open: boolean; done: boolean }) {
 /** A Crowd match's votes, the one held among them (heldVotes: by the message's id, else its settings' pregameVotes). */
 function crowdVotes(vote: VoteView, match: VoteHost): readonly PregameVote[] {
   const s = match.settings;
-  return heldVotes(vote, { mode: s.mode ?? "crowd", crowdTeams: s.crowdTeams ?? true, augments: s.augments ?? true, crowdCuts: s.crowdCuts });
+  return heldVotes(vote, { ...s, mode: s.mode ?? "crowd", crowdTeams: s.crowdTeams ?? true, augments: s.augments ?? true, crowdCuts: s.crowdCuts });
 }
 
 export function VoteScreen({
@@ -171,9 +216,11 @@ export function VoteScreen({
     off.length && given.id === "format"
       ? { ...given, options: given.options.map((o) => (o.id === "boss" ? { ...bossFinalOption(rosterWithout(off)), ...(o.disabled ? { disabled: true } : {}) } : o)) }
       : given;
-  const now = useFrameNow();
-  const computerFrame = useMedia(CROWD_FRAME) && !!frame;
+  // (Its look changes only at moments it knows: drawn again at each of them, not every frame (Dec 3, perf-battle-2: a hundred pawns
+  // drawn every frame took a slowed phone's whole main thread). `voteMoments`: every moment the code below compares the time with.)
   const animate = useBoardAnimations();
+  const now = useNowAt(voteMoments(vote, animate));
+  const computerFrame = useMedia(CROWD_FRAME) && !!frame;
   const side = match.standings().find((s) => s.isYou)?.team ?? "w";
   const orientation: Orientation = side === "w" ? "white" : "black";
   // Option to zone and back, for this screen: the options run left to right whichever side you're on (voteZoneFor).
@@ -182,19 +229,31 @@ export function VoteScreen({
   const open = counting && now < vote.until;
   const last = vote.index + 1 >= vote.count;
   const nextAt = vote.nextAt ?? Infinity;
-  // After the result: everyone goes back to their spot for the next vote, or (after the last) the game takes over.
+  // After the result: the banner goes before the next vote, or (after the last) the game takes over.
   const resetting = !counting && !last && now >= nextAt - RESET_MS;
   const leaving = !counting && last && now >= nextAt - LEAVE_MS;
   const dropping = !counting && last && now >= nextAt - DROP_MS;
   // (The pieces that drop in: the game's own start, Freestyle's shuffled back rows when the start vote chose it.)
   const start = vote.start ?? START_FEN;
-  // (After the last vote they fade where they stand.)
-  const home = resetting;
+  // A vote during a 50 v 50 (CROWD_MIDGAME): the pre-game vote's own empty board over the game's, in its place (Eric, Dec 3: "just make
+  // a fake board overlay on top of the real board, then remove it after voting"); the players still in vote. Counted, the pawns fade
+  // and the game's pieces drop back in, as after the pre-game votes: the same position, or after a restart the new game's start.
+  const mid = isMidgameVote(vote.id) && !!vote.fen;
+  const restarted = mid && !!vote.patch?.crowdStageFrom;
+  // (Its stage as the top bar names it, by the cut it follows: "34 v 34", "4 v 4".)
+  const midgame = match.settings.crowdMidgame ?? CROWD_MIDGAME;
+  const midKeep = match.settings.crowdCuts?.[(vote.id === "restart" ? midgame.restartAfterCut : midgame.timeAfterCut) - 1]?.keep;
+  const midStage = midKeep ? versus(midKeep) : "";
+  const after = mid && !restarted ? vote.fen! : start;
+  const boardFen = dropping ? after : EMPTY_FEN;
+  // A vote after the first: each pawn pops up on its side as it opens, one after another (VOTE_RESET; yours first). None without
+  // animations. (The pawns stay in their zones until then; after the last vote they fade where they stand.)
+  const popFrom = animate && vote.index > 0 ? vote.startsAt : null;
   // The game's screen makes its board bigger when the space under it is folded (that space's own setting): so does this.
   const [towerClosed] = useState(() => !underBoardView().open);
 
-  // Everyone in the match, their look, and their starting spot (seeded by id: the same in both votes).
-  const players = useMemo(() => match.standings(), [vote.key]);
+  // Everyone in the match (during the game, everyone still in), their look, and their starting spot (seeded by id: the same in every vote).
+  const players = useMemo(() => match.standings().filter((p) => !mid || !p.out), [vote.key]);
   const me = players.find((p) => p.isYou) ?? null;
   const spots = useMemo(() => voteHomeSpots(players.map((p) => ({ id: p.id, side: p.team === "b" ? "b" : "w" }))), [players]);
   const looks = useMemo(() => new Map(players.map((p) => [p.id, pawnLook(p)])), [players]);
@@ -211,7 +270,8 @@ export function VoteScreen({
   // (but those who join the winner as they land).
   const landed = (v: VoteView["votes"][number]) => !animate || (!counting && !v.joined) || match.isYou(v.playerId) || v.at + GLIDE_MS <= now;
   const counts = def.options.map((_, i) => visible.filter((v) => v.option === i && landed(v)).length);
-  const canAct = open && (!mine || !!vote.changeAllowed);
+  // (A vote during the game is the players still in: someone cut watches, the cards greyed. The review of #1186, S1.)
+  const canAct = open && !(mid && !me) && (!mine || !!vote.changeAllowed);
 
   // Where each voter lands in their zone: the next free spot on their side's half, in the order the votes arrive.
   const landing = useRef<{ key: string; spot: Map<string, { option: number; k: number }>; next: Map<string, number> }>({ key: "", spot: new Map(), next: new Map() });
@@ -304,13 +364,13 @@ export function VoteScreen({
   // (Yours is a little bigger than the others: its spot keeps it inside the board's edge.)
   const seeded = me ? spots.get(me.id) : undefined;
   const myHome = seeded && { x: Math.min(7.64, Math.max(0.36, seeded.x)), y: seeded.y };
-  const myVoted = mine && !home ? (myDrop?.key === vote.key && myDrop.option === mine.option ? myDrop.spot : voteZoneCentre(zoneOf(mine.option), side)) : null;
+  const myVoted = mine ? (myDrop?.key === vote.key && myDrop.option === mine.option ? myDrop.spot : voteZoneCentre(zoneOf(mine.option), side)) : null;
   const myAt = dragAt ? { x: dragAt.x, y: dragAt.y + (orientation === "white" ? 0.3 : -0.3) } : (myVoted ?? myHome);
   const myLook = me ? looks.get(me.id)! : pawnLook({ id: "", isYou: true, isBot: false });
   const overZone = dragAt ? voteZoneAt(dragAt) : null;
   const overOption = overZone === null ? null : zoneOf(overZone);
 
-  const nextLabel = next ? next(vote.index + 1) : vote.index + 1 < vote.count ? (crowdVotes(vote, match)[vote.index + 1]?.title ?? "The game begins") : "The game begins";
+  const nextLabel = next ? next(vote.index + 1) : mid ? (restarted ? "A new game begins" : "The game goes on") : vote.index + 1 < vote.count ? (crowdVotes(vote, match)[vote.index + 1]?.title ?? "The game begins") : "The game begins";
   const nextIn = vote.nextAt ? Math.max(0, Math.ceil((vote.nextAt - now) / 1000)) : null;
   const hint = winner
     ? joined.length && now < Math.max(walkedAt, vote.until) + CROWD_LINE_MS
@@ -320,13 +380,17 @@ export function VoteScreen({
       : `${nextLabel}${nextIn ? ` in ${nextIn}…` : "…"}`
     : !open
       ? "Counting the votes…"
-      : mine
+      : mid && !me
+        ? "The players still in are voting."
+        : mine
         ? vote.changeAllowed
           ? "Vote in. Drag to change it."
           : "Vote in. Watch the crowd decide."
         : selected
           ? "Now tap a zone."
-          : "Drag your pawn or tap a card.";
+          : vote.id === "restart"
+            ? "Your score stays the same whatever wins."
+            : "Drag your pawn or tap a card.";
 
   return (
     <div class={`screen game vote-screen${towerClosed ? " tower-closed" : ""}${frame ? " cf-vote" : ""}`}>
@@ -334,9 +398,7 @@ export function VoteScreen({
           bar), so the board stays exactly where it is when the game begins. */}
       <div class="hud-row vote-hud">
         <div class="hud vote-title">
-          <span class="vote-step">
-            Vote {vote.index + 1} of {vote.count}
-          </span>
+          <span class="vote-step">{mid ? midStage : `Vote ${vote.index + 1} of ${vote.count}`}</span>
           <h1>{def.title}</h1>
         </div>
         {extra}
@@ -347,8 +409,8 @@ export function VoteScreen({
           {hint}
         </div>
         <div class={`board-row vote-board-row${dropping ? " dropping" : ""}`}>
-          {evalBar && <EvalBar fen={start} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} />}
-          <Board fen={dropping ? start : EMPTY_FEN} orientation={orientation} animate={false}>
+          {evalBar && <EvalBar fen={after} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} />}
+          <Board fen={boardFen} orientation={orientation} animate={false}>
             {counting && <TimerBar startsAt={vote.startsAt} deadline={vote.until} total={Math.max(1, vote.until - vote.startsAt)} quiet={!chime} />}
             <div
               ref={layer}
@@ -370,15 +432,16 @@ export function VoteScreen({
                 })}
               </div>
               <div class="vote-pawns" aria-hidden="true">
-                {players.map((p) => {
+                {players.map((p, i) => {
                   if (p.isYou) return null;
                   const at = landing.current.spot.get(p.id);
-                  const voted = !home && !!at && votedIds.has(p.id);
+                  const voted = !!at && votedIds.has(p.id);
                   const pawnSide = p.team === "b" ? "b" : "w";
                   const spot = voted ? voteZoneSpot(zoneOf(at!.option), pawnSide, at!.k) : spots.get(p.id)!;
                   const { left, top } = onScreen(spot, orientation);
                   const look = looks.get(p.id)!;
-                  return <VotePawn key={p.id} id={p.id} left={left} top={top} look={look.look} side={pawnSide} voted={voted} />;
+                  const popAt = popFrom === null ? null : popFrom + ((VOTE_RESET.spreadMs - VOTE_RESET.popMs) * (i + 1)) / players.length;
+                  return <VotePawn key={`${vote.key}:${p.id}`} id={p.id} left={left} top={top} look={look.look} side={pawnSide} voted={voted} popAt={popAt} />;
                 })}
               </div>
               {/* Each zone's count, on its far half (the other team's): your team's votes and your pawn land on the near
@@ -411,19 +474,23 @@ export function VoteScreen({
                 />
               )}
               {myAt && (
-                <span
-                  class={`vote-pawn vote-me${dragAt ? " lifted" : ""}${selected ? " selected" : ""}${canAct ? " can" : ""}${mine && !home ? " in" : ""}`}
-                  style={{ left: `${onScreen(myAt, orientation).left}%`, top: `${onScreen(myAt, orientation).top}%` }}
-                  role="button"
-                  aria-label={canAct ? "Your pawn: drag it into a zone to vote" : "Your pawn"}
-                  onPointerDown={onDown}
-                  onPointerMove={onMove}
-                  onPointerUp={onUp}
-                  onPointerCancel={onCancel}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Avatar look={myLook.look} side={side} live />
-                </span>
+                <MyPop key={vote.key} popAt={popFrom}>
+                  {(delay) => (
+                    <span
+                      class={`vote-pawn vote-me${dragAt ? " lifted" : ""}${selected ? " selected" : ""}${canAct ? " can" : ""}${mine ? " in" : ""}${popClass(delay)}`}
+                      style={{ left: `${onScreen(myAt, orientation).left}%`, top: `${onScreen(myAt, orientation).top}%`, ...popStyle(delay) }}
+                      role="button"
+                      aria-label={canAct ? "Your pawn: drag it into a zone to vote" : "Your pawn"}
+                      onPointerDown={onDown}
+                      onPointerMove={onMove}
+                      onPointerUp={onUp}
+                      onPointerCancel={onCancel}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Avatar look={myLook.look} side={side} live />
+                    </span>
+                  )}
+                </MyPop>
               )}
             </div>
             {counting && <FirstVoteHint key={vote.key} open={open} done={!!mine} />}

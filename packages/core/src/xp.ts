@@ -9,7 +9,7 @@ import { BOOST_CRATE_NAME, CRATE_BONUS_NAME } from "./coin-boost.ts";
  */
 
 /** Why a game earned no XP. */
-export type XpNone = "short" | "resigned" | "left" | "guest" | "test" | "banned" | "limit" | "paused";
+export type XpNone = "short" | "resigned" | "left" | "guest" | "test" | "banned" | "limit" | "paused" | "unchecked";
 
 /** What each reason says on the result screen, in plain words. */
 export const XP_NONE_LINES: Readonly<Record<XpNone, string>> = {
@@ -22,6 +22,9 @@ export const XP_NONE_LINES: Readonly<Record<XpNone, string>> = {
   limit: "No XP: daily solo limit reached.",
   // (The kill switch PAUSE_REWARDS, Nov 9: nothing is granted while it's on; the game still plays and its result is kept.)
   paused: "Rewards are paused for a moment.",
+  // (A solo result the server's check didn't take (Dec 3; SOLO_CHECK): no game came with it, or not a game of chess. An honest game on
+  // an app from before the check, the once.)
+  unchecked: "No XP: we couldn't check this game.",
 };
 /** The daily reward's part in the box ("Daily reward +200"; Nov 9, phase 2). */
 export const XP_DAILY = "Daily reward";
@@ -44,6 +47,8 @@ export interface XpRewards {
   crate: string;
   /** The daily reward's crates (0: not today's first counted game of 15 moves). */
   daily: number;
+  /** The daily reward's crate keys (Dec 3: a new account's first daily reward has XP.firstDailyKeys). Absent: none. */
+  dailyKeys?: number;
   /** Crates and keys from levels, and boss crates to pick. */
   crates: number;
   keys: number;
@@ -56,6 +61,40 @@ export interface XpRewards {
   doubled?: number;
   /** Quests this game completed (Nov 9, phase 3): each one's XP (also in the box's "Quest" part), crates and keys. Absent: none. */
   quests?: QuestPaid[];
+  /**
+   * The levels this game reached whose rewards wait (SOLO_PAY.levelsWait, Dec 3: a game whose pay rests on one device's word): paid at
+   * the next game that earns coins (server rewards.ts payLevels), not here. The card says so (rewardLines' `wait`). Absent: none.
+   */
+  wait?: LevelsWaiting;
+  /**
+   * The day streak's prizes (Dec 3; STREAK, core's streak.ts): a crate key on day 3 of each week, a boss crate to choose on day 7. The
+   * streak's days they were for and what they gave: the day whose daily reward this game paid, and (a game that earns coins) up to
+   * SOLO_PAY.waitingPerGame earlier days' that waited. Not in `keys` or `bossPicks`. With `wait`, a game whose pay rests on one device's
+   * word: its day's prize isn't paid here but waits, as its levels do (SOLO_PAY.levelsWait), for the games that earn coins, within `wait`
+   * of them (1: the next). Absent: none.
+   */
+  streak?: StreakPrizes;
+}
+
+/** Levels reached whose rewards wait for a later game (XpRewards.wait): which, and what they owe together. */
+export interface LevelsWaiting {
+  levels: number[];
+  crates: number;
+  keys: number;
+  bossPicks: number;
+  /**
+   * How many games that earn coins paying them can take, when more than one (each pays SOLO_PAY.waitingPerGame of the levels owed,
+   * lowest first, and these are the highest: server rewards.ts waitingLevels). Absent: the next one.
+   */
+  games?: number;
+}
+
+/** The day streak's prizes a game paid or left waiting (XpRewards.streak). */
+export interface StreakPrizes {
+  days: number[];
+  keys: number;
+  bossPicks: number;
+  wait?: number;
 }
 
 /** A game's XP, as the result screen shows it: your XP before and after, the levels, its parts; or why there was none. */
@@ -89,7 +128,45 @@ export function everyLevel(n: number): string {
 }
 
 /** Whether a grant's rewards hold anything. */
-export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards => !!r && (r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || !!r.quests?.length);
+export const hasRewards = (r: XpRewards | undefined | null): r is XpRewards =>
+  !!r && (r.daily > 0 || r.crates > 0 || r.keys > 0 || r.bossPicks > 0 || !!r.quests?.length || !!r.wait?.levels.length || !!(r.streak && (r.streak.keys || r.streak.bossPicks)));
+
+/**
+ * The card's line for levels whose rewards wait (XpRewards.wait; SOLO_PAY, Dec 3): "The crate and key from leveling up come with your next game
+ * that earns full coins.", or "… come within your next 3 games that earn full coins." when paying them can take more (`games`; the review of
+ * #1204, N1). Null: none wait.
+ */
+export function waitLine(w: LevelsWaiting | undefined): string | null {
+  if (!w?.levels.length) return null;
+  const things = [
+    w.crates ? (w.crates === 1 ? "crate" : `${w.crates} crates`) : "",
+    w.keys ? (w.keys === 1 ? "key" : `${w.keys} keys`) : "",
+    w.bossPicks ? (w.bossPicks === 1 ? "boss crate" : `${w.bossPicks} boss crates`) : "",
+  ].filter(Boolean);
+  if (!things.length) return null;
+  const list = things.length === 1 ? things[0]! : `${things.slice(0, -1).join(", ")} and ${things.at(-1)!}`;
+  const one = things.length === 1 && w.crates + w.keys + w.bossPicks === 1;
+  const when = (w.games ?? 1) > 1 ? `within your next ${w.games} games that earn full coins` : "with your next game that earns full coins";
+  return `The ${list} from leveling up ${one ? "comes" : "come"} ${when}.`;
+}
+
+/**
+ * The card's line for the day streak's prizes (XpRewards.streak, Dec 3): "Day 3 of your streak: +1 crate key", "Days 3 and 7 of your streak:
+ * +1 crate key · +1 boss crate" (a game that earns coins paying earlier days' too), and one that waits (SOLO_PAY): "Day 7 of your streak: the
+ * boss crate comes with your next game that earns full coins.", or "within your next 2 games that earn full coins" when more wait. Null: none.
+ */
+export function streakLine(s: StreakPrizes | undefined): string | null {
+  if (!s?.days.length || !(s.keys || s.bossPicks)) return null;
+  const list = (xs: readonly string[]) => (xs.length === 1 ? xs[0]! : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)!}`);
+  const which = `${s.days.length === 1 ? "Day" : "Days"} ${list(s.days.map(String))} of your streak`;
+  if (!s.wait) {
+    const paid = [s.keys ? `+${s.keys} crate ${s.keys === 1 ? "key" : "keys"}` : "", s.bossPicks ? `+${s.bossPicks} boss ${s.bossPicks === 1 ? "crate" : "crates"}` : ""];
+    return `${which}: ${paid.filter(Boolean).join(" · ")}`;
+  }
+  const things = [s.keys ? (s.keys === 1 ? "crate key" : `${s.keys} crate keys`) : "", s.bossPicks ? (s.bossPicks === 1 ? "boss crate" : `${s.bossPicks} boss crates`) : ""].filter(Boolean);
+  const when = s.wait > 1 ? `within your next ${s.wait} games that earn full coins` : "with your next game that earns full coins";
+  return `${which}: the ${list(things)} ${s.keys + s.bossPicks === 1 ? "comes" : "come"} ${when}.`;
+}
 
 /** "1 Winter Crate", "2 Winter Crates" (a crate's name without its series: "Winter Crate · Series 1" says "Winter Crate"). */
 export function crateCount(n: number, name: string): string {
@@ -102,17 +179,21 @@ export function crateCount(n: number, name: string): string {
  * daily's drop (Nov 26): "+1 Coin Boost Crate", "Crate Bonus: your next 5 level-ups that give crates give double crates" (only the
  * levels that pay crates use one: the review of #966's m3).
  */
-export function rewardLines(r: XpRewards, crateName: string): { daily: string | null; level: string | null; pick: string | null; quests: string[]; drops: string[] } {
+export function rewardLines(r: XpRewards, crateName: string): { daily: string | null; level: string | null; pick: string | null; quests: string[]; drops: string[]; streak: string | null } {
   const things = (crates: number, keys: number, doubled = 0) =>
     [crates ? `+${crateCount(crates, crateName)}${doubled > 0 ? " (Crate bonus)" : ""}` : "", keys ? `+${keys} crate ${keys === 1 ? "key" : "keys"}` : ""].filter(Boolean);
   const level = things(r.crates, r.keys, r.doubled).join(" · ");
   const done = r.quests ?? [];
   const boost = done.reduce((n, q) => n + (q.boost ?? 0), 0);
   const bonus = done.reduce((n, q) => n + (q.crateBonus ?? 0), 0);
+  // (The day streak's boss crate, paid: the pick line's too. One that waits isn't yours to choose yet.)
+  const picks = r.bossPicks + (r.streak && !r.streak.wait ? r.streak.bossPicks : 0);
   return {
-    daily: r.daily ? `+${crateCount(r.daily, crateName)}` : null,
+    // (A new account's first daily has its key too, Dec 3: "+1 Winter Crate · +1 crate key".)
+    daily: r.daily ? things(r.daily, r.dailyKeys ?? 0).join(" · ") : null,
     level: level || null,
-    pick: r.bossPicks ? (r.bossPicks === 1 ? "Choose your boss crate" : `Choose your ${r.bossPicks} boss crates`) : null,
+    pick: picks ? (picks === 1 ? "Choose your boss crate" : `Choose your ${picks} boss crates`) : null,
+    streak: streakLine(r.streak),
     // (Phase 3: "Quest done: Boss Hunter +300 XP · +1 Winter Crate"; "+300 XP" never split over two lines.)
     quests: done.map((q) => [`Quest done: ${q.name} +${q.xp.toLocaleString("en-US")}\u00a0XP`, ...things(q.crates, q.keys)].join(" · ")),
     drops: [
@@ -162,6 +243,21 @@ export function readRewards(x: unknown): XpRewards | undefined {
     : [];
   if (quests.length) r.quests = quests;
   if (n("doubled")) r.doubled = n("doubled");
+  if (n("dailyKeys")) r.dailyKeys = n("dailyKeys");
+  // (Levels whose rewards wait, Dec 3: kept only when there are some.)
+  const w = (o.wait ?? null) as Record<string, unknown> | null;
+  const waiting = w && typeof w === "object" && Array.isArray(w.levels) ? w.levels.filter((l): l is number => typeof l === "number" && Number.isInteger(l) && l > 1) : [];
+  if (waiting.length) {
+    r.wait = { levels: waiting, crates: whole(w!.crates), keys: whole(w!.keys), bossPicks: whole(w!.bossPicks) };
+    if (whole(w!.games) > 1) r.wait.games = whole(w!.games);
+  }
+  // (The day streak's prizes, Dec 3: kept only when they're something.)
+  const st = o.streak && typeof o.streak === "object" ? (o.streak as Record<string, unknown>) : null;
+  const days = st && Array.isArray(st.days) ? st.days.filter((d): d is number => typeof d === "number" && Number.isInteger(d) && d > 0) : [];
+  if (st && days.length && (whole(st.keys) || whole(st.bossPicks))) {
+    r.streak = { days, keys: whole(st.keys), bossPicks: whole(st.bossPicks) };
+    if (whole(st.wait) > 0) r.streak.wait = whole(st.wait);
+  }
   return hasRewards(r) ? r : undefined;
 }
 
@@ -187,6 +283,8 @@ export interface XpFacts {
   /** A test switch or control touched the game. */
   test?: boolean;
   banned?: boolean;
+  /** A solo result the server's check didn't take (Dec 3, SOLO_CHECK: no game came with it, or not a game of chess): nothing at all. */
+  unchecked?: boolean;
 }
 
 /** One turn of yours as a game's record keeps it (the app's MoveRecord): your pick (null: none), and why there was none. */
@@ -217,6 +315,7 @@ export function gameXp(f: XpFacts): GameXp {
   if (f.guest) return { none: "guest" };
   if (f.banned) return { none: "banned" };
   if (f.test) return { none: "test" };
+  if (f.unchecked) return { none: "unchecked" };
   if (f.abandoned) return { none: "left" };
   if (!(f.moves >= XP.minMoves)) return { none: f.resigned ? "resigned" : "short" };
   const minutes = Math.min(XP.maxMinutes, Math.floor(Math.max(0, f.ms) / 60_000));

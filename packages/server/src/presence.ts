@@ -6,7 +6,7 @@ import type { Env } from "./index.ts";
 /**
  * Who's online, without a D1 write per request: each Worker instance (and each lobby object) collects the accounts
  * it has heard from and passes them to the live hub at most every CAPACITY.presence.flushMs, in one call. The
- * heartbeat's session lookup is cached here too (token → account, 10 minutes), so a heartbeat is usually no D1 call
+ * heartbeat's session lookup is cached here too (token → account, CAPACITY.presence.sessionCacheMs: a minute), so a heartbeat is usually no D1 call
  * at all. See DECISIONS.md, "Capacity: built".
  */
 
@@ -20,7 +20,7 @@ const doingPending = new Map<string, Activity>();
 let flushedAt = 0;
 let flushTimer = false;
 
-const TOKEN_CACHE_MS = 10 * 60_000;
+const TOKEN_CACHE_MS = CAPACITY.presence.sessionCacheMs;
 const TOKEN_CACHE_MAX = 50_000;
 const tokens = new Map<string, { userId: string; until: number }>();
 
@@ -66,12 +66,18 @@ export function markSeen(env: Pick<Env, "LIVE">, userId: string, now: number, wa
   );
 }
 
-/** The account behind a session token, from this instance's cache or one D1 read. */
+/**
+ * The account behind a session token, from this instance's cache or one D1 read. Only an open account's (`closed_at IS NULL`, as
+ * accounts.ts userFromToken reads): a closed account's session counts for nothing here either (payments PR 9's delta review 2).
+ */
 export async function cachedUserId(sql: Sql, token: string | null | undefined, now: number): Promise<string | null> {
   if (!token) return null;
   const hit = tokens.get(token);
   if (hit && hit.until > now) return hit.userId;
-  const s = await sql.first<{ user_id: string; expires_at: number }>("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?", await sha256(token));
+  const s = await sql.first<{ user_id: string; expires_at: number }>(
+    "SELECT s.user_id, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
+    await sha256(token),
+  );
   if (!s || s.expires_at < now) {
     tokens.delete(token);
     return null;
@@ -95,9 +101,14 @@ export function firstSighting(userId: string, now: number): boolean {
   return true;
 }
 
-/** Signing out: this instance forgets the token at once (others within their 10 minutes; it only marks presence). */
+/** Signing out: this instance forgets the token at once (others within CAPACITY.presence.sessionCacheMs, a minute). */
 export function forgetToken(token: string) {
   tokens.delete(token);
+}
+
+/** Sign out everywhere, or a deleted account (Dec 3): this instance forgets every session of the account it holds, at once. */
+export function forgetUser(userId: string) {
+  for (const [token, hit] of tokens) if (hit.userId === userId) tokens.delete(token);
 }
 
 const inbox = new Map<string, number>();

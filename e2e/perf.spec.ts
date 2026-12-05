@@ -1,10 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { RECLUSE_PHASE2 } from "@chessroyale/core";
+import { ITEM_DEFS, RECLUSE_PHASE2, adminCopy } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, test, bossAloneFromHome } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, giveItems, pickMove, showSoloCoins, test, bossAloneFromHome, wearItem, readsProfile } from "./helpers.ts";
 import { counts, frameStats, instrument } from "./perf-probe.js";
 import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts";
+import { START, walkable } from "../packages/app/src/town/world.ts";
+import { P } from "../packages/app/src/town/frame-report.ts";
 
 /**
  * Lag that grew with the match (.claude/LESSONS.md): a solo boss battle against Ginger, on a phone slowed 4x, stays
@@ -50,8 +52,10 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
   await bossAloneFromHome(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await cdp.send("Performance.enable");
+  const layoutCount = async () => (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "LayoutCount")!.value;
 
-  /** On your move, after the round's banner: the counts, and the frames of a second and a half doing nothing. */
+  /** On your move, after the round's banner: the counts, and the frames (and the page's layouts) of a second and a half doing nothing. */
   const settle = async () => {
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     await page.locator(".cc-banner", { hasText: "Round start" }).waitFor({ state: "detached", timeout: 20_000 }).catch(() => undefined);
@@ -59,7 +63,25 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
     await page.waitForTimeout(1500);
     const frames: [number, number][] = await page.evaluate(() => (window as any).__perf.frames.splice(0));
     const raf = frames.map((f) => f[1]).sort((a, b) => a - b);
-    return { ...(await page.evaluate(counts)), idle: frameStats(frames.map((f) => f[0])), rafPerFrame: raf[Math.floor(raf.length / 2)] ?? 0 };
+    return { ...(await page.evaluate(counts)), idle: frameStats(frames.map((f) => f[0])), rafPerFrame: raf[Math.floor(raf.length / 2)] ?? 0, layoutsPerS: await layoutsAtRest() };
+  };
+  /**
+   * The page's layouts a second over the first whole second with nothing said (no line's bubble up from start to end: a line is placed
+   * and typed as it shows, notes/perf-battle.md, cause 5), within 10 s; null if every second had one.
+   */
+  const layoutsAtRest = async () => {
+    const talking = () => page.evaluate(() => !!document.querySelector(".gk-bubble, .bc-bubble, .pm-line"));
+    for (const t0 = Date.now(); Date.now() - t0 < 10_000; ) {
+      if (await talking()) {
+        await page.waitForTimeout(200);
+        continue;
+      }
+      const [l0, s0] = [await layoutCount(), Date.now()];
+      await page.waitForTimeout(1000);
+      const n = ((await layoutCount()) - l0) / ((Date.now() - s0) / 1000);
+      if (!(await talking())) return n;
+    }
+    return null;
   };
   /** Plays an allowed move (a quiet one if there is one), through the app as the board does. */
   const move = async () => {
@@ -69,8 +91,8 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
     });
     const legal = new Chess(fen).moves({ verbose: true });
     const ok = legal.filter((m) => !allowed || allowed.includes(m.from + m.to + (m.promotion ?? "")));
-    const m = ok.find((m) => !m.captured && m.piece !== "k") ?? ok[0]!;
-    await page.evaluate((uci) => (window as any).match.submit(uci), m.from + m.to + (m.promotion ?? ""));
+    // (pickMove: never a move that lets him mate at once while another doesn't. docs/decisions/2026-11-30-pickmove-sweep.md)
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: ok.map((m) => m.lan), prefer: (m) => m.piece !== "k" }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
 
@@ -116,7 +138,7 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
 
   const report = { early, after: samples.map((s) => ({ dom: s.dom, anims: s.anims, raf: s.rafPerFrame, timers: s.timeouts + s.intervals, idle: s.idle })), late, drag, turn };
   await test.info().attach("perf", { body: JSON.stringify(report, null, 1), contentType: "application/json" });
-  console.log(`late (120 plies): idle ${f(late.idle)}; drag ${f(drag)}; boss turn ${f(turn)}; DOM ${early.dom} → ${late.dom} (the move list ${early.list} → ${late.list}, ${late.rows} rows of ${late.cap}), rAF/frame ${early.rafPerFrame} → ${late.rafPerFrame}`);
+  console.log(`late (120 plies): idle ${f(late.idle)}; drag ${f(drag)}; boss turn ${f(turn)}; DOM ${early.dom} → ${late.dom} (the move list ${early.list} → ${late.list}, ${late.rows} rows of ${late.cap}), rAF/frame ${early.rafPerFrame} → ${late.rafPerFrame}, layouts/s at rest ${[...samples, late].map((s) => s.layoutsPerS?.toFixed(0) ?? "-").join(", ")}`);
   // Nothing grows with the moves (a little slack for a banner or a bubble at the moment of counting). The move list fills its
   // panel once, to the rows its box holds (and a few spare), then stays: counted apart (Nov 23; until then it kept every move's
   // row, about 1,750 elements at 120 plies).
@@ -126,7 +148,11 @@ test("a long boss battle on a slow phone: nothing grows, and late frames stay wi
     expect(s.anims, "running animations").toBeLessThanOrEqual(early.anims + 3);
     expect(s.rafPerFrame, "rAF callbacks per frame").toBeLessThanOrEqual(early.rafPerFrame + 3);
     expect(s.timeouts + s.intervals, "pending timers").toBeLessThanOrEqual(early.timeouts + early.intervals + 3);
+    // (At rest nothing lays the page out every frame: the move clock's bar shrinks on the compositor. Before Dec 3 it re-rendered and
+    // laid the page out about 61 times a second; now about 1. notes/perf-battle.md.)
+    if (s.layoutsPerS !== null) expect(s.layoutsPerS, "the page's layouts a second at rest").toBeLessThan(15);
   }
+  expect([...samples, late].some((s) => s.layoutsPerS !== null), "a second at rest with nothing said").toBe(true);
   // Late in the match, on the slowed phone: frames within budget sitting, dragging and through the boss's turn.
   // (Before the fix a long game's redraws took hundreds of ms each.)
   for (const [what, s] of [["idle", late.idle], ["drag", drag], ["boss turn", turn]] as const) {
@@ -158,7 +184,7 @@ test("Grex's fire on a slow phone: a barrage of tiles late in a long game stays 
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? "")).filter((m) => !allowed || allowed.includes(m));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal, prefer: (m) => m.lan === legal[0] }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
     if (i === 1) {
       await page.locator(".pm-rex").waitFor({ timeout: 30_000 });
@@ -260,7 +286,7 @@ test("Big Boy on a slow phone: his snack, his toy block and the whole Big Bounce
   const move = async () => {
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   // The intro: his card, then his snack (the first time he waddles, eats, and his frames show).
@@ -300,7 +326,7 @@ test("Big Boy's tower on a slow phone: a block dropping on (the 9th), its wobble
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const { fen, allowed, tower } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null, tower: ((window as any).match.boss?.powers?.tower?.square ?? null) as string | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && m.to !== tower && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   await move();
@@ -337,7 +363,7 @@ test("Sawyer on a slow phone: the split, the board saw and his first saw cut sta
   const move = async () => {
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && !m.promotion && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   await page.locator(".boss-intro").waitFor({ timeout: 30_000 });
@@ -377,7 +403,7 @@ test("Chandy on a slow phone: his beam's cover, Dodge's scope-in (the blur under
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && !m.promotion && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   // (Admins first: his battle from the Boss raid screen's Boss alone, as e2e/chandy.spec.ts.)
@@ -425,7 +451,7 @@ test("the Hidden Boss's phase 2 on a slow phone: the phase change, four boards i
   await page.addInitScript(instrument);
   // (An admin, as /api/me says for an email in ADMIN_EMAILS: only an admin meets him.)
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     try {
       const res = await route.fetch();
       const body = await res.json().catch(() => null);
@@ -434,7 +460,8 @@ test("the Hidden Boss's phase 2 on a slow phone: the phase change, four boards i
       // The page is gone.
     }
   });
-  const me = page.waitForResponse((r) => r.url().includes("/api/me") && r.request().method() === "GET");
+  // (The load's /api/me: a POST when it settles a solo game left, since Dec 3; a GET otherwise.)
+  const me = page.waitForResponse((r) => r.url().includes("/api/me") && ["GET", "POST"].includes(r.request().method()));
   // (The hidden /bosses: the solo boss picker, where an admin meets him; the Boss raid screen's tile is locked.)
   await page.goto("/bosses?debug&nolanding&phase=2");
   await me;
@@ -508,7 +535,9 @@ test("the end screen on a slow phone: its frames through the count, the lob and 
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(3 * 60_000);
   await page.addInitScript(instrument);
-  // (490 XP, then a won game counted as 12 minutes: 170 XP, through a level-up (500 a level). e2e/xp.spec.ts has the fill's own checks.)
+  // (490 XP, then a won game counted as 12 minutes: 170 XP, through a level-up (500 a level). e2e/xp.spec.ts has the fill's own checks.
+  // Shown as paying 22 play coins, for the strip's frames: a game on your device pays none since Dec 3, showSoloCoins.)
+  await showSoloCoins(page, 22);
   await page.goto("/?debug&nolanding&pace=quick&win=1&boss=gingerbread&xp=490&xpgame=12");
   await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { timeout: 20_000 }).toBe(true);
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { xp?: number }).xp, { timeout: 20_000 }).toBe(490);
@@ -592,16 +621,20 @@ function townRefJob(): number {
 /**
  * The town's first frame may take this many reference jobs (`townRefJob`): set Nov 23 from this machine's runs, a quarter over (20,
  * when its runs read 13.4 to 18.1). Since the paint workers (Nov 23, town/paint-pool.ts): 12, the median of a first visit's runs (8.9 to
- * 11.0 over 3 runs of both towns, median 9.6) and a quarter. docs/decisions/2026-11-23-town-paint-workers.md.
+ * 11.0 over 3 runs of both towns, median 9.6) and a quarter. docs/decisions/2026-11-23-town-paint-workers.md. Nov 28: 14, for the
+ * warm-up under the loading card and the box tops worked out there (about 1.5 s at 4x on a first visit; Eric, Nov 27: a couple of seconds
+ * more loading is fine if it then plays smooth): 11.1 and 12.9 measured. docs/decisions/2026-11-28-town-load-smooth.md. Nov 28, later: 16,
+ * for a first visit's pictures kept under the card (about 1 s at 4x; it was a hitch after the card lifted, Eric: "load the town first so it
+ * doesn't lag"): 12.8 and 14.1 measured. Nov 28, phase 1c: 8. Nothing is painted or kept on the device any more (the build's baked
+ * files, the sidekicks' frames among them): 4.6 to 5.3 measured over 3 runs of both towns (5.9 in phase 1b's runs, on another machine);
+ * the largest of them all and a third. docs/decisions/2026-11-28-town-no-device-painting.md.
  */
-const TOWN_LOAD_REFS = 12;
-/**
- * (`?paintslow=4`, Nov 23) The paint workers slowed as the page is: CDP's CPU slowing reaches the page's own thread, not its workers, so
- * each worker's picture is made to take 4 times as long (test-switches.ts TOWN_PAINT_ASKED), as on a phone's slower cores.
- */
-const TOWN_SLOW = "/?sky=day&paintslow=4";
-/** And its longest task (`townRefJob`s; Nov 23). */
-const TOWN_LONG_REFS = 2;
+const TOWN_LOAD_REFS = 8;
+/** (Until Nov 28 `&paintslow=4` too, which slowed the paint workers as CDP slows the page: nothing is painted on the device now.) */
+const TOWN_SLOW = "/?sky=day";
+/** And its longest task (`townRefJob`s; Nov 23: 2, when painting froze the loading bar for up to 1.8). Nov 28, phase 1c: 1; measured 0.5
+ * to 0.6 over 3 runs of both towns (the town's code starting, before its card shows; under the card, the warm-up's first frame). */
+const TOWN_LONG_REFS = 1;
 
 // (Nov 13: the street town is everyone's: a player's (a guest's here) and an admin's, both with the loading screen; before, a player's was the
 // old Canvas 2D town, timed to its first frame under 2.5 s.)
@@ -641,11 +674,11 @@ for (const who of ["a player's town", "an admin's town"] as const)
       const w = window as unknown as { __long: { s: number; d: number }[]; __tap: number };
       return Math.max(0, ...w.__long.filter((e) => e.s >= w.__tap - 5).map((e) => e.d));
     });
-    // (A first visit paints on the phone's other cores too, Nov 23: town/paint-pool.ts.)
-    const paint = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { workers: number; byWorkers: number; whileWaiting: number; count: number } } }).__townPaint().pictures);
-    console.log(`${who} (slowed phone): loading screen ${Math.round(shown)} ms after the tap, the town's first frame ${Math.round(loaded)} ms (${(loaded / ref).toFixed(1)} x the reference job's ${Math.round(ref)} ms), longest task ${Math.round(long)} ms; ${paint.workers} paint workers made ${paint.byWorkers} of ${paint.count} pictures (${paint.whileWaiting} more painted here while waiting)`);
-    expect(paint.workers, "paint workers that ran to the end").toBeGreaterThan(0);
-    expect(paint.byWorkers, "pictures the workers painted").toBeGreaterThan(paint.count / 2);
+    // (Nov 28, phase 1: none painted here. The build's baked files, fetched and uploaded whole, their decoded copies let go: town/baked.ts.
+    // Until then a first visit painted them, on the phone's other cores too.)
+    const paint = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { baked: boolean; files: number; bytes: number; open: boolean; count: number } } }).__townPaint().pictures);
+    console.log(`${who} (slowed phone): loading screen ${Math.round(shown)} ms after the tap, the town's first frame ${Math.round(loaded)} ms (${(loaded / ref).toFixed(1)} x the reference job's ${Math.round(ref)} ms), longest task ${Math.round(long)} ms; ${paint.count} pictures from ${paint.files} baked files (${(paint.bytes / 1048576).toFixed(2)} MB)`);
+    expect({ baked: paint.baked, open: paint.open }, "the build's baked pictures loaded, their decoded files let go once uploaded").toEqual({ baked: true, open: false });
     // (Nov 10, headless Chromium: about 2.1 s and 1.4 s for the street town; before phone load 3, 5.8 s and 4.6 s. The old town, a player's
     // until Nov 13: about 1.7 s to its first frame.)
     expect(shown, "tap to the loading screen (ms)").toBeLessThan(3000);
@@ -659,19 +692,24 @@ for (const who of ["a player's town", "an admin's town"] as const)
     expect(long / ref, "longest task, in reference jobs").toBeLessThan(TOWN_LONG_REFS);
   });
 
-/** A second visit's first frame, with the first's pictures kept (keep-pictures.ts): this many reference jobs (Nov 23: measured 4.6 to 5.3
- * over 4 runs, the first visit 14.8 to 15.8; the median and a quarter, as TOWN_LOAD_REFS). docs/decisions/2026-11-23-town-keep-pictures.md. */
-const TOWN_KEPT_REFS = 6;
+/**
+ * A visit's first frame, in reference jobs: every visit loads the build's baked files (Nov 28, the town's structure, phase 1), a first
+ * one from the server and a later one from the service worker's copies. Phase 1c measured both again, the sidekicks' frames baked too
+ * and nothing painted or kept on the device: a first visit 5.1 to 5.6, a later one 3.8 to 5.8 (3 runs each); the budget is the largest
+ * and a third, one for both: a first visit is a later one now. (History: 6 for a second visit with the first's pictures kept, Nov 23; 8
+ * for a first visit's baked files, phase 1b, when it measured 5.9 to 6.0.)
+ */
+const TOWN_VISIT_REFS = 8;
 
-test("Chess Town on a slow phone: a second visit loads the first visit's kept pictures, exactly as painted, and draws much sooner (Nov 23)", { tag: "@perf" }, async ({ page }) => {
+test("Chess Town on a slow phone: a first visit and a second both load the build's baked pictures, every picture's pixels and what the GPU holds for it the same, and draw as soon as each other (Nov 28; Nov 23: a second visit's kept pictures)", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(4 * 60_000);
   const cdp = await page.context().newCDPSession(page);
-  type Pics = { kept: boolean; saved: number | null | undefined; saveMs: number; restoreMs: number; count: number; workers: number };
+  type Pics = { baked: boolean; bakedMs: number; files: number; bytes: number; open: boolean; count: number };
   const pics = () => page.evaluate(() => (window as unknown as { __townPaint?: () => { pictures: Pics } | null }).__townPaint?.()?.pictures ?? null);
-  const sum = () => page.evaluate(() => (window as unknown as { __townPictureSum: () => { n: number; hash: string } }).__townPictureSum());
-  const visit = async (q = "") => {
-    await page.goto(TOWN_SLOW + q);
+  const sum = () => page.evaluate(() => (window as unknown as { __townPictureSum: () => { n: number; hash: string; gpu: string | null } }).__townPictureSum());
+  const visit = async () => {
+    await page.goto(TOWN_SLOW);
     const town = page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).first();
     await town.waitFor({ timeout: 60_000 });
     await page.waitForTimeout(3000);
@@ -683,29 +721,152 @@ test("Chess Town on a slow phone: a second visit loads the first visit's kept pi
     await expect(canvas).toHaveAttribute("data-ready", "1", { timeout: 90_000 });
     const loaded = await page.evaluate(() => performance.now() - (window as unknown as { __tap: number }).__tap);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-    return { ref, loaded, workers: (await pics())?.workers ?? 0 };
+    return { ref, loaded, pics: (await pics())! };
   };
-  // The first visit paints, then keeps its pictures after its first frame.
+  // The first visit loads the build's baked files: none painted here, and their decoded copies let go once the GPU has them.
   const one = await visit();
-  expect((await pics())?.kept, "the first visit paints").toBe(false);
-  await expect.poll(async () => (await pics())?.saved, { timeout: 60_000 }).not.toBeUndefined();
-  const saved = (await pics())!;
-  expect(saved.saved, "the first visit's pictures kept (bytes)").toBeGreaterThan(0);
+  expect({ baked: one.pics.baked, open: one.pics.open }, "the first visit loads the baked pictures").toEqual({ baked: true, open: false });
   const first = await sum();
-  // The second loads them: none painted, every picture's pixels the first's.
+  // (Phase 3: 1,530, with one painting a roof and no wall again a step darker; 2,250 until then.)
+  expect(first.n, "pictures the loading screen put in place").toBeGreaterThan(1400);
+  // The second loads the same files (the service worker's kept copies): every picture's pixels, and what the GPU holds for each, the first's.
+  // (That the GPU holds the build's own pixels, picture by picture: e2e/town-street-load.spec.ts, "the town loads the build's baked pictures".
+  // That the build's are the painting code's: packages/app/test/town-bake.test.ts. Until phase 1c a third visit painted them here.)
   const two = await visit();
-  const p2 = (await pics())!;
-  expect(p2.kept, "the second visit loads the kept pictures").toBe(true);
-  expect(await sum(), "every kept picture's pixels, as the first visit painted them").toEqual(first);
-  // The first visit's pictures (painted by the paint workers, Nov 23) are the main thread's, every pixel: painted again without workers.
-  expect(one.workers, "the first visit's paint workers").toBeGreaterThan(0);
-  const three = await visit("&paintall&paintworkers=0");
-  const p3 = (await pics())!;
-  expect(p3.kept || p3.workers, "painted on the main thread alone").toBeFalsy();
-  expect(await sum(), "every picture the paint workers made, as the main thread paints it").toEqual(first);
-  console.log(`Chess Town kept pictures (slowed phone): first visit ${Math.round(one.loaded)} ms (${(one.loaded / one.ref).toFixed(1)} x ${Math.round(one.ref)} ms), second ${Math.round(two.loaded)} ms (${(two.loaded / two.ref).toFixed(1)} x ${Math.round(two.ref)} ms; reading and decoding ${Math.round(p2.restoreMs)} ms); ${first.n} pictures kept in ${(saved.saved! / 1048576).toFixed(1)} MB, ${Math.round(saved.saveMs)} ms`);
-  expect(two.loaded / two.ref, "a second visit's tap to its first frame, in reference jobs").toBeLessThan(TOWN_KEPT_REFS);
+  expect(two.pics.baked, "the second visit loads the baked pictures").toBe(true);
+  expect(await sum(), "every picture's pixels, as the first visit had them").toEqual(first);
+  console.log(`Chess Town's baked pictures (slowed phone): first visit ${Math.round(one.loaded)} ms (${(one.loaded / one.ref).toFixed(1)} x ${Math.round(one.ref)} ms; fetching and decoding ${Math.round(one.pics.bakedMs)} ms), second ${Math.round(two.loaded)} ms (${(two.loaded / two.ref).toFixed(1)} x ${Math.round(two.ref)} ms; ${Math.round(two.pics.bakedMs)} ms); ${one.pics.count} pictures from ${one.pics.files} files, ${(one.pics.bytes / 1048576).toFixed(2)} MB`);
+  expect(one.loaded / one.ref, "a first visit's tap to its first frame, in reference jobs").toBeLessThan(TOWN_VISIT_REFS);
+  expect(two.loaded / two.ref, "a second visit's tap to its first frame, in reference jobs").toBeLessThan(TOWN_VISIT_REFS);
 });
+
+/**
+ * The town busy (Eric, Nov 27: "its not the residents lol, if thats the case the game is dead, imagine 50+ users on"): 55 other players
+ * there, each walking to a new square at every answer of the server's (the town's beat), and a player's chat line every 250 ms, cost our
+ * frame next to nothing more than an empty town on the same walk, and the page next to nothing outside it. Measured with the frame report
+ * (`?report`: our parts a frame; the browser's long frames' other scripts: the presence and chat handling, never in our parts).
+ */
+test("Chess Town busy on a slow phone: 55 other players walking, six ranked games seated at the tables and a chat line every 250 ms cost our frame little more than an empty town's, and the page little outside it (Nov 27)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(5 * 60_000);
+  await busyTown(page, false);
+});
+
+/**
+ * The same, half of them wearing an item that plays in the town (Eric, Nov 27: "it needs to be playing in the town"): the Gift-Wrap Tube or
+ * the Candy Cane, in four colors each (eight looks: TOWN_ITEM_FRAMES.othersLooks of them play, the rest stand still). The same budget, and
+ * a second walk uploads none of their frames again (each uploaded once, as it first showed; again only if its spare page starts again).
+ */
+test("Chess Town busy on a slow phone, half of them wearing the tube or the cane, playing: the same frame budget, and their frames uploaded once (Nov 27)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(6 * 60_000);
+  await busyTown(page, true);
+});
+
+/** (The busy town's walks: `wearing`, half the others in the tube or the cane.) */
+async function busyTown(page: Page, wearing: boolean) {
+  const colors = ["red", "cobalt", "gold", "green"];
+  const wear = (i: number) => (wearing && i % 2 ? { weapon: { def: i % 4 === 1 ? "gift-tube" : "candy-cane", color: colors[Math.floor(i / 4) % 4]!, blemish: 30, seed: 4 } } : undefined);
+  // (The server's answers: everyone else in the town. 55 players on walkable squares near the start, each a few squares on at every answer.)
+  const spots: [number, number][] = [];
+  for (let d = 1; spots.length < 400 && d < 20; d++)
+    for (let dc = -d; dc <= d; dc++)
+      for (const dr of [-d, d]) for (const [c, r] of [[START.c + dc, START.r + dr], [START.c + dr, START.r + dc]] as const) if (walkable(c, r) && !spots.some(([a, b]) => a === c && b === r)) spots.push([c, r]);
+  let busy = false;
+  let beat = 0;
+  await page.route("**/api/town/here", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    beat++;
+    const others = busy ? Array.from({ length: 55 }, (_, i) => { const [c, r] = spots[(i * 7 + beat * 3) % spots.length]!; return { id: `busy-${i}`, name: `Walker ${i + 1}`, c, r, zzz: false, pawn: i % 2 ? "black" : "white", look: wear(i) }; }) : [];
+    // (Six ranked games at the park's tables, Nov 27: each pair seated on its stools with their tags, its board playing.)
+    const tables = busy ? Array.from({ length: 6 }, (_, t) => ({ code: `BUSY${t}`, table: t, seats: [0, 1].map((k) => ({ uid: `seat-${t}-${k}`, name: `Player ${t * 2 + k + 1}`, look: null, pawn: k ? "black" : "white" })) })) : [];
+    await route.fulfill({ json: { others, tables } });
+  });
+  // (Nov 28, Eric's frame report: his ride's frames and trail marks uploaded as each first showed. Not wearing: you ride the Chirp, whose
+  // frames and marks the loading screen keeps, so the first walk uploads nothing.)
+  if (!wearing) {
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first()).toBeVisible();
+    const [chirp] = await giveItems(page, [{ def: "riding-chirp", color: "cobalt", blemish: 0 }]);
+    await wearItem(page, "ride", chirp!);
+  }
+  await page.goto(`/town?sky=day&report=120&townroom=busy${Date.now().toString(36)}`);
+  const canvas = page.locator("canvas.town-canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "1", { timeout: 90_000 });
+  type W = { __townHush: (on: boolean) => void; __townWalk: (s: readonly [number, number]) => boolean; __townYou: () => { moving: boolean } | null; __townHere: () => { you: boolean; here: boolean }[]; __townSay: (n: string, l: string, k?: string) => void; __townReport: () => { state: string; summary: { frames: number; uploads: number; resets: number; uploadsBy: [string, number][]; between: { made: number; madeMs: number; ups: number; upMs: number }; segs: { avg: number[]; mean: number }[]; long: { n: number; ms: number; scripts: number; layout: number; by: [string, number][] } | null } | null } | null; __chat?: number };
+  await page.evaluate(() => (window as unknown as W).__townHush(true));
+  // (Nothing is saved after the card since phase 1c: the build's pictures are kept by the worker, so neither walk waits for it.)
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  const walk = async () => {
+    // (Round a square of the street and back, twice: about 15 s, three of the server's answers.)
+    for (const sq of [[START.c + 6, START.r], [START.c + 6, START.r + 6], [START.c, START.r + 6], [START.c, START.r], [START.c + 6, START.r], [START.c + 6, START.r + 6], [START.c, START.r + 6], [START.c, START.r]] as const) {
+      await page.evaluate((s) => (window as unknown as W).__townWalk(s), sq);
+      await page.waitForTimeout(300);
+      await page.waitForFunction(() => !(window as unknown as W).__townYou()?.moving, null, { timeout: 30_000 }).catch(() => undefined);
+    }
+    await page.locator(".tfr-pill").getByRole("button", { name: "Done" }).click();
+    const s = (await page.evaluate(() => (window as unknown as W).__townReport()))!.summary!;
+    // (Ours: every part of a frame but the time outside our code.)
+    const ours = s.segs[0]!.avg.slice(0, P.outside).reduce((a, b) => a + b, 0);
+    await page.locator(".tfr-panel").getByRole("button", { name: "Again" }).click();
+    // (Nov 28, phase 2) Inside frames: nothing uploaded, ever (the painter can't), no page started again. Between them, the picture
+    // service's work: counted apart, no frame's time.
+    const sv = await page.evaluate(() => (window as unknown as { __townPaint: () => { resets: number; atlas: { pages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { stuck: number; evicted: number } } }).__townPaint());
+    return { ours, frames: s.frames, mean: s.segs[0]!.mean, long: s.long, parts: s.segs[0]!.avg.slice(0, P.outside).map((x) => +x.toFixed(2)).join(" "), uploads: `${s.uploads} uploads in frames${s.uploadsBy.length ? `: ${s.uploadsBy.map(([k, n]) => `${k} ${n}`).join(", ")}` : ""}; ${s.resets} pages started again; between frames ${s.between.made} pictures made (${s.between.madeMs.toFixed(0)} ms), ${s.between.ups} uploaded (${s.between.upMs.toFixed(0)} ms)`, inFrames: s.uploads, resets: s.resets + sv.resets, between: s.between, service: sv.service, atlas: sv.atlas };
+  };
+  const empty = await walk();
+  if (!wearing) {
+    const ride = await page.evaluate(() => (window as unknown as { __townRide: () => { you: { ride: string | null; ready: boolean } } }).__townRide().you);
+    expect(ride, "on the Chirp, its frames ready").toMatchObject({ ride: "riding-chirp", ready: true });
+    expect(empty.uploads, "the first walk after the loading screen uploads nothing (its ride's frames and marks kept there)").toMatch(/^0 uploads/);
+    // (Nor between its frames: until the review of phase 2 the two statues' close-up drawings were made there, from a moment after the
+    // town showed; the loading screen makes them now.)
+    expect(empty.between.ups, `pictures uploaded between its frames: everything the walk shows was on the GPU before the first frame (${empty.uploads})`).toBe(0);
+  }
+  busy = true;
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__townHere().filter((h) => !h.you && h.here).length), { timeout: 30_000, message: "the other players in the town" }).toBeGreaterThanOrEqual(50);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __townHere: () => { here: boolean; match: string | null; table: number | null }[] }).__townHere().filter((h) => h.here && h.match && h.table !== null).length), { timeout: 30_000, message: "the six games' players seated" }).toBe(12);
+  await page.evaluate(() => {
+    const w = window as unknown as W;
+    let k = 0;
+    w.__chat = window.setInterval(() => w.__townSay(`Walker ${(k % 55) + 1}`, `hello everyone, line ${k++}`, "player"), 250);
+  });
+  // (Their name tags asked for as they came and made between frames, Nov 27; by the picture service since Nov 28, phase 2: render.ts
+  // askTags. Once made, the busy town's walk is measured.)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __townPaint: () => { tagsQueued: number } }).__townPaint().tagsQueued), { timeout: 60_000, message: "newcomers' pictures still to make" }).toBe(0);
+  // (Wearing: the eight looks dressed, their frames painted off the frame loop, before the walk is measured.)
+  if (wearing) await expect.poll(() => page.evaluate(() => (window as unknown as { __townHere: () => { you: boolean; look: unknown; dressed: boolean }[] }).__townHere().filter((h) => !h.you && h.look && !h.dressed).length), { timeout: 60_000, message: "wearers still being dressed" }).toBe(0);
+  const beats = beat;
+  const full = await walk();
+  // (Wearing: the same walk again, every frame they play uploaded by now: none again, no page started again.)
+  const again = wearing ? await walk() : null;
+  await page.evaluate(() => clearInterval((window as unknown as W).__chat));
+  const fmt = (x: typeof empty) => `our parts ${x.ours.toFixed(1)} ms a frame of ${x.mean.toFixed(0)} (${x.frames} frames; ${x.parts}; ${x.uploads})${x.long ? `, the browser's long frames' other scripts ${Math.round(x.long.scripts)} ms (${x.long.by.map(([k, n]) => `${k} ${Math.round(n)}`).join(", ")})` : ""}`;
+  console.log(`Chess Town busy (slowed phone${wearing ? ", half wearing the tube or the cane" : ""}): empty ${fmt(empty)}; with 55 others, six seated games and a chat line every 250 ms ${fmt(full)}${again ? `; again ${fmt(again)}` : ""}; ${beat - beats} server answers`);
+  // (Nov 28, the town's structure, phase 2) No frame of any walk uploaded a picture, and no atlas page was started again: the 55
+  // players' tags, one picture each, are on the text's own pages (until then five sizes each, about 9 million pixels, overflowed the 2
+  // spare pages, which started again and uploaded everything on them again), with room for all: none waited, none was let go.
+  const walks = [empty, full, ...(again ? [again] : [])];
+  expect(walks.map((x) => x.inFrames), "pictures uploaded inside frames: the empty town's walk, the busy town's, and its second").toEqual(walks.map(() => 0));
+  expect(walks.map((x) => x.resets), "atlas pages started again").toEqual(walks.map(() => 0));
+  const end = walks[walks.length - 1]!;
+  expect({ stuck: end.service.stuck, evicted: end.service.evicted, unkept: end.atlas.unkept }, "pictures that waited for room, were let go to make some, or found none").toEqual({ stuck: 0, evicted: 0, unkept: 0 });
+  console.log(`Chess Town busy: the atlas ${end.atlas.pages} pages; the text ${end.atlas.groups[1]!.pictures} pictures, ${(end.atlas.groups[1]!.px / 1e6).toFixed(2)} M pixels on ${end.atlas.groups[1]!.pages} pages; the looks ${end.atlas.groups[2]!.pictures} pictures, ${(end.atlas.groups[2]!.px / 1e6).toFixed(2)} M pixels on ${end.atlas.groups[2]!.pages}`);
+  if (again) {
+    // (The second walk: every look that plays was on the GPU by the first's end, so nothing more is made or uploaded for it.)
+    expect(again.between.ups, `pictures uploaded between the second walk's frames (${again.uploads})`).toBe(0);
+    expect(again.ours, "our parts a frame, busy and playing, the second walk, against the empty town's").toBeLessThan(empty.ours * 1.25);
+  }
+  expect(beat - beats, "the server's answers while the busy town walked (each moving everyone)").toBeGreaterThan(0);
+  expect(empty.frames, "frames recorded walking the empty town").toBeGreaterThan(20);
+  expect(full.frames, "frames recorded walking the busy town").toBeGreaterThan(20);
+  // (The busy town's frame: 55 more pawns and their tags drawn. Measured Nov 27, 4x: empty 10.7 to 12.3 ms, busy 12.0 to 13.0 (before that
+  // day's fixes 16 to 19: tags painted in the frames, chat lines drawn again). Its budget, a quarter over the empty town's.)
+  expect(full.ours, "our parts a frame, busy, against the empty town's").toBeLessThan(empty.ours * 1.25);
+  // (Outside our frame: the server's answers put in the town and the chat's lines, under 2 ms a frame of the walk.)
+  if (full.long) expect(full.long.scripts / full.frames, "the page's other scripts a frame (ms), busy").toBeLessThan(2);
+}
 
 test("Moo & Moon's Full Moon cinematic on a slow phone: the hop, the field, the close-up, the transformation and the hop back stay within budget, the first time they show (Nov 17)", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
@@ -720,7 +881,7 @@ test("Moo & Moon's Full Moon cinematic on a slow phone: the hop, the field, the 
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && (!allowed || allowed.includes(m.from + m.to)));
-    await page.evaluate((uci) => (window as any).match.submit(uci), legal[0]!.from + legal[0]!.to);
+    await page.evaluate((uci) => (window as any).match.submit(uci), pickMove(fen, { allowed: legal.map((m) => m.lan), prefer: (m) => m.lan === legal[0]!.lan }));
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   };
   await move();
@@ -777,4 +938,161 @@ test("Ginger's Super Freeze on a slow phone: his charge-up and blast, the ice bl
   console.log(`Ginger's Super Freeze (slowed phone): ${f(s)}`);
   expect(s.p95, "95th percentile frame (ms)").toBeLessThan(50);
   expect(s.slow, "share of dropped frames").toBeLessThan(0.15);
+});
+
+test("an admin's locker on a slow phone: one of every item, shiny, opened from home after its warm-up, opens and fills within budget (Nov 27)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(2 * 60_000);
+  await page.addInitScript(instrument);
+  // (An admin's locker, as the server makes it: one of every item, each shiny; core/admin-copies.ts. Before Nov 27, this way on this
+  // phone: 440 to 980 ms to the first paint, a 220 to 510 ms task, and every frame dropped while it was open (p95 230 to 330 ms), every
+  // shine repainting. After: about 420 ms, 110 to 160 ms and p95 50 ms.)
+  await page.route("**/api/me*", async (route) => {
+    if (!readsProfile(route.request())) return route.continue();
+    const res = await route.fetch();
+    const body = await res.json().catch(() => null);
+    if (body?.locker) body.locker.items = ITEM_DEFS.map(adminCopy);
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.goto("/?nolanding");
+  const pawn = page.getByRole("button", { name: "Open your inventory" });
+  await pawn.waitFor();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  // (Home's warm-up draws them in its idle time: Crates.tsx, warmLocker.)
+  await page.waitForTimeout(8000);
+  const open = await pawn.evaluate(
+    (el) =>
+      new Promise<{ paint: number; filled: number; longest: number }>((done) => {
+        const P = (window as any).__perf;
+        const t0 = performance.now();
+        // (Tapped from the page: a new account's walkthrough may cover home.)
+        (el as HTMLElement).click();
+        let paint = 0;
+        const wait = () => {
+          const arts = [...document.querySelectorAll(".locker-grid .item-art svg")];
+          // (This runs in a frame's rAF: a task queued now runs just after that frame is painted.)
+          if (!paint && arts.length) setTimeout(() => (paint = performance.now() - t0));
+          if (paint && arts.length && arts.every((e) => e.childElementCount)) {
+            const longs: [number, number][] = P.longs.filter((l: [number, number]) => l[0] >= t0 - 5);
+            done({ paint: Math.round(paint), filled: Math.round(performance.now() - t0), longest: Math.round(Math.max(0, ...longs.map((l) => l[1]))) });
+          } else requestAnimationFrame(wait);
+        };
+        requestAnimationFrame(wait);
+      }),
+  );
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  await page.waitForTimeout(2000);
+  const s = frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((x) => x[0]));
+  console.log(`admin's locker from home (${ITEM_DEFS.length} items, slowed phone): first paint ${open.paint} ms, all drawn ${open.filled} ms, longest task ${open.longest} ms; open: ${f(s)}`);
+  expect(open.paint, "the first paint (ms)").toBeLessThan(500);
+  expect(open.longest, "the longest task (ms)").toBeLessThan(200);
+  expect(open.filled, "every cell drawn (ms)").toBeLessThan(5000);
+  expect(s.p95, "95th percentile frame while open (ms)").toBeLessThan(100);
+});
+
+/**
+ * The town doubled (Nov 29, the town's structure, phase 4, job D: docs/ideas/town-districts.md, docs/areas/town-square.md "The town
+ * doubled"). `?towndouble` (a test switch, in a build that baked it: `TOWN_DOUBLED=1`, as the e2e's builds are) is the town twice, side by
+ * side, the second half's pictures its own files. Today's town and it, taken in turn (`TOWN_DOUBLE_ROUNDS` each, 5), each in a browser
+ * of its own (nothing kept from the run before): home, the tap, the town's first frame, then one walk (down the promenade, east along
+ * South Street, up Seam Avenue where the two halves meet, back along Fountain Street and through the park) under `?report`.
+ * - **Our frame** (every part of it but the time outside our code), the doubled town's against today's: DESIGN.md's bar is 10%. A
+ *   frame plans, places and sorts what's within the camera's reach (the grid, phase 4's first job), whatever the town's size; today's
+ *   town is narrower than the reach across, so a wider one has a little more in it (`TOWN_DOUBLE_FRAME`).
+ * - **The load:** the loading card waits for the districts within the camera's reach in full and the rest from afar (job C). The
+ *   reach is 35 squares on a phone and 39 on this computer, of a town 108 across, so 20 of the doubled town's 24 districts are within
+ *   it at the start: what the card waits for grows with the town until the town outgrows the reach. Measured Nov 29: the same on a
+ *   computer, 1.16 to 1.26 x today's on the slowed phone (over the bar: the area page, and docs/ideas/town-districts.md for what could hold
+ *   it). Checked here so it grows no further: under `TOWN_DOUBLE_LOAD` x today's.
+ * - **The atlas:** nothing drawn from a far copy on the walk, nothing uploaded inside a frame, no picture bare, and the town's own
+ *   pages within `TOWN_DOUBLE_PAGES`.
+ */
+/** (DESIGN.md's bar is 1.1. Measured Nov 29, four passes of 3 to 5 runs each: 1.02 to 1.07 on the slowed phone, 1.05 to 1.12 on a
+ * computer, whose wider reach holds a sixth more things than today's town has once round. The bound leaves a pass's noise room: what it
+ * is here to catch is a frame that grows with the town, which would read 1.5 to 2.) */
+const TOWN_DOUBLE_FRAME = 1.2;
+const TOWN_DOUBLE_LOAD = 1.45;
+const TOWN_DOUBLE_PAGES = 9;
+test("Chess Town doubled: a frame of the same walk costs about what today's town's does; its load, its atlas pages and nothing drawn from afar (Nov 29, phase 4)", { tag: "@perf" }, async ({ page, browser }) => {
+  const phone = test.info().project.name === "phone";
+  const rounds = Number(process.env.TOWN_DOUBLE_ROUNDS) || 5;
+  test.setTimeout(rounds * 8 * 60_000);
+  await page.close();
+  type Sum = { frames: number; segs: { mean: number; avg: number[] }[]; uploads: number };
+  type W = {
+    __tap: number;
+    __townHush: (on: boolean) => void;
+    __townWalk: (s: readonly [number, number]) => boolean;
+    __townYou: () => { moving: boolean } | null;
+    __townReport: () => { summary: Sum | null } | null;
+    __townGrid: () => { boxes: number; allBoxes: number; still: number; allStill: number; missed: unknown[] };
+    __townPaint: () => {
+      uploads: number;
+      resets: number;
+      pictures: { files: number; bytes: number };
+      districts: { far: string[]; first: { full: number; far: number; files: number; reach: number } };
+      atlas: { pages: number; keptPages: number; town: { bare: number; farDraws: number; farTotal: number } };
+    };
+  };
+  const ROUTE = [[START.c, 14], [50, 14], [53, 14], [53, 29], [34, 29], [25, 27], [START.c, START.r]] as const;
+  const run = async (doubled: boolean) => {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    try {
+      await p.goto(`/?sky=day&report=180${doubled ? "&towndouble" : ""}`);
+      const town = p.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).first();
+      await town.waitFor({ timeout: 60_000 });
+      await p.waitForTimeout(2000);
+      if (phone) await (await ctx.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      await p.evaluate(() => addEventListener("pointerup", () => ((window as unknown as W).__tap = performance.now()), { capture: true, once: true }));
+      await town.click();
+      const canvas = p.locator("canvas.town-canvas");
+      await expect(canvas).toHaveAttribute("data-ready", "1", { timeout: 120_000 });
+      const loaded = await p.evaluate(() => performance.now() - (window as unknown as W).__tap);
+      const first = await p.evaluate(() => (window as unknown as W).__townPaint());
+      if (doubled) expect(first.districts.first.full + first.districts.first.far, "the doubled town's 24 districts: if not, the test plan isn't baked (a build without TOWN_DOUBLED=1) or the switch didn't take").toBe(24);
+      await p.evaluate(() => (window as unknown as W).__townHush(true));
+      let inFrames = 0;
+      let bare = 0;
+      const grid = { boxes: 0, still: 0, all: [0, 0] };
+      for (const sq of ROUTE) {
+        expect(await p.evaluate((s) => (window as unknown as W).__townWalk(s), sq), `a way to (${sq})`).toBe(true);
+        await p.waitForTimeout(300);
+        await p.waitForFunction(() => !(window as unknown as W).__townYou()?.moving, null, { timeout: 120_000 });
+        const [paint, g] = await p.evaluate(() => [(window as unknown as W).__townPaint(), (window as unknown as W).__townGrid()] as const);
+        inFrames += paint.uploads + paint.resets;
+        bare += paint.atlas.town.bare;
+        expect(g.missed, "what a walk over the whole town would draw that the grid left out").toEqual([]);
+        [grid.boxes, grid.still, grid.all] = [Math.max(grid.boxes, g.boxes), Math.max(grid.still, g.still), [g.allBoxes, g.allStill]];
+      }
+      await p.locator(".tfr-pill").getByRole("button", { name: "Done" }).click();
+      const s = (await p.evaluate(() => (window as unknown as W).__townReport()))!.summary!;
+      const end = await p.evaluate(() => (window as unknown as W).__townPaint());
+      const parts = s.segs[0]!.avg.slice(0, P.outside);
+      return { loaded, ours: parts.reduce((a, b) => a + b, 0), placing: parts[P.plan]!, ground: parts[P.ground]!, mean: s.segs[0]!.mean, frames: s.frames, files: first.pictures.files, bytes: first.pictures.bytes, first: first.districts.first, pages: end.atlas.pages, kept: end.atlas.keptPages, farDraws: end.atlas.town.farTotal, far: end.districts.far.length, inFrames: inFrames + s.uploads, bare, grid };
+    } finally {
+      await ctx.close();
+    }
+  };
+  const runs: { today: Awaited<ReturnType<typeof run>>[]; doubled: Awaited<ReturnType<typeof run>>[] } = { today: [], doubled: [] };
+  for (let k = 0; k < rounds; k++) {
+    runs.today.push(await run(false));
+    runs.doubled.push(await run(true));
+  }
+  const mid = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+  const range = (xs: number[], d = 1) => `${mid(xs).toFixed(d)} (${Math.min(...xs).toFixed(d)} to ${Math.max(...xs).toFixed(d)})`;
+  const line = (name: string, rs: typeof runs.today) => {
+    const r = rs[0]!;
+    return `${name}: our frame ${range(rs.map((x) => x.ours))} ms of ${range(rs.map((x) => x.mean), 0)} (placing and sorting ${range(rs.map((x) => x.placing), 2)}, the ground ${range(rs.map((x) => x.ground), 2)}; ${rs.map((x) => x.frames).join(", ")} frames); the tap to the first frame ${range(rs.map((x) => x.loaded / 1000), 2)} s; the card waited for ${r.files} files, ${(r.bytes / 1e6).toFixed(2)} MB, ${r.first.full} districts in full and ${r.first.far} from afar (reach ${r.first.reach.toFixed(1)}); the atlas ${r.pages} pages, ${r.kept} the town's; at most ${Math.max(...rs.map((x) => x.grid.boxes))} of ${r.grid.all[0]} boxes planned and ${Math.max(...rs.map((x) => x.grid.still))} of ${r.grid.all[1]} things placed; drawn from afar ${rs.map((x) => x.farDraws).join(", ")}, districts left from afar ${rs.map((x) => x.far).join(", ")}`;
+  };
+  console.log(`Chess Town doubled (${phone ? "slowed phone" : "computer"}, ${rounds} runs each, taken in turn)\n  ${line("today's town", runs.today)}\n  ${line("the town doubled", runs.doubled)}`);
+  const [t, d] = [runs.today, runs.doubled];
+  expect(Math.min(...[...t, ...d].map((x) => x.frames)), "frames recorded on each walk").toBeGreaterThan(40);
+  expect(d[0]!.grid.all[0], "the doubled town's boxes: about twice today's").toBeGreaterThan(1.8 * t[0]!.grid.all[0]!);
+  expect(d[0]!.bytes, "what the doubled town's loading card waited for (bytes): more than today's, its second half's own files").toBeGreaterThan(1.3 * t[0]!.bytes);
+  expect([...t, ...d].map((x) => [x.inFrames, x.bare, x.farDraws]), "each walk: pictures uploaded inside frames, pictures bare, pictures drawn from a far copy").toEqual([...t, ...d].map(() => [0, 0, 0]));
+  expect(Math.max(...d.map((x) => x.kept)), "the atlas pages the doubled town's own pictures fill").toBeLessThanOrEqual(TOWN_DOUBLE_PAGES);
+  expect(mid(d.map((x) => x.ours)) / mid(t.map((x) => x.ours)), "our frame on the same walk, the town doubled against today's").toBeLessThan(TOWN_DOUBLE_FRAME);
+  expect(mid(d.map((x) => x.loaded)) / mid(t.map((x) => x.loaded)), "the tap to the first frame, the town doubled against today's").toBeLessThan(TOWN_DOUBLE_LOAD);
 });

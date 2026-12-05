@@ -6,6 +6,9 @@
    */
   --banner-h: calc(var(--maint-h, 0px) + var(--qbar-h, 0px));
   --app-h: calc(100dvh - var(--banner-h));
+  /* (Your pawn's drawing beside a boss: this share of his body's height, head to feet, as he's drawn there (Eric, Dec 5). The result
+     screen: end-screen.css, `--rd-q`. docs/decisions/2026-12-05-pawn-three-quarters.md.) */
+  --pawn-share: 0.75;
   --bg: #16181d;
   --surface: #20232a;
   --surface-2: #2a2e37;
@@ -17,6 +20,9 @@
   --good: #4cc38a;
   --bad: #ff6b6b;
   --danger: #ff5d5d;
+  /* Crowd 50 v 50's Extra time: the clock while it runs, and its status line. */
+  --extra-time: #f3b33d;
+  --extra-time-text: #f3b33d;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   --gutter: 14px;
   --col: min(100vw, 560px);
@@ -43,6 +49,8 @@
   --good: #198754;
   --bad: #d63939;
   --danger: #d63939;
+  --extra-time: #f3b33d;
+  --extra-time-text: #a96f00;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   color-scheme: light;
 }
@@ -405,6 +413,39 @@ p {
   /* The board's drawn size, which it writes on the wrap (--board-width) each time it sizes itself: a whole multiple of
      8 device pixels, a hair smaller than the wrap. Every overlay on the squares is sized by it. */
   --board-size: var(--board-width, 100%);
+}
+
+/* An upright tablet (a touch screen taller than wide, 700 px wide and up; Eric, Dec 2: "the same as mobile"): the phone's layout at the
+   window's full width, so the board and everything under it grow with the screen (media.ts; docs/decisions/2026-12-02-tablet-portrait.md). */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  :root {
+    --col: 100vw;
+    /* The phone's pages, scaled up (Eric, Dec 2: "the same as mobile", just bigger; "fill up a good chunk of the screen ... not edge to
+       edge"): the zoom that makes the phone's widest column (560 px) 78% of the window, or less where the window's height (as a 1000 px
+       phone: a 560 px column needs a phone's height for its width, or the 50 v 50's seats ran 56 px past the window) is the limit. 1.37 at
+       1024 × 1366 (the column 75% of the width), 1.02 at 768 × 1024. Boards already at the window's width aren't zoomed. */
+    --tz: clamp(1, min(tan(atan2(78vw, 560px)), tan(atan2(100dvh - var(--banner-h), 1000px))), 2);
+  }
+  /* What's zoomed: the front door's column (home, the shop, crates, the locker, profiles, the ladder, friends, settings, the Handbook, the
+     legal pages: every page and its pop-ups), and an end screen with no board on it (the 50 v 50's and Squads' "You resigned"). Inside a
+     zoom the browser multiplies vw and dvh by it too, so the column's width and the app's height are given back divided by it: the column
+     keeps its phone width (560 px, zoomed), the page the window's height. */
+  .fd-center,
+  .screen.landing,
+  .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
+    zoom: var(--tz);
+    --app-h: calc((100dvh - var(--banner-h)) / var(--tz));
+  }
+  /* (Sign-in, out of the front door's column: the phone's widest column too, centered.) */
+  .screen.landing {
+    --col: min(calc(100vw / var(--tz)), 560px);
+    margin-inline: auto;
+  }
+  .screen.es-screen:not(:has(.board-wrap, .breakdown)) {
+    --col: calc(100vw / var(--tz));
+    /* (The end screen's stack 520 px, not the phone's 340, so zoomed it is about 70% of the window, as Eric asked for its card.) */
+    --es-col: 520px;
+  }
 }
 
 /* On a phone, size the main board so the controls below it stay on screen. */
@@ -1348,6 +1389,35 @@ p {
   position: relative;
   transition: height 0.5s ease;
 }
+/* (Your row pinned over row 1, the rows scrolling under it inside the table: RaceTower `pin`, a 50 v 50's scoreboard. Eric, Dec 2: "it
+   should show your name above number 1, pinned there at the top"; the list "should only scroll how you want it to scroll". Each row
+   keeps its height; nothing scrolls the list but the player: no scroll anchoring.) */
+.tower-pinned {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tower-pinned > .tower-head {
+  flex: none;
+}
+.tower-row.tower-pin {
+  position: relative;
+  flex: none;
+  transform: none;
+  transition: none;
+  /* (A list row's own box in the same 30 px slot: each row keeps its height.) */
+  margin: 1px 0;
+  height: calc(var(--row) - 2px);
+  box-shadow: inset 0 -2px 0 #2a2f38;
+}
+.tower-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
 /* (docs/decisions/2026-10-15-scoreboard-and-final-panel-layout.md. Opaque, the tower's own color under each row's tint: a row sliding past another covers it rather than printing
    over it. A row that moves far fades in at its place instead: RaceTower's .jump.) */
 .tower-row {
@@ -1685,6 +1755,12 @@ p {
     border-radius: 16px;
   }
 }
+/* (A 50 v 50's list, your row pinned: the sheet holds it, its rows scroll inside. RaceTower `pin`.) */
+.tower-sheet:has(> .tower-pinned) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .tower-sheet-head {
   display: flex;
   justify-content: space-between;
@@ -1726,6 +1802,12 @@ p {
     max-height: var(--app-h);
     overflow: auto;
     padding: 14px 0 14px 14px;
+  }
+  /* (A pinned table scrolls its own rows: the column holds it and never scrolls. RaceTower `pin`.) */
+  .tower-side:has(> .tower-pinned) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
   .arena .screen {
     width: min(calc(var(--win-w) - 380px), 1000px);
@@ -1901,6 +1983,13 @@ p {
   color: color-mix(in srgb, var(--muted) 70%, transparent);
   font-weight: 600;
   animation: none;
+}
+/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line.) */
+.waiting-banner.slot-idle.slot-coach {
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .waiting-banner.slot-idle > i {
   flex: none;
@@ -2335,6 +2424,56 @@ p {
 .mm-confirm .mm-confirm-text {
   font-size: 15px;
 }
+/* A profile's best Battle Tower floors (components/ProfileParts.tsx TowerBests, Dec 4): two centered lines, or one where the page is
+   wide (.pp-wide); the same lines for a size whatever the numbers, so nothing moves as they come. */
+.tower-bests {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.tower-bests-one,
+.pp-wide .tower-bests-two {
+  display: none;
+}
+.pp-wide .tower-bests {
+  flex-direction: row;
+  justify-content: center;
+}
+.pp-wide .tower-bests-one {
+  display: inline;
+  white-space: pre;
+}
+.fd-tower {
+  margin-top: 6px;
+  color: var(--fd-sub, var(--muted));
+  font-size: 14px;
+  line-height: 18px;
+}
+/* (Its "Don't show this again" box, the Battle Tower's squad heads-up: Dec 4. A 44 px row, as the coin screen's.) */
+.mm-confirm-never {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: -6px 0;
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+/* (Its buttons' words, "Invite anyway" and "Start anyway", on one line in the 320 px card.) */
+.mm-confirm-never ~ .mm-confirm-actions .mm-btn {
+  padding: 0 8px;
+  font-size: 15px;
+}
+.mm-confirm-never input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
 /* "You have a game in progress" (components/GameInProgress.tsx, step 2): the confirm's card, centered, over every screen (the town's
    layers included), the boss's face over his name and your move number, Forfeit and Resume side by side. */
 /* (Over the page layers (85) and the chat's sheets (90): it waits for an answer.) */
@@ -2391,6 +2530,12 @@ p {
 /* The error boundary's screen (components/Problems.tsx): its Reload button at its own height (.btn grows in a row). */
 .crash .btn {
   flex: none;
+}
+/* (A screen that didn't load, lazy.tsx: its Try again a phone's width on a computer, not the whole screen's.) */
+.load-failed .btn {
+  width: 100%;
+  max-width: 360px;
+  align-self: center;
 }
 /* ---- The feedback sheet (components/Problems.tsx): over any screen, a match's included ---- */
 .rp-scrim {
@@ -2722,6 +2867,8 @@ button.history-label {
   pointer-events: none;
 }
 .timer-fill {
+  /* (Its length is a transform, scaleX from the middle: an animation the compositor runs. Countdown.tsx, TimerBar.) */
+  width: 100%;
   height: 100%;
 }
 /* The mirror under the board (components/Countdown.tsx, Eric, Oct 9). */
@@ -2781,7 +2928,36 @@ button.history-label {
 .board-clock.done .bc-turn {
   color: var(--muted);
 }
-/* Your last 5 seconds. */
+/* Crowd 50 v 50's Extra time (CROWD_MIDGAME): a dot for each extra 30 s, filled while it's yours to use; one running turns the clock amber. */
+.bc-extra {
+  padding-left: 4px;
+  border-left: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: var(--extra-time);
+}
+.bc-extra i {
+  font-style: normal;
+  color: color-mix(in srgb, var(--text) 22%, transparent);
+}
+.board-clock.extra {
+  background: var(--extra-time);
+  color: #2a1d00;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--extra-time) 70%, #000);
+}
+.board-clock.extra .bc-turn small,
+.board-clock.extra .bc-bank,
+.board-clock.extra .bc-extra {
+  color: #4a3300;
+}
+.board-clock.extra .bc-extra i {
+  color: rgba(42, 29, 0, 0.3);
+}
+.waiting-banner.extra-time {
+  color: var(--extra-time-text);
+  font-weight: 700;
+}
+/* Your last 5 seconds (after the Extra time block: the last extra's end turns the ring red). */
 .board-clock.urgent {
   box-shadow: 0 0 0 1.5px var(--danger);
 }
@@ -3532,6 +3708,17 @@ button.history-label {
   font-weight: 700;
   cursor: pointer;
 }
+.link-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* The code view's two links in one row: Send a new code (greyed during the resend gap) and Use a different email (Dec 3). */
+.signin-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
 /* ---- Mode picker (first screen) ---- */
 
 .mode-pick {
@@ -4192,10 +4379,24 @@ button.history-label {
 .signin-young {
   margin: 0;
 }
-/* Sign in, then Sign up below it (Eric, Nov 12): one box, its heading, the step (options or the question), and the switch. */
-.signin-box {
+/* Sign in, then Sign up below it (Eric, Nov 12): one box, its heading, the step (options or the question), and the switch. The view
+   (heading and step) shares its place with the unseen room for the tallest view where the box is `steady` (the landing). */
+.signin-box,
+.signin-view {
   display: grid;
   gap: 8px;
+}
+.signin-view {
+  align-content: start;
+}
+.signin-stack {
+  display: grid;
+}
+.signin-stack > * {
+  grid-area: 1 / 1;
+}
+.signin-reserve {
+  visibility: hidden;
 }
 .signin-title {
   margin: 0;
@@ -4222,48 +4423,6 @@ button.history-label {
 .landing {
   gap: 18px;
 }
-.landing-head {
-  display: grid;
-  gap: 6px;
-}
-.landing-head .logo {
-  margin: 0;
-}
-.landing-tag {
-  margin: 0;
-  font-size: 17px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-.landing-tag strong {
-  color: var(--text);
-}
-/* The two panes of a computer's layout: on a phone, no boxes of their own (the screen's column holds their parts, as before). */
-.landing-stage,
-.landing-side {
-  display: contents;
-}
-/* The demo reel (Eric, Nov 11: "Make it much bigger"): on a phone, the screen's whole width, edge to edge (the frame reaches out
-   over the screen's side padding; at most 480 px wide on a tablet); its box keeps its size while it loads (aspect-ratio). */
-.demo-frame {
-  margin: 0 calc(-1 * (var(--gutter) + env(safe-area-inset-right))) 0 calc(-1 * (var(--gutter) + env(safe-area-inset-left)));
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-}
-.demo-video {
-  display: block;
-  width: min(100%, 480px);
-  aspect-ratio: 390 / 700;
-  object-fit: cover;
-  object-position: top;
-  background: var(--surface);
-}
-.landing-actions {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-}
 .landing-signin h2 {
   font-size: 18px;
 }
@@ -4277,21 +4436,33 @@ button.history-label {
   justify-content: center;
   gap: 10px;
 }
+/* Turnstile's check over the emailed code's start (components/TurnstileCheck.tsx), only while the server has it on: its room kept from the
+   first frame, so the check arriving moves nothing. */
+.signin-turnstile {
+  min-height: 65px;
+}
 .signin-msg {
   margin: 0;
 }
-.or-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 14px;
+/* The two email boxes (Dec 2), under whatever can make an account next: a box and its words, the words wrapping beside it. */
+.signin-emails {
+  display: grid;
+  gap: 6px;
 }
-.or-line::before,
-.or-line::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--line);
+.signin-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.signin-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
 }
 .landing-note {
   margin: -4px 0 0;
@@ -4305,30 +4476,6 @@ button.history-label {
   background: var(--surface);
   border: 1px solid var(--line);
   font-weight: 600;
-}
-.faq {
-  display: grid;
-  gap: 6px;
-}
-.faq h2 {
-  margin: 8px 0 4px;
-  font-size: 18px;
-}
-.faq details {
-  border-radius: 12px;
-  background: var(--surface);
-  padding: 0 14px;
-}
-.faq summary {
-  cursor: pointer;
-  padding: 13px 0;
-  font-weight: 700;
-  list-style-position: outside;
-}
-.faq details p {
-  margin: 0 0 14px;
-  line-height: 1.5;
-  color: var(--muted);
 }
 .landing-foot {
   text-align: center;
@@ -4427,100 +4574,6 @@ button.history-label {
   display: inline-block;
   white-space: pre;
 }
-@media (min-width: 900px) {
-  /* (900 to 1023 px: the portrait reel beside the sign-in, the title above and the questions below, across both.) */
-  .screen.landing {
-    width: min(100vw, 980px);
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-content: start;
-    gap: 18px 40px;
-  }
-  .landing-head,
-  .faq,
-  .landing-foot {
-    grid-column: 1 / -1;
-  }
-  .landing-actions {
-    align-self: center;
-  }
-  .landing-head {
-    text-align: left;
-  }
-  /* A computer: about two thirds of the window's height (never smaller than before, 574 px, and leaving room for the title above). */
-  .demo-frame {
-    margin: 0;
-  }
-  .demo-video {
-    width: auto;
-    height: clamp(574px, 65vh, calc(100vh - 160px));
-    border-radius: 22px;
-    border: 6px solid var(--surface-2);
-    box-shadow: var(--shadow);
-  }
-  .faq {
-    max-width: 720px;
-  }
-}
-/* A computer (Eric, Nov 11: "Move the whole screen to the left, fill it up mostly … the questions can just be a scrollable thing
-   underneath the sign-in … the right side is scrollable, but the left, the large part where the video plays, is not"): the page fills
-   the window and never scrolls. Left, the title and the 16:9 reel, as big as fits and centered; right, a 380 px column with the
-   sign-in on top and the questions under it, the one part that scrolls. */
-@media (min-width: 1024px) {
-  .screen.landing {
-    width: 100vw;
-    height: var(--app-h);
-    min-height: 0;
-    overflow: hidden;
-    padding: 24px 28px;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    grid-template-rows: minmax(0, 1fr);
-    gap: 28px;
-  }
-  .landing-stage,
-  .landing-side {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    min-height: 0;
-    min-width: 0;
-  }
-  .landing-head {
-    text-align: center;
-    justify-items: center;
-  }
-  /* The reel's pane is the box it fits in (container-type: size), less a line for the caption under it. */
-  .demo-frame {
-    flex: 1 1 0;
-    min-height: 0;
-    container-type: size;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-  .demo-video.wide {
-    width: min(100cqw, calc((100cqh - 24px) * 16 / 9));
-    height: auto;
-    aspect-ratio: 16 / 9;
-    border-radius: 16px;
-  }
-  .landing-side {
-    gap: 18px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 6px;
-  }
-  .landing-actions {
-    align-self: stretch;
-  }
-  .faq {
-    max-width: none;
-  }
-  .landing-foot {
-    margin-top: auto;
-  }
-}
 /* Narrow phones: the email box gets its own line, and so does the birth month (each row's second part from 196 px, wider than
    "Email me a code", so the email's row and the question's wrap at the same width: Sign in and Sign up stay the same height). */
 .signin-options .signin-row {
@@ -4534,6 +4587,18 @@ button.history-label {
 }
 .signin-options .signin-row:is(.signin-email, .signin-born) > :last-child {
   flex: 1 0 196px;
+}
+/* Sign in's age question (an account new to us signing in) has the email boxes under it: the month, the year and Continue share a row
+   (Continue on its own line where they don't fit), so the view fits Sign in's box (the #1130 delta review; eric.md, "nothing shifts"). */
+.signin-options .signin-row.signin-born-go > * {
+  flex: 1 1 auto;
+}
+.signin-options .signin-row.signin-born-go > select {
+  padding: 0 8px;
+}
+.signin-options .signin-row.signin-born-go > .btn {
+  flex: 1 0 auto;
+  padding: 0 12px;
 }
 
 /* ---- Pre-game votes ----
@@ -4712,12 +4777,19 @@ button.history-label {
 .vote-pawn.in {
   opacity: 0.55;
 }
-/* Gliding into a zone (or back home): across with a soft landing, up a little faster, so it curves. */
+/* Gliding into a zone: a straight line to its spot, a soft landing (Eric, Nov 28: "a straight line to some spot in the square that
+   they vote in ... better than these random curves"). Across and up on the same easing, so the path never bends. */
 .vote-layer.animate .vote-pawn {
   transition:
     left 700ms cubic-bezier(0.3, 0.7, 0.25, 1),
-    top 700ms cubic-bezier(0.5, 0, 0.3, 1),
+    top 700ms cubic-bezier(0.3, 0.7, 0.25, 1),
     opacity 300ms;
+}
+
+/* A vote after the first opens: each pawn is gone from its zone and fades in on its side, one after another (no walk back:
+   Eric, Nov 28; VOTE_RESET sets the delay and length). Opacity only, on the compositor: a hundred at once stay smooth. */
+.vote-layer.animate .vote-pawn.fresh {
+  animation: vote-fade-in 300ms ease-out backwards;
 }
 
 /* Yours: the same pawn, a little bigger and fully solid (no ring, tag or glow: Eric), on top of everyone else's,
@@ -4737,7 +4809,7 @@ button.history-label {
 .vote-layer.animate .vote-pawn.vote-me {
   transition:
     left 450ms cubic-bezier(0.3, 0.7, 0.25, 1),
-    top 450ms cubic-bezier(0.5, 0, 0.3, 1),
+    top 450ms cubic-bezier(0.3, 0.7, 0.25, 1),
     opacity 280ms ease-in;
 }
 .vote-pawn.vote-me.can {
@@ -4920,6 +4992,9 @@ button.history-label {
   .vote-layer.animate .vote-pawn,
   .vote-layer.animate .vote-pawn.vote-me {
     transition: opacity 280ms ease-in;
+  }
+  .vote-layer.animate .vote-pawn.fresh {
+    animation: none;
   }
   .vote-board-row.dropping .hb-board piece {
     animation: vote-fade-in 300ms ease-out both;
@@ -5805,7 +5880,8 @@ button.history-label {
   top: var(--py, -100px);
   z-index: 2147483000;
   translate: -100% calc(-100% - 1px);
-  font-size: 12px;
+  /* (Your clock's own digit size, set from it as it shows (ClockPlus): Eric, Dec 2, "the plus 10 seconds is like so small".) */
+  font-size: var(--plus-size, 12px);
   font-weight: 800;
   line-height: 1;
   color: var(--good);
@@ -6136,6 +6212,11 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   }
 }
 .gk-unit-charges {
+  /* (Over his figure, Dec 4: his frame's rows under his feet hang into this row (its box is his frame's, about 10 px past his button on a
+     computer), and they drew his ground shadow over the crowns' top half, Eric's "covered up". His shadow's gone (sprite.ts `standing`), and
+     the crowns sit in front of anything his frame draws there.) */
+  position: relative;
+  z-index: 1;
   font-size: 9px;
   letter-spacing: -2px;
   line-height: 12px;
@@ -6365,8 +6446,18 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   justify-items: center;
   transform: skewY(7deg);
 }
+/* Every banner's title face (Dec 5): Inter's Black Italic, bundled, so a phone draws what the stills Eric picked on Nov 29 drew.
+   "Arial Black" was named here, but no iPhone has it: his phone drew Helvetica Neue, which reads like Nov 28's rejected face.
+   docs/decisions/2026-12-05-banners-and-lines-once.md. */
+@font-face {
+  font-family: "Banner Inter";
+  src: url("/fonts/inter-black-italic.woff2") format("woff2");
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+}
 .fb-text {
-  font-family: "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif;
+  font-family: "Banner Inter", "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif;
   font-size: 16cqw;
   font-weight: 900;
   font-style: italic;
@@ -6375,9 +6466,10 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   color: #fff7d6;
   -webkit-text-stroke: 3px #1a0a00;
   paint-order: stroke fill;
-  text-shadow:
-    5px 5px 0 #1a0a00,
-    0 0 var(--fb-glow, 24px) rgba(255, 200, 80, 0.85);
+  /* (Its hard shadow and glow as a filter, the whole title's shape: as text-shadow, an iPhone's Safari cast the shadow from the dark
+     outline alone, a hollow ghost copy behind every banner's title (Eric's REVISION, Dec 5). Every rule giving a title its colors
+     does the same.) */
+  filter: drop-shadow(5px 5px 0 #1a0a00) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(255, 200, 80, 0.85));
   white-space: nowrap;
   /* (Its slam is over by 0.48 s, the 1.5 s banner's entrance: the animation ends there and holds, so the words, their glow
      the costliest thing on the board to draw, are drawn once, not again every frame of a 2.5 s run that changes nothing after
@@ -6388,9 +6480,7 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   font-size: 8.4cqw;
   -webkit-text-stroke-width: 2px;
   color: #fee2e2;
-  text-shadow:
-    5px 5px 0 #1a0a00,
-    0 0 var(--fb-glow, 24px) rgba(248, 113, 113, 0.9);
+  filter: drop-shadow(5px 5px 0 #1a0a00) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(248, 113, 113, 0.9));
 }
 .fb-sub {
   margin-top: 2px;
@@ -6605,9 +6695,7 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .fight-banner.king-cut .kc-text {
   font-size: 11cqw;
   color: #fff7d6;
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(147, 197, 253, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(147, 197, 253, 0.9));
 }
 .kc-target {
   position: relative;
@@ -6802,8 +6890,8 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 
 /*
  * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md): the special offer's dark-and-gold banner, then
- * the cards (2 a row on a phone, the page scrolls; 4 a row on a computer), each with its price pill; the beta discount's red ribbon
- * on every one, the limited items' gold clock in the corner. The banner and the gold are the same in light and dark (the offer's own
+ * the cards (2 a row on a phone, the page scrolls; 4 a row on a computer), each with its price pill; a discount's red ribbon
+ * on every one while SHOP.discount is on, a limited item's gold clock in the corner (neither since Dec 3). The banner and the gold are the same in light and dark (the offer's own
  * look); the cards are the page's surface.
  */
 .shop-line {
@@ -6912,6 +7000,59 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
     padding: 34px 28px 18px 16px;
   }
 }
+.shop-cards-room {
+  container: shop-cards / inline-size;
+}
+/* (Five a row on a computer where the cards' room is 540 px or more, the key's card with the crates: on four, the key stood alone on a
+   second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Each card is then 104 px or more (108 on a 1366 px laptop,
+   117 on the wide desktop): its art, words, pill and ribbon a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  @container shop-cards (min-width: 540px) {
+    .shop-cards {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .shop-cards .shop-card {
+      padding: 24px 5px 10px;
+    }
+    .shop-cards .shop-card-art {
+      width: 80px;
+      height: 74px;
+    }
+    .shop-cards .shop-card strong {
+      font-size: 15px;
+    }
+    .shop-cards .shop-card-line {
+      font-size: 12px;
+    }
+    .shop-cards .shop-price {
+      gap: 4px;
+      min-height: 34px;
+      padding: 4px 6px;
+      font-size: 15px;
+    }
+    .shop-cards .shop-price s {
+      font-size: 11px;
+    }
+    .shop-cards .shop-price .coin-icon {
+      width: 18px;
+      height: 18px;
+    }
+    .shop-cards .shop-ribbon {
+      padding: 3px 8px 3px 14px;
+      font-size: 11px;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 7px 50%);
+    }
+    .shop-cards .shop-clock {
+      width: 34px;
+      height: 34px;
+    }
+    .shop-cards .shop-clock svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
 .shop-card {
   position: relative;
   display: grid;
@@ -7017,6 +7158,24 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .shop-pop p {
   margin: 0;
   font-weight: 600;
+}
+/*
+ * The Crate Key's buy (Dec 3): its words change in place (ask, short, bought, refused), so they sit in a two-line box, centered, and its
+ * two buttons keep their width as their labels change: the pop-up never changes size.
+ */
+.shop-pop-key p {
+  display: grid;
+  place-items: center;
+  min-height: 2.8em;
+  line-height: 1.4;
+}
+.shop-pop-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.shop-pop-buttons .btn {
+  min-width: 118px;
 }
 .boss-crate-art {
   position: relative;
@@ -7363,9 +7522,7 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   font-size: 8.4cqw;
   -webkit-text-stroke-width: 2px;
   color: #fffbeb;
-  text-shadow:
-    5px 5px 0 #0b1020,
-    0 0 var(--fb-glow, 24px) rgba(253, 224, 71, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b1020) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(253, 224, 71, 0.9));
 }
 
 /* Motion trail: a pick flying in (from --dx/--dy squares away), two echoes behind it; it fades as it lands. */
@@ -7494,18 +7651,18 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 }
 
 /* ---- Elimination breakdown ---- */
+/* (The whole window, its content a 640 px column in the middle: Eric, Dec 2, on a 2000 px window the 640 px panel let the end screen's
+   boards show cut off either side of it. The side padding keeps the column; the background covers everything behind.) */
 .breakdown {
   position: fixed;
   inset: 0;
   z-index: 60;
   overflow-y: auto;
-  padding: 16px;
+  padding: 16px max(16px, calc(50% - 304px));
   background: var(--bg);
   display: grid;
   align-content: start;
   gap: 10px;
-  max-width: 640px;
-  margin: 0 auto;
 }
 .breakdown-head {
   display: flex;
@@ -7596,8 +7753,10 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   gap: 6px;
   padding: 8px 0 4px;
 }
+/* A move's board in the list: as wide as the list, no taller than the window leaves room for its row and caption (Dec 2, the layout
+   sweep: it was 260 px at most, a third of a computer's list and two thirds of a phone's). docs/decisions/2026-12-02-layout-sweep.md. */
 .bm-board-wrap {
-  width: min(260px, 72vw);
+  width: min(100%, calc(var(--app-h, 100vh) - 150px));
   aspect-ratio: 1;
 }
 .bm-board p {
@@ -8394,29 +8553,6 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .crate-page > .btn {
   justify-self: start;
 }
-.crate-hero {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 14px;
-}
-.crate-hero-art {
-  width: 110px;
-  height: 110px;
-}
-.crate-hero strong {
-  font-family: "Press Start 2P", ui-monospace, monospace;
-  font-size: 11px;
-  text-shadow: 2px 2px 0 #0b0b1a;
-}
-.crate-hero .small {
-  text-align: center;
-  opacity: 0.85;
-}
-.crate-hero .crate-held {
-  font-weight: 700;
-  opacity: 1;
-}
 /* The crate's Open button under its hero (Eric, Nov 27): the width of the hero and the rows, its height and text as before. */
 .crate-open-btn {
   display: block;
@@ -8442,6 +8578,353 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   place-items: center;
   padding: 16px;
   background: rgba(0, 0, 0, 0.45);
+}
+/*
+ * The crate room (Eric, Dec 2; docs/decisions/2026-12-02-crate-page-v2.md): every crate's page as a dark stage in the crate's own
+ * color (--room, set by the page: the series' blue, the Mythic Crate's purple, the Welcome Crate's gold, each boss crate's own), the
+ * same in light and dark mode. Its own parts take the room's colors; the layers over it (the preview, the confirm, the opening, the
+ * gambling message) keep the app's.
+ */
+.crate-room {
+  gap: 10px;
+  padding: 0 12px 14px;
+  border-radius: 18px;
+  color: #eef0ff;
+  background:
+    radial-gradient(130% 50% at 50% 12%, color-mix(in srgb, var(--room) 92%, #fff) 0%, color-mix(in srgb, var(--room) 55%, #070814) 48%, #0a0b18 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.crate-room > :is(.crate-stage, .crate-title, .crate-open-btn, .crate-inside, .odds-more, .test-switches, .welcome-crate-hero, .odds-list, p, h3) {
+  --text: #eef0ff;
+  --muted: #aab1e2;
+  --surface: rgba(255, 255, 255, 0.07);
+  --surface-2: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.18);
+  color: var(--text);
+}
+/* The stage: a soft spotlight and faint rays behind the crate, a glow under it, three sparkles that twinkle (CSS only, no frame loop). */
+.crate-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 168px;
+  margin: 0 -12px;
+  overflow: hidden;
+  border-radius: 18px 18px 0 0;
+}
+.stage-rays {
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 58%, rgba(255, 255, 255, 0.07) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle at 50% 58%, #000 12%, transparent 62%);
+  mask: radial-gradient(circle at 50% 58%, #000 12%, transparent 62%);
+}
+.stage-glow {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 230px;
+  height: 140px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--room) 40%, #bfe6ff 60%), transparent);
+  opacity: 0.55;
+}
+.stage-spark {
+  position: absolute;
+  color: #ffe9a8;
+  font-size: 13px;
+  line-height: 1;
+  text-shadow: 0 0 6px #ffd24a;
+  animation: stage-twinkle 2.4s ease-in-out infinite;
+}
+.stage-spark.s1 {
+  left: calc(50% - 92px);
+  top: 46px;
+}
+.stage-spark.s2 {
+  left: calc(50% + 80px);
+  top: 74px;
+  animation-delay: -0.8s;
+}
+.stage-spark.s3 {
+  left: calc(50% + 52px);
+  top: 26px;
+  animation-delay: -1.6s;
+}
+@keyframes stage-twinkle {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-spark {
+    animation: none;
+  }
+}
+.crate-stage .crate-hero-art {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin-top: 18px;
+  filter: drop-shadow(0 10px 6px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 14px color-mix(in srgb, var(--room) 50%, #9fd8ff));
+}
+/* (A boss crate's art: its crate with its boss's token on the corner, as its row draws it, at the stage's size.) */
+.crate-stage .crate-row-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.crate-stage .crate-row-token {
+  width: 44px;
+  height: 44px;
+}
+.crate-stage .crate-back {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #eef0ff;
+}
+.crate-title {
+  margin: 0;
+  text-align: center;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  text-shadow: 2px 2px 0 #000;
+}
+.crate-title .crate-series {
+  display: inline;
+}
+.crate-title .crate-series::before {
+  content: "· ";
+}
+/* The Open (Dec 2): gold, standing out; its height fixed, so its reason (when it can't open) moves nothing. */
+.crate-room .crate-open-btn {
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  height: 58px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 14px;
+  color: #2a1a00;
+  text-shadow: none;
+  font-size: 13px;
+  background: linear-gradient(#ffd866, #e9a91d);
+  box-shadow:
+    0 4px 0 #9a6a00,
+    0 0 24px rgba(255, 204, 77, 0.4);
+}
+.crate-room .crate-open-btn:disabled {
+  opacity: 1;
+  color: #c9cce0;
+  background: linear-gradient(#5a5e74, #43465a);
+  box-shadow: 0 4px 0 #2a2c3a;
+  cursor: default;
+}
+.crate-open-why {
+  font-family: system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+/* What's inside: a row per tier (its gem in the tier's color, its chance), each opening to its items' tiles under it. */
+.crate-inside {
+  display: grid;
+  gap: 6px;
+}
+.crate-inside-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 2px 0;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #cfd3ff;
+}
+.crate-inside-head span {
+  font-family: system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tier-row,
+.odds-more summary {
+  display: grid;
+  grid-template-columns: 24px 1fr auto 12px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tier-row {
+  border: 1px solid color-mix(in srgb, var(--tier) 40%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tier) 20%, transparent) 0%, rgba(255, 255, 255, 0.05) 60%);
+  box-shadow: inset 3px 0 0 var(--tier);
+}
+.tier-gem {
+  justify-self: center;
+  width: 17px;
+  height: 17px;
+  transform: rotate(45deg);
+  border-radius: 4px;
+  background: var(--tier);
+  box-shadow: 0 0 10px var(--tier);
+}
+.tier-spin {
+  border-color: rgba(255, 210, 74, 0.6);
+  background: linear-gradient(90deg, rgba(255, 95, 162, 0.2), rgba(255, 210, 74, 0.2), rgba(127, 209, 255, 0.2));
+}
+.tier-spin .tier-gem {
+  background: conic-gradient(#ff5fa2, #ffd24a, #7fd1ff, #a78bfa, #ff5fa2);
+  box-shadow: 0 0 12px #ffd24a;
+}
+.tier-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.tier-text strong {
+  font-size: 15px;
+}
+.tier-line {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #c8ccf2;
+}
+.tier-pct {
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.tier-chev {
+  color: #8f96cf;
+  font-size: 18px;
+  line-height: 1;
+}
+.tier-row.open .tier-chev,
+.odds-more[open] .tier-chev {
+  transform: rotate(90deg);
+}
+.tier-items {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.crate-tile {
+  position: relative;
+  display: grid;
+  grid-template-rows: 48px auto;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-height: 86px;
+  box-sizing: border-box;
+  padding: 6px 3px 5px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #dfe2ff;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.crate-tile.frame-gold,
+.crate-tile.frame-diamond {
+  border-color: transparent;
+  background:
+    linear-gradient(#1b1d38, #1b1d38) padding-box,
+    var(--frame) border-box;
+}
+.crate-tile-art {
+  width: 48px;
+  height: 48px;
+}
+.crate-tile-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.crate-tile-pct {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffd866;
+}
+.crate-bonus-odds {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.crate-room .odds-more summary {
+  grid-template-columns: 1fr 12px;
+  list-style: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  font-weight: 700;
+  color: #cfd3ff;
+}
+.crate-room .odds-more summary::-webkit-details-marker {
+  display: none;
+}
+.crate-room .odds-more > :not(summary) {
+  margin: 8px 2px 0;
+}
+/* A short phone (360 × 740): the stage, the Open and the rows a little smaller, so the closed page still fits without scrolling. */
+@media (max-height: 760px) {
+  .crate-room {
+    gap: 8px;
+  }
+  .crate-stage {
+    height: 124px;
+  }
+  .crate-stage .crate-hero-art {
+    width: 104px;
+    height: 104px;
+    margin-top: 14px;
+  }
+  .crate-room .crate-open-btn {
+    height: 50px;
+  }
+  .tier-row,
+  .odds-more summary {
+    min-height: 43px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}
+/* The Welcome Crate's page in the room: its name and state under the stage, its rides below. */
+.crate-room .welcome-crate-hero {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border: 0;
+  box-shadow: none;
+  text-align: center;
+}
+.crate-room .welcome-crate-hero .crate-stage {
+  width: calc(100% + 24px);
+}
+.crate-room .welcome-progress {
+  font-weight: 700;
+}
+.crate-room .welcome-thanks {
+  color: #ffe7a8;
 }
 .odds-list {
   display: grid;
@@ -8737,6 +9220,23 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   width: 192px;
   height: 192px;
 }
+/* "Updating your look…" (Nov 30): bottom left of the preview, across from W and B, out of the flow; always there, empty when idle. */
+.locker-saving {
+  position: absolute;
+  left: 10px;
+  right: 84px;
+  bottom: 10px;
+  height: 18px;
+  margin: 0;
+  line-height: 18px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.locker-saving.failed {
+  color: #ffc2c2;
+}
 .locker-pawn-pick {
   position: absolute;
   right: 8px;
@@ -8811,6 +9311,17 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .locker-item .item-art {
   width: 64px;
   height: 64px;
+}
+/* Off screen, a cell's drawing isn't styled, laid out or painted, and a shiny one's shine doesn't roll there (Nov 27: an admin's
+   locker of 80 shiny items cost a slowed phone 50 ms a frame). On a frame of its own with 16 px of room round the 64 px drawing (what
+   content-visibility paints is cut at its box, and a hat's pom-pom reaches past the drawing's), its padding taken back by its margin:
+   the same 64 px in the cell, in view or not, so nothing shifts. */
+.locker-art {
+  display: block;
+  padding: 16px;
+  margin: -16px;
+  content-visibility: auto;
+  contain-intrinsic-size: 96px 96px;
 }
 .locker-item strong {
   font-size: 12px;
@@ -8887,6 +9398,12 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 }
 .locker-tabs {
   flex-wrap: wrap;
+}
+/* (The tabs share the row equally, so their side padding only counts toward their least width: 4 px keeps the six on one row at 360 px,
+   where 10 px wrapped "Ride" alone onto a second row. The layout sweep, Dec 2.) */
+.locker-tabs button {
+  padding-left: 4px;
+  padding-right: 4px;
 }
 /* With the secret Outfit tab (only once you own an outfit, Nov 10): seven tabs, two even rows of four on a phone, one row on a
    wider screen; never a lone stretched tab. Without it, the layout above, as before. */
@@ -9092,6 +9609,30 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 @media (prefers-reduced-motion: reduce) {
   .item-shine {
     animation: none;
+  }
+}
+/* The sparkle (80% to 89.9% purity): still glints; where the item is the focus (`.ia-live`) they twinkle now and then. */
+@media (prefers-reduced-motion: no-preference) {
+  .ia-live .item-sparkle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: sparkle-twinkle 3.6s ease-in-out infinite;
+  }
+}
+@keyframes sparkle-twinkle {
+  0%,
+  70%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    opacity: 0.35;
+    transform: scale(0.6);
+  }
+  90% {
+    opacity: 1;
+    transform: scale(1.15);
   }
 }
 
@@ -9568,9 +10109,7 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .fight-banner.last-stand-cut .kc-text {
   font-size: 9.6cqw;
   color: #fff7d6;
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(248, 113, 113, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(248, 113, 113, 0.9));
 }
 .ls-line {
   margin-top: 1.6cqw;
@@ -10031,12 +10570,20 @@ body:has(.fd-root) {
   width: min(100%, 560px);
   margin: 0 auto;
 }
+/* An upright tablet: the front door's pages (home, the shop, the profile, …) keep the phone's widest column, 560 px in the middle; only a
+   game's screens take the window's full width there (media.ts). A screen in the column is as wide as the column, as on a phone. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .fd-center {
+    --col: min(100vw, 560px);
+  }
+}
 .fd-splash {
   display: grid;
   place-items: center;
 }
+/* (About half the window's width: the size is index.html's --splash-logo, shared with the shell's splash.) */
 .fd-splash .fd-logo {
-  font-size: 34px;
+  font-size: var(--splash-logo, 34px);
 }
 
 /* -- Shared pieces -- */
@@ -10056,6 +10603,51 @@ button.fd-logo {
 }
 .fd-logo span {
   color: var(--fd-gold-text);
+}
+/* The wordmark's ™ (Eric, Dec 1): small, raised, in the line's muted color. */
+.fd-logo .fd-tm {
+  font-family: Archivo, sans-serif;
+  font-size: 0.36em;
+  font-weight: 700;
+  vertical-align: 1.15em;
+  line-height: 0;
+  margin-left: 0.08em;
+  color: var(--fd-sub);
+}
+/*
+ * "Chess first ⓘ" under the wordmark (Eric, Dec 1): small, in the link blue, the whole line one button. It's 44 px tall to tap, but its
+ * negative margins give 28 px of that back, so it takes 16 px of room: a phone's top bar keeps its height (the logo and the line make a
+ * column no taller than the bar's buttons) and nothing below moves.
+ */
+.fd-chess-first {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  margin: -14px 0;
+  padding: 0 8px 0 0;
+  background: none;
+  border: 0;
+  font-family: Archivo, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--fd-link);
+  cursor: pointer;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.fd-chess-first svg {
+  flex: none;
+}
+.fd-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
 }
 .fd-ring {
   position: relative;
@@ -10088,6 +10680,49 @@ button.fd-logo {
   font: 800 11px/18px Archivo, system-ui, sans-serif;
   text-align: center;
   box-shadow: 0 0 0 2px var(--fd-bg);
+}
+/*
+ * Your day streak on the Quests entry (StreakTrack.tsx's StreakBadge, Dec 4): a small flame and the day count, a badge on the corner of
+ * a phone's top-bar button (as Friends' count is; the button's icon stays an outline) and at the end of a computer's Daily Quests row.
+ * Always there, so nothing moves: greyed, with no number, until you have a streak. A still picture: nothing animates in the top bar.
+ */
+.fd-top-quests {
+  position: relative;
+}
+.fd-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 5px 0 4px;
+  border-radius: 999px;
+  background: var(--fd-panel);
+  color: var(--fd-text);
+  font: 800 11px/18px Archivo, system-ui, sans-serif;
+}
+.fd-streak-badge::before {
+  content: "";
+  width: 9px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16'%3E%3Cpath fill='%23ff8a1f' d='M6 .6c1 3 4.6 4.9 4.6 9.4a4.6 4.6 0 0 1-9.2 0c0-2.2 1.2-3.7 2.3-4.7.3 1.6 1 2.5 1.8 2.7C5.4 6 5.1 3.1 6 .6Z'/%3E%3Cpath fill='%23ffd34d' d='M6 7.4c.9 1.4 2.5 2.4 2.5 4.4a2.5 2.5 0 0 1-5 0c0-1.3.7-2.1 1.4-2.7.2.8.6 1.2 1 1.3C5.7 9.4 5.6 8.4 6 7.4Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.fd-streak-badge.off {
+  padding-right: 4px;
+}
+.fd-streak-badge.off::before {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.fd-top-quests .fd-streak-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  box-shadow: 0 0 0 2px var(--fd-bg);
+}
+.fd-menu-item .fd-streak-badge {
+  margin-left: auto;
+  background: var(--fd-panel-2);
 }
 .fd-back,
 .fd-icon-btn {
@@ -10160,6 +10795,19 @@ button.fd-logo {
 }
 .fd-live strong {
   color: var(--fd-text);
+}
+/* The live line's numbers in HunChess gold and bold, the logo's "Chess" (Eric, Nov 28). */
+.fd-live .live-num,
+.rc-online .live-num {
+  color: var(--fd-gold-text);
+  font-weight: 700;
+}
+/* One line whatever the numbers (Nov 28: "1,234 online · 123,456 games played today" wrapped at 320 px and pushed home down). */
+.fd-live-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .fd-dot {
   width: 10px;
@@ -10418,12 +11066,12 @@ button.fd-logo {
 }
 @media (min-width: 344px) and (max-width: 374px) {
   .fd-top .fd-logo {
-    font-size: clamp(13px, calc((100vw - 270px) / 5.3), 20px);
+    font-size: clamp(13px, calc((100vw - 270px) / 5.7), 20px);
   }
 }
 @media (min-width: 375px) and (max-width: 459px) {
   .fd-top .fd-logo {
-    font-size: clamp(13px, calc((100vw - 296px) / 5.3), 20px);
+    font-size: clamp(13px, calc((100vw - 296px) / 5.7), 20px);
   }
 }
 /*
@@ -10432,7 +11080,8 @@ button.fd-logo {
  * 28 px), its words kept for screen readers. (The mockup's 36 px squeeze went under 40 px.)
  */
 @media (max-width: 343px) {
-  .fd-top:has(.fd-top-quests) > .fd-logo {
+  .fd-top:has(.fd-top-quests) > .fd-logo,
+  .fd-top:has(.fd-top-quests) > .fd-brand > .fd-logo {
     flex: none;
     width: 28px;
     height: 28px;
@@ -10442,8 +11091,26 @@ button.fd-logo {
     background: url("/icons/icon.svg") center / contain no-repeat;
     border-radius: 7px;
   }
-  .fd-top:has(.fd-top-quests) > .fd-logo span {
+  .fd-top:has(.fd-top-quests) > .fd-logo span,
+  .fd-top:has(.fd-top-quests) > .fd-logo sup,
+  .fd-top:has(.fd-top-quests) > .fd-brand > .fd-logo span,
+  .fd-top:has(.fd-top-quests) > .fd-brand > .fd-logo sup {
     font-size: 0;
+  }
+  /* (The app's icon leaves no width for "Chess first ⓘ" beside the buttons: here the line sits under the bar's row, which grows by it.) */
+  /* (The row 7 px closer to the top here, so the bar grows by 9 px, not 16: a 320 x 640 phone's home still fits, its pawn's card at its least.) */
+  .fd-home:not(.queueing) > .fd-top:has(.fd-brand) {
+    padding-top: calc(env(safe-area-inset-top) + 3px);
+    padding-bottom: 16px;
+  }
+  .fd-top > .fd-brand {
+    position: static;
+  }
+  .fd-top > .fd-brand > .fd-chess-first {
+    position: absolute;
+    left: calc(18px + env(safe-area-inset-left));
+    bottom: -14px;
+    margin: 0;
   }
 }
 /* The Quests entry, greyed (muted, not tappable) until quests are yours: a guest where sign-in is set up, or the account still loading. */
@@ -11172,6 +11839,24 @@ button.fd-logo {
       -webkit-line-clamp: 2;
       overflow: hidden;
     }
+    /* (Your name beside the pawn has about 115 px on a 360 px phone: it wraps and shows whole (the layout audit's item 14, Dec 2: "Layout
+       St…"). Sixteen M's, the widest a name can be, take three lines at 360 px; three is the most, so under 360 px only such a name ends
+       in "…". The card's height is its container's, so nothing moves.) */
+    .fd-hero-name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 20px;
+    }
+  }
+  /* (A short card that isn't very short: the tag is centered in the room above "View profile" (bottom right), so a name on two or three
+     lines never meets its words.) */
+  @container fd-hero (min-height: 111px) and (max-height: 189px) {
+    .fd-home:not(.queueing) .fd-hero-id {
+      margin-bottom: 36px;
+    }
   }
   /*
    * A very short card (under 110 px: a 360 × 640 phone): the pawn and name row starts at the left, so the "View profile" link
@@ -11194,6 +11879,28 @@ button.fd-logo {
       font-size: 13px;
     }
   }
+}
+/* (A mode's rank under your name, R2: under 1024 px its name on a line of its own above the rank, so the line clears "View profile" at
+   the card's foot on every short card (a 360 phone, a 900 window); two lines' room for every pick, so a tap on a mode moves nothing.) */
+@media (max-width: 1023px) {
+  .fd-home:not(.queueing) .fd-hero-sub {
+    min-height: 32px;
+  }
+  .fd-rank-mode {
+    display: block;
+  }
+  .fd-rank-sep {
+    display: none;
+  }
+}
+/* How the day streak works (StreakTrack.tsx's note, opened from the Quests pop-up, so over it). */
+.streak-note-back {
+  z-index: 80;
+}
+.streak-note-card p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.4;
 }
 /* The RANKED row (Eric, Oct 16): its small label right above the three ranked modes. */
 .fd-ranked {
@@ -11528,7 +12235,7 @@ button.fd-logo {
      full row, at most 96 px. cqi: the block's own width.) */
   --bs-per: 6;
   --bs-gap: 4px;
-  --bs-w: min(calc((100cqi - (var(--bs-per) - 1) * var(--bs-gap)) / (var(--bs-per) - 0.2 * (var(--bs-per) - 1))), 96px);
+  --bs-w: min(calc((100cqi - (var(--bs-per) - 1) * var(--bs-gap)) / (var(--bs-per) - 0.2 * (var(--bs-per) - 1))), 96px, var(--bs-cap, 96px));
   --bs-slant: calc(var(--bs-w) * 0.2);
   --bs-h: calc(var(--bs-w) * var(--bs-ratio, 1));
   container-type: inline-size;
@@ -11621,6 +12328,47 @@ button.fd-logo {
 .bs-row:has(> .bs-random:only-child) {
   height: calc(var(--bs-h) * 0.5);
 }
+/*
+ * A boss's mark (Dec 3, BossMark.tsx): a small round check, the difficulty's color once he's beaten alone on it, gold when beaten another
+ * way, a greyed ring until then. Over the art, so nothing moves. On his portrait's corner in Boss alone's menu (`.boss-row`, below); the
+ * Boss Battle screen's tiles had it until Dec 4, and his platform's ribbon shows it there now (`.bs-ribbon`).
+ */
+.boss-mark {
+  --mk: clamp(13px, calc(var(--bs-w, 80px) * 0.2), 19px);
+  position: absolute;
+  left: calc(var(--bs-slant, 0px) * 0.25 + 3px);
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: var(--mk);
+  height: var(--mk);
+  box-sizing: border-box;
+  border: 1.5px solid rgb(255 255 255 / 0.35);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}
+.boss-mark.won {
+  border-color: #14161b;
+  background: var(--bd, var(--fd-gold));
+  color: #fff;
+}
+.boss-mark.won:not([data-level]) {
+  color: #1a1406;
+}
+.boss-mark svg {
+  width: 74%;
+  height: 74%;
+}
+.boss-row .br-icon {
+  position: relative;
+}
+.boss-row .br-icon .boss-mark {
+  --mk: 15px;
+  left: auto;
+  right: -4px;
+  bottom: -3px;
+}
 :root {
   --bs-edge: #3d4453;
   --bs-fill: #1b1e25;
@@ -11648,7 +12396,7 @@ button.fd-logo {
   /* (A platform's room: 156 px on a phone, less on a narrow one so the two sides never run past the screen. Nov 12: a shorter screen
      shrinks the stage, never the grid: 156 px at 746 px tall and up, 93 px at 640, so the admin's four rows fit. A custom property, so
      each use reads cqi from its own box.) --bs-rise: the band the speech bubble rises over a tall boss (BossSelect's --bs-rise-cqi). */
-  --bs-sw: min(156px, 46cqi, calc(100dvh - 547px));
+  --bs-sw: min(156px, 46cqi, var(--bs-fit, calc(100dvh - 547px)));
   --bs-rise: calc(var(--bs-rise-cqi, 0) * var(--bs-sw) / 100);
   display: flex;
   flex-direction: column;
@@ -11696,14 +12444,55 @@ button.fd-logo {
 .bs-stage .dv-st-plat {
   box-shadow: 0 3px 7px rgba(0, 0, 0, 0.2);
 }
+/*
+ * A beaten boss's ribbon (Eric, Dec 4; BossRibbon.tsx): a small green band across the left of his platform's top face. In the platform's
+ * own box (the four numbers of `.bs-spot > .dv-st-plat`), under his figure, so nothing moves when it shows.
+ */
+.bs-ribbon {
+  --rb: #22c55e;
+  --rb-lo: #169c46;
+  --rb-hi: #86efac;
+  position: absolute;
+  left: 15%;
+  top: 80%;
+  width: 70%;
+  height: 15%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+}
+:root[data-theme="light"] .bs-ribbon {
+  --rb: #1faa4f;
+  --rb-lo: #15863c;
+  --rb-hi: #6fd896;
+}
+.bs-ribbon .rb {
+  fill: var(--rb);
+}
+.bs-ribbon .rb-lo {
+  fill: var(--rb-lo);
+}
+.bs-ribbon .rb-hi {
+  fill: none;
+  stroke: var(--rb-hi);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
 .bs-spot .bs-fig {
   bottom: 12%;
+  /* (What a boss draws is on the spot (BossStage's placeOnStage); his frame's empty room may hang past it, so it's clipped there, sideways
+     only: it never makes a narrow phone scroll, and his head still rises over the spot. Dec 4.) */
+  overflow-x: clip;
   display: flex;
   justify-content: center;
   align-items: flex-end;
   pointer-events: none;
 }
-/* (Its place and size from BossSelect's placeOnStage: one pixel size for all, its foot on the platform's middle.) */
+/* (Its box only carries the body's measures for tests, data-mid and data-sole: the figure is placed in the spot's box. Dec 4.) */
+.bs-stand {
+  display: contents;
+}
+/* (Its place and size from BossStage's placeOnStage: its body's middle on the platform's middle, its soles on the platform's line, Dec 4.) */
 .bs-sprite {
   position: absolute;
   bottom: 0;
@@ -12014,14 +12803,16 @@ button.fd-logo {
   text-overflow: ellipsis;
 }
 /* The difficulty: five levels, each in its own color (darker on the light page, so the name reads on it: 3 to 1 at least). */
-.bs-stage {
+.bs-stage,
+.boss-mark {
   --bd-very-easy: #15803d;
   --bd-easy: #22c55e;
   --bd-normal: #d97706;
   --bd-hard: #ef4444;
   --bd-hardest: #c22222;
 }
-:root[data-theme="light"] .bs-stage {
+:root[data-theme="light"] .bs-stage,
+:root[data-theme="light"] .boss-mark {
   --bd-easy: #179a45;
   --bd-normal: #c2670a;
   --bd-hard: #dc2626;
@@ -12050,8 +12841,12 @@ button.fd-logo {
   cursor: default;
 }
 .bs-level {
-  /* (One width for every level's name, so stepping moves nothing; its text shrinks a little on a narrow phone.) */
-  width: 5.6em;
+  /* (One width for every level's name, so stepping moves nothing; its text shrinks a little on a narrow phone. Dec 4: the widest,
+     "VERY HARD", is 6.07em; at 5.6em it ran out to the right and sat 4 px off the arrows' middle. Centered as a flex line too, so a
+     name that ever ran over would run over both sides alike.) */
+  display: flex;
+  justify-content: center;
+  width: 6.2em;
   white-space: nowrap;
   text-align: center;
   font-size: clamp(13px, 4.6cqi, 16px);
@@ -12305,6 +13100,43 @@ button.fd-logo {
   .fd-sheet {
     border-radius: 22px;
   }
+}
+/* The sign-up prompt (Dec 2, components/SignUpPrompt.tsx): a small card in the middle of the screen on a phone too, its title and
+   words centered (the card rule, Nov 20), the ✕ in its corner out of the flow. Over any sheet. The refund flow's moments are the same
+   card (payments PR 9, Coins.tsx RefundCard; Eric, Dec 2: "keep our normal color scheme"). */
+.fd-sheet-scrim.su-scrim,
+.fd-sheet-scrim.refund-card-scrim {
+  z-index: 70;
+  align-items: center;
+  padding: 16px;
+}
+.fd-sheet.su-card,
+.fd-sheet.refund-card {
+  position: relative;
+  width: min(100%, 420px);
+  border-radius: 22px;
+  padding: 22px 18px 18px;
+  text-align: center;
+}
+.su-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.su-title {
+  margin: 0 32px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.su-body,
+.su-have {
+  margin: 0;
+}
+/* A guest's locked way in (Dec 2: the shop, Chess Town, a boss beyond a guest's, ranked): greyed in place, still a tap, which opens the
+   sign-up prompt (signup-prompt.ts). Nothing hidden, nothing moved. */
+.guest-locked {
+  filter: grayscale(1);
+  opacity: 0.55;
 }
 .fd-sheet-head {
   display: flex;
@@ -12781,6 +13613,10 @@ a.fd-row-link {
   flex-direction: column;
   gap: 6px;
 }
+/* A point's sub-points (Chess first's "Protected in layers", Dec 1). */
+.faq-section li > ul {
+  margin-top: 6px;
+}
 .faq-section strong {
   color: var(--fd-text);
 }
@@ -12864,6 +13700,47 @@ a.fd-row-link {
 .faq-table td {
   border-top: 1px solid var(--fd-line);
   color: var(--fd-text);
+}
+/* "Back to top" (screens/Handbook.tsx, Eric, Dec 2): a small pill that fades in over the page at the bottom center once the reader rests;
+   fixed, so it never pushes anything. Phones only: a computer's frame hides it. */
+.hb-top {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  z-index: 20;
+  transform: translateX(-50%);
+  height: 44px;
+  padding: 0 18px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 22px;
+  border: 1px solid var(--fd-line);
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hb-top.shown {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (min-width: 1024px) {
+  .fd-root.framed .hb-top {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-top {
+    transition: none;
+  }
 }
 .faq-top {
   font-size: 13px;
@@ -12986,6 +13863,13 @@ a.fd-row-link {
 }
 /* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): one line at a fixed height, as wide as the board,
    the text ellipsed if it is too long, so the board under it never moves. */
+/* An upright tablet (the phone's layout at its full width): a review on an end page other than a boss battle's no wider than the result's
+   column (380 px). A boss battle's sizes its board from the room it has: end-screen.css, the end of the file. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .breakdown.inline {
+    width: min(calc(100vw - 32px), 380px);
+  }
+}
 .breakdown.inline .bm-step {
   height: 36px;
   width: 100%;
@@ -13039,10 +13923,27 @@ a.fd-row-link {
   .boss-results > .results-review {
     min-width: 0;
   }
-  /* The review's board: about double (the column's width, 680 px at most), and no taller than the window leaves room for the
-     stepper, the board and its text (no scroll; 184: the page's own padding too, Nov 25: 180 left a 4 px scroll at 1280 x 600). */
+  /* (The review is the taller column once its board fills the window's height: the result's column sits in the middle beside it.) */
+  .boss-results > .results-top:has(~ .results-review) {
+    align-self: center;
+  }
+  /* The review's board: as big as its column and the window's height allow (Eric, Dec 2: "that board should be noticeably bigger";
+     it was capped at 680 px from when the page was 1100 px wide). The height leaves room for what's above and under the board, with
+     no scroll: the heading, the stepper, Est. rating, two lines of caption and the page's padding (--bm-room, 200 px), plus the
+     brilliant line when the game had one. docs/decisions/2026-12-02-results-board-bigger.md. The app's height (--app-h), not the
+     window's: a bar over the page (the queue's, a maintenance banner) takes its share (the layout sweep, Dec 2). */
   .breakdown.inline {
-    width: min(680px, 100%, calc(100vh - 184px));
+    --bm-room: 200px;
+    width: min(100%, calc(var(--app-h) - var(--bm-room)));
+  }
+  .breakdown.inline:has(> .brilliant-line) {
+    --bm-room: 234px;
+  }
+  /* The caption under the board keeps two lines' height whatever its length, so stepping never changes the column's height (which
+     would move the page as it re-centers). */
+  .breakdown.inline .bm-text {
+    height: 32px;
+    line-height: 16px;
   }
 }
 .fd-bar {
@@ -13206,6 +14107,25 @@ a.fd-row-link {
     font-size: 14px;
     font-weight: 700;
     color: var(--fd-sub);
+  }
+}
+/*
+ * A short phone (under 800 px tall: 360 × 740, 390 × 664): the seats a quarter less tall than wide, so the lobby's chat under Exit is
+ * whole on screen and the page doesn't scroll (the layout audit's item 15, Dec 2: 57 px at 360 × 740). A seat's dot and pawn keep their
+ * shape, sized by the seat's height.
+ */
+@media (max-width: 1023px) and (max-height: 799px) {
+  .fd-seat {
+    aspect-ratio: 4 / 3;
+  }
+  .fd-seat.empty::before,
+  .fd-seat.pop::before {
+    width: auto;
+    aspect-ratio: 1;
+  }
+  .fd-seat .fd-pawn-seat {
+    width: auto;
+    aspect-ratio: 1;
   }
 }
 .fd-queue-chat {
@@ -13522,6 +14442,10 @@ a.fd-row-link {
   -webkit-user-select: text;
   user-select: text;
 }
+/* (A name a moderator reset and holds, Dec 3: greyed like a button that doesn't apply.) */
+.fd-field input:disabled {
+  opacity: 0.5;
+}
 .fd-icon-row {
   display: flex;
   align-items: center;
@@ -13614,6 +14538,12 @@ button.fd-seat {
     padding: 0 10px;
     text-align: left;
   }
+  /* (Under the logo, close to it: the column's 22 px gap and the line's 14 px of tap room given back.) */
+  .fd-side .fd-chess-first {
+    margin: -34px 0 -18px;
+    padding-left: 10px;
+    font-size: 13px;
+  }
   .fd-menu {
     display: flex;
     flex-direction: column;
@@ -13667,6 +14597,17 @@ button.fd-seat {
   /* Chess Town's crest (home-art): its own 40 px (a pixel of art a pixel of screen on a computer), in the 34 px icon slot. */
   .fd-menu-crest {
     margin: -3px;
+  }
+  /* (A short window, a laptop's: the menu's rows 40 px, not 48, and 16 px above and below the column, not 24, so it fits with the Handbook's
+     row (Dec 1) and Events' (Dec 3); 48 px is a phone's tap target, and here it's a mouse's. Measured at 1280 x 600: the column was 23 px over
+     with 48 px rows and ten items, and 9 px over with 42 px rows and eleven; now it fits with 5 px to spare.) */
+  @media (max-height: 700px) {
+    .fd-side {
+      padding-block: 16px;
+    }
+    .fd-menu-item {
+      min-height: 40px;
+    }
   }
   /* The right column (RightPanel, Eric's mockup of Nov 7): the window's height, never scrolling as a whole (its chat's lines scroll). */
   .fd-right {
@@ -13756,7 +14697,7 @@ button.fd-seat {
       display: contents;
     }
     .bs-tiles {
-      --bs-w: calc((100cqi - (var(--bs-two) - 1) * var(--bs-gap)) / (var(--bs-two) - 0.2 * (var(--bs-two) - 1)));
+      --bs-w: min(calc((100cqi - (var(--bs-two) - 1) * var(--bs-gap)) / (var(--bs-two) - 0.2 * (var(--bs-two) - 1))), var(--bs-cap, 9999px));
       flex-direction: row;
       flex-wrap: wrap;
       justify-content: center;
@@ -13978,6 +14919,9 @@ button.fd-seat {
   }
   .fd-root.framed .fd-home:not(.queueing) {
     max-width: none;
+    /* Centered down the window as one block, not left at the top with the window's empty space under it (Eric, Nov 29: "center the
+       whole center stuff on desktop"); set by the window, never by what's in it, so nothing moves as it fills. */
+    justify-content: safe center;
   }
   /* Your pawn's card fills its column from the top (Eric: it sat low, with a big empty space above it). */
   .fd-root.framed .fd-hero {
@@ -14311,6 +15255,11 @@ button.fd-seat {
 .qto button.on {
   background: var(--accent);
   color: #1a1406;
+}
+/* (Greyed while you can't send: a guest, or chat's opt-in off. Dec 3.) */
+.qto button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 /* A phone's split is narrow: 133 px at 320 wide, 168 at 390, where the switch at its full size needs 171 with the header's
    two buttons. So in the split the switch leads (no title), tighter, a little taller, and the buttons beside it 28 px: it
@@ -15862,8 +16811,11 @@ img.qicon {
   }
   /* (The God King's frame is wider than his drawing: past the window's edge, its empty part is cut, not scrolled to. His drawing stays
      inside the window: sideSizes, and e2e/boss-side.spec.ts.) */
+  /* (Below the window too, Dec 4: a freeze's cold burst on your back row (.pw-frost, grown to 2.1 squares) reached a pixel past the
+     window's bottom and gave the page a scrollbar for its 900 ms (formats.spec.ts, the God King on a computer). The column is the window's
+     height in a battle, so the cut is at the window's own edge: nothing seen changes.) */
   .gm-main:has(.screen.game > .boss-dock) {
-    overflow-x: clip;
+    overflow: clip;
   }
 }
 /* His words: a pixel text box beside him (above him by the board), like the God King's. */
@@ -15899,6 +16851,10 @@ img.qicon {
   border-right: 3px solid #1a1406;
   border-bottom: 3px solid #1a1406;
   transform: rotate(45deg);
+}
+/* (Its speaker away on the board with no room by him there: the line waits, hidden, never shown where he isn't. speech.tsx, Dec 4.) */
+.bc-bubble.speech-wait {
+  visibility: hidden;
 }
 .bc-bubble.fresh {
   animation: gk-bubble-in 160ms steps(3, end) both;
@@ -16263,12 +17219,23 @@ img.qicon {
 /* The boss steps up to the board's top-left corner (its side) to cast; its usual spot is empty for the moment (not in a
    moment he doesn't cast in, `pm-stay`: Ginger's thaw). */
 .pm-caster {
+  /* Every boss's corner box from its own drawing (Eric, Dec 5: "Look at how he gets squished there"; docs/decisions/2026-12-05-boss-room-every-size.md),
+     from what Cast gives it (PowerParts.tsx): its frame's shape (--pm-w × --pm-h, never another box's, which squeezed it), its size against
+     Boingo's (26% of the board for his 72 px frame at his bar's 1.12) as its bar's is (--pm-scale), its feet 10% across and 16.5% down
+     the board; a boss whose corner was set by hand sets --pm-left, --pm-top and --pm-width (its .pm-by-* rule). Then nudged right only as
+     far as its drawing needs to start inside the window's left edge (--pm-dl, how far in from its frame's left it's drawn; the board
+     is centered in the window on a phone and an upright tablet, so its left edge is (100vw - 100%) / 2 in), so it's whole on the screen
+     (Timber's saw was cut off). Over the board's edge is fine (Eric, Nov 4). */
+  --pm-width: calc(26% * var(--pm-w, 72) * var(--pm-scale, 1.12) / 80.64);
+  --pm-left: calc(10% - var(--pm-foot, 36) / var(--pm-w, 72) * var(--pm-width));
+  --pm-top: calc(16.5% - var(--pm-fy, 90) / var(--pm-w, 72) * var(--pm-width));
   position: absolute;
   z-index: 8;
-  left: -3%;
-  top: -16%;
-  width: 26%;
-  aspect-ratio: 72 / 94;
+  left: var(--pm-left);
+  top: var(--pm-top);
+  width: var(--pm-width);
+  aspect-ratio: var(--pm-w, 72) / var(--pm-h, 94);
+  margin-left: max(0%, -1 * ((100vw - 100%) / 2 + var(--pm-left) + var(--pm-dl, 1) * var(--pm-width)));
   pointer-events: none;
   filter: drop-shadow(0 0.8cqw 0 rgba(0, 0, 0, 0.3));
 }
@@ -16280,6 +17247,25 @@ img.qicon {
 .pm-caster.pm-mirror .boss-moment {
   transform: scaleX(-1);
   transform-origin: var(--pm-fx) 100%;
+}
+/* A boss that stands where it fits (kits.ts castFit, PowerParts.tsx Cast; Chandy first, Dec 5): its own frame's shape at its bar's size
+   (--pm-scale px a frame pixel), never squeezed into the box above; its frame whole over the board's top, on the side casterSide picks
+   (away from what it acts on), its feet 16% down the board, as the box above stands a figure. Turned to face the other way about its
+   frame's middle, so its drawing stays inside its frame and so over the board. */
+.pm-caster.pm-fit {
+  margin-left: 0;
+  aspect-ratio: auto;
+  width: calc(var(--pm-w) * var(--pm-scale) * 1px);
+  height: calc(var(--pm-h) * var(--pm-scale) * 1px);
+  left: 0;
+  top: calc(16% - var(--pm-fy) * var(--pm-scale) * 1px);
+}
+.pm-caster.pm-fit.pm-right {
+  left: auto;
+  right: 0;
+}
+.pm-caster.pm-fit.pm-mirror .boss-moment {
+  transform-origin: 50% 100%;
 }
 /* A computer: the boss casts where it stands, by the board's bottom-left corner, its words beside it (PowerParts.tsx, Cast; Eric,
    Nov 4: Hollow's darkness drew him at the board's top-left, half off the window). Its figure there hides only while a moment draws
@@ -16404,12 +17390,6 @@ img.qicon {
   width: 100%;
   height: 100%;
 }
-/* A long line under the word wraps to two (Eric, Oct 28: Folio's "Your pieces can't cross it for 4 turns" on one line pushed
-   its portrait off the board's left and the God King's off its right; docs/decisions/2026-10-28-folio-desktop-fixes.md). */
-.fight-banner.power-cut .fb-sub {
-  max-width: 46cqw;
-  text-wrap: balance;
-}
 .fight-banner.power-cut .fb-band {
   /* (Taller than the king-cut's 36%: the name, the power's word and its line stack with room, so the name is whole, Eric, Nov 5.) */
   height: 44%;
@@ -16426,6 +17406,13 @@ img.qicon {
   background: repeating-linear-gradient(115deg, #7e1d5c 0 6cqw, #5b21b6 6cqw 12cqw);
   border-color: #fde68a;
 }
+/* The old look, the new fit (Eric, Nov 29: "the ones on the left win out completely ... we want to use the style for all of the
+   text on the left ... but just with the proper alignment"): the name in the pixel face (`.kc-label`), the title in the cut-in's
+   heavy italic (`.fb-text`), the line in capitals; centered, the title's lines one size, at most two (PowerBanner's fitBanner).
+   docs/decisions/2026-11-29-banner-old-look.md (Nov 28's one face: 2026-11-28-banner-consistent.md). */
+.fight-banner.power-cut .kc-words {
+  max-width: 42cqw;
+}
 .fight-banner.power-cut .kc-label {
   color: #fecaca;
   white-space: nowrap;
@@ -16434,34 +17421,24 @@ img.qicon {
   color: #bae6fd;
 }
 .fight-banner.power-cut .kc-text {
-  font-size: 10cqw;
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(252, 165, 165, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(252, 165, 165, 0.9));
 }
 .fight-banner.power-cut.cold .kc-text {
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(186, 230, 253, 0.95);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(186, 230, 253, 0.95));
+}
+/* The title's lines (one or two, PowerBanner's fit) and the line under it, which wraps inside the words' share. */
+.fight-banner.power-cut .kc-line {
+  display: block;
+  text-align: center;
+  line-height: 1;
 }
 .fight-banner.power-cut .fb-sub {
+  max-width: 100%;
+  margin-top: 0.8cqw;
   font-size: 3.4cqw;
-}
-/* The big word wraps at its spaces within the words' share of the banner (the portraits stay in view); PowerBanner's
-   fitBigWord makes a word that's still too wide smaller (Eric, Nov 1: "MAMMOTH SLAM!" ran off a computer's board). */
-.fight-banner.power-cut .kc-words {
-  max-width: 42cqw;
-}
-.fight-banner.power-cut .kc-text {
-  white-space: normal;
-  text-wrap: balance;
-  line-height: 0.95;
-}
-/* Ginger's thaw names the pieces it frees: a line that can run longer than its title, so it wraps under it rather than
-   widening the words and pushing the faces off the board. */
-.fight-banner.power-cut.thaw .fb-sub {
-  max-width: 50cqw;
+  line-height: 1.2;
   text-align: center;
+  text-wrap: balance;
 }
 /* The rage meter in the boss bar: fills as the boss loses material; flashes for the warning. */
 .rage-meter {
@@ -16703,16 +17680,11 @@ img.qicon {
   border-color: #fdba74;
   box-shadow: 0 0 0 3px #0b0b1a, 0 0 26px rgba(251, 146, 60, 0.6), 0 10px 30px rgba(0, 0, 0, 0.55);
 }
-.fight-banner.power-cut.long .kc-text {
-  font-size: 7.4cqw;
-}
 .fight-banner.power-cut.fire .kc-label {
   color: #fed7aa;
 }
 .fight-banner.power-cut.fire .kc-text {
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(253, 186, 116, 0.95);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(253, 186, 116, 0.95));
 }
 
 /* Nearly full: it glows (then the warning, then the ultimate). */
@@ -16887,6 +17859,8 @@ img.qicon {
   line-height: 1.3;
   text-align: center;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rc-online b {
   color: var(--fd-text);
@@ -17298,9 +18272,9 @@ img.qicon {
 }
 /* Hollow casts from the board's corner: his frame is wider than the others'. */
 .pm-caster.pm-hollow {
-  left: -9%;
-  top: -27%;
-  width: 30%;
+  --pm-left: -9%;
+  --pm-top: -27%;
+  --pm-width: 30%;
 }
 /* Your own wrong attempt into the dark: his slash on the square and a small "−5" rising off it. */
 .pw-dark-cost {
@@ -17481,9 +18455,7 @@ img.qicon {
   color: #ddd6fe;
 }
 .fight-banner.power-cut.dark .kc-text {
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(167, 139, 250, 0.95);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(167, 139, 250, 0.95));
 }
 /* Lights out: the night on one canvas over everything on the board; his spot above the board's top edge; his words
    above the board's top-left; every square takes a tap while a round is open. */
@@ -17724,7 +18696,7 @@ img.qicon {
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(8, 8, 14, 0.85) 0 45%, rgba(8, 8, 14, 0) 72%);
 }
-/* A piece knocked up into the air: the same drawing as the board's (cburnett), a square in size. */
+/* A piece knocked up into the air: the same drawing as the board's, a square in size. */
 .bb-layer piece.bb-piece {
   z-index: 2;
   width: 12.5%;
@@ -17811,7 +18783,7 @@ img.qicon {
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(8, 8, 14, 0.85) 0 45%, rgba(8, 8, 14, 0) 72%);
 }
-/* The split pawn in the air (whole, a half, or the morph's small pawns): the same drawing as the board's (cburnett), a
+/* The split pawn in the air (whole, a half, or the morph's small pawns): the same drawing as the board's, a
    square in size; the morph's scale (and tilt) from the pawn's feet, so it squashes and grows on its square. */
 .sw-layer piece.sw-half,
 .sw-layer piece.sw-mini {
@@ -17952,9 +18924,6 @@ img.qicon {
   background: repeating-linear-gradient(115deg, #6c3d1c 0 7cqw, #b5733a 7cqw 8.5cqw, #6c3d1c 8.5cqw 15cqw);
   border-color: #ffd451;
 }
-.fight-banner.power-cut.western.draw .fb-text {
-  letter-spacing: 0.12em;
-}
 /* His moments on the board: on the board's own squares (eighths of --board-size), over the pieces, never taking a tap. */
 .pg-layer {
   position: absolute !important;
@@ -17979,7 +18948,7 @@ img.qicon {
   z-index: 4;
   filter: drop-shadow(0 0.8cqw 0 rgba(0, 0, 0, 0.3));
 }
-/* A piece on its way (dragged a square, yanked into the line-up): the board's own drawing (cburnett), a square in size. */
+/* A piece on its way (dragged a square, yanked into the line-up): the board's own drawing, a square in size. */
 .pg-layer piece.pg-piece {
   z-index: 3;
   width: 12.5%;
@@ -18056,19 +19025,17 @@ img.qicon {
 }
 /* Casting at the board's corner (the warning, "Not yet..."): his frame's own shape (wide: the room for his throw). */
 .pm-caster.pm-by-pig {
-  aspect-ratio: 115 / 77;
-  width: 40%;
-  left: -12%;
-  top: -12%;
+  --pm-width: 40%;
+  --pm-left: -12%;
+  --pm-top: -12%;
 }
 
 /* ---- Alfil, the woolly mammoth (components/Alfil.tsx; al- for Alfil) ---- */
 /* He casts from the board's top-left corner, in his own frame's shape (81 x 91). */
 .pm-caster.pm-by-alfil {
-  aspect-ratio: 81 / 91;
-  width: 29%;
-  left: -6%;
-  top: -16%;
+  --pm-width: 29%;
+  --pm-left: -6%;
+  --pm-top: -16%;
 }
 /* His banners: the red, blue and gold of his caparison. */
 .fight-banner.power-cut.tusks .fb-band {
@@ -18140,10 +19107,9 @@ img.qicon {
 /* ---- Chub & Chirp, a rabbit riding a grasshopper (components/Hopper.tsx; hp- for hopper) ---- */
 /* They cast from the board's top-left corner, in their own frame's shape (84 x 84: HOPPER_CASTER). */
 .pm-caster.pm-by-hopper {
-  aspect-ratio: 1;
-  width: 30%;
-  left: -6%;
-  top: -17%;
+  --pm-width: 30%;
+  --pm-left: -6%;
+  --pm-top: -17%;
 }
 /* Their banners: carrot orange and the grasshopper's green. */
 .fight-banner.power-cut.carrot .fb-band {
@@ -18374,6 +19340,148 @@ img.qicon {
   bottom: 0;
   border-bottom-color: #f2c14e;
 }
+/* Turf (Nov 27; Hopper.tsx TurfLayer): his prints and your crowned pawns, one SVG under everything on the board (z-index 1, before the
+   carrots, which draw over it; the last move, check, the move dots and the pieces, z-index 2, over both). The board's colors as they are. */
+.board-wrap > .hp-turf {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  z-index: 1;
+  pointer-events: none;
+}
+/* The hop-around: Chirp on the board (his 84 x 84 frame, TURF_FIGURE), over the pieces, facing the way he hops (drawn facing left). */
+.hp-turf-chirp {
+  position: absolute;
+  aspect-ratio: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 0.6cqw 0 rgba(0, 0, 0, 0.28));
+}
+.hp-turf-chirp.right {
+  transform: scaleX(-1);
+}
+/* The bar's Turf (TurfBar), in its free room: his holds as pills at the top right, the count under them; one row on a computer. */
+.hp-turfbar {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+.hp-holds {
+  display: flex;
+  gap: 4px;
+}
+.hp-hold {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  font: 800 10px/1 system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: rgba(243, 236, 224, 0.45);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* (A bigger tap area than the pill drawn: a finger finds it.) */
+.hp-hold::after {
+  content: "";
+  position: absolute;
+  inset: -7px -2px;
+}
+.hp-hold svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+.hp-hold-at {
+  font-weight: 700;
+  opacity: 0.85;
+}
+.hp-hold.on {
+  color: #1b150e;
+  background: #f79a3d;
+  box-shadow: 0 0 0 1px #ffc97e, 0 0 8px rgba(247, 154, 61, 0.7);
+}
+.hp-hold.open {
+  box-shadow: inset 0 0 0 1px #f79a3d;
+}
+.hp-hold.on.open {
+  box-shadow: 0 0 0 2px #ffe2b8, 0 0 8px rgba(247, 154, 61, 0.7);
+}
+.hp-count {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 11.5px/1 system-ui, -apple-system, sans-serif;
+  color: #f3ece0;
+  white-space: nowrap;
+}
+.hp-count-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hp-count b {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.hp-count-mark {
+  display: block;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  overflow: visible;
+}
+/* A hold's tap text: under the bar, over the board, pushing nothing. */
+.hp-hold-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 236px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #1f1a14;
+  color: #f3ece0;
+  font: 500 12.5px/1.35 system-ui, -apple-system, sans-serif;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px #f79a3d;
+}
+/* (Under 360 px a pill keeps its icon and number.) */
+@media (max-width: 359px) {
+  .hp-hold-name {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .hp-turfbar {
+    top: auto;
+    bottom: 2px;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .hp-count {
+    order: -1;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .hp-hold-tip {
+    width: 260px;
+  }
+}
 .hp-reel-note {
   position: absolute;
   z-index: 9;
@@ -18459,10 +19567,9 @@ img.qicon {
 /* ---- Smudgy, the chameleon painter (components/Smudgy.tsx; sm- for Smudgy) ---- */
 /* He casts from the board's top-left corner, in his own frame's shape (94 x 84: SMUDGY_CASTER). */
 .pm-caster.pm-by-smudgy {
-  aspect-ratio: 94 / 84;
-  width: 28%;
-  left: -5%;
-  top: -14%;
+  --pm-width: 28%;
+  --pm-left: -5%;
+  --pm-top: -14%;
 }
 /* His banners: his plum beret and his yellow paint. */
 .fight-banner.power-cut.paint .fb-band {
@@ -18579,6 +19686,27 @@ img.qicon {
 }
 .sq-clock.low {
   color: var(--danger);
+}
+/* On the team clock line, the drain arrow keeps its box whether it shows ▼, ▼▼ or nothing (Dec 4): the arrows sit in a
+   second column over a hidden "▼▼", so the box is as wide as two arrows in whatever font the phone draws them with. */
+.sq-clockline .sq-clock:not(.sd) {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+}
+.sq-clockline .sq-clock:not(.sd) b,
+.sq-clockline .sq-clock:not(.sd)::after {
+  grid-area: 1 / 2;
+  justify-self: start;
+  white-space: nowrap;
+  font-weight: 900;
+}
+.sq-clockline .sq-clock:not(.sd)::after {
+  content: "▼▼";
+  visibility: hidden;
+  margin-left: 2px;
+  font-size: 0.7em;
+  letter-spacing: -1px;
 }
 .sq-clock.sd {
   padding: 2px 6px;
@@ -19144,12 +20272,38 @@ button.sq-tiny {
   width: min(100%, calc(var(--app-h) - 392px));
   min-width: 240px;
 }
+/* An upright tablet (the phone's layout at its full width): the tiny boards keep the phone's largest size (as at the 560 px column), so the
+   strip over the board is a phone's height and the board under it the rest (media.ts). */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .sq-boards {
+    --col: 560px;
+  }
+}
 .sq-clockline {
-  display: inline-flex;
+  /* (Nov 4/Dec 4, Eric: names and clocks never move once placed: the sides sit outward of a middle slot that keeps its box,
+     and the variable bits inside them, the drain arrows and the Time chip, keep theirs too.) */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
+  width: 100%;
   font-size: 12px;
   color: var(--text);
+}
+.sq-clockline {
+  --chip-w: 58px;
+}
+.sq-clockline > .sq-clockline-side:first-child {
+  justify-self: end;
+}
+.sq-clockline > .sq-clockline-side:last-child {
+  justify-self: start;
+}
+/* The line sits in the middle of the board's controls, as wide as they leave it. */
+.history-label:has(> .sq-clockline) {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
 }
 /* Each squad: its tag and clock, and under them its block bank and (Pairs) its same-move tokens. */
 .sq-clockline-side {
@@ -19164,18 +20318,16 @@ button.sq-tiny {
   gap: 5px;
   line-height: 1.15;
 }
-/* (A narrow phone: under the board each squad is its color; its name is in the score line above.) */
-@media (max-width: 374px) {
+/* (A phone: under the board each squad is its color; its name is in the score line above. Up to 440 px since Dec 4: with
+   the arrows' boxes kept on both sides, two names didn't fit between the board's buttons under 430 px.) */
+@media (max-width: 440px) {
   .sq-clockline {
-    gap: 5px;
+    gap: 4px;
+    --chip-w: 24px;
   }
   .sq-clockline-side .sq-tag {
     font-size: 0;
     gap: 0;
-  }
-  .sq-free {
-    min-width: 44px;
-    padding: 2px 4px;
   }
   /* (Mercenary: the Time chip button is its icon alone; a squad's counts sit closer.) */
   .sq-clockline .sq-res {
@@ -19242,6 +20394,43 @@ button.sq-tiny {
 }
 .sq-clockline .sq-clock {
   font-size: 15px;
+}
+.sq-clockline .mc-chip-btn {
+  box-sizing: border-box;
+  width: var(--chip-w);
+  justify-content: center;
+}
+/* Mercenary: your side keeps the Time chip's box when there's no chip to tap (the line never moves). */
+.sq-clockline.merc .sq-clockline-side.you .sq-clockline-top:not(:has(.mc-chip-btn))::after {
+  content: "";
+  flex: none;
+  width: var(--chip-w);
+}
+.sq-clockline .sq-free {
+  box-sizing: border-box;
+  flex: none;
+  width: 66px;
+}
+/* (A phone: the line is 262 px between the board's buttons at 390 px and 192 px at 320 px, so the pill, the arrows' boxes
+   and the gaps are a little smaller, and under 375 px the clocks too: the line fits with "9:59 ▼▼" on both sides, Dec 4.) */
+@media (max-width: 440px) {
+  .sq-clockline .sq-clock b,
+  .sq-clockline .sq-clock:not(.sd)::after {
+    margin-left: 1px;
+    font-size: 0.6em;
+  }
+  .sq-clockline .sq-clockline-top {
+    gap: 3px;
+  }
+  .sq-clockline .sq-free {
+    width: 52px;
+    padding: 2px 4px;
+  }
+}
+@media (max-width: 374px) {
+  .sq-clockline .sq-clock {
+    font-size: 14px;
+  }
 }
 .sq-free {
   min-width: 52px;
@@ -19754,6 +20943,28 @@ button.sq-tiny {
   pointer-events: none;
 }
 /* Knocked out, through, spectating. */
+/* Your Squads rank from this lobby (R2): one line, there from the first frame; the tier's color once it has moved. */
+.sq-rank-line {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sq-rank-line.wait {
+  color: var(--muted);
+  font-weight: 600;
+}
+.sq-rank-line[style] {
+  color: var(--tier);
+}
+:root[data-theme="light"] .sq-rank-line[style] {
+  color: color-mix(in srgb, var(--tier) 55%, #000);
+}
 .sq-card {
   display: grid;
   gap: 8px;
@@ -21123,7 +22334,7 @@ button.sq-tiny {
 /*
  * The 1 v 1 search's bar while you browse (DuelQueueBar.tsx): under the maintenance banner, over every screen; the
  * page starts under it (--qbar-h, part of --banner-h). "Searching 1 v 1 · 0:42 ›" goes back to the search; Cancel
- * leaves the queue. Gold at "Few players online" (its choices are on the stage). A sheet or menu (z-index 50 and up)
+ * leaves the queue. Gold at "Expanding search" (its choices are on the stage). A sheet or menu (z-index 50 and up)
  * covers it.
  */
 .dq-bar {
@@ -21212,7 +22423,7 @@ button.sq-tiny {
 .dq-bar.few :is(.dq-time, .dq-chev) {
   color: inherit;
 }
-/* (Gold says it: no dot, so "Few players online" fits a 320 px phone whole.) */
+/* (Gold says it: no dot, so "Expanding search" fits a 320 px phone whole.) */
 .dq-bar.few .dq-dot {
   display: none;
 }
@@ -21633,7 +22844,7 @@ button.sq-tiny {
   }
 }
 /*
- * Under the stage: Cancel (or which side you play) at the bottom, "Few players online" above it when it comes. Always
+ * Under the stage: Cancel (or which side you play) at the bottom, "Expanding search" above it when it comes. Always
  * as tall as both together, in the search and the versus moment, so the pawns never move when it comes or goes (a
  * bot arriving from it).
  */
@@ -21691,7 +22902,7 @@ button.sq-tiny {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-/* "Few players online right now": one line and two buttons side by side, as tall at 320 px as on a computer. */
+/* "Expanding the search": one line and two buttons side by side, as tall at 320 px as on a computer. */
 .dv-few {
   display: flex;
   flex-direction: column;
@@ -21893,6 +23104,10 @@ button.sq-tiny {
   margin: 0;
   font-size: 13px;
   color: var(--fd-sub);
+}
+/* (Rank Protection's line under it: a little room between the two.) */
+.rk-line.rk-protect {
+  margin-top: 6px;
 }
 .rk-list {
   flex: 1 1 auto;
@@ -22157,6 +23372,8 @@ button.sq-tiny {
     height: 34px;
   }
   .dv-side > .dv-box {
+    /* (A tall window: the laptop's panel, scaled to the board: board-size.css `--dv-z`; 1 on a laptop.) */
+    zoom: var(--dv-z, 1);
     grid-row: 2;
     display: flex;
     flex-direction: column;
@@ -22169,11 +23386,14 @@ button.sq-tiny {
     min-height: 0;
     contain: size;
   }
-  /* (The end page's sizes from its column's height, the board's: 1 from an 810 px window; at 1280 × 600 0.65 (its gap kept at 8 px), so
+  /* (The end page's sizes from its column's height, the board's: 1 from an 810 px window; at 1280 × 600 0.6 (its gap kept at 8 px), so
      the chat keeps 40 px of messages in a column no taller than the board. Were 1 from 800 and 0.69 at 600: the coin strip, Nov 25,
-     took more room than the coins line it replaced.) */
+     took more room than the coins line it replaced; then 0.65 at 600, until Nov 28: the XP box is one height in every state now, the
+     earned one's, which that scale had only been checked without.) */
   .screen.game.dv-ended .dv-box > .dv-end-col {
-    --es-u: clamp(0.64px, calc((var(--app-h) - 210px) / 600), 1px);
+    /* (A window taller than 768 px zooms the panel instead (board-size.css `--dv-z`): its column is the laptop's at 1366 × 768, 0.92,
+       scaled, so it sits as the laptop's does.) */
+    --es-u: clamp(0.6px, calc((min(var(--app-h), 768px) - 285px) / 525), 1px);
   }
   .dv-actions {
     flex: none;
@@ -22768,19 +23988,19 @@ button.sq-tiny {
   mask: var(--shape) center / contain no-repeat;
 }
 .ac-sil-shape.pawn {
-  --shape: url("./board/pieces/cburnett/Chess_plt45.svg");
+  --shape: url("./board/pieces/hunchess/wp.svg");
 }
 .ac-sil-shape.knight {
-  --shape: url("./board/pieces/cburnett/Chess_nlt45.svg");
+  --shape: url("./board/pieces/hunchess/wn.svg");
 }
 .ac-sil-shape.bishop {
-  --shape: url("./board/pieces/cburnett/Chess_blt45.svg");
+  --shape: url("./board/pieces/hunchess/wb.svg");
 }
 .ac-sil-shape.rook {
-  --shape: url("./board/pieces/cburnett/Chess_rlt45.svg");
+  --shape: url("./board/pieces/hunchess/wr.svg");
 }
 .ac-sil-shape.queen {
-  --shape: url("./board/pieces/cburnett/Chess_qlt45.svg");
+  --shape: url("./board/pieces/hunchess/wq.svg");
 }
 /* An offer you can't buy now: dim and without the glow. */
 .ac-sil.off {
@@ -23130,6 +24350,36 @@ button.sq-tiny {
  * later "+5" where a pawn cashes in): the number rises a little and fades, one CSS animation on one box. On the board it sits on its
  * square (eighths of --board-size, as the other marks do); on the bench over its slot.
  */
+/* The round's damage flying at the loser's pawn (Dec 5, components/AcHits.tsx): one layer fixed over the window that takes no taps; each
+   particle a small round box moved by its own Element.animate (transform and opacity), see-through until its animation runs and once it
+   lands. A white piece's are white with a soft dark edge (they read on light squares), a black piece's dark with a light edge. Its "−N"
+   is the God King's strike number (.ks-hp). */
+.ac-hits {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ac-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.ac-spark.w {
+  background: radial-gradient(circle at 38% 34%, #fff 0 40%, #f1f1f1 62%, #cfcfcf 100%);
+  box-shadow: 0 0 0 1px rgba(30, 30, 30, 0.5), 0 0 6px 1px rgba(255, 255, 255, 0.7);
+}
+.ac-spark.b {
+  background: radial-gradient(circle at 38% 34%, #6a6a6a 0 18%, #262626 55%, #0b0b0b 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75), 0 0 6px 1px rgba(0, 0, 0, 0.5);
+}
+.ac-hit-n {
+  z-index: 1;
+}
 .ac-float {
   position: absolute;
   display: grid;
@@ -23545,8 +24795,41 @@ button.sq-tiny {
 .ac-badge {
   display: inline-block;
 }
-.ac-badge.pop {
+/* A bench slot's number (Eric, Dec 5): faint, sunk into the slot's middle, smaller than any piece, so a piece set there covers it. */
+.ac-slot-n {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 calc(var(--tile, 44px) * 0.34) / 1 "Archivo Black", Archivo, sans-serif;
+  color: rgba(0, 0, 0, 0.13);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+  user-select: none;
+}
+/* "0/6 pieces" beside the level (Eric, Dec 5): the count in the level's weight, "pieces" small. */
+.ac-lvrow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ac-count {
+  font-size: 10.5px;
+  color: var(--fd-sub);
+}
+.ac-count-n {
+  display: inline-block;
+  font-weight: 800;
+  color: var(--fd-text);
+}
+.ac-count-n.pop {
   animation: ac-pop 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-count-n.pop {
+    animation: none;
+  }
 }
 .ac-tag {
   align-self: flex-start;
@@ -23814,9 +25097,10 @@ button.sq-tiny {
   text-align: center;
 }
 .ac-clock .ac-step {
-  font-size: calc(var(--hex-h) * 0.2);
+  /* (Smaller than the time, so PLANNING and LOCKED IN stay clear of the hexagon's slanted sides: Eric, Dec 5.) */
+  font-size: calc(var(--hex-h) * 0.16);
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ac-gold-hi);
 }
@@ -24337,21 +25621,12 @@ body.mo-on .mm-scrim {
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
+/* The field (Dec 2): one canvas, its sky, the rising moon and its front drawn on it together, so the moon never shows apart from the land. */
 .mo-field {
   z-index: 1;
 }
-.mo-front {
-  z-index: 2;
-}
 .mo-close {
   z-index: 3;
-}
-/* The moon rising (Nov 20): the field's own, lifted, over the field's sky and under its front (the hills, the barn, the grass) and him. */
-.mo-bigmoon {
-  position: absolute;
-  z-index: 1;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
 }
 /* The moon's light on the two of them in the close-up: a wash from its side, lighting what's lit and keeping the dark lines (overlay). */
 .mo-lit {
@@ -24383,10 +25658,9 @@ body.mo-on .mm-scrim {
 /* He casts from the board's top-left corner, in his own frame's shape (74 x 108, with room above him for the flurry's rising moon:
    MOO.h). His feet where the others': 17% down the board, his middle 10% across. */
 .pm-caster.pm-by-moo {
-  aspect-ratio: 74 / 108;
-  width: 27%;
-  left: -3.5%;
-  top: -20%;
+  --pm-width: 27%;
+  --pm-left: -3.5%;
+  --pm-top: -20%;
 }
 /* His words' pixel icons (speech.tsx, LineIcon: Moo's heart, milk, sparkle…): one image pixel to a screen pixel, at the text's height,
    sitting on its line. */
@@ -24448,10 +25722,9 @@ body.mo-on .mm-scrim {
 /* ---- Puddles, the hippo gardener (components/Gardener.tsx; gd- for his garden on the board, seed- for his meter) ---- */
 /* He casts from the board's top-left corner, in his own frame's shape (90 x 102, his feet at 55, 96). */
 .pm-caster.pm-by-gardener {
-  aspect-ratio: 90 / 102;
-  width: 27%;
-  left: -3.5%;
-  top: -12%;
+  --pm-width: 27%;
+  --pm-left: -3.5%;
+  --pm-top: -12%;
 }
 /* His seed meter, in the boss bar's row under the rage meter: a seed, "Seeds 7" and a bar filling toward the next one, one unit. */
 .seed-meter {
@@ -24582,10 +25855,9 @@ body.mo-on .mm-scrim {
 /* ---- Babur, the circus tiger (components/Tiger.tsx; tg- for tiger) ---- */
 /* He casts his hoops from the board's top-left corner, in his own frame's shape (76 x 106: room above him for his standing pose). */
 .pm-caster.pm-by-tiger {
-  aspect-ratio: 76 / 106;
-  width: 28%;
-  left: -5%;
-  top: -20%;
+  --pm-width: 28%;
+  --pm-left: -5%;
+  --pm-top: -20%;
 }
 /* A boss faces the board and its foe wherever it stands (Eric, Nov 17; kits.ts `placeFacing`): a figure drawn facing the other way is
    mirrored about its feet (`.bc-mirror`; only the image: the bubble and its words are its own children and stay as they are), and a run
@@ -24788,7 +26060,7 @@ body.mo-on .mm-scrim {
 /* ---- The boss screens: the move list, and the panel it shares with the scoreboard (Eric, Oct 25;
    docs/decisions/2026-10-25-board-layout.md; components/MovePanel.tsx) ---- */
 
-/* The list: one row per move, newest at the bottom, dark like the scoreboard in both themes. */
+/* The list: one row per move, newest at the bottom, dark like the scoreboard in both themes (a phone's panel in the light theme: below, Dec 2). */
 .mv-box {
   min-height: 0;
   overflow: hidden;
@@ -25048,6 +26320,45 @@ body.mo-on .mm-scrim {
 .bp-sheet .mv-pc {
   width: 20px;
   height: 20px;
+}
+/* The light theme: the phone's panel and its full-size sheet take the theme's surface (the audit's item 7, Dec 2: a black
+   box under the board read as a hole in a light screen). The scoreboard and chat inside keep their own colors. */
+:root[data-theme="light"] :is(.bp, .bp-sheet) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root[data-theme="light"] .bp-sheet {
+  box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+:root[data-theme="light"] :is(.bp-tabs, .bp-sheet-head) {
+  background: var(--surface-2);
+}
+:root[data-theme="light"] .bp-tab {
+  color: var(--muted);
+}
+:root[data-theme="light"] .bp-tab.on {
+  background: var(--surface);
+  color: var(--text);
+}
+:root[data-theme="light"] .bp-x {
+  color: var(--text);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) .mv-box {
+  background: transparent;
+  color: var(--text);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) .mv-row:nth-child(even) {
+  background: var(--bg);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) :is(.mv-no, .mv-picks, .mv-time, .mv-opening, .mv-empty) {
+  color: var(--muted);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) :is(.mv-x, .mv-boss .mv-sq) {
+  color: var(--bad);
+}
+:root[data-theme="light"] :is(.bp, .bp-sheet) .mv-king .mv-sq {
+  color: #a86b00;
 }
 
 /* A phone upright: under the row, one strip, the board's width: the panel, then the God King at its far right (his ⚡ and 🐟
@@ -25453,19 +26764,16 @@ body.mo-on .mm-scrim {
 /* It casts from the board's top-left corner, in its own frame's shape (97 x 92, its feet at 52, 86): its feet where the others',
    17% down the board, its middle 10% across. */
 .pm-caster.pm-by-folio {
-  aspect-ratio: 97 / 92;
-  width: 28%;
-  left: -5%;
-  top: -8%;
+  --pm-width: 28%;
+  --pm-left: -5%;
+  --pm-top: -8%;
 }
 /* Beside the board on a computer its wing reaches 45 sprite px toward the board (its frame 97 wide, its feet at 52), the most
    of any boss: it stands 6 sprite px further out than its feet would put it, so its tip clears the board as the others do.
-   Its head then reaches 58 sprite px out, 14 past Sawyer's 44 that the window's room is sized for (--bs-head). */
+   Its head then reaches 58 sprite px out, 14 past Sawyer's 44 that the window's room is sized for (--bs-head, worked out from its
+   drawing since Dec 5: BossCharacter.tsx sideHead). */
 .boss-char.place-side.ch-folio {
   --bc-shift: calc(-6 * var(--bc-scale));
-}
-.screen.game:has(.board-row > .boss-side .ch-folio) {
-  --bs-head: 14px;
 }
 /* Its banners: ruled lines of its ink-blue page, a vermilion edge (its seal). */
 .fight-banner.power-cut.folio .fb-band {
@@ -25495,7 +26803,7 @@ body.mo-on .mm-scrim {
 /* A computer (Eric, Oct 29: the stage and START a bit bigger). */
 @media (min-width: 1024px) {
   .bs-row-stage {
-    --bs-sw: min(200px, 46cqi);
+    --bs-sw: min(200px, 46cqi, var(--bs-fit, 200px));
   }
   .bs-start {
     width: 280px;
@@ -25516,7 +26824,7 @@ body.mo-on .mm-scrim {
 @container rd-page (min-width: 660px) {
   .bs-row-stage,
   .bs-say {
-    --bs-sw: max(200px, min(46cqi, calc((100dvh - 625px) / 1.034)));
+    --bs-sw: min(46cqi, var(--bs-fit, max(200px, calc((100dvh - 625px) / 1.034))));
   }
   .bs-say {
     --bs-rise: calc(var(--bs-rise-cqi, 0) * var(--bs-sw) / 100);
@@ -25773,10 +27081,9 @@ body.mo-on .mm-scrim {
 /* ---------------- Timber (components/Timber.tsx; docs/decisions/2026-11-01-timber.md) ---------------- */
 /* His cast by the board's corner, as every boss's (phone and computer): his frame is 98 x 129 (37 rows of it over his hat, for his entrance's drop). */
 .pm-caster.pm-by-timber {
-  aspect-ratio: 98 / 129;
-  width: 31%;
-  left: -6%;
-  top: -13%;
+  --pm-width: 31%;
+  --pm-left: -6%;
+  --pm-top: -13%;
 }
 /* At rest his drawing reaches 43 sprite px right of his feet (his tail): 10 sprite px further out, as Folio's 6 (the frame's box
    would otherwise run 18 px over the board's left edge). */
@@ -26170,19 +27477,20 @@ body.mo-on .mm-scrim {
   paint-order: stroke fill;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
   transform: translate(-50%, -50%);
-  animation: dash-fly 420ms cubic-bezier(0.35, 0, 0.45, 1) forwards;
+  /* (Off your clock at its digits' size, a beat over the number so you see it go, then across the board into his clock, shrinking in.) */
+  animation: dash-fly var(--fly-ms, 700ms) cubic-bezier(0.45, 0, 0.35, 1) forwards;
 }
 @keyframes dash-fly {
   0% {
-    transform: translate(-50%, -50%) scale(1.35);
-    opacity: 0;
-  }
-  15% {
+    transform: translate(-50%, -50%) scale(1);
     opacity: 1;
   }
+  18% {
+    transform: translate(-50%, calc(-50% - 0.6em)) scale(1.1);
+  }
   100% {
-    transform: translate(calc(-50% + var(--tx, 0px)), calc(-50% + var(--ty, 0px))) scale(0.7);
-    opacity: 0.95;
+    transform: translate(calc(-50% + var(--tx, 0px)), calc(-50% + var(--ty, 0px))) scale(0.55);
+    opacity: 1;
   }
 }
 /* Time Scramble's banner: his teal and orange. */
@@ -26380,6 +27688,28 @@ body.mo-on .mm-scrim {
 }
 
 /* The sound report (Settings → Testing, admins). */
+/* An admin's Battle Tower floor (Settings, testing): the number and Set side by side; the line below keeps its height. */
+.tower-jump {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--fd-panel);
+  border-radius: 14px;
+  padding: 12px;
+}
+.tower-jump-row {
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+}
+.tower-jump-row input {
+  flex: 1;
+  min-width: 0;
+}
+.tower-jump-line {
+  min-height: 1.4em;
+  margin: 0;
+}
 .sound-report-text {
   width: 100%;
   box-sizing: border-box;
@@ -26899,6 +28229,19 @@ body.mo-on .mm-scrim {
   height: 96px;
   margin: 0 auto;
 }
+/* "The Stranger is now available in Boss Battle" (UnlockNotice.tsx): the same blue window, his face in it, drawn as pixels. */
+.unlock-notice .unlock-notice-art {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto;
+}
+.unlock-notice .unlock-notice-art .boss-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
 /* A HunChess ride shows no purity (Eric, Nov 6), so no shiny glint over it either. */
 .hunchess .item-shine {
   display: none;
@@ -27015,6 +28358,15 @@ body.mo-on .mm-scrim {
 }
 .qtype-field::placeholder {
   color: var(--qc-muted);
+}
+/* Chat's opt-in off (Dec 3): the field's place is a tap that turns chat on, in the placeholder's look. */
+.qtype-field.qtype-lock {
+  overflow: hidden;
+  color: var(--qc-muted);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
 }
 .qtype-emo,
 .qtype-quick,
@@ -27901,6 +29253,288 @@ body.mo-on .mm-scrim {
     padding: 5px 16px 8px;
   }
 }
+/*
+ * The day streak in the Quests pop-up (StreakTrack.tsx; Eric's approved mockup, Dec 4): a panel under the title, the count and the week
+ * over 7 bubbles of 26 px joined by a 3 px line, gold up to the last day played (`--qo-reach`, a share of the six gaps, grown in as the
+ * pop-up opens: a transform, nothing else moves), today's bubble ringed, each named "Day N", the key and the boss crate in their
+ * bubbles; today's reward (or the saved streak) under it. One size whatever it shows; greyed until your streak is read. The ⓘ is the button, and its tap area is the
+ * whole panel.
+ */
+.qo-streak {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px 7px;
+  background: var(--qo-row);
+  border: 1.5px solid var(--fd-line);
+  border-radius: 16px;
+}
+.qo-streak:has(.qo-streak-info:focus-visible) {
+  outline: 2px solid var(--fd-gold);
+  outline-offset: 2px;
+}
+.qo-streak-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+}
+.qo-streak-count.streak-fire {
+  margin: 0;
+  gap: 5px;
+  font: 800 14px/18px Archivo, system-ui, sans-serif;
+  color: var(--fd-text);
+}
+.qo-streak-info {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fd-sub);
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.qo-streak-info::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 16px;
+}
+.qo-streak-info svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.qo-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* (The line runs between the first and last bubbles' centers: half a column in from each side.) */
+  --qo-col: calc(100% / 7);
+}
+.qo-track::before,
+.qo-track::after {
+  content: "";
+  position: absolute;
+  top: 11.5px;
+  left: calc(var(--qo-col) / 2);
+  width: calc(100% - var(--qo-col));
+  height: 3px;
+  border-radius: 2px;
+  background: var(--qo-track);
+}
+.qo-track::after {
+  background: linear-gradient(90deg, #f8d77e, #e2a92c);
+  transform-origin: left center;
+  transform: scaleX(var(--qo-reach, 0));
+  animation: qo-reach 900ms ease-out;
+}
+@keyframes qo-reach {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qo-track::after {
+    animation: none;
+  }
+}
+.qo-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.qo-bub {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--qo-card);
+  border: 2px solid var(--fd-line);
+  color: var(--fd-gold-ink);
+}
+.qo-bub > svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/*
+ * The prizes in their bubbles (Eric, Dec 4): the key as big as the ring holds with a little margin (it's drawn lying down, 71 of its
+ * square's 100 wide: 18 px here), the same not yet earned, today and played; the boss crate's bubble always gold, as a played day's, so
+ * the dark crate shows on it. A played prize day has the green check on its corner.
+ */
+.qo-bub .item-art {
+  width: 22px;
+  height: 22px;
+}
+.qo-bub .key-art svg {
+  transform: scale(1.15);
+}
+.qo-bub .boss-crate-art {
+  width: 19px;
+  height: 19px;
+}
+.qo-step.done .qo-bub,
+.qo-step.pick .qo-bub {
+  background: var(--fd-gold);
+}
+.qo-step.done .qo-bub {
+  border-color: var(--fd-gold);
+}
+/*
+ * Today's ring: a solid ring set off from the bubble by a gap of the panel's own color, so it reads on day 7's gold bubble as on a
+ * plain one (a faint halo was lost on gold). In light mode the ring is the darker gold, which shows on the white panel.
+ */
+.qo-step.today .qo-bub {
+  border-color: var(--fd-gold);
+  box-shadow:
+    0 0 0 1.5px var(--qo-row),
+    0 0 0 3.5px var(--fd-gold-text);
+}
+.qo-bub-check {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--fd-green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.6 2.6 5.4-5.6' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 9px no-repeat;
+}
+.qo-step-day {
+  font: 700 9px/10px Archivo, system-ui, sans-serif;
+  white-space: nowrap;
+  color: var(--fd-sub);
+}
+/* (A screen reader's words after the day's name, "played" and the prize: in the page, not drawn.) */
+.qo-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.qo-step.done .qo-step-day,
+.qo-step.today .qo-step-day {
+  color: var(--fd-gold-text);
+}
+.qo-streak-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--fd-sub);
+}
+.qo-streak-line strong {
+  color: var(--fd-gold-text);
+  font-weight: 800;
+}
+/*
+ * The saved sentence is shown whole: on a card narrower than it needs at 12 px (under 360 px wide: the line is the card's width less
+ * 22 px, and the sentence is 21.9 times its font size wide), its letters shrink with the card (10.3 px at 320 px wide).
+ */
+.qo-streak-saved {
+  color: var(--fd-text);
+  font-size: min(12px, calc((100cqi - 22px) / 23));
+}
+.qo-streak-art {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+}
+/* (The key is drawn lying down, so it's shown a little bigger to read as big as a crate.) */
+.qo-streak-art.key {
+  transform: scale(1.3);
+}
+/* (Until your streak is read: the same panel, greyed, the prizes too.) */
+.qo-streak.off .qo-streak-count {
+  color: var(--fd-sub);
+}
+.qo-streak.off .qo-streak-count svg {
+  filter: grayscale(1);
+  opacity: 0.5;
+  animation: none;
+}
+.qo-streak.off .qo-step-day {
+  color: var(--fd-sub);
+}
+.qo-streak.off .qo-step.prize .qo-bub {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+/* (With the streak at its top, the quests shrink on a short screen so the card still fits a 360 × 640 phone with nothing scrolling.) */
+@media (max-height: 760px) {
+  .qo-card.qo-quests {
+    gap: 7px;
+    padding-top: 36px;
+  }
+  .qo-card.qo-quests .qo-rows {
+    gap: 7px;
+  }
+  .qo-card.qo-quests .qo-row {
+    grid-template-columns: 42px minmax(0, 1fr) 76px;
+    gap: 8px;
+    min-height: 0;
+    padding: 7px 8px;
+  }
+  .qo-card.qo-quests .qo-pic {
+    width: 42px;
+    height: 42px;
+  }
+  .qo-card.qo-quests .hb-pieces.qo-pieces,
+  .qo-card.qo-quests .hb-pieces.qo-board {
+    width: 36px;
+    height: 36px;
+  }
+  .qo-card.qo-quests .qo-pic .qo-boss {
+    width: 38px;
+    height: 37px;
+  }
+  .qo-card.qo-quests .qo-name {
+    font-size: 14px;
+  }
+  .qo-card.qo-quests .qo-goal {
+    font-size: 12px;
+  }
+  .qo-card.qo-quests .qo-progress {
+    margin-top: 3px;
+  }
+  .qo-card.qo-quests .qo-thing .item-art {
+    width: 26px;
+    height: 26px;
+  }
+  .qo-card.qo-quests .qo-title {
+    font-size: 20px;
+    padding: 3px 18px 7px;
+  }
+  .qo-card.qo-quests .qo-ok {
+    min-height: 44px;
+    margin-top: 0;
+  }
+}
 /* ---------------- The friends page (Nov 11; screens/Friends.tsx) ----------------
  * A page with Back (it replaced the Nov 9 pop-up): the search box, Private lobby, then the lists. The search's results open in a
  * box of their own over the page, always the same size, so nothing on the page moves as they come (Eric's rule: nothing shifts). */
@@ -28231,8 +29865,9 @@ body.mo-on .mm-scrim {
   pointer-events: none;
 }
 /* His oven timers, in the boss bar's prop slot (right of his bars, under the status): a slot for each lump the rules allow at once,
-   side by side, each a kitchen timer at 2x (76 x 44: a computer's bar is one short row, so not the art's 3x there); an empty slot a
-   faint outline of the same size. Absolute, never taking a tap: nothing in the bar moves for them. */
+   side by side, each a kitchen timer at 2x (76 x 44: a computer's bar is one short row, so not the art's 3x there); an empty slot keeps
+   its room but draws nothing (Eric, Nov 28: its outline read as a leftover placeholder). Absolute, never taking a tap: nothing in the
+   bar moves for them. */
 .dd-timers {
   /* (Two timers in the boss's room, a 4 px gap: no wider than the room, Nov 12: his name column moved right as his figure grew.) */
   --dd-w: min(76px, (100cqw - 4px) / 2);
@@ -28249,11 +29884,6 @@ body.mo-on .mm-scrim {
   display: block;
   width: var(--dd-w);
   height: var(--dd-h);
-}
-.dd-slot.empty {
-  box-sizing: border-box;
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  border-radius: 6px;
 }
 .dd-timer {
   display: block;
@@ -28280,6 +29910,21 @@ body.mo-on .mm-scrim {
     right: auto;
     left: 4px;
     transform: translateY(-50%);
+  }
+}
+
+/* A computer from 1100 px (Eric, Nov 27: "the bottom left of the board, sitting right in front of him", "a bit bigger"): the timers at his
+   feet (Zebra.tsx ZEBRA_UI.sideProp, drawn in .boss-side, which sits on the board's bottom-left corner), in front of him, at 2.5x
+   (95 x 55): the row's right edge 6 px short of the board, its bottom on his feet's line. The bar's room is left empty. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .boss-side > .dd-timers {
+    --dd-w: 95px;
+    z-index: 1;
+    top: auto;
+    right: 6px;
+    bottom: var(--side-lift, 0px);
+    /* (Stacked, one over the other, in the room between him and the board: a row of two reached back over his figure. Eric, Nov 27.) */
+    flex-direction: column-reverse;
   }
 }
 
@@ -29372,17 +31017,72 @@ body.cs-on .mm-scrim {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (Your rank and its change, R2: one width whatever it says, the change over the rank; greyed while it comes or for an unranked match.) */
 .pod-rp {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  justify-content: center;
+  width: 100px;
+  min-width: 0;
+  text-align: right;
   color: var(--muted);
-  opacity: 0.55;
+}
+.pod-rp strong,
+.pod-rp .small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pod-rp strong {
   font-size: 18px;
+  color: var(--text);
+}
+.pod-rp .small {
+  font-size: 11.5px;
+}
+/* (A narrow phone: a little less padding and gap, so "You · out at move 14" stays whole beside the rank box.) */
+@media (max-width: 400px) {
+  .pod-you {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .pod-you-place {
+    font-size: 20px;
+  }
+  .pod-rp {
+    width: 84px;
+  }
+  .pod-rp strong {
+    font-size: 16px;
+  }
+}
+.pod-rp.wait,
+.pod-rp.none:not([style]) {
+  opacity: 0.55;
+}
+.pod-rp.gain strong {
+  color: var(--good, #16a34a);
+}
+.pod-rp.loss strong {
+  color: var(--bad, #dc2626);
+}
+.pod-rp[style] .small {
+  color: var(--tier);
+  font-weight: 700;
+}
+:root[data-theme="light"] .pod-rp[style] .small {
+  color: color-mix(in srgb, var(--tier) 55%, #000);
 }
 /* The chart of all 100: a fixed box that scrolls inside, the title and columns at its top, your row pinned at its foot. */
+/* (The podium's Play again: gold, the column's width, between your row and the table. Dec 3, the first-hour review.) */
+.podium .pod-again {
+  width: 100%;
+  min-height: 52px;
+  font-size: 16px;
+  white-space: nowrap;
+}
 .pod-chart {
   position: relative;
   height: 330px;
@@ -29655,8 +31355,9 @@ piece.bd-smashed {
 
 /* ---------------- The Stranger's Storm of Two Worlds (components/Stranger.tsx) ---------------- */
 
-/* The storm's ring: one small canvas, scaled up as pixel art, the board and RING.margin (12%) past it each side, over the pieces (its band
-   reaches onto the edge squares a little), never taking a tap. Cut only by the screen's own edges. */
+/* The storm's ring: one small canvas, scaled up as pixels, the board and STORM_ART.margin (12%) past it each side, over the pieces (its
+   band reaches onto the edge squares a little), never taking a tap. See-through (STORM_ART.see: what it overlaps still shows, Eric,
+   Nov 27). Cut only by the screen's own edges. */
 /* (Past the screen's edge it's cut, never scrolled to, on a phone too: the review of #1009, S1. A computer's game page already clips:
    `.gm-main:has(.screen.game > .boss-dock)`.) */
 .gm-main:has(.sg-storm) {
@@ -29671,8 +31372,47 @@ piece.bd-smashed {
   image-rendering: pixelated;
   pointer-events: none;
   z-index: 3;
+  opacity: 0.88;
 }
-/* The board's cracks and the swords' ripples, in % of the board (the SVG's units), under his figure and the nudged pieces. */
+/* The storm's shade (STORM_ART.dim, dimIn, dimOut; Eric, Nov 27: "everything should get a little dulled, so it's more of a focus on the
+   board during those 3 turns"): one see-through layer over the whole page, added to the page itself by Stranger.tsx (keepShade), so
+   it neither blinks nor fades in again as the match's screens are drawn again. Everything on the page is under it (the boss strip, the
+   line and the moves under the board, the side panels) but the board's row, raised above it while it's up: the board, its pieces and
+   everything drawn on it (the ring, his figure, a banner) stay whole. Never takes a tap. Sheets and pop-ups (10 and up) open over both. */
+.sg-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  background: rgb(10 8 22 / 0.5);
+  opacity: 0;
+  transition: opacity 0.8s ease-in-out;
+  /* (A layer of its own for as long as it's on the page, so the page isn't laid out in layers again as its fade ends.) */
+  will-change: opacity;
+}
+.sg-shade.on {
+  opacity: 1;
+  transition-duration: 1.2s;
+}
+.sg-shading .board-row {
+  position: relative;
+  z-index: 9;
+}
+/* The storm's rift: one small canvas on the board, scaled up as pixels, under the pieces (a boss's under-layer: over the squares,
+   under the square marks and the pieces), never taking a tap. */
+.board-wrap > .sg-rift {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 1;
+  /* (RIFT_ART.see; Eric, Nov 27: "the crack is too distracting, so make it 50% opacity".) */
+  opacity: 0.5;
+}
+/* The swords' ripples, in % of the board (the SVG's units), under his figure and the nudged pieces. */
 .sg-cracks {
   position: absolute;
   inset: 0;
@@ -29680,24 +31420,6 @@ piece.bd-smashed {
   height: 100%;
   overflow: visible;
   z-index: 2;
-}
-.sg-crack {
-  fill: none;
-  stroke: #120b14;
-  stroke-width: 0.55;
-  stroke-linejoin: bevel;
-}
-.sg-glow {
-  fill: none;
-  stroke-width: 1.6;
-  stroke-linejoin: bevel;
-  opacity: 0.85;
-}
-.sg-glow.sg-fire {
-  stroke: #ff6a1e;
-}
-.sg-glow.sg-ice {
-  stroke: #5fd3ff;
 }
 .sg-ripple {
   fill: none;
@@ -29708,6 +31430,10 @@ piece.bd-smashed {
 }
 .sg-ripple.sg-ice {
   stroke: #7fdcff;
+}
+/* His figure on the board: a layer of its own, so his hop (moved and scaled about his feet every frame) repaints nothing under him. */
+.sg-fig {
+  will-change: transform;
 }
 /* His red and blue aura as he charges, his grip on both hilts (a glow by turns, on his own small box). */
 .sg-fig.sg-charge {
@@ -29731,8 +31457,1218 @@ piece.bd-smashed {
   color: #f3e8ff;
 }
 .fight-banner.power-cut.storm .kc-text {
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    -6px 0 var(--fb-glow, 24px) rgba(253, 186, 116, 0.9),
-    6px 0 var(--fb-glow, 24px) rgba(186, 230, 253, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(-6px 0 calc(var(--fb-glow, 24px) / 2) rgba(253, 186, 116, 0.9)) drop-shadow(6px 0 calc(var(--fb-glow, 24px) / 2) rgba(186, 230, 253, 0.9));
+}
+
+/*
+ * Ranked at the town's tables (Nov 27; docs/areas/town-square.md, "Ranked at the tables"): a table's Ranked opens the 1 v 1 search over
+ * the town, you seated under it (Eric: "it just does an overlay"). The same stage as PLAY's, in a box of its own over a dimmed town: no
+ * Home on it (Cancel is the way back, still seated); the box is sized to fit any phone with "Expanding search" and Cancel in it.
+ */
+.dv-town-search {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+  background: var(--fd-scrim);
+  touch-action: none;
+}
+.dv-town-box {
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--fd-line);
+  border-radius: 16px;
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+.dv-town-box .dv-stage {
+  min-height: 0;
+  padding: 16px 12px 18px;
+}
+.dv-town-box .dv-st-pair {
+  --dv-pw: min(50cqi - 6px, (var(--app-h) - 470px) * 1.08, 160px);
+}
+/* Watching a game from the town: Back to town under the board, the width of the result card. */
+.dv-watch .dv-watch-back {
+  align-self: center;
+  min-width: 180px;
+}
+.town-card .town-vs {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- The coin screen (payments PR 7, Dec 2; screens/Coins.tsx): Play to earn, the packs, the notes, its windows. Every box keeps its
+   size from the first frame (the packs greyed while the answer loads), so nothing moves as it arrives. ---- */
+.shop-coins-buy {
+  border: 2px solid var(--fd-gold);
+  border-radius: 999px;
+  padding: 2px 6px 2px 4px;
+  background: var(--fd-gold-soft);
+  color: var(--fd-text);
+  cursor: pointer;
+  min-height: 44px;
+}
+.shop-coins-plus {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  font-size: 18px;
+  line-height: 1;
+}
+/* The coin pop-up (Eric, Dec 2: "a whole screen pop up with an X in the top right ... the same blue style that you did for the crates";
+   screens/Coins.tsx CoinsPopup). Most of the screen over the page, a dimmed back around it; the crate room's blue in light mode too, as
+   the crate room is. Scrolls inside itself on a short screen; nothing under it scrolls. On a computer, the five packs in one row and the
+   card as tall as its content. */
+.coins-scrim {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+  background: rgba(4, 5, 14, 0.62);
+}
+/* (While it's open, the page under it doesn't scroll: layout audit item 11, Dec 2. Its own card still scrolls on a short screen.) */
+html:has(.coins-scrim) {
+  overflow: hidden;
+}
+.coins-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 980px;
+  height: 100%;
+  max-height: 780px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 12px 12px 10px;
+  color: #eef0ff;
+  font-family: Archivo, system-ui, sans-serif;
+  border: 3px solid #f4f4f4;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 2px #0b0b1a,
+    0 18px 50px rgba(0, 0, 0, 0.55);
+  background: radial-gradient(130% 48% at 50% 8%, color-mix(in srgb, #2a3a9a 92%, #fff) 0%, color-mix(in srgb, #2a3a9a 55%, #070814) 50%, #0a0b18 100%);
+}
+.coins-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.coins-pop-head .ff-title {
+  margin: 0 0 0 4px;
+  font-size: 13px;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.coins-x {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 900;
+}
+.coins-balance {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: -6px;
+}
+.coins-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 22px;
+  line-height: 1;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.coins-earn {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c8ccf2;
+  text-align: center;
+}
+/* (One line box above the packs, always there: the account's line, the month's money left, or what a tap said. Two lines' room, its
+   words centered, so a short line or none never moves the packs.) */
+.coins-lead {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 8px;
+  color: #ffe08a;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.3;
+}
+.coins-packs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.coins-pack {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  /* (2 px like Best value's gold, so a new Best value changes a color and never a size.) */
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+/* (A pile of the game's coin, bigger with the pack, on a soft gold glow.) */
+.coins-pile {
+  position: relative;
+  width: 96px;
+  height: 66px;
+}
+.coins-pile::before {
+  content: "";
+  position: absolute;
+  inset: -6px -14px;
+  background: radial-gradient(closest-side, rgba(255, 206, 77, 0.38), transparent);
+}
+.coins-pile .coin-icon {
+  position: absolute;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45));
+}
+.coins-pile.n6 {
+  width: 110px;
+  height: 70px;
+}
+.coins-pile.n1 .coin-icon:nth-child(1) { left: 28px; top: 19px; }
+.coins-pile.n2 .coin-icon:nth-child(1) { left: 14px; top: 22px; }
+.coins-pile.n2 .coin-icon:nth-child(2) { left: 42px; top: 16px; }
+.coins-pile.n3 .coin-icon:nth-child(1) { left: 4px; top: 24px; }
+.coins-pile.n3 .coin-icon:nth-child(2) { left: 28px; top: 14px; }
+.coins-pile.n3 .coin-icon:nth-child(3) { left: 52px; top: 24px; }
+.coins-pile.n4 .coin-icon:nth-child(1) { left: 0; top: 26px; }
+.coins-pile.n4 .coin-icon:nth-child(2) { left: 20px; top: 14px; }
+.coins-pile.n4 .coin-icon:nth-child(3) { left: 40px; top: 26px; }
+.coins-pile.n4 .coin-icon:nth-child(4) { left: 58px; top: 16px; }
+.coins-pile.n6 .coin-icon:nth-child(1) { left: 0; top: 30px; }
+.coins-pile.n6 .coin-icon:nth-child(2) { left: 18px; top: 16px; }
+.coins-pile.n6 .coin-icon:nth-child(3) { left: 36px; top: 30px; }
+.coins-pile.n6 .coin-icon:nth-child(4) { left: 54px; top: 14px; }
+.coins-pile.n6 .coin-icon:nth-child(5) { left: 70px; top: 28px; }
+.coins-pile.n6 .coin-icon:nth-child(6) { left: 35px; top: 4px; }
+.coins-pack-text {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  text-align: center;
+}
+.coins-pack-n {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c8ccf2;
+}
+.coins-pack-n strong {
+  margin-right: 4px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 400;
+  color: #fff;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.coins-pack-play {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #aab1e2;
+}
+.coins-more {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: #7ee08f;
+  color: #0b2a12;
+  font-size: 11px;
+  font-weight: 800;
+}
+.coins-buy {
+  width: 100%;
+  max-width: 150px;
+  height: 40px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 12px;
+  color: #2a1a00;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(#ffd866, #e9a91d);
+  box-shadow:
+    0 4px 0 #9a6a00,
+    0 0 18px rgba(255, 204, 77, 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* Best value (computed: payments.ts bestValue): gold-edged, its ribbon on the top edge. */
+.coins-pack.best {
+  border-color: #ffd24a;
+  background: linear-gradient(180deg, rgba(255, 210, 74, 0.22), rgba(255, 255, 255, 0.05));
+  box-shadow:
+    0 0 22px rgba(255, 210, 74, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+/* A phone's last card alone on its row (today the 6,000, Best value): the whole width, its pile on the left, its words over its price
+   on the right (the words wrap, so nothing overlaps from 320 px up). */
+.coins-pack.wide {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  justify-items: start;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 22px 14px 14px;
+}
+.coins-pack.wide .coins-pile {
+  grid-row: 1 / 3;
+}
+.coins-pack.wide .coins-pack-text {
+  justify-items: start;
+  text-align: left;
+}
+.coins-pack.wide .coins-buy {
+  max-width: 180px;
+  margin-top: 0;
+}
+.coins-pack.best .coins-more {
+  top: 18px;
+}
+.coins-ribbon {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 6px 12px 5px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 1px 1px 0 #5a0016;
+  background: linear-gradient(#ff5f7e, #d8264f);
+  border: 2px solid #fff;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px #0b0b1a,
+    0 3px 0 #0b0b1a;
+}
+/* (Greyed, never removed: a tap still shows why. Eric, Nov 18.) */
+.coins-pack.greyed {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.coins-pack.greyed .coins-buy {
+  background: linear-gradient(#5a5e74, #43465a);
+  color: #c9cce0;
+  box-shadow: 0 4px 0 #2a2c3a;
+}
+.coins-tax {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 11.5px;
+  color: #9097c8;
+}
+.coins-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding: 8px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.coins-foot-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #cfd3ff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (min-width: 1024px) {
+  .coins-scrim {
+    padding: 40px;
+  }
+  .coins-pop {
+    height: auto;
+    gap: 12px;
+    padding: 18px 22px 14px;
+  }
+  .coins-packs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .coins-pack,
+  .coins-pack.wide {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    justify-items: center;
+    row-gap: 4px;
+    padding: 18px 8px 14px;
+  }
+  .coins-pack.wide .coins-pile {
+    grid-row: auto;
+  }
+  .coins-pack.wide .coins-pack-text {
+    justify-items: center;
+    text-align: center;
+  }
+  .coins-pack.wide .coins-buy {
+    max-width: 150px;
+    margin-top: 4px;
+  }
+  .coins-foot {
+    margin-top: 14px;
+  }
+}
+/* The upright tablet (Eric, Dec 2: the phone's layout scaled up, about 75% of the width, never edge to edge): the phone's card zoomed by
+   --tz, as the front door's pages are, with the moments over it (the heads-up, the band question, the checkout) zoomed with it. */
+@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
+  .coins-scrim {
+    zoom: var(--tz);
+  }
+  .coins-pop {
+    max-width: 560px;
+  }
+}
+.coin-dialog-back {
+  z-index: 70;
+}
+.coin-dialog p {
+  line-height: 1.45;
+}
+.coin-never {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.coin-never input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--fd-gold);
+}
+.coin-born {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.coin-born select {
+  flex: 1;
+  min-height: 44px;
+  font-size: 16px;
+  border-radius: 8px;
+}
+/* (Its message's line is kept, empty or not, so the buttons never move.) */
+.coin-dialog-msg {
+  min-height: 1.45em;
+  font-size: 13px;
+  color: #ffd27a;
+}
+.coin-checkout-pack {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+}
+.profile-coin-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.purchases-line {
+  margin: 0 0 8px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.purchases-empty {
+  display: grid;
+  place-items: center;
+  min-height: 80px;
+  text-align: center;
+}
+.purchases-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.purchase-row {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  font-size: 14px;
+}
+.purchase-top,
+.purchase-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.purchase-top strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.purchase-bottom {
+  color: var(--fd-muted);
+  font-size: 13px;
+}
+.purchase-status.s-refunded,
+.purchase-status.s-part_refunded,
+.purchase-status.s-disputed {
+  color: var(--fd-danger);
+}
+.purchase-order {
+  font-size: 12px;
+  color: var(--fd-muted);
+}
+.purchase-order code {
+  font-size: 12px;
+  color: var(--fd-text);
+  user-select: all;
+  word-break: break-all;
+}
+/* Refunds and item returns (payments PR 9). Each purchase's Refund shows always, greyed when it can't be refunded, with its line under it
+   (kept, two lines, empty or not, so no row changes height). */
+/* (The sheet scrolls as a whole: a list doesn't shrink into a scroll box of its own above the returns.) */
+.purchases-sheet .purchases-list {
+  flex: none;
+  overflow: visible;
+}
+.purchases-note {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fd-muted);
+}
+.purchase-refund {
+  width: 100%;
+  margin-top: 4px;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.purchase-refund.greyed,
+.return-btn.greyed {
+  background: var(--fd-panel);
+  color: var(--fd-dim);
+  font-weight: 600;
+}
+.purchase-refund-line {
+  margin: 0;
+  /* (Three lines kept, the longest reason's at 320 px (past 14 days), so a row is the same height refundable or not, at every width.) */
+  min-height: 4.2em;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fd-muted);
+  text-align: center;
+}
+.purchases-returns-title {
+  margin: 8px 0 0;
+  text-align: center;
+}
+.purchases-returns-line {
+  margin: 0;
+  min-height: 2.9em;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.return-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  font-size: 14px;
+}
+.return-name {
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.return-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.return-btn {
+  min-width: 84px;
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+  font-weight: 800;
+}
+.refund-card-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.refund-card p {
+  margin: 0;
+  line-height: 1.45;
+}
+/* (Its message's line is kept, empty or not, so the buttons never move; in the card's own colors, light and dark.) */
+.refund-card .coin-dialog-msg {
+  color: var(--fd-sub);
+}
+.refund-card-actions {
+  display: grid;
+  gap: 8px;
+}
+.refund-comment {
+  width: 100%;
+  min-height: 84px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--fd-line);
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  font: 16px Archivo, system-ui, sans-serif;
+  text-align: left;
+  resize: none;
+}
+.refund-comment:disabled {
+  opacity: 0.6;
+}
+.fd-delete-refund {
+  font-weight: 600;
+}
+/* A bubble placed by its speaker's head (speech-place.ts, Eric, Dec 2: "using the space we have above these guys when they talk"):
+   above him, its tail pointing down at his head (`down`), or beside him, its tail pointing at him (`left`: he's left of it; `right`).
+   `--tail-at` is where along that edge the tail sits. These outrank every place's own tail (the placement owns it). */
+.bc-bubble[data-tail]::after,
+.gk-bubble[data-tail]::after {
+  inset: auto !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+.bc-bubble[data-tail="down"]::after,
+.gk-bubble[data-tail="down"]::after {
+  left: calc(var(--tail-at, 50%) - 10px) !important;
+  bottom: -11px !important;
+  border-right: 3px solid #1a1406 !important;
+  border-bottom: 3px solid #1a1406 !important;
+}
+.bc-bubble[data-tail="left"]::after,
+.gk-bubble[data-tail="left"]::after {
+  left: -11px !important;
+  top: calc(var(--tail-at, 50%) - 10px) !important;
+  border-left: 3px solid #1a1406 !important;
+  border-bottom: 3px solid #1a1406 !important;
+}
+.bc-bubble[data-tail="right"]::after,
+.gk-bubble[data-tail="right"]::after {
+  right: -11px !important;
+  top: calc(var(--tail-at, 50%) - 10px) !important;
+  border-right: 3px solid #1a1406 !important;
+  border-top: 3px solid #1a1406 !important;
+}
+/* The coin screen's moments in the same card (Eric, Dec 2: no blue boxes for coins or purchases): centered like its words; the
+   birth-date selects in the card's own colors, light and dark. */
+.refund-card .coin-never,
+.refund-card .coin-checkout-pack {
+  justify-content: center;
+}
+.refund-card .coin-born select {
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  border: 1px solid var(--fd-line);
+}
+
+/* ---- The landing page (Eric, Dec 3: "the first page people see": the wordmark and the ways in, the mode carousel, Chess first, HunChess
+   AntiCheat and Rank Protection; screens/Landing.tsx). The front door's look: its ground and panels, gold, Archivo and Archivo Black, with a
+   color for each promise. A phone: one column that scrolls (the head, the carousel, the sign-in box, Chess first, AntiCheat, Rank Protection,
+   the links; `order`, the side's wrappers display: contents). A computer: everything in the window, no page scroll (below). ---- */
+.lp {
+  --lp-gold: var(--fd-gold-text);
+  --lp-blue: #60a5fa;
+  --lp-violet: #b197fc;
+  --lp-green: var(--fd-green);
+  --lp-ink: var(--fd-bg);
+  gap: 14px;
+  background: var(--fd-bg);
+  color: var(--fd-text);
+  font-family: Archivo, system-ui, sans-serif;
+}
+:root[data-theme="light"] .lp {
+  --lp-blue: #2563eb;
+  --lp-violet: #7c3aed;
+  --lp-ink: #ffffff;
+  /* (On the tan ground, the review of #1225, S8: Chess first's Read more 5.0:1 (the badge keeps its gold), the credit 6.0:1, an idle
+     dot 3.3:1.) */
+  --lp-gold-link: #8a5f05;
+  --lp-credit: var(--fd-sub);
+  --lp-dot: #80868f;
+}
+body:has(.lp) {
+  background: var(--fd-bg);
+}
+.lp :where(button, input, select) {
+  font-family: inherit;
+}
+.lp-side,
+.lp-promises {
+  display: contents;
+}
+.lp-head {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.lp-logo {
+  margin: 6px 0 0;
+  font-size: inherit;
+  line-height: 1;
+}
+.lp-logo .fd-logo {
+  font-size: 48px;
+  letter-spacing: -1px;
+}
+.lp-stage {
+  order: 1;
+}
+/* The carousel: a square slide box (its size from the first frame), the dots, the blurb's box (the tallest blurb's height). */
+.lp-carousel {
+  display: grid;
+  gap: 2px;
+}
+.lp-slides {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--fd-line);
+  background: var(--fd-panel);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lp-track {
+  display: flex;
+  height: 100%;
+  transition: transform 380ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lp-slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+}
+.lp-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+/* The mode's name, a chip at the start of the caption line. */
+.lp-chip {
+  display: inline-block;
+  margin-right: 2px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--fd-text);
+  color: var(--fd-bg);
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+.lp-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(20, 22, 27, 0.78);
+  color: #fff;
+  cursor: pointer;
+}
+.lp-dots {
+  display: flex;
+  justify-content: center;
+}
+.lp-dot {
+  width: 38px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.lp-dot span {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--lp-dot, var(--fd-dim));
+  transition: width 220ms ease, background-color 220ms ease;
+}
+.lp-dot[aria-selected="true"] span {
+  width: 28px;
+  background: var(--fd-gold);
+}
+.lp-blurbs {
+  display: grid;
+}
+.lp-blurb {
+  grid-area: 1 / 1;
+  margin: 0;
+  visibility: hidden;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--fd-sub);
+}
+.lp-blurb.on {
+  visibility: visible;
+}
+.lp-blurb strong {
+  color: var(--fd-text);
+}
+.lp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-track,
+  .lp-dot span {
+    transition: none;
+  }
+}
+/* The cards: a panel, a band of the section's color on top, a header with its badge. */
+/* A section: no box, its color only in its badge, its points' markers and Read more. */
+.lp-card {
+  --lp-accent: var(--lp-gold);
+}
+.lp-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: -0.2px;
+}
+/* A section's badge (components/LandingIcons.tsx): a rounded square in its color, a white mark. */
+.lp-badge {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--lp-accent);
+}
+/* The mockup's icon options (?lpicons), bigger to judge. */
+.screen.landing.lp.lp-sheet {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+.lp-icon-sheet {
+  display: grid;
+  gap: 18px;
+  width: max-content;
+  padding: 24px;
+}
+.lp-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.lp-icon-row > strong {
+  width: 190px;
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-weight: 400;
+  font-size: 18px;
+}
+.lp-icon-opt {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--fd-sub);
+}
+.lp-icon-sheet .lp-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+}
+.lp-icon-sheet .lp-badge svg {
+  width: 42px;
+  height: 42px;
+}
+.lp-emblem {
+  flex: none;
+  margin: -8px -4px -8px -6px;
+}
+.lp-lead {
+  margin: 0 0 6px;
+  line-height: 1.45;
+  color: var(--fd-sub);
+}
+/* Read more: a link to the promise's place in the Handbook (a link, not an expander: nothing on the page grows). 44 px to tap, its
+   negative margins giving back what its padding adds. */
+.lp-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -6px 0 -12px;
+  color: var(--lp-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+.lp-more:hover {
+  text-decoration: underline;
+}
+/* The sign-in box and the guest line under it, one item of the page's layout. */
+.lp-signin {
+  order: 2;
+  display: grid;
+  gap: 8px;
+}
+.lp .landing-signin {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+/* "Play as a guest" (Eric, Dec 3: "should not be encouraged ... it should be smaller option"): a plain link in the muted color, no fill,
+   44 px tall to tap, its note beside it. */
+.lp-guest {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  margin-top: 6px;
+  text-align: center;
+}
+.lp-guest-link {
+  flex: none;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--fd-sub);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lp .landing-note {
+  margin: 0;
+  max-width: 36ch;
+  text-align: center;
+}
+.lp .landing-signin .signin-title {
+  justify-self: center;
+  text-align: center;
+}
+.lp-chess {
+  --lp-accent: var(--lp-gold);
+  order: 3;
+}
+.lp-chess .lp-more {
+  color: var(--lp-gold-link, var(--lp-accent));
+}
+.lp-anticheat {
+  --lp-accent: var(--lp-blue);
+  order: 4;
+}
+.lp-rank {
+  --lp-accent: var(--lp-violet);
+  order: 5;
+}
+.lp-foot {
+  order: 6;
+}
+.lp-foot a {
+  color: inherit;
+}
+/* The sound credit (Eric, Dec 3): small, muted, plain, under the links. */
+.lp-credit {
+  max-width: 46ch;
+  margin: 6px auto 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--lp-credit, var(--fd-muted));
+}
+/* No boxes (Eric, Dec 3: "I don't even think white backgrounds are needed for any layout period, it would be cleaner ... keeping the tan
+   background"): every section sits on the page's own ground, set apart by space, its heading and colored badge, and a thin rule. */
+.lp-points {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 2px;
+  padding-left: 18px;
+}
+.lp-points li {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--fd-sub);
+}
+.lp-points li::marker {
+  color: var(--lp-accent);
+}
+.lp-chess,
+.lp-anticheat,
+.lp-rank {
+  padding-top: 18px;
+  border-top: 1px solid var(--fd-line);
+}
+/* The sign-in on the ground (Eric, Dec 3: "The sign in looks ugly"): a clear heading, then Google, the email and "Email me a code" as one
+   group of the same width and corners, then the switch to Sign up and, under it all, the quiet guest link. */
+/* (Colors, borders, corners and the heading's face only: every size and gap stays the sign-in's own, so its kept room still holds the
+   tallest view and switching views moves nothing.) */
+.lp .landing-signin .signin-title {
+  font-family: "Archivo Black", Archivo, sans-serif;
+  font-weight: 400;
+}
+.lp .landing-signin .btn,
+.lp .landing-signin input[type="email"],
+.lp .landing-signin input[type="text"],
+.lp .landing-signin select {
+  border-radius: 12px;
+}
+.lp .landing-signin .btn-google {
+  border-color: var(--fd-line);
+  background: #fff;
+  color: #1d1f24;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.lp .landing-signin input[type="email"],
+.lp .landing-signin input[type="text"] {
+  border-color: var(--fd-line);
+  background: var(--fd-panel);
+  color: var(--fd-text);
+}
+.lp .landing-signin .signin-email .btn,
+.lp .landing-signin .btn-primary {
+  border: 0;
+  background: var(--fd-text);
+  color: var(--fd-bg);
+}
+.lp .landing-signin .signin-email .btn:disabled,
+.lp .landing-signin .btn-primary:disabled {
+  opacity: 0.35;
+}
+.lp .landing-signin .signin-switch {
+  border-top-color: var(--fd-line);
+}
+.lp .landing-signin .signin-switch .btn {
+  /* (An inset ring, not a border: the button keeps its size.) */
+  box-shadow: inset 0 0 0 1.5px var(--fd-text);
+  background: none;
+  color: var(--fd-text);
+}
+/* A computer, 1024 px and up (Eric's pick of the layouts, Dec 3): everything in the window, no page scroll, down to the height it all
+   needs (about 720 px); a shorter window scrolls the page, laid out as at that height. The demo's 16:9 slides on the
+   left; the wordmark, the sign-in and the links on the right, the wordmark level with the demo's top; the three promises in a row under
+   both, just under the mode's caption. The demo keeps the place it has filling the rows above the promises' (centered there; Eric: "I want
+   everything above that to stay where it was"); two lengths the page measures (Landing.tsx, `fitComputer`) start the right column at the
+   demo's top (`--lp-top`) and lift the promises to just under the caption (`--lp-lift`, a transform, so nothing above them moves). */
+@media (min-width: 1024px) {
+  .screen.landing.lp {
+    /* (The window's height, or what the page needs where that's more (`--lp-h`): then the page scrolls and nothing is cut off. 100%,
+       as 100vw would run under a scrollbar.) */
+    width: 100%;
+    height: max(var(--app-h), var(--lp-h, 0px));
+    min-height: 0;
+    padding: 22px 32px;
+    display: grid;
+    gap: 16px 40px;
+    grid-template-columns: minmax(0, 1fr) 460px;
+    grid-template-rows: var(--lp-top, 0px) auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "stage ."
+      "stage head"
+      "stage side"
+      "stage foot"
+      "stage ."
+      "prom  prom";
+  }
+  .lp-side {
+    display: contents;
+  }
+  .lp-head {
+    grid-area: head;
+    justify-items: center;
+    text-align: center;
+    /* (The wordmark's letters, not its line box, level with the demo's top edge; the gap row above is --lp-top.) */
+    margin-top: -20px;
+    padding: 0 0 6px;
+  }
+  .lp-logo .fd-logo {
+    font-size: 72px;
+    letter-spacing: -2px;
+  }
+  .lp-signin {
+    grid-area: side;
+    align-self: start;
+    text-align: center;
+  }
+  .lp-foot {
+    grid-area: foot;
+    align-self: start;
+    margin-top: 10px;
+    text-align: center;
+  }
+  .lp-stage {
+    grid-area: stage;
+    min-height: 0;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  /* The slides 16:9 (Eric, Dec 3: "a desktop size for desktop"), as big as the pane allows, less the dots and the blurb (about 110 px). */
+  .lp-carousel {
+    width: min(100cqw, (100cqh - 110px) * 16 / 9);
+  }
+  .lp-slides {
+    aspect-ratio: 16 / 9;
+  }
+  .lp-media {
+    object-position: center;
+  }
+  /* The promises: three columns, each a heading, three one-line points and Read more, a rule above the row. */
+  .lp-promises {
+    grid-area: prom;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px;
+    padding-top: 14px;
+    border-top: 1px solid var(--fd-line);
+    transform: translateY(calc(-1 * var(--lp-lift, 0px)));
+  }
+  .lp-promises > * {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .lp-card h2 {
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+  .lp-points li {
+    font-size: 14px;
+  }
+  /* A short or narrower computer window (1280 × 720): the points a step smaller and the page's edges tighter, so each point keeps to one
+     line and everything fits. */
+  @media (max-height: 800px), (max-width: 1359px) {
+    .lp-points li {
+      font-size: 13px;
+    }
+    .lp-promises {
+      gap: 28px;
+    }
+    .screen.landing.lp {
+      padding-top: 14px;
+      padding-bottom: 14px;
+    }
+  }
+}
+/*
+ * Streamer mode's join code (JoinCode.tsx, Dec 3): the code and its dots in one cell, the unseen one keeping the width,
+ * so a tap that shows or hides it moves nothing. A plain button otherwise: the text keeps its place's own look.
+ */
+.jc {
+  display: inline-grid;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  vertical-align: baseline;
+  -webkit-tap-highlight-color: transparent;
+}
+.jc > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jc .jc-dots,
+.jc.jc-hidden .jc-text {
+  visibility: hidden;
+}
+.jc.jc-hidden .jc-dots {
+  visibility: visible;
 }

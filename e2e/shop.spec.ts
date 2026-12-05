@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, discountLabel, shopPrice } from "@chessroyale/core";
-import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, giveItems, tapInTown, test, townTapPoint, wearItem, townReady } from "./helpers.ts";
+import { CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, presentItems } from "@chessroyale/core";
+import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveItems, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Inside a shop (Nov 2, round 1; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer: walk up to Babur's
@@ -152,13 +152,16 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   await expect(page.locator(".town-chat")).toHaveAttribute("data-tone", "night");
   await expect(room(page)).toHaveAttribute("data-you", "10,17");
   expect((await shopCam(page))!.zoom).toBe(1);
-  await expect(page.getByRole("button", { name: "Zoom out" })).toHaveAttribute("aria-pressed", "true");
+  // (Dec 4: a room has two steps, so one of the pair is always greyed: − at the further one, + at Close.)
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   await expect(page.locator(".town-chip").first()).toBeHidden();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/first-view-${test.info().project.name}.png` });
   // + zooms into Close, − back out to the town's zoomed-in camera.
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(async () => (await shopCam(page))!.zoom).toBe(0);
-  await expect(page.getByRole("button", { name: "Zoom in" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeEnabled();
   await page.getByRole("button", { name: "Zoom out" }).click();
   await expect.poll(async () => (await shopCam(page))!.zoom).toBe(1);
 
@@ -490,7 +493,7 @@ test("Dash's Kicks (Nov 3): in an admin's town only; its card is its name and Go
   expect(errors).toEqual([]);
 });
 
-test("Hollow Peak (Nov 3): Go in (his line on the card), the cave: in at the mouth, up the passage past the pond, round the bend to the counter; his dog keeps the shop, Hollow's Boss Crate with Hollow's Bulb", async ({ page }) => {
+test("Hollow Peak (Nov 3): Go in (his line on the card), the cave: in at the mouth, up the passage past the pond, round the bend to the counter; his dog keeps the shop, Hollow's Boss Crate with Hollow's Smog", async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -562,7 +565,7 @@ test("Hollow Peak (Nov 3): Go in (his line on the card), the cave: in at the mou
   const crate = page.getByRole("dialog", { name: "Hollow's Boss Crate", exact: true });
   await expect(crate).toBeVisible();
   await expect(crate).toContainText("3 Hollow tokens, or 1 Hollow token + 1 crate key");
-  await expect(crate).toContainText("Hollow's Bulb");
+  await expect(crate).toContainText("Hollow's Smog");
   await expect(crate).toContainText("You have 0 Hollow tokens and 0 crate keys.");
   await expect(crate.getByRole("button", { name: "Buy with 3 Hollow tokens" })).toBeDisabled();
   await still("crate");
@@ -975,6 +978,8 @@ test("Ginger Igloo (Nov 5): Go in (its card its name and Go in), the round igloo
 
   // In an elf's way: the red walker goes up and down column 6 by the sack, between (6, 11.3) and (6, 8.6). Stand on (6, 9) and he
   // waits for you (Eric, Nov 4, of Grex's crew: "If you block it, it stops"); step aside and he goes on.
+  // (Dec 4: by (6, 7), so (6, 9) is straight down the screen from you: one column over it's under a phone's 44 px arrow keys.)
+  await tapTo([6, 7]);
   await tapTo([6, 9]);
   const red = async () => (await elvesOf(page))!.elves.find((e) => e.name === "red")!;
   await expect.poll(async () => (await red()).waiting, { message: "the red walker waits for you", timeout: 30_000 }).toBe(true);
@@ -1345,8 +1350,8 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await expect(page.locator(".boss-crate-row")).toHaveCount(1);
   // Open it as any crate opens: the strip spins, then the reveal (an item from Babur's crate).
   await row.click();
-  await expect(page.locator(".crate-held")).toHaveText("You have 2.");
   const open = page.getByRole("button", { name: /^▶ Open$/ });
+  await expect(open).toBeEnabled();
   await open.click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   const reveal = page.locator(".reveal-card");
@@ -1360,7 +1365,7 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await expect(reveal).toBeVisible({ timeout: 30_000 });
   await expect(reveal.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
   await reveal.getByRole("button", { name: "▶ Done" }).click();
-  await expect(page.locator(".crate-held")).toHaveText("You have none. Babur's shop in the town sells it.");
+  await expect(page.locator(".crate-open-why")).toHaveText("You have none. Babur's shop in the town sells it.");
   await expect(open).toBeDisabled();
   // Two items from Babur's crate in the locker now, the crates gone.
   locker = await lockerNow();
@@ -1371,6 +1376,7 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
 });
 
 test("the coin boost in the Crates tab (Nov 26): the boost lines always there, greyed while off; a Crate Bonus says its level-ups left; a Coin Boost Crate under Ready to open, opened free from its dialog, its minutes on the line, which keeps its box", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1")); // (Its row with none held under More crates, Dec 2.)
   await asServerAdmin(page);
   await page.goto("/shop?crates");
   const crates = page.locator(".crates");
@@ -1414,25 +1420,23 @@ test("the coin boost in the Crates tab (Nov 26): the boost lines always there, g
   await expect(dialog).toHaveCount(0);
 });
 
-test("the Mythic Crate (Nov 27): listed while unowned (greyed, never behind Show unowned), its page shows its odds, the Banana Suit 2%; an admin grants one, it opens with a key, every opening a Transcendent spin, to one of its items", { tag: "@phone-only" }, async ({ page }) => {
+test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (greyed), its page shows its odds, the Banana Suit 2%; an admin grants one, it opens with a key, every opening a Transcendent spin, to one of its items", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await asServerAdmin(page);
   await page.goto("/shop?crates");
   const row = page.locator('.series-crate-row[data-crate="mythic"]');
-  // None held: listed, greyed with a padlock as the series crates, whether "Show unowned" is ticked or not (nothing hidden: the review
-  // of #998); its page says none can be earned yet (nothing sells the bundle).
+  // None held: listed with "Show unowned" ticked (Eric, Dec 2: unticked hides it, as every crate you don't hold), greyed with a padlock
+  // as the series crates; its page says none can be earned yet (nothing sells the bundle).
   await expect(page.locator(".crates")).toContainText("Ready to open");
+  await expect(row).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Show unowned" }).check();
   await expect(row).toContainText("You have none");
   await expect(row).toHaveClass(/none/);
   await expect(row.locator(".crate-lock")).toBeVisible();
-  await page.getByRole("checkbox", { name: "Show unowned" }).check();
-  await expect(row).toHaveCount(1);
-  await page.getByRole("checkbox", { name: "Show unowned" }).uncheck();
-  await expect(row).toHaveCount(1);
   await row.click();
-  await expect(page.locator(".crate-held")).toContainText("None can be earned yet");
+  await expect(page.locator(".crate-open-why")).toContainText("None can be earned yet");
   await page.goto("/shop?crates");
   // An admin's test grants: Mythic Crates and a key; its row under Ready to open.
   const grants = page.getByRole("region", { name: "Admin test grants" });
@@ -1442,14 +1446,15 @@ test("the Mythic Crate (Nov 27): listed while unowned (greyed, never behind Show
   await expect(page.getByRole("region", { name: "Ready to open" }).locator('.series-crate-row[data-crate="mythic"]')).toContainText("You have 5");
   // Its page: one Transcendent spin, 100%; the Banana Suit among its items at 2.0% (MYTHIC_CRATE_ODDS.bananaSuit).
   await row.click();
-  await expect(page.locator(".crate-held")).toContainText("You have 5");
-  const odds = page.locator(".odds-row");
-  await expect(odds.filter({ hasText: "Transcendent" }).first().locator(".odds-pct")).toHaveText("100%");
-  await expect(odds.filter({ hasText: "Banana Suit" }).locator(".odds-pct")).toHaveText("2.0%");
-  await expect(page.getByText("Every one opens to a Transcendent spin: a Legendary or Mythic item.")).toBeVisible();
+  const spin = page.locator(".tier-row");
+  await expect(spin).toHaveCount(1);
+  await expect(spin).toContainText("Transcendent spin");
+  await expect(spin.locator(".tier-pct")).toHaveText("100%");
+  await spin.click();
+  await expect(page.locator(".crate-tile").filter({ hasText: "Banana Suit" }).locator(".crate-tile-pct")).toHaveText("2.0%");
   // Open it: the strip spins, then the reveal; the item is one of the Mythic Crate's.
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/mythic-crate-page-${test.info().project.name}.png`, fullPage: true });
-  await page.getByRole("button", { name: "▶ Open · uses 1 key" }).click();
+  await page.getByRole("button", { name: "▶ Open · 1 key" }).click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   const reveal = page.locator(".reveal-card");
   await expect(reveal).toBeVisible({ timeout: 30_000 });
@@ -1462,30 +1467,60 @@ test("the Mythic Crate (Nov 27): listed while unowned (greyed, never behind Show
   expect(errors).toEqual([]);
 });
 
-test("boss tokens: a counted boss battle (Boss alone, 5 minutes by the server's clock) drops one: the result screen's square box, OK, and it's in the inventory", { tag: "@phone-only" }, async ({ page }) => {
+/**
+ * "Show unowned" covers every crate you don't hold (Eric, Dec 2: "it shouldn't be showing all these grayed out crates, right?"). Unticked,
+ * More crates lists no series crate, Mythic Crate, Coin Boost Crate, boss crate choice or boss crate you don't hold, and one line points
+ * to the box; ticked, every one of them. SHOP_SHOTS: the unticked still, phone and computer.
+ */
+test("Show unowned (Dec 2): unticked, More crates lists no crate you don't hold and one line points to the box; ticked, every one", async ({ page }) => {
+  await asSignedIn(page, "unowned"); // (A fresh account: it holds none of them.)
+  await page.goto("/shop?crates");
+  const more = page.getByRole("region", { name: "More crates" });
+  const unowned = page.getByRole("checkbox", { name: "Show unowned" });
+  const rows = { series: more.locator(".series-crate-row"), boost: more.locator(".boost-crate-row"), pick: more.locator(".boss-pick-row"), boss: more.locator(".boss-crate-row") };
+  await expect(unowned).not.toBeChecked();
+  await expect(more.locator(".no-boss-crates")).toHaveText("Check Show unowned to see the crates you don't have.");
+  for (const r of Object.values(rows)) await expect(r).toHaveCount(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crates-show-unowned-${test.info().project.name}.png`, fullPage: true });
+  await unowned.check();
+  await expect(more.locator(".no-boss-crates")).toHaveCount(0);
+  await expect(rows.series).toHaveCount(CRATES.length + 1); // (every series crate, and the Mythic Crate)
+  await expect(rows.series.and(page.locator('[data-crate="mythic"]'))).toHaveCount(1);
+  await expect(rows.boost).toHaveCount(1);
+  await expect(rows.pick).toHaveCount(1);
+  expect(await rows.boss.count()).toBeGreaterThan(0);
+});
+
+test("boss tokens: a counted Boss alone battle (5 minutes by the server's clock) drops none since Dec 3 (SOLO_PAY), and none is in the inventory; the result screen's square box shows a token an answer gives, OK closes it", { tag: "@phone-only" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // Hollow mates you at once (?mate=1). The server times a solo battle itself: its finish waits while the battle's start is pushed
-  // back 6 minutes in the local database, so it counts; a new account's window is empty, so it always drops a token.
+  // back 6 minutes in the local database, so it counts. Its real answer has no token (a game on your device: Eric's option 2); a token
+  // is put in it for the box's own checks (an online battle's box is the same).
   await page.goto("/?debug&clock=60&boss=hollow&mate=1");
+  const answers: unknown[] = [];
   await page.route("**/api/boss/solo/finish", async (route) => {
     await backdateSoloBattle(page, 6 * 60_000);
-    await route.continue();
+    const res = await route.fetch();
+    const real = (await res.json()) as { counted: boolean; token: string | null };
+    answers.push(real);
+    await route.fulfill({ response: res, json: { ...real, token: "tiger" } });
   });
   await bossAloneFromHome(page);
   const box = page.getByRole("dialog", { name: /^You got an? .+ token!$/ });
   await expect(box).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText(/Hollow wins/)).toBeVisible();
+  expect(answers).toEqual([{ counted: true, token: null }]);
   await expect(box.locator(".token-art")).toHaveAttribute("data-drawn", "1");
+  await expect(box.locator(".token-art")).toHaveAttribute("data-token", "tiger");
   const b = (await box.boundingBox())!;
   expect(Math.abs(b.width - b.height), "a square box").toBeLessThan(2);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/result-token-box-${test.info().project.name}.png` });
-  const boss = await box.locator(".token-art").getAttribute("data-token");
   await box.getByRole("button", { name: "OK" }).click();
   await expect(box).toBeHidden();
-  // The token is yours: one, of the boss the box showed.
+  // The server dropped none: the inventory holds no token.
   const locker = (await (await page.request.get("/api/locker")).json()) as { tokens: Record<string, number> };
-  expect(locker.tokens).toEqual({ [boss!]: 1 });
+  expect(locker.tokens).toEqual({});
   expect(errors).toEqual([]);
 });
 
@@ -1629,7 +1664,7 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   await expect(got.getByRole("button")).toHaveText(["Open now", "Later"]);
   for (const b of await got.getByRole("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // (Over the card, which keeps its size and place under it.)
-  expect((await crate.boundingBox())!).toEqual(before);
+  expectSameBoxes((await crate.boundingBox())!, before);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/boingo-got-${test.info().project.name}.png` });
   // Later: the pop-up closes, the card stays open; the crate is in the inventory, unopened.
   await got.getByRole("button", { name: "Later" }).click();
@@ -1642,6 +1677,9 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   await byKey.click();
   await expect(got).toBeVisible();
   expect(await held()).toBe(2);
+  // (Frame by frame from its layer's first frame, Dec 2, Eric: "it should function the same" as the winter and beta crates': the same
+  // start as theirs (crate-banner.spec's first test), and the room under it draws no frames meanwhile.)
+  const watched = await watchOpening(page);
   await got.getByRole("button", { name: "Open now" }).click();
   await expect(got).toBeHidden();
   const opening = page.getByTestId("crate-opening");
@@ -1650,13 +1688,17 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   await expect.poll(held, { message: "opened: one fewer held" }).toBe(1);
   const reveal = opening.locator(".reveal-card");
   await expect(reveal).toBeVisible({ timeout: 30_000 });
+  const frames = await watched();
+  expectOpeningStart(frames, CRATE_OPEN);
+  expect(frames[0]!.room, "the room's frames counted").not.toBeNull();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/boingo-reveal-${test.info().project.name}.png` });
-  // Done: back in the room, the card as it was.
+  // Done: back in the room, the card as it was, and the room drawing again.
   await reveal.getByRole("button", { name: "▶ Done" }).click();
   await expect(opening).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __shopCam?: () => { frames: number } | null }).__shopCam?.()?.frames ?? 0)).toBeGreaterThan(frames.at(-1)!.room!);
   await expect(crate).toBeVisible();
   await expect(crate).toContainText("You have 5 Boingo tokens and 0 crate keys.");
-  expect((await crate.boundingBox())!).toEqual(before);
+  expectSameBoxes((await crate.boundingBox())!, before);
 
   // 3. Buying again still works after Open now; Escape is Later (the card stays).
   await byTokens.click();
@@ -1730,6 +1772,8 @@ test("Birdie's Station (Nov 23): his bartender sells Birdie's Boss Crate, his Tr
     // (His Train, Yellow as his train is, under your pawn in the town.)
     const [train] = await giveItems(page, [{ def: "birdie-train", color: "yellow", blemish: 0 }]);
     await wearItem(page, "ride", train!);
+    // (Out on the street, not back in his room: the last town spot let go, town/spot.ts.)
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("brc.town.spot")).forEach((k) => localStorage.removeItem(k)));
     await page.goto("/town?sky=day");
     await townReady(page);
     await expect.poll(async () => (await page.evaluate(() => (window as unknown as Hooks).__townRide?.().you)) ?? null, { timeout: 30_000 }).toMatchObject({ ride: "birdie-train", ready: true });
@@ -1759,6 +1803,11 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
   await page.getByRole("tab", { name: "Locker", exact: true }).click();
   await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride"]);
   await expect(page.getByRole("tab", { name: "God King", exact: true })).toHaveCount(0);
+  // The six on one row, also on the small phone (the layout sweep, Dec 2: at 360 px "Ride" wrapped to a row of its own).
+  const size = page.viewportSize()!;
+  if (size.width < 900) await page.setViewportSize({ width: 360, height: 740 });
+  await expect.poll(() => page.locator(".locker-tabs [role=tab]").evaluateAll((tabs) => new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top))).size)).toBe(1);
+  await page.setViewportSize(size);
   // One pawn, white by default, in a box 252 px tall.
   await expect(page.locator(".locker-preview .avatar")).toHaveCount(1);
   await expect(page.locator(".locker-preview piece.pawn.white")).toHaveCount(1);
@@ -1835,17 +1884,20 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
   // showed the Winter pack and no God King pack.
   await expect(page.getByRole("tab", { name: "Chat packs", exact: true })).toHaveCount(0);
   await expect(page.locator(".shop-item", { hasText: "Winter pack" })).toHaveCount(0);
-  await expect(page.getByText("Everything in the shop is 50% off during beta.")).toBeVisible();
+  await expect(page.getByText("You can buy crate keys with coins now. The rest of the shop opens soon.")).toBeVisible();
 });
 
 /**
- * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md), look only: the line under the tabs, the special
- * offer (its tab, the bundle's words, the Mythic Crate's icon), the five cards in order, each (and the bundle) with the discount's ribbon
- * and its full price struck through beside the discounted one (from SHOP), the gold clock on the limited ones only, whose tap opens its
- * pop-up, and a price's tap "Buying opens soon"; neither moves anything. Phone: 2 cards a row; computer: 4.
- * SHOP_PAGE_SHOTS=<dir>: the PR's stills (phone 390 light and dark, top and scrolled; 320; the computer).
+ * The Shop tab's page (Eric's mockup, Nov 9; docs/decisions/2026-11-09-shop-page.md): the line under the tabs, the special offer (its tab,
+ * the bundle's words, the Mythic Crate's icon), the five cards in order, each (and the bundle) at its full price from SHOP with no ribbon,
+ * struck price or clock (Dec 3: SHOP.discount 0, SHOP.limited none), a price's tap "Buying opens soon" (nothing moves), and the Crate Key
+ * bought for coins (Dec 3, docs/decisions/2026-12-03-keys-for-coins.md): the server refusing a buy short of coins (Buy grayed, the coin
+ * count read again, nothing moves), short before the tap (Buy grayed), then a key bought (the coin count drops by the price, the key in
+ * the Crates tab). Phone: 2 cards a row; computer: 4, or 5 where the cards' room allows (Dec 2).
+ * SHOP_PAGE_SHOTS=<dir>: the PR's stills (Eric's phone, 428; phone 390 light and dark, top and scrolled; 320; the computer; each with the
+ * key's pop-up too).
  */
-test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards with the discount's ribbon and struck prices, the limited clock's pop-up, \"Buying opens soon\"; 2 a row on a phone, 4 on a computer", async ({ page, browser }, testInfo) => {
+test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards at their full prices with no ribbon or clock, \"Buying opens soon\", the Crate Key bought for coins (short refused, then coins drop and keys rise; a lost answer's retry is the same buy); 2 a row on a phone, 4 or 5 on a computer", async ({ page, browser }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   await asSignedIn(page, "shopper");
   await page.goto("/shop");
@@ -1854,8 +1906,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await expect(coin).toBeVisible();
   await expect.poll(() => coin.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0))).toBe(40);
   await expect(page.locator(".shop-coins")).not.toContainText("🪙");
-  const pct = Math.round(SHOP.discount * 100);
-  await expect(page.getByText(`Everything in the shop is ${pct}% off during beta.`)).toBeVisible();
+  await expect(page.getByText("You can buy crate keys with coins now. The rest of the shop opens soon.")).toBeVisible();
   const offer = page.locator(".shop-offer");
   for (const words of ["SPECIAL OFFER", "Crate + Key Bundle", "3 Keys + 3 Random Crates", "Includes a chance at a", "Mythic Crate."]) await expect(offer).toContainText(words);
   await expect(offer.locator(".bundle-art svg")).toHaveCount(1);
@@ -1863,23 +1914,44 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   const cards = page.locator(".shop-card");
   await expect(cards.locator("strong")).toHaveText(["Boss Crate", "HunChess Crate", "Gift Crate", "Beta Crate", "Crate Key"]);
   await expect(page.locator('.shop-card[data-offer="boss"] .boss-crate-art')).toHaveCount(1);
-  // The ribbon and the struck price on every card and the bundle, from the setting.
+  // No ribbon, no struck price (SHOP.discount 0 since Dec 3): every card and the bundle at its full price, from the setting.
+  expect(discountLabel()).toBeNull();
   for (const id of ["bundle", "boss", "hunchess", "gift", "beta", "key"] as const) {
     const box = page.locator(`[data-offer="${id}"]`);
-    await expect(box.locator(".shop-ribbon")).toHaveText(discountLabel()!);
-    await expect(box.locator(".shop-price s")).toHaveText(String(SHOP.prices[id]));
-    await expect(box.locator(".shop-price b")).toHaveText(String(shopPrice(SHOP.prices[id])));
+    await expect(box.locator(".shop-ribbon")).toHaveCount(0);
+    await expect(box.locator(".shop-price s")).toHaveCount(0);
+    await expect(box.locator(".shop-price b")).toHaveText(String(SHOP.prices[id]));
     await expect(box.locator(".shop-price img.coin-icon")).toHaveCount(1);
   }
-  expect(discountLabel()).toBe(`${pct}% OFF`);
-  // The clock on the limited items only.
-  await expect(page.locator(".shop-card:has(.shop-clock)")).toHaveCount(SHOP.limited.length);
-  for (const id of ["boss", "hunchess", "key"]) await expect(page.locator(`.shop-card[data-offer="${id}"] .shop-clock`)).toHaveCount(0);
-  // 2 a row on a phone, 4 on a computer.
-  const tops = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  const perRow = tops.filter((t) => t === tops[0]).length;
-  expect(perRow, "cards a row").toBe(computer ? 4 : 2);
-  // The pop-ups: the clock's words, then a price's; nothing moves while either shows.
+  // No clock (SHOP.limited, none since Dec 3: nothing in the shop rotates yet), and no card says "limited-time".
+  expect(SHOP.limited).toEqual([]);
+  await expect(page.locator(".shop-clock")).toHaveCount(0);
+  expect((await cards.allTextContents()).join(" ")).not.toContain("limited-time");
+  // 2 a row on a phone; on a computer 5 where the cards' room is 540 px or more (the 1366 × 768 laptop), else 4 (this project's 1280 ×
+  // 800). Dec 2, the layout audit's item 12: on 4 the key stood alone on a second row, half below the laptop's fold. At the laptop every
+  // card's pill inside it, and the whole row in the window.
+  const perRow = () => cards.evaluateAll((els) => els.filter((e) => Math.round(e.getBoundingClientRect().top) === Math.round(els[0]!.getBoundingClientRect().top)).length);
+  expect(await perRow(), "cards a row").toBe(computer ? 4 : 2);
+  if (computer) {
+    const vp = page.viewportSize()!;
+    await page.setViewportSize({ width: 1366, height: 768 });
+    expect(await perRow(), "cards a row at 1366 × 768").toBe(5);
+    const fit = await cards.evaluateAll((els) =>
+      els.flatMap((c) => {
+        const b = c.getBoundingClientRect();
+        const bad: string[] = [];
+        for (const sel of [".shop-price", ".shop-card-art", "strong"]) {
+          const r = c.querySelector(sel)!.getBoundingClientRect();
+          if (r.left < b.left - 4 || r.right > b.right + 4) bad.push(`${c.getAttribute("data-offer")} ${sel} past its card`);
+        }
+        if (b.bottom > innerHeight + 0.5) bad.push(`${c.getAttribute("data-offer")} below the window (${Math.round(b.bottom)})`);
+        return bad;
+      }),
+    );
+    expect(fit, "the five cards fit at 1366 × 768").toEqual([]);
+    await page.setViewportSize(vp);
+  }
+  // The pop-ups: a price's "Buying opens soon"; nothing moves while it shows.
   const boxes = () => page.locator(".shop-offer, .shop-card, .area-tabs, .shop-line").evaluateAll((els) =>
       els.map((e) => {
         // (In the page, not the window: a tap may scroll its button into view.)
@@ -1888,13 +1960,8 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
       }),
     );
   const before = await boxes();
-  await page.locator('.shop-card[data-offer="gift"] .shop-clock').click();
   const pop = page.getByRole("dialog");
-  await expect(pop).toHaveText(/Limited: a rotating shop item\. It leaves the shop when its time is up\./);
-  expect(await boxes()).toEqual(before);
-  await pop.getByRole("button", { name: "OK" }).click();
-  await expect(pop).toHaveCount(0);
-  await page.locator('.shop-card[data-offer="key"] .shop-price').click();
+  await page.locator('.shop-card[data-offer="boss"] .shop-price').click();
   await expect(pop).toHaveText(/Buying opens soon\./);
   expect(await boxes()).toEqual(before);
   await page.keyboard.press("Escape");
@@ -1912,18 +1979,131 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
     });
     obs.observe(document.body, { childList: true, subtree: true });
   });
-  await page.locator('.shop-card[data-offer="key"] .shop-price').click();
+  await page.locator('.shop-card[data-offer="hunchess"] .shop-price').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __popEsc?: boolean }).__popEsc)).toBe(true);
   await expect(pop).toHaveCount(0);
   await page.locator('.shop-offer .shop-price').click();
   await expect(pop).toHaveText(/Buying opens soon\./);
   await page.mouse.click(5, 5);
   await expect(pop).toHaveCount(0);
+  // The Crate Key sells for coins (Dec 3). The server refuses a buy short of coins (they went elsewhere after the pop-up opened): its
+  // line, Buy grayed, the coin count read again, no key, and nothing moves.
+  const price = keyPrice();
+  const coins = page.locator(".shop-coins-buy");
+  const keyPill = page.locator('.shop-card[data-offer="key"] .shop-price');
+  const keysHeld = async () => ((await (await page.request.get("/api/locker")).json()) as { keys: number }).keys;
+  await setCoins(page, price + 40);
+  await page.reload();
+  await expect(coins).toHaveAttribute("aria-label", `${price + 40} coins. Get coins`);
+  await keyPill.click();
+  await expect(pop).toContainText(`Buy a Crate Key for ${price} coins?`);
+  await expect(pop.getByRole("button", { name: "Buy" })).toBeEnabled();
+  expect(await boxes()).toEqual(before);
+  await setCoins(page, 40);
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText(`You need ${price} coins. You have 40.`);
+  await expect(pop.getByRole("button", { name: "Buy" })).toBeDisabled();
+  await expect(coins).toHaveAttribute("aria-label", "40 coins. Get coins");
+  expect(await keysHeld()).toBe(0);
+  expect(await boxes()).toEqual(before);
+  await pop.getByRole("button", { name: "Cancel" }).click();
+  await expect(pop).toHaveCount(0);
+  // Short before the tap: the pop-up says so and Buy is grayed.
+  await keyPill.click();
+  await expect(pop).toContainText(`You need ${price} coins. You have 40.`);
+  await expect(pop.getByRole("button", { name: "Buy" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(pop).toHaveCount(0);
+  // Enough: Buy, and the coin count drops by the price; the pop-up says how many keys you have, and Go to Crates shows the key there.
+  await setCoins(page, price + 50);
+  await page.reload();
+  await expect(coins).toHaveAttribute("aria-label", `${price + 50} coins. Get coins`);
+  await keyPill.click();
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText("You bought a Crate Key. You have 1 crate key.");
+  await expect(coins).toHaveAttribute("aria-label", "50 coins. Get coins");
+  expect(await keysHeld()).toBe(1);
+  expect(await boxes()).toEqual(before);
+  await pop.getByRole("button", { name: "Go to Crates" }).click();
+  await expect(pop).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Crates", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".crates").getByText("Keys × 1")).toBeVisible();
+  // Both tries' answers lost on the way (the buy went through; the phone never heard: PR #1218's review, M1): a plain line, the coins
+  // read again, and Buy asks about the same buy (the same request id), which the server answers without a second key or charge.
+  await setCoins(page, price + 50);
+  await page.reload();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
+  await expect(coins).toHaveAttribute("aria-label", `${price + 50} coins. Get coins`);
+  const sent: string[] = [];
+  let lose = 2;
+  await page.route("**/api/shop/key", async (route) => {
+    sent.push((route.request().postDataJSON() as { request: string }).request);
+    const answer = await route.fetch();
+    await (lose-- > 0 ? route.abort("failed") : route.fulfill({ response: answer }));
+  });
+  await keyPill.click();
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText("We couldn't reach the server. Tap Buy to try again.");
+  await expect(coins).toHaveAttribute("aria-label", "50 coins. Get coins");
+  await expect(pop.getByRole("button", { name: "Buy" })).toBeEnabled();
+  expect(await keysHeld()).toBe(2);
+  expect(await boxes()).toEqual(before);
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText("You bought a Crate Key. You have 2 crate keys.");
+  await expect(coins).toHaveAttribute("aria-label", "50 coins. Get coins");
+  expect(await keysHeld()).toBe(2);
+  expect(sent).toHaveLength(3);
+  expect(new Set(sent).size).toBe(1);
+  await page.unroute("**/api/shop/key");
+  await pop.getByRole("button", { name: "Done" }).click();
+  await expect(pop).toHaveCount(0);
+  // Closed while the buy is out (Escape), both answers lost and the coins' re-read lost too (the delta review of #1218, D1): the pop-up
+  // closes as the answer fails; reopened, its Buy asks about the same buy (buyCrateKey keeps the id, not the pop-up), so the server
+  // answers it without a second key or charge. (Coins for two keys, so the reopened pop-up asks whichever count it shows.)
+  await setCoins(page, price * 3);
+  await page.reload();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
+  await expect(coins).toHaveAttribute("aria-label", `${price * 3} coins. Get coins`);
+  sent.length = 0;
+  lose = 2;
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/api/shop/key", async (route) => {
+    sent.push((route.request().postDataJSON() as { request: string }).request);
+    const answer = await route.fetch();
+    if (lose === 2) await held;
+    await (lose-- > 0 ? route.abort("failed") : route.fulfill({ response: answer }));
+  });
+  await page.route("**/api/me**", (route) => route.abort("failed"));
+  await keyPill.click();
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  await page.keyboard.press("Escape");
+  release();
+  await expect(pop).toHaveCount(0);
+  expect(sent).toHaveLength(2);
+  expect(await keysHeld()).toBe(3);
+  await keyPill.click();
+  await expect(pop).toContainText(`Buy a Crate Key for ${price} coins?`);
+  await pop.getByRole("button", { name: "Buy" }).click();
+  await expect(pop).toContainText("You bought a Crate Key. You have 3 crate keys.");
+  await expect(coins).toHaveAttribute("aria-label", `${price * 2} coins. Get coins`);
+  expect(await keysHeld()).toBe(3);
+  expect(sent).toHaveLength(3);
+  expect(new Set(sent).size).toBe(1);
+  await page.unroute("**/api/me**");
+  await page.unroute("**/api/shop/key");
+  await pop.getByRole("button", { name: "Done" }).click();
+  await expect(pop).toHaveCount(0);
   // The stills, at deviceScaleFactor 2, in a context of their own (the same account), from the computer's run.
   const shots = process.env.SHOP_PAGE_SHOTS;
   if (shots && computer) {
+    // (Coins for the key's pop-up to ask, Dec 3: its still "-key".)
+    await setCoins(page, 250);
     const state = await page.context().storageState();
     const sizes = [
+      // (Eric's phone first: 428 × 746, his iPhone in Safari with its bars.)
+      ["phone-428", 428, 746, ["light"]],
       ["phone-390", 390, 844, ["light", "dark"]],
       ["phone-320", 320, 640, ["light"]],
       ["computer-1440", 1440, 900, ["light", "dark"]],
@@ -1941,6 +2121,10 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
           await p.waitForTimeout(300);
           await p.screenshot({ path: `${shots}/${name}-${colorScheme}-scrolled.png` });
         }
+        await p.locator('.shop-card[data-offer="key"] .shop-price').click();
+        await expect(p.getByRole("dialog")).toContainText("Buy a Crate Key for");
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: `${shots}/${name}-${colorScheme}-key.png` });
         await ctx.close();
       }
     }
@@ -1956,6 +2140,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
 test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 to 160 px in from the main column, edges aligned; on a phone the 14 px gutter stays", async ({ page }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   if (computer) await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1")); // (The Crates tab's rows listed, Dec 2.)
   await asSignedIn(page, "pawn");
   await giveItems(page, [{ def: "riding-chirp", color: "cobalt", blemish: 40 }]);
   await page.goto("/shop");
@@ -2005,9 +2190,10 @@ test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 
  * Rare frames and the item preview (Eric, Nov 12; docs/decisions/2026-11-27-rare-frames-preview.md). In the locker a Common tile
  * has no frame, a Legendary one gold and a Mythic one diamond, each tile the same size. A tile's own tap still wears it; its small
  * magnifier opens the preview instead: the pawn riding the ride (or wearing the hat) in a framed box, the item's name and
- * "Mythic · Ride", Close (Escape too); nothing worn by it. A crate's "Possible items" row opens the same preview with a tap.
+ * "Mythic · Ride", Close (Escape too); nothing worn by it. A crate's item tile (under its tier's row) opens the same preview with a tap.
  */
 test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier previews a pawn riding a ride or wearing a hat, the tile's tap still wears it", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1")); // (The Winter Crate's row listed though none is held, Dec 2.)
   await asSignedIn(page, "frames");
   await page.goto("/shop");
   await giveItems(page, [
@@ -2045,11 +2231,12 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
   await expect(page.getByRole("dialog").locator(".item-preview-tier")).toHaveText("Common · Head");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // A crate's Possible items: the row's tap previews it (the Fire & Ice Crown, Mythic: diamond).
+  // A crate's items (Dec 2: under its Transcendent spin's row): a tile's tap previews it (the Fire & Ice Crown, Mythic: diamond).
   await page.getByRole("tab", { name: "Crates", exact: true }).click();
   await page.locator('.crate-row[data-crate="winter-1"]').click();
-  await expect(page.locator(".odds-item .odds-art.frame-gold")).toHaveCount(2);
-  await expect(page.locator(".odds-item .odds-art.frame-diamond")).toHaveCount(1);
+  await page.locator('.tier-row[data-tier="fischer"]').click();
+  await expect(page.locator(".crate-tile.frame-gold")).toHaveCount(2);
+  await expect(page.locator(".crate-tile.frame-diamond")).toHaveCount(1);
   await page.getByRole("button", { name: "Preview Fire & Ice Crown" }).click();
   await expect(page.getByRole("dialog").locator(".item-preview-stage.frame-diamond .avatar")).toHaveCount(1);
   await expect(page.getByRole("dialog").locator(".item-preview-tier")).toHaveText("Mythic · Head");
@@ -2057,15 +2244,87 @@ test("rare frames: gold Legendary, diamond Mythic, commons plain; the magnifier 
 });
 
 /**
- * A crate page (Nov 27, Eric): "▶ Open" sits under the crate, the width of its box; a tap on the crate asks first ("Open this
- * crate?": Cancel or Escape closes it, nothing opens; Open starts the opening as the button does); "Colors and purity" opens by
- * default, and once a player closes it, it stays closed through a reload. Last in the file: its crates and item stay off the other tests' counts.
- * SHOP_SHOTS: the still for the PR, phone and computer.
+ * A locker tap answers at once (Nov 30, Eric: "when you tap an item in inventory it lags because it's loading, I'd rather the tap is
+ * immediate"): with the save held, the tile says Worn, the preview wears it and "Updating your look…" shows in its fixed place (there
+ * all along, empty when idle: nothing shifts); let go, the line clears. A second tap while one is saving wins (stored too: after a
+ * reload). A failed save puts the old look back and says so. docs/decisions/2026-11-30-inventory-tap-instant.md.
  */
-test("a crate page (Nov 27): Open sits under the crate, its box's width; a tap on the crate asks first (Cancel closes, Open starts it); Colors and purity opens by default and stays closed once closed", async ({ page }) => {
+test("a locker tap shows its pick before the save answers, with \"Updating your look…\"; the last tap wins; a failed save puts the old look back", { tag: "@phone-only" }, async ({ page }) => {
+  await asSignedIn(page, "tapnow");
+  await page.goto("/shop");
+  await giveItems(page, [
+    { def: "beanie", color: "red" },
+    { def: "candy-cane", color: "red" },
+  ]);
+  await page.reload();
+  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  const tile = (name: string) => page.locator(".locker-cell").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}, `) }) });
+  const worn = page.locator(".locker-avatar svg.avatar-items > g > g");
+  const line = page.locator(".locker-saving");
+  await expect(line).toHaveText("");
+  const place = await line.boundingBox();
+  expect(place, "the line's place is there while idle").not.toBeNull();
+  // Held: the pick shows before the save answers.
+  let release = () => {};
+  const held = new Promise<void>((go) => (release = go));
+  await page.route("**/api/locker/equip", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await tile("Beanie").locator(".locker-item").click();
+  await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
+  await expect(worn).toHaveCount(1);
+  await expect(line).toHaveText("Updating your look…");
+  expectSameBoxes(await line.boundingBox(), place);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/locker-updating-${test.info().project.name}.png` });
+  release();
+  await expect(line).toHaveText("");
+  await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
+  // The last tap wins: on, then off again while the first is saving; both saves go, the second last.
+  let release2 = () => {};
+  const held2 = new Promise<void>((go) => (release2 = go));
+  await page.unroute("**/api/locker/equip");
+  await page.route("**/api/locker/equip", async (route) => {
+    await held2;
+    await route.continue();
+  });
+  await tile("Candy Cane").locator(".locker-item").click();
+  await expect(tile("Candy Cane").locator(".locker-worn")).toHaveText("Worn");
+  await tile("Candy Cane").locator(".locker-item").click();
+  await expect(tile("Candy Cane").locator(".locker-worn")).toHaveCount(0);
+  await expect(line).toHaveText("Updating your look…");
+  release2();
+  await expect(line).toHaveText("");
+  await expect(tile("Candy Cane").locator(".locker-worn")).toHaveCount(0);
+  await expect(worn).toHaveCount(1);
+  await page.unroute("**/api/locker/equip");
+  await page.reload();
+  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
+  await expect(tile("Candy Cane").locator(".locker-worn")).toHaveCount(0);
+  // A failed save: the old look back, and the line says so.
+  await page.route("**/api/locker/equip", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "Something went wrong." }) }));
+  await tile("Beanie").locator(".locker-item").click();
+  await expect(line).toHaveText("Not saved: your last look is back.");
+  await expect(tile("Beanie").locator(".locker-worn")).toHaveText("Worn");
+  await expect(worn).toHaveCount(1);
+  expectSameBoxes(await line.boundingBox(), place);
+});
+
+/**
+ * A crate's page, the crate room (Eric, Dec 2; docs/decisions/2026-12-02-crate-page-v2.md): it arrives with every section closed (each
+ * tier's row and Colors and purity), with no "You have N", and with everything closed a 390 × 844 phone shows it all without scrolling. A
+ * tier's row opens its items beneath as tiles (by tier, then name), a tile opens the item's preview, and the row's second tap closes it.
+ * Leaving the page and coming back closes everything again ("always reset when you get out of the page"). A tap on the crate asks first
+ * ("Open this crate?": Cancel or Escape closes it, nothing opens; Open starts the opening as the button does). Last in the file: its
+ * crates and item stay off the other tests' counts. SHOP_SHOTS: the stills for the PR (closed, and a tier open), phone and computer.
+ */
+test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tier opens to its tiles and a tile previews; all closed again after leaving; a tap on the crate asks first", async ({ page }) => {
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  const phone = test.info().project.name === "phone";
+  if (phone) await page.setViewportSize({ width: 390, height: 844 });
   await asServerAdmin(page);
   await page.goto("/shop?crates");
   const grants = page.getByRole("region", { name: "Admin test grants" });
@@ -2074,30 +2333,78 @@ test("a crate page (Nov 27): Open sits under the crate, its box's width; a tap o
   await grants.getByRole("button", { name: "+1 crate key" }).click();
   const row = page.locator('.crate-row[data-crate="beta-001"]');
   await expect(row).toContainText("You have 5");
+  const tiers = page.locator(".tier-row");
+  const colors = page.locator(".odds-colors");
+  const bonus = page.locator(".odds-bonus");
+  const allClosed = async (when: string) => {
+    await expect(tiers, when).toHaveCount(5);
+    expect(await tiers.evaluateAll((els) => els.map((e) => e.getAttribute("aria-expanded"))), `${when}: every tier closed`).toEqual(Array(5).fill("false"));
+    await expect(page.locator(".tier-items"), `${when}: no tiles`).toHaveCount(0);
+    await expect(colors, `${when}: Colors and purity closed`).toHaveJSProperty("open", false);
+    await expect(bonus, `${when}: Bonus crates closed`).toHaveJSProperty("open", false);
+  };
   await row.click();
-  // "Colors and purity" is open by default; a tap closes it, and after a reload it is still closed.
-  const colors = page.locator(".odds-more");
-  await expect(colors).toHaveJSProperty("open", true);
-  // (Each purity chip's chance exact and short: "1 in N" or a percent to 3 decimals, never a long float; the review of #1007.)
-  const chips = await colors.locator(".color-chip").filter({ hasText: "Purity" }).allTextContents();
-  expect(chips).toHaveLength(PURITY_BANDS.length);
-  for (const chip of chips) expect(chip).toMatch(/: 1 in [\d,]+$|: \d+(\.\d{1,3})?%$/);
-  await colors.locator("summary").click();
-  await expect(colors).toHaveJSProperty("open", false);
+  await allClosed("on arrival");
+  await expect(page.locator(".crate-room")).not.toContainText("You have");
+  await expect(page.locator(".crate-room")).not.toContainText(crateDef("beta-001")!.blurb);
+  await expect(page.getByRole("button", { name: "▶ Open · 1 key" })).toBeEnabled();
+  // Closed, it all fits (the test switches under it are e2e's own, never a player's): nothing below the screen, nothing sideways.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const fit = await page.evaluate(() => ({
+    bottom: document.querySelector(".odds-colors")!.getBoundingClientRect().bottom + window.scrollY,
+    h: window.innerHeight,
+    sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }));
+  if (phone) expect(fit.bottom, "everything closed fits a 390 × 844 phone").toBeLessThanOrEqual(fit.h);
+  expect(fit.sideways).toBe(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-page-closed-${test.info().project.name}.png` });
+  // A tier opens to its items' tiles, by name; a tile previews its item; a second tap closes the tier.
+  const common = page.locator('.tier-row[data-tier="common"]');
+  await common.click();
+  await expect(common).toHaveAttribute("aria-expanded", "true");
+  const names = presentItems(crateDef("beta-001")!, "common")
+    .map((d) => itemDef(d)!.name)
+    .sort((a, b) => a.localeCompare(b));
+  const tiles = page.locator('.tier-items[data-tier="common"] .crate-tile');
+  await expect(tiles).toHaveCount(names.length);
+  expect(await tiles.locator(".crate-tile-name").allTextContents()).toEqual(names);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-page-common-${test.info().project.name}.png` });
+  await tiles.first().click();
+  const preview = page.getByRole("dialog");
+  await expect(preview.locator("#item-preview-title")).toHaveText(names[0]!);
+  await expect(preview.locator(".item-preview-tier")).toContainText("Common");
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
+  await common.click();
+  await expect(common).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".tier-items")).toHaveCount(0);
+  // Everything open, then leave the page (its back button, and another tab) and come back: all closed again.
+  for (const leave of ["back", "tab"] as const) {
+    await common.click();
+    await page.locator('.tier-row[data-tier="fischer"]').click();
+    await colors.locator("summary").click();
+    await expect(colors).toHaveJSProperty("open", true);
+    // (The bonus crate's odds in their own row, Dec 2: "Bonus crates · 25%", opening to the same words as the Handbook's.)
+    await expect(bonus.locator("summary")).toHaveText(`Bonus crates · ${Math.round(CRATE_BONUS.chance * 100)}%›`);
+    await bonus.locator("summary").click();
+    await expect(bonus.locator(".crate-bonus-odds")).toBeVisible();
+    await expect(bonus.locator(".crate-bonus-odds")).toContainText("chance of a bonus crate");
+    // (Each purity chip's chance exact and short: "1 in N" or a percent to 3 decimals, never a long float; the review of #1007.)
+    const chips = await colors.locator(".color-chip").filter({ hasText: "Purity" }).allTextContents();
+    expect(chips).toHaveLength(PURITY_BANDS.length);
+    for (const chip of chips) expect(chip).toMatch(/: 1 in [\d,]+$|: \d+(\.\d{1,3})?%$/);
+    await expect(page.locator(".tier-items")).toHaveCount(2);
+    if (leave === "back") await page.getByRole("button", { name: "‹ Crates" }).click();
+    else {
+      await page.getByRole("tab", { name: "Locker", exact: true }).click();
+      await page.getByRole("tab", { name: "Crates", exact: true }).click();
+    }
+    await row.click();
+    await allClosed(`after leaving by ${leave}`);
+  }
   await page.reload();
   await row.click();
-  await expect(page.locator(".crate-held")).toContainText("You have 5");
-  await expect(page.locator(".odds-more")).toHaveJSProperty("open", false);
-  // The Open sits under the crate: the crate's box's width, a gap below it, above the title.
-  const layout = await page.evaluate(() => {
-    const hero = document.querySelector(".crate-hero")!.getBoundingClientRect();
-    const open = document.querySelector(".crate-open-btn")!.getBoundingClientRect();
-    return { heroW: hero.width, openW: open.width, gap: open.top - hero.bottom };
-  });
-  expect(layout.openW).toBeCloseTo(layout.heroW, 0);
-  expect(layout.gap).toBeGreaterThanOrEqual(0);
-  expect(layout.gap).toBeLessThan(16);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-page-open-${test.info().project.name}.png` });
+  await allClosed("after a reload");
   // A tap on the crate asks first: Cancel closes it and nothing opens; Escape closes it too.
   const art = page.locator(".crate-art-btn");
   await art.click();

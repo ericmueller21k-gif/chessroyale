@@ -7,6 +7,7 @@ import { loadStep } from "./loadbar.ts";
 import { BanScreen, useBanned } from "./components/FairPlay.tsx";
 import { ErrorBoundary, ReportSheet } from "./components/Problems.tsx";
 import { MaintenanceBanner } from "./components/MaintenanceBanner.tsx";
+import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
 import { SiteGateNotice } from "./components/SiteGateNotice.tsx";
 import { SearchBar } from "./components/SearchBar.tsx";
 import { GameInProgress } from "./components/GameInProgress.tsx";
@@ -36,6 +37,13 @@ document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("touchmove", (e) => {
   if (e.touches.length > 1) e.preventDefault();
 }, { passive: false });
+// No browser menu on the game's drawings (Eric, Dec 2: a right-click in Chess Town said "Save image as", "like every screen is just an
+// image"): the town, the board's pieces, the art and the GIF-like sprites are canvases, images and SVG, and a right-click or a long
+// press on them does nothing, as in any game. Text, links and fields keep the browser's menu (copy, paste, open in a new tab).
+document.addEventListener("contextmenu", (e) => {
+  const t = e.target;
+  if (t instanceof Element && t.closest("canvas, img, svg, video")) e.preventDefault();
+});
 
 // A ban means you can't sign in (Eric, Nov 13; ban.ts): every answer the page gets is looked at for the server's ban answer, from
 // the first request on; a device that remembers the ban asks the server once whether it still holds.
@@ -94,6 +102,8 @@ function Root() {
       <SearchBar />
       {/* (A solo boss battle kept on this device: Resume or Forfeit, over any screen; step 2, Nov 22.) */}
       <GameInProgress />
+      {/* (A guest's sign-up prompt, over any screen: Dec 2, signup-prompt.ts.) */}
+      <SignUpPrompt />
     </ErrorBoundary>
   );
 }
@@ -110,7 +120,17 @@ if (location.pathname === "/chandy") {
   // (The account loads in <App>, which this page never renders: ask for it here.)
   void loadAccount();
   open();
-} else render(<Root />, document.getElementById("app")!);
+} else render(<Top />, document.getElementById("app")!);
+
+/**
+ * What `render` is given: a component that never renders again. (Nov 27: Preact keeps the vnode given to `render` for good, and the
+ * children it had at its first render. Given Root, which renders again as the account loads, it kept the first screen's components
+ * (the town, opened at /town or after a reload) and through them the whole town and some 240 MB of its pictures, for the life of the
+ * page. Top's one vnode is always current, so a screen once gone is let go.)
+ */
+function Top() {
+  return <Root />;
+}
 
 // Your own worn ride's drawing (its own chunk, rides/load.ts), asked for after the first paint and again whenever your look
 // changes (once a ride: it's kept), so your pawn on home, in your ring and in the town rarely waits for it (Nov 1, rides lazy).

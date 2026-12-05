@@ -1,6 +1,11 @@
 import { expect } from "@playwright/test";
-import { bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
-import { giveCrates, named, test } from "./helpers.ts";
+import { CRATE_OPEN, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
+import { expectOpeningStart, giveCrates, named, test, watchOpening, expectSameBoxes } from "./helpers.ts";
+
+// ("Show unowned" ticked (Dec 2): these tests are about the crates' pages, so the list shows every crate, held or not.)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1"));
+});
 
 /**
  * Two crates (Beta Crate · Series 001 joined Winter, Oct 11, 2026): you choose one, its page shows its own boxes
@@ -15,18 +20,29 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
   await giveCrates(page, "winter-1", 1, 0);
   await page.goto("/shop?crates");
   await expect(page.locator(".series-crate-row")).toHaveCount(3); // (beta and winter, and the Mythic Crate: listed while none is held, Nov 27)
-  for (const [id, box] of [
-    ["beta-001", ".supply-art"],
-    ["winter-1", ".present-art:not(.supply-art)"],
+  for (const [id, box, boxName] of [
+    ["beta-001", ".supply-art", "supply box"],
+    ["winter-1", ".present-art:not(.supply-art)", "present"],
   ] as const) {
     const crate = crateDef(id)!;
     await page.locator(`.crate-row[data-crate="${id}"]`).click();
-    await expect(page.locator(".crate-hero strong")).toHaveText(crate.name.replace(" · ", " ")); // (the series on its own line)
-    // A box for each of the four tiers, then Transcendent, then every item with its chance.
-    await expect(page.locator(`.odds-row ${box}`)).toHaveCount(4);
-    await expect(page.locator(".odds-row")).toHaveCount(5 + crate.items.length);
+    await expect(page.locator(".crate-title")).toHaveText(crate.name.replace(" · ", " ")); // (the " · " drawn by CSS, Dec 2)
+    // A row for each of the four tiers' boxes, then the Transcendent spin (Dec 2: the items open under them).
+    await expect(page.locator(".tier-row")).toHaveCount(5);
+    await expect(page.locator(".tier-row").first()).toContainText(`Common ${boxName}`);
+    await expect(page.locator(".tier-row").last()).toContainText("Transcendent spin");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-    await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+    // (Frame by frame from its layer's first frame: the same start as a boss crate's, shop.spec's Boingo test. Dec 2.)
+    const watched = await watchOpening(page);
+    // (The crate's odds under the opening, untouched from the tap to the card (Dec 2): drawn again as it started and as its answer came,
+    // they took the phone's main thread on its first frames.)
+    await page.evaluate(() => {
+      const w = window as unknown as { __oddsChanged: number };
+      w.__oddsChanged = 0;
+      const mo = new MutationObserver((list) => void (w.__oddsChanged += list.length));
+      for (const el of document.querySelectorAll(".crate-page .crate-inside, .crate-page .odds-more")) mo.observe(el, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
+    await page.getByRole("button", { name: /Open · 1 key/ }).click();
     await expect(page.locator(`.spin-tile.present ${box}`).first()).toBeVisible({ timeout: 20_000 });
     // Its item's card, and Done the moment it shows, while it's still forming (Nov 25): it's seen all the same, so coming back to the
     // crates shows the list, not this reveal again (it was marked seen only once the card had formed, and a quick Done left it to resume).
@@ -49,6 +65,8 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
     // (The card names a Smiley Face with its expression, "Smiley Face · Smile" (core `itemName`): its base name is the crate's item.)
     expect(crate.items.map((i) => itemDef(i)!.name)).toContain(early.name?.replace(/ · .*$/, ""));
     expect(early.opacity, "Done tapped while the card was still forming").toBeLessThan(1);
+    expectOpeningStart(await watched(), CRATE_OPEN);
+    expect(await page.evaluate(() => (window as unknown as { __oddsChanged: number }).__oddsChanged), "the crate's odds under the opening untouched").toBe(0);
     await expect(page.getByTestId("crate-opening")).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("hunchess-crate-unseen")), "seen once Done is tapped").toBeNull();
     await page.goto("/shop?crates");
@@ -72,7 +90,7 @@ test("crates: the gambling warning's red ring is always at the top of the crate 
   const ring = page.getByRole("button", { name: "Gambling warning" });
   const message = page.getByRole("dialog", { name: "Gambling warning" });
   const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  const boxes = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Object.values(e.getBoundingClientRect().toJSON()).map((v) => Math.round(Number(v) * 10) / 10)));
+  const boxes = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Object.values(e.getBoundingClientRect().toJSON())));
   const near = async (name: string, content: string) => {
     // The ring is red, hollow in the middle with a solid red "!" in it, small, and in the page's top right corner area.
     await expect(ring, `${name}: always there`).toBeVisible();
@@ -102,13 +120,13 @@ test("crates: the gambling warning's red ring is always at the top of the crate 
     await expect(message, `${name}: the message box`).toBeVisible();
     await expect(message).toContainText("Crates are chance, like gambling. Only spend money you're okay losing.");
     await expect(message).toHaveText("Crates are chance, like gambling. Only spend money you're okay losing.▶ Close");
-    expect(await boxes(".crates > *:not(.gamble-ring):not(.locker-dialog-back), .crate-page > *:not(.gamble-ring):not(.locker-dialog-back), .shop-head, .area-tabs"), `${name}: nothing moved while it's open`).toEqual(before);
+    expectSameBoxes(await boxes(".crates > *:not(.gamble-ring):not(.locker-dialog-back), .crate-page > *:not(.gamble-ring):not(.locker-dialog-back), .shop-head, .area-tabs"), before, `${name}: nothing moved while it's open`);
     const m = (await message.boundingBox())!;
     expect(m.x, `${name}: inside the screen`).toBeGreaterThanOrEqual(0);
     expect(m.x + m.width, `${name}: inside the screen`).toBeLessThanOrEqual(vw);
     await message.getByRole("button", { name: "Close" }).click();
     await expect(message).toHaveCount(0);
-    expect(await boxes(".crates > *:not(.gamble-ring):not(.locker-dialog-back), .crate-page > *:not(.gamble-ring):not(.locker-dialog-back), .shop-head, .area-tabs"), `${name}: nothing moved after it closes`).toEqual(before);
+    expectSameBoxes(await boxes(".crates > *:not(.gamble-ring):not(.locker-dialog-back), .crate-page > *:not(.gamble-ring):not(.locker-dialog-back), .shop-head, .area-tabs"), before, `${name}: nothing moved after it closes`);
     // (Escape, and a tap outside the box, close it too.)
     await ring.click();
     await expect(message).toBeVisible();
@@ -191,7 +209,7 @@ test("crates: the Transcendent banner fits its words, phone and computer, with r
     await page.locator('.crate-row[data-crate="beta-001"]').click();
     // (The test switch applies once your account says you may: this server's TEST_SWITCHES.)
     await expect(page.getByLabel("Land on Transcendent")).toBeChecked();
-    await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+    await page.getByRole("button", { name: /Open · 1 key/ }).click();
     await expect(page.locator(".fischer-stage")).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => ((window as any).__fb.length = 0));
     await expect(page.locator(".fischer-stage")).toHaveCount(0, { timeout: 10_000 });
@@ -230,7 +248,7 @@ test("crates: the opening covers the whole phone screen or the computer's middle
   await giveCrates(page, "beta-001", 2, 2);
   await page.goto("/shop?crates");
   await page.locator('.crate-row[data-crate="beta-001"]').click();
-  const open = page.getByRole("button", { name: /Open · uses 1 key/ });
+  const open = page.getByRole("button", { name: /Open · 1 key/ });
   await open.scrollIntoViewIfNeeded();
   const where = () =>
     page.evaluate(() => {
@@ -257,7 +275,7 @@ test("crates: the opening covers the whole phone screen or the computer's middle
       wide,
     };
   });
-  expect(cover.rect, "the layer's box").toEqual(cover.want);
+  expectSameBoxes(cover.rect, cover.want, "the layer's box");
   if (cover.wide) expect(cover.want[0], "a side menu's width").toBeGreaterThan(100);
   expect(cover.inside, "the layer on top at its corners and middle").toEqual([true, true, true, true, true]);
   expect(cover.sides, "the side columns uncovered").toEqual(cover.wide ? [false, false] : []);
@@ -273,6 +291,13 @@ test("crates: the opening covers the whole phone screen or the computer's middle
     expect(size.strip, "the strip's share of the column").toBeGreaterThanOrEqual(0.6);
     expect(size.box, "the box's width (px)").toBeGreaterThanOrEqual(1.25 * 150);
   } else expect(size.k, "the phone's stage at its own size").toBe(1);
+  // The strip's middle on the layer's middle, phone and computer (Dec 2, the layout audit's item 8: it sat 30 to 45 px high).
+  const middles = (sel: string) =>
+    page.evaluate((sel) => {
+      const mid = (e: Element) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+      return Math.round(mid(document.querySelector(sel)!) - mid(document.querySelector('[data-testid="crate-opening"]')!));
+    }, sel);
+  expect(Math.abs(await middles(".cox-reel-window")), "the strip's middle off the layer's (px)").toBeLessThanOrEqual(3);
   if (shots) {
     await expect(layer.locator(".cox-status")).toHaveText("");
     await page.waitForTimeout(1500);
@@ -285,15 +310,17 @@ test("crates: the opening covers the whole phone screen or the computer's middle
   }
   const card = layer.locator(".reveal-card");
   await expect(card).toBeVisible({ timeout: 30_000 });
-  if (shots) {
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: `${shots}/${name}-4-card.png` });
-  }
+  // (The card forms round the item, then stands near the layer's middle. It hangs from a fixed line, where the item flies into its picture
+  // (measured before its words are known), so its middle follows its height: 30 px at most on a phone, 60 on a computer, where it's
+  // shorter for its width.)
+  await page.waitForTimeout(800);
+  expect(Math.abs(await middles(".cox-card")), "the card's middle off the layer's (px)").toBeLessThanOrEqual(cover.wide ? 60 : 30);
+  if (shots) await page.screenshot({ path: `${shots}/${name}-4-card.png` });
   await card.getByRole("button", { name: "▶ Done" }).click();
   await expect(layer).toHaveCount(0);
   // The page under it as it was: in the same place, scrolled the same, its count gone down by the one opened.
-  expect(await where()).toEqual(before);
-  await expect(page.locator(".crate-held")).toHaveText("You have 1, and 1 key.");
+  expectSameBoxes(await where(), before);
+  await expect(page.getByRole("button", { name: /Open · 1 key/ })).toBeEnabled();
 });
 
 /**
@@ -314,7 +341,7 @@ test("crates: a bonus crate's card after the item's, the crate and its key in th
   // Every crate's odds panel says it in one plain line.
   await expect(page.locator(".crate-bonus-odds")).toHaveText(bonusOddsLine());
   await expect(page.getByLabel("Bonus crate")).toBeChecked();
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   const layer = page.getByTestId("crate-opening");
   const item = layer.locator(".reveal-card:not(.cox-bonus-card)");
   await expect(item).toBeVisible({ timeout: 30_000 });
@@ -353,10 +380,10 @@ test("crates: a bonus crate's card after the item's, the crate and its key in th
   await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1");
   await expect(page.getByText("Keys × 1")).toBeVisible();
   // The bonus Winter Crate: "1 bonus"; its own opening gives none, even with the switch on.
+  await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1 (1 bonus)");
   await page.locator('.crate-row[data-crate="winter-1"]').click();
-  await expect(page.locator(".crate-held")).toHaveText("You have 1 (1 bonus), and 1 key.");
   if (shots) await page.screenshot({ path: `${shots}/${name}-6-bonus-page.png`, fullPage: true });
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   await expect(layer.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
   await expect(bonus).toHaveCount(0);
@@ -375,7 +402,7 @@ test("crates: the bonus card can't be skipped by a fast Done, and a double tap o
   await giveCrates(page, "beta-001", 2, 2);
   await page.goto("/shop?crates&bonus=winter-1");
   await page.locator('.crate-row[data-crate="beta-001"]').click();
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   const layer = page.getByTestId("crate-opening");
   const item = layer.locator(".reveal-card:not(.cox-bonus-card)");
   const bonus = page.getByTestId("crate-bonus");
@@ -454,7 +481,7 @@ test("crates: ?bonus=0 leaves the Bonus crate box unchecked and the opening give
   await page.locator('.crate-row[data-crate="beta-001"]').click();
   await expect(page.getByLabel("Bonus crate")).not.toBeChecked();
   const asked = page.waitForRequest((r) => r.url().endsWith("/api/locker/open"));
-  await page.getByRole("button", { name: /Open · uses 1 key/ }).click();
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
   expect(((await asked).postDataJSON() as { bonus?: unknown }).bonus, "no bonus asked for").toBeUndefined();
   const layer = page.getByTestId("crate-opening");
   await expect(layer.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });

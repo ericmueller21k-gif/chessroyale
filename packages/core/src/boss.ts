@@ -107,9 +107,10 @@ export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funh
 /**
  * Test switches that aren't a power of their own (?power=<id>), for one boss's moments: Dash's stall skit early (`stall`: its slam and
  * fake move a few seconds into the first move it can come on), his lying-down clock tap from the first move (`clocktap`) and his
- * "Hang on" on his second turn (`hangon`: no pop-off before it; Nov 26).
+ * "Hang on" on his second turn (`hangon`: no pop-off before it; Nov 26). Chub & Chirp's Turf (`turf`, Nov 27): the hop-around on his
+ * first turn (then every turfHopEvery), and he starts with the two ranks in front of his own too (32 squares: Long legs from his first turn).
  */
-export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire"];
+export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire", "turf"];
 
 /**
  * A raid boss: the base template every boss fills in. Its powers' rules (which moves are allowed, what happens after
@@ -265,7 +266,7 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // Dash, a lanky, cocky cheetah in a backwards orange cap and a teal and orange track jacket, with a chess clock (Eric's design
   // and art approved Nov 1; his name Nov 3, not "Blitz", the time control): Clock Slap, each capture of his steals time from
   // your clock; and Time Scramble, after the usual warning, your next five moves get three seconds each. Out of time against him
-  // is never a loss: a random legal move is played for you (bosses/dash.ts; docs/decisions/2026-11-03-dash.md;
+  // is never a loss: the timeout move is played for you (TIMEOUT_MOVE; bosses/dash.ts; docs/decisions/2026-11-03-dash.md;
   // reports/dash-sim.md). Admins first: BOSS_ADMIN_FIRST in settings.ts (the test links `?boss=dash`, `&power=clockslap`,
   // `&power=scramble`).
   { id: "dash", name: "Dash", icon: "🐆", kit: "Dash", offset: -250, powers: { passive: "clockslap", ultimate: "scramble" } },
@@ -293,7 +294,7 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   { id: "birdie", name: "Birdie", icon: "🐦", kit: "Birdie", offset: -250, powers: { passive: "train", ultimate: "fall" } },
   // The Stranger (working id "stranger"; Eric, Nov 27; his rules: bosses/stranger.ts; docs/decisions/2026-11-27-stranger-rules.md): his
   // Frostfire strike every few of his turns (the crowd's most valuable piece but the king frozen for your next turn, thawed the turn
-  // after, your one chance to move it off; then the tile burns whatever is on it, never a king); his ultimate, the Storm of Two Worlds
+  // after, your one chance to move it off; then the tile burns your piece on it, never his nor a king); his ultimate, the Storm of Two Worlds
   // (Eric, Nov 27; `storm`, up to twice a battle): three of your turns, Ice and Fire by turns, the engine leaving you a good move each.
   // Unlocked by beating him on a Battle Tower floor (`unlock`: BATTLE_TOWER.bossFloors, 10, 30 and 50, his alone); no building in town.
   { id: "stranger", name: "The Stranger", icon: "⚔️", kit: "Stranger", offset: -250, powers: { passive: "frostfire", ultimate: "storm" }, unlock: "tower" },
@@ -837,6 +838,8 @@ export interface BossPowerState {
   pawnBounce?: PawnBounce | null;
   /** How many Pawn Bounces the hopper has made this battle (at most BOSS_POWERS.pawnBounceMax). */
   pawnBounces?: number;
+  /** The hopper's Turf: the squares each side holds, his holds, his hop-arounds (none on a Battle Tower floor). */
+  turf?: TurfState | null;
   /** The hopper's Carrot Patch, from its cast on (his ultimate, once a battle): the carrots, the race, his spin. */
   carrots?: CarrotPatch | null;
   /** Smudgy's Camouflage (his passive): his two forced moves, the swap, the rook hiding as a pawn, its reveal. */
@@ -939,10 +942,10 @@ export interface BirdieState {
  * - `next`: the first crowd turn whose start may bring his next Frostfire strike (BOSS_POWERS.stranger.strikeFrom, then strikeEvery
  *   turns after the last strike's). A turn with no piece to strike moves it on a turn.
  * - `strike`: the strike under way, cast as crowd turn `turn` began (after his move) on the crowd's piece on `square` (`piece` its
- *   kind): frozen through crowd turn `frozenUntil`; its tile burns whatever stands on it as crowd move `burnAt` lands (the start of
+ *   kind): frozen through crowd turn `frozenUntil`; its tile burns the crowd's piece on it as crowd move `burnAt` lands (the start of
  *   his turn). Cleared once it has burnt. Null: none.
- * - `burn`: the last burn, after crowd move `at`: the piece on `square` (`piece` its kind, `side` whose) burnt; `spared`: a piece
- *   whose loss would leave a position no game can have (a king, too, always spared); nothing there: neither.
+ * - `burn`: the last burn, after crowd move `at`: the piece on `square` (`piece` its kind, `side` whose) burnt; `spared`: a king or a
+ *   piece of his (always spared), or one whose loss would leave a position no game can have; nothing there: neither.
  */
 export interface StrangerState {
   next: number;
@@ -1335,14 +1338,16 @@ export interface WorkshopState {
  * - `slap`: his last Clock Slap (after crowd move `at`, his capture): `ms` taken from your clock (`bank`: from the battle's
  *   time bank, Boss alone and a Boss Battle party; else off your next move's clock, a raid's move timer).
  * - `slaps`: his slaps this battle; `stolen`: the ms they took in all.
- * - `flag`: the last crowd move your time ran out on (after crowd move `at`): the random legal move played for you.
+ * - `flag`: the last crowd move your time ran out on (after crowd move `at`): the timeout move played for you (TIMEOUT_MOVE); `no`,
+ *   on a time bank, its count toward the timeout limit (from 1: past TIMEOUT_MOVE.safeAllowed a random move, past
+ *   CROWD_MISSES.allowed the battle is lost for being away).
  * - `flags`: how many this battle.
  */
 export interface DashState {
   slap?: { at: number; ms: number; bank: boolean } | null;
   slaps: number;
   stolen: number;
-  flag?: { at: number; move: string } | null;
+  flag?: { at: number; move: string; no?: number } | null;
   flags: number;
   /** His Scramble Rush (once a battle; Eric, Nov 6), once it has come. */
   rush?: DashRush | null;
@@ -1591,6 +1596,34 @@ export interface PawnBounce {
   at: number;
   from: string;
   to: string;
+}
+
+/**
+ * Chub & Chirp's hop-around (Turf): after the crowd's move `at`, at the start of his turn, Chirp hopped on `hops` (squares of his)
+ * and landed on `to`, claiming it.
+ */
+export interface TurfHop {
+  at: number;
+  hops: string[];
+  to: string;
+}
+
+/**
+ * Chub & Chirp's Turf (Nov 27): who holds each square, his holds and his hop-arounds. Off on a Battle Tower floor (none).
+ * `owner`: 64 letters, a1 to h1, then a2 ... h8 (`b` his, `c` the crowd's, `.` open). `seen`: the board's pieces (a FEN's first
+ * field) when the squares were last claimed, so every piece that has come to a square since claims it.
+ */
+export interface TurfState {
+  owner: string;
+  seen: string;
+  /** His holds as his last turn began (0 none, 1 Long legs, 2 and Short fuse, 3 and Double hop), and the crowd move it came after. */
+  holds: number;
+  holdsAt: number;
+  /** The crowd move his last hop-around came after (0: none yet). */
+  hopAt: number;
+  hop?: TurfHop | null;
+  /** Double hop's second move after his move that came after crowd move `at`: still to come, played, or not this turn. */
+  double?: { at: number; state: "due" | "played" | "skipped" } | null;
 }
 
 /** Who pulled a carrot: the crowd, or the boss (Chub & Chirp). */
@@ -1863,6 +1896,11 @@ export type PowerEventKind =
   // Chub & Chirp's Pawn Bounce (Nov 22): at the start of his turn, before his move (as the hop), the crowd's pawn its double push
   // brought to `squares[0]` knocked back to `squares[1]` (`square`).
   | "pawnBounce"
+  // Chub & Chirp's hop-around (Turf, Nov 27): at the start of his turn, before his move, Chirp hops on `squares` (his, then the square
+  // he lands on, `square`, claimed).
+  | "turfHop"
+  // Chub & Chirp's Double hop (Turf's third hold): his quiet second move after his move, landing on `square`.
+  | "doubleHop"
   | "carrots"
   | "carrot"
   | "carrotSpin"
@@ -2012,7 +2050,10 @@ export interface PowerEvent {
   /** Dash's Clock Slap: the ms it took from your clock (`bank`: from the time bank, else off your next move's clock). */
   ms?: number;
   bank?: boolean;
-  /** Dash's Time Scramble: how many of your moves it covers (`count`) and the seconds each gets; his flag: the move played for you. The Stranger's finisher: his held move. */
+  /**
+   * Dash's Time Scramble: how many of your moves it covers (`count`) and the seconds each gets; his flag: the move played for you, and
+   * on a time bank (`count`) its count toward the timeout limit (from 1). The Stranger's finisher: his held move.
+   */
   count?: number;
   seconds?: number;
   move?: string;

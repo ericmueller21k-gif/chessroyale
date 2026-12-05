@@ -171,7 +171,7 @@ describe("the plan from themes.json", () => {
   });
 });
 
-describe("the town's loading bar (Nov 12: every theme fetched, none decoded)", () => {
+describe("the town's music fetched ahead (Nov 29: the town's own only; a boss's as you challenge him)", () => {
   const ALL = ["/music/grex-intro.mp3", "/music/grex-loop.mp3", "/music/bigboy-loop.mp3", "/music/zebra-intro.mp3", "/music/zebra-loop.mp3"];
   const TOWN = ["/music/town-loop.mp3", "/music/town-solo-a.mp3", "/music/town-solo-b.mp3"];
   beforeEach(() => {
@@ -181,7 +181,7 @@ describe("the town's loading bar (Nov 12: every theme fetched, none decoded)", (
     setMusicOn(true);
   });
 
-  it("every theme's pieces, each once; the town's loading leaves the Hidden Boss's out (fetched as his fight starts)", () => {
+  it("every theme's pieces, each once, but those skipped (a fight's later themes fetched ahead: fetchAhead)", () => {
     const his = ["/music/recluse-house-loop.mp3", "/music/recluse-phase2-intro.mp3", "/music/recluse-phase2-loop.mp3", "/music/recluse-beaten-intro.mp3", "/music/recluse-phase3-intro.mp3", "/music/recluse-phase3-loop.mp3"];
     expect(musicFiles(THEMES)).toEqual([...ALL, ...his]);
     expect(musicFiles(THEMES, Object.values(RECLUSE_MUSIC))).toEqual(ALL);
@@ -196,18 +196,17 @@ describe("the town's loading bar (Nov 12: every theme fetched, none decoded)", (
     await preloadMusic();
     expect(preFetched).toEqual([]);
   });
-  it("fetches every piece once, decodes none, the share rising to 1; a failed piece is fetched again next time, the rest not", async () => {
-    failOnce.add("/music/bigboy-loop.mp3");
+  it("fetches the town's pieces once and no boss's (Eric, Nov 29), decodes none, the share rising to 1; a failed piece is fetched again next time, the rest not", async () => {
+    failOnce.add("/music/town-solo-a.mp3");
     const shares: number[] = [];
     await preloadMusic((s) => shares.push(s));
-    // (The town's own first, Nov 15: its theme, then its solos in their order; the bosses' after.)
-    expect(preFetched.slice(0, 3)).toEqual(TOWN);
-    expect(preFetched.sort()).toEqual([...TOWN, ...ALL].sort());
+    // (The town's own, Nov 15: its theme, then its solos in their order. No boss's: his as you challenge him.)
+    expect(preFetched).toEqual(TOWN);
     expect(files, "nothing decoded").toEqual([]);
-    expect(shares).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => n / 8));
+    expect(shares).toEqual([1, 2, 3].map((n) => n / 3));
     preFetched.length = 0;
     await preloadMusic();
-    expect(preFetched).toEqual(["/music/bigboy-loop.mp3"]);
+    expect(preFetched).toEqual(["/music/town-solo-a.mp3"]);
     preFetched.length = 0;
     await preloadMusic();
     expect(preFetched).toEqual([]);
@@ -484,6 +483,43 @@ describe("a boss's room", () => {
       expect(ctx.sources).toHaveLength(2);
       expect(ctx.sources.every((s) => s.stoppedAt === null)).toBe(true);
       expect(g.__soundLog.filter((l) => l.startsWith("music:start") || l.startsWith("music:splashEnd"))).toEqual([]);
+    } finally {
+      gate.intro = null;
+      delete g.__soundLog;
+    }
+  });
+
+  it("a theme decoded only after the splash is gone (Dec 2): its battle on, the battle carries it on from then; called off, nothing plays", async () => {
+    const g = globalThis as { __soundLog?: string[] };
+    g.__soundLog = [];
+    let open = () => {};
+    gate.intro = new Promise((ok) => (open = ok));
+    try {
+      const splash = splashMusic("grex");
+      await settle();
+      bossMusic({ key: "later-fight", boss: "grex", live: false });
+      splashDone();
+      open();
+      await splash;
+      expect(ctx.sources).toHaveLength(2);
+      expect(g.__soundLog.filter((l) => l === "music:splash:grex" || l === "music:carry:grex")).toEqual(["music:splash:grex", "music:carry:grex"]);
+      bossMusic({ key: "later-fight", boss: "grex", live: true });
+      await settle();
+      expect(ctx.sources).toHaveLength(2);
+      expect(musicNow()?.boss).toBe("grex");
+      bossMusic(null);
+      await settle();
+      // (Called off: the splash gone, no battle, the theme decoded later starts nothing.)
+      const before = ctx.sources.length;
+      let open2 = () => {};
+      gate.intro = new Promise((ok) => (open2 = ok));
+      const off = splashMusic("zebra");
+      await settle();
+      splashDone();
+      open2();
+      await off;
+      expect(ctx.sources).toHaveLength(before);
+      expect(musicNow()).toBeNull();
     } finally {
       gate.intro = null;
       delete g.__soundLog;

@@ -1,12 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
-import { CAPACITY, CROWD_PARTY_MAX, DEFAULT_SETTINGS, MATCHMAKING, firstGetsWhite, type SeatColor } from "@chessroyale/core";
+import { CAPACITY, CROWD_PARTY_MAX, DEFAULT_SETTINGS, MATCHMAKING, TOWN_TABLES, firstGetsWhite, pawnColorOf, type SeatColor } from "@chessroyale/core";
 import type { LobbyRecord } from "./lobby.ts";
 import { openLobbyCode } from "./codes.ts";
 import type { Env } from "./index.ts";
 import { countCall } from "./ops.ts";
 import { serverError } from "./problems.ts";
-import { FILL_IN_ORDER, PAIR_BY_RATING, QueueCore, duelTicketComplete, type MatchRules, type Ticket } from "./queue.ts";
+import { FILL_IN_ORDER, PAIR_BY_RATING, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, type MatchRules, type Ticket } from "./queue.ts";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
+import type { TableSeat } from "./town-tables.ts";
 
 export { queueName } from "./queue.ts";
 import { liveHub } from "./live-hub.ts";
@@ -22,10 +23,13 @@ export type PlayAnswer =
  * was one): ask again without it.
  */
 /** `delayMs`: ranked's delayed queue (L1): how long until this ticket can be paired (missing: it can be now). */
-export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true };
+export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true } | { playing: string };
+
+/** The Worker's answer to a search while the account's last ranked game is still open (Dec 3, the ranked audit's issue 4). */
+export const ALREADY_PLAYING = "You're already in a 1 v 1 game. Finish it before you start another one.";
 
 /** Ranked's leave rules read again as a ticket asks (L1; queue.ts restrict): the asking account, a lockout, the delayed queue's time. */
-export type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null };
+export type DuelRecheck = { uid: string; drop: boolean; notBefore: number | null; pool?: boolean };
 
 export const busyMessage = (seconds: number) => `Servers are busy, you're in line: about ${seconds} s`;
 
@@ -96,6 +100,14 @@ export class Matchmaker extends DurableObject<Env> {
       // (Before batches, one code was stored as a plain string.)
       if (typeof stored === "string") this.current.set("all", stored);
       else if (stored) for (const [k, v] of Object.entries(stored)) this.current.set(k, v);
+      // Ranked 1 v 1's open games (one game at a time; #1195's review, S1): an idle object is evicted, and every deploy resets it, while
+      // both players are busy in their game and nobody asks, so each account's latest game is kept in storage too, `playing:<uid>`
+      // (written as it's seated, deleted once an ask finds it over or it's PLAYING_KEEP_MS old), and read back here before any ask.
+      const now = Date.now();
+      for (const [key, p] of await ctx.storage.list<{ code: string; at: number }>({ prefix: PLAYING_PREFIX })) {
+        if (now - p.at <= PLAYING_KEEP_MS) this.q.rememberPlaying(key.slice(PLAYING_PREFIX.length), p.code, p.at);
+        else await ctx.storage.delete(key);
+      }
     });
   }
 
@@ -113,7 +125,33 @@ export class Matchmaker extends DurableObject<Env> {
     if (ticketId ? !this.q.known(ticketId) : !info || !duelTicketComplete({ id: "", at: 0, seenAt: 0, info })) return { expired: true };
     // (Ranked's leave rules read again for a ticket already in line, L1: a lockout takes it out; the delayed queue holds it.)
     if (ticketId && recheck && this.q.restrict(ticketId, recheck.uid, recheck)) return { expired: true };
+    // One ranked game at a time (Dec 3, the ranked audit's issue 4): a first ask from an account whose last game here is still open (a
+    // second tab or device) is answered `playing`, its code, and never put in line. The game says whether it's over; one that can't be
+    // asked counts as over (the game's own writes stay safe).
+    const uid = !ticketId && typeof info?.uid === "string" ? info.uid : null;
+    const open = uid ? this.q.playingOf(uid) : undefined;
+    if (uid && open) {
+      const status = await this.env.DUELS.get(this.env.DUELS.idFromName(open))
+        .status()
+        .catch(() => null);
+      if (status && status.phase !== "over") return { playing: open };
+      this.forgetPlaying(uid, open);
+      // (Seated in a newer game while the old one was asked, from a ticket still in line on another device: that game, just made, is open.
+      // #1195's delta review, nit 1.)
+      const newer = this.q.playingOf(uid);
+      if (newer) return { playing: newer };
+    }
     return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
+  }
+
+  /**
+   * That game is over (or gone): forgotten in memory and in storage (#1195's review, S1), unless the account was seated in a newer one
+   * while its status was asked (the newer one's key stays).
+   */
+  private forgetPlaying(uid: string, code: string): void {
+    if (this.q.playingOf(uid) !== code) return;
+    this.q.forgetPlaying(uid, code);
+    void this.ctx.storage.delete(playingKey(uid)).catch(() => undefined);
   }
 
   private async ask(overrides: LobbyRecord["overrides"], fillMs: number, opts: PlayOptions, ticketId?: string | null, info?: Record<string, unknown>): Promise<DuelPlayAnswer> {
@@ -157,8 +195,16 @@ export class Matchmaker extends DurableObject<Env> {
     return code;
   }
 
-  /** Ranked 1 v 1's Cancel: the ticket leaves the line. Answers its game if it was paired already (the app then leaves it). */
+  /**
+   * Ranked 1 v 1's Cancel: the ticket leaves the line. Answers its game if it was paired already (the app then leaves it). A ticket being
+   * seated this moment (its game being opened, the town seating it) waits for its batch first (#1027's review, S4): placed, its game is
+   * answered and the Worker calls it off for them (never connected: excused, nobody's dodge); put back, it leaves the line. Before, it
+   * answered nothing, and the held ask was still handed the game: a no-show charged as a dodge for pressing Cancel. It waits for this
+   * ticket's seating only, never the whole run (`forming` lasts while batches keep finding pairs: under load the answer came after the
+   * game's join window, and the dodge was back; the re-review's R1), so it looks again every TOWN_TABLES.cancelPollMs.
+   */
   async cancel(ticketId: string): Promise<{ code?: string }> {
+    while (this.forming && this.q.seatingNow(ticketId)) await Promise.race([this.forming, new Promise((r) => setTimeout(r, TOWN_TABLES.cancelPollMs))]);
     const code = this.q.cancel(ticketId);
     return code ? { code } : {};
   }
@@ -208,8 +254,11 @@ export class Matchmaker extends DurableObject<Env> {
       const groups = this.q.admit(now, await this.playersNow(now), this.lobbyOptions.duel ? PAIR_BY_RATING : this.rules);
       if (!groups.length) return this.q.waiting > 0;
       countCall("mm.batch");
+      // (One deadline for the whole batch's town seating (#1027's review, S2): a slow hub holds it up at most seatWaitMs, never that for
+      // each town pair in it, with every pair behind them waiting too.)
+      const townBy = Date.now() + TOWN_TABLES.seatWaitMs;
       for (const g of groups) {
-        const seated = await this.seat(g.key, g.tickets).catch((e: unknown) => {
+        const seated = await this.seat(g.key, g.tickets, townBy).catch((e: unknown) => {
           countCall("mm.seatThrew");
           this.formFailed(e);
           return false;
@@ -230,9 +279,9 @@ export class Matchmaker extends DurableObject<Env> {
    * Seats a group: the seats left in its filling lobby first, then new lobbies. False: not all of them (form puts the
    * rest back).
    */
-  private async seat(key: string, tickets: Ticket[]): Promise<boolean> {
+  private async seat(key: string, tickets: Ticket[], townBy: number): Promise<boolean> {
     if (this.lobbyOptions.squads) return this.seatSquads(key, tickets);
-    if (this.lobbyOptions.duel) return this.seatDuel(tickets);
+    if (this.lobbyOptions.duel) return this.seatDuel(tickets, townBy);
     // A 50 v 50 party's ticket is seated whole (seatParty); the players between parties as before, in the order they pressed.
     if (!tickets.some(crowdParty)) return this.seatSingles(key, tickets);
     let run: Ticket[] = [];
@@ -375,9 +424,9 @@ export class Matchmaker extends DurableObject<Env> {
    * Ranked 1 v 1: a pair gets a game of its own, White by each player's colors in their last ranked games, read with the
    * ticket (core's firstGetsWhite: never a third game in a row on one color when it can be helped, then whoever had Black
    * more, then whoever had Black last, then a coin flip). A game that couldn't be opened puts them back in line for the
-   * next batch (form does).
+   * next batch (form does). `townBy`: the batch's deadline for the town's seating (form).
    */
-  private async seatDuel(tickets: Ticket[]): Promise<boolean> {
+  private async seatDuel(tickets: Ticket[], townBy: number): Promise<boolean> {
     // (Never a game with a seat nobody can take: a ticket without its player is dropped, its partner back in line.)
     const whole = tickets.filter(duelTicketComplete);
     if (whole.length !== tickets.length) {
@@ -390,12 +439,45 @@ export class Matchmaker extends DurableObject<Env> {
     const coin = () => (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) === 1;
     const [w, b] = firstGetsWhite(colorsOf(tickets[0]!), colorsOf(tickets[1]!), coin) ? [tickets[0]!, tickets[1]!] : [tickets[1]!, tickets[0]!];
     const testSeconds = [w, b].map((t) => Number(t.info?.testSeconds)).find((x) => Number.isFinite(x) && x > 0) ?? null;
+    // (A search begun at a town's table, either of them, as the app says: only the town's own word makes it a town game, below.)
+    const town = tickets.some((t) => t.info?.town === true);
     countCall("mm.duel");
     const code = await openLobbyCode(async (c) => this.env.DUELS.get(this.env.DUELS.idFromName(c)).create(c, { w: view(w), b: view(b) }, { testSeconds }));
     if (!code) {
       countCall("mm.createFailed");
       return false;
     }
+    // Ranked at the park's tables (Eric, Nov 27): the town seats the pair at a table, the first's if they still sit there (live-hub.ts
+    // townMatch, town-tables.ts found): the one who searched from the town (#1027's review, N1: never the table of a device left sitting
+    // there while its player searched from home), then the one who searched longer. Before they hear the code: once they do, their towns
+    // close and say they've left, and a table is seated only where the town still has one of them sitting. Until the batch's deadline at
+    // most (`townBy`, TOWN_TABLES.seatWaitMs from its start): the game is theirs whatever the town says. The game is a town game only once
+    // the town has seated it (Dec 3, the ranked audit's issue 2: `town=1` was the app's word alone, and a town game takes watchers): then
+    // DuelGame.townSeated, even after the deadline; a game already gone frees its table at once.
+    if (town && this.env.LIVE) {
+      const hub = liveHub(this.env);
+      const seat = (t: Ticket): TableSeat => ({ uid: view(t).uid, name: view(t).name, look: view(t).look ?? null, pawn: pawnColorOf(t.info?.pawn as string | undefined) });
+      const fromTown = (t: Ticket) => (t.info?.town === true ? 0 : 1);
+      const [first, second] = [...tickets].sort((x, y) => fromTown(x) - fromTown(y) || x.at - y.at);
+      // (Only who searched from the town counts as told: the other still reads "Finding opponent…", #1195's review, S2. A townSeated that
+      // fails, a deploy's reset say, frees the table as a game gone does: S3.)
+      const fromTable = tickets.filter((t) => t.info?.town === true).map((t) => view(t).uid);
+      const told = hub
+        .townMatch(code, [seat(first!), seat(second!)])
+        .then(async (seated) => {
+          const game = this.env.DUELS.get(this.env.DUELS.idFromName(code));
+          if (seated && !(await game.townSeated(fromTable).catch(() => false))) await hub.townMatchOver(code);
+        })
+        .catch(() => undefined);
+      const left = townBy - Date.now();
+      if (left > 0) await Promise.race([told, sleep(left)]);
+    }
+    // (Stored before anyone hears the code, so a second device's first ask finds it even after an eviction: S1. A failed write leaves the
+    // queue's memory alone to refuse it, as before.)
+    // (First the keys of games seated PLAYING_KEEP_MS ago, which the queue's memory has let go of, so a key written now is never deleted.)
+    for (const uid of this.q.takeForgottenPlaying()) if (!this.q.playingOf(uid)) await this.ctx.storage.delete(playingKey(uid)).catch(() => undefined);
+    const at = Date.now();
+    for (const t of tickets) await this.ctx.storage.put(playingKey(view(t).uid), { code, at }).catch(() => countCall("mm.playingNotStored"));
     this.placeAll(tickets, code);
     return true;
   }
@@ -413,6 +495,10 @@ export class Matchmaker extends DurableObject<Env> {
     return this.env.LOBBIES.get(this.env.LOBBIES.idFromName(code));
   }
 }
+
+/** The storage key of an account's latest ranked 1 v 1 game here (#1195's review, S1). */
+const PLAYING_PREFIX = "playing:";
+const playingKey = (uid: string) => PLAYING_PREFIX + uid;
 
 /** A 50 v 50 party's ticket (its Durable Object asks with `info` { size, pass }): its seats and pass, else null (one player). */
 function crowdParty(t: Ticket): { size: number; pass: string } | null {

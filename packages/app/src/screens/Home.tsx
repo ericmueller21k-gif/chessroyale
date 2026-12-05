@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
-import { CROWD_PARTY_MAX, BOSS_TIERS, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable } from "@chessroyale/core";
+import { CROWD_PARTY_MAX, BOSS_TIERS, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
+import { warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
 import { powersLine } from "../power-words.ts";
 import { BossDifficulty } from "../components/BossDifficulty.tsx";
 import { isAdmin, maiaAllowed, maiaLikely } from "../boss-brain.ts";
 import { prefetchMaia } from "../maia.ts";
 import type { ComponentChildren } from "preact";
-import { BackButton, ChatIcon, DressedPawn, FdButton, FriendsIcon, GearIcon, LevelRing, LiveLine, Logo, RankLine, ShopIcon } from "../components/FrontDoor.tsx";
+import { StreakBadge, yourStreak } from "../components/StreakTrack.tsx";
+import { BackButton, ChatIcon, ChessFirst, DressedPawn, FdButton, FriendsIcon, GearIcon, LevelRing, LiveLine, Logo, RankLine, ShopIcon } from "../components/FrontDoor.tsx";
 import { ChatSheet } from "../components/ChatSheet.tsx";
+import { BackStep } from "../components/PageLayer.tsx";
 import { useLive } from "../live.ts";
 import { BossCardFace, BossSelect, RANDOM, selectBosses } from "../components/BossSelect.tsx";
-import { unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
+import { markLabel, unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
 import { BossInviteSheet } from "../components/BossParty.tsx";
 import type { PartyClient } from "../squads.ts";
 import { openProfile } from "../profile-nav.ts";
 import { BossPortrait } from "../components/BossPortrait.tsx";
+import { BossMark } from "../components/BossMark.tsx";
 import { game } from "../lazy-game.ts";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
@@ -30,17 +34,28 @@ import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { QuestsBarIcon, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { questCountdowns, questsForYou, useQuests } from "../quests.ts";
-import { account, mustSignInToPlayOnline } from "../account.ts";
+import { account, guestCrowdPlayed, limitedGuest, mustSignInToPlayOnline, youngGuest } from "../account.ts";
+import { GUEST_LINES, guestMayMeet } from "@chessroyale/core";
+import { guestTap } from "../signup-prompt.ts";
+
+/** A boss a guest can't play (Dec 2, guest.ts): greyed in the boss menus, START greyed with its line, a tap the sign-up prompt. */
+export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() && !guestMayMeet(id);
 import { isPaused, useServerStatus } from "../status.ts";
-import { ChatNotice } from "../components/ChatNotice.tsx";
-import { homeRankLine, leavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves } from "../ranked.ts";
+import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
+import { ChargebackNotice } from "./Coins.tsx";
+import { homeModeRankLine, leavesLine, modeLeavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves, yourModeLeaves, yourModeRank, MODE_RANK_NAME } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
 import { Pic, Scene } from "../home-art/Pic.tsx";
 import { ARENA_AUTO_CARD } from "../home-art/arena-auto-card.ts";
+import { EventsChip, EventsPopup, PrizeNote, chipLabel } from "../events/EventsUI.tsx";
+import { markPopSeen, popDue, useEvents } from "../events.ts";
 import { TOWN_PICTURE, TOWN_SCENE, TOWN_SKY } from "../home-art/town.ts";
 import { setSearchOnHome, type AwaySearch } from "../search.ts";
+import { fetchTownAhead } from "../town/baked-files.ts";
 import { clockShown } from "../clock-text.ts";
+import { hasFinishedGame, popupFree, startHomeVisit, takePopup } from "../first-games.ts";
+import { JoinCode } from "../components/JoinCode.tsx";
 
 const MODE_KEY = "brc.mode";
 
@@ -235,17 +250,22 @@ export function BossMenu({
           {bosses.map((b) => {
             const elo = bossAloneElo(rating, b, difficulty);
             const vs = versus(elo, you);
+            // (A guest's locked boss: greyed, a tap the sign-up prompt.)
+            const shut = guestBossLocked(b.id);
             return (
               <button
                 type="button"
                 key={b.id}
-                class={`boss-row${value === b.id ? " on" : ""}`}
+                class={`boss-row${value === b.id ? " on" : ""}${shut ? " guest-locked" : ""}`}
                 ref={value === b.id ? picked : undefined}
-                aria-label={`${b.name}, ${elo}, ${vs.text}`}
-                onClick={() => onPick(b.id)}
+                aria-label={`${b.name}, ${elo}, ${vs.text}${shut ? `. ${GUEST_LINES.boss}` : ""}`}
+                title={markLabel(b.id)}
+                onClick={() => (shut ? guestTap() : onPick(b.id))}
               >
+                {/* (His mark on the portrait's corner, beaten or greyed: Dec 3, BossMark.tsx.) */}
                 <span class="br-icon" aria-hidden="true">
                   <BossPortrait boss={b} />
+                  <BossMark boss={b.id} />
                 </span>
                 <span class="br-main">
                   <strong>{b.name.replace(/^The /, "")}</strong>
@@ -414,7 +434,13 @@ function FriendsSheet({
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="friends-title">
         <div class="fd-sheet-head">
-          <h2 id="friends-title">{initialCode ? `Join lobby ${initialCode}` : "Play with friends"}</h2>
+          <h2 id="friends-title">{initialCode ? (
+            <>
+              Join lobby <JoinCode code={initialCode} />
+            </>
+          ) : (
+            "Play with friends"
+          )}</h2>
           <button type="button" class="fd-icon-btn" aria-label="Close" onClick={onClose}>
             ✕
           </button>
@@ -478,12 +504,12 @@ const types: { id: "default" | "party" | "solo"; label: string; sub: string }[] 
 ];
 
 /**
- * Home's line above PLAY for 1 v 1 under ranked's leave rules (L1): a lockout's countdown, or the delayed queue's extra wait
- * (`otherwise`, 1 v 1's usual line, when neither applies). Its own small part, so only it is drawn each second while a lockout
- * counts down.
+ * Home's line above PLAY under ranked's leave rules (L1; 50 v 50 and Squads since Dec 5, each from its own marks): a lockout's countdown,
+ * 1 v 1's delayed queue's extra wait, or how many more leaves lock 50 v 50 or Squads (`otherwise`, the mode's usual line, when none
+ * applies). Its own small part, so only it is drawn each second while a lockout counts down.
  */
-function LeavesLine({ otherwise }: { otherwise: string }) {
-  const l = yourLeaves();
+function LeavesLine({ otherwise, mode = "1v1" }: { otherwise: ComponentChildren; mode?: "1v1" | RankMode }) {
+  const l = mode === "1v1" ? yourLeaves() : yourModeLeaves(mode);
   const counting = !!rankedLockedUntil(l, Date.now());
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -491,7 +517,9 @@ function LeavesLine({ otherwise }: { otherwise: string }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [counting]);
-  return <span class="fd-leaves">{leavesLine(l, Math.max(now, Date.now())) ?? otherwise}</span>;
+  const at = Math.max(now, Date.now());
+  const line = mode === "1v1" ? leavesLine(l, at) : modeLeavesLine(mode, l, at);
+  return <span class="fd-leaves">{line ?? otherwise}</span>;
 }
 
 /** A short note at the top of the home screen ("That match has ended"), with "See your result" when there is one. */
@@ -591,9 +619,12 @@ export function HomeScreen({
   onProfile,
   onInventory,
   onSettings,
+  onChessFirst,
   onShop,
   onSignIn,
   onLadder,
+  onEvent,
+  onEventsPast,
   bossParty,
 }: {
   /** In the queue: the queue screen (or the line for a seat), shown in place of the play column. */
@@ -652,10 +683,16 @@ export function HomeScreen({
   onInventory: () => void;
   /** The phone's gear in the top bar: Settings, as Profile → Settings opens it. */
   onSettings: () => void;
+  /** "Chess first ⓘ" under a phone's wordmark: the Handbook at Chess first (a computer's is under the side menu's). */
+  onChessFirst?: () => void;
   /** The phone's shop icon in the top bar. */
-  onShop: () => void;
+  /** The shop (`crates`: on its Crates tab, the walkthrough's way there). */
+  onShop: (tab?: "crates") => void;
   /** "LADDER ›" at the end of the RANKED label: the season ladder (/ladder). */
   onLadder: () => void;
+  /** The Weekly Cup (docs/areas/events.md): an event's page (/events/ID), and Past winners (/events/past). */
+  onEvent: (id: string) => void;
+  onEventsPast: () => void;
   onSignIn: () => void;
   /**
    * Boss Battle's party (docs/decisions/2026-10-30-boss-party.md): its client once there is one, a note, the invite
@@ -664,6 +701,9 @@ export function HomeScreen({
   bossParty?: { client: PartyClient | null; error: string | null; onInvite: () => Promise<boolean>; onLeave: () => void };
 }) {
   const { profile } = useAccount();
+  // The locker's drawings made ahead in home's idle time (Eric, Nov 27), so the Locker opens with them ready (Crates.tsx, warmLocker).
+  const lockerItems = profile?.locker?.items;
+  useEffect(() => warmLocker(lockerItems), [lockerItems]);
   const live = useLive();
   // A part resting (a kill switch, status.ts): its way in is disabled, with its line.
   useServerStatus();
@@ -692,7 +732,13 @@ export function HomeScreen({
   // (50 v 50's Party, Nov 16: PLAY opens your party's queue screen. Not remembered: the stored pick stays Solo queue or Bots.)
   const [crowdParty, setCrowdParty] = useState(false);
   const soloOnly = !!onlineLocked;
-  const type = soloOnly ? "solo" : picked;
+  // A guest where sign-in is set up (Dec 2, guest.ts): Solo queue once a day (never on a device the age gate marked too young), Party
+  // and the rest locked: greyed, a tap opens the sign-up prompt (onSignIn). Once today's game is played, Solo queue and PLAY grey with
+  // "Sign up to play more today".
+  const crowdGuest = soloOnly && !youngGuest();
+  const guestPlayed = crowdGuest && guestCrowdPlayed();
+  const typeLocked = (t: "default" | "party" | "solo" | "botsoff") => soloOnly && t !== "solo" && (t === "party" || !crowdGuest || guestPlayed);
+  const type = soloOnly && !crowdGuest ? "solo" : picked;
   const partyPicked = crowdParty && !soloOnly && mode === "crowd";
   // (The option shown picked: Bots off has no button since Nov 9.)
   const option = partyPicked ? "party" : type === "botsoff" ? "default" : type;
@@ -700,7 +746,17 @@ export function HomeScreen({
   const [botBox, setBotBox] = useState(false);
   // (Nothing picked yet: the options show greyed, none selected and none tappable: Eric, Oct 25.)
   const pickType = (t: "default" | "party" | "solo") => {
-    if (!mode || (soloOnly && t !== "solo")) return;
+    if (!mode || (soloOnly && !crowdGuest && t !== "solo")) return;
+    // (A guest's Party, or Solo queue once today's is played: the sign-up prompt. Solo queue still becomes the pick, greyed, PLAY with
+    // its line.)
+    if (typeLocked(t)) {
+      if (t === "default") {
+        setCrowdParty(false);
+        setPicked(t);
+        saveMatchmaking(t);
+      }
+      return onSignIn();
+    }
     setCrowdParty(t === "party");
     if (t === "party") return;
     setPicked(t);
@@ -725,7 +781,7 @@ export function HomeScreen({
   const hiddenPicked = selectBosses().hidden.some((b) => b.id === pick);
   // A boss unlocked by a win, not yet won (the Stranger, Eric Nov 27): his card shows him, every way to play greyed, the line says how.
   const unlocks = useUnlocks();
-  const lockedPick = (id: string) => selectBosses().unlock.some((b) => b.id === id) && !unlocks.includes(id);
+  const lockedPick = (id: string) => (selectBosses().unlock.some((b) => b.id === id) && !unlocks.includes(id)) || guestBossLocked(id);
   // (A test link's boss, `?boss=` where test switches are allowed, starts whoever it names, as the Hidden Boss's does: the guard
   // tests meet every boss in BOSS_KITS that way. Online the server still checks the account's unlocks.)
   const unlockPicked = lockedPick(pick) && !bossInUrl();
@@ -749,6 +805,8 @@ export function HomeScreen({
   const partyNotice: HomeNotice | null = partyErr && !partyErrGone ? { text: partyErr, onDismiss: () => setPartyErrGone(true) } : null;
   const pickTile = (id: string) => {
     setPick(id);
+    // (A guest's locked boss: on the stage, START greyed with its line, and the sign-up prompt.)
+    if (guestBossLocked(id)) guestTap();
     const off = selectBosses().hidden.some((b) => b.id === id) || lockedPick(id);
     if (!off) rememberBossPick(id);
     if (leading && !off) bp!.choose(id, difficulty);
@@ -787,6 +845,13 @@ export function HomeScreen({
     void game.preload().then((m) => void (live && m && (stop = m.prewarmBoss(bossDef(pick)?.name))));
     return () => ((live = false), stop());
   }, [raid, pick]);
+  // Chess Town's pictures (Nov 28: the build's baked files, town/baked-files.ts), fetched quietly once home has shown a while, so the
+  // service worker has them before the first tap on Chess Town: your town's (an admin's has more homes). Only while home is home: never
+  // with the queue showing (a boss battle's lobby, a match loading, a 1 v 1's search: the network is the match's then), and the file on
+  // its way is stopped as the queue shows or home closes (the review of phase 1b, S1).
+  const adminTown = !!profile?.admin;
+  const inQueue = queue !== undefined && queue !== null;
+  useEffect(() => (inQueue ? undefined : fetchTownAhead(adminTown ? "admin" : "player")), [adminTown, inQueue]);
   // (Not while Solo and Boss alone rest: the hidden /bosses lands here too, and the Boss raid screen says why.)
   const bossAlone = () => (rest("solo") ? undefined : bossInUrl() ? onSolo("raid") : setBossMenu("solo"));
   // Boss Battle's START: Maia's files fetched ahead as the old Boss alone menu did when it opened, then the battle.
@@ -813,15 +878,20 @@ export function HomeScreen({
   const soloResting = rest("solo");
   // Ranked's leave rules (L1): a lockout greys 1 v 1's PLAY until it's over (the line above PLAY counts it down; the server
   // refuses the search anyway). Drawn again once, as it ends.
-  const lockUntil = mode === "1v1" && !onlineLocked ? rankedLockedUntil(yourLeaves(), Date.now()) : null;
+  // (50 v 50 online and Squads: each mode's own marks lock it alone, Dec 5; 50 v 50 with bots never.)
+  const leaveMode: "1v1" | RankMode | null = onlineLocked ? null : mode === "1v1" ? "1v1" : mode === "squads" ? "squads" : mode === "crowd" && (type !== "solo" || partyPicked) ? "crowd" : null;
+  const lockUntil = leaveMode ? rankedLockedUntil(leaveMode === "1v1" ? yourLeaves() : yourModeLeaves(leaveMode), Date.now()) : null;
   const [, lockEnded] = useState(0);
   useEffect(() => {
     if (!lockUntil) return;
     const t = setTimeout(() => lockEnded((n) => n + 1), Math.max(0, lockUntil - Date.now()) + 50);
     return () => clearTimeout(t);
   }, [lockUntil]);
+  // (A guest's 50 v 50 today is played and Solo queue is the pick: PLAY greys and opens the sign-up prompt.)
+  const crowdLocked = mode === "crowd" && guestPlayed && type !== "solo";
   const play = () => {
     if (!mode || resting || lockUntil) return;
+    if (crowdLocked) return onSignIn();
     if (mode === "squads") return onlineLocked ? onSignIn() : party ? onParty() : onSquads();
     if (mode === "1v1") return onlineLocked ? onSignIn() : onRanked1v1();
     // (Party: your party's queue screen, idle until its leader's Find match.)
@@ -852,33 +922,40 @@ export function HomeScreen({
   ) : mode === "squads" ? (
     onlineLocked ? (
       signIn("Squads")
-    ) : party ? (
-      `Queue with up to ${SQUADS.partyMax - 1} friends`
     ) : (
-      `Solo queue: bots fill any empty seat after ${fill} s`
+      <LeavesLine mode="squads" otherwise={party ? `Queue with up to ${SQUADS.partyMax - 1} friends` : `Solo queue: bots fill any empty seat after ${fill} s`} />
     )
   ) : mode === "1v1" ? (
     // (Your rank: in the panel. A lockout or the delayed queue says so here instead, L1.)
     onlineLocked ? signIn("1 v 1") : <LeavesLine otherwise="Ranked chess vs one player near your level" />
   ) : mode === "classic" && type !== "solo" ? (
     "Classic is being reworked"
-  ) : onlineLocked ? (
+  ) : crowdLocked ? (
+    <button type="button" class="fd-link" onClick={onSignIn}>
+      {GUEST_LINES.crowdUsed}
+    </button>
+  ) : onlineLocked && type === "solo" ? (
     <>
       {soloLine} ·{" "}
       <button type="button" class="fd-link" onClick={onSignIn}>
         Sign in to play online
       </button>
     </>
-  ) : partyPicked ? (
-    `Queue with up to ${CROWD_PARTY_MAX - 1} friends`
-  ) : type === "solo" ? (
+  ) : type === "solo" && !partyPicked ? (
     `Start at once with ${bots} bots`
-  ) : type === "botsoff" ? (
-    `People only: starts when ${CROWD_SIZE} have joined`
-  ) : wait ? (
-    `Usually about ${wait} s to find a match`
   ) : (
-    `Starts within ${fill} s; bots fill any empty seats`
+    <LeavesLine
+      mode="crowd"
+      otherwise={
+        partyPicked
+          ? `Queue with up to ${CROWD_PARTY_MAX - 1} friends`
+          : type === "botsoff"
+            ? `People only: starts when ${CROWD_SIZE} have joined`
+            : wait
+              ? `Usually about ${wait} s to find a match`
+              : `Starts within ${fill} s; bots fill any empty seats`
+      }
+    />
   );
   const look = profile?.locker?.look;
   const name = profile?.user.name ?? "Player";
@@ -907,16 +984,34 @@ export function HomeScreen({
   // The daily quests (Nov 9, phase 3; quests.ts, the server's server/quests.ts): the Quests entry for everyone (greyed, "Sign in for
   // quests", where a guest can't have them: nothing hidden), the overlay opened on the XP day's first visit (signed in) and from it.
   const questsOn = questsForYou();
+  // (Each mount of home is a visit: at most one pop-up opens by itself in it, first-games.ts.)
+  useState(startHomeVisit);
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3.)
   const quests = useQuests(questsOn === true, queueing);
   // (The walkthrough is open: the Welcome Crate's notice waits under it until it closes; review of #1012, S4.)
   const [tourUp, setTourUp] = useState(false);
+  // The Weekly Cup (Eric, Dec 3; docs/areas/events.md): the list the Events card and its pop-up read, and the pop-up, open by itself once a
+  // week (events.ts popDue: a signed-in account's first home visit of the event's week, remembered on this device), never over the
+  // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
+  const events = useEvents();
+  const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
+  // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
+  const due = popDue(events);
+  const finished = hasFinishedGame();
+  useEffect(() => {
+    if (!due || eventsOpen || tourUp || queueing || notice || !popupFree("cup") || testParams().has("noevents")) return;
+    takePopup("cup");
+    markPopSeen(due);
+    setEventsOpen(true);
+  }, [due, tourUp, queueing, !!notice, finished]);
   // (A computer's entry is Daily Quests in its side menu (Eric, Nov 10: FrontMenu.tsx); a phone's is in the top bar.)
   useEffect(() => {
     if (intent?.kind === "quests") quests.show();
   }, [intent?.n]);
   const computer = useMedia("(min-width: 1024px)");
   const questsLabel = questsOn === false ? "Sign in for quests" : "Quests";
+  // The day streak (Dec 4; StreakTrack.tsx): in the Quests pop-up, and its flame and day count on the Quests entry.
+  const streak = yourStreak(profile?.streak);
   const hero = (
     <section class="fd-hero" aria-label="You">
       {/* (A phone sizes your pawn to the room the card has. Home shows your tag above the pawn's head, centered (styles.css, `order`); the
@@ -939,7 +1034,12 @@ export function HomeScreen({
           <button type="button" class="fd-hero-namebtn" aria-label="View your profile" onClick={onName}>
             <span class="fd-hero-name">{name}</span>
             <span class="fd-hero-sub">
-              <RankLine line={homeRankLine()} />
+              {/* (The picked mode's rank, R2, Dec 5: 50 v 50's or Squads' own with its name first; 1 v 1's otherwise, as ever.) */}
+              {(mode === "crowd" || mode === "squads") && yourModeRank(mode) && <span class="fd-rank-mode">
+                  {MODE_RANK_NAME[mode]}
+                  <span class="fd-rank-sep"> · </span>
+                </span>}
+              <RankLine line={homeModeRankLine(mode === "crowd" || mode === "squads" ? mode : null)} />
             </span>
           </button>
         </div>
@@ -996,9 +1096,20 @@ export function HomeScreen({
       )}
       {/* (A moderator's warning or chat ban, once: chat moderation's.) */}
       <ChatNotice />
+      {/* (Rank Protection's points back, once: ChatNotice.tsx.) */}
+      <PointsBackNotice />
+      {/* (A chargeback's one-time message, payments PR 9: Coins.tsx.) */}
+      <ChargebackNotice />
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
-      <WelcomeNotice held={tourUp} />
-      {chatSheet && !computer && <ChatSheet onSignIn={onSignIn} onClose={() => setChatSheet(false)} />}
+      <WelcomeNotice held={tourUp} home />
+      {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
+      {chatSheet && !computer && (
+        <>
+          <ChatSheet onSignIn={onSignIn} onClose={() => setChatSheet(false)} />
+          <BackStep onClose={() => setChatSheet(false)} />
+        </>
+      )}
+      {quests.open && quests.answer && !queueing && <BackStep onClose={quests.close} />}
       {quests.open && quests.answer && !queueing && (
         <QuestsOverlay
           quests={quests.answer.quests}
@@ -1008,6 +1119,7 @@ export function HomeScreen({
           from={quests.from}
           onReroll={quests.reroll}
           onClose={quests.close}
+          streak={streak}
         />
       )}
     </>
@@ -1066,7 +1178,7 @@ export function HomeScreen({
         {/* (Why you're here: a match that closed while this screen was where you'd come back to, as on home.) */}
         {notice ? <Notice notice={notice} /> : partyNotice && <Notice notice={partyNotice} />}
         {/* The character select (Eric, Oct 16): the tiles, the stage; the ways to play under it. */}
-        <BossSelect value={pick} difficulty={difficulty} name={name} look={look} onPick={pickTile} onDifficulty={pickDifficulty} onInvite={full || !bossParty ? undefined : invite} party={stage} />
+        <BossSelect value={pick} difficulty={difficulty} name={name} look={look} onPick={pickTile} onDifficulty={pickDifficulty} onInvite={full || !bossParty ? undefined : invite} party={stage} fit={!full} />
         <div class="rd-options">
           {/* (The public queues share their lobby: always a random boss.) */}
           {full && (
@@ -1106,7 +1218,7 @@ export function HomeScreen({
                 </button>
               )}
               <p class="bs-line" role="status">
-                {unlockPicked ? unlockLine(pick) : partyLine}
+                {unlockPicked ? (guestBossLocked(pick) ? GUEST_LINES.boss : unlockLine(pick)) : partyLine}
               </p>
             </>
           )}
@@ -1221,7 +1333,7 @@ export function HomeScreen({
       ) : (
         <div class="fd-modes fd-types fd-three" role="radiogroup" aria-label="Matchmaking">
           {types.map((t) => {
-            const off = soloOnly && t.id !== "solo";
+            const off = typeLocked(t.id);
             const idle = !mode;
             return (
               <button
@@ -1229,9 +1341,10 @@ export function HomeScreen({
                 role="radio"
                 key={t.id}
                 aria-checked={!idle && option === t.id}
-                aria-disabled={idle || off || undefined}
+                // (A guest's locked option opens the sign-up prompt: greyed, but a tap that does something, so not aria-disabled.)
+                aria-disabled={idle || (off && !crowdGuest) || undefined}
                 class={`${option === t.id && !idle ? "on" : ""}${off ? " off" : ""}`}
-                title={off ? "Online: sign in to play" : undefined}
+                title={off ? (crowdGuest && t.id === "default" ? GUEST_LINES.crowdUsed : "Online: sign in to play") : undefined}
                 onClick={() => pickType(t.id)}
               >
                 {t.label}
@@ -1252,7 +1365,13 @@ export function HomeScreen({
         <span>{loading ? "Loading the engine…" : hint}</span>
       </div>
       {/* (Dimmed until a mode is picked: Eric, Oct 18.) */}
-      <button type="button" class="fd-play" data-tour="play" disabled={searching || !mode || loading || !!resting || !!lockUntil || (mode === "classic" && type !== "solo")} onClick={play}>
+      <button
+        type="button"
+        class={`fd-play${crowdLocked || (onlineLocked && (mode === "squads" || mode === "1v1")) ? " guest-locked" : ""}`}
+        data-tour="play"
+        disabled={searching || !mode || loading || !!resting || !!lockUntil || (mode === "classic" && type !== "solo")}
+        onClick={play}
+      >
         PLAY
       </button>
       {error && <p class="fd-error">{error}</p>}
@@ -1263,7 +1382,16 @@ export function HomeScreen({
   // of the device's time of day (day, dusk or night; picked as the page loads too, home-art/town.ts). Its own class, not PLAY's
   // (`fd-town`; styles.css gives both the same size at every width).
   const chessTownButton = (
-    <button type="button" class={`fd-town${off}`} inert={searching} data-tour="chess-town" onClick={onChessTown} data-picture={TOWN_PICTURE.id} data-sky={TOWN_SKY}>
+    <button
+      type="button"
+      class={`fd-town${off}${onlineLocked ? " guest-locked" : ""}`}
+      inert={searching}
+      data-tour="chess-town"
+      title={onlineLocked ? GUEST_LINES.town : undefined}
+      onClick={onChessTown}
+      data-picture={TOWN_PICTURE.id}
+      data-sky={TOWN_SKY}
+    >
       <Scene ch={TOWN_SCENE} dropBottom={TOWN_PICTURE.dropBottom} groundRow={TOWN_PICTURE.groundRow} class="fd-town-scene" />
       <span class="fd-town-label">Chess Town</span>
     </button>
@@ -1278,7 +1406,6 @@ export function HomeScreen({
       </span>
       <span class="rd-card-text">
         <strong>Boss Battle</strong>
-        <span>Any boss, up to 3</span>
       </span>
     </button>
   );
@@ -1291,7 +1418,16 @@ export function HomeScreen({
       </span>
       <span class="rd-card-text">
         <strong>Auto chess</strong>
-        <span>Build an army</span>
+      </span>
+    </button>
+  );
+  // The Weekly Cup's card (Eric, Dec 3: "scrunch boss and auto chess and put a reserved button to the far right, in this case will be
+  // Events"): its chip the countdown to the next event (or LIVE), its tap the pop-up. Tappable while you search (it's browsing).
+  const eventsCard = (
+    <button type="button" class="rd-card rd-half fd-events-card" data-tour="events" aria-label={chipLabel(events)} onClick={() => setEventsOpen(true)}>
+      <EventsChip list={events} />
+      <span class="rd-card-text">
+        <strong>Events</strong>
       </span>
     </button>
   );
@@ -1305,7 +1441,16 @@ export function HomeScreen({
        */}
       <Walkthrough onShop={onShop} onOpenChange={setTourUp} />
       <header class="fd-top">
-        <Logo />
+        {/* (A phone's "Chess first ⓘ" under the wordmark, Eric, Dec 1: in the bar's left column, so the bar keeps its height. A computer's is
+            under the side menu's logo.) */}
+        {!computer && onChessFirst ? (
+          <div class="fd-brand">
+            <Logo />
+            <ChessFirst onClick={onChessFirst} />
+          </div>
+        ) : (
+          <Logo />
+        )}
         <div class="fd-top-end">
           {!computer && (
             // (Eric, Nov 11: a phone's top bar has the chat where the pawn was, the same square; a computer has neither (its side menu has Profile and the chat).)
@@ -1318,9 +1463,17 @@ export function HomeScreen({
             // are yours.)
             <button type="button" class="fd-icon-btn fd-top-quests" aria-label="Quests" title={questsLabel} disabled={questsOn !== true} onClick={quests.show}>
               <QuestsBarIcon />
+              <StreakBadge streak={streak} />
             </button>
           )}
-          <button type="button" class="fd-icon-btn fd-top-shop" data-tour="shop" aria-label="Shop & crates" onClick={onShop}>
+          <button
+            type="button"
+            class={`fd-icon-btn fd-top-shop${onlineLocked ? " guest-locked" : ""}`}
+            data-tour="shop"
+            aria-label="Shop & crates"
+            title={onlineLocked ? GUEST_LINES.shop : undefined}
+            onClick={() => onShop()}
+          >
             <ShopIcon />
           </button>
           <button
@@ -1357,13 +1510,29 @@ export function HomeScreen({
           {panel}
           {go}
           {chessTownButton}
-          <div class={`rd-pair${off}`} inert={searching}>
+          <div class={`rd-pair rd-trio${off}`} inert={searching}>
             {soloCard}
             {autoCard}
+            {eventsCard}
           </div>
         </div>
       </div>
       {overlays}
+      {eventsOpen && (
+        <EventsPopup
+          list={events}
+          onClose={() => setEventsOpen(false)}
+          onPage={(id) => {
+            setEventsOpen(false);
+            onEvent(id);
+          }}
+          onPast={() => {
+            setEventsOpen(false);
+            onEventsPast();
+          }}
+        />
+      )}
+      {!eventsOpen && !notice && <PrizeNote list={events} />}
     </div>
   );
 }

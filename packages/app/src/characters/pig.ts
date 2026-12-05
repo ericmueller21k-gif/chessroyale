@@ -58,6 +58,7 @@ export const PIG_PALETTE: Record<string, string> = {
   U: "#c4ab8a", // dust
   V: "#6f5a44",
   z: "#0d0e12", // ground shadow
+  m: "#9fd8ff", // a bead of sweat (rattled)
 };
 
 type Pt = readonly [number, number];
@@ -88,7 +89,7 @@ const STAR = ["..y..", ".yyy.", "yyLyy", ".yYy.", ".Y.Y."];
 
 // ---- The head: one face per mood. Everything in drawing space (the ground at y 70).
 
-export type Mood = "sneer" | "blink" | "smug" | "snort" | "laugh" | "fierce" | "wild" | "grit";
+export type Mood = "sneer" | "blink" | "smug" | "snort" | "laugh" | "fierce" | "wild" | "grit" | "nervous" | "out";
 
 const HX = 18;
 const HY = 10;
@@ -125,6 +126,11 @@ const EYES: Record<string, { l: readonly string[]; r: readonly string[] }> = {
   narrow: {
     l: ["BBB.....", ".BBBBB..", "..BBBBBB", ".wwwwxxB", "..wwwxx.", "........"],
     r: [".....BBB", "..BBBBB.", "BBBBBB..", "Bxxwwww.", ".xxwww..", "........"],
+  },
+  /** Knocked out (beaten): crosses under limp brows. */
+  out: {
+    l: ["........", "BBBB....", "..w...w.", "...w.w..", "....w...", "...w.w.."],
+    r: ["........", "....BBBB", ".w...w..", "..w.w...", "...w....", "..w.w..."],
   },
 };
 const EYE_L: Pt = [23, 26];
@@ -196,6 +202,10 @@ const FACES: Record<Mood, { eyes: string; mouth: string; nostrils?: string; snou
   fierce: { eyes: "narrow", mouth: "grit" },
   wild: { eyes: "wild", mouth: "whoop" },
   grit: { eyes: "narrow", mouth: "grit", nostrils: "flared" },
+  /** Rattled: wide eyes, teeth gritted. */
+  nervous: { eyes: "wild", mouth: "grit" },
+  /** Beaten, out cold. */
+  out: { eyes: "out", mouth: "grit" },
 };
 
 function head(mood: Mood): Part {
@@ -450,7 +460,7 @@ const curve = (a: Pt, b: Pt, c: Pt, n = 24): Pt[] =>
 // ---- Parts and poses.
 
 const { parts: PARTS, add } = lazyParts();
-const MOODS: readonly Mood[] = ["sneer", "blink", "smug", "snort", "laugh", "fierce", "wild", "grit"];
+const MOODS: readonly Mood[] = ["sneer", "blink", "smug", "snort", "laugh", "fierce", "wild", "grit", "nervous", "out"];
 for (const m of MOODS) add(`head:${m}`, () => head(m));
 add("body", body);
 add("boot", boot);
@@ -873,6 +883,66 @@ const ready: Anim = lazyAnim(() => ({
   frames: Array.from({ length: 16 }, (_, i) => f(70, { mood: i % 8 === 7 ? "grit" : "wild", loop2: "spin", grow: 1.5, spin: i % 8, bob: i % 4 === 3 ? 1 : 0 })),
 }));
 
+/** A bead of sweat running down his temple (rattled), `t` frames on, his head moved by (hx, hy). */
+const sweat = (t: number, hx = 0, hy = 0): Speck[] => {
+  const y = OY + HY + 14 + hy + (t % 4) * 2;
+  const x = OX + HX + 3 + hx;
+  return t % 4 === 3 ? [] : [[x, y, "m"], [x, y + 1, "m"]];
+};
+/** Rattled's arms: his lasso fist down by his belt, fiddling with the rope; the coil hugged up to him. */
+const FIDGET = { fistL: [41, 49] as Pt, elbowL: [32, 51] as Pt, fistR: [57, 44] as Pt, elbowR: [58, 50] as Pt };
+/**
+ * Rattled (3+ pawns down; boss-beats.ts `mood`; Eric, Nov 28: every boss nervous when you're about to beat him): the loop stopped, his
+ * rope fiddled with at his belt, the coil hugged up; eyes wide, teeth gritted, glancing about, his hat pushed back, trembling,
+ * a bead of sweat. Silent.
+ */
+const rattled: Anim = lazyAnim(() => ({
+  loop: true,
+  frames: Array.from({ length: 16 }, (_, i) => {
+    const headDx = Math.floor(i / 4) % 2 ? -1 : 0;
+    const bob = 1 + (i % 2);
+    const p: PigPose = { ...FIDGET, mood: i === 10 ? "blink" : "nervous", bob, headDx, loop: null, coil: i % 4 < 2 ? 0 : 1, hat: { tilt: -6, dy: -2 } };
+    return f(110, p, { specks: sweat(i, headDx, bob) });
+  }),
+}));
+
+/** The lasso dropped on the ground in front of him (his defeat): a flat loop, its line to his fist. */
+const DROPPED_LOOP: Loop = { c: [16, 66], rx: 11, ry: 2.6, tilt: 0 };
+/** Down on his seat (his defeat): his knees gone, his hat knocked askew, out cold, the lasso dropped in the dirt. */
+const SAT = 7;
+const sat = (p: PigPose = {}): PigPose => ({ mood: "out", bob: SAT, headDy: 1, loop: DROPPED_LOOP, front: true, bow: [22, 62], fistL: [30, 56 - SAT], elbowL: [27, 55 - SAT], hat: { tilt: 16, dx: 0, dy: 3 }, coil: 0, ...p });
+/** Little stars round his head, out cold, `t` steps round. */
+const dazed = (t: number, hy = SAT + 1): Speck[] =>
+  [0, 1, 2].flatMap((k): Speck[] => {
+    const a = ((t * 50 + k * 120) * Math.PI) / 180;
+    const x = Math.round(OX + 38 + Math.cos(a) * 18);
+    const y = Math.round(OY + HY + hy + 2 + Math.sin(a) * 4);
+    return [[x, y, "L"], [x - 1, y, "y"], [x + 1, y, "y"], [x, y - 1, "y"], [x, y + 1, "y"]];
+  });
+
+/**
+ * Defeat (Eric, Nov 28: "a defeat animation where they kind of collapse"): the loop sputters out of its spin and drops, he stares, his
+ * knees give and he sits down hard in the dirt (`stomp`, dust), his hat knocked askew, out cold; `defeatLoop` keeps him there, stars
+ * circling his head.
+ */
+const defeat: Anim = lazyAnim(() => ({
+  loop: false,
+  frames: [
+    f(90, { mood: "nervous", spin: 0, grow: -2 }),
+    f(90, { mood: "nervous", spin: 1, grow: -4 }),
+    f(140, { mood: "wild", loop: DROPPED_LOOP, front: true, bow: [22, 60], fistL: [30, 52], elbowL: [27, 50], headDy: 1 }),
+    f(120, { mood: "out", loop: DROPPED_LOOP, front: true, bow: [22, 60], fistL: [30, 53], elbowL: [27, 51], lean: 2, headDx: 1, hat: { tilt: 8, dy: 1 } }),
+    f(100, sat({ bob: 3, mood: "out", hat: { tilt: 14, dy: 2 } })),
+    f(120, sat(), { cue: "stomp", shake: [1, 0], specks: [...dust([16, 70], 0), ...dust([44, 70], 0)] }),
+    f(160, sat(), { specks: [...dust([16, 70], 1), ...dust([44, 70], 1), ...dazed(0)] }),
+    f(200, sat({ headDy: 2 }), { specks: dazed(1) }),
+  ],
+}));
+const defeatLoop: Anim = lazyAnim(() => ({
+  loop: true,
+  frames: Array.from({ length: 6 }, (_, k) => f(200, sat({ headDy: k % 3 === 2 ? 2 : 1 }), { specks: dazed(k + 2) })),
+}));
+
 /**
  * A hop on or off the board (the board moves him along his arc): a crouch, off the ground at PIG_LEAP.upAt with his
  * boots tucked up and the loop spinning, down at PIG_LEAP.landAt (cue `hop`, dust off his boots), then he steadies.
@@ -937,7 +1007,7 @@ export const PIG: Character = {
   palette: PIG_PALETTE,
   halo: "#2c2624",
   parts: PARTS,
-  anims: { idle, lasso, taunt, windup, leap, haul, ready },
+  anims: { idle, lasso, taunt, windup, leap, haul, ready, rattled, defeat, defeatLoop },
 };
 
 /**

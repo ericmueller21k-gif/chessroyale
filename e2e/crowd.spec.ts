@@ -1,5 +1,5 @@
 import { devices, expect } from "@playwright/test";
-import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test } from "./helpers.ts";
+import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /** (Crowd's specs: this file and crowd-play.spec.ts, split Nov 10 so neither runs over about 6 minutes a project.) */
 const phase = (p: any) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
@@ -15,13 +15,20 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
     await soloFromHome(page);
     await expect.poll(() => phase(page), { timeout: 30_000 }).toMatch(/play|watching/);
     // The longest real names (a 100-player lobby numbers them: "… 2") and the widest numbers, late in a game:
-    // move 34, you at −112.5, the cut line around −120.
+    // move 34, you at −112.5, the cut line around −121. The scores are set within each team, as the cut is a team's line
+    // and the sides are drawn at random: on each team the first 24 bots score above you and the rest score below −119.
+    // That puts you 25th of your 50, with 34 going through, and 8.5 points above the line, more than one move can
+    // change at the first cut (a ±2 cap, a miss at −4).
+    // (Dec 2: the scores were set by place in the whole lobby; a draw that put 34 of the high ones on your team
+    // started you below your line, and you went out though you played the engine's best move.)
     await page.evaluate(() => {
       const m = (window as any).match;
       const long = ["Queen's Gambit Quinn", "Trompowsky Trina", "Prophylaxis Pia", "King's Indian Kip", "Bishop Pair Paul", "Zwischenzug Zak"];
+      const seen: Record<string, number> = {};
       m.runner.state.players.forEach((p: any, i: number) => {
         if (p.isBot) p.name = `${long[i % long.length]} 2`;
-        p.stageScore = p.id === "you" ? -112.5 : -100 - (i % 37) * 0.7;
+        const j = p.id === "you" ? -1 : (seen[p.colour] = (seen[p.colour] ?? -1) + 1);
+        p.stageScore = j < 0 ? -112.5 : j < 24 ? -100 - j * 0.45 : -119 - (j - 24) * 0.25;
       });
       m.phase = { ...m.phase, board: { ...m.phase.board, fen: m.phase.board.fen.replace(/\d+$/, "34") } };
       m.emit();
@@ -47,10 +54,10 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
     // The countdown is in moves, as the board counts them (Nov 1): with ?rounds=2 a stage is one move, so this one is the
     // cut's, which says what it leaves since the 50 v 50 rework (C3; "cut now" before it): "34 v 34 next", on a narrow phone "to 34v34".
     expect(bar.text, device).toContain("to 34v34");
-    // Play to the first cut (up to 30 go out: ties at the line go through) and hold it there. You play the engine's best
-    // move, so you go through: nobody's pick scores better than yours, and you start well above your team's line. (A
-    // bot's pick, which this copied before, is now and then a random legal move, `botRandomMoveChance`; one put you out,
-    // and then the first name listed is yours, "You" in red and not struck through, by design.)
+    // Play to the first cut (up to 32 go out: ties at the line go through) and hold it there. You start well above your
+    // team's line (above) and play the engine's best move, so you go through. (A bot's pick, which this copied before, is
+    // now and then a random legal move, `botRandomMoveChance`; one put you out, and then the first name listed is yours,
+    // "You" in red and not struck through, by design.)
     const stopAt = Date.now() + 120_000;
     while ((await phase(page)) !== "stageBreak" && Date.now() < stopAt) {
       if ((await phase(page)) === "play") {
@@ -80,14 +87,30 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
   }
 });
 
-test("the opening allowance on the reveal: a sound move off the engine's line is forgiven, said in one line at 320 px", async ({ browser }) => {
+test("the opening allowance on the reveal: a sound move off the engine's line isn't counted, said in plain words (Dec 3) in one line at 320 px", async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
   // The narrowest phone we support (320 px).
   const page = await (await browser.newContext({ ...devices["iPhone SE"], browserName: undefined } as any)).newPage();
   await page.goto("/?debug&pace=quick&mode=crowd&format=team&rounds=2&clock=40&augments=0");
+  // (A player's first 50 v 50: the coach's lines in the status box, Dec 3.)
+  await page.evaluate(() => localStorage.setItem("hunchess.crowdCoached", "0"));
   await soloFromHome(page);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  // A first 50 v 50 coaches in the status box that says "Waiting…" (Dec 3, the first-hour review): your first pick says how to pick.
+  // Each of the three lines fits the box's one line at 320 px.
+  const coach = page.locator(".slot-coach");
+  await expect(coach).toHaveText("Tap a piece, then a square. Your team's picks decide.");
+  for (const words of ["Tap a piece, then a square. Your team's picks decide.", "You score more the closer you get to the best move.", "The lowest 16 on each side are cut after move 14."]) {
+    const fit = await coach.evaluate((el, w) => {
+      const was = el.textContent;
+      el.textContent = w;
+      const over = el.scrollWidth - el.clientWidth;
+      el.textContent = was;
+      return over;
+    }, words);
+    expect(fit, words).toBeLessThanOrEqual(0);
+  }
   // A move in the engine's top 8 that gives away a little (0.5 to 6 points): under the allowance, so it counts 0.
   const { fen, top } = await engineTop(page);
   const best = (top[0] as any).expected as number;
@@ -97,9 +120,10 @@ test("the opening allowance on the reveal: a sound move off the engine's line is
   await expect.poll(() => phase(page), { timeout: 60_000, intervals: [50] }).toBe("reveal");
   // Hold the reveal (solo moves on by a timer).
   await page.evaluate(() => clearTimeout((window as any).match.timer));
-  // (Nov 1: the reveal's one line; the allowance is a short number there: "8 forgiven".)
+  // (Nov 1: the reveal's one line; the allowance is a short number there: "8 not counted", plain words since Dec 3 (was "8 forgiven").)
   const line = page.locator(".poll-result .result-text");
-  await expect(line).toContainText(/ · \d+(\.\d)? forgiven$/);
+  await expect(line).toContainText(/ · \d+(\.\d)? not counted$/);
+  await expect(line).not.toContainText(/forgiven|allowance|capped/);
   const oneLine = () =>
     line.evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -111,9 +135,9 @@ test("the opening allowance on the reveal: a sound move off the engine's line is
   // The widest notes a move can get (refused the allowance for material; partly forgiven on a loss of nearly 100): still
   // one line, on screen.
   const notes = [
-    [{ loss: 100, material: "missed" }, "no allowance"],
-    [{ loss: 100, material: "gave" }, "no allowance"],
-    [{ loss: 99.9, counted: 91.9 }, "8 forgiven"],
+    [{ loss: 100, material: "missed" }, "counted in full"],
+    [{ loss: 100, material: "gave" }, "counted in full"],
+    [{ loss: 99.9, counted: 91.9 }, "8 not counted"],
   ] as const;
   for (const [patch, words] of notes) {
     await page.evaluate((patch) => {
@@ -169,7 +193,7 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
     });
   const first = await foot();
   // Side by side, Spectate on the left, both whole on the screen.
-  expect(first.spectate.y).toBe(first.leave.y);
+  expectSameBoxes(first.spectate.y, first.leave.y);
   expect(first.spectate.x + first.spectate.w).toBeLessThanOrEqual(first.leave.x);
   expect(first.leave.x + first.leave.w).toBeLessThanOrEqual(page.viewportSize()!.width);
   // Not tapping either is spectating: once the break ends, the live board as the team not picking sees it (the server's watching
@@ -196,7 +220,7 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
   for (const k of ["spectate", "leave", "still"] as const) for (const d of ["x", "y", "w", "h"] as const) expect(Math.abs(later[k][d] - first[k][d]), `${k}.${d}`).toBeLessThanOrEqual(1);
 });
 
-test("50 v 50's AFK rule (Eric, Nov 4): each miss says a move was picked for you (1 of 3), whole on one line at 390 and 320 px, scores your team's lowest and never counts in the vote; the 4th removes you", async ({ page }) => {
+test("50 v 50's AFK rule (Eric, Nov 4): each miss says the move picked for you (a safe one (1 of 3), from the 3rd a random one: the timeout limit, Dec 3), whole on one line at 390 and 320 px, scores your team's lowest and never counts in the vote; the 4th removes you", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
   const stills = process.env.CROWD_AFK_STILLS;
@@ -247,7 +271,7 @@ test("50 v 50's AFK rule (Eric, Nov 4): each miss says a move was picked for you
   await expect.poll(async () => (await misses()).length, { timeout: 10_000 }).toBe(3);
   const seen = await misses();
   expect(seen.map((x) => x.n)).toEqual([1, 2, 3]);
-  expect(seen.map((x) => x.line)).toEqual(["Missed: a move was picked for you (1 of 3)", "Missed: picked for you (2 of 3)", "Missed: a move was picked for you (3 of 3)"]);
+  expect(seen.map((x) => x.line)).toEqual(["Missed: a safe move was picked (1 of 3)", "Missed: a safe pick (2 of 3)", "Missed: a random move was picked (3 of 3)"]);
   for (const x of seen) {
     // Whole on its one line.
     expect(x.clip, `${x.width} px: ${x.line}`).toBeLessThanOrEqual(0);
@@ -308,6 +332,15 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
   expect(await phase(page)).toBe("results");
   for (const k of ["play", "watching", "reveal", "poll", "stageBreak"]) expect(seen.has(k)).toBe(true);
   await expect(page.locator(".team-result")).toBeVisible();
+  // The headline (Dec 3, the first-hour review): out at a cut, "Out at move N" over your place; in at the end, your team's result. A gold
+  // Play again between your row and the table of everyone, the only one on the page (Home stays at the foot).
+  const out = await page.evaluate(() => ((window as any).match.standings().find((s: any) => s.isYou)?.outAtMove ?? null) as number | null);
+  await expect(page.getByTestId("es-title")).toHaveText(out === null ? /^(Victory!|Defeat|A draw)$/ : `Out at move ${out}`);
+  if (out !== null) await expect(page.getByTestId("es-line")).toHaveText(/^\d+(st|nd|rd|th) of 100$/);
+  await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(1);
+  const [yourRow, again, chart] = await Promise.all([".pod-you", ".pod-again", ".pod-chart"].map(async (sel) => (await page.locator(sel).boundingBox())!));
+  expect(again!.y).toBeGreaterThanOrEqual(yourRow!.y + yourRow!.height);
+  expect(again!.y + again!.height).toBeLessThanOrEqual(chart!.y);
   // Everyone placed 1-100.
   const places = await page.evaluate(() => (window as any).match.runner.state.players.map((p: any) => p.placement).sort((a: number, b: number) => a - b));
   expect(places).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
@@ -329,7 +362,11 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
         if (e.getBoundingClientRect().right <= innerWidth + 0.5) return false;
         for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") return false;
         return true;
-      }).slice(0, 5).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`), podRight: pageBox.right, podLeft: pageBox.left, youRow: (document.querySelector(".pod-you") as HTMLElement).innerText };
+      }).slice(0, 5).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`), podRight: pageBox.right, podLeft: pageBox.left, youRow: (document.querySelector(".pod-you") as HTMLElement).innerText, rankBox: (() => {
+        const b = document.querySelector('[data-testid="pod-rank"]') as HTMLElement;
+        const mid = document.querySelector(".pod-you-mid > span") as HTMLElement;
+        return { big: b.querySelector("strong")!.textContent, small: b.querySelector(".small")!.textContent, width: b.getBoundingClientRect().width, clip: [...b.children].some((c) => c.scrollWidth > c.clientWidth + 1), midClip: mid.scrollWidth > mid.clientWidth + 1 };
+      })() };
     });
     const at = `${w} px`;
     expect(pod.steps.map((s) => s.cls.match(/pod-(\d)/)![1]), at).toEqual(["2", "1", "3"]);
@@ -343,6 +380,12 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
     expect(pod.bestH, `${at}: the best player's line is one line`).toBeLessThan(pod.bestLine * 1.6);
     expect(pod.youRow, at).toMatch(/^\d+(st|nd|rd|th)/);
     expect(pod.youRow, at).toContain("RP");
+    // Your rank's box (R2, Dec 5): a solo game is unranked, said in the box's own fixed width (84 px on a phone to 400 px, else 100), its
+    // words whole, and your row's middle whole beside it from 360 px.
+    expect([pod.rankBox.big, pod.rankBox.small], at).toEqual(["— RP", "Unranked"]);
+    expect(Math.round(pod.rankBox.width), at).toBe(w <= 400 ? 84 : 100);
+    expect(pod.rankBox.clip, at).toBe(false);
+    if (w >= 360) expect(pod.rankBox.midClip, `${at}: "You · out at move N" whole`).toBe(false);
     expect(pod.rows, at).toBe(100);
     expect(Math.round(pod.chart.h), `${at}: the chart's box`).toBe(330);
     expect(pod.you.top, `${at}: your row in the chart's view`).toBeGreaterThanOrEqual(pod.chart.top - 0.5);
@@ -350,6 +393,29 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
     expect(pod.spill, `${at}: no sideways scroll (${pod.wide.join(", ")})`).toBeLessThanOrEqual(0);
     expect(pod.podLeft, at).toBeGreaterThanOrEqual(0);
     expect(pod.podRight, at).toBeLessThanOrEqual(w);
+  }
+  // "Your game, move by move" (Eric, Dec 2: on a 2000 px window the 640 px panel let the end screen's boards show cut off either side of
+  // it): the panel covers the whole window, its column in the middle; every point of the window is the panel's.
+  for (const [w, h] of [[2000, 1100], [390, 844]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.getByRole("button", { name: /^(Your game, move by move|Why you went out)$/ }).click();
+    const panel = page.getByRole("dialog", { name: "Your game, move by move" });
+    await expect(panel).toBeVisible();
+    const leaks = await page.evaluate(() => {
+      const out: string[] = [];
+      for (let i = 0; i <= 10; i++)
+        for (let j = 0; j <= 10; j++) {
+          const x = Math.min(innerWidth - 1, (innerWidth * i) / 10);
+          const y = Math.min(innerHeight - 1, (innerHeight * j) / 10);
+          const el = document.elementFromPoint(x, y);
+          if (!el?.closest(".breakdown")) out.push(`${Math.round(x)},${Math.round(y)}: ${el?.tagName}.${el?.className}`);
+        }
+      return out.slice(0, 5);
+    });
+    expect(leaks, `${w} px: nothing of the end screen beside the panel`).toEqual([]);
+    const col = await panel.locator(".breakdown-head").boundingBox();
+    expect(col!.width, `${w} px: the panel's column`).toBeLessThanOrEqual(608.5);
+    await panel.getByRole("button", { name: "Close" }).click();
   }
 });
 
@@ -377,7 +443,7 @@ test("50 v 50's vote box is a standing skeleton (Eric, Nov 25): its cap's rows w
   // The cap's rows, as many as before, filled top down, the rest skeleton; the box, the board and the scoreboard where they were.
   expect(after.rows).toHaveLength(before.rows.length);
   expect(after.rows.join(" ")).toMatch(/^f\S+( f\S+)*( s\S+)*$/);
-  expect([after.box, after.board, after.under]).toEqual([before.box, before.board, before.under]);
+  expectSameBoxes([after.box, after.board, after.under], [before.box, before.board, before.under]);
   // The rows at the same places, and the power-up row on top through the reveal (a phone's; a computer's too since its frame, Nov 26).
   expect(after.rows.map((r) => r.slice(1))).toEqual(before.rows.map((r) => r.slice(1)));
   expect(after.nav, computer ? "a computer: the power-ups row atop the column" : "a phone").toBe(before.nav);

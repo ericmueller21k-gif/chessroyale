@@ -135,9 +135,7 @@ describe("friend bots: the route", () => {
     const admin = await signedIn(sql, "boss@example.com");
     for (const headers of [{}, { cookie: `hc_session=${guest.token}` }, { cookie: player.cookie }, { "x-e2e-sql": E2E_KEY }] as Record<string, string>[])
       for (const method of ["GET", "POST", "DELETE"]) expect((await call(method, { ...headers, ...ORIGIN })).status).toBe(404);
-    // (An admin's change from another site.)
-    expect((await call("POST", { cookie: admin.cookie, origin: "https://evil.test" })).status).toBe(404);
-    expect((await call("POST", { cookie: admin.cookie })).status).toBe(404);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect(await sql.all("SELECT id FROM users WHERE id LIKE 'fbot-%'")).toEqual([]);
     // (Not its path.)
     expect(await handleFriendBots(new Request("https://hunchess.test/api/admin/test-accounts"), { DB: memoryDb().d1 })).toBeNull();

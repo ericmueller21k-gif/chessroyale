@@ -2,6 +2,7 @@ import { Container, getContainer } from "@cloudflare/containers";
 import { ENGINE_SERVER } from "@chessroyale/core";
 import { legalMoves, recheckCloseCalls, stockfishRefuses, type EngineLike, type MoveScore, type RecheckSettings } from "@chessroyale/chess";
 import { moveGroups } from "./fairplay-deep.ts";
+import { SERVER_NODES, groupNodes, judgeGroups, mergeGroups } from "./judges.ts";
 
 /**
  * The engine server: native Stockfish 17.1 (the full network) in a Cloudflare Container (engine/Dockerfile).
@@ -27,8 +28,8 @@ export interface EngineEnv {
 const engineOn = (env: EngineEnv) => !!env.ENGINE && env.ENGINE_OFF !== "1";
 
 /** The server's re-check budget per search (about 3 s on one core, depth ~30). */
-export const SERVER_RECHECK_NODES = 2_000_000;
-const TIMEOUT_MS = 12_000;
+export const SERVER_RECHECK_NODES = SERVER_NODES;
+const TIMEOUT_MS = ENGINE_SERVER.requestMs;
 
 let tableReady = false;
 
@@ -38,12 +39,17 @@ let tableReady = false;
  * (ENGINE_SERVER.soloDailySearches, the row "<day>:solo") and the day's budget, so however busy solo is, matches always keep the
  * rest of the day (the outside review of Nov 10, finding 4). His are never refused (they're bounded by the fights, and a refusal
  * would end a fight with no result: the review of #683, M2): each position is counted on his own row alone ("<day>:recluse", the
- * health view), never the day's budget, so the judges can't starve him and he can't starve them.
+ * health view), never the day's budget, so the judges can't starve him and he can't starve them. The judges' checks ("audit": the audits
+ * of agreed jobs in public matches, and one judge's answer checked alone) have their own slice of the day's budget, on their own row
+ * ("<day>:audit", checksCap) and never the day's: the rest of the day can't starve them, however busy solo and the matches' other searches
+ * are, and they can't starve those (the review of #1194, M1).
  */
-export type EnginePool = "match" | "solo" | "recluse";
+export type EnginePool = "match" | "solo" | "recluse" | "audit";
 
 /** Solo's share of a day's `cap`: ENGINE_SERVER.soloDailySearches, and never more than `soloShare` of it (a lowered cap, staging). */
 export const soloCap = (cap: number): number => Math.min(ENGINE_SERVER.soloDailySearches, Math.floor(cap * ENGINE_SERVER.soloShare));
+/** The judges' checks' slice of a day's `cap` (ENGINE_SERVER.auditShare): theirs alone; the rest of the day's searches get the rest. */
+export const checksCap = (cap: number): number => Math.floor(cap * ENGINE_SERVER.auditShare);
 
 /** Today's day (UTC), the key of the day's rows in engine_usage. */
 const today = () => new Date().toISOString().slice(0, 10);
@@ -62,10 +68,12 @@ async function bump(env: EngineEnv, key: string): Promise<number | null> {
 }
 
 /**
- * Counts one search against today's budget (and solo's share); false once it's spent (or if counting fails). His ("recluse"): on
- * his own row only, and always true (never refused, even if counting fails).
+ * Counts one search against today's budget (and solo's share); false once it's spent, null if counting fails (no search either: a
+ * failure, never read as a spent budget; the delta review of #1194, N2). His ("recluse"): on his own row only, and always true (never
+ * refused, even if counting fails). The judges' checks ("audit"): on their own row only, within checksCap; every other search within the
+ * rest of the day's budget.
  */
-async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<boolean> {
+async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<boolean | null> {
   if (!env.DB) return true;
   try {
     const day = today();
@@ -74,10 +82,11 @@ async function takeBudget(env: EngineEnv, pool: EnginePool = "match"): Promise<b
       return true;
     }
     const cap = Number(env.ENGINE_DAILY_SEARCHES ?? 3000);
+    if (pool === "audit") return ((await bump(env, `${day}:audit`)) ?? Infinity) <= checksCap(cap);
     if (pool === "solo" && ((await bump(env, `${day}:solo`)) ?? Infinity) > soloCap(cap)) return false;
-    return ((await bump(env, day)) ?? 0) <= cap;
+    return ((await bump(env, day)) ?? 0) <= cap - checksCap(cap);
   } catch {
-    return pool === "recluse";
+    return pool === "recluse" ? true : null;
   }
 }
 
@@ -122,12 +131,24 @@ export async function markEngine(env: EngineEnv, ok: boolean, why = ""): Promise
  * position Stockfish refuses (`stockfishRefuses`) is never sent: Stockfish ends its process on one, and the container
  * goes down with it until it restarts, taking every lobby's re-checks along. It's "no answer" instead (null), which
  * every caller already handles (DECISIONS.md, "The engine server never gets a position Stockfish refuses", Oct 15).
+ * `rejected`: called when the search will never be answered however often it's asked: such a position, or the container's 400 (more
+ * than ENGINE_SERVER.movesMax moves, a move or position it can't read). The judges fail that job closed at once rather than rest (the
+ * delta review 3 of #1194, M1: a 400 read as a blip rested the lobby, and an owed audit asked it again after every rest).
  */
-export async function containerScore(env: EngineEnv, instance: string, fen: string, moves: readonly string[], nodes: number, timeoutMs: number): Promise<MoveScore[] | null> {
+export async function containerScore(
+  env: EngineEnv,
+  instance: string,
+  fen: string,
+  moves: readonly string[],
+  nodes: number,
+  timeoutMs: number,
+  rejected?: () => void,
+): Promise<MoveScore[] | null> {
   if (!engineOn(env) || !moves.length) return null;
   const refused = stockfishRefuses(fen);
   if (refused) {
     console.log(`engine server: not sent, a position Stockfish refuses (${refused}): ${fen}`);
+    rejected?.();
     return null;
   }
   // The health view's marks are the match engine's alone (fair play's instance would blur them), and never awaited.
@@ -137,11 +158,13 @@ export async function containerScore(env: EngineEnv, instance: string, fen: stri
   try {
     const stub = getContainer(env.ENGINE!, instance);
     const res = await Promise.race([
-      stub.fetch("http://engine/score", { method: "POST", body: JSON.stringify({ fen, moves: [...new Set(moves)], nodes }) }),
+      // (`within`: how long this waits, so the container skips the search once nobody waits for it: engine/server.mjs.)
+      stub.fetch("http://engine/score", { method: "POST", body: JSON.stringify({ fen, moves: [...new Set(moves)], nodes, within: timeoutMs }) }),
       new Promise<null>((r) => setTimeout(() => r(null), timeoutMs)),
     ]);
     if (!res || !res.ok) {
       mark(false, res ? `answered ${res.status}` : "no answer in time");
+      if (res?.status === 400) rejected?.();
       return null;
     }
     const body = (await res.json()) as { moves?: MoveScore[] };
@@ -166,7 +189,7 @@ export async function engineHealth(
   const day = new Date(now).toISOString().slice(0, 10);
   const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
   const read = async <T>(sql: string, ...params: unknown[]) => (env.DB ? await env.DB.prepare(sql).bind(...params).first<T>().catch(() => null) : null);
-  const used = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", day);
+  const used = await read<{ searches: number }>("SELECT SUM(searches) AS searches FROM engine_usage WHERE day IN (?, ?)", day, `${day}:audit`);
   const his = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${day}:recluse`);
   const none = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${day}:recluse-none`);
   const noneBefore = await read<{ searches: number }>("SELECT searches FROM engine_usage WHERE day = ?", `${yesterday}:recluse-none`);
@@ -188,11 +211,55 @@ export async function engineHealth(
   };
 }
 
-/** One restricted search on the engine server; null if there's no server, no budget left, or no answer in time. `pool`: whose. */
-export async function serverScoreAt(env: EngineEnv, fen: string, moves: readonly string[], nodes = SERVER_RECHECK_NODES, pool: EnginePool = "match"): Promise<MoveScore[] | null> {
+/**
+ * One restricted search on the engine server; null if there's no server, no budget left, or no answer in time. `pool`: whose. `refused`:
+ * called when the day's budget for `pool` is spent (the search never went), so the judges can tell a spent budget from a failing server
+ * (the review of #1194, S3). Counting that fails isn't a refusal: no search, and a plain null, as a failing server's (its delta review, N2).
+ */
+export async function serverScoreAt(
+  env: EngineEnv,
+  fen: string,
+  moves: readonly string[],
+  nodes = SERVER_RECHECK_NODES,
+  pool: EnginePool = "match",
+  refused?: () => void,
+  rejected?: () => void,
+): Promise<MoveScore[] | null> {
   if (!engineOn(env) || !moves.length) return null;
-  if (!(await takeBudget(env, pool))) return null;
-  return containerScore(env, "engine-1", fen, moves, nodes, TIMEOUT_MS);
+  const budget = await takeBudget(env, pool);
+  if (budget === false) refused?.();
+  if (!budget) return null;
+  return containerScore(env, "engine-1", fen, moves, nodes, TIMEOUT_MS, rejected);
+}
+
+/**
+ * The judges' search (lobby-do.ts serve: a verdict, an audit, a lone check, a re-check, a late answer's check), `moves[0]` its anchor (the
+ * board's best). Up to ENGINE_SERVER.movesMax moves: one search, as serverScoreAt. More (the delta review 3 of #1194, M1: the container
+ * answers 400 to them): in groups it takes, every one with the anchor (judges.ts judgeGroups), the whole request counted once against `pool`
+ * (as serverAllMovesAt counts a position), the groups sharing ENGINE_SERVER.splitSearches searches' nodes (groupNodes), and sent together,
+ * each with TIMEOUT_MS from now: the container searches one at a time for every lobby, so another request's searches never queue between a
+ * request's groups, and two split requests at once both fit (the delta review 4 of #1194, M1). The answers put on the first group's scale
+ * through the anchor (mergeGroups). Null when serverScoreAt's would be, or any group goes unanswered; `refused` and `rejected` as
+ * serverScoreAt's.
+ */
+export async function serverJudgeAt(
+  env: EngineEnv,
+  fen: string,
+  moves: readonly string[],
+  nodes: number,
+  pool: EnginePool,
+  refused?: () => void,
+  rejected?: () => void,
+): Promise<MoveScore[] | null> {
+  const groups = judgeGroups(moves);
+  if (groups.length <= 1) return serverScoreAt(env, fen, groups[0] ?? [], nodes, pool, refused, rejected);
+  if (!engineOn(env)) return null;
+  const budget = await takeBudget(env, pool);
+  if (budget === false) refused?.();
+  if (!budget) return null;
+  const each = groupNodes(nodes, groups.length);
+  const answers = await Promise.all(groups.map((group) => containerScore(env, "engine-1", fen, group, each, TIMEOUT_MS, rejected)));
+  return mergeGroups(groups[0]![0], answers);
 }
 
 /**

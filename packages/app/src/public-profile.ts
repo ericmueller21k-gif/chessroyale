@@ -1,4 +1,4 @@
-import { CROWD_SETTINGS, DEFAULT_SETTINGS, HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, divisionTitle, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type ItemSlot, type RankedRecentGame, type RankView } from "@chessroyale/core";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, divisionTitle, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type ItemSlot, type ModeSummary, type RankedRecentGame, type RankView } from "@chessroyale/core";
 import type { PublicProfile } from "./account.ts";
 
 /**
@@ -44,15 +44,37 @@ export function seenLine(p: Pick<PublicProfile, "online" | "hidden" | "lastSeen"
   return { dot: false, text: `Last seen ${when === "Yesterday" ? "yesterday" : when} · ${joined}` };
 }
 
+/**
+ * Their longest day streak (Dec 3), or nothing for none: "Longest streak: 9 days". The level line shows it as a flame and the number
+ * (PublicProfile.tsx), with these words read aloud and on hover.
+ */
+export const streakLine = (best: number | null | undefined): string => (typeof best === "number" && best >= 1 ? `Longest streak: ${best} ${best === 1 ? "day" : "days"}` : "");
+
 /** The level line (Nov 9: real, from their XP): "Level 7"; empty from an older server (the line keeps its height either way). */
-export const levelLine = (level: number | undefined): string => (typeof level === "number" && level >= 1 ? `Level ${level}` : "");
+export const levelLine = (level: number | undefined): string => (typeof level !== "number" || level < 1 ? "" : `Level ${level}`);
+
+/**
+ * Their best Battle Tower floors (Eric, Nov 28: "on your actual profile we want to add your best climb in solo and your best climb in
+ * squad"; docs/decisions/2026-12-04-tower-squad-climbs.md): "Battle Tower: best solo floor 12 · best squad floor —", a dash for none (or
+ * hidden: banned or boss-flagged). On their profile and yours, its own line under the level, there while the page loads too.
+ */
+export const towerBestsLine = (bests: TowerBests | null | undefined): string => {
+  const { solo, squad } = towerBestsParts(bests);
+  return `${solo} · ${squad}`;
+};
+/** Its two halves ("Battle Tower: best solo floor 12", "best squad floor —"): a phone shows them on two lines, the second capitalized. */
+export const towerBestsParts = (bests: TowerBests | null | undefined): { solo: string; squad: string } => {
+  const floor = (n: number | null | undefined) => (typeof n === "number" && n >= 1 ? `floor ${n}` : "floor —");
+  return { solo: `Battle Tower: best solo ${floor(bests?.solo)}`, squad: `best squad ${floor(bests?.squad)}` };
+};
+type TowerBests = { solo: number | null; squad: number | null };
 
 /** An icon of their own (a drawing, or an older account's emoji), as opposed to the default pawn: it goes behind their pawn; the default gets the theme's light yellow. */
 export const hasOwnIcon = (icon: string | undefined): icon is string => !!icon && icon !== "♟";
 
 // ---------------- Ranked Standing ----------------
 
-/** What the card's menu offers, in its order: 1 v 1 first (the default). 50 v 50 and Squads have no ranks of their own yet. */
+/** What the card's menu offers, in its order: 1 v 1 first (the default), then 50 v 50's and Squads' own ranks (R2, Dec 5). */
 export const RANKED_MODES = [
   { id: "1v1", label: "1v1" },
   { id: "50v50", label: `${(CROWD_SETTINGS.lobbySize ?? DEFAULT_SETTINGS.lobbySize) / 2} v ${(CROWD_SETTINGS.lobbySize ?? DEFAULT_SETTINGS.lobbySize) / 2}` },
@@ -74,6 +96,16 @@ export const peakLine = (peak: RankView | null | undefined): string => `Peak ran
 
 /** Wins over games, whole percent ("58%"); "—" before a first game. */
 export const winRate = (wins: number, games: number): string => (games > 0 ? `${Math.round((100 * wins) / games)}%` : "—");
+
+/**
+ * A 50 v 50's or Squads' three stats on the card (R2): counted matches, 1st places and their share ("—" before a first match), labeled
+ * "1st %" as the ladder's column (in 50 v 50 a "win" can also be your team's: the review of #1258, N4).
+ */
+export const modeStats = (m: Pick<ModeSummary, "games" | "wins">): readonly (readonly [string, string])[] => [
+  [String(m.games), "Matches"],
+  [String(m.wins), "1st places"],
+  [winRate(m.wins, m.games), "1st %"],
+];
 
 /** "34 – 25". */
 export const recordText = (wins: number, losses: number): string => `${wins} – ${losses}`;
@@ -154,11 +186,12 @@ export const soloFormsBeaten = (mode: string, boss: Parameters<typeof recluseFor
 /**
  * One of the profile's other games (crowd, a raid, Squads, Classic) as a row. "Ranked" when it counted toward their rating (the
  * game's own flag: online, enough real players; the director's review, Oct 29: a 50 v 50 that moved your rating isn't casual),
- * else "Casual". Only a ranked 1 v 1 has RP.
+ * else "Casual". A ranked 1 v 1, 50 v 50 or Squads match has its RP.
  */
 function resultRow(r: PublicProfile["recent"][number], i: number, now: number): RecentRow {
   const sub = `${r.ranked === true ? "Ranked" : "Casual"} · ${ago(r.playedAt, now)}`;
-  const base = { key: `r${r.playedAt}-${i}`, at: r.playedAt, sub, rp: rpChange(null) };
+  // (A 50 v 50's or Squads' rank points since R2, Dec 5: "—" where none moved.)
+  const base = { key: `r${r.playedAt}-${i}`, at: r.playedAt, sub, rp: rpChange(r.mode === "crowd" || r.mode === "squads" ? r.rp : null) };
   if (r.mode === "boss") {
     const def = bossDef(r.bossId);
     const known = !!(r.bossId || r.bossElo);

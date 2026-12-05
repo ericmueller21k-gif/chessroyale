@@ -5,6 +5,7 @@
  * three copies of it, so it costs nothing per frame but three image draws for each away pawn on screen (none when nobody's away).
  */
 import { art2d } from "./paint.ts";
+import { upName } from "./frame-report.ts";
 
 
 /** The Z's pixels (its dark rim is the pixels round them). */
@@ -18,9 +19,10 @@ const TRIP_MS = 2400;
 const ZS = 3;
 
 let art: HTMLCanvasElement | null = null;
-function glyph(): HTMLCanvasElement {
+/** The Z's picture, made once. (The town asks its picture service for it, so it's on the GPU before a frame draws it: render.ts.) */
+export function zzzGlyph(): HTMLCanvasElement {
   if (art) return art;
-  const c = document.createElement("canvas");
+  const c = upName(document.createElement("canvas"), "zzz");
   c.width = c.height = SIDE * PX;
   const g = art2d(c);
   const on = (x: number, y: number) => Z[y - 1]?.[x - 1] === "o";
@@ -44,10 +46,9 @@ interface Drawer {
 
 /**
  * Draws a "zzz" whose first Z starts at (x, y) (just over a head, a little right of it), `s` its scale (1: a Z from 8 to 13 px tall),
- * at `alpha`, as it is at `now` (ms). Leaves globalAlpha at 1.
+ * at `alpha`, as it is at `now` (ms); `img`: the Z's picture (the town's, from its picture service). Leaves globalAlpha at 1.
  */
-export function drawZzz(g: Drawer, x: number, y: number, s: number, now: number, alpha = 1): void {
-  const img = glyph();
+export function drawZzz(g: Drawer, x: number, y: number, s: number, now: number, alpha = 1, img: CanvasImageSource = zzzGlyph()): void {
   // (Pixel art, drawn without smoothing: crisp, and the cheapest draw there is for a software renderer.)
   const smooth = g.imageSmoothingEnabled;
   g.imageSmoothingEnabled = false;

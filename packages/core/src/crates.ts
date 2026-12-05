@@ -1,5 +1,5 @@
 import { mulberry32, type Rng } from "./rng.ts";
-import { MYTHIC_CRATE_ODDS, OUTFIT } from "./settings.ts";
+import { MYTHIC_CRATE_ODDS, OUTFIT, PURITY_LOOK } from "./settings.ts";
 
 /**
  * Crates: cosmetic items in stacked layers of rarity. Every drop rolls three things independently:
@@ -7,8 +7,8 @@ import { MYTHIC_CRATE_ODDS, OUTFIT } from "./settings.ts";
  *      supply box in Beta), which opens to one of that tier's items evenly, or on Fischer Random (Legendary and
  *      Mythic items only),
  *   2. its color (red and yellow common, Pearl the rarest), and
- *   3. its purity: 100% minus a blemish of 0-100% (blotches over that share of its color). At 90%+ purity it's
- *      shiny; at 0% it's blotched all over, a darker shade of its color.
+ *   3. its purity: 100% minus a "blemish" of 0-100%. What a purity draws is `purityLook`: shiny at 90%+, a sparkle at 80%+,
+ *      clean down to 25%, a small blemish below that, and at exactly 0% the whole item a darker shade of its color.
  * Nothing here changes how a match is played or scored. The tiers run Common to Mythic, the ladder players know (the
  * Puzzle Pirates names went to player ranks, Oct 6, 2026).
  */
@@ -187,7 +187,8 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   // test the feel"): every boss's ride, the same way (docs/decisions/2026-11-01-rides-v2.md); names and lines are the drawings'.
   { id: "riding-chirp", name: "Riding Chirp", tier: "mythic", slot: "ride", description: "Chirp, Chub's trusty grasshopper. Goes one square per hop, and chirps about it the whole way." },
   { id: "moon-ride", name: "Moon's Ride", tier: "mythic", slot: "ride", description: "A sleepy crescent that gives rides on its way to bed. Mind the horns; it never minds anything." },
-  { id: "hollow-bulb", name: "Hollow's Bulb", tier: "mythic", slot: "ride", colors: 2, description: "One bulb from Hollow's strand, gone rogue. Runs on darkness; somehow still lights up." },
+  // (Nov 28, Eric: the bulb "looks really cheap"; now a small cloud of his dark smoke, its id kept: players own it.)
+  { id: "hollow-bulb", name: "Hollow's Smog", tier: "mythic", slot: "ride", colors: 2, description: "A scrap of Hollow's own dark, rolled up and tamed. It goes where you go and leaves a little gloom behind." },
   { id: "smudgy-brush", name: "Brush Ride", tier: "mythic", slot: "ride", description: "Smudgy's spare brush. It flies fine; it just won't stop signing its work in the air." },
   { id: "alfil-howdah", name: "Alfil's Howdah", tier: "mythic", slot: "ride", description: "A baby mammoth with a tiny throne on its back. It plods, you reign, nobody hurries." },
   { id: "balloon-pup", name: "Balloon Pup", tier: "mythic", slot: "ride", description: "A very good boy, twisted from one very long balloon. Do not bring a pin to the park." },
@@ -476,7 +477,7 @@ const bossCrate = (boss: string, name: string, ride: string): BossCrateDef => ({
 
 /**
  * Every boss's crate (only those whose home has a shop so far: Babur's, Puddles', Alfil's, Big Boy's, Timber's, Dash's, Hollow's (Nov 3,
- * with Hollow's Bulb), Wrangler's (Nov 4, with Pen Pony; `pig`, his home's id), Grex's (Nov 4, with Giraffe Gallop; `grex`,
+ * with Hollow's Bulb, Hollow's Smog since Nov 28), Wrangler's (Nov 4, with Pen Pony; `pig`, his home's id), Grex's (Nov 4, with Giraffe Gallop; `grex`,
  * his home's id) and Ginger's (Nov 5, with the Candy Cane Sled; `gingerbread`, his home's id and his boss id: its crate's id is
  * `boss-gingerbread`, never the Gingerbread Man skin's `gingerbread`) and Folio's (Nov 5, with the Paper Crane). Timber's
  * and Dash's (Nov 3), and Birdie's (Nov 23, with Birdie's Train), are shown and sold to admins only while they're in the game for admins
@@ -549,6 +550,31 @@ export const purity = (blemish: number) => Math.round((100 - blemish) * 10) / 10
 
 /** Shiny: 90% purity or more (as shown). */
 export const isShiny = (blemish: number) => purity(blemish) >= 90;
+
+/**
+ * What an item's purity draws (Eric, Dec 5; `PURITY_LOOK` in settings.ts), the one place every drawing asks:
+ * - `shine`: 90%+, the rolling shine (`isShiny`).
+ * - `sparkle`: 80% to 89.9%, a glint or two over the item.
+ * - `clean`: 25% to 79.9%, nothing over its color.
+ * - `blemish`: 0.1% to 24.9%, blotches over `cover`% of the item, none at 25% growing to 20% just above 0%.
+ * - `dark`: exactly 0%, the whole item one darker shade (`cover` 100: blotched all over).
+ * - `dots`: exactly 0% with blemishes off, a scatter of small round dots.
+ * With blemishes off, 0.1% to 24.9% is `clean`. `cover` is the share the blotches cover (0 unless `blemish` or `dark`).
+ */
+export type PurityFinish = "shine" | "sparkle" | "clean" | "blemish" | "dark" | "dots";
+export function purityLook(blemish: number, blemishes: boolean = PURITY_LOOK.blemishes): { finish: PurityFinish; cover: number } {
+  const p = purity(blemish);
+  if (p >= 90) return { finish: "shine", cover: 0 };
+  if (p >= PURITY_LOOK.sparkleFrom) return { finish: "sparkle", cover: 0 };
+  if (p >= PURITY_LOOK.cleanFrom) return { finish: "clean", cover: 0 };
+  if (p <= 0) return blemishes ? { finish: "dark", cover: 100 } : { finish: "dots", cover: 0 };
+  if (!blemishes) return { finish: "clean", cover: 0 };
+  const cover = Math.min(PURITY_LOOK.maxCover, (PURITY_LOOK.maxCover * (PURITY_LOOK.cleanFrom - p)) / PURITY_LOOK.cleanFrom);
+  return { finish: "blemish", cover: Math.round(cover * 100) / 100 };
+}
+
+/** Sparkle: 80% to 89.9% purity (as shown), a step below shiny. */
+export const isSparkle = (blemish: number) => purityLook(blemish).finish === "sparkle";
 
 /**
  * The purity roll: the chance of each band of purity (`low` to `high`, as shown, to one decimal place), even within

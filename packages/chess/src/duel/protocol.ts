@@ -24,6 +24,8 @@ export type DuelGamePhase = "waiting" | "versus" | "vote" | "overlay" | "play" |
 
 /** A game as a player sees it (everything is public between the two). */
 export interface DuelView {
+  /** A Weekly Cup game (docs/areas/events.md): its event, round and board (the strip says "Weekly Cup · Round 4 · Board 18"). */
+  event?: { id: string; name: string; round: number; rounds: number | null; board: number };
   code: string;
   phase: DuelGamePhase;
   players: Record<Color, DuelPlayerView>;
@@ -67,10 +69,18 @@ export interface DuelOutcome {
    * before your 3rd move), and the rank points it cost on top (0 in placements, or with fair play holding your rank). Missing: neither.
    */
   conduct?: { kind: "dodge" | "leave"; rp: number };
-  /** An unranked game: a test's clock on a server without test switches (nothing recorded). */
+  /**
+   * An unranked game: a test's clock on a server without test switches (nothing recorded), a Weekly Cup game (never rated), or since Dec 3
+   * the same two players past their day's ranked games (RANKED_1V1.pair) or a resident's game with a person (kept, nothing of a rank moved).
+   */
   unranked?: boolean;
   /** The game's XP (Nov 9; server/xp.ts), for the result screen's XP box. Missing: an older server, or none decided (no database). */
   xp?: XpGrant;
+  /**
+   * Fair play's check (Dec 1; server fairplay-duel.ts): this device scores these plies of the game (both sides', the judge's job: duel
+   * judge.ts) and posts its numbers to POST /api/1v1/judge. Missing: nothing to score (an aborted or unranked game, or too short).
+   */
+  judge?: { game: string; plies: number[] };
 }
 
 /** The server's answer to an app on another protocol: it reloads (once) to get the new app. */
@@ -79,8 +89,11 @@ export const DUEL_UPDATE = "HunChess has been updated. Reloading…";
 export type DuelClientMessage =
   | { t: "hello"; v?: number }
   | { t: "pick"; zone: DuelZone }
-  /** `ply`: the move's place (0 for White's first), so a resent move is never played twice. */
-  | { t: "move"; uci: string; ply: number }
+  /**
+   * `ply`: the move's place (0 for White's first), so a resent move is never played twice. `away`: times the mover's page was switched
+   * away from while it was their move (fair play's case page only, never scored: Dec 1; only a browser can see it).
+   */
+  | { t: "move"; uci: string; ply: number; away?: number }
   /** Resign; before both first moves, abort. */
   | { t: "resign" }
   /** Offer a draw, or accept the other side's offer. */
@@ -91,7 +104,8 @@ export type DuelClientMessage =
   | { t: "sync" };
 
 export type DuelServerMessage = (
-  | { t: "welcome"; you: Color; game: DuelView; v: number; test?: boolean }
+  /** `watch`: a watcher's (`/ws?watch=1`, the town's spectator view, Nov 27): `you` means nothing; it hears the game, never a chat or an outcome. */
+  | { t: "welcome"; you: Color; game: DuelView; v: number; test?: boolean; watch?: true }
   /** The game in full (a phase change, a sync). */
   | { t: "game"; game: DuelView }
   | { t: "picks"; picks: Record<Color, DuelZone | null> }

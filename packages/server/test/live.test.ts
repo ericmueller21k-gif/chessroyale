@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
-import { FRONT_DOOR, itemDef } from "@chessroyale/core";
+import { FRONT_DOOR, GAMES_TODAY, itemDef } from "@chessroyale/core";
 import { createGuest, ensureSchema, lobbyResult, profile, publicProfile, recordResult, signInWithIdentity, touchSession, updateProfile, userFromToken, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { equipLocker, openCrate } from "../src/locker.ts";
-import { liveCounts, recordWait, reportLobby, typicalWait, type LobbySummary } from "../src/live.ts";
+import { forgetGamesToday, gamesPlayed, gamesToday, liveCounts, recordWait, reportLobby, typicalWait, type LobbySummary } from "../src/live.ts";
 import { stockCrates } from "./memory-db.ts";
 
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
@@ -115,6 +115,59 @@ describe("the live line", () => {
     // Waits older than a week don't count.
     expect(await typicalWait(sql, "crowd", now + 8 * 86_400_000)).toBeNull();
     expect((await liveCounts(sql, now)).waits).toEqual({ crowd: 20, boss: null });
+  });
+
+  it("games played today: every kind of recorded match in the last 24 hours, an online match once; older ones not; kept 5 minutes", async () => {
+    const { sql, db } = memoryDb();
+    await ensureSchema(sql);
+    const now = 100 * 86_400_000;
+    const day = GAMES_TODAY.windowHours * 3_600_000;
+    const [a, b, c] = [await createGuest(sql, now - day * 2, "Ann"), await createGuest(sql, now - day * 2, "Bo"), await createGuest(sql, now - day * 2, "Cy")];
+    const solo = { online: false, placement: 1, players: 100 } as const;
+    // Solo: a 50 v 50 with bots, Boss alone, a Battle Tower floor, a classic bot game, a game left (recorded as a loss): one each.
+    await recordResult(sql, a.user.id, { ...solo, mode: "crowd" }, now - 60_000);
+    await recordResult(sql, a.user.id, { ...solo, mode: "boss", players: 1 }, now - 120_000);
+    await recordResult(sql, b.user.id, { ...solo, mode: "boss", players: 1 }, now - 3_600_000);
+    await recordResult(sql, c.user.id, { ...solo, mode: "classic", players: 64 }, now - day + 10 * 60_000);
+    await recordResult(sql, c.user.id, { ...solo, mode: "crowd", placement: 100, abandoned: true }, now - 5_000);
+    // Online: one 50 v 50 with three players' rows (once), a raid, a Squads match with the same code as the 50 v 50 (its own).
+    for (const u of [a, b, c]) await recordResult(sql, u.user.id, { mode: "crowd", online: true, lobby: "ABCDE", placement: 2, players: 100 }, now - 600_000);
+    await recordResult(sql, a.user.id, { mode: "boss", online: true, lobby: "FGHJK", placement: 1, players: 4 }, now - 900_000);
+    await recordResult(sql, b.user.id, { mode: "squads", online: true, lobby: "ABCDE", placement: 3, players: 8 }, now - 900_000);
+    // 1 v 1: two played games, and one aborted before both first moves (two dodge marks, one game); a leave's mark is its game's.
+    const game = (id: string, ended: number) =>
+      sql.run(
+        "INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce) VALUES (?, ?, ?, '3+2', 'w', 'mate', '', '', ?, ?, 'n')",
+        id, a.user.id, b.user.id, ended - 60_000, ended,
+      );
+    const mark = (uid: string, id: string, kind: string, at: number) =>
+      sql.run("INSERT INTO ranked_conduct (user_id, match_id, at, mode, kind, games, rp, nonce) VALUES (?, ?, ?, '1v1', ?, 1, 5, 'n')", uid, id, at, kind);
+    await game("g1", now - 30_000);
+    await game("g2", now - 7_200_000);
+    await mark(a.user.id, "g2", "leave", now - 7_200_000);
+    await mark(a.user.id, "g3", "dodge", now - 50_000);
+    await mark(b.user.id, "g3", "dodge", now - 50_000);
+    // Older than the window: none of these.
+    await recordResult(sql, a.user.id, { ...solo, mode: "crowd" }, now - day - 1);
+    await recordResult(sql, a.user.id, { mode: "crowd", online: true, lobby: "OLDER", placement: 1, players: 100 }, now - day - 60_000);
+    await game("g0", now - day - 1);
+    await mark(c.user.id, "g9", "dodge", now - day - 1);
+    // (By time, through results (played_at), never a scan of every result: the outside audit of Dec 4, finding 6.)
+    let counted = "";
+    await gamesPlayed({ ...sql, first: (q: string, ...p: unknown[]) => ((counted = q), sql.first(q, ...p)) } as Sql, now - day);
+    const plan = (db.prepare(`EXPLAIN QUERY PLAN ${counted}`).all(now - day) as { detail: string }[]).map((r) => r.detail);
+    expect(plan.filter((d) => /\bresults\b/.test(d))).toEqual(expect.arrayContaining([expect.stringContaining("USING INDEX results_played")]));
+    expect(plan.filter((d) => /^SCAN results\b/.test(d))).toEqual([]);
+    expect(await gamesPlayed(sql, now - day)).toBe(5 + 3 + 3);
+    // Served from memory: a new game shows only after GAMES_TODAY.refreshMinutes.
+    forgetGamesToday();
+    expect(await gamesToday(sql, now)).toBe(11);
+    await game("g4", now + 1_000);
+    expect(await gamesToday(sql, now + 60_000)).toBe(11);
+    expect(await gamesToday(sql, now + GAMES_TODAY.refreshMinutes * 60_000)).toBe(12);
+    // And on the live line.
+    forgetGamesToday();
+    expect((await liveCounts(sql, now + 2_000)).gamesToday).toBe(12);
   });
 
   it("GET /api/live answers without an account and marks a session's account online", async () => {

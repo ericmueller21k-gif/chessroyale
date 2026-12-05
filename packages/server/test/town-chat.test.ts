@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FAIRPLAY, TOWN_CHAT } from "@chessroyale/core";
+import { BOSS_TOKENS, FAIRPLAY, TOWN_CHAT } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { handleAdmin } from "../src/admin.ts";
@@ -7,11 +7,12 @@ import { CHAT_OFF, decideChat } from "../src/chat-mod.ts";
 import { LINE_GONE } from "../src/fairplay.ts";
 import { LiveHub } from "../src/live-hub.ts";
 import { CHAT_NOT_ALLOWED, CHAT_NO_CONTACT, rot13 } from "../src/text-filter.ts";
-import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, TOWN_CHAT_PAUSED, expireTownCache, forgetTownCache, townRemoveResponse, townSlice, type TownHub } from "../src/town-chat-api.ts";
-import { TOWN_COLOR_LIMIT, TOWN_EMPTY, TOWN_REPEAT, TOWN_TOO_LONG, TownChat, challengeText, charCount, endsChallenge, enterOnly, enterText, tidyColor, tidyMessage, townSince, townWait, type TownSender } from "../src/town-chat.ts";
+import { CHAT_REPORT_AGE, SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, TOWN_CHAT_PAUSED, expireTownCache, forgetTownCache, townRemoveResponse, townSlice, type TownHub } from "../src/town-chat-api.ts";
+import { TOWN_COLOR_LIMIT, TOWN_EMPTY, TOWN_REPEAT, TOWN_TOO_LONG, TownChat, challengeText, charCount, endsChallenge, enterText, tidyColor, tidyMessage, townSince, townWait, type TownSender } from "../src/town-chat.ts";
 import { caseDetail } from "../src/admin.ts";
 import { decide } from "../src/fairplay.ts";
 import { memoryDb } from "./memory-db.ts";
+import { soloLog } from "./solo-log.ts";
 
 /**
  * The town square's typed chat on the server (town-chat.ts, town-chat-api.ts, the live hub's room;
@@ -241,13 +242,6 @@ describe("town chat: \"Ann has entered the town.\" (Eric, Nov 12: \"we have to w
     expect(c.empty).toBe(true);
   });
 
-  it("a device marked too young reads the \"entered\" lines alone: no one's typed words, no challenge lines", () => {
-    const c = new TownChat();
-    c.post(ann, "hello", T0);
-    c.arrive(bo, T0, true);
-    c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0);
-    expect(enterOnly(townSince(c.snapshot(T0), 0)).lines.map((l) => l.text)).toEqual(["Bo has entered the town."]);
-  });
 });
 
 describe("town chat: the live hub holds it in memory only", () => {
@@ -349,8 +343,10 @@ describe("town chat: the API", () => {
       );
       return res!;
     };
-    const signedIn = async (name: string) => {
+    const signedIn = async (name: string, chatOn = true) => {
       const u = await player(sql, name);
+      // (Chat's opt-in on, as a player who chats has it: Dec 3, the town honors it as every chat does.)
+      if (chatOn) await sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", u.id);
       return { user: u, token: await createSession(sql, u.id, Date.now()) };
     };
     return { sql, d1, env, hub, call, signedIn };
@@ -364,39 +360,83 @@ describe("town chat: the API", () => {
     const guest = await createGuest(sql, Date.now(), "Guesty");
     const texts = async () => (await hub.townRead()).lines.map((l) => l.text);
     const start = async (token: string, town?: string) => ((await (await call("/api/boss/solo/start", token, town ? { town } : {})).json()) as { battle: string | null }).battle!;
-    const finish = (token: string, battle: string, end: object) => call("/api/boss/solo/finish", token, { battle, ...end });
+    // (A battle the server counts: its record, and BOSS_TOKENS.minutes on the server's clock, here by moving its start back.)
+    const played = (userId: string) => sql.run("UPDATE solo_battles SET started_at = started_at - ? WHERE user_id = ?", BOSS_TOKENS.minutes * 60_000, userId);
+    const finish = (token: string, battle: string, end: object) => call("/api/boss/solo/finish", token, { battle, log: soloLog(12), ...end });
     // A plain Boss alone (no `town`) posts nothing; a challenge's start does.
     await start(a.token);
     expect(await texts()).toEqual([]);
     const b1 = await start(a.token, "alfil");
     expect(await texts()).toEqual(["Ann challenged Alfil!"]);
     // A surrender before 10 moves is a quit: no line, and the next start posts none.
+    await played(a.user.id);
     expect((await finish(a.token, b1, { outcome: "surrendered", moves: 4 })).status).toBe(200);
     const b2 = await start(a.token, "alfil");
     expect(await texts()).toEqual(["Ann challenged Alfil!"]);
-    // Its finish: how it went, your moves (the device's word); the answer is as before (no extra fields).
-    const done = await finish(a.token, b2, { outcome: "lost", moves: 21 });
-    expect(await done.json()).toEqual({ counted: false, token: null });
+    // A finish the server didn't count (the town audit, M2: seconds after its start, or with no record of the game) posts no line,
+    // whatever the device says of it. (It posted "Ann beat Alfil in 1 move!".) It still ends the challenge: the test below.
+    const quick = await finish(a.token, b2, { outcome: "won", moves: 1 });
+    expect(await quick.json()).toEqual({ counted: false, token: null });
+    const b2b = await start(a.token, "alfil");
+    await played(a.user.id);
+    expect(await (await call("/api/boss/solo/finish", a.token, { battle: b2b, outcome: "won", moves: 30 })).json()).toEqual({ counted: false, token: null });
+    expect(await texts()).toEqual(["Ann challenged Alfil!"]);
+    // A counted one: how it went, your moves (the device's word); the answer is as before (no extra fields).
+    const b2c = await start(a.token, "alfil");
+    await played(a.user.id);
+    const done = await finish(a.token, b2c, { outcome: "lost", moves: 21 });
+    expect(await done.json()).toEqual({ counted: true, token: null });
     expect(await texts()).toEqual(["Ann challenged Alfil!", "Alfil beat Ann in 21 moves."]);
-    // Once: finishing it again posts nothing; a made-up outcome posts nothing.
-    await finish(a.token, b2, { outcome: "won", moves: 99 });
+    // Once: finishing it again posts nothing; a made-up outcome posts nothing; and a new start inside TOWN_CHAT.challengeGapMs of
+    // the last start line posts none (it posted a second "Ann challenged Alfil!").
+    await finish(a.token, b2c, { outcome: "won", moves: 99 });
     const b3 = await start(a.token, "alfil");
+    await played(a.user.id);
     await finish(a.token, b3, { outcome: "champion", moves: 3 });
-    expect(await texts()).toEqual(["Ann challenged Alfil!", "Alfil beat Ann in 21 moves.", "Ann challenged Alfil!"]);
+    expect(await texts()).toEqual(["Ann challenged Alfil!", "Alfil beat Ann in 21 moves."]);
     // A guest's challenge: nothing in the town's chat.
     await start(guest.token, "alfil");
-    expect((await texts()).length).toBe(3);
+    expect((await texts()).length).toBe(2);
     // A boss in the game for admins first (Timber, BOSS_ADMIN_FIRST): his challenge and its finish post nothing (Nov 3).
     const b4 = await start(a.token, "timber");
+    await played(a.user.id);
     await finish(a.token, b4, { outcome: "won", moves: 30 });
-    expect((await texts()).length).toBe(3);
+    expect((await texts()).length).toBe(2);
     // Dash's too (admins first; his challenge from his home since Nov 3).
     const b5 = await start(a.token, "dash");
+    await played(a.user.id);
     await finish(a.token, b5, { outcome: "lost", moves: 25 });
-    expect((await texts()).length).toBe(3);
-    // The lines read as the server's own: no account, no name.
+    expect((await texts()).length).toBe(2);
+    // The lines read as the server's own (no name), with the challenger's account behind them (Dec 4: it was empty).
     const read = await live(await call("/api/live?town=0", a.token));
-    expect(read.town!.lines.every((l) => l.from === "" && l.name === "")).toBe(true);
+    expect(read.town!.lines.every((l) => l.from === a.user.id && l.name === "")).toBe(true);
+  });
+
+  it("the review of #1231, S-3: the room is told of a battle the server didn't count, so a quick loss doesn't silence the next challenge's line", async () => {
+    vi.useFakeTimers({ now: T0, toFake: ["Date"] });
+    const { call, signedIn, hub } = await setup();
+    const a = await signedIn("Ann");
+    const start = async () => ((await (await call("/api/boss/solo/start", a.token, { town: "alfil" })).json()) as { battle: string }).battle;
+    const b1 = await start();
+    // Ann loses in 3 minutes: under BOSS_TOKENS.minutes, so the server doesn't count it and no result line goes out.
+    vi.setSystemTime(T0 + 3 * 60_000);
+    expect(await (await call("/api/boss/solo/finish", a.token, { battle: b1, log: soloLog(12), outcome: "lost", moves: 12 })).json()).toEqual({ counted: false, token: null });
+    expect((await hub.townRead()).lines.map((l) => l.text)).toEqual(["Ann challenged Alfil!"]);
+    // An hour later she challenges again, and its line goes out (her start lines stayed silent for a day).
+    vi.setSystemTime(T0 + 63 * 60_000);
+    await start();
+    expect((await hub.townRead()).lines.map((l) => l.text)).toEqual(["Ann challenged Alfil!"]);
+    expect((await hub.townRead()).lines[0]!.at).toBe(T0 + 63 * 60_000);
+  });
+
+  it("the town audit, M2: a script's loop of starts and finishes posts one line, where it posted two a pair", async () => {
+    const { call, signedIn, hub } = await setup();
+    const a = await signedIn("Ann");
+    for (let k = 0; k < 10; k++) {
+      const { battle } = (await (await call("/api/boss/solo/start", a.token, { town: "alfil" })).json()) as { battle: string };
+      expect(await (await call("/api/boss/solo/finish", a.token, { battle, outcome: "won", moves: 1 })).json()).toEqual({ counted: false, token: null });
+    }
+    expect((await hub.townRead()).lines.map((l) => l.text)).toEqual(["Ann challenged Alfil!"]);
   });
 
   it("signed-in players send and read each other's lines with the live poll; a guest reads them too (Eric, on #542) but can't send", async () => {
@@ -446,7 +486,15 @@ describe("town chat: the API", () => {
     expect((await call("/api/town/chat", guest.token, { text: "hi" })).status).toBe(401);
   });
 
-  it("a device the age gate marked too young gets no one's typed words (only the server's \"entered the town\" lines: Nov 12) and can't send, even signed in from before", async () => {
+  it("an account with chat's opt-in off sends nothing (Dec 3, the town audit's S3: the town honors it as every chat does)", async () => {
+    const { call, signedIn } = await setup();
+    const a = await signedIn("Ann", false);
+    const r = await call("/api/town/chat", a.token, { text: "hello" });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ message: "Turn on chat first.", chatOff: true });
+  });
+
+  it("a device the age gate marked too young reads players' lines as a guest does (Dec 3, Eric: \"the underage can just read like guests\"; Nov 12 to Dec 3 it got the \"entered the town\" lines alone) and can't send, even signed in from before", async () => {
     const { call, signedIn } = await setup();
     const a = await signedIn("Ann");
     const b = await signedIn("Bo");
@@ -454,10 +502,11 @@ describe("town chat: the API", () => {
     expect((await call("/api/town/here", a.token, { c: 3, r: 4, idleMs: 0, hidden: false })).status).toBe(200);
     forgetTownCache(); // (this Worker's copy of the room is up to TOWN_CHAT.readCacheMs old: the line shows on the next read)
     expect((await live(await call("/api/live?town=0", b.token))).town!.lines.map((l) => l.text)).toEqual(["hello", "Ann has entered the town."]);
-    expect((await live(await call("/api/live?town=0", b.token, undefined, "; hc_age=under"))).town!.lines).toMatchObject([{ text: "Ann has entered the town.", sys: "enter", from: "", name: "" }]);
+    expect((await live(await call("/api/live?town=0", b.token, undefined, "; hc_age=under"))).town!.lines.map((l) => l.text)).toEqual(["hello", "Ann has entered the town."]);
     const r = await call("/api/town/chat", b.token, { text: "hi" }, "; hc_age=under");
     expect(r.status).toBe(403);
     expect(await r.json()).toEqual({ message: TOWN_CHAT_AGE });
+    expect(TOWN_CHAT_AGE).toBe("Chat is read-only.");
   });
 
   it("the server's limits: the 15 s wait, 80 characters, the filter's reasons; names from the account, filtered", async () => {
@@ -561,8 +610,10 @@ describe("town chat: the API", () => {
     // It opens a watch case, as reports do; the same line again is "already".
     expect(await sql.first("SELECT status FROM fairplay_cases WHERE user_id = ?", troll.user.id)).toEqual({ status: "watch" });
     expect(await (await report({ target: troll.user.id, reason, line: sent.line.n })).json()).toMatchObject({ ok: true, already: true });
-    // The profile sheet's reasons are unchanged, and a profile report the same day still goes (it's not a line's).
-    expect(FAIRPLAY.reports.reasons).toEqual(["Cheating", "Offensive name or icon", "Something else"]);
+    // The profile sheet's reasons (its chat reason since Dec 3: chat-report.test.ts), and a profile report the same day still goes (it's
+    // not a line's).
+    expect(FAIRPLAY.reports.reasons).toEqual(["Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"]);
+    expect(FAIRPLAY.reports.reasons).not.toContain(reason);
     expect(await (await report({ target: troll.user.id, reason: "Offensive name or icon" })).json()).toMatchObject({ ok: true });
     expect(await (await report({ target: troll.user.id, reason: "Offensive name or icon" })).json()).toMatchObject({ ok: true, already: true });
     // A moderator sees what was said, and when, on fair play's page.
@@ -776,8 +827,10 @@ describe("town chat: the API after the review", () => {
         new Request(`https://hunchess.test${path}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", ...(token ? { cookie: `hc_session=${token}` } : {}), ...headers }, body }),
         env as never,
       ))!;
-    const signedIn = async (name: string) => {
+    const signedIn = async (name: string, chatOn = true) => {
       const u = await player(sql, name);
+      // (Chat's opt-in on, as a player who chats has it: Dec 3, the town honors it as every chat does.)
+      if (chatOn) await sql.run("UPDATE users SET chat_on = 1 WHERE id = ?", u.id);
       return { user: u, token: await createSession(sql, u.id, Date.now()) };
     };
     return { sql, d1, env, call, signedIn, posted };
@@ -816,7 +869,12 @@ describe("town chat: the API after the review", () => {
     expect(await g.json()).toEqual({ message: SIGN_IN_TO_TOWN_CHAT });
     const y = await call("/api/report", ann.token, JSON.stringify(report), { cookie: `hc_session=${ann.token}; hc_age=under` });
     expect(y.status).toBe(403);
-    expect(await y.json()).toEqual({ message: TOWN_CHAT_AGE });
+    // (A too-young device's words never state the age rule or ask a child to sign in: the review of #1228, S3.)
+    expect(await y.json()).toEqual({ message: CHAT_REPORT_AGE });
+    expect(CHAT_REPORT_AGE).toBe("You can't report chat on this device.");
+    // (A guest on a too-young device: the same words, never "Sign in…".)
+    const gy = await call("/api/report", guest.token, JSON.stringify(report), { cookie: `hc_session=${guest.token}; hc_age=under` });
+    expect([gy.status, await gy.json()]).toEqual([403, { message: CHAT_REPORT_AGE }]);
     expect((await call("/api/report", ann.token, JSON.stringify(report))).status).toBe(200);
     // The reviewer (its token): the report, without the words; an admin sees them.
     expect(JSON.stringify(await caseDetail(sql, troll.user.id, { email: false }))).not.toContain("potato");
@@ -840,7 +898,7 @@ describe("town chat: the API after the review", () => {
 });
 
 describe("town chat: a boss challenged from the town (the server's lines; Eric, Nov 2)", () => {
-  const won = (battle: string, moves: number | null = 34, token: string | null = null) => ({ kind: "finish" as const, battle, outcome: "won" as const, moves, token });
+  const won = (battle: string, moves: number | null = 34, token: string | null = null) => ({ kind: "finish" as const, battle, counted: true, outcome: "won" as const, moves, token });
 
   it("the words: the start, each way it ends with your moves, a surrender after enough moves, a token dropped on the end", () => {
     expect(challengeText("Ann", "Alfil")).toBe("Ann challenged Alfil!");
@@ -857,15 +915,15 @@ describe("town chat: a boss challenged from the town (the server's lines; Eric, 
     expect(TOWN_CHAT.challengeSurrenderMoves).toBe(10);
   });
 
-  it("a start posts its line, the server's own (no account, no name); its battle's finish posts how it went and closes it", () => {
+  it("a start posts its line, the server's own (no name; the challenger's account behind it since Dec 4); its battle's finish posts how it went and closes it", () => {
     const c = new TownChat();
     const start = c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0);
-    expect(start).toMatchObject({ n: 1, from: "", name: "", text: "Ann challenged Alfil!", sys: "challenge" });
+    expect(start).toMatchObject({ n: 1, from: "ann", name: "", text: "Ann challenged Alfil!", sys: "challenge" });
     expect(c.challengeOpen("ann")).toBe(true);
     // (Another battle's finish, or a finish with nothing open, posts nothing.)
     expect(c.challenge(ann, "", won("other"), T0 + 1)).toBeNull();
     expect(c.challenge(bo, "", won("b1"), T0 + 1)).toBeNull();
-    expect(c.challenge(ann, "", won("b1"), T0 + 2)).toMatchObject({ n: 2, text: "Ann beat Alfil in 34 moves!", sys: "challenge" });
+    expect(c.challenge(ann, "", won("b1"), T0 + 2)).toMatchObject({ n: 2, from: "ann", name: "", text: "Ann beat Alfil in 34 moves!", sys: "challenge" });
     expect(c.challengeOpen("ann")).toBe(false);
     // Once only: the same finish again is nothing.
     expect(c.challenge(ann, "", won("b1"), T0 + 3)).toBeNull();
@@ -876,19 +934,91 @@ describe("town chat: a boss challenged from the town (the server's lines; Eric, 
     const c = new TownChat();
     expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0)).not.toBeNull();
     // Quit: a leave never finishes; a surrender before 10 moves is a quit too.
-    expect(c.challenge(ann, "", { kind: "finish", battle: "b1", outcome: "surrendered", moves: 9, token: null }, T0 + 1)).toBeNull();
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b1", counted: true, outcome: "surrendered", moves: 9, token: null }, T0 + 1)).toBeNull();
     expect(c.challengeOpen("ann")).toBe(true);
     // Again, and again: no new start line.
     expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b2" }, T0 + 2)).toBeNull();
     expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b3" }, T0 + 3)).toBeNull();
     // Only the newest battle's finish counts; it ends the challenge with its line (a surrender after enough moves counts).
     expect(c.challenge(ann, "", won("b2"), T0 + 4)).toBeNull();
-    expect(c.challenge(ann, "", { kind: "finish", battle: "b3", outcome: "surrendered", moves: 15, token: null }, T0 + 5)).toMatchObject({ text: "Ann surrendered to Alfil after 15 moves." });
-    // Finished: the next start posts its line again. Someone else's challenges are their own.
-    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b4" }, T0 + 6)).toMatchObject({ text: "Ann challenged Alfil!" });
-    expect(c.challenge(bo, "Alfil", { kind: "start", boss: "alfil", battle: "x1" }, T0 + 6)).toMatchObject({ text: "Bo challenged Alfil!" });
-    const texts = c.snapshot(T0 + 7).lines.map((l) => l.text);
-    expect(texts.filter((t) => t === "Ann challenged Alfil!")).toHaveLength(2);
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b3", counted: true, outcome: "surrendered", moves: 15, token: null }, T0 + 5)).toMatchObject({ text: "Ann surrendered to Alfil after 15 moves." });
+    // Finished: the next start posts its line again, once TOWN_CHAT.challengeGapMs has passed since their last start line (Dec 4:
+    // it posted at once). Someone else's challenges are their own.
+    const later = T0 + TOWN_CHAT.challengeGapMs;
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b4" }, later)).toMatchObject({ text: "Ann challenged Alfil!" });
+    expect(c.challenge(bo, "Alfil", { kind: "start", boss: "alfil", battle: "x1" }, later)).toMatchObject({ text: "Bo challenged Alfil!" });
+    const texts = c.snapshot(later).lines.map((l) => l.text);
+    expect(texts.filter((t) => t === "Ann challenged Alfil!")).toHaveLength(1);
+    expect(texts).toContain("Bo challenged Alfil!");
+  });
+
+  it("the town audit, M2: an account's start lines are TOWN_CHAT.challengeGapMs apart, however its battles finish", () => {
+    const c = new TownChat();
+    expect(TOWN_CHAT.challengeGapMs).toBeGreaterThanOrEqual(3 * 60_000);
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b0" }, T0)).toMatchObject({ text: "Ann challenged Alfil!" });
+    expect(c.challenge(ann, "", won("b0"), T0 + 1)).toMatchObject({ text: "Ann beat Alfil in 34 moves!" });
+    // The script's loop: a start and its finish, over and over. Each finish closed the challenge, so each start used to post.
+    let lines = 0;
+    for (let k = 1; k <= 50; k++) {
+      const at = T0 + 1 + k * 100;
+      if (c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: `b${k}` }, at)) lines++;
+      // (A finish seconds after its start is one the server didn't count: it ends the challenge and posts nothing.)
+      if (c.challenge(ann, "", { ...won(`b${k}`), counted: false }, at + 50)) lines++;
+      expect(c.challengeOpen("ann")).toBe(false);
+    }
+    expect(lines).toBe(0);
+    expect(c.snapshot(T0 + 6000).lines.map((l) => l.text)).toEqual(["Ann challenged Alfil!", "Ann beat Alfil in 34 moves!"]);
+    // A start line again once the wait is over, and not a moment before.
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "c1" }, T0 + TOWN_CHAT.challengeGapMs - 1)).toBeNull();
+    c.challenge(ann, "", won("c1"), T0 + TOWN_CHAT.challengeGapMs - 1);
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "c2" }, T0 + TOWN_CHAT.challengeGapMs)).toMatchObject({ text: "Ann challenged Alfil!" });
+  });
+
+  it("the town audit, M2: a challenge line carries its account, so a report reaches it and it leaves with the account's other lines", () => {
+    const c = new TownChat();
+    const start = c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0)!;
+    c.challenge(bo, "Alfil", { kind: "start", boss: "alfil", battle: "x1" }, T0);
+    expect(c.line(start.n, T0)).toMatchObject({ from: "ann", sys: "challenge" });
+    // (A moderator's reset of the name, or the account deleted: the line carries the name, so it goes.)
+    expect(c.dropAccount("ann", T0 + 1)).toBe(true);
+    expect(c.snapshot(T0 + 1).lines.map((l) => l.text)).toEqual(["Bo challenged Alfil!"]);
+    expect(c.snapshot(T0 + 1).gone).toEqual([start.n]);
+    // (The Hidden Boss's four and an arrival have no one account behind them.)
+    expect(c.fighting(["cy", "di"], "Cy and Di are fighting the Hidden Boss.", T0 + 2)).toMatchObject({ from: "", sys: "challenge" });
+    expect(c.arrive({ id: "cy", name: "Cy" }, T0 + 3, true)).toMatchObject({ from: "", sys: "enter" });
+  });
+
+  it("the review of #1231, S-3: a battle the server didn't count ends the challenge with no line, so the next start isn't silent", () => {
+    const c = new TownChat();
+    const MIN = 60_000;
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0)).toMatchObject({ text: "Ann challenged Alfil!" });
+    // Ann loses in 3 minutes: under BOSS_TOKENS.minutes, so no result line. (The room wasn't told, and the challenge stayed open:
+    // her start lines were silent until a battle of 5 minutes or more, or for a day.)
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b1", counted: false, outcome: "lost", moves: 12, token: null }, T0 + 3 * MIN)).toBeNull();
+    expect(c.challengeOpen("ann")).toBe(false);
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b2" }, T0 + 63 * MIN)).toMatchObject({ text: "Ann challenged Alfil!" });
+    // A quit still leaves it open, counted or not: a surrender before TOWN_CHAT.challengeSurrenderMoves, or another battle's finish.
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b2", counted: false, outcome: "surrendered", moves: 3, token: null }, T0 + 64 * MIN)).toBeNull();
+    expect(c.challenge(ann, "", { kind: "finish", battle: "b1", counted: false, outcome: "lost", moves: 12, token: null }, T0 + 64 * MIN)).toBeNull();
+    expect(c.challengeOpen("ann")).toBe(true);
+  });
+
+  it("the review of #1231, S-4: the Hidden Boss's line waits as a \"challenged\" line does, for each of its four", () => {
+    const c = new TownChat();
+    const four = ["ann", "bo", "cy", "di"];
+    const text = "Ann, Bo, Cy and Di are fighting the Hidden Boss.";
+    expect(c.fighting(four, text, T0)).toMatchObject({ text, from: "", sys: "challenge" });
+    // The same four again and again (it posted every time, 50 lines for 50 fights), or any four with one of them in it: no line.
+    for (let k = 1; k <= 50; k++) expect(c.fighting(four, text, T0 + k)).toBeNull();
+    expect(c.fighting(["di", "eve", "fay", "gus"], "Di, Eve, Fay and Gus are fighting the Hidden Boss.", T0 + 60)).toBeNull();
+    expect(c.snapshot(T0 + 100).lines.map((l) => l.text)).toEqual([text]);
+    // Four others have their own line. It's each account's one "challenged" line for TOWN_CHAT.challengeGapMs, a boss's from the town too.
+    expect(c.fighting(["eve", "fay", "gus", "hal"], "Eve, Fay, Gus and Hal are fighting the Hidden Boss.", T0 + 200)).not.toBeNull();
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b1" }, T0 + 300)).toBeNull();
+    expect(c.challenge(ann, "", won("b1"), T0 + 400)).toMatchObject({ text: "Ann beat Alfil in 34 moves!" });
+    expect(c.challenge(ann, "Alfil", { kind: "start", boss: "alfil", battle: "b2" }, T0 + 500)).toBeNull();
+    expect(c.fighting(four, text, T0 + TOWN_CHAT.challengeGapMs - 1)).toBeNull();
+    expect(c.fighting(four, text, T0 + TOWN_CHAT.challengeGapMs)).toMatchObject({ text });
   });
 
   it("an unfinished challenge is forgotten after a day (memory only), and the lines go after 5 minutes as any line", () => {

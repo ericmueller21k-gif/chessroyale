@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2 } from "@chessroyale/core";
-import { BOARD_SEL, pickMove, test, watchFor, watchSpans, bossAloneFromHome } from "./helpers.ts";
+import { test, watchFor, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
+import { phase, play, quietMove, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 import { RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
 import { RECLUSE_PALETTE } from "../packages/app/src/characters/recluse.ts";
 import { pacedLine } from "../packages/app/src/paced-line.ts";
@@ -27,7 +28,6 @@ const T = P.transform;
 const LINE2 = pacedLine(RECLUSE_LINES.chantSay[1]!, P.chantLines);
 /** What his phase change and the countdown add over the phase change's 15 s before Oct 17 (the server's length is the screens'). */
 const ADDED_MS = RECLUSE_ONLINE.changeMs - 15_000 + P.countdownSeconds * 1000;
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const bossNow = (p: Page) => p.evaluate(() => (window as any).match?.boss ?? null);
 /** His figure on this screen: the bust in a phone's boss bar, the whole figure by the board on a computer. */
 const figure = () => (test.info().project.name === "phone" ? ".boss-char.place-bar" : ".boss-char.place-side");
@@ -35,7 +35,7 @@ const figure = () => (test.info().project.name === "phone" ? ".boss-char.place-b
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     // (A battle's result refetches your profile as it ends: the test may close the page while that's in flight.)
     try {
       const res = await route.fetch();
@@ -47,36 +47,10 @@ async function asAdmin(page: Page) {
   });
 }
 
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
-async function yourMove(page: Page, timeout = 120_000) {
-  await expect.poll(() => phase(page), { timeout }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 15_000 }).toBe(true);
-}
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
-/** A quiet legal move once it's your move (the battle goes on: never one that lets him mate at once, pickMove). */
-async function quietMove(page: Page): Promise<string> {
-  await yourMove(page);
-  const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
-  return pickMove(fen, { prefer: (m) => m.piece === "p" && !"de".includes(m.from[0]!) });
-}
+/** His battles' waits: two minutes for your move (his first think is long), 15 s to settle into it. */
+const WAIT: YourMoveOptions = { timeout: 120_000, settleTimeout: 15_000 };
+/** A quiet move: a pawn's off the d- and e-files first (quietMove: never one that lets him mate at once). */
+const quiet = (page: Page) => quietMove(page, { wait: WAIT, prefer: (m) => m.piece === "p" && !"de".includes(m.from[0]!) });
 
 /**
  * Into Boss alone against him through the boss menu, as an admin. At his adult form (`?form=adult`: these tests are about it) unless
@@ -86,7 +60,8 @@ async function meetHim(page: Page, query = "laststand=0&clock=60") {
   if (!/(^|&)form=/.test(query)) query = `${query}&form=adult`;
   await asAdmin(page);
   // (The menu lists him once your profile says you're an admin: wait for it.)
-  const me = page.waitForResponse((r) => r.url().includes("/api/me") && r.request().method() === "GET");
+  // (The load's /api/me: a POST when it settles a solo game left, since Dec 3; a GET otherwise.)
+  const me = page.waitForResponse((r) => r.url().includes("/api/me") && ["GET", "POST"].includes(r.request().method()));
   // (The hidden /bosses: the solo boss picker, where an admin meets him; the Boss raid screen's tile is locked.)
   await page.goto(`/bosses?debug&${query}`);
   await me;
@@ -132,7 +107,7 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
     foe: { selector: ".gk-bubble", text: /tremendous power|faint against this one|no ordinary boss/ },
     usual: { selector: ".gk-bubble", text: /Tap me when it counts|Call me if it gets ugly|Say the word|My blade is yours/ },
   });
-  await yourMove(page);
+  await yourMove(page, WAIT);
   expect(await intro.seen()).toEqual({ stare: true });
   let b = await bossNow(page);
   expect(b).toMatchObject({ id: "recluse", name: "Hidden Boss" });
@@ -193,8 +168,8 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
     line: { selector: ".bc-bubble", text: /thinking too much|staring at the board|All that thinking/ },
     warn: { selector: ".fight-banner.power-cut", text: /RAGE!/ },
   });
-  await play(page, await quietMove(page));
-  await yourMove(page);
+  await play(page, await quiet(page), WAIT);
+  await yourMove(page, WAIT);
   expect(await ult.seen()).toEqual({ consult: true, spell: true, close: true, banner: true, sub: true, line: true, warn: false });
   b = await bossNow(page);
   expect(b.powers.events.map((e: { kind: string }) => e.kind)).toEqual(["bullet"]);
@@ -208,9 +183,9 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
   await expect(page.locator(".boss-dock-status .dk-clock.running")).toHaveText(/^[01]:\d\d$/);
   // No increment: a move's time comes out of the bank, nothing goes back.
   await page.waitForTimeout(1500);
-  await play(page, await quietMove(page));
+  await play(page, await quiet(page), WAIT);
   // (Your move is scored, then the boss replies: by your next move the bank has the time you took out of it.)
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const bank = await page.evaluate(() => (window as any).match.runner.player("you").bankMs as number);
   expect(bank).toBeLessThan(BANK - 1500);
   expect(bank).toBeGreaterThan(BANK - 20_000);
@@ -222,8 +197,8 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
   expect(INC).toBe(10_000);
   expect(BOSS_POWERS.bulletPlainMoves).toBe(3);
   await expect(page.locator(".boss-dock-status .bullet-note strong")).toHaveText("Bullet");
-  await play(page, await quietMove(page));
-  await yourMove(page);
+  await play(page, await quiet(page), WAIT);
+  await yourMove(page, WAIT);
   await expect(page.locator(".boss-dock-status .bullet-note strong")).toHaveText("Bullet");
   expect(await page.evaluate(() => (window as any).match.phase.allowedMs as number)).toBe(await page.evaluate(() => (window as any).match.runner.player("you").bankMs as number));
   // Then he adds time per move as the next begins: his line, the increment across the board while his moment holds the
@@ -248,9 +223,20 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
   // As that move begins, your clock goes up by the increment, a "+10" over it (Eric, Oct 15: "the number ticks up with a
   // brief +2"; on the page's top layer since Nov 16): from what it held through his moment to that plus 10 s.
   const tick = await watchFor(page, { plus: { selector: "body > .dk-plus", text: /^\+10$/ } });
-  await play(page, await quietMove(page));
-  const heldText = await page.locator(".dk-clock.held .dk-time").textContent();
-  await yourMove(page);
+  await play(page, await quiet(page), WAIT);
+  // (Read once its number has settled: the dock redraws the clock every 200 ms, so a read just as it's held could still show
+  // the second before, off by one on a slow runner; main 18ef4a1, Nov 27.)
+  const held = page.locator(".dk-clock.held .dk-time");
+  let heldText: string | null = null;
+  await expect
+    .poll(async () => {
+      const a = await held.textContent();
+      await page.waitForTimeout(250);
+      heldText = await held.textContent();
+      return a === heldText;
+    })
+    .toBe(true);
+  await yourMove(page, WAIT);
   expect(await plus.seen()).toEqual({ text: true, line: true, dock: false, consult: true });
   await expect.poll(() => tick.seen()).toEqual({ plus: true });
   const secs = (t: string | null) => (t ? Number(t.split(":")[0]) * 60 + Number(t.split(":")[1]) : NaN);
@@ -274,8 +260,8 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
   });
   const before = await you();
   expect(before.allowed).toBe(before.bank + INC);
-  await play(page, await quietMove(page));
-  await yourMove(page);
+  await play(page, await quiet(page), WAIT);
+  await yourMove(page, WAIT);
   const after = await you();
   const took = after.think - before.think;
   expect(took).toBeGreaterThan(0);
@@ -310,7 +296,7 @@ test("Engine move (admins, Boss alone): one tap plays Stockfish's best move as y
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await meetHim(page);
-  await yourMove(page);
+  await yourMove(page, WAIT);
   // His battle starts from the starting position, never a book opening (he has no memorized lines).
   expect(await page.evaluate(() => (window as any).match.phase.board.fen)).toBe("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
   const btn = page.getByRole("button", { name: "Engine move", exact: true });
@@ -320,7 +306,7 @@ test("Engine move (admins, Boss alone): one tap plays Stockfish's best move as y
   await btn.click();
   await btn.click({ timeout: 1000 }).catch(() => {});
   await expect.poll(() => phase(page), { timeout: 15_000 }).not.toBe("play");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   expect(await page.evaluate(() => (window as any).match.moves.length as number)).toBe(before + 1);
   await expect(btn).toBeEnabled();
   expect(errors).toEqual([]);
@@ -331,7 +317,7 @@ test("a player in Boss alone never sees Engine move", async ({ page }) => {
   test.setTimeout(3 * 60_000);
   await page.goto("/?debug&laststand=0");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, WAIT);
   await expect(page.locator(".ult-test, .engine-move")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Engine move" })).toHaveCount(0);
 });
@@ -404,7 +390,7 @@ test("his chatter all through phase 1 (Eric, Oct 15: he went quiet after move 10
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await meetHim(page);
-  await yourMove(page);
+  await yourMove(page, WAIT);
   // Every line of his as it first shows in his text box, with the time (the page's clock).
   const t0 = await page.evaluate(() => {
     const w = window as any;
@@ -424,7 +410,7 @@ test("his chatter all through phase 1 (Eric, Oct 15: he went quiet after move 10
   const btn = page.getByRole("button", { name: "Engine move", exact: true });
   const until = Date.now() + 180_000;
   while (Date.now() < until) {
-    const ok = await yourMove(page, 30_000).then(() => true, () => false);
+    const ok = await yourMove(page, { ...WAIT, timeout: 30_000 }).then(() => true, () => false);
     if (!ok) break;
     const b = await bossNow(page);
     if (b?.result) break;
@@ -466,7 +452,7 @@ test("beaten in phase 1 (?win=1): he collapses (no mumbling in his bar before hi
   });
   // (?cutscene=6: his cutscene after the fall sped up into 6 s; the Win this form test below watches it.)
   await meetHim(page, "win=1&cutscene=6");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const fall = await watchFor(page, {
     collapse: { selector: `${figure()}[data-anim="collapse"]` },
     dock: { selector: ".boss-dock-status", text: /You beat him!/ },
@@ -553,7 +539,7 @@ test("beaten in phase 1 (?win=1): he collapses (no mumbling in his bar before hi
   await expect.poll(musicLog, { timeout: 30_000 }).toContain("music:start:recluse-phase2");
   // (His later themes fetched as his fight starts, not decoded until they play.)
   await expect.poll(() => music.filter((m) => /recluse-(beaten|phase3|house)/.test(m)).sort()).toEqual(["/music/recluse-beaten-intro.mp3", "/music/recluse-house-loop.mp3", "/music/recluse-phase3-intro.mp3", "/music/recluse-phase3-loop.mp3"]);
-  await play(page, "h5f7");
+  await play(page, "h5f7", WAIT);
   // The board holds while he falls, then (no result screen) the phase change, then phase 2's four boards.
   await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.fall), { timeout: 60_000 }).toBe(true);
   expect((await bossNow(page)).result).toBe("crowd");
@@ -837,7 +823,7 @@ test("the board keeps its size from the mate until the split (Eric, Oct 18: it s
   // board, its size the board's own.)
   if (phone) await page.addInitScript(() => localStorage.setItem("brc.underBoardView", JSON.stringify({ layout: "split", open: false })));
   await meetHim(page, "win=1&cutscene=6");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   // (The board resized for the minimized scoreboard before the watch starts: its squares are drawn by a ResizeObserver,
   // which runs after an animation frame's callbacks, so a frame read just after the fold sees the wrap's new size and
   // the squares' old one. Drawn: the squares fill the wrap, less up to 8 device pixels.)
@@ -869,7 +855,7 @@ test("the board keeps its size from the mate until the split (Eric, Oct 18: it s
     };
     requestAnimationFrame(tick);
   });
-  await play(page, "h5f7");
+  await play(page, "h5f7", WAIT);
   await expect.poll(() => page.evaluate(() => (window as any).__boardDone), { timeout: 90_000 }).toBe(true);
   const frames: { kind: string | null; step: string | null; wrap: number[] | null; squares: number[] | null }[] = await page.evaluate(() => (window as any).__boardSizes);
   // (The whole stretch was watched: your move, his fall, every step of the phase change before the split.)
@@ -889,7 +875,7 @@ test("the admins' Win this form (Nov 13, Eric's timing test): pressed, your next
   // (?cutscene=30: his cutscene, about 104 s, sped up into 30 s: every line still shown.)
   await meetHim(page, "laststand=0&clock=60&cutscene=30");
   const win = page.getByRole("button", { name: /Win this form|Your next move wins this form/ });
-  const mv = await quietMove(page);
+  const mv = await quiet(page);
   await win.click();
   await expect(win).toBeDisabled();
   await expect(win).toHaveAccessibleName(/Your next move wins this form/);
@@ -918,7 +904,7 @@ test("the admins' Win this form (Nov 13, Eric's timing test): pressed, your next
     };
     requestAnimationFrame(tick);
   });
-  await play(page, mv);
+  await play(page, mv, WAIT);
   await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.fall), { timeout: 30_000 }).toBe(true);
   expect((await bossNow(page)).result).toBe("crowd");
   await expect.poll(() => page.locator(".cs-layer").count(), { timeout: 10_000 }).toBe(1);
@@ -954,7 +940,7 @@ test("his child form first (Nov 13): the kid, his level a step up every 4 moves 
   await page.addInitScript(() => ((window as any).__soundLog = []));
   const musicLog = () => page.evaluate(() => ((window as any).__soundLog as string[]).filter((l) => l.startsWith("music:")));
   await meetHim(page, "laststand=0&clock=60&form=child");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const first = await bossNow(page);
   expect(first).toMatchObject({ id: "recluse", name: "Hidden Boss", form: "child", formStep: 0 });
   // (No powers: no meter, no bullet clock, nothing blocking the God King.)
@@ -968,7 +954,7 @@ test("his child form first (Nov 13): the kid, his level a step up every 4 moves 
   const grew = await watchFor(page, { pop: { selector: ".boss-bar .boss-level.lv-up" }, grow: { selector: `${figure()}[data-anim="grow1"]` }, teen: { selector: `${figure()}[data-anim="age1"]` } });
   const levels = [first.level as number];
   for (let i = 0; i < 8 && ((await bossNow(page)).formStep ?? 0) < 2; i++) {
-    await play(page, await quietMove(page));
+    await play(page, await quiet(page), WAIT);
     levels.push((await bossNow(page)).level as number);
   }
   await expect.poll(async () => (await bossNow(page)).formStep, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
@@ -977,11 +963,11 @@ test("his child form first (Nov 13): the kid, his level a step up every 4 moves 
   for (let i = 1; i < levels.length; i++) expect(levels[i]!).toBeGreaterThanOrEqual(levels[i - 1]!);
   // Win this form: your next move beats the child; his line, he grows up into the man (from 13), then a new match.
   const win = page.getByRole("button", { name: /Win this form|Your next move wins this form/ });
-  const mv = await quietMove(page);
+  const mv = await quiet(page);
   await win.click();
   await expect(win).toBeDisabled();
   const up = await watchFor(page, { dock: { selector: ".boss-dock-status", text: /You beat him!/ }, up: { selector: `${figure()}[data-anim="up1"]` }, man: { selector: `${figure()}[data-anim="age3"]` } });
-  await play(page, mv);
+  await play(page, mv, WAIT);
   await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.fall), { timeout: 30_000 }).toBe(true);
   expect(await bossNow(page)).toMatchObject({ form: "child", result: "crowd" });
   await expect.poll(() => up.seen(), { timeout: 15_000 }).toEqual({ dock: true, up: true, man: true });
@@ -994,7 +980,7 @@ test("his child form first (Nov 13): the kid, his level a step up every 4 moves 
   expect(adult.board.history).toEqual([]);
   await expect(page.locator(figure())).not.toHaveClass(/ch-recluse-growing/);
   await expect.poll(async () => (await musicLog()).some((l) => l.startsWith("music:start:recluse-phase2")), { timeout: 30_000 }).toBe(true);
-  await yourMove(page);
+  await yourMove(page, WAIT);
   await expect(page.locator(".boss-bar .boss-level")).toHaveAttribute("data-level", "unknown");
   await expect(win).toBeEnabled();
   expect(errors).toEqual([]);
@@ -1004,7 +990,7 @@ test("his words stand above his head at every age beside the board (Eric, Nov 14
   test.skip(test.info().project.name === "phone", "a computer: on a phone his words are in his bar");
   test.setTimeout(3 * 60_000);
   await meetHim(page, "laststand=0&clock=60&form=child");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   // (The top of his drawing on the screen, from his canvas, and his words' bottom.)
   const gap = () =>
     page.evaluate(() => {
@@ -1035,7 +1021,7 @@ test("beaten, his fall's words stand over him as he kneels, not where his head w
   test.skip(test.info().project.name === "phone", "a computer: on a phone his words are in his bar");
   test.setTimeout(3 * 60_000);
   await meetHim(page, "laststand=0&clock=60");
-  await yourMove(page);
+  await yourMove(page, WAIT);
   const gap = () =>
     page.evaluate(() => {
       const fig = document.querySelector<HTMLElement>(".boss-char.place-side")!;

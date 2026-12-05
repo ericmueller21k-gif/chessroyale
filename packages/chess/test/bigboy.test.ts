@@ -50,6 +50,7 @@ import {
   type Opening,
 } from "../src/index.ts";
 import { kitSettings } from "./boss-kit-lib.ts";
+import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Big Boy, the baby boss: his snack (the crowd's d- or e-pawn eaten before move 1), his toy-block tower (Nov 18: one more
@@ -94,7 +95,7 @@ async function turn(r: MatchRunner, move?: string) {
   const allowed = r.crowdAllowed() ?? legalMoves(fenOf(r));
   await r.score(new Map([["h0", { move: move ?? [...allowed].sort()[0]!, thinkMs: 1000 }]]));
   if (r.isOver() || r.stageComplete()) return;
-  if (r.bounceDue()) await r.playBounce();
+  if (dueKind(r) === "bounce") await playDue(r, "bounce");
   await r.playBoss();
 }
 
@@ -330,7 +331,7 @@ describe("Big Boy's toy blocks", () => {
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
     expect(r.boss!.powers!.scatter).toBeNull();
     expect(bossAllowed(r.boss!, fenOf(r))).toBeNull();
-    if (r.bounceDue()) await r.playBounce();
+    if (dueKind(r) === "bounce") await playDue(r, "bounce");
     await r.playBoss();
     // Turn 4: a new tower at once (one block, his toss).
     const z = r.boss!.powers!;
@@ -591,6 +592,43 @@ describe("Big Boy's Big Bounce: the new position", () => {
     expect(total).toBeGreaterThan(400);
   });
 
+  it("never throws a piece held on the crowd's last turn (the held pieces' rule; the review of #1241, finding 2)", async () => {
+    // The pieces the bounce would throw, held: none of them moves; with none held, the list is as ever.
+    let checked = 0;
+    for (const fen of POSITIONS) {
+      const crowd = sideToMove(fen) === "w" ? "b" : "w";
+      for (let seed = 0; seed < 12; seed++) {
+        const free = bounceCandidates(fen, crowd, seed, 7);
+        expect(bounceCandidates(fen, crowd, seed, 7, [], [])).toEqual(free);
+        const held = [...new Set(free.flatMap((c) => c.moves.map((m) => m.from)))].slice(0, 3);
+        for (const c of bounceCandidates(fen, crowd, seed, 7, [], held)) {
+          checked++;
+          for (const m of c.moves) expect(held).not.toContain(m.from);
+          for (const sq of held) expect(pieceAt(c.fen, sq)).toEqual(pieceAt(fen, sq));
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+    // In his battle: a piece the bounce would throw, held on the crowd's last turn (BossState.heldSafe, as a power's hold records
+    // it on a floor he shares): his candidates and the bounce that lands leave it where it is.
+    const r = raid();
+    await turn(r);
+    expect(r.triggerUltimate()).toBe(true);
+    r.deal();
+    await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
+    expect(dueKind(r)).toBe("bounce");
+    const fen = fenOf(r);
+    const ask = () => (r.stepAsk() as { candidates: string[] }).candidates;
+    const crowdSquares = [...squares(fen)].filter(([, pc]) => pc[0] === r.boss!.crowdSide && pc[1] !== "k").map(([sq]) => sq);
+    const sq = crowdSquares.find((s) => ask().some((c) => pieceAt(c, s)?.type !== pieceAt(fen, s)?.type))!;
+    expect(sq).toBeDefined();
+    r.state = { ...r.state, boss: { ...r.state.boss!, heldSafe: { at: r.boss!.crowdMoves, squares: [sq] } } };
+    expect(ask().length).toBeGreaterThan(0);
+    for (const c of ask()) expect(pieceAt(c, sq)).toEqual(pieceAt(fen, sq));
+    await playDue(r, "bounce");
+    expect(pieceAt(fenOf(r), sq)).toEqual(pieceAt(fen, sq));
+  });
+
   it("castling rights go with a rook thrown off its corner", () => {
     const fen = "r3k2r/pppq1ppp/2n2n2/3pp3/3PP3/2N2N2/PPPQ1PPP/R3K2R b KQkq - 0 8";
     let checked = 0;
@@ -687,11 +725,11 @@ describe("Big Boy's Big Bounce on the lobby server", () => {
     await turn(r);
     r.deal();
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
-    expect(r.bounceDue()).toBe(true);
+    expect(dueKind(r)).toBe("bounce");
     const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 2000, bossId: "bigboy", lastStandFrom: 999, bossPowerTest: "bounce" } as Settings;
     const restored = MatchRunner.restore(structuredClone(r.snapshot()), { settings, rng: mulberry32(5), engines: [fakeEngine()], library: [opening(LINE)] });
-    expect(restored.bounceDue()).toBe(true);
-    expect(restored.bounceCandidates()).toEqual(r.bounceCandidates());
+    expect(dueKind(restored)).toBe("bounce");
+    expect(restored.stepAsk()).toEqual(r.stepAsk());
     expect(restored.kingCallers).toBeInstanceOf(Set);
     // (Leaving a match hands a seat over on a restored runner too.)
     restored.handOver("h0", { id: "rb1", name: "Relief", skill: 4 });
@@ -711,11 +749,11 @@ describe("Big Boy's Big Bounce in a battle", () => {
     // The crowd's 2nd move: then it's due, before his move.
     r.deal();
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
-    expect(r.bounceDue()).toBe(true);
+    expect(dueKind(r)).toBe("bounce");
     expect(bounceDue(r.boss)).toBe(true);
     const before = fenOf(r);
     const ply = r.boards.get(0)!.history.length;
-    const res = await r.playBounce();
+    const res = await playDue(r, "bounce");
     expect(res.at).toBe(2);
     expect(res.before).toBe(before);
     expect(res.spots).toHaveLength(3);
@@ -726,7 +764,7 @@ describe("Big Boy's Big Bounce in a battle", () => {
       // A base where the position changed: replays keep the bounced pieces where they landed.
       expect(r.boards.get(0)!.bases).toContainEqual({ ply, fen: after });
     }
-    expect(r.bounceDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(r.boss!.powers!.ultAt).toBe(2);
     expect(r.boss!.powers!.events.at(-1)).toEqual({ kind: "bounce", turn: 2 });
     expect(r.bossView()!.powers!.bounce).toEqual(res);
@@ -759,11 +797,11 @@ describe("Big Boy's Big Bounce in a battle", () => {
     r.deal();
     await r.score(new Map([["h0", { move: take, thinkMs: 1000 }]]));
     expect(r.boards.get(0)!.history.at(-1)).toBe(take);
-    expect(r.bounceDue()).toBe(true);
+    expect(dueKind(r)).toBe("bounce");
     // The bounce's thinking: your banner, and he waits for it.
     expect(queenSlain(r.bossView()!)).toBe(true);
     expect(bossThinkMs(r.bossView()!)).toBe(bossBannerMs() + 500);
-    await r.playBounce();
+    await playDue(r, "bounce");
     // His move's thinking, the same last move: no banner, no wait for one.
     expect(r.boards.get(0)!.history.at(-1)).toBe(take);
     expect(queenSlain(r.bossView()!)).toBe(false);
@@ -778,8 +816,8 @@ describe("Big Boy's Big Bounce in a battle", () => {
     r.deal();
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
     expect(r.boss!.powers!.warnAt).toBeUndefined();
-    expect(r.bounceDue()).toBe(true);
-    await r.playBounce();
+    expect(dueKind(r)).toBe("bounce");
+    await playDue(r, "bounce");
     expect(r.boss!.powers!.ultNext).toBeUndefined();
     // Under way: nothing. Over as the crowd's next turn begins: it can be pulled again, and the bounce comes again.
     expect(r.triggerUltimate()).toBe(false);
@@ -788,8 +826,8 @@ describe("Big Boy's Big Bounce in a battle", () => {
     expect(r.triggerUltimate()).toBe(true);
     r.deal();
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
-    expect(r.bounceDue()).toBe(true);
-    const again = await r.playBounce();
+    expect(dueKind(r)).toBe("bounce");
+    const again = await playDue(r, "bounce");
     expect(again.at).toBe(r.boss!.crowdMoves);
     expect(r.boss!.powers!.ults).toBe(2);
   });
@@ -811,7 +849,7 @@ describe("Big Boy's Big Bounce in a battle", () => {
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
     const before = fenOf(r);
     const bases = r.boards.get(0)!.bases;
-    const res = r.applyBounce(null);
+    const res = landDue(r, "bounce", null);
     expect(res.moves).toEqual([]);
     expect(res.loss).toBeNull();
     expect(res.spots).toHaveLength(3);
@@ -824,7 +862,7 @@ describe("Big Boy's Big Bounce in a battle", () => {
     s.deal();
     await s.score(new Map([["h0", { move: [...(s.crowdAllowed() ?? legalMoves(fenOf(s)))].sort()[0]!, thinkMs: 1000 }]]));
     const was = fenOf(s);
-    expect(s.applyBounce("8/8/8/8/8/8/8/K6k b - - 0 1").moves).toEqual([]);
+    expect(landDue(s, "bounce", "8/8/8/8/8/8/8/K6k b - - 0 1").moves).toEqual([]);
     expect(fenOf(s)).toBe(was);
   });
 

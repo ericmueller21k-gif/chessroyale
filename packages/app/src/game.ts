@@ -1,6 +1,6 @@
 import type { FloorPlay, TowerStripInfo } from "./tower.ts";
 import { toSan, type BoardRound, type Base, type BoardSlot, type Capture, type LivePick, type NetBoss, type NetFinal, type NetLightsOut, type NetStanding, type NetVote, type Phase2Seat } from "@chessroyale/chess";
-import { brilliance, type MaterialSlip } from "@chessroyale/core";
+import { brilliance, timeoutRandom, type MaterialSlip } from "@chessroyale/core";
 import { roundsInStage, type Augment, type Settings } from "@chessroyale/core";
 import type { MatchChat } from "./chat.ts";
 
@@ -76,43 +76,48 @@ export interface MoveRecord {
 }
 
 /**
- * Crowd 50 v 50's miss on the reveal (CrowdMisses, Eric, Nov 4), so a removal is never a surprise: a move was picked for
- * you (it doesn't count in the vote), and how many of the misses the game allows you've used: "Missed: a move was picked
- * for you (1 of 3)"; `short` (phones under 380 px): "Missed: picked for you (1 of 3)". Null: not a miss, or misses as before.
+ * Crowd 50 v 50's miss on the reveal (CrowdMisses, Eric, Nov 4), so a removal is never a surprise: the kind of move picked for
+ * you (it doesn't count in the vote: safe, or past TIMEOUT_MOVE.safeAllowed misses a random one, the timeout limit of Dec 3), and
+ * how many of the misses the game allows you've used: "Missed: a safe move was picked (1 of 3)"; `short` (phones under 380 px):
+ * "Missed: a safe pick (1 of 3)". Null: not a miss, or misses as before.
  */
 export function missLine(p: { move: string | null; defaultMove?: string; missNo?: number }, allowed: number | undefined, short = false): string | null {
   if (p.move !== null || !p.defaultMove || !p.missNo || allowed === undefined) return null;
-  return `Missed: ${short ? "picked" : "a move was picked"} for you (${p.missNo} of ${allowed})`;
+  const kind = timeoutRandom(p.missNo) ? "random" : "safe";
+  return `Missed: a ${kind} ${short ? "pick" : "move was picked"} (${p.missNo} of ${allowed})`;
 }
 
 /**
  * The opening allowance on a pick, in a few plain words for the reveal (one line, even at 320 px), one number at most:
- * what it forgave ("1.2 forgiven · opening", "8 of 9.6 forgiven · opening"), or why it didn't cover the pick
- * ("no allowance · gave up material", "no allowance · missed a capture"); in 50 v 50 after the allowance, a piece given
- * up that the soft limit didn't cover ("not capped · gave up a piece", "not capped · missed a piece"). `short`: the boss
- * dock on the narrowest phones ("8 of 9.6 forgiven", "no allowance"). Null when it made no difference (no loss, or no
- * allowance on this move).
+ * what it didn't count ("1.2 not counted · opening", "8 of 9.6 not counted · opening"), or why it counted all of it
+ * ("counted in full · gave up material", "counted in full · missed a capture"); in 50 v 50 after the allowance, a piece given
+ * up that the soft limit didn't cover ("counted in full · gave up a piece", "counted in full · missed a piece"). `short`: the boss
+ * dock on the narrowest phones ("8 of 9.6 not counted", "counted in full"). Null when it made no difference (no loss, or no
+ * allowance on this move). (Plain words since Dec 3, the first-hour review: they were "forgiven", "no allowance" and "not capped".)
  */
 export function allowanceNote(p: { loss: number | null; counted?: number; material?: MaterialSlip; uncapped?: MaterialSlip }, short = false): string | null {
   if (p.loss === null || p.loss < 0.05) return null;
-  if (p.material) return short ? "no allowance" : `no allowance · ${p.material === "missed" ? "missed a capture" : "gave up material"}`;
+  if (p.material) return short ? ALLOWANCE_WORDS.full : `${ALLOWANCE_WORDS.full} · ${p.material === "missed" ? "missed a capture" : "gave up material"}`;
   // (Crowd 50 v 50 after the allowance: a piece given up isn't capped. CrowdScoring.)
-  if (p.uncapped) return short ? "not capped" : `not capped · ${p.uncapped === "missed" ? "missed a piece" : "gave up a piece"}`;
+  if (p.uncapped) return short ? ALLOWANCE_WORDS.full : `${ALLOWANCE_WORDS.full} · ${p.uncapped === "missed" ? "missed a piece" : "gave up a piece"}`;
   if (p.counted === undefined) return null;
   const pts = (x: number) => x.toFixed(1).replace(/\.0$/, "");
-  const forgiven = p.counted < 0.05 ? `${pts(p.loss)} forgiven` : `${pts(p.loss - p.counted)} of ${pts(p.loss)} forgiven`;
+  const forgiven = p.counted < 0.05 ? `${pts(p.loss)} ${ALLOWANCE_WORDS.off}` : `${pts(p.loss - p.counted)} of ${pts(p.loss)} ${ALLOWANCE_WORDS.off}`;
   return short ? forgiven : `${forgiven} · opening`;
 }
 
+/** The allowance's words (Dec 3): the points it took off are "not counted"; a pick it didn't cover is "counted in full". */
+export const ALLOWANCE_WORDS = { off: "not counted", full: "counted in full" } as const;
+
 /**
- * The opening allowance in one short phrase, for the reveal's one line (Nov 1, Eric: "too many words"): "8 forgiven"
- * (what it took off), or the same reasons as allowanceNote, short ("no allowance", "not capped").
+ * The opening allowance in one short phrase, for the reveal's one line (Nov 1, Eric: "too many words"): "8 not counted"
+ * (what it took off), or the same reasons as allowanceNote, short ("counted in full").
  */
 export function allowanceShort(p: { loss: number | null; counted?: number; material?: MaterialSlip; uncapped?: MaterialSlip }): string | null {
   if (p.loss === null || p.loss < 0.05) return null;
   if (p.material || p.uncapped || p.counted === undefined) return allowanceNote(p, true);
   const pts = (x: number) => x.toFixed(1).replace(/\.0$/, "");
-  return `${pts(p.counted < 0.05 ? p.loss : p.loss - p.counted)} forgiven`;
+  return `${pts(p.counted < 0.05 ? p.loss : p.loss - p.counted)} ${ALLOWANCE_WORDS.off}`;
 }
 
 /** Your move from a reveal, with what the elimination breakdown needs (null if you weren't picking). */
@@ -241,7 +246,8 @@ export type Phase =
    * `startsAt`: when the move clock starts (after the new board's settling-in countdown). `clock`: this move's clock
    * in seconds, the time control's cap (`allowedMs` is less when a time bank runs low).
    */
-  | { kind: "play"; board: BoardView; startsAt: number; deadline: number; allowedMs: number; clock?: number; strike?: StrikeState; stall?: StallState }
+  /** `extras`: Crowd 50 v 50's Extra time, your extra 30 s left as the move began (they start by themselves past `deadline`: extraTimeAt). */
+  | { kind: "play"; board: BoardView; startsAt: number; deadline: number; allowedMs: number; clock?: number; strike?: StrikeState; stall?: StallState; extras?: number }
   /** `watched`: Crowd 50 v 50, the other team's vote is being counted. `movedAt`: when your move went in (local time). */
   | { kind: "scoring"; board: BoardView; move: string | null; watched?: boolean; strike?: StrikeState; stall?: StallState; movedAt?: number }
   /** `until`: when the next board comes up (local time). */
@@ -362,6 +368,11 @@ export interface GameView {
   powerUpsLeft(): number;
   /** This move's power-up suggestions, once used. */
   readonly hint: Hint[] | null;
+  /**
+   * Crowd 50 v 50's Extra time: the latest player of the side to move whose extra 30 s is running, and until when (local time), for
+   * the status line ("Waiting for Knightowl's extra time"). Online only (solo, only your own runs: your own clock shows it).
+   */
+  readonly extraWait?: { playerId: string; name: string; until: number; key: string } | null;
   /** Uses a power-up on the current move: the engine's top 3 moves. */
   usePowerUp(): void;
   /** White's expected score in a position (for the evaluation bar), from this device's engine. */
@@ -477,6 +488,8 @@ export interface GameView {
   readonly ranked?: boolean | null;
   /** Online: something in the match stood on one device's word alone, so it pays as a solo game (the results say so). */
   readonly unvouched?: boolean;
+  /** Online: the server couldn't check one of the match's scores as it should, so it pays as a solo game (the results say so). */
+  readonly unaudited?: boolean;
   /** Online: you played in a 50 v 50 party of 2 or more friends, so yours isn't ranked (the results say so). */
   readonly partied?: boolean;
   /** What leaving means now (null: nothing to leave: the results, or still connecting). */
@@ -489,6 +502,8 @@ export interface GameView {
   readonly towerParty?: TowerStripInfo | null;
   /** Online: a bot takes the seat you leave (the lobby fills seats with bots); else the match goes on without it. */
   readonly seatToBot?: boolean;
+  /** Online: a matchmade 50 v 50 that counts for the mode's rank (the lobby says so; Dec 5), for the Resign confirm's cost line. */
+  readonly modeRanked?: boolean;
   /**
    * Resign (or leave: see `exit`). Solo: the match stops here (every timer, engine search and worker with it) and the
    * results show at once. Online: the server takes you out of the match (a bot in your seat) and its answer brings the
@@ -558,7 +573,7 @@ export function finalName(s: Pick<Settings, "finalFormat"> & Partial<Pick<Settin
   return s.finalFormat === "boss" ? "Boss final" : s.finalFormat === "duel" ? "Duel" : "Team final";
 }
 
-type CutSettings = Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves">>;
+type CutSettings = Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves" | "crowdStageFrom">>;
 
 /** "4 v 4": a stage's size a side. */
 export const versus = (n: number) => `${n} v ${n}`;

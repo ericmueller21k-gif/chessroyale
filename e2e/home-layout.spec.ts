@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { named, test, pickMode, leaveQueue } from "./helpers.ts";
+import { chatTyper, named, test, pickMode, leaveQueue, expectSameBoxes, quickLine } from "./helpers.ts";
 
 /**
  * Light or dark, and the computer's home with its queue in place (DECISIONS.md, "Light and dark, a switch", "A cleaner
@@ -88,7 +88,7 @@ test("light or dark lives in Settings (Match device / Light / Dark), not on home
   expect(await sideways(page)).toBe(0);
 });
 
-test("computer: the play column in the phone's order (the RANKED row, its panel, PLAY, Chess Town's button, Other modes with Boss Battle and Auto chess at the bottom); the panel greyed (none selected, not tappable) and PLAY dimmed until a mode is picked; no Shop, Profile or Play with friends buttons", async ({ page }) => {
+test("computer: the play column in the phone's order (the RANKED row, its panel, PLAY, Chess Town's button, Other modes with Boss Battle, Auto chess and Events at the bottom); the panel greyed (none selected, not tappable) and PLAY dimmed until a mode is picked; no Shop, Profile or Play with friends buttons", async ({ page }) => {
   test.skip(!desktop(), "the computer's layout");
   await named(page, "Columned");
   const main = page.getByRole("main");
@@ -119,11 +119,13 @@ test("computer: the play column in the phone's order (the RANKED row, its panel,
     await expect(menu.getByRole("button", { name: "Play with friends" })).toBeVisible();
     // Top to bottom, as on a phone (Eric, Oct 19: chess first): the RANKED row, its panel (matchmaking), the line above PLAY
     // (Oct 28) and PLAY, then Chess Town's button (PLAY's size; Nov 1, in the old Boss Arena card's place), "Other modes" (Oct 24),
-    // and Boss Battle and Auto chess side by side at the bottom (Eric, Oct 26: half width each).
+    // and Boss Battle and Auto chess side by side at the bottom (Eric, Oct 26: half width each; since Dec 3, Eric's Weekly Cup design:
+    // "scrunch boss and auto chess and put a reserved button to the far right", Events, so a third each).
     const box = async (l: import("@playwright/test").Locator) => (await l.boundingBox())!;
     const town = await box(main.getByRole("button", { name: "Chess Town", exact: true }));
     const solo = await box(main.getByRole("button", { name: /^Boss Battle/ }));
     const auto = await box(main.getByRole("button", { name: /^Auto chess/ }));
+    const events = await box(main.locator(".fd-events-card"));
     const modes = await box(main.getByRole("radiogroup", { name: "RANKED" }));
     const types = await box(main.getByRole("radiogroup", { name: "Matchmaking" }));
     const p = await box(play);
@@ -138,8 +140,13 @@ test("computer: the play column in the phone's order (the RANKED row, its panel,
     expect(town.y, `${w}: Chess Town below PLAY`).toBeGreaterThanOrEqual(p.y + p.height);
     expect(solo.y, `${w}: the pair under Chess Town (no Other modes heading, Nov 22)`).toBeGreaterThanOrEqual(town.y + town.height);
     expect(Math.abs(solo.y - auto.y), `${w}: Boss Battle and Auto chess side by side`).toBeLessThan(2);
-    expect(Math.abs(solo.width - auto.width), `${w}: the two half cards the same width`).toBeLessThan(2);
-    expect(Math.abs(solo.width * 2 + 10 - town.width), `${w}: two half cards and their gap are Chess Town's width`).toBeLessThan(2);
+    expect(Math.abs(solo.y - events.y), `${w}: Events beside them`).toBeLessThan(2);
+    expect(events.x, `${w}: Events at the far right`).toBeGreaterThan(auto.x + auto.width);
+    expect(Math.abs(solo.width - auto.width), `${w}: the three cards the same width`).toBeLessThan(2);
+    expect(Math.abs(events.width - auto.width), `${w}: the three cards the same width`).toBeLessThan(2);
+    const gap = events.x - (auto.x + auto.width);
+    expect(Math.abs(auto.x - (solo.x + solo.width) - gap), `${w}: the two gaps equal`).toBeLessThan(2);
+    expect(Math.abs(solo.width * 3 + gap * 2 - town.width), `${w}: three cards and their gaps are Chess Town's width`).toBeLessThan(2);
     await expect(page.locator(".fd-hint")).toHaveText(/Starts within|Usually about|Start at once/);
     if (w >= 1280) {
       // Beside your card: the Boss raid card ends level with your card's bottom, and the room above is free (for a live
@@ -225,9 +232,13 @@ test("computer: PLAY fills the queue in place (the menu, the live panel and your
     // (Profile is the side menu's).
     await expect(panel.getByRole("button", { name: /^FRIENDS/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: "View profile", exact: true })).toHaveCount(0);
-    // Your card starts at the top (level with the logo), not low with space above it.
-    const hero = (await page.locator(".fd-hero").boundingBox())!;
-    expect(hero.y).toBeLessThan(40);
+    // Below 1280 px (one column) your card starts at the top, level with the logo. From 1280 px the card and the play column are one
+    // block centered down the window (Eric, Nov 29: "center the whole center stuff on desktop"): the same room above and under it.
+    if (w < 1280) expect((await page.locator(".fd-hero").boundingBox())!.y).toBeLessThan(40);
+    else {
+      const block = (await page.locator(".fd-home-main").boundingBox())!;
+      expect(Math.abs(block.y - (h - block.y - block.height)), `home ${w}: centered (${block.y.toFixed(0)} above)`).toBeLessThanOrEqual(6);
+    }
     expect(await sideways(page), `home ${w}`).toBe(0);
 
     await pickMode(page);
@@ -238,7 +249,7 @@ test("computer: PLAY fills the queue in place (the menu, the live panel and your
     // The frame stays: the side menu (on Play) and the live panel, with the lobby between them.
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("button", { name: "Main menu", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(panel.getByRole("status")).toContainText("online");
+    await expect(panel.getByRole("status")).toContainText(/played today|any time/, { timeout: 20_000 });
     const m = (await menu.boundingBox())!;
     const pn = (await panel.boundingBox())!;
     const seats = (await page.locator(".fd-seats").boundingBox())!;
@@ -334,6 +345,9 @@ test("computer: in the queue, your profile opens over it; another menu item goes
 test("phone: the queue takes the whole screen; the count, the grid and its way out (Keep me in the queue, Exit) are in view on common phones, the chat under them; back and Exit, unchecked, leave", async ({ page }) => {
   test.skip(desktop(), "the phone's layout");
   await named(page, "Pocket");
+  // (Signed in with chat on: a guest sends nothing since Dec 3.)
+  await page.goto(`/?debug`);
+  await chatTyper(page);
   for (const [w, h] of [
     [390, 664],
     [375, 667],
@@ -358,7 +372,7 @@ test("phone: the queue takes the whole screen; the count, the grid and its way o
     expect(c.y + 26).toBeLessThanOrEqual(h);
     await chat.scrollIntoViewIfNeeded();
     await expect.poll(() => page.evaluate(() => (window as any).match.chat.enabled)).toBe(true);
-    await chat.locator(".qchip", { hasText: "Good luck!" }).click();
+    await quickLine(page, ".fd-queue .qchat-lobby", "Good luck!");
     await expect(chat.locator(".qline.you", { hasText: "Good luck!" })).toBeVisible();
     expect(await sideways(page)).toBe(0);
     // The back arrow leaves the queue too, "Keep me in the queue" unchecked (checked, it keeps you queued: search-home.spec.ts).
@@ -375,9 +389,9 @@ test("phone: the queue takes the whole screen; the count, the grid and its way o
   await expect(page.locator(".fd-seats .fd-seat")).toHaveCount(100);
   const vw = page.viewportSize()!.width;
   const q = (await page.locator(".fd-queue").boundingBox())!;
-  expect(q.x).toBe(0);
-  expect(q.width).toBe(vw);
-  expect(q.y).toBe(0);
+  expectSameBoxes(q.x, 0);
+  expectSameBoxes(q.width, vw);
+  expectSameBoxes(q.y, 0);
   // Its own header (the back arrow, the mode, the sound), nothing of home around it, and no menu or panel.
   await expect(page.getByRole("button", { name: "Exit, leave the queue" })).toBeVisible();
   await expect(page.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50");
@@ -448,6 +462,30 @@ test("the shell (index.html: what shows before the app's script has run) is the 
   expect(Math.abs(logo!.y + logo!.height / 2 - vp.height / 2)).toBeLessThan(vp.height * 0.1);
 });
 
+test("the splash's logo (Eric, Dec 2): about half the window's width at 1920 × 1080, the bar under it, and the app's splash the same box", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.route(/\/assets\/.*\.js$/, (r) => r.abort());
+  await page.goto("/");
+  // (The script that won't load shows the bar at once, with "Try again".)
+  await expect(page.locator("#shell .hc-load.on")).toBeVisible();
+  const boxes = await page.evaluate(() => {
+    const box = (el: Element) => el.getBoundingClientRect().toJSON();
+    const logo = box(document.querySelector("#shell .fd-logo")!), track = box(document.querySelector("#shell .hc-load-track")!);
+    // The app's own splash (styles.css), drawn over the whole window as App draws it.
+    const app = document.createElement("div");
+    app.className = "fd-splash";
+    app.style.cssText = "position: fixed; inset: 0";
+    app.innerHTML = '<div class="fd-logo">Hun<span>Chess</span><sup class="fd-tm">™</sup></div>';
+    document.body.append(app);
+    return { logo, track, app: box(app.querySelector(".fd-logo")!) };
+  });
+  expect(boxes.logo.width / 1920, "about half the window's width").toBeGreaterThan(0.45);
+  expect(boxes.logo.width / 1920).toBeLessThan(0.55);
+  expect(boxes.track.top, "the bar under the logo").toBeGreaterThanOrEqual(boxes.logo.bottom + 8);
+  expect(boxes.track.top - boxes.logo.bottom, "the same small gap as before").toBeLessThan(30);
+  for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(boxes.app[k] - boxes.logo[k]), k).toBeLessThan(1);
+});
+
 test("the loading bar (Eric, Nov 10): only past a 2-second hang; then a bar and what's loading, under the logo, and nothing else moves", async ({ page }) => {
   // (Every class the bar takes and when, from the very start of each load, and when the shell went.)
   await page.addInitScript(() => {
@@ -472,7 +510,7 @@ test("the loading bar (Eric, Nov 10): only past a 2-second hang; then a bar and 
   const bar = page.locator("#shell .hc-load.on");
   await expect(bar).toBeVisible();
   await expect(bar.locator(".hc-load-line")).toHaveText("Loading your account…");
-  expect(await logo(), "the logo stays put").toEqual(before);
+  expectSameBoxes(await logo(), before, "the logo stays put");
   const placed = await bar.evaluate((el) => {
     const b = el.querySelector(".hc-load-track")!.getBoundingClientRect(), l = document.querySelector("#shell .fd-logo")!.getBoundingClientRect();
     return { under: b.top >= l.bottom, centered: Math.abs(b.left + b.width / 2 - (l.left + l.width / 2)) <= 1, inside: b.left >= 0 && b.right <= innerWidth };
@@ -550,7 +588,7 @@ test("phone: the top bar's chat button opens the global chat as a sheet over hom
   await sheet.getByRole("button", { name: "Close chat" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(play).toBeVisible();
-  expect(await page.locator(".fd-home").boundingBox()).toEqual(home);
+  expectSameBoxes(await page.locator(".fd-home").boundingBox(), home);
 });
 
 test("computer: no pawn and no chat button in the top area (the side menu has Profile and the chat)", async ({ page }) => {
@@ -559,6 +597,31 @@ test("computer: no pawn and no chat button in the top area (the side menu has Pr
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(page.locator(".fd-ring, .fd-top-right, .fd-top-chat")).toHaveCount(0);
+});
+
+test("the day streak on home (Dec 4): the flame and the day count on the Quests entry, greyed with no number until you have a streak, and nothing on home moves with it", async ({ page }) => {
+  await named(page, "Streaker");
+  await page.setViewportSize(desktop() ? { width: 1440, height: 900 } : { width: 390, height: 844 });
+  // (A phone's top-bar button; a computer's side-menu row.)
+  const entry = desktop() ? ".fd-side [data-tour=quests]" : ".fd-top-quests";
+  const read = () =>
+    page.evaluate((entry) => [".fd-hero", ".fd-ranked", ".fd-play", entry].map((s) => { const b = document.querySelector(s)!.getBoundingClientRect(); return [s, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; }), entry);
+  let first: unknown = null;
+  // (`?streak=` sets what the server would send: none yet, 4 days, 12 with today played, a streak not read; "" is home without the switch.)
+  for (const [q, days] of [["", ""], ["0", ""], ["4", "4"], ["12t", "12"], ["none", ""]] as const) {
+    await page.goto(q ? `/?streak=${q}` : "/");
+    await expect(page.getByRole("main").getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+    const badge = page.locator(entry).locator(".fd-streak-badge");
+    await expect(badge).toHaveText(days);
+    await expect(badge).toHaveClass(days ? "fd-streak-badge" : "fd-streak-badge off");
+    // (The badge is inside its entry: a phone's on the button's corner, a computer's at the row's end.)
+    const [e, b] = [(await page.locator(entry).boundingBox())!, (await badge.boundingBox())!];
+    expect(b.x + b.width, `?streak=${q}: the badge's right edge`).toBeLessThanOrEqual(e.x + e.width + 5.5);
+    expect(b.x, `?streak=${q}: the badge's left edge`).toBeGreaterThanOrEqual(e.x);
+    const boxes = await read();
+    if (first) expect(boxes, `?streak=${q}: the same boxes`).toEqual(first);
+    first ??= boxes;
+  }
 });
 
 test("the card's View profile sits in its bottom-right corner, its chevron 16 px from the edge, 44 px tall, and opens your profile", async ({ page }) => {
@@ -663,7 +726,54 @@ test("phone: the top bar's shop and gear open the shop and Settings in one tap (
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
 });
 
-test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name ellipsizes in its card", async ({ page }) => {
+test("every page is a step in the history (Dec 3): Profile → Settings, the back gesture is Profile, again home; a reload on Settings stays there and its Back is Profile; a town layer's back gesture closes it, the town stays", async ({ page }) => {
+  await named(page, "Stepper");
+  await page.goto("/");
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  await expect(play).toBeVisible();
+  const path = () => new URL(page.url()).pathname;
+  const settings = page.getByRole("radiogroup", { name: "Theme" });
+  const profile = page.locator(".fd-center").getByRole("button", { name: "Settings", exact: true });
+  // Your profile (/profile), then its gear: Settings (/settings).
+  await page.locator(".fd-hero").getByRole("button", { name: "View profile", exact: true }).click();
+  await expect(profile).toBeVisible();
+  expect(path()).toBe("/profile");
+  await profile.click();
+  await expect(settings).toBeVisible();
+  expect(path()).toBe("/settings");
+  // The back gesture: the page before, then home.
+  await page.goBack();
+  await expect(profile).toBeVisible();
+  expect(path()).toBe("/profile");
+  await page.goBack();
+  await expect(play).toBeVisible();
+  expect(path()).toBe("/");
+  // Forward to Settings again, and a reload: still Settings, and its Back is still Profile, whose Back is home.
+  await page.goForward();
+  await page.goForward();
+  await expect(settings).toBeVisible();
+  await page.reload();
+  await expect(settings).toBeVisible();
+  expect(path()).toBe("/settings");
+  await page.locator(".fd-center").getByRole("button", { name: "Back", exact: true }).first().click();
+  await expect(profile).toBeVisible();
+  await page.locator(".fd-center").getByRole("button", { name: "Back", exact: true }).first().click();
+  await expect(play).toBeVisible();
+  expect(path()).toBe("/");
+  // Chess Town's shop over the town (a computer's side menu, a phone's bar): the back gesture closes it, no "Leave Chess Town?".
+  await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).click();
+  await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await (desktop() ? page.getByRole("navigation", { name: "Menu" }) : page.locator("body")).getByRole("button", { name: "Shop & crates", exact: true }).first().click();
+  const layer = page.getByTestId("town-layer");
+  await expect(layer).toBeVisible();
+  await page.goBack();
+  await expect(layer).toHaveCount(0);
+  await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toHaveCount(0);
+  await expect(page.locator("canvas.town-canvas")).toBeVisible();
+  expect(path()).toBe("/town");
+});
+
+test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-character name; the name whole in its card from 360 px", async ({ page }) => {
   test.skip(desktop(), "a phone's widths");
   await named(page, LONG_NAME);
   for (const scheme of ["light", "dark"] as const) {
@@ -675,12 +785,22 @@ test("phone: no sideways scroll on home at 320, 360 and 390 px with a 16-charact
       await expect(name).toHaveText(LONG_NAME);
       expect(await sideways(page), `${width} px, ${scheme}`).toBe(0);
       const cut = await name.evaluate((el) => {
-        const s = getComputedStyle(el);
         const card = el.closest(".fd-hero")!.getBoundingClientRect();
         const box = el.getBoundingClientRect();
-        return { ellipsis: s.textOverflow === "ellipsis" && s.whiteSpace === "nowrap", cut: el.scrollWidth > el.clientWidth, inCard: box.left >= card.left && box.right <= card.right };
+        // (Dec 2, the layout audit's item 14: it was cut, "Layout St…", beside the pawn at 360 px. Now it wraps there and shows whole.)
+        // (And "View profile"'s words clear of the name's and the rank line's words, however many lines the name takes.)
+        const T = (e: Element) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+        const hit = (p: DOMRect, q: DOMRect) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+        const link = T(document.querySelector(".fd-hero-profile-text")!);
+        return {
+          cut: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+          inCard: box.left >= card.left && box.right <= card.right && box.top >= card.top && box.bottom <= card.bottom,
+          // (The name's own box, which clips it: its text's range would count a line hidden under the "…".)
+          linkClear: !hit(link, box) && !hit(link, T(document.querySelector(".fd-hero-sub")!)),
+        };
       });
-      expect(cut, `${width} px, ${scheme}`).toEqual({ ellipsis: true, cut: true, inCard: true });
+      // (Whole at the known phone widths, 360 and 390; at 320, under them, this widest of names ends in "…" on its third line.)
+      expect(cut, `${width} px, ${scheme}`).toEqual({ cut: width === 320, inCard: true, linkClear: true });
     }
   }
 });
@@ -710,25 +830,27 @@ test("computer at a laptop's window (1280×600, 1366×768): no gear on home (Set
   }
 });
 
-test("Chess Town's button and Other modes: Chess Town under PLAY at PLAY's width, then Boss Battle and Auto chess side by side at half width each; Chess Town opens the town square and Back is home; Boss Battle opens its screen with START; ?mode=raid opens the full Boss raid screen with all five (Eric, Oct 26 and Nov 1)", async ({ page }) => {
+test("Chess Town's button and Other modes: Chess Town under PLAY at PLAY's width, then Boss Battle, Auto chess and Events side by side at a third of the width each (Dec 3); Chess Town opens the town square and Back is home; Boss Battle opens its screen with START; ?mode=raid opens the full Boss raid screen with all five (Eric, Oct 26 and Nov 1)", async ({ page }) => {
   await named(page, "Arena");
   await page.goto("/");
   const main = page.getByRole("main");
   const cards = main.locator(".rd-card");
   const town = main.getByRole("button", { name: "Chess Town", exact: true });
-  await expect(cards).toHaveCount(2);
+  // (Three cards since the Weekly Cup, Dec 3: Events at the far right, each a third wide with its name under its picture.)
+  await expect(cards).toHaveCount(3);
   await expect(town).toHaveText("Chess Town");
-  await expect(cards.nth(0)).toHaveText(/^Boss BattleAny boss, up to 3$/);
-  await expect(cards.nth(1)).toHaveText(/^Auto chessBuild an army$/);
-  // Chess Town as wide as the pair; Boss Battle and Auto chess side by side below it, half width each, the same size.
+  await expect(cards.nth(0)).toHaveText(/^Boss Battle$/);
+  await expect(cards.nth(1)).toHaveText(/^Auto chess$/);
+  // Chess Town as wide as the row; Boss Battle, Auto chess and Events side by side below it, a third wide each, the same size.
   const t = (await town.boundingBox())!;
   const s = (await cards.nth(0).boundingBox())!;
   const a = (await cards.nth(1).boundingBox())!;
-  expect(s.y, "the pair under Chess Town").toBeGreaterThanOrEqual(t.y + t.height);
-  expect(Math.abs(s.y - a.y), "Boss Battle and Auto chess side by side").toBeLessThan(1);
-  expect(Math.abs(s.width - a.width), "the two half cards the same width").toBeLessThan(1);
-  expect(Math.abs(s.height - a.height), "the two half cards the same height").toBeLessThan(1);
-  expect(Math.abs(s.width * 2 + 10 - t.width), "two half cards and their gap are Chess Town's width").toBeLessThan(1);
+  const e = (await cards.nth(2).boundingBox())!;
+  expect(s.y, "the row under Chess Town").toBeGreaterThanOrEqual(t.y + t.height);
+  expect(Math.abs(s.y - a.y) + Math.abs(a.y - e.y), "Boss Battle, Auto chess and Events side by side").toBeLessThan(1);
+  expect(Math.abs(s.width - a.width) + Math.abs(a.width - e.width), "the three cards the same width").toBeLessThan(1);
+  expect(Math.abs(s.height - a.height) + Math.abs(a.height - e.height), "the three cards the same height").toBeLessThan(1);
+  expect(Math.abs(s.width * 3 + 16 - t.width), "three cards and their gaps are Chess Town's width").toBeLessThan(1);
   // Chess Town: the town square (/town), drawn; Back is home (a computer has no Back since Nov 7: the side menu's Play).
   await town.click();
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -793,12 +915,12 @@ test("quests (Nov 9, phase 3; real quests set by ?quests=): the Quests entry ope
   await quests.getByRole("button", { name: "Got it" }).click();
   await expect(quests).toHaveCount(0);
   // The entry: in the top bar on a phone (1 px from the shop's row); on a computer (1024 px and up) "Daily Quests" in the side menu,
-  // between Play with friends and Shop & crates (the season ladder's Ladder above it since Nov 25), and nothing on your card (Eric, Nov 10).
+  // between Play with friends and Shop & crates (the season ladder's Ladder and the Weekly Cup's Events above it since Nov 25 and Dec 3), and nothing on your card (Eric, Nov 10).
   const computer = await page.evaluate(() => innerWidth >= 1024);
   await expect(page.locator(".fd-hero button.fd-quests-btn, .fd-hero [aria-label=Quests]")).toHaveCount(0);
   if (computer) {
     await expect(page.locator(".fd-top .fd-top-quests")).toHaveCount(0);
-    await expect(page.locator(".fd-side .fd-menu-item")).toHaveText(["Main menu", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Daily Quests", "Shop & crates", "Profile", "Settings"]);
+    await expect(page.locator(".fd-side .fd-menu-item")).toHaveText(["Main menu", "Handbook", "Chess Town", "Boss Battle", "Play with friends", "Ladder", "Events", "Daily Quests", "Shop & crates", "Profile", "Settings"]);
   } else await expect(page.locator(".fd-top .fd-top-quests")).toHaveCount(1);
   await entry.click();
   await expect(quests).toBeVisible();

@@ -2,6 +2,7 @@ import {
   BOSS_CRATE_PRICE,
   BOSS_TOKENS,
   LEVEL_CRATE_BONUS,
+  SOLO_PAY,
   TOKEN_WINDOW_MS,
   battleCounts,
   bossCrateDef,
@@ -16,6 +17,7 @@ import {
   type CrateRoll,
   type ItemInstance,
 } from "@chessroyale/core";
+import { checkSoloLog } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 import { bonusOf, lockerState, openedItem, openingRng, type LockerState, type OpenOptions } from "./locker.ts";
 import { applyOp, bonusAsset, bonusLegs, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
@@ -27,10 +29,12 @@ import { applyOp, bonusAsset, bonusLegs, cond, firstLeg, foldBonus, keyFor, leg,
  *
  *   - An online boss battle is counted by its match room (lobby-do.ts, `saveResults`): the room counts each player's picks and
  *     knows when the match began, so "10 of your moves or 5 minutes" is its own count.
- *   - A solo boss battle (Boss alone, a Solo raid) runs on the device, so the server can't see its moves. It counts by the
- *     server's clock alone: the app asks to start one as the battle begins (`startSoloBattle`: the server notes the time) and
- *     finishes it on the result screen (`finishSoloBattle`): it counts when 5 minutes or more passed between the two, as the
- *     server saw them. One open at a time per account (a new start replaces the last), and each counts once.
+ *   - A solo boss battle (Boss alone, a Solo raid) runs on the device. The app asks to start one as the battle begins
+ *     (`startSoloBattle`: the server notes the time) and finishes it on the result screen (`finishSoloBattle`) with the game itself
+ *     (Dec 3, the money review's issue 1: chess's checkSoloLog, SOLO_CHECK): it counts when the server's replay takes the game and
+ *     5 minutes or more passed between the two by the server's clock (its moves are the device's word, so they don't count: the
+ *     review of #1192, S1). One open at a time per account (a new start replaces the last), and each counts once. Since Dec 3 it drops
+ *     no token (SOLO_PAY.tokensPerDay 0, Eric's option 2): a record the replay takes can be sent again, so nothing a device reports pays.
  *   - Only signed-in accounts earn tokens where sign-in is set up (`signedInOnly`): a guest's things move to the account it signs
  *     in to, so many guests could fill one account past the window's cap.
  *
@@ -163,21 +167,31 @@ export interface SoloFinish {
 
 /**
  * A solo boss battle ends (its result screen, victory or defeat): it's taken off the open battle in one statement (so it's
- * finished once, whoever asks twice), and it counts if the server's clock says BOSS_TOKENS.minutes passed since it began. Its
- * moves aren't counted: they're only the device's word. An unknown or replaced battle counts nothing.
+ * finished once, whoever asks twice), and it counts when `log`, the game the device sends (SoloLog), is one the server's replay
+ * takes (checkSoloLog, as a boss battle) and BOSS_TOKENS.minutes passed since it began by the server's clock. Its moves aren't
+ * counted: they're the device's word. An unknown or replaced battle counts nothing.
  */
-export async function finishSoloBattle(sql: Sql, userId: string, battle: unknown, now: number, opts: Omit<DropOptions, "battle"> = {}): Promise<SoloFinish> {
-  const { ended: _ended, ...done } = await endSoloBattle(sql, userId, battle, now, opts);
+export async function finishSoloBattle(sql: Sql, userId: string, battle: unknown, now: number, opts: Omit<DropOptions, "battle"> = {}, log: unknown = null): Promise<SoloFinish> {
+  const { ended: _ended, ...done } = await endSoloBattle(sql, userId, battle, now, opts, log);
   return done;
 }
 /** The same, and whether it was this account's open battle, finished now (once: a second finish of it is false): the town's challenge line goes on it. */
-export async function endSoloBattle(sql: Sql, userId: string, battle: unknown, now: number, opts: Omit<DropOptions, "battle"> = {}): Promise<SoloFinish & { ended: boolean }> {
+export async function endSoloBattle(sql: Sql, userId: string, battle: unknown, now: number, opts: Omit<DropOptions, "battle"> = {}, log: unknown = null): Promise<SoloFinish & { ended: boolean }> {
   if (typeof battle !== "string" || !SOLO_ID.test(battle)) return { ended: false, counted: false, token: null };
   const row = await sql.first<{ started_at: number }>("DELETE FROM solo_battles WHERE user_id = ? AND id = ? RETURNING started_at", userId, battle);
   if (!row) return { ended: false, counted: false, token: null };
-  const counted = battleCounts({ moves: 0, ms: now - row.started_at });
-  return { ended: true, counted, token: counted ? await countBossBattle(sql, userId, now, { ...opts, battle, op: `drop:solo:${battle}` }) : null };
+  const ms = now - row.started_at;
+  // (Its moves aren't counted (the review of #1192, S1): the replay can't prove a game was played, so a made-up record of 10 moves
+  // would drop a token in 10 seconds. Solo counts by the server's clock alone, as before Dec 3.)
+  const counted = checkSoloLog(log, { mode: "boss", won: false, ms }).ok && battleCounts({ moves: 0, ms });
+  // (It drops no token (SOLO_PAY.tokensPerDay 0, Eric's option 2, Dec 3): any record that passes the replay can be sent again, so a
+  // device's battle earns nothing a script could farm. It still counts, for the town chat's line.)
+  return { ended: true, counted, token: null };
 }
+
+// (Only SOLO_PAY.tokensPerDay 0 is built: endSoloBattle drops none. An allowance needs the day's device tokens guarded first, beside the
+// window's; until then a positive number fails the typecheck here.)
+SOLO_PAY.tokensPerDay satisfies 0;
 
 /** How long the result screen may ask for its battle's token. */
 const ASK_WITHIN_MS = 2 * 3_600_000;

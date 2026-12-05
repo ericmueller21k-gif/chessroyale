@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@chessroyale/core";
 import { readFileSync } from "node:fs";
-import { applyMove, blunderCost, fenAfter, gameEnd, inCheck, keptEnPassant, legalMoves, pickOpenings, sanLineToUci, sideToMove, START_FEN, startsInCheck, toSan, usableAt, type Opening } from "../src/index.ts";
+import { Chess } from "chess.js";
+import { applyMove, blunderCost, fenAfter, gameEnd, inCheck, keptEnPassant, legalMoves, pickOpenings, pieceAt, sanLineToUci, sideToMove, START_FEN, startsInCheck, toSan, usableAt, type Opening } from "../src/index.ts";
 
 describe("rules", () => {
   it("lists legal moves in UCI and applies them", () => {
@@ -22,6 +23,37 @@ describe("rules", () => {
     expect(legalMoves(fen)).toContain("a7a8q");
     expect(legalMoves(fen)).toContain("a7a8n");
     expect(fenAfter(["a7a8n"], fen).startsWith("N7")).toBe(true);
+  });
+
+  it("legal moves from chess.js's internal generator: the same moves, in the same order, as its public API (the guard on its internals)", () => {
+    const publicMoves = (fen: string) => new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
+    // (Castling both ways and through check, en passant, promotions with and without a capture, a check to answer.)
+    const fixed = [
+      "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1",
+      "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1",
+      "r3k2r/8/8/8/2b5/8/8/R3K2R w KQkq - 0 1",
+      "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
+      "1n2k3/P1P5/8/8/8/8/5p1p/K5N1 w - - 0 1",
+      "1n2k3/P1P5/8/8/8/8/5p1p/K5N1 b - - 0 1",
+      "4k3/8/8/8/8/8/3q4/4K3 w - - 0 1",
+    ];
+    let compared = 0;
+    for (const fen of fixed) {
+      expect(legalMoves(fen), fen).toEqual(publicMoves(fen));
+      compared++;
+    }
+    const rng = mulberry32(7);
+    for (let game = 0; game < 10; game++) {
+      let fen = START_FEN;
+      for (let ply = 0; ply < 100; ply++) {
+        const legal = legalMoves(fen);
+        expect(legal, fen).toEqual(publicMoves(fen));
+        compared++;
+        if (!legal.length) break;
+        fen = applyMove(fen, legal[Math.floor(rng() * legal.length)]!);
+      }
+    }
+    expect(compared).toBeGreaterThan(500);
   });
 });
 
@@ -128,5 +160,16 @@ describe("what a blunder costs (the God King's Last Stand names it)", () => {
     const qgd = after(["d4", "d5", "c4", "e6", "Nc3", "Nf6", "cxd5", "exd5", "Bg5", "c6"]);
     expect(blunderCost(qgd, "c3e4")).toEqual({ kind: "chances" });
     expect(blunderCost(qgd, "c3e4", "e2e4")).toEqual({ kind: "chances" });
+  });
+});
+
+describe("pieceAt reads a drawn position, not a game (Nov 28)", () => {
+  it("a board drawn without a king (a moment's piece in the air) is read, never thrown on", () => {
+    // (The Stranger's Storm threw the white king off e1 for a moment: chess.js's "missing white king" took the screen down.)
+    const kingless = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQ1BNR w kq - 0 1";
+    expect(() => pieceAt(kingless, "e1")).not.toThrow();
+    expect(pieceAt(kingless, "e1")).toBeNull();
+    expect(pieceAt(kingless, "d1")).toEqual({ color: "w", type: "q" });
+    expect(pieceAt("8/8/8/8/8/8/8/8 w - - 0 1", "a1")).toBeNull();
   });
 });

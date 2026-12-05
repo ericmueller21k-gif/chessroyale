@@ -6,6 +6,7 @@ import { lockerMoves, lockerState } from "../src/locker.ts";
 import { setTestXp } from "../src/xp.ts";
 import { finishedGames, grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice, welcomeState } from "../src/welcome.ts";
 import { memoryDb } from "./memory-db.ts";
+import { soloLog } from "./solo-log.ts";
 
 /**
  * The HunChess Welcome Crate (Eric, Nov 6; docs/decisions/2026-11-06-welcome-crate.md): the first given on the account's first visit
@@ -91,18 +92,23 @@ describe("earning it", () => {
     expect(await finishedGames(sql, id)).toBe(0);
     expect(await welcomeState(sql, id)).toMatchObject({ games: 0 });
     // A game the server timed, but shorter than the minimum, or with too few moves: not counted either.
-    const started = async (secondsAgo: number) => {
-      const { game } = (await (await post("/api/xp/solo/start", {})).json()) as { game: string };
+    const started = async (secondsAgo: number, mode = "classic") => {
+      const { game } = (await (await post("/api/xp/solo/start", { mode })).json()) as { game: string };
       await sql.run("UPDATE solo_games SET started_at = started_at - ? WHERE user_id = ?", secondsAgo * 1000, id);
       return game;
     };
-    await post("/api/results", { mode: "classic", placement: 1, players: 8, moves: 30, game: await started(WELCOME_GIFT.soloMinSeconds - 5) });
-    await post("/api/results", { mode: "classic", placement: 1, players: 8, moves: XP.minMoves - 1, game: await started(10 * 60) });
-    await post("/api/results", { mode: "boss", placement: 1, players: 1, game: await started(10 * 60) });
+    await post("/api/results", { mode: "classic", placement: 1, players: 8, moves: 30, game: await started(WELCOME_GIFT.soloMinSeconds - 5), log: soloLog(30, "classic") });
+    await post("/api/results", { mode: "classic", placement: 1, players: 8, moves: XP.minMoves - 1, game: await started(10 * 60), log: soloLog(XP.minMoves - 1, "classic") });
+    await post("/api/results", { mode: "boss", placement: 1, players: 1, game: await started(10 * 60, "boss"), log: soloLog(XP.minMoves) });
+    // (Since Dec 3, the money review's probe 1: enough moves claimed and time passed, but no game the server can replay, or one in another
+    // mode than its start named: not counted.)
+    await post("/api/results", { mode: "classic", placement: 1, players: 8, moves: 30, game: await started(10 * 60) });
+    await post("/api/results", { mode: "classic", placement: 1, players: 8, moves: 30, game: await started(10 * 60, "boss"), log: soloLog(30, "classic") });
+    await post("/api/results", { mode: "classic", placement: 1, players: 8, moves: 30, game: await started(10 * 60), log: soloLog(XP.minMoves - 1, "classic") });
     expect(await finishedGames(sql, id)).toBe(0);
     // Long enough by the server's clock, with enough moves: each counts (a quick boss loss too: the review of #610, m6).
-    await post("/api/results", { mode: "boss", placement: 2, players: 2, moves: XP.minMoves, game: await started(WELCOME_GIFT.soloMinSeconds) });
-    for (let i = 0; i < 4; i++) await post("/api/results", { mode: "classic", placement: 2, players: 8, moves: 25, game: await started(4 * 60) });
+    await post("/api/results", { mode: "boss", placement: 2, players: 2, moves: XP.minMoves, game: await started(WELCOME_GIFT.soloMinSeconds, "boss"), log: soloLog(XP.minMoves) });
+    for (let i = 0; i < 4; i++) await post("/api/results", { mode: "classic", placement: 2, players: 8, moves: 25, game: await started(4 * 60), log: soloLog(25, "classic") });
     expect(await finishedGames(sql, id)).toBe(5);
     expect(await welcomeState(sql, id)).toMatchObject({ games: 5 });
   });

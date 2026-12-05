@@ -1,5 +1,5 @@
-import { hearsTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedSeats } from "./typed-chat.ts";
-import { LEAVES, QUICK_CHAT, RANKED_1V1, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
+import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
+import { LEAVES, QUICK_CHAT, RANKED_1V1, WEEKLY_CUP, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
 import { START_FEN, type ChatBlock, type ChatRefusal, type NetChatLine } from "@chessroyale/chess";
 import {
   DUEL_PROTOCOL,
@@ -46,6 +46,8 @@ export type DuelOutgoing = DuelServerMessage extends infer M ? (M extends unknow
 export interface DuelIO {
   now(): number;
   send(c: Color, msg: DuelOutgoing): void;
+  /** To everyone watching (the town's spectator view, Nov 27): what both players hear of the game, never a chat or an outcome. */
+  watch?(msg: DuelOutgoing): void;
   /** A socket of this side is open now. */
   connected(c: Color): boolean;
 }
@@ -63,6 +65,8 @@ interface DuelChat {
   blocked?: Partial<Record<Color, ChatBlock>>;
   /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, who's too young, when each last typed. */
   typed?: TypedSeats;
+  /** Typed lines held for chat reports (Dec 3, typed-chat.ts holdTyped), apart from `lines` so quick lines never push them out. */
+  held?: TypedHeld[];
 }
 
 export interface DuelRecord {
@@ -98,24 +102,47 @@ export interface DuelRecord {
   /**
    * Who left early (ranked's leave rules, L1: conductOf), decided once as the game ends, from who was there then. Missing or
    * null: not decided yet (or a record from before Nov 9). `excused`: called off by the queue's Cancel by a player who never
-   * connected to it (they never saw the game): nobody's dodge.
+   * connected to it and wasn't yet told of it (no code, no town seating them): nobody's dodge.
    */
   conduct?: DuelConduct | null;
   excused?: boolean;
+  /**
+   * Seated at a town's park table (Nov 27; since Dec 3 on the town's word, `townSeated`, never the player's: the ranked audit's issue 2):
+   * it takes watchers, and the town is told once it's over, so the table is free (duel-do.ts `tellTown`); `townTold` once it has been.
+   */
+  town?: true;
+  townTold?: true;
   /** Each side has connected at least once (it saw the game). */
   seen?: Partial<Record<Color, true>>;
+  /**
+   * A Weekly Cup game (Dec 3; docs/areas/events.md): its event, round and board. It starts at its round's start, `startsAt` (no waiting for
+   * the players, no vote: Blitz 3+2; as it's made when there's none), a first move that doesn't come loses it, nothing of ranked's leave
+   * rules applies, and it's recorded unrated and reported to its event (duel-do.ts). `eventTold`: its event has its result.
+   */
+  event?: { id: string; round: number; rounds: number | null; board: number; startsAt?: number };
+  eventTold?: true;
   /**
    * Since when each side has had no socket (cleared as it connects): a side counts as gone for who left only once this is
    * LEAVES.goneGraceMs old. One whose close the room never heard (a deploy) is counted from when the room noticed.
    */
   goneAt?: Partial<Record<Color, number>>;
-  /** The queue handed this side the game's code (an ask answered with it): a no-show is a dodge only then. */
+  /**
+   * This side was told of the game: the queue handed it the code (an ask answered with it), or the town seated the pair at a table where
+   * everyone there sees them (Dec 3). A no-show or the queue's Cancel is a dodge only then (or once seen).
+   */
   delivered?: Partial<Record<Color, true>>;
   chat: DuelChat;
 }
 
-export function newDuelRecord(code: string, now: number, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null } = {}): DuelRecord {
+export function newDuelRecord(
+  code: string,
+  now: number,
+  players: Record<Color, DuelPlayerView>,
+  opts: { testSeconds?: number | null; town?: boolean; event?: DuelRecord["event"] } = {},
+): DuelRecord {
   return {
+    ...(opts.town ? { town: true as const } : {}),
+    ...(opts.event ? { event: opts.event } : {}),
     code,
     id: `${code}-${now.toString(36)}`,
     createdAt: now,
@@ -187,13 +214,15 @@ export class DuelCore {
       canOffer: { w: !!g && canOfferDraw(g, "w"), b: !!g && canOfferDraw(g, "b") },
       connected: { w: this.io.connected("w"), b: this.io.connected("b") },
       end: this.end,
-      ...(this.end && this.r.conduct ? { left: this.r.conduct } : {}),
+      ...(this.end && this.r.conduct && !r.event ? { left: this.r.conduct } : {}),
+      ...(r.event ? { event: { id: r.event.id, name: WEEKLY_CUP.name, round: r.event.round, rounds: r.event.rounds, board: r.event.board } } : {}),
     };
   }
 
   private both(msg: DuelOutgoing) {
     this.io.send("w", msg);
     this.io.send("b", msg);
+    this.io.watch?.(msg);
   }
 
   /** The game in full to both: a phase changed, or the game ended. */
@@ -223,7 +252,36 @@ export class DuelCore {
   /** A player's last socket closed: the other sees them gone (their clock keeps running; they can come back). */
   disconnect(c: Color) {
     if (!this.io.connected(c)) this.r.goneAt = { ...this.r.goneAt, [c]: this.io.now() };
-    this.io.send(other(c), { t: "presence", connected: { w: this.io.connected("w"), b: this.io.connected("b") } });
+    const presence: DuelOutgoing = { t: "presence", connected: { w: this.io.connected("w"), b: this.io.connected("b") } };
+    this.io.send(other(c), presence);
+    this.io.watch?.(presence);
+  }
+
+  /**
+   * A player's socket said hello again (Dec 3, the ranked audit's issue 5): the game as it is now, for that socket alone. Nothing is
+   * sent to anyone else (a flood of hellos reaches nobody), and the room only moves on to now.
+   */
+  rewelcome(c: Color): DuelOutgoing {
+    this.advance();
+    return { t: "welcome", you: c, game: this.view(), v: DUEL_PROTOCOL };
+  }
+
+  /** Someone watching (the town's spectator view, Nov 27): the game as it is now; nothing of the chat. */
+  welcomeWatcher(): DuelOutgoing {
+    return { t: "welcome", you: "w", watch: true, game: this.view(), v: DUEL_PROTOCOL };
+  }
+
+  /**
+   * A Weekly Cup game is set up as it's made (duel-do.ts create): the versus moment until its round's start (`event.startsAt`, the
+   * Weekly Cup audit's issue 4; none: at once), then Blitz 3+2 with no vote, whoever is here yet. The clock is the event's: White's first
+   * move window opens after the overlay, and a first move that doesn't come loses the game.
+   */
+  startEvent() {
+    if (!this.r.event || this.r.game) return;
+    const now = this.io.now();
+    const at = Math.max(now + RANKED_1V1.versusMs, this.r.event.startsAt ?? 0);
+    this.r.versusAt = now;
+    this.r.game = newDuel(at, { fixed: WEEKLY_CUP.control, event: { drawFrom: WEEKLY_CUP.drawFromMove, firstMoveMs: WEEKLY_CUP.firstMoveSeconds * 1000 } });
   }
 
   /** Both here, in time: the versus moment, then the vote. */
@@ -283,6 +341,8 @@ export class DuelCore {
   private ended() {
     const end = this.end;
     if (end && this.r.closeAt === null) this.r.closeAt = this.io.now() + RANKED_1V1.resultsKeepMinutes * 60_000;
+    // (A Weekly Cup game: none of ranked's leave rules; its forfeits are its event's.)
+    if (end && !this.r.conduct && this.r.event) this.r.conduct = {};
     if (end && !this.r.conduct) {
       const present = { w: !this.away("w", end.at), b: !this.away("b", end.at) };
       const knew = { w: !!(this.r.delivered?.w || this.r.seen?.w), b: !!(this.r.delivered?.b || this.r.seen?.b) };
@@ -339,7 +399,7 @@ export class DuelCore {
   /** A finished game that's recorded: not aborted, or aborted by a dodge (ranked's leave rules). */
   private recordable(): boolean {
     const end = this.end;
-    return !!end && (end.result !== "aborted" || this.dodged());
+    return !!end && (end.result !== "aborted" || this.dodged() || !!this.r.event);
   }
 
   /** Whether a recording try is due now (takeFinished would hand the game over). */
@@ -370,10 +430,12 @@ export class DuelCore {
       reason: end.reason,
       moves: g?.moves ?? [],
       times: g?.times ?? [],
+      away: g?.away ?? [],
       startedAt: g?.startsAt ?? end.at,
       endedAt: end.at,
       testSeconds: r.testSeconds,
       conduct: r.conduct ?? {},
+      ...(r.event ? { event: r.event, seen: { w: !!r.seen?.w, b: !!r.seen?.b } } : {}),
     };
   }
 
@@ -385,18 +447,30 @@ export class DuelCore {
   }
 
   /**
-   * The queue's Cancel answered this game (DuelGame.abandon): the player's own Abort or Resign (conductOf decides), unless
-   * they never connected to it (pressed the moment it was found, before they could see it): then called off, nobody's dodge.
+   * The queue's Cancel answered this game (DuelGame.abandon): the player's own Abort or Resign (conductOf decides), unless they never
+   * connected to it and weren't yet told of it (pressed before the code reached them): then called off, nobody's dodge. Told of it and
+   * never connected is a dodge, as a no-show is (Dec 3, the ranked audit's issue 2: a player who read the pairing elsewhere, a watcher's
+   * view or the town's table, and cancelled without connecting left for free, as often as they liked).
    */
   cancelled(c: Color) {
     if (this.end) return;
-    if (!this.r.game && !this.r.seen?.[c]) this.r.excused = true;
+    if (!this.r.game && !this.r.seen?.[c] && !this.r.delivered?.[c]) this.r.excused = true;
     this.message(c, { t: "resign" });
   }
 
   /** The queue handed this side the game's code (the matchmaker's answer to its ask): from now on a no-show is its dodge. */
   delivered(c: Color) {
     this.r.delivered = { ...this.r.delivered, [c]: true };
+  }
+
+  /**
+   * The town seated the pair at a park table (the hub's word, after the queue's `townMatch`; Dec 3): a town game from now. `told`: the
+   * sides that searched from the town, who count as told of it, since that town sees them seated (#1195's review, S2: one who searched
+   * from home still reads "Finding opponent…", so their Cancel then stays free).
+   */
+  townSeated(told: readonly Color[]) {
+    this.r.town = true;
+    for (const c of told) this.r.delivered = { ...this.r.delivered, [c]: true };
   }
 
   // ---------------- What players send ----------------
@@ -429,7 +503,7 @@ export class DuelCore {
         // A move resent after it was played (a reconnect): nothing. One for another ply than the game is at: out of step.
         if (msg.ply < g.moves.length) return;
         if (msg.ply > g.moves.length) return this.io.send(c, { t: "moveNo", ply: msg.ply, reason: "step", game: this.view() });
-        const r = move(g, c, msg.uci, now);
+        const r = move(g, c, msg.uci, now, undefined, typeof msg.away === "number" ? msg.away : 0);
         this.r.game = r.state;
         if (!r.ok) {
           this.io.send(c, { t: "moveNo", ply: msg.ply, reason: r.reason, game: this.view() });
@@ -516,6 +590,18 @@ export class DuelCore {
   }
 
   /**
+   * A chat report's lines from this game (Dec 3, chat-report.ts): the typed lines account `target` sent here since `since` (the room's
+   * hold, `chat.held`), when `reporter` is the other player (a 1 v 1 has one channel for both). Nothing otherwise. The server's copy,
+   * never the reporter's.
+   */
+  typedLinesFor(target: string, reporter: string, since: number): { at: number; text: string }[] {
+    const p = this.r.players;
+    const theirs = (p.w.uid === target && p.b.uid === reporter) || (p.b.uid === target && p.w.uid === reporter);
+    if (!theirs) return [];
+    return (this.r.chat.held ?? []).filter((l) => l.by === target && l.at >= since).map((l) => ({ at: l.at, text: l.text }));
+  }
+
+  /**
    * A line from a player: only known lines they own, within the limits (QUICK_CHAT: one every 3 s, 5 in 30 s, no
    * repeats), and never from a player with a chat ban in force. There are no teams in a 1 v 1, so every line goes to
    * both (as the lobby's chat before a match).
@@ -528,10 +614,13 @@ export class DuelCore {
     if (ch.off[c]) return refuse("off");
     const block = ch.blocked?.[c];
     if (block && (block.until === null || block.until > now)) return refuse("mod", block.until ?? now, block);
-    // Typed (CHAT_TYPED, typed-chat.ts): may they type, the filter, the length, one every 5 s.
+    // (A guest's socket, or a device too young's, never gets here: the game's object refuses its line first, per socket: socketRefusal.)
+    // Typed (CHAT_TYPED, typed-chat.ts): is their chat on, the filter, the length, one every 5 s.
     if (typeof text === "string") {
       const t = typedSay((ch.typed ??= {}), c, c, text, now);
       if (!t.ok) return refuse(t.reason, t.retryAt, undefined, t.message);
+      const uid = this.r.players[c].uid;
+      if (uid) ch.held = holdTyped(ch.held, { by: uid, at: now, text: t.text }, now);
       return this.post({ n: ++ch.n, from: c, say: "", text: t.text, to: "all", team: null, at: now });
     }
     const line = chatSay(say);
@@ -555,9 +644,9 @@ export class DuelCore {
     for (const to of ["w", "b"] as const) if (this.hears(to, full)) this.io.send(to, { t: "chat", line: full, ...(note && to === full.from ? { note } : {}) });
   }
 
-  /** Typed chat for a side as it connects (or turns chat on): may it type, is its device too young (typed-chat.ts). */
-  chatTyping(c: Color, o: { may: boolean; young: boolean }) {
-    typedSeat((this.r.chat.typed ??= {}), c, o);
+  /** Typed chat for a side as one of its `typer` sockets connects (or turns chat on): is its account's chat on (typed-chat.ts). */
+  chatTyping(c: Color, may: boolean) {
+    typedSeat((this.r.chat.typed ??= {}), c, may);
   }
 
   /** This device's chat choices: chat off, and whether it muted the other player (by their side: "w" or "b"). */

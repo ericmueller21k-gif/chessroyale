@@ -141,6 +141,16 @@ describe("Sign in without the question (Nov 12)", () => {
     await loadAccount();
   });
 
+  it("too young with a code waiting (the review of #1225, S5): the answer carries the address and its code, so the server can delete the code's record", async () => {
+    serverAge = null;
+    await verifyEmailCode("kid@example.com", "246810");
+    expect(account().pending).toEqual({ kind: "email", email: "kid@example.com", code: "246810" });
+    requests.length = 0;
+    await answerAge(almost.month, almost.year);
+    expect(sentAnswers()).toEqual([{ oldEnough: false, email: "kid@example.com", code: "246810" }]);
+    expect([tooYoung(), account().pending]).toEqual([true, null]);
+  });
+
   it("an account that answered signs in with no question: nothing asked, nothing sent but the code", async () => {
     accountAnswered = true;
     requests.length = 0;
@@ -150,12 +160,13 @@ describe("Sign in without the question (Nov 12)", () => {
     expect([account().age, account().pending]).toEqual([null, null]);
   });
 
-  it("Google: back with the server asking, the box asks; the answer goes to Google again, back to the same page", async () => {
+  it("Google: back with the server asking, the box asks; the answer goes to Google again, back to the same page, with the email boxes", async () => {
     askAgeForGoogle("/settings");
     expect(account().pending).toEqual({ kind: "google", next: "/settings" });
     page.href = "";
-    await answerAge(thirteen.month, thirteen.year);
-    expect(page.href).toBe("/api/auth/google/start?next=%2Fsettings");
+    // (With the email boxes the question showed: the trip to Google carries them, as the code's check does. The #1130 delta review.)
+    await answerAge(thirteen.month, thirteen.year, { updates: false, offers: true });
+    expect(page.href).toBe("/api/auth/google/start?next=%2Fsettings&emails=01");
     expect(account().pending).toBeNull();
   });
 

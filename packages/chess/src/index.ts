@@ -11,3 +11,5 @@ export * from "./judge.ts";
 export * from "./boss-powers.ts";
 export * from "./boss-brain.ts";
 export * from "./human-uci.ts";
+export * from "./solo-check.ts";
+export * from "./timeout-move.ts";

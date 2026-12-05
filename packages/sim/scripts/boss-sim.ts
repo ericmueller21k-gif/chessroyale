@@ -65,9 +65,9 @@
  *
  * Dash (id dash): his Clock Slap and Time Scramble take the player's time, so the sim keeps a player's clock (Boss Battle's
  * bank of 10 + 10, his slaps taking from it) and a time model (`pickSec`, `rushSec`: RaidPatch): a move the player's drawn
- * time runs past is nobody's pick, and his rules play a random legal move for the crowd. Each row logs his slaps and the time
- * they took, the scrambles and the scrambled moves, the moves the player ran out of time on (of them, scrambled) and the
- * player's lowest bank.
+ * time runs past is nobody's pick, and his rules play the timeout move for the crowd. Each row logs his slaps and the time
+ * they took, the scrambles and the scrambled moves, the moves the player ran out of time on (of them, scrambled), each scrambled
+ * move's loss in points against the judge's best (`scrambleLoss`) and the player's lowest bank.
  *
  * Don Dough (id zebra): each row logs his dough (every drop: after which crowd move, the kind, the square; every rise: after
  * which crowd move, at the end of whose move, the kind; every squash, and the ones the crowd's squash rule played), the material
@@ -75,12 +75,22 @@
  * best move landing on it costs at most that share of the lump's value in pawns against its best move (the bots' own picks read
  * the judge, which doesn't know about the dough: a crowd that knows the rule squashes when it's cheap enough).
  *
+ * Every boss's row logs the held pieces' rule (Eric, Dec 4): his moves with a held piece safe, what was safe, each held piece he took and
+ * each held pawn's swing (`held`); `{"noHeld": true}` runs without the rule. On the batch runners (`SHARD=i/N`, docs/areas/ops.md) a
+ * shard plays the games g with g % N = i, each as in the whole run: reports/boss-sim/raid-held-{before,after}.jsonl (Dec 4).
+ *
  * Results go to reports/boss-sim/*.jsonl; `summary` writes reports/boss-calibration.md.
  */
-import { BOSS_ALONE_SCORING, BOSS_CLOCK, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, bossElo, bossStumbleChance, botPick, estimateRating, mulberry32, shuffle, type Rng, type Settings } from "@chessroyale/core";
+import { BOSS_ALONE_SCORING, BOSS_CLOCK, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, bossElo, cpFromExpected, bossStumbleChance, botPick, estimateRating, mulberry32, shuffle, type RepaintResult, type Rng, type Settings, type WaterResult } from "@chessroyale/core";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { MatchRunner, PASS_WAIT, attackedSquares, capturedSquare, exchangeNet, fenAtPly, lockAge, locksAfter, shotTarget, darkSquares, touchesDark, scrambleOn, creaseCost, powerMomentMs, waterAnswer, inCheck, materialOf, applyMove, bossMoveFrom, passScores, repaintPick, botRoster, carrotSpots, carrotsOf, carrotsOpen, castAnswer, chooseSplit, fenAfter, fuseFrom, gameEndWith, hopFrom, hopOptions, isHop, legalMoves, passAnswer, passTurn, pickSlam, pieceAt, raceOn, slamPawnsLost, slamScores, splitRoom, START_FEN, withPiece, withoutPiece, type Base, type EngineLike, type Opening } from "@chessroyale/chess";
+import { KIT_TURN_STEPS, MatchRunner, PASS_WAIT, attackedSquares, capturedSquare, exchangeNet, fenAtPly, lockAge, locksAfter, shotTarget, darkSquares, touchesDark, scrambleOn, creaseCost, powerMomentMs, waterAnswer, inCheck, materialOf, applyMove, bossMoveFrom, passScores, repaintPick, botRoster, carrotSpots, carrotsOf, carrotsOpen, castAnswer, chooseSplit, fenAfter, fuseFrom, gameEndWith, hopFrom, hopOptions, hopperStepKind, isHop, legalMoves, turfCount, passAnswer, passTurn, pickSlam, pieceAt, raceOn, slamPawnsLost, slamScores, splitRoom, START_FEN, withPiece, withoutPiece, type Base, type EngineLike, type HopperStep, type Opening, type StepPick, type WaterAsk } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
+
+/** A hopper row's Turf, finished: his and your squares as the battle ended. */
+function turfEnd<T extends { endHis: number; endYours: number }>(b: { powers?: { turf?: { owner: string } | null } | null } | null | undefined, t: T): T {
+  const o = b?.powers?.turf?.owner;
+  return o ? { ...t, endHis: turfCount(o, "b"), endYours: turfCount(o, "c") } : t;
+}
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -102,7 +112,7 @@ const CROWDS: Record<string, { skills: number[]; random: number }> = {
 async function run(kind: string, offsets: number[], games: number, seed: number, stumble: boolean, snack = false, split = false) {
   const library = JSON.parse(readFileSync(root + "packages/chess/data/openings.json", "utf8")) as Opening[];
   const engine = await createNodeEngine({ nodes: CROWD_NODES, hashMb: 16 });
-  const boss = await createNodeEngine({ nodes: settings.bossNodes, hashMb: 16 });
+  const boss = await createNodeEngine({ nodes: settings.bossNodes, hashMb: 16 }, undefined, stockfishClock(seed, 0));
   const rng = mulberry32(seed);
   const { skills, random } = CROWDS[kind]!;
   const pickSettings = { ...settings, botRandomMoveChance: random };
@@ -266,7 +276,17 @@ const ULT_EVENTS = new Set(["blizzard", "candle", "boardsaw", "crease", "scrambl
  * from a source of its own so the games stay paired across settings). Rows go to reports/boss-sim/raid-<tag>.jsonl.
  */
 /** A raid run's tuning patch (see the top of this file). */
+/**
+ * The pinned clock (ms, never 0) of a sim's Stockfish for this seed and game: Stockfish seeds UCI_LimitStrength's move draw from
+ * its clock, so a real one made every run differ (Nov 30: docs/decisions/2026-11-30-boss-sim-repeatable.md).
+ */
+const stockfishClock = (seed: number, game: number) => ((seed * 7919 + game) * 2654435761) % 2 ** 31 + 1;
+
 interface RaidPatch {
+  /** Wall-clock timings (`ms`, `secs`) written as 0: rows that compare byte for byte run to run (npx tsx packages/sim/scripts/boss-sim-repeat.ts). */
+  noTimes?: boolean;
+  /** The held pieces' rule off (Eric, Dec 4): his power's held pieces aren't safe from his next move (BossState.heldSafe cleared before it). The run before it. */
+  noHeld?: boolean;
   powers?: Record<string, unknown>;
   offset?: Record<string, number>;
   counter?: number;
@@ -288,7 +308,7 @@ interface RaidPatch {
    * Dash (id dash): the player's time model on Boss Battle's clock (the bank of 10 + 10, his slaps taking from it). A move's
    * thinking time is drawn from a log-normal with its median `pickSec` (10 s) and spread 0.6; a scrambled move's from one with its
    * median `rushSec` (2.2 s: a phone player taps a move in about two seconds when they must) and spread 0.35. When it's longer than
-   * the move's time (the bank and the increment, or a scrambled move's 3 s), nobody picked: his flag, a random legal move.
+   * the move's time (the bank and the increment, or a scrambled move's 3 s), nobody picked: his flag, the timeout move.
    */
   rushSec?: number;
   /**
@@ -327,6 +347,12 @@ interface RaidPatch {
    * doesn't blunder. With a `tier` that makes him its match, games run deep, as Eric's did (Chandy, Nov 24, run H).
    */
   best?: boolean;
+  /**
+   * Dash (id dash), whether doing nothing beats playing (Eric, Dec 2; reports/timeout-move.md): "flag", every scrambled move runs
+   * out of time, so each is the timeout move (TIMEOUT_MOVE: his flag); "play", every scrambled move is played in time (the bot's own
+   * pick). Left out: the time model decides. The other moves keep the time model. With `alone` (Boss alone: one bot).
+   */
+  scrambled?: "flag" | "play";
 }
 
 /** His best capture of the piece on `sq` (`fen`: him to move), by the exchange check (pawns), or null: none. */
@@ -458,10 +484,17 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
   if (patch.best) (BOSS_POWERS.chandy as { dodgeBotHit: number }).dodgeBotHit = 1;
   for (const [id, offset] of Object.entries(patch.offset ?? {})) (BOSS_ROSTER.find((d) => d.id === id) as { offset: number }).offset = offset;
   const library = JSON.parse(readFileSync(root + "packages/chess/data/openings.json", "utf8")) as Opening[];
-  const engines = [await createNodeEngine({ nodes: RAID_NODES, hashMb: 16 })];
+  // (Repeatable: each game gets its own Stockfish, its clock pinned by the seed and the game (stockfishClock), so a run
+  // repeats exactly and a game is the same picked up alone (patch.skip) as in the whole run.)
+  let engines: Awaited<ReturnType<typeof createNodeEngine>>[] = [];
   mkdirSync(root + "reports/boss-sim", { recursive: true });
   for (const bossId of bosses) {
     for (let g = patch.skip ?? 0; g < games; g++) {
+      // (A batch runner's shard, SHARD=i/N: its games are those with g % N = i, each played as in the whole run.)
+      const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
+      if (g % shards !== shard) continue;
+      engines.forEach((e) => e.close());
+      engines = [await createNodeEngine({ nodes: RAID_NODES, hashMb: 16 }, undefined, stockfishClock(seed, g))];
       const rng = mulberry32(seed * 7919 + g);
       const strikeRng = mulberry32(seed * 104729 + g);
       const strikeTurns = new Set<number>();
@@ -528,6 +561,10 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
       };
       look();
       let struck = 0;
+      // (The held pieces' rule, every boss: his moves with a held piece safe from them (`turns`), each safe piece by kind (`safe`), each
+      // held piece he took (patch.noHeld, or a pawn: `took`), and each held pawn's best capture among his top moves against his best
+      // other, in centipawns (`swings`: whether he took it).)
+      const held = { turns: 0, safe: {} as Record<string, number>, took: [] as { at: number; piece: string; check: boolean }[], swings: [] as { at: number; cp: number; took: boolean }[] };
       let result: string | null = null;
       // (Alfil: his casts, the fusions they came to (or the crowd's counters), his slams: each lift's swing and the ones weighed.)
       // (And the landing guard: each move of his it judged with the Slam's pieces down, and each fusion weighed that way.)
@@ -536,6 +573,8 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
       // a pawn of his nose to nose with one of the crowd's, and each such pawn that couldn't hop, by why: hopOptions's
       // reasons, and `cap` once his hops are spent.)
       const hopper = { max: BOSS_POWERS.hopMax, hops: [] as { at: number; from: string; over: string; to: string; of: number }[], noseTurns: 0, refused: {} as Record<string, number> };
+      // (Their Turf: hop-arounds, his turns by his holds then (0 to 3), his Long legs moves and Double hops, his most squares.)
+      const turf = { hopArounds: 0, holdTurns: [0, 0, 0, 0], legs: 0, doubles: 0, mostHis: 16, endHis: 16, endYours: 16 };
       // (Their Carrot Patch: the cast, each carrot's lead for him and fewest moves each side as it saw them, the pulls,
       // the end, the spin, and his race brain's looks: how many, how many changed his move, his last carrots taken.)
       const castAt = patch.cast ? patch.cast[0] + Math.floor(mulberry32(seed * 31 + g)() * (patch.cast[1] - patch.cast[0] + 1)) : null;
@@ -584,7 +623,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
         const v = timeRng();
         return median * Math.exp(spread * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v));
       };
-      const dash = { pickSec, rushSec: patch.rushSec ?? 2.2, bankMs: BOSS_CLOCK.bankSeconds * 1000, minBankMs: BOSS_CLOCK.bankSeconds * 1000, slaps: 0, stolenMs: 0, scrambles: 0, scrambled: 0, flags: 0, scrambleFlags: 0, slapSeen: -1 };
+      const dash = { pickSec, rushSec: patch.rushSec ?? 2.2, bankMs: BOSS_CLOCK.bankSeconds * 1000, minBankMs: BOSS_CLOCK.bankSeconds * 1000, slaps: 0, stolenMs: 0, scrambles: 0, scrambled: 0, flags: 0, scrambleFlags: 0, scrambleLoss: [] as number[], slapSeen: -1 };
       // (Chandy: each lock (after which crowd move, its square), each upgrade (after which crowd move), the moves his meter fired,
       // each queen lock aimed (or the turn it waited) and its shot, and each Dodge's rounds.)
       // (Nov 24, run H: the hunt. `hunt`: each of his ordinary moves with a hunting lock up: the locks, his legal captures of them and
@@ -698,7 +737,7 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
               return true;
             }
             if (out.forced) {
-              const forced = await runner.playDarkForced(engines[0]);
+              const forced = (await runner.playStep(engines, "crowdPick"))?.result as string;
               (runner as unknown as { planned: Map<string, string> }).planned.set(pl.id, forced);
               const [best] = await engines[0]!.topMoves(fen, 1);
               const both = best ? await engines[0]!.scoreMoves(fen, [best.move, forced]) : [];
@@ -713,6 +752,8 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
         return false;
       };
       const t0 = Date.now();
+      // (Chandy's Dodge under way: his powers as its first round began, for its log at its end.)
+      let dodgeFrom: NonNullable<NonNullable<typeof runner.boss>["powers"]> | null = null;
       while (!runner.isOver()) {
         if (bossId === "chandy") chandyLook();
         if (bossId === "birdie") birdieLook();
@@ -722,118 +763,11 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           break;
         }
         if (runner.bossToMove()) {
-          if (bossId === "chandy" && runner.queenLockDue()) {
-            // (Chandy's queen lock: his whole turn, unless the pass guard has it wait: then his move.)
-            const at = runner.boss!.crowdMoves;
-            await runner.playQueenLock(engines).catch(() => runner.applyQueenLock(null));
-            (runner.bossToMove() ? chandy.aimWaits : chandy.aims).push(at);
-            chandyLook();
-          }
-          if (runner.lightsOutDue()) {
-            ults.push({ kind: "lightsout", turn: runner.boss!.crowdMoves });
-            runner.startLightsOut();
-            runner.finishLightsOut({});
-          }
-          if (runner.bounceDue()) {
-            ults.push({ kind: "bounce", turn: runner.boss!.crowdMoves });
-            await runner.playBounce(engines).catch(() => runner.applyBounce(null));
-          }
-          for (let step = runner.alfilStep(); step; step = runner.alfilStep()) {
-            if (step === "slam") {
-              // (Every Slam tried is logged; one that lifts nothing keeps the meter and comes again on his next turn, so
-              // only one that lifts counts as an ultimate.)
-              const at = runner.boss!.crowdMoves;
-              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
-              const scored = await slamScores(engines, fen, runner.alfilCandidates());
-              const pick = scored ? pickSlam(scored.before, scored.outs) : null;
-              const lifted = runner.applyAlfil(pick?.fen ?? null, pick?.loss ?? null, step);
-              const p = runner.boss!.powers!;
-              if (lifted) ults.push({ kind: "slam", turn: at });
-              alfil.slams.push({ at, n: lifted ? p.slam!.pieces.length : 0, loss: lifted ? p.slam!.loss : null, weighed: (scored?.outs ?? []).map((o) => (o.mate ? "mate" : Math.round(slamPawnsLost(scored!.before, o.crowd) * 100) / 100)) });
-              continue;
-            }
-            if (step === "tusks") alfil.casts++;
-            const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
-            const ahead = runner.alfilFusionAhead();
-            if (ahead) alfil.fuseLanding++;
-            const pick = await fuseFrom(engines, fen, runner.alfilCandidates(), undefined, ahead);
-            // (His fusion spends his whole turn: the pass guard may have it wait, logged with what it would have cost.)
-            const answer = step === "fuse" ? passAnswer(pick) : (pick?.fen ?? null);
-            if (answer === PASS_WAIT) alfil.waits.push({ at: runner.boss!.crowdMoves, gain: pick!.gain });
-            runner.applyAlfil(answer, null, step);
-            const f = runner.boss!.powers!.fusion;
-            if (step === "fuse" && answer !== PASS_WAIT) f?.to ? alfil.fused++ : alfil.nowhere++;
-            if (step === "fuse" && answer !== PASS_WAIT && f?.to && pick) alfil.gains.push(pick.gain);
-          }
-          if (bossId === "hopper" && runner.carrotDue()) {
-            // (The Carrot Patch's cast: his whole turn, unless the pass guard has it wait: then his turn goes on.)
-            const at = runner.boss!.crowdMoves;
-            const before = runner.boards.get(runner.state.boards[0]!)!.fen;
-            const passed = passTurn(before)!;
-            const spots = carrotSpots(passed, runner.boss!.crowdSide);
-            const answer = await castAnswer(engines, before);
-            runner.applyCarrots(answer);
-            const c = runner.boss!.powers!.carrots;
-            if (!c) {
-              carrots.waits.push(at);
-              continue;
-            }
-            const spot = (sq: string) => spots.find((x) => x.square === sq)!;
-            const round = (x: number) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : -1);
-            carrots.cast = { at, squares: c.squares, leads: c.squares.map((sq) => spot(sq).lead), his: c.squares.map((sq) => round(spot(sq).his)), crowd: c.squares.map((sq) => round(spot(sq).crowd)) };
-            ults.push({ kind: "carrots", turn: at });
-            look();
-            continue;
-          }
-          if (bossId === "smudgy" && runner.repaintDue()) {
-            // (His Repaint: his whole turn, unless no pair fits the band: then his move.)
-            const at = runner.boss!.crowdMoves;
-            const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
-            const candidates = runner.repaintCandidates();
-            // (repaintFrom's own steps, every pair's gain kept for the log.)
-            const scores = (await passScores(engines, fen, candidates, BOSS_POWERS.repaintNodes)) ?? [];
-            const gains = scores.map((x) => Math.round(x.gain * 100) / 100).sort((a, b) => a - b);
-            const pick = repaintPick(scores, runner.repaintAny());
-            const done = runner.applyRepaint(pick?.fen ?? null, pick?.gain ?? null);
-            if (done) {
-              smudgy.repaints.push({ at, of: candidates.length, gain: pick!.gain, pawn: done.pawn, piece: done.piece, gains });
-              ults.push({ kind: "repaint", turn: at });
-              look();
-              continue;
-            }
-            smudgy.waits.push({ at, of: candidates.length, gains });
-          }
-          if (bossId === "gardener" && runner.waterDue()) {
-            // (His watering: his whole turn, unless the pass guard has it wait (or no answer): then his move.)
-            const at = runner.boss!.crowdMoves;
-            const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
-            const ask = runner.waterAsk()!;
-            const tw = Date.now();
-            const { answer, pick } = await waterAnswer(engines, fen, ask, runner.waterAny());
-            const ms = Date.now() - tw;
-            const done = runner.applyWater(answer, pick?.gain ?? null);
-            const tally = (ks: readonly string[]) => ks.reduce<Record<string, number>>((t, k) => ((t[k] = (t[k] ?? 0) + 1), t), {});
-            if (done) {
-              garden.waterings.push({
-                at,
-                seeds: done.seeds,
-                rolled: tally(done.rolled),
-                placed: tally(done.growth.map((x) => x.kind)),
-                dropped: tally(done.growth.flatMap((x) => (x.dropped ? [x.dropped] : []))),
-                gain: done.gain,
-                looks: pick?.looks ?? 0,
-                ms,
-                own: done.growth.filter((x) => x.own).length,
-                jackpot: !!done.jackpot,
-              });
-              garden.plants += done.growth.filter((x) => x.kind === "plant").length;
-              ults.push({ kind: "water", turn: at });
-              look();
-              continue;
-            }
-            garden.waits.push({ at, seeds: ask.kinds.length, gain: pick?.gain ?? null, answer: answer === PASS_WAIT ? "wait" : answer || "none" });
-          }
-          if (bossId === "hopper") {
+          // (Chub & Chirp's pawns nose to nose, once a turn of theirs, before their hop and after a Carrot Patch that waited.)
+          let looked = false;
+          const hopLook = () => {
+            if (looked || bossId !== "hopper") return;
+            looked = true;
             const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
             const his = runner.boss!.crowdSide === "w" ? "b" : "w";
             const race = runner.boss!.powers!.carrots;
@@ -842,14 +776,108 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
             const spent = (runner.boss!.powers!.hops ?? 0) >= BOSS_POWERS.hopMax;
             for (const r of refused) hopper.refused[r.why] = (hopper.refused[r.why] ?? 0) + 1;
             if (spent) hopper.refused.cap = (hopper.refused.cap ?? 0) + options.length;
-            if (runner.hopDue()) {
-              const candidates = runner.hopCandidates();
+          };
+          /**
+           * The steps this sim measures, by kind: each answered here on the sim's engines as the step's own answer would be, its numbers
+           * kept for the log, then landed (the runner's own landing). Every other step: the runner's (playStep).
+           */
+          const measured: Record<string, (at: number) => Promise<void>> = {
+            slam: async (at) => {
+              // (Every Slam tried is logged; one that lifts nothing keeps the meter and comes again on his next turn, so only one that
+              // lifts counts as an ultimate.)
+              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
+              // (No lift to weigh: no ask.)
+              const scored = await slamScores(engines, fen, (runner.stepAsk() as StepPick | null)?.candidates ?? []);
+              const pick = scored ? pickSlam(scored.before, scored.outs) : null;
+              // (Landed as the host's answer is (applyStep): the loss logged is the pick's, the one the sim weighed.)
+              const lifted = runner.applyStep(pick?.fen ?? null, "slam", "hisTurn")?.result;
+              const p = runner.boss!.powers!;
+              if (lifted) ults.push({ kind: "slam", turn: at });
+              alfil.slams.push({ at, n: lifted ? p.slam!.pieces.length : 0, loss: lifted ? pick!.loss : null, weighed: (scored?.outs ?? []).map((o) => (o.mate ? "mate" : Math.round(slamPawnsLost(scored!.before, o.crowd) * 100) / 100)) });
+            },
+            tusks: (at) => alfilCast("tusks", at),
+            fuse: (at) => alfilCast("fuse", at),
+            carrots: async (at) => {
+              // (The Carrot Patch's cast: his whole turn, unless the pass guard has it wait: then his turn goes on.)
+              const before = runner.boards.get(runner.state.boards[0]!)!.fen;
+              const spots = carrotSpots(passTurn(before)!, runner.boss!.crowdSide);
+              runner.applyStep(await castAnswer(engines, before), "carrots", "hisTurn");
+              const c = runner.boss!.powers!.carrots;
+              if (!c) return void carrots.waits.push(at);
+              const spot = (sq: string) => spots.find((x) => x.square === sq)!;
+              const round = (x: number) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : -1);
+              carrots.cast = { at, squares: c.squares, leads: c.squares.map((sq) => spot(sq).lead), his: c.squares.map((sq) => round(spot(sq).his)), crowd: c.squares.map((sq) => round(spot(sq).crowd)) };
+              ults.push({ kind: "carrots", turn: at });
+            },
+            repaint: async (at) => {
+              // (His Repaint: his whole turn, unless no pair fits the band: then his move. repaintFrom's own steps, every pair's gain kept.)
+              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
+              const ask = runner.stepAsk() as StepPick & { any: boolean };
+              const candidates = ask.candidates;
+              const scores = (await passScores(engines, fen, candidates, BOSS_POWERS.repaintNodes)) ?? [];
+              const gains = scores.map((x) => Math.round(x.gain * 100) / 100).sort((a, b) => a - b);
+              const pick = repaintPick(scores, ask.any);
+              const done = runner.applyStep(pick?.fen ?? null, "repaint", "hisTurn")?.result as RepaintResult | null;
+              if (!done) return void smudgy.waits.push({ at, of: candidates.length, gains });
+              smudgy.repaints.push({ at, of: candidates.length, gain: pick!.gain, pawn: done.pawn, piece: done.piece, gains });
+              ults.push({ kind: "repaint", turn: at });
+            },
+            water: async (at) => {
+              // (His watering: his whole turn, unless the pass guard has it wait (or no answer): then his move.)
+              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
+              const step = runner.stepAsk() as { water: WaterAsk; any: boolean };
+              const ask = step.water;
+              const tw = Date.now();
+              const { answer, pick } = await waterAnswer(engines, fen, ask, step.any);
+              const ms = Date.now() - tw;
+              const done = runner.applyStep(answer, "water", "hisTurn")?.result as WaterResult | null;
+              const tally = (ks: readonly string[]) => ks.reduce<Record<string, number>>((t, k) => ((t[k] = (t[k] ?? 0) + 1), t), {});
+              if (!done) return void garden.waits.push({ at, seeds: ask.kinds.length, gain: pick?.gain ?? null, answer: answer === PASS_WAIT ? "wait" : answer || "none" });
+              garden.waterings.push({ at, seeds: done.seeds, rolled: tally(done.rolled), placed: tally(done.growth.map((x) => x.kind)), dropped: tally(done.growth.flatMap((x) => (x.dropped ? [x.dropped] : []))), gain: pick?.gain ?? null, looks: pick?.looks ?? 0, ms, own: done.growth.filter((x) => x.own).length, jackpot: !!done.jackpot });
+              garden.plants += done.growth.filter((x) => x.kind === "plant").length;
+              ults.push({ kind: "water", turn: at });
+            },
+            hop: async () => {
+              const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
+              // (One pawn alone, or a Pawn Bounce: nothing to weigh, no ask.)
+              const candidates = (runner.stepAsk() as StepPick | null)?.candidates ?? [];
               const pick = candidates.length > 1 ? await hopFrom(engines, fen, candidates) : null;
-              const h = runner.applyHop(pick?.fen ?? null)!;
+              const h = runner.applyStep(pick?.fen ?? null, "hop", "hisTurn")!.result as HopperStep;
               // (Their Pawn Bounce comes first when due: one a turn. Not a hop.)
               if (isHop(h)) hopper.hops.push({ at: h.at, from: h.from, over: h.over, to: h.to, of: candidates.length });
-            }
+              if (hopperStepKind(h) === "turfHop") turf.hopArounds++;
+            },
+          };
+          /** Alfil's cast or fusion: the pair or square on the sim's engines (fuseFrom), the fusion's wait logged with what it would have cost. */
+          const alfilCast = async (step: "tusks" | "fuse", at: number) => {
+            if (step === "tusks") alfil.casts++;
+            const fen = runner.boards.get(runner.state.boards[0]!)!.fen;
+            const ahead = runner.alfilFusionAhead();
+            if (ahead) alfil.fuseLanding++;
+            // (A cast of one pair: nothing to weigh, no ask.)
+            const pick = await fuseFrom(engines, fen, (runner.stepAsk() as StepPick | null)?.candidates ?? [], undefined, ahead);
+            // (His fusion spends his whole turn: the pass guard may have it wait, logged with what it would have cost.)
+            const answer = step === "fuse" ? passAnswer(pick) : (pick?.fen ?? null);
+            if (answer === PASS_WAIT) alfil.waits.push({ at, gain: pick!.gain });
+            runner.applyStep(answer, step, "hisTurn");
+            const f = runner.boss!.powers!.fusion;
+            if (step === "fuse" && answer !== PASS_WAIT) f?.to ? alfil.fused++ : alfil.nowhere++;
+            if (step === "fuse" && answer !== PASS_WAIT && f?.to && pick) alfil.gains.push(pick.gain);
+          };
+          // (His turn's steps (BossRules.steps), one after another: each the runner's, or measured here; then his move, if they left it his.)
+          for (let s = 0, step = runner.nextStep("hisTurn"); step && s < KIT_TURN_STEPS; s++, step = runner.nextStep("hisTurn")) {
+            if (step.kind !== "carrots") hopLook();
+            const at = runner.boss!.crowdMoves;
+            const measure = measured[step.kind];
+            if (measure) await measure(at);
+            else await runner.playStep(engines, "hisTurn");
+            // (A step that came as his ultimate: the turn it came.)
+            if (step.kind === "lightsout" || step.kind === "bounce") ults.push({ kind: step.kind, turn: at });
+            // (Chandy's queen lock: his whole turn, unless the pass guard has it wait: then his move.)
+            if (step.kind === "queenlock") (runner.bossToMove() ? chandy.aimWaits : chandy.aims).push(at);
+            if (bossId === "chandy") chandyLook();
           }
+          if (runner.bossToMove()) hopLook();
           // (Alfil's fusion is his move: then his turn is over.)
           if (runner.bossToMove()) {
             const at = runner.boss!.crowdMoves;
@@ -882,7 +910,44 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
               huntRow = { at: runner.boss!.crowdMoves, locks: huntLocks.length, caps: caps.length, net: nets.length ? Math.max(...nets) : null, inLines: lines.some((m) => caps.includes(m.move)), inMargin: lines.some((m) => caps.includes(m.move) && (loss(m.expected) ?? 99) <= BOSS_POWERS.chandy.takeMargin), capLoss: losses.length ? Math.min(...losses) : null, took: false, chased: false };
             }
             // (Chandy's first capture: its lock is marked as his move is about to show, so it's looked at then, as solo shows it.)
+            const t0 = bossId === "hopper" ? runner.boss!.powers?.turf : null;
+            if (t0) {
+              turf.holdTurns[t0.holdsAt === runner.boss!.crowdMoves ? t0.holds : 0]!++;
+              turf.mostHis = Math.max(turf.mostHis, turfCount(t0.owner, "b"));
+            }
+            const hs = runner.boss!.heldSafe;
+            const safe = hs && hs.at === runner.boss!.crowdMoves ? hs.squares : [];
+            let swing: (typeof held.swings)[number] | null = null;
+            if (safe.length) {
+              held.turns++;
+              for (const sq of safe) held.safe[pieceAt(fen0, sq)?.type ?? "?"] = (held.safe[pieceAt(fen0, sq)?.type ?? "?"] ?? 0) + 1;
+              const pawns = runner.bossHeldPawns();
+              if (pawns) {
+                const ok = runner.bossAllowed() ?? legalMoves(fen0);
+                const top = (await engines[0]!.topMoves(fen0, 8)).filter((m) => ok.includes(m.move));
+                const caps = top.filter((m) => pawns.includes(capturedSquare(fen0, m.move) ?? ""));
+                const others = top.filter((m) => !caps.includes(m));
+                const cp = (xs: typeof top) => Math.max(...xs.map((m) => cpFromExpected(m.expected)));
+                if (caps.length && others.length) held.swings.push((swing = { at: runner.boss!.crowdMoves, cp: Math.round(cp(caps) - cp(others)), took: false }));
+              }
+              if (patch.noHeld) {
+                const { heldSafe: _off, ...b } = runner.boss!;
+                runner.state = { ...runner.state, boss: b };
+              }
+            }
             await runner.playBoss(engines[0], bossId === "chandy" ? async () => chandyLook() : undefined);
+            if (safe.length) {
+              const mv = runner.boards.get(runner.state.boards[0]!)!.history[ply0];
+              const took = mv ? capturedSquare(fen0, mv) : null;
+              if (mv && took && safe.includes(took)) {
+                held.took.push({ at: runner.boss!.crowdMoves, piece: pieceAt(fen0, took)?.type ?? "?", check: inCheck(applyMove(fen0, mv)) });
+                if (swing && pieceAt(fen0, took)?.type === "p") swing.took = true;
+              }
+            }
+            if (t0) {
+              const bd = runner.boards.get(runner.state.boards[0]!)!;
+              if (bd.lastMove && bd.lastMove !== bd.history.at(-1)) turf.legs++;
+            }
             if (bossId === "chandy") {
               const hist = runner.boards.get(runner.state.boards[0]!)!.history;
               const mv = hist.length > ply0 ? hist[ply0]! : null;
@@ -940,25 +1005,25 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           look();
           continue;
         }
-        // (Chandy's Dodge, as the crowd's turn begins: the bots' votes, round by round; the second hit ends the battle.)
-        if (runner.dodgeDue()) {
-          const p0 = runner.boss!.powers!;
-          const d0 = p0.chandy!.dodge!;
-          ults.push({ kind: "dodge", turn: runner.boss!.crowdMoves });
-          while (runner.dodgeDue()) runner.finishDodgeRound({});
-          const d = runner.boss!.powers!.chandy!.dodge!;
-          // (`last`: warned and come on one turn: the last chance until Nov 26, none now. A Dodge from the crowd's mate comes after its move.)
-          const hits = d.results.filter((r) => r.hit).length;
-          chandy.dodges.push({ at: d0.at, rounds: d.results.length, hit: hits > 0, hits, won: hits >= BOSS_POWERS.chandy.dodgeHits, random: d.results.filter((r) => r.random).length, last: p0.warnAt === p0.ultAt, upgrades: p0.chandy!.upgrades });
-          continue;
-        }
-        if (runner.extraMoveDue()) {
-          await runner.playExtraMove(engines[0]);
-          continue;
-        }
-        if (runner.funhouseDue()) {
-          ults.push({ kind: "funhouse", turn: runner.boss!.crowdMoves + 1 });
-          await runner.playFunhouse(engines[0]);
+        // (A step as the crowd's turn begins (BossRules.steps): Chandy's Dodge round by round (the bots' votes; the second hit ends the
+        // battle), Dash's Scramble Rush (the bots' from the seed), his extra move, the funhouse: each the runner's, on these engines.)
+        const crowdStep = runner.nextStep();
+        if (crowdStep) {
+          const at = runner.boss!.crowdMoves;
+          const dodge0 = crowdStep.kind === "dodge" && !runner.boss!.powers!.chandy!.dodge!.results.length ? runner.boss!.powers! : null;
+          if (dodge0) ults.push({ kind: "dodge", turn: at });
+          if (crowdStep.kind === "funhouse") ults.push({ kind: "funhouse", turn: at + 1 });
+          if (dodge0) dodgeFrom = dodge0;
+          const done = await runner.playStep(engines);
+          if (crowdStep.kind === "extra" && done?.result && bossId === "hopper") turf.doubles++;
+          if (crowdStep.kind === "dodge" && runner.nextStep()?.kind !== "dodge" && dodgeFrom) {
+            const p0 = dodgeFrom;
+            dodgeFrom = null;
+            const d = runner.boss!.powers!.chandy!.dodge!;
+            // (`last`: warned and come on one turn: the last chance until Nov 26, none now. A Dodge from the crowd's mate comes after its move.)
+            const hits = d.results.filter((r) => r.hit).length;
+            chandy.dodges.push({ at: p0.chandy!.dodge!.at, rounds: d.results.length, hit: hits > 0, hits, won: hits >= BOSS_POWERS.chandy.dodgeHits, random: d.results.filter((r) => r.random).length, last: p0.warnAt === p0.ultAt, upgrades: p0.chandy!.upgrades });
+          }
           continue;
         }
         runner.deal();
@@ -1029,8 +1094,8 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           const think = (scrambled ? lognormal(dash.rushSec, 0.35) : lognormal(pickSec, 0.6)) * 1000;
           dash.bankMs = Math.max(0, dash.bankMs + BOSS_CLOCK.incrementSeconds * 1000 - Math.min(think, allowed));
           dash.minBankMs = Math.min(dash.minBankMs, dash.bankMs);
-          if (think > allowed) {
-            // (Out of time: nobody picked; his rules play a random legal move for the crowd.)
+          if (scrambled && patch.scrambled ? patch.scrambled === "flag" : think > allowed) {
+            // (Out of time: nobody picked; his rules play the timeout move for the crowd, his flag.)
             dash.flags++;
             if (scrambled) dash.scrambleFlags++;
             const id = runner.state.boards[0]!;
@@ -1038,8 +1103,13 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
             const top = await runner.topMovesFor(runner.boards.get(id)!.fen);
             const evaluation = { bestMove: top[0]!.move, bestExpected: top[0]!.expected, expectedAfter: Object.fromEntries(top.map((m) => [m.move, m.expected])) };
             const round = runner.resolveBoard(id, ids, Object.fromEntries(ids.map((x) => [x, null])), evaluation);
+            if (scrambled) dash.scrambleLoss.push(round.scored.find((m) => m.move === round.result.playedMove)?.loss ?? 0);
             runner.finishRound([round], Object.fromEntries(ids.map((x) => [x, allowed])));
-          } else await runner.score(new Map());
+          } else {
+            // (A scrambled move played in time: its loss against the judge's best, against the timeout move's when it runs out.)
+            const b = (await runner.score(new Map())).boards[0];
+            if (scrambled && b) dash.scrambleLoss.push(b.scored.find((m) => m.move === b.result.playedMove)?.loss ?? 0);
+          }
         } else {
           // (Hollow, a player in the dark: wrong tries before the pick; a forced move played for them; the blackout ends it.)
           if (patch.darkMiss && bossId === "hollow" && (await hollowDark())) continue;
@@ -1086,9 +1156,11 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
           }
         : null;
       if (zs) for (const g of zs.gilds) ults.push({ kind: "goldPlate", turn: g.at });
-      const row = { boss: bossId, tag, seed, game: g, strikes: struck, tier: b.tier, elo: b.elo, result: result ?? b.result ?? null, moves: b.crowdMoves, ults: ults.length, ultTurns: ults.map((u) => u.turn), kinds: [...new Set(ults.map((u) => u.kind))], secs: Math.round((Date.now() - t0) / 1000), ...(bossId === "alfil" ? { alfil } : {}), ...(bossId === "hopper" ? { hopper, carrots } : {}), ...(bossId === "bigboy" ? { bigboy } : {}), ...(bossId === "grex" ? { grex: { ...grex, hitsToBurn: BOSS_POWERS.candleHitsToBurn } } : {}), ...(bossId === "smudgy" ? { camo: camoRow, ...smudgy } : {}), ...(bossId === "moo" ? { moo } : {}), ...(bossId === "gingerbread" ? { superFreeze: { used: b.powers?.superFreeze?.used ?? 0, last: b.powers?.superFreeze?.hit ? { after: b.powers.superFreeze.hit.at, squares: b.powers.superFreeze.hit.squares.length, held: b.powers.superFreeze.hit.held?.length ?? null } : null } } : {}), ...(bossId === "gardener" ? { garden } : {}), ...(bossId === "tiger" ? { tiger: { ...tiger, placed: b.powers?.balloon?.placed ?? 0 } } : {}), ...(bossId === "folio" ? { folio: folioRow } : {}), ...(bossId === "timber" ? { timber: { ...timber, scraps: b.powers?.workshop?.n ?? 0, pickSec } } : {}), ...(bossId === "dash" ? { dash: { ...dash, slapSeen: undefined } } : {}), ...(bossId === "zebra" ? { zebra: zebraRow } : {}), ...(bossId === "birdie" ? { birdie } : {}), ...(bossId === "stranger" ? { stranger } : {}), ...(bossId === "chandy" ? { chandy: { ...chandy, fifthAt: chandy.upgrades[BOSS_POWERS.chandy.upgradesMax - 1] ?? null, unlocked: b.powers?.chandy?.unlocked ?? [] } } : {}), ...(bossId === "hollow" ? { alone: !!patch.alone, bulbs: !!patch.alone && patch.bulbs !== false, difficulty: patch.difficulty ?? 0, darkMiss: patch.darkMiss ?? 0, hollow } : {}) };
-      appendFileSync(root + `reports/boss-sim/raid-${tag}.jsonl`, JSON.stringify(row) + "\n");
-      console.log(JSON.stringify(row));
+      const row = { boss: bossId, tag, seed, game: g, strikes: struck, tier: b.tier, elo: b.elo, result: result ?? b.result ?? null, moves: b.crowdMoves, ults: ults.length, ultTurns: ults.map((u) => u.turn), kinds: [...new Set(ults.map((u) => u.kind))], secs: Math.round((Date.now() - t0) / 1000), held: { ...held, off: !!patch.noHeld }, ...(bossId === "alfil" ? { alfil } : {}), ...(bossId === "hopper" ? { hopper, carrots, turf: turfEnd(b, turf) } : {}), ...(bossId === "bigboy" ? { bigboy } : {}), ...(bossId === "grex" ? { grex: { ...grex, hitsToBurn: BOSS_POWERS.candleHitsToBurn } } : {}), ...(bossId === "smudgy" ? { camo: camoRow, ...smudgy } : {}), ...(bossId === "moo" ? { moo } : {}), ...(bossId === "gingerbread" ? { superFreeze: { used: b.powers?.superFreeze?.used ?? 0, last: b.powers?.superFreeze?.hit ? { after: b.powers.superFreeze.hit.at, squares: b.powers.superFreeze.hit.squares.length, held: b.powers.superFreeze.hit.held?.length ?? null } : null } } : {}), ...(bossId === "gardener" ? { garden } : {}), ...(bossId === "tiger" ? { tiger: { ...tiger, placed: b.powers?.balloon?.placed ?? 0 } } : {}), ...(bossId === "folio" ? { folio: folioRow } : {}), ...(bossId === "timber" ? { timber: { ...timber, scraps: b.powers?.workshop?.n ?? 0, pickSec } } : {}), ...(bossId === "dash" ? { dash: { ...dash, slapSeen: undefined } } : {}), ...(bossId === "zebra" ? { zebra: zebraRow } : {}), ...(bossId === "birdie" ? { birdie } : {}), ...(bossId === "stranger" ? { stranger } : {}), ...(bossId === "chandy" ? { chandy: { ...chandy, fifthAt: chandy.upgrades[BOSS_POWERS.chandy.upgradesMax - 1] ?? null, unlocked: b.powers?.chandy?.unlocked ?? [] } } : {}), ...(bossId === "hollow" ? { alone: !!patch.alone, bulbs: !!patch.alone && patch.bulbs !== false, difficulty: patch.difficulty ?? 0, darkMiss: patch.darkMiss ?? 0, hollow } : {}) };
+      // (patch.noTimes: the wall-clock timings (`ms`, `secs`) as 0, so two runs' rows compare byte for byte: npx tsx packages/sim/scripts/boss-sim-repeat.ts.)
+      const line = JSON.stringify(row, patch.noTimes ? (k, v: unknown) => (k === "ms" || k === "secs" ? 0 : v) : undefined);
+      appendFileSync(root + `reports/boss-sim/raid-${tag}.jsonl`, line + "\n");
+      console.log(line);
     }
   }
   engines.forEach((e) => e.close());

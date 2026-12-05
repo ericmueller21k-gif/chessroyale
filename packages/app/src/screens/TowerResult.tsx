@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import { BATTLE_TOWER, floorBossCount } from "@chessroyale/core";
+import { BATTLE_TOWER, floorBossCount, floorUnlocks } from "@chessroyale/core";
 import { floorOutcome, floorRating, livesLeftWords, livesOf, lostWords, type FloorOutcome, type TowerEnd } from "../tower.ts";
 import type { GameView } from "../game.ts";
+import { refreshUnlocks } from "../unlocks.ts";
 
 /** The next floor's line: "Next: floor 9 · 2 bosses · rating 1270". */
 const nextLine = (n: number) => `Next: floor ${n} · ${floorBossCount(n)} ${floorBossCount(n) === 1 ? "boss" : "bosses"} · rating ${floorRating(n)}`;
@@ -39,7 +40,12 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
   useEffect(() => {
     if (!play) return;
     let on = true;
-    void play.settle().then((e) => on && setEnd(e));
+    // (A win of a floor that unlocks a boss, the Stranger's: the picker's cards asked again. His notice comes after his farewell in the
+    // floor room, which the server's word starts: Town.tsx, unlocks.ts showUnlockNotice. The result is sent first, never held.)
+    void play.settle().then((e) => {
+      if (e.outcome === "won" && !e.error && floorUnlocks(play.floor, play.bosses).length) refreshUnlocks();
+      if (on) setEnd(e);
+    });
     return () => {
       on = false;
     };
@@ -74,7 +80,7 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
           ? `Floor ${floor} cleared!`
           : shortNotWon(outcome, floor, lives)
         : `Run over on floor ${floor}`;
-  const best = end ? `Best solo: ${end.best ? `floor ${end.best}` : "none yet"}` : "";
+  const best = end ? `Best ${end.squad ? "squad" : "solo"}: ${end.best ? `floor ${end.best}` : "none yet"}` : "";
   const sub = !end ? "Saving your run…" : (end.error ?? (status === "open" ? nextLine(free ? floor : n) : [lostWords(end.lost), best].filter(Boolean).join(". ")));
   return {
     line,
@@ -110,7 +116,10 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
         : lives >= 0
           ? shortNotWon(outcome, floor, lives)
           : `Climb over on floor ${floor}`;
-  const sub = !left && !top && lives >= 0 ? nextLine(floor + 1) : "Every member's climb is saved with the party's result.";
+  // (Whose climb it saves: everyone's copy, or a host's solo climb (Dec 4).)
+  const tp = match.towerParty!;
+  const saved = tp.mine === "solo" ? "Your climb is saved with the party's result." : tp.mine === "none" ? `${tp.host ?? "The host"}'s climb is saved with the party's result.` : "Every member's climb is saved with the party's result.";
+  const sub = !left && !top && lives >= 0 ? nextLine(floor + 1) : saved;
   return {
     line,
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",

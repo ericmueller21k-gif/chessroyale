@@ -13,7 +13,7 @@ export const BIRDIE_LINES: Partial<Record<Beat, readonly string[]>> = {
   move: ["Right on schedule.", "Choo choo!", "Next stop!"],
   capture: ["Coo!", "That one's off the line!", "Ticket punched!"],
   hurt: ["Hey! That was my car!", "Coo… ow."],
-  strike: ["Ticket punched!"],
+  strike: ["Ticket punched!", "Fare collected!", "End of your ride!"],
   thinking: ["Checking the timetable…", "Hmm, which track…"],
   check: ["Check! Mind the gap!", "Check! Clear the tracks!"],
   smug: ["Never late. Never.", "Coo coo!"],

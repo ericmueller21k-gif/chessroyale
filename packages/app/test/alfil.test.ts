@@ -11,7 +11,7 @@ import { CHARACTERS } from "../src/characters/index.ts";
 import { POWER_MOMENTS, animLength, cueAt } from "../src/characters/power-art.ts";
 import { frameKeys } from "../src/characters/sprite.ts";
 import { bossKit } from "../src/characters/kits.ts";
-import { BOSS_BLOCKS } from "../src/faq/content.ts";
+import { BOSS_BLOCKS } from "../internal/faq-content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import type { BossView } from "../src/game.ts";
 import type { Moment } from "../src/components/PowerParts.tsx";
@@ -216,7 +216,7 @@ describe("his FAQ block", () => {
     const p = BOSS_POWERS;
     const words = BOSS_BLOCKS.alfil!(p, def);
     expect(words).toContain(`on his ${p.tusksFirst}rd turn, then every ${p.tusksEvery} turns`);
-    expect(words).toContain(`At most ${p.tusksMax} elephants a battle`);
+    expect(words).toContain(`At most ${p.tusksMax} elephant${p.tusksMax === 1 ? "" : "s"} a battle`);
     expect(words).toContain(`${p.slamPawns} of your pawns and ${p.slamMinors} of your knights or bishops fly up`);
     expect(words).toContain(`gone for ${p.slamTurns} of your turns`);
     expect(words).toContain(`about ${p.slamTarget} of a pawn (from ${p.slamLoss[0]} to ${p.slamLoss[1]})`);

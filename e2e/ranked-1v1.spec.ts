@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { RANKED_1V1, rankView } from "@chessroyale/core";
-import { BOARD_SEL, REAL_SCREENS, asSignedIn, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans } from "./helpers.ts";
+import { BOARD_SEL, REAL_SCREENS, asSignedIn, chatTyper, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1 through the real server (docs/areas/ranked.md), two players on emulated phones (and computers): both
@@ -10,7 +10,7 @@ import { BOARD_SEL, REAL_SCREENS, asSignedIn, endGaps, localSql, named, realLayo
  * rules, L1: the one who didn't move pays, the other nothing), leaving during the vote (the confirm's words, home's note), and
  * the no-opponent fallback (Keep waiting; Play a bot, unranked). Each test queues in a pool of its own (`?pool=`, a
  * test switch), so tests never meet; `clock=` (each side's seconds, a test switch) makes a flag quick, and `fewAfter=`
- * brings the "Few players online" choice forward.
+ * brings the "Expanding search" choice forward.
  */
 
 const isComputer = () => test.info().project.name === "desktop";
@@ -208,7 +208,7 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   await expect(a.locator(".dv-clock").first()).toHaveText("3:00");
   // The board never moved from the vote to the game.
   const boardAfter = (await a.locator(`.board-area ${BOARD_SEL.wrap}`).boundingBox())!;
-  expect(boardAfter).toEqual(boardBefore);
+  expectSameBoxes(boardAfter, boardBefore);
 
   // The fool's mate, by taps: White f3 and g4, Black e5 and Qh4#.
   const { white, black } = await bySide(a, b);
@@ -245,7 +245,7 @@ test("typed chat in a 1 v 1 (Eric, Nov 25: \"i said hello, it never appeared, tw
   await field(a).fill("hello");
   await field(a).press("Enter");
   await expect(a.locator(".dv-chat .qline.you", { hasText: "hello" })).toBeVisible();
-  await expect(a.locator(".dv-chat .qtype-note")).toHaveText("Bo Typed doesn't see typed messages, only the quick lines.");
+  await expect(a.locator(".dv-chat .qtype-note")).toHaveText("Bo Typed hasn't turned on typed chat, so they won't see this.");
   // Bo turns typed chat on in the match's chat options (the notice once): Ann's line comes, and he can type back.
   await expect(field(b)).toHaveCount(0);
   await b.locator(".dv-chat").getByRole("button", { name: "Chat options" }).click();
@@ -290,6 +290,23 @@ test("resigning, then a flag: Play again queues both again; each game counts", {
   }
   // Eric's spacing rule (Nov 25), phone 390 × 844: one gap between every container of the page, nothing stretched.
   await expectEvenGaps(white, ".screen.dv-end", "phone 390×844");
+  // The move by move before the chat (Eric, Dec 2, the layout sweep's Q4).
+  const top = (sel: string) => white.locator(sel).evaluate((e) => e.getBoundingClientRect().top);
+  expect(await top(".dv-end .dv-chat"), "the chat under the review").toBeGreaterThan(await top(".dv-end .results-review"));
+  // An upright tablet (the phone's layout at its width): the review's board fills the room down to the chat, nothing scrolls (it kept room
+  // for the boss review's lines: a 352 px board over an empty band, the layout sweep, Dec 2).
+  const phoneSize = white.viewportSize()!;
+  await white.setViewportSize({ width: 1024, height: 1366 });
+  await expect.poll(() => white.evaluate(() => document.documentElement.scrollHeight - innerHeight), { message: "tablet: no scroll" }).toBeLessThanOrEqual(0);
+  const t = await white.evaluate(() => {
+    const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+    const [board, chat] = [r(".dv-end .results-review .bm-board-wrap"), r(".dv-end .dv-chat")];
+    return { board: board.width, band: chat.top - board.bottom, under: innerHeight - chat.bottom };
+  });
+  expect(t.band, `tablet: the board reaches the chat (${t.band.toFixed(0)} px between)`).toBeLessThanOrEqual(24);
+  expect(t.board, "tablet: the board bigger than the phone column's").toBeGreaterThan(400);
+  expect(t.under, "tablet: the chat in the window").toBeGreaterThanOrEqual(0);
+  await white.setViewportSize(phoneSize);
   expect(await leavesOf(white)).toMatchObject({ marks: 1 });
   expect(await leavesOf(black)).toMatchObject({ marks: 0 });
 
@@ -373,16 +390,18 @@ test("a reload mid-game comes back to the same game, its clocks running; a decli
   expect(await white.evaluate(() => (window as unknown as { duel: { snapshot(): { moves: string[]; running: boolean } } }).duel.snapshot())).toMatchObject({ moves: ["e2e4", "e7e5"], running: true });
   const t1 = await clock();
   await expect.poll(clock, { timeout: 5_000 }).not.toBe(t1);
-  // White offers a draw; Black declines; White can't offer again yet.
+  // White offers a draw; Black declines: White is told so in the offer's place until White's next move (Dec 2); then White can't
+  // offer again yet.
   await white.getByRole("button", { name: "Offer a draw" }).click();
   await expect(white.locator(".dv-draw-sent")).toHaveText("Draw offered");
   const nameOf = (p: Page) => (p === a ? "Ann Draw" : "Bo Draw");
   await expect(black.locator(".dv-draw")).toContainText(`${nameOf(white)} offers a draw`);
   await black.locator(".dv-draw").getByRole("button", { name: "Decline" }).click();
-  await expect(white.locator(".dv-draw-sent")).toHaveCount(0);
-  await expect(white.getByRole("button", { name: "Offer a draw" })).toBeDisabled();
+  await expect(white.locator(".dv-draw-sent")).toHaveText(`${nameOf(black)} declined the draw`);
   // Black offers, after a move each; White accepts: a draw, both told why.
   await tapMove(white, "g1f3");
+  await expect(white.locator(".dv-draw-sent")).toHaveCount(0);
+  await expect(white.getByRole("button", { name: "Offer a draw" })).toBeDisabled();
   await expect(black.locator(".dv-status")).toHaveText("Your move", { timeout: 10_000 });
   await black.getByRole("button", { name: "Offer a draw" }).click();
   await expect(white.locator(".dv-draw")).toContainText(`${nameOf(black)} offers a draw`);
@@ -428,17 +447,26 @@ test("Leave during the time-control vote: a dodge (L1): the confirm says so, the
   await expect(b.locator(".fd-notice")).toHaveCount(0);
 });
 
-test("nobody to play: the search's Cancel, then Few players online: Keep waiting, or a bot (unranked)", { tag: "@phone-only" }, async ({ browser }) => {
+test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, or a bot while you wait, the search still running (Dec 3)", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   const a = await player(browser, "Ann Alone");
   const pool = poolName();
   // (`fewAfter=2`: the choice after 2 s instead of 45.)
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=2`);
   await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
+  // The box is there from the start (Dec 3, the first-hour review): a bot while you wait, Keep waiting greyed until the search widens;
+  // its box never moves.
   const few = a.locator(".dv-few");
-  await expect(few).toContainText("Few players online right now", { timeout: 10_000 });
+  await expect(few).toContainText("Your search keeps going if you play a bot.");
+  await expect(few.getByRole("button", { name: "Keep waiting" })).toBeDisabled();
+  await expect(few.getByRole("button", { name: "Play a bot while you wait" })).toBeEnabled();
+  const box = await few.boundingBox();
+  await expect(few).toContainText("Expanding the search", { timeout: 10_000 });
+  expectSameBoxes(await few.boundingBox(), box);
   await few.getByRole("button", { name: "Keep waiting" }).click();
-  await expect(few).toHaveCount(0);
+  await expect(few).toContainText("Your search keeps going if you play a bot.");
+  await expect(few.getByRole("button", { name: "Keep waiting" })).toBeDisabled();
+  expectSameBoxes(await few.boundingBox(), box);
   await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
   // Cancel: home.
   await a.getByRole("button", { name: "Cancel" }).click();
@@ -456,11 +484,11 @@ test("nobody to play: the search's Cancel, then Few players online: Keep waiting
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=2`);
   // The bot arrives on the same stage: its pawn on the right platform, yours still on the left.
   const yours = await a.locator(".dv-st-you .dv-st-spot").boundingBox();
-  await a.locator(".dv-few").getByRole("button", { name: "Play a bot (unranked)" }).click();
+  await a.locator(".dv-few").getByRole("button", { name: "Play a bot while you wait" }).click();
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-name")).toHaveText("Bot");
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-pawn")).toBeVisible();
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-rank")).toHaveText("Unranked");
-  expect(await a.locator(".dv-st-you .dv-st-spot").boundingBox()).toEqual(yours);
+  expectSameBoxes(await a.locator(".dv-st-you .dv-st-spot").boundingBox(), yours);
   await expect(a.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
   await expect(a.locator(".dv-status")).toContainText(/first move/, { timeout: 15_000 });
   // Your first move (the bot's first, if it has White); the bot answers; then it's yours again: resign.
@@ -471,6 +499,11 @@ test("nobody to play: the search's Cancel, then Few players online: Keep waiting
   await expect(a.locator(".dv-result-title")).toHaveText("You lost");
   await expect(a.locator(".dv-result-rank")).toHaveText("Unranked game");
   expect((await record(a)).games).toBe(0);
+  // The search went on under the bot game: someone else searching now is found, and Ann goes to that game.
+  const b = await player(browser, "Bo Found");
+  await b.goto(`/1v1?nolanding&pool=${pool}`);
+  await expect(a.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Found", { timeout: 30_000 });
+  await expect(b.locator(".dv-st-them .dv-st-name")).toHaveText("Ann Alone", { timeout: 30_000 });
 });
 
 // ---------------- The stage: the search and the versus moment (docs/areas/ranked.md, "The stage") ----------------
@@ -507,7 +540,7 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   const width = a.viewportSize()!.width;
   expect(before.you!.x + before.you!.w / 2).toBeLessThan(width / 2);
   expect(before.them!.x + before.them!.w / 2).toBeGreaterThan(width / 2);
-  expect(before.you!.y).toBe(before.them!.y);
+  expectSameBoxes(before.you!.y, before.them!.y);
   if (!isComputer()) expect(before.you!.w).toBeGreaterThan(width * 0.4);
   expect(before.sideways).toBe(0);
   // (Your pawn's element, marked: the same one must still be there when the opponent arrives, never drawn again.)
@@ -515,8 +548,14 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   const spans = await watchSpans(a, { versus: { selector: ".dv-st-them .dv-st-name", text: /^Bo Stage$/ }, board: { selector: ".dv-vote" } });
 
   await b.goto(`/1v1?nolanding&pool=${pool}`);
-  // Found: Bo's pawn on the right platform, his name and rank under it, "VS" between; nothing else on the stage moved.
-  await expect(stage.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 });
+  // Found: Bo's pawn on the right platform, his name and rank under it, "VS" between; nothing else on the stage moved. And Bo sees the
+  // same from his side, himself on the left and Ann on the right, read at once: the stage holds only the versus moment (2.5 s), and
+  // read after Ann's checks below it was once gone on a slow runner (main 3fba12e3, desktop).
+  await Promise.all([
+    expect(stage.locator(".dv-st-them .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 }),
+    expect(b.locator(".dv-st-you .dv-st-name")).toHaveText("Bo Stage", { timeout: 20_000 }),
+    expect(b.locator(".dv-st-them .dv-st-name")).toHaveText("Ann Stage", { timeout: 20_000 }),
+  ]);
   await expect(stage.locator(".dv-st-them .dv-st-pawn .avatar")).toBeVisible();
   await expect(stage.locator(".dv-st-them .dv-st-rank")).toHaveText("Placement 0/5");
   await expect(stage.locator(".dv-st-vs")).toHaveText("VS");
@@ -525,9 +564,6 @@ test("the stage: your pawn on the left platform while searching; the opponent's 
   const found = await stageBoxes(a);
   expect(found).toEqual(before);
   await expect(a.locator('.dv-st-you .dv-st-pawn[data-kept="1"]')).toHaveCount(1);
-  // Bo sees the same from his side: himself on the left, Ann on the right.
-  await expect(b.locator(".dv-st-you .dv-st-name")).toHaveText("Bo Stage", { timeout: 10_000 });
-  await expect(b.locator(".dv-st-them .dv-st-name")).toHaveText("Ann Stage");
 
   // It holds for the game's versus moment, then the board loads with the vote on it, and the stage is gone.
   await expect(a.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
@@ -555,7 +591,7 @@ test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on
   for (const who of ["you", "them"] as const) {
     const box = (await strip(who).locator(".dv-strip-emblem").boundingBox())!;
     const s = (await strip(who).boundingBox())!;
-    expect([box.width, box.height, s.height]).toEqual([24, 24, 34]);
+    expectSameBoxes([box.width, box.height, s.height], [24, 24, 34]);
   }
   // Tap Bo's rank: every rank, the highest first, then Placement; Gold III marked with his name, in view.
   await strip("them").getByRole("button", { name: /^Bo Ranks: Gold III – 40/ }).click();
@@ -579,6 +615,13 @@ test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on
   await expect(sheet.locator('.rk-row[aria-current="true"]')).toContainText(/Placement\s*You/);
   await a.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  // A computer's side menu out of the game: its confirm, then the ladder at its own address (#1216: a page after a game kept "/").
+  if (isComputer()) {
+    await a.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Ladder", exact: true }).click();
+    await a.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+    await expect(a.getByRole("heading", { name: "Ladder" })).toBeVisible();
+    await expect(a).toHaveURL(/\/ladder\?/);
+  }
 });
 
 test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longest names and ranks, no sideways scroll", async ({ browser }) => {
@@ -653,7 +696,7 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
         .toEqual([]);
     }
   };
-  // Searching, with "Few players online right now" (after 1 s here) above Cancel: the tallest the search gets.
+  // Searching, with "Expanding the search" (after 1 s here) above Cancel: the tallest the search gets.
   await a.goto(`/1v1?nolanding&pool=${pool}&fewAfter=1`);
   await expect(a.locator(".dv-st-you .dv-st-name")).toHaveText(WIDE);
   await expect(a.locator(".dv-st-you .dv-st-rank")).toHaveText("Transcendent – 1199");
@@ -680,23 +723,33 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
  * the same size, the moves' stepper in your strip; the right column flush with the board (its top and foot the board's, Nov 25's frame),
  * holding the result ("Defeat" in view),
  * the placement card ("1 of 5 placement games", no RP slot over it), the quests in one line, Play again and Home stacked the column's
- * width, then the chat to the foot with its post-game lines ("GG", "Well played", "Thanks!", "Rematch?").
+ * width, then the chat to the foot. The chat is the game's own (Dec 3: the typed field for everyone): for a player who may chat its
+ * post-game lines ("GG", "Well played", "Thanks!", "Rematch?") are one tap away behind the field's quick chat button (the director, Dec 4);
+ * a guest sees the same field greyed with why, and no lines. Ann is signed in with chat on and Bo is a guest, so each window checks both.
+ * (Until Dec 3 both were guests, and a player who couldn't type saw the four lines as chips under the messages.)
  */
-test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730, 1280×600, 1366×650 and desktop 1920×960", async ({ browser }) => {
+test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730, 1280×600, 1366×650, desktop 1920×960 and a wide 2048×1152", async ({ browser }) => {
   test.skip(!isComputer(), "a computer only; it opens its own windows");
-  test.setTimeout(8 * 60_000);
-  for (const s of REAL_SCREENS) {
+  test.setTimeout(10 * 60_000);
+  // (The wide window, Dec 2: the panel beside the board scaled to it, the laptop's look, bigger: Eric, "size up everything to fit the height
+  // of the board".)
+  const screens: { name: string; width: number; height: number; scale: number }[] = [...REAL_SCREENS, { name: "wide 2048×1152", width: 2048, height: 1152, scale: 1 }];
+  for (const s of screens) {
     const at = `the ${s.name}`;
-    const open = async (name: string) => {
+    const open = async (name: string, guestReads = false) => {
       const page = await (await realScreenContext(browser, s)).newPage();
       players.push([name, page]);
       await named(page, name);
+      // (A guest with chat on, on its device: it reads, and its field says why it can't send.)
+      if (guestReads) await page.addInitScript(() => localStorage.setItem("brc.chatOn", "1"));
       await page.goto("/?nolanding");
       await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
       return page;
     };
+    // Ann may chat (signed in, chat on); Bo is a guest.
     const a = await open(`Ann ${s.width}`);
-    const b = await open(`Bo ${s.width}`);
+    await chatTyper(a);
+    const b = await open(`Bo ${s.width}`, true);
     await meet(a, b, poolName());
     await waitForPlay(a, b);
     const { white, black } = await bySide(a, b);
@@ -752,11 +805,26 @@ test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730,
     expect(m.btns.length).toBe(2);
     expect(m.btns[1]!.y, `${at}, the end page: Play again and Home stacked`).toBeGreaterThan(m.btns[0]!.y + m.btns[0]!.h - 1);
     expect(Math.abs(m.btns[0]!.w - m.col.width), `${at}, the end page: the column's width`).toBeLessThanOrEqual(1);
-    expect(m.lines, `${at}, the end page: the post-game lines`).toEqual(["GG", "Well played", "Thanks!", "Rematch?"]);
+    expect(m.lines, `${at}, the end page: no lines in the column until the quick chat button is tapped`).toEqual([]);
     expect(m.feed.height, `${at}, the end page: the chat's messages`).toBeGreaterThanOrEqual(40);
     await expect(white.getByTestId("es-earned-rp")).toHaveCount(0);
     // Eric's spacing rule (Nov 25): one gap between every container of the right column, nothing stretched, the block centered.
     await expectEvenGaps(white, ".dv-end-col", s.name);
+    // The result's column spans the board's height on every window (on a tall one it's the laptop's, scaled, Dec 2): "Victory!"/"Defeat"
+    // within 6% of the board's height from its top, the chat's foot within 6% from its foot. (At 2048 × 1152 the column filled 73% before.)
+    const [head, foot] = await white.evaluate(() => [document.querySelector(".dv-end-col .es-head")!.getBoundingClientRect().top, document.querySelector(".dv-end-col > .dv-chat")!.getBoundingClientRect().bottom] as const);
+    expect(head - e.board!.y, `${at}, the end page: the column's head near the board's top`).toBeLessThanOrEqual(0.06 * e.board!.h);
+    expect(e.board!.b - foot, `${at}, the end page: the chat's foot near the board's foot`).toBeLessThanOrEqual(0.06 * e.board!.h);
+    // The end page's chat. Ann may chat: the four post-game lines are behind the field's quick chat button. Bo, a guest: the same field
+    // greyed with why, its quick chat button greyed, and no lines.
+    await expect(black.getByTestId("es-title")).toHaveText("Victory!");
+    const endChat = (p: Page) => p.locator(".dv-end-col .dv-chat");
+    await endChat(a).getByRole("button", { name: "Quick chat: your lines" }).click();
+    await expect(endChat(a).locator(".qgroup-lines:not(.emoji) .qchip"), `${at}, the end page: the post-game lines, one tap away`).toHaveText(["GG", "Well played", "Thanks!", "Rematch?"]);
+    await expect(endChat(b).getByRole("textbox", { name: "Send a message" }), `${at}, the end page: a guest's field greyed`).toBeDisabled();
+    await expect(endChat(b).getByRole("textbox", { name: "Send a message" })).toHaveAttribute("placeholder", "Sign in to chat.");
+    await expect(endChat(b).getByRole("button", { name: "Quick chat: your lines" })).toBeDisabled();
+    await expect(endChat(b).locator(".qchip"), `${at}, the end page: no lines for a guest`).toHaveCount(0);
     for (const p of [a, b]) await p.context().close();
   }
 });

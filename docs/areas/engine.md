@@ -34,7 +34,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   refuses", Oct 15): one would end the container's Stockfish, and every lobby's re-checks with it. Every search the
   Worker sends the container goes through `containerScore` (`packages/server/src/engine.ts`: `serverScoreAt`'s and
   fair play's), which checks first: not sent, "no answer", one log line. `/api/engine/score` answers 400 for one,
-  before the day's budget; fair play's deep re-check passes one over. `/api/engine/score` and `/api/engine/ping` answer only an
+  before the day's budget; fair play's deep re-check passes one over. `/api/engine/score` and `/api/engine/ping` (both POSTs; the ping since Dec 3, as it spends a call) answer only an
   account (signed in where sign-in is set up; 401), `ENGINE_SERVER.perAccountDaily` (200) calls a UTC day each (D1 `engine_calls`,
   `engine-calls.ts`; then 429), and solo's searches stop at `ENGINE_SERVER.soloDailySearches` (1000), never over `soloShare` (a third)
   of the day's 3000 (the row `<day>:solo`), so matches keep the rest (Nov 10, the outside review's finding 4). Every refusal: the
@@ -45,27 +45,97 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `stockfishRefuses` lets through must be searched with the server answering on (`engine-container.test.ts`). It
   runs when `engine/`, `uci.ts` or the check change, or by hand, in about a minute.
 - **Who scores, online: many judges.** Each board's scoring job (position, picks, bots; no names) goes to **two
-  devices** drawn by the lobby, weighted by the speed each reported on joining (capped at `JUDGES.maxNps` 3M and at
-  `medianCap` 3 times the lobby's median, weight squared: `speedWeight` 2), the second (and a refill or referee) from
-  the first's class (computer with computer) when that class has `pairClassMin` 3 other accounts left, else from
-  anyone; never two of one account (2026-11-10-judge-pairing.md). A device sends the engine's raw output;
+  devices** drawn by the lobby, weighted by the speed the lobby measured from each device's own answers (`measuredNps`: `jobNodes` over
+  the median of its last `speedSamples` 7 answer times; `defaultNps` until it has answered; never the speed it reports, Dec 3),
+  capped at `JUDGES.maxNps` 3M and at `medianCap` 3 times the lobby's median, weight squared: `speedWeight` 2, the second (and a refill
+  or referee) from the first's class (computer with computer) when that class has `pairClassMin` 3 other accounts left, else from
+  anyone; never two of one account, and never last round's partner while anyone else can judge (`JudgesRecord.partners`, drawJudges'
+  `apart`; 2026-11-10-judge-pairing.md, 2026-12-03-judges-audit.md). A device sends the engine's raw output;
   the lobby works out the board with the same code (`judge.ts`: `runJudgeJob`, `judgedBoard`). Two honest answers are
   identical (`JUDGES.tolerance` 0). The boss's reply to each move (what the Last Stand shows, and for Big Boy whether it
   comes) isn't compared: a job judges settle together (agreed, two of three, or the server's verdict) keeps only the replies
   both name alike, and a reply that isn't a legal move after its move is dropped (`sharedReplies`, `baseBoard`; the review of #791). A disagreement asks a third device and the engine server at once; strikes bench a
-  device. Fewer than two capable devices (or `JUDGES.on` false): the lobby's **host** scores every round (`pickHost`
-  prefers a connected computer over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
+  device. A verdict that strikes nobody draws the bots' picks from its own numbers
+  (`verdictBots`), never from a device's list (its delta review 4, m1). Fewer than two capable devices (or `JUDGES.on` false): the lobby's **host** scores every round (`pickHost`
+  prefers a connected computer, then a fast tablet, over a phone); its boards are checked for shape (`hostBoardOk`: legal moves, chances
   0 to 1, every pick and bot scored), and one that doesn't hold together scores every pick the same. The values of a
-  board that does are still the host's word (ROADMAP), so a match where the host scored a round alone (or two judges' dispute
-  had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). A judge answering alone (its partner past the grace) is
-  spot-checked, not cross-checked. Knocked-out players'
+  board that does are still the host's word (ROADMAP), so a match where the host scored a round alone (or, in a friends' lobby or one
+  with no engine server set up, two judges' dispute had no verdict) pays as a solo game and isn't ranked (`LobbyRecord.unvouched`, Nov 10). **One answer alone** (its partner past the
+  grace, `graceMs` 1 s or `graceFactor` 2 times the first's time, or gone) never stands on its own (Dec 3, the online audit's issue 3): it
+  goes to the engine server (`lone:`), whose numbers score the job, the judge struck if `soloBlame` off; the late answer can still settle
+  it first by matching. When the engine server can't check it (none, `ENGINE_OFF`, the day's checks spent, failing, or resting) there's
+  no grace: the partner keeps its whole window (`SCORE_TIMEOUT_MS` 15 s) to answer and match, and only an answer never matched is used
+  alone, that board's round building no fair-play case; the match stays vouched (the review of #1194, M1). A partner past its window
+  that's still there is compared when its answer comes, for blame (`late`; its delta review, N3). **The audit** (Dec 3, issue 2):
+  in a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three), and every job of a pair
+  of accounts already seen together that match (`pairAudits` 2: the review of #1194, S1; counted by pair, not by account: by account,
+  70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
+  round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (60 since Dec 5, 50 before) or more off it are a failed audit, a strike on
+  both. Audits and lone checks have their own slice of the day's searches (`ENGINE_SERVER.auditShare`, a third of
+  `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); every other search shares the rest. **Once that slice is spent, they're
+  replayed after the fact** (Dec 4, verify after; [the decision](../decisions/2026-12-04-judge-verify-after.md)): an audit drawn, refused
+  or owed, and an answer used alone, go on a D1 queue (`LobbyCore.verifyAfter`, `LobbyIO.replay`, `judge-replays.ts`) while the job
+  scores on the devices' numbers; nobody is marked or benched for the spent day. The residents' host replays each with the engine
+  server's own `engine/server.mjs` and Stockfish 17.1 file at the live check's nodes and groups (identical numbers on 300 recorded jobs:
+  `reports/judge-replay-parity.md`), and 50 points or more off strikes the accounts on their fair-play record ([fairplay.md](fairplay.md)).
+  **A job the server can't check otherwise fails closed for its judges** (S3; the delta review's M1 and S1): an audit it can't make
+  while failing or resting (owed first), for the pair; where audits are due, an answer used alone, for every device given the job (the
+  silent partner too), and a dispute with no verdict, for its two judges and its third device (its delta review 2, S2; a friends' lobby
+  is unvouched as before). With no queue (no D1: tests, local runs), a spent day fails closed as these do. Those players are `unaudited`
+  (`LobbyRecord.unaudited`, by player, `unauditedFor`): their own results pay as a solo game's and aren't ranked, with their fair-play
+  evidence kept, and the results tell them "Our server couldn't check your part of this match, so it pays you as a solo game.";
+  everyone else's result stands. **No answer** (in time, or an error, or D1 failing to count it; not a budget refusal) rests the engine
+  server for the judges `serverRestMs` (5 minutes), as if there were none, so a hung container costs one wait (14 s), not one a round.
+  An audit drawn during the rest, or the one that got no answer, is **owed** (`JudgesRecord.owed`, its delta review 2, S1): made after
+  the rest (`owed:`, one at a time, on the audits' row) for blame only, as the job's numbers have scored. It fails closed if it's still
+  unmade at the match's end, or once it has been asked `owedTries` (2) times with no answer (or lost: a minute with no word), so one the
+  server never answers can't hold up those behind it (its delta review 3, M1). Owed audits are asked only between rounds, never ahead of a
+  round's own audit (its delta review 4, M1). A blip the server recovers from marks nobody. In a lobby of about 6
+  to 10 phones it still unvouches the match: the pairs that meet again inside the rest are benched until their audits are made, and the
+  host scores some rounds (its delta review 3, N1; `judge-marks.ts`). A dispute with no third device still asks the server for a
+  verdict during the rest, which costs one wait (14 s) a dispute: a device disagreeing every round in a 2-device lobby adds about 14 s a
+  round until its 2 strikes bench it (its delta review 2, N4). A refused check ends the match's checks. **A request the container won't
+  search** (its 400, or a position Stockfish refuses, which is never sent: `containerScore`'s `rejected`) isn't a blip: that job fails
+  closed at once (an audit for its pair; an owed audit too, and the next is asked), with no rest and nothing owed. It's counted as
+  `judges.rejected`; none should come (its delta review 3, M1). **The container's 8 moves** (`ENGINE_SERVER.movesMax`;
+  `engine/server.mjs` keeps its own copy, checked in `engine-server.test.ts`). **One list of a job's moves** (`jobMoves`; its delta review 4,
+  B1): the job's picks, escapes and offers, a report's top 8 as the bots see them (where a boss power left none open, every allowed move it
+  scored: the engine lane's call) and its bots' picks. A board carries only those (`baseBoard` drops anything else a report lists), a
+  verdict, audit or check names every move the boards carry (`verdictMoves`), and a verdict takes from a judge's board only a pick the
+  server left out, never above its best (`verdictBoard`), so padding starts no dispute and reaches no verdict. Past 8 moves `Lobby.serve`
+  searches in groups (`serverJudgeAt`, `judgeGroups`): the board's best as the anchor in each, sent together, counted once, sharing
+  `ENGINE_SERVER.splitSearches` (1.5) searches' nodes, merged through the anchor (`mergeGroups`): about 4 s, against 2.6 s for one search.
+  **The container is one queue** for every lobby, `ENGINE_SERVER.requestMs` (12 s) a request, its wait included: two split requests at
+  once fit, and a third behind them times out (`engine-queue.test.ts`; its delta review 4, M1). Each request says how long its caller
+  waits (`within`), and the container answers 503 without searching one still queued past that (Dec 4, the outside audit's finding 3:
+  a caller that gave up never aborted its fetch, so its search still ran and held up every request behind it). A count costs at most 1.5 searches. At 1M
+  nodes a loss moves a median 1.15 points from 2M's, about as far as 2M's from 4M's (`group-nodes.ts`). In the sim's timed rounds 3% to 33%
+  of requests need 2 groups and at most 3% need 3; the longest took 4.05 s (`judge-marks.ts`). Every test's and sim's engine server answers
+  through one shared fake holding the container's 8 moves, clock and queue, and its skip of a request queued past its `within`
+  (`test/engine-fake.ts`; .claude/LESSONS.md, "A fake engine container with no limits, twice"). **A dispute whose verdict fails** (no answer, refused,
+  rejected or empty) while its third device is still out is settled by that device in its window (`refereeWaitMs` from when it was asked),
+  two of three. Only if it doesn't settle comes the fallback: the judge with fewer strikes, then the judges' random draw (`jrng`), never
+  the speed a device reports (its delta review 3, M2). **Two jobs unchecked at once**
+  (failed closed, or owed) and an account's device gets no more jobs (`uncheckedJobs` 2, `JudgesRecord.unchecked`; an owed audit made
+  takes one off): a pair once unchecked used to keep judging, its numbers scoring every later job while the checks were off (its delta
+  review 2, M1). With fewer than two devices left the host scores and the match is unvouched. Counters: `judges.auditRefused`, `judges.rejected`, and
+  `lobby.unaudited` (each such player, as their result is queued). **Strikes reach the account**: each is kept with why (`JudgeDevice.why`) and written with the match's results as a watch case
+  by "judges" on the fair-play record (`recordJudgeStrikes`; [fairplay.md](fairplay.md)). Knocked-out players'
   devices keep judging while their page is open.
+- **Ranked 1 v 1's fair-play checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): once a ranked game ends, both players' devices
+  run the judge's own job on each of its positions after the book and opening theory (no bots: the top 8 at `engineNodes` and the pick; chess
+  `duel/judge.ts`, app `duel-judge.ts` on `ownEngine`, one position at a time) and post the raw report; each player's moves are
+  taken from the other's device, checked exactly against their own's. Against a resident, the residents' program runs the same
+  job on the same WebAssembly build in Node (`scripts/residents/judge.ts`, its own Stockfish process: about 0.4 s a ply on one core,
+  10 to 20 s a game) and neither app is asked; it scores any ply two people's devices didn't agree on the same way (Dec 1, simplified).
+  The engine server no longer checks 1 v 1: the deep check (the full network, Stockfish 19's WebAssembly build at 2M nodes, one group of
+  8 moves a position) runs on the residents' host (`scripts/residents/deep-check.ts`), about 2.5 minutes of one vCPU a side.
 - **The Crowd's and Squads' bots** (Nov 1; docs/decisions/2026-11-01-bot-lobby.md): Stockfish-style at the
   temperature each bot's rating plays like (no extra engine work: the judge's top moves). Not Maia (too slow for a
   team turn on a phone). [crowd.md](crowd.md), "The bots".
 - **Squads' bots** get their engine's top moves from players' devices the same way (never two of one party, but a
   party's second device checks a job when no outside device is free: agreement counts as one answer; nothing is
-  shared between lobbies for now, `TOP_CACHE`; the page's one speed check,
+  shared between lobbies; the page's one speed check,
   `engineSpeed()`, then `botWork` jobs on the engine pool; [squads.md](squads.md), "The server" and "The screens").
 - **Close calls are re-checked deeper** before a cut (`recheckCloseCalls()` in `runner.ts`: `recheckLoss`,
   `recheckMax`, `recheckNodes` 700k), only for groups with a human pick, in one search with the best move (the anchor),
@@ -76,7 +146,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   answer in time, the host re-checks on its own device. Server searches are capped per day by
   `ENGINE_DAILY_SEARCHES` (3000), counted in D1 (`engine_usage`); `ENGINE_OFF=1` turns the server off (local, e2e).
   Residents alone (Nov 25; `lobby.ts` `residentsOnly`): a Crowd, raid or Classic lobby whose people are all residents never asks it, as
-  with `ENGINE_OFF`: no re-checks, verdicts or spot checks (the devices re-check close calls themselves, and the host isn't told
+  with `ENGINE_OFF`: no re-checks, verdicts, audits or lone checks (the devices re-check close calls themselves, and the host isn't told
   `serverRecheck`), and none of the Hidden Boss's searches or wake-ups (phase 1 and 2: his quick move, the result unvouched). A
   resident's hello never wakes it. A real person's seat keeps it on while they're in the match, connected or away (a locked phone);
   it goes off only once they leave the match (a resign, or away past `LEAVING.awayMs`). The host is a real person's device whenever one
@@ -104,7 +174,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 - **Deep checks on players' computers** (`JUDGES.deepOnDevices`) are built and ship **off**: the browsers' lite network
   is less accurate than the server's (`reports/deep-accuracy.md`), and fairness comes first. A device whose re-check
   leaves out only the picks above the first line (an older app's pattern) is never blamed, which a device could copy
-  to dodge blame: revisit before turning this on.
+  to dodge blame: revisit before turning this on. Follow-up (the online audit, Dec 3): it's about 25 references in `lobby.ts` for a
+  switch that's off, and its `capable()` still reads a device's reported speed; finish it (measured speed, the audit) or take it out.
 - **Bosses' strength.** `bossMoveFrom` in `runner.ts` plays at a UCI_Elo set from the lobby's ratings (`bossElo`:
   weighted toward the best players, `bossEloOffset`, `bossEloRange`; the raid's tiers `BOSS_TIERS`, `bossFixedElo`;
   each boss's `offset` in `BOSS_ROSTER`; solo's difficulty `BOSS_DIFFICULTY`). Below `bossStumbleBelow` it may slip
@@ -154,7 +225,13 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
     bridge share: `bossRequest.share`); a throw (`throwLoss` 0.8; none on a battle drawn looser, `drawLooser`, when a Maia answer is one of the two: a tower floor's first; today an online floor is a party room with no checker, its host's move alone, unvouched) or a junk move: a strike; a missed window: replaced, `missStrikes`
     a strike, one more asked once; a new host: its whole window; none: unvouched; no verdict: the host's, unvouched. His powers' extras
     are always the host's: when another device's move plays, the host is asked for that move's (`allowed: [move]`), and the other's
-    only if it can't answer in time. `boss-check.test.ts`, `delta2-review-fable-b3.test.ts`.
+    only if it can't answer in time. Who loads Maia to check (`BOSS_CHECK.loaders`, 2): drawn as the battle begins among computers,
+    tablets whose speed check reaches `tabletNps` (600,000; a touchscreen with a short side of `tabletSide` 700 px or more, `tablet` on
+    its speed report: `computerLike`, which also hosts them before phones; 2026-11-30-tablets-check-maia.md) and phones with its files
+    saved (a fresh phone or slow tablet never downloads it for this), topped up when a speed check comes in later (a device that
+    joined just before the start; Nov 30) while fewer than 2 told are still connected (the host aside), and one more each time his Maia
+    move finds no checker. Nobody is told, by a speed check or a reload, once his moves are over (`bossMovesOver()`: his fall, phase 2, the results). `boss-check.test.ts`,
+    `delta2-review-fable-b3.test.ts`, `review-fable-b3.test.ts`; online, `maia.spec.ts` (a computer checks).
   - **The landing guard** (Oct 17; docs/decisions/2026-10-17-alfil-sees-the-landing.md; Eric: "can we make the engine
     think, the turn before the pieces land, that they're there?"): on Alfil's move just before his Mammoth Slam's pieces
     land (`landsAfterHisMove`), his moves still come from the board as it is, but `bossMoveFrom`'s `ahead` judges them
@@ -242,6 +319,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   (`packages/chess/src/chess960.ts`) write it, so its moves need no translation; scores, top moves and `playAtElo` work
   as they are. `rules.ts` routes Chess960 positions to those rules (normal ones run chess.js as before), so the judge's
   `scoreAfter` fallback works on them too.
+- **Legal moves, fast** (Dec 3): `legalMoves` reads chess.js's internal generator, as Squads' boards did, since its public
+  verbose moves build each move's SAN and two FENs (about 1 ms a position). Same moves, same order: `rules.test.ts` holds them to the
+  public API. [2026-12-03-duel-detection-cost.md](../decisions/2026-12-03-duel-detection-cost.md).
 
 ## Where the code is
 
@@ -254,7 +334,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 | The landing guard (Alfil's Slam) | `landingGuard`, `BossAhead` in `runner.ts`; `landsAfterHisMove`, `slamAhead`, `alfilBattle.fusionAhead` in `packages/chess/src/bosses/alfil.ts`; the request's `land` in `lobby.ts` and `net.ts` (`hostBoss`) |
 | The browser's engine pool | `packages/app/src/engine.ts` |
 | Many judges (lobby side) | `packages/server/src/judges.ts` (pure helpers), the flow in `lobby.ts` ("Many judges") |
-| The engine server | `engine/`, `packages/server/src/engine.ts` (`containerScore`: the one way in); routes `/api/engine/ping`, `/api/engine/score`; its CI check `.github/workflows/engine-container.yml` (`packages/chess/test/engine-container.test.ts`) |
+| The engine server | `engine/`, `packages/server/src/engine.ts` (`containerScore`: the one way in; `serverJudgeAt`: the judges' requests in groups, `judgeGroups` and `mergeGroups` in `judges.ts`); routes `/api/engine/ping`, `/api/engine/score`; its CI check `.github/workflows/engine-container.yml` (`packages/chess/test/engine-container.test.ts`) |
 | The positions refused (rules, cases) | `stockfishRefuses` in `packages/chess/src/uci.ts`; `packages/chess/test/stockfish-refuses-cases.ts` |
 | Ratings from move losses | `packages/core/src/rating.ts`, `rating-curve.ts` |
 | The boss's brain: the rule, the text client | `packages/chess/src/boss-brain.ts`, `human-uci.ts`; `bossMoveFrom` in `runner.ts` |
@@ -278,6 +358,18 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   cases in `stockfish-refuses-cases.ts`; never a real game's position, Chess960 too; never sent), `judge.test.ts`, `boss-guard.test.ts`, `top-cache.test.ts`, `bots.test.ts`,
   `packages/server/test/judges.test.ts`, `engine-server.test.ts` (a refused position never reaches the container, from
   any path; a legal one does, Chess960 too). (Engine tests run real Stockfish.)
+- The audits and lone checks: `judges-audit.test.ts` (its harness for k devices, with bystanders and the host scoring: `judges-ring.ts`,
+  for counting draws and marks, never a lie's points; `timed` gives people the real time to pick), `lobby-do-judges.test.ts` (through the
+  Durable Object: a spent budget is a refusal and its audit queued for a replay in D1, a D1 error a rest and its audit owed, audits due
+  once the server is set up, an audit over 8 moves searched in groups), `judge-replays.test.ts` (verify after: the queue, a replay alike
+  and one that strikes, a lone answer's, a host that's behind striking no one, the residents' loop, its Stockfish the Dockerfile's;
+  `judges-audit.test.ts` "verify after" has the lobby's side), `match-end-save.test.ts` and `lobby-do-mode-ranks.test.ts` (an unaudited player's pay and rank). **Every
+  test's and sim's engine server** answers through `packages/server/test/engine-fake.ts` (the container's 8 moves behind serve's own
+  split): a new fake that answers any number of moves is the bug four rounds missed. Audits a match by lobby size and rule:
+  `npx tsx packages/sim/scripts/judge-audits.ts [seeds]` (about a minute a seed). Players marked by a healthy server, a blip, a spent day
+  and an outage, and the judges' requests' groups and wait: `npx tsx packages/sim/scripts/judge-marks.ts [seeds]` (about 5 minutes a seed).
+  The host's replays against the engine server, and honest devices against native 17.1: `packages/sim/scripts/judge-replay-parity.ts`
+  (record, score, summary: about 10 minutes per 150 jobs on 3 cores; `reports/judge-replay-parity.md`).
 - The best move (a pick above the first line): `packages/chess/test/best-move.test.ts` (solo, the lobby's numbers, a
   judge's board, the re-check's targets and anchor, other re-checked picks, the exchange check, the God King with and
   without a re-check, every judge alike), `packages/app/test/host-score.test.ts` (the host), `judges.test.ts` ("the
@@ -318,6 +410,12 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `best-move-gap.ts` (how often a pick scores above the first line, and what a like-for-like search says),
   `many-judges.ts`, `deep-accuracy.ts`, `container-accuracy.ts` (Docker), `deep-timing.ts`, `boss-blunders.ts`,
   `boss-sim.ts`, `calibrate-rating.ts`.
+- `boss-sim.ts` repeats itself given its seed (Nov 30): each game's Stockfish has its clock pinned by the seed and the game
+  (`createNodeEngine`'s `clock`, `src/node-clock.cjs`), since Stockfish seeds its UCI_Elo draw from the clock. Before and
+  after a boss change, the same seed gives the same numbers; `raid`'s patch `{"noTimes": true}` writes the wall-clock
+  timings as 0 so rows compare byte for byte. `npx tsx packages/sim/scripts/boss-sim-repeat.ts` runs a short raid twice and compares (about 40 s);
+  `packages/chess/test/node-clock.test.ts` guards the pin. Time-limited searches (the gardener's waterings, the tiger's
+  hoops) repeat only while they finish within their limits, as they do at the sim's settings.
 
 ## Rules for this area
 
@@ -342,8 +440,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 - Stockfish's output goes through `searchLines` (`uci.ts`, the same in `engine/server.mjs`; keep the two the same): a
   slot's last exact line may name another move, so a move listed twice is read again by move (DECISIONS.md, "The
   engine reader", Oct 14).
-- The FAQ explains the judge, the re-check and the boss's brain and strength to players (`packages/app/src/faq/content.ts`):
-  a change to how they work changes its words in the same PR.
+- The Handbook never explains the judge, the re-check or the boss's brain (Eric, Dec 1: "people can steal"); only that moves are checked in more than one way. The full explanation is in the internal handbook (`packages/app/internal/faq-content.ts`, `docs/internal/handbook.md`), never shipped; a change to how they work changes its words in the same PR.
 - The Maia box stays a separate program: nothing in the game imports it, and nothing in it imports the game; only
   text goes between them (Eric's license decision). Its source is public (`/engine/maia/maia-box-source.tar.gz`): a
   new file in the box lands in the archive by itself, and nothing from the game may go in it (its test checks).

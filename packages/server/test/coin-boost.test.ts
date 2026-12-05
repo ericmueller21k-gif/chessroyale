@@ -192,7 +192,7 @@ describe("a boosted game", () => {
     const a = await boosted(sql, "ann@example.com");
     for (let i = 0; i < 4; i++) expect((await grantXp(sql, a.id, game(`lobby:BOOST:${i}`, 30)))!.coins).toMatchObject({ play: 54, boost: { coins: 81, minutes: 30 } });
     const acct = (await ledgerAccount(sql, a.id))!.account;
-    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 216, bonus: 0 });
+    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 216, bonus: 0, solo: 0 });
     expect((await wallet(sql, a.id))!.boost_minutes).toBe(0);
     expect((await grantXp(sql, a.id, game("lobby:PLAIN:1", 30)))!.coins).toMatchObject({ play: 54, today: { play: 270 } });
     expect((await grantXp(sql, a.id, game("lobby:PLAIN:2", 30)))!.coins).toMatchObject({ play: 30, today: { play: 300 } });
@@ -206,7 +206,7 @@ describe("a boosted game", () => {
     const x = await grantXp(sql, a.id, game("lobby:WIN01:1", 30, {}, { won: true }));
     expect(x!.coins).toMatchObject({ play: 54, bonus: 15, today: { play: 54, bonus: 15 }, boost: { coins: 104, minutes: 30, left: 90 } });
     const acct = (await ledgerAccount(sql, a.id))!.account;
-    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 54, bonus: 15 });
+    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 54, bonus: 15, solo: 0 });
   });
 
   it("past the day's 300 the boost waits: a win then pays its bonus at base and uses no minutes; the next XP day it runs again", async () => {
@@ -232,7 +232,7 @@ describe("a boosted game", () => {
     for (let i = 0; i < 5; i++) await grantXp(sql, b.id, game(`lobby:FILL${i}:1`, 30));
     await grantXp(sql, b.id, game("lobby:FILL5:1", 11));
     const acct = (await ledgerAccount(sql, b.id))!.account;
-    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 290, bonus: 0 });
+    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 290, bonus: 0, solo: 0 });
     await grantTestItems(sql, b.id, { boost: 1 }, T0);
     await openBoostCrate(sql, b.id, "bo-open-1", T0);
     // (Its last 10 play coins took 10 / 1.8 = 5.6 minutes: 6 used, all of its 10 boosted: 15.)
@@ -346,10 +346,12 @@ describe("the Crate Bonus", () => {
     await setTestXp(sql, a.id, 900, T0);
     expect((await grantXp(sql, a.id, game("lobby:LEVEL:3", 12)))!.rewards).toBeUndefined();
     expect((await wallet(sql, a.id))!.crate_bonus).toBe(4);
-    // (Levels 4 to 12 in one game: 4, 6, 8 and 10 doubled, 12 plain.)
+    // (Levels 4 to 12 over two games (since Dec 3 a game pays the level it reaches and 2 from before it): 4, 6 and 12 doubled, then 8
+    // doubled and 10 plain.)
     await setTestXp(sql, a.id, 5490, T0);
     const many = await grantXp(sql, a.id, game("lobby:LEVEL:12", 12));
-    expect(many!.rewards).toMatchObject({ crates: 9, keys: 5, doubled: 4, levels: [4, 6, 8, 10, 12] });
+    expect(many!.rewards).toMatchObject({ crates: 6, keys: 3, doubled: 3, levels: [4, 6, 12] });
+    expect((await grantXp(sql, a.id, game("lobby:LEVEL:13", 12)))!.rewards).toMatchObject({ crates: 3, keys: 2, doubled: 1, levels: [8, 10] });
     expect(await winter(sql, a.id)).toBe(11);
     expect(await wallet(sql, a.id)).toMatchObject({ crate_bonus: 0, crate_keys: 6 });
     // (Another Crate Bonus adds 5 more.)

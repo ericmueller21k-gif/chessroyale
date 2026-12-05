@@ -15,6 +15,15 @@ export interface TurnClock {
   yours: boolean;
   /** You've moved: your bank stops where it was, and the seconds left are only the others' (never red). */
   done?: boolean;
+  /** Extra time (CROWD_MIDGAME): your move's own time ended here; past it the seconds are your extra 30 s, which your bank doesn't pay for. */
+  paidUntil?: number;
+}
+
+/** Crowd 50 v 50's Extra time on the clock: how many extra 30 s you have left of the `total` you got, and whether one is running. */
+export interface ExtraClock {
+  left: number;
+  total: number;
+  on: boolean;
 }
 
 /**
@@ -24,7 +33,7 @@ export interface TurnClock {
  * No labels (they didn't fit beside the line above the board): "12s" and "9:50" read apart by their formats, and the
  * bank is the same number as the leaderboard's BANK column. The full words are its title and label.
  */
-export function BoardClock({ match, you, turn }: { match: GameView; you: Standing | undefined; turn: TurnClock | null }) {
+export function BoardClock({ match, you, turn, extra }: { match: GameView; you: Standing | undefined; turn: TurnClock | null; extra?: ExtraClock }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!turn) return;
@@ -39,16 +48,24 @@ export function BoardClock({ match, you, turn }: { match: GameView; you: Standin
   // (Your row comes from the screen, which reads the standings anyway: this redraws ten times a second.)
   const me = you;
   const runs = !!turn?.yours && !!me && !me.out;
-  const thought = runs ? Math.max(0, (doneAt.current ?? now) - turn!.startsAt) : 0;
+  const thought = runs ? Math.max(0, Math.min(doneAt.current ?? now, turn!.paidUntil ?? Infinity) - turn!.startsAt) : 0;
   // (Each move adds a few seconds to the bank before its clock starts, as the scoreboard's Bank does.)
   const bank = !me || me.out ? null : runs ? Math.max(0, me.bankMs + match.settings.timeIncrementSeconds * 1000 - thought) : me.bankMs;
   const secs = turn ? Math.max(0, Math.ceil((turn.deadline - Math.max(now, turn.startsAt)) / 1000)) : null;
-  const urgent = secs !== null && runs && !turn!.done && secs <= URGENT_SECONDS;
+  // (On extra time the clock is amber; red only near the end of the last one.)
+  const urgent = secs !== null && runs && !turn!.done && secs <= URGENT_SECONDS && !(extra && extra.left > 0);
+  const onExtra = !!extra?.on && runs && !turn!.done;
   const low = bank !== null && bank < LOW_BANK_MS;
   if (secs === null && bank === null) return null;
-  const label = [secs !== null ? `${secs} s left on this move` : null, bank !== null ? `${clockShown(bank)} left in your bank` : null].filter(Boolean).join(", ");
+  const label = [
+    secs !== null ? (onExtra ? `${secs} s of extra time left` : `${secs} s left on this move`) : null,
+    bank !== null ? `${clockShown(bank)} left in your bank` : null,
+    extra ? `${extra.left} extra 30 s left` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
-    <div class={`board-clock${urgent ? " urgent" : ""}${turn && !runs ? " theirs" : ""}${turn?.done ? " done" : ""}`} title={label} aria-label={label}>
+    <div class={`board-clock${urgent ? " urgent" : ""}${onExtra ? " extra" : ""}${turn && !runs ? " theirs" : ""}${turn?.done ? " done" : ""}`} title={label} aria-label={label}>
       {secs !== null && (
         <span class="bc-turn">
           {secs}
@@ -57,6 +74,12 @@ export function BoardClock({ match, you, turn }: { match: GameView; you: Standin
       )}
       {bank !== null && (
         <span class={`bc-bank${low ? " low" : ""}`}>{clockShown(bank)}</span>
+      )}
+      {extra && (
+        <span class="bc-extra" aria-hidden="true">
+          {"●".repeat(Math.max(0, extra.left))}
+          {extra.total > extra.left && <i>{"●".repeat(extra.total - Math.max(0, extra.left))}</i>}
+        </span>
       )}
     </div>
   );

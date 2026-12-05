@@ -217,18 +217,18 @@ test("a reload while queued carries on with the search: on the stage from /1v1, 
   await expect(rows).toHaveCount(0);
 });
 
-test("the bar fits (320, 360, 390 px; 1280 on a computer), and at Few players online it says so (home's rows too) and takes you to the choices", async ({ browser }) => {
+test("the bar fits (320, 360, 390 px; 1280 on a computer), and at Expanding search it says so (home's rows too) and takes you to the choices", async ({ browser }) => {
   test.setTimeout(2 * 60_000);
   const a = await player(browser, "Ann Fits");
   await a.goto(`/1v1?nolanding&pool=${poolName()}&fewAfter=1`);
   await expect(a.locator(".dv-search")).toBeVisible();
   await goHome(a);
   // (Home's rows say it; the bar is on every other page: the shop.)
-  await expect(a.locator(".fd-search-detail")).toHaveText("Few players online", { timeout: 10_000 });
+  await expect(a.locator(".fd-search-detail")).toHaveText("Expanding search", { timeout: 10_000 });
   await openShop(a);
   const bar = a.locator(".dq-bar");
   await expect(bar).toHaveClass(/\bfew\b/, { timeout: 10_000 });
-  await expect(bar.locator(".dq-text")).toHaveText("Few players online");
+  await expect(bar.locator(".dq-text")).toHaveText("Expanding search");
   const sizes = isComputer() ? [{ width: 1280, height: 800 }] : [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 664 }];
   for (const size of sizes) {
     await a.setViewportSize(size);
@@ -252,7 +252,7 @@ test("the bar fits (320, 360, 390 px; 1280 on a computer), and at Few players on
   }
   // The bar's words: the stage, with Keep waiting and Play a bot; Keep waiting holds after Home again.
   await bar.locator(".dq-go").click();
-  await expect(a.locator(".dv-few")).toContainText("Few players online right now");
+  await expect(a.locator(".dv-few")).toContainText("Expanding the search");
   await a.locator(".dv-few").getByRole("button", { name: "Keep waiting" }).click();
   await goHome(a);
   await openShop(a);

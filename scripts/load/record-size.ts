@@ -19,7 +19,8 @@ const io = { now: () => now, send: (id: string, msg: unknown) => inbox.set(id, [
 let core = new LobbyCore(rec, io, openings as unknown as Opening[], mulberry32(3));
 core.setAuto(now + 60_000);
 const look = { head: { item: "beanie", color: "#c33", purity: 70 }, face: { item: "ski-goggles", color: "#333", purity: 80 } };
-for (let i = 0; i < people; i++) core.connect(undefined, `Player ${i}`, "computer", false, 1500, look, `user${i}`);
+// (Each says `steps`, as every real app's hello does: the record carries it.)
+for (let i = 0; i < people; i++) core.connect(undefined, `Player ${i}`, "computer", false, 1500, look, `user${i}`, null, null, false, {}, false, false, true);
 const ids = core.save().humans.map((h) => h.id);
 const sizes: number[] = [];
 const splitSizes: number[] = [];
@@ -55,7 +56,7 @@ for (let t = 0; t < seconds * 4; t++) {
         const legal = legalMoves(m.board.fen);
         core.message(id, { t: "pick", key: m.key, move: legal[0]! });
         save();
-      } else if (m.t === "vote" && m.vote.result === null) {
+      } else if ((m.t === "vote" || m.t === "midVote") && m.vote.result === null) {
         core.message(id, { t: "vote", key: m.vote.key, option: 0 });
         save();
       } else if (m.t === "scoreRequest") {

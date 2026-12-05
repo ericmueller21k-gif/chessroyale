@@ -68,6 +68,8 @@
   transform: scale(var(--cox-fit, 1));
   transform-origin: 50% 0;
   margin-bottom: calc((var(--cox-fit, 1) - 1) * 540px);
+  /* (Its middle line, the strip's, on the layer's middle as far as the room allows: OpenLayer's --cox-shift, Dec 2.) */
+  translate: 0 var(--cox-shift, 0px);
 }
 /* (On a computer the stage keeps its phone layout and size, scaled up whole by --cox-fit to the middle column: OpenLayer, Nov 25.) */
 /* (Something went wrong: Done, over the stopped strip's box spot.) */
@@ -103,6 +105,10 @@
 .cox-stage.cox-ahead {
   visibility: hidden;
 }
+/* (The first strip under "Opening…": laid out, unseen, until it starts. Dec 2.) */
+.cox-stage.cox-wait {
+  visibility: hidden;
+}
 
 /* ---- 1. The strip ---- */
 .cox-reel {
@@ -112,6 +118,14 @@
   right: 10px;
   height: 132px;
   z-index: 4;
+}
+/* (On a computer the strip's window spans the middle column, up to seven tiles: OpenLayer's --cox-reel-w, in the stage's px, Dec 2. Its
+   tiles keep the stage's scale.) */
+.cox-layer.desk .cox-reel {
+  left: 50%;
+  right: auto;
+  width: calc(var(--cox-reel-w, 410) * 1px);
+  margin-left: calc(var(--cox-reel-w, 410) * -0.5px);
 }
 .cox-reel-window {
   position: absolute;
@@ -184,6 +198,8 @@
   width: 4px;
   margin-left: -2px;
   z-index: 2;
+  /* (Its resting glow, the first frame of its animation (buildStrip): drawn bright before the setup and dimmed by it, it flashed. Dec 2.) */
+  opacity: 0.85;
   border-radius: 2px;
   background: linear-gradient(180deg, #fff7c2, #fde047 20%, #fde047 80%, #fff7c2);
   box-shadow:

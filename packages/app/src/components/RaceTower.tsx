@@ -1,4 +1,5 @@
 import { useRef } from "preact/hooks";
+import { ChatText } from "../chat-emoji.tsx";
 import type { Standing } from "../game.ts";
 import type { ChatFloat } from "../chat.ts";
 import { PlayerName } from "./PlayerName.tsx";
@@ -38,6 +39,7 @@ export function RaceTower({
   dp = 1,
   teams = false,
   marks = false,
+  pin = false,
 }: {
   standings: readonly Standing[];
   cutoff: number;
@@ -70,6 +72,13 @@ export function RaceTower({
    * whose names it cut ("Discover…": Nov 14's visual check). The phone's sheet, wider, keeps the word.
    */
   marks?: boolean;
+  /**
+   * Your own row pinned over the list (Eric, Dec 2: "it should show your name above number 1, pinned there at the top. And it still
+   * says what place you're in"): between the header and row 1, outside the list's scroll, so it's always in view; your row stays in its
+   * place in the list too. The rows then scroll inside the table (`.tower-scroll`), never the column around it, and only when the
+   * player scrolls them. With no row of yours (a spectator), the pinned row's box stays, empty. docs/decisions/2026-12-03-crowd-standings-scroll.md.
+   */
+  pin?: boolean;
 }) {
   const pts = (x: number) => signed(x, dp);
   const ROW = mini ? 22 : 30;
@@ -123,9 +132,45 @@ export function RaceTower({
   }
   const shown = new Set(rows.map((r) => r.id));
   const away = floats ? [...floats].filter(([id]) => !shown.has(id)).map(([, f]) => f).slice(-3) : [];
+  /** A row's cells: its place, name, points, average, rating, bank and power-ups (the list's rows and the pinned one). */
+  const cells = (r: Standing & { rank: number }) => (
+    <>
+      <span class={`t-pos${!r.out && r.streak !== undefined ? " streak" : ""}`}>
+        <span class="t-rank">{r.out ? `${r.placement ?? "✕"}` : r.rank}</span>
+        {/* (A streak's fire: a badge on the rank square's corner, so the name keeps its room.) */}
+        {!r.out && r.streak !== undefined && <StreakFire count={r.streak} />}
+      </span>
+      <span class="t-name">
+        {done?.has(r.id) && <span class="t-check">✓</span>}
+        {teams && r.team && <span class={`team-chip ${r.team}`} title={r.team === "w" ? "White team" : "Black team"} />}
+        {mini ? <span class="t-name-text">{r.name}</span> : <PlayerName class="t-name-text" name={r.name} uid={r.uid} you={r.isYou} bot={r.isBot} />}
+        {r.practice && (
+          <span class="t-practice" title="Practice mode (unlimited power-ups)">
+            💡
+          </span>
+        )}
+        {/* (The Hidden Boss's phase 2: their board's result once it ends, after the name; the name gives way, never this.) */}
+        {r.board && r.board !== "playing" && (
+          <span class={`t-board ${r.board}`} title={BOARD_WORD[r.board]}>
+            {mini || marks ? BOARD_MARK[r.board] : BOARD_WORD[r.board]}
+          </span>
+        )}
+      </span>
+      <span class="t-pts">{r.out ? "out" : <LiveNumber value={r.points} format={pts} />}</span>
+      <span class="t-avg">{r.out ? "" : pts(r.avg)}</span>
+      <span class={`t-elo${r.rating !== null && r.rating === topRating ? " top" : ""}`}>{r.rating ?? "—"}</span>
+      <span class="t-bank">{r.out ? "" : clockShown(r.bankMs)}</span>
+      <span class="t-pu">{r.out ? "" : r.practice ? "∞" : r.powerUps}</span>
+    </>
+  );
+  // (Your row with its real place in this list: Eric, Dec 2.)
+  const mine = pin ? standings.map((s, i) => ({ ...s, rank: i + 1 })).find((s) => s.isYou) : undefined;
 
   return (
-    <div class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}`} style={{ "--row": `${ROW}px` }}>
+    <div
+      class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${pin ? " tower-pinned" : ""}`}
+      style={{ "--row": `${ROW}px` }}
+    >
       <div class="tower-head">
         <span>Pos</span>
         <span>Player</span>
@@ -135,69 +180,51 @@ export function RaceTower({
         <span title="Time bank">Bank</span>
         <span title="Unused power-ups">⚡</span>
       </div>
-      <div class="tower-rows" style={{ height: `${y}px` }}>
-        {gaps.map((g) => (
-          <div key={`gap${g}`} class="tower-gap" style={{ transform: `translateY(${g}px)` }}>
-            ⋯
-          </div>
-        ))}
-        {line !== null && (
-          <div class="tower-cut" style={{ transform: `translateY(${line}px)` }}>
-            <span>{cutLabel}</span>
-          </div>
-        )}
-        {rows.map((r) => {
-          const i = r.rank - 1;
-          const zone = !r.out && knockouts && i >= cutoff;
-          const bubble = !r.out && knockouts && i >= cutoff - 2 && i <= cutoff + 1;
-          const podium = !r.out && i < 3 ? ` p${i + 1}` : "";
-          return (
-            <div
-              key={keys.get(r.id)}
-              class={`tower-row${keys.get(r.id) !== r.id ? " jump" : ""}${r.isYou ? " you" : ""}${done?.has(r.id) ? " done" : ""}${done && !r.out && !done.has(r.id) ? " thinking" : ""}${zone ? " zone" : ""}${bubble ? " bubble" : ""}${r.out ? " out" : ""}${podium}`}
-              style={{ transform: `translateY(${ys.get(r.id)}px)` }}
-            >
-              <span class={`t-pos${!r.out && r.streak !== undefined ? " streak" : ""}`}>
-                <span class="t-rank">{r.out ? `${r.placement ?? "✕"}` : r.rank}</span>
-                {/* (A streak's fire: a badge on the rank square's corner, so the name keeps its room.) */}
-                {!r.out && r.streak !== undefined && <StreakFire count={r.streak} />}
-              </span>
-              <span class="t-name">
-                {done?.has(r.id) && <span class="t-check">✓</span>}
-                {teams && r.team && <span class={`team-chip ${r.team}`} title={r.team === "w" ? "White team" : "Black team"} />}
-                {mini ? <span class="t-name-text">{r.name}</span> : <PlayerName class="t-name-text" name={r.name} uid={r.uid} you={r.isYou} bot={r.isBot} />}
-                {r.practice && (
-                  <span class="t-practice" title="Practice mode (unlimited power-ups)">
-                    💡
-                  </span>
-                )}
-                {/* (The Hidden Boss's phase 2: their board's result once it ends, after the name; the name gives way, never this.) */}
-                {r.board && r.board !== "playing" && (
-                  <span class={`t-board ${r.board}`} title={BOARD_WORD[r.board]}>
-                    {mini || marks ? BOARD_MARK[r.board] : BOARD_WORD[r.board]}
-                  </span>
-                )}
-              </span>
-              <span class="t-pts">{r.out ? "out" : <LiveNumber value={r.points} format={pts} />}</span>
-              <span class="t-avg">{r.out ? "" : pts(r.avg)}</span>
-              <span class={`t-elo${r.rating !== null && r.rating === topRating ? " top" : ""}`}>{r.rating ?? "—"}</span>
-              <span class="t-bank">{r.out ? "" : clockShown(r.bankMs)}</span>
-              <span class="t-pu">{r.out ? "" : r.practice ? "∞" : r.powerUps}</span>
-              {floats?.get(r.id) && (
-                <span key={floats.get(r.id)!.key} class="t-float" aria-hidden="true">
-                  {floats.get(r.id)!.text}
-                </span>
-              )}
+      {pin && (
+        <div class={`tower-row tower-pin${mine ? " you" : " empty"}${mine?.out ? " out" : ""}`}>
+          {mine && cells(mine)}
+        </div>
+      )}
+      <div class={pin ? "tower-scroll" : "tower-list"}>
+        <div class="tower-rows" style={{ height: `${y}px` }}>
+          {gaps.map((g) => (
+            <div key={`gap${g}`} class="tower-gap" style={{ transform: `translateY(${g}px)` }}>
+              ⋯
             </div>
-          );
-        })}
+          ))}
+          {line !== null && (
+            <div class="tower-cut" style={{ transform: `translateY(${line}px)` }}>
+              <span>{cutLabel}</span>
+            </div>
+          )}
+          {rows.map((r) => {
+            const i = r.rank - 1;
+            const zone = !r.out && knockouts && i >= cutoff;
+            const bubble = !r.out && knockouts && i >= cutoff - 2 && i <= cutoff + 1;
+            const podium = !r.out && i < 3 ? ` p${i + 1}` : "";
+            return (
+              <div
+                key={keys.get(r.id)}
+                class={`tower-row${keys.get(r.id) !== r.id ? " jump" : ""}${r.isYou ? " you" : ""}${done?.has(r.id) ? " done" : ""}${done && !r.out && !done.has(r.id) ? " thinking" : ""}${zone ? " zone" : ""}${bubble ? " bubble" : ""}${r.out ? " out" : ""}${podium}`}
+                style={{ transform: `translateY(${ys.get(r.id)}px)` }}
+              >
+                {cells(r)}
+                {floats?.get(r.id) && (
+                  <span key={floats.get(r.id)!.key} class="t-float" aria-hidden="true">
+                    <ChatText text={floats.get(r.id)!.text} />
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
       {away.length > 0 && (
         <div class="tower-floats" aria-hidden="true">
           {away.map((f) => (
             <span key={f.key} class="t-float away">
               {f.team && <span class={`team-chip ${f.team}`} />}
-              {f.text}
+              <ChatText text={f.text} />
             </span>
           ))}
         </div>

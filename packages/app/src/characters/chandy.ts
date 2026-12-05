@@ -1183,8 +1183,93 @@ function stowOf(stage: RifleStage, P = FIRE_POSES): Anim {
   };
 }
 
+/**
+ * Rattled (3+ pawns down; boss-beats.ts `mood`; Eric, Nov 28: every boss nervous when you're about to beat him): his hand tight on the
+ * sling, eyes wide, glancing about, quick shallow breaths, the scope's lens flickering, his tail twitching, trembling. Silent.
+ */
+function rattledOf(stage: RifleStage): Anim {
+  const looks: readonly Pt[] = [
+    [0, 0],
+    [-1, 0],
+    [-1, 0],
+    [0, 0],
+    [0, 1],
+    [0, 1],
+    [0, 0],
+    [0, 0],
+  ];
+  return {
+    loop: true,
+    frames: looks.flatMap((head, i) => [
+      frame(stage, 120, { ...REST, eye: i === 6 ? "blink" : "wide", head, bob: 1, sway: i % 2 ? 1 : 0, lens: i % 3 === 1 ? 0 : 1 }),
+      frame(stage, 120, { ...REST, eye: "wide", head, sway: i % 2 ? 0.5 : 0, lens: 1 }),
+    ]),
+  };
+}
+
+/** On his knees, shins back along the ground (the knees of his checkmate's kneel: chandy-mate.ts KNEEL). */
+const KNEELING: Pick<ChandyPose, "legF" | "legN" | "crouch"> = {
+  crouch: 7,
+  legF: [
+    [47, 101],
+    [35, 101],
+  ],
+  legN: [
+    [58, 101],
+    [46, 101],
+  ],
+};
+/** Slumped on his knees (his defeat): arms limp, head hung, the lens dark, eyes shut. `bob` how low. */
+const SLUMPED = (bob = 6, p: ChandyPose = {}): ChandyPose => ({
+  ...REST,
+  ...KNEELING,
+  bob,
+  armN: [
+    [1, 8],
+    [3, 15],
+  ],
+  armF: ARMS.hang,
+  head: [1, 7],
+  eye: "blink",
+  jaw: 1,
+  lens: 0,
+  ...p,
+});
+/**
+ * Defeat (Eric, Nov 28: "a defeat animation where they kind of collapse"; his checkmate's knees giving way): his lens flares and sputters
+ * out (`fizz`), eyes wide, then his knees give and he drops onto them (`unlock`), slumping, his head hung; `defeatLoop` keeps him there,
+ * a slow breath, the lens trying once to light.
+ */
+function defeatOf(stage: RifleStage): Anim {
+  return {
+    loop: false,
+    frames: [
+      frame(stage, 140, { ...REST, eye: "wide", lens: 2, jaw: 1 }, { cue: "fizz", specks: (b) => flare([b.lens[0] - 1, b.lens[1] - 1], 3, "O", "F") }),
+      frame(stage, 120, { ...REST, eye: "wide", lens: 0, jaw: 1 }, { specks: (b) => flare([b.lens[0] - 1, b.lens[1] - 1], 1, "F", "q") }),
+      frame(stage, 140, { ...REST, eye: "narrow", lens: 0, crouch: 3, bob: 3, head: [1, 2], armN: ARMS.hang }),
+      frame(stage, 120, SLUMPED(5, { head: [1, 5], eye: "narrow" }), { cue: "unlock", shake: [1, 0] }),
+      frame(stage, 400, SLUMPED()),
+    ],
+  };
+}
+function defeatLoopOf(stage: RifleStage): Anim {
+  return {
+    loop: true,
+    frames: [
+      frame(stage, 1200, SLUMPED()),
+      frame(stage, 500, SLUMPED(5, { head: [1, 6] })),
+      frame(stage, 900, SLUMPED()),
+      frame(stage, 120, SLUMPED(6, { lens: 1 }), { specks: (b) => flare([b.lens[0] - 1, b.lens[1] - 1], 1, "F", "q") }),
+      frame(stage, 600, SLUMPED()),
+    ],
+  };
+}
+
 const MAKERS: Record<string, (stage: RifleStage) => Anim> = {
   idle: idleOf,
+  rattled: rattledOf,
+  defeat: defeatOf,
+  defeatLoop: defeatLoopOf,
   point: pointOf,
   fire: fireOf,
   aim: aimOf,

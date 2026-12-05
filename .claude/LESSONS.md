@@ -59,6 +59,34 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - Anything tied to a frame or a moment (a sound, a haptic) happens even when that frame is never drawn, including an element's first
     drawing coming late. Try a moment's path with the page's CPU slowed 4x (CDP `Emulation.setCPUThrottlingRate`), not only at full speed.
   - A test of a short-lived state (under about 300 ms) records it as the app sets it (a MutationObserver), never with a once-a-frame sampler.
+  - Every frame loop that plays cues catches up the frames it skipped, not only the sprites (Dec 2, `docs/decisions/2026-12-02-figure-skipped-cues.md`:
+    the boss figure where it stands didn't, so a computer's Smudgy dripped in silence on a busy page). A new loop that plays a frame's
+    sound reuses `framesSince` (one sprite) or `skippedFrames` (a figure whose runs change under it).
+
+- **A storm that showed before its scene, and sheets let go every turn** (Nov 27, [story](../docs/history/lessons.md#a-storm-that-showed-before-its-scene-and-sheets-let-go-every-turn-nov-27-2026)):
+  - A layer drawn from the rules' state (a power's turn has begun) waits for its moment too: the state is set as the boss's move shows,
+    before its scene plays. A test records it from the battle's first frame: nothing before, every frame after.
+  - A banner covers what plays under it: a scene's beats begin as its banner leaves.
+  - A component's cleanup isn't "the battle is over": the match's screens are drawn again every phase. What must outlive a redraw (a
+    decoded sheet, a layer over the page) is let go a moment after, called off by the next drawing (`keepStranger`).
+  - A figure a moment takes over starts and ends in the box of the figure it replaces, measured, to a pixel.
+  - A hole in a headless recording isn't a freeze: check a trace's draws before blaming the game, and record true screenshots
+    (`scripts/frames-stranger-storm.mjs`); a still taken mid-recording holes it too.
+
+- **A moon seen through the land as it faded in** (Dec 2, [story](../docs/history/lessons.md#a-moon-seen-through-the-land-as-it-faded-in-dec-2-2026)):
+  - Layers of one picture (a sky, a thing behind the land, the land) are drawn on one canvas in one go and fade as one, by that canvas's
+    opacity. Separate elements each faded show what's under through what's over, and each can be decoded and painted on its own frame.
+  - A check that one layer is "over" another (z-index, a fetch done) can't see what the screen shows: read the drawn pixels, every
+    frame, and look at the frames of the fade itself.
+- **A boss crate that opened over a busy room** (Dec 2, [story](../docs/history/lessons.md#a-boss-crate-that-opened-over-a-busy-room-dec-2-2026)):
+  - "The same component" isn't "the same experience": a thing opened from several places (a crate from its page, a shop, the claw
+    machine) is watched frame by frame from each of them, since what's under it differs.
+  - A layer over a screen that draws every frame (the town, a shop room) stops that screen's frames while it's up: one shared signal
+    (`crate-open/cover.ts`), never one copy per opener.
+- **A crate opening that stumbled as it began** (Dec 2, [story](../docs/history/lessons.md#a-crate-opening-that-stumbled-as-it-began-dec-2-2026)):
+  - A page left under a layer doesn't draw again when the layer comes up or its answer lands: memoize the part that doesn't change.
+  - Read sizes before making animations: a paused animation with a delay (`fill: both`) already holds its first keyframe.
+  - An element's CSS is its animation's first frame, or it changes as the animation is made after the first paint.
 
 ## Measure what's on screen; don't trust a screenshot
 
@@ -128,6 +156,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Names that looked short** (Oct 7, [story](../docs/history/lessons.md#tests-that-leaned-on-a-lucky-seed-and-names-that-looked-short-oct-7-2026)):
   check text that must fit by measuring it in the real font and box, with some room for other fonts (an iPhone's runs
   wider than headless Chrome's), not by counting characters. (The same lesson's rule about seeds is under "Tests".)
+
+- **Bosses off their platform's middle, one at a time** (Dec 4, [story](../docs/history/lessons.md#bosses-off-their-platforms-middle-one-at-a-time-dec-4-2026)):
+  - A figure's place comes from its drawing, measured (characters/stand.ts `bodyOf`), never from a number per character: a fix for one
+    boss is the sign of a rule that's missing for all.
+  - A layout that sizes one thing from "the window less N px" holds only where N was measured: measure the room the rest leaves instead.
+  - Check a placement at every key size for every boss (one sweep), not the boss and size in the report.
 
 ## Performance: nothing may grow with the match
 
@@ -247,6 +281,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     files while a tab may still run it (`sw-template.js`, `prune`).
   - A test of the stale case runs the way players do, the service worker in charge (town.spec, "a deploy landed, the service worker
     in charge"): a test that blocks the worker only tests the fallback.
+- **A heartbeat that kept the old service worker** (Dec 2, [story](../docs/history/lessons.md#a-heartbeat-that-kept-the-old-service-worker-dec-2-2026)):
+  - Requests the service worker only passes on (the API) are routed past it as it installs (`routeApiPast`), never just returned from its
+    fetch handler: a handler is woken for every request of every tab, so a page that polls keeps it running, and after a deploy a worker
+    restarted by one request holds the new version up to 5 minutes.
+  - A test that waits on the browser's own machinery (a worker taking over) logs the browser's view of it: each worker version's running
+    status from CDP's `ServiceWorker` domain. The page's open requests showed nothing, because the request that did it came and went.
 
 ## Tests
 
@@ -368,12 +408,17 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     between them on a busy runner (0.2 to 0.7 s beside a WebGL town), or both go to the browser together (CDP).
   - A wait that has another way through (a glide) gives up as soon as it can tell, counted in frames, not after a fixed time.
   - A town load costs 5 to 9 s on software WebGL: a spec opens the town once it needs it, signed in first.
+  - A test of a game's real-time window (the town chat's 15 s wait) holds the page's date (`page.clock.setFixedTime`) and moves it,
+    never racing real time with round trips (Dec 2, [story](../docs/history/lessons.md#a-15-second-wait-raced-by-the-test-dec-2-2026)).
+    Not `pauseAt` for longer than a moment in the town: it stops the live line, and the local server forgets a room after about 10 s.
 
 - **A mate the test walked into** (Nov 20, [story](../docs/history/lessons.md#a-mate-the-test-walked-into-and-a-figure-measured-before-it-came-nov-20-2026)):
   - A spec that just needs a move plays `pickMove` (`e2e/helpers.ts`): a move the game takes, quiet, never one that lets the boss mate at
     once. Never a picker of its own: blind pawn pushes against a real engine lose by move 5 now and then, and the match ends early.
   - A shared fix replaces every copy, not only the one that failed (Nov 22: Smudgy's own picker, left out on Nov 20, walked into Qxf2#).
     A spec's `yourMove` fails at once when the battle has ended, naming its end (`smudgy.spec.ts`'s `ended`), never after a 90 s wait.
+  - A test that plays against a boss picks its moves with `pickMove`, its own choice as `prefer` (Nov 30, Boingo's pie: the plan's
+    4.h3?? let in Qxf2#; the sweep that routed the rest: `docs/decisions/2026-11-30-pickmove-sweep.md`).
   - A check on the boss select's stage figure waits for its paint (`figureDrawn`): it comes with the match's chunk, and a first tap can beat it.
 
 - **A battle a move longer or shorter than the test assumed** (Nov 23, the pipeline sweep's N5, `docs/decisions/2026-11-23-e2e-end-hook.md`):
@@ -381,6 +426,11 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     `e2e/helpers.ts` (win, loss or draw, through the battle's real end); only a test of playing a battle plays it to its end. A spec that
     plays real moves to reach a screen assumes how long the battle lasts, and any engine or boss change ends it a move early or late.
   - A test of playing that needs the battle to last N moves plays strong moves (the engine's best, as xp.spec's `playOwnMoves`), not quiet ones.
+  - Strong moves fill the boss's meter soonest too: a test that plays past about 10 turns takes his ultimate out (`?ult=0`, which isn't a
+    test game), or its ice can end the battle for it (xp.spec's kept game, Dec 4: Ginger's Blizzard a turn early, then mate). A wait for
+    your turn says how a battle ended (xp.spec's `yourTurn`), so a real mate isn't read as the app stopping early.
+  - In a raid with bots, their votes pick the crowd's move, so no pick of the test's keeps the battle going. A test that needs the battle to
+    reach a move plays another battle when one ends first (grex.spec's char test, Dec 3).
 
 - **A trigger pulled into a Slam already on its way** (Nov 21, [story](../docs/history/lessons.md#a-trigger-pulled-into-a-slam-already-on-its-way-nov-21-2026)):
   - A test that pulls the test trigger (`triggerUltimate`) states that it took (`powers.ultNext`): it's refused while an ultimate is
@@ -391,7 +441,33 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   changes between frames. Poll the state and what was drawn together, in one read (`[zzz, drawn]`), never one then the other: the
   second read can come before the next frame.
 
+- **A server starved by the browsers beside it** (Dec 2, [story](../docs/history/lessons.md#a-server-starved-by-the-browsers-beside-it-dec-2-2026)):
+  - A test that failed waiting on the server (home not drawn, a fetch slow, "recovered on attempt 2" in the job log) is first read as
+    the server's CPU: probe its answer time beside the specs and sample its CPU from `/proc`, before touching the test or the app.
+  - The browsers run a step below the e2e server (`e2e/browser-nice.sh`, playwright.config.ts); a change to how either starts keeps
+    it so. Lower the browsers, never raise the server: raising needs SYS_NICE, and Chromium then raises its own threads too (a page's
+    script went unanswered for 55 s on CI).
+
+- **A fake engine container with no limits, twice** (Dec 3, #1194, [story](../docs/history/lessons.md#a-fake-engine-container-with-no-limits-twice-dec-3-2026)):
+  - A fake of the engine container models its limits: the moves one search takes (`ENGINE_SERVER.movesMax`), the time each search costs
+    by its nodes, and the one queue every lobby shares, with a request's 12 s from when it's sent (`ENGINE_SERVER.requestMs`). Every test
+    and sim that answers for it goes through the one shared fake (`packages/server/test/engine-fake.ts`: `serveAll` with a clock,
+    `ContainerQueue`), and a limit the container gains is added there first. A rule the fake doesn't hold is a rule no test can see.
+  - Two lists that must name the same things are one function both use (`jobMoves`: what a judge's board carries and what the engine
+    server is asked). A test of one list checks the other too.
+
+- **Two guests for one page** (Dec 3, [story](../docs/history/lessons.md#two-guests-for-one-page-dec-3-2026)):
+  - A page's account id comes from `pageAccountId` (`e2e/helpers.ts`), which waits for the page's session cookie. A bare /api/me just
+    after `goto` can race the app's first one: two guests, and the rows a test writes go on the one the page never plays as.
+  - A "no wait" promise is checked by the server's own measure (the first answer already has the game, within its hold), never the
+    test's wall clock: a loaded runner's round trips are not the server's wait.
+
 ## Eric's rules hold
+
+- **A God King move that moved the whole page** (Dec 2, [story](../docs/history/lessons.md#a-god-king-move-that-moved-the-whole-page-dec-2-2026)):
+  - A class every screen of a mode shares (`bf-frame`) goes on every screen that mode's phases can show: list them from the router
+    (App.tsx's phase switch), not from the common path. A rare path (a power, a reveal) is a screen too.
+  - "Nothing shifts" is checked through the moment itself: the boxes of the side menu, the board and the dock, every frame, against the first.
 
 - **A boss's sounds are its own** (Nov 18, [story](../docs/history/lessons.md#chandy-played-other-bosses-sounds-nov-18-2026)):
   - A boss never plays a sound from another boss's pack, not even as a placeholder: a placeholder ships. Until its own pack
@@ -399,6 +475,12 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     from its own module (sound.ts's MAKE): a name alone can hide another pack's sound.
   - `packages/app/test/boss-sounds-own.test.ts` checks every boss's kit, select sound, intro cues and board art; a new boss adds
     its line to its `PACKS` (and its effects file to `FX_FILES`).
+- **Don Dough's music that never started** (Dec 2, [story](../docs/history/lessons.md#don-doughs-music-that-never-started-dec-2-2026)):
+  - A rule about *when* something happens ("his theme downloads the moment you challenge him") is put at every way in to it: list the
+    ways (the street's door, a room's Challenge card, the boss menu) and give each one a test that checks the moment, not only the end.
+  - A late async result is kept whenever what it was for is still on (the battle), not only while the step that asked for it is: a
+    token bumped by a step's end drops a result the next step needed.
+
 - **An options panel that disappeared** (Oct 25, [story](../docs/history/lessons.md#an-options-panel-that-disappeared-oct-25-2026)):
   - Eric's standing rules are in [`docs/rules/eric.md`](../docs/rules/eric.md). A change that breaks one, or edits a test that
     guards one, needs his OK first. Above all, the default for every change: nothing hidden behind another tap (greyed
@@ -475,3 +557,45 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A passive's test switch (`?power=<passive>`) makes its condition certain from its start, whatever the engine plays: a fixed start
     position where needed (BALLOON_TEST_MOVES, REPAINT_TEST_MOVES), proved over every reply in a unit test. A crowd line in the smoke
     that bets on the engine's choice (SMOKE_FIRST) is a patch, not the fix.
+
+- **The town that never went away** (Nov 27, [story](../docs/history/lessons.md#the-town-that-never-went-away-nov-27-2026)):
+  - A screen's test hooks go on and off together (`setHooks`, window-hooks.ts); a hook taken off by hand is one forgotten.
+  - No JSX at module level: Preact writes each vnode's place into it, so a constant vnode keeps the last screen it showed in alive.
+  - A screen that holds big pictures lets go of its refs as it closes; a heavy flow (a battle and back) gets a memory number on a
+    slowed phone (`e2e/mem-probe.js`, the tower's @perf test), and a leak is found by its retaining path, not by guessing.
+
+- **Tests that assumed something of a random position** (Nov 28: Squads' Cheat lines "always 3", the Relay replay's "a quiet move"):
+  - A position the bots reached at random may have any number and kind of legal moves (in check: two replies; every move a capture). A
+    test that needs a move prefers the kind it wants and falls back to any legal one, and names the position if none fits; a count of
+    lines or arrows is `min(n, legal moves)`. A fixed, scripted position is the only place to rely on a move's kind.
+  - A battle's first position is a boss's, not always the starting one (Dec 4, tower-party.spec, `docs/decisions/2026-12-04-tower-party-pick.md`):
+    Big Boy's snack takes the crowd's d2 or e2 pawn before move 1, so a fixed `e2e4` was refused on half his floors and the floor waited out
+    the team's clock. Where the bosses aren't fixed (a tower floor, a dealt raid), read the position and the allowed moves from the page
+    and play `pickMove`'s.
+  - Repeating a spec whose tests make an admin (`asServerAdmin`: one address a file and project) with several workers lets each copy take
+    the address from the copy before, and the server then refuses the earlier page's admin controls while the page still shows them.
+    Repeat such a spec with `--workers 1`, as CI runs a file's tests (Dec 4: the flake hunt's "🏆 win that didn't happen" was this).
+
+- **Scores set across the lobby, cut by team** (Dec 2, `crowd.spec.ts:7`, `docs/decisions/2026-12-02-flaky-crowd-cut.md`): a test that
+  sets standings to put you through sets them where the rule draws its line (a 50 v 50's cut is a team's line). Who lands on your team
+  is a random draw, so scores set by place in the whole list left you below your own line about once in 600 runs.
+
+- **The town's wandering bots in tests** (Nov 28: town-ranked twice, town-rows): each device's bots walk and sit where they like, so a
+  test that taps a table, a player or a square, or walks to a fixed square, holds them as the town opens (`__townStill`). A test
+  about the bots themselves is the only one that leaves them free.
+
+- **A scene's end is a state, not a stop** (Nov 30: the Stranger back on his mark beside floor 11's bosses): ending something drops it
+  from the scene; don't reuse a "stop, start again later" path for it. A recorder that skips frames where the thing "isn't running"
+  can't see it come back: record every frame after the end too.
+
+- **Compare layout boxes with `expectSameBoxes` (e2e/helpers.ts), never exactly** (Dec 3: xp.spec and profile.spec failed with nothing
+  moved, 341.1 against 341.09999999999997): a box, a difference of boxes or a list of them is "the same" to 0.1 px; exact `toBe`/`toEqual`
+  fails on float noise once a layout is fractional (a centered column, `zoom`). In an `expect.poll`, `toBeCloseTo(v, 1)`.
+- **A measure inside a scroller reads the scroll** (Dec 3, the 50 v 50's standings jumping back on every update): a box's on-screen top
+  (`getBoundingClientRect`) inside a scrolled element is moved by the scroll. A size or padding worked out from it, and written back into
+  that scroller, chases the player's scroll at every render. Measure the laid-out place (add `scrollTop`), or put the scroll inside the box
+  you measure; check any measured layout scrolled, not only at rest.
+- **A pick at the clock's edge waits for the game's moment, not the screen's** (Dec 3, [story](../docs/history/lessons.md#a-pick-inside-the-late-pick-grace-dec-3-2026)):
+  the game takes a pick up to `lateGraceMs` (300 ms) past a deadline as made in time, so what starts at the deadline on screen (an amber
+  clock, Extra time) starts for the game only that much later. A test that needs the later state waits in the page for
+  `Date.now() > deadline + lateGraceMs` before it acts.

@@ -60,7 +60,7 @@ export const POWER_WORDS: Record<PowerId, string> = {
   queenlock: "Lock-on Shot",
   train: "smashes a piece left on his line, The Train",
   fall: "The Fall",
-  frostfire: "freezes a piece, then burns its square",
+  frostfire: "freezes your piece, then burns it, never his",
   storm: "Storm of Two Worlds",
 };
 

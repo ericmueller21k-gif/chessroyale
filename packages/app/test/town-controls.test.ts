@@ -5,6 +5,8 @@ vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
 const { Press } = await import("../src/town/press.ts");
 const { FingerRun, runDir } = await import("../src/town/run.ts");
+const { Pinch } = await import("../src/town/pinch.ts");
+const { StreetZoom } = await import("../src/town/zoom-steps.ts");
 const { LookAround, Turn, freshView, lockIn, quarterOf, screenStep } = await import("../src/town/turn.ts");
 const { STRIPS, baseHeading } = await import("../src/town/strips.ts");
 const { hold, isHeld, keyWalk, releaseAll } = await import("../src/town/arrows.ts");
@@ -100,6 +102,48 @@ describe("three gestures (Eric, Nov 5: \"if you hold it in the direction … rig
     expect(p.hold(60_000)).toBe(false);
     expect(p.move(101, 200, 60_000)).toBe(false);
     expect(p.up("sq:3,4")).toBe("walk");
+  });
+});
+
+describe("a pinch steps the zoom (Dec 4): the same five steps as − and +", () => {
+  const R = F.streetPinchRatio;
+  it("spreading the fingers by the ratio is one step in; less than that is nothing yet", () => {
+    const p = new Pinch();
+    p.start(100);
+    expect(p.move(100 * R - 1)).toBe(0);
+    expect(p.move(100 * R)).toBe(1);
+  });
+  it("closing them by the ratio is one step out", () => {
+    const p = new Pinch();
+    p.start(200);
+    expect(p.move(200 / R + 1)).toBe(0);
+    expect(p.move(200 / R)).toBe(-1);
+  });
+  it("each step measures from where the last one happened, so a long pinch goes on stepping and can turn back", () => {
+    const p = new Pinch();
+    p.start(100);
+    expect(p.move(100 * R)).toBe(1);
+    expect(p.move(100 * R * R - 1)).toBe(0);
+    expect(p.move(100 * R * R)).toBe(1);
+    expect(p.move(100 * R)).toBe(-1);
+  });
+  it("fingers closer than the least distance count as that far apart; nothing after the pinch ends", () => {
+    const p = new Pinch();
+    p.start(5);
+    expect(p.move(F.streetPinchMinPx)).toBe(0);
+    expect(p.move(F.streetPinchMinPx * R)).toBe(1);
+    p.end();
+    expect(p.on).toBe(false);
+    expect(p.move(1000)).toBe(0);
+  });
+  it("its steps are the zoom's own: from the opening step, in to the closest and no further; out to the farthest and no further", () => {
+    const z = new StreetZoom();
+    const p = new Pinch();
+    p.start(40);
+    for (let d = 40 * R, i = 0; i < 6; i++, d *= R) if (p.move(d) === 1) z.press(false, 0);
+    expect(z.step).toBe(0);
+    for (let d = 40 * R ** 5, i = 0; i < 8; i++, d /= R) if (p.move(d) === -1) z.press(true, 0);
+    expect(z.step).toBe(F.streetZoomSteps.length - 1);
   });
 });
 

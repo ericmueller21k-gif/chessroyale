@@ -1,6 +1,7 @@
 import type { ExitKind, GameView } from "./game.ts";
 import type { MatchExit } from "./components/MatchMenu.tsx";
 import { livesLeftWords } from "./tower.ts";
+import { crowdOthersReal, yourModeLeaveCost } from "./ranked.ts";
 
 /**
  * Leaving the match on screen (Resign, or Leave): the app's own handler (App.tsx registers it: it knows where to go
@@ -31,7 +32,7 @@ export function exitFor(m: GameView): MatchExit | null {
 }
 
 /** The confirm's line: what happens if you go now. */
-export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" | "totalPlayers" | "standings" | "simul" | "tower" | "towerParty">, kind: ExitKind): string {
+export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" | "totalPlayers" | "standings" | "simul" | "tower" | "towerParty" | "modeRanked">, kind: ExitKind): string {
   const online = !!m.serverPaced;
   // (A Battle Tower floor: free before your 2nd move, core's leaveFloor; a loss after: a life spent and the climb on, or with none left the
   // run's end (Nov 20).)
@@ -54,5 +55,9 @@ export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" 
     return m.seatToBot ? `You'll ${to}, and a bot takes your seat.` : `You'll ${to}, and your seat is freed.`;
   }
   if (!online) return m.boss && m.totalPlayers === 1 ? "The game ends here and counts as a loss." : "The match ends here for you and counts as a loss.";
-  return m.seatToBot ? "You'll leave this match and it counts as a loss. A bot takes your seat." : "You'll leave this match and it counts as a loss. It goes on without you.";
+  const note = m.seatToBot ? "You'll leave this match and it counts as a loss. A bot takes your seat." : "You'll leave this match and it counts as a loss. It goes on without you.";
+  // (A ranked 50 v 50 (the lobby says so): what leaving costs the rank, in 1 v 1's form, when your leaves count (Dec 5). Only with
+  // another person in the match: with bots alone the server counts nothing, so nothing is promised (#1263's review B1).)
+  const cost = m.modeRanked && crowdOthersReal(m.standings()) ? yourModeLeaveCost("crowd") : null;
+  return cost ? `${note} ${cost}` : note;
 }

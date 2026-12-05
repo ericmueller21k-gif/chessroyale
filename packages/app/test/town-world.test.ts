@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { TOWN_MAP, TOWN_TABLES, stoolSquare } from "@chessroyale/core";
+import { PLAN_D, PLAN_W } from "../src/town/plan.ts";
 import { N, wrapF, wrapI } from "../src/town/camera.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
-import { APRON, BOTS, COLISEUM, HOMES, START, STATUES, TABLES, Walker, createTown, destFor, onColiseum, seated, statueAt, stoolAt, tableStates, taken, tick, walkWalker, walkable, type Sq, type Town } from "../src/town/world.ts";
+import { APRON, BOTS, COLISEUM, HOMES, START, STATUES, TABLES, Walker, createTown, destFor, hasLeft, hasTownBoss, lineBubble, onColiseum, seated, statueAt, stoolAt, tableStates, taken, tick, walkWalker, walkable, type Sq, type Town } from "../src/town/world.ts";
 
 /** One pawn a square (src/town/world.ts): where a walk ends, and rings of people round someone. */
 
@@ -215,6 +217,15 @@ describe("town square: the park's tables", () => {
   const near = TABLES.reduce((a, b) => (king(b, START) < king(a, START) ? b : a));
   const nearStool = near.stools.reduce((a, b) => (Math.hypot(b.c - START.c, b.r - START.r) < Math.hypot(a.c - START.c, a.r - START.r) ? b : a));
 
+  it("the park has the tables the server knows of (TOWN_TABLES.parkTables: a beat's seat past them is refused, #1027's review, N4)", () => {
+    expect(TABLES.length).toBe(TOWN_TABLES.parkTables);
+    // (And where they stand, with their stools, and the map's size: the server checks a beat's square and seat against core's copy,
+    // TOWN_MAP, since the town audit's S1, Dec 4.)
+    expect(TABLES.map((t) => [t.c, t.r])).toEqual(TOWN_MAP.tables.map(([c, r]) => [c, r]));
+    for (const t of TABLES) expect([stoolSquare(t.i, 0), stoolSquare(t.i, 1)]).toEqual([t.stools[0], t.stools[1]]);
+    expect([PLAN_W, PLAN_D]).toEqual([TOWN_MAP.cols, TOWN_MAP.rows]);
+  });
+
   it("a tap on a table walks you to its nearest free stool, where you sit; both taken, beside it; walking on, you stand", () => {
     const t = still();
     const table = near;
@@ -268,6 +279,68 @@ describe("town square: the park's tables", () => {
     // You alone: still too (you aren't searching yet).
     t2.bots[0]!.sit = false;
     expect(tableStates(t2.people)[table.i]).toEqual({ kind: "still" });
+  });
+
+  it("a boss's next line is picked in the tick, never by a draw (the review of phase 2), and it talks only once its bubble is made", () => {
+    const t = createTown(0);
+    const b = t.bosses.find((x) => hasTownBoss(x.home))!;
+    // Not on screen: no line is picked for it, and it doesn't talk.
+    let now = 0;
+    for (let i = 0; i < 400; i++) tick(t, (now += 50));
+    expect({ line: b.nextLine, talking: t.speech.boss }).toEqual({ line: null, talking: null });
+    // On screen (the draw says so; it picks nothing itself): the next tick picks its line, and its bubble isn't made yet.
+    b.onScreen = true;
+    tick(t, (now += 50));
+    const line = b.nextLine;
+    expect(typeof line).toBe("string");
+    expect(b.lineReady, "its bubble is still to be made").toBe(false);
+    for (let i = 0; i < 400; i++) tick(t, (now += 50));
+    expect({ line: b.nextLine, talking: t.speech.boss }, "20 s on, bubble not made: the same line waits, unsaid").toEqual({ line, talking: null });
+    // The bubble made (the draw says so): it says that line, and the tick after picks its next, another.
+    b.lineReady = true;
+    for (let i = 0; i < 400 && !t.speech.boss; i++) tick(t, (now += 50));
+    expect({ talking: t.speech.boss, said: t.speech.line }).toEqual({ talking: b, said: line });
+    tick(t, (now += 50));
+    expect(b.nextLine, "its next line, picked ahead, never the one it's saying").not.toBe(line);
+    expect(typeof b.nextLine).toBe("string");
+    expect(b.lineReady).toBe(false);
+    // Hushed (a test's switch): no line is coming, none is picked.
+    const c = createTown(0);
+    c.speech.next = Infinity;
+    for (const x of c.bosses) x.onScreen = true;
+    for (let i = 0; i < 50; i++) tick(c, i * 50);
+    expect(c.bosses.every((x) => x.nextLine === null)).toBe(true);
+  });
+
+  it("a boss whose next line's bubble failed gives that line up: the next tick picks it another, and it says that one once its bubble is made (the delta review of phase 2: it waited for the failed one for the rest of the visit)", () => {
+    const t = createTown(0);
+    const b = t.bosses.find((x) => hasTownBoss(x.home))!;
+    let now = 0;
+    b.onScreen = true;
+    tick(t, (now += 50));
+    const first = b.nextLine;
+    expect(typeof first).toBe("string");
+    // The draw, each frame the boss is on screen: its bubble isn't made yet (it waits), then its maker threw (given up).
+    lineBubble(b, false, false);
+    expect(b.nextLine, "still being made: the line waits").toBe(first);
+    lineBubble(b, false, true);
+    expect({ line: b.nextLine, ready: b.lineReady }).toEqual({ line: null, ready: false });
+    tick(t, (now += 50));
+    const second = b.nextLine;
+    expect(typeof second).toBe("string");
+    expect(second, "another line, never the one given up").not.toBe(first);
+    // Its bubble made: it says it. (One with a picture is never given up, whatever else is said of it.)
+    lineBubble(b, true, true);
+    expect({ line: b.nextLine, ready: b.lineReady }).toEqual({ line: second, ready: true });
+    for (let i = 0; i < 400 && !t.speech.boss; i++) tick(t, (now += 50));
+    expect({ talking: t.speech.boss, said: t.speech.line }).toEqual({ talking: b, said: second });
+  });
+
+  it("only the server's people who have gone home have left the town: a bot at home is taking its turn, and keeps its pictures", () => {
+    expect(hasLeft({ remote: true, home: true })).toBe(true);
+    expect(hasLeft({ remote: true, home: false })).toBe(false);
+    expect(hasLeft({ home: true })).toBe(false);
+    expect(hasLeft({ home: false })).toBe(false);
   });
 
   it("bots sit at the tables now and then, a stool each", () => {

@@ -6,6 +6,7 @@ import { FrontFrame, type FrontNav, type FrontPage } from "../components/FrontMe
 import { useMedia } from "../components/QuickChat.tsx";
 import type { Stand } from "./world.ts";
 import { chunk } from "../stale.ts";
+import { pauseEngines } from "../engine.ts";
 
 export type { Stand };
 
@@ -40,16 +41,24 @@ type Props = {
   /** The Hidden Boss's room's four go in (hidden-net.ts): the summoning has played to black; into his fight with your pass and seat. */
   onHiddenFight: (lobby: string, pass: string, seat: number, stand: Stand | null) => void;
   onPlayBot: (game: BotGameAsk) => void;
+  /** A table's Ranked (Nov 27): you sit at that seat ("6.0") and the 1 v 1 search opens over the town. */
+  onRanked: (seat: string) => void;
+  /** A table's Spectate on a ranked game there: its spectator view; back to where you stood. */
+  onWatchGame: (code: string, stand: Stand) => void;
+  /** The search from a table is up over the town (it holds the away clock and the keys). */
+  searching: boolean;
   onColosseum: () => void;
   seat: string | null;
   /** Back from a boss's challenge: where you stood as you challenged it. */
   stand: Stand | null;
   /** Back from a Battle Tower floor's match (PR 11b): the town opens in the tower (Town.tsx TowerBack). */
   tower: TowerBack | null;
+  /** Back from a table's Spectate, read once as the town opens (Town.tsx's `fromWatch`). */
+  fromWatch?: () => boolean;
   /** A phone's bar's Quests, Shop & crates and Friends (Nov 22): each opens over the town (App.tsx's town layer). */
   pages?: TownPages;
 };
-type Screen = FunctionComponent<Props & { framed: boolean }>;
+type Screen = FunctionComponent<Props & { framed: boolean; covered: boolean }>;
 
 /**
  * A computer: 1024 px wide or more with a mouse. The town sits in the front door's frame there (Eric, Oct 29), in the center
@@ -115,7 +124,15 @@ export function TownPage({ nav, layer, ...props }: Props & { nav: FrontNav; laye
       release();
     };
   }, []);
-  const screen = Town ? <Town {...props} framed={framed} /> : <div class="screen" />;
+  // (Stockfish's workers end while the town is open and start again as it closes (engine.ts pauseEngines; Nov 27): nothing in the town
+  // asks them anything, and back from a battle they were up to four of about 56 MB each beside the town's pictures on a phone, which
+  // iOS reloads when a page runs out of memory.)
+  useEffect(() => {
+    let open = () => {};
+    void pauseEngines(new Promise<void>((go) => (open = go)));
+    return () => open();
+  }, []);
+  const screen = Town ? <Town {...props} framed={framed} covered={!!layer} /> : <div class="screen" />;
   return framed ? (
     // (`layer`: a side menu page over the town's middle column, the town under it as it was: App.tsx townLayer, Nov 22.)
     <FrontFrame page="town" nav={nav} layer={layer}>

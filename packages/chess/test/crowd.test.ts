@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_TIERS, CROWD_CUTS, CROWD_MISSES, pregameVotes, crowdPickOdds, bossDef, isPlayable, DEFAULT_SETTINGS, RAID_SETTINGS, raidBossElo, bossElo, bossStartPly, bossInfo, botVotes, clockAfterVote, modeSettings, mulberry32, tallyVotes, voteZoneAt, PREGAME_VOTES, type Settings } from "@chessroyale/core";
-import { legalMoves, MatchRunner, moveNumber, sanLineToUci, type EngineLike, type Opening } from "../src/index.ts";
+import { BOSS_TIERS, CROWD_CUTS, CROWD_MISSES, TIMEOUT_MOVE, pregameVotes, crowdPickOdds, bossDef, isPlayable, DEFAULT_SETTINGS, RAID_SETTINGS, raidBossElo, bossElo, bossStartPly, bossInfo, botVotes, clockAfterVote, modeSettings, mulberry32, tallyVotes, voteZoneAt, PREGAME_VOTES, type Settings } from "@chessroyale/core";
+import { legalMoves, MatchRunner, moveNumber, sanLineToUci, timeoutChoices, type EngineLike, type Opening } from "../src/index.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -26,7 +26,7 @@ const library: Opening[] = [
 describe("Crowd mode", () => {
   const base: Settings = { ...DEFAULT_SETTINGS, ...modeSettings("crowd") };
 
-  it("50 v 50's misses (CrowdMisses, Eric, Nov 4): a pick made for you from the engine's top 5 that never counts, the team's lowest score, and the 4th miss in the game removes you; bots never", async () => {
+  it("50 v 50's misses (CrowdMisses, Eric, Nov 4): a pick made for you (the timeout move since Dec 2; from your 3rd miss a random move, Dec 3) that never counts, the team's lowest score, and the 4th miss in the game removes you; bots never", async () => {
     const runner = new MatchRunner({
       settings: base,
       rng: mulberry32(3),
@@ -45,9 +45,10 @@ describe("Crowd mode", () => {
       const b = report.boards[0]!;
       const me = b.result.players.find((p) => p.playerId === "b0")!;
       const real = b.result.players.filter((p) => p.move !== null);
-      // The pick made for you: one of the engine's top 5, with your misses so far; your move stays none.
+      // The pick made for you: the timeout move (TIMEOUT_MOVE) for your first safeAllowed misses, then a legal move at random (the
+      // timeout limit, Eric, Dec 3), with your misses so far; your move stays none.
       expect(me.move).toBeNull();
-      expect(b.scored.slice(0, 5).map((m) => m.move)).toContain(me.defaultMove);
+      expect(misses <= TIMEOUT_MOVE.safeAllowed ? timeoutChoices(b.fenBefore, null, b.scored) : legalMoves(b.fenBefore)).toContain(me.defaultMove);
       expect(me.missNo).toBe(misses);
       expect(runner.player("b0").misses).toBe(misses);
       // Your score: the lowest of your team's real picks.
@@ -70,7 +71,7 @@ describe("Crowd mode", () => {
     expect(off.player("b0").misses).toBeGreaterThan(CROWD_MISSES.allowed);
   });
 
-  it("50 v 50's misses: nobody on the team picked, the team plays one of the engine's top 5 at random (not always the best)", async () => {
+  it("50 v 50's misses: nobody on the team picked, the team plays the timeout move (never the engine's best)", async () => {
     const settings: Settings = { ...base, lobbySize: 6, groupSize: 6 };
     const playedRanks: number[] = [];
     for (const seed of [1, 2, 3, 4, 5, 6]) {
@@ -78,13 +79,13 @@ describe("Crowd mode", () => {
       for (let i = 0; i < 2; i++) {
         runner.deal();
         const b = (await runner.score(new Map())).boards[0]!;
-        const top = b.scored.slice(0, 5).map((m) => m.move);
-        expect(b.result.players.every((p) => p.move === null && top.includes(p.defaultMove!))).toBe(true);
-        expect(top).toContain(b.result.playedMove);
-        playedRanks.push(top.indexOf(b.result.playedMove));
+        const from = timeoutChoices(b.fenBefore, null, b.scored);
+        expect(b.result.players.every((p) => p.move === null && from.includes(p.defaultMove!))).toBe(true);
+        expect(from).toContain(b.result.playedMove);
+        playedRanks.push(b.scored.findIndex((m) => m.move === b.result.playedMove));
       }
     }
-    expect(playedRanks.some((r) => r > 0)).toBe(true);
+    expect(playedRanks.every((r) => r > 0)).toBe(true);
   });
 
   it("boss raid: every raid from the starting position (Eric, Oct 21), the crowd White; raidOpening keeps the old named opening", () => {
@@ -501,5 +502,28 @@ describe("the 50 v 50 rework (C2): one game to its end, cuts to a 1 v 1, no endi
     expect(left).not.toContain(res.podium.best);
     expect(res.podium.best).toBeTruthy();
     if (left.includes("b0")) expect(res.players["b0"]!.outAtMove).toBe(at);
+  });
+
+  it("the mode ranks' windows: every person's points a move and counted moves kept at each cut they were in for, keyed by its move, then at the end", async () => {
+    // A short game for the test (a cut every 2 plies, the limit at move 10), everyone a person; bots keep none.
+    const settings: Settings = { ...rework, stageRounds: [], firstStageRounds: 2, roundsPerStage: 2, crowdMoveLimit: 10 };
+    const runner = new MatchRunner({ settings, rng: mulberry32(3), engines: [fake], library, entrants: crowdOf(100, 98) });
+    await playOut(runner);
+    const res = runner.crowdResults()!;
+    const cutsMade = runner.state.stage;
+    for (const p of runner.state.players) {
+      if (p.isBot) {
+        expect(p.perMoveAt).toBeUndefined();
+        continue;
+      }
+      const atEnd = res.players[p.id]!.outAtMove === null;
+      // A person cut at cut k has k + 1 windows (cuts 0 to k); one in at the end has one a cut made, then the whole match's.
+      const keys = atEnd ? [...CROWD_CUTS.slice(0, cutsMade).map((c) => c.after), null] : CROWD_CUTS.slice(0, p.outInStage! + 1).map((c) => c.after);
+      expect(p.perMoveAt!.map((w) => w.after)).toEqual(keys);
+      // Counted moves only grow, a move a turn each side played; the whole match's points a move are the results' own.
+      const moves = p.perMoveAt!.map((w) => w.moves);
+      expect(moves).toEqual([...moves].sort((a, b) => a - b));
+      if (atEnd) expect(p.perMoveAt!.at(-1)!.perMove).toBe(res.players[p.id]!.perMove);
+    }
   });
 });

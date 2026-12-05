@@ -5,7 +5,7 @@ import { SquadsLobby } from "../src/squads-do.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
 vi.mock("../src/engine.ts", () => ({ serverScoreAt: async () => null }));
-import { clearTopCache } from "../src/squads-lobby.ts";
+import { type SquadsRecord } from "../src/squads-lobby.ts";
 
 /**
  * The Squads lobby's Durable Object (squads-do.ts) on a fake runtime: it stores each match under its own key and only
@@ -96,7 +96,6 @@ const send = (lobby: SquadsLobby, ws: FakeSocket, msg: object) => lobby.webSocke
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(10_000_000);
-  clearTopCache();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -150,6 +149,28 @@ describe("the Squads lobby's Durable Object", () => {
     expect(rt.store.size).toBe(0);
     expect(await lobby.status()).toBeNull();
   }, 60_000);
+
+  it("fair play's picks are stored under their own key, only when picks were added, and come back after a restart", async () => {
+    const rt = runtime();
+    let lobby = await rt.make();
+    await lobby.create("FAIRS", { fillAt: Date.now() + 60_000 });
+    const ws = rt.socket({ test: true });
+    await send(lobby, ws, { t: "hello", v: SQUADS_PROTOCOL, name: "Ann" });
+    const rec = (lobby as unknown as { record: SquadsRecord }).record;
+    const picks = { p1: [{ ply: 20, fen: "8/8/8/8/8/8/8/K6k w - - 0 11", move: "a1a2", best: "a1a2", loss: 0, bestExp: 0.5, near: 1, gap: 3, crowd: 0, crowdFound: 0, thinkMs: 900, away: 0, legal: 3 }] };
+    rec.fair = picks;
+    rec.fairV = 1;
+    rt.writes.length = 0;
+    await send(lobby, ws, { t: "sync" });
+    expect(rt.writes).toEqual([["lobby", "fair"]]);
+    expect(rt.store.get("fair")).toEqual(picks);
+    expect((rt.store.get("lobby") as SquadsRecord).fair).toBeUndefined();
+    // A message that records no pick leaves them be.
+    await send(lobby, ws, { t: "sync" });
+    expect(rt.writes.at(-1)).toEqual(["lobby"]);
+    lobby = await rt.make();
+    expect((lobby as unknown as { record: SquadsRecord }).record.fair).toEqual(picks);
+  });
 
   it("a lobby nobody fills closes after LOBBY_LIFE's idle time; its code is free again", async () => {
     const rt = runtime();

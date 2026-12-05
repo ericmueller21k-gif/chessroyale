@@ -104,7 +104,9 @@ describe("the live hub's board", () => {
       board.markSeen([u.user.id], at);
     }
     const waits = { crowd: null, boss: null };
-    expect(board.counts(now, waits)).toEqual(await liveCounts(sql, now));
+    // (Games played today is the hub's own count from D1, added beside the board's: live.ts gamesToday, tested in live.test.ts.)
+    const { gamesToday: _games, ...fromD1 } = await liveCounts(sql, now);
+    expect(board.counts(now, waits)).toEqual(fromD1);
     expect(board.counts(now, waits)).toMatchObject({ online: 2, matches: 2, queue: 6 });
     // The overload limit counts people in lobbies: queues and running matches (not a private lobby still waiting).
     expect(board.players(now)).toBe(3 + 3 + 4 + 2);
@@ -177,8 +179,11 @@ describe("presence", () => {
     const now = 10_000_000;
     const g = await createGuest(sql, now, "Ann");
     const before = sql.statements.length;
-    for (let i = 0; i < 5; i++) expect(await cachedUserId(sql, g.token, now + i * 30_000)).toBe(g.user.id);
+    // (Five heartbeats within CAPACITY.presence.sessionCacheMs, a minute since Dec 3: one read; the next past it reads again.)
+    for (let i = 0; i < 5; i++) expect(await cachedUserId(sql, g.token, now + i * 10_000)).toBe(g.user.id);
     expect(sql.statements.length - before).toBe(1);
+    expect(await cachedUserId(sql, g.token, now + CAPACITY.presence.sessionCacheMs + 1)).toBe(g.user.id);
+    expect(sql.statements.length - before).toBe(2);
     expect(await cachedUserId(sql, "nope", now)).toBeNull();
     // Requests that load the account mark it seen through the hub instead of writing D1.
     const seen: string[] = [];
@@ -186,6 +191,18 @@ describe("presence", () => {
     await userFromToken(sql, g.token, now, (id) => void seen.push(id));
     expect(seen).toEqual([g.user.id]);
     expect(sql.statements.slice(n).some((q) => /^UPDATE/i.test(q.trim()))).toBe(false);
+  });
+
+  it("a closed account's session counts for nothing here either (payments PR 9): no account, as userFromToken answers", async () => {
+    const sql = memorySql();
+    await ensureSchema(sql);
+    const now = 10_000_000;
+    const open = await createGuest(sql, now, "Bea");
+    const closed = await createGuest(sql, now, "Cy");
+    await sql.run("UPDATE users SET closed_at = ? WHERE id = ?", now, closed.user.id);
+    expect(await cachedUserId(sql, open.token, now)).toBe(open.user.id);
+    expect(await cachedUserId(sql, closed.token, now)).toBeNull();
+    expect(await userFromToken(sql, closed.token, now)).toBeNull();
   });
 });
 

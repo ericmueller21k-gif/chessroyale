@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { FLOOR_DOOR, FLOOR_IN, FLOOR_TABLE, FLOOR_YOU, MATE_MARKS, TOWER_FLOOR_FEEL, arrowBlink, bossAt, bossMarks, floorArrow, floorTimes, mateAt, piecesAt, upWords, type BossNow } from "../src/town/shops/tower-floor.ts";
+import { FAREWELL_OUT, FAREWELL_PATH, FLOOR_DOOR, FLOOR_IN, FLOOR_TABLE, FLOOR_YOU, MATE_MARKS, STRANGER_ENTRANCE, STRANGER_FAREWELL, TOWER_FLOOR_FEEL, arrowBlink, bossAt, bossMarks, farewellAt, farewellTimes, floorArrow, floorTimes, mateAt, ownEntrance, piecesAt, upWords, whileShown, type BossNow, type FarewellNow } from "../src/town/shops/tower-floor.ts";
+import { STRANGER } from "../src/characters/stranger.ts";
+import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_LINES } from "../src/characters/stranger-lines.ts";
 import { SHOP_TOWER_FLOOR_LAYOUT, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_TABLE_SQUARES, towerFloorPieces } from "../src/town/shops/tower-floor-art.ts";
-import { SHOP_TOWER_KEEPER, SHOP_TOWER_LAYOUT, SHOP_TOWER_N } from "../src/town/shops/tower-art.ts";
+import { SHOP_TOWER_CLERK_AT, SHOP_TOWER_KEEPER, SHOP_TOWER_LAYOUT, SHOP_TOWER_N, SHOP_TOWER_PIECES, SHOP_TOWER_SHOPKEEPER, SHOP_TOWER_SHOPKEEPER_AT, SHOP_TOWER_SHOP_SIGN } from "../src/town/shops/tower-art.ts";
 import { SHOPS } from "../src/town/shops/shops.ts";
-import { makeRoom, passArrive, isFloor, walkable, findPath, stepRound, stepsFrom, inTalkRange, tapTarget, atDoor, type Sq } from "../src/town/shops/room.ts";
+import { makeRoom, passArrive, isFloor, walkable, findPath, stepRound, stepsFrom, inAsideRange, inTalkRange, tapTarget, atDoor, type Sq } from "../src/town/shops/room.ts";
 import { TABLE_BOARD } from "../src/town/houses/park.ts";
 
 /** The Battle Tower's floor room (PR 11b, Eric, Nov 19): where everyone stands and when, its doors, its floor tiles. */
@@ -86,6 +88,113 @@ describe("the tower's floor room", () => {
     }
     // (Solo: none.)
     expect(solo.mateGo).toEqual([]);
+  });
+
+  it("the Stranger's own entrance on a floor of his alone (Eric, Nov 27): about 10 s, out of the elevator, his two lines one after the other, then his blades as the pieces come up", () => {
+    expect(ownEntrance(["stranger"])).toBe("stranger");
+    expect(ownEntrance(["stranger", "clown"])).toBeNull();
+    expect(ownEntrance(["clown"])).toBeNull();
+    const usual = floorTimes(1, 1, false);
+    expect(usual.entrance).toBeUndefined();
+    const t = floorTimes(1, 1, false, TOWER_FLOOR_FEEL, 0, "stranger");
+    const [first, second] = t.entrance!.say;
+    // (He walks out slower than a floor's bosses do; his lines only once everyone's on their marks.)
+    expect(t.bossOn[0]! - t.bossGo[0]!).toBeGreaterThan(usual.bossOn[0]! - usual.bossGo[0]!);
+    expect(t.doorsShut).toBeGreaterThan(t.bossGo[0]! + STRANGER_ENTRANCE.stepMs);
+    expect(first![0]).toBeGreaterThan(Math.max(t.youOn, t.bossOn[0]!));
+    expect(first![1] - first![0]).toBe(STRANGER_ENTRANCE.readMs);
+    expect(second![0]).toBeGreaterThan(first![1]);
+    expect(t.entrance!.draw).toBeGreaterThan(second![1]);
+    // (The pieces come up as his blades do; the match once they're out and held.)
+    expect(t.board).toBe(t.entrance!.draw);
+    expect(t.go).toBeGreaterThanOrEqual(t.entrance!.draw + STRANGER_ENTRANCE.drawMs + STRANGER_ENTRANCE.readyMs);
+    expect(t.go).toBeGreaterThan(9000);
+    expect(t.go).toBeLessThan(11_000);
+    // (His draw's length is his own animation's.)
+    expect(STRANGER.anims.draw!.frames.reduce((ms, f) => ms + f.ms, 0)).toBe(STRANGER_ENTRANCE.drawMs);
+    // (His floor lines: his alone, short enough for two rows.)
+    for (const l of STRANGER_FLOOR_LINES) {
+      expect(l.length).toBeLessThan(48);
+      expect(Object.values(STRANGER_LINES).flat()).not.toContain(l);
+    }
+  });
+
+  it("the Stranger's farewell (Eric, Nov 27): on his mark, his first line, a beat, his turn, round the table's east side clear of it and of your mark, his second line at the way down, then out through it, gone; about 10 s", () => {
+    const T = farewellTimes(false);
+    const b: FarewellNow = { c: 0, r: 0, a: 0, walking: false, face: 1, line: null };
+    const E = STRANGER_FAREWELL;
+    expect(T.end).toBeGreaterThan(8000);
+    expect(T.end).toBeLessThanOrEqual(10_000);
+    // (His lines: Eric's two, short enough for two rows of the bubble at 320 px.)
+    expect(STRANGER_FAREWELL_LINES).toEqual(["Don't think that was my real strength.", "I look forward to our next battle."]);
+    for (const l of STRANGER_FAREWELL_LINES) expect(l.length).toBeLessThan(48);
+    // On the boss's mark from the first frame, facing you; his first line, then nothing for about a second, then his turn.
+    expect(farewellAt(0, T, b)).toMatchObject({ ...bossMarks(1)[0], a: 1, walking: false, face: 1, line: null });
+    expect(farewellAt(E.leadMs + 10, T, b)).toMatchObject({ ...bossMarks(1)[0], line: 0 });
+    expect(T.turn - T.say[0]![1]).toBe(E.beatMs);
+    expect(farewellAt(T.turn - 1, T, b)).toMatchObject({ ...bossMarks(1)[0], line: null, face: 1, walking: false });
+    expect(farewellAt(T.turn + E.turnMs / 2, T, b).face).toBeCloseTo(0, 5);
+    expect(farewellAt(T.walk, T, b).face).toBe(-1);
+    // His walk: every 50 ms off the table's squares and a square clear of your mark, rows only going down after his first step aside.
+    let last = -Infinity;
+    for (let t = T.walk; t < T.end; t += 50) {
+      farewellAt(t, T, b);
+      expect(b.a).toBeGreaterThan(0);
+      expect(Math.abs(b.c - FLOOR_TABLE.c) < 1.1 && Math.abs(b.r - FLOOR_TABLE.r) < 1.1, `off the table at ${t}`).toBe(false);
+      expect(Math.hypot(b.c - FLOOR_YOU.at.c, b.r - FLOOR_YOU.at.r), `clear of your mark at ${t}`).toBeGreaterThan(1);
+      expect(b.r).toBeGreaterThanOrEqual(last - 1e-9);
+      last = b.r;
+    }
+    // His second line as he reaches the way down; out through it over its end, fading; gone after.
+    const door = FAREWELL_PATH.at(-1)!;
+    expect(farewellAt(T.door, T, b)).toMatchObject({ c: door.c, r: door.r, line: 1, a: 1 });
+    expect(T.say[1]![0]).toBeLessThan(T.door);
+    expect(farewellAt(T.end - 1, T, b).a).toBeLessThan(0.05);
+    expect(farewellAt(T.end, T, b)).toMatchObject({ a: 0, line: null, ...FAREWELL_OUT });
+    // (Toward the way down, the room's front door (columns 4-5 of its last row), as far as a phone's view shows him whole: row 8.1.)
+    const way = { c: 4.5, r: SHOP_TOWER_FLOOR_N - 1 };
+    expect(Math.hypot(FAREWELL_OUT.c - way.c, FAREWELL_OUT.r - way.r)).toBeLessThan(Math.hypot(door.c - way.c, door.r - way.r));
+    expect(Math.max(...FAREWELL_PATH.map((p) => p.r), FAREWELL_OUT.r)).toBeLessThanOrEqual(8.1);
+    // Reduced motion: on his mark throughout, both lines, then he fades.
+    const S = farewellTimes(true);
+    for (let t = 0; t < S.end; t += 100) expect(farewellAt(t, S, b)).toMatchObject({ ...bossMarks(1)[0], walking: false });
+    expect([farewellAt(S.say[0]![0], S, b).line, farewellAt(S.say[1]![0], S, b).line, farewellAt(S.end, S, b).a]).toEqual([0, 1, 0]);
+  });
+
+  it("plays his farewell only while the page shows: hidden, it stops (its end never reached unseen); shown again, from its start", () => {
+    // (The review of #1079, 1: a hidden tab's timers run on, and the end's word to the server cleared his farewell before it was seen.)
+    vi.useFakeTimers();
+    try {
+      const page = { hidden: true, f: null as (() => void) | null, addEventListener: (_: string, f: () => void) => void (page.f = f), removeEventListener: () => void (page.f = null) };
+      const flip = (hidden: boolean) => ((page.hidden = hidden), page.f?.());
+      const T = farewellTimes(false);
+      let starts = 0;
+      let ends = 0;
+      const stop = whileShown(page, () => {
+        starts++;
+        const id = setTimeout(() => ends++, T.end);
+        return () => clearTimeout(id);
+      });
+      // Hidden from the start: not begun. Shown: from its start; hidden near its end, then long after: never ended.
+      vi.advanceTimersByTime(T.end * 2);
+      expect([starts, ends]).toEqual([0, 0]);
+      flip(false);
+      vi.advanceTimersByTime(T.end - 100);
+      flip(true);
+      vi.advanceTimersByTime(T.end * 3);
+      expect([starts, ends]).toEqual([1, 0]);
+      // Shown again: again from its start, the whole of it, then its end once.
+      flip(false);
+      vi.advanceTimersByTime(T.end - 1);
+      expect([starts, ends]).toEqual([2, 0]);
+      vi.advanceTimersByTime(1);
+      expect([starts, ends]).toEqual([2, 1]);
+      // Stopped (the room gone): no more watching.
+      stop();
+      expect(page.f).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("with reduced motion, nobody walks: everyone on their marks from the start, the pieces come up, then the match", () => {
@@ -248,6 +357,58 @@ describe("the tower's clerk", () => {
 });
 
 /**
+ * The seal's shop (Eric, Dec 5: "another shopkeeper who is on the other side ... he has his little shop there, and then it should say shop
+ * above it"): the clerk's mirror across the lobby, his own squares and talk squares, the elevator's way and the clerk's left as they were.
+ */
+describe("the tower's shopkeeper", () => {
+  const def = SHOPS.tower!;
+  const a = def.aside!;
+  const lobby = makeRoom(SHOP_TOWER_LAYOUT, def.keeper, SHOP_TOWER_N, undefined, def.talk, null, def.talkAt ?? null, !!def.talkNear, a);
+  const N = SHOP_TOWER_N;
+
+  it("stands where the art puts him, the clerk's mirror across the room, his tag Shop and his lines in hand", () => {
+    expect([a.keeper, a.at]).toEqual([SHOP_TOWER_SHOPKEEPER, SHOP_TOWER_SHOPKEEPER_AT]);
+    // (Across the room from the clerk, a little nearer his counter, his tag clear of his sign: tower-art.ts.)
+    expect(a.at[0]).toBe(N - 1 - SHOP_TOWER_CLERK_AT[0]);
+    expect(a.at[1] > SHOP_TOWER_CLERK_AT[1] && a.at[1] < 3).toBe(true);
+    expect(a.name).toBe("Shop");
+    expect(a.says.length).toBeGreaterThan(0);
+    // (His sign's face fits inside his shelf, and is big enough to write SHOP on.)
+    const shelf = SHOP_TOWER_PIECES["shop-shelf"]!;
+    const f = SHOP_TOWER_SHOP_SIGN;
+    expect(f.x >= 0 && f.y >= 0 && f.x + f.w <= shelf.w && f.y + f.h <= shelf.h && f.w >= 44 && f.h >= 16).toBe(true);
+  });
+
+  it("talks only from the three squares under his counter; the clerk's three stay the clerk's", () => {
+    const his: string[] = [];
+    const clerk: string[] = [];
+    for (let r = 0; r < N; r++)
+      for (let c = 0; c < N; c++) {
+        if (!walkable(lobby, c, r)) continue;
+        if (inAsideRange(lobby, c, r)) his.push(`${c},${r}`);
+        if (inTalkRange(lobby, c, r)) clerk.push(`${c},${r}`);
+      }
+    expect([his.sort(), clerk.sort()]).toEqual([["6,4", "7,4", "8,4"], ["1,4", "2,4", "3,4"]]);
+  });
+
+  it("a tap on him, his counter or his shelf walks you in front of his counter; the clerk's taps are as before", () => {
+    const from = lobby.start;
+    for (const at of [...a.keeper, { c: 8, r: 3 }, { c: 6, r: 1 }]) {
+      const t = tapTarget(lobby, from, at.c, at.r);
+      expect(t.kind).toBe("aside");
+      expect(inAsideRange(lobby, t.dest!.c, t.dest!.r)).toBe(true);
+    }
+    expect(tapTarget(lobby, from, 2, 3).kind).toBe("keeper");
+    expect(tapTarget(lobby, from, 6, 5)).toEqual({ kind: "square", dest: { c: 6, r: 5 } });
+  });
+
+  it("leaves the way from the door to the elevator and to both counters open", () => {
+    for (const to of [{ c: 4, r: 1 }, { c: 5, r: 1 }, ...def.talkAt!, ...a.talkAt]) expect(findPath(lobby, lobby.start, to), `${to.c},${to.r}`).not.toBeNull();
+    for (const sq of [...a.keeper, { c: 6, r: 1 }, { c: 7, r: 1 }, { c: 8, r: 1 }, { c: 6, r: 3 }, { c: 7, r: 3 }, { c: 8, r: 3 }]) expect(walkable(lobby, sq.c, sq.r)).toBe(false);
+  });
+});
+
+/**
  * Its music (Eric, Nov 19): the tower's own theme in its lobby and floor room ("just for when you're idling in the tower"); a floor's
  * battle plays one of its bosses' themes, picked once and kept, avoiding the last floors' ("it doesn't reuse the same one for, 5 or 6 rounds").
  */
@@ -258,8 +419,9 @@ describe("the tower's music", () => {
     const { musicPlan } = await import("../src/music.ts");
     const themes = JSON.parse(readFileSync(new URL("../public/music/themes.json", import.meta.url), "utf8"));
     expect([roomTheme(roomDef("tower")!), roomTheme(TOWER_FLOOR), homeTheme("tower")]).toEqual(["tower", "tower", "tower"]);
-    // (Eric, Nov 23: "walking into a building no longer triggers the boss's music": ROOM_BOSS_MUSIC off.)
-    expect([roomMusicFor(roomDef("tower")!), roomMusicFor(TOWER_FLOOR)]).toEqual([null, null]);
+    // (Eric, Nov 23: "walking into a building no longer triggers the boss's music": ROOM_BOSS_MUSIC off; Nov 28: but the Battle Tower
+    // "the moment you walk in, it should switch to its own soundtrack": ROOM_OWN_MUSIC.)
+    expect([roomMusicFor(roomDef("tower")!), roomMusicFor(TOWER_FLOOR)]).toEqual(["tower", "tower"]);
     expect(musicPlan(themes, "tower", 0)).toMatchObject({ intro: null, loop: { name: "tower-loop", offset: 0.5, loopStart: 0.5, loopEnd: 160.5 } });
   });
 

@@ -64,7 +64,9 @@ test("Settings: download my data, then delete the account (asked first); it's go
   expect(file.results.map((r: { placement: number }) => r.placement)).toEqual([7]);
   expect(file.locker.items).toHaveLength(1);
   expect(file.fairPlay).toEqual({ banned: false, appeals: [] });
-  expect(file.tower).toMatchObject({ runs: [{ kind: "solo", floor: 2, status: "open" }], best: [{ kind: "solo", floor: 1 }] });
+  // (Dec 4: a live climb's best is worked out as it's read (towerBests), so it's in `bests`; `best` keeps only the stored rows, of climbs
+  // no longer kept and of bests from before: none here.)
+  expect(file.tower).toMatchObject({ runs: [{ kind: "solo", floor: 2, status: "open", squad: false, peak: 1 }], best: [], bests: { solo: 1, squad: 0 } });
 
   // Delete account asks first; "Keep it" keeps it.
   await page.getByRole("button", { name: /^Delete account/ }).click();

@@ -14,6 +14,8 @@ import {
   gameEndWith,
   hopFrom,
   hopOptions,
+  hopperBattle,
+  hopperStepKind,
   isHop,
   kingAttacked,
   legalMoves,
@@ -30,7 +32,9 @@ import {
   type EngineLike,
   type NetBoss,
   type Opening,
+  type StepPick,
 } from "../src/index.ts";
+import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Chub & Chirp (the hopper; Eric, Oct 18): Leapfrog. At the start of his turn, a pawn of his nose to nose with one of
@@ -78,11 +82,11 @@ async function crowd(r: MatchRunner, move?: string) {
 async function turn(r: MatchRunner, move?: string) {
   await crowd(r, move);
   if (r.isOver() || r.stageComplete()) return null;
-  if (r.carrotDue()) {
-    r.applyCarrots();
+  if (dueKind(r) === "carrots") {
+    landDue(r, "carrots", null);
     return null;
   }
-  const hop = r.hopDue() ? await r.playHop() : null;
+  const hop = dueKind(r) === "hop" ? await playDue(r, "hop") : null;
   if (r.bossToMove()) await r.playBoss();
   return hop;
 }
@@ -92,6 +96,8 @@ const sound = (fen: string) => {
   expect(kingAttacked(fen, sideToMove(fen) === "w" ? "b" : "w")).toBe(false);
 };
 const B = "b" as const;
+/** A step's square it started from (a hop's or a bounce's). */
+const fromOf = (step: unknown) => (step as { from: string }).from;
 const W = "w" as const;
 /** His promotions in a position (him to move). */
 const promotions = (fen: string) => legalMoves(fen).filter((m) => m.length === 5);
@@ -274,11 +280,11 @@ describe("Leapfrog in a battle", () => {
     const r = raid({ patch: { bossPowerTest: "leapfrog" } });
     await crowd(r, "g1f3");
     expect(r.bossToMove()).toBe(true);
-    expect(r.hopDue()).toBe(true);
-    expect(r.hopCandidates()).toHaveLength(1);
-    expect(r.hopNeedsEngine()).toBe(false);
+    expect(dueKind(r)).toBe("hop");
+    // (One pawn can hop: nothing to weigh, no engine asked.)
+    expect(r.stepAsk()).toBeNull();
     const plies = r.boards.get(0)!.history.length;
-    const hop = r.applyHop(null)!;
+    const hop = landDue(r, "hop", null)!;
     expect(hop).toEqual({ at: 1, from: "e5", over: "e4", to: "e3" });
     const board = r.boards.get(0)!;
     expect(board.history).toHaveLength(plies);
@@ -292,16 +298,16 @@ describe("Leapfrog in a battle", () => {
     expect(p.hops).toBe(1);
     expect(p.events.at(-1)).toEqual({ kind: "hop", turn: p.turn, square: "e3", squares: ["e5", "e4", "e3"] });
     // One a turn: none again before his move; he still moves.
-    expect(r.hopDue()).toBe(false);
-    expect(r.applyHop(null)).toBeNull();
+    expect(dueKind(r)).toBeNull();
+    expect(r.applyStep(null, "hop")).toBeNull();
     expect(r.bossToMove()).toBe(true);
     // (Even when others could still hop: after one of four, three still could, and none comes before his move.)
     const four = from(FOUR);
     await crowd(four, "a1b1");
-    expect(four.applyHop(null)!.from).toBe("a5");
+    expect(fromOf(landDue(four, "hop", null))).toBe("a5");
     expect(hopOptions(fenOf(four), B).options.map((o) => o.from)).toEqual(["d5", "e5", "h5"]);
-    expect(four.hopDue()).toBe(false);
-    expect(four.applyHop(null)).toBeNull();
+    expect(dueKind(four)).toBeNull();
+    expect(four.applyStep(null, "hop")).toBeNull();
     expect(four.boss!.powers!.hops).toBe(1);
     const move = await r.playBoss();
     expect(legalMoves(board.fen)).toContain(move);
@@ -316,7 +322,7 @@ describe("Leapfrog in a battle", () => {
     const r = from(after(["e3", "e5", "a3", "e4"]));
     await crowd(r, "a3a4");
     expect(r.bossToMove()).toBe(true);
-    expect(r.hopDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(pieceAt(fenOf(r), "e4")).toEqual({ color: "b", type: "p" });
     expect(promotions(fenOf(r))).toEqual([]);
     expect((await r.playBoss()).length).toBe(4);
@@ -325,19 +331,18 @@ describe("Leapfrog in a battle", () => {
   it("several can: the host's (or this device's) engine picks; anything that isn't one of them (an older app's move, none), the first", async () => {
     const r = from(FOUR);
     await crowd(r, "a1b1");
-    expect(r.hopNeedsEngine()).toBe(true);
-    const c = r.hopCandidates();
+    const c = (r.stepAsk() as StepPick).candidates;
     expect(c).toHaveLength(4);
-    expect(r.applyHop(c[2]!)!.from).toBe("e5");
+    expect(fromOf(landDue(r, "hop", c[2]!))).toBe("e5");
     for (const pick of ["e2e4", "", null]) {
       const s = from(FOUR);
       await crowd(s, "a1b1");
-      expect(s.applyHop(pick)!.from).toBe("a5");
+      expect(fromOf(landDue(s, "hop", pick))).toBe("a5");
     }
     // This device's engines: the one best for him (hopFrom).
     const best = from(FOUR, { engine: fakeEngine((f) => (pieceAt(f, "h3") ? 0.9 : 0.4)) });
     await crowd(best, "a1b1");
-    expect((await best.playHop())!.from).toBe("h5");
+    expect(fromOf(await playDue(best, "hop"))).toBe("h5");
   });
 
   it("at most hopMax (2) a battle: nose to nose after that, nothing", async () => {
@@ -350,15 +355,15 @@ describe("Leapfrog in a battle", () => {
       await crowd(r, legalMoves(fenOf(r)).filter((m) => pieceAt(fenOf(r), m.slice(0, 2))?.type !== "p").sort()[0]);
       if (r.isOver() || r.stageComplete()) break;
       // (His Carrot Patch, if his meter fills meanwhile: the cast is his whole turn.)
-      if (r.carrotDue()) {
-        r.applyCarrots();
+      if (dueKind(r) === "carrots") {
+        landDue(r, "carrots", null);
         continue;
       }
       const could = hopOptions(fenOf(r), "b").options.length > 0;
-      if (r.hopDue()) {
-        await r.playHop();
-        hops++;
-      } else if (could && hops === 2) stopped++;
+      // (Turf's hop-around shares the step: only a hop counts.)
+      const step = dueKind(r) === "hop" ? await playDue(r, "hop") : null;
+      if (step && isHop(step)) hops++;
+      else if (could && hops === 2) stopped++;
       expect(r.boss!.powers!.hops ?? 0).toBeLessThanOrEqual(2);
       if (r.bossToMove()) await r.playBoss();
     }
@@ -388,8 +393,8 @@ describe("Leapfrog in a battle", () => {
     const r = raid({ patch: { bossPowerTest: "leapfrog" } });
     await crowd(r, "g1f3");
     const restored = MatchRunner.restore(structuredClone(r.snapshot()), { settings: SETTINGS({ bossPowerTest: "leapfrog" }), rng: mulberry32(5), engines: [fakeEngine()], library: [opening(LINE)] });
-    expect(restored.hopDue()).toBe(true);
-    expect(restored.hopCandidates()).toEqual(r.hopCandidates());
+    expect(dueKind(restored)).toBe("hop");
+    expect(restored.stepAsk()).toEqual(r.stepAsk());
   });
 });
 
@@ -444,11 +449,14 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     const r = raid({ side: W });
     await crowd(r, "e2e4");
     expect(r.bossToMove()).toBe(true);
-    expect(r.hopDue()).toBe(true);
-    expect(r.hopCandidates()).toEqual([]);
-    expect(r.hopNeedsEngine()).toBe(false);
+    expect(dueKind(r)).toBe("hop");
+    // (No hop to pick: nothing to ask.)
+    expect(r.stepAsk()).toBeNull();
+    // (Its cap from the settings it's given: none at pawnBounceMax 0, review of #883.)
+    const battle = (r as unknown as { battle: Parameters<typeof hopperBattle.due>[0] }).battle;
+    expect(hopperBattle.due(battle, { ...BOSS_POWERS, pawnBounceMax: 0 })).toBe(false);
     const plies = r.boards.get(0)!.history.length;
-    const step = r.applyHop(null)!;
+    const step = landDue(r, "hop", null)!;
     expect(step).toEqual({ at: 1, from: "e4", to: "e3" });
     expect(isHop(step)).toBe(false);
     const board = r.boards.get(0)!;
@@ -458,6 +466,8 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     expect(pieceAt(board.fen, "e3")).toEqual({ color: "w", type: "p" });
     expect(pieceAt(board.fen, "e4")).toBeNull();
     expect(board.fen.split(" ")[3]).toBe("-");
+    // (The last move shown is the bounce: your pawn is no longer where the push put it; review of #883.)
+    expect(board.lastMove).toBe("e4e3");
     sound(board.fen);
     const p = r.boss!.powers!;
     expect(p.pawnBounce).toEqual(step);
@@ -465,8 +475,8 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     expect(p.hop ?? null).toBeNull();
     expect(p.events.at(-1)).toEqual({ kind: "pawnBounce", turn: p.turn, square: "e3", squares: ["e4", "e3"] });
     // One a turn: nothing more before his move; he still moves, from the bounced position.
-    expect(r.hopDue()).toBe(false);
-    expect(r.applyHop(null)).toBeNull();
+    expect(dueKind(r)).toBeNull();
+    expect(r.applyStep(null, "hop")).toBeNull();
     const move = await r.playBoss();
     expect(legalMoves(board.fen)).toContain(move);
     // The boss view carries it (optional: older apps ignore it), as JSON; your turn after it doesn't count for fair play.
@@ -477,7 +487,7 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     const push = legalMoves(fenOf(r)).filter((m) => m[1] === "2" && m[3] === "4" && pieceAt(fenOf(r), m.slice(0, 2))?.type === "p").sort()[0]!;
     await crowd(r, push);
     expect(pieceAt(fenOf(r), push.slice(2, 4))).toEqual({ color: "w", type: "p" });
-    const again = r.hopDue() ? r.applyHop(null) : null;
+    const again = dueKind(r) === "hop" ? landDue(r, "hop", null) : null;
     expect(again && !isHop(again)).toBeFalsy();
     expect(r.boss!.powers!.pawnBounces).toBe(1);
     expect(powerTurn(r.boss)).toBe(!!again);
@@ -488,25 +498,26 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     const r = from("rnbq1bnr/pppppppp/8/8/5k2/8/P3P3/4K3 w - - 0 30", { side: W });
     await crowd(r, "e2e4");
     expect(bounceOption(fenOf(r), B, "e2e4")).toEqual({ why: "check" });
-    expect(r.hopDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     await r.playBoss();
     await crowd(r, "a2a4");
-    expect(r.carrotDue()).toBe(false);
-    expect(r.hopDue()).toBe(true);
-    expect(r.applyHop(null)).toEqual({ at: 2, from: "a4", to: "a3" });
+    // (The cast is first on his sheet: not due, the bounce comes.)
+    expect(dueKind(r)).not.toBe("carrots");
+    expect(dueKind(r)).toBe("hop");
+    expect(landDue(r, "hop", null)).toEqual({ at: 2, from: "a4", to: "a3" });
   });
 
   it("one power a turn, the bounce first: with a hop due too, the hop waits for his next turn", async () => {
     const r = raid({ patch: { bossPowerTest: "leapfrog" }, side: W });
     await crowd(r, "d2d4");
     expect(hopOptions(fenOf(r), B).options.map((o) => o.from)).toEqual(["e5"]);
-    expect(r.applyHop(null)).toEqual({ at: 1, from: "d4", to: "d3" });
+    expect(landDue(r, "hop", null)).toEqual({ at: 1, from: "d4", to: "d3" });
     expect(r.boss!.powers!.hop ?? null).toBeNull();
-    expect(r.hopDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     await r.playBoss();
     const quiet = legalMoves(fenOf(r)).includes("g1f3") ? "g1f3" : "b1c3";
     await crowd(r, quiet);
-    expect(r.applyHop(null)).toEqual({ at: 2, from: "e5", over: "e4", to: "e3" });
+    expect(landDue(r, "hop", null)).toEqual({ at: 2, from: "e5", over: "e4", to: "e3" });
   });
 
   it("Leapfrog hops that same turn: no bounce after it, even one the hop makes possible", async () => {
@@ -515,9 +526,9 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     const r = from("4k3/8/2p5/2P5/r6K/8/4P3/8 w - - 0 30", { side: W });
     await crowd(r, "e2e4");
     expect(bounceOption(fenOf(r), B, "e2e4")).toEqual({ why: "exposed" });
-    expect(r.applyHop(null)).toEqual({ at: 1, from: "c6", over: "c5", to: "c4" });
+    expect(landDue(r, "hop", null)).toEqual({ at: 1, from: "c6", over: "c5", to: "c4" });
     expect(bounceOption(fenOf(r), B, "e2e4")).toMatchObject({ from: "e4", to: "e3" });
-    expect(r.hopDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(r.boss!.powers!.pawnBounces ?? 0).toBe(0);
   });
 
@@ -526,7 +537,7 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     r.boards.set(0, newBoard(0, { ...BOSS_OPENING, moves: ["g1f3", "e7e5"] }, 2));
     expect(r.bossToMove()).toBe(true);
     expect(bounceOption(fenOf(r), W, "e7e5")).toMatchObject({ from: "e5", to: "e6" });
-    expect(r.hopDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
   });
 
   it("QUEEN SLAIN! never again in his thinking after the bounce", () => {
@@ -554,34 +565,45 @@ describe("Leapfrog: the ground rules, over many battles (a fuzz, as #267's revie
         await r.score(new Map([["h0", { move: [...pool].sort()[Math.floor(rng() * pool.length)]!, thinkMs: 1000 }]]));
         if (r.isOver() || r.stageComplete()) break;
         // (His Carrot Patch, if his meter fills: the cast is his whole turn.)
-        if (r.carrotDue()) {
-          r.applyCarrots();
+        if (dueKind(r) === "carrots") {
+          landDue(r, "carrots", null);
           continue;
         }
-        if (r.hopDue()) {
+        if (dueKind(r) === "hop") {
           const before = fenOf(r);
-          const step = (await r.playHop())!;
+          const step = (await playDue(r, "hop"))!;
           const board = r.boards.get(0)!;
           sound(board.fen);
           expect(legalMoves(board.fen).length).toBeGreaterThan(0);
           expect(fenAtPly(board.history, board.history.length, board.bases)).toBe(board.fen);
           expect(gameEndWith(board.history, board.bases)).toBeNull();
-          expect(board.fen.split(" ")[3]).toBe("-");
           expect(board.fen.split(" ")[5]).toBe(before.split(" ")[5]);
           // (No instant queen either way: every promotion his move has now, he had before.)
           for (const m of promotions(board.fen)) expect(promotions(before)).toContain(m);
-          expect(kingAttacked(board.fen, his)).toBe(false);
           expect(r.bossToMove()).toBe(true);
           // (One a turn: nothing more before his move.)
-          expect(r.hopDue()).toBe(false);
-          if (!isHop(step)) {
+          expect(dueKind(r)).toBeNull();
+          const kind = hopperStepKind(step);
+          // (Turf's hop-around: nothing on the board moves; the square he lands on is his, with no piece on it.)
+          if (kind === "turfHop") {
+            const hop = step as { hops: string[]; to: string };
+            counts.turfHops = (counts.turfHops ?? 0) + 1;
+            expect(board.fen).toBe(before);
+            expect(pieceAt(board.fen, hop.to)).toBeNull();
+            expect(r.boss!.powers!.turf!.owner[hop.to.charCodeAt(0) - 97 + 8 * (Number(hop.to[1]) - 1)]).toBe("b");
+          } else {
+            expect(board.fen.split(" ")[3]).toBe("-");
+            expect(kingAttacked(board.fen, his)).toBe(false);
+          }
+          if (kind === "pawnBounce") {
+            const bounce = step as { from: string; to: string };
             // (The Pawn Bounce: the crowd's pawn its double push brought one square back, from the move just played.)
             counts.bounces = (counts.bounces ?? 0) + 1;
-            expect(board.history.at(-1)).toBe(`${step.from[0]}${Number(step.from[1]) + (his === "b" ? -2 : 2)}${step.from}`);
-            expect(Math.abs(Number(step.to[1]) - Number(step.from[1]))).toBe(1);
-            expect(pieceAt(board.fen, step.to)).toEqual({ color: r.boss!.crowdSide, type: "p" });
-            expect(pieceAt(board.fen, step.from)).toBeNull();
-          } else {
+            expect(board.history.at(-1)).toBe(`${bounce.from[0]}${Number(bounce.from[1]) + (his === "b" ? -2 : 2)}${bounce.from}`);
+            expect(Math.abs(Number(bounce.to[1]) - Number(bounce.from[1]))).toBe(1);
+            expect(pieceAt(board.fen, bounce.to)).toEqual({ color: r.boss!.crowdSide, type: "p" });
+            expect(pieceAt(board.fen, bounce.from)).toBeNull();
+          } else if (isHop(step)) {
             const hop = step;
             counts.hops = (counts.hops ?? 0) + 1;
             expect(Number(hop.to[1])).not.toBe(his === "b" ? 1 : 8);
@@ -602,5 +624,6 @@ describe("Leapfrog: the ground rules, over many battles (a fuzz, as #267's revie
     // (Enough hops to mean something: the test switch's battles alone bring one each. And bounces: the crowd pushes pawns often.)
     expect(counts.hops).toBeGreaterThanOrEqual(6);
     expect(counts.bounces).toBeGreaterThanOrEqual(5);
+    expect(counts.turfHops).toBeGreaterThanOrEqual(5);
   }, 90_000);
 });

@@ -263,9 +263,6 @@
 .tw-desk-panel .town-btn {
   margin-top: 0;
 }
-.tw-desk-panel.solo .tw-seats {
-  opacity: 0.5;
-}
 .tw-desk-row {
   display: flex;
   gap: 6px;
@@ -297,6 +294,35 @@
 }
 .tw-seat.free {
   opacity: 0.5;
+}
+/* An admin's Add a bot, in the first free seat (Dec 4): the seat's whole box, at full strength, whatever the panel shows. */
+.tw-seat.botable,
+.tw-desk-panel.solo .tw-seats .tw-seat.botable {
+  opacity: 1;
+  padding: 0;
+}
+.tw-desk-panel.solo .tw-seat:not(.botable) {
+  opacity: 0.5;
+}
+.tw-seat.botable .tw-seat-dot {
+  display: none;
+}
+.tw-seat-bot {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px dashed rgba(255, 255, 255, 0.6);
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tw-seat-bot:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .tw-seat.away .tw-seat-name {
   opacity: 0.6;

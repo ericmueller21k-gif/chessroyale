@@ -15,15 +15,15 @@ Every push to `main` redeploys it. Everything runs on the free plan: the chess e
 
 ## The engine server (Workers Paid, from Oct 5, 2026)
 
-The account is on **Workers Paid** ($5/month), which Containers need. `wrangler.jsonc` declares the engine server: `engine/Dockerfile` (native Stockfish 17.1 behind a small Node API), class `EngineServer`, binding `ENGINE`. Its image is pinned by digest in `wrangler.jsonc` (the one built from `engine/Dockerfile` by the Oct 26, 17:20 UTC
-deploy), so a deploy needs no Docker: on Oct 26 Workers Builds stopped being able to start Docker, and every deploy that
+The account is on **Workers Paid** ($5/month), which Containers need. `wrangler.jsonc` declares the engine server: `engine/Dockerfile` (native Stockfish 17.1 behind a small Node API), class `EngineServer`, binding `ENGINE`. Its image is pinned by digest in `wrangler.jsonc` (built from `engine/Dockerfile` and pushed by hand, last on Dec 4
+for #1246), so a deploy needs no Docker: on Oct 26 Workers Builds stopped being able to start Docker, and every deploy that
 built the image failed (`docs/decisions/2026-10-26-deploy-pinned-engine-image.md`). Nothing to do by hand while the
 engine server doesn't change. **To change it:** edit `engine/`, build and push the image from a machine with Docker
 (`npx wrangler containers build ./engine -t chessroyale-engineserver:<new tag> --push`), then point `image` at what
 it pushed; or, once Workers Builds runs Docker again, put `"./engine/Dockerfile"` back and let each deploy build it.
 
 - **What it does:** re-checks the close calls before cuts (online in the lobby Durable Object, solo through `POST /api/engine/score`). Routine scoring still runs on players' devices.
-- **Cost guard:** at most `ENGINE_DAILY_SEARCHES` re-checks a day (default 3000), counted in the D1 table `engine_usage`. Past it, or with no server, players' devices' numbers stand. To change the cap, set `ENGINE_DAILY_SEARCHES` as a variable on the Worker (Settings → Variables).
+- **Cost guard:** at most `ENGINE_DAILY_SEARCHES` re-checks a day (default 3000), counted in the D1 table `engine_usage`. Past it, or with no server, players' devices' numbers stand, except that a third of it is kept for the judges' audits of public matches, and an audit past that third makes its match pay as a solo game (`docs/decisions/2026-12-03-judges-review-fixes.md` says what to set). To change the cap, set `ENGINE_DAILY_SEARCHES` as a variable on the Worker (Settings → Variables).
 - **Locally:** `npx wrangler dev` builds and runs the container with Docker; `--enable-containers=false --var ENGINE_OFF:1` runs without it (the e2e suite does, to test the device fallback). Add `--var TEST_SWITCHES:1` for the test switches in the address (`?debug`, `?rounds=`, `?pool=`, …: docs/areas/ops.md, "Test switches"); never set `TEST_SWITCHES` on the production Worker.
 - **Budget alert:** Billing → Add Budget Alert in the Cloudflare dashboard (suggested: $20/month).
 
@@ -80,6 +80,9 @@ sets `RESIDENTS_HOST_IMAGE` to `"1"` (until then the cron never touches the host
   (about 54 online), and custom sizes can't be checked from here. Memory $38.70, CPU about $11 (billed on use), disk $2.10, egress
   nothing (1 TB included): about **$52 a month**. Its Durable Object stays awake while the container runs (about 330k GB-s a
   month: inside the 400k included, or up to about $4 more if other objects use it up).
+- **The judges' replays** (Dec 4; docs/areas/ops.md, "The judges' replays"): on days the engine server's checks run out, the program
+  replays them on the engine container's own Stockfish 17.1, which it fetches from Stockfish's release page on its first job (80 MB,
+  checked by SHA-256, kept in the home directory). Nothing to set up. About 3.2 s of CPU a check, at low priority.
 
 ## Fair play: the review page, the reviewer's key and the deep re-check
 
@@ -111,6 +114,41 @@ re-checked, and nobody is auto-banned (a ban needs the deep re-check).
 **Emails** about bans and clearings go through Resend with the sign-in key, from `fairplay@` the domain of `EMAIL_FROM`
 (default hunchess.com). Nothing to set up if sign-in codes already send.
 
+## Turnstile on sign-in codes (free; Eric's to switch on)
+
+The emailed code's start can ask Cloudflare Turnstile whether a person is asking (Dec 3, the accounts audit;
+docs/decisions/2026-12-03-signin-codes.md). It's built and off: it switches on by itself once both keys below are set, and off again if
+either is deleted. Turnstile is free (up to 20 widgets on the Free plan); nothing to buy.
+
+1. Cloudflare dashboard → **Turnstile** → **Add widget**. Name: `HunChess sign-in`. Hostnames: `hunchess.com` and `www.hunchess.com`
+   (add `localhost` only for trying it locally). Widget mode: **Managed**. Leave pre-clearance off. **Create**.
+2. Copy the **Site key** (public) and the **Secret key** (secret).
+3. Workers & Pages → **chessroyale** → **Settings** → **Variables and Secrets** → **Add**: name `TURNSTILE_SITE_KEY`, type **Text**,
+   the site key. **Add** again: name `TURNSTILE_SECRET_KEY`, type **Secret**, the secret key. **Deploy**.
+4. Check: open the site signed out, Sign in → the email box shows the check above "Email me a code". To turn it off, delete either one.
+
+(Optional, any time: a Worker secret `SIGNIN_KEY`, a long random string, makes the key sign-in codes are hashed with its own instead of
+the email key `RESEND_API_KEY`. Setting or changing it ends the live codes at that moment (whoever was about to type one asks for a new
+one); nothing else changes. Without it, changing `RESEND_API_KEY` ends them the same way, which is the reason to set it.)
+
+## The admin pages behind Cloudflare Access after launch (Eric's; free)
+
+Today Cloudflare Access (Zero Trust) guards the whole site. At launch, when it comes off the rest of the site, keep it on the admin pages
+(the accounts audit, Dec 3; docs/decisions/2026-12-03-admin-hardening.md), so an admin page needs Access's sign-in as well as an admin's
+own session (`ADMIN_EMAILS`, signed in within the last 12 hours). Zero Trust's Free plan covers up to 50 users; nothing to buy.
+
+1. Zero Trust dashboard → **Access** → **Applications** → **Add an application** → **Self-hosted**. Name: `HunChess admin`. Session
+   duration: **12 hours**. Public hostnames, one row each: `hunchess.com` path `admin/*`; `hunchess.com` path `api/admin/*`; the same two
+   for `www.hunchess.com`.
+2. **Policies** → **Add a policy**: name `Admins`, action **Allow**, include **Emails**: the same addresses as `ADMIN_EMAILS`. Add a
+   second policy: name `Scripts`, action **Service Auth**, include **Service Token**: the ops scripts' token (and, while they still
+   run, the residents' token). Save.
+3. Keep (or make) the health path's own application (ROADMAP.md, "Launch readiness": `hunchess.com/api/admin/health`, service-token
+   policy) and give its **Application Audience (AUD) tag** to a session for `ACCESS_AUD` in `wrangler.jsonc`.
+4. Only then take Access off the rest of the site. Check: a private window on `hunchess.com/admin/ops` shows Access's sign-in;
+   `hunchess.com` itself doesn't. Before launch, flip `LAUNCH.launched` in settings.ts in the launch PR: its test fails while a test
+   token is still set in wrangler.jsonc (and check the dashboard's variables by eye: the test can't see them).
+
 ## Kill switches and the maintenance banner
 
 To rest one part of the game for a while (a bug in Squads, a boss misbehaving, the shop), or to show everyone a short
@@ -127,10 +165,17 @@ message, without a code change: each is a Worker variable (docs/areas/ops.md, "K
    - `PAUSE_PAYMENTS`: buying coins (every Buy says "Buying is paused for a moment."; no new checkout). A payment already made is
      still credited, and refunds keep working.
    - `PAUSE_FRIENDS`: friends and invites.
+   - `PAUSE_SIGNIN`: every way to sign in (no code is emailed or checked, Google's sign-in doesn't start or finish); everyone already
+     signed in stays signed in, and guests play on. For a flood of code emails or a sign-in bug.
+   - `PAUSE_EVENTS`: the Weekly Cup (sign-up and its pop-up stop; a week due to start is cancelled with "Events are resting for a bit.
+     Back soon."; one already running plays on). Prizes already held keep moving on.
    - `PAUSE_REWARDS`: XP, the daily reward and level rewards (games play on; the result's XP box says "Rewards are paused for
      a moment."; levels reached meanwhile are paid at the next game after it).
    - `PAUSE_LEAVE_PENALTIES`: ranked's leave rules (dodges and leaves: no rank points taken, nothing marked, and no lockout or
      delayed queue applies while it's on). Games play as usual. For when the rules misfire.
+   - `PAUSE_MODE_RANKS`: the 50 v 50 and Squads ranks (nobody's rank is read, moved or shown while it's on: no ladder, no profile entry, no rank
+     on a result). Matches and their results go on. For when it misfires. (While `MODE_RANKS_LIVE` in settings.ts is off, players'
+     ranks aren't recorded anyway; a test server records them.)
    - `PAUSE_TOWN_CHAT`: typing in the town square's chat, everywhere at once (the field says "Chat is paused."; players'
      messages stop showing, the bosses' chatter goes on).
    - `PAUSE_RESIDENTS`: every resident turned away (their games end as anyone's who leaves), and their host stopped within 15

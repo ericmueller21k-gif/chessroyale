@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { ACTIVITY_LINES, FRIEND_BOTS, type Activity } from "@chessroyale/core";
-import { named, pickMode, test } from "./helpers.ts";
+import { named, pickMode, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Friends and invites (docs/decisions/2026-10-15-friends-and-invites.md; the friends page, docs/decisions/2026-11-11-friends-page.md),
@@ -67,6 +67,13 @@ test("two players: a request accepted, online in each other's list, the invites 
   // (Online, with what she's doing: she's on a front-door page, Bo's profile.)
   await expect(bo.page.locator(".fr-page .fr-row", { hasText: "Ann Friend" })).toContainText("On the home screen", NEWS);
 
+  // Ann turns on Do Not Disturb (Streamer mode), first in Settings → Friends (Dec 3). It hides her lobby's code below.
+  await ann.page.goto("/settings?nolanding");
+  const dnd = ann.page.getByRole("switch", { name: /^Do Not Disturb \(Streamer mode\)/ });
+  await expect(ann.page.locator(".fd-section", { has: ann.page.locator(".fd-label", { hasText: /^FRIENDS$/ }) }).locator(".fd-label + .fd-toggle")).toContainText("Do Not Disturb (Streamer mode)");
+  await dnd.click();
+  await expect(dnd).toBeChecked();
+
   // Ann sees Bo online: in the live panel on a computer, in her friends list on a phone.
   await ann.page.goto("/?nolanding");
   await openFriends(ann.page);
@@ -94,9 +101,19 @@ test("two players: a request accepted, online in each other's list, the invites 
   // Ann invites him from her list: a lobby is made in her home screen's mode (Crowd) and she's in it.
   await bo.page.goto("/?nolanding");
   await boRow.getByRole("button", { name: "Invite" }).click();
-  const heading = ann.page.getByRole("heading", { name: /^Lobby [A-Z2-9]{5}$/ });
-  await expect(heading).toBeVisible();
-  const code = (await heading.textContent())!.slice("Lobby ".length);
+  // Her Do Not Disturb hides its code: dots in the heading and the big code, until a tap shows both, the code keeping its box.
+  const big = ann.page.locator(".invite-code .jc");
+  await expect(big.locator(".jc-dots")).toHaveText("•••••");
+  await expect(big.locator(".jc-text")).toBeHidden();
+  await expect(ann.page.locator("h1 .jc-text")).toBeHidden();
+  await shot(ann.page, "streamer-code");
+  const box = await big.boundingBox();
+  await big.click();
+  await expect(big.locator(".jc-text")).toBeVisible();
+  await expect(ann.page.locator("h1 .jc-text")).toBeVisible();
+  expectSameBoxes(await big.boundingBox(), box);
+  const code = (await big.locator(".jc-text").textContent())!;
+  expect(code).toMatch(/^[A-Z2-9]{5}$/);
   // Bo's home: the notice at the top right (Eric, Nov 16), within seconds. Accept puts him in her lobby.
   const toast = bo.page.locator(".fr-toast");
   await expect(toast).toContainText("Ann Friend invited you to a Crowd lobby", NEWS);
@@ -166,8 +183,8 @@ test("the friends page (Eric, Nov 11): home's Friends opens a page, not a pop-up
   const hit = results.getByRole("button", { name: `Bo Findme ${tag}, Level 1` });
   await expect(hit).toBeVisible();
   await expect(results.locator(".fp-player")).toHaveCount(1);
-  expect(await results.boundingBox()).toEqual(resultsBox);
-  expect(await lobby.boundingBox()).toEqual(lobbyBox);
+  expectSameBoxes(await results.boundingBox(), resultsBox);
+  expectSameBoxes(await lobby.boundingBox(), lobbyBox);
   await shot(page, "page-search");
 
   // His profile: Add Friend sends the request (Cancel Request then); Back is the friends page, the search as it was.

@@ -6,8 +6,10 @@ import { FdButton, WORN_ORDER } from "./FrontDoor.tsx";
 import { ItemArt } from "./Items.tsx";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { FINAL_FORM } from "../characters/portraits.ts";
-import { reportPlayer, type PublicProfile } from "../account.ts";
-import { nth, recluseFormsShown } from "../public-profile.ts";
+import { reportPlayer, tooYoung, type PublicProfile } from "../account.ts";
+import { globalTestRoom } from "../global-chat.ts";
+import { REPORT_CHAT_YOUNG, chatTestRoom, mayTownChat } from "../town/chat-net.ts";
+import { nth, recluseFormsShown, towerBestsLine, towerBestsParts } from "../public-profile.ts";
 
 /**
  * Pieces of a profile that today's profile (screens/PlayerProfile.tsx, yours) and the public one (screens/PublicProfile.tsx,
@@ -32,6 +34,23 @@ function wornRows(look: ItemLook) {
     const d = it && itemDef(it.def);
     return it && d ? [{ slot, it, d }] : [];
   });
+}
+
+/**
+ * Their best Battle Tower floors (Dec 4; towerBestsLine): one line where there's room (`.pp-wide`), else two, "Battle Tower: best solo
+ * floor 12" over "Best squad floor 30", always the same lines for a size, so nothing moves as the numbers come. Read aloud as one line.
+ */
+export function TowerBests({ bests, class: cls = "" }: { bests: PublicProfile["towerBests"]; class?: string }) {
+  const { solo, squad } = towerBestsParts(bests);
+  return (
+    <div class={`tower-bests ${cls}`} role="img" aria-label={towerBestsLine(bests)} title={towerBestsLine(bests)}>
+      <span aria-hidden="true">{solo}</span>
+      <span class="tower-bests-squad" aria-hidden="true">
+        <span class="tower-bests-one">{` · ${squad}`}</span>
+        <span class="tower-bests-two">{squad.charAt(0).toUpperCase() + squad.slice(1)}</span>
+      </span>
+    </div>
+  );
 }
 
 /** One row per item: the item itself (as it looks on them), slot, color, purity and tier. */
@@ -151,10 +170,18 @@ export function Recent({ p, mark, bare }: { p: PublicProfile; mark?: number; /**
   );
 }
 
-/** The report sheet: a reason, then the server's answer. `match`: the lobby's code when it's opened during a match. */
+/**
+ * The report sheet: a reason, then the server's answer. `match`: the lobby's code when it's opened during a match. The chat reason
+ * (FAIRPLAY.reports.typedReason: the server attaches what they typed, from its own copy) is for those who may type: greyed with why
+ * for a guest or a device marked too young.
+ */
 export function ReportSheet({ p, match, onClose }: { p: Pick<PublicProfile, "id" | "name">; match?: string; onClose: () => void }) {
   const [sent, setSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const typed = FAIRPLAY.reports.typedReason;
+  const mayTyped = mayTownChat();
+  // (A device answered too young, signed in or not: words that never ask a child to sign in or to change their age. The review of #1228, S3.)
+  const typedWhy = mayTyped ? null : tooYoung() ? REPORT_CHAT_YOUNG : "Sign in to report something a player typed in chat.";
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title">
@@ -172,10 +199,12 @@ export function ReportSheet({ p, match, onClose }: { p: Pick<PublicProfile, "id"
             {FAIRPLAY.reports.reasons.map((r) => (
               <FdButton
                 key={r}
-                disabled={busy}
+                disabled={busy || (r === typed && !mayTyped)}
                 onClick={() => {
                   setBusy(true);
-                  void reportPlayer(p.id, r, match)
+                  // (A test's own chat rooms, where the test switches count, so the server reads that test's lines.)
+                  const rooms = r === typed ? { townroom: chatTestRoom() ?? undefined, chatroom: globalTestRoom() ?? undefined } : {};
+                  void reportPlayer(p.id, r, match, undefined, rooms.townroom, rooms.chatroom)
                     .then((m) => setSent(m))
                     .catch((e: Error) => setSent(e.message))
                     .finally(() => setBusy(false));
@@ -184,6 +213,7 @@ export function ReportSheet({ p, match, onClose }: { p: Pick<PublicProfile, "id"
                 {r}
               </FdButton>
             ))}
+            {typedWhy && <p class="fd-sub">{typedWhy}</p>}
           </>
         )}
       </div>

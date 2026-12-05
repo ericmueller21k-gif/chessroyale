@@ -8,13 +8,14 @@ import { IconEditor, UserIcon } from "../components/PixelIcon.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { QuickChatPicks } from "../components/ChatPicks.tsx";
 import { FriendsBadge } from "../components/Friends.tsx";
-import { Recent, Wearing } from "../components/ProfileParts.tsx";
+import { Recent, TowerBests, Wearing } from "../components/ProfileParts.tsx";
 import { friendsBadge, useFriends } from "../friends.ts";
-import { account, failureOf, fetchProfile, onAccountChange, tooYoung, updateProfile, youngGuest, type AccountFailure, type PublicProfile } from "../account.ts";
+import { account, failureOf, fetchProfile, limitedGuest, onAccountChange, tooYoung, updateProfile, youngGuest, type AccountFailure, type PublicProfile } from "../account.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { openProfile, type ProfileTarget } from "../profile-nav.ts";
 import { nth } from "../public-profile.ts";
 import { PublicProfileScreen } from "./PublicProfile.tsx";
+import { ProfileCoinLine } from "./Coins.tsx";
 
 /** "Online now", or when they were last seen. */
 function seenLine(p: PublicProfile, now = Date.now()): string {
@@ -164,12 +165,19 @@ function Bosses({ beaten }: { beaten: number[] }) {
   );
 }
 
-/** Your name and icon: the name you play under, and the pixel icon you draw. */
+/** What the sheet says when a moderator reset your name and icon (the server's NAME_HELD, chat-mod.ts). */
+export const NAME_HELD_NOTE = "A moderator reset your name and icon, so you can't change them.";
+
+/**
+ * Your name and icon: the name you play under, and the pixel icon you draw. A name and icon a moderator reset are held (Dec 3): the
+ * field and both buttons show greyed, with why.
+ */
 function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFirst?: boolean }) {
   const u = account().profile?.user;
+  const held = !!u?.nameHeld;
   const [name, setName] = useState(u?.name ?? "");
   // (Home's icon opens the sheet already drawing: straight to the picker.)
-  const [drawing, setDrawing] = useState(drawFirst);
+  const [drawing, setDrawing] = useState(drawFirst && !u?.nameHeld);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!u) return null;
@@ -201,9 +209,9 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
         </div>
         <label class="fd-field">
           <span>Your name</span>
-          <input value={name} maxLength={16} onInput={(e) => setName(e.currentTarget.value)} />
+          <input value={name} maxLength={16} disabled={held} onInput={(e) => setName(e.currentTarget.value)} />
         </label>
-        <FdButton primary disabled={busy || !name.trim() || name.trim() === u.name} onClick={() => void save()}>
+        <FdButton primary disabled={held || busy || !name.trim() || name.trim() === u.name} onClick={() => void save()}>
           Save name
         </FdButton>
         <div class="fd-icon-row">
@@ -211,7 +219,7 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
             <UserIcon icon={u.icon} />
           </span>
           <span class="fd-sub">Your icon, a 48 × 48 pixel drawing (shown beside your name in places a pawn won't fit).</span>
-          <FdButton class="small" onClick={() => setDrawing(true)} label="Edit your icon">
+          <FdButton class="small" disabled={held} onClick={() => setDrawing(true)} label="Edit your icon">
             Draw
           </FdButton>
         </div>
@@ -226,7 +234,7 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
             }}
           />
         )}
-        {msg && <p class="fd-note">{msg}</p>}
+        {(msg ?? (held ? NAME_HELD_NOTE : null)) && <p class="fd-note">{msg ?? NAME_HELD_NOTE}</p>}
       </div>
     </div>
   );
@@ -410,6 +418,10 @@ function OwnProfileScreen({
           {p.topPercent !== null && <span class="fd-pill">Top {p.topPercent}%</span>}
           {/* (No coins pill since Nov 17, Eric: "a random coin thing in the profile… just remove that"; the shop shows them.) */}
         </div>
+        {/* (Their best Battle Tower floors, solo and squad: Dec 4.) */}
+        <TowerBests bests={p.towerBests} class="fd-tower" />
+        {/* (Your own coins, and how many are refundable: Eric, Nov 17; payments PR 7. A tap opens Purchases.) */}
+        {own && <ProfileCoinLine />}
         {own && (
           <div class="fd-card-actions">
             {/* (Not for a guest on a device that answered the age question "too young": the default name and icon stay.) */}
@@ -418,8 +430,9 @@ function OwnProfileScreen({
                 Edit name &amp; icon
               </FdButton>
             )}
+            {/* (A guest where sign-in is set up: greyed like the shop's other ways in, and its tap opens the sign-up prompt. Dec 2.) */}
             {onLocker && (
-              <FdButton class="small" onClick={onLocker}>
+              <FdButton class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={onLocker}>
                 Open locker
               </FdButton>
             )}

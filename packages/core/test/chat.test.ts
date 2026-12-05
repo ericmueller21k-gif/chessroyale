@@ -57,7 +57,8 @@ describe("quick chat: the lines", () => {
       ["Plans", ["Trust the crowd", "Defend the king!", "Push the pawns!", "Go for mate!"]],
       ["Sporting", ["GG", "Well played", "Thanks!", "Rematch?"]],
     ]);
-    expect(free.emoji.map((e) => e.text).join(" ")).toBe("👍 👏 😂 😮 😬 🔥 💀 🎉");
+    // Our pixel emoji (Dec 3), each its `:name:` code: no system emoji in chat.
+    expect(free.emoji.map((e) => e.text).join(" ")).toBe(":happypawn: :crown: :knight: :rook: :trophy: :brilliant: :blunder: :clock:");
   });
 
   it("every id is unique and every phrase has a group; the packs carry Eric's lines", () => {
@@ -68,9 +69,12 @@ describe("quick chat: the lines", () => {
     expect(texts("godking")).toEqual(expect.arrayContaining(["For the crown!", "Not while I stand!"]));
     expect(texts("winter")).toEqual(expect.arrayContaining(["Ho ho ho!", "Snow way!"]));
     expect(texts("spicy")).toEqual(expect.arrayContaining(["Calculated.", "Was that a sacrifice?"]));
-    expect(texts("emoji-chess").join(" ")).toBe("♟️ 👑 🏰 🐴 ⚔️ 🛡️");
-    expect(texts("emoji-winter").join(" ")).toBe("❄️ ⛄ 🎄 🎁 🦌 🍪");
-    expect(texts("emoji-royal").join(" ")).toBe("🤴 👸 💎 🏆 ⚜️ 🐉");
+    // The Unicode emoji packs are retired (Dec 3): kept for the shop's records, their lines resolve nowhere.
+    for (const id of ["emoji-basics", "emoji-chess", "emoji-winter", "emoji-royal"]) {
+      expect(CHAT_PACKS.find((p) => p.id === id)!.retired).toBe(true);
+      for (const l of CHAT_PACKS.find((p) => p.id === id)!.lines) expect(chatSay(l.id)).toBeUndefined();
+    }
+    expect(CHAT_PACKS.filter((p) => p.kind === "emoji" && !p.retired).flatMap((p) => p.lines.map((l) => l.text)).every((t) => /^:[a-z]+:$/.test(t))).toBe(true);
   });
 
   it("unknown ids are nothing; only Hello and Sporting phrases, and emoji, can go to everyone", () => {
@@ -82,7 +86,7 @@ describe("quick chat: the lines", () => {
     expect(canSayToAll("push-pawns")).toBe(false);
     expect(canSayToAll("gk-crown")).toBe(true); // a pack's Hello line
     // Every emoji, free or from a pack (Eric, Oct 7).
-    for (const p of CHAT_PACKS.filter((x) => x.kind === "emoji")) for (const l of p.lines) expect(canSayToAll(l.id)).toBe(true);
+    for (const p of CHAT_PACKS.filter((x) => x.kind === "emoji" && !x.retired)) for (const l of p.lines) expect(canSayToAll(l.id)).toBe(true);
     expect(canSayToAll("not-an-emoji")).toBe(false);
   });
 
@@ -93,17 +97,19 @@ describe("quick chat: the lines", () => {
 
 describe("quick chat: unlocks", () => {
   it("free packs for everyone; a pack's lines once you own its shop item", () => {
-    expect(ownedChatPacks([])).toEqual(["basics", "emoji-basics"]);
+    expect(ownedChatPacks([])).toEqual(["basics", "emoji-pixel"]);
     expect(canSay("gg", [])).toBe(true);
-    expect(canSay("e-fire", null)).toBe(true);
+    expect(canSay("px-brilliant", null)).toBe(true);
     expect(canSay("gk-crown", [])).toBe(false);
-    expect(canSay("e-dragon", ["chat-godking"])).toBe(false);
     expect(canSay("gk-crown", ["chat-godking"])).toBe(true);
-    expect(canSay("e-dragon", [chatPackItem("emoji-royal")])).toBe(true);
-    // An owned pack's phrases join their groups' rows; its emoji join the emoji row.
+    // A retired pack (the Unicode emoji, Dec 3) is nobody's, owned or not.
+    expect(canSay("e-fire", null)).toBe(false);
+    expect(canSay("e-dragon", [chatPackItem("emoji-royal")])).toBe(false);
+    expect(ownedChatPacks([chatPackItem("emoji-royal")])).not.toContain("emoji-royal");
+    // An owned pack's phrases join their groups' rows.
     const b = chatButtons(["chat-godking", "chat-emoji-royal"]);
     expect(b.groups.find((g) => g.group.id === "hello")!.lines.map((l) => l.text)).toContain("For the crown!");
-    expect(b.emoji.map((e) => e.text)).toContain("🐉");
+    expect(b.emoji.map((e) => e.text)).not.toContain("🐉");
   });
 
   it("each pack is a shop item: free ones are starters, the rest cost the coins in settings", () => {
@@ -130,8 +136,8 @@ describe("quick chat: picks (the profile's Quick chat and emoji)", () => {
     expect(texts(d.lines)).toEqual(["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "Trust the crowd", "Defend the king!", "Go for mate!", "GG", "Thanks!"]);
     expect(d.lines).toEqual(QUICK_CHAT.defaultLines);
     // The free emoji, all of them: nobody's emoji row changes.
-    expect(texts(d.emoji).join(" ")).toBe("👍 👏 😂 😮 😬 🔥 💀 🎉");
-    expect(d.emoji).toEqual(CHAT_PACKS.find((p) => p.id === "emoji-basics")!.lines.map((l) => l.id));
+    expect(texts(d.emoji).join(" ")).toBe(":happypawn: :crown: :knight: :rook: :trophy: :brilliant: :blunder: :clock:");
+    expect(d.emoji).toEqual(CHAT_PACKS.find((p) => p.id === "emoji-pixel")!.lines.map((l) => l.id));
     // Free lines only, so they work for a new player; some go to everyone, some stay in the team.
     for (const id of [...d.lines, ...d.emoji]) expect(free).toContain(chatSay(id)!.pack);
     expect(d.lines.some(canSayToAll)).toBe(true);
@@ -146,13 +152,15 @@ describe("quick chat: picks (the profile's Quick chat and emoji)", () => {
     const p = chatPicks({ lines: ["gg", "push-pawns"] }, []);
     expect(p.lines).toEqual(["gg", "push-pawns"]);
     expect(p.emoji).toEqual(defaultChatPicks().emoji);
-    expect(chatPicks({ lines: [], emoji: ["e-fire"] }, [])).toEqual({ lines: [], emoji: ["e-fire"] });
+    expect(chatPicks({ lines: [], emoji: ["px-brilliant"] }, [])).toEqual({ lines: [], emoji: ["px-brilliant"] });
+    // Picks of lines that have since gone (the Unicode emoji, Dec 3): the defaults, never an empty row nobody chose.
+    expect(chatPicks({ lines: ["gg"], emoji: ["e-fire", "e-skull"] }, [])).toEqual({ lines: ["gg"], emoji: defaultChatPicks().emoji });
   });
 
   it("cleaning keeps the player's order and drops unknown ids, the other kind, repeats and packs they don't own; at most the cap", () => {
-    expect(cleanChatPickList(["rematch", "you stink", "e-fire", "gg", "rematch", 42, "gk-crown", "wow"], "lines", free)).toEqual(["rematch", "gg", "wow"]);
+    expect(cleanChatPickList(["rematch", "you stink", "px-brilliant", "gg", "rematch", 42, "gk-crown", "wow"], "lines", free)).toEqual(["rematch", "gg", "wow"]);
     expect(cleanChatPickList(["gk-crown", "gg"], "lines", [...free, "godking"])).toEqual(["gk-crown", "gg"]);
-    expect(cleanChatPickList(["e-dragon", "gg", "e-fire"], "emoji", free)).toEqual(["e-fire"]);
+    expect(cleanChatPickList(["e-dragon", "gg", "px-brilliant"], "emoji", free)).toEqual(["px-brilliant"]);
     expect(cleanChatPickList("gg", "lines", free)).toEqual([]);
     const sixteen = chatButtons([]).groups.flatMap((g) => g.lines.map((l) => l.id)).reverse();
     expect(cleanChatPickList(sixteen, "lines", free)).toEqual(sixteen.slice(0, QUICK_CHAT.maxLines));
@@ -163,33 +171,32 @@ describe("quick chat: picks (the profile's Quick chat and emoji)", () => {
   });
 
   it("toggling: a new pick goes at the end; at the cap, or from a pack you don't own, it's refused; a pick comes out", () => {
-    let p: ChatPicks = { lines: ["gg", "wow"], emoji: ["e-fire"] };
+    let p: ChatPicks = { lines: ["gg", "wow"], emoji: ["px-brilliant"] };
     let r = toggleChatPick(p, "push-pawns", free);
-    expect(r).toEqual({ ok: true, picks: { lines: ["gg", "wow", "push-pawns"], emoji: ["e-fire"] } });
+    expect(r).toEqual({ ok: true, picks: { lines: ["gg", "wow", "push-pawns"], emoji: ["px-brilliant"] } });
     p = r.picks;
     r = toggleChatPick(p, "wow", free);
     expect(r.ok && r.picks.lines).toEqual(["gg", "push-pawns"]);
     expect(toggleChatPick(p, "gk-crown", free)).toMatchObject({ ok: false, reason: "locked" });
     expect(toggleChatPick(p, "nope", free)).toMatchObject({ ok: false, reason: "unknown" });
-    expect(toggleChatPick(p, "e-clap", free).picks.emoji).toEqual(["e-fire", "e-clap"]);
+    expect(toggleChatPick(p, "px-crown", free).picks.emoji).toEqual(["px-brilliant", "px-crown"]);
     // At the cap: refused, nothing changes; taking one out makes room.
     const d = defaultChatPicks();
     expect(toggleChatPick(d, "rematch", free)).toEqual({ ok: false, reason: "full", picks: d });
-    expect(toggleChatPick(d, "e-fire", free).picks.emoji).not.toContain("e-fire");
+    expect(toggleChatPick(d, "px-brilliant", free).picks.emoji).not.toContain("px-brilliant");
     // `on` forces a side: already in stays in.
     expect(toggleChatPick(d, "gg", free, true)).toEqual({ ok: true, picks: d });
   });
 
   it("getting a pack: its lines fill the empty slots in its order, up to the cap; full picks don't change", () => {
-    const some: ChatPicks = { lines: ["gg", "wow", "oops", "thanks", "so-close", "hi-all", "lets-go", "rematch"], emoji: ["e-fire"] };
+    const some: ChatPicks = { lines: ["gg", "wow", "oops", "thanks", "so-close", "hi-all", "lets-go", "rematch"], emoji: ["px-brilliant"] };
     const got = chatPicksAfterGetting(some, "godking");
     expect(texts(got.added)).toEqual(["For the crown!", "Not while I stand!"]);
     expect(got.picks.lines).toEqual([...some.lines, "gk-crown", "gk-stand"]);
     expect(got.picks.emoji).toEqual(some.emoji);
     // An emoji pack fills the emoji.
-    const e = chatPicksAfterGetting(some, "emoji-royal");
-    expect(texts(e.added).join(" ")).toBe("🤴 👸 💎 🏆 ⚜️ 🐉");
-    expect(e.picks.lines).toEqual(some.lines);
+    // A retired pack (the Unicode emoji) adds nothing.
+    expect(chatPicksAfterGetting(some, "emoji-royal")).toEqual({ picks: some, added: [] });
     // The defaults are full: nothing changes (the shop says "Pick these in your profile").
     expect(chatPicksAfterGetting(defaultChatPicks(), "winter")).toEqual({ picks: defaultChatPicks(), added: [] });
     expect(chatPicksAfterGetting(defaultChatPicks(), "emoji-chess").added).toEqual([]);

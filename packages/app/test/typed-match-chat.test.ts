@@ -26,7 +26,7 @@ const { MatchChat } = await import("../src/chat.ts");
 function setup() {
   const sent: ClientMessage[] = [];
   const chat = new MatchChat({ code: () => "TYPED", me: () => "p1", send: (m) => sent.push(m), emit: () => undefined, local: (t) => t, teams: () => true, picks: () => null });
-  chat.onLog([], ["basics", "emoji-basics"]);
+  chat.onLog([], ["basics", "emoji-pixel"]);
   return { chat, sent };
 }
 
@@ -80,7 +80,7 @@ describe("typed chat in a match (the app's side)", () => {
     expect(sent).toEqual([{ t: "chatPrefs", typed: true }]);
   });
 
-  it("a guest reads (with chat on) but doesn't type; a device too young neither reads nor types (the quick lines stay)", () => {
+  it("a guest reads (with chat on) but doesn't type; a device too young the same (Dec 3, Eric: \"the underage can just read like guests\")", () => {
     who.signedIn = false;
     const g = setup();
     g.chat.onWelcome();
@@ -91,9 +91,27 @@ describe("typed chat in a match (the app's side)", () => {
     who.young = true;
     const y = setup();
     y.chat.onWelcome();
-    expect(y.sent).toEqual([]);
+    expect(y.sent).toEqual([{ t: "chatPrefs", typed: true }]);
     expect(y.chat.mayType()).toBe(false);
-    expect(y.chat.canSay("good-luck")).toBe(true);
+    expect(y.chat.type("hi")).toBe(false);
+  });
+
+  it("one chat for everyone (Dec 3): the field shows for everyone; why it can't send is typeLock's", () => {
+    const { chat } = setup();
+    expect(chat.typeLock()).toBeNull();
+    who.on = false;
+    expect(chat.typeLock()).toBe("off");
+    who.signedIn = false;
+    expect(chat.typeLock()).toBe("off");
+    who.on = true;
+    expect(chat.typeLock()).toBe("guest");
+    // (A device too young reads, signed in or not: its own words. With chat off, the tap that turns it on comes first.)
+    who.young = true;
+    expect(chat.typeLock()).toBe("young");
+    who.signedIn = true;
+    expect(chat.typeLock()).toBe("young");
+    who.on = false;
+    expect(chat.typeLock()).toBe("off");
   });
 
   it("typed lines show in the feed as typed", () => {

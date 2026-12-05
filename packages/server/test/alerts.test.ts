@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ALERTS } from "@chessroyale/core";
+import { ALERTS, FAIRPLAY, JUDGE_REPLAY } from "@chessroyale/core";
 
 // (The real container needs the Workers runtime; nothing here searches.)
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
 
 import { ensureSchema, type Sql } from "../src/accounts.ts";
-import { alertState, checkAlerts, forgetAlerts, overLine, type DiscordPost } from "../src/alerts.ts";
+import { alertState, checkAlerts, forgetAlerts, overLine, replaysLine, type DiscordPost } from "../src/alerts.ts";
+import { purgeReplays } from "../src/judge-replays.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /** Alerts to Discord (alerts.ts; docs/ideas/live-ops.md, sections 1 and 5). */
@@ -201,6 +202,59 @@ describe("alerts to Discord", () => {
     expect(await check(morning + DAY)).toEqual(["digest"]);
   });
 
+  it("the Weekly Cup: a clock that failed its step twice pages once; an event waiting for sign-off is noted once, and in each digest while it waits", async () => {
+    const { check, posts, sql } = await setup();
+    // (The clock's line, event-do.ts: a step failed twice in a row.)
+    await sql.run("INSERT INTO event_log (at, event_id, by, action, detail) VALUES (?, 'wc-2026-11-07', 'clock', 'step failed twice', 'Error: D1_ERROR @everyone')", NOW - MIN);
+    expect(await check(NOW)).toEqual(["page:events"]);
+    expect(posts[0]!.content).toContain("**PAGE: the Weekly Cup's clock is failing** (wc-2026-11-07)");
+    expect(posts[0]!.content.split("```")[0]).not.toContain("D1_ERROR");
+    expect(await check(NOW + 15 * MIN)).toEqual([]);
+    // (A board whose game hasn't answered by its check, event-do.ts askGame: a page of its own, once.)
+    await sql.run("INSERT INTO event_log (at, event_id, by, action, detail) VALUES (?, 'wc-2026-11-07', 'clock', 'board not answering', 'Round 2, board 7')", NOW + 16 * MIN);
+    expect(await check(NOW + 20 * MIN)).toEqual(["page:events"]);
+    expect(posts[1]!.content).toContain("**PAGE: a Weekly Cup board isn't answering** (wc-2026-11-07): its game hasn't reported, so its round waits.");
+    expect(posts[1]!.content).not.toContain("clock is failing");
+    expect(posts[1]!.content).toContain("Round 2, board 7");
+    expect(await check(NOW + 25 * MIN)).toEqual([]);
+    posts.splice(1, 1);
+    // An event over with its prizes checked: one note, no ping.
+    await sql.run("INSERT INTO events (id, kind, starts_at, status, ended_at, updated_at) VALUES ('wc-2026-11-07', 'weekly', ?, 'checking', ?, ?)", NOW - DAY, NOW - 20 * HOUR, NOW);
+    await sql.run("INSERT INTO event_payouts (event_id, user_id, place, coins, chest, status) VALUES ('wc-2026-11-07', 'u1', 1, 24000, 1, 'checked'), ('wc-2026-11-07', 'u2', 2, 12000, 0, 'held')");
+    expect(await check(NOW + 30 * MIN)).toEqual([]);
+    await sql.run("UPDATE event_payouts SET status = 'checked'");
+    expect(await check(NOW + 45 * MIN)).toEqual(["signoff:wc-2026-11-07"]);
+    expect(posts[1]!.allowed_mentions).toEqual({ parse: [] });
+    expect(posts[1]!.content).toContain("**The Weekly Cup wc-2026-11-07 is waiting for sign-off:** 2 prizes, 36,000 coins. Nothing is paid until a person signs it off.");
+    expect(await check(NOW + 60 * MIN)).toEqual([]);
+    const morning = Date.UTC(2026, 10, 10, 14, 5);
+    expect(await check(morning)).toEqual(["digest"]);
+    expect(posts[2]!.content).toContain("**Weekly Cup:** waiting for sign-off: wc-2026-11-07");
+    // Signed off: nothing more.
+    await sql.run("UPDATE events SET status = 'done'");
+    expect(await check(morning + DAY)).toEqual(["digest"]);
+    expect(posts[3]!.content).not.toContain("Weekly Cup");
+  });
+
+  it("the digest says how many closed accounts' scheduled erase failed and is still waiting (the review of #1154, S2); nothing while none is", async () => {
+    const { check, posts, sql } = await setup();
+    const morning = Date.UTC(2026, 10, 10, 14, 5); // 8:05 am Central
+    expect(await check(morning)).toEqual(["digest"]);
+    expect(posts[0]!.content).not.toContain("Closed accounts");
+    // Two accounts' marks (account-data.ts eraseClosed), and rows that only look alike: an erased account's kept mark (no op_id) and another op.
+    const row = (user: string, op: string | null) =>
+      sql.run("INSERT INTO payments_log (at, by, user_id, action, detail, op_id) VALUES (?, 'schedule', ?, 'erase failed', 'x', ?)", morning, user, op);
+    await row("u1", "erasefail:u1");
+    await row("u2", "erasefail:u2");
+    await row("deleted", null);
+    await row("u3", "erasefailz");
+    expect(await check(morning + DAY)).toEqual(["digest"]);
+    expect(posts[1]!.content).toContain(
+      "**Closed accounts:** 2 past their 90 days not erased yet: the scheduled erase failed, and it's tried again after the others due. The errors are on the ops page; each account's page has the mark. <https://",
+    );
+    expect(posts[1]!.content).toContain("/admin/payments>");
+  });
+
   it("the digest names the Hidden Boss's fights with no result yesterday too (UTC days), not only since midnight UTC (the delta review of #683, m2)", async () => {
     const { check, posts, sql } = await setup();
     const morning = Date.UTC(2026, 10, 10, 14, 5); // 8:05 am Central, 14:05 UTC
@@ -209,5 +263,86 @@ describe("alerts to Discord", () => {
     await sql.run("INSERT INTO engine_usage (day, searches) VALUES ('2026-11-09:recluse-none', 2)");
     expect(await check(morning)).toEqual(["digest"]);
     expect(posts[0]!.content).toContain("the Hidden Boss's fights with no result (UTC days): yesterday 2, today so far 0.");
+  });
+});
+
+describe("alerts: chat reports (Dec 3, docs/decisions/2026-12-03-chat-report.md)", () => {
+  it("one quiet line when new chat reports came in: how many wait and the link, never the words; a person's decision clears it", async () => {
+    const { sql, posts, check } = await setup();
+    const report = (target: string, at: number, reason: string = FAIRPLAY.reports.typedReason) =>
+      sql.run("INSERT INTO reports (reporter, target, reason, at, lines) VALUES ('r', ?, ?, ?, ?)", target, reason, at, JSON.stringify({ lines: [{ text: "secret words", at, where: "global" }] }));
+    await check(NOW);
+    expect(posts).toEqual([]);
+    await report("t1", NOW + 1);
+    await report("t2", NOW + 2, FAIRPLAY.reports.chatReason);
+    await report("t3", NOW + 3, "Cheating");
+    await check(NOW + 15 * MIN);
+    expect(posts.map((p) => p.content)).toEqual([expect.stringContaining("**2 chat reports waiting** for a moderator.")]);
+    expect(posts[0]!.content).toContain("/admin/fairplay>");
+    expect(posts[0]!.content).not.toContain("secret words");
+    expect(posts[0]!.allowed_mentions).toEqual({ parse: [] });
+    // Nothing new: nothing posted. A person decides on t1's chat; a new report on t3: "2 waiting" again (t2 and t3).
+    await check(NOW + 30 * MIN);
+    expect(posts.length).toBe(1);
+    await sql.run("INSERT INTO chat_mod_log (user_id, at, action, by) VALUES ('t1', ?, 'warn', 'admin:mod@example.com')", NOW + 31 * MIN);
+    await report("t3", NOW + 32 * MIN);
+    await check(NOW + 45 * MIN);
+    expect(posts.at(-1)!.content).toContain("**2 chat reports waiting**");
+    // Both decided (a fair-play decision counts too): a new report after them is the only one waiting.
+    await sql.run("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES ('t2', ?, 'watch', 'admin:mod@example.com', 'read it')", NOW + 46 * MIN);
+    await sql.run("INSERT INTO chat_mod_log (user_id, at, action, by) VALUES ('t3', ?, 'warn', 'admin:mod@example.com')", NOW + 46 * MIN);
+    await report("t4", NOW + 47 * MIN);
+    await check(NOW + 60 * MIN);
+    expect(posts.at(-1)!.content).toContain("**1 chat report waiting**");
+  });
+});
+
+describe("alerts: the judges' replays (Dec 5, the review of #1249, V1)", () => {
+  const replay = (sql: Sql, id: string, at: number) =>
+    sql.run("INSERT INTO judge_replays (id, kind, match, accounts, fen, moves, nodes, job, board, created_at) VALUES (?, 'audit', 'M', '[]', 'f', '[]', 1, '{}', '{}', ?)", id, at);
+
+  it("a PAGE when the oldest check waits JUDGE_REPLAY.alertHours, recovered (no ping) once it's under; nothing while the queue keeps up", async () => {
+    const { sql, posts, check } = await setup();
+    expect(JUDGE_REPLAY.alertHours).toBe(12);
+    await replay(sql, "fresh", NOW - HOUR);
+    await check(NOW);
+    expect(posts).toEqual([]);
+    await replay(sql, "old", NOW - JUDGE_REPLAY.alertHours * HOUR);
+    expect(await check(NOW + 15 * MIN)).toEqual(["page:replays"]);
+    expect(posts[0]!.content).toContain("**PAGE: the judges' replays are behind: 2 checks waiting, the oldest 12 h.");
+    expect(posts[0]!.content).toContain("PAUSE_RESIDENTS");
+    expect(posts[0]!.allowed_mentions).toEqual({ parse: ["everyone"] });
+    expect(await check(NOW + 30 * MIN)).toEqual([]); // (Once while it lasts.)
+    await sql.run("DELETE FROM judge_replays WHERE id = 'old'");
+    expect(await check(NOW + 45 * MIN)).toEqual(["recovered:replays"]);
+    expect(posts.at(-1)!.allowed_mentions).toEqual({ parse: [] });
+  });
+
+  it("a PAGE when checks expire unreplayed, at most once an hour while they keep expiring, counting every drop", async () => {
+    const { sql, posts, check } = await setup();
+    await check(NOW);
+    await replay(sql, "a", NOW - DAY - MIN);
+    await replay(sql, "b", NOW - DAY - MIN);
+    expect(await purgeReplays(sql, NOW + 10 * MIN)).toBe(2);
+    expect(await check(NOW + 15 * MIN)).toEqual(["page:replays-dropped"]);
+    expect(posts[0]!.content).toContain("**PAGE: 2 judges' checks expired unreplayed**");
+    await replay(sql, "c", NOW - DAY + 5 * MIN);
+    expect(await purgeReplays(sql, NOW + 25 * MIN)).toBe(1);
+    expect(await check(NOW + 30 * MIN)).toEqual([]); // (Within the hour: held.)
+    expect(await check(NOW + 75 * MIN)).toEqual(["page:replays-dropped"]);
+    expect(posts.at(-1)!.content).toContain("**PAGE: 1 judges' check expired unreplayed**");
+    expect(await check(NOW + 2 * HOUR + 30 * MIN)).toEqual([]);
+  });
+
+  it("the digest's line: how many wait, the oldest, how many were dropped in 24 hours", async () => {
+    const { sql, posts, check } = await setup();
+    const morning = Date.UTC(2026, 10, 10, 14, 5); // 8:05 am Central
+    await replay(sql, "old", morning - DAY - HOUR);
+    expect(await purgeReplays(sql, morning - 30 * MIN)).toBe(1);
+    await replay(sql, "w1", morning - 3 * HOUR);
+    await replay(sql, "w2", morning - HOUR);
+    expect(await check(morning)).toContain("digest");
+    expect(posts.find((p) => p.content.includes("HunChess digest"))!.content).toContain("**Judges' replays:** 2 waiting, the oldest 3 h, 1 dropped unreplayed in 24 h.");
+    expect(replaysLine({ waiting: 0, oldestMs: null }, 0)).toBe("**Judges' replays:** 0 waiting, 0 dropped unreplayed in 24 h.");
   });
 });

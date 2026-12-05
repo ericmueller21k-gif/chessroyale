@@ -61,7 +61,7 @@ describe("Dash's wiring", () => {
     expect(DASH_FIGURE.w).toBe(BOSS_BLITZ.w + DASH_ROOM);
     expect(DASH_FIGURE.foot).toEqual(BOSS_BLITZ.foot);
     expect([DASH_FIGURE.name, sidekickBlitz.name, TOKEN_ART.dash!.name]).toEqual(["Dash", "Tick", "Dash token"]);
-    const words = [...Object.values(DASH_LINES).flat(), ...(SELECT_LINES.dash ?? []), POWER_WORDS.clockslap, POWER_WORDS.scramble, DASH_WORDS.slap, DASH_WORDS.flag, DASH_WORDS.scramble(5, 3), DASH_UI.ultimate.name];
+    const words = [...Object.values(DASH_LINES).flat(), ...(SELECT_LINES.dash ?? []), POWER_WORDS.clockslap, POWER_WORDS.scramble, DASH_WORDS.slap, DASH_WORDS.flag(), DASH_WORDS.flag(1), DASH_WORDS.flag(3), DASH_WORDS.scramble(5, 3), DASH_UI.ultimate.name];
     for (const w of words) expect(w, w).not.toMatch(/blitz/i);
   });
 

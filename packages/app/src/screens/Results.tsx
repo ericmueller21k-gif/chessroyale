@@ -13,7 +13,7 @@ import { ResultDuo } from "../components/ResultDuo.tsx";
 import { FlagIcon, MOUSE_LAYOUT, MatchMenu } from "../components/MatchMenu.tsx";
 import { exitFor } from "../match-exit.ts";
 import { TokenBox } from "../components/TokenBox.tsx";
-import { useGameXp } from "../components/XpResult.tsx";
+import { useGameRank, useGameXp } from "../components/XpResult.tsx";
 import { EndHeadline, EndDuo, EndRewards, type EndTone } from "../components/EndScreen.tsx";
 import { partsOf } from "../boss-side.ts";
 import { NO_RESULT_LINE } from "./Recluse2.tsx";
@@ -23,6 +23,11 @@ import { TowerResult, useTowerEnd } from "./TowerResult.tsx";
 
 /** An online match where one device's word stood alone (LobbyRecord.unvouched: nobody could check a host's scores or the boss's move). */
 export const UNVOUCHED_LINE = "Only one device checked this match: it pays as a solo game.";
+/**
+ * A public match where a job this player's device judged went unchecked by our engine server (LobbyRecord.unaudited: its day's checks
+ * spent, or it was down): theirs alone pays as a solo game.
+ */
+export const UNAUDITED_LINE = "Our server couldn't check your part of this match, so it pays you as a solo game.";
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
 export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't change.";
 
@@ -30,7 +35,10 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
-  const xp = useGameXp(match, match.serverPaced ? { code: (match as { code?: string }).code ?? null } : { solo: true });
+  const xpAsk = match.serverPaced ? { code: (match as { code?: string }).code ?? null } : { solo: true };
+  const xp = useGameXp(match, xpAsk);
+  // (A 50 v 50's rank, asked with its XP: R2, Dec 5.)
+  const rank = useGameRank(match, xpAsk);
   // A computer has the side bar (its Settings); a boss battle's gear is left out there (Eric, round 2).
   const sidebar = useMedia(MOUSE_LAYOUT);
   // Out at a cut (Crowd): the breakdown measures you against the line you missed.
@@ -81,10 +89,15 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   // (A Battle Tower floor: its line in the headline, its button under the rewards.)
   const tower = useTowerEnd(match);
   const boss = bossResult && match.boss ? match.boss : null;
+  // (Cut before the end of a 50 v 50: the result leads with where you went out, "Out at move 14" and "82nd of 100"; "Defeat" is for a
+  // team that lost with you still in. Dec 3, the first-hour review.)
+  const outAt = podium && !left ? (me?.outAtMove ?? null) : null;
   // The end screen's headline (Eric, Nov 20): "Victory!" / "Defeat" and the match's line under it.
   const tone: EndTone = tower
     ? tower.tone
-    : resigned
+    : outAt !== null
+      ? "draw"
+      : resigned
       ? "loss"
       : bossResult
         ? bossResult === "crowd" ? "win" : bossResult === "boss" ? "loss" : "draw"
@@ -92,7 +105,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           ? gameWinner === team ? "win" : gameWinner ? "loss" : "draw"
           : placement === 1 ? "win" : "draw";
   // (A tower floor resigned is a floor lost: "Defeat", its line says so; Eric, Nov 20.)
-  const title = afk
+  const title = outAt !== null
+    ? `Out at move ${outAt}`
+    : afk
     ? "Removed for being away"
     : resigned && !tower
       ? "You resigned"
@@ -150,7 +165,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         <ResultDuo match={match} result={bossResult!} hopAt={hopAt} />
       )
     ) : podium ? (
-      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} />
+      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} rank={rank} />
     ) : (
       <div class={`trophy${resigned ? " resigned" : ""}`} aria-hidden="true">
         {resigned ? <FlagIcon size={56} /> : placement === 1 ? "🏆" : placement <= 4 ? "🥈" : "♟️"}
@@ -222,8 +237,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {/* Whether it counted for your ranking, in words (the rule: RANKING in settings.ts). */}
         {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays.) */}
         {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
-        {match.unvouched && noResult !== "board" && <p class="results-unranked">{UNVOUCHED_LINE}</p>}
-        {match.ranked === false && !match.unvouched && noResult !== "board" && (match.serverPaced || !bossResult) && (
+        {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{match.unvouched ? UNVOUCHED_LINE : UNAUDITED_LINE}</p>}
+        {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && (
           <p class="results-unranked">
             {match.partied
               ? PARTIED_LINE
@@ -311,9 +326,12 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             {homeText}
           </button>
           {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
-          <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
-            Play again
-          </button>
+          {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
+          {!podium && (
+            <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
+              Play again
+            </button>
+          )}
         </div>}
       </div>
       {/* A boss battle's review: every move, on the page (the first costly move's board open), no tap needed (Eric's brief). */}

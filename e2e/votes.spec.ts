@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, createLobbyFromHome, soloFromHome, test } from "./helpers.ts";
+import { VOTE_RESET } from "@chessroyale/core";
+import { BOARD_SEL, createLobbyFromHome, soloFromHome, test, expectSameBoxes } from "./helpers.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const centre = async (p: Page, sel: string, nth = 0) => {
@@ -28,7 +29,7 @@ async function expectLeftToRight(p: Page) {
 }
 const boardBox = async (p: Page) => {
   const r = (await p.locator(".board-wrap").first().boundingBox())!;
-  return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+  return [r.x, r.y, r.width, r.height];
 };
 
 /** A real finger on a phone (CDP touch events, as the phone sends them), or a mouse on a computer. */
@@ -122,11 +123,53 @@ test("the vote board: your pawn is solid, drag it into a zone, the count goes up
     .toBe(true);
   // One vote each: the cards are closed now.
   await expect(page.getByRole("radio", { name: /Chaos/ })).toBeDisabled();
+  // Between the votes nobody walks back (Eric, Nov 28, VOTE_RESET): every frame from here into the next vote, a pawn moves only into
+  // a zone (`.in`), and as the next vote opens the pawns pop up on their side one after another, all in by about 1.5 s.
+  await page.evaluate(() => {
+    const w = window as any;
+    const rec = (w.__voteReset = { on: true, frames: [] as any[], moved: [] as string[] });
+    const last = new WeakMap<Element, { x: number; y: number }>();
+    const tick = () => {
+      const v = w.match?.phase?.kind === "vote" ? w.match.phase.vote : null;
+      const els = document.querySelectorAll<HTMLElement>(".vote-pawn");
+      let hidden = 0;
+      for (const e of els) {
+        const r = e.getBoundingClientRect();
+        const at = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        const was = last.get(e);
+        if (was && !e.classList.contains("in") && Math.hypot(at.x - was.x, at.y - was.y) > 1) rec.moved.push(`${e.dataset.id ?? "you"} in vote ${v?.index}`);
+        last.set(e, at);
+        if (Number(getComputedStyle(e).opacity) < 0.39) hidden++;
+      }
+      rec.frames.push({ t: Date.now(), index: v?.index ?? -1, startsAt: v?.startsAt ?? 0, n: els.length, hidden });
+      if (rec.on) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await expect(page.locator(".vote-banner")).toBeVisible({ timeout: 15_000 });
 
   // The clock, the third vote (Eric, Oct 24: how it starts comes second; e2e/opening-vote.spec.ts): everyone back on
   // their spot (yours too), and the time controls left to right.
   await expect(page.getByRole("heading", { name: "How does it start?" })).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(VOTE_RESET.spreadMs + 1500);
+  const reset = await page.evaluate(() => {
+    const rec = (window as any).__voteReset;
+    rec.on = false;
+    return { moved: rec.moved as string[], frames: (rec.frames as { t: number; index: number; startsAt: number; n: number; hidden: number }[]).filter((f) => f.index === 1) };
+  });
+  expect(reset.moved.slice(0, 5), "pawns that moved without voting").toEqual([]);
+  // (Measured from the vote's first frame on screen, not the server's `startsAt`: a loaded machine draws that frame a few hundred ms
+  // late, and the pops run from it. Main run 46187685005: 1 to 5 pawns still fading at 1.6 s from `startsAt`.)
+  const t0 = reset.frames[0]?.t ?? 0;
+  const since = (f: { t: number }) => f.t - t0;
+  // Staggered: halfway through, a good share are still to come…
+  expect(Math.max(...reset.frames.filter((f) => since(f) > 500 && since(f) < VOTE_RESET.spreadMs - 500).map((f) => f.hidden)), "pawns still to pop up halfway").toBeGreaterThan(15);
+  // …and all 100 in soon after 1.5 s, the pops' own end: a pawn that never pops still fails. (A second's slack: the pops are
+  // timed off the clock, but a loaded runner starts applying a CSS animation a few hundred ms after it's drawn. Main run
+  // 46366917672: 2 to 4 still fading at 1.6 s from the first frame, all in on the retry.)
+  const late = reset.frames.filter((f) => since(f) > VOTE_RESET.spreadMs + 1000);
+  expect(late.length).toBeGreaterThan(5);
+  expect(late.map((f) => `${f.n}/${f.hidden}`).filter((x) => x !== "100/0"), "frames after 1.5 s: pawns / still hidden").toEqual([]);
   // A tap on a zone, your pawn not picked up first, puts it there: your vote (Eric, Nov 2: "Tapping on an augment area puts your
   // piece there"). The zone takes the tap: the board under it never gets one (no press reaches it, no square marked).
   await page.evaluate(() => {
@@ -195,7 +238,7 @@ test("the vote board: your pawn is solid, drag it into a zone, the count goes up
   expect(startPieces).toBeGreaterThanOrEqual(24);
   await expect(page.locator(BOARD_SEL.piece)).toHaveCount(startPieces);
   await expect(page.locator(".vote-pawn")).toHaveCount(0);
-  expect(await boardBox(page)).toEqual(voteBoard);
+  expectSameBoxes(await boardBox(page), voteBoard);
   // The clock is the voted time control's cap: Bullet 10 s, Blitz 15 s, Rapid 20 s.
   const clock = await page.evaluate(() => (window as any).match.runner.moveClock());
   expect([10, 15, 20]).toContain(clock);

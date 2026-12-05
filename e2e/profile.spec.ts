@@ -1,6 +1,7 @@
 import { devices, expect, type Page } from "@playwright/test";
-import { ITEM_DEFS, rankView } from "@chessroyale/core";
-import { asServerAdmin, giveCrates, giveItems, named, soloFromHome, switchesOff, test, openBossRaid, wearItem } from "./helpers.ts";
+import { ITEM_DEFS, PAYMENTS, rankView } from "@chessroyale/core";
+import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, soloFromHome, switchesOff, test, openBossRaid, wearItem, expectSameBoxes } from "./helpers.ts";
+import { VIEWPORTS, viewportContext } from "./viewports.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
 
@@ -77,10 +78,12 @@ test("your profile: tap your pawn; the same structure as anyone's, with your own
   await page.getByLabel("Your name").fill("Hunter");
   await page.getByRole("button", { name: "Save name" }).click();
   await expect(page.getByRole("heading", { name: "Hunter" })).toBeVisible();
-  // Settings from here, and back home.
+  // Settings from here: its Back returns to the profile (Dec 3, one history step per page), and the profile's Back goes home.
   await page.getByRole("button", { name: "Settings" }).first().click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Hunter" })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).first().click();
   await expect(page.locator(".fd-hero-name")).toHaveText("Hunter");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
@@ -103,6 +106,21 @@ test("an admin's locker has one of every item, each tagged Admin, worn like any 
   await page.getByRole("tab", { name: "Locker" }).click();
   await expect(crate.locator(".locker-item")).toHaveCount(ITEM_DEFS.length);
   await expect(crate.locator(".locker-admin")).toHaveCount(ITEM_DEFS.length);
+  // Every drawing fills in (those in view before the first paint, the rest a slice a frame after; Nov 27), each cell where it stood
+  // from the start; opened again, from the session's kept drawings, no two cells share an id.
+  const cells = () => crate.locator(".locker-item").evaluateAll((els) => els.map((e) => [Math.round(e.getBoundingClientRect().x), Math.round(e.getBoundingClientRect().y + scrollY)].join(",")));
+  const drawn = () => crate.locator(".item-art svg").evaluateAll((els) => els.filter((e) => e.childElementCount).length);
+  const before = await cells();
+  await expect.poll(drawn, { message: "every cell's drawing" }).toBe(ITEM_DEFS.length);
+  expect(await cells()).toEqual(before);
+  await page.getByRole("tab", { name: "Crates" }).click();
+  await page.getByRole("tab", { name: "Locker" }).click();
+  await expect.poll(drawn, { message: "every cell's drawing, again" }).toBe(ITEM_DEFS.length);
+  const shared = await crate.locator(".item-art").evaluateAll((arts) => {
+    const ids = arts.flatMap((a) => [...new Set([...a.querySelectorAll("[id]")].map((e) => e.id))]);
+    return ids.length - new Set(ids).size;
+  });
+  expect(shared).toBe(0);
   // (The "From the shop" God King effects are hidden, GOD_KING_SHOP: the admin's are not shown, and their data stays.)
   await expect(page.getByText("From the shop")).toHaveCount(0);
   // Worn like any item, and others see it.
@@ -211,7 +229,8 @@ test("in a match: a bot's name opens a bot's card, yours opens your profile", { 
   await board.locator(".tower-row:not(.you) .player-name").first().click();
   await expect(page.locator(".fd-overlay")).toContainText("Bots fill the empty seats in a match");
   await page.locator(".fd-overlay").getByRole("button", { name: "Back", exact: true }).click();
-  await board.getByRole("button", { name: "Your profile", exact: true }).click();
+  // Your row shows twice in a pinned table (pinned over row 1 and in its place, Dec 3): tap the pinned one.
+  await board.getByRole("button", { name: "Your profile", exact: true }).first().click();
   await expect(page.locator(".fd-overlay").getByRole("heading", { name: "Solo" })).toBeVisible();
   await expect(page.locator(".fd-overlay").getByRole("button", { name: "Edit name & icon" })).toBeVisible();
 });
@@ -228,7 +247,7 @@ test("rides (Oct 31): the locker's Ride tab wears one; the preview's pawns ride 
   const previews = page.locator(".locker-preview .locker-avatar");
   // (One pawn in the preview since Nov 7, in your default color; it was two, white and black.)
   await expect(previews).toHaveCount(1);
-  const boxes = () => page.locator(".locker-preview, .locker-preview .locker-avatar, .locker-tabs").evaluateAll((els) => els.map((e) => [...Object.values(e.getBoundingClientRect().toJSON())].map((v) => Math.round(Number(v) * 10) / 10)));
+  const boxes = () => page.locator(".locker-preview, .locker-preview .locker-avatar, .locker-tabs").evaluateAll((els) => els.map((e) => [...Object.values(e.getBoundingClientRect().toJSON())]));
   const before = await boxes();
   await expect(page.locator(".locker-preview .avatar.riding")).toHaveCount(0);
   await page.getByRole("tab", { name: "Ride", exact: true }).click();
@@ -240,19 +259,18 @@ test("rides (Oct 31): the locker's Ride tab wears one; the preview's pawns ride 
   const riding = page.locator('.locker-preview .avatar.riding[data-ride="riding-chirp"]');
   await expect(riding).toHaveCount(1);
   // The pawn rides it inside the same box: nothing moved or grew (Eric's "nothing shifts").
-  expect(await boxes()).toEqual(before);
+  expectSameBoxes(await boxes(), before);
   for (const r of await riding.all()) {
     const a = (await r.boundingBox())!;
     const box = (await r.locator("xpath=..").boundingBox())!;
-    expect([a.x, a.y, a.width, a.height]).toEqual([box.x, box.y, box.width, box.height]);
+    expectSameBoxes([a.x, a.y, a.width, a.height], [box.x, box.y, box.width, box.height]);
   }
   // Its idle plays: the drawing changes over a couple of seconds.
   const pic = () => riding.first().innerHTML();
   const first = await pic();
   await expect.poll(pic, { timeout: 5_000 }).not.toBe(first);
-  // Your profile: your pawn rides it, and Wearing lists it with its slot. (The locker's Back goes home.)
+  // Your profile: your pawn rides it, and Wearing lists it with its slot. (The locker's Back returns to the profile it was opened from, Dec 3.)
   await page.getByRole("button", { name: "Back", exact: true }).first().click();
-  await page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
   await expect(page.locator('.fd-card .avatar.riding[data-ride="riding-chirp"]')).toHaveCount(1);
   await expect(page.locator(".fd-item").filter({ hasText: "Riding Chirp" })).toContainText("Ride · Cobalt · 60% pure");
   // Off again: the pawn alone, in the same boxes.
@@ -261,7 +279,7 @@ test("rides (Oct 31): the locker's Ride tab wears one; the preview's pawns ride 
   await page.getByRole("button", { name: /^Riding Chirp, Cobalt/ }).click();
   await expect(page.locator(".locker-preview .avatar.riding")).toHaveCount(0);
   await expect(page.locator(".locker-preview .avatar")).toHaveCount(1);
-  expect(await boxes()).toEqual(before);
+  expectSameBoxes(await boxes(), before);
 });
 
 test("a shiny ride's shine stays inside its own shapes (Eric, Nov 15: the pogo's slid across the preview as a rectangle): every shine's clip is its own region's, and no two clips on the page share an id with different shapes", async ({ page }) => {
@@ -305,7 +323,7 @@ test("rides on home (Nov 1): the big pawn and your ring ride Riding Chirp, its i
   await expect(page.locator(".fd-hero-name")).toHaveText("Rider");
   // (The boxes the pawn is in: the card, the pawn, its box, and your ring; whatever it wears, they are these.)
   const boxes = () =>
-    page.locator(".fd-hero, .fd-hero .fd-pawn-hero, .fd-hero .fd-pawn-box, .fd-ring, .fd-ring .fd-pawn-box, .fd-play-col").evaluateAll((els) => els.map((e) => Object.values(e.getBoundingClientRect().toJSON()).map((v) => Math.round(Number(v) * 10) / 10)));
+    page.locator(".fd-hero, .fd-hero .fd-pawn-hero, .fd-hero .fd-pawn-box, .fd-ring, .fd-ring .fd-pawn-box, .fd-play-col").evaluateAll((els) => els.map((e) => Object.values(e.getBoundingClientRect().toJSON())));
   await expect(page.locator(".fd-hero .avatar")).toHaveCount(1);
   await expect(page.locator(".avatar.riding")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
@@ -318,12 +336,12 @@ test("rides on home (Nov 1): the big pawn and your ring ride Riding Chirp, its i
   if (await page.locator(".fd-side .fd-menu-icon:visible").count()) await expect(page.locator(".fd-side .fd-menu-icon:visible .avatar.riding")).toHaveCount(1);
   else await expect(page.locator(".fd-top .avatar")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
-  expect(await boxes(), "nothing grew or moved when the pawn mounted").toEqual(before);
+  expectSameBoxes(await boxes(), before, "nothing grew or moved when the pawn mounted");
   // The ride fills the pawn's own box and its idle plays.
   const riding = page.locator(".fd-hero .avatar.riding");
   const a = (await riding.boundingBox())!;
   const box = (await riding.locator("xpath=..").boundingBox())!;
-  expect([a.x, a.y, a.width, a.height]).toEqual([box.x, box.y, box.width, box.height]);
+  expectSameBoxes([a.x, a.y, a.width, a.height], [box.x, box.y, box.width, box.height]);
   const pic = () => riding.innerHTML();
   const first = await pic();
   await expect.poll(pic, { timeout: 5_000 }).not.toBe(first);
@@ -334,14 +352,14 @@ test("rides on home (Nov 1): the big pawn and your ring ride Riding Chirp, its i
   await expect(page.locator('.fd-hero .avatar.riding[data-scale="1"]')).toHaveCount(1);
   await expect(page.locator(':is(.fd-ring, .fd-side .fd-menu-icon):visible .avatar.riding[data-scale="1"]')).toHaveCount((await page.locator(".fd-side .fd-menu-icon:visible").count()) ? 1 : 0);
   await page.evaluate(() => document.fonts.ready);
-  expect(await boxes(), "nothing grew or moved at a bigger ride").toEqual(before);
+  expectSameBoxes(await boxes(), before, "nothing grew or moved at a bigger ride");
   // Off again: the pawn alone, in the same boxes.
   await wearItem(page, "ride", null);
   await page.reload();
   await expect(page.locator(".fd-hero .avatar")).toHaveCount(1);
   await expect(page.locator(".avatar.riding")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
-  expect(await boxes()).toEqual(before);
+  expectSameBoxes(await boxes(), before);
 });
 
 /** Holds a ride's drawing's chunk (Nov 1, rides lazy: each its own, `/assets/<ride>-<hash>.js`) until the answer is called. */
@@ -373,7 +391,7 @@ test.describe("rides lazy", () => {
     const boxes = (sel: string) =>
       page.locator(sel).evaluateAll((els) =>
         els.map((e) => {
-          const r = (b: DOMRect) => [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 10) / 10);
+          const r = (b: DOMRect) => [b.x, b.y, b.width, b.height];
           const pawn = e.querySelector(".ride-pawn");
           return [...r(e.getBoundingClientRect()), ...(pawn ? r(pawn.getBoundingClientRect()).slice(0, 3) : [])];
         }),
@@ -402,7 +420,7 @@ test.describe("rides lazy", () => {
     open();
     await expect(page.locator('.fd-hero .avatar.riding[data-drawn="1"]')).toHaveCount(1);
     await expect(page.locator(':is(.fd-ring, .fd-side .fd-menu-icon):visible .avatar.riding[data-drawn="1"]')).toHaveCount(ringRides);
-    expect(await boxes(home), "home: nothing moved when the ride came").toEqual(homeBefore);
+    expectSameBoxes(await boxes(home), homeBefore, "home: nothing moved when the ride came");
     // Your profile's pawn, the same.
     open = await holdDrawing(page, "riding-chirp");
     await page.reload();
@@ -415,19 +433,19 @@ test.describe("rides lazy", () => {
     const cardBefore = await settled(`.fd-card .fd-pawn-box, ${card}`);
     open();
     await expect(page.locator(`${card}[data-drawn="1"]`)).toHaveCount(1);
-    expect(await boxes(`.fd-card .fd-pawn-box, ${card}`), "your profile: nothing moved").toEqual(cardBefore);
+    expectSameBoxes(await boxes(`.fd-card .fd-pawn-box, ${card}`), cardBefore, "your profile: nothing moved");
     // The locker's Ride tab: Moon's Ride's tile (its drawing not loaded on this page yet).
     open = await holdDrawing(page, "moon-ride");
     await page.getByRole("button", { name: "Open locker" }).click();
     await page.getByRole("tab", { name: "Ride", exact: true }).click();
     const tile = page.getByRole("button", { name: /^Moon's Ride, / });
     await expect(tile.locator('.item-art[data-drawn="0"]')).toHaveCount(1);
-    const tileBoxes = () => tile.locator("xpath=.").evaluateAll((els) => els.map((e) => [e, e.querySelector(".item-art")!, e.querySelector(".ride-pawn")!].map((x) => Object.values(x.getBoundingClientRect().toJSON()).map((v) => Math.round(Number(v) * 10) / 10))));
+    const tileBoxes = () => tile.locator("xpath=.").evaluateAll((els) => els.map((e) => [e, e.querySelector(".item-art")!, e.querySelector(".ride-pawn")!].map((x) => Object.values(x.getBoundingClientRect().toJSON()))));
     await settled(".locker-grid");
     const tileBefore = await tileBoxes();
     open();
     await expect(tile.locator('.item-art[data-drawn="1"]')).toHaveCount(1);
-    expect(await tileBoxes(), "the locker's tile: nothing moved").toEqual(tileBefore);
+    expectSameBoxes(await tileBoxes(), tileBefore, "the locker's tile: nothing moved");
   });
 });
 
@@ -452,6 +470,9 @@ test("rides for an admin (Oct 31; admins own one of every item): the Ride tab ha
   await chirp.click();
   await expect(chirp.locator(".locker-worn")).toHaveText("Worn");
   await expect(page.locator('.locker-preview .avatar.riding[data-ride="riding-chirp"]')).toHaveCount(1);
+  // (Saved before leaving the page: "Worn" shows at the tap, before the server has it (Nov 30), and the page's load below cut the save
+  // off, so the town read your old look and you walked on foot. Dec 5, #1257.)
+  await expect(page.locator(".locker-saving")).toHaveText("");
   // In the town square, as the town reads anyone's look: your pawn on the admin copy's ride, in its red.
   await page.goto("/town?sky=day");
   await expect.poll(() => page.evaluate(() => (window as unknown as { __townRide?: () => { you: { ride: string | null; color: string | null; ready: boolean } } | null }).__townRide?.()?.you ?? null), { timeout: 20_000 }).toEqual(
@@ -497,4 +518,380 @@ test.describe("your account not loading (Nov 20)", () => {
     await reloaded;
     await expect(notice).toHaveCount(1, { timeout: 5_000 });
   });
+});
+
+/**
+ * The coin pop-up's heads-up stands in the middle of the window and nothing under it scrolls (layout audit item 11, Dec 2;
+ * docs/decisions/2026-12-02-coin-headsup-centered.md): on the small phone, and on the upright tablet zoomed as the phone's layout is.
+ */
+test("the coin heads-up: centered in the window, the shop under it locked, scaled up on the upright tablet", { tag: "@phone-only" }, async ({ browser }) => {
+  for (const v of [VIEWPORTS.smallPhone, VIEWPORTS.tablet]) {
+    const page = await (await viewportContext(browser, v)).newPage();
+    await named(page, "Heads Up");
+    // (The small phone: the coin count tapped before this new device's account is in, its load held until the pop-up is up. The pop-up
+    // asks once the account is in: main's run on Dec 4 had the tap win that race, the server's "No account on this device yet." for
+    // good and no heads-up.)
+    const early = v === VIEWPORTS.smallPhone;
+    let letIn = () => {};
+    if (early) {
+      const held = new Promise<void>((f) => (letIn = f));
+      await page.route(/\/api\/me\?/, async (r) => (await held, r.continue()));
+    }
+    await page.goto("/shop");
+    await page.locator(".shop-coins-buy").click();
+    await expect(page.locator(".coins-pop")).toBeVisible();
+    letIn();
+    const box = page.locator(".coin-heads-up");
+    await expect(box).toBeVisible();
+    await expect(page.locator(".coins-lead")).not.toHaveText(/No account/);
+    await box.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+    const b = (await box.boundingBox())!;
+    expect(Math.abs(b.x + b.width / 2 - v.width / 2), v.id).toBeLessThan(2);
+    expect(Math.abs(b.y + b.height / 2 - v.height / 2), v.id).toBeLessThan(2);
+    // (The shop is taller than the window at both sizes; a swipe over the box doesn't move it.)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), v.id).toBe(true);
+    const y = await page.evaluate(() => scrollY);
+    await page.mouse.move(b.x + b.width / 2, b.y + 20);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY), v.id).toBe(y);
+    // (The tablet: the card zoomed past its phone width, the coin card about 75% of the window, never edge to edge.)
+    if (v === VIEWPORTS.tablet) {
+      expect(b.width).toBeGreaterThan(500);
+      const pop = (await page.locator(".coins-pop").boundingBox())!;
+      expect(pop.width / v.width).toBeLessThan(0.8);
+    }
+    await page.context().close();
+  }
+});
+
+/**
+ * Buying coins (payments PR 7, Dec 2; screens/Coins.tsx, docs/decisions/2026-12-02-coin-screen.md, 2026-12-02-coin-shop-popup.md): the
+ * coin count in the shop opens the coin pop-up over the shop (its ✕, Escape and Back close it; Best value on the computed pack; one bottom
+ * line: the Handbook's Refunds and Purchases); its heads-up comes first each time until "Don't show this again" is ticked, then never; the packs greyed by the
+ * server's lines (a tap shows the line); the band question at the first Buy, the stand-in checkout (Stripe's page until PR 8), the
+ * first purchase's one-time pop-up; and your profile's "Total coins N · Refundable N", which opens Purchases with each order number.
+ */
+test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value computed, the bottom line's two links, the heads-up until ticked away, packs greyed by the server's lines, the server's packs and prices, the band, the stand-in checkout, the first-purchase pop-up, the profile's line and Purchases", async ({ page }) => {
+  test.setTimeout(90_000);
+  await asSignedIn(page, "coins");
+  await page.goto("/shop");
+  const pill = page.locator(".shop-coins-buy");
+  const before = Number((await pill.innerText()).replace(/\D/g, ""));
+  const headsUp = page.locator(".coin-heads-up");
+  const layer = page.getByTestId("coins-layer");
+  // Not now: the pop-up closes, the shop as it was; asked again next time.
+  await pill.click();
+  await expect(headsUp).toContainText("Everything in HunChess can be earned by playing.");
+  await headsUp.getByRole("button", { name: "Not now" }).click();
+  await expect(layer).toHaveCount(0);
+  await expect(page.locator(".screen.shop")).toBeVisible();
+  await pill.click();
+  await expect(headsUp).toBeVisible();
+  // Ticked: never again (stored on the account: after a reload too).
+  await headsUp.getByLabel("Don't show this again").check();
+  await headsUp.getByRole("button", { name: "Continue" }).click();
+  await expect(headsUp).toHaveCount(0);
+  await page.reload();
+  await pill.click();
+  const packs = page.locator(".coins-pack");
+  await expect(packs).toHaveCount(5);
+  // (The answer is in once the packs are tappable: the band question due, every pack is.)
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(0);
+  await expect(headsUp).toHaveCount(0);
+  await expect(packs.first()).toContainText("or about 6 games of play");
+  // A pop-up over the shop, never a page of its own (Eric, Dec 2): the shop stays under it, the address too.
+  await expect(layer).toBeVisible();
+  await expect(page.locator(".screen.shop")).toBeAttached();
+  expect(new URL(page.url()).pathname).toBe("/shop");
+  // Best value: the most coins per dollar (6,000 for $49.99 today), with its ribbon; the chips computed too.
+  await expect(page.locator(".coins-pack.best")).toHaveCount(1);
+  await expect(page.locator(".coins-pack.best")).toHaveAttribute("data-pack", "coins-6000");
+  await expect(page.locator(".coins-pack.best .coins-ribbon")).toHaveText("BEST VALUE");
+  await expect(page.locator(".coins-pack[data-pack='coins-520'] .coins-more")).toHaveText("+4%");
+  await expect(page.locator(".coins-pack[data-pack='coins-200'] .coins-more")).toHaveCount(0);
+  // Nothing overlaps on any phone width (320 to 430 px): each card's coins, words and price apart and inside its card.
+  const size = page.viewportSize()!;
+  for (const width of [320, 375, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const clashes = await page.locator(".coins-pack").evaluateAll((cards) =>
+      cards.flatMap((card) => {
+        const c = card.getBoundingClientRect();
+        const parts = [".coins-pile", ".coins-pack-text", ".coins-buy"].map((s) => card.querySelector(s)!.getBoundingClientRect());
+        const apart = (a: DOMRect, b: DOMRect) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+        const inside = (a: DOMRect) => a.left >= c.left - 0.5 && a.right <= c.right + 0.5 && a.top >= c.top - 0.5 && a.bottom <= c.bottom + 0.5;
+        const bad = [!apart(parts[0]!, parts[1]!), !apart(parts[1]!, parts[2]!), !apart(parts[0]!, parts[2]!), ...parts.map((p) => !inside(p))];
+        return bad.some(Boolean) ? [card.getAttribute("data-pack")] : [];
+      }),
+    );
+    expect(clashes, `${width} px`).toEqual([]);
+  }
+  await page.setViewportSize(size);
+  // ✕, Escape and the back gesture each close it, and the shop stays.
+  await layer.getByRole("button", { name: "Close" }).click();
+  await expect(layer).toHaveCount(0);
+  await pill.click();
+  await expect(layer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(layer).toHaveCount(0);
+  await pill.click();
+  await expect(layer).toBeVisible();
+  await page.goBack();
+  await expect(layer).toHaveCount(0);
+  await expect(page.locator(".screen.shop")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/shop");
+  // The bottom line's Your purchases: the Purchases sheet over the pop-up; its ✕ back to the pop-up.
+  await pill.click();
+  await layer.locator(".coins-purchases-link").click();
+  await expect(page.locator(".purchases-sheet")).toBeVisible();
+  await page.locator(".purchases-sheet").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".purchases-sheet")).toHaveCount(0);
+  await expect(layer).toBeVisible();
+
+  // The band question, then the stand-in checkout, then the one-time pop-up.
+  await packs.first().locator(".coins-buy").click();
+  const band = page.locator(".coin-band");
+  await expect(band).toContainText("Before you buy coins: when were you born?");
+  await band.getByLabel("Birth month", { exact: true }).selectOption("3");
+  await band.getByLabel("Birth year", { exact: true }).selectOption(String(new Date().getFullYear() - 30));
+  await band.getByRole("button", { name: "Continue" }).click();
+  const checkout = page.locator(".coin-checkout");
+  await expect(checkout).toContainText("200 coins for $1.99");
+  await checkout.getByRole("button", { name: "Pay $1.99" }).click();
+  await expect(page.locator(".coin-first")).toContainText("Your coins are in. Your refundable balance is always in your profile.");
+  await page.locator(".coin-first").getByRole("button", { name: "OK" }).click();
+  const shown = () => page.locator(".coins-count").innerText().then((t) => Number(t.replace(/\D/g, "")));
+  await expect.poll(shown).toBe(before + 200);
+  // A second purchase: no pop-up.
+  await packs.nth(1).locator(".coins-buy").click();
+  await page.locator(".coin-checkout").getByRole("button", { name: "Pay $4.99" }).click();
+  await expect(page.locator(".coins-lead")).toHaveText("520 coins added.");
+  await expect(page.locator(".coin-first")).toHaveCount(0);
+  await expect.poll(shown).toBe(before + 720);
+
+  // Packs greyed per the server's line (16-17 with $10 left this month: the three dearest), each still tappable for its line.
+  const leftLine = "Monthly limit for players under 18: $10 left.";
+  await page.route("**/api/buy", (route) =>
+    route.fulfill({
+      json: {
+        line: null,
+        askBand: false,
+        held: false,
+        leftCents: 1000,
+        headsUp: false,
+        packs: [
+          { id: "coins-200", coins: 200, cents: 199, line: null },
+          { id: "coins-520", coins: 520, cents: 499, line: null },
+          { id: "coins-1100", coins: 1100, cents: 999, line: null },
+          { id: "coins-2300", coins: 2300, cents: 1999, line: leftLine },
+          { id: "coins-6000", coins: 6000, cents: 4999, line: leftLine },
+        ],
+      },
+    }),
+  );
+  const box = await page.locator(".coins-packs").boundingBox();
+  await layer.getByRole("button", { name: "Close" }).click();
+  await pill.click();
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(2);
+  await expect(page.locator(".coins-pack.greyed[data-pack='coins-2300']")).toBeVisible();
+  // (Greyed, never removed: the packs keep their box.)
+  expectSameBoxes((await page.locator(".coins-packs").boundingBox())?.height, box?.height);
+  // (aria-disabled, so Playwright won't tap it unforced; a finger can, and the tap shows why.)
+  await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
+  await expect(page.locator(".coins-lead")).toHaveText(leftLine);
+  await expect(page.locator(".coin-checkout")).toHaveCount(0);
+  await page.unroute("**/api/buy");
+
+  // Not on sale (PAYMENTS.live off, the server's switch, Dec 3; production's answer until purchases open): every pack drawn and greyed,
+  // never hidden, its line in the box, and a tap shows it with no band question and no checkout.
+  const notOnSale = "Coin packs aren't on sale yet. You can earn coins by playing.";
+  await page.route("**/api/buy", (route) =>
+    route.fulfill({
+      json: { line: notOnSale, askBand: false, held: false, leftCents: null, headsUp: false, packs: PAYMENTS.packs.map((p) => ({ ...p, line: notOnSale })) },
+    }),
+  );
+  await layer.getByRole("button", { name: "Close" }).click();
+  await pill.click();
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(PAYMENTS.packs.length);
+  expect((await page.locator(".coins-packs").boundingBox())?.height).toBe(box?.height);
+  await expect(page.locator(".coins-lead")).toHaveText(notOnSale);
+  await page.locator(".coins-pack[data-pack='coins-520'] .coins-buy").click({ force: true });
+  await expect(page.locator(".coins-lead")).toHaveText(notOnSale);
+  await expect(page.locator(".coin-checkout, .coin-band")).toHaveCount(0);
+  await page.unroute("**/api/buy");
+
+  // The server's packs, never the app's (review M2): a deploy changed the first pack (250 coins for $2.49) and dropped the last; this
+  // app is older. The screen draws the server's coins and price, the checkout too, and the dropped pack stays in its place, greyed.
+  const changed = { line: null, askBand: false, held: false, leftCents: null, headsUp: false };
+  await page.route("**/api/buy", (route) =>
+    route.fulfill({
+      json: {
+        ...changed,
+        packs: [
+          { id: "coins-200", coins: 250, cents: 249, line: null },
+          { id: "coins-520", coins: 520, cents: 499, line: null },
+          { id: "coins-1100", coins: 1100, cents: 999, line: null },
+          { id: "coins-2300", coins: 2300, cents: 1999, line: null },
+        ],
+      },
+    }),
+  );
+  await layer.getByRole("button", { name: "Close" }).click();
+  await pill.click();
+  const firstPack = page.locator(".coins-pack[data-pack='coins-200']");
+  await expect(firstPack).toContainText("250 coins");
+  await expect(firstPack.locator(".coins-buy")).toHaveText("$2.49");
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(1);
+  await expect(page.locator(".coins-pack.greyed[data-pack='coins-6000']")).toBeVisible();
+  // (Best value from the packs on sale: the server dropped 6,000, so it's the 2,300.)
+  await expect(page.locator(".coins-pack.best")).toHaveAttribute("data-pack", "coins-2300");
+  expectSameBoxes((await page.locator(".coins-packs").boundingBox())?.height, box?.height);
+  await firstPack.locator(".coins-buy").click();
+  await expect(page.locator(".coin-checkout")).toContainText("250 coins for $2.49");
+  await expect(page.locator(".coin-checkout").getByRole("button", { name: "Pay $2.49" })).toBeVisible();
+  await page.locator(".coin-checkout").getByRole("button", { name: "Cancel" }).click();
+  await page.locator(".coins-pack[data-pack='coins-6000'] .coins-buy").click({ force: true });
+  await expect(page.locator(".coins-lead")).toHaveText("That coin pack isn't sold.");
+  await page.unroute("**/api/buy");
+  // The bottom line's Refunds and chargebacks: the Handbook at its Refunds chapter.
+  await layer.locator(".coins-refunds-link").click();
+  await expect(layer).toHaveCount(0);
+  await expect(page.locator("#hb-refunds")).toBeInViewport();
+
+  // The profile's line, and Purchases with each order number.
+  await page.goto("/profile");
+  const line = page.locator(".profile-coin-line");
+  await expect(line).toContainText(`Total coins ${(before + 720).toLocaleString("en-US")} · Refundable 720`);
+  await line.click();
+  const rows = page.locator(".purchases-sheet .purchase-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("520 coins");
+  await expect(rows.first()).toContainText("$4.99");
+  await expect(rows.first()).toContainText("Paid");
+  await expect(rows.first().locator(".purchase-order code")).toHaveText(/^[0-9A-F]{4}(-[0-9A-F]{4}){5}$/);
+  // The line's numbers come from one read; when it fails, both show "…", never a made-up 0 (review m3).
+  await page.route("**/api/buy/purchases", (route) => route.fulfill({ status: 500, json: { message: "Something went wrong." } }));
+  await page.reload();
+  await expect(line).toContainText("Total coins … · Refundable …");
+  await page.unroute("**/api/buy/purchases");
+});
+
+test("refunds (payments PR 9): from your profile's coin line, a purchase's Refund, its confirmation, the message with its optional comment (Submit greyed until there's text), then the row greyed with its line; the item returns; the app's own card and buttons (Eric, Dec 2: no FF blue box); every row one height, 320 px too; held, Refund greyed; nothing moves", async ({ page }) => {
+  test.setTimeout(90_000);
+  const me = await asSignedIn(page, "refund");
+  await page.goto("/profile");
+  // Two purchases, through the stand-in checkout (the real rule and credit): the band answered first, as the coin screen does. The first
+  // aged past the 14 days, so its Refund is greyed with the longest reason (three lines at 320 px: the review's finding 8).
+  const origin = new URL(page.url()).origin;
+  const post = (path: string, data: unknown) => page.request.post(path, { headers: { origin, "content-type": "application/json" }, data });
+  expect((await post("/api/buy/band", { band: "18+" })).ok()).toBe(true);
+  expect((await post("/api/buy/fake", { pack: "coins-200" })).ok()).toBe(true);
+  const days15 = 15 * 86_400_000;
+  await localSql(page, "UPDATE purchases SET paid_at = paid_at - ?, created_at = created_at - ? WHERE user_id = ?", days15, days15, me);
+  expect((await post("/api/buy/fake", { pack: "coins-200" })).ok()).toBe(true);
+  await page.reload();
+  const line = page.locator(".profile-coin-line");
+  await expect(line).toContainText("Refundable 200");
+  await line.click();
+  const sheet = page.locator(".purchases-sheet");
+  const row = sheet.locator(".purchase-row").first();
+  const refund = row.locator(".purchase-refund");
+  await expect(refund).toHaveText("Refund $1.99 (200 coins)");
+  await expect(row.locator(".purchase-refund-line")).toContainText("You can refund the coins you haven't spent until");
+  const old = sheet.locator(".purchase-row").nth(1);
+  await expect(old.locator(".purchase-refund")).toHaveAttribute("aria-disabled", "true");
+  await expect(old.locator(".purchase-refund-line")).toHaveText("Coins can be refunded for 14 days after you buy them. For anything else, email support@hunchess.com.");
+  const rowBox = await row.boundingBox();
+  // Every row one height, refundable or not, at this width and at 320 px (where the past-14-days line takes three lines).
+  const heights = () => sheet.locator(".purchase-row").evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
+  const oneHeight = async () => {
+    // (Once the sheet's own slide-in has ended: rows read mid-slide differ by a fraction of a pixel.)
+    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const at = page.viewportSize()!;
+    for (const width of [at.width, 320]) {
+      await page.setViewportSize({ width, height: at.height });
+      const h = await heights();
+      expect(new Set(h).size, `rows at ${width} px: ${h.join(", ")}`).toBe(1);
+    }
+    await page.setViewportSize(at);
+  };
+  await oneHeight();
+  // The item returns: none bought with coins yet (the coin shop is free while testing), and both returns left.
+  await expect(sheet.locator(".purchases-returns-line")).toHaveText("You can return 2 more items that you bought with coins, and get those coins back.");
+  await expect(sheet.locator(".purchases-returns-empty")).toHaveText("Items you buy with coins show here.");
+
+  // The confirmation: Cancel changes nothing.
+  await refund.click();
+  const ask = page.locator(".purchase-refund-ask");
+  await expect(ask).toContainText("Refund this purchase?");
+  await expect(ask).toContainText("You'll get $1.99 back the way you paid, and 200 coins come off your balance.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await refund.click();
+  // The app's own card and buttons (Eric, Dec 2: "keep our normal color scheme ... we don't want the blue there"): no FF window, no ▶,
+  // each button in the app's font with no hard pixel shadow (finding 5's doubled labels).
+  const plain = async (moment: typeof ask) => {
+    await expect(moment).toHaveClass(/\bfd-sheet\b/);
+    await expect(moment.locator(".ff-window, .ff-button")).toHaveCount(0);
+    await expect(moment).not.toContainText("▶");
+    for (const b of await moment.getByRole("button").all()) {
+      const look = await b.evaluate((el) => ({ font: getComputedStyle(el).fontFamily, shadow: getComputedStyle(el).textShadow }));
+      expect(look.font).toMatch(/^"?Archivo/);
+      expect(look.shadow).toBe("none");
+    }
+  };
+  await plain(ask);
+  await ask.getByRole("button", { name: "Refund" }).click();
+
+  // The message, Eric's words; Submit greyed until there's text; then the thanks.
+  const done = page.locator(".purchase-refunded");
+  await expect(done).toContainText("$1.99 is on its way back to you.");
+  await expect(done).toContainText(
+    "Sorry you weren't happy. Please keep your items as a thanks for trying HunChess. If there's something we could be doing better, tell us below (optional).",
+  );
+  const submit = done.getByRole("button", { name: "Submit" });
+  await expect(submit).toBeDisabled();
+  await plain(done);
+  // (Measured once its entrance, the app sheet's slide-in, has ended: a box read mid-slide is off by a fraction of a pixel.)
+  await done.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const doneBox = await done.boundingBox();
+  await done.getByLabel("Your comment (optional)").fill("More bosses, please.");
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(done.locator(".coin-dialog-msg")).toHaveText("Thanks! We read every one.");
+  await expect(submit).toBeDisabled();
+  expectSameBoxes((await done.boundingBox())?.height, doneBox?.height);
+  await done.getByRole("button", { name: "Close" }).click();
+  await expect(done).toHaveCount(0);
+
+  // The row: refunded, its Refund greyed with the reason under it, the same height; the line's refundable is 0.
+  await expect(row.locator(".purchase-status")).toHaveText("Refunded");
+  await expect(refund).toHaveText("Refund");
+  await expect(refund).toHaveAttribute("aria-disabled", "true");
+  await expect(row.locator(".purchase-refund-line")).toHaveText("This purchase has been refunded.");
+  await expect(sheet.locator(".purchases-line")).toContainText("Refundable 0");
+  expectSameBoxes((await row.boundingBox())?.height, rowBox?.height);
+  await oneHeight();
+  // A greyed Refund's tap opens nothing.
+  await refund.click({ force: true });
+  await expect(ask).toHaveCount(0);
+  // Escape closes the sheet (no moment over it).
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(line).toContainText("Refundable 0");
+
+  // Held (the 3rd refund or a chargeback; Eric, Dec 2: "abuse quietly greys refunds"): a new purchase's Refund is greyed with the hold's
+  // line, shown and never hidden, and its row keeps the one height.
+  expect((await post("/api/buy/fake", { pack: "coins-200" })).ok()).toBe(true);
+  await localSql(page, "UPDATE users SET hold_until = ? WHERE id = ?", Date.now() + 86_400_000, me);
+  await page.reload();
+  await line.click();
+  const held = sheet.locator(".purchase-row").first();
+  await expect(held.locator(".purchase-refund")).toHaveText("Refund");
+  await expect(held.locator(".purchase-refund")).toHaveAttribute("aria-disabled", "true");
+  await expect(held.locator(".purchase-refund-line")).toHaveText("Refunds aren't available on this account. Email support@hunchess.com with the order number.");
+  // And the line counts none refundable while held (the 200 just bought are unspent), so it never points to a greyed Refund.
+  await expect(sheet.locator(".purchases-line")).toContainText("Refundable 0");
+  await oneHeight();
 });

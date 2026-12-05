@@ -256,10 +256,48 @@
   pointer-events: none;
 }
 /*
+ * The first-time hint (Dec 4, hint.ts; Eric: "the white's the way to go"): a white bubble with a tail, over your pawn, the look of the
+ * bosses' speech bubble. Placed by the town's loop (its transform), hidden until then; a tap goes through it.
+ */
+.town-hint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  visibility: hidden;
+  pointer-events: none;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: #fff;
+  color: #1d1b19;
+  font: 500 13px/1.34 Archivo, system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+}
+.town-hint[data-show="1"] {
+  visibility: visible;
+}
+.town-hint::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: #fff;
+  border-bottom: 0;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.18));
+}
+/*
  * The map's bottom right corner (Eric, Nov 4, town-arrow-keys-v3): the arrow keys on top (up over the middle; left, down, right in a
  * row), and under them the zoom pill and the focus button, together as wide as the keys (3 keys and 2 gaps: 87 px), right-aligned.
+ * A touch screen's are 44 px (Dec 4: a finger's size, as the bar's buttons; 3 keys and 2 gaps: 140 px), in the same places; a mouse's
+ * stay 27 px. One size (--key) and one gap (--key-gap) lay out the whole corner.
  */
 .town-controls {
+  --key: 27px;
+  --key-gap: 3px;
+  --key-icon: 12px;
   position: absolute;
   right: calc(14px + env(safe-area-inset-right));
   bottom: calc(14px + env(safe-area-inset-bottom));
@@ -276,9 +314,9 @@
 }
 .town-keys {
   display: grid;
-  grid-template-columns: repeat(3, 27px);
-  grid-template-rows: repeat(2, 27px);
-  gap: 3px;
+  grid-template-columns: repeat(3, var(--key));
+  grid-template-rows: repeat(2, var(--key));
+  gap: var(--key-gap);
 }
 /* A key: see-through white, a thin dark outline, a chevron; held (a press or a key), dark with a white chevron, a pixel lower. */
 .town-key {
@@ -296,8 +334,8 @@
 }
 .town-key svg {
   display: block;
-  width: 12px;
-  height: 12px;
+  width: var(--key-icon);
+  height: var(--key-icon);
 }
 .town-key.on {
   background: rgba(31, 37, 48, 0.72);
@@ -324,12 +362,13 @@
 .town-hud {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--key-gap);
 }
+/* The zoom pill: − and +, two keys and a gap wide. Each greys at its end (the farthest step, the closest) and can't be pressed there. */
 .town-zoom {
   display: flex;
-  width: 57px;
-  height: 27px;
+  width: calc(var(--key) * 2 + var(--key-gap));
+  height: var(--key);
   box-sizing: border-box;
   border-radius: 999px;
   background: #fff;
@@ -339,23 +378,27 @@
 .town-zoom button {
   flex: 1 1 0;
   min-width: 0;
-  height: 27px;
+  height: var(--key);
   padding: 0;
   border: 0;
   background: #fff;
   color: #1f2530;
-  font: 700 15px Archivo, sans-serif;
+  font: 700 calc(var(--key-icon) * 1.25) Archivo, sans-serif;
   cursor: pointer;
 }
-.town-zoom button[aria-pressed="true"] {
-  background: #1f2530;
-  color: #fff;
+.town-zoom button + button {
+  border-left: 1px solid rgba(31, 37, 48, 0.14);
+}
+.town-zoom button:disabled {
+  background: #e9ebee;
+  color: rgba(31, 37, 48, 0.3);
+  cursor: default;
 }
 /* The focus button: round, as high as the keys, an icon and no words (its name, "Back to me", is its aria-label). */
 .town-recenter {
   flex: none;
-  width: 27px;
-  height: 27px;
+  width: var(--key);
+  height: var(--key);
   padding: 0;
   display: grid;
   place-items: center;
@@ -368,8 +411,28 @@
 }
 .town-recenter svg {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: calc(var(--key-icon) * 4 / 3);
+  height: calc(var(--key-icon) * 4 / 3);
+}
+@media (pointer: coarse) {
+  .town-controls {
+    --key: 44px;
+    --key-gap: 4px;
+    --key-icon: 18px;
+  }
+  .town-key {
+    border-radius: 10px;
+  }
+  /* Inside a shop the keys stay their old 27 px for now (Dec 4): the rooms' cards (the Battle Tower's clerk) were laid out above
+     keys that size and don't fit above 44 px ones on a phone. docs/decisions/2026-12-04-shop-keys-stay.md. */
+  .town-inside > .town-controls {
+    --key: 27px;
+    --key-gap: 3px;
+    --key-icon: 12px;
+  }
+  .town-inside > .town-controls .town-key {
+    border-radius: 7px;
+  }
 }
 /*
  * The cards over a boss, a home, the Colosseum, a chess table or a person (slice 4's cards; since Oct 28, Eric's mockup: "dark card",
@@ -974,10 +1037,11 @@ button.town-pic.player {
   border: 1.5px solid #d9bb8c;
   background: #20212a;
   color: #f2f2f2;
-  font: 400 10.5px/1.25 system-ui, sans-serif;
+  font: 400 10px/1.2 system-ui, sans-serif;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  /* (2 px, Nov 27: the report's stalls row and its long-frames line still fit a phone's box.) */
+  gap: 2px;
 }
 .tfr-panel b {
   color: #fff;
@@ -994,6 +1058,7 @@ button.town-pic.player {
 }
 .tfr-dev,
 .tfr-most,
+.tfr-out,
 .tfr-ups {
   color: #c9c9d2;
 }
@@ -1006,7 +1071,7 @@ button.town-pic.player {
 }
 .tfr-parts {
   border-collapse: collapse;
-  font: 400 10px/1.15 ui-monospace, monospace;
+  font: 400 10px/1.1 ui-monospace, monospace;
   width: 100%;
 }
 .tfr-parts th,
@@ -1072,6 +1137,11 @@ button.town-pic.player {
 .town-loading {
   z-index: 30;
   background: #1b1830;
+}
+/* (Nov 27) Squeezed too narrow on a computer: the same card and one line, the town paused under it; centered, the line wrapping in the box. */
+.town-narrow .boss-loading-title {
+  max-width: calc(100% - 32px);
+  text-align: center;
 }
 /* The street town couldn't load (Nov 13; gl-fail.ts): the same card, its line and a Reload button. */
 .town-broken .town-btn {

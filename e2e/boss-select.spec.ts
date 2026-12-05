@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { adminFirstBosses, playableBosses, unlockBosses } from "@chessroyale/core";
-import { asAdmin, named, openBossRaid, openSoloBoss, test } from "./helpers.ts";
-import { SAY_AT, SAY_AT_DEFAULT, rowSizes } from "../packages/app/src/characters/boss-select.ts";
+import { asAdmin, localSql, named, openBossRaid, openSoloBoss, test , readsProfile } from "./helpers.ts";
+import { SAY_AT, SAY_AT_DEFAULT, SELECT_LINES, rowSizes } from "../packages/app/src/characters/boss-select.ts";
 /** A guest's tiles, counted from the roster: the bosses you can meet, each boss unlocked by a win (his card: the Stranger, Nov 27), the
  * Hidden Boss's tile and "?". (Hard numbers here broke when he went live: 16 then 17.) */
 const GUEST_TILES = playableBosses().length + unlockBosses().length + 2;
@@ -114,13 +114,13 @@ test("the tiles and the stage: a tap drops the boss on, plays its sound once and
   await expect.poll(async () => (await sounds(page)).filter((s) => s.startsWith("tigerHello")).length).toBe(1);
   await expect.poll(async () => BABUR.includes((await bubble(page).getAttribute("aria-label")) ?? "")).toBe(true);
 
-  // Folio: its idle on the stage, a page turning and a flap of its wing once, its one line.
+  // Folio: its idle on the stage, a page turning and a flap of its wing once, one of its lines (four since Dec 5).
   await tile(page, "Folio").click();
   await expect(page.locator(".bs-stage .bs-sprite")).toHaveAttribute("data-fx", "folio");
   await expect(page.locator(".bs-name")).toHaveText("Folio");
   await expect(page.locator(".bs-level")).toHaveText("Medium");
   await expect.poll(async () => (await sounds(page)).filter((s) => s.startsWith("folioHello")).length).toBe(1);
-  await expect.poll(() => bubble(page).getAttribute("aria-label")).toBe("Every game's a draft. Write one?");
+  await expect.poll(async () => SELECT_LINES.folio!.includes((await bubble(page).getAttribute("aria-label")) ?? "")).toBe(true);
   // (Its select line is said in the select's own voice: its whisper is the battle's, never heard here.)
   expect((await sounds(page)).filter((s) => s.startsWith("folioVoice"))).toEqual([]);
 
@@ -636,7 +636,20 @@ test("the layout: the stage under the tiles, the ways to play under the stage an
       await page.locator(".bs-spot:not(.bs-mine) .bs-fig").evaluateAll((es) =>
         Promise.all(es.flatMap((e) => e.getAnimations()).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)),
       );
-      const fig = (await page.locator(".bs-sprite").boundingBox())!;
+      // (What he draws, read from the canvas's painted pixels: its frame's empty room may hang off the spot since Dec 4, when he stands by
+      // his body's middle and is drawn smaller rather than slid aside where his drawing is wide.)
+      const fig = await page.locator(".bs-sprite").evaluate((c: HTMLCanvasElement) => {
+        const { data, width, height } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+        let a = width;
+        let b = -1;
+        for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]! > 0) (a = Math.min(a, x)), (b = Math.max(b, x));
+        const r = c.getBoundingClientRect();
+        const k = r.width / width;
+        // (A mirrored figure is drawn turned about its box's middle.)
+        const turned = getComputedStyle(c).transform.startsWith("matrix(-1");
+        const [l, rr] = turned ? [width - 1 - b, width - 1 - a] : [a, b];
+        return { x: r.left + l * k, width: (rr - l + 1) * k };
+      });
       expect(fig.x, `${w} ${name}`).toBeGreaterThanOrEqual(stage.x - 1);
       expect(fig.x + fig.width, `${w} ${name}`).toBeLessThanOrEqual(stage.x + stage.width + 1);
       expect(await sideways(page), `${w} ${name}`).toBe(0);
@@ -699,7 +712,7 @@ test("home's Boss Battle card: a still portrait that moves on to the next boss y
  */
 async function rated(page: Page, rating: number, admin = false) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     try {
       const res = await route.fetch();
       const body = await res.json().catch(() => null);
@@ -815,10 +828,80 @@ test("the stage shows no number (Eric, Oct 25), the difficulty's name (Medium by
   expect(await sideways(page)).toBe(0);
 });
 
+test("a boss you've beaten wears a green ribbon on his platform (Eric, Dec 4): at the difficulties you've beaten him on alone, on every one for a win with no difficulty kept, none for a boss not beaten; in the platform's own box, so nothing moves; the tiles have no marks and their titles still say it; Boss alone's menu keeps its mark", async ({ page }) => {
+  test.skip(desktop(), "one run is enough: a phone");
+  await named(page, "Marker");
+  await page.goto("/?mode=raid");
+  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+  const clown = tile(page, "Boingo the Clown");
+  const ribbon = page.locator(".bs-spot:not(.bs-mine) .bs-ribbon");
+  const harder = page.getByRole("button", { name: "Harder" });
+  // (Boxes on the page: his spot, his platform, his name, the difficulty and what's under them.)
+  const frame = () => page.evaluate(() => [".bs-spot:not(.bs-mine)", ".bs-spot:not(.bs-mine) > .dv-st-plat", ".bs-name", ".bs-diff", ".bs-dots", ".bs-stage"].map((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.x + scrollX, r.y + scrollY, r.width, r.height]; }));
+  // Not beaten yet: no ribbon, and no mark on any tile (Dec 4); the tile's title says it.
+  await clown.click();
+  await expect(page.locator(".bs-name")).toHaveText("Boingo the Clown");
+  await expect(clown).toHaveAttribute("title", "Not beaten yet");
+  await expect(ribbon).toHaveCount(0);
+  await expect(page.locator(".bs-tile .boss-mark")).toHaveCount(0);
+  const before = await frame();
+  // What the server keeps: a Boss alone win on Hard (its result, and fair play's row with Hard's Maia rating), an online raid's win
+  // (no difficulty), a loss on Very hard.
+  await localSql(
+    page,
+    "INSERT INTO results (user_id, mode, online, placement, players, team_won, boss_id, played_at) VALUES (?, 'boss', 0, 1, 1, 1, 'clown', 1), (?, 'boss', 1, 1, 8, 1, 'gingerbread', 2), (?, 'boss', 0, 1, 1, 0, 'sawyer', 3)",
+    id,
+    id,
+    id,
+  );
+  await localSql(page, "INSERT INTO fairplay_bosses (user_id, at, kind, battle, boss, level, outcome) VALUES (?, 1, 'alone', 'e2e:a', 'clown', 2050, 'won'), (?, 3, 'alone', 'e2e:b', 'sawyer', 2500, 'lost')", id, id);
+  await page.reload();
+  await clown.click();
+  await expect(clown).toHaveAttribute("title", "Beaten on Hard");
+  await expect(page.locator(".bs-tile .boss-mark")).toHaveCount(0);
+  // Beaten on Hard: the ribbon on Medium (the default) and on Hard, none on Very hard; nothing moves as it comes and goes.
+  await expect(page.locator(".bs-level")).toHaveText("Medium");
+  await expect(ribbon).toBeVisible();
+  expect(await frame(), "the ribbon on: nothing moved").toEqual(before);
+  // (In the platform's own box, its band inside the platform's left half, in our green: the dark theme's or the light theme's.)
+  const boxes = await page.evaluate(() => {
+    const box = (q: string) => { const r = document.querySelector(`.bs-spot:not(.bs-mine) ${q}`)!.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+    return { plat: box("> .dv-st-plat"), svg: box(".bs-ribbon"), band: box(".bs-ribbon .rb") };
+  });
+  expect(boxGap(boxes.plat, boxes.svg)).toBeLessThan(0.5);
+  expect(boxes.band.width).toBeGreaterThanOrEqual(10);
+  expect(boxes.band.x).toBeGreaterThanOrEqual(boxes.plat.x);
+  expect(boxes.band.x + boxes.band.width).toBeLessThanOrEqual(boxes.plat.x + boxes.plat.width / 2);
+  expect(boxes.band.y).toBeGreaterThanOrEqual(boxes.plat.y - 0.5);
+  expect(boxes.band.y + boxes.band.height).toBeLessThanOrEqual(boxes.plat.y + boxes.plat.height + 0.5);
+  await expect(ribbon.locator(".rb")).toHaveCSS("fill", /^rgb\((34, 197, 94|31, 170, 79)\)$/);
+  await harder.click();
+  await expect(page.locator(".bs-level")).toHaveText("Hard");
+  await expect(ribbon).toBeVisible();
+  await harder.click();
+  await expect(page.locator(".bs-level")).toHaveText("Very hard");
+  await expect(ribbon).toHaveCount(0);
+  expect(await frame(), "the ribbon off: nothing moved").toEqual(before);
+  // A raid's win keeps no difficulty: his ribbon on every difficulty. A boss you only lost to: none.
+  await tile(page, "Ginger").click();
+  await expect(tile(page, "Ginger")).toHaveAttribute("title", "Beaten");
+  await expect(ribbon).toBeVisible();
+  await tile(page, "Sawyer").click();
+  await expect(tile(page, "Sawyer")).toHaveAttribute("title", "Not beaten yet");
+  await expect(page.locator(".bs-name")).toHaveText("Sawyer");
+  await expect(ribbon).toHaveCount(0);
+  // Boss alone's menu keeps its mark on his portrait's corner, and the same words.
+  await clown.click();
+  await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
+  const row = page.getByRole("dialog", { name: "Boss alone" }).locator(".boss-row:not(.match)");
+  await expect(row).toHaveAttribute("title", "Beaten on Hard");
+  await expect(row.locator(".br-icon .boss-mark.won")).toHaveAttribute("data-level", "hard");
+});
+
 test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; five difficulty levels, the arrows stepping through them and stopping at the ends (greyed there, not hidden); your two invite circles are there, named, and nothing moves", async ({ page }) => {
   await named(page, "Party");
   await page.goto("/");
-  await expect(page.getByRole("main").locator(".rd-card").filter({ hasText: /^Boss BattleAny boss, up to 3$/ })).toBeVisible();
+  await expect(page.getByRole("main").locator(".rd-card").filter({ hasText: /^Boss Battle$/ })).toBeVisible();
   await openSoloBoss(page);
   const level = page.locator(".bs-level");
   const easier = page.getByRole("button", { name: "Easier" });
@@ -832,12 +915,23 @@ test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; fi
   await expect(level).toHaveText("Medium");
   const still = await frame();
   const colors = new Set<string>();
+  let arrowsMid: number | undefined;
   const seen = async (name: string, dotAt: number) => {
     await expect(level).toHaveText(name);
     colors.add(await level.evaluate((e) => getComputedStyle(e).color));
     await expect(page.locator(".bs-dot").nth(dotAt)).toHaveClass(/\bon\b/);
     expect(await page.locator(".bs-dot.on").count()).toBe(1);
     expect(await frame(), `${name}: nothing moves`).toEqual(still);
+    // Its name sits in the middle between the two arrows, which stay where they are (Eric, Dec 4: "VERY HARD" sat 4 px to the right).
+    const mid = await page.evaluate(() => {
+      const [l, r] = [...document.querySelectorAll(".bs-diff .bs-arrow")].map((e) => e.getBoundingClientRect());
+      const text = document.createRange();
+      text.selectNodeContents(document.querySelector(".bs-level")!);
+      const t = text.getBoundingClientRect();
+      return { arrows: (l!.right + r!.left) / 2, text: t.x + t.width / 2 };
+    });
+    expect(Math.abs(mid.text - mid.arrows), `${name}: centered between the arrows`).toBeLessThanOrEqual(1);
+    expect(mid.arrows, `${name}: the arrows stay in place`).toBe((arrowsMid ??= mid.arrows));
   };
   await easier.click();
   await seen("Easy", 1);
@@ -854,10 +948,61 @@ test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; fi
   await harder.click({ force: true });
   await seen("Very hard", 4);
   expect(colors.size, "each level its own color").toBe(5);
-  // Remembered by its stored id: a reload keeps it.
+  // Remembered by its stored id: a reload keeps it. (A reload stays on Boss Battle since Dec 3: one history step per page.)
   await page.reload();
-  await openSoloBoss(page);
+  await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
   await expect(page.locator(".bs-level")).toHaveText("Very hard");
+});
+
+// Every boss centered on his platform at every size, nothing overlapping (Eric, Dec 4: "we need to go through every fucking screen size and
+// make sure that these bosses are standing in the center"; "centered from their body ... they should all be down on the platform the same
+// amount"). Every tile an admin has, at the phones' and the computers' sizes and a 900 to 1100 px computer window whose grid goes four
+// rows (Eric's: START sat over the difficulty row). His body's middle (data-mid, measured from his drawing: characters/stand.ts) within
+// 2 px of the platform's middle, his soles (data-sole) on the platform's line within 1 px, START over neither the difficulty row nor the
+// stage, no page scroll. docs/decisions/2026-12-04-boss-stage-center.md.
+test("every boss stands on his platform's middle by his body, his soles on its line, at every size; START clear of the difficulty row and the stage, no scroll (Eric, Dec 4)", async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await named(page, "Selector");
+  await asAdmin(page);
+  const sizes = desktop() ? [[1024, 768], [1280, 800], [1366, 768], [1536, 864], [1920, 1080], [1100, 720], [900, 700]] : [[360, 640], [390, 844], [428, 746]];
+  for (const [w, h] of sizes as [number, number][]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/");
+    await openSoloBoss(page);
+    const names = (await page.locator(".bs-tile").evaluateAll((es) => es.map((e) => e.getAttribute("aria-label")!))).filter((n) => n !== "Random boss");
+    let last = "";
+    for (const name of names) {
+      const at = `${w}x${h} ${name}`;
+      await tile(page, name).first().click();
+      // (His figure comes with the match's screens: wait for this boss's paint, #759.)
+      await expect.poll(async () => (await figureDrawn(page)) && (await page.locator(".bs-stand canvas").getAttribute("data-fx")) !== last, { timeout: 15_000, message: `${at}: drawn` }).toBe(true);
+      last = (await page.locator(".bs-stand canvas").getAttribute("data-fx"))!;
+      const m = await page.evaluate(() => {
+        const cv = document.querySelector<HTMLCanvasElement>(".bs-spot:not(.bs-mine) .bs-stand canvas")!;
+        const stand = cv.closest<HTMLElement>(".bs-stand")!;
+        const r = cv.getBoundingClientRect();
+        const spot = document.querySelector(".bs-spot:not(.bs-mine)")!.getBoundingClientRect();
+        const plat = document.querySelector(".bs-spot:not(.bs-mine) > .dv-st-plat")!.getBoundingClientRect();
+        const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+        const over = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const start = box(".bs-start");
+        return {
+          mid: r.left + Number(stand.dataset.mid) * (r.width / cv.width) - (plat.left + plat.width / 2),
+          // (The platform's line: 12% up the spot, where `.bs-fig` stands the figure.)
+          sole: r.top + (Number(stand.dataset.sole) + 1) * (r.height / cv.height) - (spot.bottom - 0.12 * spot.height),
+          diff: over(start, box(".bs-diff")),
+          stage: over(start, box(".bs-stage")),
+          scroll: document.documentElement.scrollHeight - innerHeight,
+        };
+      });
+      expect(Math.abs(m.mid), `${at}: his body's middle from the platform's (px)`).toBeLessThanOrEqual(2);
+      expect(Math.abs(m.sole), `${at}: his soles from the platform's line (px)`).toBeLessThanOrEqual(1);
+      expect(m.diff, `${at}: START over the difficulty row`).toBe(false);
+      expect(m.stage, `${at}: START over the stage`).toBe(false);
+      expect(m.scroll, `${at}: no page scroll`).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test("Chandy stands as tall as the others on the stage, sized by his body, not his rifle's room (Eric, Nov 18: \"why is this mofo so SMALL\")", async ({ page }) => {

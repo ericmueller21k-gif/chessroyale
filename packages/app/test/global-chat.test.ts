@@ -38,6 +38,15 @@ describe("global chat in the app", () => {
     expect(c.lines().map((l) => l.n)).toEqual([1, 2, 4]);
   });
 
+  it("a line the server took out (a moderator's Remove, Dec 3) leaves the list, and isn't taken again", () => {
+    const c = new GlobalChatStore();
+    c.take({ n: 3, lines: [line(1), line(2), line(3)] });
+    c.take({ n: 3, lines: [], gone: [2] });
+    expect(c.lines().map((l) => l.n)).toEqual([1, 3]);
+    c.take({ n: 4, reset: true, lines: [line(1), line(2), line(4)], gone: [2] });
+    expect(c.lines().map((l) => l.n)).toEqual([1, 4]);
+  });
+
   it("mirrors the server's limit: 5 s after a line goes, or when the server says", async () => {
     vi.useFakeTimers({ now: T0 });
     const c = new GlobalChatStore();

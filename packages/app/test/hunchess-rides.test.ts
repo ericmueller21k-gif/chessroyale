@@ -87,5 +87,8 @@ describe("no purity or shine for a HunChess ride on a profile (Nov 6)", () => {
     // Every other item still lists its purity, and Shiny at 90%+.
     expect(wornDetails("ride", { def: "balloon-pup", color: "cobalt", blemish: 40, seed: 7 })).toEqual(["Ride", "Cobalt", "60% pure"]);
     expect(wornDetails("head", { def: "beanie", color: "red", blemish: 2, seed: 7 })).toEqual(["Head", "Red", "98% pure", "Shiny"]);
+    // And Sparkle at 80% to 89.9% (Dec 5), nothing at 79.9%.
+    expect(wornDetails("head", { def: "beanie", color: "red", blemish: 15, seed: 7 })).toEqual(["Head", "Red", "85% pure", "Sparkle"]);
+    expect(wornDetails("head", { def: "beanie", color: "red", blemish: 20.1, seed: 7 })).toEqual(["Head", "Red", "79.9% pure"]);
   });
 });

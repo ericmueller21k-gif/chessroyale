@@ -1,28 +1,42 @@
 import { DurableObject } from "cloudflare:workers";
-import { CHAT_MOD, coinsPaid } from "@chessroyale/core";
+import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid } from "@chessroyale/core";
 import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
 import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
 import { accountOf, ageAnswer, isSignedIn, signInRequired, withSecrets } from "./api.ts";
 import { d1Sql, ensureSchema, shopState } from "./accounts.ts";
-import { eligibleForRanked } from "./fairplay.ts";
 import { chatBlock } from "./chat-mod.ts";
-import { recordDuel, type FinishedDuel } from "./ranked.ts";
+import { recordDuel, recordEventGame, type FinishedDuel } from "./ranked.ts";
+import type { GameReport } from "./events.ts";
+import { judgeAsks, judgeRequest } from "./fairplay-duel.ts";
 import { grantXp } from "./xp.ts";
 import { isPaused, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { countCall } from "./ops.ts";
 import { serverError } from "./problems.ts";
+import { liveHub } from "./live-hub.ts";
 import type { Env } from "./index.ts";
+import { socketAllows } from "./socket-limits.ts";
+import { socketChatNo, socketRefusal } from "./typed-chat.ts";
 
 /** What a socket carries: its player's side (null: not one of the two). */
 interface Attached {
   color: Color | null;
   uid?: string;
-  /** Typed chat (typed-chat.ts): a signed-in account (may type once its chat is on), or a device the age gate marked too young. */
+  /**
+   * Chat's sender marks (typed-chat.ts `ChatSocket`), set as the socket opens and never from a message: a signed-in account on a device
+   * not too young (sends, and types once its chat is on), or a device the age gate marked too young. Neither: sends nothing.
+   */
   typer?: boolean;
   young?: boolean;
   /** A resident's (residents.ts): refused while PAUSE_RESIDENTS is on. */
   resident?: boolean;
+  /** Watching (`?watch=1`, the town's spectator view, Nov 27): hears the game as both players do, says nothing to it. */
+  watch?: true;
+  /**
+   * A watcher's one hello has been answered (any message after it closes its socket: `watcherMessage`); a player's socket has said hello
+   * once (Dec 3, the ranked audit's issue 5: a hello again on it is answered from the room alone, with no reads and no write).
+   */
+  hello?: true;
 }
 
 /**
@@ -38,6 +52,8 @@ export class DuelGame extends DurableObject<Env> {
   private recording = false;
   /** Chat moderation: when each side's chat ban was last read (in memory: a wake reads it again). */
   private chatChecked = new Map<Color, number>();
+  /** Telling the town its table is free is under way (`tellTown`; in memory: a wake tries again). */
+  private townTelling = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -50,20 +66,28 @@ export class DuelGame extends DurableObject<Env> {
     return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment() as Attached | null)?.color === c);
   }
 
+  /** Everyone watching (the town's spectator view). */
+  private watchers(): WebSocket[] {
+    return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment() as Attached | null)?.watch === true);
+  }
+
   private core(skip?: WebSocket): DuelCore {
+    const out = (to: WebSocket[], msg: object) => {
+      if (!to.length) return;
+      const text = JSON.stringify({ ...msg, now: Date.now() });
+      for (const ws of to) {
+        if (ws === skip) continue;
+        try {
+          ws.send(text);
+        } catch {
+          // Already closed.
+        }
+      }
+    };
     return new DuelCore(this.record!, {
       now: () => Date.now(),
-      send: (c, msg) => {
-        const text = JSON.stringify({ ...msg, now: Date.now() });
-        for (const ws of this.socketsOf(c)) {
-          if (ws === skip) continue;
-          try {
-            ws.send(text);
-          } catch {
-            // Already closed.
-          }
-        }
-      },
+      send: (c, msg) => out(this.socketsOf(c), msg),
+      watch: (msg) => out(this.watchers(), msg),
       connected: (c) => this.socketsOf(c).some((ws) => ws !== skip),
     });
   }
@@ -83,6 +107,29 @@ export class DuelGame extends DurableObject<Env> {
     if (at !== null) await this.ctx.storage.setAlarm(this.recording ? Math.max(at, Date.now() + RECORD_RETRY_MS) : at);
     else await this.ctx.storage.deleteAlarm();
     if (finished) this.ctx.waitUntil(this.recordFinished(finished));
+    this.tellTown(core);
+  }
+
+  /**
+   * A game found from a town's park table (the queue's `town`), now over: the town hears it (live-hub.ts townMatchOver), so its table
+   * is free and the two aren't shown seated there any more (Nov 27). Once; a call that fails is tried again at the next change, and as
+   * the room closes (the hub lets a match go after TOWN_TABLES.matchMaxMinutes whatever happens).
+   */
+  private tellTown(core: DuelCore) {
+    const r = this.record;
+    if (!r?.town || r.townTold || this.townTelling || !core.end || !this.env.LIVE) return;
+    this.townTelling = true;
+    this.ctx.waitUntil(
+      liveHub(this.env as Required<Pick<Env, "LIVE">>)
+        .townMatchOver(r.code)
+        .then(async () => {
+          if (this.record !== r) return;
+          r.townTold = true;
+          await this.ctx.storage.put("game", r);
+        })
+        .catch(() => undefined)
+        .finally(() => (this.townTelling = false)),
+    );
   }
 
   /** Runs `fn` on the room and stores it only if it changed something (a sync, or a refused move, changes nothing). */
@@ -100,6 +147,10 @@ export class DuelGame extends DurableObject<Env> {
   private async recordFinished(finished: NonNullable<ReturnType<DuelCore["takeFinished"]>>) {
     try {
       let outcomes: Record<Color, DuelOutcome> | null = null;
+      if (finished.event && this.env.DB) {
+        await this.recordEvent(finished as FinishedDuel & { event: NonNullable<FinishedDuel["event"]> });
+        return;
+      }
       if (finished.testSeconds && this.env.TEST_SWITCHES !== "1") {
         const unranked: DuelOutcome = { change: null, coins: 0, unranked: true };
         outcomes = { w: unranked, b: unranked };
@@ -108,13 +159,8 @@ export class DuelGame extends DurableObject<Env> {
         await ensureSchema(sql, this.env.DB);
         // (A recording that got this far before: its answer, kept, never asked of recordDuel again (its replay answers no rank-point change).)
         const kept = this.record?.ranks ?? null;
-        // (A player fair play is holding, in review, keeps their rank as it is, and earns nothing.)
         // (Ranked's leave rules, a dodge or a leave charged once: off while PAUSE_LEAVE_PENALTIES is on.)
-        outcomes =
-          kept ??
-          (await recordDuel(sql, finished, async (uid) => !(await eligibleForRanked(sql, uid).catch(() => true)), finished.endedAt, {
-            penalties: !isPaused(this.env, "leave-penalties"),
-          }));
+        outcomes = kept ?? (await recordDuel(sql, finished, finished.endedAt, { penalties: !isPaused(this.env, "leave-penalties") }));
         const played = finished.result !== "aborted";
         // (Ops' counts, /admin/ops: dodges and leaves charged.)
         if (outcomes && !kept) for (const o of [outcomes.w, outcomes.b]) if (o.conduct) countCall(`ranked.${o.conduct.kind}`);
@@ -137,6 +183,10 @@ export class DuelGame extends DurableObject<Env> {
         }
         // (A finished ranked game: maybe the Welcome Crate for either player, once ever: welcome.ts.)
         if (outcomes && played) for (const uid of [finished.players.w, finished.players.b]) await grantWelcomeCrate(sql, uid, Date.now()).catch(() => false);
+        // (Fair play's check: both devices score the game's positions and post their numbers; fairplay-duel.ts.)
+        // (Against a resident, our residents' program scores the person's moves instead: neither device is asked. fairplay-duel.ts judgeAsks.)
+        const judge = outcomes && played ? await judgeAsks(sql, finished).catch(() => ({ w: judgeRequest(finished.id, finished.moves) ?? undefined, b: judgeRequest(finished.id, finished.moves) ?? undefined })) : null;
+        if (outcomes && judge) outcomes = { w: judge.w ? { ...outcomes.w, judge: judge.w } : outcomes.w, b: judge.b ? { ...outcomes.b, judge: judge.b } : outcomes.b };
       }
       if (!this.record) return;
       const core = this.core();
@@ -147,6 +197,41 @@ export class DuelGame extends DurableObject<Env> {
     } finally {
       this.recording = false;
     }
+  }
+
+  /**
+   * A finished Weekly Cup game (Dec 3; docs/areas/events.md): kept in ranked_1v1_games with its event and no rank points (fair play's
+   * checks read it: ranked.ts recordEventGame), its result told to its event (event-do.ts gameOver; first, so a round never waits on a
+   * slow XP grant), then XP and play coins as any counted game, the Welcome Crate's check and fair play's devices' check. A forfeit (a
+   * first move that never came) is no game: nothing kept, nothing earned, only the result told. Each part is once, keyed by the game; a
+   * try that fails is tried again on the alarm (as a ranked game's recording).
+   */
+  private async recordEvent(f: FinishedDuel & { event: NonNullable<FinishedDuel["event"]> }) {
+    const sql = d1Sql(this.env.DB!);
+    await ensureSchema(sql, this.env.DB!);
+    const forfeit = f.reason === "no_first_move";
+    if (!forfeit) await recordEventGame(sql, f);
+    if (!this.record?.eventTold) {
+      if (!this.env.EVENTS) throw new Error("DuelGame: no EVENTS binding for a Weekly Cup game");
+      await this.env.EVENTS.get(this.env.EVENTS.idFromName(f.event.id)).gameOver(f.event.id, eventReport(this.record!, { result: f.result, reason: f.reason, at: f.endedAt }, forfeit ? null : f.id));
+      if (this.record) {
+        this.record.eventTold = true;
+        await this.ctx.storage.put("game", this.record);
+      }
+    }
+    const none: DuelOutcome = { change: null, coins: 0, unranked: true };
+    let outcomes: Record<Color, DuelOutcome> = { w: none, b: none };
+    // (XP and coins by the usual rules, a forfeit's too: too short for any, and the end screen says so.)
+    outcomes = await withXp(sql, f, outcomes, signInRequired(await withSecrets(this.env)), isPaused(this.env, "rewards"));
+    if (!forfeit) {
+      for (const uid of [f.players.w, f.players.b]) await grantWelcomeCrate(sql, uid, Date.now()).catch(() => false);
+      const judge = await judgeAsks(sql, f).catch(() => ({ w: judgeRequest(f.id, f.moves) ?? undefined, b: judgeRequest(f.id, f.moves) ?? undefined }));
+      outcomes = { w: judge.w ? { ...outcomes.w, judge: judge.w } : outcomes.w, b: judge.b ? { ...outcomes.b, judge: judge.b } : outcomes.b };
+    }
+    if (!this.record) return;
+    const core = this.core();
+    core.recorded(outcomes);
+    await this.persist(core);
   }
 
   private async closeIfDue(): Promise<boolean> {
@@ -173,6 +258,10 @@ export class DuelGame extends DurableObject<Env> {
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
     });
+    // (The town not told yet that the game is over (`tellTown` failing): a last try, after the close, never awaited before it (#1027's
+    // review, S3: a wait on the hub between the check and the close let this code's next game be made meanwhile, and the close then
+    // wiped it; and every call to a closing room waited on a hung hub).)
+    if (r.town && !r.townTold && this.env.LIVE) this.ctx.waitUntil(liveHub(this.env as Required<Pick<Env, "LIVE">>).townMatchOver(r.code).catch(() => undefined));
     return true;
   }
 
@@ -180,12 +269,36 @@ export class DuelGame extends DurableObject<Env> {
    * A new game under this code (false: the code is in use), between these two players (White first). Both must be
    * there: a seat without a player is refused (an error, never a game nobody can open).
    */
-  async create(code: string, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null } = {}): Promise<boolean> {
+  async create(code: string, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null; event?: DuelRecord["event"] } = {}): Promise<boolean> {
     if (!validPlayer(players?.w) || !validPlayer(players?.b) || players.w.uid === players.b.uid) throw new Error("DuelGame.create: a seat without its player");
     if (this.record && !(await this.closeIfDue())) return false;
     this.record = newDuelRecord(code, Date.now(), players, opts);
-    await this.persist(this.core());
+    const core = this.core();
+    // (A Weekly Cup game starts as it's made: no waiting for both players, no vote. duel-room.ts startEvent.)
+    if (opts.event) core.startEvent();
+    await this.persist(core);
     return true;
+  }
+
+  /**
+   * A Weekly Cup game's end for its event (event-do.ts asks a game that's late reporting): the report, "playing" while it's on, or null
+   * (no such game here, or another event's).
+   */
+  async eventEnd(eventId: string, round: number, board: number): Promise<GameReport | "playing" | null> {
+    const r = this.record;
+    if (!r?.event || r.event.id !== eventId || r.event.round !== round || r.event.board !== board) return null;
+    const core = this.core();
+    core.advance();
+    const end = core.end;
+    if (!end) return "playing";
+    return eventReport(r, end);
+  }
+
+  /** The live window's look at a Weekly Cup board (the event's featured game): its position, last move, ply and result. */
+  async glance(): Promise<{ fen: string; lastMove: string | null; ply: number; result: string | null } | null> {
+    const g = this.record?.game;
+    if (!this.record?.event || !g) return null;
+    return { fen: g.fen, lastMove: g.moves[g.moves.length - 1] ?? null, ply: g.moves.length, result: g.end && g.end.result !== "aborted" ? g.end.result : null };
   }
 
   /**
@@ -201,6 +314,19 @@ export class DuelGame extends DurableObject<Env> {
     await this.change(core, () => core.cancelled(c));
   }
 
+  /**
+   * The town seated this game at a park table (matchmaker.ts seatDuel, after the hub's townMatch said so; Dec 3): it becomes a town game
+   * (watchers; the town told when it ends), and the players who searched from the town (`told`, their accounts) count as told of it
+   * (#1195's review, S2). False: no such game any more (the caller frees the table).
+   */
+  async townSeated(told: readonly string[] = []): Promise<boolean> {
+    if (!this.record || (await this.closeIfDue())) return false;
+    const players = this.record.players;
+    const core = this.core();
+    await this.change(core, () => core.townSeated((["w", "b"] as const).filter((c) => told.includes(players[c].uid))));
+    return true;
+  }
+
   /** The queue handed this player the game's code (ranked's leave rules, L1: from then a no-show is their dodge). */
   async delivered(uid: string): Promise<void> {
     if (!this.record || (await this.closeIfDue())) return;
@@ -214,6 +340,12 @@ export class DuelGame extends DurableObject<Env> {
     return !!this.record && !(await this.closeIfDue());
   }
 
+  /** A chat report's lines from this game (DuelCore.typedLinesFor; read only): none once it has closed. */
+  async reportLines(target: string, reporter: string, since: number): Promise<{ at: number; text: string }[]> {
+    if (!this.record || (await this.closeIfDue())) return [];
+    return this.core().typedLinesFor(target, reporter, since);
+  }
+
   /** Whether the game is open, and where it is (null: no such game, or it has closed). */
   async status(): Promise<{ phase: string } | null> {
     if (!this.record || (await this.closeIfDue())) return null;
@@ -223,9 +355,25 @@ export class DuelGame extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
     if (!this.record || (await this.closeIfDue())) return new Response("No such game", { status: 404 });
+    // Watching (the town's spectator view, Nov 27): a game found from a town's table only (its players sat down in front of everyone),
+    // an account with the code (the Worker turns a guest away, S6), at most TOWN_TABLES.watchersMax at once; it hears the game as both
+    // players do and nothing it sends reaches the game (webSocketMessage answers only its one hello). Refused: the socket is opened and
+    // closed at once with why (#1027's review, S5: a refused upgrade says nothing, and the app tried again for as long as the game lasted).
     const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
     const players = this.record.players;
     const color: Color | null = account?.id === players.w.uid ? "w" : account?.id === players.b.uid ? "b" : null;
+    if (new URL(request.url).searchParams.get("watch") === "1") {
+      // (A Weekly Cup game too, Dec 3: every one can be watched from its event's page.)
+      if (!this.record.town && !this.record.event) return refusedSocket(WATCH_REFUSED.notAllowed, "This game can't be watched.");
+      // (Never by its own players, Dec 3: the ranked audit's issue 2, a player reading their opponent before connecting.)
+      if (color) return refusedSocket(WATCH_REFUSED.notAllowed, "You're playing in this game.");
+      if (this.watchers().length >= TOWN_TABLES.watchersMax) return refusedSocket(WATCH_REFUSED.full, "Too many are watching this game.");
+      const pair = new WebSocketPair();
+      this.ctx.acceptWebSocket(pair[1]);
+      pair[1].serializeAttachment({ color: null, watch: true } satisfies Attached);
+      countCall("duel.watch");
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
     if (!color) return new Response(JSON.stringify({ message: "This game is between two other players." }), { status: 403 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
@@ -242,6 +390,10 @@ export class DuelGame extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    // Each socket's size and rate (SOCKET_LIMITS), as the lobby's (a watcher's own limit is its one short hello: watcherMessage).
+    if (!socketAllows(ws, raw, "duel")) return;
+    const attached = ws.deserializeAttachment() as Attached | null;
+    if (attached?.watch) return this.watcherMessage(ws, attached, raw);
     if (!this.record || (await this.closeIfDue())) return;
     let msg: DuelClientMessage;
     try {
@@ -250,7 +402,6 @@ export class DuelGame extends DurableObject<Env> {
       return;
     }
     if (!msg || typeof msg !== "object" || typeof msg.t !== "string") return;
-    const attached = ws.deserializeAttachment() as Attached | null;
     const color = attached?.color;
     if (!color) return;
     // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs closes
@@ -258,6 +409,20 @@ export class DuelGame extends DurableObject<Env> {
     if (attached.resident && residentsPaused(this.env)) return this.refuseResident(ws, color, msg.t !== "hello");
     const sql = this.env.DB && attached.uid ? d1Sql(this.env.DB) : null;
     const now = Date.now();
+    // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): a
+    // device too young sends nothing, typed or a quick line, whether or not this socket said hello and whatever the same account's other
+    // sockets are. Refused here, before anything is read and before the room sees it, and answered on this socket alone.
+    if (msg.t === "chat") {
+      const no = socketRefusal(attached);
+      if (no) {
+        try {
+          ws.send(JSON.stringify(socketChatNo(msg.say, no, now)));
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
+    }
     if (msg.t === "hello") {
       // An app on another protocol: it reloads to get this one (DUEL_PROTOCOL).
       if (msg.v !== DUEL_PROTOCOL) {
@@ -267,6 +432,29 @@ export class DuelGame extends DurableObject<Env> {
           // Already gone.
         }
         return;
+      }
+      // A hello again on a socket that said one (a flood, or an app's double send): the game as it is, from the room alone; nothing read
+      // and nothing stored unless it changed, so a flood costs the other player's clock nothing to speak of (Dec 3, the ranked audit's
+      // issue 5; each socket's rate and size: SOCKET_LIMITS, with #1194).
+      // (The flag read again here, with no await between this check and the write below: #1195's review, S4.)
+      if ((ws.deserializeAttachment() as Attached | null)?.hello) {
+        if (!this.record) return;
+        const core = this.core();
+        let welcome: object = {};
+        await this.change(core, () => (welcome = core.rewelcome(color)));
+        try {
+          ws.send(JSON.stringify({ ...welcome, now: Date.now() }));
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
+      // (The socket's hello flag first, before any await (#1195's review, S4): D1's reads don't hold the object's input gate, so hellos sent
+      // together all arrived before a flag set after them, each taking this path's reads, write and presence message.)
+      try {
+        ws.serializeAttachment({ ...attached, hello: true } satisfies Attached);
+      } catch {
+        // Already gone.
       }
       // Their chat packs (shop items) and any chat ban, read as they connect: never per move. Each fails on its own.
       const [owned, block, chatOn] = sql
@@ -278,7 +466,9 @@ export class DuelGame extends DurableObject<Env> {
         : [null, undefined, false];
       if (!this.record) return;
       const core = this.core();
-      core.chatTyping(color, { may: !!attached.typer && chatOn, young: !!attached.young });
+      // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
+      // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
+      if (attached.typer) core.chatTyping(color, chatOn);
       if (owned) core.chatOwned(color, owned);
       if (block !== undefined) {
         this.chatChecked.set(color, now);
@@ -296,13 +486,46 @@ export class DuelGame extends DurableObject<Env> {
     if (!this.record) return;
     const core = this.core();
     await this.change(core, () => {
-      if (typing !== null) core.chatTyping(color, { may: typing, young: false });
+      if (typing !== null) core.chatTyping(color, typing);
       if (block !== undefined) {
         this.chatChecked.set(color, now);
         core.chatStanding(color, block);
       }
       core.message(color, msg);
     });
+  }
+
+  /**
+   * A watcher's message (#1027's review, S1: anyone signed in can watch a town game, so nothing a watcher sends may cost the players'
+   * clocks). Its one hello is answered with the game as it is now; anything else (a second hello, anything but a hello, a message
+   * longer than TOWN_TABLES.watchMessageMax, left unread) closes its socket. Its app sends nothing but that hello (NetDuel's `watch`).
+   */
+  private async watcherMessage(ws: WebSocket, a: Attached, raw: string | ArrayBuffer) {
+    const size = typeof raw === "string" ? raw.length : raw.byteLength;
+    let msg: { t?: unknown; v?: unknown } | null = null;
+    if (!a.hello && size <= TOWN_TABLES.watchMessageMax) {
+      try {
+        msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
+      } catch {
+        msg = null;
+      }
+    }
+    if (!msg || typeof msg !== "object" || msg.t !== "hello") {
+      try {
+        ws.close(1008, "Watching only.");
+      } catch {
+        // Already gone.
+      }
+      return;
+    }
+    ws.serializeAttachment({ ...a, hello: true } satisfies Attached);
+    if (!this.record || (await this.closeIfDue())) return;
+    const now = Date.now();
+    try {
+      ws.send(JSON.stringify(msg.v !== DUEL_PROTOCOL ? { t: "error", message: DUEL_UPDATE, reload: true, now } : { ...this.core().welcomeWatcher(), now }));
+    } catch {
+      // Already gone.
+    }
   }
 
   /**
@@ -342,6 +565,14 @@ export class DuelGame extends DurableObject<Env> {
     // (Always stored: the alarm is set again for whatever's next, a recording due included.)
     await this.persist(core);
   }
+}
+
+/** A WebSocket opened and closed at once with `code` and `reason`: a refusal the app can read (a refused upgrade carries no reason). */
+export function refusedSocket(code: number, reason: string): Response {
+  const pair = new WebSocketPair();
+  pair[1].accept();
+  pair[1].close(code, reason);
+  return new Response(null, { status: 101, webSocket: pair[0] });
 }
 
 /** A seat's player as the queue hands it over: their account and a name. */
@@ -389,4 +620,18 @@ async function withXp(sql: ReturnType<typeof d1Sql>, f: FinishedDuel, outcomes: 
     if (xp) out[c] = { ...out[c], xp, coins: coinsPaid(xp.coins) };
   }
   return out;
+}
+
+/** A Weekly Cup game's result for its event (events.ts applyResult). `gameId`: its row in ranked_1v1_games (null: a forfeit). */
+function eventReport(r: DuelRecord, end: { result: string; reason: string; at: number }, gameId: string | null = end.reason === "no_first_move" ? null : r.id): GameReport {
+  return {
+    round: r.event!.round,
+    board: r.event!.board,
+    code: r.code,
+    result: end.result === "aborted" ? "1/2-1/2" : (end.result as GameReport["result"]),
+    reason: end.reason,
+    gameId,
+    endedAt: end.at,
+    seen: { w: !!r.seen?.w, b: !!r.seen?.b },
+  };
 }

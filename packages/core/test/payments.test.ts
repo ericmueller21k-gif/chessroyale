@@ -3,6 +3,12 @@ import {
   BUY_BANDS,
   BUY_LINES,
   PAYMENTS,
+  REFUND_LINES,
+  cleanComment,
+  refundOffer,
+  returnsLeftLine,
+  taxBack,
+  type RefundFacts,
   XP,
   bandAfter,
   bandAskAgainAt,
@@ -238,7 +244,7 @@ describe("who may buy: the month, the lines, the rule", () => {
   });
 
   const now = Date.UTC(2026, 10, 26, 12);
-  const adult: BuyFacts = { signedIn: true, paused: false, closed: false, holdUntil: null, country: "US", band: "18+", bandAt: now - DAY, spentCents: 0 };
+  const adult: BuyFacts = { onSale: true, signedIn: true, paused: false, closed: false, barred: false, holdUntil: null, coins: 0, country: "US", band: "18+", bandAt: now - DAY, spentCents: 0 };
   const lines = (s: BuyStatus) => s.packs.map((p) => p.line);
   const all = (line: string | null) => PAYMENTS.packs.map(() => line);
 
@@ -249,14 +255,38 @@ describe("who may buy: the month, the lines, the rule", () => {
     expect(PAYMENTS.buyers.countries).toEqual(["US", "CA"]);
   });
 
+  it("not on sale (PAYMENTS.live off, the server's switch, Dec 3) comes first: every pack greyed with its line, no band asked, not held", () => {
+    for (const f of [adult, { ...adult, band: null, bandAt: null }, { ...adult, signedIn: false }, { ...adult, paused: true, holdUntil: now + DAY }, { ...adult, band: "16-17" as const }]) {
+      const s = buyAnswer({ ...f, onSale: false }, now);
+      expect(s).toMatchObject({ line: BUY_LINES.notOnSale, askBand: false, held: false, leftCents: null });
+      expect(lines(s)).toEqual(all(BUY_LINES.notOnSale));
+    }
+    expect(BUY_LINES.notOnSale).toBe("Coin packs aren't on sale yet. You can earn coins by playing.");
+  });
+
+  it("a balance below zero (Dec 3, the money review's issue 3): every pack greyed with its line, after the country's, before the band is asked", () => {
+    for (const f of [{ ...adult, coins: -1 }, { ...adult, coins: -1, band: null, bandAt: null }, { ...adult, coins: -1, band: "16-17" as const }]) {
+      const s = buyAnswer(f, now);
+      expect(s).toMatchObject({ line: BUY_LINES.belowZero, askBand: false, held: false, leftCents: null });
+      expect(lines(s)).toEqual(all(BUY_LINES.belowZero));
+    }
+    expect(buyAnswer({ ...adult, coins: -1, country: "FR" }, now).line).toBe(BUY_LINES.country);
+    expect(buyAnswer({ ...adult, coins: -1, holdUntil: now + DAY }, now).line).toBe(BUY_LINES.held);
+    expect(buyAnswer({ ...adult, coins: 0 }, now).line).toBeNull();
+    expect(BUY_LINES.belowZero).toBe("Your coin balance is below zero. The coins you earn pay that back, and then you can buy again.");
+  });
+
   it("refuses in order: a guest, paused, closed, held, the country, then under 16; the band is asked only when nothing before refuses", () => {
     const none: BuyFacts = { ...adult, band: null, bandAt: null };
     const cases: [Partial<BuyFacts>, string][] = [
       [{ signedIn: false, paused: true, closed: true, holdUntil: now + DAY, country: "FR" }, BUY_LINES.guest],
       [{ paused: true, closed: true, holdUntil: now + DAY, country: "FR" }, BUY_LINES.paused],
       [{ paused: true }, BUY_LINES.paused],
-      [{ closed: true, holdUntil: now + DAY, country: "FR" }, BUY_LINES.closed],
+      [{ closed: true, barred: true, holdUntil: now + DAY, country: "FR" }, BUY_LINES.closed],
       [{ holdUntil: now + DAY, country: "FR" }, BUY_LINES.held],
+      // (A closed account's email or Google id on a new account: the hold's line, with no date: Dec 2.)
+      [{ barred: true, country: "FR" }, BUY_LINES.held],
+      [{ barred: true }, BUY_LINES.held],
       [{ country: "FR" }, BUY_LINES.country],
       [{ country: null }, BUY_LINES.country],
       [{ country: "XX" }, BUY_LINES.country],
@@ -309,5 +339,51 @@ describe("who may buy: the month, the lines, the rule", () => {
     expect(checkoutLine(buyAnswer({ ...teen, spentCents: 4802 }, now), "coins-200")).toBe("Monthly limit for players under 18: $1.98 left.");
     // Due to be asked again: the question first, every pack tappable (an 18+ answer would lift the cap).
     expect(buyAnswer({ ...teen, spentCents: 4802 }, bandAskAgainAt("16-17", now)!)).toMatchObject({ askBand: true, leftCents: null, packs: PAYMENTS.packs.map((p) => ({ ...p, line: null })) });
+  });
+});
+
+describe("refunds (payments PR 9): refundOffer, the comment, the returns' line", () => {
+  const T = Date.UTC(2026, 11, 2, 12);
+  const D = 86_400_000;
+  const p = (over: Partial<RefundFacts> = {}): RefundFacts => ({ status: "paid", coins: 520, cents: 499, remaining: 520, paidAt: T, ...over });
+  it("an untouched pack: all its coins and its whole price; partly spent: the unspent part, the price in proportion rounded down", () => {
+    expect(refundOffer(p(), 520, T)).toEqual({ coins: 520, cents: 499, line: null });
+    expect(refundOffer(p({ remaining: 320 }), 1000, T)).toEqual({ coins: 320, cents: Math.floor((499 * 320) / 520), line: null });
+  });
+  it("never more than the wallet holds (after a chargeback took coins back); nothing worth a cent: refused", () => {
+    expect(refundOffer(p(), 100, T)).toEqual({ coins: 100, cents: 95, line: null });
+    // (Its coins unspent but none in the wallet: never "spent", which isn't true (Dec 3, the money review's issue 3). Spent: spent.)
+    expect(refundOffer(p(), 0, T)).toMatchObject({ line: REFUND_LINES.lowBalance });
+    expect(refundOffer(p(), -50, T)).toMatchObject({ line: REFUND_LINES.lowBalance });
+    expect(refundOffer(p({ remaining: 0 }), 100, T)).toMatchObject({ line: REFUND_LINES.spent });
+    expect(refundOffer(p({ remaining: 0 }), -50, T)).toMatchObject({ line: REFUND_LINES.spent });
+    expect(refundOffer(p({ coins: 200, cents: 199, remaining: 1 }), 1, T)).toMatchObject({ coins: 0, line: REFUND_LINES.tooLittle });
+  });
+  it("its window: 14 days of 24 hours from the payment; refunded or charged back first", () => {
+    expect(refundOffer(p(), 520, T + PAYMENTS.refundDays * D - 1).line).toBeNull();
+    expect(refundOffer(p(), 520, T + PAYMENTS.refundDays * D).line).toBe(REFUND_LINES.old);
+    expect(refundOffer(p({ status: "part_refunded", remaining: 0 }), 520, T + 30 * D).line).toBe(REFUND_LINES.refunded);
+    expect(refundOffer(p({ status: "refunded" }), 520, T).line).toBe(REFUND_LINES.refunded);
+    expect(refundOffer(p({ status: "disputed" }), 520, T).line).toBe(REFUND_LINES.disputed);
+    expect(refundOffer(p({ remaining: 0 }), 520, T).line).toBe(REFUND_LINES.spent);
+    // Held (Eric, Dec 2: "abuse quietly greys refunds (the hold)"): greyed with the hold's line until the moment it ends; a purchase
+    // refunded or charged back says so first.
+    expect(refundOffer(p({ holdUntil: T + 1 }), 520, T)).toEqual({ coins: 0, cents: 0, line: REFUND_LINES.held });
+    expect(refundOffer(p({ holdUntil: T }), 520, T).line).toBeNull();
+    expect(refundOffer(p({ holdUntil: null }), 520, T).line).toBeNull();
+    expect(refundOffer(p({ holdUntil: T + 1, status: "refunded" }), 520, T).line).toBe(REFUND_LINES.refunded);
+  });
+  it("the tax back in proportion, never more than was paid; the comment trimmed, empty or too long refused; the returns' line", () => {
+    expect(taxBack(40, 199, 199)).toBe(40);
+    expect(taxBack(40, 99, 199)).toBe(19);
+    expect(taxBack(0, 99, 199)).toBe(0);
+    expect(cleanComment("  more bosses  ")).toBe("more bosses");
+    expect(cleanComment("   ")).toBeNull();
+    expect(cleanComment(42)).toBeNull();
+    expect(cleanComment("x".repeat(PAYMENTS.commentMax))).toHaveLength(PAYMENTS.commentMax);
+    expect(cleanComment("x".repeat(PAYMENTS.commentMax + 1))).toBeNull();
+    expect(returnsLeftLine(2)).toBe("You can return 2 more items that you bought with coins, and get those coins back.");
+    expect(returnsLeftLine(1)).toBe("You can return 1 more item that you bought with coins, and get those coins back.");
+    expect(returnsLeftLine(0)).toBe(REFUND_LINES.returnsUsed);
   });
 });

@@ -8,7 +8,7 @@
  * and `buyBossCrate` is the purchase: the server takes the price and puts the crate in your inventory, in one transaction (since
  * Eric's Nov 2 fixes it isn't opened at once: you open it in the Crates tab, as any crate).
  */
-import { BOSS_CRATE_PRICE, BOSS_CRATE_POOL, BOSS_ROSTER, ROOM_BOSS_MUSIC, adminPlayable, bossCrateOf, itemDef, tierInfo, type BossCrateDef } from "@chessroyale/core";
+import { BOSS_CRATE_PRICE, BOSS_CRATE_POOL, BOSS_ROSTER, ROOM_BOSS_MUSIC, ROOM_OWN_MUSIC, adminPlayable, bossCrateOf, itemDef, tierInfo, type BossCrateDef } from "@chessroyale/core";
 import { buyBossCrateOnServer, tokenCount } from "../../account.ts";
 import type { HomeId } from "../world.ts";
 import type { SkyTone } from "../sky.ts";
@@ -69,6 +69,13 @@ export interface ShopDef {
   lift?: number;
   /** The squares the Shopkeeper stands on (nobody else can): you talk to it from the floor in front of the counter under them. */
   keeper: readonly Sq[];
+  /**
+   * A second keeper with a shop of his own in the room (the Battle Tower's seal, Dec 5: "another shopkeeper ... on the other side",
+   * across the lobby from the clerk), drawn from the room art's `aside` character at its own size, standing at `at`: his tag (`name`),
+   * his squares (`keeper`), the pieces whose squares mean him when tapped (`talk`), where you talk to him (`talkAt`), and what he says
+   * to Talk, one at random each time, in a bubble over him (his shop's own card comes later).
+   */
+  aside?: { readonly name: string; readonly at: readonly [number, number]; readonly keeper: readonly Sq[]; readonly talk: readonly string[]; readonly talkAt: readonly Sq[]; readonly says: readonly string[] };
   /** What the crate can give (its items' ids in core's ITEM_DEFS): the boss's ride first, always. */
   prizes: readonly string[];
   /**
@@ -160,7 +167,31 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // clerk, or if you click on the penguin guy ... but not anywhere else on this floor"): `talkAt`, row 4 under the counter's three squares,
   // the counter's whole front (every other Shopkeeper's is under his own two columns: room.ts frontOf, Nov 21). A tap on him or the
   // counter walks you there.
-  tower: { home: "tower", boss: "Battle Tower", name: "Clerk", crate: null, kid: "towerclerk", at: [2.5, 2.4], tall: 57, keeper: [{ c: 2, r: 2 }, { c: 3, r: 2 }], talkAt: [{ c: 1, r: 4 }, { c: 2, r: 4 }, { c: 3, r: 4 }], prizes: [], roof: "store", chatTone: "day" },
+  // The seal (Dec 5, Eric: "another shopkeeper who is on the other side ... he has his little shop there, and then it should say shop
+  // above it"): the clerk's mirror across the lobby, behind his own counter at the back right, his "Shop" tag; Talk has him say a line
+  // until his shop opens (its card, the currency and the items come later). You talk to him from the three squares under his counter.
+  tower: {
+    home: "tower",
+    boss: "Battle Tower",
+    name: "Clerk",
+    crate: null,
+    kid: "towerclerk",
+    at: [2.5, 2.4],
+    tall: 57,
+    keeper: [{ c: 2, r: 2 }, { c: 3, r: 2 }],
+    talkAt: [{ c: 1, r: 4 }, { c: 2, r: 4 }, { c: 3, r: 4 }],
+    aside: {
+      name: "Shop",
+      at: [6.5, 2.7],
+      keeper: [{ c: 6, r: 2 }, { c: 7, r: 2 }],
+      talk: ["shop-counter", "shop-shelf"],
+      talkAt: [{ c: 6, r: 4 }, { c: 7, r: 4 }, { c: 8, r: 4 }],
+      says: ["I'm still stocking the shelves. Come back soon!", "Good things are coming to this counter. Give me a little time.", "The clerk sends you up, and I'll make sure you're ready. Soon."],
+    },
+    prizes: [],
+    roof: "store",
+    chatTone: "day",
+  },
   zebra: { home: "zebra", boss: "Don Dough", crate: null, says: ZEBRA_BACK_LINES, kid: "zebrakeeper", at: [12.5, 7.3], tall: 73, flip: true, keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], prizes: [], roof: "bakery", chatTone: "day" },
 };
 
@@ -259,10 +290,12 @@ export const roomDef = (id: HomeId, part: RoomPart = "front"): ShopDef | null =>
 /** The theme a room plays as it shows (themes.json): its own (`music`), or its home's; null: none. */
 export const roomTheme = (def: ShopDef): string | null => (def.music === undefined ? def.home : def.music);
 /**
- * The theme a room plays as it shows (Town.tsx): none while ROOM_BOSS_MUSIC is off (Eric, Nov 23: "walking into a building no longer
- * triggers the boss's music"), so the town's carries on inside; its own (roomTheme) when it's on.
+ * Whether a home's rooms play their own theme as you walk in: every home with ROOM_BOSS_MUSIC on; with it off (Eric, Nov 23: "walking
+ * into a building no longer triggers the boss's music") only ROOM_OWN_MUSIC's (the Battle Tower, Eric, Nov 28).
  */
-export const roomMusicFor = (def: ShopDef): string | null => (ROOM_BOSS_MUSIC ? roomTheme(def) : null);
+export const roomMusicOn = (id: HomeId): boolean => ROOM_BOSS_MUSIC || ROOM_OWN_MUSIC.includes(id);
+/** The theme a room plays as it shows (Town.tsx): its own (roomTheme) where roomMusicOn; otherwise none, so the town's carries on inside. */
+export const roomMusicFor = (def: ShopDef): string | null => (roomMusicOn(def.home) ? roomTheme(def) : null);
 /** The theme to load as you go in at a home's door (its rooms' theme: the walk-up's is its top floor's, his room's). */
 export const homeTheme = (id: HomeId): string => (id === "recluse" ? RECLUSE_ROOMS.top.music! : id);
 /** The shop inside a home, or null: every other home has no "Go in" yet. */

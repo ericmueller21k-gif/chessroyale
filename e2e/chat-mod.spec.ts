@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asServerAdmin, createLobbyFromHome, joinFromInvite, named, test } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, createLobbyFromHome, joinFromInvite, named, test } from "./helpers.ts";
 import { rot13 } from "../packages/server/src/text-filter.ts";
 
 /**
@@ -30,11 +30,17 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   await createLobbyFromHome(ann);
   await expect(ann.getByRole("heading", { name: /^Lobby [A-Z0-9]{5}$/ })).toBeVisible();
   const code = (await ann.locator(".invite-code").textContent())!.trim();
+  // (Bo signed in with chat on: a guest sends nothing since Dec 3. He sends a quick line with the field's quick chat button.)
+  await bo.goto("/?debug");
+  await expect(bo.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await asSignedIn(bo);
+  expect((await bo.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
   await bo.goto(`/lobby/${code}?debug`);
   await joinFromInvite(bo);
   await expect(ann.locator(".lobby-players li")).toHaveCount(2);
   for (const p of [ann, bo]) await expect.poll(() => p.evaluate(() => (window as any).match.chat.enabled)).toBe(true);
-  await lobbyChat(bo).locator(".qchip", { hasText: "Good luck!" }).click();
+  await lobbyChat(bo).getByRole("button", { name: "Quick chat: your lines" }).click();
+  await lobbyChat(bo).locator(".qtype .qchip", { hasText: "Good luck!" }).click();
   const boLine = lobbyChat(ann).locator(".qline", { hasText: "Good luck!" }).filter({ hasText: boName });
   await expect(boLine).toBeVisible();
 
@@ -88,14 +94,16 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   await expect(mod.locator(".card").first()).toHaveText("Done.");
   await expect(mod.getByText(/^Chat: chat ban until/)).toBeVisible();
 
-  // Bo can't send (the lobby read his ban as he joined... and reads it again as he chats): his panel says why
-  // instead of the buttons, and nothing reaches Ann. (Up to CHAT_MOD.recheckMs for a ban decided while he's seated.)
+  // Bo can't send (the lobby read his ban as he joined... and reads it again as he chats): his field says why, greyed with its
+  // buttons, and nothing reaches Ann. (Up to CHAT_MOD.recheckMs for a ban decided while he's seated.)
+  const boField = lobbyChat(bo).getByRole("textbox", { name: "Send a message" });
   await expect(async () => {
-    await lobbyChat(bo).locator(".qchip", { hasText: "Have fun!" }).click({ timeout: 2_000 });
-    await expect(lobbyChat(bo).locator(".qchatoff")).toBeVisible({ timeout: 2_000 });
+    await boField.fill("hello again", { timeout: 2_000 });
+    await boField.press("Enter");
+    await expect(boField).toBeDisabled({ timeout: 2_000 });
   }).toPass({ timeout: 45_000 });
-  await expect(lobbyChat(bo).locator(".qchatoff")).toHaveText(/^Your chat is off until .+: a moderator's decision\.$/);
-  await expect(lobbyChat(bo).locator(".qbuttons .qchip")).toHaveCount(0);
+  await expect(boField).toHaveAttribute("placeholder", /^Your chat is off until .+: a moderator's decision\.$/);
+  for (const name of ["Quick chat: your lines", "Emoji", "Send"]) await expect(lobbyChat(bo).getByRole("button", { name, exact: true })).toBeDisabled();
   const before = await lobbyChat(ann).locator(".qline").count();
   await bo.evaluate(() => (window as any).match.send({ t: "chat", say: "gg" }));
   await ann.waitForTimeout(1_000);
@@ -125,6 +133,26 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   // The global chat (a computer's) refuses him too.
   expect((await bo.request.post("/api/chat", { data: { say: "gg" } })).status()).toBe(403);
 
+  // A moderator's reset holds (Dec 3): Bo is "Player" with a pawn, and his edit sheet shows the name field and both buttons greyed,
+  // with why, in the same place as before (nothing hidden); the server refuses a change. "Let them change name and icon" frees them.
+  await mod.locator('input[name="chat_reason"]').fill("e2e: a rude name");
+  await mod.getByRole("button", { name: "Reset name and icon", exact: true }).click();
+  await expect(mod.getByText(/Name and icon: held since/)).toBeVisible();
+  await bo.reload();
+  await bo.getByRole("button", { name: "View profile", exact: true }).or(bo.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
+  await bo.getByRole("button", { name: "Edit name & icon", exact: true }).click();
+  const sheet = bo.getByRole("dialog", { name: "Edit name & icon" });
+  await expect(sheet.getByLabel("Your name")).toHaveValue("Player");
+  await expect(sheet.getByLabel("Your name")).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Save name", exact: true })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Edit your icon", exact: true })).toBeDisabled();
+  await expect(sheet.locator(".fd-note")).toHaveText("A moderator reset your name and icon, so you can't change them.");
+  expect((await bo.request.patch("/api/me", { data: { name: boName } })).status()).toBe(403);
+  await mod.locator('input[name="chat_reason"]').fill("e2e: a new name agreed");
+  await mod.getByRole("button", { name: "Let them change name and icon", exact: true }).click();
+  await expect(mod.getByText(/Name and icon: theirs to change/)).toBeVisible();
+  expect((await bo.request.patch("/api/me", { data: { name: boName } })).status()).toBe(200);
+
   // The name filter: a new device asking for a slur as its name (even dressed up) is "Player", in its profile and its
   // lobby seat; a profile can't take one.
   const cy = await (await browser.newContext({ ...opts })).newPage();
@@ -142,4 +170,63 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   await ann.getByRole("button", { name: "Save name", exact: true }).click();
   await expect(ann.getByRole("dialog", { name: "Edit name & icon" }).locator(".fd-note")).toHaveText("That name isn't allowed. Pick another one.");
   expect(await ann.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.name))).toBe(annName);
+});
+
+test("a chat report from the profile (Dec 3): Ann reports what Bo typed in a lobby; the moderator's page shows his line, from the server's copy", async ({ browser }, info) => {
+  test.setTimeout(3 * 60_000);
+  test.skip(info.project.name !== "phone", "one run covers it (the sheet is the same on a computer; the review page is the server's)");
+  const opts = info.project.use;
+  const [annName, boName] = [`AnnR${run}`, `BoR${run}`];
+  // Both signed in with chat on: they type in the lobby's chat.
+  const open = async (name: string) => {
+    const p = await (await browser.newContext({ ...opts })).newPage();
+    await named(p, name);
+    await p.goto("/?debug&mode=crowd");
+    await expect(p.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+    const id = await asSignedIn(p);
+    expect((await p.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
+    await p.reload();
+    await expect(p.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+    return { p, id };
+  };
+  const { p: ann } = await open(annName);
+  const { p: bo, id: boId } = await open(boName);
+  await createLobbyFromHome(ann);
+  await expect(ann.getByRole("heading", { name: /^Lobby [A-Z0-9]{5}$/ })).toBeVisible();
+  const code = (await ann.locator(".invite-code").textContent())!.trim();
+  await bo.goto(`/lobby/${code}?debug`);
+  await joinFromInvite(bo);
+  await expect(ann.locator(".lobby-players li")).toHaveCount(2);
+  for (const p of [ann, bo]) await expect.poll(() => p.evaluate(() => (window as any).match.chat.enabled)).toBe(true);
+  const said = "you play like a potato";
+  await lobbyChat(bo).getByRole("textbox", { name: "Send a message" }).fill(said);
+  await lobbyChat(bo).getByRole("textbox", { name: "Send a message" }).press("Enter");
+  const boLine = lobbyChat(ann).locator(".qline", { hasText: said }).filter({ hasText: boName });
+  await expect(boLine).toBeVisible();
+
+  // Ann: his name, Profile, ••• Report, "Something they typed in chat". The sheet sends no words: the server reads his from the lobby.
+  await boLine.getByRole("button", { name: `${boName}: profile or mute`, exact: true }).click();
+  await lobbyChat(ann).locator(".qmenu").getByRole("button", { name: "Profile", exact: true }).click();
+  const profile = ann.locator(".fd-overlay");
+  await profile.getByRole("button", { name: "More options" }).click();
+  await ann.getByRole("menuitem", { name: "Report", exact: true }).click();
+  const sheet = ann.getByRole("dialog");
+  await expect(sheet.getByRole("button")).toHaveText(["✕", "Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"]);
+  // (A still of the sheet once its slide-in is over.)
+  await ann.locator(".fd-sheet-scrim").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  await ann.screenshot({ path: info.outputPath("chat-report-sheet-phone.png") });
+  await sheet.getByRole("button", { name: "Something they typed in chat", exact: true }).click();
+  await expect(ann.getByText("Thanks, we'll look into it.")).toBeVisible();
+
+  // The moderator: Bo's page lists the report with his line, said in this match.
+  const mod = await (await browser.newContext({ ...opts })).newPage();
+  await asServerAdmin(mod, "chat");
+  await mod.goto(`/admin/fairplay/case/${boId}`);
+  await expect(mod.getByRole("heading", { name: boName, exact: true })).toBeVisible();
+  // (The report's row, under Reports: the case's log has a row naming the reason too.)
+  const row = mod.getByRole("row").filter({ hasText: `“${said}”` });
+  await expect(row).toContainText("Something they typed in chat");
+  await expect(row).toContainText(`in match ${code}`);
+  await mod.locator(".card", { has: row }).screenshot({ path: info.outputPath("chat-report-review-phone.png") });
+  expect(await mod.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });

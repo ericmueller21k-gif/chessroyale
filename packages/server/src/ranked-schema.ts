@@ -3,7 +3,7 @@
  * nothing from the server's own files at run time, so accounts.ts can include it without a cycle (ranked.ts has the
  * rest).
  */
-import { LEAVES, RANKED_1V1, leaveStanding, mayBeTop, rankView, type LeaveMark, type RankView, type RankedLeaves, type RankedRecentGame, type RankedSummary } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, leaveStanding, mayBeTop, rankView, type LeaveMark, type LeaveMode, type RankView, type RankedLeaves, type RankedRecentGame, type RankedSummary } from "@chessroyale/core";
 import { NO_ADMINS, looksOf, type AdminCheck } from "./locker.ts";
 
 /** A deleted account in its games (accounts.ts DELETED_ID; written here so this file needs nothing of accounts.ts at run time). */
@@ -35,8 +35,9 @@ export const RANKED_SCHEMA = [
     streak INTEGER NOT NULL DEFAULT 0
   )`,
   // Each ranked game (never an aborted one): its moves (UCI) and each move's thinking time (ms), kept
-  // RANKED_1V1.gamesKeepDays (longer only while a player in it has a fair-play case open, or an appeal of a ban). `checked`: fair play's
-  // engine check of each side's moves, by side (fairplay-duel.ts). `nonce`: the recording that wrote it (a game is recorded once).
+  // RANKED_1V1.gamesKeepDays (longer only while a player in it has a fair-play case open, or an appeal of a ban); then the row is slimmed
+  // and kept with the account (ranked.ts purgeDuelGames: who, when, the result, the points; Rank Protection's any age). `checked`: fair play's
+  // checks of each side's moves, by side (fairplay-duel.ts; its other columns: RANKED_COLUMNS). `nonce`: the recording that wrote it (a game is recorded once).
   // `white_points`, `black_points`: the rank points it moved for each side (null in placements, for a side fair play held,
   // and for games recorded before Oct 28, 2026).
   `CREATE TABLE IF NOT EXISTS ranked_1v1_games (
@@ -81,6 +82,8 @@ export const RANKED_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_white ON ranked_1v1_games (white_id, ended_at)`,
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_black ON ranked_1v1_games (black_id, ended_at)`,
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_ended ON ranked_1v1_games (ended_at)`,
+  // (The 30-day slimming reads only the games it hasn't slimmed yet: ranked.ts purgeDuelGames; Dec 2, the review of #1143, 1.)
+  `CREATE INDEX IF NOT EXISTS ranked_1v1_games_full ON ranked_1v1_games (ended_at) WHERE moves != ''`,
 ];
 
 /** Columns added after the table first shipped on a test server (accounts.ts adds them to a table made before). */
@@ -95,17 +98,54 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   { table: "ranked_1v1", column: "streak", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "ranked_1v1_games", column: "white_points", type: "INTEGER" },
   { table: "ranked_1v1_games", column: "black_points", type: "INTEGER" },
+  // Fair play's 1 v 1 checks (Dec 1, 2026; fairplay-duel.ts): each side's hidden rating, deviation and games before the game (`pre`,
+  // JSON; null for games from before); the devices' numbers until the game's check settles (`judged`, then null); when it settled
+  // (`fair_at`); whether a side waits for the deep check (our residents' host since Dec 1, simplified; the engine server before) and at
+  // which tier (`server_wait`: 0 not waiting, else the most urgent side's tier + 1, read in that order: the review of #1120, S3). Each
+  // index reads only the few rows waiting.
+  { table: "ranked_1v1_games", column: "pre", type: "TEXT" },
+  { table: "ranked_1v1_games", column: "judged", type: "TEXT" },
+  { table: "ranked_1v1_games", column: "fair_at", type: "INTEGER" },
+  {
+    table: "ranked_1v1_games",
+    column: "server_wait",
+    type: "INTEGER NOT NULL DEFAULT 0",
+    then: [
+      "CREATE INDEX IF NOT EXISTS ranked_1v1_games_settle ON ranked_1v1_games (ended_at) WHERE fair_at IS NULL AND pre IS NOT NULL",
+      "CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at DESC) WHERE server_wait > 0",
+    ],
+  },
+  // The human-move check (v2): a side waits for our residents' program to price its moves (`human_wait`: 0 not waiting; 1 a side's own
+  // prices, 3 only what the program failed on: read in that order, the oldest first in each; the v2 review's S3, S4. 2, the look-back's,
+  // is no longer used: Dec 1, simplified).
+  {
+    table: "ranked_1v1_games",
+    column: "human_wait",
+    type: "INTEGER NOT NULL DEFAULT 0",
+    then: ["CREATE INDEX IF NOT EXISTS ranked_1v1_games_pricing ON ranked_1v1_games (human_wait, ended_at) WHERE human_wait > 0"],
+  },
+  // Page switches (Dec 1, fair play's case page only, never scored): each mover's own count of times their page was switched away from
+  // during their move, by ply, comma-separated (null when there were none, and for games from before).
+  { table: "ranked_1v1_games", column: "away", type: "TEXT" },
+  // The same two accounts past RANKED_1V1.pair's daily games (Dec 3; ranked.ts recordDuel): 1, an unranked game kept for fair play, which
+  // moved nothing of either rank (null otherwise). Rank Protection, the pool's undo, the profile's recent games and the pair's own count
+  // leave it out.
+  { table: "ranked_1v1_games", column: "unrated", type: "INTEGER" },
 ];
 
 /**
  * SQL: the accounts no ranking shows (a list of ids): banned players, players under fair-play review (fairplay.ts's eligibleForRanked:
- * "not while they're in review or banned"; the director's call, Nov 25), fair play's engine pool (NOT_POOLED) and test accounts
- * (test-accounts.ts). Read from their own few rows (fairplay_cases' status, users_test), never a scan. The season ladder (ladder.ts) and
+ * "not while they're in review or banned"; the director's call, Nov 25), fair play's engine pool (NOT_POOLED), test accounts
+ * (test-accounts.ts) and closed accounts (payments PR 9; seen as deleted ones, Dec 2: docs/decisions/2026-12-02-closed-accounts.md).
+ * Read from their own few rows (fairplay_cases' status, users_test, users_closed), never a scan. The season ladder (ladder.ts) and
  * the top tiers' place (topPlace) both leave out exactly these, so a place on the ladder and the tier it gives always agree. A left-out
- * player still sees their own place, and the ladder, as ever (ladder.ts ladderFor). (Residents count: real-looking players by design.)
+ * player still sees their own place, and the ladder, as ever (ladder.ts ladderFor). Residents (programs on accounts, residents.ts) are on
+ * the ladder and count toward the top tiers' places like anyone (Dec 3, #1195's delta review M1: a resident missing from a board that
+ * covers its rank told fair play's silent pool to a pooled player). The Handbook and the terms say the queue includes computer practice
+ * players we run, which appear on the ladder. The cost: a program can hold a person's place (docs/decisions/2026-12-03-residents-on-ladder.md).
  */
 // (Never a NULL in it: a TEXT primary key may hold one in SQLite, and one NULL would make every `NOT IN` unknown, the ladder empty.)
-export const LEFT_OUT = `(SELECT user_id FROM fairplay_cases WHERE status IN ('banned', 'review', 'pool') AND user_id IS NOT NULL UNION ALL SELECT id FROM users WHERE test = 1 AND id IS NOT NULL)`;
+export const LEFT_OUT = `(SELECT user_id FROM fairplay_cases WHERE status IN ('banned', 'review', 'pool') AND user_id IS NOT NULL UNION ALL SELECT id FROM users WHERE test = 1 AND id IS NOT NULL UNION ALL SELECT id FROM users WHERE closed_at IS NOT NULL AND id IS NOT NULL)`;
 
 /** SQL: how many shown ladders there are (no bound values): every ladder (placements done), less the few left out (LEFT_OUT's). */
 export const SHOWN_ALL_SQL = `SELECT (SELECT COUNT(*) FROM ranked_1v1 WHERE ladder IS NOT NULL)
@@ -180,13 +220,14 @@ export async function rankedSummary(sql: Sql, userId: string, admins: AdminCheck
     ),
     sql.all<{ ended_at: number; white_id: string; black_id: string; result: string; white_points: number | null; black_points: number | null; name: string | null; email: string | null }>(
       `SELECT g.ended_at, g.white_id, g.black_id, g.result, g.white_points, g.black_points, u.name, u.email FROM ranked_1v1_games g
-       LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END
-       WHERE g.white_id = ?1 OR g.black_id = ?1 ORDER BY g.ended_at DESC, g.id DESC LIMIT ?2`,
+       LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END AND u.closed_at IS NULL
+       WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.event IS NULL AND g.unrated IS NULL ORDER BY g.ended_at DESC, g.id DESC LIMIT ?2`,
       userId,
       RECENT_GAMES,
     ),
   ]);
-  const opponentOf = (g: (typeof games)[number]) => (g.white_id === userId ? g.black_id : g.white_id);
+  // (An opponent since deleted, or closed (seen as a deleted one, Dec 2: the read finds no name for it), is the shared deleted account.)
+  const opponentOf = (g: (typeof games)[number]) => (g.name === null ? DELETED : g.white_id === userId ? g.black_id : g.white_id);
   const adminIds = new Set(games.filter((g) => admins(g)).map(opponentOf));
   const peak = row && row.games >= RANKED_1V1.placements.games ? (row.peak ?? row.ladder) : null;
   const [looks, rank, peakRank] = await Promise.all([
@@ -229,11 +270,12 @@ export function rankedMoves(from: string, to: string): Stmt[] {
     // (Marks for leaving early go with the player, as their games do: each one's place in the last-20 window rebased from the
     // guest's ranked games onto the account's, so it's as many games back as it was, never newer than now. Before the guest's
     // rank row goes: both counts are read here.)
+    // (1 v 1's marks only: a mode's are moved by mode-ranks-schema.ts modeMoves, before this, against that mode's matches.)
     stmt(
       `UPDATE OR IGNORE ranked_conduct SET user_id = ?1,
          games = MAX(0, MIN(games - COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?2), 0) + COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?1), 0),
            COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?1), 0)))
-       WHERE user_id = ?2`,
+       WHERE user_id = ?2 AND mode = '1v1'`,
       to,
       from,
     ),
@@ -246,20 +288,35 @@ export function rankedMoves(from: string, to: string): Stmt[] {
 
 // ---------------- Leaving early (ranked's leave rules, L1; the writes are ranked.ts's) ----------------
 
-/** A player's latest marks, newest first: enough for the last-20 window and the dodge level (both need at most a few dozen). */
-export async function marksOf(sql: Sql, userId: string): Promise<(LeaveMark & { rp: number })[]> {
+/**
+ * A player's latest marks in one mode, newest first: enough for the last-20 window and the dodge level (both need at most a few dozen).
+ * Each mode's marks are its own (core LeaveMode): 1 v 1's count its games and lock 1 v 1; 50 v 50's (mode "crowd", since Nov 30) and
+ * Squads' count their own counted matches and lock that mode alone (Dec 5, docs/decisions/2026-12-05-mode-ranks-live.md).
+ */
+export async function marksOf(sql: Sql, userId: string, mode: LeaveMode = "1v1"): Promise<(LeaveMark & { rp: number })[]> {
   const rows = await sql.all<{ kind: string; at: number; games: number; rp: number }>(
-    "SELECT kind, at, games, rp FROM ranked_conduct WHERE user_id = ? ORDER BY at DESC, rowid DESC LIMIT 60",
+    "SELECT kind, at, games, rp FROM ranked_conduct WHERE user_id = ? AND mode = ? ORDER BY at DESC, rowid DESC LIMIT 60",
     userId,
+    mode,
   );
   return rows.map((r) => ({ kind: r.kind === "leave" ? "leave" : "dodge", at: r.at, games: r.games, rp: r.rp }));
 }
 
-/** A player's standing with ranked's leave rules at `now` (their marks and their ranked games played). */
-export async function rankedLeaves(sql: Sql, userId: string, now: number): Promise<RankedLeaves> {
+/** What the leave rules read of a person's row in their mode. */
+type LeavesRow = { games: number; last_at: number | null; ladder: number | null };
+
+/**
+ * A player's standing with ranked's leave rules in one mode at `now` (that mode's marks and their ranked games, or counted matches, in
+ * it: ranked_1v1's row for 1 v 1, ranked_modes' for 50 v 50 and Squads). `read`: that row, read already (/api/me shares one read of a
+ * mode's row with its summary).
+ */
+export async function rankedLeaves(sql: Sql, userId: string, now: number, mode: LeaveMode = "1v1", read?: Promise<LeavesRow | null>): Promise<RankedLeaves> {
   const [marks, row] = await Promise.all([
-    marksOf(sql, userId),
-    sql.first<{ games: number; last_at: number | null; ladder: number | null }>("SELECT games, last_at, ladder FROM ranked_1v1 WHERE user_id = ?", userId),
+    marksOf(sql, userId, mode),
+    read ??
+      (mode === "1v1"
+        ? sql.first<LeavesRow>("SELECT games, last_at, ladder FROM ranked_1v1 WHERE user_id = ?", userId)
+        : sql.first<LeavesRow>("SELECT games, last_at, ladder FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode)),
   ]);
   const games = row?.games ?? 0;
   const last = marks.find((m) => m.kind === "dodge");

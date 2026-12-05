@@ -51,6 +51,8 @@ concurrency:
 env:
   # The app is built in its own step, so Playwright's web server only starts wrangler (playwright.config.ts).
   E2E_PREBUILT: "1"
+  # The build bakes the test plan's town too (the town twice: `?towndouble`, e2e/town-street-load.spec.ts "the town doubled"). Never a deploy's.
+  TOWN_DOUBLED: "1"
   PLAYWRIGHT_HTML_OPEN: never
   WRANGLER_SEND_METRICS: "false"
 

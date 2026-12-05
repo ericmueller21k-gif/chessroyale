@@ -63,7 +63,7 @@ class TestMatchmaker extends Matchmaker {
 function matchmaker(ns: unknown, opts: { q?: QueueCore; players?: number; rules?: MatchRules; live?: unknown } = {}) {
   const store = new Map<string, unknown>();
   const ctx = {
-    storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v) },
+    storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([k]) => k.startsWith(prefix))) },
     blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn(),
   };
   const live = opts.live ?? (opts.players === undefined ? undefined : { idFromName: () => "g", get: () => ({ players: async () => opts.players }) });

@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, KING_TIP, commandMoment, kingFrameAt, summonMoment, type GodKingAnim } from "../characters/god-king.ts";
-import { renderFrame, type Frame } from "../characters/sprite.ts";
+import { renderFrame, standing, type Frame } from "../characters/sprite.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
 import { KING_COMMAND, KING_SUMMON, pieceAt } from "@chessroyale/chess";
@@ -23,7 +23,8 @@ const images = { w: new WeakMap<Frame, ImageData>(), b: new WeakMap<Frame, Image
 function frameImage(side: "w" | "b", frame: Frame): ImageData {
   let img = images[side].get(frame);
   if (!img) {
-    const r = renderFrame(GOD_KING, frame, { look: side === "b" ? "black" : undefined });
+    // (He stands on the page beside the board as the bosses do: no ground shadow under him, Dec 4: sprite.ts `standing`.)
+    const r = renderFrame(GOD_KING, standing(GOD_KING, frame), { look: side === "b" ? "black" : undefined });
     img = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h);
     images[side].set(frame, img);
   }

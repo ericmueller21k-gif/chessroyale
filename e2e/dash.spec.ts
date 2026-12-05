@@ -4,7 +4,8 @@ import { BOSS_CLOCK, BOSS_POWERS, DASH_HANG_ON, DASH_STALL, DASH_TAP } from "@ch
 import { hangOnTimeline, stallTimeline } from "@chessroyale/chess";
 import { DASH_FIT_LINES, DASH_HANG_ON_LINES, DASH_LOVE_LINES, DASH_POPOFF_LINES, DASH_RUSH_LINES, DASH_STALL_LINES, DASH_TAP_BORED_LINES, DASH_TAP_JOKE_LINES, DASH_TAP_LINES } from "../packages/app/src/characters/dash-lines.ts";
 import { DASH_LIE, DASH_LIE_AT } from "../packages/app/src/characters/dash-lie.ts";
-import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test, expectSameBoxes } from "./helpers.ts";
+import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
  * Dash, the cheetah (docs/decisions/2026-11-03-dash.md), in the game for admins first (BOSS_ADMIN_FIRST): his tile only on an
@@ -13,28 +14,14 @@ import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test } from "./helpers.ts
  * tally; Time Scramble (the admins' trigger): its banner, then 5 seconds a move (its first use's) with the big count over the board; a scrambled move
  * left to run out: a move played for you (never a loss), his jab; nothing on screen moving all along.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 100), { timeout: 10_000 }).toBe(true);
-}
 
-/** Your move: a knight to an empty square when it may, else the first allowed. */
-async function playOne(page: Page) {
-  await yourMove(page);
-  const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
-  const legal = new Chess(fen).moves({ verbose: true }).map((m) => ({ uci: m.from + m.to + (m.promotion ?? ""), knight: m.piece === "n" && !m.captured }));
-  const ok = legal.sort((a, b) => (a.uci < b.uci ? -1 : 1));
-  await submitMove(page, (ok.find((m) => m.knight) ?? ok[0])!.uci, fen);
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 
 /** Every frame: the power events, the banners' words, the countdown's seconds, the flight's words, the boxes that must stay put. */
 async function watch(page: Page) {
   await page.evaluate(() => {
     const w = window as any;
-    w.__dash = { kinds: [] as string[], banners: [] as string[], secs: [] as string[], fly: [] as string[], tally: [] as string[], board: [] as string[], clock: [] as string[], caster: 0, hidden: 0, over: [] as string[] };
+    w.__dash = { kinds: [] as string[], banners: [] as string[], secs: [] as string[], fly: [] as string[], flyOut: [] as string[], flyEnd: "", tally: [] as string[], board: [] as string[], clock: [] as string[], caster: 0, hidden: 0, over: [] as string[] };
     const box = (el: Element | null) => {
       if (!el) return "";
       const r = el.getBoundingClientRect();
@@ -47,6 +34,12 @@ async function watch(page: Page) {
       for (const b of document.querySelectorAll(".fight-banner")) add(r.banners, (b.textContent ?? "").replace(/\s+/g, " ").trim());
       add(r.secs, (document.querySelector(".dash-count") as HTMLElement | null)?.dataset.secs);
       add(r.fly, document.querySelector(".dash-fly")?.textContent);
+      // (The time he took stays inside the window all the way, and ends in his clock: Tick's, in the boss bar. Eric, Dec 2.)
+      const fl = document.querySelector(".dash-fly")?.getBoundingClientRect();
+      if (fl && fl.width) {
+        if (fl.left < 0 || fl.top < 0 || fl.right > innerWidth || fl.bottom > innerHeight) add(r.flyOut, `${Math.round(fl.left)},${Math.round(fl.top)},${Math.round(fl.right)},${Math.round(fl.bottom)}`);
+        r.flyEnd = `${fl.left + fl.width / 2},${fl.top + fl.height / 2}`;
+      }
       add(r.tally, box(document.querySelector(".tk-tally")));
       add(r.board, box(document.querySelector(".board-wrap")));
       // (Your clock's right edge and top: its numbers are right aligned, so its width follows "10:00" or "0:03".)
@@ -72,7 +65,7 @@ async function watch(page: Page) {
     requestAnimationFrame(look);
   });
 }
-type Seen = { kinds: string[]; banners: string[]; secs: string[]; fly: string[]; tally: string[]; board: string[]; clock: string[]; caster: number; hidden: number; over: string[] };
+type Seen = { kinds: string[]; banners: string[]; secs: string[]; fly: string[]; flyOut: string[]; flyEnd: string; tally: string[]; board: string[]; clock: string[]; caster: number; hidden: number; over: string[] };
 const seen = (page: Page) => page.evaluate(() => (window as any).__dash as Seen);
 const dash = (page: Page) => page.evaluate(() => (window as any).match.boss.powers.dash);
 
@@ -89,7 +82,7 @@ test.describe("Dash", () => {
     await expect(tiles.getByRole("radio", { name: "Dash", exact: true })).toBeVisible();
   });
 
-  test("Clock Slap takes time off your bank and flies it to him; Time Scramble: 5 s a move (its first use) counted down over the board; out of time, a move is played for you, never a loss; nothing moves", { tag: "@phone-only" }, async ({ page }) => {
+  test("Clock Slap takes time off your bank and flies it across the board into his clock; Time Scramble: 5 s a move (its first use) counted down over the board; out of time, a move is played for you, never a loss; nothing moves", { tag: "@phone-only" }, async ({ page }) => {
     test.setTimeout(240_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -97,7 +90,7 @@ test.describe("Dash", () => {
     await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&power=clockslap&mode=raid");
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     await watch(page);
     expect(await page.evaluate(() => (window as any).match.boss.id)).toBe("dash");
     // Boss alone plays on Boss Battle's clock (the bank): Tick and the tally ("−0:00", nothing stolen yet) in his bar.
@@ -106,22 +99,28 @@ test.describe("Dash", () => {
     await expect(page.locator(".tk-tally .tk-text")).toHaveText("−0:00");
     // Your move; his first move slaps (the test switch): slapBankSeconds off your bank, the time flying to him at the corner.
     const bank0 = await page.evaluate(() => (window as any).match.standings().find((s: any) => s.isYou)?.bankMs ?? null);
-    await playOne(page);
-    await yourMove(page);
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await yourMove(page, { settle: 100 });
     const d1 = await dash(page);
     expect(d1.slap).toMatchObject({ ms: BOSS_POWERS.slapBankSeconds * 1000, bank: true });
     expect(d1.slaps).toBe(1);
     let s = await seen(page);
     expect(s.kinds).toContain("slap");
     expect(s.fly).toContain(`−${BOSS_POWERS.slapBankSeconds}s`);
+    // It flew from your clock across the board into his clock (Tick's) and never left the window.
+    expect(s.flyOut, "the flying time outside the window").toEqual([]);
+    const tick = (await page.locator(".tk-tally .tk-tick").boundingBox())!;
+    const [ex, ey] = s.flyEnd.split(",").map(Number);
+    expect(Math.abs(ex! - (tick.x + tick.width / 2)), "it lands in his clock").toBeLessThan(6);
+    expect(Math.abs(ey! - (tick.y + tick.height / 2)), "it lands in his clock").toBeLessThan(6);
     await expect(page.locator(".tk-tally .tk-text")).toHaveText(`−0:${String(BOSS_POWERS.slapBankSeconds).padStart(2, "0")}`);
     const bank1 = await page.evaluate(() => (window as any).match.standings().find((s: any) => s.isYou)?.bankMs ?? null);
     if (bank0 !== null && bank1 !== null) expect(bank1).toBeLessThanOrEqual(bank0 + BOSS_CLOCK.incrementSeconds * 1000 - BOSS_POWERS.slapBankSeconds * 1000);
     // Time Scramble by the admins' trigger: after his next move, TIME SCRAMBLE!, then your move has 5 seconds (the battle's first: Eric,
     // Nov 26, 5 s for 3 moves the first time, 3 s the second).
     await page.locator(".ult-test").click();
-    await playOne(page);
-    await yourMove(page);
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await yourMove(page, { settle: 100 });
     const clock = await page.evaluate(() => ({ ms: (window as any).match.phase.deadline - (window as any).match.phase.startsAt }));
     expect(clock.ms).toBe(BOSS_POWERS.scrambleSeconds[0]! * 1000);
     s = await seen(page);
@@ -131,7 +130,7 @@ test.describe("Dash", () => {
     const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
     await expect(page.locator(".dash-count")).toBeVisible();
     await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     const d2 = await dash(page);
     expect(d2.flags).toBe(1);
     expect(new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""))).toContain(d2.flag.move);
@@ -142,7 +141,7 @@ test.describe("Dash", () => {
     // Still scrambled: this move too has 5 seconds and its countdown; a move in time is played as ever.
     expect(await page.evaluate(() => (window as any).match.phase.deadline - (window as any).match.phase.startsAt)).toBe(BOSS_POWERS.scrambleSeconds[0]! * 1000);
     await expect(page.locator(".dash-count")).toHaveAttribute("data-left", String(BOSS_POWERS.scrambleMoves - 1));
-    await playOne(page);
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     // Nothing shifts: the board, your clock and Tick's tally kept their places and sizes all along.
     s = await seen(page);
     expect(s.board).toHaveLength(1);
@@ -164,15 +163,61 @@ test.describe("Dash", () => {
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
     // (The test switch: its warning as the second turn begins, the scramble as the third does.)
-    await playOne(page);
-    await playOne(page);
-    await yourMove(page);
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await yourMove(page, { settle: 100 });
     await expect(page.locator(".dash-count")).toBeVisible();
     const [count, board] = await Promise.all([page.locator(".dash-count").boundingBox(), page.locator(BOARD_SEL.wrap).boundingBox()]);
     expect(count!.x).toBeGreaterThanOrEqual(board!.x - 1);
     expect(count!.x + count!.width).toBeLessThanOrEqual(board!.x + board!.width + 1);
     expect(board!.x).toBeGreaterThanOrEqual(0);
     expect(board!.x + board!.width).toBeLessThanOrEqual(320);
+  });
+
+  test("his words and the God King's stand by their heads (Eric, Dec 2): above where there's room, never over a head, on the screen", async ({ page }) => {
+    test.setTimeout(120_000);
+    // (A phone and Eric's wide computer: on the phone Dash speaks in his bar and the God King beside himself; on the computer both above.)
+    const phone = test.info().project.name === "phone";
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 2048, height: 1152 });
+    await asAdmin(page);
+    await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&mode=raid");
+    await openBossRaid(page);
+    await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
+    await yourMove(page, { settle: 1500 });
+    for (const [hook, sel, fig] of [
+      ["sayBoss", phone ? ".bc-bar-bubble" : ".place-side .bc-bubble", ".boss-char .boss-char-sprite"],
+      ["sayKing", ".gk-bubble", ".gk-unit .gk-canvas"],
+    ] as const) {
+      const r = await page.evaluate(
+        async ([hook, sel, fig]) => {
+          (globalThis as any)[hook]("Bro, I already know my move. No cap.");
+          // (Typed out, placed, and held a few frames.)
+          await new Promise((res) => setTimeout(res, 2200));
+          const b = [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.getBoundingClientRect().width > 0)!.getBoundingClientRect();
+          const cv = [...document.querySelectorAll<HTMLCanvasElement>(fig)].find((e) => e.getBoundingClientRect().width > 0)!;
+          // His head as drawn: the top 30% of his drawn pixels (mirrored or not, the box is symmetric enough to take its columns' span).
+          const c = cv.getBoundingClientRect();
+          const d = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data;
+          let [x0, y0, x1, y1] = [cv.width, cv.height, -1, -1];
+          for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3]! > 40) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+          const k = c.width / cv.width;
+          const yH = y0 + Math.round((y1 - y0) * 0.3);
+          const head = { left: c.left + x0 * k, right: c.left + (x1 + 1) * k, top: c.top + y0 * k, bottom: c.top + yH * k };
+          let [hx0, hx1] = [cv.width, -1];
+          for (let y = y0; y < yH; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3]! > 40) [hx0, hx1] = [Math.min(hx0, x), Math.max(hx1, x)];
+          const mirrored = new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0;
+          [head.left, head.right] = mirrored ? [c.right - (hx1 + 1) * k, c.right - hx0 * k] : [c.left + hx0 * k, c.left + (hx1 + 1) * k];
+          const over = b.left < head.right && b.right > head.left && b.top < head.bottom && b.bottom > head.top;
+          const on = b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
+          return { over, on, above: b.bottom <= head.top, box: [b.left, b.top, b.right, b.bottom].map(Math.round), head: [head.left, head.top, head.right, head.bottom].map(Math.round) };
+        },
+        [hook, sel, fig] as const,
+      );
+      expect(r.over, `${hook}: the bubble over his head ${JSON.stringify(r)}`).toBe(false);
+      expect(r.on, `${hook}: the bubble on the screen ${JSON.stringify(r)}`).toBe(true);
+      // (On the computer there's room above both: their words go there.)
+      if (!phone) expect(r.above, `${hook}: above his head ${JSON.stringify(r)}`).toBe(true);
+    }
   });
 });
 
@@ -250,17 +295,17 @@ for (const [right, held] of [
     await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&power=rush&mode=raid");
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     await watchRush(page);
-    await playOne(page);
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     // His move, then the warning a turn ahead: RAGE!, "Next turn: Scramble Rush", his line; nothing swept, your move as ever.
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     expect(await page.evaluate(() => (window as any).match.boss.powers.dash.rush ?? null)).toBeNull();
     const early = (await page.evaluate(() => (window as any).__rush)) as RushSeen;
     expect(early.banners.some((b) => /RAGE!/.test(b) && /Next turn: Scramble Rush/.test(b))).toBe(true);
     await expect.poll(async () => ((await page.evaluate(() => (window as any).__rush)) as RushSeen).said.some((x) => (DASH_RUSH_LINES.warn as readonly string[]).includes(x)), { timeout: 10_000 }).toBe(true);
     expect(early.rushAt).toBe(0);
-    await playOne(page);
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
     // His move, then the Rush: the game's position frozen as it began.
     await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.rush), { timeout: 60_000 }).toBe(true);
     const start = await page.evaluate(() => {
@@ -337,7 +382,7 @@ for (const [right, held] of [
     // Time's up: the verdict, the board as it was.
     await expect.poll(() => page.evaluate(() => (window as any).match.boss.powers.dash.rush.correct ?? null), { timeout: 30_000 }).toBe(right);
     expect(!(await page.evaluate(() => (window as any).match.boss.powers.dash.rush.extra))).toBe(held);
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     // (Eric, Nov 8: the move list. Failed: two of his moves in a row, numbered as played, "13…" then "14…"; held: one, then yours.)
     const listed = await page.evaluate(() =>
       [...document.querySelector(".mv-list")!.querySelectorAll(".mv-row:not(.mv-opening)")].slice(-2).map((r) => ({ boss: r.classList.contains("mv-boss"), no: r.querySelector(".mv-no")!.textContent! })),
@@ -441,12 +486,12 @@ test.describe("Dash's clock", () => {
     await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&power=clockfit&mode=raid");
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     await watchClock(page);
     // (The test switch: the multi-hit comes on his second turn.)
-    await playOne(page);
-    await playOne(page);
-    await yourMove(page);
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await yourMove(page, { settle: 100 });
     const seen = await page.evaluate(() => (window as any).__clock as ClockSeen);
     const hits = Object.values(seen.moments).filter((m) => m.kind === "clockFit");
     expect(hits.length).toBeGreaterThanOrEqual(1);
@@ -464,12 +509,12 @@ test.describe("Dash's clock", () => {
     await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&power=popoff&mode=raid");
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     await watchClock(page);
     // (The test switch: the pop-off is his second turn's; his fourth's is his "Hang on" since Nov 26, its own test below. His pop-off
     // comes as your move before his turn does, so two of your moves reach it.)
-    for (let i = 0; i < 2; i++) await playOne(page);
-    await yourMove(page);
+    for (let i = 0; i < 2; i++) await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await yourMove(page, { settle: 100 });
     const seen = await page.evaluate(() => (window as any).__clock as ClockSeen);
     const pops = Object.values(seen.moments).filter((m) => m.kind === "popOff").sort((x, y) => x.at - y.at);
     const fast = Object.values(seen.moments).filter((m) => m.kind === "popOffFast").sort((x, y) => x.at - y.at);
@@ -517,10 +562,10 @@ test.describe("Dash's clock", () => {
     await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&power=hangon&mode=raid");
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     await watchClock(page);
-    await playOne(page);
-    await yourMove(page);
+    await playQuiet(page, { wait: { settle: 100 }, byName: true });
+    await yourMove(page, { settle: 100 });
     // Your second move: what it is, and from then each frame the board's two squares, your clock as shown, the bank and the moves.
     const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => m.piece === "n" && !m.captured).map((m) => m.from + m.to).sort();
@@ -554,7 +599,7 @@ test.describe("Dash's clock", () => {
     }, mine);
     await submitMove(page, mine, fen);
     await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     const seen = await page.evaluate(() => (window as any).__clock as ClockSeen);
     const hang = await page.evaluate(() => (window as any).__hang as { t: number; from: boolean; to: boolean; clock: string; gag: boolean; bank: number | null; rows: number; thinking: boolean; fig: number[] | null; board: number[] | null; spot: string }[]);
     const tl = hangOnTimeline();
@@ -634,7 +679,7 @@ test.describe("Dash's clock", () => {
     await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&power=hangon&mode=raid");
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     // Your first move a pawn's; then, while he answers, two clicked premoves with one knight: a to b (your second move, the gag's),
     // then b to c (waiting through his "Hang on").
     const fen0 = await page.evaluate(() => (window as any).match.phase.board.fen as string);
@@ -713,7 +758,7 @@ test.describe("Dash's stall skit and clock tap (Eric, Nov 17)", () => {
     await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&power=stall&mode=raid");
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     const before = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, deadline: (window as any).match.phase.deadline as number }));
     const stallOf = () => page.evaluate(() => (window as any).match.phase.stall ?? null);
     // (The slam, 1.5 s into your clock: his hurry-up line, the dock says the clock stopped, and the clock holds.)
@@ -745,7 +790,7 @@ test.describe("Dash's stall skit and clock tap (Eric, Nov 17)", () => {
     expect(await page.evaluate(() => (window as any).match.boss.powers.dash.stall)).toMatchObject({ move: fake.move });
     // (Once a battle: your next move has none.)
     await submitMove(page, legal.sort()[0], before.fen);
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     await page.waitForTimeout(DASH_STALL.test.slamAt + 1500);
     expect(await stallOf()).toBeNull();
     expect(errors).toEqual([]);
@@ -776,11 +821,11 @@ test.describe("Dash's stall skit and clock tap (Eric, Nov 17)", () => {
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
     await watchLie(page);
     // (Move 1, played at once: nothing. The king's pawn a square up, so the pieces of your back rank under him have moves.)
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     const fen1 = await page.evaluate(() => (window as any).match.phase.board.fen as string);
     await submitMove(page, new Chess(fen1).moves({ verbose: true }).some((m) => m.lan === "e2e3") ? "e2e3" : new Chess(fen1).moves({ verbose: true })[0]!.lan, fen1);
     await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     expect(await lies(page)).toEqual([]);
     // (Move 2, taking a while: at 10 s of it, not before.)
     const lie = page.locator(".dash-lie");
@@ -858,7 +903,7 @@ test.describe("Dash's stall skit and clock tap (Eric, Nov 17)", () => {
     await expect(page.locator(`${BOARD_SEL.square}.move-dest`).first()).toBeAttached();
     await expect(lie).toBeVisible();
     await expect(lie).toHaveAttribute("data-beat", "tap");
-    expect(await lie.boundingBox()).toEqual(before2);
+    expectSameBoxes(await lie.boundingBox(), before2);
     const to = legal2.find((m) => m.from === pick!.sq)!.to;
     const toBox = await page.evaluate(([b, sqName]) => {
       const sq = b.height / 8;
@@ -872,7 +917,7 @@ test.describe("Dash's stall skit and clock tap (Eric, Nov 17)", () => {
     await expect(lie).toHaveCount(0, { timeout: 3_000 });
     await expect(page.locator(".boss-char .boss-char-sprite").first()).toHaveCSS("visibility", "visible");
     // (Move 3, slow again: once a battle, so no tap; the skit's slam at 20 s.)
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     await expect.poll(() => beatOf(page), { timeout: 25_000 }).toBe("slam");
     // (Never lying on a later move. His getting up from your move 2 can run on past the count of moves: your move scored at once,
     // as when it's among the judge's top moves already searched, his turn starts within the get-up. Only that, never on your clock.)
@@ -888,9 +933,9 @@ test.describe("Dash's stall skit and clock tap (Eric, Nov 17)", () => {
     await page.goto("/?debug&pace=quick&laststand=0&brain=stockfish&boss=dash&power=clocktap&mode=raid");
     await openBossRaid(page);
     await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
-    await yourMove(page);
+    await yourMove(page, { settle: 100 });
     // (Your move the moment he starts, sent from the page as it first sees the tap beat: his lie-down lasts tapLengths().down, about
-    // half a second, and a poll then playOne's round trips missed it on a loaded runner (main, Nov 26), so no joke was due.)
+    // half a second, and a poll then playQuiet's round trips missed it on a loaded runner (main, Nov 26), so no joke was due.)
     const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
     const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? "")).sort();
     await page.evaluate(

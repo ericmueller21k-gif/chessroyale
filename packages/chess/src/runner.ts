@@ -2,6 +2,9 @@ import {
   alivePlayers,
   isTeamMatch,
   openingPlies,
+  CROWD_MIDGAME,
+  CROWD_START,
+  type MidgameVoteId,
   allowedMs,
   applyRound,
   startBanks,
@@ -45,6 +48,8 @@ import {
   hashPick,
   type Settings,
   type Side,
+  CROWD_MISSES,
+  timeoutRandom,
   estimateRating,
   standingPoints,
   standings,
@@ -82,6 +87,7 @@ import { BOSS_OPENING, FREESTYLE_OPENING, boardEnd, boardStatus, freestyleBoard,
 import { freestyleStart } from "./chess960.ts";
 import { pickOpenings, startsInCheck, type Opening } from "./openings.ts";
 import { START_FEN, applyMove, baseAt, fenAtPly, gameEnd, legalMoves, materialSlips, moveNumber, sideToMove, toSan, type GameEnd } from "./rules.ts";
+import { timeoutChoices, timeoutMove, type ScoredMove } from "./timeout-move.ts";
 import type { MoveScore } from "./uci.ts";
 import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
 import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
@@ -89,6 +95,8 @@ import {
   allowedSearch,
   boardAltered,
   bossAllowed,
+  keptPieces,
+  heldPawns,
   bossStopped,
   boardFlipped,
   crowdAllowed,
@@ -131,9 +139,6 @@ import {
   triggerUltimate,
   type LightsTally,
   darkSquares,
-  darkForcedMoveFrom,
-  bigboyBattle,
-  boingoBattle,
   shownAngle,
   hollowBattle,
   blackedOut,
@@ -159,11 +164,11 @@ import {
   stopReason,
   alfilBattle,
   hopperBattle,
-  type HopperStep,
+  fuseClock,
+  fuseIncrement,
   carrotBattle,
   smudgyBattle,
   mooBattle,
-  gardenerBattle,
   type WaterAsk,
   tigerBattle,
   hoopsAnswer,
@@ -183,15 +188,22 @@ import {
   landsAfterHisMove,
   slamAhead,
   topEach,
-  type AlfilStep,
   type Battle,
   type BossAsks,
   type BossLastMove,
   type BossMoveExtras,
   type ShowdownScout,
   type CarrotRace,
+  type BossStep,
+  type DueStep,
+  type StepAnswer,
+  type StepDone,
+  type StepPick,
+  type StepWhen,
+  stepIs,
 } from "./boss-powers.ts";
-import type { BossPowerSettings, BounceResult, CarrotPatch, DodgeResult, LightsOutTest, RepaintResult, WaterResult } from "@chessroyale/core";
+import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
+import type { BossPowerSettings } from "@chessroyale/core";
 import { MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
@@ -216,6 +228,11 @@ export interface BoardRound {
   king?: boolean;
   /** Boss battle: nobody picked in time and the boss's rules played this move for the crowd (Dash's flag: BossRules.outOfTime). */
   flag?: boolean;
+  /**
+   * The timeout limit (TIMEOUT_MOVE.safeAllowed; Eric, Dec 3): nobody picked in time on a turn that counts toward it (50 v 50's team
+   * turn; Dash's flag on a time bank), and this is the side's how-manyth in the game (from 1): past safeAllowed, a random move.
+   */
+  timeoutNo?: number;
   kingCalls?: number;
   boardId: number;
   fenBefore: string;
@@ -459,7 +476,7 @@ export class MatchRunner {
       boss: {
         id: def.id,
         ...this.firstForm(def.id),
-        powers: { ...initPowers(seed, fen, crowdSide), ...(claimed ? { claimed: true } : {}), ...(setUp ?? {}) },
+        powers: { ...initPowers(seed, fen, crowdSide), ...(claimed ? { claimed: true } : {}), ...(setUp ?? {}), ...(this.settings.bossNoUltTest ? { noUlt: true as const } : {}) },
         tier: this.settings.bossFixedElo || raidBossElo([]),
         // (A tower floor: the floor's strength, no offset or difficulty.)
         elo: this.towerStrength()?.rating ?? bossStrength(this.settings.bossFixedElo || raidBossElo([]), def, this.settings.bossDifficulty),
@@ -513,23 +530,6 @@ export class MatchRunner {
   /** Hollow's dark: a move attempt that touches a dark square, sent unchecked (see hollowBattle.darkTry). */
   darkTry(playerId: string, move: string): DarkTryResult {
     return this.asBoss(this.bossIndex("hollow"), () => hollowBattle.darkTry(this.battle, playerId, move));
-  }
-
-  /** Hollow in Boss alone: the dark is to play your move this turn (a 3rd or 7th bulb out), not yet picked. */
-  darkForcedDue(): boolean {
-    return this.asBoss(this.bossIndex("hollow"), () => hollowBattle.darkForcedDue(this.battle));
-  }
-
-  /** The dark's move for you (a bad one: darkForcedMoveFrom), from this device's engine: the turn's only move from now. */
-  async playDarkForced(engine: EngineLike = this.opts.engines[0]!): Promise<string> {
-    // (Several bosses: Hollow's, with him in focus only while his rules are asked, never across the engine's wait.)
-    if (this.several()) return this.applyDarkForced(await darkForcedMoveFrom(engine, this.boards.get(this.state.boards[0]!)!.fen, this.crowdAllowed()));
-    return hollowBattle.playDarkForced(this.battle, engine);
-  }
-
-  /** Sets the dark's move for you (an engine's answer; see hollowBattle.applyDarkForced). */
-  applyDarkForced(move: string): string {
-    return this.asBoss(this.bossIndex("hollow"), () => hollowBattle.applyDarkForced(this.battle, move));
   }
 
   /** The battle was Hollow's by his last bulb (Boss alone): for the result screen (the results' `blackout`). */
@@ -621,7 +621,13 @@ export class MatchRunner {
   /** This round's move clock in seconds (see moveClockAt): the same everywhere a clock is set. */
   moveClock(boardId?: number): number {
     // (Dash's clock: a scrambled move's seconds, a slapped move's shorter clock on a raid's timer: dashMoveClock.)
-    return dashMoveClock(this.several() ? this.sideBosses().find((b) => b.id === "dash") : this.state.boss, moveClockAt(this.settings, this.clockMove(boardId)));
+    // (Chub & Chirp's Short fuse, Turf's second hold: a third off. Never on a tower floor: no Turf there.)
+    return fuseClock(this.state.boss, dashMoveClock(this.several() ? this.sideBosses().find((b) => b.id === "dash") : this.state.boss, moveClockAt(this.settings, this.clockMove(boardId))));
+  }
+
+  /** The time control's increment for this round's clock on screen (seconds), less Chub & Chirp's Short fuse cut (Turf). */
+  incrementNow(): number {
+    return fuseIncrement(this.state.boss, this.settings.timeIncrementSeconds);
   }
 
   /**
@@ -639,7 +645,7 @@ export class MatchRunner {
    * and a cap no bank can reach (the bullet bank plus the increment on every move a battle can have), so the bank decides.
    */
   private roundSettings(boardId?: number): Settings {
-    if (!bulletClock(this.state.boss)) return { ...this.settings, moveClockSeconds: this.moveClock(boardId), moveClockSteps: [] };
+    if (!bulletClock(this.state.boss)) return { ...this.settings, moveClockSeconds: this.moveClock(boardId), moveClockSteps: [], timeIncrementSeconds: fuseIncrement(this.state.boss, this.settings.timeIncrementSeconds) };
     return {
       ...this.settings,
       moveClockSeconds: BOSS_POWERS.bulletBankSeconds + BOSS_POWERS.bulletIncrementSeconds * this.settings.bossMaxMoves,
@@ -683,6 +689,80 @@ export class MatchRunner {
     if (patch.timeBankSeconds !== undefined) this.state = startBanks(this.state, this.settings);
     // (The start vote: the board set up afresh from the start that won, before move 1.)
     if (patch.crowdStart !== undefined) this.setUpStart();
+  }
+
+  /**
+   * The 50 v 50's votes during the game (CROWD_MIDGAME; their words: midgameVote in votes.ts): the winning option's change, made now,
+   * and the settings it changed (the lobby keeps them and sends them with the vote's result, so every app agrees). Continue and
+   * Same time change nothing.
+   */
+  applyMidgame(vote: MidgameVoteId, option: string): Partial<Settings> {
+    if (vote === "restart") return option === "random" || option === "restart" ? this.restartGame(option) : {};
+    if (option === "double") return this.doubleClock();
+    if (option === "extra") return this.grantExtraTime();
+    return {};
+  }
+
+  /**
+   * "Play on or start over?": a new game on the board (a new generation, so every device replays it from its start). Restart: this
+   * game's own start (the usual position, the same Freestyle shuffle or the same opening, played out again). Random opening: a new
+   * balanced named opening, `CROWD_START.randomOpeningMoves` a side in, never one this match has had (a Freestyle game: a new
+   * shuffle). The cuts stay at their move numbers on the new board (crowdStageFrom: this stage counts from its start), so the
+   * opening allowance applies again by itself; scores, streaks, power-ups and misses stay; every bank refills, as at move 1.
+   */
+  private restartGame(kind: "random" | "restart"): Partial<Settings> {
+    const id = this.state.boards[0]!;
+    const old = this.boards.get(id)!;
+    const generation = old.generation + 1;
+    const freestyle = old.opening.id === FREESTYLE_OPENING.id;
+    if (kind === "restart") {
+      const start = baseAt(0, old.bases).fen;
+      this.boards.set(id, freestyle ? freestyleBoard(id, start, generation) : newBoard(id, old.opening, old.openingPlies, generation));
+    } else if (freestyle) {
+      // (Another shuffle than this one: a second draw in the rare case the first is the same.)
+      const first = freestyleStart(this.opts.rng).fen;
+      this.boards.set(id, freestyleBoard(id, first === baseAt(0, old.bases).fen ? freestyleStart(this.opts.rng).fen : first, generation));
+    } else {
+      const plies = 2 * CROWD_START.randomOpeningMoves;
+      const [opening] = pickOpenings(this.opts.rng, this.opts.library, { classic: 1, unusual: 0 }, plies, this.settings.openingBalance, this.usedFamilies);
+      const chosen = opening ?? this.opts.library.find((o) => o.id !== old.opening.id && o.expected[plies] !== undefined && !startsInCheck(o, plies)) ?? this.opts.library[0]!;
+      this.usedFamilies.add(chosen.family);
+      this.boards.set(id, newBoard(id, chosen, plies, generation));
+    }
+    const patch: Partial<Settings> = { crowdStageFrom: { stage: this.state.stage, move: Math.floor(this.boards.get(id)!.openingPlies / 2) } };
+    this.opts.settings = { ...this.opts.settings, ...patch };
+    const bank = this.settings.timeBankSeconds * 1000;
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: bank } : p)) };
+    return patch;
+  }
+
+  /** Double time: from here on every clock is doubled (the move's limit, the seconds added each move, every bank), never less. */
+  private doubleClock(): Partial<Settings> {
+    const by = (this.settings.crowdMidgame ?? CROWD_MIDGAME).doubleBy;
+    const patch: Partial<Settings> = { moveClockSeconds: this.settings.moveClockSeconds * by, timeIncrementSeconds: this.settings.timeIncrementSeconds * by, moveClockSteps: [] };
+    this.opts.settings = { ...this.opts.settings, ...patch };
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: p.bankMs * by } : p)) };
+    return patch;
+  }
+
+  /** Extra time: each player still in gets their extra 30 s (CROWD_MIDGAME.extraTimes; extraTimeAt says when one starts). */
+  private grantExtraTime(): Partial<Settings> {
+    const n = (this.settings.crowdMidgame ?? CROWD_MIDGAME).extraTimes;
+    const patch: Partial<Settings> = { crowdExtraTime: true };
+    this.opts.settings = { ...this.opts.settings, ...patch };
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, extraTimes: n } : p)) };
+    return patch;
+  }
+
+  /** A player's extra 30 s left (none unless the time vote's Extra time won). */
+  extraTimesLeft(id: string): number {
+    return this.settings.crowdExtraTime ? (this.state.players.find((p) => p.id === id)?.extraTimes ?? 0) : 0;
+  }
+
+  /** The extra time each player started on this move (the lobby's round, solo's), spent. */
+  spendExtraTimes(used: Readonly<Record<string, number>>): void {
+    if (!Object.keys(used).length) return;
+    this.state = { ...this.state, players: this.state.players.map((p) => (used[p.id] ? { ...p, extraTimes: Math.max(0, (p.extraTimes ?? 0) - used[p.id]!) } : p)) };
   }
 
   private replaceBoard(id: number): void {
@@ -1047,11 +1127,27 @@ export class MatchRunner {
     if (this.state.boss) this.forEachBoss(() => bossRules(this.state.boss)?.scoreRound?.(this.battle, result.players));
     const king = this.kingDecision(playerIds, result);
     if (king.plays) result.playedMove = evaluation.bestMove;
-    // Nobody picked in time: a boss's rules may play another move for the crowd than the engine's best (Dash's flag: one of the
-    // judge's top moves at random). The lobby resolves its rounds here too, so solo and online agree.
-    const flag = this.state.boss && !king.plays && !pickList.some((m) => m) ? (this.sideBosses().reduce<string | null>((f, b) => f ?? bossRules(b)?.outOfTime?.(b, board.fen, this.crowdAllowed(boardId) ?? legalMoves(board.fen), scored.map((m) => m.move)) ?? null, null)) : null;
+    // Nobody picked in time (the God King not playing it): the timeout move, safe and never the engine's best (TIMEOUT_MOVE; Eric,
+    // Dec 2), in every mode. Dash's rules draw it with his flag's seed and jab (BossRules.outOfTime); 50 v 50's team turn from the
+    // match's random source, as before; any other turn (a raid, a final's mover, a boss battle, Classic) by the position, drawing
+    // nothing. The lobby resolves its rounds here too, so solo and online agree. Never a Last Stand on it (outside the test
+    // switch): doing nothing mustn't get the King's save. (Someone called the King, who didn't come: still the timeout move, as no
+    // move was picked, but no boss's flag: not everyone ran out of time.)
+    const timedOut = !king.plays && !pickList.some((m) => m);
+    const allowed = timedOut ? this.crowdAllowed(boardId) : null;
+    const teamTurn = !!this.settings.crowdMisses && !this.state.boss && !this.state.final;
+    // The limit (Eric, Dec 3: "it can't be abused"): a turn that counts is the side's how-manyth timeout in the game; past
+    // TIMEOUT_MOVE.safeAllowed its move is a random one, drawn by the same single draw. Counted: 50 v 50's team turn, and Dash's flag
+    // on a time bank (Boss alone, a party, the tower: the battle's own time). Not a raid's crowd on a move timer, a final's mover or
+    // Classic, nor a turn where someone called the King who didn't come.
+    const timeoutNo = timedOut && (teamTurn || (this.timeLimitBattle() && !abstained.size)) ? (this.state.timeouts?.[sideToMove(board.fen)] ?? 0) + 1 : undefined;
+    const random = timeoutNo !== undefined && timeoutRandom(timeoutNo);
+    const flag = timedOut && this.state.boss && !abstained.size ? this.sideBosses().reduce<string | null>((f, b) => f ?? bossRules(b)?.outOfTime?.(b, board.fen, allowed ?? legalMoves(board.fen), scored, random) ?? null, null) : null;
     if (flag) result.playedMove = flag;
-    const lastStand = king.plays ? undefined : this.lastStandFor(board.fen, result.playedMove, best, scored, looked);
+    else if (timedOut) {
+      result.playedMove = timeoutMove(board.fen, allowed, scored, (n) => (teamTurn ? Math.floor(this.opts.rng() * n) : hashPick(`${board.fen}|timeout`, n)), undefined, { random }) ?? result.playedMove;
+    }
+    const lastStand = king.plays || (timedOut && !this.forceLastStand) ? undefined : this.lastStandFor(board.fen, result.playedMove, best, scored, looked);
     // Fair play where the boss's judge changed the numbers (Chub & Chirp's race; Sawyer's Saw Swap, its moves scored after the swap):
     // the turn counts only when the engine's best keeps its own score in the game's numbers. For the race that means it is the
     // race's best too (the race keeps only the race's best's score, and raises none above 0.1%: below that the logit's clamp can
@@ -1082,36 +1178,53 @@ export class MatchRunner {
       ...(power || raceOff ? { power: true } : {}),
       ...(fairScored ? { fairScored } : {}),
       ...(flag ? { flag: true } : {}),
+      ...(timeoutNo !== undefined ? { timeoutNo } : {}),
     };
   }
 
   /**
-   * Crowd 50 v 50's misses (CrowdMisses): each miss gets a pick made for it, one of the engine's top `defaultFromTop`
-   * moves (the judge's best first) picked by the position and the player, not the match's random source, so a miss moves
-   * nothing drawn after it; shown to them only (`move` stays null: never in the tally). Its number in the game too. Nobody
-   * in a team turn picked: the team plays one of those moves at random (a final's mover and a boss battle as before).
+   * A battle where the timeout limit counts the crowd's own timeouts (Eric, Dec 3): against a boss whose rules play a move when
+   * the time runs out (`noTimeLoss`: Dash's flag), on a time bank (`bossClock`: Boss alone, a party, the tower), where running
+   * out is the battle's own time. A raid's move timer (a crowd of up to 50) stays as it was.
    */
-  private missesOn(fen: string, result: GroupResult, scored: readonly { move: string }[]) {
-    const cm = this.settings.crowdMisses;
-    if (!cm) return;
-    const top = scored.slice(0, cm.defaultFromTop).map((m) => m.move);
-    if (!top.length) return;
-    for (const p of result.players) {
-      if (p.move !== null || p.abstained) continue;
-      p.defaultMove = top[hashPick(`${fen}|${p.playerId}`, top.length)]!;
-      p.missNo = (this.player(p.playerId).misses ?? 0) + 1;
+  private timeLimitBattle(): boolean {
+    return !!this.state.boss && !!this.settings.bossClock && this.sideBosses().some((b) => bossRules(b)?.noTimeLoss);
+  }
+
+  /**
+   * Crowd 50 v 50's misses (CrowdMisses): each miss gets a pick made for it, the timeout move (TIMEOUT_MOVE: safe, never the
+   * engine's best; Dec 2) drawn by the position and the player, not the match's random source, so a miss moves nothing drawn
+   * after it; shown to them only (`move` stays null: never in the tally). Its number in the game too (`missNo`): past
+   * TIMEOUT_MOVE.safeAllowed, the pick is a legal move at random (the limit, Dec 3). (Nobody picked: the team's move is
+   * resolveBoard's, the same rule, counted for the team.)
+   */
+  private missesOn(fen: string, result: GroupResult, scored: readonly ScoredMove[]) {
+    if (!this.settings.crowdMisses) return;
+    const missed = result.players.filter((p) => p.move === null && !p.abstained);
+    if (!missed.length) return;
+    const lists: Partial<Record<"safe" | "random", string[]>> = {};
+    for (const p of missed) {
+      const missNo = (this.player(p.playerId).misses ?? 0) + 1;
+      const stage = timeoutRandom(missNo) ? "random" : "safe";
+      const from = (lists[stage] ??= timeoutChoices(fen, null, scored, undefined, { random: stage === "random" }));
+      if (!from.length) return;
+      p.defaultMove = from[hashPick(`${fen}|${p.playerId}`, from.length)]!;
+      p.missNo = missNo;
     }
-    if (!this.state.boss && !this.state.final && !result.players.some((p) => p.move !== null)) result.playedMove = top[Math.floor(this.opts.rng() * top.length)]!;
   }
 
   /**
    * Crowd 50 v 50: the people with more misses in the game than CrowdMisses allows (the 4th), still in: removed for being
    * away (the lobby and SoloMatch take them out as "left the match", LeftHow "afk"). Bots never: they always pick.
+   * Dash's flag on a time bank (timeLimitBattle; Eric, Dec 3): past CROWD_MISSES.allowed of the battle's flags, everyone still in
+   * (each of them missed every one: a flag is a turn nobody picked), so the battle is lost.
    */
   awayOut(): string[] {
+    const people = (out: (p: PlayerState) => boolean) => this.state.players.filter((p) => p.alive && !p.isBot && out(p)).map((p) => p.id);
     const cm = this.settings.crowdMisses;
-    if (!cm) return [];
-    return this.state.players.filter((p) => p.alive && !p.isBot && (p.misses ?? 0) > cm.allowed).map((p) => p.id);
+    if (cm) return people((p) => (p.misses ?? 0) > cm.allowed);
+    if (this.timeLimitBattle() && (this.state.timeouts?.[this.state.boss!.crowdSide] ?? 0) > CROWD_MISSES.allowed) return people(() => true);
+    return [];
   }
 
   /**
@@ -1313,6 +1426,8 @@ export class MatchRunner {
     const outcomes = results.flatMap((r) => outcomesFromGroup(r.result, think, used));
     const kingPlayed = results.some((r) => r.king);
     const stand = results.find((r) => r.lastStand)?.lastStand;
+    // (The held pieces' rule: the crowd's pieces held this turn, before the move counts; safe from the bosses' next move once it lands.)
+    const kept = this.keptNow();
     // (With this round's clock, worked out before the move count moves on.)
     this.state = applyRound(this.state, this.groups, outcomes, this.roundSettings());
     if (team) this.setTeamBank(team.before + team.inc - Math.min(teamMs!, team.before + team.inc));
@@ -1360,12 +1475,45 @@ export class MatchRunner {
         // (Several bosses: every boss's meter reads the judged eval, set as his own hook runs: afterCrowdMove, so a move Revision
         // crosses out never reaches the others' numbers.)
         if (!this.several()) this.state = { ...this.state, boss: { ...this.state.boss, powers: { ...this.state.boss.powers, judged: moverExpected } } };
-        this.afterCrowdMove(r.result.playedMove, { best: Math.max(moverExpected, r.scored[0]?.expected ?? moverExpected), played: moverExpected, ...(r.king ? { king: true } : {}), ...(r.flag ? { flag: true } : {}) });
+        this.afterCrowdMove(r.result.playedMove, { best: Math.max(moverExpected, r.scored[0]?.expected ?? moverExpected), played: moverExpected, ...(r.king ? { king: true } : {}), ...(r.flag ? { flag: true, ...(r.timeoutNo !== undefined ? { timeoutNo: r.timeoutNo } : {}) } : {}) });
         if (this.several() ? this.sideBosses().some((b) => bossRules(b)?.crossedOut?.(b)) : bossRules(this.state.boss)?.crossedOut?.(this.state.boss!)) crossed.add(r.boardId);
       }
     }
+    // (None when the move didn't land: the Last Stand took it back, or time ran out.)
+    this.heldAfter(kept, !stand && !outOfTime && results.some((r) => r.boardId === this.state.boards[0]));
+    // The timeout limit's count (Eric, Dec 3): each side's turns nobody picked that count, as their moves stand.
+    for (const r of results) {
+      if (r.timeoutNo === undefined || r.lastStand || outOfTime) continue;
+      this.state = { ...this.state, timeouts: { ...this.state.timeouts, [sideToMove(r.fenBefore)]: r.timeoutNo } };
+    }
     const away = this.awayOut();
     return { stage: this.state.stage, round: this.state.round - 1, boards: results.map((r) => (crossed.has(r.boardId) ? { ...r, power: true } : r)), retired: this.retiredThisRound, ...(away.length ? { away } : {}) };
+  }
+
+  /**
+   * The held pieces' rule (Eric, Dec 4): the crowd's pieces a boss's power keeps from moving this turn (keptPieces), asked before
+   * the crowd's move lands (finishRound; a step that's the crowd's move, the funhouse's: landStep).
+   */
+  private keptNow(): string[] {
+    return this.state.boss ? keptPieces(this.sideBosses(), this.boards.get(this.state.boards[0]!)!.fen, () => this.crowdAllowed()) : [];
+  }
+
+  /**
+   * A step about to play: one that's the crowd's move (BossStep.crowdMove, the funhouse's) gets the held pieces' rule as any crowd move,
+   * its kept pieces counted now and set once it has played (call what this returns), none if no move landed. Null: any other step.
+   */
+  private heldBefore(step: BossStep): (() => void) | null {
+    if (!step.crowdMove) return null;
+    const kept = this.keptNow();
+    const moves = this.state.boss?.crowdMoves ?? 0;
+    return () => this.heldAfter(kept, (this.state.boss?.crowdMoves ?? 0) === moves + 1);
+  }
+
+  /** After a crowd move: `kept` (keptNow's) safe from the bosses' next move (BossState.heldSafe), set anew; none when it didn't land. */
+  private heldAfter(kept: readonly string[], landed: boolean) {
+    if (!this.state.boss) return;
+    const { heldSafe: _was, ...b } = this.state.boss;
+    this.state = { ...this.state, boss: landed && kept.length ? { ...b, heldSafe: { at: b.crowdMoves, squares: [...kept] } } : b };
   }
 
   /** Records a bot's thinking time (when bot picks come from outside, e.g. the lobby host). */
@@ -1507,7 +1655,7 @@ export class MatchRunner {
       mate ??
       paint ??
       grab ??
-      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks()));
+      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks(), this.bossHeldPawns()));
     const asks = this.bossAsks();
     if (asks) {
       // (His long pull, drag or showdown on every engine of this device; his ordinary move on `engine`, as ever.)
@@ -1549,7 +1697,7 @@ export class MatchRunner {
    * null: the server sends it to the host with the request for the move; solo works it out in playBoss.
    */
   bossAsks(): BossAsks | null {
-    return pigBattle.asks(this.battle);
+    return pigBattle.asks(this.battle) ?? hopperBattle.asks(this.battle);
   }
 
   /** Wrangler's showdown scout on this device (solo's), searching line-ups while the crowd thinks; null: none. */
@@ -1705,43 +1853,145 @@ export class MatchRunner {
     return t.ok;
   }
 
-  /** Hollow's Lights out is due: the start of his turn (the crowd has moved), from the full meter or the test trigger. */
-  lightsOutDue(): boolean {
-    return hollowBattle.lightsOutDue(this.battle);
+  // ---------------- The boss's steps (BossRules.steps; the boss architecture's 2 a, Nov 29) ----------------
+
+  /**
+   * The step due now, or null: his move (his turn), or the crowd's (its turn). `when`: where the battle is: at the start of his turn
+   * (him to move), as the crowd's turn begins (the crowd to move, not yet dealt), or as the crowd picks (`crowdPick`: dealt, asked for
+   * by name). The boss in focus's steps in his sheet's order, the first due; a crowd-pick step, any boss's on the side. A driver
+   * playing his turn's steps asks for "hisTurn": after one that was his whole turn, the battle is at the crowd's turn.
+   */
+  nextStep(when?: StepWhen): DueStep | null {
+    const due = this.dueStep(when);
+    return due ? { kind: due.kind, when: due.step.when, step: due.step, boss: due.boss } : null;
   }
 
-  /** Lights out begins (the clocks stopped): its rounds (see hollowBattle.startLightsOut). */
-  startLightsOut(): LightsOutTest {
-    return hollowBattle.startLightsOut(this.battle);
+  /**
+   * Plays the step due now on this device's engines (solo, the sims, the test kit): a timed one with nobody at the screen (each
+   * person's stand-in input, the bots' from the seed); any other by its own play, or its answer on these engines; the engines
+   * failing, or none: its fallback with no engine (`apply` with no answer). Null: none was due. A timed step begun at a screen
+   * (startStep) is no longer due: its verdict lands with applyStep, the one way for every driver that starts one (solo, the lobby;
+   * begunStep finds it again after a reload); the kit and the sims start and judge it here in one call.
+   */
+  async playStep(engines: readonly EngineLike[] = this.opts.engines, when?: StepWhen): Promise<StepDone | null> {
+    const due = this.dueStep(when);
+    if (!due) return null;
+    // (A step that's the crowd's move (the funhouse's): the held pieces' rule as for any crowd move, finishRound's; landStep's too.)
+    const held = this.heldBefore(due.step);
+    const done = await this.runStep(due, engines);
+    held?.();
+    return done;
   }
 
-  /** Lights out is over: each player's misses cost them (see hollowBattle.finishLightsOut). Returns what each missed. */
-  finishLightsOut(missed: Readonly<Record<string, number>>): Record<string, number> {
-    return hollowBattle.finishLightsOut(this.battle, missed);
+  /** Plays a step due now (playStep's) on these engines. */
+  private async runStep(due: { step: BossStep; kind: string; owner: number }, engines: readonly EngineLike[]): Promise<StepDone> {
+    const { step, kind, owner } = due;
+    const fen = this.boards.get(this.state.boards[0]!)!.fen;
+    const timed = step.timed;
+    if (timed) return this.stepDone(due, this.asBoss(owner, () => (timed.start?.(this.battle), step.apply(this.battle, timed.standIn(this.battle), kind))), fen);
+    // (Another boss's on the side (the dark's move): him in focus only while his rules are asked, never across the engines' wait.)
+    if (step.play && owner === (this.state.focus ?? 0)) return this.stepDone(due, await step.play(this.battle, engines, kind).catch(() => step.apply(this.battle, null, kind)), fen);
+    const ask = this.asBoss(owner, () => step.ask?.(this.battle, kind) ?? null);
+    const answer = ask !== null && step.answer && engines.length ? await step.answer(engines, fen, ask, kind).catch(() => null) : null;
+    return this.stepDone(due, this.asBoss(owner, () => step.apply(this.battle, answer, kind)), fen);
+  }
+
+  /**
+   * Lands the step due now with an answer (the host's online, checked by the step; null: its fallback with no engine), or a timed
+   * step's verdict on everyone's inputs (one begun, startStep, too). `kind`: the one the answer was asked for: one not due now is
+   * dropped (a step of several kinds drops it itself: Alfil's). `only`: solo's verdict, only this person judged (BossStep.apply's).
+   * Null: none was due.
+   */
+  applyStep(answer: StepAnswer | null, kind?: string, when?: StepWhen, only?: string): StepDone | null {
+    // (A timed step begun, startStep, its verdict now: Lights out is no longer due from its start.)
+    const due = this.dueStep(when, "verdict");
+    if (!due || (kind !== undefined && kind !== due.kind && due.step.kind === due.kind)) return null;
+    return this.landStep(due, answer, kind ?? due.kind, only);
+  }
+
+  /** Lands a step due now with an answer (applyStep's), checked by the step. */
+  private landStep(due: { step: BossStep; kind: string; owner: number }, answer: StepAnswer | null, kind: string, only?: string): StepDone {
+    const fen = this.boards.get(this.state.boards[0]!)!.fen;
+    // (A step that's the crowd's move (the funhouse's): the held pieces' rule as for any crowd move, finishRound's; playStep's too.)
+    const held = this.heldBefore(due.step);
+    const done = this.stepDone(due, this.asBoss(due.owner, () => due.step.apply(this.battle, answer, kind, only)), fen);
+    held?.();
+    return done;
+  }
+
+  /**
+   * A timed step begun (startStep) whose verdict hasn't landed (applyStep), or null: a driver back mid-step (solo's kept game, after a
+   * reload) carries it on from the time kept, never starting it again. nextStep never offers it, nor playStep plays it.
+   */
+  begunStep(): DueStep | null {
+    const due = this.dueStep(undefined, "begun");
+    return due ? { kind: due.kind, when: due.step.when, step: due.step, boss: due.boss } : null;
+  }
+
+  /** What the step due now asks of the host's engines (BossStep.ask: worked out once and kept), or null: it lands at once, or none is due. */
+  stepAsk(when?: StepWhen): unknown {
+    const due = this.dueStep(when);
+    return due ? this.asBoss(due.owner, () => due.step.ask?.(this.battle, due.kind) ?? null) : null;
+  }
+
+  /** A timed step due now begins (the clocks stop): what it sets up (Lights out's rounds), or null. */
+  startStep(): unknown {
+    const due = this.dueStep();
+    const start = due?.step.timed?.start;
+    return start ? this.asBoss(due.owner, () => start(this.battle)) : null;
+  }
+
+  /**
+   * How long a step just played shows (ms) before the battle goes on: one that was his whole turn, his turn's show (the crowd's turn's
+   * moments: bossTurnShowMs); else its moment (powerMomentMs); none: 0.
+   */
+  stepShowMs(done: StepDone, alone = false): number {
+    if (stepIs(done.step.wholeTurn, done.kind) && done.when === "hisTurn" && !this.bossToMove()) return bossTurnShowMs(this.bossView(), alone);
+    const moment = done.step.moment?.(done.result, done.kind);
+    return moment ? powerMomentMs([{ kind: moment as keyof typeof POWER_FX }]) : 0;
+  }
+
+  /**
+   * The step due now and whose it is (`owner`: his place on the side, the order dealt; one boss: 0). `which`: "due", one due; "verdict",
+   * one due or a timed one begun, its verdict to come (applyStep); "begun", only a timed one begun (begunStep).
+   */
+  private dueStep(when: StepWhen = this.bossToMove() ? "hisTurn" : "crowdTurn", which: "due" | "verdict" | "begun" = "due"): { step: BossStep; kind: string; owner: number; boss: string } | null {
+    const b = this.state.boss;
+    if (!b?.powers || (when === "hisTurn") !== this.bossToMove()) return null;
+    const f = this.state.focus ?? 0;
+    const n = this.several() ? this.state.bosses!.length : 1;
+    // (A crowd-pick step is any boss's on the side, him in focus first; every other, the boss in focus's: whose turn it is.)
+    for (const i of when === "crowdPick" ? Array.from({ length: n }, (_, k) => (f + k) % n) : [f]) {
+      const hit = this.asBoss(i, () => {
+        for (const step of bossRules(this.state.boss)?.steps ?? []) {
+          if (step.when !== when) continue;
+          const begun = which !== "due" && !!step.timed?.begun?.(this.battle);
+          const due = which === "begun" ? begun : step.due(this.battle) || begun;
+          if (due) return { step, kind: typeof due === "string" ? due : step.kind, boss: this.state.boss!.id ?? "" };
+        }
+        return null;
+      });
+      if (hit) return { ...hit, owner: i };
+    }
+    return null;
+  }
+
+  /**
+   * A step was played (`fen`: the position before it). Several bosses: a move of the side's it made reaches every other boss's
+   * trackers (the hop), and his extra move is named and followed as the side's move, the order going on after him.
+   */
+  private stepDone(due: { step: BossStep; kind: string; owner: number }, result: unknown, fen: string): StepDone {
+    // (Whose it was, before his extra move's refocus: the boss at his place on the side.)
+    const boss = this.asBoss(due.owner, () => this.state.boss?.id ?? "");
+    const moved = due.step.moved?.(result);
+    if (moved) this.followOthers(moved, fen);
+    if (due.step.extraMove) this.extraMoveOver(typeof result === "string" ? result : null);
+    return { kind: due.kind, when: due.step.when, step: due.step, boss, result };
   }
 
   /** Lights out's crowd count so far (see hollowBattle.lightsTally). */
   lightsTally(people: Readonly<Record<string, readonly { found: readonly unknown[]; used?: number }[]>>, ended: number): LightsTally {
     return hollowBattle.lightsTally(this.battle, people, ended);
-  }
-
-  /** Hollow's extra move is due (the crowd failed Lights out, and he has played his own move), or Dash's (a failed Scramble Rush). */
-  extraMoveDue(): boolean {
-    return hollowBattle.extraMoveDue(this.battle) || dashBattle.extraMoveDue(this.battle);
-  }
-
-  /** His extra move: a quiet one that gains him only a little (extraMoveFrom), from this device's engine. */
-  async playExtraMove(engine: EngineLike = this.opts.engines[0]!): Promise<string | null> {
-    const played = await (dashBattle.extraMoveDue(this.battle) ? dashBattle.playExtraMove(this.battle, engine) : hollowBattle.playExtraMove(this.battle, engine));
-    this.extraMoveOver(played);
-    return played;
-  }
-
-  /** Plays his extra move (from the host's engine online; see hollowBattle.applyExtraMove, dashBattle's). Returns it, or null. */
-  applyExtraMove(move: string | null): string | null {
-    const played = dashBattle.extraMoveDue(this.battle) ? dashBattle.applyExtraMove(this.battle, move) : hollowBattle.applyExtraMove(this.battle, move);
-    this.extraMoveOver(played);
-    return played;
   }
 
   /**
@@ -1790,47 +2040,6 @@ export class MatchRunner {
     this.asBoss(this.bossIndex("dash"), () => dashBattle.stalled(this.battle, move));
   }
 
-  /** Dash's Scramble Rush is due: it came as this crowd turn began, and the turn waits for it (dashBattle.rushDue). */
-  rushDue(): boolean {
-    return dashBattle.rushDue(this.battle);
-  }
-
-  /**
-   * The Rush is over: each person's placements judged, each bot's from the seed, the verdict (dashBattle.finishRush). `only`
-   * (solo: you): only that player's put-back counts, no bots and no mean (Eric, Nov 8).
-   */
-  finishRush(places: Readonly<Record<string, Readonly<Record<string, unknown>>>>, only?: string): { correct: Record<string, number>; mean: number; held: boolean } {
-    return dashBattle.finishRush(this.battle, places, only);
-  }
-
-  /** Chandy's Dodge is due: it came as this crowd turn began (or from your mate, the battle waiting), and the turn waits for it, round by round (chandyBattle.dodgeDue). */
-  dodgeDue(): boolean {
-    return chandyBattle.dodgeDue(this.battle);
-  }
-
-  /**
-   * Dodge's round on closes: each person's square (by player id; the bots' from the seed), the square played and whether a line hit
-   * the king (chandyBattle.finishDodgeRound): a hit ends the battle, his. Null: no round was due.
-   */
-  finishDodgeRound(votes: Readonly<Record<string, unknown>>): DodgeResult | null {
-    return chandyBattle.finishDodgeRound(this.battle, votes);
-  }
-
-  /** Chandy's queen lock is due at the start of his turn: his whole turn spent aiming (chandyBattle.queenLockDue). */
-  queenLockDue(): boolean {
-    return chandyBattle.queenLockDue(this.battle);
-  }
-
-  /** The queen lock from this device's engines (solo, the sims: the pass guard); her square, or null: none, or it waits. */
-  async playQueenLock(engines: readonly EngineLike[] = this.opts.engines): Promise<string | null> {
-    return chandyBattle.playQueenLock(this.battle, engines);
-  }
-
-  /** The queen lock's aim (the host's pass guard: PASS_WAIT waits a turn, anything else aims); her square, or null. */
-  applyQueenLock(answer: string | null = null): string | null {
-    return chandyBattle.applyQueenLock(this.battle, answer);
-  }
-
   /**
    * The moves the boss to move may make (bossAllowed), but with the test switch ?paint=1 or 2 on a shared floor, for every boss
    * but Smudgy, none of his hidden rook's: the e2e's hidden square then stays his to the end (Nov 27: Grex's engine slid it on
@@ -1842,6 +2051,15 @@ export class MatchRunner {
     const sq = this.sideBosses().find((b) => b.id === "smudgy")?.powers?.camo?.square;
     const held = sq ? (allowed ?? legalMoves(fen)).filter((m) => !m.startsWith(sq)) : [];
     return held.length ? held : allowed;
+  }
+
+  /**
+   * The held pawns the boss to move may take now (the held pieces' rule, heldPawns: the boss request's `held`, his move's swing check),
+   * or null: none.
+   */
+  bossHeldPawns(): string[] | null {
+    const held = heldPawns(this.state.boss, this.boards.get(this.state.boards[0]!)!.fen);
+    return held.length ? held : null;
   }
 
   /** Chandy's locked squares for his move now (the boss request's `lock`: his engine steered toward them), or null. */
@@ -1863,168 +2081,9 @@ export class MatchRunner {
     return strangerBattle.finisher(this.battle, move);
   }
 
-  /** Boingo's funhouse: he plays the crowd's move this turn (the funhouse's first, once), before the crowd picks. */
-  funhouseDue(): boolean {
-    return boingoBattle.funhouseDue(this.battle);
-  }
-
-  /** The funhouse: the boss picks the crowd's move (a weak but recoverable one) and plays it. */
-  async playFunhouse(engine: EngineLike = this.opts.engines[0]!): Promise<string> {
-    return boingoBattle.playFunhouse(this.battle, engine);
-  }
-
-  /** Plays the funhouse's move for the crowd (from the host's engine online; see boingoBattle.applyFunhouse). */
-  applyFunhouse(move: string): string {
-    return boingoBattle.applyFunhouse(this.battle, move);
-  }
-
-  /** Big Boy's Big Bounce is due: the start of his turn (the crowd has moved), from the warning or the test trigger. */
-  bounceDue(): boolean {
-    return bigboyBattle.bounceDue(this.battle);
-  }
-
-  /** The Big Bounce's candidate positions (him to move): the same list on the server, the host and in solo. */
-  bounceCandidates(): string[] {
-    return bigboyBattle.bounceCandidates(this.battle);
-  }
-
-  /** The Big Bounce, from this device's engines (bounceFrom: the candidates scored, the pick within the loss band). */
-  async playBounce(engines: readonly EngineLike[] = this.opts.engines): Promise<BounceResult> {
-    return bigboyBattle.playBounce(this.battle, engines);
-  }
-
-  /** The Big Bounce lands (from the host's engine online; see bigboyBattle.applyBounce). */
-  applyBounce(pick: string | null, loss: number | null = null): BounceResult {
-    return bigboyBattle.applyBounce(this.battle, pick, loss);
-  }
-
-  /**
-   * Alfil's turn begins with a step (alfilBattle.step: the Mammoth Slam, the fusion of his last cast, a new cast), or
-   * null. Several can come one after another, each its own screen, then his move; the fusion is his move (his turn
-   * ends with it: bossToMove() is false after it, unless it failed).
-   */
-  alfilStep(): AlfilStep | null {
-    return alfilBattle.step(this.battle);
-  }
-
-  /** The positions the step's engine pick weighs (the cast's pairs, the fusion's squares, the Slam's lifts): the same on the server, the host and in solo. */
-  alfilCandidates(): string[] {
-    return alfilBattle.candidates(this.battle);
-  }
-
   /** His fusion's look ahead: its squares weighed with the Slam's pieces down when they land right after it (alfilBattle.fusionAhead); null: none. */
   alfilFusionAhead(): ((fen: string) => string) | null {
     return alfilBattle.fusionAhead(this.battle);
-  }
-
-  /** The step needs an engine's pick: a cast with a choice, a fusion or a Slam with a way to go to weigh (else it lands at once). */
-  alfilNeedsEngine(): boolean {
-    return alfilBattle.needsEngine(this.battle);
-  }
-
-  /** The step, from this device's engines (the cast's pair and the fusion's square: fuseFrom; the fusion's wait: the pass guard; the Slam's lift: slamFrom); null: nothing came of it. */
-  async playAlfil(engines: readonly EngineLike[] = this.opts.engines): Promise<AlfilStep | null> {
-    return alfilBattle.play(this.battle, engines);
-  }
-
-  /**
-   * The step lands (from the host's engine online: one of the candidates, else the cast's first pair, the fusion's first
-   * square or nothing; alfilBattle.apply). `step`: the one the pick was asked for (another now: the pick is dropped).
-   * Null: nothing came of it.
-   */
-  applyAlfil(pick: string | null, loss: number | null = null, step: AlfilStep | null = null): AlfilStep | null {
-    return alfilBattle.apply(this.battle, pick, loss, step);
-  }
-
-  /**
-   * Chub & Chirp's Leapfrog is due: his turn begins and a pawn of his can hop over one of the crowd's, or his Pawn Bounce (the
-   * crowd's double push just played knocked back a square: one a turn, the bounce first; hopperBattle.due). Either comes before
-   * his move: he moves after it.
-   */
-  hopDue(): boolean {
-    return hopperBattle.due(this.battle);
-  }
-
-  /** The hop's candidate positions (one per hop he could make): the same on the server, the host and in solo. */
-  hopCandidates(): string[] {
-    return hopperBattle.candidates(this.battle);
-  }
-
-  /** The hop needs an engine's pick: more than one pawn can hop (one alone hops at once). */
-  hopNeedsEngine(): boolean {
-    return hopperBattle.needsEngine(this.battle);
-  }
-
-  /** The hop, from this device's engines (hopFrom: the one best for him), or the Pawn Bounce; null: none was due. */
-  async playHop(engines: readonly EngineLike[] = this.opts.engines): Promise<HopperStep | null> {
-    const before = this.boards.get(this.state.boards[0]!)!.fen;
-    return this.hopped(await hopperBattle.play(this.battle, engines), before);
-  }
-
-  /** The hop (from the host's engine online: one of the candidates, else the first; hopperBattle.apply), or the Pawn Bounce; null: none was due. */
-  applyHop(pick: string | null): HopperStep | null {
-    const before = this.boards.get(this.state.boards[0]!)!.fen;
-    return this.hopped(hopperBattle.apply(this.battle, pick), before);
-  }
-
-  /**
-   * Several bosses: the hop moved a pawn of the side's, the Pawn Bounce one of the crowd's (`fenBefore`: the position before it): it
-   * reaches every other boss's trackers as a move (Chandy's lock on the bounced pawn follows it).
-   */
-  private hopped(hop: HopperStep | null, fenBefore: string): HopperStep | null {
-    if (hop) this.followOthers(`${hop.from}${hop.to}`, fenBefore);
-    return hop;
-  }
-
-  /**
-   * Chub & Chirp's Carrot Patch is due: the start of his turn after its warning (or the test trigger), once a battle
-   * (carrotBattle.due). The cast is his whole turn: no move of his follows it. Not when it waited this turn (the pass
-   * guard): then his move.
-   */
-  carrotDue(): boolean {
-    return carrotBattle.due(this.battle);
-  }
-
-  /** The cast from this device's engines (solo, the sims: castAnswer, the pass guard); null: none was due, or it waits. */
-  async playCarrots(engines: readonly EngineLike[] = this.opts.engines): Promise<CarrotPatch | null> {
-    return carrotBattle.play(this.battle, engines);
-  }
-
-  /**
-   * The Carrot Patch's cast (the placement the same on the server, the host and in solo): `answer` PASS_WAIT (the host's
-   * pass guard) waits a turn, anything else or none casts; null: none was due, or it waits.
-   */
-  applyCarrots(answer: string | null = null): CarrotPatch | null {
-    return carrotBattle.apply(this.battle, answer);
-  }
-
-  /**
-   * Smudgy's Repaint is due: the start of his turn after its warning (or the test trigger), his forced moves done, a pair
-   * he could paint (smudgyBattle.repaintDue). It's his whole turn: no move of his follows it. Not when it waited this turn
-   * (no pair in the band): then his move.
-   */
-  repaintDue(): boolean {
-    return smudgyBattle.repaintDue(this.battle);
-  }
-
-  /** The Repaint's candidate positions (one per pair, the crowd to move): the same on the server, the host and in solo. */
-  repaintCandidates(): string[] {
-    return smudgyBattle.candidates(this.battle);
-  }
-
-  /** The Repaint's pick may fall outside the band: the test switch's first, or the admins' trigger. */
-  repaintAny(): boolean {
-    return smudgyBattle.any(this.battle);
-  }
-
-  /** The Repaint from this device's engines (repaintFrom); null: none was due, or no pair in the band (he moves). */
-  async playRepaint(engines: readonly EngineLike[] = this.opts.engines): Promise<RepaintResult | null> {
-    return smudgyBattle.play(this.battle, engines);
-  }
-
-  /** The Repaint (from the host's engine online: one of the candidates; anything else, none now, and he moves). */
-  applyRepaint(pick: string | null, gain: number | null = null): RepaintResult | null {
-    return smudgyBattle.apply(this.battle, pick, gain);
   }
 
   /** Birdie's train: the square it warned this crowd turn, whose piece left there is smashed (the score jobs' `train`), or null. */
@@ -2066,38 +2125,6 @@ export class MatchRunner {
    */
   clockNow(): number {
     return this.opts.clock ? this.opts.clock() : (this.state.boss?.crowdMoves ?? 0) * BOSS_POWERS.seedEverySec * 1000;
-  }
-
-  /**
-   * The hippo gardener's watering is due: the start of his turn after its warning (or the admins' trigger), not waiting
-   * after this crowd move (gardenerBattle.due). It's his whole turn: no move of his follows it. Not when it waits (the pass
-   * guard, no answer): then his move.
-   */
-  waterDue(): boolean {
-    return gardenerBattle.due(this.battle);
-  }
-
-  /**
-   * What the watering needs placed (the boss request's `water`): the seeds' rolls, taken the first time it's asked for and
-   * kept, the plain plants on the board, the order of the squares tried. Null when none is due.
-   */
-  waterAsk(): WaterAsk | null {
-    return gardenerBattle.ask(this.battle);
-  }
-
-  /** The watering comes even when it would lose him real material (the test switch's first, the admins' trigger, or the guard has held it ultWaitMax times). */
-  waterAny(): boolean {
-    return gardenerBattle.any(this.battle);
-  }
-
-  /** The watering from this device's engines (waterFrom); null: none was due, or it waits (he moves). */
-  async playWater(engines: readonly EngineLike[] = this.opts.engines): Promise<WaterResult | null> {
-    return gardenerBattle.play(this.battle, engines);
-  }
-
-  /** The watering (online the host's answer, checked: waterCheck); anything else, none now, and he moves. */
-  applyWater(answer: string | null, gain: number | null = null): WaterResult | null {
-    return gardenerBattle.apply(this.battle, answer, gain);
   }
 
   /**
@@ -2291,7 +2318,7 @@ export class MatchRunner {
     const win = !!this.settings.bossWinTest;
     this.boards.set(id, win ? newBoard(id, { ...BOSS_OPENING, moves: [...WIN_TEST_MOVES] }, WIN_TEST_MOVES.length, generation) : { ...newBoard(id, BOSS_OPENING, 0, generation), opening: BOSS_OPENING });
     const fen = this.boards.get(id)!.fen;
-    const { form: _form, result: _result, lastStand: _stand, barred: _barred, staggerNext: _stagger, ...rest } = b;
+    const { form: _form, result: _result, lastStand: _stand, barred: _barred, staggerNext: _stagger, heldSafe: _held, ...rest } = b;
     const next: BossState = { ...rest, startPly: this.boards.get(id)!.history.length, crowdMoves: 0, sinceKill: 0, kills: [], kingMoves: [], kingStrikes: [], powers: initPowers(b.powers?.seed ?? 0, fen, b.crowdSide) };
     this.state = { ...startBanks(this.state, this.settings), boss: next };
     this.bossLast = null;
@@ -2636,7 +2663,7 @@ export class MatchRunner {
    * Several bosses: who comes into focus now, from the battle as it stands. The bosses to move: one whose move comes out of turn
    * (BossRules.outOfTurn: Wrangler's reply to the showdown's duel, Folio's move again after Revision), else the boss after the one
    * who moved last. The crowd to move: the boss after the one who moved (his turn change), or Hollow himself while his second
-   * move is due (Lights out failed: his turn again before the next boss's), or the boss whose ultimate couldn't wait and came as
+   * move is due (a step that holds the focus, BossStep.holdsFocus: Lights out failed, his turn again before the next boss's), or the boss whose ultimate couldn't wait and came as
    * this crowd turn began (BossRules.ultimateNow, read from him as at his own turn change; no boss uses it since Nov 26). The
    * order goes on from the boss after whoever moved.
    */
@@ -2650,7 +2677,7 @@ export class MatchRunner {
       const k = this.sideBosses().findIndex((b) => !!b.powers && !!bossRules(b)?.outOfTurn?.(b, board));
       return k < 0 ? next : (f + k) % n;
     }
-    if (this.asBoss(moved, () => hollowBattle.extraMoveDue(this.battle))) return moved;
+    if (this.asBoss(moved, () => !!this.state.boss?.powers && !!bossRules(this.state.boss)?.steps?.some((x) => x.holdsFocus && x.when === "crowdTurn" && x.due(this.battle)))) return moved;
     const f = this.state.focus ?? 0;
     const k = this.sideBosses().findIndex((b) => !!b.powers && !!bossRules(b)?.ultimateNow && b.powers.ultAt === b.powers.turn);
     return k < 0 ? next : (f + k) % n;

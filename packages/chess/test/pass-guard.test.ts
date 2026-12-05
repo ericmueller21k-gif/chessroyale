@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossPowerState, type Settings } from "@chessroyale/core";
-import { MatchRunner, PASS_WAIT, castAnswer, fuseFrom, legalMoves, passAnswer, passLoses, passScores, passTurn, pieceAt, sanLineToUci, type EngineLike, type Opening, type UciEngine } from "../src/index.ts";
+import { MatchRunner, PASS_WAIT, castAnswer, fuseFrom, legalMoves, passAnswer, passLoses, passScores, passTurn, pieceAt, sanLineToUci, type EngineLike, type Opening, type StepPick, type UciEngine } from "../src/index.ts";
 import { createNodeEngine } from "../src/node.ts";
+import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * The pass guard (Eric, Oct 18: "I played vs the elephant and he left his queen hanging and next turn fused his pawns
@@ -79,11 +80,11 @@ describe("the pass guard on the real engine", () => {
   it("Eric's case: his queen en prise as the fusion comes due: it waits, the marks staying, and he moves; on his next turn it fuses", async () => {
     const r = battle("alfil", HANGING, MARKED);
     await crowd(r, "b1c3");
-    expect(r.alfilStep()).toBe("fuse");
+    expect(dueKind(r)).toBe("fuse");
     // (The engine's measure: even the better square loses far more than two pawns.)
-    expect((await fuseFrom([engine], fenOf(r), r.alfilCandidates()))!.gain).toBeLessThanOrEqual(-BOSS_POWERS.passGuardPawns);
+    expect((await fuseFrom([engine], fenOf(r), (r.stepAsk() as StepPick).candidates))!.gain).toBeLessThanOrEqual(-BOSS_POWERS.passGuardPawns);
     const before = fenOf(r);
-    expect(await r.playAlfil([engine])).toBeNull();
+    expect(await playDue(r, "fuse", [engine])).toBeNull();
     const p = r.boss!.powers!;
     expect(p.tusks!.pawns).toEqual(["a7", "h7"]);
     expect(p.fusion ?? null).toBeNull();
@@ -92,12 +93,12 @@ describe("the pass guard on the real engine", () => {
     expect(fenOf(r)).toBe(before);
     // His move instead (asked for at once: the step is done for this turn); the queen steps back.
     expect(r.bossToMove()).toBe(true);
-    expect(r.alfilStep()).toBeNull();
+    expect(dueKind(r)).toBeNull();
     r.applyBossMove("d5d6");
     // Your move takes neither marked pawn; his next turn: the fusion again, and now it comes.
     await crowd(r, "h3h4");
-    expect(r.alfilStep()).toBe("fuse");
-    expect(await r.playAlfil([engine])).toBe("fuse");
+    expect(dueKind(r)).toBe("fuse");
+    expect(await playDue(r, "fuse", [engine])).toBe("fuse");
     const q = r.boss!.powers!;
     expect(q).toMatchObject({ tusks: null, fused: 1 });
     expect(["a7", "h7"]).toContain(q.fusion!.to);
@@ -108,9 +109,9 @@ describe("the pass guard on the real engine", () => {
   it("nothing hanging: the fusion on time", async () => {
     const r = battle("alfil", QUIET, MARKED);
     await crowd(r, "b1c3");
-    expect(r.alfilStep()).toBe("fuse");
-    expect((await fuseFrom([engine], fenOf(r), r.alfilCandidates()))!.gain).toBeGreaterThan(-1);
-    expect(await r.playAlfil([engine])).toBe("fuse");
+    expect(dueKind(r)).toBe("fuse");
+    expect((await fuseFrom([engine], fenOf(r), (r.stepAsk() as StepPick).candidates))!.gain).toBeGreaterThan(-1);
+    expect(await playDue(r, "fuse", [engine])).toBe("fuse");
     expect(r.boss!.powers!.fused).toBe(1);
     expect(r.boss!.powers!.passWait).toBeUndefined();
   }, 60_000);
@@ -118,10 +119,10 @@ describe("the pass guard on the real engine", () => {
   it("the Carrot Patch cast: his queen en prise, it waits, the warning staying, and he moves; on his next turn it comes; nothing hanging, on time", async () => {
     const r = battle("hopper", HANGING, {}, { bossPowerTest: "carrotpatch" });
     await crowd(r, "b1c3");
-    expect(r.carrotDue()).toBe(true);
+    expect(dueKind(r)).toBe("carrots");
     const before = fenOf(r);
     expect(await castAnswer([engine], before)).toBe(PASS_WAIT);
-    expect(await r.playCarrots([engine])).toBeNull();
+    expect(await playDue(r, "carrots", [engine])).toBeNull();
     const p = r.boss!.powers!;
     expect(p.carrots).toBeUndefined();
     expect(p.passWait).toBe(r.boss!.crowdMoves);
@@ -129,23 +130,23 @@ describe("the pass guard on the real engine", () => {
     expect(p.warnAt).toBe(1);
     expect(r.bossView()!.powers!.warned).toBe(true);
     expect(fenOf(r)).toBe(before);
-    expect(r.carrotDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(r.bossToMove()).toBe(true);
     r.applyBossMove("d5d6");
     await crowd(r, "h3h4");
-    expect(r.carrotDue()).toBe(true);
+    expect(dueKind(r)).toBe("carrots");
     expect(await castAnswer([engine], fenOf(r))).toBe(passTurn(fenOf(r)));
-    expect((await r.playCarrots([engine]))!.squares).toHaveLength(BOSS_POWERS.carrotCount);
+    expect((await playDue(r, "carrots", [engine]))!.squares).toHaveLength(BOSS_POWERS.carrotCount);
     expect(r.bossToMove()).toBe(false);
     // Nothing hanging: the cast as it comes due.
     const quiet = battle("hopper", QUIET, {}, { bossPowerTest: "carrotpatch" });
     await crowd(quiet, "b1c3");
-    expect(await quiet.playCarrots([engine])).not.toBeNull();
+    expect(await playDue(quiet, "carrots", [engine])).not.toBeNull();
     // No engine (or no answer): it comes, as ever.
     const blind = battle("hopper", HANGING, {}, { bossPowerTest: "carrotpatch" });
     await crowd(blind, "b1c3");
     expect(await castAnswer([], fenOf(blind))).toBeNull();
-    expect(blind.applyCarrots(null)).not.toBeNull();
+    expect(landDue(blind, "carrots", null)).not.toBeNull();
   }, 60_000);
 
   it("the Carrot Patch cast waits at most ultWaitMax of his turns after the warning, then comes whatever passing costs (Eric, Nov 26)", async () => {
@@ -155,8 +156,8 @@ describe("the pass guard on the real engine", () => {
     const crowdMoves = ["b1c3", "h3h4", "h4h5", "a2a3"];
     for (let i = 0; i < crowdMoves.length; i++) {
       await crowd(r, crowdMoves[i]!);
-      expect(r.carrotDue(), `try ${i + 1}`).toBe(true);
-      const patch = r.applyCarrots(PASS_WAIT);
+      expect(dueKind(r), `try ${i + 1}`).toBe("carrots");
+      const patch = landDue(r, "carrots", PASS_WAIT);
       if (i < BOSS_POWERS.ultWaitMax) {
         expect(patch, `try ${i + 1}: the guard holds it`).toBeNull();
         expect(r.boss!.powers!.warnAt).toBe(1);

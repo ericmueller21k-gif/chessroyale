@@ -49,6 +49,7 @@ import {
   type EngineLike,
   type Opening,
 } from "../src/index.ts";
+import { dueKind, playDue } from "./steps-lib.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -258,8 +259,8 @@ describe("the test trigger", () => {
         if (runner.bossToMove()) await runner.playBoss();
         if (runner.stageComplete()) break;
         // (Boingo's funhouse: his move for the crowd first.)
-        if (runner.funhouseDue()) {
-          await runner.playFunhouse();
+        if (dueKind(runner) === "funhouse") {
+          await playDue(runner, "funhouse");
           continue;
         }
         runner.deal();

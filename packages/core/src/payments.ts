@@ -152,11 +152,21 @@ export const dollars = (cents: number): string => (cents % 100 === 0 ? `$${cents
  * it out ... you can still click it").
  */
 export const BUY_LINES = {
+  /**
+   * While coin packs aren't on sale (PAYMENTS.live off, the server's switch; the money review's first change, Dec 3): every Buy greyed
+   * with it, no band asked and no checkout.
+   */
+  notOnSale: "Coin packs aren't on sale yet. You can earn coins by playing.",
   guest: "Sign in to buy coins.",
   /** While PAUSE_PAYMENTS is on (kill-switches.ts; the design's section 1): webhooks, credits and refunds keep working. */
   paused: pausedLine("payments"),
   young: `Buying coins is for players ${PAYMENTS.buyers.minAge} and older.`,
   country: "Coin packs aren't sold in your country yet. You can still earn coins by playing.",
+  /**
+   * The wallet below zero (Dec 3, the money review's issue 3: a chargeback took back coins already spent): a pack bought now would
+   * first pay that back, so Buy is greyed until coins earned by playing have.
+   */
+  belowZero: "Your coin balance is below zero. The coins you earn pay that back, and then you can buy again.",
   /** A hold's: no reason, no date (the design's section 3). */
   held: "Purchasing isn't available on this account.",
   /** The design's line for a closed account's sign-in (section 4); until PR 9 refuses that sign-in, its Buy says it too. */
@@ -180,14 +190,26 @@ export const capLine = (leftCents: number): string => `Monthly limit for players
 
 /** What the rule needs to know about an account, read on the server (purchases.ts buyFacts) as of one moment. */
 export interface BuyFacts {
+  /**
+   * Coin packs are on sale here: the server's switch (purchases.ts `salesOpen`: PAYMENTS.live, or a test server's stand-in sales where
+   * TEST_SWITCHES is on). Off, nothing else is asked: every Buy says BUY_LINES.notOnSale.
+   */
+  onSale: boolean;
   /** Signed in (a guest never buys). */
   signedIn: boolean;
   /** PAUSE_PAYMENTS is on (the server's kill-switches.ts, `isPaused(env, "payments")`). */
   paused: boolean;
   /** `users.closed_at` is set (two chargebacks, PR 9). */
   closed: boolean;
+  /**
+   * The account's email or Google id is a closed account's, closed or erased since (the server's `closed_identities`, Dec 2): it can't buy, and
+   * sees the hold's line (no reason, no date).
+   */
+  barred: boolean;
   /** `users.hold_until`: held while now is before it. */
   holdUntil: number | null;
+  /** The wallet's coins: below zero after a chargeback took back coins already spent (Dec 3: no Buy until they're paid back). */
+  coins: number;
   /** The request's country (`request.cf.country`, two capital letters), or null: unknown, so not sold. */
   country: string | null;
   /** The band answered (`users.buy_band`; null: never, or not a band) and when (`buy_band_at`). */
@@ -212,7 +234,8 @@ export interface BuyPack {
  * May this account buy, and if not, why (GET /api/buy; PR 7's coin screen renders it): the one answer.
  *   - `line`: the greyed line for every Buy (signed out, paused, closed, held, the country, under 16), or null.
  *   - `askBand`: a Buy asks the band question first (never answered, or an under-18 band due again); every pack is tappable then.
- *   - `held`: the line is a hold's, so a greyed Buy's tap is counted (POST /api/buy/tap; the admins' "Buy taps while held").
+ *   - `held`: the line is a hold's, so a greyed Buy's tap is posted (POST /api/buy/tap; the admins' "Buy taps while held": the server
+ *     counts it only while `users.hold_until` is ahead, so a barred account's taps aren't counted).
  *   - `leftCents`: the 16-17 band's money left this month (null: no cap applies now).
  *   - `packs`: each pack with its own line: the account's, or the cap's when its price is more than what's left, or null.
  */
@@ -228,21 +251,26 @@ export interface BuyStatus {
 export const heldAt = (holdUntil: number | null, now: number): boolean => holdUntil !== null && now < holdUntil;
 
 /**
- * The rule, pure. Its order: a guest, buying paused, who the account is (closed, held), where the request is from, then the band (asked
- * only when nothing before refuses: no age is asked of someone who couldn't buy anyway), then the 16-17 cap per pack.
+ * The rule, pure. Its order: not on sale, a guest, buying paused, who the account is (closed, held), where the request is from, the
+ * balance below zero, then the band (asked only when nothing before refuses: no age is asked of someone who couldn't buy anyway), then
+ * the 16-17 cap per pack.
  */
 export function buyAnswer(f: BuyFacts, now: number): BuyStatus {
-  const account = !f.signedIn
-    ? BUY_LINES.guest
-    : f.paused
-      ? BUY_LINES.paused
-      : f.closed
-        ? BUY_LINES.closed
-        : heldAt(f.holdUntil, now)
-          ? BUY_LINES.held
-          : !f.country || !PAYMENTS.buyers.countries.includes(f.country)
-            ? BUY_LINES.country
-            : null;
+  const account = !f.onSale
+    ? BUY_LINES.notOnSale
+    : !f.signedIn
+      ? BUY_LINES.guest
+      : f.paused
+        ? BUY_LINES.paused
+        : f.closed
+          ? BUY_LINES.closed
+          : f.barred || heldAt(f.holdUntil, now)
+            ? BUY_LINES.held
+            : !f.country || !PAYMENTS.buyers.countries.includes(f.country)
+              ? BUY_LINES.country
+              : f.coins < 0
+                ? BUY_LINES.belowZero
+                : null;
   const askBand = !account && bandDue(f.band, f.bandAt, now);
   const line = account ?? (!askBand && f.band === "under-16" ? BUY_LINES.young : null);
   const leftCents = !line && !askBand && f.band === "16-17" ? Math.max(0, PAYMENTS.buyers.minorCapCents - f.spentCents) : null;
@@ -260,4 +288,89 @@ export function checkoutLine(status: BuyStatus, packId: string): string | null {
   const pack = status.packs.find((p) => p.id === packId);
   if (!pack) return BUY_LINES.noPack;
   return pack.line ?? (status.askBand ? BUY_LINES.band : null);
+}
+
+// ---------------- Refunds (Dec 2, payments PR 9; the design's sections 3 and 4; docs/decisions/2026-12-02-refunds.md) ----------------
+// A purchase's unspent coins can be refunded for PAYMENTS.refundDays days, no questions asked: the coins come off and the money goes
+// back, in proportion to the coins (refundOffer). Opened items stay. Once refunded (in full or in part) or charged back, a purchase holds
+// no unspent coins and can't be refunded again. Every line a player sees about it is here.
+
+/** A purchase as the refund rule reads it (the server's row). */
+export interface RefundFacts {
+  /** paid | refunded | part_refunded | disputed (an account's own purchases are never another status). */
+  status: string;
+  /** The pack's coins and price before tax, as bought. */
+  coins: number;
+  cents: number;
+  /** Its coins still unspent. */
+  remaining: number;
+  paidAt: number;
+  /** The account's hold's end (users.hold_until; null: never held). While it's ahead, Refund is greyed (Eric, Dec 2: "abuse quietly greys refunds (the hold)"). */
+  holdUntil?: number | null;
+}
+
+/** What a refund of one purchase would give back now: its coins and the money (before tax), or why it can't. */
+export type RefundOffer = { coins: number; cents: number; line: null } | { coins: 0; cents: 0; line: string };
+
+/** Every line a player sees about refunds and item returns (the server's refusals and each greyed Refund's and Return's line). */
+export const REFUND_LINES = {
+  old: `Coins can be refunded for ${PAYMENTS.refundDays} days after you buy them. For anything else, email support@hunchess.com.`,
+  spent: "You've spent the coins from this purchase.",
+  /**
+   * Its coins unspent, but the wallet holds none of them (Dec 3, the money review's issue 3: a chargeback or support's refund of another
+   * purchase took back coins already spent): never "spent", which isn't true. Support's email path still refunds it.
+   */
+  lowBalance: "Your coin balance is too low to refund these coins. Email support@hunchess.com.",
+  /** Its unspent coins are worth less than a cent (one coin of a pack). */
+  tooLittle: "Too little is left of this purchase to refund.",
+  refunded: "This purchase has been refunded.",
+  disputed: "This purchase was charged back.",
+  /** While the account is held (Eric, Dec 2: "abuse quietly greys refunds (the hold)"): no reason and no date, as BUY_LINES.held; support's email path still refunds. */
+  held: "Refunds aren't available on this account. Email support@hunchess.com with the order number.",
+  /** An order number that isn't one of this account's purchases (another account's, or none). */
+  notFound: "We couldn't find that purchase on your account.",
+  /** The refund message's comment: too long (the box stops at PAYMENTS.commentMax anyway), or empty. */
+  commentLong: `Please keep it under ${PAYMENTS.commentMax} characters.`,
+  commentEmpty: "Write something first, or close this.",
+  /** A comment for a purchase with no refund of the player's own. */
+  noRefund: "That purchase hasn't been refunded.",
+  returnsUsed: `You've used your ${PAYMENTS.itemReturns} item returns.`,
+  notBought: "Only items you bought with coins can be returned.",
+  notOwned: "You don't have that item.",
+  /** Signed out (a guest): no purchases, no returns. */
+  guest: "Sign in to see your purchases.",
+  retry: "That didn't go through. Try again.",
+} as const;
+
+/** How many item returns are left, as the Purchases page says it. */
+export const returnsLeftLine = (left: number): string =>
+  left <= 0 ? REFUND_LINES.returnsUsed : `You can return ${left} more ${left === 1 ? "item" : "items"} that you bought with coins, and get those coins back.`;
+
+/**
+ * A refund of this purchase now, with `coins` in the wallet: its unspent coins (never more than the wallet holds: after a chargeback
+ * took coins back, earned is below zero and the wallet can hold less than a purchase's unspent coins), and the money in proportion to the
+ * coins (its price before tax × coins ÷ the pack's coins, rounded down; the server adds the tax paid in the same proportion). Or why
+ * not, in this order: refunded or charged back already, the account held, past the window, nothing left unspent.
+ */
+export function refundOffer(p: RefundFacts, coins: number, now: number): RefundOffer {
+  const no = (line: string): RefundOffer => ({ coins: 0, cents: 0, line });
+  if (p.status === "refunded" || p.status === "part_refunded") return no(REFUND_LINES.refunded);
+  if (p.status === "disputed") return no(REFUND_LINES.disputed);
+  if (p.status !== "paid") return no(REFUND_LINES.notFound);
+  if (p.holdUntil != null && now < p.holdUntil) return no(REFUND_LINES.held);
+  if (!inRefundWindow(p.paidAt, now)) return no(REFUND_LINES.old);
+  const n = Math.min(p.remaining, Math.max(0, coins));
+  if (n <= 0) return no(p.remaining > 0 ? REFUND_LINES.lowBalance : REFUND_LINES.spent);
+  const cents = Math.floor((p.cents * n) / p.coins);
+  return cents > 0 ? { coins: n, cents, line: null } : no(REFUND_LINES.tooLittle);
+}
+
+/** The tax given back with `cents` of a price of `price` that paid `tax` (in proportion, rounded down: never more than was paid). */
+export const taxBack = (tax: number, cents: number, price: number): number => (price > 0 ? Math.floor((Math.max(0, tax) * cents) / price) : 0);
+
+/** The refund message's comment, cleaned: trimmed, or null when empty or longer than PAYMENTS.commentMax. */
+export function cleanComment(text: unknown): string | null {
+  if (typeof text !== "string") return null;
+  const t = text.trim();
+  return t && t.length <= PAYMENTS.commentMax ? t : null;
 }

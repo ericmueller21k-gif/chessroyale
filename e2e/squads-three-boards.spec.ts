@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { relaySeat } from "@chessroyale/chess/squads";
 import { SQUADS_LOBBY } from "@chessroyale/core";
-import { BOARD_SEL, named, test } from "./helpers.ts";
+import { BOARD_SEL, named, pickMove, test } from "./helpers.ts";
 
 /**
  * Squads Relay on 3 boards and the cleaner match screen (Eric, Nov 5; docs/decisions/2026-11-05-squads-three-boards.md),
@@ -59,9 +59,13 @@ async function play(page: Page, uci: string) {
   await expect.poll(async () => (await seen(page)).mine, { timeout: 5_000 }).toBe(uci);
 }
 
+// (A quiet move if there is one, else any but a promotion: the bots' positions are random, and now and then every legal move is a
+// capture, Nov 28; a capture taps the same two squares. Through the shared picker: never one that lets the bot mate at once while
+// another doesn't, docs/decisions/2026-11-30-pickmove-sweep.md.)
 const quiet = (fen: string) => {
-  const m = new Chess(fen).moves({ verbose: true }).find((x) => !x.captured && !x.promotion)!;
-  return m.from + m.to;
+  const legal = new Chess(fen).moves({ verbose: true }).filter((x) => !x.promotion);
+  expect(legal.length, `a move to make in ${fen}`).toBeGreaterThan(0);
+  return pickMove(fen, { allowed: legal.map((x) => x.lan) });
 };
 
 /** A Relay test lobby (Classic, White on your first board), past the votes. */

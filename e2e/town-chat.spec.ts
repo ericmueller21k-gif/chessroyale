@@ -1,8 +1,8 @@
 import { devices, expect, request as apiRequest, type Browser, type Page, type Request } from "@playwright/test";
 import { CHAT, tooSoonText } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
-import { TOWN_CHAT } from "@chessroyale/core";
-import { asServerAdmin, asSignedIn, test, townLetGo } from "./helpers.ts";
+import { CHAT_MOD, TOWN_CHAT } from "@chessroyale/core";
+import { asServerAdmin, asSignedIn, chatOnFor, test, townLetGo, readsProfile, expectSameBoxes } from "./helpers.ts";
 
 /**
  * The town square's chat log (Oct 28; docs/areas/town-square.md, "The chat log"), on a phone and a computer. v2 (Eric, Oct 28): one
@@ -135,6 +135,9 @@ const scrollOf = (p: Page) => p.locator(".tc-log").evaluate((el) => ({ top: el.s
  * The other players' towns in this browser (Bo's, a guest's) are held while it loads, then let go: every page here shares one software
  * GPU, and two towns drawing every frame starve a third's loading uploads (Nov 16, #747's red: the guest's town took 20 to 26 s on a
  * quiet machine, on main as on the branch, and over 40 s on CI beside another worker's town; held, 6 s).
+ * A bystander's town (`another`) stays held once it has loaded: nothing of it but its chat is looked at, and three towns drawing every
+ * frame made every step of a three-player test take 2 s and a click up to 10 (main e293eae6, the name menu's test at its 180 s limit on
+ * both tries, 2.9 min when it passed).
  */
 async function open(page: Page, query = "", sky = "day") {
   const others = (page.context().browser()?.contexts() ?? []).flatMap((c) => c.pages()).filter((p) => p !== page && !p.isClosed());
@@ -143,10 +146,11 @@ async function open(page: Page, query = "", sky = "day") {
     await page.goto(`/town?sky=${sky}&townroom=${room}${query}`);
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   } finally {
-    await Promise.all(others.map(townLetGo));
+    await Promise.all(others.filter((p) => !bystanders.has(p)).map(townLetGo));
   }
   await page.waitForFunction(() => typeof (window as any).__townSay === "function");
   await page.evaluate(() => (window as any).__townChatter(false));
+  if (bystanders.has(page)) await page.evaluate(() => (window as any).__townHold(true));
 }
 
 /**
@@ -158,16 +162,22 @@ async function open(page: Page, query = "", sky = "day") {
  */
 async function openSignedIn(page: Page, admin = false) {
   const id = admin ? await asServerAdmin(page, "chat") : await asSignedIn(page, "town");
+  // (With chat on, as a player who accepted "Turn on chat?": the town honors it since Dec 3, as every chat does.)
+  await chatOnFor(page, id);
   await open(page);
   // (Signed in: the typing line is enabled, not greyed. It isn't visible until a tap opens it.)
   await expect(page.locator(".tc-form input")).toBeEnabled();
   return id;
 }
 
-/** Another player on a device like this project's (a phone or a computer). */
+/** The pages `another` opened: other players there for the chat alone, whose towns `open` holds once loaded. */
+const bystanders = new WeakSet<Page>();
+/** Another player on a device like this project's (a phone or a computer): a bystander, its town held once open (`open`). */
 async function another(browser: Browser, phone: boolean) {
   const ctx = await browser.newContext(phone ? { ...devices["iPhone 13"] } : { viewport: { width: 1280, height: 800 } });
-  return ctx.newPage();
+  const p = await ctx.newPage();
+  bystanders.add(p);
+  return p;
 }
 
 /** Whether this page is a touch screen (the phone project's): a tap is a finger, else the mouse. */
@@ -210,7 +220,9 @@ const chips = (p: Page) =>
 async function carry(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.waitForTimeout(CHAT.holdMs + 200);
+  // (Picked up once the page's own hold is up (`.grab`), not after a fixed wait from the test's side: a busy machine handles the press
+  // late, and a move before the page's hold ends is a scroll of the stream. Main run 46193055074: the box didn't move, 0 of 60 px.)
+  await expect(page.locator(".town-chat")).toHaveClass(/\bgrab\b/, { timeout: CHAT.holdMs + 5_000 });
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
 }
@@ -311,7 +323,7 @@ test("the chat box (always on, the default): one see-through box flush in the ma
   expect(m.clamp).toBe("2");
   expect(m.h, "at most two lines").toBeLessThanOrEqual(2 * m.lh + 6);
   expect(m.sh, "cut off, with dots").toBeGreaterThan(m.h);
-  expect(await rectOf(page, ".town-chat")).toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0);
   // About 5 lines of messages on a phone and 8 on a computer (Eric, Oct 30, 4 to 5; Nov 12, "about 4 or 5 more lines") fit the box before it scrolls.
   const fit = await page.locator(".tc-log").evaluate((el) => Math.floor(el.clientHeight / (parseFloat(getComputedStyle(el.querySelector(".tc-line")!).lineHeight) + 2)));
   expect(fit, "single lines that fit before it scrolls").toBeGreaterThanOrEqual(phone ? 5 : 8);
@@ -320,7 +332,7 @@ test("the chat box (always on, the default): one see-through box flush in the ma
   await page.waitForTimeout(CHAT.fadeAfterMs + 1500);
   await expect(log(page)).toHaveCSS("opacity", "1");
   await expect(page.locator(".town-chat")).toHaveAttribute("data-on", "1");
-  expect(await rectOf(page, ".town-chat")).toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0);
 });
 
 /** The stream's box and whether a line lies wholly inside it, as `inBox(line)`. */
@@ -384,7 +396,7 @@ test("the stream takes touches itself and scrolls back, by finger on a phone and
   for (let n = 0; n < 4 && !(await inBox(page, old)); n++) await scrollBack(page, phone, at, 1500);
   await expect.poll(() => inBox(page, old), { message: "the 4 minute old line is in view", timeout: 5000 }).toBe(true);
   await expect(old).toContainText("OLD LINE from four minutes ago");
-  expect(await rectOf(page, ".town-chat"), "the box itself stayed").toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0, "the box itself stayed");
   // The map under the box didn't pan or zoom, you didn't set off walking, and a scroll isn't a tap: typing didn't open.
   expect(await cam(page), "the map stayed").toEqual(cam0);
   expect(await you(page)).toBe(start);
@@ -495,8 +507,8 @@ test("a tap on the box anywhere but a player's name opens typing: the blur behin
   const f = await rectOf(page, ".tc-form");
   expect(f.y + f.h, "the typing line is at the box's foot").toBeLessThanOrEqual(b0.y + b0.h + 1);
   expect(f.y).toBeGreaterThan(b0.y + b0.h / 2);
-  expect(await rectOf(page, ".town-chat"), "the box keeps its place and size").toEqual(b0);
-  expect(await rects(), "the typing line appearing moved no line").toEqual(before);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0, "the box keeps its place and size");
+  expectSameBoxes(await rects(), before, "the typing line appearing moved no line");
   // The background is one rounded rectangle behind the whole box, the stream and the typing line together, with a slight blur and a faint light tint by day.
   // (The tint eases in over 160 ms: wait for it, then read it.)
   await expect(page.locator(".tc-back")).toHaveCSS("background-color", /^rgba\(255, 255, 255, 0\.(1\d*|2\d*|3\d*)\)$/);
@@ -505,7 +517,7 @@ test("a tap on the box anywhere but a player's name opens typing: the blur behin
   expect(parseFloat(back.blur.slice(5)), "very slight").toBeLessThanOrEqual(4);
   expect(back.bg, "a faint light tint by day").toMatch(/^rgba\(255, 255, 255, 0\.(1\d*|2\d*|3\d*)\)$/);
   expect(back.radius, "rounded").toBeGreaterThanOrEqual(4);
-  expect(back.rect, "behind the whole box").toEqual([b0.x, b0.y, b0.w, b0.h]);
+  expectSameBoxes(back.rect, [b0.x, b0.y, b0.w, b0.h], "behind the whole box");
   // (The map under the box didn't see the tap: no walk, no card.)
   expect(await you(page)).toBe(start);
   expect(await page.getByRole("dialog").count()).toBe(dialogs);
@@ -583,7 +595,7 @@ test("a tap on the box opens a focused typing line for a signed-in player: no pl
   await expect(field).toHaveValue("");
   await expect(field).toBeHidden();
   await expect(field).not.toBeFocused();
-  expect(await rectOf(page, ".town-chat"), "the box didn't change").toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0, "the box didn't change");
 });
 
 test("new messages: the same box as always on that fades: the lines show when a message comes and fade after the wait; a faded box takes no taps (the map's) and keeps its place and size; the next message brings back only the new ones; a tap while the lines show opens typing and is \"high text\" (every line, no fade, scrollable) until you finish, and the icon stays one bubble green", { tag: "@phone-only" }, async ({ page }) => {
@@ -601,7 +613,7 @@ test("new messages: the same box as always on that fades: the lines show when a 
   // Nothing said yet: nothing shows, and it takes no touches (the map's); the box is where it was.
   await expect(log(page)).toHaveCSS("opacity", "0");
   await expect(box).toHaveAttribute("data-on", "0");
-  expect(await rectOf(page, ".town-chat"), "the same place and size, faded").toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0, "the same place and size, faded");
   expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, { x: lg0.x + lg0.w - 14, y: lg0.y + lg0.h - 12 }), "a faded box takes no taps: the map's").toBe("CANVAS");
 
   await say(page, "Hollow", "first thing said", "boss");
@@ -610,7 +622,7 @@ test("new messages: the same box as always on that fades: the lines show when a 
   await expect(log(page)).toHaveCSS("opacity", "1");
   await expect(box).toHaveAttribute("data-on", "1");
   // The stream is the one always on has (same place, same size: new messages differs only in that it fades), the typing line not showing.
-  expect(await rectOf(page, ".tc-log"), "the same stream as always on's").toEqual(lg0);
+  expectSameBoxes(await rectOf(page, ".tc-log"), lg0, "the same stream as always on's");
   await expect(page.locator(".tc-form input")).toBeHidden();
   // It fades `fadeAfterMs` after the last message, not before (its lines are still kept). (2.5 s before it fades, counted from the
   // message: the checks above take longer on a slow page.)
@@ -618,7 +630,7 @@ test("new messages: the same box as always on that fades: the lines show when a 
   await expect(log(page)).toHaveCSS("opacity", "1");
   await expect(log(page)).toHaveCSS("opacity", "0", { timeout: 15_000 });
   expect(Date.now() - said, "not before the wait").toBeGreaterThanOrEqual(CHAT.fadeAfterMs);
-  expect(await rectOf(page, ".town-chat"), "the same place and size, faded").toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0, "the same place and size, faded");
   const gone = await rectOf(page, ".tc-line");
   expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, { x: gone.x + 20, y: gone.y + gone.h / 2 }), "a faded line takes no taps: the map's").toBe("CANVAS");
 
@@ -627,7 +639,7 @@ test("new messages: the same box as always on that fades: the lines show when a 
   await expect(log(page)).toHaveCSS("opacity", "1");
   await expect(page.locator(".tc-line")).toHaveCount(1);
   await expect(page.locator(".tc-line")).toHaveText(/Sparky: something new now$/);
-  expect(await rectOf(page, ".town-chat")).toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0);
 
   // A tap while the lines show opens typing, and the box is "high text" until you finish: every line of the last 5 minutes comes back (the
   // faded ones too), nothing fades (not after the wait), it scrolls; the icon doesn't change (one bubble green: it's a temporary thing).
@@ -639,7 +651,7 @@ test("new messages: the same box as always on that fades: the lines show when a 
   await expect(page.locator(".tc-line")).toHaveCount(3);
   await expect(page.locator(".tc-line").first()).toHaveText(/Hollow: first thing said$/);
   await expect(page.locator(".tc-line").last()).toHaveText(/Sparky: something new now$/);
-  expect(await rectOf(page, ".town-chat"), "the box doesn't change").toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0, "the box doesn't change");
   expect(await bubbleFills(page), "the icon stays as it was: one bubble green").toEqual(bubblesNew);
   await expect(icon(page)).toHaveAttribute("aria-label", LABEL.new);
   await page.evaluate(() => { for (let i = 1; i <= 20; i++) (window as any).__townSay("Tex", `more ${i}`, "kid"); });
@@ -824,7 +836,7 @@ test("typing works wherever the box shows: always on, and new messages while its
   await expect(field).toHaveValue("half a thought");
   await expect(field).not.toHaveAttribute("placeholder", /./);
   await expect(hint, "new messages, typing").toBeHidden();
-  expect(await rectOf(page, ".town-chat"), "the same place and size in new messages").toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0, "the same place and size in new messages");
   // The chat turned off while typing closes it: off stays off: no box, nothing to type in or focus, no hint.
   await goMode(page, "off");
   await expect(box).toBeHidden();
@@ -837,7 +849,7 @@ test("typing works wherever the box shows: always on, and new messages while its
   await expect(box).toHaveAttribute("data-typing", "0");
   await expect(field).toBeHidden();
   await hintShows("always on again");
-  expect(await rectOf(page, ".town-chat"), "the box has the same place and size").toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0, "the box has the same place and size");
   // New messages, faded: the hint goes with the lines.
   await goMode(page, "new");
   await expect(box).toHaveAttribute("data-on", "0", { timeout: CHAT.fadeAfterMs + 15_000 });
@@ -890,7 +902,7 @@ test("Eric, Nov 12: a player entering the town shows \"Name has entered the town
   expect([look.shadow, alphaOf(look.bg)], "nothing behind or round it").toEqual(["none", 0]);
   await openTyping(page);
   await expect(hint, "hidden while typing").toBeHidden();
-  expect(await rectOf(page, ".town-chat"), "nothing moves").toEqual(chat);
+  expectSameBoxes(await rectOf(page, ".town-chat"), chat, "nothing moves");
   await page.keyboard.press("Escape");
   await expect(hint).toBeVisible();
 
@@ -926,7 +938,7 @@ test("\"Chat background\": off by default; on, the faint tint stays behind the b
   await expect.poll(() => back(page)).toMatchObject({ bg: "rgba(255, 255, 255, 0.26)", blur: "none" });
   const bb = await rectOf(page, ".town-chat");
   const tb = await rectOf(page, ".tc-back");
-  expect(tb, "behind the whole box").toEqual(bb);
+  expectSameBoxes(tb, bb, "behind the whole box");
   expect(await page.evaluate((k) => localStorage.getItem(k), CHAT.backgroundKey), "remembered on this device").toBe("1");
   // A tap adds the slight blur, and a finish (Escape) takes it away and leaves the tint on (always on never fades).
   await openTyping(page);
@@ -1103,8 +1115,13 @@ test("the typing line (a signed-in player's): no placeholder, 80 characters, a c
   const asked: string[] = [];
   page.on("request", (r: Request) => void (r.method() === "POST" && r.url().includes("/api/town/chat") && asked.push(r.url())));
   await field.fill(`hello town ${run}`);
-  // The wait ends 15 s after the server's answer comes (it says `waitMs`: 15 s), so between `beforeSend` + 15 s and `seenAt` + 15 s.
-  const beforeSend = Date.now();
+  // The wait ends 15 s after the server's answer comes (it says `waitMs`: 15 s), on the page's clock (town/chat-net.ts' `townSendWaitMs`).
+  // That clock is the test's from just before the send: its time stands at `held` until the test moves it, so the checks below may take
+  // their time (on a busy runner they took 11 to 14 s, and over 15 on 3 of 6 of GitHub's: a "too soon" try went; Dec 2). Only the date
+  // stands: the page's timers run, so its live line keeps asking (the local server forgets a room nobody asks about for about 10 s).
+  // The server's own wait runs on real time: it ends by `seenAt` + 15 s.
+  const held = Date.now();
+  await page.clock.setFixedTime(held);
   await page.keyboard.press("Enter");
   const mine = page.locator(".tc-player").filter({ hasText: `hello town ${run}` });
   await expect(mine).toHaveCount(1);
@@ -1115,39 +1132,26 @@ test("the typing line (a signed-in player's): no placeholder, 80 characters, a c
   await expect(field).not.toBeFocused();
   await expect(page.locator(".town-chat")).toHaveAttribute("data-typing", "0");
   await expect(field).toBeHidden();
-  expect(await rectOf(page, ".town-chat"), "the box didn't change").toEqual(b);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b, "the box didn't change");
 
-  // Two tries inside the 15 s, first and at once, before the checks below: on a slow runner those checks took 14 s, and a second try
-  // after them came past the wait and went (main 65902dc3). A gray line in the stream that only you see, "Sorry, you can't send another
-  // message for N seconds." (N rounded up: the wait left as you try), with this device's time; your words stay; nothing goes to the server.
-  // N for a try between `from` and `to` (ms since 1970, the same clock as the page's): from the latest the wait can end, tried at
-  // `from`, to the earliest, tried at `to`.
-  const nRange = (from: number, to: number) => [Math.max(1, Math.ceil((beforeSend + 15_000 - to) / 1000)), Math.ceil((seenAt + 15_000 - from) / 1000)] as const;
+  // Two tries inside the 15 s: a gray line in the stream that only you see, "Sorry, you can't send another message for N seconds." (N
+  // rounded up: the wait left as you try), with this device's time; your words stay; nothing goes to the server.
   const sorry = hush(page);
   const nOf = async () => Number((await sorry.textContent())!.match(/for (\d+) second/)![1]);
   await openTyping(page);
   await field.fill(`too soon ${run}`);
-  const try1 = Date.now();
   await field.press("Enter");
   await expect(sorry).toHaveCount(1);
-  const seen1 = Date.now();
   const firstId = (await sorry.getAttribute("data-id"))!;
-  const n1 = await nOf();
-  // Another try replaces it (one at a time): a new line in its place (not the same line's text changed), with the wait left then.
-  const try2 = Date.now();
+  expect(await nOf(), "the first try, as the answer came: the whole 15 s left").toBe(15);
+  // Another try 3.5 s on replaces it (one at a time): a new line in its place (not the same line's text changed), with the wait left then.
+  await page.clock.setFixedTime(held + 3500);
   await field.press("Enter");
   await expect(sorry, "the line replaced: a new line in its place").not.toHaveAttribute("data-id", firstId);
   await expect(sorry, "one at a time").toHaveCount(1);
-  const seen2 = Date.now();
   expect(asked, "nothing went to the server inside the wait").toHaveLength(1);
   const n2 = await nOf();
-  const r1 = nRange(try1, seen1);
-  const r2 = nRange(try2, seen2);
-  expect(n1, `the first try's N: the wait left as it came (${r1.join(" to ")})`).toBeGreaterThanOrEqual(r1[0]);
-  expect(n1).toBeLessThanOrEqual(Math.min(15, r1[1]));
-  expect(n2, `the second try's N: the wait left as it came (${r2.join(" to ")})`).toBeGreaterThanOrEqual(r2[0]);
-  expect(n2).toBeLessThanOrEqual(Math.min(15, r2[1]));
-  expect(n2, "no more left than at the first try").toBeLessThanOrEqual(n1);
+  expect(n2, "11.5 s left, rounded up").toBe(12);
   const sorryText = /^\[(1[0-2]|[1-9]):[0-5]\d\] Sorry, you can't send another message for (1[0-5]|[1-9]) seconds?\.$/;
   await expect(sorry).toHaveText(sorryText);
   expect((await sorry.textContent())!.replace(/^\[[^\]]*\] /, ""), "the words, with N rounded up").toBe(tooSoonText(n2 * 1000));
@@ -1160,7 +1164,7 @@ test("the typing line (a signed-in player's): no placeholder, 80 characters, a c
   await expect(page.locator(".town-chat"), "a refused try keeps typing open").toHaveAttribute("data-typing", "1");
   // The stream is scrolled to it.
   expect((await scrollOf(page)).fromFoot, "at the foot, in view").toBeLessThanOrEqual(2);
-  expect(await rectOf(page, ".town-chat"), "the box didn't change").toEqual(b);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b, "the box didn't change");
 
   // Your line, back from the server: your name, kind "player", bold, in a palette color. (Only this test's lines are counted: other
   // tests' players, in the same room, may be talking too.)
@@ -1175,8 +1179,14 @@ test("the typing line (a signed-in player's): no placeholder, 80 characters, a c
   await expect(page.locator(".tc-menu")).toHaveCount(0);
   await expect(field).toBeFocused();
 
-  // Past the 15 s the same words go, and the line you got goes after the next one comes (or its minute).
-  await page.waitForTimeout(Math.max(0, seenAt + 15_500 - Date.now())); // (the wait ends by `seenAt` + 15 s)
+  // Just before the 15 s are up, still too soon (and nothing goes); at 15 s the same words go, and the line you got goes after the next
+  // one comes (or its minute). (The server's wait is real time's, over by `seenAt` + 15 s: waited for first.)
+  await page.waitForTimeout(Math.max(0, seenAt + 15_500 - Date.now()));
+  await page.clock.setFixedTime(held + 14_999);
+  await field.press("Enter");
+  await expect(sorry).toHaveText(/ for 1 second\.$/);
+  expect(asked, "nothing went a moment before the wait was up").toHaveLength(1);
+  await page.clock.setFixedTime(held + 15_000);
   await field.press("Enter");
   await expect(lineOf(page, `too soon ${run}`)).toHaveCount(1);
   expect(asked, "the second message went once the wait was up").toHaveLength(2);
@@ -1211,7 +1221,7 @@ test("a guest taps the box and gets the typing line greyed, saying how to chat (
   await expect(box).toHaveAttribute("data-typing", "0");
   await expect(field).toBeHidden();
   // The box is the same size with or without the typing line's strip.
-  expect(await rectOf(page, ".town-chat")).toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0);
   expect(b0.h).toBeGreaterThan(100);
 });
 
@@ -1234,7 +1244,7 @@ test("press and hold on the box and drag it anywhere on the map; it stays, is re
   expect(await page.getByRole("dialog").count()).toBe(0);
   await page.keyboard.press("Escape");
   await expect(page.locator(".town-chat")).toHaveAttribute("data-typing", "0");
-  expect(await rectOf(page, ".town-chat")).toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0);
   await settle(page);
 
   // A drag that starts on the box without the hold, away from its lines, is not the map's (v4; the camera used to look around): the box
@@ -1254,7 +1264,7 @@ test("press and hold on the box and drag it anywhere on the map; it stays, is re
     await ev("mouseReleased", 6, 0);
     await cdp.detach();
   }
-  expect(await rectOf(page, ".town-chat")).toEqual(b0);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b0);
   const cam1 = await page.evaluate(() => (window as any).__townCam().focus as number[]);
   expect(Math.hypot(cam1[0]! - cam0[0]!, cam1[1]! - cam0[1]!), "the camera didn't move: the box took the drag").toBeLessThan(0.05);
   expect(await you(page)).toBe(here);
@@ -1267,8 +1277,8 @@ test("press and hold on the box and drag it anywhere on the map; it stays, is re
   const b1 = await rectOf(page, ".town-chat");
   expect(b1.x - b0.x).toBeCloseTo(60, 0);
   expect(b1.y - b0.y).toBeCloseTo(90, 0);
-  expect(b1.w).toBe(b0.w);
-  expect(b1.h).toBe(b0.h);
+  expectSameBoxes(b1.w, b0.w);
+  expectSameBoxes(b1.h, b0.h);
   await page.waitForTimeout(600);
   expect(await you(page), "a held box isn't a tap on the map").toBe(walk);
   expect(await page.getByRole("dialog").count()).toBe(0);
@@ -1299,6 +1309,11 @@ test("press and hold on the box and drag it anywhere on the map; it stays, is re
 test("the edge chips keep off the chat box (always on and new messages, shown or faded) wherever it's put; off, they may use its space", async ({ page }) => {
   // (Signed in, so the box has its field: faded and without one, the box can't be seen, and a press there is the map's.)
   await openSignedIn(page);
+  // (The town held still before the chips' own places are read, as it is for the log below: a bot's name tag passing an edge nudges a
+  // chip along it by 6 px a step, so a place read while the bots walk can be a nudged one. Dec 4, main 7956f56b: the chip "took its old
+  // place back" 18 px off, three steps, against a place read as the bots walked.)
+  await page.evaluate(() => (window as any).__townStill());
+  await expect.poll(() => page.evaluate(() => ((window as any).__townBots() as { moving: boolean; fading: string | null }[]).filter((b) => b.moving || b.fading).length), { timeout: 30_000 }).toBe(0);
   const quiet = await chips(page);
   expect(quiet.length, "some chips show").toBeGreaterThan(0);
   const box = await rectOf(page, ".town-chat");
@@ -1386,13 +1401,14 @@ test("the keyboard opening doesn't resize or move the town: while the typing lin
     vv.dispatchEvent(new Event("scroll"));
   });
   await expect(screen).toHaveAttribute("style", /translate3d\(0px, 120px, 0(px)?\)/);
-  expect(await rectOf(page, "canvas.town-canvas"), "the map's box is the same size").toMatchObject({ w: cv0.w, h: cv0.h });
+  const cv1 = await rectOf(page, "canvas.town-canvas");
+  expectSameBoxes([cv1.w, cv1.h], [cv0.w, cv0.h], "the map's box is the same size");
   await page.evaluate(() => delete (window.visualViewport as any).offsetTop);
   await page.locator("canvas.town-canvas").click({ position: { x: 5, y: 300 } }); // (a tap on the map: the keyboard closes)
   await expect(field).not.toBeFocused();
   await expect(page.locator(".town-chat")).toHaveAttribute("data-typing", "0");
   await expect(screen).not.toHaveAttribute("style", /height|transform/);
-  expect(await rectOf(page, "canvas.town-canvas")).toEqual(cv0);
+  expectSameBoxes(await rectOf(page, "canvas.town-canvas"), cv0);
 });
 
 // ---- Players' messages (the server: docs/decisions/2026-10-28-town-chat-typing.md).
@@ -1408,6 +1424,8 @@ test("two signed-in players see each other's lines within a few seconds; a guest
   const bo = await another(browser, phone);
   await openSignedIn(bo);
   const guest = await another(browser, phone);
+  // (The guest's chat on, on its device: players' lines are read once chat is on, Dec 3.)
+  await guest.addInitScript(() => localStorage.setItem("brc.chatOn", "1"));
   const asked: string[] = [];
   guest.on("request", (r: Request) => void (r.url().includes("town=") && asked.push(r.url())));
   await open(guest);
@@ -1459,7 +1477,7 @@ test("signing in a page whose own first /api/me answers after the town shows: th
   const api = await apiRequest.newContext({ baseURL });
   let first = true;
   await page.route("**/api/me*", async (route) => {
-    if (!first || route.request().method() !== "GET") return route.continue();
+    if (!first || !readsProfile(route.request())) return route.continue();
     first = false;
     await new Promise((ok) => setTimeout(ok, 1500));
     return route.fulfill({ response: await api.get("/api/me") });
@@ -1467,10 +1485,37 @@ test("signing in a page whose own first /api/me answers after the town shows: th
   // (The town first, as a guest's: its first /api/me is the one held. Then the email, and the town again, signed in: openSignedIn's steps
   // before Nov 16, kept whole here as this race is this test's subject.)
   await open(page);
-  await asSignedIn(page, "town");
+  // (With chat on: the town honors it since Dec 3, so "Bo greyed" here means the email went astray, not chat off.)
+  await chatOnFor(page, await asSignedIn(page, "town"));
   await open(page);
   await expect(page.locator(".tc-form input")).toBeEnabled();
   await api.dispose();
+});
+
+test("chat off (Dec 3, the town audit's S3): a signed-in account that hasn't turned chat on reads no players' lines, only the server's and the bosses'; its typing line is greyed \"Turn on chat to type.\", and a tap on it turns chat on (the notice once), when the lines come", { tag: "@phone-only" }, async ({ page, browser }, info) => {
+  test.setTimeout(150_000);
+  await openSignedIn(page);
+  // Bo: signed in, chat never turned on.
+  const bo = await another(browser, info.project.name === "phone");
+  await asSignedIn(bo, "town");
+  await open(bo);
+  const asked: string[] = [];
+  bo.on("request", (r: Request) => void (r.url().includes("town=") && asked.push(r.url())));
+  await send(page, `chat off test ${run}`);
+  await expect(lineOf(page, `chat off test ${run}`)).toHaveCount(1);
+  // Two of Bo's live polls (every 5 s) after Ann's line: still none of it; a boss's line shows.
+  await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  await expect(lineOf(bo, `chat off test ${run}`)).toHaveCount(0);
+  await bo.evaluate(() => (window as any).__townSay("Hollow", "The park gets quiet after dark.", "boss"));
+  await expect(bo.locator(".tc-boss")).toHaveCount(1);
+  // The typing line: greyed with why; a tap on it is the notice, then chat on and the lines.
+  await openTyping(bo);
+  await expect(bo.locator(".tc-form input")).toBeDisabled();
+  await expect(bo.locator(".tc-form input")).toHaveAttribute("placeholder", "Turn on chat to type.");
+  await bo.getByRole("button", { name: "Turn on chat to type.", exact: true }).click();
+  await bo.getByRole("dialog", { name: "Turn on chat?" }).getByRole("button", { name: "Turn on chat", exact: true }).click();
+  await expect(lineOf(bo, `chat off test ${run}`)).toHaveCount(1, { timeout: 12_000 });
+  await expect(bo.locator(".tc-form input")).toBeEnabled();
 });
 
 test("the server decides: a refused message says why in a gray line only you see, in the stream (one at a time) and keeps your words; 80 characters; the 15 s wait is the server's too", { tag: "@phone-only" }, async ({ page }) => {
@@ -1495,7 +1540,7 @@ test("the server decides: a refused message says why in a gray line only you see
   await send(page, "call me 555 123 4567");
   await expect(note).toHaveCount(1);
   await expect(note).toHaveText(/No links or contact details in chat\.$/);
-  expect(await rectOf(page, ".town-chat"), "the box didn't change").toEqual(b);
+  expectSameBoxes(await rectOf(page, ".town-chat"), b, "the box didn't change");
   // 80 characters, counted as the server counts them (an emoji is one): the field stops there, and the server refuses more
   // from anyone who gets past it.
   await field.fill("x".repeat(90));
@@ -1525,6 +1570,12 @@ test("a tap on a player's name: Profile, Mute and Report (a moderator also Remov
   const boId = await openSignedIn(bo);
   const cy = await another(browser, phone);
   await openSignedIn(cy);
+  // Kid: a signed-in account on a device answered too young, with chat on. It reads the town's lines (Dec 3).
+  const kid = await another(browser, phone);
+  await kid.context().addCookies([{ name: "hc_age", value: "under", url: info.project.use.baseURL! }]);
+  await kid.addInitScript(() => localStorage.setItem("brc.tooYoung", "1"));
+  await chatOnFor(kid, await asSignedIn(kid, "town"));
+  await open(kid);
   await send(bo, `Bo says something rude ${run}`);
   await send(cy, `Cy says hello ${run}`);
   const cySaidAt = Date.now();
@@ -1532,6 +1583,18 @@ test("a tap on a player's name: Profile, Mute and Report (a moderator also Remov
   const cyLine = lineOf(page, `Cy says hello ${run}`);
   await expect(boLine).toHaveCount(1, { timeout: 10_000 });
   await expect(cyLine).toHaveCount(1, { timeout: 10_000 });
+
+  // A too-young device's menu: Report greyed with why under it (nothing hidden; it reads chat and reports none of it: the review of
+  // #1228, S3). It still mutes.
+  await expect(lineOf(kid, `Bo says something rude ${run}`)).toHaveCount(1, { timeout: 10_000 });
+  await lineOf(kid, `Bo says something rude ${run}`).locator(".tc-name").click();
+  const kids = kid.locator(".tc-menu");
+  await expect(kids.getByRole("button", { name: "Report" })).toBeDisabled();
+  await expect(kids.locator(".tc-menu-why")).toHaveText("You can't report chat on this device.");
+  await expect(kids.getByRole("button", { name: "Mute" })).toBeEnabled();
+  await kid.keyboard.press("Escape");
+  await expect(kids).toHaveCount(0);
+  await kid.context().close();
 
   // A player's own menu: Mute and Report greyed (nothing hidden), no Remove.
   await expect(lineOf(cy, `Cy says hello ${run}`)).toHaveCount(1);
@@ -1618,18 +1681,16 @@ test("the switch off (PAUSE_TOWN_CHAT): the typing line, greyed on a tap, says \
   await expect(log(page)).toHaveCSS("opacity", "1");
 });
 
-test("the privacy page and the terms say what the town square's chat is: typed, filtered, reportable, not stored", async ({ page }) => {
+test("the privacy page and the terms say what the town square's chat is: filtered, reportable, not stored", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough");
   await page.goto("/privacy");
   const privacy = page.locator("main, .legal, body").first();
-  // (Since Nov 7 the global chat and match chat are typed too: the sentence names them.)
-  await expect(privacy).toContainText("Chat is preset lines and emoji, except in the town square, the global chat and match chat, where signed-in players type.");
-  // (Eric OK'd 5 minutes, Oct 28: it was 60 seconds. The same two sentences, nothing else changed: here and under "Kept:" below.)
-  await expect(privacy).toContainText("It isn't stored: the server holds each message in memory for 5 minutes, and then it's gone.");
-  await expect(privacy).toContainText("A town square message: 5 minutes in memory, never stored (a reported one: its words with the report).");
+  // (Dec 1 copy sweep: the policy says what's kept by category, without the minutes a message is held in memory.)
+  await expect(privacy).toContainText("Messages and names the filter refuses aren't kept.");
+  await expect(privacy).toContainText("town square messages aren't stored.");
   await expect(privacy).not.toContainText("60 seconds");
-  await expect(privacy).toContainText("If someone reports a message, the report keeps its words and when it was said, for a moderator to read.");
-  await expect(privacy).toContainText("A report you made of a town square message is in it without the message's words: they're the other player's.");
+  await expect(privacy).toContainText(`If someone reports your chat, the report keeps your recent messages and when you sent them for ${CHAT_MOD.keepDecisionsDays} days, so a moderator can read them.`);
+  await expect(privacy).toContainText("A chat report you made is in it without the other player's words.");
   await page.goto("/terms");
-  await expect(page.locator("body")).toContainText("In the town square: no slurs, hate, swearing, links or contact details.");
+  await expect(page.locator("body")).toContainText("No slurs, hate, swearing, links or contact details in any chat.");
 });

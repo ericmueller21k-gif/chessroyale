@@ -32,7 +32,16 @@ test.beforeEach(async ({ page }) => {
 const room = (p: Page) => p.locator("canvas.town-shop-canvas");
 type Fig = { name: string; anim: string; frame: number; at: [number, number]; flip: boolean };
 type Out = { kept: string[]; carried: { item: string; at: [number, number]; a: number }[] };
-type Zebra = { part: string; figs: Fig[]; say: { who: string; text: string } | null; beat: string | null; chatter: { exchange: number; line: number } | null; you: [number, number]; out: Out | null; alpha: Record<string, number> };
+type Zebra = { part: string; figs: Fig[]; say: { who: string; text: string } | null; beat: string | null; chatter: { exchange: number; line: number } | null; you: [number, number]; out: Out | null; alpha: Record<string, number>; over: { z: number; rows: number; from: number } | null };
+/**
+ * Don seated behind his table (Eric, Nov 27: "his head gets covered up"): his top drawn again just after the table (its row, 7), so the
+ * table hides only his lap: his head and shoulders, at least 30 of the room's px of him (38 seated), over it.
+ */
+async function donOverTable(p: Page) {
+  const over = (await zebra(p))?.over ?? null;
+  expect(over?.z, "Don's top drawn after the table").toBe(7);
+  expect(over!.rows - over!.from, "Don's head and shoulders over the table").toBeGreaterThanOrEqual(30);
+}
 type Hooks = {
   __townAt?: (k: string, id: string) => { x: number; y: number } | null;
   __townGlide?: (to: string) => void;
@@ -208,6 +217,7 @@ test("Rolling Dough: in, the guards watch you, the counter zebra's line, through
   await expect(room(page)).toHaveAttribute("data-you", "4,9");
   const back = (await zebra(page))!;
   expect(back.figs.map((f) => f.name).sort()).toEqual(["crew-c", "crew-d", "crew-e", "don"]);
+  await donOverTable(page);
   // The chatter: a line in a bubble within a few seconds, the speaker on his talking (or arguing, scoffing) loop, the rest listening.
   await expect.poll(async () => (await zebra(page))?.say?.who ?? null, { message: "someone at the table talks", timeout: 8000 }).not.toBeNull();
   const z1 = (await zebra(page))!;
@@ -241,6 +251,8 @@ test("Rolling Dough: in, the guards watch you, the counter zebra's line, through
   expect(ups.length, "frames sampled").toBeGreaterThan(30);
   expect(Math.max(...ups.map((u) => u.ups)), "pieces standing in a frame").toBeLessThan(60);
   expect([...new Set(ups.flatMap((u) => u.ghosts))].filter((n) => !["bdoor", "bhem", "bhem-post"].includes(n)), "see-through over you").toEqual([]);
+  // (From the table's end too.)
+  await donOverTable(page);
   await shot(page, "back-table-end");
 
   // His card at the table's foot: his Challenge alone (Eric, Nov 11: "we don't need the talk button").
@@ -347,6 +359,8 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   await shot(page, "aim-west");
   // The rest of the beat: Don's "Relax", they lower, his challenge line; then the walk-out (you're walked out of the door last).
   await expect.poll(async () => (await zebra(page))?.beat, { message: "the beat plays through", timeout: 20_000 }).toBe("done");
+  // (His theme downloading from his Challenge (Eric, Nov 29), so it's ready by his splash: until Dec 2 only the splash fetched it.)
+  await expect.poll(() => [...themeGets].sort(), { message: "his theme fetched as you challenge him" }).toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
   await expect.poll(async () => (await zebra(page))?.out?.kept.length ?? -1, { message: "the walk-out starts" }).toBeGreaterThanOrEqual(0);
   // (The stills, and for the GIF a frame every 250 ms, until the room changes.)
   for (let k = 0; SHOTS && k < 40; k++) {
@@ -372,8 +386,8 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   // (The town's own theme, Nov 15: started in the street, carried on through his rooms, given way only to his splash.)
   const splashAt = musicLog.indexOf("music:splash:zebra");
   expect(musicLog.slice(0, splashAt).filter((l) => l === "music:town:start" || l === "music:town:end")).toEqual(["music:town:start", "music:town:end"]);
-  // (Each piece twice: the town's loading fetched it (Nov 12), then its room's decode read it back from the cache.)
-  expect(themeGets.sort()).toEqual(["/music/zebra-intro.mp3", "/music/zebra-intro.mp3", "/music/zebra-loop.mp3", "/music/zebra-loop.mp3"]);
+  // (Each piece once: fetched as his challenge started (Eric, Nov 29: the town fetches no boss's theme ahead), not before.)
+  expect(themeGets.sort()).toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
   const zb = await page.evaluate(() => (window as unknown as { __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: string[]; lines: string[] } }).__zb);
   // The beat, in order: they stand, draw and aim with Fedora's line, Don's "Relax", they lower, his challenge line.
   expect(zb.steps).toEqual(["stand", "draw", "aim", "relax", "lower", "challenge", "done"]);

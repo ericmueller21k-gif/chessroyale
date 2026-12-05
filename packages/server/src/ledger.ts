@@ -1,4 +1,4 @@
-import { OPS, crateDef, type BonusRoll, type CrateRoll, type SpendPlan } from "@chessroyale/core";
+import { OPS, crateDef, xpDayStart, type BonusRoll, type CrateRoll, type SpendPlan } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 
 /**
@@ -81,7 +81,9 @@ export type AssetKind =
   // (The coin boost, Nov 26: coin-boost.ts. Coin Boost Crates held, boost minutes left, the Crate Bonus's level-ups left.)
   | "boost_crate"
   | "boost_min"
-  | "crate_bonus";
+  | "crate_bonus"
+  // (The Weekly Cup's secret chest, Dec 3: events.ts. One per account, ever, while it's unopened; asset_id its event.)
+  | "event_chest";
 
 /** A condition in SQL with its parameters. */
 export interface Cond {
@@ -221,6 +223,14 @@ export const leg = {
     source: null,
     writes: (o) => [stmt(`INSERT INTO inventory (user_id, item_id, acquired_at) SELECT ?, ?, ? WHERE ${o.sql}`, user, item, now, ...o.params)],
   }),
+  /** A shop item given back (Dec 2, payments PR 9: an item return, purchases.ts returnItem): off the inventory. */
+  shopItemOut: (user: string, item: string): Leg => ({
+    kind: "shop",
+    asset: item,
+    delta: -1,
+    source: null,
+    writes: (o) => [stmt(`DELETE FROM inventory WHERE user_id = ? AND item_id = ? AND ${o.sql}`, user, item, ...o.params)],
+  }),
   /** A crate item into the locker, from `crate`. */
   item: (user: string, it: NewItem, crate: string, now: number): Leg => ({
     kind: "item",
@@ -272,7 +282,7 @@ export const leg = {
   /**
    * A purchase's coins still unspent (Nov 26, payments PR 5; purchases.ts): its row's `remaining`, by its ledger reference (`ref`, made
    * at checkout; never the Checkout Session's id). Paid in by creditPurchase with the wallet's coins, taken down by a spend (spendLegs)
-   * and, later, a refund. Its row is already there (made at checkout): the op's guard checks it is, and is the account's.
+   * and to 0 by a refund or a chargeback (takeBackLegs); an item return gives a spend's share back while the purchase is still paid. Its row is already there (made at checkout): the op's guard checks it is, and is the account's.
    */
   purchase: (user: string, ref: string, delta: number, source: string | null = null): Leg => ({
     kind: "purchase",
@@ -280,6 +290,21 @@ export const leg = {
     delta,
     source,
     writes: (o) => [stmt(`UPDATE purchases SET remaining = remaining + ? WHERE ref = ? AND user_id = ? AND ${o.sql}`, delta, ref, user, ...o.params)],
+  }),
+  /** The Weekly Cup's secret chest won (one per account, ever: the table's key), or opened (to `item`, its ride). */
+  eventChestIn: (user: string, event: string, now: number): Leg => ({
+    kind: "event_chest",
+    asset: event,
+    delta: 1,
+    source: null,
+    writes: (o) => [stmt(`INSERT INTO event_chests (user_id, event_id, granted_at) SELECT ?, ?, ? WHERE ${o.sql}`, user, event, now, ...o.params)],
+  }),
+  eventChestOut: (user: string, event: string, item: { id: string; def: string }, now: number): Leg => ({
+    kind: "event_chest",
+    asset: event,
+    delta: -1,
+    source: item.id,
+    writes: (o) => [stmt(`UPDATE event_chests SET opened_at = ?, item_id = ?, def = ? WHERE user_id = ? AND event_id = ? AND opened_at IS NULL AND ${o.sql}`, now, item.id, item.def, user, event, ...o.params)],
   }),
   welcomeOut: (user: string, milestone: number, item: { id: string; def: string }, now: number): Leg => ({
     kind: "welcome",
@@ -307,6 +332,16 @@ export const leg = {
 export function spendLegs(user: string, plan: Pick<SpendPlan, "price" | "draws">, source: string | null = null): Leg[] {
   if (!plan.price) return [];
   return [walletLeg("coins", user, -plan.price, source), ...plan.draws.map((d) => leg.purchase(user, d.ref, -d.take, source))];
+}
+
+/**
+ * A purchase's coins taken back (Dec 2, payments PR 9; purchases.ts refundCoins and chargeback): `coins` off the wallet (that purchase's
+ * own, so never earned first; a chargeback's may take the wallet below zero) and all its unspent coins (`remaining`) off the purchase, so
+ * a refunded or charged-back purchase holds none. None for an amount of 0. The only way coins leave the wallet but a spend.
+ */
+export function takeBackLegs(user: string, ref: string, coins: number, remaining: number, source: string | null = null): Leg[] {
+  if (coins < 0 || remaining < 0) throw new Error("ledger: a take-back takes amounts of 0 or more");
+  return [...(coins > 0 ? [walletLeg("coins", user, -coins, source)] : []), ...(remaining > 0 ? [leg.purchase(user, ref, -remaining, source)] : [])];
 }
 
 /**
@@ -456,6 +491,8 @@ const HOLDINGS: readonly { kind: AssetKind; rows: string }[] = [
   { kind: "boost_crate", rows: "SELECT user_id, '' AS asset, boost_crates AS n FROM wallets" },
   { kind: "boost_min", rows: "SELECT user_id, '' AS asset, boost_minutes AS n FROM wallets" },
   { kind: "crate_bonus", rows: "SELECT user_id, '' AS asset, crate_bonus AS n FROM wallets" },
+  // (The Weekly Cup's secret chest while unopened, Dec 3.)
+  { kind: "event_chest", rows: "SELECT user_id, event_id AS asset, 1 AS n FROM event_chests WHERE opened_at IS NULL" },
 ];
 /** One account's balances (`?1`, its id), as rows (kind, asset, n), a table at a time. */
 const BALANCES = HOLDINGS.map((h) => `SELECT '${h.kind}' AS kind, asset, n FROM (${h.rows}) WHERE user_id = ?1`);
@@ -499,7 +536,7 @@ export function mergeMoves(from: string, to: string, now: number): Stmt[] {
         `INSERT INTO ledger (${COLS})
          SELECT 'merge:' || g.account || ':' || b.kind || ':' || b.asset, l.leg, CASE l.leg WHEN 0 THEN g.account ELSE o.account END, b.kind, b.asset,
            CASE l.leg WHEN 0 THEN -b.n ELSE b.gets END, 'merge', NULL, ?3, ?4
-         FROM (SELECT kind, asset, n, CASE WHEN kind = 'welcome' OR (kind = 'shop' AND EXISTS (SELECT 1 FROM inventory WHERE user_id = ?2 AND item_id = asset)) THEN 0 ELSE n END AS gets
+         FROM (SELECT kind, asset, n, CASE WHEN kind = 'welcome' OR kind = 'event_chest' OR (kind = 'shop' AND EXISTS (SELECT 1 FROM inventory WHERE user_id = ?2 AND item_id = asset)) THEN 0 ELSE n END AS gets
                FROM (${balance})) b,
            (SELECT 0 AS leg UNION ALL SELECT 1) l,
            (SELECT account FROM ledger_accounts WHERE user_id = ?1) g,
@@ -533,7 +570,7 @@ export function mergeMoves(from: string, to: string, now: number): Stmt[] {
       to,
       from,
     ),
-    ...["inventory", "wallets", "boss_tokens", "series_crates", "welcome_crates", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, from)),
+    ...["inventory", "wallets", "boss_tokens", "series_crates", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, from)),
   ];
 }
 
@@ -559,9 +596,14 @@ export function eraseMoves(userId: string, now: number, keptAs: string): Stmt[] 
       ),
     ),
     // (Only the day of a kept sale: its exact time is its credit legs' `created_at`, which would lead back to the account's ledger rows
-    // (delta review D1). As deleting does to results.)
-    stmt("UPDATE purchases SET remaining = 0, ref = NULL, paid_at = paid_at - paid_at % 86400000, user_id = ? WHERE user_id = ?", keptAs, userId),
-    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "welcome_crates", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
+    // (delta review D1). Its checkout's too: support finds a kept row by its order number, and its credit legs follow its exact
+    // `created_at` within minutes (PR 7's delta review D1). As deleting does to results.)
+    stmt(
+      "UPDATE purchases SET remaining = 0, ref = NULL, paid_at = paid_at - paid_at % 86400000, created_at = created_at - created_at % 86400000, user_id = ? WHERE user_id = ?",
+      keptAs,
+      userId,
+    ),
+    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
   ];
 }
 
@@ -627,6 +669,42 @@ export async function backfillLedger(sql: Sql, now: number): Promise<number> {
     ),
   ]);
   return (await count()) - before;
+}
+
+/** A day's coins, from the ledger (coinsDay): coins made, and coins taken away, by reason, and their totals. */
+export interface CoinsDay {
+  /** The XP day (core's xpDayStart) it covers, as its UTC date ("2026-12-02"), from its start to the next day's. */
+  day: string;
+  minted: Record<string, number>;
+  spent: Record<string, number>;
+  mintedTotal: number;
+  spentTotal: number;
+}
+
+/**
+ * The XP day before the one holding `now`: every coin leg in the ledger in it, summed by reason, what came in (`minted`: play, rewards,
+ * quests, a purchase, an item's return...) apart from what went out (`spent`: the coin shop, a refund's or chargeback's take-back, an
+ * erase...). For the daily log line (Dec 3, the money review's section 3: a farm like its issue 1 shows there within a day; the Worker's
+ * schedule logs it with the daily ledger check). A guest's merge shows on both sides. One read; it scans the day's legs by time, which the
+ * ledger has no index for, as the daily check reads the whole ledger too.
+ */
+export async function coinsDay(sql: Sql, now: number): Promise<CoinsDay> {
+  const to = xpDayStart(now);
+  const from = to - 86_400_000;
+  const rows = await sql.all<{ reason: string; minted: number | null; spent: number | null }>(
+    `SELECT reason, SUM(CASE WHEN delta > 0 THEN delta END) AS minted, SUM(CASE WHEN delta < 0 THEN -delta END) AS spent
+     FROM ledger WHERE asset_kind = 'coins' AND created_at >= ? AND created_at < ? GROUP BY reason ORDER BY reason`,
+    from,
+    to,
+  );
+  const minted: Record<string, number> = {};
+  const spent: Record<string, number> = {};
+  for (const r of rows) {
+    if (r.minted) minted[r.reason] = r.minted;
+    if (r.spent) spent[r.reason] = r.spent;
+  }
+  const total = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+  return { day: new Date(from).toISOString().slice(0, 10), minted, spent, mintedTotal: total(minted), spentTotal: total(spent) };
 }
 
 /** The schedule's run at `t` (every 15 minutes) is the daily check's: the first in OPS.ledgerCheck.hourUtc. */

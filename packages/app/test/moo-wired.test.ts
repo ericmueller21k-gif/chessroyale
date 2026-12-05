@@ -18,7 +18,7 @@ import { SELECT_LINES, SELECT_SOUND, selectLine } from "../src/characters/boss-s
 import { CHARACTERS } from "../src/characters/index.ts";
 import { EFFECTS, POWER_MOMENTS, animLength, cueAt } from "../src/characters/power-art.ts";
 import { bossKit, poweredKit } from "../src/characters/kits.ts";
-import { BOSS_BLOCKS } from "../src/faq/content.ts";
+import { BOSS_BLOCKS } from "../internal/faq-content.ts";
 import { POWER_WORDS, powersLine } from "../src/power-words.ts";
 import { lineLength, parseLine, plainLine } from "../src/speech-icons.ts";
 import type { BossView } from "../src/game.ts";

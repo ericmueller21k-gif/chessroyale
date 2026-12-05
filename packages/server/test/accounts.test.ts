@@ -24,6 +24,7 @@ import {
 import { handleAccountApi, isSignedIn, signInRequired } from "../src/api.ts";
 import { deleteLockerItems, equipLocker, lockerState, looksOf, openCrate } from "../src/locker.ts";
 import { stockCrates } from "./memory-db.ts";
+import { soloLog } from "./solo-log.ts";
 
 // node:sqlite through require (Vite doesn't know it as a built-in yet).
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
@@ -89,6 +90,65 @@ describe("accounts", () => {
     expect(p.recent[0]!.placement).toBe(3);
     // Your rating is your latest ranked one: the solo game (all bots) counts in the stats, not for ranking.
     expect(p.rating).toBe(1650);
+  });
+
+  it("profile reads each mode's sums, the latest rating and the 10 latest results, never every result (the outside audit of Dec 4, finding 6)", async () => {
+    const sql = memorySql();
+    await ensureSchema(sql);
+    const { user } = await createGuest(sql, 1000);
+    const modes = ["classic", "crowd", "boss", "squads"] as const;
+    const made: { mode: string; placement: number; teamWon: boolean | null }[] = [];
+    for (let i = 0; i < 300; i++) {
+      const r = { mode: modes[i % 4]!, placement: 1 + ((i * 7) % 40), teamWon: i % 3 === 0 ? true : i % 3 === 1 ? false : null };
+      made.push(r);
+      await recordResult(sql, user.id, { mode: r.mode, online: i % 2 === 0, placement: r.placement, players: 64, ...(r.teamWon === null ? {} : { teamWon: r.teamWon }), ...(i === 290 ? { rating: 1712, ranked: true } : {}) }, 2000 + i);
+    }
+    let rowsRead = 0;
+    const counted: Sql = {
+      ...sql,
+      first: async (q, ...p) => {
+        const r = await sql.first(q, ...p);
+        if (/FROM results/.test(q) && r) rowsRead++;
+        return r as never;
+      },
+      all: async (q, ...p) => {
+        const rs = await sql.all(q, ...p);
+        if (/FROM results/.test(q)) rowsRead += rs.length;
+        return rs as never;
+      },
+    };
+    const p = await profile(counted, user);
+    // (Each mode's sums, the rating, the 10 latest; and the Welcome Crate's one count: welcome.ts FINISHED_GAMES_SQL.)
+    expect(rowsRead).toBeLessThanOrEqual(4 + 1 + 10 + 1);
+    const expected = (rs: typeof made) => ({
+      matches: rs.length,
+      wins: rs.filter((r) => r.placement === 1).length,
+      finals: rs.filter((r) => r.placement <= 4).length,
+      avgPlacement: Math.round((rs.reduce((s, r) => s + r.placement, 0) / rs.length) * 10) / 10,
+      best: Math.min(...rs.map((r) => r.placement)),
+      teamWins: rs.filter((r) => r.teamWon === true).length,
+    });
+    expect(p.stats.all).toEqual(expected(made));
+    expect(p.stats.crowd).toEqual(expected(made.filter((r) => r.mode === "crowd")));
+    expect(p.recent.map((r) => r.playedAt)).toEqual(Array.from({ length: 10 }, (_, i) => 2299 - i));
+    expect(p.rating).toBe(1712);
+  });
+
+  it("a result keeps a side's letter and a finite average only (the outside audit of Dec 4, pass 2a, finding 3: they were bound raw)", async () => {
+    const sql = memorySql();
+    await ensureSchema(sql);
+    const { user } = await createGuest(sql, 1000);
+    const junk = { mode: "classic", online: false, placement: 1, players: 64 } as const;
+    await recordResult(sql, user.id, { ...junk, team: "x".repeat(200_000) as never, avgScore: "y".repeat(200_000) as never }, 2000);
+    await recordResult(sql, user.id, { ...junk, team: "b", avgScore: 1e300 }, 3000);
+    await recordResult(sql, user.id, { ...junk, team: "w", avgScore: 12.5 }, 4000);
+    await recordResult(sql, user.id, { ...junk, avgScore: Number.NaN }, 5000);
+    expect(await sql.all("SELECT team, avg_score AS avg FROM results WHERE user_id = ? ORDER BY played_at", user.id)).toEqual([
+      { team: null, avg: null },
+      { team: "b", avg: 1_000_000 },
+      { team: "w", avg: 12.5 },
+      { team: null, avg: null },
+    ]);
   });
 
   it("keeps with each result whether the player had the eval bar on (unknown from older apps)", async () => {
@@ -197,20 +257,20 @@ describe("accounts", () => {
   it("email codes: one use, expiry, attempts and rate limits", async () => {
     const sql = memorySql();
     await ensureSchema(sql);
-    const s = await startEmailCode(sql, "a@b.co", 0);
+    const s = await startEmailCode(sql, "a@b.co", 0, "re_test");
     expect(s.ok).toBe(true);
-    const code = s.ok ? s.code : "";
+    const code = (s.ok && s.code) || "";
     expect(code).toMatch(/^\d{6}$/);
-    expect((await startEmailCode(sql, "a@b.co", 10_000)).ok).toBe(false); // too soon
-    expect(await verifyEmailCode(sql, "a@b.co", code === "000000" ? "111111" : "000000", 20_000)).toBe(false);
-    expect(await verifyEmailCode(sql, "a@b.co", code, 20_000)).toBe(true);
-    expect(await verifyEmailCode(sql, "a@b.co", code, 21_000)).toBe(false); // used
-    const t = await startEmailCode(sql, "a@b.co", 60_000);
+    expect((await startEmailCode(sql, "a@b.co", 10_000, "re_test")).ok).toBe(false); // too soon
+    expect(await verifyEmailCode(sql, "a@b.co", code === "000000" ? "111111" : "000000", 20_000, "re_test")).toBe(false);
+    expect(await verifyEmailCode(sql, "a@b.co", code, 20_000, "re_test")).toBe(true);
+    expect(await verifyEmailCode(sql, "a@b.co", code, 21_000, "re_test")).toBe(false); // used
+    const t = await startEmailCode(sql, "a@b.co", 60_000, "re_test");
     expect(t.ok).toBe(true);
-    expect(await verifyEmailCode(sql, "a@b.co", t.ok ? t.code : "", 60_000 + 11 * 60_000)).toBe(false); // expired
-    // 5 a hour.
-    for (let i = 2; i < 5; i++) expect((await startEmailCode(sql, "a@b.co", 60_000 + i * 40_000)).ok).toBe(true);
-    expect((await startEmailCode(sql, "a@b.co", 60_000 + 6 * 40_000)).ok).toBe(false);
+    expect(await verifyEmailCode(sql, "a@b.co", (t.ok && t.code) || "", 60_000 + 11 * 60_000, "re_test")).toBe(false); // expired
+    // 5 a hour. (Dec 3: then no email, but the hour's last code still works, so the answer asks for it: no code to send.)
+    for (let i = 2; i < 5; i++) expect((await startEmailCode(sql, "a@b.co", 60_000 + i * 40_000, "re_test")).ok).toBe(true);
+    expect(await startEmailCode(sql, "a@b.co", 60_000 + 6 * 40_000, "re_test")).toEqual({ ok: true, code: null, again: true, long: false });
   });
 });
 
@@ -285,12 +345,13 @@ describe("account API", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(t);
     };
-    const result = (env: object, cookie: string | undefined, body: object) =>
-      call(env, "/api/results", { method: "POST", body: JSON.stringify({ mode: "classic", placement: 1, players: 64, ...body }), cookie });
+    // (With the game itself as the app sends it, its turns as many as the moves it says: the server replays it before it pays, Dec 3.)
+    const result = (env: object, cookie: string | undefined, body: { moves?: number } & Record<string, unknown>) =>
+      call(env, "/api/results", { method: "POST", body: JSON.stringify({ mode: "classic", placement: 1, players: 64, log: soloLog(body.moves ?? 0, "classic"), ...body }), cookie });
     const start = async (env: object, cookie: string | undefined, body: object = {}) =>
-      (await call(env, "/api/xp/solo/start", { method: "POST", body: JSON.stringify(body), cookie })).body.game as string;
+      (await call(env, "/api/xp/solo/start", { method: "POST", body: JSON.stringify({ mode: "classic", ...body }), cookie })).body.game as string;
 
-    it("M1: no server-timed game earns nothing (time or win), however many times; a win needs XP.soloWinMinMinutes of the server's time", async () => {
+    it("M1: no server-timed game earns nothing (time or win), however many times; a win needs XP.soloWinMinMinutes of the server's time (and a board that shows it: never Classic's)", async () => {
       const env = { DB: memoryD1() };
       at(T);
       const me = await call(env, "/api/me?name=Solo");
@@ -305,13 +366,24 @@ describe("account API", () => {
       const b = await start(env, me.cookie);
       at(T + 1_000 + (XP.soloWinMinMinutes - 1) * 60_000 + 59_000);
       expect((await result(env, me.cookie, { game: b, won: true, moves: 10 })).body.xp.parts).toEqual([{ label: `${XP.soloWinMinMinutes - 1} min`, xp: (XP.soloWinMinMinutes - 1) * XP.perMinute }]);
-      const c = await start(env, me.cookie);
+      // (At the floor, a boss battle its board shows won (a mate): both. Classic's win is the device's word, so never paid: the review of
+      // #1192, Must 1.)
+      // (A quest these games complete adds its own part: the account's quests are a random draw, so they're left out of the comparison.)
+      type Part = { label: string; xp: number };
+      const noQuest = (parts: Part[]) => parts.filter((p) => p.label !== "Quest");
+      const c = await start(env, me.cookie, { mode: "boss" });
       at(Date.now() + XP.soloWinMinMinutes * 60_000);
-      expect((await result(env, me.cookie, { game: c, won: true, moves: 10 })).body.xp.parts).toEqual([
+      const won = (await result(env, me.cookie, { game: c, won: true, moves: 10, mode: "boss", players: 1, log: soloLog(10, "boss", true) })).body.xp.parts as Part[];
+      expect(noQuest(won)).toEqual([
         { label: `${XP.soloWinMinMinutes} min`, xp: XP.soloWinMinMinutes * XP.perMinute },
         { label: "Win", xp: XP.win },
       ]);
-      expect((await call(env, "/api/me", { cookie: me.cookie })).body.xp).toBe((2 * XP.soloWinMinMinutes - 1) * XP.perMinute + XP.win);
+      const d = await start(env, me.cookie);
+      at(Date.now() + XP.soloWinMinMinutes * 60_000);
+      const classic = (await result(env, me.cookie, { game: d, won: true, moves: 10 })).body.xp.parts as Part[];
+      expect(noQuest(classic)).toEqual([{ label: `${XP.soloWinMinMinutes} min`, xp: XP.soloWinMinMinutes * XP.perMinute }]);
+      const quests = [...won, ...classic].filter((p) => p.label === "Quest").reduce((n, p) => n + p.xp, 0);
+      expect((await call(env, "/api/me", { cookie: me.cookie })).body.xp).toBe((3 * XP.soloWinMinMinutes - 1) * XP.perMinute + XP.win + quests);
     });
 
     it("m6: a game the device ended for idling (left) answers \"left\"; an app from before XP stores its moves as NULL", async () => {
@@ -380,10 +452,10 @@ describe("account API", () => {
     const me = await call(env, "/api/me?name=Chatty");
     expect(me.body.shop.chat).toEqual(defaultChatPicks());
     const post = (body: unknown) => call(env, "/api/shop/chat", { method: "POST", body: JSON.stringify(body), cookie: me.cookie });
-    const r = await post({ lines: ["push-pawns", "gg", "gk-crown"], emoji: ["e-fire"] });
+    const r = await post({ lines: ["push-pawns", "gg", "gk-crown"], emoji: ["px-brilliant"] });
     expect(r.res.status).toBe(200);
-    expect(r.body.chat).toEqual({ lines: ["push-pawns", "gg"], emoji: ["e-fire"] });
-    expect((await call(env, "/api/me", { cookie: me.cookie })).body.shop.chat).toEqual({ lines: ["push-pawns", "gg"], emoji: ["e-fire"] });
+    expect(r.body.chat).toEqual({ lines: ["push-pawns", "gg"], emoji: ["px-brilliant"] });
+    expect((await call(env, "/api/me", { cookie: me.cookie })).body.shop.chat).toEqual({ lines: ["push-pawns", "gg"], emoji: ["px-brilliant"] });
     expect((await post({ emoji: null })).body.chat.emoji).toEqual(defaultChatPicks().emoji);
     expect((await post("junk")).body.chat.lines).toEqual(["push-pawns", "gg"]);
     // Only for someone with an account on this device.
@@ -545,14 +617,14 @@ describe("account API", () => {
     let shop = await shopState(sql, guest.id);
     expect(shop.owned).toEqual(expect.arrayContaining(["chat-basics", "chat-emoji-basics"]));
     expect(shop.owned).not.toContain("chat-godking");
-    expect(ownedChatPacks(shop.owned)).toEqual(["basics", "emoji-basics"]);
+    expect(ownedChatPacks(shop.owned)).toEqual(["basics", "emoji-pixel"]);
     const got = await buyItem(sql, guest.id, "chat-godking", 1100);
     expect(got.ok && got.shop.owned).toContain("chat-godking");
     // Equipping a pack changes nothing: the equipped slots are the King's and the hat's.
     const eq = await equipItem(sql, guest.id, "chat-godking");
     expect(eq.ok && eq.shop.equipped).toEqual({ king: "king-holy" });
     shop = await shopState(sql, guest.id);
-    expect(ownedChatPacks(shop.owned)).toEqual(["basics", "emoji-basics", "godking"]);
+    expect(ownedChatPacks(shop.owned)).toEqual(["basics", "emoji-pixel", "godking"]);
     const account = await signInWithIdentity(sql, guest, "email", "chatty@example.com", {}, 1200);
     expect(ownedChatPacks((await shopState(sql, account.id)).owned)).toContain("godking");
   });
@@ -565,12 +637,12 @@ describe("account API", () => {
     expect((await shopState(sql, guest.id)).chat).toEqual(defaultChatPicks());
     expect((await profile(sql, guest)).shop.chat).toEqual(defaultChatPicks());
     // Chosen: kept in their order; unknown ids, the other kind, repeats and lines from packs they don't own dropped.
-    let shop = await setChatPicks(sql, guest.id, { lines: ["rematch", "gg", "free text!", "e-fire", "gg", "gk-crown", "push-pawns"] });
+    let shop = await setChatPicks(sql, guest.id, { lines: ["rematch", "gg", "free text!", "px-brilliant", "gg", "gk-crown", "push-pawns"] });
     expect(shop.chat.lines).toEqual(["rematch", "gg", "push-pawns"]);
     expect(shop.chat.emoji).toEqual(defaultChatPicks().emoji);
     // At most the caps.
-    shop = await setChatPicks(sql, guest.id, { emoji: ["e-fire", "e-skull"] });
-    expect(shop.chat).toEqual({ lines: ["rematch", "gg", "push-pawns"], emoji: ["e-fire", "e-skull"] });
+    shop = await setChatPicks(sql, guest.id, { emoji: ["px-brilliant", "px-blunder"] });
+    expect(shop.chat).toEqual({ lines: ["rematch", "gg", "push-pawns"], emoji: ["px-brilliant", "px-blunder"] });
     const tooMany = await setChatPicks(sql, guest.id, { lines: defaultChatPicks().lines.concat(["rematch", "hi-all", "lets-go"]) });
     expect(tooMany.chat.lines).toHaveLength(QUICK_CHAT.maxLines);
     // Junk changes nothing; null puts a kind back to the defaults.
@@ -580,17 +652,23 @@ describe("account API", () => {
     // Getting a pack: its lines go into the empty slots (in its order, up to the cap).
     let got = await buyItem(sql, guest.id, "chat-godking", 1100);
     expect(got.ok && got.shop.chat.lines).toEqual(["gg", "wow", "gk-crown", "gk-stand", "gk-call", "gk-long-live"]);
-    got = await buyItem(sql, guest.id, "chat-emoji-royal", 1150);
-    expect(got.ok && got.shop.chat.emoji).toEqual(["e-fire", "e-skull", "e-prince", "e-princess", "e-gem", "e-trophy", "e-fleur", "e-dragon"]);
+    // A retired pack (the Unicode emoji of before Dec 3) is off sale until it's redrawn: nothing bought, nothing added.
+    expect(await buyItem(sql, guest.id, "chat-emoji-royal", 1150)).toEqual({ ok: false, message: "That pack is off sale while it's redrawn." });
+    expect((await shopState(sql, guest.id)).owned).not.toContain("chat-emoji-royal");
+    expect((await shopState(sql, guest.id)).chat.emoji).toEqual(["px-brilliant", "px-blunder"]);
     // A pack's lines can be picked once it's owned.
     shop = await setChatPicks(sql, guest.id, { lines: ["gk-crown", "gg"] });
     expect(shop.chat.lines).toEqual(["gk-crown", "gg"]);
+    // Picks that are all lines since gone (an app loaded before Dec 3 saving its Unicode emoji): stored as none chosen, so the defaults
+    // show, never an empty row nobody chose (the review of #1228, N4). An empty list sent stays empty; then back to their picks.
+    expect((await setChatPicks(sql, guest.id, { emoji: ["e-thumbs", "e-fire"] })).chat.emoji).toEqual(defaultChatPicks().emoji);
+    expect((await setChatPicks(sql, guest.id, { emoji: [] })).chat.emoji).toEqual([]);
+    expect((await setChatPicks(sql, guest.id, { emoji: ["px-brilliant", "px-blunder"] })).chat.emoji).toEqual(["px-brilliant", "px-blunder"]);
     // Full picks (the defaults are 10/10 and 8/8): getting a pack changes nothing in them.
     const { user: other } = await createGuest(sql, 1200, "Other");
     got = await buyItem(sql, other.id, "chat-winter", 1200);
     expect(got.ok && got.shop.chat).toEqual(defaultChatPicks());
-    got = await buyItem(sql, other.id, "chat-emoji-chess", 1200);
-    expect(got.ok && got.shop.chat).toEqual(defaultChatPicks());
+    expect((await shopState(sql, other.id)).chat).toEqual(defaultChatPicks());
     // Signing in to an existing account: the guest's picks come along unless the account has its own.
     const fresh = await signInWithIdentity(sql, null, "email", "fresh@example.com", {}, 1300);
     const merged = await signInWithIdentity(sql, guest, "email", "fresh@example.com", {}, 1400);

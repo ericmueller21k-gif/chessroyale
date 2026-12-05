@@ -1250,3 +1250,242 @@ can keep its pieces home too.
 
 **The fix:** Folio's `?power=draft` starts from BALLOON_TEST_MOVES (its queen on d5), as Don Dough's and Smudgy's switches already
 do; after the smoke's Na3 every reply leaves a mark, and a unit test checks all of them. docs/decisions/2026-11-25-folio-draft-test-start.md.
+
+
+## The town that never went away (Nov 27, 2026)
+
+Eric's phone reloaded the game twice after Battle Tower floors (Big Boy, then the Stranger), each time onto the plaza. No test
+measured memory, and every e2e passed. A probe of live canvases, ImageBitmaps and WebGL textures (`e2e/mem-probe.js`) across a floor
+showed the last town's renderer and its pictures (about 230 MB) alive through the battle, held by a window hook a room never took off
+(`__shopElves`), and, once that was fixed, by module-level vnodes (TowerHearts' pixels) and Preact's first vnode, whose handlers keep
+the screen's refs. Back from the floor, a second whole street loaded beside it just to show the tower. A heap snapshot's retaining
+path (CDP `HeapProfiler`) found each holder in minutes; guessing had found none. docs/decisions/2026-11-27-town-return.md.
+
+## A storm that showed before its scene, and sheets let go every turn (Nov 27, 2026)
+
+Eric, playing the Stranger on a phone: "right when he triggered his ult, it showed the tornado before he even initiated anything ...
+for a split second around the board", and the whole scene "looks clunky, like a second thought". A frame-by-frame record (every frame's
+ring strength, dim and figure box, read in the page) showed why. The storm's turn begins in the rules as his move shows, about 450 ms
+before the scene's banner, and the board's layer drew the ring, the rift and the dim from that state alone. The banner then covered the
+middle of the board for 1.5 s of the scene: his landing and his swords coming out were never seen. His figure passed from his bar's own
+(101 px) to the scene's (137 px, 36 px off) in one frame, and back. And at every phase of the storm's turns the ring, the rift and the
+dim were gone for a frame: his figure's component let the storm's sheets go in its cleanup, and the match's screens are drawn again every
+phase, so both sheets were fetched and decoded again each turn. The tests had checked that each thing showed, never that nothing showed
+before, nor every frame between.
+
+One false trail: the recording had a quarter-second hole at his leap. A trace showed the page drew every frame; headless Chrome's
+screencast delivers none while a text box's line ends.
+
+**The fix:** the layers wait for their scene (`sceneOf`'s `ahead`); the banner whole before his leap; his hop from his own figure's
+measured box; the sheets kept through a redraw (`keepStranger`); the shade one element on the page; the spec records every frame from the
+battle's first. docs/decisions/2026-11-27-stranger-polish.md.
+
+## The Stranger beside floor 11's bosses (Nov 30, 2026)
+
+Eric's phone, floor 11: the Stranger stood on the boss's mark between the gingerbread man and the giraffe, though he wasn't in the battle.
+His farewell (Nov 29) had played there, pending from an unlock made before it shipped. At its end the code stopped its page watch, and
+that stop also set his clock back to its start (right for a hidden page, wrong for an ending), so the scene drew him on his mark again,
+on through the walk-in. The spec's recorder kept only frames where his clock ran, so the frames after his end, where he stood again,
+were never looked at. **The fix:** ended, he's dropped from the room; never drawn once a walk-in has begun; the floor room's ways out
+wait while he talks; the spec records every frame after the notice. docs/decisions/2026-11-30-stranger-farewell-floor.md.
+
+## A moon seen through the land as it faded in (Dec 2, 2026)
+
+Eric, on Moo's Full Moon: "it still shows the moon first, so you can see the moon before you see the landscape, and so you can clearly
+see the moon is just like drawn behind the land ... it should really be making sure that they appear at the exact same moment." The
+Nov 20 fix had put the sky, the moon and the land in one picture file, so they could no longer arrive apart. But they were still drawn as
+three elements, each with the field's fade-in opacity: at half faded, the bright moon showed through the half-faded hills and grass, its
+whole disc where only its top should be, for every frame of the fade. The spec checked the elements' order and that the picture's fetch
+was done, never the pixels, and the frames tool's stills skipped the fade. A frame-by-frame record of the fade (every painted frame,
+before and after) showed it at once. **The fix:** the field is one canvas; the sky, the moon and the land are drawn on it in the same
+frame, and the canvas fades as one. The spec reads the canvas's own pixels every frame. docs/decisions/2026-12-02-moo-moon-sync.md.
+
+## A boss crate that opened over a busy room (Dec 2, 2026)
+
+Eric opened a boss crate and found it different from the winter and beta crates: "it should function the same", it "seemed like a bit
+cheaply built". All of them already used the one opening component, and recorded from the Crates tab they matched frame for frame. The
+difference was where they opened. A series crate opens from the Crates tab, a page the town stops drawing under (Nov 30). A boss crate
+also opens from its shop's "Open now" and the claw machine, over a room whose frame loop went on under the opening. On a phone at 4×
+slower the claw's opening got half the frames (34 ms each against 17), and on a real phone that is when a strip's tiles can't be painted
+in time. The claw's Open now also skipped the tap sound and the sounds made ahead that every other Open had. The tests opened boss crates
+only to see their reveal. **The fix:** a shared signal (`crate-open/cover.ts`) stops the town and the shop rooms while any opening is up;
+one Open tap (`openTap`) for every button; and a recorder (`watchOpening`) holds a winter crate's and a boss crate's "Open now" to the same
+first frames, with the room drawing none under it. docs/decisions/2026-12-02-boss-crate-open.md.
+
+## A drip a computer never heard (Dec 2, 2026)
+
+**What happened:** main's run on 74b18a49 went red on a retry-only pass in `smudgy.spec.ts:283` on the computer: the strike showed his
+rook, the paint dripped, but the sound log had no `smudgyDrip`.
+
+**Why:** on a computer a boss casts where he stands (`InPlace`), so his figure's own draw loop (`BossCharacter`) plays the cast's cues,
+as it draws each frame. Since Oct the corner sprites (`SpriteAnim`) play the cues of frames a slow tick jumped past (Wrangler's tug, the
+plip); the figure's loop never did. Smudgy's `drip` sits on a 60 ms frame, and a tick over 60 ms on a busy runner skipped it. A player on a
+busy computer missed it the same way, and every boss's short cued frame in his bar was at the same risk.
+
+**How it was found:** the spec with the page's CPU slowed 6x through CDP: see the decision note for the counts before and after.
+
+**The fix:** the figure looks its frames up again over the gap since its last drawing (`skippedFrames`, every 10 ms, the last second) and
+plays their cues once. Unit tests. docs/decisions/2026-12-02-figure-skipped-cues.md.
+
+## A crate opening that stumbled as it began (Dec 2, 2026)
+
+Right after #1133, Eric opened Beta Crate Series 001 from its page: "still is like a little wonky, like right when the animation starts."
+#1133's recorder held the strip's position and the room under it, and both were right. Recorded at 4× slower, the first ~650 ms had about
+four frames. The crate page under the layer redrew its odds rows (an item picture each) at the tap and again when the answer came back.
+The stage forced a layout after each style change and drew its light masks on the first opening. The gold line was drawn bright, then
+dimmed as the strip was set up. And the box was measured after its drop animation existed, so it was read 340 px up, and the item came
+down from above the strip instead of rising out of the box. No test looked at the line's brightness or where the rise began. **The fix:**
+the odds memoized (`CrateOdds`), sizes read before any animation, the masks made at the first idle moment, the line's CSS its resting
+glow; `expectOpeningStart` now checks the line and the rise. docs/decisions/2026-12-02-crate-open-start.md.
+
+## A heartbeat that kept the old service worker (Dec 2, 2026)
+
+**What happened:** main's run on e4d5f07d went red on a retry-only pass of `town.spec.ts:225` ("an old tab after a deploy"), the
+third time since Nov 19. The test's own report said the next worker had installed and sat waiting for 60 s while no page request was
+open. The Nov 29 change (music off in that test) had aimed at a reply still streaming, and it wasn't one.
+
+**Why:** our worker passes every API request on, but the browser still wakes it for each one. When the next worker is ready, Chrome
+stops the old one as soon as it is idle. A town heartbeat that arrived as it stopped started it again, and Chromium's fresh start forgets
+that the worker is meant to go: it then waits for 30 s without an event, which the town's heartbeat (every 5 s) never allowed. The new
+version waited until Chrome's 5-minute limit. A player in the town after a deploy had the same wait, unseen.
+
+**How it was found:** the test run under load with a log in the worker of every event it handled, and Chrome's own view of each worker
+(CDP's `ServiceWorker` domain). One stuck run in 24 showed the old worker stopping and starting again in the same 14 ms as a heartbeat,
+then answering only heartbeats. Chromium's source (`service_worker_version.cc`, `StartWorkerInternal`) showed the mark being cleared. A
+held install made it happen every time: 12 of 12 stuck before the fix.
+
+**The fix:** the worker routes `/api/*` straight to the network as it installs (Chrome's static routes), so no API request reaches it.
+16 of 16 held-install runs and 24 of 24 runs of the real spec took over. docs/decisions/2026-12-02-sw-api-routes.md.
+
+
+## A server starved by the browsers beside it (Dec 2, 2026)
+
+**What happened:** main's run on cbd12ee6 went red on a retry-only pass of `live-window.spec.ts:24`: PLAY wasn't on home 5 s after the
+page opened. Home was waiting for the local server, which took 4.7 s to answer anything in that window and then dropped its
+connections. Nov 11's batch had seen the same stall fail three autochess tests in a row and left it unread.
+
+**Why:** the e2e server shares the machine's CPU with two browsers, and a page drawing the town (WebGL, drawn on the CPU) takes most
+of it. In a helper's container Linux splits the CPU between sessions before threads, and Playwright gives each browser a session of its
+own, so the server sat ready to run with no CPU at all for up to 16 s. On CI the container has one cgroup and the server got a thin
+share: stalls of 2 to 4 s on every rerun of the shard, and longer ones now and then.
+
+**How it was found:** a probe asked the server for `/api/status` every 100 ms beside the real specs, and `/proc` was sampled every half
+second for each process's CPU, state and priority. During each stall the server's thread was runnable and barely ran. Raising its
+nice alone did nothing in the container (it counts only inside the session's group); dropping Chromium's own boosts made it worse;
+raising the server's session group fixed it locally, and lowering the browsers fixed it on CI too. The same files in Playwright's image on GitHub's runners gave CI's numbers.
+
+**The fix:** Chromium starts a step below the server, at nice +10 and in a session group at +10, which needs no privilege. Raising
+the server instead was tried first and dropped: on CI it needs SYS_NICE, Chromium used that too, and a page's own script went
+unanswered for 55 s. docs/decisions/2026-12-02-e2e-server-autogroup.md.
+
+## A God King move that moved the whole page (Dec 2, 2026)
+
+Eric, on a computer: when the God King played a move, the side menu, the board and his dock all moved, and the move list shrank. The Nov 26
+frame (`bf-frame`) was meant for "every screen of the battle", and each screen opts in with its own class. Boss alone's plain move never
+reaches the crowd's reveal, so the screen his move (and his Last Stand) plays in was missed, and no test drove that path on a computer.
+**The fix:** the reveal takes the frame; `e2e/formats.spec.ts` drives his move at 1920 × 1080 and compares every frame's boxes with the
+first. docs/decisions/2026-12-02-gk-banner-no-shift.md.
+
+## A 15-second wait raced by the test (Dec 2, 2026)
+
+**What happened:** `town-chat.spec.ts:1075` failed on 3 of 6 of GitHub's runners after #1158. A "too soon" try showed no gray line, or
+a second try didn't replace the first. The game was right: the try came after the 15 s wait and went.
+
+**Why:** the test sent a message, checked that typing closed, tapped to open it again and tried to send, all on real time. Those ten or so
+round trips to a page drawing the town took 2 to 4 s on a quiet machine, 11 to 14 s with the CPU busy, and more than 15 on a slow runner.
+An earlier fix (main 65902dc3) moved the tries forward, which only narrowed the race.
+
+**How it was found:** the failures' messages on the batch runners, then the test run with its timings printed, quiet and beside four busy
+loops. The first fix paused the page's clock; the first line then went from the log under load, because a paused clock also stops the
+live line and the local server forgot the room after about 10 s without a request.
+
+**The fix:** the page's date stands still (`setFixedTime`) while its timers run, and the test moves it, so the checks are exact (15, 12,
+1 second, then sent at 15 s). docs/decisions/2026-12-02-town-chat-wait-clock.md.
+
+## Don Dough's music that never started (Dec 2, 2026)
+
+**What happened:** main's run on 2e4c6caa went red on a retry-only pass of `zebra-home.spec.ts:285`: Don Dough's battle was on screen
+and his theme had neither started with his splash nor been carried into the battle (`music:splash`, `music:carry` both missing).
+
+**Why:** Eric's Nov 29 rule was that a boss's theme starts downloading the moment you challenge him. The street's door, the boss menu
+and the splash each did that, but Don's Challenge card in his back room did not: his theme was first fetched by his splash, about
+20 s later, after his beat and the walk-out. On a busy runner the 2 MB loop then decoded after the splash had gone (2 s at most), and
+the splash's music code dropped any theme decoded after its end, even with his battle already on. Silence lasted until the battle's
+"START!". A slow phone on a first visit got the same silent splash.
+
+**How it was found:** the failed attempt kept no trace, but the retry's showed the theme's two requests only at the splash, 32 s after
+the Challenge tap. The same spec with the loop's download held 4 s (the service worker blocked so the hold applied) failed 3 of 3 with
+CI's exact `[]`.
+
+**The fix:** the Challenge card starts the download as it's tapped (ShopRoom.tsx, `roomMusicLoad`), and a theme decoded after the splash
+is gone is carried on by its battle if that battle is on (`splashMusic`). The spec now checks both pieces are fetched by the end of his
+beat. The held-download copy passed 4 of 4 and the real spec 4 of 4 (plus the whole spec, both projects).
+docs/decisions/2026-12-02-don-theme-on-challenge-tap.md.
+
+## The standings that scrolled back by themselves (Dec 3, 2026)
+
+**What happened:** Eric, Dec 2, scrolling the 50 v 50's standings on a wide computer: the list jumped back toward row 1 at every pick and
+reveal, with empty space above it.
+
+**Why:** the column beside the board was the scroller, and `board-foot.ts` padded it so the table's top sits on the board's, measuring the
+table's top on screen after every render. Scrolled, that top had moved up by the scroll, so each render added the scroll to the padding.
+The column-rule test measured the table unscrolled, so it never saw it.
+
+**The fix:** the rows scroll inside the table, the column never scrolls, and the measure reads the laid-out top (`+ scrollTop`).
+docs/decisions/2026-12-03-crowd-standings-scroll.md.
+
+## A pick inside the late-pick grace (Dec 3, 2026)
+
+**What happened:** main's run 47065436382, after #1186: crowd-play.spec's new test of the 50 v 50's time vote picked once Extra time
+had started and expected one extra spent. It stayed at 2 for 20 s, then passed on the retry.
+
+**Why:** the test waited for the amber clock, which shows at the move's deadline, and picked about 160 ms later. The game takes a pick
+up to `lateGraceMs` (300 ms) past the deadline as made in time (solo and the lobby both count the extra from `now - lateGraceMs`), so
+that pick was on time and spent nothing. The game was right. The test acted on the screen's moment instead of the game's.
+
+**The fix:** the test waits in the page until `Date.now() > deadline + lateGraceMs`, then picks. It checks the same thing.
+docs/decisions/2026-12-03-main-flakes-crowd-extra-grex-char.md.
+
+## A fake engine container with no limits, twice (Dec 3, 2026)
+
+**What happened:** PR #1194 (the judges' online audit) went through five review rounds. Round 4 found that a verdict, an audit or a lone
+check often names more than the 8 moves the engine container searches, which it answers with a 400, so the lobby rested and audits failed
+closed in a healthy match. Round 5 split such requests into groups of 8, and the tests passed. Its review (round 6) found that two such
+requests at once, or an owed audit and the round's own, ran out of the container's 12 s, which is a timeout and a 5-minute rest. It also
+found that trimming the request had let a padded move a report listed ride from a judge's board into the verdict, getting an honest partner
+struck.
+
+**Why:** every test and sim answered the lobby's requests through fakes that had none of the container's limits. Four rounds of fakes
+answered any number of moves, so the 8-move rule went unseen. Round 5 put the 8 moves into one shared fake, but that fake answered every
+group at once, with no clock and no queue, so nothing could take too long. The container is one queue for every lobby, and each search
+takes about 2.5 s at 2M nodes. Separately, the board a judge's report makes and the request sent to check it were two lists of the job's
+moves, and the trim changed one of them. The unit test checked the request and not the board.
+
+**The fix:** the shared fake models the container's queue: each search costs time by its nodes, a request has 12 s from when it's sent,
+and the judges tests and the judges' sim serve on it. A split request's groups share 1.5 searches' nodes and go together, so two at once
+fit, and owed audits are asked between rounds. One function, `jobMoves`, now gives both what a board carries and what a request names.
+docs/decisions/2026-12-03-judges-delta4-fixes.md.
+
+## Two guests for one page (Dec 3, 2026)
+
+**What happened:** fairplay.spec's silent-pool test failed three ways in a week (a pooled player paired at once; no pair at all; a
+resident's pairing 4.8 s against `< 4 s`), and the boss results guard once found 0 of its 12 results on the case page.
+
+**Why:** the spec's own `myId` asked /api/me right after `goto`. When the app's first /api/me was still in flight, neither had a
+session cookie, so each made a guest, and the app's cookie landed last. The pool's row, the resident flag and the boss rating went on
+the other guest, so the page played as an honest, new account. helpers.ts already had the cookie-waiting `pageAccountId` (the town-chat
+story, 356dc03), but not exported, so specs kept writing their own. The 4.8 s was the test's own clock: a 2.5 s hold plus four round
+trips on a loaded runner; the server paired them in one batch.
+
+**The fix:** `pageAccountId` is exported and fairplay.spec uses it; the resident's pairing is checked by its first answer carrying the
+game. docs/decisions/2026-12-03-fairplay-two-guests.md.
+
+## Bosses off their platform's middle, one at a time (Dec 4, 2026)
+
+Eric, Dec 4: Wrangler left of his platform's middle, Dash's feet near it but his ribbon off to one side, START over the difficulty row in
+an 890 px window, Moo floating, the Stranger sunk on a black bar, Don Dough on a grey line: "Another bug, another day". Each had been fixed
+for one boss (Big Boy's hand number for his feet, Oct 25) or one size (the stage's height guessed from the grid's height on a phone,
+`100dvh - 547px`, and a computer's, `625px`). The causes: the stage stood a figure by a number from its art (`foot`) instead of its drawing,
+slid a wide one aside, put its frame's bottom on the line whatever the empty rows under its feet, and sized the stage from constants that
+only held where they were measured. Fixed by measuring each boss's body from his drawing, keeping it on the middle, measuring the room the
+grid leaves, and leaving out every drawn ground shadow in one place. docs/decisions/2026-12-04-boss-stage-center.md.

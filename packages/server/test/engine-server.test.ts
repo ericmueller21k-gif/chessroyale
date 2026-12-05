@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { START_FEN, chess960Fen, legalMoves960, stockfishRefuses } from "@chessroyale/chess";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { START_FEN, chess960Fen, legalMoves, legalMoves960, stockfishRefuses } from "@chessroyale/chess";
 
 /**
  * The engine server's one way in (engine.ts, `containerScore`): a position Stockfish refuses never reaches the
@@ -7,10 +11,11 @@ import { START_FEN, chess960Fen, legalMoves960, stockfishRefuses } from "@chessr
  * (every match's re-checks) or fair play's deep search; a legal one, Chess960 included, still does.
  */
 
-// (The real container needs the Workers runtime: a stub that records what it's sent and scores every move 0.5.)
+// (The real container needs the Workers runtime: a stub that records what it's sent and scores every move 0.5, or by `failing.score`
+// (each move, and which search it is). It holds the container's own rule: more than ENGINE_SERVER.movesMax moves is a 400.)
 const sent = vi.hoisted(() => [] as { instance: string; fen: string; moves: string[] }[]);
 // (Searches that fail, by their number from the test's start (a container still waking: no answer); `hang`: ones never answered.)
-const failing = vi.hoisted(() => ({ calls: 0, at: new Set<number>(), hang: new Set<number>() }));
+const failing = vi.hoisted(() => ({ calls: 0, at: new Set<number>(), hang: new Set<number>(), max: 8, nodes: [] as number[], score: null as null | ((move: string, search: number) => number) }));
 vi.mock("@cloudflare/containers", () => ({
   Container: class {},
   getContainer: (_ns: unknown, instance: string) => ({
@@ -20,19 +25,24 @@ vi.mock("@cloudflare/containers", () => ({
         return new Promise<never>(() => undefined);
       }
       if (failing.at.has(failing.calls++)) return new Response("", { status: 503 });
-      const body = JSON.parse(init.body) as { fen: string; moves: string[] };
+      const body = JSON.parse(init.body) as { fen: string; moves: string[]; nodes: number };
+      if (new Set(body.moves).size > failing.max) return new Response(JSON.stringify({ error: "bad request" }), { status: 400 });
       sent.push({ instance, fen: body.fen, moves: body.moves });
-      return new Response(JSON.stringify({ moves: body.moves.map((move) => ({ move, expected: 0.5 })) }));
+      failing.nodes.push(body.nodes);
+      const search = sent.length - 1;
+      return new Response(JSON.stringify({ moves: body.moves.map((move) => ({ move, expected: failing.score ? failing.score(move, search) : 0.5 })) }));
     },
   }),
 }));
 
 import { ENGINE_SERVER, RECLUSE_ONLINE } from "@chessroyale/core";
 import worker, { type Env } from "../src/index.ts";
-import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { SESSION_COOKIE } from "../src/api.ts";
 import { memoryDb } from "./memory-db.ts";
-import { countRecluseNoResult, engineHealth, serverAllMovesAt, serverScoreAt, soloCap } from "../src/engine.ts";
+import { JUDGE_BODY_MAX } from "../src/fairplay-duel.ts";
+import { checksCap, countRecluseNoResult, engineHealth, serverAllMovesAt, serverJudgeAt, serverScoreAt, soloCap } from "../src/engine.ts";
+failing.max = ENGINE_SERVER.movesMax;
 import { containerSearch } from "../src/fairplay-engine.ts";
 
 /** Positions Stockfish refuses, one of each kind the game could be handed (stockfishRefuses). */
@@ -69,7 +79,7 @@ async function score(env: Partial<Env>, body: unknown, cookie?: string) {
   return worker.fetch(request, env as Env, ctx);
 }
 async function ping(env: Partial<Env>, cookie?: string) {
-  return worker.fetch(new Request("https://hunchess.test/api/engine/ping", { headers: { "cf-connecting-ip": `10.0.1.${++ip}`, ...(cookie ? { cookie } : {}) } }), env as Env, ctx);
+  return worker.fetch(new Request("https://hunchess.test/api/engine/ping", { method: "POST", headers: { "cf-connecting-ip": `10.0.1.${++ip}`, ...(cookie ? { cookie } : {}) } }), env as Env, ctx);
 }
 
 /** D1 with accounts: a guest's session cookie and a signed-in account's. */
@@ -81,19 +91,59 @@ async function accountsDb() {
   const guest = await createGuest(sql, Date.now(), "Guest");
   const ann = await createGuest(sql, Date.now(), "Ann");
   await signInWithIdentity(sql, ann.user, "email", "ann@example.com", {}, Date.now());
+  // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+  const annToken = await createSession(sql, ann.user.id, Date.now());
   const usage = (key: string) => (db.prepare("SELECT searches FROM engine_usage WHERE day = ?").get(key) as { searches: number } | undefined)?.searches ?? 0;
-  return { sql, d1, db, usage, guest: `${SESSION_COOKIE}=${guest.token}`, ann: `${SESSION_COOKIE}=${ann.token}`, annId: ann.user.id };
+  return { sql, d1, db, usage, guest: `${SESSION_COOKIE}=${guest.token}`, ann: `${SESSION_COOKIE}=${annToken}`, annId: ann.user.id };
 }
 
 let log: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   sent.length = 0;
+  failing.score = null;
+  failing.nodes = [];
   failing.calls = 0;
   failing.at.clear();
   failing.hang.clear();
   log = vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 afterEach(() => log.mockRestore());
+
+describe("the container's queue (engine/server.mjs; the outside audit of Dec 4, finding 3)", () => {
+  it("a request still queued past its caller's wait (`within`) is answered 503 with no search; one without `within` is searched as ever", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "engine-queue-"));
+    const goes = join(dir, "go.log");
+    const port = 20_000 + Math.floor(Math.random() * 20_000);
+    const root = new URL("../../../", import.meta.url);
+    const server = spawn(process.execPath, [new URL("engine/server.mjs", root).pathname], {
+      env: { ...process.env, ENGINE_PORT: String(port), STOCKFISH: new URL("packages/server/test/fixtures/fake-stockfish.mjs", root).pathname, FAKE_SF_MS: "1500", FAKE_SF_LOG: goes },
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    try {
+      const url = `http://127.0.0.1:${port}`;
+      for (let i = 0; i < 100; i++) {
+        if (await fetch(`${url}/ping`).then((r) => r.ok, () => false)) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      const ask = (within?: number) =>
+        fetch(`${url}/score`, { method: "POST", body: JSON.stringify({ fen: START_FEN, moves: ["e2e4", "d2d4"], nodes: 10_000, ...(within ? { within } : {}) }) }).then(async (r) => ({ status: r.status, body: (await r.json()) as { moves?: unknown[]; error?: string } }));
+      // (A searches for 1.5 s; B, behind it, waits only 100 ms; C, behind B, waits as long as it takes. A long search, so a busy runner
+      // that delays B by over a second still finds A searching: the review of #1246, E2.)
+      const a = ask();
+      await new Promise((r) => setTimeout(r, 50));
+      const b = ask(100);
+      await new Promise((r) => setTimeout(r, 50));
+      const c = ask();
+      const [ra, rb, rc] = await Promise.all([a, b, c]);
+      expect([ra.status, ra.body.moves?.length]).toEqual([200, 2]);
+      expect([rb.status, rb.body.error]).toEqual([503, "expired"]);
+      expect([rc.status, rc.body.moves?.length]).toEqual([200, 2]);
+      expect(readFileSync(goes, "utf8").trim().split("\n")).toHaveLength(2);
+    } finally {
+      server.kill();
+    }
+  }, 20_000);
+});
 
 describe("the engine server never gets a position Stockfish refuses", () => {
   it("the test positions: each refused, the legal ones not", () => {
@@ -272,6 +322,54 @@ describe("the engine server's open routes need an account and stop at a cap (Nov
   });
 });
 
+describe("the judges' checks' own slice of the day (the review of #1194, M1)", () => {
+  it("solo and the matches' other searches spend theirs: the audits and lone checks still search, within their own slice, and never starve verdicts", async () => {
+    const { d1, db, usage } = await accountsDb();
+    const env = { ENGINE: {} as never, DB: d1 };
+    const day = new Date().toISOString().slice(0, 10);
+    const rest = 3000 - checksCap(3000);
+    expect(checksCap(3000)).toBe(1000);
+    // Everything but the checks spent (solo's share in it): a verdict is refused, a check isn't.
+    db.prepare("INSERT INTO engine_usage (day, searches) VALUES (?, ?), (?, ?)").run(day, rest, `${day}:solo`, ENGINE_SERVER.soloDailySearches);
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"])).toBeNull();
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit")).toEqual([{ move: "e2e4", expected: 0.5 }]);
+    expect(usage(`${day}:audit`)).toBe(1);
+    // (The day's row: never a check's.)
+    expect(usage(day)).toBe(rest + 1);
+    // The checks' slice spent: refused, and the day's row still untouched by them.
+    db.prepare("UPDATE engine_usage SET searches = ? WHERE day = ?").run(checksCap(3000), `${day}:audit`);
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit")).toBeNull();
+    expect(usage(day)).toBe(rest + 1);
+    expect(sent).toHaveLength(1);
+    // The health view counts both against the day's budget.
+    expect((await engineHealth(env, Date.now())).searches).toBe(rest + 1 + checksCap(3000) + 1);
+  });
+});
+
+describe("the judges' word for a spent budget (the delta review of #1194, S3 and N2)", () => {
+  it("`refused` is called when the day's checks are spent, and only then: counting that fails is a plain failure, never a spent budget", async () => {
+    const { d1, db } = await accountsDb();
+    const env = { ENGINE: {} as never, DB: d1 };
+    const day = new Date().toISOString().slice(0, 10);
+    let refused = 0;
+    const onRefused = () => void refused++;
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit", onRefused)).toEqual([{ move: "e2e4", expected: 0.5 }]);
+    expect(refused).toBe(0);
+    db.prepare("UPDATE engine_usage SET searches = ? WHERE day = ?").run(checksCap(3000), `${day}:audit`);
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "audit", onRefused)).toBeNull();
+    expect(refused).toBe(1);
+    // (D1 erring while counting: no search, and no refusal, so the lobby rests the server as for any failure.)
+    const broken = {
+      prepare: () => {
+        throw new Error("D1 is down");
+      },
+    } as unknown as D1Database;
+    expect(await serverScoreAt({ ENGINE: {} as never, DB: broken }, START_FEN, ["e2e4"], undefined, "audit", onRefused)).toBeNull();
+    expect(refused).toBe(1);
+    expect(sent).toHaveLength(1);
+  });
+});
+
 describe("the Hidden Boss's searches: never refused for the day's budget, counted on his own row (the review of #683, M2)", () => {
   it("the day's budget spent by the judges: a match's search stops, his doesn't; his row counts each position once, a try again not", async () => {
     const { d1, db, usage } = await accountsDb();
@@ -328,5 +426,106 @@ describe("the Hidden Boss's searches: never refused for the day's budget, counte
     // (Yesterday's (UTC) too, for the morning digest: m2.)
     expect((await engineHealth(env, Date.now() + 86_400_000)).recluse).toEqual({ searches: 0, noResults: 0, noResultsYesterday: 1 });
     expect((await engineHealth({ ENGINE: {} as never }, Date.now())).recluse).toEqual({ searches: 0, noResults: 0, noResultsYesterday: 0 });
+  });
+});
+
+describe("the judges' searches over the container's 8 moves (the delta review 3 of #1194, M1)", () => {
+  // (A position with 33 legal moves: the anchor and 32 others.)
+  const ITALIAN = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
+
+  it("the container's own limit is ENGINE_SERVER.movesMax (engine/server.mjs keeps its own copy of the number)", () => {
+    const src = readFileSync(new URL("../../../engine/server.mjs", import.meta.url), "utf8");
+    expect(Number(/unique\.length > (\d+)/.exec(src)?.[1])).toBe(ENGINE_SERVER.movesMax);
+  });
+
+  it("up to 8 moves: one search, as asked. More: groups the container takes, each with the anchor (the first move), near-equal, sharing ENGINE_SERVER.splitSearches searches' nodes, counted once, merged on the first group's scale", async () => {
+    const { d1, usage } = await accountsDb();
+    const env = { ENGINE: {} as never, DB: d1 };
+    const day = new Date().toISOString().slice(0, 10);
+    const eight = legalMoves(START_FEN).slice(0, 8);
+    expect(await serverJudgeAt(env, START_FEN, eight, 2_000_000, "audit")).toHaveLength(8);
+    expect(sent.map((x) => x.moves)).toEqual([eight]);
+    expect(usage(`${day}:audit`)).toBe(1);
+    // (20 moves: the anchor with 7, 6 and 6 of the rest. Each search reads every move `search` hundredths higher than the first.)
+    sent.length = 0;
+    const all = legalMoves(START_FEN);
+    const anchor = all[5]!;
+    const truth = (m: string) => 0.3 + all.indexOf(m) / 100;
+    failing.score = (m, search) => truth(m) + search / 100;
+    const out = await serverJudgeAt(env, START_FEN, [anchor, ...all.filter((m) => m !== anchor)], 2_000_000, "audit");
+    expect(sent.map((x) => x.moves.length)).toEqual([8, 7, 7]);
+    for (const x of sent) expect(x.moves[0]).toBe(anchor);
+    expect(failing.nodes.slice(1)).toEqual([1_000_000, 1_000_000, 1_000_000]);
+    expect(usage(`${day}:audit`)).toBe(2);
+    expect(out!.map((m) => m.move).sort()).toEqual([...all].sort());
+    for (const m of out!) expect(m.expected).toBeCloseTo(truth(m.move), 9);
+  });
+
+  it("any number of groups share ENGINE_SERVER.splitSearches searches' nodes, all sent at once; a group unanswered is no answer", async () => {
+    const all = legalMoves(ITALIAN);
+    expect(all.length).toBe(33);
+    const env = { ENGINE: {} as never };
+    expect(await serverJudgeAt(env, ITALIAN, all, 2_000_000, "match")).toHaveLength(33);
+    // (32 others: 5 groups of the anchor and 7, 7, 6, 6 and 6.)
+    expect(sent.map((x) => x.moves.length)).toEqual([8, 8, 7, 7, 7]);
+    expect(new Set(failing.nodes)).toEqual(new Set([Math.round((2_000_000 * ENGINE_SERVER.splitSearches) / 5)]));
+    expect(failing.nodes.reduce((a, n) => a + n, 0)).toBeCloseTo(2_000_000 * ENGINE_SERVER.splitSearches, -2);
+    sent.length = 0;
+    failing.calls = 0;
+    failing.at.add(1);
+    expect(await serverJudgeAt(env, ITALIAN, all, 2_000_000, "match")).toBeNull();
+    // (Sent together: every group went, the second unanswered.)
+    expect(failing.calls).toBe(5);
+  });
+
+  it("`rejected`: the container's 400 (more than its 8 moves) or a position never sent, and only those; no answer isn't one", async () => {
+    const env = { ENGINE: {} as never };
+    let rejected = 0;
+    const onRejected = () => void rejected++;
+    expect(await serverScoreAt(env, START_FEN, legalMoves(START_FEN).slice(0, 9), undefined, "match", undefined, onRejected)).toBeNull();
+    expect(rejected).toBe(1);
+    expect(await serverScoreAt(env, REFUSED.ninePawns, ["e2e4"], undefined, "match", undefined, onRejected)).toBeNull();
+    expect(rejected).toBe(2);
+    failing.at.add(failing.calls);
+    expect(await serverScoreAt(env, START_FEN, ["e2e4"], undefined, "match", undefined, onRejected)).toBeNull();
+    expect(rejected).toBe(2);
+    // (Split, the same nine are searched.)
+    expect(await serverJudgeAt(env, START_FEN, legalMoves(START_FEN).slice(0, 9), 2_000_000, "match", undefined, onRejected)).toHaveLength(9);
+    expect(rejected).toBe(2);
+  });
+});
+
+describe("bodies read within their caps, never held whole first (the outside audit of Dec 4, pass 2a, finding 6)", () => {
+  /** A chunked body of `total` bytes (no content-length to refuse it by), counting the bytes the route pulled. */
+  const stream = (total: number) => {
+    let pulled = 0;
+    const chunk = new Uint8Array(16_384).fill(32);
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (pulled >= total) return c.close();
+        pulled += chunk.byteLength;
+        c.enqueue(chunk);
+      },
+    });
+    return { body, pulled: () => pulled };
+  };
+  const post = (path: string, body: ReadableStream<Uint8Array>, env: Partial<Env>, cookie?: string) =>
+    worker.fetch(new Request(`https://hunchess.test${path}`, { method: "POST", body, duplex: "half", headers: { "cf-connecting-ip": `10.0.2.${++ip}`, ...(cookie ? { cookie } : {}) } } as RequestInit), env as Env, ctx);
+
+  it("POST /api/engine/score: past 4 KB, 413 and no more read; nothing sent", async () => {
+    const s = stream(20_000_000);
+    const res = await post("/api/engine/score", s.body, { ENGINE: {} as never });
+    expect(res.status).toBe(413);
+    // (The stream fills one chunk ahead of the reader: the cap plus at most two chunks. Read whole, all 20 MB.)
+    expect(s.pulled()).toBeLessThanOrEqual(4_096 + 2 * 16_384);
+    expect(sent).toEqual([]);
+  });
+
+  it("POST /api/1v1/judge: past JUDGE_BODY_MAX, 413 and no more read", async () => {
+    const { d1, ann } = await accountsDb();
+    const s = stream(40_000_000);
+    const res = await post("/api/1v1/judge", s.body, { DB: d1 }, ann);
+    expect(res.status).toBe(413);
+    expect(s.pulled()).toBeLessThanOrEqual(JUDGE_BODY_MAX + 2 * 16_384);
   });
 });

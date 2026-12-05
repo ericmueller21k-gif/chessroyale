@@ -7,11 +7,13 @@
  */
 import { BOSS_ROSTER, adminFirst, type ItemLook } from "@chessroyale/core";
 import { GOODBYE_LINES, SELECT_LINES } from "../characters/boss-select.ts";
+import { newVisit, noteSaid, unsaid } from "../characters/said.ts";
 import { takeGoodbyeFrom } from "./goodbye.ts";
-import { N, WRAP, colI, rowI, wrapF, wrapFX, wrapFY, wrapI } from "./camera.ts";
+import { TOWN_D, TOWN_W, WRAP, colI, rowI, wrapF, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
-import { PLAN_HOMES, STREET_BUILDINGS, STREET_COLISEUM, STREET_FOUNTAIN, STREET_GROUND, STREET_HOMES, STREET_PARK, STREET_PROPS, STREET_START, STREET_TABLES, STREET_WRAP, type SqBox } from "./street.ts";
+import { PLAN_HOMES, STREET_BUILDINGS, STREET_COLISEUM, STREET_LOTS, STREET_FOUNTAIN, STREET_GROUND, STREET_HOMES, STREET_PARK, STREET_PROPS, STREET_START, STREET_TABLES, STREET_WRAP, type SqBox } from "./street.ts";
 import { TOWN_FEEL } from "./feel.ts";
+import { ROW_OVERLAP_PX, ROW_PX } from "./rows.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 
 export interface Sq {
@@ -88,8 +90,8 @@ export const LOT = 4;
 export const ARENA = 5;
 /** (The street town, the north edge round) A wall's or a plinth's square on the plaza: paved, not walked on. */
 export const WALL = 6;
-/** Each square's ground (index r * N + c). */
-export const groundAt = new Uint8Array(N * N);
+/** Each square's ground (index r * TOWN_W + c). */
+export const groundAt = new Uint8Array(TOWN_W * TOWN_D);
 
 /** A chess table: its square (solid) and its two stools (walkable), west and east of it, facing each other across it. */
 export interface Table {
@@ -117,13 +119,15 @@ export interface Prop {
   table: number;
   /** A front's building, its index in STREET_BUILDINGS (street.ts); -1 for anything else. */
   lot?: number;
+  /** (The test plan: plan.ts `doublePlan`) A plan's prop of a later copy: its picture goes under that copy's name (pictures.ts). */
+  copy?: number;
 }
 const tables: Table[] = [];
 const props: Prop[] = [];
 /** Squares something in the park stands on (walked round). */
-const parkSolid = new Uint8Array(N * N);
+const parkSolid = new Uint8Array(TOWN_W * TOWN_D);
 /** The street town's lamps' squares: a boss passes one in its own wander box (round it, in front), never stopping there. */
-const lampSq = new Uint8Array(N * N);
+const lampSq = new Uint8Array(TOWN_W * TOWN_D);
 /**
  * The street town (Nov 5): its ground, its park's tables, the fountain and every prop (trees, benches, lamps, the gardens' hedges,
  * bushes, beds and sheds) as the plan has them (street.ts). Walked round: the trees, benches, lamps, tables, sheds and the
@@ -133,16 +137,16 @@ const lampSq = new Uint8Array(N * N);
 {
   groundAt.set(STREET_GROUND);
   for (const t of STREET_TABLES) tables.push({ i: tables.length, c: t.c, r: t.r, stools: [{ c: t.c - 1, r: t.r }, { c: t.c + 1, r: t.r }] });
-  for (const f of STREET_FOUNTAIN) parkSolid[f.r * N + f.c] = 1;
+  for (const f of STREET_FOUNTAIN) parkSolid[f.r * TOWN_W + f.c] = 1;
   for (const p of STREET_PROPS) {
     const c = wrapI(Math.round(p.x));
     const r = wrapI(Math.round(p.y));
     // (The fountain's square is its front left one, as in today's park.)
     const sq = p.kind === "fountain" ? { c: Math.floor(p.x), r: Math.ceil(p.y) } : { c, r };
     const table = p.kind === "table" ? tables.findIndex((t) => t.c === c && t.r === r) : -1;
-    if (p.kind === "tree" || p.kind === "bench" || p.kind === "lamp" || p.kind === "table" || p.kind === "shed") parkSolid[sq.r * N + sq.c] = 1;
-    if (p.kind === "lamp") lampSq[sq.r * N + sq.c] = 1;
-    props.push({ kind: p.kind, c: sq.c, r: sq.r, x: p.x, y: p.y, v: p.v, table });
+    if (p.kind === "tree" || p.kind === "bench" || p.kind === "lamp" || p.kind === "table" || p.kind === "shed") parkSolid[sq.r * TOWN_W + sq.c] = 1;
+    if (p.kind === "lamp") lampSq[sq.r * TOWN_W + sq.c] = 1;
+    props.push({ kind: p.kind, c: sq.c, r: sq.r, x: p.x, y: p.y, v: p.v, table, ...(p.copy ? { copy: p.copy } : {}) });
   }
   // The everyday buildings' fronts, each on its lot's front line, centred on the lot. Seam Avenue's own (facing west) need round 3's
   // turn of the camera: till then each stands in facing the camera as every other front does, on its lot's south edge
@@ -161,6 +165,47 @@ export const LAMPS: readonly Sq[] = props.filter((p) => p.kind === "lamp").map((
 export const TABLES: readonly Table[] = tables;
 /** Everything standing in the park. */
 export const PROPS: readonly Prop[] = props;
+
+/**
+ * The town's shop (Dec 2; shop-front.ts): the look-alike on Colosseum Row that the row draws as the storefront (rows.ts `shop`). A place
+ * with no boss and no lot of its own: a tap on its front (or the ground before it) walks you to its door and opens its card, "Shop" and
+ * "Go in"; Go in opens Shop & crates, as the town's bar does. (The test plan's copy of it is a front like any other.)
+ * `prop`: its front's index in PROPS; `lot`: its index in STREET_LOTS (its box's); `x`: its front's middle; `half`: half its width
+ * (squares); `door`: the sidewalk square before its middle; `r0`, `r1`: its lot's rows.
+ */
+export interface ShopPlace {
+  prop: number;
+  lot: number;
+  x: number;
+  half: number;
+  door: Sq;
+  r0: number;
+  r1: number;
+}
+export const SHOP_PLACE: ShopPlace | null = (() => {
+  const b = STREET_BUILDINGS.findIndex((l) => l.look?.store && !l.copy);
+  if (b < 0) return null;
+  const l = STREET_BUILDINGS[b]!;
+  const x = l.at!.x;
+  return {
+    prop: props.findIndex((p) => p.kind === "front" && p.lot === b),
+    lot: STREET_LOTS.indexOf(l),
+    x,
+    half: (l.look!.w - 2 * ROW_OVERLAP_PX) / ROW_PX / 2,
+    door: { c: wrapI(Math.round(x)), r: l.r0 - 1 },
+    r0: l.r0,
+    r1: l.r0 + l.d - 1,
+  };
+})();
+/** Whether a tap on square (c, r) means the shop: a square of its lot under its front, or its door's row across its width. */
+export function onShop(c: number, r: number): boolean {
+  const s = SHOP_PLACE;
+  if (!s) return false;
+  const cc = colI(c);
+  const rr = rowI(r);
+  if (cc < 0 || rr < 0 || (rr !== s.door.r && (rr < s.r0 || rr > s.r1))) return false;
+  return Math.abs(wrapFX(cc - s.x)) <= s.half;
+}
 /** The table whose stool (c, r) is, or null. */
 export const stoolAt = (c: number, r: number): Table | null => {
   const wc = wrapI(c);
@@ -458,9 +503,9 @@ export function spriteAnim(p: Person, now: number): SpriteAnim {
   return p.walker.moving() ? "walk" : "idle";
 }
 
-/** Which home stands on each square (index r * N + c), or null. */
-export const plotAt: (Home | null)[] = new Array(N * N).fill(null);
-for (const h of HOMES) for (let dr = -h.hd; dr <= h.hd; dr++) for (let dc = -h.hw; dc <= h.hw; dc++) plotAt[wrapI(h.cy + dr) * N + wrapI(h.cx + dc)] = h;
+/** Which home stands on each square (index r * TOWN_W + c), or null. */
+export const plotAt: (Home | null)[] = new Array(TOWN_W * TOWN_D).fill(null);
+for (const h of HOMES) for (let dr = -h.hd; dr <= h.hd; dr++) for (let dc = -h.hw; dc <= h.hw; dc++) plotAt[wrapI(h.cy + dr) * TOWN_W + wrapI(h.cx + dc)] = h;
 
 /**
  * A square you can stand on: not a home's plot, not the Colosseum's ground, nothing in the park standing on it (a stool is a square
@@ -472,7 +517,7 @@ export const walkable = (c: number, r: number): boolean => {
   const cc = colI(c);
   // (Off the world: past the street town's north or south edge.)
   if (rr < 0 || cc < 0) return false;
-  const k = rr * N + cc;
+  const k = rr * TOWN_W + cc;
   return groundAt[k]! <= GRASS && !parkSolid[k];
 };
 /** Whether square (c, r) is in a boss's wander box (the street town: its square's middle inside; its foot stays inside). */
@@ -503,7 +548,7 @@ export function homeNear(c: number, r: number): Home | null {
   const cc = colI(c);
   const rr = rowI(r);
   if (cc < 0 || rr < 0) return null;
-  const on = plotAt[rr * N + cc];
+  const on = plotAt[rr * TOWN_W + cc];
   if (on) return on;
   let best: Home | null = null;
   let bestD = Infinity;
@@ -530,15 +575,15 @@ const DIRS = [
  * `from` to the nearest square that `isGoal` takes, through squares `ok` takes.
  */
 export function findPath(from: Sq, isGoal: (c: number, r: number) => boolean, ok: (c: number, r: number) => boolean): Sq[] | null {
-  const start = from.r * N + from.c;
-  const prev = new Int32Array(N * N).fill(-1);
+  const start = from.r * TOWN_W + from.c;
+  const prev = new Int32Array(TOWN_W * TOWN_D).fill(-1);
   prev[start] = start;
   const q = [start];
   let found = -1;
   for (let qi = 0; qi < q.length; qi++) {
     const k = q[qi]!;
-    const c = k % N;
-    const r = (k - c) / N;
+    const c = k % TOWN_W;
+    const r = (k - c) / TOWN_W;
     if (k !== start && isGoal(c, r)) {
       found = k;
       break;
@@ -547,7 +592,7 @@ export function findPath(from: Sq, isGoal: (c: number, r: number) => boolean, ok
       const nc = colI(c + dc);
       const nr = rowI(r + dr);
       if (nc < 0 || nr < 0) continue;
-      const nk = nr * N + nc;
+      const nk = nr * TOWN_W + nc;
       if (prev[nk] !== -1 || !ok(nc, nr)) continue;
       prev[nk] = k;
       q.push(nk);
@@ -555,7 +600,7 @@ export function findPath(from: Sq, isGoal: (c: number, r: number) => boolean, ok
   }
   if (found < 0) return null;
   const path: Sq[] = [];
-  for (let k = found; k !== start; k = prev[k]!) path.push({ c: k % N, r: (k - (k % N)) / N });
+  for (let k = found; k !== start; k = prev[k]!) path.push({ c: k % TOWN_W, r: (k - (k % TOWN_W)) / TOWN_W });
   return path.reverse();
 }
 
@@ -837,6 +882,11 @@ export interface Person {
   remote?: boolean;
   /** Away (no input for TOWN_AFK.zzzAfterSec): a "zzz" floats over the pawn (render.ts). Yours too. */
   zzz?: boolean;
+  /**
+   * Playing a ranked 1 v 1 at a park table (the server's: here-net.ts `applyTables`, Nov 27): its game's code. Seated on its stool for as
+   * long as the game lasts, whether or not they're in the town; a tap on them is a tap on their table (its card offers to watch).
+   */
+  match?: string;
 }
 
 /** Whether a person sits at a chess table now: stopped on one of its stools, meaning to sit. Its table, or null. */
@@ -885,6 +935,13 @@ export interface Boss {
   /** Held where it is (its card is open): it doesn't roam off. */
   held: boolean;
   lastLine: string | null;
+  /**
+   * The line it says next, as the bubble shows it (`pickLines`: picked ahead, Nov 28, so its bubble's picture is made before the
+   * line starts); null: not picked yet.
+   */
+  nextLine: string | null;
+  /** Whether that line's bubble is made (false as the line is picked; render.ts sets it as it draws the boss on screen): it talks only then. */
+  lineReady: boolean;
 }
 
 export interface Town {
@@ -926,22 +983,22 @@ function lcg(seed: number): () => number {
 }
 
 /**
- * Where you land back in the town after a game with a bot: the table (its index in TABLES), your stool (0 west, 1
- * east) and the bot (its index in BOTS), who sits on the other.
+ * Where you land back in the town after a game at a table: the table (its index in TABLES), your stool (0 west, 1 east) and the bot
+ * (its index in BOTS), who sits on the other; null after a ranked game found from the table (Nov 27): nobody across.
  */
 export interface Seat {
   table: number;
   stool: 0 | 1;
-  bot: number;
+  bot: number | null;
 }
-/** A seat as the address carries it ("6.0.3"), and back (null: not one). */
-export const seatText = (s: Seat): string => `${s.table}.${s.stool}.${s.bot}`;
+/** A seat as the address carries it ("6.0.3"; a ranked game's "6.0"), and back (null: not one). */
+export const seatText = (s: Seat): string => `${s.table}.${s.stool}${s.bot === null ? "" : `.${s.bot}`}`;
 export function seatOf(text: string | null | undefined): Seat | null {
-  const m = /^(\d+)\.([01])\.(\d+)$/.exec(text ?? "");
+  const m = /^(\d+)\.([01])(?:\.(\d+))?$/.exec(text ?? "");
   if (!m) return null;
   const table = Number(m[1]);
-  const bot = Number(m[3]);
-  return table < TABLES.length && bot < TOWN_BOTS.length ? { table, stool: Number(m[2]) as 0 | 1, bot } : null;
+  const bot = m[3] === undefined ? null : Number(m[3]);
+  return table < TABLES.length && (bot === null || bot < TOWN_BOTS.length) ? { table, stool: Number(m[2]) as 0 | 1, bot } : null;
 }
 
 /**
@@ -950,12 +1007,14 @@ export function seatOf(text: string | null | undefined): Seat | null {
  * are out in the square (`botsOut`; the tests may have them all out).
  */
 export function createTown(now: number, seed = 20261025, seat: Seat | null = null, outN = TOWN_FEEL.botsOut, stand: Stand | null = null): Town {
+  // (The town opens: a new visit, nothing said yet. characters/said.ts.)
+  newVisit();
   const rnd = lcg(seed);
   const f = TOWN_FEEL;
   const table = seat ? TABLES[seat.table]! : null;
   // (Back from a boss's challenge: where you stood as you challenged it, facing the way you faced: Pokémon-gym style.)
   const yours = table ? table.stools[seat!.stool]! : stand ? { c: wrapI(stand.c), r: wrapI(stand.r) } : START;
-  const theirs = table ? table.stools[1 - seat!.stool]! : null;
+  const theirs = table && seat!.bot !== null ? table.stools[1 - seat!.stool]! : null;
   const you: Person = { id: "you", name: "", look: { side: "light", tint: null, wear: null }, you: true, walker: new Walker(yours, f.youStepMs, true, f.walkEase), sit: !!seat, bot: null, waved: -Infinity, home: false, came: -Infinity, leaves: Infinity, going: false, trip: null, due: false };
   if (stand && !table) {
     you.walker.facing = stand.facing;
@@ -963,7 +1022,7 @@ export function createTown(now: number, seed = 20261025, seat: Seat | null = nul
   }
   // Each boss starts on the square in front of its home's middle (toward the camera); in the street town, on its rest square. (A home
   // whose boss is inside: its stand-in, there for good; in today's town, beside its door rather than on it, the others' start.)
-  const bosses: Boss[] = HOMES.filter(hasFigure).map((home) => ({ home, walker: new Walker(hasTownBoss(home) || home.wander ? home.rest : { c: wrapI(home.cx + 1), r: home.rest.r }, f.bossStepMs, false), nextAt: null, onScreen: false, held: false, lastLine: null }));
+  const bosses: Boss[] = HOMES.filter(hasFigure).map((home) => ({ home, walker: new Walker(hasTownBoss(home) || home.wander ? home.rest : { c: wrapI(home.cx + 1), r: home.rest.r }, f.bossStepMs, false), nextAt: null, onScreen: false, held: false, lastLine: null, nextLine: null, lineReady: true }));
   // Who's out (`botsOut` of them, shuffled by the town's seed, so the town opens the same way every time, as the tests
   // need; back from a game, the bot you played among them); the others are at home, and the turns change who's out.
   const order = TOWN_BOTS.map((_, i) => i);
@@ -971,16 +1030,16 @@ export function createTown(now: number, seed = 20261025, seat: Seat | null = nul
     const j = Math.floor(rnd() * (i + 1));
     [order[i], order[j]] = [order[j]!, order[i]!];
   }
-  if (seat) order.unshift(...order.splice(order.indexOf(seat.bot), 1));
+  if (seat && seat.bot !== null) order.unshift(...order.splice(order.indexOf(seat.bot), 1));
   const out = new Set(order.slice(0, outN));
   // The bots out stand around you in the park, apart (`freeSpot`).
   const bots: Person[] = [];
   for (const [i, b] of TOWN_BOTS.entries()) {
     // (Back from a game: the bot you played sits across from you.)
-    const sq = seat && i === seat.bot ? theirs! : out.has(i) ? freeSpot(rnd, yours, 3, [...(theirs ? [theirs] : []), ...bots.filter((o) => !o.home).map((o) => o.walker.here())]) : START;
+    const sq = seat && theirs && i === seat.bot ? theirs : out.has(i) ? freeSpot(rnd, yours, 3, [...(theirs ? [theirs] : []), ...bots.filter((o) => !o.home).map((o) => o.walker.here())]) : START;
     bots.push({ id: `bot:${bots.length}`, name: botLabel(b), look: b.look, you: false, walker: new Walker(sq, f.botStepMs, true), sit: true, bot: b, waved: -Infinity, home: !out.has(i), came: -Infinity, leaves: Infinity, going: false, trip: null, due: false });
   }
-  const met = seat ? bots[seat.bot]! : null;
+  const met = seat && seat.bot !== null ? bots[seat.bot]! : null;
   const t: Town = {
     people: [you, ...bots],
     you,
@@ -1105,19 +1164,19 @@ export function taken(t: Town, c: number, r: number, except: Walker | null): boo
 
 /** Steps from `from` to every square (-1: no way there), around the homes; people don't block. */
 export function stepsFrom(from: Sq, ok: (c: number, r: number) => boolean = walkable): Int16Array {
-  const d = new Int16Array(N * N).fill(-1);
-  const start = from.r * N + from.c;
+  const d = new Int16Array(TOWN_W * TOWN_D).fill(-1);
+  const start = from.r * TOWN_W + from.c;
   d[start] = 0;
   const q = [start];
   for (let qi = 0; qi < q.length; qi++) {
     const k = q[qi]!;
-    const c = k % N;
-    const r = (k - c) / N;
+    const c = k % TOWN_W;
+    const r = (k - c) / TOWN_W;
     for (const [dc, dr] of DIRS) {
       const nc = colI(c + dc);
       const nr = rowI(r + dr);
       if (nc < 0 || nr < 0) continue;
-      const nk = nr * N + nc;
+      const nk = nr * TOWN_W + nc;
       if (d[nk] !== -1 || !ok(nc, nr)) continue;
       d[nk] = d[k]! + 1;
       q.push(nk);
@@ -1146,7 +1205,7 @@ export function spotNear(t: Town, w: Walker, at: Sq, beside: boolean, ok?: (c: n
         const c = colI(at.c + dc);
         const r = rowI(at.r + dr);
         if (c < 0 || r < 0) continue;
-        const s = d[r * N + c]!;
+        const s = d[r * TOWN_W + c]!;
         if (s < 0 || s >= bestD || !walkable(c, r) || taken(t, c, r, w) || (ok && !ok(c, r))) continue;
         best = { c, r };
         bestD = s;
@@ -1171,8 +1230,8 @@ export function destFor(t: Town, w: Walker, target: Target): Sq | null {
     let best: Sq | null = null;
     let bestK = Infinity;
     for (const s of APRON) {
-      const k = Math.round(Math.hypot(s.c - GATE_X, s.r - GATE_Y) * 1000) * 1000 + d[s.r * N + s.c]!;
-      if (d[s.r * N + s.c]! >= 0 && k < bestK && !taken(t, s.c, s.r, w)) {
+      const k = Math.round(Math.hypot(s.c - GATE_X, s.r - GATE_Y) * 1000) * 1000 + d[s.r * TOWN_W + s.c]!;
+      if (d[s.r * TOWN_W + s.c]! >= 0 && k < bestK && !taken(t, s.c, s.r, w)) {
         best = s;
         bestK = k;
       }
@@ -1204,15 +1263,15 @@ export function destFor(t: Town, w: Walker, target: Target): Sq | null {
     const d = stepsFrom(w.here());
     let best: Sq | null = null;
     for (const s of target.table.stools) {
-      const k = d[s.r * N + s.c]!;
-      if (k >= 0 && !taken(t, s.c, s.r, w) && (!best || k < d[best.r * N + best.c]!)) best = s;
+      const k = d[s.r * TOWN_W + s.c]!;
+      if (k >= 0 && !taken(t, s.c, s.r, w) && (!best || k < d[best.r * TOWN_W + best.c]!)) best = s;
     }
     return best ?? spotNear(t, w, target.table, true);
   }
   // A statue: its viewing square, or (someone stands there) the nearest free square beside it.
   if (target.kind === "statue") return spotNear(t, w, target.statue, false);
-  if (plotAt[target.r * N + target.c]) {
-    const h = plotAt[target.r * N + target.c]!;
+  if (plotAt[target.r * TOWN_W + target.c]) {
+    const h = plotAt[target.r * TOWN_W + target.c]!;
     return destFor(t, w, { kind: "home", home: h });
   }
   return spotNear(t, w, { c: target.c, r: target.r }, false);
@@ -1254,6 +1313,7 @@ export function keepApart(t: Town): void {
 
 /** One tick of the town's life: everyone steps, the bosses roam, a bot may walk, a boss may talk. */
 export function tick(t: Town, now: number): void {
+  pickLines(t);
   for (const w of t.all) w.update(now);
   keepApart(t);
   bossesRoam(t, now);
@@ -1322,7 +1382,7 @@ function streetRoam(t: Town, b: Boss): void {
       const c = colI(x);
       const r = rowI(y);
       if (c < 0 || r < 0) continue;
-      if ((c !== rest.c || r !== rest.r) && walkable(c, r) && d[r * N + c]! > 0 && !taken(t, c, r, w)) targets.push({ c, r });
+      if ((c !== rest.c || r !== rest.r) && walkable(c, r) && d[r * TOWN_W + c]! > 0 && !taken(t, c, r, w)) targets.push({ c, r });
     }
   if (!targets.length) return;
   const far = pick(t, targets);
@@ -1331,7 +1391,7 @@ function streetRoam(t: Town, b: Boss): void {
   if (out && back) w.go([...out, ...back]);
 }
 /** A square a home's boss may walk over in the street town: its wander box's, walkable or a lamp's (it passes those, never stopping). */
-export const bossWalks = (h: Home, c: number, r: number): boolean => inWander(h, c, r) && (walkable(c, r) || !!lampSq[wrapI(r) * N + wrapI(c)]);
+export const bossWalks = (h: Home, c: number, r: number): boolean => inWander(h, c, r) && (walkable(c, r) || !!lampSq[wrapI(r) * TOWN_W + wrapI(c)]);
 
 function botsWander(t: Town, now: number): void {
   const f = TOWN_FEEL;
@@ -1371,10 +1431,10 @@ function botsWander(t: Town, now: number): void {
  * persist there"): the park with its tables, the walk and the Colosseum's apron, as wide as the park, off the bosses'
  * roaming ground.
  */
-export const inSquare = (c: number, r: number): boolean => rowI(r) >= 0 && colI(c) >= 0 && SQUARE_AREA[rowI(r) * N + colI(c)] === 1;
-const SQUARE_AREA = new Uint8Array(N * N);
+export const inSquare = (c: number, r: number): boolean => rowI(r) >= 0 && colI(c) >= 0 && SQUARE_AREA[rowI(r) * TOWN_W + colI(c)] === 1;
+const SQUARE_AREA = new Uint8Array(TOWN_W * TOWN_D);
 // The street town (Nov 5): the bots walk the streets, the sidewalks and the park, never a boss's wander box (so never a door square).
-for (let k = 0; k < N * N; k++) if (groundAt[k]! <= GRASS && !HOMES.some((h) => bossGround(h, k % N, Math.floor(k / N)))) SQUARE_AREA[k] = 1;
+for (let k = 0; k < TOWN_W * TOWN_D; k++) if (groundAt[k]! <= GRASS && !HOMES.some((h) => bossGround(h, k % TOWN_W, Math.floor(k / TOWN_W)))) SQUARE_AREA[k] = 1;
 
 /**
  * A bot's door: a sidekick's is its boss's home's (the middle of its front: its plot's front row, where the bosses start
@@ -1579,16 +1639,55 @@ function updateSpeech(t: Town, now: number): void {
   }
   if (s.boss || now < s.next) return;
   s.next = now + between(t, f.speechGapMs);
-  const cands = t.bosses.filter((b) => b.onScreen && hasTownBoss(b.home)); // (a stand-in talks only when you Talk to him)
+  // (Its next line picked ahead and its bubble made, Nov 28: `pickLines`, `lineReady`.)
+  const cands = t.bosses.filter((b) => b.onScreen && b.lineReady && b.nextLine !== null);
   if (!cands.length) return;
   const b = pick(t, cands);
-  const pool = SELECT_LINES[b.home.id] ?? [];
-  if (!pool.length) return;
-  const line = pool.length > 1 ? pick(t, pool.filter((l) => l !== b.lastLine)) : pool[0]!;
-  b.lastLine = line;
   s.boss = b;
-  s.line = line.replace("{heart}", "♥").replace("{question}", "?"); // (Moo's pixel icons, as plain characters here)
+  s.line = b.nextLine!;
+  b.nextLine = null;
   s.until = now + f.speechMs;
+}
+
+/**
+ * The line each boss on screen says next, as its bubble shows it, picked once its last is said (a stand-in has none: it talks only
+ * when you Talk to him), never the one it said last. Known before it's said (Nov 28, the town's structure, phase 2), so the town
+ * makes its bubble's picture ahead (render.ts, which says once it's made: `lineReady`) and the line starts with its bubble there.
+ * Picked here, first thing in the tick, never in the draw (the review of phase 2: the draw took the town's random numbers, so a
+ * warm-up frame more or less changed the bots' walks for a seed). With the bosses hushed (a test's switch) no line is coming: none.
+ */
+function pickLines(t: Town): void {
+  if (t.speech.next === Infinity) return;
+  for (const b of t.bosses) {
+    if (!b.onScreen || b.nextLine !== null || !hasTownBoss(b.home)) continue;
+    // (Only a line not yet said this visit, here, in its building or its battle (Eric, Dec 5: "he should only say that once"); once
+    // its lines are all said it's quiet. characters/said.ts.)
+    const pool = unsaid(SELECT_LINES[b.home.id] ?? []);
+    if (!pool.length) continue;
+    const line = pool.length > 1 ? pick(t, pool) : pool[0]!;
+    noteSaid(line);
+    b.lastLine = line;
+    b.nextLine = line.replace("{heart}", "♥").replace("{question}", "?"); // (Moo's pixel icons, as plain characters here)
+    b.lineReady = false;
+  }
+}
+
+/**
+ * One of the server's (a real player, or a ranked game's player at a table: `remote`) who has left the town: `home` until the server
+ * lists them again. The pictures made for them go with them (render.ts `forgetTags`, `forgetLook`). A bot at home is only taking
+ * its turn: it comes back out, and keeps its own.
+ */
+export const hasLeft = (p: Pick<Person, "remote" | "home">): boolean => !!p.remote && p.home;
+
+/**
+ * (render.ts, each frame it draws a boss on screen with a line coming) Whether that line's bubble is made (`ready`), or can't be for
+ * now (`failed`: its picture's maker threw, picture-service.ts `failedNow`). A failed one's line is given up: the next tick picks
+ * the boss another, and it says that one once its bubble is made. Until Nov 28 a boss waited for a failed bubble for the rest of
+ * the visit, saying nothing (the delta review of phase 2: a phone out of canvas memory for a moment).
+ */
+export function lineBubble(b: Boss, ready: boolean, failed: boolean): void {
+  b.lineReady = ready;
+  if (!ready && failed) b.nextLine = null;
 }
 
 /** You walk to a target (a square, someone, a home): to the square `destFor` gives. False if there's none. */
@@ -1641,11 +1740,11 @@ export function tableFor(t: Town, bot: Person): Meeting | null {
   for (const tb of TABLES) {
     const [s0, s1] = tb.stools;
     if (!freeFor(t, s0, t.you.walker, bot.walker) || !freeFor(t, s1, t.you.walker, bot.walker)) continue;
-    const y0 = dy[s0.r * N + s0.c]!;
-    const y1 = dy[s1.r * N + s1.c]!;
+    const y0 = dy[s0.r * TOWN_W + s0.c]!;
+    const y1 = dy[s1.r * TOWN_W + s1.c]!;
     const [yours, theirs] = y1 >= 0 && (y0 < 0 || y1 < y0) ? [s1, s0] : [s0, s1];
-    const a = dy[yours.r * N + yours.c]!;
-    const b = db[theirs.r * N + theirs.c]!;
+    const a = dy[yours.r * TOWN_W + yours.c]!;
+    const b = db[theirs.r * TOWN_W + theirs.c]!;
     if (a < 0 || b < 0 || a + b >= bestD) continue;
     bestD = a + b;
     best = { bot, table: tb, yours, theirs };
@@ -1684,6 +1783,22 @@ export function meetSeat(t: Town): Seat | null {
   const h = t.you.walker.here();
   const stool = m.table.stools.findIndex((s) => s.c === h.c && s.r === h.r);
   return stool < 0 ? null : { table: m.table.i, stool: stool as 0 | 1, bot: TOWN_BOTS.indexOf(m.bot.bot) };
+}
+
+/**
+ * The ranked game at a table now (Nov 27: its two players seated there, here-net.ts `applyTables`): its code and who's playing ("Ann vs
+ * Bo", west stool first; a guest, told no names: "A ranked game"). Null: none.
+ */
+export function matchAt(t: Town, table: Table): { code: string; vs: string } | null {
+  let code: string | null = null;
+  const names = ["", ""];
+  for (const p of t.people) {
+    if (!p.match || p.home || stoolAt(p.walker.c, p.walker.r) !== table) continue;
+    code = p.match;
+    const k = table.stools.findIndex((s) => s.c === wrapI(p.walker.c) && s.r === wrapI(p.walker.r));
+    if (k >= 0) names[k] = p.name;
+  }
+  return code ? { code, vs: names[0] && names[1] ? `${names[0]} vs ${names[1]}` : "A ranked game" } : null;
 }
 
 /** The bot sitting at a table with nobody else there (but you, across from it), or null. */

@@ -3,7 +3,7 @@ import { BATTLE_TOWER, finishFloor, floorSettings, newRun, pauseVariable, startF
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
-import { finishTowerFloor, newTowerRun, runOf, startTowerFloor, stopTower, towerState, towerUnlocks, type TowerRunView } from "../src/tower.ts";
+import { finishTowerFloor, newTowerRun, runOf, runToFloor, seenFarewell, startTowerFloor, stopTower, towerBests, towerState, towerUnlocks, type TowerRunView } from "../src/tower.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it.)
@@ -29,7 +29,8 @@ const guest = async (sql: Sql, now = T0) => (await createGuest(sql, now, "Player
 const signedIn = async (sql: Sql, email: string, now = T0) => signInWithIdentity(sql, await guest(sql, now), "email", email, {}, now);
 const rows = (sql: Sql, userId: string) =>
   sql.all<{ kind: string; floor: number; status: string; fight: string | null; met: string }>("SELECT kind, floor, status, fight, met FROM tower_runs WHERE user_id = ? ORDER BY started_at, id", userId);
-const best = async (sql: Sql, userId: string, kind = "solo") => (await sql.first<{ floor: number }>("SELECT floor FROM tower_best WHERE user_id = ? AND kind = ?", userId, kind))?.floor ?? 0;
+/** The best as shown (Dec 4: worked out as it's read, towerBests: the stored bests and the climbs kept), of a kind ("party": the squad best). */
+const best = async (sql: Sql, userId: string, kind: "solo" | "party" = "solo") => (await towerBests(sql, userId))[kind];
 const body = <T = Record<string, unknown>>(a: { body: Record<string, unknown> }) => a.body as T;
 
 /** A run begun, then `wins` floors won (each a floor started and won, BATTLE_TOWER.soloWinMinSeconds apart). Answers the time after. */
@@ -71,7 +72,7 @@ describe("a new run", () => {
     expect(run).toMatchObject({ kind: "solo", floor: 1, bosses: newRun(SEED, POOL).floors[0], beaten: [], fight: null, startedAt: T0 });
     const core = newRun(SEED, POOL);
     expect(await rows(sql, ann.id)).toEqual([{ kind: "solo", floor: 1, status: "open", fight: null, met: JSON.stringify({ floors: core.floors, deck: core.deck, decks: core.decks }) }]);
-    expect(await towerState(sql, ann.id, POOL)).toEqual({ runs: { solo: run, party: null }, best: { solo: 0, party: 0 }, unlocked: [] });
+    expect(await towerState(sql, ann.id, POOL)).toEqual({ runs: { solo: run, party: null }, best: { solo: 0, party: 0 }, unlocked: [], farewell: [], notice: true });
   });
 
   it("replaces an open run only with confirm: without, 409 and that run, nothing written; with, the old one deleted in the same batch, its floors counted first", async () => {
@@ -234,7 +235,7 @@ describe("a floor's result: only for the floor started, once", () => {
     const after = await rows(sql, ann.id);
     expect(await finish(sql, ann, fight, "won", T0 + 70 * SEC)).toEqual(won);
     const lost = await finish(sql, ann, fight, "lost", T0 + 70 * SEC);
-    expect(lost).toEqual({ status: 409, body: { message: "That floor isn't under way.", run: won.body.run, best: 1 } });
+    expect(lost).toEqual({ status: 409, body: { message: "That floor isn't under way.", run: won.body.run, best: 1, squad: false } });
     expect(await rows(sql, ann.id)).toEqual(after);
     // (The result taken, its best never written, the Worker stopped: the retry is answered, its best set right.)
     await sql.run("DELETE FROM tower_best WHERE user_id = ?", ann.id);
@@ -247,7 +248,7 @@ describe("a floor's result: only for the floor started, once", () => {
     expect(lostTwo.body).toMatchObject({ outcome: "lost", floor: 2, status: "open", lives: 1, lost: [2], run: { floor: 3, lives: 1, lost: [2], fight: null }, best: 1 });
     expect(await finish(sql, ann, second.id, "lost", T0 + 93 * SEC)).toEqual(lostTwo);
     // (Only the last result is kept: one before it, or another outcome, is refused.)
-    for (const [f, o] of [[fight, "won"], [second.id, "won"]]) expect(await finish(sql, ann, f, o, T0 + 94 * SEC)).toEqual({ status: 409, body: { message: "That floor isn't under way.", run: lostTwo.body.run, best: 1 } });
+    for (const [f, o] of [[fight, "won"], [second.id, "won"]]) expect(await finish(sql, ann, f, o, T0 + 94 * SEC)).toEqual({ status: 409, body: { message: "That floor isn't under way.", run: lostTwo.body.run, best: 1, squad: false } });
   });
 
   it("refused: a floor never started (or another's id), no run, a bad outcome or id; the floor stays under way", async () => {
@@ -297,7 +298,7 @@ describe("a floor's result: only for the floor started, once", () => {
       expect((await play(outcome)).body).toMatchObject({ floor: 6, status: "open", lives: 0, lost: [4, 6], run: { floor: 7, lives: 0 }, best: 5 });
       // Floor 7 lost: the third loss, the run out on it; the best its highest floor won.
       const out = await play(outcome);
-      expect(out).toEqual({ status: 200, body: { outcome, floor: 7, status: "out", lives: 0, lost: [4, 6, 7], run: null, best: 5 } });
+      expect(out).toEqual({ status: 200, body: { outcome, floor: 7, status: "out", lives: 0, lost: [4, 6, 7], run: null, best: 5, squad: false } });
       expect((await rows(sql, ann.id)).map((r) => [r.floor, r.status, r.fight, JSON.parse(r.met).won])).toEqual([[7, "out", null, 5]]);
       expect((await towerState(sql, ann.id, POOL)).runs.solo).toBeNull();
       expect((await startTowerFloor(sql, ann.id, t + 3, { pool: POOL })).status).toBe(404);
@@ -335,7 +336,7 @@ describe("a floor's result: only for the floor started, once", () => {
     expect((await towerState(sql, ann.id, POOL)).runs.solo!.floor).toBe(99);
     const fight = body<{ fight: { id: string } }>(await startTowerFloor(sql, ann.id, t + 1, { pool: POOL })).fight.id;
     const top = await finish(sql, ann, fight, "won", t + 1 + MIN_WIN);
-    expect(top).toEqual({ status: 200, body: { outcome: "won", floor: 99, status: "top", lives: 2, lost: [], run: null, best: 99 } });
+    expect(top).toEqual({ status: 200, body: { outcome: "won", floor: 99, status: "top", lives: 2, lost: [], run: null, best: 99, squad: false } });
     expect((await rows(sql, ann.id)).map((r) => [r.floor, r.status])).toEqual([[99, "top"]]);
     expect(JSON.parse((await rows(sql, ann.id))[0]!.met).floors).toHaveLength(99);
     expect((await startTowerFloor(sql, ann.id, t + MIN_WIN * 2, { pool: POOL })).status).toBe(404);
@@ -343,7 +344,7 @@ describe("a floor's result: only for the floor started, once", () => {
     const bo = await signedIn(sql, "bo@example.com");
     const t2 = await climb(sql, bo.id, BATTLE_TOWER.floors - 1);
     const last = body<{ fight: { id: string } }>(await startTowerFloor(sql, bo.id, t2 + 1, { pool: POOL })).fight.id;
-    expect(await finishTowerFloor(sql, bo.id, t2 + 2, { fight: last, outcome: "lost" }, { pool: POOL, minWinMs: MIN_WIN })).toEqual({ status: 200, body: { outcome: "lost", floor: 99, status: "top", lives: 1, lost: [99], run: null, best: 98 } });
+    expect(await finishTowerFloor(sql, bo.id, t2 + 2, { fight: last, outcome: "lost" }, { pool: POOL, minWinMs: MIN_WIN })).toEqual({ status: 200, body: { outcome: "lost", floor: 99, status: "top", lives: 1, lost: [99], run: null, best: 98, squad: false } });
   });
 
   it("the best only rises: a new run's lower floors leave it; one a result's own write missed is set right by the next result, or the next run", async () => {
@@ -450,6 +451,33 @@ describe("the Stranger's unlock (Eric, Nov 27: \"you have to beat him to unlock 
     expect((await finishTowerFloor(sql, bo.id, lost.t + 1, { fight: lost.fight, outcome: "lost" }, { pool: HIM, minWinMs: MIN_WIN })).status).toBe(200);
     expect(await towerUnlocks(sql, bo.id)).toEqual([]);
   });
+
+  it("his farewell (Eric, Nov 27): pending from the first win of his floor, never before; cleared once it has played, for good: a later win of his floor (30) never brings it back", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const lost = await play(sql, ann.id, "lost", await toTen(sql, ann.id, T0));
+    expect((await towerState(sql, ann.id, HIM)).farewell).toEqual([]);
+    // (Seen before he's unlocked: nothing written.)
+    expect(await seenFarewell(sql, ann.id, "stranger", lost.t)).toEqual({ farewell: [] });
+    const won = await play(sql, ann.id, "won", await toTen(sql, ann.id, lost.t + 1));
+    expect(won.bosses).toEqual(["stranger"]);
+    const state = await towerState(sql, ann.id, HIM);
+    expect([state.unlocked, state.farewell]).toEqual([["stranger"], ["stranger"]]);
+    // (Not a boss of his, or not a string: nothing.)
+    expect(await seenFarewell(sql, ann.id, "clown", won.t)).toEqual({ farewell: ["stranger"] });
+    expect(await seenFarewell(sql, ann.id, 7, won.t)).toEqual({ farewell: ["stranger"] });
+    // Played to its end: cleared, kept so (the same again changes nothing); he stays unlocked, the picker's list just him.
+    expect(await seenFarewell(sql, ann.id, "stranger", won.t + 1)).toEqual({ farewell: [] });
+    expect(await seenFarewell(sql, ann.id, "stranger", won.t + 2)).toEqual({ farewell: [] });
+    expect(await towerUnlocks(sql, ann.id)).toEqual(["stranger"]);
+    expect([(await towerState(sql, ann.id, HIM)).unlocked, (await towerState(sql, ann.id, HIM)).farewell]).toEqual([["stranger"], []]);
+    // Floor 30, his, won later: still unlocked, no farewell again.
+    const floors = [...Array.from({ length: 29 }, (_, i) => (i === 9 ? ["stranger"] : ["clown"])), ["stranger"]];
+    await sql.run("UPDATE tower_runs SET floor = 30, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors, deck: [], decks: 1, won: 29 }), ann.id);
+    expect((await play(sql, ann.id, "won", won.t + 3)).bosses).toEqual(["stranger"]);
+    expect([(await towerState(sql, ann.id, HIM)).unlocked, (await towerState(sql, ann.id, HIM)).farewell]).toEqual([["stranger"], []]);
+    // (Its route: POST /api/tower/farewell, below with the others.)
+  });
 });
 
 describe("stop", () => {
@@ -494,7 +522,7 @@ describe("stop", () => {
     const cy = await signedIn(sql, "cy@example.com");
     const u = await underWay(sql, cy, 3);
     await sql.run("UPDATE tower_runs SET met = json_set(met, '$.lost', json('[1, 2]'), '$.won', 3) WHERE user_id = ?", cy.id);
-    expect(await stopTower(sql, cy.id, u.t + 1, { fight: u.fight, moves: 2 }, { pool: POOL })).toEqual({ status: 200, body: { stopped: "lost", floor: 4, status: "out", lives: 0, lost: [1, 2, 4], run: null } });
+    expect(await stopTower(sql, cy.id, u.t + 1, { fight: u.fight, moves: 2 }, { pool: POOL })).toEqual({ status: 200, body: { stopped: "lost", floor: 4, status: "out", lives: 0, lost: [1, 2, 4], run: null, squad: false } });
   });
 
   it("only for the floor under way: another id is refused (never a floor started since); a repeat of a stop changes nothing", async () => {
@@ -617,16 +645,21 @@ describe("download my data and deleting the account", () => {
     await startTowerFloor(sql, ann.id, t + 1, { pool: POOL });
     await climb(sql, bo.id, 1);
     await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'stranger', ?)", ann.id, t);
+    // (His farewell seen: its marker row, listed apart from the bosses unlocked, Nov 29.)
+    await seenFarewell(sql, ann.id, "stranger", t + 1);
     const d = (await accountDownload(sql, ann, t + 2)) as { tower: { runs: Record<string, unknown>[]; best: unknown[] } };
     const floors = runOf({ ...(await sql.first<{ met: string }>("SELECT met FROM tower_runs WHERE user_id = ?", ann.id))!, seed: SEED, status: "open" }).floors;
     expect(d.tower).toEqual({
-      runs: [{ kind: "solo", floor: 3, status: "open", floors, lost: [], last_result: { outcome: "won", floor: 2 }, fight_at: new Date(t + 1).toISOString(), started_at: new Date(T0).toISOString(), updated_at: new Date(t + 1).toISOString() }],
-      best: [{ kind: "solo", floor: 2, at: expect.any(String) }],
+      runs: [{ kind: "solo", floor: 3, status: "open", floors, lost: [], squad: false, peak: 2, last_result: { outcome: "won", floor: 2 }, fight_at: new Date(t + 1).toISOString(), started_at: new Date(T0).toISOString(), updated_at: new Date(t + 1).toISOString() }],
+      // (Dec 4: nothing stored for a climb still kept; the bests as shown, worked out from it.)
+      best: [],
+      bests: { solo: 2, squad: 0 },
       unlocked: [{ boss: "stranger", at: expect.any(String) }],
+      farewellSeen: [{ boss: "stranger", at: new Date(t + 1).toISOString() }],
     });
     expect(JSON.stringify(d.tower)).not.toMatch(/seed|deck/);
     await deleteAccount(sql, ann, t + 3);
-    expect(await sql.all("SELECT user_id FROM tower_runs UNION ALL SELECT user_id FROM tower_best")).toEqual([{ user_id: bo.id }, { user_id: bo.id }]);
+    expect(await sql.all("SELECT user_id FROM tower_runs UNION ALL SELECT user_id FROM tower_best")).toEqual([{ user_id: bo.id }]);
     expect(await sql.all("SELECT user_id FROM boss_unlocks")).toEqual([]);
   });
 });
@@ -644,7 +677,7 @@ describe("the API", () => {
     const visitor = await guest(sql, Date.now());
     const cookie = await cookieOf(sql, visitor.id);
     const env = { TEST_SWITCHES: "1" };
-    expect(await call(d1, cookie, "/api/tower")).toEqual({ status: 200, body: { runs: { solo: null, party: null }, best: { solo: 0, party: 0 }, unlocked: [] } });
+    expect(await call(d1, cookie, "/api/tower")).toEqual({ status: 200, body: { runs: { solo: null, party: null }, best: { solo: 0, party: 0 }, unlocked: [], farewell: [], notice: true, beaten: [] } });
     const made = await call(d1, cookie, "/api/tower/run", { seed: 1, kind: "solo" }, env);
     expect(made).toMatchObject({ status: 200, body: { run: { floor: 1, fight: null } } });
     expect((await sql.first<{ seed: number }>("SELECT seed FROM tower_runs WHERE user_id = ?", visitor.id))!.seed).not.toBe(1);
@@ -661,6 +694,11 @@ describe("the API", () => {
     const next = ((await call(d1, cookie, "/api/tower/floor/start", {}, env)).body.fight as { id: string }).id;
     expect((await call(d1, cookie, "/api/tower/stop", { fight: next, moves: 1 }, env)).body).toMatchObject({ stopped: "free", run: { floor: 2 } });
     expect((await call(d1, cookie, "/api/tower")).body).toMatchObject({ runs: { solo: { floor: 2, fight: null } }, best: { solo: 1 } });
+    // (His farewell's route: unlocked, pending in GET; seen, gone; a GET's never.)
+    await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'stranger', ?)", visitor.id, Date.now());
+    expect((await call(d1, cookie, "/api/tower")).body).toMatchObject({ unlocked: ["stranger"], farewell: ["stranger"] });
+    expect(await call(d1, cookie, "/api/tower/farewell", { boss: "stranger" }, env)).toEqual({ status: 200, body: { farewell: [] } });
+    expect((await call(d1, cookie, "/api/tower")).body).toMatchObject({ unlocked: ["stranger"], farewell: [] });
   });
 
   it("without test switches a win at once is too soon; solo resting refuses a new run or floor, never one under way; a party run only from its START; no session, 401", async () => {
@@ -734,5 +772,83 @@ describe("the API", () => {
     const all = Object.fromEntries(POOL.slice(1).map((b) => [pauseVariable(`boss:${b}`), "1"]));
     const made = await call(d1, cookie, "/api/tower/run", {}, all);
     expect((made.body.run as TowerRunView).bosses).toEqual([POOL[0]]);
+  });
+});
+
+describe("an admin's jump to a floor (Eric, Nov 28: \"punch in a number ... it goes to that level\")", () => {
+  const ENV = { ADMIN_EMAILS: "eric@example.com", TEST_SWITCHES: "1" };
+  const ADMIN_POOL = towerPool(undefined, undefined, { unfinished: true, admin: true });
+  const call = async (d1: unknown, cookie: string, path: string, body?: unknown) => {
+    const init = body === undefined ? { headers: { cookie } } : { method: "POST", body: JSON.stringify(body), headers: { cookie } };
+    const res = (await handleAccountApi(new Request(`https://hunchess.com${path}`, init), { DB: d1, ...ENV } as never))!;
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+  const who = async (sql: Sql, email: string) => {
+    const u = await signedIn(sql, email, Date.now());
+    return { id: u.id, cookie: `hc_session=${await createSession(sql, u.id, Date.now())}` };
+  };
+  const jump = (d1: unknown, cookie: string, floor: unknown) => call(d1, cookie, "/api/tower/admin/floor", { floor });
+
+  it("admins only, by the server's list: a player (even with test switches on) is answered 404 and nothing is written", async () => {
+    const { sql, d1 } = await world();
+    const ann = await who(sql, "ann@example.com");
+    expect(await jump(d1, ann.cookie, 9)).toEqual({ status: 404, body: { message: "Not found" } });
+    expect(await rows(sql, ann.id)).toEqual([]);
+  });
+
+  it("sets the admin's solo run to fight that floor next: a climb's deal from its own seed, lives full, nothing under way; the clerk's GET reads it; bests, unlocks and the party copy untouched", async () => {
+    const { sql, d1 } = await world();
+    const eric = await who(sql, "eric@example.com");
+    // (A climb with a floor lost and a best of 3: floors 1-3 won, floor 4 lost.)
+    await call(d1, eric.cookie, "/api/tower/run", {});
+    for (const outcome of ["won", "won", "won", "lost"]) {
+      const fight = ((await call(d1, eric.cookie, "/api/tower/floor/start", {})).body.fight as { id: string }).id;
+      expect((await call(d1, eric.cookie, "/api/tower/floor/finish", { fight, outcome })).status).toBe(200);
+    }
+    await sql.run("INSERT INTO tower_runs (id, user_id, kind, seed, floor, met, members, status, started_at, updated_at) VALUES ('p1', ?, 'party', 7, 3, '{}', ?, 'open', 1, 1)", eric.id, JSON.stringify({ run: "r", uids: [eric.id] }));
+    const before = { best: await sql.all("SELECT * FROM tower_best"), unlocks: await sql.all("SELECT * FROM boss_unlocks"), party: await sql.all("SELECT * FROM tower_runs WHERE kind = 'party'") };
+    const seed = (await sql.first<{ seed: number }>("SELECT seed FROM tower_runs WHERE user_id = ? AND kind = 'solo'", eric.id))!.seed;
+    for (const floor of [9, 2, BATTLE_TOWER.floors]) {
+      const set = await jump(d1, eric.cookie, floor);
+      expect(set).toMatchObject({ status: 200, body: { message: `Floor ${floor} is next: talk to the clerk.`, floor, run: { kind: "solo", floor, fight: null, lives: BATTLE_TOWER.lives, lost: [] } } });
+      const row = (await rows(sql, eric.id)).find((r) => r.kind === "solo")!;
+      expect(row).toMatchObject({ floor, status: "open", fight: null });
+      let core = newRun(seed, ADMIN_POOL);
+      while (core.floors.length < floor) core = finishFloor(core, "won", ADMIN_POOL);
+      expect(JSON.parse(row.met)).toEqual({ floors: core.floors, deck: core.deck, decks: core.decks });
+      expect(((await call(d1, eric.cookie, "/api/tower")).body.runs as { solo: TowerRunView }).solo).toMatchObject({ floor, bosses: core.floors[floor - 1], lives: BATTLE_TOWER.lives });
+    }
+    expect({ best: await sql.all("SELECT * FROM tower_best"), unlocks: await sql.all("SELECT * FROM boss_unlocks"), party: await sql.all("SELECT * FROM tower_runs WHERE kind = 'party'") }).toEqual(before);
+    // (Nothing stored for a kept climb (Dec 4): its best is worked out as it's read, so a jump's floors count from the jump, as they did
+    // from the climb's next result before. Down from 99 and back, the climb keeps what it reached: `peak`.)
+    expect(before.best).toEqual([]);
+    expect(await best(sql, eric.id)).toBe(BATTLE_TOWER.floors - 1);
+    // (And the floor plays: its start is that floor.)
+    await jump(d1, eric.cookie, 9);
+    expect((await call(d1, eric.cookie, "/api/tower/floor/start", {})).body).toMatchObject({ floor: 9, settings: floorSettings(runToFloor(seed, 9, ADMIN_POOL)!) });
+  });
+
+  it("with no open solo run, makes one at that floor; anyone else's run is never touched", async () => {
+    const { sql, d1 } = await world();
+    const eric = await who(sql, "eric@example.com");
+    const ann = await who(sql, "ann@example.com");
+    await call(d1, ann.cookie, "/api/tower/run", {});
+    const anns = await rows(sql, ann.id);
+    expect(await jump(d1, eric.cookie, 12)).toMatchObject({ status: 200, body: { floor: 12, run: { floor: 12, lives: BATTLE_TOWER.lives } } });
+    expect(await rows(sql, eric.id)).toEqual([expect.objectContaining({ kind: "solo", floor: 12, status: "open", fight: null })]);
+    expect(await rows(sql, ann.id)).toEqual(anns);
+    expect(await sql.all("SELECT * FROM tower_best")).toEqual([]);
+  });
+
+  it("refuses while a floor is under way, saying so, and sets nothing; a floor out of range or not a whole number is a bad request", async () => {
+    const { sql, d1 } = await world();
+    const eric = await who(sql, "eric@example.com");
+    await call(d1, eric.cookie, "/api/tower/run", {});
+    const fight = (await call(d1, eric.cookie, "/api/tower/floor/start", {})).body.fight;
+    const held = await rows(sql, eric.id);
+    expect(await jump(d1, eric.cookie, 9)).toMatchObject({ status: 409, body: { message: "Floor 1 is under way. Finish or leave it first.", fight, run: { floor: 1 } } });
+    expect(await rows(sql, eric.id)).toEqual(held);
+    for (const bad of [0, BATTLE_TOWER.floors + 1, 2.5, "9", null]) expect((await jump(d1, eric.cookie, bad)).status).toBe(400);
+    expect(await rows(sql, eric.id)).toEqual(held);
   });
 });

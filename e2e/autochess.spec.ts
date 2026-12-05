@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { BOARD_SEL, asAdmin, named, test } from "./helpers.ts";
 import {
-  phone, PLAIN, NEVER, LATE, EARLY, FIGHT, TWOQ, MOVE, HELD, RESULT_WHY, PRICES, NAMES, isDark, watchErrors, root, goldOf, hp, soundCount,
+  phone, PLAIN, NEVER, LATE, EARLY, FIGHT, TWOQ, MOVE, HELD, RESULT_WHY, PRICES, NAMES, isDark, watchErrors, root, openAutoChess, goldOf, hp, soundCount,
   clockOf, stepLabel, say, botLevel, expectLevel, center, tapAt, tap, tapGreyed, tapSquare, dragMouse, dragTouch, middle, offers, card,
   silhouette, tapSilhouette, reroll, piece, lockButton, xpButton, youBench, theirBench, held, benchMiddle, shopMiddle, buyAll, watchFight,
   fightSeen, watchBanners, bannersSeen,
@@ -52,14 +52,14 @@ test("shelved (Eric, Oct 19; home's card came on Oct 24, home-ranked.spec.ts): n
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/");
   // The address works by itself too (nothing is signed in or sent).
-  await page.goto("/autochess?intro=0");
+  await openAutoChess(page, "/autochess?intro=0");
   await expect(root(page)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test("the shop: four offers, each a piece and a square of your own, on a square tile of that square's color, drawn as glowing silhouettes on the board, one to a square, each filling it", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const king = (await root(page).getAttribute("data-king"))!;
   expect(king).toBe("d2");
@@ -121,7 +121,7 @@ test("the shop: four offers, each a piece and a square of your own, on a square 
 
 test("the shop: a reroll is free first (then 1, then 2, capped at 2) and rolls all four offers (the same for the same seed), and is refused without the gold", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const first = await offers(page);
   expect(await goldOf(page)).toBe(10);
@@ -137,7 +137,7 @@ test("the shop: a reroll is free first (then 1, then 2, capped at 2) and rolls a
   await expect(page.locator(".ac-sil")).toHaveCount(4);
   await expect(page.locator(".ac-buy .ac-cost b")).toHaveText(rolled.map((o) => String(PRICES[o.kind])));
   // Seeded by the round and the reroll count: a fresh start rerolled once shows the same four.
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   expect(await offers(page)).toEqual(first);
   await tap(page, reroll(page));
@@ -168,7 +168,7 @@ test("the reroll's price climbs 0, 1, 2 and stays at 2 as the Reroll button show
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
   // (Gold enough for the whole climb: 0 + 1 + 2 + 2 + 2 + 2 + 2 = 11.)
-  await page.goto("/autochess?quick=1&seed=9&adjust=0&gold=30&intro=0");
+  await openAutoChess(page, "/autochess?quick=1&seed=9&adjust=0&gold=30&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const price = async () => Number(await reroll(page).locator(".ac-cost b").innerText());
   let gold = await goldOf(page);
@@ -220,7 +220,7 @@ test("one offer to a square (Eric, Oct 21): over several seeds, rerolls and buys
   };
   // (`gold=90` pays for the rerolls and the buys.)
   for (const seed of [9, 5, 60, 3, 11, 3328, 21, 33]) {
-    await page.goto(`/autochess?seed=${seed}&gold=90&intro=0`);
+    await openAutoChess(page, `/autochess?seed=${seed}&gold=90&intro=0`);
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     await check(`seed ${seed}`);
     for (let i = 0; i < 4; i++) {
@@ -237,7 +237,7 @@ test("one offer to a square (Eric, Oct 21): over several seeds, rerolls and buys
 
 test("buying: tap an offer's silhouette or its shop card, and it lands on its square; a new offer rolls into the slot, on a square no piece or other offer is on", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // Round 1: no start gold, an income of 10; the kings are placed by the game, mirrored; you are White, at the bottom.
   expect(await goldOf(page)).toBe(10);
@@ -288,7 +288,7 @@ test("buying: tap an offer's silhouette or its shop card, and it lands on its sq
 
 test("buying: a greyed offer says why (gold, the one-queen limit), in a few words when it is tapped; selling by tap and by drag; the lock", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(TWOQ);
+  await openAutoChess(page, TWOQ);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // (Level 10 for the queens: 7% a slot.)
   expect(await offers(page)).toEqual([
@@ -332,7 +332,7 @@ test("buying: a greyed offer says why (gold, the one-queen limit), in a few word
   expect(await goldOf(page)).toBe(8);
   expect(await soundCount(page, "sell")).toBe(1);
   await expect(say(page)).toHaveText("Sold for 7");
-  // Buy a pawn (1) and sell it by dragging it onto the shop: 75% of 1, to the nearest whole gold, is 1.
+  // Buy a pawn (1) and sell it by dragging it onto the shop: a 1-gold piece sells for 0 (Eric, Dec 5).
   const now = await offers(page);
   const pawnSlot = now.findIndex((o) => o.kind === "p");
   const pawnSquare = now[pawnSlot]!.square;
@@ -341,7 +341,7 @@ test("buying: a greyed offer says why (gold, the one-queen limit), in a few word
   expect(await goldOf(page)).toBe(7);
   await dragMouse(page, await center(page, pawnSquare), await shopMiddle(page));
   await expect(piece(page, "white", "pawn", pawnSquare)).toHaveCount(0);
-  expect(await goldOf(page)).toBe(8);
+  expect(await goldOf(page)).toBe(7);
   expect(await soundCount(page, "sell")).toBe(2);
   // The last 2 seconds are locked: "Locked" under the clock, and nothing is bought, sold or moved; the shop and the silhouettes dim.
   await expect(stepLabel(page)).toHaveText("Locked", { timeout: 15_000 });
@@ -357,7 +357,7 @@ test("buying: a greyed offer says why (gold, the one-queen limit), in a few word
 test("the bench: drag an offer onto it to hold it (it keeps its square), tap it to place it when its square is free, sell it by dragging it onto the shop", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   // (The full 30 s step: a drag takes a while, and the quick step's 5 open seconds are a tap-test's. Seed 19512: see the list at the top.)
-  await page.goto("/autochess?seed=19512&intro=0");
+  await openAutoChess(page, "/autochess?seed=19512&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const before = await offers(page);
   expect(before.map((o) => `${o.kind}${o.square}`)).toEqual(["bb4", "ph4", "pg2", "pe2"]);
@@ -436,7 +436,7 @@ test("the bench: drag an offer onto it to hold it (it keeps its square), tap it 
 
 test("while you drag an offer, your whole bench row lights up (gold ring), and only yours: theirs never takes a drag", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/autochess?seed=9&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await expect(youBench(page)).not.toHaveClass(/lit/);
   const card0 = middle((await card(page, 1).boundingBox())!);
@@ -457,7 +457,7 @@ test("while you drag an offer, your whole bench row lights up (gold ring), and o
 
 test("the bench holds 4: a fifth is refused with the reason; the shop's offers stay holdable when the board has no room", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/autochess?seed=9&gold=30&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&gold=30&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   expect(await goldOf(page)).toBe(43);
   // Four pawns onto the bench (a pawn offer each time).
@@ -487,7 +487,7 @@ test("the bench holds 4: a fifth is refused with the reason; the shop's offers s
 
 test("levels: you start at level 4 (4 pieces on the board), the 5th is refused with the reason, Buy XP (4 XP for 4 gold) makes room, and the number pops", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/autochess?seed=9&gold=100&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&gold=100&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // 100 more, the income 10 and the interest, 5 at the most: 115. Round 1's free 2 XP: level 4, 2 of 4.
   expect(await goldOf(page)).toBe(115);
@@ -548,7 +548,7 @@ test("levels: you start at level 4 (4 pieces on the board), the 5th is refused w
 
 test("the odds pill in the gold row: each piece's icon with its percent under it at your level (no 'Odds' word, no strip of its own), on the gold number's baseline, and it follows a level-up", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/autochess?seed=9&gold=20&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&gold=20&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const pill = page.locator(".ac-odds");
   const shownOdds = () => page.locator(".ac-od").evaluateAll((els) => els.map((e) => ({ kind: (e as HTMLElement).dataset.kind!, pct: e.querySelector("b")!.textContent!, faded: e.classList.contains("none") })));
@@ -599,14 +599,14 @@ test("the odds pill in the gold row: each piece's icon with its percent under it
     { kind: "q", pct: "1%", faded: false },
   ]);
   // The rows come from the same table the shop rolls by: a game started at level 10 shows 36/21/20/16/7.
-  await page.goto("/autochess?seed=9&level=10&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&level=10&intro=0");
   await expect(page.locator(".ac-od b")).toHaveText(["36%", "21%", "20%", "16%", "7%"]);
   expect(errors).toEqual([]);
 });
 
 test("the screen (Nov 8, v5, phone and computer): the benches rows of board squares on their files, yours under E-H and theirs over A-D, alternating, yours lighter, the players kitty-corner; name and level, thin HP and XP bars", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
   const frame = await box(".ac-frame");
@@ -735,6 +735,8 @@ test("each custom pawn hops once, then waits a random 7 to 10 s (its own draws, 
   // hops drawn inside that second both landed on its last tick, measured as one moment. docs/decisions/2026-10-28-two-flaky-tests.md.)
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1000);
+  // (Not openAutoChess: with the page's clock paused the screen can't come up until the loop below steps the clock, so it opens
+  // with a bare goto and the loop waits for the buy step. Dec 2.)
   await page.goto("/autochess?seed=9&intro=0");
   for (let i = 0; i < 200 && (await root(page).getAttribute("data-phase", { timeout: 100 }).catch(() => null)) !== "buy"; i++) await page.clock.runFor(50);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
@@ -819,7 +821,7 @@ test("the pawns stay still under reduced motion: no hop at all", { tag: "@phone-
   await recordHops(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install();
-  await page.goto("/autochess?seed=9&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   for (let t = 0; t < 20_000; t += 1000) {
@@ -842,7 +844,7 @@ test("each pawn has one shadow: the hopping pawn's own, that shrinks and fades a
     body.locker = { ...(body.locker ?? {}), look: { skin: { def: "snowman", color: "#f8fafc", blemish: 0, seed: 1 } } };
     await route.fulfill({ response: res, json: body });
   });
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // The snowman is drawn (with its own ground shadow in its art), and that shadow is not shown.
   const own = page.locator(".ac-me .avatar-skin .skin-shadow");
@@ -881,7 +883,7 @@ test("each pawn has one shadow: the hopping pawn's own, that shrinks and fades a
 
 test("feel: every button presses down while it is held (Reroll sinks onto its shadow) and comes back up", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(PLAIN);
+  await openAutoChess(page, PLAIN);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const sunk = (loc: Locator) => loc.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform === "none" ? undefined : getComputedStyle(el).transform).m42);
   const buttons: [string, Locator, number][] = [
@@ -905,7 +907,7 @@ test("feel: every button presses down while it is held (Reroll sinks onto its sh
 
 test("a sale floats its gold up from the square the piece stood on (+7 for a queen), light CSS that is gone a moment later; nothing floats for a purchase", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(TWOQ);
+  await openAutoChess(page, TWOQ);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await tap(page, card(page, 0));
   await expect(piece(page, "white", "queen", "g3")).toBeVisible();
@@ -939,7 +941,7 @@ test("mute is respected: with sound off every one of these sounds is asked for m
   const errors = watchErrors(page);
   await page.addInitScript(() => localStorage.setItem("brc.muted", "1"));
   // (Lock-in is off since v7; `?lockin=1` turns it back on, for its sound.)
-  await page.goto("/autochess?seed=9&lockin=1&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&lockin=1&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await tap(page, card(page, 2));
   await dragMouse(page, middle((await card(page, 3).boundingBox())!), await benchMiddle(page));
@@ -959,7 +961,7 @@ test("lock-in is off (v7): no button, no bonus for anyone (the bot never locks),
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   // (Seed 5: with lock-in on, the bot would lock in at about 21 s of the 30's open 26. The real step, not the quick one.)
-  await page.goto("/autochess?seed=5&intro=0");
+  await openAutoChess(page, "/autochess?seed=5&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const t0 = Date.now();
   await expect(lockButton(page)).toHaveCount(0);
@@ -993,7 +995,7 @@ test("lock-in is off (v7): no button, no bonus for anyone (the bot never locks),
 
 test("lock in (behind `?lockin=1`): the first side to lock gets 3 gold at once, and your board, bench and shop freeze", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(`${NEVER}&lockin=1`);
+  await openAutoChess(page, `${NEVER}&lockin=1`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // The button says what it is worth while the bonus is open.
   await expect(lockButton(page)).toContainText("Lock in");
@@ -1036,7 +1038,7 @@ test("lock in (behind `?lockin=1`): the first side to lock gets 3 gold at once, 
 test("lock in (behind `?lockin=1`): when the opponent locks first you see it, get no bonus, and both locked ends the step at once", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(`${EARLY}&lockin=1`);
+  await openAutoChess(page, `${EARLY}&lockin=1`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const t0 = Date.now();
   await expect(page.locator(".ac-bot-locked")).toHaveCount(0);
@@ -1060,7 +1062,7 @@ test("lock in (behind `?lockin=1`): when the opponent locks first you see it, ge
 
 test("lock in (behind `?lockin=1`): you lock before the opponent, and when it locks too the step ends at once", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(`${LATE}&lockin=1`);
+  await openAutoChess(page, `${LATE}&lockin=1`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const t0 = Date.now();
   await tap(page, lockButton(page));
@@ -1140,7 +1142,7 @@ test("while you buy their pieces are live circles (pawns too); every 1.5 s (quic
   // at 1.65 s and a5 at 2.16 s, and a knight on h8 at 2.53 s. The reveals (every 1.5 s): 1.5 nothing (no pawn of yours to match a6); 3 their d8 (placed after your
   // c2: theirs first); 4.5 your c2; 6 their a5 (paired with your d2, which would answer at 7.5: past the step). a6 and h8 have no match: circles to the end.
   await recordReveals(page);
-  await page.goto("/autochess?quick=1&seed=1&stars=n@c2:1,b@d2:1&intro=0");
+  await openAutoChess(page, "/autochess?quick=1&seed=1&stars=n@c2:1,b@d2:1&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const s = await watchReveals(page, 6800);
   const at = (t: number) => s.filter((x) => x.t <= t).at(-1)!;
@@ -1170,7 +1172,7 @@ test("while you buy their pieces are live circles (pawns too); every 1.5 s (quic
   expect(s.filter((x) => x.t > c2 + 0.1).every((x) => x.next === null)).toBe(true);
   expect(s.every((x) => x.nextOk && !x.clash && x.pinged)).toBe(true);
   // A thin yellow border (2 px, inside the square), no green; and a grayed piece is grayed.
-  await page.goto("/autochess?quick=1&seed=1&stars=n@c2:1,b@d2:1&intro=0");
+  await openAutoChess(page, "/autochess?quick=1&seed=1&stars=n@c2:1,b@d2:1&intro=0");
   await expect(page.locator('.ac-next[data-square="c2"]')).toHaveCount(1, { timeout: 4000 });
   expect(await page.locator(".ac-next").evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/^rgb\(255, 214, 10\) 0px 0px 0px 2px inset$/);
   expect(await page.locator(`${BOARD_SEL.piece}.white.ac-unseen`).first().evaluate((el) => getComputedStyle(el).filter)).toContain("grayscale");
@@ -1190,7 +1192,7 @@ test("the reveals come every 3 seconds of the 30: theirs at 6 s, your matching p
   const errors = watchErrors(page);
   // Seed 11 (the full 30 s): the bot (king h8) puts a bishop on c8 at 3.40 s, then pawns at 6.96, 12.17 and 15.98 s. You start with a knight on c2 (king h1).
   await recordReveals(page);
-  await page.goto("/autochess?seed=11&stars=n@c2:1&intro=0");
+  await openAutoChess(page, "/autochess?seed=11&stars=n@c2:1&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const s = await watchReveals(page, 13_000);
   const c8 = firstWhen(s, (x) => x.black.includes("c8"))!;
@@ -1208,7 +1210,7 @@ test("the reveals come every 3 seconds of the 30: theirs at 6 s, your matching p
 
 test("tap one of their bench pieces: a red ring on it and its landing square lights red on their half; a second tap or another piece clears it; their bench never drags", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto(HELD);
+  await openAutoChess(page, HELD);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // Their bench shows real pieces (a bishop for a8 and a rook for f8 here), each with its square, on the color of that square, and the pieces are drawn black.
   const tiles = theirBench(page).locator(".ac-slot.has");
@@ -1276,21 +1278,21 @@ test("tap one of their bench pieces: a red ring on it and its landing square lig
 test("a drag with a finger: a placed piece onto the shop sells it", async ({ page }) => {
   test.skip(!phone(), "real touch events, as a phone makes them");
   const errors = watchErrors(page);
-  await page.goto("/autochess?seed=9&intro=0");
+  await openAutoChess(page, "/autochess?seed=9&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await card(page, 3).tap();
   await expect(piece(page, "white", "pawn", "h3")).toBeVisible();
   await dragTouch(page, await center(page, "h3"), await shopMiddle(page));
   await expect(piece(page, "white", "pawn", "h3")).toHaveCount(0);
-  // (10 gold, a pawn bought for 1, sold for 1: 75% of 1, to the nearest gold.)
-  expect(await goldOf(page)).toBe(10);
+  // (10 gold, a pawn bought for 1, sold for 0: a 1-gold piece sells for nothing, Eric Dec 5.)
+  expect(await goldOf(page)).toBe(9);
   expect(errors).toEqual([]);
 });
 
 test("the phase banners on the board: ACTION PHASE as buying begins, the big 3-2-1 for its last seconds, MOVE PHASE, BATTLE PHASE: the words about half the 3-2-1's size in a frosted box; no timer bars (Nov 8); no hint text", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto(MOVE);
+  await openAutoChess(page, MOVE);
   await watchBanners(page);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // (The knight and the two pawns, so there is a move to make and a fight to play.)
@@ -1349,7 +1351,7 @@ test("the phase banners on the board: ACTION PHASE as buying begins, the big 3-2
 test("the v7 move step (behind `?adjustmode=legal` since v8): one piece of yours is lit at random and you get 7 seconds for one legal chess move with it that stays on your half; the refusals say why; it can be taken back", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto(`${MOVE}&adjustmode=legal`);
+  await openAutoChess(page, `${MOVE}&adjustmode=legal`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // The knight for e2, the pawns for a3 and h3.
   await tap(page, card(page, 0));
@@ -1440,7 +1442,7 @@ test("the v7 move step (behind `?adjustmode=legal` since v8): one piece of yours
 test("the v7 move step (`?adjustmode=legal`) with no piece of yours able to move: a short line says so, nothing is lit, and the step still runs (the bot may move) before the fight", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
-  await page.goto(`${NEVER}&adjustmode=legal`);
+  await openAutoChess(page, `${NEVER}&adjustmode=legal`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // Buy nothing: only your king. The step still runs for the bot's move.
   await expect(root(page)).toHaveAttribute("data-phase", "adjust", { timeout: 15_000 });
@@ -1456,7 +1458,7 @@ test("the v7 move step (`?adjustmode=legal`) with no piece of yours able to move
 test("the move step off (?adjust=0): the buy step goes straight to the fight, with both boards in full from the first move", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/autochess?quick=1&seed=11&adjust=0&intro=0");
+  await openAutoChess(page, "/autochess?quick=1&seed=11&adjust=0&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await page.evaluate(() => {
     const root = document.querySelector<HTMLElement>(".ac-root")!;
@@ -1481,7 +1483,7 @@ test("the move step off (?adjust=0): the buy step goes straight to the fight, wi
 test("the old adjust step stays in code behind `adjustMode: teleport` (`?adjustmode=teleport`): any piece to any empty square of your half, the refusals say why, it can be taken back, the king stays", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
-  await page.goto(`${LATE}&adjustmode=teleport`);
+  await openAutoChess(page, `${LATE}&adjustmode=teleport`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // Two pawns on their start rank: f2 and g2.
   await tap(page, card(page, 0));
@@ -1523,7 +1525,7 @@ test("the old adjust step stays in code behind `adjustMode: teleport` (`?adjustm
 test("a fight plays to a result, HP changes by the rule, and the next round starts empty but for the new kings, with the colors turned", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
-  await page.goto(FIGHT);
+  await openAutoChess(page, FIGHT);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // Hold the bishop offered for e4 (slot 3): 3 now, and it stays on the bench through the fight and into the next round.
   const heldOffer = (await offers(page))[3]!;
@@ -1561,7 +1563,11 @@ test("a fight plays to a result, HP changes by the rule, and the next round star
   const gold = (await page.locator(".ac-card-gold").innerText()).trim();
   expect(gold).toMatch(/^Next round: \d+ saved \+ \d+ income( \+ \d+ interest)?( \+ \d+ streak)?( \+ \d+ survivors)?( \+ \d+ from cash-ins)? = \d+ gold$/);
   expect(gold).toMatch(new RegExp(`^Next round: ${left} saved \\+ 12 income`));
-  const [youHp, botHp] = [await hp(page, "you"), await hp(page, "bot")];
+  // (The loser's bar drops as the round's damage lands on its pawn, Dec 5: read it once it has all landed.)
+  const lostHp = lost ? Number(lost[1]) : 0;
+  const settled = head.startsWith("You win") ? [24, 24 - lostHp] : head.startsWith("You lose") ? [24 - lostHp, 24] : [24, 24];
+  await expect.poll(async () => [await hp(page, "you"), await hp(page, "bot")]).toEqual(settled);
+  const [youHp, botHp] = settled as [number, number];
   if (head.startsWith("You win")) {
     expect(youHp).toBe(24);
     expect(botHp).toBe(24 - Number(lost![1]));
@@ -1639,12 +1645,41 @@ test("a pawn reaching the far end cashes in: it lands, a coin sounds, \"+2\" flo
   // (The screen never loads Stockfish: the HunChess engine plays the fight.)
   const stockfish: string[] = [];
   page.on("request", (r) => /stockfish/i.test(r.url()) && stockfish.push(r.url()));
-  await page.goto(`/autochess?quick=1&seed=3&adjust=0&fightfen=${encodeURIComponent(fen)}&intro=0`);
+  await openAutoChess(page, `/autochess?quick=1&seed=3&adjust=0&fightfen=${encodeURIComponent(fen)}&intro=0`);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   // Every frame from here: a pawn drawn on b8, and the floating gold (its amount and the square it sits on).
+  // (No frame for a while on purpose, Dec 2, as on a busy phone or CI runner: the moment the pawn lands, no frame starts for 400 ms,
+  // longer than its stay, while timers run on. Its stay counts from the first frame that draws it, so it is still drawn there; when
+  // it counted from the move, it could leave before any frame drew it, and the test failed now and then on CI.)
   await page.evaluate(() => {
     const seen = { pawnOnB8: false, floats: [] as { amount: string; x: string; y: string }[], pawnAfter: true };
     (window as any).__cash = seen;
+    const raf = window.requestAnimationFrame.bind(window);
+    const caf = window.cancelAnimationFrame.bind(window);
+    const ids = new Map<number, number>();
+    let nextId = 1;
+    let stallUntil = 0;
+    window.requestAnimationFrame = (cb) => {
+      const id = nextId++;
+      const run = (t: number) => {
+        if (performance.now() < stallUntil) return void ids.set(id, raf(run));
+        ids.delete(id);
+        cb(t);
+      };
+      ids.set(id, raf(run));
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => {
+      const inner = ids.get(id);
+      if (inner !== undefined) caf(inner);
+      ids.delete(id);
+    };
+    const stall = new MutationObserver(() => {
+      if (!document.querySelector('.hb-board piece.white.pawn[data-square="b8"]')) return;
+      stall.disconnect();
+      stallUntil = performance.now() + 400;
+    });
+    stall.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-square"] });
     const look = () => {
       if (document.querySelector('.hb-board piece.white.pawn[data-square="b8"]')) seen.pawnOnB8 = true;
       for (const f of document.querySelectorAll<HTMLElement>(".ac-float.on-board")) {
@@ -1671,7 +1706,7 @@ test("a pawn reaching the far end cashes in: it lands, a coin sounds, \"+2\" flo
 test("a fight always ends even if the engine never answers (?stall=1): its looks time out to stand-in moves", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/autochess?quick=1&seed=3&adjust=0&stall=1&intro=0");
+  await openAutoChess(page, "/autochess?quick=1&seed=3&adjust=0&stall=1&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   await buyAll(page, 4);
   await expect(root(page)).toHaveAttribute("data-phase", "fight", { timeout: 15_000 });
@@ -1696,7 +1731,7 @@ test("the result says why, by the gains: a side that gained 3 pawns wins early, 
     { fen: "2k3r1/8/pp6/5p2/1P6/8/6PP/R1K5 w - - 0 1", head: "The round is a draw.", why: "Fight stalled (10 moves each, no capture): neither side gained the edge, a draw. Nobody loses HP." },
   ];
   for (const c of cases) {
-    await page.goto(`/autochess?quick=1&seed=3&adjust=0&fightfen=${encodeURIComponent(c.fen)}&intro=0`);
+    await openAutoChess(page, `/autochess?quick=1&seed=3&adjust=0&fightfen=${encodeURIComponent(c.fen)}&intro=0`);
     await expect(root(page)).toHaveAttribute("data-phase", "buy");
     await expect(root(page)).toHaveAttribute("data-phase", /^(result|over)$/, { timeout: 60_000 });
     await expect(page.locator(".ac-card-head")).toHaveText(c.head);
@@ -1721,8 +1756,15 @@ test("a side that starts the fight with only its king loses at once: the round i
   const errors = watchErrors(page);
   // (At the narrowest screen: the result's box must hold its words and buttons.)
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(NEVER);
+  await openAutoChess(page, NEVER);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
+  // (Every "−N" that pops off your pawn as the round's damage lands, Dec 5, recorded as it is put on: each lasts about a second.)
+  await page.evaluate(() => {
+    (window as any).__hits = [];
+    new MutationObserver((ms) => {
+      for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains("ac-hit-n")) (window as any).__hits.push({ text: n.textContent, hp: document.querySelector(".ac-hp-you b")?.textContent });
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   // Buy nothing: your king stands alone against the bot's army.
   await expect(root(page)).toHaveAttribute("data-phase", "result", { timeout: 40_000 });
   await expect(page.locator(".ac-card-head")).toHaveText("You lose the round.");
@@ -1737,7 +1779,15 @@ test("a side that starts the fight with only its king loses at once: the round i
   expect(lost).toBe(1 + Math.floor(theirs / 3));
   expect(lost).toBeGreaterThanOrEqual(1);
   expect(lost).toBeLessThanOrEqual(3);
-  expect(await hp(page, "you")).toBe(24 - lost);
+  // The damage flies at your pawn piece by piece (Dec 5): the "−N"s shown add up to the HP lost, whole numbers, and the bar drops by each
+  // as it lands, ending at the real HP.
+  await expect.poll(() => hp(page, "you")).toBe(24 - lost);
+  const hits: { text: string; hp: string }[] = await page.evaluate(() => (window as any).__hits);
+  expect(hits.every((h) => /^−[1-9]\d*$/.test(h.text)), JSON.stringify(hits)).toBe(true);
+  const shares = hits.map((h) => Number(h.text.slice(1)));
+  expect(shares.reduce((a, b) => a + b, 0), JSON.stringify(hits)).toBe(lost);
+  let shown = 24;
+  for (const [i, h] of hits.entries()) expect(Number(h.hp), `the bar as "${h.text}" pops`).toBe((shown -= shares[i]!));
   expect(await hp(page, "bot")).toBe(24);
   await expect(root(page)).toHaveAttribute("data-round", "1");
   // Nothing spent, nothing lost: the gold is saved, with the interest and the income.

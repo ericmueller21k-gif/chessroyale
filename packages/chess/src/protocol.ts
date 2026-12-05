@@ -1,13 +1,13 @@
 import type { BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
 import type { ItemLook } from "@chessroyale/core";
-import type { Augment, DrawRule, MaterialSlip } from "@chessroyale/core";
+import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
 import type { LastStandRound } from "./runner.ts";
 import type { JudgeJob, JudgeReport, JudgeRules } from "./judge.ts";
 import type { CarrotRace } from "./bosses/carrots.ts";
-import type { CarrotView } from "./bosses/hopper.ts";
+import type { CarrotView, TurfView } from "./bosses/hopper.ts";
 import type { CamoView } from "./bosses/smudgy.ts";
-import type { GardenView, WaterAsk } from "./bosses/gardener.ts";
+import type { GardenView } from "./bosses/gardener.ts";
 import type { BalloonAsk, HoopsAsk, TigerView } from "./bosses/tiger.ts";
 import type { CreaseAsk, FolioView } from "./bosses/folio.ts";
 import type { WorkshopView } from "./bosses/timber.ts";
@@ -500,6 +500,12 @@ export interface NetBossPowers {
    */
   carrots?: CarrotView | null;
   /**
+   * Their Turf (Nov 27; missing for other bosses, on a Battle Tower floor and from older servers; an older app ignores it): who holds
+   * each square (64 letters, a1 to h8: `b` his, `c` the crowd's, `.` open), his holds (0-3) and the crowd move they're for, his
+   * last hop-around, and Double hop's second move this turn.
+   */
+  turf?: TurfView | null;
+  /**
    * Smudgy (missing for other bosses and from older servers; an older app ignores them): his Camouflage (the side of his
    * forced moves and how many are played, whether it's off this battle, the hidden rook's square now: draw a pawn there,
    * maskedFen; the swap, the crowd's move count from which it may strike, its reveal), his last Repaint (his pawn now the
@@ -631,6 +637,15 @@ export interface NetVote {
    * shuffled back rows): the pieces that drop in after the last vote. Unset: the usual starting position.
    */
   start?: string;
+  /**
+   * A vote during a 50 v 50 (`id` "restart" or "time", CROWD_MIDGAME): the game's position under it, and once counted, the settings
+   * the winner changed (MatchRunner.applyMidgame: a restart's stage count, the doubled clock, Extra time), so every app agrees. After
+   * a restart, `start` is the new game's start (the pieces that drop in). Only these votes have them, and they come in their own
+   * message, `midVote`, never `vote`: an app from before them doesn't know their ids and would show its first pre-game vote instead
+   * and take that vote's settings (the review of #1186, S3).
+   */
+  fen?: string;
+  patch?: Partial<Settings>;
 }
 
 /**
@@ -673,8 +688,12 @@ export type ClientMessage =
   /** `lastBoss`: the boss this player met last (a BOSS_ROSTER id), so a raid can avoid the one most of the lobby met. */
   /** No rating: the lobby reads the one stored on the player's account (one an older app still sends is ignored). */
   /** `party`, `seat`: a Boss Battle party's battle, its pass (from the party's `placed`) and this member's seat in it. */
-  /** `seeded`: this app plays a boss request's `draw` (BOSS_CHECK): only such devices check the boss's moves or have theirs compared. */
-  | { t: "hello"; token?: string; name?: string; device?: "phone" | "computer"; practice?: boolean; look?: unknown; lastBoss?: string | null; evalBar?: boolean; party?: string; seat?: number; seeded?: true }
+  /**
+   * `seeded`: this app plays a boss request's `draw` (BOSS_CHECK): only such devices check the boss's moves or have theirs compared.
+   * `steps`: it answers a boss request's `step` (NetBossStep): only such devices are asked one (a tab left open across a deploy isn't).
+   * `firstGames`: the player is in their first games (FIRST_HOUR.steadyBotGames): a 50 v 50 of only such people has its bots vote Strong and Normal.
+   */
+  | { t: "hello"; token?: string; name?: string; device?: "phone" | "computer"; practice?: boolean; look?: unknown; lastBoss?: string | null; evalBar?: boolean; party?: string; seat?: number; seeded?: true; steps?: true; firstGames?: true }
   | { t: "start" }
   /** A Boss Battle party's AFK kick: `playerId` hasn't picked a minute after the turn's first pick (the lobby's partyKickable). */
   | { t: "kick"; playerId: string }
@@ -743,9 +762,10 @@ export type ClientMessage =
   | { t: "chatPrefs"; off?: boolean; muted?: string[]; /** Chat is on for typed lines here (its opt-in; the server checks the account and the age gate). */ typed?: boolean }
   /**
    * Many judges: this device's engine speed (nodes per second), from its speed check on joining. `maiaSaved`: Maia's files are saved
-   * on this device already (a phone may then be drawn to check the boss's Maia moves: BOSS_CHECK.loaders).
+   * on this device already (a phone may then be drawn to check the boss's Maia moves: BOSS_CHECK.loaders). `tablet`: a touchscreen
+   * with a tablet-size screen (BOSS_CHECK.tabletSide): fast enough (tabletNps), it checks his Maia moves and hosts like a computer.
    */
-  | { t: "speed"; nps: number; maiaSaved?: true }
+  | { t: "speed"; nps: number; maiaSaved?: true; tablet?: true }
   /** Many judges: this device's answer to one scoring job. */
   | { t: "judged"; key: string; id: string; report: JudgeReport }
   /** Many judges, deep checks: this device's re-check of the job's close calls (sent after its "judged"). */
@@ -801,6 +821,22 @@ export interface NetLeft {
   result: { placement: number; players: number; ranked: boolean; partied?: true } | null;
 }
 
+/**
+ * A step of his battle that isn't his move, asked of the host (the boss request's `step`; BossRules.steps): whose it is (his id), the
+ * kind due, and what his sheet asks the host's engines (BossStep.ask: the candidates, the roll). Asked only of an app whose hello says
+ * `steps`; the server lands whatever comes back through the step's own checks (MatchRunner.applyStep).
+ */
+export interface NetBossStep {
+  boss: string;
+  kind: string;
+  ask: unknown;
+  /**
+   * Informational: it can be his whole turn under the pass guard (BossStep.passGuard), so the answer may be PASS_WAIT. No app reads it:
+   * each sheet's `answer` decides PASS_WAIT by its kind (the review's N3).
+   */
+  pass?: true;
+}
+
 /** A battle on the Maia brain, as the lobby tells the host's device (bossBrainFor's plan). */
 export interface NetBossBrain {
   brain: BossBrain;
@@ -841,13 +877,19 @@ export type ServerMessage = { now: number } & (
       filledAt?: number;
       /** A Boss Battle party's battle: each member's seat (player id → seat: their color), and its leader now. */
       party?: { seats: Record<string, number>; leader: string | null };
+      /**
+       * A matchmade 50 v 50 that counts for the mode's rank (server mode-ranks.ts crowdRankedLobby), for the match menu's cost line (Dec 5).
+       * Whether the rank is recorded at all, and your leaves, come from /api/me. Optional: an older server doesn't send it.
+       */
+      ranked?: true;
     }
   /**
    * Can't join (or play on). `ended`: the match is over (or long gone), so the app goes home with a note. `banned`:
    * the account is banned for fair play (the app shows the ban notice and its appeal). `left`: this seat left the
    * match (resigned, or gone longer than LEAVING.awayMs), and how: the app goes home with its own note.
    */
-  | { t: "error"; message: string; ended?: true; banned?: true; left?: NetLeft }
+  // (`signUp`, Dec 2: a guest's second 50 v 50 today, refused: the app greys Solo queue and opens the sign-up prompt.)
+  | { t: "error"; message: string; ended?: true; banned?: true; left?: NetLeft; signUp?: true }
   /**
    * The lobby is closing: its results have been up long enough (`ended`), it never started and nothing happened in it
    * for a long time (`idle`), or nobody had been in its match for hours (`abandoned`). The socket closes next, and
@@ -886,7 +928,14 @@ export type ServerMessage = { now: number } & (
       boss?: NetBoss;
       /** Dash's stall skit's beat under way (a reconnect mid-skit; its message: "stall"). Optional: older servers don't send it. */
       stall?: NetStall;
+      /** Crowd 50 v 50's Extra time (CROWD_MIDGAME): this player's extra 30 s left as the move begins (only once it won). */
+      extras?: number;
     }
+  /**
+   * Crowd 50 v 50's Extra time: a player's move time ran out with no pick, and their next extra started (sent to everyone, so the
+   * board shows whose time it waits for): their deadline is now `until` (server time), with `left` extras after it.
+   */
+  | { t: "extraTime"; key: string; playerId: string; until: number; left: number }
   /** A human has made their move this round (sent to everyone, for the leaderboard). */
   | { t: "moved"; key: string; playerId: string }
   | { t: "locked"; key: string }
@@ -993,6 +1042,11 @@ export type ServerMessage = { now: number } & (
   | { t: "final"; final: NetFinal; standings: NetStanding[]; slots: BoardSlot[] }
   /** A pre-game vote: sent when it opens (with the bots' votes and their moments) and with its result. */
   | { t: "vote"; vote: NetVote; standings: NetStanding[] }
+  /**
+   * A vote during a 50 v 50 (CROWD_MIDGAME), as `vote`: sent when it opens and with its result. Its own message, so an app from
+   * before these votes ignores it (it would read one as its first pre-game vote) and stays on the cut's screen until the next move.
+   */
+  | { t: "midVote"; vote: NetVote; standings: NetStanding[] }
   /** A human's vote in the open vote. */
   | { t: "voteCast"; key: string; playerId: string; option: number; at: number; side: "w" | "b" }
   /**
@@ -1044,15 +1098,11 @@ export type ServerMessage = { now: number } & (
       best?: boolean;
       /** A boss power limits the boss's moves (a pie): play one of these. */
       allowed?: string[];
-      /** Boingo's funhouse: play the crowd's move for it, a weak but recoverable one (funhouseMoveFrom) from `allowed`. */
-      funhouse?: boolean;
-      /** Hollow's extra move (a failed Lights out): a quiet one within the cap (extraMoveFrom); "" if there's none. */
-      extra?: boolean;
       /**
-       * Big Boy's Big Bounce: score these candidate positions (him to move) and answer with the one picked (bounceFrom),
-       * as `move`; "" when none is within the cap (nothing moves).
+       * Not his move but a step of his battle (BossRules.steps: Big Boy's bounce, Alfil's Slam, Chandy's queen lock, Boingo's
+       * funhouse...): answer with his sheet's own (answerStep) as `move`, "" for none. The rest of the request is his own move's.
        */
-      bounce?: string[];
+      step?: NetBossStep;
       /**
        * The boss's own move on the Maia brain (BOSS_BRAIN): with Maia, at this rating (the lobby decides, once a battle). The bridge
        * band's share of Stockfish's moves is the lobby's draw: a request with no `stockfishShare` draws none.
@@ -1063,10 +1113,10 @@ export type ServerMessage = { now: number } & (
       /** This device checks the host's move (BOSS_CHECK): a phone doesn't download Maia for it. */
       check?: true;
       /**
-       * His own move and the funhouse's (BOSS_CHECK): the seed to play it with, for the random source, Maia's draw and limited-strength
-       * Stockfish's (1 to 2147483647). The request goes to a checker too (without his powers' extras, drag, showdown, beam, balloon,
-       * hoops and crease, unless the turn has any), and the two moves are compared: the same seed, the same move. Missing (nobody to
-       * check it, older servers, his powers' picks): play as before.
+       * His own move and a step that's the crowd's move (Boingo's funhouse; BOSS_CHECK): the seed to play it with, for the random
+       * source, Maia's draw and limited-strength Stockfish's (1 to 2147483647). The request goes to a checker too (without his powers'
+       * extras, drag, showdown, beam, balloon, hoops and crease, unless the turn has any), and the two moves are compared: the same
+       * seed, the same move. Missing (nobody to check it, older servers, his powers' picks): play as before.
        */
       draw?: number;
       /**
@@ -1076,43 +1126,20 @@ export type ServerMessage = { now: number } & (
        * drag after it when no showdown comes (`drag`); `seed` orders the engine's candidates (never the battle's own seed).
        */
       pull?: string[];
+      /**
+       * Chub & Chirp's Long legs (Turf's first hold): his pawns' long steps, written from to ("c3c5"): answer one as `move` when it's
+       * sound (legsFrom), else his ordinary move. An older app ignores it and plays an ordinary move, as ever.
+       */
+      legs?: string[];
       drag?: true;
       showdown?: "try" | "test";
       seed?: number;
       /**
-       * Alfil's Tusks: positions with an elephant, the crowd to move (the fusion is his move): for his fusion, the
-       * elephant on each square allowed; for his cast (before his move), each pair's ways to go as if it fused now.
-       * Answer the one picked (fuseFrom: the one best for him) as `move`, or "" (no engine: the fusion's first square,
-       * the cast's first pair). An older app ignores it and plays a move, which isn't one of these: the same as "".
-       */
-      fuse?: string[];
-      /**
-       * Alfil's Mammoth Slam: the candidate lifts (him to move, the crowd's pieces up); answer the one picked (slamFrom:
-       * the turns played out, the swing within the cap) as `move`, or "" when none is (nothing lifts).
-       */
-      slam?: string[];
-      /**
-       * Alfil's Slam's pieces in the air (each one's letter and own square) land as the crowd's turn after this move, or
-       * this fusion, begins: judge it with them down (the landing guard: bossMoveFrom's `ahead`, fuseFrom's, from
-       * slamAhead; for the fusion landingAhead, on the position before it too; the moves still come from `fen`). Sent
-       * with his move and his fusion only. An older app ignores it and judges on `fen` alone, as before.
+       * Alfil's Slam's pieces in the air (each one's letter and own square) land as the crowd's turn after this move begins: judge
+       * it with them down (the landing guard: bossMoveFrom's `ahead`, from slamAhead; the moves still come from `fen`). Sent with his
+       * move only (his fusion's are its step's ask). An older app ignores it and judges on `fen` alone, as before.
        */
       land?: SlamPiece[];
-      /**
-       * Chub & Chirp's Leapfrog (id hopper): the positions after each hop he could make now (his pawn over the crowd's,
-       * him still to move: the hop comes before his move). Answer the one picked (hopFrom: the one best for him) as
-       * `move`, or "" (no engine: the first). An older app ignores it and plays a move, which isn't one of these: the
-       * same as "".
-       */
-      hop?: string[];
-      /**
-       * The step spends his whole turn: Alfil's fusion (with `fuse`, its squares) or Chub & Chirp's Carrot Patch cast
-       * (alone: the turn passed, passTurn of `fen`). The pass guard (passLoses; docs/decisions/2026-10-18-turn-passing-guard.md):
-       * answer PASS_WAIT ("wait") when even the best way it can go loses real material against his move; then it waits
-       * and he plays his move (asked for anew). Else the fusion's square as ever, or for the cast anything else ("": it
-       * comes). An older app ignores it: the fusion as before, and for the cast a move of his, which isn't "wait": it comes.
-       */
-      pass?: true;
       /**
        * Chub & Chirp's Carrot Patch (id hopper), his ordinary move in the race: the race as his brain weighs it (the
        * carrots still in the ground, his count, the moves left, how much the race weighs at his strength). Play his move
@@ -1120,24 +1147,6 @@ export type ServerMessage = { now: number } & (
        * moves). An older app ignores it and plays his move without it: he races worse, nothing breaks.
        */
       race?: CarrotRace;
-      /**
-       * Smudgy's Repaint (his whole turn): the positions after each pair he could paint (the crowd to move). Answer the one
-       * picked (repaintFrom: within BOSS_POWERS.repaintBand, the nearest repaintTarget) as `move`, or "" when none is (no
-       * Repaint this turn: his move is asked for next). `repaintAny`: the test switch or the admins' trigger, the nearest
-       * even outside the band. An older app ignores it and plays a move, which isn't one of these: the same as "".
-       */
-      repaint?: string[];
-      repaintAny?: true;
-      /**
-       * The hippo gardener's watering (his whole turn): what the seeds rolled, the plain plants on the board, the order the
-       * squares are tried in, and `regrow`: the piece of his the pass would lose, which may grow back first (one answer token, `g` and
-       * its letter and square, e.g. `gnc4`). Answer the placement as `move` (waterAnswer: waterFrom's, as its letters and squares, "none"
-       * for nothing at all; PASS_WAIT when passing would lose real material, unless `waterAny`: the test switch, the
-       * admins' trigger, or the guard has held it ultWaitMax times; "" with no engine). The server checks it (waterCheck). An older app ignores it and plays a move,
-       * which isn't a placement: the watering waits for his next turn.
-       */
-      water?: WaterAsk;
-      waterAny?: true;
       /**
        * The circus tiger's hoops are due after this move (he keeps his turn): the order the blocks are tried in. Play his
        * move as ever, then answer the cast as the move's `hoops` (hoopsAnswer, on the position after his move: hoopsFrom's
@@ -1177,6 +1186,12 @@ export type ServerMessage = { now: number } & (
        * on the top moves it searched). An older app ignores it: he plays his move unsteered, nothing breaks.
        */
       lock?: string[];
+      /**
+       * The held pieces' rule (Eric, Dec 4): the held pawns on the crowd's side he may take this move (heldPawns; `allowed` already
+       * keeps him off every other held piece and a capture with check). Play his move through the swing check (bossMoveFrom's `held`:
+       * swingBarred). An older app ignores it: he may take any of them, nothing breaks.
+       */
+      held?: string[];
     }
   /**
    * The boss's brain for this battle, to the host as the battle begins (on the Maia brain only): it starts loading
@@ -1243,6 +1258,8 @@ export type ServerMessage = { now: number } & (
       ranked?: boolean;
       /** Something in it stood on one device's word alone (LobbyRecord.unvouched): it pays as a solo game, and the results say so. */
       unvouched?: true;
+      /** A job this player judged that the engine server couldn't check (LobbyRecord.unaudited): theirs pays as a solo game, and the results say why. */
+      unaudited?: true;
       /** You played in a 50 v 50 party of 2 or more friends: yours isn't ranked (CROWD_PARTY.ranked), and the results say why. */
       partied?: true;
       /** The Hidden Boss's phase 2 decided it: how many of its boards were won (all of them beat him). */

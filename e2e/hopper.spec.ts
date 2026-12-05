@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor } from "./helpers.ts";
+import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor, expectSameBoxes } from "./helpers.ts";
+import { chooseMove, engineMove, goesOn, phase, play, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Chub & Chirp (id hopper; live since Oct 18, their art wired in), played alone with real taps on a phone and a
@@ -19,46 +20,9 @@ import { BOARD_SEL, test, bossAloneFromHome, engineTop, watchFor } from "./helpe
  * - His fifth carrot (?carrots=5: each carrot a step from one of his pieces, out of your reach, and he takes one whenever
  *   he can): you leave them, he pulls them, counted in the dock; the fifth wins the battle, no spin.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const bossNow = (p: Page) => p.evaluate(() => (window as any).match?.boss ?? null).catch(() => null);
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
-/** The legal moves now (no promotions) that keep the battle going and that `ok` says yes to. */
-function moves(fen: string, ok: (m: { from: string; to: string; captured?: string }, after: Chess) => boolean = () => true): string[] {
-  return new Chess(fen)
-    .moves({ verbose: true })
-    .filter((m) => {
-      if (m.promotion) return false;
-      const after = new Chess(fen);
-      after.move({ from: m.from, to: m.to });
-      return !after.isGameOver() && ok(m, after);
-    })
-    .map((m) => m.from + m.to);
-}
 /** The carrots still in the ground. */
 const openCarrots = (c: { squares: string[]; by: (string | null)[] }) => c.squares.filter((_, i) => !c.by[i]);
 /** A prize's key, its pieces sorted ("-": nothing), as the reel's cards carry it. */
@@ -201,7 +165,7 @@ test("Chub & Chirp's Carrot Patch (the test switches): the cast and its ladder, 
     banner: { selector: ".fight-banner", text: /CARROT PATCH!/ },
     fly: { selector: ".pm-carrots .hp-fly" },
     ladder: { selector: ".hp-ladder", text: /What their carrots win/ },
-    top: { selector: ".hp-ladder li.win", text: /they win/ },
+    top: { selector: ".hp-ladder li.win", text: /Chub & Chirp wins/ },
     canvas: { selector: ".board-wrap > .hp-carrots" },
     dock: { selector: ".dock-line", text: /Chub & Chirp spent their turn planting carrots\./ },
   });
@@ -262,7 +226,8 @@ test("Chub & Chirp's Carrot Patch (the test switches): the cast and its ladder, 
     await yourMove(page);
     const fen = await fenNow(page);
     const open = openCarrots(c);
-    const pull = moves(fen, (m) => open.includes(m.to))[0];
+    // (A pull: a move onto an open carrot that keeps the battle going; else the engine's best.)
+    const pull = chooseMove(fen, { keep: (mv, m) => !m.promotion && goesOn(fen, mv) && open.includes(m.to) });
     const move = pull ?? (await engineTop(page)).top[0]!.move;
     const popSeen = pull ? await watchFor(page, { pop: { selector: ".pm-carrot" } }) : null;
     await play(page, move);
@@ -327,10 +292,10 @@ test("his fifth carrot (?carrots=5): you leave them, he pulls them one by one, c
     }
     const fen = await fenNow(page);
     const open = c ? openCarrots(c) : [];
-    const quiet = moves(fen, (m, after) => !open.includes(m.to) && !m.captured && !after.inCheck());
-    const off = moves(fen, (m) => !open.includes(m.to));
-    const top = (await engineTop(page)).top.map((m) => m.move);
-    await play(page, top.find((m) => quiet.includes(m)) ?? quiet[0] ?? top.find((m) => off.includes(m)) ?? off[0] ?? top[0]!);
+    // (The engine's best move off the open carrots that keeps the battle going, a quiet one (no capture, no check) first.)
+    const off = (mv: string) => !mv[4] && goesOn(fen, mv) && !open.includes(mv.slice(2, 4));
+    const calm = (mv: string) => new Chess(fen).moves({ verbose: true }).some((m) => m.lan === mv && !m.captured && !m.san.includes("+"));
+    await play(page, await engineMove(page, { wait: false, keep: off, prefer: calm }));
   }
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("results");
   expect((await bossNow(page)).powers.carrots).toMatchObject({ boss: 5, over: "won", spin: null });
@@ -356,12 +321,24 @@ test("their tile and stage, their figure by the board and the dock's count: whol
   await expect(page.locator(".bs-name")).toHaveText("Chub & Chirp");
   await page.waitForTimeout(500);
   const stage = (await page.locator(".bs-spot:not(.bs-mine)").boundingBox())!;
-  const fig = (await page.locator(".bs-sprite").boundingBox())!;
+  // (What they draw, read from the canvas's painted pixels: the frame's empty room may hang off the spot since Dec 4, when every boss
+  // stands by his body's middle and is drawn smaller rather than slid aside where his drawing is wide; boss-select.spec's layout check.)
+  const fig = await page.locator(".bs-sprite").evaluate((c: HTMLCanvasElement) => {
+    const { data, width, height } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+    let a = width;
+    let b = -1;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]! > 0) (a = Math.min(a, x)), (b = Math.max(b, x));
+    const r = c.getBoundingClientRect();
+    const k = r.width / width;
+    const turned = getComputedStyle(c).transform.startsWith("matrix(-1");
+    const [l, rr] = turned ? [width - 1 - b, width - 1 - a] : [a, b];
+    return { x: r.left + l * k, width: (rr - l + 1) * k, box: r.width };
+  });
   expect(fig.x).toBeGreaterThanOrEqual(stage.x - 1);
   expect(fig.x + fig.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
   // (Full size: drawn at the stage's one pixel size, 0.8 of a frame pixel per cqi, as every boss up to 70 px tall.)
   // (Nov 11, Eric: bosses bigger on this stage: STAGE_SCALE, capped by the stage's room. At least the old full size, never past the stage.)
-  expect(fig.width).toBeGreaterThanOrEqual((84 * 0.8 * stage.width) / 100 - 1);
+  expect(fig.box).toBeGreaterThanOrEqual((84 * 0.8 * stage.width) / 100 - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: info.outputPath(`hopper-select-${info.project.name}.png`) });
   // In their battle (the Carrot Patch's switch, for the dock's count): on a phone in the bar's usual box at its left,
@@ -371,7 +348,7 @@ test("their tile and stage, their figure by the board and the dock's count: whol
   await yourMove(page);
   const char = page.locator(phone ? ".boss-char.place-bar" : ".boss-char.place-side");
   await expect(char).toBeVisible();
-  if (phone) expect((await char.boundingBox())!.width).toBe(58);
+  if (phone) expectSameBoxes((await char.boundingBox())!.width, 58);
   const sprite = (await char.locator("canvas").boundingBox())!;
   const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
   const vw = page.viewportSize()!.width;
@@ -417,5 +394,60 @@ test("their tile and stage, their figure by the board and the dock's count: whol
   expect((await page.locator(".boss-dock-status .dk-text strong").first().boundingBox())!.height).toBeLessThanOrEqual(20);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: info.outputPath(`hopper-race-${info.project.name}.png`) });
+  expect(errors).toEqual([]);
+});
+
+test("Chub & Chirp's Turf (?power=turf): his prints and your crowned pawns under the pieces, the count, the hop-around's square, a lit hold and its text", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/?debug&clock=60&boss=hopper&power=turf&laststand=0");
+  await bossAloneFromHome(page);
+  await yourMove(page);
+  const crowd: "w" | "b" = (await bossNow(page)).crowdSide;
+  // The board: his 32 squares' prints (the test switch's) and your 16 crowned pawns, one layer under everything else on it.
+  const layer = page.locator(".board-wrap > svg.hp-turf");
+  await expect(layer).toHaveAttribute("data-his", "32");
+  await expect(layer).toHaveAttribute("data-yours", "16");
+  await expect(layer.locator(".hp-turf-his > g")).toHaveCount(32);
+  await expect(layer.locator(".hp-turf-yours > g")).toHaveCount(16);
+  const z = await page.evaluate(() => ({ turf: getComputedStyle(document.querySelector(".board-wrap > .hp-turf")!).zIndex, piece: getComputedStyle(document.querySelector(".hb-board piece")!).zIndex }));
+  expect(Number(z.turf)).toBeLessThan(Number(z.piece));
+  // The count, and his holds greyed with their thresholds (none yet: his turn hasn't begun).
+  const count = page.locator(".boss-bar .hp-count");
+  await expect(count).toHaveAttribute("data-his", "32");
+  await expect(count).toHaveAttribute("data-yours", "16");
+  await expect(count).toHaveAttribute("data-open", "16");
+  await expect(page.locator(".boss-bar .hp-hold")).toHaveCount(3);
+  await expect(page.locator(".boss-bar .hp-hold.on")).toHaveCount(0);
+  // A knight's move (a double push would bring the Pawn Bounce first); his hop-around claims a square; Long legs is on for your turn.
+  await play(page, crowd === "w" ? "g1f3" : "g8f6");
+  await yourMove(page);
+  const turf = (await bossNow(page)).powers.turf as { owner: string; hop: { at: number; to: string } };
+  expect(turf.hop.at).toBe(1);
+  const ix = (sq: string) => sq.charCodeAt(0) - 97 + 8 * (Number(sq[1]) - 1);
+  expect(turf.owner[ix(turf.hop.to)]).toBe("b");
+  await expect(layer.locator(`.hp-turf-his > g[data-square="${turf.hop.to}"]`)).toHaveCount(1);
+  await expect(count).toHaveAttribute("data-his", String([...turf.owner].filter((c) => c === "b").length));
+  const legs = page.locator('.boss-bar .hp-hold[data-hold="legs"]');
+  await expect(legs).toHaveClass(/\bon\b/);
+  // Its tap text: under the bar, over the board, inside the screen, pushing nothing.
+  const bar = await page.locator(".boss-bar").boundingBox();
+  await legs.click();
+  const tip = page.locator(".hp-hold-tip");
+  await expect(tip).toContainText("Long legs is on.");
+  const t = (await tip.boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(t.x).toBeGreaterThanOrEqual(0);
+  expect(t.x + t.width).toBeLessThanOrEqual(vp.width);
+  expect(t.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 1);
+  expectSameBoxes(await page.locator(".boss-bar").boundingBox(), bar);
+  // The count and the pills inside the bar.
+  for (const el of [count, page.locator(".boss-bar .hp-holds")]) {
+    const b = (await el.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(bar!.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(bar!.x + bar!.width + 0.5);
+    expect(b.y + b.height).toBeLessThanOrEqual(bar!.y + bar!.height + 0.5);
+  }
   expect(errors).toEqual([]);
 });

@@ -12,7 +12,7 @@ import { playOnBoard, type BoardState } from "../boards.ts";
 import { applyMove, inCheck, legalMoves, pieceAt, toSan } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
-import { bossPowers, from, meterFull, moveSquares, other, powerRoll, testSwitch, to, turnOf, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
+import { bossPowers, from, meterFull, moveSquares, other, pickOf, powerRoll, testSwitch, to, turnOf, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
 import { funhouseMoveFrom } from "./boingo.ts";
 
 /**
@@ -350,6 +350,49 @@ export async function darkForcedMoveFrom(engine: EngineLike, fen: string, allowe
 /** Hollow: squares covered in the dark (their pieces hidden), and Lights out, a memory test, at the start of his turn. */
 export const HOLLOW: BossRules = {
   id: "hollow",
+  // (Lights out at the start of his turn: people tap on a clock, each one's misses cost them (a person at no screen found nothing);
+  // under its hold, his extra move as the crowd's turn begins. Boss alone: the dark's move for the crowd, as it picks.)
+  steps: [
+    {
+      kind: "lightsout",
+      when: "hisTurn",
+      due: (b) => hollowBattle.lightsOutDue(b),
+      apply: (b, missed) => hollowBattle.finishLightsOut(b, missed && typeof missed === "object" ? (missed as Record<string, number>) : {}),
+      timed: {
+        inputs: "misses",
+        timeline: (b, ended = []) => lightsOutTimeline((b.state.boss?.powers?.lightsOut?.rounds ?? []).map((r, i) => ({ ms: r.ms, endedAt: ended[i] })), b.settings.lateGraceMs),
+        start: (b) => hollowBattle.startLightsOut(b),
+        // (Begun this turn, its misses not yet given: its due is over from its start.)
+        begun: (b) => {
+          const boss = b.state.boss;
+          const test = boss?.powers?.lightsOut;
+          return !!test && test.at === boss!.crowdMoves && !test.missed && b.bossToMove();
+        },
+        standIn: () => ({}),
+      },
+    },
+    {
+      kind: "extra",
+      when: "crowdTurn",
+      due: (b) => hollowBattle.extraMoveDue(b),
+      ask: () => ({}),
+      answer: async (engines, fen) => (await extraMoveFrom(engines[0]!, fen)) ?? "",
+      play: (b, engines) => hollowBattle.playExtraMove(b, engines[0]!),
+      apply: (b, answer) => hollowBattle.applyExtraMove(b, pickOf(answer) || null),
+      moment: (played) => (played ? "extra" : null),
+      extraMove: true,
+      holdsFocus: true,
+    },
+    {
+      kind: "dark",
+      when: "crowdPick",
+      due: (b) => hollowBattle.darkForcedDue(b),
+      ask: (b) => ({ allowed: b.crowdAllowed() }),
+      answer: (engines, fen, ask: { allowed: string[] | null }) => darkForcedMoveFrom(engines[0]!, fen, ask.allowed),
+      play: (b, engines) => hollowBattle.playDarkForced(b, engines[0]!),
+      apply: (b, answer) => hollowBattle.applyDarkForced(b, pickOf(answer) ?? ""),
+    },
+  ],
   ultimateOnHisTurn: true,
   // Lights out: the meter full as this turn begins, it comes at the start of his turn after the crowd's move
   // (lightsOutDue). The full meter is its only warning (no "RAGE!"). The test switch: the meter fills as the second turn

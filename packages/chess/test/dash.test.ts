@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_CLOCK, BOSS_POWERS, BOSS_ROSTER, DASH_HANG_ON, DASH_STALL, DASH_TAP, adminFirst, bossClockSettings, isPlayable, menuBosses, mulberry32, type BossPowerState, type PowerEvent, type Settings } from "@chessroyale/core";
-import { DASH_ANIM, DASH_FX, MatchRunner, applyMove, inCheck, pieceAt, stallMove, stallPausedMs, stallPlan, stallTimeline, dashView, nextBeat, extraMoveCandidates, passTurn, POWER_FX, boardPieces, botRushCorrect, bossThinkMs, chooseRush, dashMoveClock, flagMove, legalMoves, rushFen, rushHeld, rushJudge, rushKeep, rushMovesLeft, rushTimeline, scrambleLeft, scrambleOn, scrambleSecondsOf, slappedClock, DASH, hangOnTimeline, popOffMs } from "../src/index.ts";
+import { BOSS_ADMIN_FIRST, BOSS_CLOCK, BOSS_POWERS, BOSS_ROSTER, CROWD_MISSES, DASH_HANG_ON, DASH_STALL, DASH_TAP, TIMEOUT_MOVE, adminFirst, bossClockSettings, isPlayable, menuBosses, mulberry32, type BossPowerState, type PowerEvent, type Settings } from "@chessroyale/core";
+import { DASH_ANIM, DASH_FX, MatchRunner, START_FEN, timeoutChoices, applyMove, inCheck, pieceAt, stallMove, stallPausedMs, stallPlan, stallTimeline, dashView, nextBeat, extraMoveCandidates, passTurn, POWER_FX, boardPieces, botRushCorrect, bossThinkMs, chooseRush, dashMoveClock, flagMove, legalMoves, rushFen, rushHeld, rushJudge, rushKeep, rushMovesLeft, rushTimeline, scrambleLeft, scrambleOn, scrambleSecondsOf, slappedClock, DASH, hangOnTimeline, popOffMs } from "../src/index.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
+import { dashBattle } from "../src/bosses/dash.ts";
+import { battleOf, dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Dash, the cheetah (docs/decisions/2026-11-03-dash.md): Clock Slap (each capture of his steals time from your clock: the bank,
  * or a raid's next move), Time Scramble (after the usual warning, your next 5 moves get 3 s each), and out of time never a loss
- * (a move played for you from the judge's top moves).
+ * (the timeout move played for you: TIMEOUT_MOVE, safe and never one of the judge's best).
  */
 
 const S = BOSS_POWERS;
@@ -25,8 +27,8 @@ async function crowdMove(r: MatchRunner, inTime = true) {
   const fen = fenOf(r);
   const allowed = r.crowdAllowed() ?? legalMoves(fen);
   const move = inTime ? crowdPick(fen, allowed, mulberry32(fen.length * 31 + allowed.length)) : null;
-  await r.score(new Map([["h0", { move, thinkMs: inTime ? 1000 : r.allowedMsFor("h0") }]]));
-  return { fen, move };
+  const report = await r.score(new Map([["h0", { move, thinkMs: inTime ? 1000 : r.allowedMsFor("h0") }]]));
+  return { fen, move, allowed, report };
 }
 
 describe("Dash: his roster line and numbers", () => {
@@ -39,8 +41,8 @@ describe("Dash: his roster line and numbers", () => {
     expect(menuBosses({ admin: false, raid: true }).some((b) => b.id === "dash")).toBe(false);
     expect(menuBosses({ admin: true, raid: true }).some((b) => b.id === "dash")).toBe(true);
     // (Eric, Nov 26: 3 moves of 5 seconds the first time, 3 moves of 3 seconds the second; was his 5 moves of 3 seconds. The sim's: 30 s
-    // a slap off the bank, the flag from the top 4, the usual meter.)
-    expect([S.scrambleMoves, S.scrambleSeconds, S.slapBankSeconds, S.slapMoveSeconds, S.slapMoveMin, S.flagTop, S.rageSpeed.dash]).toEqual([3, [5, 3], 30, 6, 8, 4, 1]);
+    // a slap off the bank, the usual meter. His flag is every mode's timeout move since Dec 2: timeout-move.test.ts.)
+    expect([S.scrambleMoves, S.scrambleSeconds, S.slapBankSeconds, S.slapMoveSeconds, S.slapMoveMin, S.rageSpeed.dash]).toEqual([3, [5, 3], 30, 6, 8, 1]);
     // His moments hold the screen as long as his animations: the slap, TIME SCRAMBLE!'s banner and his spin, his jab.
     expect(POWER_FX.slap).toBe(DASH_ANIM.clockSlap);
     expect(DASH_FX.scramble).toBe(1500 + DASH_ANIM.timeScramble);
@@ -87,21 +89,21 @@ describe("Dash: the clock", () => {
     expect(dashMoveClock(boss({ dash: { ...slap.dash, slap: { at: 4, ms: 30000, bank: true } } }, 4), 1200)).toBe(1200);
   });
 
-  it("the flag's move: one of the judge's top flagTop moves allowed, at random, seeded (the same every time); with none ranked, any allowed", () => {
+  it("the flag's move: the timeout move of the moves allowed (never the judge's top 3 while a safe one is below), seeded (the same every time)", () => {
     const allowed = ["a2a3", "b2b3", "c2c3", "d2d4", "e2e4", "g1f3"];
-    const ranked = ["e2e4", "d2d4", "g1f3", "c2c3", "b2b3", "a2a3"];
+    const ranked = ["e2e4", "d2d4", "g1f3", "c2c3", "b2b3", "a2a3"].map((move, i) => ({ move, loss: [0, 1, 2, 6, 9, 12][i]!, expected: 0.6 - [0, 1, 2, 6, 9, 12][i]! / 100 }));
     const seen = new Set<string>();
     for (let seed = 0; seed < 200; seed++) {
-      const m = flagMove(seed, 7, allowed, ranked)!;
-      expect(ranked.slice(0, S.flagTop)).toContain(m);
-      expect(flagMove(seed, 7, allowed, ranked)).toBe(m);
+      const m = flagMove(seed, 7, START_FEN, allowed, ranked)!;
+      expect(["c2c3", "b2b3", "a2a3"]).toContain(m);
+      expect(flagMove(seed, 7, START_FEN, allowed, ranked)).toBe(m);
       seen.add(m);
     }
-    expect(seen.size).toBe(S.flagTop);
-    // (A ranked move not allowed is passed over; none ranked: any allowed.)
-    expect(flagMove(3, 7, ["a2a3"], ranked)).toBe("a2a3");
-    expect(allowed).toContain(flagMove(3, 7, allowed, []));
-    expect(flagMove(3, 7, [], ranked)).toBeNull();
+    expect(seen.size).toBe(3);
+    // (A ranked move not allowed is passed over; none allowed: none.)
+    expect(flagMove(3, 7, START_FEN, ["a2a3"], ranked)).toBe("a2a3");
+    expect(allowed).toContain(flagMove(3, 7, START_FEN, allowed, []));
+    expect(flagMove(3, 7, START_FEN, [], ranked)).toBeNull();
   });
 });
 
@@ -122,18 +124,76 @@ describe("Dash: in a battle", () => {
   it("an empty bank isn't a loss; nobody picking in time gets the flag's move played, his jab as the next turn begins", async () => {
     const r = battle(5, { bank: true });
     r.state = { ...r.state, players: r.state.players.map((p) => ({ ...p, bankMs: 0 })) };
-    const { fen } = await crowdMove(r, false);
+    const { fen, allowed, report } = await crowdMove(r, false);
     expect(r.bossOutOfTime()).toBe(false);
     expect(r.stageComplete()).toBe(false);
     const d = r.boss!.powers!.dash!;
     expect(d.flags).toBe(1);
     expect(legalMoves(fen)).toContain(d.flag!.move);
+    // (The timeout move of the round's scored moves: TIMEOUT_MOVE, safe and never one of the judge's best while a safe one is below.)
+    expect(timeoutChoices(fen, allowed, report.boards[0]!.scored)).toContain(d.flag!.move);
     expect(r.boards.get(r.state.boards[0]!)!.history.at(-1)).toBe(d.flag!.move);
     await r.playBoss(fakeEngine());
     r.deal();
     expect(r.boss!.powers!.events.find((e) => e.kind === "flag")?.move).toBe(d.flag!.move);
     // (The bank stays at 0: the move has its increment.)
     expect(r.allowedMsFor("h0")).toBe(BOSS_CLOCK.incrementSeconds * 1000);
+  });
+
+  it("the timeout limit on a time bank (Eric, Dec 3): his 1st and 2nd flags safe, the 3rd a move at random, the 4th removes you (the battle lost); seeded", async () => {
+    const play = async () => {
+      const r = battle(5, { bank: true });
+      const out: { fen: string; allowed: string[]; report: Awaited<ReturnType<typeof crowdMove>>["report"] }[] = [];
+      for (let n = 1; n <= CROWD_MISSES.allowed + 1; n++) {
+        out.push(await crowdMove(r, false));
+        if (n <= CROWD_MISSES.allowed) await r.playBoss(fakeEngine());
+      }
+      return { r, out };
+    };
+    const { r, out } = await play();
+    out.forEach(({ fen, allowed, report }, i) => {
+      const n = i + 1;
+      const b = report.boards[0]!;
+      expect(b.flag).toBe(true);
+      expect(b.timeoutNo).toBe(n);
+      if (n <= TIMEOUT_MOVE.safeAllowed) expect(timeoutChoices(fen, allowed, b.scored)).toContain(b.result.playedMove);
+      else expect(allowed).toContain(b.result.playedMove);
+      expect(report.away ?? []).toEqual(n > CROWD_MISSES.allowed ? ["h0"] : []);
+    });
+    // (His flag says which it was, for the dock: "(n of 3)".)
+    expect(r.boss!.powers!.dash!).toMatchObject({ flags: 4, flag: { no: 4 } });
+    expect(r.state.timeouts).toEqual({ w: 4 });
+    expect((await play()).out.map((x) => x.report.boards[0]!.result.playedMove)).toEqual(out.map((x) => x.report.boards[0]!.result.playedMove));
+  });
+
+  it("a raid's move timer (a crowd, no bank) keeps his flag as it was: always the safe move, not counted, nobody removed", async () => {
+    const r = battle(5);
+    for (let n = 1; n <= CROWD_MISSES.allowed + 2; n++) {
+      const { fen, allowed, report } = await crowdMove(r, false);
+      const b = report.boards[0]!;
+      expect(b.flag).toBe(true);
+      expect(b.timeoutNo).toBeUndefined();
+      expect(timeoutChoices(fen, allowed, b.scored)).toContain(b.result.playedMove);
+      expect(report.away).toBeUndefined();
+      await r.playBoss(fakeEngine());
+    }
+    expect(r.boss!.powers!.dash!.flags).toBe(CROWD_MISSES.allowed + 2);
+    expect(r.boss!.powers!.dash!.flag!.no).toBeUndefined();
+    expect(r.state.timeouts).toBeUndefined();
+  });
+
+  it("someone called the God King, who didn't come, and nobody picked: the timeout move is played, but it's no flag (no jab: not everyone ran out of time)", async () => {
+    const r = battle(5, { entrants: [{ id: "h0", name: "H0", isBot: false }, { id: "h1", name: "H1", isBot: false }, { id: "h2", name: "H2", isBot: false }] });
+    r.deal();
+    const fen = fenOf(r);
+    const allowed = r.crowdAllowed() ?? legalMoves(fen);
+    r.kingCallers.add("h0");
+    const report = await r.score(new Map(["h0", "h1", "h2"].map((id) => [id, { move: null, thinkMs: r.allowedMsFor(id) }])));
+    const b = report.boards[0]!;
+    expect(b.result.players.find((p) => p.playerId === "h0")?.abstained).toBe(true);
+    expect(b.result.playedMove).not.toBe(b.bestMove);
+    expect(timeoutChoices(fen, allowed, b.scored)).toContain(b.result.playedMove);
+    expect(r.boss!.powers!.dash!.flags).toBe(0);
   });
 
   it("Time Scramble (the test switch): warned as turn 2 begins, then scrambleMoves turns of its first scrambleSeconds (5), the meter empty meanwhile; then the clock as before", async () => {
@@ -386,10 +446,10 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     const r = battle(seed, { test: "rush", entrants });
     await crowdMove(r);
     await r.playBoss(fakeEngine());
-    expect(r.rushDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     await crowdMove(r);
     await r.playBoss(fakeEngine());
-    expect(r.rushDue()).toBe(true);
+    expect(dueKind(r)).toBe("rush");
     return { r, fen: fenOf(r), plies: r.boards.get(r.state.boards[0]!)!.history.length };
   }
   const placesFor = (r: MatchRunner, right: number) => Object.fromEntries(r.boss!.powers!.dash!.rush!.moves.slice(0, right).map((m) => [m.from, m.from]));
@@ -404,22 +464,29 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
       const rush = r.boss!.powers!.dash!.rush!;
       expect(rush.moves).toHaveLength(6);
       expect(rush.at).toBe(r.boss!.crowdMoves);
-      const out = r.finishRush({ h0: placesFor(r, right) });
+      const out = landDue(r, "rush", { h0: placesFor(r, right) });
       expect(out.correct.h0).toBe(right);
       expect(out.held).toBe(held);
       // (Restored: the game's position never changed.)
       expect(fenOf(r)).toBe(fen);
-      expect(r.rushDue()).toBe(false);
-      // (Judged once: a second answer changes nothing.)
-      expect(r.finishRush({ h0: placesFor(r, 6) }).held).toBe(held);
-      expect(r.extraMoveDue()).toBe(!held);
+      // (The Rush is first on his sheet: any step due now is another, his extra move.)
+      expect(dueKind(r)).not.toBe("rush");
+      // (Judged once: a second answer is dropped, and changes nothing.)
+      const judged = r.boss!.powers!.dash!.rush;
+      expect(r.applyStep({ h0: placesFor(r, 6) }, "rush")).toBeNull();
+      expect(r.boss!.powers!.dash!.rush).toEqual(judged);
+      // (And by his own rule, below the runner's due check: a late or second count hands back the first verdict, changing nothing.)
+      expect(dashBattle.finishRush(battleOf(r), { h0: placesFor(r, 6) }).held).toBe(held);
+      expect(r.boss!.powers!.dash!.rush).toEqual(judged);
+      expect(judged!.extra === undefined).toBe(held);
+      expect(dueKind(r) === "extra").toBe(!held);
       if (!held) {
-        const move = await r.playExtraMove(fakeEngine());
+        const move = await playDue(r, "extra", [fakeEngine()]);
         expect(move).toBeTruthy();
         expect(r.boards.get(r.state.boards[0]!)!.history.length).toBe(plies + 1);
         expect(r.boss!.powers!.dash!.rush!.extra).toBe("played");
         expect(r.boss!.powers!.events.some((e) => e.kind === "rushExtra")).toBe(true);
-        expect(r.extraMoveDue()).toBe(false);
+        expect(dueKind(r)).toBeNull();
         // (Still the crowd's turn, with the boss's move logged: the side to move is the crowd's.)
         expect(fenOf(r).split(" ")[1]).toBe(fen.split(" ")[1]);
       } else expect(fenOf(r)).toBe(fen);
@@ -439,32 +506,32 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     const places = (r: MatchRunner) => ({ h0: placesFor(r, 2), h1: placesFor(r, 6), h2: placesFor(r, 6), h3: placesFor(r, 6) });
     // Online: everyone's count, the bot's from the seed, and their mean: your 2 carried by the others' 6s.
     const online = (await toRush(31, crowd)).r;
-    const all = online.finishRush(places(online));
+    const all = landDue(online, "rush", places(online));
     expect(Object.keys(all.correct).sort()).toEqual(["b0", "h0", "h1", "h2", "h3"]);
     expect(all.mean).toBeCloseTo((2 + 18 + all.correct.b0!) / 5, 9);
     expect(all.held).toBe(true);
-    expect(online.extraMoveDue()).toBe(false);
+    expect(dueKind(online)).toBeNull();
     expect(online.boss!.powers!.dash!.rush!.extra).toBeUndefined();
     // Solo: yours alone, the same placements: 2 of 6, too few, and he moves again (the verdict and the move one field).
     const { r: solo, plies } = await toRush(31, crowd);
-    const mine = solo.finishRush(places(solo), "h0");
+    const mine = landDue(solo, "rush", places(solo), "h0");
     expect(mine).toEqual({ correct: { h0: 2 }, mean: 2, held: false });
     expect(solo.boss!.powers!.dash!.rush).toMatchObject({ correct: 2, extra: "due" });
-    expect(solo.extraMoveDue()).toBe(true);
-    expect(await solo.playExtraMove(fakeEngine())).toBeTruthy();
+    expect(dueKind(solo)).toBe("extra");
+    expect(await playDue(solo, "extra", [fakeEngine()])).toBeTruthy();
     expect(solo.boards.get(solo.state.boards[0]!)!.history.length).toBe(plies + 1);
     // Solo with all 4 back: held, no extra move.
     const pass = (await toRush(32, crowd)).r;
-    expect(pass.finishRush({ h0: placesFor(pass, 4) }, "h0").held).toBe(true);
-    expect(pass.extraMoveDue()).toBe(false);
+    expect(landDue(pass, "rush", { h0: placesFor(pass, 4) }, "h0").held).toBe(true);
+    expect(dueKind(pass)).toBeNull();
   });
 
   it("Nov 8: once due he never skips it: no engine answer (or a move that isn't a quiet candidate) and he plays a quiet one from the seed", async () => {
     for (const move of [null, "zzzz"]) {
       const { r, fen, plies } = await toRush(41);
-      r.finishRush({ h0: {} }, "h0");
-      expect(r.extraMoveDue()).toBe(true);
-      const played = r.applyExtraMove(move);
+      landDue(r, "rush", { h0: {} }, "h0");
+      expect(dueKind(r)).toBe("extra");
+      const played = landDue(r, "extra", move);
       expect(played).toBeTruthy();
       expect(extraMoveCandidates(passTurn(fen)!)).toContain(played);
       expect(r.boss!.powers!.dash!.rush!.extra).toBe("played");
@@ -473,9 +540,9 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     }
     // (An engine that fails: the same stand-in.)
     const { r, plies } = await toRush(42);
-    r.finishRush({ h0: {} }, "h0");
+    landDue(r, "rush", { h0: {} }, "h0");
     const broken = { topMoves: async () => Promise.reject(new Error("gone")), scoreMoves: async () => Promise.reject(new Error("gone")) };
-    expect(await r.playExtraMove(broken as never)).toBeTruthy();
+    expect(await playDue(r, "extra", [broken as never])).toBeTruthy();
     expect(r.boards.get(r.state.boards[0]!)!.history.length).toBe(plies + 1);
   });
 
@@ -488,7 +555,7 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     const warnedAt = r.boss!.powers!.dash!.rushWarn!;
     expect(warnedAt).toBe(r.boss!.crowdMoves + 1);
     expect(r.boss!.powers!.dash!.rush ?? null).toBeNull();
-    expect(r.rushDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     const { move } = await crowdMove(r);
     expect(move).toBeTruthy();
     await r.playBoss(fakeEngine());
@@ -496,7 +563,7 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
     expect(r.boss!.powers!.events.some((e) => e.kind === "rushWarn")).toBe(false);
     expect(r.boss!.powers!.dash!.rush!.at).toBe(warnedAt);
     expect(r.boss!.crowdMoves).toBe(warnedAt);
-    expect(r.rushDue()).toBe(true);
+    expect(dueKind(r)).toBe("rush");
   });
 
   it("in a battle without the switch: never before turn 7, at most once; Time Scramble at most twice; the clock's multi-hits every 4 or 5 of his moves", async () => {
@@ -508,10 +575,10 @@ describe("Dash v2: the Scramble Rush in a battle", () => {
       let scrambles = 0;
       let fits = 0;
       for (let i = 0; i < 45 && !r.isOver(); i++) {
-        if (r.rushDue()) {
+        if (dueKind(r) === "rush") {
           rushes.push(r.boss!.crowdMoves + 1);
-          r.finishRush({});
-          if (r.extraMoveDue()) await r.playExtraMove(fakeEngine());
+          landDue(r, "rush", {});
+          if (dueKind(r) === "extra") await playDue(r, "extra", [fakeEngine()]);
         }
         r.deal();
         if (r.boss!.powers!.events.some((e) => e.kind === "rushWarn")) warns.push(r.boss!.crowdMoves + 1);

@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
-import { BOARD_SEL, createLobbyFromHome, engineTop, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome, readsProfile } from "./helpers.ts";
+import { engineMove, phase, play, powers, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Wrangler, the cowboy pig, played alone on a phone and a computer with real taps: his long pull as his first move
@@ -14,52 +15,9 @@ import { BOARD_SEL, createLobbyFromHome, engineTop, test, watchFor, bossAloneFro
  * Then online (one run): the host's engine lines the showdown up, the server checks it and sends it to everyone, and
  * the host plays his reply.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
 const bossNow = (p: Page) => p.evaluate(() => (window as any).match?.boss ?? null);
 const soundsHeard = (p: Page) => p.evaluate(() => ((window as any).__soundLog ?? []) as string[]);
 
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
-async function yourMove(page: Page, timeout = 90_000) {
-  await expect.poll(() => phase(page), { timeout }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
-/** An allowed move once it's your move, preferring `want`: a quiet one, so the battle goes on. */
-async function allowedMove(page: Page, want: string[] = []): Promise<string> {
-  await yourMove(page);
-  const { fen, allowed } = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: (window as any).match.boss?.powers?.allowed as string[] | null }));
-  const legal = allowed ?? new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
-  return want.find((m) => legal.includes(m)) ?? legal.filter((m) => m.length === 4).sort()[0]!;
-}
-/**
- * A good move once it's your move (the engine's best that's allowed), so the game stays a game: a careless crowd is
- * soon lost, and in a decided game his engine work can't read the small swings it aims for (no drag, no showdown).
- */
-async function goodMove(page: Page): Promise<string> {
-  await yourMove(page);
-  const allowed = (await powers(page))?.allowed as string[] | null;
-  const { top } = await engineTop(page);
-  return top.map((m) => m.move).find((m) => !allowed || allowed.includes(m)) ?? (await allowedMove(page));
-}
 /** Where a line-up stands (Eric, Oct 13): anywhere off both back ranks. */
 const inZone = (sq: string) => Number(sq[1]) >= 2 && Number(sq[1]) <= 7;
 
@@ -145,7 +103,7 @@ async function checkReply(page: Page, ply: number, duel: string, reply: string) 
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS): every boss on Maia for you. */
 async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     const res = await route.fetch();
     const body = await res.json().catch(() => null);
     await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });
@@ -163,7 +121,7 @@ async function untilShowdown(page: Page, turns = 8) {
     const b = await bossNow(page);
     expect(b.powers.events.map((e: { kind: string }) => e.kind)).not.toContain("warn");
     if (b.powers.showdown && b.powers.showdown.turn === b.powers.turn) return b;
-    const move = await goodMove(page);
+    const move = await engineMove(page);
     // (His scout's search on this position wound down (it stops early on a hopeless one), up to the 6 s a crowd might think.)
     if (b.powers.scout)
       await page.evaluate(() => {
@@ -271,7 +229,7 @@ test("Wrangler's long pull as his first move, then a lasso drag (?power=drag)", 
   const turns: string[] = [];
   for (let i = 0; i < 6 && !drag; i++) {
     before = (await bossNow(page)).board.history.length;
-    await play(page, await goodMove(page));
+    await play(page, await engineMove(page));
     await yourMove(page);
     const b = await bossNow(page);
     turns.push(`t${b.powers.turn} ${b.board.fen.split(" ")[0]} ${await page.evaluate(() => (window as any).match.brainLine ?? "")}`);
@@ -360,7 +318,7 @@ test("Wrangler's SHOWDOWN! (?power=showdown): the line-up yanked into the middle
   expect(errors).toEqual([]);
 });
 
-test("Wrangler online: the host's engine lines up the showdown, the server checks it, the duel is forced, and his reply is the engine's best", { tag: "@phone-only" }, async ({ page }) => {
+test("Wrangler online: the host's engine lines up the showdown, the server checks it, the duel is forced, and his reply is the engine's best", async ({ page }) => {
   test.setTimeout(8 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run is enough");
   const errors: string[] = [];
@@ -413,7 +371,7 @@ test("Wrangler's showdown on demand (the admins' trigger): his meter full at onc
   await expect(btn).toHaveAccessibleName("Ultimate next turn (testing)");
   await expect.poll(async () => (await powers(page)).rage).toBe(1);
   const seen = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /SHOWDOWN!/ }, draw: { selector: ".fight-banner.power-cut", text: /DRAW!/ } });
-  await play(page, await goodMove(page));
+  await play(page, await engineMove(page));
   await yourMove(page);
   const b = await bossNow(page);
   expect(b.powers.showdown?.turn).toBe(b.powers.turn);

@@ -3,7 +3,8 @@ import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { hoopStops, hoopsValid } from "@chessroyale/chess";
 import { PUMP_OVER, PUMP_OVER_MAX } from "../packages/app/src/characters/side-size.ts";
-import { test, bossAloneFromHome, createLobbyFromHome, pickMove, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes } from "./helpers.ts";
+import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
  * Babur, the circus tiger (id tiger; docs/decisions/2026-10-23-tiger-rules.md and 2026-10-24-tiger-wired.md), played alone, the state
@@ -20,20 +21,13 @@ import { test, bossAloneFromHome, createLobbyFromHome, pickMove, submitMove } fr
  *   1280 × 800, 1440 × 900, 1920 × 1080 and 1024 × 768.
  */
 const desktop = () => test.info().project.name === "desktop";
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const state = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;
     return { fen: m.phase.board?.fen as string, history: (m.phase.board?.history ?? []) as string[], boss: m.boss, allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
   });
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
-/** A quiet move of yours, allowed now (a knight first; never one that lets him mate at once while another doesn't: pickMove). */
-const quiet = (fen: string, allowed: string[] | null): string => pickMove(fen, { allowed, prefer: (m) => m.piece === "n" });
 
 /** Every power event the boss view shows, watched every frame (a moment can come and go between two looks). */
 async function watchKinds(page: Page) {
@@ -438,7 +432,7 @@ test("Babur's pump at 320 in the bar's free room, at its right end, clear of the
   expect(errors).toEqual([]);
 });
 
-test("Babur online: a reload mid-hoops draws the rings as they are, without the cast again", { tag: "@phone-only" }, async ({ page }) => {
+test("Babur online: a reload mid-hoops draws the rings as they are, without the cast again", async ({ page }) => {
   test.skip(!desktop(), "one run is enough: a computer");
   test.setTimeout(6 * 60_000);
   const errors: string[] = [];
@@ -488,8 +482,8 @@ test("Babur's pump on a phone at 390 × 844 and 428 × 777: 68 × 72 at the room
     const bar = (await page.locator(".boss-bar").boundingBox())!;
     const room = (await page.locator(".boss-prop").boundingBox())!;
     const status = (await page.locator(".boss-next").boundingBox())!;
-    expect(pump.width, `${w} wide: the pump's width`).toBe(68);
-    expect(pump.height, `${w} wide: the pump's height`).toBe(72);
+    expectSameBoxes(pump.width, 68, `${w} wide: the pump's width`);
+    expectSameBoxes(pump.height, 72, `${w} wide: the pump's height`);
     expect(pump.y + pump.height, `${w} wide: inside the bar`).toBeLessThanOrEqual(bar.y + bar.height + 1);
     expect(pump.y, `${w} wide: inside the bar, top`).toBeGreaterThanOrEqual(bar.y);
     expect(room.x + room.width - (pump.x + pump.width), `${w} wide: at the room's right end`).toBeLessThan(6);
@@ -505,7 +499,7 @@ test("Babur's balloon on the board is as tall as a queen piece on its square: it
   await page.goto("/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=tiger&balloon=queen&stage=4");
   await bossAloneFromHome(page);
   await yourMove(page);
-  // A queen piece on the board, drawn: its art's own height (the cburnett queen's silhouette, by its alpha) on its square.
+  // A queen piece on the board, drawn: its art's own height (the queen's silhouette, by its alpha) on its square.
   const queenH = await page.evaluate(async () => {
     const piece = document.querySelector<HTMLElement>(".hb-board piece.queen.white");
     const url = piece && getComputedStyle(piece).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1];
@@ -682,7 +676,7 @@ async function pumpBalloonTop(page: Page): Promise<number> {
   });
 }
 
-/** The board's queen piece's drawn height (CSS px): the cburnett queen's art by its alpha, drawn 400 px tall for a fine measure. */
+/** The board's queen piece's drawn height (CSS px): the queen's art by its alpha, drawn 400 px tall for a fine measure. */
 async function queenPieceHeight(page: Page): Promise<number> {
   return page.evaluate(async () => {
     const piece = document.querySelector<HTMLElement>(".hb-board piece.queen.white");

@@ -22,8 +22,9 @@ import { account } from "../account.ts";
  * element's edge and pulses; each element is lifted slightly (scaled from its centre). The highlights glide to the next slide's
  * spots; the bubble is docked at the bottom of the screen while the spots' centre is in the top half, and at the top once it is
  * past halfway, fading when it moves. A slide with no spot (the Handbook, Play anywhere) dims the whole screen. Tap anywhere to go on,
- * except on the last slide: there only the OK button finishes it, with "Don't show me this again" under it (ticked, OK saves
- * the flag; unticked, it closes for now). Skip (on the other slides) and Escape close without saving. `?tour=1` opens it from
+ * except on the last slide: there only the OK button finishes it, with "Don't show me this again" under it, ticked from the start
+ * (OK saves the flag; unticked, it closes for now). Skip (on the other slides) saves it too, and Escape follows the box (Dec 3, the
+ * first-hour review: OK and Skip close it for good; Settings' "Show the walkthrough again" brings it back). `?tour=1` opens it from
  * the first slide whatever the flag says. Storage is read and written in try/catch.
  */
 
@@ -129,15 +130,9 @@ function boxOf(el: HTMLElement, lit: boolean): SpotBox {
   };
 }
 
-/** Opens the shop on its Crates tab: the URL `?crates` the shop reads on mount, the same as the shop's own deep link. */
-function goToCrates(onShop: () => void): void {
-  // (The shop's own open leaves the URL at "/", so the query goes on after it: the shop mounts on the next render.)
-  onShop();
-  try {
-    history.replaceState(null, "", "/shop?crates");
-  } catch {
-    /* no history: the shop opens on its Shop tab */
-  }
+/** Opens the shop on its Crates tab (its page's own step in the history: App.tsx, front-steps.ts). */
+function goToCrates(onShop: (tab?: "crates") => void): void {
+  onShop("crates");
 }
 
 /** The cut-out's box with the lift on (the scaled box, about the centre): where the dim has its hole. */
@@ -148,12 +143,12 @@ function holeOf(s: SpotBox) {
 }
 
 /** `onOpenChange`: told whenever it opens or closes (home holds the Welcome Crate's notice while it's open). */
-export function Walkthrough({ onShop, onOpenChange }: { onShop: () => void; onOpenChange?: (open: boolean) => void }) {
+export function Walkthrough({ onShop, onOpenChange }: { onShop: (tab?: "crates") => void; onOpenChange?: (open: boolean) => void }) {
   const [open, setOpen] = useState<boolean>(
     () => takeReplay() || tourRequested(location.search) || shouldShowTutorial(readSeen()),
   );
   const [step, setStep] = useState(0);
-  const [dontShow, setDontShow] = useState(false);
+  const [dontShow, setDontShow] = useState(true);
   const [spots, setSpots] = useState<SpotBox[]>([]);
   const [gliding, setGliding] = useState(false);
   const [dock, setDock] = useState<"top" | "bottom">("bottom");
@@ -236,7 +231,7 @@ export function Walkthrough({ onShop, onOpenChange }: { onShop: () => void; onOp
     return () => clearTimeout(t);
   }, [wantDock, dock]);
 
-  /** Closes it. It's saved as seen only if the box is ticked (the last slide's OK, Skip, Escape, Go to your inventory). */
+  /** Closes it. It's saved as seen when the box is ticked, as it starts (the last slide's OK, Escape, Go to your inventory), and by Skip. */
   const close = (dontShowAgain: boolean) => {
     if (shouldSaveSeen(dontShowAgain)) saveSeen();
     setOpen(false);
@@ -330,7 +325,7 @@ export function Walkthrough({ onShop, onOpenChange }: { onShop: () => void; onOp
                 </button>
               )}
               {!isLast && (
-                <button type="button" class="wt-skip" onClick={(e) => { e.stopPropagation(); close(false); }}>Skip</button>
+                <button type="button" class="wt-skip" onClick={(e) => { e.stopPropagation(); close(true); }}>Skip</button>
               )}
             </div>
             {bars && (

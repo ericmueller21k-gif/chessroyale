@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { Chess } from "chess.js";
+import { Chess, type Move } from "chess.js";
 import { BOSS_BANNER, BANNER_PLUS_MS } from "@chessroyale/core";
-import { BOARD_SEL, asAdmin, test, bossAloneFromHome } from "./helpers.ts";
+import { asAdmin, pickMove, test, bossAloneFromHome } from "./helpers.ts";
+import { phase, play, quietMove, yourMove } from "./boss-battle.ts";
 
 /**
  * Every banner over the board a boss banner's whole length, and nothing of what follows under it (Eric, Oct 24: "we need
@@ -20,40 +21,10 @@ const plusMs = asked === undefined ? BANNER_PLUS_MS : Math.round(Number(asked) *
 const plusParam = asked === undefined ? "" : `&bannerplus=${asked}`;
 const shownMs = BOSS_BANNER.ms + plusMs;
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
 /** Your move, by tapping its squares (after a real think). */
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
+/** quietMove's options here: a quiet move (no capture, no promotion), `want`'s first; a minute for your move. */
+const calm = (want: string[] = []) => ({ wait: { timeout: 60_000 }, want, byName: true, keep: (_: string, m: Move) => !m.captured && !m.promotion });
 const state = (page: Page) => page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
-/** A quiet move of yours, allowed now (one of `want` first). */
-async function quietMove(page: Page, want: string[] = []): Promise<string> {
-  await yourMove(page);
-  const { fen, allowed } = await state(page);
-  const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.captured && !m.promotion).map((m) => m.from + m.to).filter((m) => !allowed || allowed.includes(m));
-  return want.find((m) => legal.includes(m)) ?? legal.sort()[0]!;
-}
 
 type Seen = { banner: { first: number; last: number } | null; motion: number | null; gaps: number };
 /**
@@ -108,9 +79,9 @@ test("the toy block: TOY BLOCK! up its length, the block thrown after it", { tag
   test.setTimeout(4 * 60_000);
   await page.goto(`/?debug&clock=60&boss=bigboy&laststand=0${plusParam}`);
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   await watch(page, /TOY BLOCK!/, ".pw-flight.blockFly");
-  await play(page, await quietMove(page, ["g1f3", "b1c3"]));
+  await play(page, await quietMove(page, calm(["g1f3", "b1c3"])), { timeout: 60_000 });
   await check(page, "TOY BLOCK! (Big Boy) → the throw");
 });
 
@@ -119,11 +90,11 @@ test("the Big Bounce: BIG BOUNCE! up its length, his leap after it", { tag: "@ph
   await asAdmin(page);
   await page.goto(`/?debug&clock=60&boss=bigboy&laststand=0${plusParam}`);
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   await page.locator(".ult-test").click();
   await expect(page.locator(".ult-test")).toHaveAccessibleName("Ultimate next turn (testing)");
   await watch(page, /BIG BOUNCE!/, ".bb-layer .bb-boy");
-  await play(page, await quietMove(page, ["g1f3", "b1c3"]));
+  await play(page, await quietMove(page, calm(["g1f3", "b1c3"])), { timeout: 60_000 });
   await check(page, "BIG BOUNCE! (Big Boy) → his leap");
 });
 
@@ -132,11 +103,11 @@ test("Lights out: LIGHTS OUT! up its length, Hollow's drop after it", { tag: "@p
   await asAdmin(page);
   await page.goto(`/?debug&clock=60&boss=hollow&laststand=0${plusParam}`);
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   await page.locator(".ult-test").click();
   await expect(page.locator(".ult-test")).toHaveAccessibleName("Ultimate next turn (testing)");
   await watch(page, /LIGHTS OUT!/, ".pm-lights .pm-hollow-spot");
-  await play(page, "e2e4");
+  await play(page, "e2e4", { timeout: 60_000 });
   await check(page, "LIGHTS OUT! (Hollow) → his drop");
 });
 
@@ -144,10 +115,10 @@ test("Leapfrog: LEAPFROG! up its length (was 0.72 s), the hop after it", { tag: 
   test.setTimeout(4 * 60_000);
   await page.goto(`/?debug&clock=60&boss=hopper&power=leapfrog&laststand=0${plusParam}`);
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const crowd = await page.evaluate(() => (window as any).match.boss.crowdSide as "w" | "b");
   await watch(page, /LEAPFROG!/, '.pm-hop .hp-layer[data-hop="air"]');
-  await play(page, crowd === "w" ? "g1f3" : "b8c6");
+  await play(page, crowd === "w" ? "g1f3" : "b8c6", { timeout: 60_000 });
   await check(page, "LEAPFROG! (Chub & Chirp) → the hop");
 });
 
@@ -155,9 +126,9 @@ test("Babur's hoops: his warning, RAGE!, up its length, your turn after it (the 
   test.setTimeout(4 * 60_000);
   await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=tiger&power=hoops${plusParam}`);
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   await watch(page, /RAGE!/, "play");
-  for (let i = 0; i < 4 && !(await seen(page)).banner; i++) await play(page, await quietMove(page, ["g1f3", "b1c3", "g2g3", "b2b3"]));
+  for (let i = 0; i < 4 && !(await seen(page)).banner; i++) await play(page, await quietMove(page, calm(["g1f3", "b1c3", "g2g3", "b2b3"])), { timeout: 60_000 });
   await check(page, "RAGE! (Babur's hoops warning) → your turn");
 });
 
@@ -168,7 +139,7 @@ test("QUEEN DOWN!: up its length as the boss takes your queen, your turn after i
   await watch(page, /QUEEN DOWN!/, "play");
   // Your queen out, then onto a square a lesser piece of his attacks (he takes it), as soon as there is one.
   for (let i = 0; i < 8 && !(await seen(page)).banner; i++) {
-    await yourMove(page);
+    await yourMove(page, { timeout: 60_000 });
     const { fen, allowed } = await state(page);
     const legal = new Chess(fen).moves({ verbose: true }).filter((m) => !m.promotion && (!allowed || allowed.includes(m.from + m.to)));
     const his = (m: (typeof legal)[number]) => {
@@ -176,10 +147,20 @@ test("QUEEN DOWN!: up its length as the boss takes your queen, your turn after i
       c.move({ from: m.from, to: m.to });
       return c.attackers(m.to, m.color === "w" ? "b" : "w").map((sq) => c.get(sq)?.type);
     };
-    const hang = legal.find((m) => m.piece === "q" && !m.captured && his(m).some((t) => t && t !== "q" && t !== "k"));
-    const out = legal.find((m) => m.piece === "q" && !m.captured) ?? legal.find((m) => ["e2e4", "e7e5"].includes(m.from + m.to)) ?? legal.find((m) => !m.captured)!;
-    const m = hang ?? out;
-    await play(page, m.from + m.to);
+    // (The shared picker, tier by tier: a hang first, then your queen out, then the king's pawn, then any quiet move; never one that lets
+    // him mate at once while another doesn't: a mate before he takes the queen ends the test. docs/decisions/2026-11-30-pickmove-sweep.md)
+    const lans = legal.map((m) => m.lan);
+    const tiers: ((m: Move) => boolean)[] = [
+      (m) => m.piece === "q" && !m.captured && his(m).some((t) => t && t !== "q" && t !== "k"),
+      (m) => m.piece === "q" && !m.captured,
+      (m) => ["e2e4", "e7e5"].includes(m.lan),
+    ];
+    const tier = (t: (m: Move) => boolean) => {
+      const p = pickMove(fen, { allowed: lans, prefer: t });
+      return t(legal.find((m) => m.lan === p)!) ? p : null;
+    };
+    const m = tiers.map(tier).find((x) => x) ?? pickMove(fen, { allowed: lans });
+    await play(page, m, { timeout: 60_000 });
   }
   await check(page, "QUEEN DOWN! (Big Boy takes it) → your turn");
 });

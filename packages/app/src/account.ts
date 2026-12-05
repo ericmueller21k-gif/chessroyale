@@ -1,10 +1,10 @@
-import { ASK_AGE_LINE, CHAT_MOD, FRONT_DOOR, SOLO_ABANDON, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CHAT_MOD, FRONT_DOOR, LOCKER_SAVE, SOLO_ABANDON, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
-import type { BonusRoll, CrateRoll, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
-import type { ChatBlock } from "@chessroyale/chess";
+import type { BonusRoll, CrateRoll, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 
 /**
  * Your account, as the screens see it: a guest account made the first time
@@ -26,7 +26,8 @@ export interface ModeStats {
 export type { RankedSummary };
 
 export interface Profile {
-  user: { id: string; name: string; icon: string; signedIn: boolean; email: string | null; google: boolean; pawn?: PawnColor };
+  /** `nameHeld`: a moderator reset the name and icon and holds them (Dec 3): the edit sheet shows them greyed, with why. */
+  user: { id: string; name: string; icon: string; signedIn: boolean; email: string | null; google: boolean; pawn?: PawnColor; nameHeld?: true };
   /** The shop: coins, items owned and what's equipped (missing from an older server). */
   shop?: ShopState;
   /** Crate items you own, what you wear, and your crates and keys. */
@@ -40,17 +41,38 @@ export interface Profile {
    * home's note after a dodge. Null while PAUSE_LEAVE_PENALTIES is on; missing from an older server.
    */
   leaves?: RankedLeaves | null;
+  /** 50 v 50's and Squads' ranks (R2, Dec 5): each null while that mode's rank isn't recorded; missing from an older server. */
+  crowdRank?: ModeSummary | null;
+  squadsRank?: ModeSummary | null;
+  /** Each mode's leave rules (its own marks lock it alone): null while its rank isn't recorded or the rules rest; missing from an older server. */
+  modeLeaves?: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** An admin (ADMIN_EMAILS, as for the fair-play review): sees the boss battle's test trigger, may use the test switches. */
   admin?: boolean;
   /** Your chat ban in force, and a moderator's warning or chat ban you haven't seen yet (chat-mod.ts). */
   chatMod?: { block?: ChatBlock; notice?: ChatNotice };
+  /** Rank Protection (the server's rank-protection.ts): rank points given back since you last looked, by mode; shown once (PointsBackNotice). */
+  pointsBack?: PointsBack;
   /** Chat is on for this account (its opt-in, off by default; a guest's is on the device: chat-on.ts). */
   chatOn?: boolean;
   /** Your XP (Nov 9): your level and its ring come from it (core's levelOf). Missing from an older server. */
   xp?: number;
+  /** The day streak (Dec 3; core's StreakView, read with readStreak): today's and the longest. Missing from an older server. */
+  streak?: unknown;
   /** Only when the read named the game this device keeps (`resume`, step 2): whether it's still your open solo game. */
   soloOpen?: boolean;
+  /** A signed-in account's email choices (Dec 2; Settings shows them): account, fair play and game updates; events, sponsors and offers. */
+  emails?: EmailChoices;
+  /** A guest where sign-in is set up (Dec 2): whether this device or guest has played today's 50 v 50 (guest.ts, the server's guest-crowd.ts). */
+  guest?: { crowdPlayed: boolean };
+  /** A chargeback's one-time message is due (payments PR 9; screens/Coins.tsx ChargebackNotice). */
+  chargebackNotice?: true;
+}
+
+/** The two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md): account, fair play and game updates; events, sponsors and offers. */
+export interface EmailChoices {
+  updates: boolean;
+  offers: boolean;
 }
 
 /** A moderator's warning or chat ban, shown to you once (components/ChatNotice.tsx). */
@@ -64,12 +86,33 @@ export interface ChatNotice {
   note: string | null;
 }
 
+/** Rank points given back to you because an opponent was banned for unfair play, by mode (components/ChatNotice.tsx PointsBackNotice). */
+export interface PointsBack {
+  modes: { mode: "1v1" | "crowd" | "squads"; points: number }[];
+  /** The newest give-back in it: "seen" marks up to it, so one given back since still shows next time. */
+  upTo: number;
+}
+
+const MODE_NAMES: Record<PointsBack["modes"][number]["mode"], string> = { "1v1": "1 v 1", crowd: "50 v 50", squads: "Squads" };
+
+/**
+ * Rank Protection's notice (Eric, Dec 1: "they'll get a message that just says a recent player was flagged for unfair play, and you've
+ * been rewarded back some points. We won't tell them who"): the points summed, by mode when there's more than one.
+ */
+export function pointsBackLine(back: PointsBack): string {
+  const n = (p: number) => `${p} rank ${p === 1 ? "point" : "points"}`;
+  const parts = back.modes.map((m, i) => `${i === 0 ? n(m.points) : m.points} in ${MODE_NAMES[m.mode]}`);
+  const given = back.modes.length === 1 ? n(back.modes[0]!.points) : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return `A recent opponent was found playing unfairly. You've been given back ${given}.`;
+}
+
 export interface AccountState {
   /**
    * Sign-in options the server has set up (null until known; accounts false = no accounts here). `testSwitches`: the
    * server has TEST_SWITCHES on (local, e2e, staging), so the address's test switches work for everyone (test-switches.ts).
+   * `updatesTicked`: the first email box starts ticked (the request is from the US; Dec 2, docs/decisions/2026-12-02-email-choices.md).
    */
-  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; age?: AgeAnswer } | null;
+  config: { accounts: boolean; google: boolean; email: boolean; onlineNeedsSignIn?: boolean; testSwitches?: boolean; age?: AgeAnswer; updatesTicked?: boolean; turnstile?: string } | null;
   profile: Profile | null;
   /**
    * This device's answer to the age question, asked before any sign-in (AGE_GATE; null: not asked yet, or its "ok" was
@@ -95,6 +138,11 @@ export interface AccountState {
    * offers Resume or Forfeit (components/GameInProgress.tsx). Null: none, another account's, stale, played in another tab, or answered.
    */
   soloKept: KeptSolo | null;
+  /**
+   * The locker's look being saved (Nov 30, Eric: "make the tap immediate then maybe a quick 'updating loadout'"): "saving" while a
+   * pick is on its way (it shows at once: lookWanted), "failed" for a while after one wasn't saved (the old look back), else null.
+   */
+  lookSave?: "saving" | "failed" | null;
 }
 
 /**
@@ -122,7 +170,31 @@ export type PendingSignIn = { kind: "email"; email: string; code: string } | { k
 
 let state: AccountState = { config: null, profile: null, age: null, ageNote: null, pending: null, signInNote: null, failed: null, soloKept: null };
 const listeners = new Set<() => void>();
+/**
+ * The chat switch's value while its save is on its way (updateChatOn), else null. Any profile answer meanwhile (an earlier tap's save,
+ * a profile read sent before the tap) keeps it: off then on 180 ms apart, the off's answer landed last on a slow CI runner and chat
+ * showed off for good (main ec5b415, global-chat.spec.ts, Nov 27).
+ */
+let chatWanted: { user: string; on: boolean } | null = null;
+/**
+ * The locker's picks still being saved (equipLockerItem), by slot (null: taken off), else null. As chatWanted: they show at once and
+ * any locker answer meanwhile keeps them (an earlier tap's save, a crate opened), so a tap never flicks back; `base` is the last locker
+ * the server answered, put back if a save fails.
+ */
+let lookWanted: { user: string; picks: Partial<Record<ItemSlot, string | null>>; base: Locker } | null = null;
+/** Lockers made here with the picks on (not the server's: a profile passed on as it is shows one), so `set` never takes one for an answer. */
+const picked = new WeakSet<Locker>();
+const showPicks = (w: NonNullable<typeof lookWanted>) => {
+  const l = withPicks(w.base, w.picks);
+  picked.add(l);
+  return l;
+};
 const set = (patch: Partial<AccountState>) => {
+  if (patch.profile && chatWanted && patch.profile.user?.id === chatWanted.user) patch = { ...patch, profile: { ...patch.profile, chatOn: chatWanted.on } };
+  if (patch.profile?.locker && lookWanted && patch.profile.user?.id === lookWanted.user && !picked.has(patch.profile.locker)) {
+    lookWanted.base = patch.profile.locker;
+    patch = { ...patch, profile: { ...patch.profile, locker: showPicks(lookWanted) } };
+  }
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 };
@@ -138,27 +210,51 @@ export function onAccountChange(fn: () => void): () => void {
  * being signed out of the site, and an answer that can't be read a failure (never `{}`). Exported for the season ladder (ladder.ts).
  */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  // (A time limit, FRONT_DOOR.apiTimeoutMs, unless the caller gives its own `signal`: a request with no answer is given up as no answer at
+  // all ("offline"), never waited on for good. Dec 3, the app audit: on a silent connection most buttons waited with no end.)
+  const signal = init?.signal ?? (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(FRONT_DOOR.apiTimeoutMs) : undefined);
   // (`redirect: "manual"`: our API never redirects a script's request, so a redirect is the site's gate, read as such: followed, its
   // login page on another origin failed like being offline, and nothing knew why. site-gate.ts.)
-  const res = await fetch(path, { credentials: "same-origin", redirect: "manual", ...init, headers: { "content-type": "application/json", ...init?.headers } });
+  let res: Response;
+  try {
+    res = await fetch(path, { credentials: "same-origin", redirect: "manual", ...init, signal, headers: { "content-type": "application/json", ...init?.headers } });
+  } catch (e) {
+    throw gaveUp(e, signal);
+  }
   if (gateAnswered(res)) {
     noteSiteSignedOut();
     throw Object.assign(new Error("You're signed out of the site."), { status: 0, gate: true });
   }
   noteSiteReached();
-  const read = (await res.json().catch(() => null)) as (T & { message?: string; askAge?: boolean; tooYoung?: boolean }) | null;
+  const read = (await res.json().catch((e: unknown) => {
+    // (The answer's body stopped coming in time: no answer, as above.)
+    if (signal?.aborted) throw gaveUp(e, signal);
+    return null;
+  })) as (T & { message?: string; askAge?: boolean; tooYoung?: boolean }) | null;
   if (!res.ok) {
     const body: { message?: string; askAge?: boolean; tooYoung?: boolean } = read ?? {};
     // A sign-in the age gate refused: ask the question again, saying why (the answer ran out), or too young after all.
     if (body.askAge) askAgeAgain(body.message ?? ASK_AGE_LINE);
     if (body.tooYoung) rememberTooYoung();
-    throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), { status: res.status, ...(body.askAge ? { askAge: true } : {}) });
+    // (`long`: a refused code check whose address's live code is a long one, so the code field takes that form: SignIn.tsx.)
+    throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), {
+      status: res.status,
+      ...(body.askAge ? { askAge: true } : {}),
+      ...((body as { long?: boolean }).long === true ? { long: true } : {}),
+    });
   }
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a
   // server error is), never `{}` taken for the answer. A profile with no `user` threw on every screen that reads it (Nov 11,
   // timber.spec on main: "Cannot read properties of undefined (reading 'signedIn')").
   if (!read || typeof read !== "object") throw Object.assign(new Error("Something went wrong (an answer that couldn't be read)."), { status: 502 });
   return read;
+}
+
+/** The line a request given up for time shows (no status: read as "offline", failureOf). */
+export const NO_ANSWER = "HunChess didn't answer. Check your connection and try again.";
+/** A request that failed on the way: its own error, or, given up for time, NO_ANSWER's (never the browser's "signal timed out"). */
+function gaveUp(e: unknown, signal: AbortSignal | undefined): unknown {
+  return signal?.aborted && (e as { name?: string })?.name === "TimeoutError" ? new Error(NO_ANSWER) : e;
 }
 
 /** One action's id (a boss crate's buy, an open, an admin's grant): the server applies an action once per id (server/ledger.ts). */
@@ -170,10 +266,11 @@ export function newRequestId(): string {
 /**
  * One action, POSTed with its own request id and asked a second time after a moment, with the same id, when the first try fails on
  * the way (no answer, or the server's own error): the server applies it once and answers the retry with what the first try did. A
- * refusal (a 4xx) or a resting switch (503) isn't asked again.
+ * refusal (a 4xx) or a resting switch (503) isn't asked again. `request`: the caller's own id (the key buy's, kept across a lost
+ * answer so the next tap asks about the same buy); a new one by default.
  */
-async function postOnce<T>(path: string, body: object): Promise<T> {
-  const init = { method: "POST", body: JSON.stringify({ ...body, request: newRequestId() }) };
+async function postOnce<T>(path: string, body: object, request = newRequestId()): Promise<T> {
+  const init = { method: "POST", body: JSON.stringify({ ...body, request }) };
   try {
     return await api<T>(path, init);
   } catch (e) {
@@ -189,14 +286,14 @@ const ACTION_RETRY_MS = 800;
  * Your profile, asked a second time after a moment when the first try fails on the way (no answer, or the server's own
  * error): one hiccup shouldn't cost the page its account. A refusal (the age gate, a 4xx) isn't asked again.
  */
-async function profileFrom(path: string): Promise<Profile> {
+async function profileFrom(path: string, method: "GET" | "POST" = "GET"): Promise<Profile> {
   try {
-    return await api<Profile>(path, inTime());
+    return await api<Profile>(path, { ...inTime(), method });
   } catch (e) {
     const status = (e as { status?: number }).status;
     if (status !== undefined && status < 500) throw e;
     await new Promise((r) => setTimeout(r, PROFILE_RETRY_MS));
-    return api<Profile>(path, inTime());
+    return api<Profile>(path, { ...inTime(), method });
   }
 }
 /** A load request given up after FRONT_DOOR.accountTimeoutMs (an error with no status: "offline"), so no screen waits on it for good. */
@@ -259,17 +356,31 @@ export async function loadAccount(name?: string): Promise<void> {
   followOtherTabs();
   const kept = loadKeptSolo();
   if (kept && !keptStale(kept)) q.set("resume", kept.game);
-  const me = profileFrom(meUrl(q));
+  // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
+  const me = profileFrom(meUrl(q), q.has("settle") ? "POST" : "GET");
   me.catch(() => undefined);
+  // The splash waits FRONT_DOOR.splashWaitMs for this load, then shows home as offline (`failed`, with Try again where the account shows),
+  // while the load goes on to its own limit and fills the account in if it answers (Dec 3, the app audit: a silent connection held the
+  // splash for 20 s). (Only the page's first load holds the splash: a Try again, or a load with the account already shown, doesn't.)
+  const load = ++loads;
+  const splash = setTimeout(() => {
+    if (load !== loads || !(state.config === null || (state.config.accounts && !state.profile))) return;
+    set({ config: { accounts: false, google: false, email: false, ...(state.config?.testSwitches ? { testSwitches: true } : {}) }, failed: "offline" });
+    loadStep("last");
+  }, FRONT_DOOR.splashWaitMs);
   try {
     config = await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime());
     const young = storedYoung || config.age === "under";
-    set({ config, age: young ? "under" : (config.age ?? null) });
+    const age = young ? "under" : (config.age ?? null);
+    // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
+    const gaveUpOnIt = load === loads && state.failed === "offline" && state.config?.accounts === false;
+    if (!gaveUpOnIt) set({ config, age });
     if (young) rememberTooYoung();
-    if (!config.accounts) return void (set({ failed: null }), loadStep("last"));
+    if (!config.accounts) return void (set({ config, age, failed: null }), loadStep("last"));
     loadStep("account");
     const { soloOpen, ...profile } = await me;
-    set({ profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
+    // (`config` again: the splash's give-up may have put the offline one in its place.)
+    set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
     loadStep("last");
     if (unsent) void sendUnsentResult(true);
     // The server forgot (its cookie was cleared): tell it again, which also puts the guest back to the defaults.
@@ -280,9 +391,13 @@ export async function loadAccount(name?: string): Promise<void> {
     // the profile).
     set({ config: { accounts: false, google: false, email: false, ...(config?.testSwitches ? { testSwitches: true } : {}) }, failed: failureOf(e) });
     loadStep("last");
+  } finally {
+    clearTimeout(splash);
   }
 }
 let lastName: string | undefined;
+/** Account loads started (loadAccount): the splash's give-up is only its own load's. */
+let loads = 0;
 
 /**
  * The kept solo battle as the load found it (step 2): this account's, not stale and still open on the server (`soloOpen`): offered on its
@@ -418,8 +533,13 @@ function retryOnReturn() {
   onSiteGate(() => void (!siteSignedOut() && state.failed === "gate" && retryAccount()));
 }
 
-async function sendAgeAnswer(ok: boolean): Promise<AgeAnswer> {
-  const { age } = await api<{ age: AgeAnswer }>("/api/auth/age", { method: "POST", body: JSON.stringify({ oldEnough: ok }) });
+/**
+ * `waiting`: a sign-in by email that waits on the answer. Too young, its address and code go with the answer, so the server deletes
+ * that code's record at once (the review of #1225, S5); an "old enough" answer is sent alone, as before.
+ */
+async function sendAgeAnswer(ok: boolean, waiting?: PendingSignIn | null): Promise<AgeAnswer> {
+  const code = !ok && waiting?.kind === "email" ? { email: waiting.email, code: waiting.code } : {};
+  const { age } = await api<{ age: AgeAnswer }>("/api/auth/age", { method: "POST", body: JSON.stringify({ oldEnough: ok, ...code }) });
   if (age === "under") set({ profile: await api<Profile>(meUrl()) });
   return age;
 }
@@ -427,20 +547,27 @@ async function sendAgeAnswer(ok: boolean): Promise<AgeAnswer> {
 /**
  * Answers the age question (before any sign-in): the birth month (1-12) and year are checked here, on the device, and
  * only the answer goes to the server. Too young is remembered at once, before the server hears, so a failed request
- * can't be retried with another answer. Throws the server's message if an "old enough" answer didn't reach it.
+ * can't be retried with another answer. Throws the server's message if an "old enough" answer didn't reach it. `emails`: the email
+ * boxes shown with the question a sign-in waits on (Dec 2): sent as it goes again, for the account it makes (the #1130 review's 2).
  */
-export async function answerAge(month: number, year: number): Promise<AgeAnswer> {
+export async function answerAge(month: number, year: number, emails?: EmailChoices): Promise<AgeAnswer> {
   const ok = oldEnough(month, year, new Date());
+  // (Read before "too young" drops it.)
+  const waiting = state.pending;
   if (!ok) {
     rememberTooYoung();
-    await sendAgeAnswer(false).catch(() => undefined);
+    await sendAgeAnswer(false, waiting).catch(() => undefined);
     return "under";
   }
   const age = await sendAgeAnswer(true);
-  if (age === "under") rememberTooYoung();
+  if (age === "under") {
+    // (The server holds an earlier "too young" for this device: remembered here, and the waiting code's record goes too.)
+    rememberTooYoung();
+    if (waiting?.kind === "email") await sendAgeAnswer(false, waiting).catch(() => undefined);
+  }
   else {
     set({ age, ageNote: null });
-    await finishPendingSignIn();
+    await finishPendingSignIn(emails);
   }
   return age;
 }
@@ -449,17 +576,17 @@ export async function answerAge(month: number, year: number): Promise<AgeAnswer>
  * The sign-in that waited for the answer goes on (Nov 12): the email's code again (no new code, nothing typed again), or Google
  * once more (one more pick of the account). A finish that fails leaves its message, and the address, on the sign-in options.
  */
-async function finishPendingSignIn(): Promise<void> {
+async function finishPendingSignIn(emails?: EmailChoices): Promise<void> {
   const p = state.pending;
   if (!p) return;
   if (p.kind === "google") {
     set({ pending: null });
-    return signInWithGoogle(p.next);
+    return signInWithGoogle(p.next, emails);
   }
   // (The question stays up while the code goes again: success clears `pending`, the server asking again sets it again, and a
   // failure clears it with its note in one render, so the sign-in options open with the note ready. Review of PR #656.)
   try {
-    await verifyEmailCode(p.email, p.code);
+    await verifyEmailCode(p.email, p.code, emails);
   } catch (e) {
     set({ pending: null, ...(tooYoung() ? {} : { signInNote: { message: (e as Error).message, email: p.email } }) });
   }
@@ -488,6 +615,15 @@ export async function chatNoticeSeen(): Promise<void> {
     set({ profile: { ...p, chatMod: rest.block ? rest : undefined } });
   }
   await fetch("/api/chat/notice", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+}
+
+/** You've read Rank Protection's notice (its OK): it goes from your profile here, and on the server up to the give-backs it showed. */
+export async function pointsBackSeen(): Promise<void> {
+  const p = state.profile;
+  if (!p?.pointsBack) return;
+  const { upTo } = p.pointsBack;
+  set({ profile: { ...p, pointsBack: undefined } });
+  await fetch("/api/me/points-back", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ upTo }) }).catch(() => undefined);
 }
 
 let chatReadAt = -Infinity;
@@ -537,11 +673,27 @@ export async function setPawnColor(c: PawnColor): Promise<void> {
 }
 
 /** The chat's opt-in, kept on a signed-in account (chat-on.ts): the profile as it is after it. */
+// (Its saves one at a time, in the order tapped: two at once could reach the server's database in either order.)
+let chatSaves: Promise<unknown> = Promise.resolve();
+let chatAsked = 0;
 export async function updateChatOn(on: boolean): Promise<void> {
   const p = state.profile;
-  // (Shown at once; the server's answer follows.)
-  if (p) set({ profile: { ...p, chatOn: on } });
-  set({ profile: await api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ chatOn: on }) }) });
+  const n = ++chatAsked;
+  // (Shown at once and kept until its save is answered: chatWanted; the server's answer to the last tap then stands.)
+  if (p) {
+    chatWanted = { user: p.user.id, on };
+    set({ profile: { ...p, chatOn: on } });
+  }
+  const save = chatSaves.then(() => api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ chatOn: on }) }));
+  chatSaves = save.catch(() => undefined);
+  try {
+    const answer = await save;
+    if (n === chatAsked) chatWanted = null;
+    set({ profile: answer });
+  } catch (e) {
+    if (n === chatAsked) chatWanted = null;
+    throw e;
+  }
 }
 
 /** Gets a shop item (free while SHOP_FREE is on, else paid in coins). */
@@ -663,6 +815,44 @@ export async function playClawOnServer(boss: string, request: string, seed?: num
   return { won: r.won === true, ...(r.won === true && r.crate ? { crate: r.crate } : {}), boss: r.boss, ...(r.again ? { again: true } : {}) };
 }
 
+/**
+ * A key buy whose answer never came (the delta review of #1218, D1): its request id, kept here rather than in the pop-up, so the next buy
+ * asks about the same one after a close, a reopen or leaving the Shop, and the server answers it without buying another. Cleared once the
+ * server answers, bought or refused. The op is `key:<ledger id>:<request>`, so a kept id can't touch another account after a sign-out.
+ */
+let keyAsked: string | undefined;
+
+/**
+ * Buys one crate key for coins (Dec 3, the Shop's Crate Key card; server accounts.ts buyKey), once per request id (postOnce: a retry after
+ * a failure on the way sends the same id, and the server buys it once). The id is `keyAsked`: a buy whose answer never came is asked
+ * about again by the next buy, wherever it's tapped (PR #1218's reviews, M1 and D1). Your coins and keys come back with it. Throws the
+ * server's line: short of coins (status 402, "You need 100 coins. You have 40.", and your coins are read again so the count matches
+ * it), the shop resting, or "That didn't go through. Try again.". An answer that never came (no answer, the site's gate, the server's own
+ * error, or an answer cut off on the way; it may have bought the key) throws with `lost` and reads your coins again; its line is
+ * KEY_LOST_LINE, in place of the browser's or a bare error's words, except the gate's and the resting shop's own (the review's N1).
+ */
+export async function buyCrateKey(): Promise<void> {
+  const request = (keyAsked ??= newRequestId());
+  try {
+    const r = await postOnce<{ shop: ShopState; locker: Locker }>("/api/shop/key", {}, request);
+    keyAsked = undefined;
+    if (state.profile) set({ profile: { ...state.profile, shop: r.shop, locker: r.locker } });
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    // (Only a refusal from our server, a 4xx, says the key wasn't bought: nothing is recorded under its id, so the next buy is a new id.
+    // The shop resting (503, pausedLine) counts as lost, so its id is kept: nothing is recorded under it either, and the next tap buys
+    // once. Keep it that way: a new id there gains nothing.)
+    const lost = status === undefined || status < 400 || status >= 500;
+    if (!lost) keyAsked = undefined;
+    if (lost || status === 402) void refreshProfile().catch(() => undefined);
+    if (!lost) throw e;
+    const own = status === 0 || status === 503;
+    throw Object.assign(own ? (e as Error) : new Error(KEY_LOST_LINE), { lost: true, ...(status !== undefined ? { status } : {}) });
+  }
+}
+/** The key pop-up's line when a buy's answer never came: tapping Buy again is safe, as it asks about the same buy. */
+export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again.";
+
 /** How many of a boss crate ("boss-tiger") you hold, unopened, as your locker has it now. */
 export const bossCrateCount = (crate: string): number => state.profile?.locker?.bossCrates?.[crate] ?? 0;
 
@@ -703,9 +893,14 @@ async function askTwice<T>(ask: () => Promise<T>): Promise<T> {
  * time after a moment when the first try fails on the way or on the server (a hiccup shouldn't cost a token): the server takes the
  * battle off in one statement, so it's never counted twice.
  */
-export async function finishSoloBossBattle(battle: string, end: { outcome: "won" | "lost" | "drew" | "surrendered"; moves: number } | null = null): Promise<{ counted: boolean; token: string | null }> {
-  // (`end`: how it ended and your moves, for the town's chat when it was a challenge from the town: "Ann beat Alfil in 34 moves!".)
-  return askTwice(() => api<{ counted: boolean; token: string | null }>("/api/boss/solo/finish", { method: "POST", body: JSON.stringify(end ? { battle, ...end } : { battle }) }));
+export async function finishSoloBossBattle(
+  battle: string,
+  end: { outcome: "won" | "lost" | "drew" | "surrendered"; moves: number } | null = null,
+  log: SoloLog | null = null,
+): Promise<{ counted: boolean; token: string | null }> {
+  // (`end`: how it ended and your moves, for the town's chat when it was a challenge from the town: "Ann beat Alfil in 34 moves!".
+  // `log`: the game, which the server replays before it counts (Dec 3, SoloMatch.soloLog).)
+  return askTwice(() => api<{ counted: boolean; token: string | null }>("/api/boss/solo/finish", { method: "POST", body: JSON.stringify({ battle, ...(end ?? {}), ...(log ? { log } : {}) }) }));
 }
 
 /** The token an online boss battle (its lobby code) dropped you, if the server has counted it yet. */
@@ -748,10 +943,69 @@ export async function pickBossCrate(crate: string): Promise<string> {
 }
 
 /** Wears a crate item in its slot (null empties the slot). */
-export async function equipLockerItem(slot: ItemSlot, item: string | null): Promise<void> {
-  if (!state.profile) return;
-  const locker = await api<Locker>("/api/locker/equip", { method: "POST", body: JSON.stringify({ slot, item }) });
-  set({ profile: { ...state.profile, locker } });
+/**
+ * A locker with picks applied (equipLockerItem's, shown before the server answers): each slot worn with that item of yours (its look
+ * as the server would give it) or emptied. A pick of an item no longer there (deleted meanwhile) is left out.
+ */
+export function withPicks(locker: Locker, picks: Partial<Record<ItemSlot, string | null>>): Locker {
+  const equipped = { ...locker.equipped };
+  const look: ItemLook = { ...locker.look };
+  for (const [slot, id] of Object.entries(picks) as [ItemSlot, string | null][]) {
+    if (id === null) {
+      delete equipped[slot];
+      delete look[slot];
+      continue;
+    }
+    const it = locker.items.find((i) => i.id === id);
+    if (!it) continue;
+    equipped[slot] = it.id;
+    look[slot] = { def: it.def, color: it.color, blemish: it.blemish, seed: it.seed, ...(it.color2 ? { color2: it.color2 } : {}) };
+  }
+  return { ...locker, equipped, look };
+}
+
+/** Picks not sent yet (the last tap per slot), the save under way, and the timer that clears a failure's line. */
+let lookUnsent: Partial<Record<ItemSlot, string | null>> = {};
+let lookSaving: Promise<void> | null = null;
+let lookFailClear: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Wears an item you own in its slot, or (null) empties it. It shows at once (Nov 30, Eric: "I'd rather the tap is immediate"), with
+ * `lookSave` "saving" until the server has it. The saves go one at a time, so a second tap while one is saving wins (two at once could
+ * reach the database in either order); a failed save puts back the look the server last answered, `lookSave` "failed" for
+ * LOCKER_SAVE.failNoteMs. The promise settles with the whole run of saves it joined (rejected if one failed).
+ */
+export function equipLockerItem(slot: ItemSlot, item: string | null): Promise<void> {
+  const p = state.profile;
+  if (!p?.locker) return Promise.resolve();
+  if (!lookWanted || lookWanted.user !== p.user.id) lookWanted = { user: p.user.id, picks: {}, base: p.locker };
+  lookWanted.picks = { ...lookWanted.picks, [slot]: item };
+  lookUnsent = { ...lookUnsent, [slot]: item };
+  clearTimeout(lookFailClear);
+  set({ profile: { ...p, locker: showPicks(lookWanted) }, lookSave: "saving" });
+  return (lookSaving ??= saveLook(p.user.id).finally(() => (lookSaving = null)));
+}
+
+async function saveLook(user: string): Promise<void> {
+  try {
+    for (let next = Object.keys(lookUnsent)[0] as ItemSlot | undefined; next; next = Object.keys(lookUnsent)[0] as ItemSlot | undefined) {
+      const item = lookUnsent[next]!;
+      delete lookUnsent[next];
+      const locker = await api<Locker>("/api/locker/equip", { method: "POST", body: JSON.stringify({ slot: next, item }) });
+      // (Saved: this slot's pick stands as the server's, unless it was tapped again meanwhile.)
+      if (lookWanted && !(next in lookUnsent)) delete lookWanted.picks[next];
+      if (state.profile?.user.id === user) set({ profile: { ...state.profile, locker } });
+    }
+    lookWanted = null;
+    set({ lookSave: null });
+  } catch (e) {
+    const base = lookWanted?.base;
+    lookWanted = null;
+    lookUnsent = {};
+    if (state.profile?.user.id === user && base) set({ profile: { ...state.profile, locker: base }, lookSave: "failed" });
+    lookFailClear = setTimeout(() => state.lookSave === "failed" && set({ lookSave: null }), LOCKER_SAVE.failNoteMs);
+    throw e;
+  }
 }
 
 /** Deletes crate items you own, for good. */
@@ -765,39 +1019,70 @@ export async function deleteLockerItems(items: string[]): Promise<void> {
  * Off to Google; it sends you back to `next` (this page by default). (A finished game's result still to be sent goes first, outliving
  * the page: a guest's open game is recorded as left as it joins an account, SOLO_ABANDON.)
  */
-export const signInWithGoogle = (next = location.pathname) => {
+export const signInWithGoogle = (next = location.pathname, emails?: EmailChoices) => {
   void sendUnsentResult();
-  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}`;
+  // (The email boxes, Dec 2: the account the callback makes keeps them.)
+  location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}${emails ? `&emails=${emails.updates ? 1 : 0}${emails.offers ? 1 : 0}` : ""}`;
 };
 
 /** Online play needs signing in (once sign-in is set up); guests play solo against bots. */
 export const mustSignInToPlayOnline = () => !!state.config?.onlineNeedsSignIn && !state.profile?.user.signedIn;
+/**
+ * A guest where sign-in is set up (Dec 2, guest.ts): the first few bosses and one 50 v 50 a day; the rest shows greyed and opens the
+ * sign-up prompt (signup-prompt.ts). The same rule as mustSignInToPlayOnline, named for what it limits.
+ */
+export const limitedGuest = mustSignInToPlayOnline;
+/** A limited guest's 50 v 50 today is played (the server's word, GET /api/me; or PLAY's refusal since). */
+export const guestCrowdPlayed = () => limitedGuest() && !!state.profile?.guest?.crowdPlayed;
+/** PLAY or a lobby refused a guest's second 50 v 50 today: Solo queue greys at once, as the next read would say. */
+export function noteGuestCrowdPlayed(): void {
+  const p = state.profile;
+  if (p && limitedGuest() && !p.guest?.crowdPlayed) set({ profile: { ...p, guest: { crowdPlayed: true } } });
+}
+/** Settings' email rows (Dec 2): a signed-in account's choices, either or both. Not saved (offline, an error): the rows show what's stored. */
+export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> {
+  const p = state.profile;
+  if (!p?.user.signedIn) return;
+  try {
+    set({ profile: await api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ emails: c }) }) });
+  } catch {
+    if (state.profile === p) set({ profile: { ...p } });
+  }
+}
 
-export async function sendEmailCode(email: string): Promise<void> {
-  await api("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email }) });
+/**
+ * Emails a sign-in code (`turnstile`: the check's token, where Turnstile is on). Answers the server's line when it sent nothing new
+ * because the newest code it emailed still works (Dec 3, the accounts audit: server accounts.ts startEmailCode); null when it sent one.
+ */
+export async function sendEmailCode(email: string, turnstile?: string | null): Promise<{ kept: string | null; long: boolean }> {
+  const r = await api<{ sent?: boolean; message?: string; long?: boolean }>("/api/auth/email/start", { method: "POST", body: JSON.stringify({ email, ...(turnstile ? { turnstile } : {}) }) });
+  // (`long`: the code is a long one, as the server makes past the address's wrong codes for the day: docs/decisions/2026-12-03-long-codes.md.)
+  return { kept: r.sent === false ? (r.message ?? null) : null, long: r.long === true };
 }
 
 /**
  * Signs in with an emailed code. The server may ask the age question first (Nov 12: an email with no account yet, or an account
  * from before the question): then the code is kept, here and on the server, and the answer sends it again (finishPendingSignIn).
+ * `emails`: the email boxes (Dec 2), kept by an account this makes.
  */
-export async function verifyEmailCode(email: string, code: string): Promise<void> {
+export async function verifyEmailCode(email: string, code: string, emails?: EmailChoices): Promise<void> {
   // (A finished game's result still to be sent goes first: a guest's open game is recorded as left as it joins an account.)
   await sendUnsentResult();
   try {
     // (Signing in uses an age answer up: the next sign-in into an account that hasn't answered asks again.)
-    set({ profile: await api<Profile>("/api/auth/email/verify", { method: "POST", body: JSON.stringify({ email, code }) }), age: null, pending: null });
+    set({ profile: await api<Profile>("/api/auth/email/verify", { method: "POST", body: JSON.stringify({ email, code, ...(emails ? { emails } : {}) }) }), age: null, pending: null });
   } catch (e) {
     if ((e as { askAge?: boolean }).askAge && !tooYoung()) return set({ pending: { kind: "email", email, code }, ageNote: null });
     throw e;
   }
 }
 
-export async function signOut(): Promise<void> {
+export async function signOut(everywhere = false): Promise<void> {
   // (A finished game's result still to be sent goes first: the next account's device would drop it as another's, and the game would
   // then be recorded as left.)
   await sendUnsentResult();
-  set({ profile: await api<Profile>("/api/auth/logout", { method: "POST" }), age: tooYoung() ? "under" : null });
+  // (`everywhere`: Settings' "Sign out everywhere", Dec 3: every device signed in to this account is signed out, this one too.)
+  set({ profile: await api<Profile>(everywhere ? "/api/auth/logout/everywhere" : "/api/auth/logout", { method: "POST" }), age: tooYoung() ? "under" : null });
 }
 
 /** "Download my data" (Settings): everything the server keeps about your account, as a JSON file. */
@@ -853,6 +1138,8 @@ export async function recordSoloResult(r: {
   test?: boolean;
   /** A Battle Tower floor: XP and the profile as any boss battle, never the boss quests (Eric, Nov 20; core soloQuestMode). */
   tower?: boolean;
+  /** The game, for the server's replay before it pays anything (Dec 3; SoloMatch.soloLog, chess's checkSoloLog). */
+  log?: SoloLog;
 }): Promise<XpGrant | null> {
   if (!state.profile) return null;
   // (A game you finished is never recorded as left (SOLO_ABANDON): its result is kept on the device before it's posted, so a page closed
@@ -888,8 +1175,11 @@ const sendAgain = (e: unknown): boolean => {
   return !status || status === 429 || status >= 500;
 };
 
-/** A solo game begins (XP, Nov 9): the server notes when, by its own clock; its id goes back with the result. Null: no account yet. */
-export async function startSoloGame(body: { xpgame?: number }): Promise<string | null> {
+/**
+ * A solo game begins (XP, Nov 9): the server notes when, by its own clock, and its mode (Dec 3: its result must name the same); its id
+ * goes back with the result. Null: no account yet.
+ */
+export async function startSoloGame(body: { xpgame?: number; mode: "classic" | "crowd" | "boss" }): Promise<string | null> {
   if (!state.profile) return null;
   // (A start records the open game as left if it's real (SOLO_ABANDON): a finished game's result that couldn't be sent goes first, and
   // if it still can't be, the start names it (`unsent`) so its game is never recorded as left.)
@@ -905,6 +1195,8 @@ export interface SoloRealFacts {
   team: "w" | "b" | null;
   bossId: string | null;
   bossElo: number | null;
+  /** How strong the boss plays (Boss alone's Maia, else his rating): fair play's boss results guard weighs a left game's loss with it. */
+  bossLevel?: number | null;
 }
 
 /**
@@ -1050,9 +1342,12 @@ async function sendUnsentResult(waitPosted = false): Promise<void> {
   }
 }
 
-/** Your XP from an online game (its lobby's code), once its room has written it; null until then. */
-export async function onlineGameXp(code: string): Promise<XpGrant | null> {
-  return (await api<{ xp: XpGrant | null }>(`/api/xp?game=${encodeURIComponent(code)}`)).xp;
+/**
+ * Your XP from an online game (its lobby's code), once its room has written it (null until then), and a 50 v 50's or Squads' rank
+ * beside it (missing: none, or not written yet).
+ */
+export async function onlineGameXp(code: string): Promise<{ xp: XpGrant | null; rank?: ModeRankResult }> {
+  return api<{ xp: XpGrant | null; rank?: ModeRankResult }>(`/api/xp?game=${encodeURIComponent(code)}`);
 }
 
 /** The test switch ?xp=<n> (test servers only, since Nov 9: review of #574 M1): sets your XP, then your profile again. */
@@ -1109,10 +1404,21 @@ export interface PublicProfile {
   banned?: boolean;
   /** Ranked 1 v 1: the rank shown everywhere, the record, the peak, the streak and the recent games (null when banned; missing from an older server). */
   ranked1v1?: RankedSummary | null;
+  /** 50 v 50's rank (R2): the rank, counted matches, 1st places and the peak; null when banned or while its rank isn't recorded; missing from an older server. */
+  crowdRank?: ModeSummary | null;
+  /** Squads' rank, as `crowdRank`. */
+  squadsRank?: ModeSummary | null;
   crowd: { games: number; wins: number; avgPlace: number | null; best: number | null; cutsSurvivedPct: number | null; brilliant: number | null };
   boss: { raids: number; bossesBeaten: number; strikesSurvived: number | null; lastStands: number | null; survivedPct: number | null; brilliant: number | null };
   ratingHistory: number[];
   bossesBeaten: number[];
+  /**
+   * Their best Battle Tower floors won (Dec 4: solo climbs and squad climbs apart; docs/decisions/2026-12-04-tower-squad-climbs.md), each
+   * null for none; the whole null when hidden (banned or boss-flagged); missing from an older server.
+   */
+  towerBests?: { solo: number | null; squad: number | null } | null;
+  /** Their longest day streak (Dec 3): 0 for none; missing from an older server. */
+  bestStreak?: number | null;
   recent: {
     mode: string;
     online: boolean;
@@ -1129,16 +1435,22 @@ export interface PublicProfile {
     playedAt: number;
     /** It counted for ranking (false: under 30% real players, solo or practice; null: from before the rule). */
     ranked?: boolean | null;
+    /** A 50 v 50's or Squads' rank points (null: none moved, or that mode's rank isn't shown); missing from an older server. */
+    rp?: number | null;
   }[];
 }
 
 /**
  * Reports a player (a profile's Report button; `match`: the lobby's code when it's made during a match; `line`: the
- * number of their line in the town square's chat, whose words the server reads from its room). Answers with what to
- * tell the reporter ("Thanks, we'll look into it.", or that they already reported them).
+ * number of their line in the town square's chat, whose words the server reads from its room; `townroom`, `chatroom`: a test's
+ * own town and global chat, where the test switches count). Answers with what to tell the reporter ("Thanks, we'll look into
+ * it.", or that they already reported them). A chat report's words are never sent: the server reads them from its rooms.
  */
-export async function reportPlayer(target: string, reason: string, match?: string, line?: number, townroom?: string): Promise<string> {
-  const r = await api<{ message?: string }>("/api/report", { method: "POST", body: JSON.stringify({ target, reason, ...(match ? { match } : {}), ...(line ? { line } : {}), ...(townroom ? { townroom } : {}) }) });
+export async function reportPlayer(target: string, reason: string, match?: string, line?: number, townroom?: string, chatroom?: string): Promise<string> {
+  const r = await api<{ message?: string }>("/api/report", {
+    method: "POST",
+    body: JSON.stringify({ target, reason, ...(match ? { match } : {}), ...(line ? { line } : {}), ...(townroom ? { townroom } : {}), ...(chatroom ? { chatroom } : {}) }),
+  });
   return r.message ?? "Thanks, we'll look into it.";
 }
 

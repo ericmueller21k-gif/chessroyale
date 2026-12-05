@@ -315,6 +315,8 @@ export const gingerBattle = {
 /** Ginger: a frozen piece every few turns (the freeze); his blizzard ices all but one piece, then thaws over two turns. */
 export const GINGER: BossRules = {
   id: "gingerbread",
+  // (What plays while he thinks, his thinking waiting for it: the Super Freeze. BossRules.turnHoldMs.)
+  turnHoldMs: (view, _state, t) => t.gingerTurnMs(view),
   wearOff(next, t) {
     // The ice after its turns (or once its piece is gone).
     if (next.frozen) {

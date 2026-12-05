@@ -40,30 +40,31 @@ describe("Folio: playable", () => {
     expect(kit.kingAttack?.ch).toBe(FOLIO_ATTACK);
   });
 
-  it("says its lines as written (two for victory and for defeat, Nov 8), each on its own beat, each on its own beat, every time; its select line is its entrance", () => {
-    expect(FOLIO_LINES).toEqual({
-      entrance: ["Every game's a draft. Write one?"],
-      power: ["I'll be honest: that piece is next."],
-      fold: ["Folded. It'll keep."],
-      ultimateWarn: ["Mind the crease."],
-      revision: ["Let me write that again."],
-      victory: ["Well played. Keep the crane.", "Every fold landed just right."],
-      defeat: ["Lovely prose. I'll fold this away.", "Crumpled. Smooth it out and try again."],
-    });
+  it("says its lines as written (two for victory and for defeat, Nov 8; Dec 5: at least four to begin a battle and three for every other beat, so none says one twice in a game or a visit), each on its own beat, every time; its town lines its own", () => {
+    expect(FOLIO_LINES.entrance!.length).toBeGreaterThanOrEqual(4);
+    for (const beat of ["power", "fold", "ultimateWarn", "revision"] as const) expect(FOLIO_LINES[beat]!.length, beat).toBeGreaterThanOrEqual(3);
+    // (The director's first lines, Oct 26 and Nov 8, kept.)
+    expect(FOLIO_LINES.entrance![0]).toBe("Every game's a draft. Write one?");
+    expect([FOLIO_LINES.power![0], FOLIO_LINES.fold![0], FOLIO_LINES.ultimateWarn![0], FOLIO_LINES.revision![0]]).toEqual(["I'll be honest: that piece is next.", "Folded. It'll keep.", "Mind the crease.", "Let me write that again."]);
+    expect(FOLIO_LINES.victory).toEqual(["Well played. Keep the crane.", "Every fold landed just right."]);
+    expect(FOLIO_LINES.defeat).toEqual(["Lovely prose. I'll fold this away.", "Crumpled. Smooth it out and try again."]);
     expect(kit.lines).toBe(FOLIO_LINES);
     for (const beat of Object.keys(FOLIO_LINES)) expect(kit.chance[beat as keyof typeof kit.chance], beat).toBe(1);
-    expect(SELECT_LINES.folio).toEqual(FOLIO_LINES.entrance);
+    expect(SELECT_LINES.folio!.length).toBeGreaterThanOrEqual(4);
     expect(SELECT_SOUND.folio).toBe("folioHello");
     expect(Object.values(FOLIO_PALETTE)).toContain(SELECT_TINT.folio);
-    for (const lines of Object.values(FOLIO_LINES)) for (const l of lines!) expect(l).not.toMatch(/\b(he|him|his)\b/i);
+    const all = [...Object.values(FOLIO_LINES).flat(), ...SELECT_LINES.folio!];
+    for (const l of all) expect(l).not.toMatch(/\b(he|him|his)\b/i);
+    // (Each line once in its own pool.)
+    for (const lines of [...Object.values(FOLIO_LINES), SELECT_LINES.folio!]) expect(new Set(lines).size).toBe(lines!.length);
   });
 
   it("its moments reach their own lines: the Draft's, the fold's and Revision's on their own events; the warning's once (the RAGE warning's)", () => {
     const m = (kind: Moment["kind"]) => ({ kind, key: `folio:${kind}:3` });
-    expect(powerLine(kit, m("draft"))).toBe("I'll be honest: that piece is next.");
-    expect(powerLine(kit, m("fold"))).toBe("Folded. It'll keep.");
-    expect(powerLine(kit, m("revision"))).toBe("Let me write that again.");
-    expect(powerLine(kit, m("warn"))).toBe("Mind the crease.");
+    expect(FOLIO_LINES.power).toContain(powerLine(kit, m("draft")));
+    expect(FOLIO_LINES.fold).toContain(powerLine(kit, m("fold")));
+    expect(FOLIO_LINES.revision).toContain(powerLine(kit, m("revision")));
+    expect(FOLIO_LINES.ultimateWarn).toContain(powerLine(kit, m("warn")));
     expect(powerLine(kit, m("creaseWarn"))).toBeNull();
     expect(powerLine(kit, m("crease"))).toBeNull();
     expect(powerLine(kit, m("creaseEnd"))).toBeNull();

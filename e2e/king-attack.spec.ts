@@ -5,6 +5,7 @@ import { KING_ATTACK, LAST_STAND } from "@chessroyale/chess";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { BOSS_KITS } from "../packages/app/src/characters/kits.ts";
 import { BOARD_SEL, asAdmin, test, bossAloneFromHome } from "./helpers.ts";
+import { phase, yourMove } from "./boss-battle.ts";
 
 /**
  * A boss's attack on a king (Hollow's; Eric, Oct 10), played alone on a phone and a computer with real taps, watched
@@ -22,7 +23,6 @@ const ATTACK_MS = KING_ATTACK.ms;
 const LASHES = KING_ATTACK.lashes;
 // (6.55 s into the Last Stand: 5.55 s before its cut-in got a second longer, Oct 15.)
 const ATTACK_AT = LAST_STAND.attackAt;
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 
 /** Samples the page every animation frame from now on: what the attack shows, against its own start. */
 async function sample(page: Page) {
@@ -114,8 +114,7 @@ test("Hollow's mate: he lashes your king, it topples into the dark, then the res
 test("the God King's Last Stand against Hollow: Hollow lashes him, then he falls and you pick again", async ({ page }) => {
   await page.goto("/?debug&clock=60&boss=hollow&laststand=1");
   await bossAloneFromHome(page);
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
+  await yourMove(page);
   const samples = await sample(page);
   // A knight out: the Last Stand (the test switch) on whatever you play.
   const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
@@ -197,8 +196,7 @@ for (const b of ASSAULTS)
     await page.goto(`/?debug&clock=60&boss=${b.id}&laststand=1`);
     await page.evaluate(() => ((window as any).__soundLog = []));
     await bossAloneFromHome(page);
-    await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-    await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
+    await yourMove(page);
     const samples = await sample(page);
     // Your move, whatever it is, calls the Last Stand. (These bosses' battles start on a named opening: you may be
     // Black, the board turned your way; and in 7 of the library's 970 openings the side to move has no knight move,

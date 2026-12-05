@@ -171,6 +171,8 @@ const stunOn = (m: MooState, turn: number) => (m.stun && m.stun.turn === turn ? 
 /** Moo & Moon: a moonbeam stuns a crowd piece every few moves; the Full Moon, full strength for a few moves and a flurry. */
 export const MOO: BossRules = {
   id: "moo",
+  // (What plays while he thinks, his thinking waiting for it: the Full Moon. BossRules.turnHoldMs.)
+  turnHoldMs: (view, _state, t) => t.fullMoonMs(view),
   // The Full Moon: the meter full as a crowd turn begins, its warning that turn; at the start of his turn, as the crowd's
   // move lands (afterCrowdMove). The trigger (`ultNext`, kept): at the start of his next turn, without the warning. The
   // test switch: warned as the second turn begins.

@@ -1,10 +1,12 @@
-import { BOSS_TIERS, SOLO_ABANDON, XP, XP_DAILY, bossDef, gameCoins, gameXp, isXpNone, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
+import { BOSS_TIERS, SOLO_ABANDON, SOLO_PAY, XP, XP_DAILY, bossDef, gameCoins, gameXp, isXpNone, levelOf, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type SoloPay, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
+import type { SoloMode } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
+import { ABANDONED_BOSS_BATTLE, bossLevelOf } from "./fairplay-bosses.ts";
 import { cond, ledgerAccount, leg, opStatements, type Cond, type Op } from "./ledger.ts";
 import { coinDayOf, coinOps, coinsFor, settleCoins, type CoinPlan } from "./play-coins.ts";
 import { settleBoost } from "./coin-boost.ts";
 import { questStatements, questsPaidBy } from "./quests.ts";
-import { dailyOp, gameRewards, payLevels } from "./rewards.ts";
+import { dailyOp, firstDailyKeyOp, gameRewards, payLevels, payStreak, streakWaiting, waitingLevels } from "./rewards.ts";
 
 /**
  * XP (Eric, Nov 9; core's xp.ts has the rules, XP in settings.ts; docs/decisions/2026-11-09-xp-*.md): the one place that decides a
@@ -23,7 +25,10 @@ import { dailyOp, gameRewards, payLevels } from "./rewards.ts";
  *   - The coin boost (Nov 26; coin-boost.ts, COIN_BOOST): `boost:<game>:<ledger id>`, once the coins are settled, from what they paid.
  * They all go in one batch, with phase 2's daily reward (rewards.ts: `daily:<XP day>:<ledger id>`, once a day, for a game of
  * XP.dailyMinMoves of your own moves); then the level rewards owed at the XP it reached (rewards.ts payLevels: `lvl:<n>:<ledger id>`,
- * once per level; every 2nd level pays since Nov 20). Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
+ * once per level; every 2nd level pays since Nov 20; those it reached and SOLO_PAY.waitingPerGame owed from before), except for a game whose
+ * pay rests on one device's word (`soloPay`, SOLO_PAY, Dec 3: coins only from the day's SOLO_PAY.coinsPerDay since Dec 5, and its levels and its day's streak prize stay owed for the next
+ * games that earn coins). Then the day streak's prizes (rewards.ts payStreak, Dec 3): the day's whose daily reward it paid, and those owed.
+ * Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
  * xp_parts, xp_none: `xpColumns`), so an online result screen can ask for it (GET /api/xp?game=CODE).
  * (Only types come from accounts.ts: it imports this file's helpers while it loads.)
  */
@@ -46,7 +51,8 @@ export const XP_SCHEMA = [
  * A solo game left after SOLO_ABANDON.minMoves of your own moves counts as a loss (Eric, Nov 22; settings.ts SOLO_ABANDON;
  * docs/decisions/2026-11-22-solo-abandon.md). `real_at`: when the device said its minMoves-th own move came (`markSoloGame`; NULL:
  * not yet, so nothing is ever recorded for it); with it, what its loss row needs that the server can't know (the device's word,
- * checked as /api/results checks a result's): the mode, the players, your team, the boss and its tier.
+ * checked as /api/results checks a result's): the mode, the players, your team, the boss and its tier, and how strong he plays (Boss
+ * alone's Maia, else his rating: `boss_level`, Nov 30, for fair play's boss results guard, fairplay-bosses.ts).
  */
 export const XP_COLUMNS = [
   { table: "solo_games", column: "real_at", type: "INTEGER" },
@@ -55,6 +61,7 @@ export const XP_COLUMNS = [
   { table: "solo_games", column: "team", type: "TEXT" },
   { table: "solo_games", column: "boss_id", type: "TEXT" },
   { table: "solo_games", column: "boss_elo", type: "INTEGER" },
+  { table: "solo_games", column: "boss_level", type: "INTEGER" },
 ];
 
 /**
@@ -66,18 +73,22 @@ export const SOLO_TESTED = -1;
 /** A solo game's id: 18 hex characters. */
 const SOLO_GAME = /^[0-9a-f]{18}$/;
 
+/** A solo game's mode as the device names it at its start (null: none, or not one: its result then pays nothing, SOLO_CHECK). */
+export const soloModeOf = (x: unknown): SoloMode | null => (x === "classic" || x === "crowd" || x === "boss" ? x : null);
+
 /**
- * A solo game begins (any solo game: Solo, a Solo raid, Boss alone, a Battle Tower floor): the server notes when, by its own clock.
- * Answers its id. It replaces the one open before it, and that one, if real (past SOLO_ABANDON.minMoves) and still without its result,
- * is recorded as a loss in the same transaction (abandonStatements), unless it's `unsent`: the device's finished game whose result it
- * still has to send (then that result, when it comes, is recorded, with no XP).
+ * A solo game begins (any solo game: Solo, a Solo raid, Boss alone, a Battle Tower floor): the server notes when, by its own clock, and
+ * the mode the device says it is (`mode`, Dec 3: its result must say the same to pay, SOLO_CHECK; a mark keeps it). Answers its id. It
+ * replaces the one open before it, and that one, if real (past SOLO_ABANDON.minMoves) and still without its result, is recorded as a
+ * loss in the same transaction (abandonStatements), unless it's `unsent`: the device's finished game whose result it still has to send
+ * (then that result, when it comes, is recorded, with no XP).
  */
-export async function startSoloGame(sql: Sql, userId: string, now: number, testMinutes: number | null = null, unsent: string | null = null): Promise<string> {
+export async function startSoloGame(sql: Sql, userId: string, now: number, testMinutes: number | null = null, unsent: string | null = null, mode: SoloMode | null = null): Promise<string> {
   const id = newId(9);
   await sql.batch([
     ...abandonStatements(userId, unsent ? { except: unsent } : {}),
     st("DELETE FROM solo_games WHERE user_id = ?", userId),
-    st(`INSERT INTO solo_games (user_id, id, started_at, test_minutes) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)`, userId, id, now, testMinutes, userId),
+    st(`INSERT INTO solo_games (user_id, id, started_at, test_minutes, mode) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)`, userId, id, now, testMinutes, mode, userId),
   ]);
   return id;
 }
@@ -89,11 +100,13 @@ export interface SoloReal {
   team: "w" | "b" | null;
   bossId: string | null;
   bossElo: number | null;
+  /** How strong the boss plays (Boss alone's Maia, else his rating): the guard weighs a left game's loss against it. */
+  bossLevel: number | null;
 }
 
 /** A mark's body as a SoloReal (null: no number of players). */
 export function soloRealOf(b: unknown): SoloReal | null {
-  const o = (b ?? {}) as { mode?: unknown; players?: unknown; team?: unknown; bossId?: unknown; bossElo?: unknown };
+  const o = (b ?? {}) as { mode?: unknown; players?: unknown; team?: unknown; bossId?: unknown; bossElo?: unknown; bossLevel?: unknown };
   if (typeof o.players !== "number" || !Number.isFinite(o.players)) return null;
   const mode = o.mode === "crowd" || o.mode === "boss" ? o.mode : "classic";
   return {
@@ -102,18 +115,20 @@ export function soloRealOf(b: unknown): SoloReal | null {
     team: o.team === "w" || o.team === "b" ? o.team : null,
     bossId: typeof o.bossId === "string" && bossDef(o.bossId) ? o.bossId : null,
     bossElo: mode === "boss" && typeof o.bossElo === "number" && BOSS_TIERS.includes(o.bossElo) ? o.bossElo : null,
+    bossLevel: mode === "boss" ? bossLevelOf(o.bossLevel) : null,
   };
 }
 
 /**
  * The game is real (POST /api/xp/solo/real, sent once by the app at your SOLO_ABANDON.minMoves-th own move): left now, it would be
  * recorded as a loss. Only the account's open game, once, and never an admin's test game where test switches are off (SOLO_TESTED);
- * the app never sends it for a Battle Tower floor or a game with a test switch on. False: no such game open (finished, replaced).
+ * the app never sends it for a Battle Tower floor or a game with a test switch on. The mode its start named stays (Dec 3); a start that
+ * named none takes the mark's. False: no such game open (finished, replaced).
  */
 export async function markSoloGame(sql: Sql, userId: string, game: unknown, real: SoloReal, now: number): Promise<boolean> {
   if (!soloGameKey(game)) return false;
   const row = await sql.first<{ id: string }>(
-    `UPDATE solo_games SET real_at = ?, mode = ?, players = ?, team = ?, boss_id = ?, boss_elo = ?
+    `UPDATE solo_games SET real_at = ?, mode = COALESCE(mode, ?), players = ?, team = ?, boss_id = ?, boss_elo = ?, boss_level = ?
      WHERE user_id = ? AND id = ? AND real_at IS NULL AND (test_minutes IS NULL OR test_minutes <> ${SOLO_TESTED}) RETURNING id`,
     now,
     real.mode,
@@ -121,6 +136,7 @@ export async function markSoloGame(sql: Sql, userId: string, game: unknown, real
     real.team,
     real.bossId,
     real.bossElo,
+    real.bossLevel,
     userId,
     game,
   );
@@ -148,11 +164,18 @@ export interface AbandonWhich {
  * became real, no XP, nothing ranked; then (with `drop`) take it off. In one transaction with whatever comes after, the row is read
  * and taken off at once, so a result coming in meanwhile (endSoloGame) either took it first, and this records nothing, or finds it
  * gone. Never twice: the loss keeps the game's id (`results.solo_game`), and neither it nor a late result (recordResult's
- * `soloGame`) is written beside a row of the same game. A deleted account gets nothing (`users`).
+ * `soloGame`) is written beside a row of the same game. A deleted account gets nothing (`users`). A boss battle's loss goes to fair
+ * play's boss results guard too, first, under the same conditions (fairplay-bosses.ts ABANDONED_BOSS_BATTLE: the review of #1088, S4).
  */
 export function abandonStatements(userId: string, which: AbandonWhich, drop = false): Stmt[] {
   const { cond, params } = abandonWhere(userId, which);
   return [
+    st(
+      ABANDONED_BOSS_BATTLE(
+        `${cond("s.")} AND EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id) AND NOT EXISTS (SELECT 1 FROM results r WHERE r.user_id = s.user_id AND r.solo_game = s.id)`,
+      ),
+      ...params,
+    ),
     st(
       `INSERT INTO results (user_id, mode, online, placement, players, team, team_won, played_at, boss_elo, boss_id, ranked, held, abandoned, solo_game)
        SELECT s.user_id, s.mode, 0, s.players, s.players, s.team, CASE WHEN s.team IS NOT NULL OR s.mode = 'boss' THEN 0 END, s.real_at, s.boss_elo,
@@ -226,15 +249,20 @@ export const soloGameKey = (game: unknown): string | null => (typeof game === "s
 const st = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
 
 /**
- * A solo game's end, as its result comes in: its time by the server's clock (and the test switch's minutes), once. Null: unknown,
- * or finished already. (Taken off before its XP is granted: if the grant then throws, that game's time is lost and a retry can't
- * get it back, as its result is answered "no XP". Rare (a failed write), and the safe way round: never paid twice.)
+ * A solo game's end, as its result comes in: its time by the server's clock (and the test switch's minutes), and the mode its start
+ * named (Dec 3), once. Null: unknown, or finished already. (Taken off before its XP is granted: if the grant then throws, that game's
+ * time is lost and a retry can't get it back, as its result is answered "no XP". Rare (a failed write), and the safe way round: never
+ * paid twice.)
  */
-export async function endSoloGame(sql: Sql, userId: string, game: unknown, now: number): Promise<{ id: string; ms: number; testMinutes: number | null } | null> {
+export async function endSoloGame(sql: Sql, userId: string, game: unknown, now: number): Promise<{ id: string; ms: number; testMinutes: number | null; mode: SoloMode | null } | null> {
   const id = soloGameKey(game);
   if (!id) return null;
-  const row = await sql.first<{ started_at: number; test_minutes: number | null }>("DELETE FROM solo_games WHERE user_id = ? AND id = ? RETURNING started_at, test_minutes", userId, id);
-  return row ? { id, ms: Math.max(0, now - row.started_at), testMinutes: row.test_minutes } : null;
+  const row = await sql.first<{ started_at: number; test_minutes: number | null; mode: string | null }>(
+    "DELETE FROM solo_games WHERE user_id = ? AND id = ? RETURNING started_at, test_minutes, mode",
+    userId,
+    id,
+  );
+  return row ? { id, ms: Math.max(0, now - row.started_at), testMinutes: row.test_minutes, mode: soloModeOf(row.mode) } : null;
 }
 
 /** How the win bonus is capped for this game. */
@@ -269,6 +297,14 @@ export interface XpGame {
    * bonus), as every other game on one device's word (docs/decisions/2026-11-25-play-coins.md, call 5). XP keeps its own rules.
    */
   soloCoins?: boolean;
+  /**
+   * The game's pay rests on one device's word (SOLO_PAY, Eric's option 2, Dec 3): a result the device reported (`device`: POST
+   * /api/results), or a room with nobody to check the boss (`party`: a Boss Battle party; `alone`: a boss raid with one person in it;
+   * lobby-do.ts soloPayRoom). XP, the daily reward and quests as ever; play coins only from the day's small SOLO_PAY.coinsPerDay (Dec 5;
+   * play-coins.ts PLAY_SOLO: the solo rule, no bonus), never boosted, so no coin boost minutes spent; and, with SOLO_PAY.levelsWait, the levels it reaches aren't paid here: they stay owed, paid by the next games that
+   * earn coins (payLevels: SOLO_PAY.waitingPerGame a game beyond their own), and its rewards say which wait (`wait`) for the card.
+   */
+  soloPay?: SoloPay;
 }
 
 const newId = (bytes = 9) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -282,8 +318,8 @@ export async function xpOf(sql: Sql, userId: string): Promise<number> {
 const SOLO = "solo";
 
 /**
- * Who this is, for the rules: a guest (no sign-in identity), banned, held by fair play (in review or banned: no coins, as ranked's
- * coins before them), their XP now, their ledger id (null: none yet), for the solo cap, the solo time XP already paid this XP
+ * Who this is, for the rules: a guest (no sign-in identity), banned, held by fair play (in review or banned: no coins; since Dec 3 a
+ * player in review is rated like anyone, so this is the only thing review still holds back), their XP now, their ledger id (null: none yet), for the solo cap, the solo time XP already paid this XP
  * day, and (Nov 26) the coin boost's minutes left and whether this game's boost op is in already (`game`: its key): one read. Null: no
  * such account (deleted).
  */
@@ -379,6 +415,8 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   const solo = game.cap === "solo";
   // (The daily reward: a game of XP.dailyMinMoves of your own moves; solo, also XP.dailySoloMinMinutes of the server's own time.)
   const daily = game.facts.moves >= XP.dailyMinMoves && (!solo || game.facts.ms >= XP.dailySoloMinMinutes * 60_000) ? dailyOp(me, day, game.key, game.now) : null;
+  // (A new account's first daily reward has its key too, Dec 3: right after the daily op in the batch, guarded on it going in.)
+  const firstKey = daily ? firstDailyKeyOp(me, game.key, game.now) : null;
   const soloLimit = XP.soloMinutesPerDay * XP.perMinute;
   const timeXp = solo ? Math.max(0, Math.min(g.time, soloLimit - (who.solo ?? 0))) : g.time;
   const time: Op = {
@@ -400,12 +438,23 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   };
   // (Play coins, Nov 25: worked out as if this batch's time and win ops go in; their guards check that they did, and the day's
   // coins in the same statement. One refused is worked out again after the batch: play-coins.ts settleCoins.)
-  const plan: CoinPlan = { key: game.key, now: game.now, day, xp: g, solo: solo || !!game.soloCoins, held: !!who.held, result: game.coin ?? {}, timeOp: time.id, winOp: win.id };
+  const plan: CoinPlan = {
+    key: game.key,
+    now: game.now,
+    day,
+    xp: g,
+    solo: solo || !!game.soloCoins,
+    held: !!who.held,
+    result: game.coin ?? {},
+    timeOp: time.id,
+    winOp: win.id,
+    ...(game.soloPay ? { soloPay: game.soloPay } : {}),
+  };
   const coinDay = await coinDayOf(sql, me.account, day);
   const coins0 = coinsFor(plan, coinDay, timeXp, g.win > 0);
   const coinsTried = coins0.none ? [] : coinOps(me, plan, coins0, coinDay, { won: g.win > 0 });
   const nonces = new Map<Op, string>();
-  for (const op of [time, win, ...(daily ? [daily] : []), ...coinsTried]) if (op.legs.length) nonces.set(op, newId());
+  for (const op of [time, win, ...(daily ? [daily] : []), ...(firstKey ? [firstKey] : []), ...coinsTried]) if (op.legs.length) nonces.set(op, newId());
   // (Quests, phase 3: this game's progress and any quest it completes, in the same batch, after the win op: a win quest moves only if
   // the win's XP went in. A failure to read them costs the quests, never the game's XP.)
   const quests = game.quest
@@ -448,18 +497,36 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   const settled: PlayCoins = coins0.none ? coins0 : await settleCoins(sql, me, plan, coinsTried);
   // (The coin boost, Nov 26: on the coins as paid, by the game's counted minutes (solo: those XP paid). Only read when there's a boost
   // running or this game's boost is in already (a replay: it answers it), both from the first read: no read for an unboosted game.)
+  // (A game on one device's word (SOLO_PAY, Dec 5) is never boosted: its small allowance is all it pays, and it spends no boost minutes.)
   const coins: PlayCoins =
-    settled.none || !(who.boost > 0 || who.boosted) ? settled : await settleBoost(sql, me, { key: game.key, now: game.now, minutes: solo ? Math.floor(timePaid / XP.perMinute) : g.minutes }, settled);
-  // (The cap took all of it: say so as the reason, not a box of +0s; its coins too.)
-  if (solo && g.time && !gained) return { ...xpGrant(after?.xp ?? who.xp, [], "limit"), coins: coins.play || coins.bonus ? coins : { ...coins, none: "limit" as const } };
+    settled.none || settled.soloPay || !(who.boost > 0 || who.boosted) ? settled : await settleBoost(sql, me, { key: game.key, now: game.now, minutes: solo ? Math.floor(timePaid / XP.perMinute) : g.minutes }, settled);
+  // (The cap took all of it: say so as the reason, not a box of +0s; its coins too, unless they paid or have a reason already (SOLO_PAY's
+  // kind while its allowance is off).)
+  if (solo && g.time && !gained) return { ...xpGrant(after?.xp ?? who.xp, [], "limit"), coins: coins.play || coins.bonus || coins.none ? coins : { ...coins, none: "limit" as const } };
   // (The levels owed at the XP it reached: paid once each, their legs naming this game, so its result answers them; then this
   // game's rewards as the ledger has them, so a replay answers the same.)
   // (A failure here leaves the levels owed (paid at the next game, never twice) and must not cost the box this game's XP, already in:
   // review of #574, m4.)
+  // (A game whose pay rests on one device's word (SOLO_PAY.levelsWait, Dec 3) pays none: they stay owed, and the levels it reached that
+  // owe something are told (`wait`), read as they stand, so a replay after a later game paid them tells none. Any other pays those it
+  // reached and SOLO_PAY.waitingPerGame of those owed from before it: the review of #1204, S2.)
+  const levelsWait = !!game.soloPay && SOLO_PAY.levelsWait;
+  const xpBefore = Math.max(0, (after?.xp ?? 0) - gained);
+  let wait: Awaited<ReturnType<typeof waitingLevels>>;
   try {
-    await payLevels(sql, me, after?.xp ?? 0, game.key, game.now);
+    if (levelsWait) wait = await waitingLevels(sql, me, levelOf(xpBefore), levelOf(after?.xp ?? 0));
+    else await payLevels(sql, me, xpBefore, after?.xp ?? 0, game.key, game.now);
   } catch (e) {
-    console.error("payLevels", e);
+    console.error(levelsWait ? "waitingLevels" : "payLevels", e);
+  }
+  // (The day streak's prizes follow the levels (Dec 3): a game on one device's word tells its day's prize as waiting; any other pays its
+  // own day's and SOLO_PAY.waitingPerGame of those owed. Their own try: a failure leaves them owed, never costs the game's XP or daily.)
+  let streakWait: Awaited<ReturnType<typeof streakWaiting>>;
+  try {
+    if (levelsWait) streakWait = await streakWaiting(sql, me, game.key);
+    else await payStreak(sql, me, game.key, game.now);
+  } catch (e) {
+    console.error(levelsWait ? "streakWaiting" : "payStreak", e);
   }
   // (Its own try: a failed level payout must not hide the daily reward's crate, already paid above. Delta review n2.)
   let rewards: Awaited<ReturnType<typeof gameRewards>> | undefined;
@@ -468,6 +535,8 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   } catch (e) {
     console.error("gameRewards", e);
   }
+  if (wait) rewards = { ...(rewards ?? { crate: XP.rewardCrate, daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [] }), wait };
+  if (streakWait) rewards = { ...(rewards ?? { crate: XP.rewardCrate, daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [] }), streak: streakWait };
   return { ...xpGrant(Math.max(0, (after?.xp ?? 0) - gained), parts, undefined, rewards), coins };
 }
 
@@ -495,7 +564,7 @@ export function xpFromRow(r: { xp_before: number | null; xp_parts: string | null
 }
 
 /** How long a result screen may ask for its game's XP. */
-const ASK_WITHIN_MS = 2 * 3_600_000;
+export const ASK_WITHIN_MS = 2 * 3_600_000;
 
 /** Your XP from an online game (its lobby's code), as its result row keeps it: the result screen asks. Null: not written yet. */
 export async function gameXpOf(sql: Sql, userId: string, code: unknown, now: number): Promise<XpGrant | null> {

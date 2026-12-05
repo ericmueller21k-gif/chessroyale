@@ -22,15 +22,25 @@ export const E2E_STATE = resolve(process.env.E2E_STATE_DIR || ".wrangler/state")
  */
 const TUTORIAL_SEEN_KEY = "hunchess.tutorial.dismissed";
 
+/**
+ * A first 50 v 50's coach lines (packages/app/src/crowd-coach.ts, COACHED_KEY; Dec 3) take the status box's "Waiting…" in a player's first
+ * matches; contexts that skip the walkthrough start past them too. A test of the coach sets the key to "0" in its page.
+ */
+const CROWD_COACHED_KEY = "hunchess.crowdCoached";
+
 /** Sets the walkthrough's "don't show again" flag in every page the context opens, once (a reload keeps what the page saved). */
 async function markSeen(context: import("@playwright/test").BrowserContext) {
-  await context.addInitScript((k: string) => {
-    try {
-      if (!localStorage.getItem(k)) localStorage.setItem(k, "1");
-    } catch {
-      /* no storage: the walkthrough would show over the screen */
-    }
-  }, TUTORIAL_SEEN_KEY);
+  await context.addInitScript(
+    ([k, coached]: string[]) => {
+      try {
+        if (!localStorage.getItem(k!)) localStorage.setItem(k!, "1");
+        if (localStorage.getItem(coached!) === null) localStorage.setItem(coached!, "99");
+      } catch {
+        /* no storage: the walkthrough would show over the screen */
+      }
+    },
+    [TUTORIAL_SEEN_KEY, CROWD_COACHED_KEY],
+  );
 }
 
 /** Whether contexts made now start with the walkthrough seen (set per test from the `tutorialSeen` option, below). */
@@ -58,6 +68,37 @@ async function markQuestsSeen(context: import("@playwright/test").BrowserContext
   );
 }
 let questsSeenDefault = true;
+
+/**
+ * A new player's first games (packages/app/src/first-games.ts, GAMES_KEY; Dec 3): home's pop-ups wait for a first finished game, and the
+ * bots of a bots-only 50 v 50 vote Strong and Normal in the first few. Every context starts with this device's count past them, so tests
+ * see home and the votes as before. A test of a new player sets `test.use({ newPlayer: true })`.
+ */
+async function markPastFirstGames(context: import("@playwright/test").BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("hunchess.gamesFinished")) localStorage.setItem("hunchess.gamesFinished", "99");
+    } catch {
+      /* no storage: a new player's first games */
+    }
+  });
+}
+let newPlayerDefault = false;
+
+/**
+ * The Weekly Cup keeps out of the way (packages/app/src/events.ts, EVENTS_QUIET_KEY; Dec 3): its pop-up opens over home by itself once a
+ * week, which would block a signed-in test's clicks, and a computer's live window shows a live Cup's board (e2e/events.spec.ts runs one),
+ * so every context starts with both off. A test of them sets `hunchess.events.test` and removes the key in its page.
+ */
+async function quietEvents(context: import("@playwright/test").BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (localStorage.getItem("hunchess.events.test") !== "1") localStorage.setItem("hunchess.events.quiet", "1");
+    } catch {
+      /* no storage: the pop-up may show over home */
+    }
+  });
+}
 
 /**
  * The renderer watchdog (Nov 24; docs/decisions/2026-11-24-renderer-watchdog.md). Twice in CI (moo.spec Nov 20, boss-bar.spec Nov 24) a
@@ -144,7 +185,7 @@ async function watchRenderer(page: Page, testInfo: import("@playwright/test").Te
   };
 }
 
-export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void }>({
+export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
   tutorialSeen: [true, { option: true }],
   // Sets the default for this test's contexts, then puts it back.
   seenDefaultForTest: [
@@ -156,11 +197,14 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
     { auto: true },
   ],
   questsSeen: [true, { option: true }],
+  newPlayer: [false, { option: true }],
   questsSeenForTest: [
-    async ({ questsSeen }, use) => {
+    async ({ questsSeen, newPlayer }, use) => {
       questsSeenDefault = questsSeen;
+      newPlayerDefault = newPlayer;
       await use();
       questsSeenDefault = true;
+      newPlayerDefault = false;
     },
     { auto: true },
   ],
@@ -174,8 +218,10 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
   ],
   // (After both defaults are set: the context is made by the first fixture that asks for it, with the defaults then in force.)
   seenQuests: [
-    async ({ context, questsSeen, questsSeenForTest: _ }, use) => {
+    async ({ context, questsSeen, newPlayer, questsSeenForTest: _ }, use) => {
       if (questsSeen) await markQuestsSeen(context);
+      if (!newPlayer) await markPastFirstGames(context);
+      await quietEvents(context);
       await use();
     },
     { auto: true },
@@ -188,6 +234,8 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
         const ctx = await real(options);
         if (seenDefault) await markSeen(ctx);
         if (questsSeenDefault) await markQuestsSeen(ctx);
+        if (!newPlayerDefault) await markPastFirstGames(ctx);
+        await quietEvents(ctx);
         return ctx;
       }) as typeof browser.newContext;
       await use(browser);
@@ -223,6 +271,27 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
  * The board's parts, as selectors (board/OwnBoard.tsx: docs/areas/board.md). Tests use these, so a change to the
  * board's elements is one change here.
  */
+/** True when `a` and `b` match, numbers within 0.05 px (`toBeCloseTo(v, 1)`), everything else exactly. */
+function sameBoxes(a: unknown, b: unknown): boolean {
+  if (typeof a === "number" && typeof b === "number") return a === b || Math.abs(a - b) < 0.05;
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameBoxes(v, b[i]));
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const ka = Object.keys(a).filter((k) => (a as any)[k] !== undefined), kb = Object.keys(b).filter((k) => (b as any)[k] !== undefined);
+    return ka.length === kb.length && ka.every((k) => sameBoxes((a as any)[k], (b as any)[k]));
+  }
+  return Object.is(a, b);
+}
+
+/**
+ * The one way a spec compares layout boxes (x, y, width, height, their differences, or arrays and objects of them) for "the same":
+ * to 0.1 px (each number within 0.05, as `toBeCloseTo(v, 1)`), the rest of the value exactly. Fractional layouts (a centered column,
+ * `zoom`) make boxes fractional, and exact `toBe`/`toEqual` then fails by float noise with nothing moved (341.1 vs 341.09999999999997,
+ * Dec 2-3). On a miss it fails as `toEqual`, with the whole diff. (One number in an `expect.poll`: `toBeCloseTo(v, 1)`, the same.)
+ */
+export function expectSameBoxes<T>(actual: T, expected: T, message?: string) {
+  if (!sameBoxes(actual, expected)) expect(actual as unknown, message).toEqual(expected);
+}
+
 export const BOARD_SEL = {
   /** The board element, with its `orientation-white` / `orientation-black` class. */
   wrap: ".hb",
@@ -248,14 +317,21 @@ export const BOARD_SEL = {
  * Nov 20), and a mate: recluse's a3, a4, a5, a6 against the Hidden Boss's child let in Qxf2#, and the match ended before the test's
  * Win this form (Nov 20). One picker for every spec that just needs a move.
  */
-export function pickMove(fen: string, { allowed = null, prefer }: { allowed?: readonly string[] | null; prefer?: (m: Move) => boolean } = {}): string {
+export function pickMove(
+  fen: string,
+  { allowed = null, prefer, byName = false }: { allowed?: readonly string[] | null; prefer?: (m: Move) => boolean; byName?: boolean } = {},
+): string {
   const c = new Chess(fen);
   const legal = c.moves({ verbose: true }).filter((m) => !allowed || allowed.includes(m.lan));
   if (!legal.length) throw new Error(`pickMove: no move the game takes in ${fen}`);
   const quiet = (m: Move) => !m.captured && !m.promotion;
   const rank = (m: Move) => (quiet(m) ? (prefer?.(m) ? 0 : 1) : 2);
-  // (A stable order: chess.js's own within each rank.)
-  const order = legal.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map((x) => x.m);
+  // (A stable order: chess.js's own within each rank; `byName`: the moves' names in order, "b1a3" before "b1c3" before "g1f3": a knight
+  // goes out and comes back, the knights' shuffle boss-smoke.spec's bosses' passives were tuned to.)
+  const order = legal
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => rank(a.m) - rank(b.m) || (byName ? (a.m.lan < b.m.lan ? -1 : a.m.lan > b.m.lan ? 1 : 0) : a.i - b.i))
+    .map((x) => x.m);
   const letsMate = (m: Move) => {
     c.move({ from: m.from, to: m.to, promotion: m.promotion });
     const mate = c.moves({ verbose: true }).some((r) => {
@@ -315,6 +391,33 @@ export async function endBattle(page: Page, outcome: "win" | "loss" | "draw") {
  * The front door, as a player uses it. Your name is your profile's: `named` sets the one a fresh device's guest
  * account is made with (before the first visit).
  */
+/**
+ * Signed in with chat on (the account's switch, saved), from a page that shows PLAY, which is then loaded again. Since Dec 3 a guest or a
+ * device answered too young reads a match's and a lobby's chat and sends nothing (docs/decisions/2026-12-03-guest-chat-view.md), so a
+ * test that sends there uses a player like this.
+ */
+export async function chatTyper(page: Page) {
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await asSignedIn(page);
+  expect((await page.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+}
+
+/**
+ * This account's chat turned on (users.chat_on), as a player who accepted "Turn on chat?" has it, straight in the local database: for a
+ * page not yet loaded, or loaded again after. Since Dec 3 every chat honors it, the town's too (docs/decisions/2026-12-03-guest-chat-view.md).
+ */
+export async function chatOnFor(page: Page, accountId: string) {
+  await localSql(page, "UPDATE users SET chat_on = 1 WHERE id = ?", accountId);
+}
+
+/** A quick line, sent from the typed field's quick chat button (Nov 8) in the chat at `root` (a selector). */
+export async function quickLine(page: Page, root: string, text: string) {
+  await page.locator(root).getByRole("button", { name: "Quick chat: your lines" }).click();
+  await page.locator(`${root} .qtype .qchip`, { hasText: text }).click();
+}
+
 export async function named(page: Page, name: string) {
   await page.addInitScript((n) => {
     try {
@@ -601,10 +704,18 @@ export async function switchesOff(page: Page) {
   });
 }
 
+/**
+ * A request that reads your profile: a GET of /api/me, or the app's load, which posts to /api/me when it settles a solo game left (since
+ * Dec 3: never a write on a GET; server api.ts). A test that answers the profile for the server answers these and lets the rest through
+ * (a PATCH, /api/me/delete).
+ */
+export const readsProfile = (r: { method(): string; url(): string }) =>
+  r.method() === "GET" || (r.method() === "POST" && new URL(r.url()).pathname === "/api/me");
+
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 export async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     try {
       const res = await route.fetch();
       const body = await res.json().catch(() => null);
@@ -644,9 +755,11 @@ export async function asSignedIn(page: Page, label = "player", opts: { welcomeNo
  * answer comes (App.tsx renders the town ahead of the account's splash), so a test can get here first: `page.request` would
  * then go without the session cookie and make a second guest, and the page's own answer, landing after, would put its cookie
  * back. The email went on the other guest and the reload was a guest's (main 356dc03, town-chat.spec.ts "two signed-in
- * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks.
+ * players…", Bo's typing line greyed "Sign in to chat"). So this waits for the page's session cookie before it asks. A spec reads a
+ * page's account id with this, never a `/api/me` of its own right after a `goto`: fairplay.spec.ts's did, and on #1204's CI run the
+ * app's answer landed last, so the judge took the test's games as another account's and answered "Not found" (Dec 3).
  */
-async function pageAccountId(page: Page): Promise<string> {
+export async function pageAccountId(page: Page): Promise<string> {
   // (A page that hasn't opened the app yet has no request of its own in flight: its /api/me here makes its account.)
   if (page.url() !== "about:blank")
     await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "hc_session"), { message: "the page's own account (its session cookie)", timeout: 20_000 }).toBe(true);
@@ -712,6 +825,43 @@ export async function giveCrates(page: Page, crate: string, n: number, keys = n)
     `INSERT INTO series_crates (user_id, crate, n) VALUES ('${user}', '${crate}', ${n}) ON CONFLICT (user_id, crate) DO UPDATE SET n = n + excluded.n; ` +
       `INSERT INTO wallets (user_id, crate_keys) VALUES ('${user}', ${keys}) ON CONFLICT (user_id) DO UPDATE SET crate_keys = crate_keys + excluded.crate_keys`,
   );
+}
+
+/**
+ * Sets this page's account's coins straight in the local database (Dec 3: the Crate Key's buy), as `giveCrates` gives crates. No ledger
+ * rows (the local database's ledger check isn't run in tests). Reload for the app to see them.
+ */
+export async function setCoins(page: Page, coins: number) {
+  const user = await pageAccountId(page);
+  await localSql(page, `INSERT INTO wallets (user_id, coins) VALUES ('${user}', ${Math.round(coins)}) ON CONFLICT (user_id) DO UPDATE SET coins = excluded.coins`);
+}
+
+/**
+ * Gives this page's account a daily crate in its ledger from before (Dec 3), so its next daily reward isn't its first and has no first
+ * daily key (XP.firstDailyKeys): an account whose daily rewards began before Dec 3. Only the ledger's row: no crate to hold.
+ */
+export async function hadDailyBefore(page: Page) {
+  const user = await pageAccountId(page);
+  await localSql(
+    page,
+    `INSERT INTO ledger_accounts (user_id, account) VALUES ('${user}', lower(hex(randomblob(12)))) ON CONFLICT (user_id) DO NOTHING; ` +
+      `INSERT INTO ledger (op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce) ` +
+      `SELECT 'daily:0:' || account, 0, account, 'series_crate', 'winter-1', 1, 'daily', 'e2e:before', 0, 'e2e' FROM ledger_accounts WHERE user_id = '${user}'`,
+  );
+}
+
+/**
+ * The coin strip's own checks (its look, count and sounds) on a game played on the device, which pays only from the day's small
+ * SOLO_PAY.coinsPerDay (Dec 3 to 5: none): the server's real answer to the result, with `play` play coins put in its grant for the screen
+ * to show as an online game's strip (the day's play line and its parts). The account's coins stay the server's.
+ */
+export async function showSoloCoins(page: Page, play: number) {
+  await page.route("**/api/results", async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { xp?: { coins?: unknown } | null };
+    if (body.xp) body.xp.coins = { play, bonus: 0, parts: [], step: null, today: { play, bonus: 0 } };
+    await route.fulfill({ response: res, json: body });
+  });
 }
 
 /**
@@ -815,7 +965,7 @@ export async function quickTap(page: Page, x: number, y: number) {
  * What `__townAt` finds in the street town: a boss or a home (by its id), the Colosseum, a statue, a table, a bot (by its index), a player,
  * or a square (`[c, r]`: "tap-square", the point of it a tap reaches; "square", its middle).
  */
-export type TownThing = "boss" | "home" | "coliseum" | "statue" | "table" | "bot" | "player" | "tap-square" | "square";
+export type TownThing = "boss" | "home" | "coliseum" | "statue" | "table" | "bot" | "player" | "tap-square" | "square" | "shop";
 /** A thing's id for `__townAt`: a home's or a boss's id, an index, a player's uid or a square. */
 export type TownId = string | number | readonly [number, number];
 
@@ -988,7 +1138,7 @@ export const NAME_BAR_PX = 34;
 export const boardTarget = (s: RealScreen) => s.height - 2 * NAME_BAR_PX - 40;
 
 /** A window on a real screen: its size and device scale, a computer's mouse. */
-export const realScreenContext = (browser: import("@playwright/test").Browser, s: RealScreen) =>
+export const realScreenContext = (browser: import("@playwright/test").Browser, s: { width: number; height: number; scale: number }) =>
   browser.newContext({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, isMobile: false, hasTouch: false });
 
 /**
@@ -1049,6 +1199,126 @@ export async function endGaps(page: Page, root: string) {
     const gaps = items.slice(1).map((e, i) => ({ between: `${name(items[i]!)} → ${name(e)}`, px: e.getBoundingClientRect().top - items[i]!.getBoundingClientRect().bottom }));
     const spread = [top, ...top.querySelectorAll(".es-rewards")].map((e) => getComputedStyle(e).justifyContent).filter((j) => /space-|stretch/.test(j));
     const grow = items.filter((e) => Number(getComputedStyle(e).flexGrow) > 0 && !e.classList.contains("results-review")).map(name);
-    return { token: parseFloat(getComputedStyle(top).rowGap) * (parseFloat(getComputedStyle(top).zoom) || 1), gaps, spread, grow };
+    // (The zoom it's drawn at, its parents' included (`currentCSSZoom`): the 1 v 1's panel is zoomed on a tall window, Dec 2.)
+    const zoom = (top as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? (parseFloat(getComputedStyle(top).zoom) || 1);
+    return { token: parseFloat(getComputedStyle(top).rowGap) * zoom, gaps, spread, grow };
   }, root);
+}
+
+/**
+ * One frame of a crate opening, as `watchOpening` records it. `line`: the gold line's opacity. `rise`: on the frames the item shows over
+ * the box, the item's middle and the box's top and bottom (client px), and on the first of them `start`, the item's middle at its rise's
+ * first moment (Dec 5: read from its animation, not this frame's place, which a late frame on a busy machine caught already 124 px up).
+ */
+export type OpeningFrame = {
+  t: number;
+  x: number | null;
+  opening: boolean;
+  banner: boolean;
+  room: number | null;
+  line: number | null;
+  rise: { y: number; top: number; bottom: number; start?: number } | null;
+  shown: boolean;
+};
+
+/**
+ * Records a crate opening frame by frame (Dec 2, Eric on a boss crate's: "it should function the same";
+ * docs/decisions/2026-12-02-boss-crate-open.md), from the moment its layer is inserted (a MutationObserver, so its first frame too) until
+ * its reveal card shows: each frame's strip position, whether "Opening…" shows, whether Transcendent's banner is up, and how many frames
+ * the shop room under it has drawn (null outside a room). Call it before the tap that opens; await the answer it gives after the tap.
+ */
+export async function watchOpening(page: Page): Promise<() => Promise<OpeningFrame[]>> {
+  await page.evaluate(() => {
+    const rec = { frames: [] as unknown[], done: false, riseRead: false };
+    (window as unknown as { __opening: typeof rec }).__opening = rec;
+    const t0 = performance.now();
+    const sample = () => {
+      const stage = ".cox-stage:not(.cox-ahead)";
+      const track = document.querySelector<HTMLElement>(`${stage} .cox-track.sharp`);
+      const line = document.querySelector<HTMLElement>(`${stage} .cox-line`);
+      const room = (window as unknown as { __shopCam?: () => { frames: number } | null }).__shopCam?.()?.frames ?? null;
+      const item = document.querySelector<HTMLElement>(`${stage} .cox-item`);
+      const box = document.querySelector<HTMLElement>(`${stage} .cox-box`);
+      const body = document.querySelector<HTMLElement>(`${stage} .cox-box-body`);
+      let rise = null;
+      if (item && box && body && Number(getComputedStyle(item).opacity) > 0.01 && Number(getComputedStyle(box).opacity) > 0.5 && Number(getComputedStyle(body).opacity) > 0.5) {
+        const i = item.getBoundingClientRect();
+        const b = body.getBoundingClientRect();
+        rise = { y: Math.round(i.top + i.height / 2), top: Math.round(b.top), bottom: Math.round(b.bottom) } as { y: number; top: number; bottom: number; start?: number };
+        // (Where the rise began, on the first frame it shows: its animation set to its first moment and back, in this one task, so no
+        // frame is drawn between and its clock is where it was. The first frame itself can come any time into the rise: Dec 5, #1255.)
+        const a = item.getAnimations()[0];
+        if (a && !rec.riseRead) {
+          rec.riseRead = true;
+          const was = a.currentTime;
+          a.currentTime = Number(a.effect!.getTiming().delay);
+          const s = item.getBoundingClientRect();
+          rise.start = Math.round(s.top + s.height / 2);
+          a.currentTime = was;
+        }
+      }
+      rec.frames.push({
+        t: Math.round(performance.now() - t0),
+        x: track ? new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 : null,
+        opening: document.querySelector(".cox-status")?.textContent === "Opening…",
+        banner: !!document.querySelector(".fischer-stage"),
+        room,
+        line: line ? Number(getComputedStyle(line).opacity) : null,
+        rise,
+        shown: !!track && !document.querySelector(`${stage}.cox-wait`),
+      });
+    };
+    const tick = () => {
+      sample();
+      const card = document.querySelector<HTMLElement>(".crate-opening .reveal-card");
+      if (card && getComputedStyle(card).visibility === "visible") rec.done = true;
+      else requestAnimationFrame(tick);
+    };
+    const mo = new MutationObserver(() => {
+      if (!document.querySelector(".cox-layer")) return;
+      mo.disconnect();
+      sample();
+      requestAnimationFrame(tick);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  });
+  return async () => {
+    await page.waitForFunction(() => (window as unknown as { __opening: { done: boolean } }).__opening.done, null, { timeout: 60_000 });
+    return page.evaluate(() => (window as unknown as { __opening: { frames: OpeningFrame[] } }).__opening.frames);
+  };
+}
+
+/**
+ * The first frames every crate's opening shows, wherever it was opened (Dec 2): the strip laid out, unseen, under "Opening…" from the
+ * layer's first frame; shown once everything is in and held still `stillMs` from its first frame shown; then the pull-back (only against the spin, at most `pullPx`), then the spin one way only, with no frame jumping
+ * back, until the strip stops. A shop room under it (a boss crate's "Open now", the claw machine) draws no frames meanwhile.
+ * (Dec 2, Eric on a series crate's: "wonky right when the animation starts"; docs/decisions/2026-12-02-crate-open-start.md.) The gold
+ * line shows one brightness from the first frame until the spin (it was drawn bright, then dimmed as the strip was set up), and the
+ * item's rise begins inside its box (it came down from above the strip).
+ */
+export function expectOpeningStart(frames: OpeningFrame[], { pullPx, stillMs }: { pullPx: number; stillMs: number }) {
+  const at = (f: OpeningFrame) => `at ${f.t} ms: ${JSON.stringify(f)}`;
+  expect(frames.length, "frames recorded").toBeGreaterThan(30);
+  expect(frames[0], "its first frame: the strip drawn and at rest, under Opening…").toMatchObject({ x: 0, opening: true });
+  // (Until the spin: its own glow starts with it.)
+  const still = frames.slice(0, Math.max(1, frames.findIndex((f) => f.x !== null && f.x < 0)));
+  for (const f of still) expect(f.line!, `the line as on the first frame until the spin ${at(f)}`).toBeCloseTo(frames[0]!.line!, 2);
+  // (Shown only once everything is in, then still for the same beat every time before its pull-back: Eric, Dec 2, "a consistent feel".)
+  const up = frames.find((f) => f.shown);
+  const moves = frames.find((f) => f.x !== null && f.x !== 0);
+  expect(up && moves && moves.t - up.t, `the strip still ${stillMs} ms from its first frame shown ${up && at(up)} to its first move ${moves && at(moves)}`).toBeGreaterThanOrEqual(stillMs - 20);
+  expect(moves!.t - up!.t, `…and no longer ${at(moves!)}`).toBeLessThanOrEqual(stillMs + 250);
+  const rise = frames.find((f) => f.rise);
+  if (rise) expect(rise.rise!.start! >= rise.rise!.top && rise.rise!.start! <= rise.rise!.bottom, `the item's rise begins in its box ${at(rise)}`).toBe(true);
+  for (const f of frames.filter((f) => f.opening)) expect(f.x, `the strip still under Opening… ${at(f)}`).toBe(0);
+  // (The first strip only: Transcendent's banner and its second strip come after it stops.)
+  const banner = frames.findIndex((f) => f.banner);
+  const first = (banner < 0 ? frames : frames.slice(0, banner)).filter((f) => !f.opening);
+  const go = first.findIndex((f) => f.x! < 0);
+  expect(go, "the strip spins").toBeGreaterThan(0);
+  for (const f of first.slice(0, go)) expect(f.x! >= 0 && f.x! <= pullPx + 0.5, `only the pull-back before the spin ${at(f)}`).toBe(true);
+  const spin = first.slice(go);
+  const end = spin.reduce((m, f, i) => (f.x! < spin[m]!.x! ? i : m), 0);
+  for (let i = 1; i <= end; i++) expect(spin[i]!.x!, `the spin goes one way ${at(spin[i]!)}`).toBeLessThanOrEqual(spin[i - 1]!.x! + 0.5);
+  expect(new Set(frames.map((f) => f.room)).size, `the room under it drew no frames: ${frames[0]!.room} → ${frames.at(-1)!.room}`).toBe(1);
 }

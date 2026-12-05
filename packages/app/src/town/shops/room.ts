@@ -80,6 +80,8 @@ export interface Room {
   /** The Shopkeeper's squares, and the counter's (a tap on either means "talk"). */
   keeper: readonly Sq[];
   counter: readonly Sq[];
+  /** A second keeper in the room (the Battle Tower's shopkeeper, Dec 5), or null: one keeper. */
+  aside: Aside | null;
   /** Where you stand as you come in: a step inside the door, facing the counter. */
   start: Sq;
   /**
@@ -94,6 +96,16 @@ export interface Room {
   levels: Levels | null;
 }
 
+/**
+ * A second keeper with a shop of his own in the room (the Battle Tower's seal, Dec 5): his squares (nobody walks there), his pieces'
+ * squares (a tap on him or them means him), and the squares you talk to him from.
+ */
+export interface Aside {
+  keeper: readonly Sq[];
+  counter: readonly Sq[];
+  talkAt: readonly Sq[];
+}
+
 /** The squares a piece covers: `w` wide from its column east, `d` deep from its row north. */
 export function squaresOf(p: ShopPlace): Sq[] {
   const out: Sq[] = [];
@@ -106,7 +118,7 @@ export function squaresOf(p: ShopPlace): Sq[] {
  * `n` rows of `n`, `.` floor and `#` rock) blocks every rock square too, besides the edge and the solid pieces. `talk`: the pieces
  * whose squares mean "talk" as the counter's do (a shop with no counter: Grex's crate and his bare corner, Nov 4).
  */
-export function makeRoom(layout: readonly ShopPlace[], keeper: readonly Sq[], n = 20, mask?: readonly string[], talk: readonly string[] = [], levels: Levels | null = null, talkAt: readonly Sq[] | null = null, talkNear = false): Room {
+export function makeRoom(layout: readonly ShopPlace[], keeper: readonly Sq[], n = 20, mask?: readonly string[], talk: readonly string[] = [], levels: Levels | null = null, talkAt: readonly Sq[] | null = null, talkNear = false, aside: { keeper: readonly Sq[]; talk: readonly string[]; talkAt: readonly Sq[] } | null = null): Room {
   const blocked = new Uint8Array(n * n);
   const block = (s: Sq) => s.c >= 0 && s.c < n && s.r >= 0 && s.r < n && (blocked[s.r * n + s.c] = 1);
   // The walls are the room's edge, whatever stands there.
@@ -134,6 +146,7 @@ export function makeRoom(layout: readonly ShopPlace[], keeper: readonly Sq[], n 
     if (p.name === "counter" || talk.includes(p.name)) counter.push(...squaresOf(p));
   }
   keeper.forEach(block);
+  aside?.keeper.forEach(block);
   // (The levels' squares are the back wall's, rock on the mask and solid cards: walkable, along their chain only.)
   if (levels) for (let k = 0; k < n * n; k++) if (levels.up[k]) blocked[k] = 0;
   const doors = exits.map((s) => ({ c: s.c, r: s.r - 1 })).filter((s) => !blocked[s.r * n + s.c]);
@@ -145,7 +158,8 @@ export function makeRoom(layout: readonly ShopPlace[], keeper: readonly Sq[], n 
     inside: squares.flatMap((s) => [{ c: s.c, r: s.r + 1 }, { c: s.c, r: s.r - 1 }]).filter((s) => s.r >= 0 && s.r < n && !blocked[s.r * n + s.c]),
     to,
   }));
-  return { n, blocked, exits, doors, keeper, counter, start, floor, levels, pass: passes[0] ?? null, passes, talkAt: talkAt ?? frontOf(n, blocked, levels, keeper, counter), talkNear };
+  const second = aside ? { keeper: aside.keeper, counter: layout.filter((p) => aside.talk.includes(p.name)).flatMap(squaresOf), talkAt: aside.talkAt } : null;
+  return { n, blocked, exits, doors, keeper, counter, aside: second, start, floor, levels, pass: passes[0] ?? null, passes, talkAt: talkAt ?? frontOf(n, blocked, levels, keeper, counter), talkNear };
 }
 
 /**
@@ -295,6 +309,8 @@ export const passArrive = (room: Room, from?: RoomPart): Sq | null => {
 };
 /** On a square you talk to the Shopkeeper from (`Room.talkAt`). */
 export const inTalkRange = (room: Room, c: number, r: number): boolean => has(room.talkAt, c, r);
+/** On a square you talk to the room's second keeper from (`Room.aside`). */
+export const inAsideRange = (room: Room, c: number, r: number): boolean => !!room.aside && has(room.aside.talkAt, c, r);
 
 const DIRS = [
   [1, 0],
@@ -424,7 +440,7 @@ const talkSpot = (room: Room, c: number, r: number): number | null => (inTalkRan
  * What a tap means inside: a square to walk to, the Shopkeeper (walk to a talk square), the door (walk to the way out) or the door to
  * the other room (walk to just inside it).
  */
-export type RoomTap = { kind: "square" | "keeper" | "door" | "pass"; dest: Sq | null };
+export type RoomTap = { kind: "square" | "keeper" | "aside" | "door" | "pass"; dest: Sq | null };
 
 /**
  * Where a tap on the square (c, r) sends you from `from`: the Shopkeeper or the counter, to the nearest talk square
@@ -432,6 +448,9 @@ export type RoomTap = { kind: "square" | "keeper" | "door" | "pass"; dest: Sq | 
  * nearest free square to it. `dest` null: nowhere to go.
  */
 export function tapTarget(room: Room, from: Sq, c: number, r: number): RoomTap {
+  // (The room's second keeper, his shop's pieces: to the nearest square in front of his counter.)
+  const a = room.aside;
+  if (a && (has(a.keeper, c, r) || has(a.counter, c, r))) return { kind: "aside", dest: best(room, from, (x, y) => (has(a.talkAt, x, y) ? 0 : null)) };
   if (has(room.keeper, c, r) || has(room.counter, c, r))
     return { kind: "keeper", dest: best(room, from, (x, y) => (room.talkNear ? (talkSpot(room, x, y) === null ? null : Math.max(Math.abs(x - c), Math.abs(y - r))) : talkSpot(room, x, y))) };
   if (has(room.exits, c, r) || has(room.doors, c, r)) return { kind: "door", dest: best(room, from, (x, y) => (onDoor(room, x, y) ? Math.abs(x - c) : null)) };

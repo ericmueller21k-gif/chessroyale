@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BOSS_PARTY } from "@chessroyale/core";
 import { FdButton } from "./FrontDoor.tsx";
 import type { PartyClient } from "../squads.ts";
+import { JoinCode } from "./JoinCode.tsx";
 
 /**
  * Boss Battle's invite (Eric, Oct 29: "invite only from the circles above those two platforms"): a tap on a circle opens
@@ -43,9 +44,9 @@ export function BossInviteSheet({ client, test, onClose, onLeave }: { client: Pa
         <p class="fd-sub">Up to {BOSS_PARTY.max - 1} friends fight the boss with you, everyone picking every move. Share the link.</p>
         <div class="sq-invite">
           <span class="sq-invite-code" aria-label="Party code">
-            {client.code}
+            <JoinCode code={client.code} />
           </span>
-          <span class="sq-invite-link">{client.link.replace(/^https?:\/\//, "")}</span>
+          <JoinCode class="sq-invite-link" code={client.code} text={client.link.replace(/^https?:\/\//, "")} />
           <FdButton class="small" onClick={() => void copy()}>
             {copied ? "Copied" : "Copy link"}
           </FdButton>

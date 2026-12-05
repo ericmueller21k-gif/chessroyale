@@ -1,9 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { BATTLE_TOWER } from "@chessroyale/core";
-import { test, asAdmin, asSignedIn, submitMove, tapInTown, localSql } from "./helpers.ts";
+import { BATTLE_TOWER, floorBossCount } from "@chessroyale/core";
+import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes } from "./helpers.ts";
+import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
+import { memProbe } from "./mem-probe.js";
 
 /**
  * The Battle Tower (PR 10's battle; PR 11b's flow, Eric, Nov 19: "you walk into the battle tower, you talk to the clerk, you start a
@@ -17,7 +19,6 @@ import { frameStats, instrument } from "./perf-probe.js";
  */
 
 const STILLS = process.env.STILLS;
-const phase = (page: Page) => page.evaluate(() => (window as any).match?.phase?.kind ?? null);
 const fen = (page: Page) => page.evaluate(() => (window as any).match?.phase?.board?.fen ?? null);
 const moves = (page: Page) => page.evaluate(() => (window as any).match?.boss?.crowdMoves ?? null);
 type Floor = { floor: number; mode: string; bosses: string[]; t: number | null; go: number | null; arrow: { to: string; x: number; y: number; a: number } | null } | null;
@@ -30,18 +31,9 @@ async function still(page: Page, name: string) {
   await page.screenshot({ path: `${STILLS}/${name}-${test.info().project.name}.png` });
 }
 
-/** Your turn (the play phase), then a move of yours played: the first the bosses' powers allow (any legal one when none limit it). */
-async function playAMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  const at = await page.evaluate(() => {
-    const m = (window as any).match;
-    return { fen: m.phase.board.fen as string, allowed: (m.runner.crowdAllowed() as string[] | null) ?? null };
-  });
-  const quiet = ["e2e4", "d2d4", "g1f3", "b1c3", "e2e3", "d2d3", "c2c3", "h2h3", "a2a3"];
-  const allowed = at.allowed ?? legalMoves(at.fen);
-  await submitMove(page, quiet.find((m) => allowed.includes(m)) ?? allowed[0], at.fen);
-}
 
+/** playQuiet's options for a move of yours here: the first of these quiet openers the bosses' powers allow (runner), else a quiet one. */
+const A_MOVE = { wait: { settle: false }, from: "runner", want: ["e2e4", "d2d4", "g1f3", "b1c3", "e2e3", "d2d3", "c2c3", "h2h3", "a2a3"], timeout: false } as const;
 /** Into the tower's lobby from the street (its card's Go in). */
 async function intoTower(page: Page, query = "") {
   await page.goto(`/town?debug&pace=quick&sky=day${query}`);
@@ -53,7 +45,7 @@ async function intoTower(page: Page, query = "") {
 }
 
 /** A thing in the room tapped (its point as drawn, `__shopAt`) until its card shows. */
-async function tapRoom(page: Page, kind: "keeper" | "pass", name: string, part?: "top" | "front") {
+async function tapRoom(page: Page, kind: "keeper" | "aside" | "pass", name: string, part?: "top" | "front") {
   const card = page.getByRole("dialog", { name, exact: true });
   await expect(async () => {
     if (await card.isVisible()) return;
@@ -74,7 +66,7 @@ async function tapRoom(page: Page, kind: "keeper" | "pass", name: string, part?:
 /** Your 2nd move on the floor, then Resign (a loss as the tower counts it, the confirm saying `note`). */
 async function loseFloor(page: Page, note: string) {
   for (const n of [1, 2]) {
-    await playAMove(page);
+    await playQuiet(page, A_MOVE);
     await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
   }
   await page.getByRole("button", { name: "Match options" }).click();
@@ -228,14 +220,14 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   await floorThenMatch(page, 2, 2);
   await expect(page.locator(".tw-bar .tw-part")).toHaveCount(2);
   // A move, then a reload: the same position, rejoined at once (PR 10's restore; the match's address is /tower).
-  await playAMove(page);
+  await playQuiet(page, A_MOVE);
   await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === 1, { timeout: 90_000 }).toBe(true);
   const before = await fen(page);
   await page.reload();
   await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
   expect(await fen(page)).toBe(before);
   // A second move: leaving now counts as a loss and costs a life (the confirm says so). The floor counts, the climb goes on (Nov 20).
-  await playAMove(page);
+  await playQuiet(page, A_MOVE);
   await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === 2, { timeout: 90_000 }).toBe(true);
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("button", { name: "Resign" }).click();
@@ -299,11 +291,27 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
 });
 
+test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, Talk has him say a line, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
+  await intoTower(page);
+  const shop = await tapRoom(page, "aside", "Shop");
+  // (His card shows with you in front of his counter.)
+  expect(await page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ near: true });
+  await shop.getByRole("button", { name: "Talk", exact: true }).click();
+  await expect(shop).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ anim: "talk", saying: true });
+  await tapRoom(page, "keeper", "Clerk");
+});
+
 test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, the next move wins floor 1, then up to floor 2", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   await asAdmin(page);
   // (Signed in, so the town's beats carry your pawn: the check after the floor.)
   await asSignedIn(page, "tower");
+  let loads = 0;
+  page.on("load", () => loads++);
+  // (The floor's finish as the app sends it: your moves on it, for fair play's boss results guard (the review of #1088, S7).)
+  const finishes: { moves?: unknown }[] = [];
+  page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/tower/floor/finish" && finishes.push(r.postDataJSON())));
   await intoTower(page);
   const clerk = await tapRoom(page, "keeper", "Clerk");
   await clerk.getByRole("button", { name: /^(Start|Continue)/ }).first().click();
@@ -317,10 +325,12 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   await still(page, "win-match");
   await win.click();
   await expect(page.getByRole("button", { name: "Your next move wins this match (testing)" })).toBeDisabled();
-  await playAMove(page);
+  await playQuiet(page, A_MOVE);
   const won = page.locator('[data-tower-result="won"]');
   await expect(page.getByTestId("es-line")).toHaveText("Floor 1 cleared!", { timeout: 120_000 });
   expect(await moves(page)).toBe(1);
+  await expect.poll(() => finishes.length, { timeout: 20_000 }).toBe(1);
+  expect(finishes[0]).toMatchObject({ outcome: "won", moves: 1 });
   await still(page, "back-to-the-battle-tower");
   // (Back in the town from a floor (Eric, Nov 22): its beats say so until one is answered, so the town's chat never says "entered the
   // town" for it (server town-here.ts `beat`, its unit test).)
@@ -331,8 +341,18 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   await expect.poll(() => beats.filter((b) => !b.leave).length, { timeout: 20_000 }).toBeGreaterThan(1);
   expect(beats.filter((b) => !b.leave)[0]?.floor, "the first beat back says it's from a floor").toBe(true);
   expect(beats.filter((b) => !b.leave).at(-1)?.floor, "and once answered, no more").toBeUndefined();
-  const lift = await tapRoom(page, "pass", "Elevator", "top");
-  await lift.getByRole("button", { name: "Up to floor 2" }).click();
+  // Back to the tower is its own load (Eric, Nov 27: "it loaded the town twice"): straight into the floor room, the street not loaded
+  // again (only the first visit's load), and the page never reloaded.
+  expect(await page.evaluate(() => (window as any).__townLoads), "the street loaded once").toBe(1);
+  expect(loads, "no page reload").toBe(1);
+  // A reload (the app closed and opened again): back in the tower, in front of the clerk, his card open (the street still not loaded).
+  await page.reload();
+  await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 40_000 });
+  await expect(room(page)).not.toHaveAttribute("data-part", "top");
+  const clerk2 = page.getByRole("dialog", { name: "Clerk", exact: true });
+  await expect(clerk2).toBeVisible({ timeout: 20_000 });
+  expect(await page.evaluate(() => (window as any).__townLoads ?? 0), "the street not loaded in the tower").toBe(0);
+  await clerk2.getByRole("button", { name: "Continue: floor 2" }).click();
   await floorThenMatch(page, 2, 2);
   // (A new floor: the 🏆 ready again.)
   await expect(page.getByRole("button", { name: "Win this match (testing)" })).toBeEnabled();
@@ -379,6 +399,27 @@ test("the elevator tapped from across the lobby (Eric, Nov 20): its card at once
   expect(walked[walked.length - 1], `walked ${walked.join(" ")}`).toMatch(/^[45],1$/);
 });
 
+test("an admin's Battle Tower floor in Settings (Eric, Nov 28: \"I want to go back to level 9\"): Set 9, the clerk offers floor 9 with both lives, Continue plays floor 9", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  // (A real admin on the server, its list: playwright.config.ts' ADMINS. The route is refused for anyone else: server tower.test.ts.)
+  await asServerAdmin(page);
+  await page.goto("/settings");
+  const box = page.getByRole("spinbutton", { name: "Battle Tower floor" });
+  await expect(box).toBeVisible({ timeout: 30_000 });
+  await box.fill("9");
+  await page.getByRole("button", { name: "Set", exact: true }).click();
+  await expect(page.locator(".tower-jump-line")).toHaveText("Floor 9 is next: talk to the clerk.", { timeout: 20_000 });
+  if (STILLS) await page.locator(".tower-jump").scrollIntoViewIfNeeded();
+  await still(page, "admin-floor-set");
+  await intoTower(page);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  await expect(clerk.getByRole("button", { name: "Continue: floor 9" })).toBeEnabled({ timeout: 20_000 });
+  await heartsAre(clerk.locator(".tw-desk-lives .tw-hearts"), 2);
+  await still(page, "admin-floor-clerk");
+  await clerk.getByRole("button", { name: "Continue: floor 9" }).click();
+  await floorThenMatch(page, 9, floorBossCount(9));
+});
+
 test("no Last Stand on a floor; a free leave before your 2nd move goes down to the lobby, and the clerk says Continue after a reload", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   await page.addInitScript(() => {
@@ -393,7 +434,7 @@ test("no Last Stand on a floor; a free leave before your 2nd move goes down to t
   const clerk = await tapRoom(page, "keeper", "Clerk");
   await clerk.getByRole("button", { name: "Start", exact: true }).click();
   await floorThenMatch(page, 1, 1);
-  await playAMove(page);
+  await playQuiet(page, A_MOVE);
   await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === 1, { timeout: 90_000 }).toBe(true);
   // (Alone, a Last Stand is the one reveal: none came.)
   const kinds: string[] = await page.evaluate(() => (window as any).__kinds);
@@ -406,9 +447,11 @@ test("no Last Stand on a floor; a free leave before your 2nd move goes down to t
   await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 60_000 });
   await expect(room(page)).not.toHaveAttribute("data-part", "top");
-  // A reload: the clerk says Continue: floor 1, "Start over" under it asks first.
+  // A reload: straight back in the tower in front of the clerk (Eric, Nov 27: the last town spot, town/spot.ts; the street not loaded),
+  // his card open saying Continue: floor 1, "Start over" under it asks first.
   await page.reload();
-  await intoTower(page);
+  await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 40_000 });
+  await expect(page.locator("canvas.town-canvas")).not.toHaveAttribute("data-ready", "1");
   const desk = await tapRoom(page, "keeper", "Clerk");
   await expect(desk.getByRole("button", { name: "Continue: floor 1" })).toBeEnabled({ timeout: 20_000 });
   await desk.getByRole("button", { name: "Start over" }).click();
@@ -457,7 +500,7 @@ test("a shared floor (audit 2, finding 1): every boss drawn from his own part: S
     });
   let at = await turn();
   for (let i = 0; i < 10 && !(at.play && at.toMove === "gingerbread" && at.cut); i++) {
-    await playAMove(page);
+    await playQuiet(page, A_MOVE);
     await expect.poll(async () => (at = await turn()).play, { timeout: 90_000 }).toBe(true);
   }
   expect(at.toMove).toBe("gingerbread");
@@ -525,7 +568,7 @@ test("a shared floor of Babur and Wrangler (Eric, Nov 20): Babur's pump in his p
   const pig = () => page.evaluate(() => (window as any).match.boss.side.bosses.find((b: any) => b.id === "pig").powers);
   let balloon = "";
   for (let n = 1; n <= 4 && !balloon; n++) {
-    await playAMove(page);
+    await playQuiet(page, A_MOVE);
     await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
     balloon = (await pump.getAttribute("data-balloon")) ?? "";
     const p = await pig();
@@ -559,7 +602,7 @@ test("a floor of three (Eric, Nov 22: \"they only ult once each at most\"): Big 
   // Your moves until his Bounce has come and is over (it lasts its own turn), then one more: his meter empty, dimmed, never filling.
   let after = 0;
   for (let n = 1; n <= 8 && after < 2; n++) {
-    await playAMove(page);
+    await playQuiet(page, A_MOVE);
     await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
     const p = await big();
     expect(p.ults).toBeLessThanOrEqual(1);
@@ -629,7 +672,7 @@ test("a shared floor of Puddles and Babur (Eric, Nov 20: one boss adds pieces, t
   const powers = () => page.evaluate(() => Object.fromEntries((window as any).match.boss.side.bosses.map((b: any) => [b.id, { noAdd: !!b.powers.noAdd, placed: b.powers.balloons?.placed ?? 0 }])));
   // (Two of your moves: Babur's turn comes and goes with nothing on his pump.)
   for (let n = 1; n <= 2; n++) {
-    await playAMove(page);
+    await playQuiet(page, A_MOVE);
     await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
     await off();
   }
@@ -705,7 +748,7 @@ test("a shared floor's moments (Eric, Nov 21): every boss drawn through the God 
       if (n === 2) continue;
       await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
     }
-    await playAMove(page);
+    await playQuiet(page, A_MOVE);
     const s = await seen();
     if (n >= 3 && s.elsewhere > 0) break;
   }
@@ -823,12 +866,12 @@ test("the split bar as an accordion (Eric, Nov 21): the boss to move 75%, the ot
   const board = await boardBox();
   // A turn change: the next boss to move opens, the last folds.
   const was = at.toMove;
-  await playAMove(page);
+  await playQuiet(page, A_MOVE);
   await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === 1, { timeout: 90_000 }).toBe(true);
   at = await parts();
   expect(at.toMove).not.toBe(was);
   await settled(at.toMove);
-  expect(await boardBox()).toEqual(board);
+  expectSameBoxes(await boardBox(), board);
   // A folded part tapped: it opens, the boss to move folds (his TO MOVE tag stays); tapped again: back to the boss to move.
   const other = at.parts.find((p) => !p.open)!.id;
   await page.locator(`.tw-part[data-boss="${other}"]`).click();
@@ -839,12 +882,12 @@ test("the split bar as an accordion (Eric, Nov 21): the boss to move 75%, the ot
   // Tapped open again, then the turn changes: the new boss to move opens.
   await page.locator(`.tw-part[data-boss="${other}"]`).click();
   await settled(other);
-  await playAMove(page);
+  await playQuiet(page, A_MOVE);
   await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === 2, { timeout: 90_000 }).toBe(true);
   at = await parts();
   await settled(at.toMove);
-  expect(await boardBox()).toEqual(board);
-  expect(await page.locator(".tw-bar").boundingBox()).toEqual(bar);
+  expectSameBoxes(await boardBox(), board);
+  expectSameBoxes(await page.locator(".tw-bar").boundingBox(), bar);
   if (desk) return await still(page, "accordion");
   // A folded boss's words (a phone's): drawn over the bar beside his window, whole (no box around them cuts them), his part still folded.
   const quiet = at.parts.find((p) => !p.open)!.id;
@@ -959,7 +1002,7 @@ test("a shared floor with Smudgy (Eric, Nov 21: \"it shows the rook when it's th
   expect(at).toMatchObject({ phase: "play", focus: "grex", square: "d7", drawn: "b pawn" });
   await still(page, "shared-smudgy-your-turn");
   // Your move; then Grex's turn: the hidden square still a pawn while he plays.
-  await playAMove(page);
+  await playQuiet(page, A_MOVE);
   const grexTurn = () => page.evaluate(() => ((window as any).__bossTurns as string[]).filter((t) => t.startsWith("grex ")));
   await expect.poll(async () => (await grexTurn()).length, { timeout: 60_000 }).toBeGreaterThan(0);
   expect(await grexTurn()).toEqual(["grex b pawn"]);
@@ -1005,7 +1048,7 @@ test("Moo & Moon's Full Moon on a shared floor (Eric, Nov 22: \"the cow didn't g
   // Your moves until his Full Moon is on and it's your turn again (the transformation played while he thought).
   let at = await look();
   for (let n = 0; n < 10 && !(at.full && at.phase === "play"); n++) {
-    await playAMove(page);
+    await playQuiet(page, A_MOVE);
     await expect.poll(async () => ((at = await look()), at.phase === "play"), { timeout: 90_000 }).toBe(true);
   }
   expect(at.full, "his Full Moon came").toBe(true);
@@ -1020,4 +1063,60 @@ test("Moo & Moon's Full Moon on a shared floor (Eric, Nov 22: \"the cow didn't g
     await page.waitForTimeout(400);
     await still(page, "moo-full-moon-open");
   }
+});
+
+test("memory across two floors on a slowed phone (Eric, Nov 27: the game reloaded itself after a floor, twice): the battle holds none of the town, and back in the tower the street isn't loaded again", { tag: ["@perf", "@phone-only"] }, async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await cdp.send("HeapProfiler.enable");
+  let loads = 0;
+  page.on("load", () => loads++);
+  await page.addInitScript(memProbe);
+  type Row = { at: string; heapMB: number; canvasMB: number; bitmapMB: number; imageMB: number; textureMB: number; engines: number; townLoads: number };
+  const rows: Row[] = [];
+  /** What's alive after a forced collection: the JS heap, live canvases, ImageBitmaps, decoded images, WebGL textures, Stockfish workers. */
+  const measure = async (at: string) => {
+    for (let i = 0; i < 2; i++) (await cdp.send("HeapProfiler.collectGarbage"), await page.waitForTimeout(300));
+    const heap = (await cdp.send("Runtime.getHeapUsage")) as { usedSize: number };
+    const m = await page.evaluate(() => (window as any).__mem());
+    const engines = page.workers().filter((w) => w.url().includes("stockfish")).length;
+    rows.push({ at, heapMB: Math.round(heap.usedSize / 1e5) / 10, canvasMB: m.canvasMB, bitmapMB: m.bitmapMB, imageMB: m.imageMB, textureMB: m.textureMB, engines, townLoads: await page.evaluate(() => (window as any).__townLoads ?? 0) });
+    return rows.at(-1)!;
+  };
+  await asAdmin(page);
+  await asSignedIn(page, "tower");
+  await intoTower(page);
+  const town = await measure("tower lobby (street loaded)");
+  const run = await page.evaluate(async () => {
+    await fetch("/api/tower/run", { method: "POST", body: "{}", credentials: "same-origin", headers: { "content-type": "application/json" } });
+    return ((await (await fetch("/api/me", { credentials: "same-origin" })).json()) as { user: { id: string } }).user.id;
+  });
+  // (The Stranger first, his storm's big sheets, then Big Boy: Eric's two floors.)
+  await localSql(page, "UPDATE tower_runs SET floor = 1, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["stranger"]], deck: [], decks: 1 }), run);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  await clerk.getByRole("button", { name: /^(Start|Continue)/ }).first().click();
+  for (const n of [1, 2]) {
+    await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+    const fight = await measure(`floor ${n}'s battle`);
+    // (None of the town is kept through the battle: its pictures were some 230 MB of canvases before Nov 27.)
+    expect(fight.canvasMB, `floor ${n}: no town in the battle`).toBeLessThan(40);
+    await page.getByRole("button", { name: "Win this match (testing)" }).click();
+    await playQuiet(page, A_MOVE);
+    const won = page.locator('[data-tower-result="won"]');
+    await won.getByRole("button", { name: "Back to the Battle Tower" }).click({ timeout: 120_000 });
+    await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 90_000 }).toBe("won");
+    for (const k of ["ArrowLeft", "ArrowUp", "ArrowRight"]) (await page.keyboard.down(k), await page.waitForTimeout(1200), await page.keyboard.up(k));
+    const back = await measure(`floor ${n}'s room, walked`);
+    // (Back in the tower: the room alone, never the street's pictures (290 MB of textures, 170 MB of kept pages before), nor Stockfish.)
+    expect(back.canvasMB + back.bitmapMB + back.textureMB, `floor ${n}: the room alone`).toBeLessThan(80);
+    expect(back.engines, "no Stockfish in the town").toBe(0);
+    expect(back.townLoads, "the street loaded once").toBe(1);
+    if (n === 2) break;
+    await localSql(page, "UPDATE tower_runs SET met = json_set(met, '$.floors[1]', json(?)) WHERE user_id = ? AND status = 'open'", JSON.stringify(["bigboy"]), run);
+    const lift = await tapRoom(page, "pass", "Elevator", "top");
+    await lift.getByRole("button", { name: "Up to floor 2" }).click();
+  }
+  expect(loads, "no page reload").toBe(1);
+  console.log(`town ${JSON.stringify(town)}\n${rows.map((r) => JSON.stringify(r)).join("\n")}`);
 });

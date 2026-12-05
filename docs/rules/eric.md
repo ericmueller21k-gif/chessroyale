@@ -18,6 +18,9 @@ removed (old → new) and says whether any of them guards a rule here.
     card is wide and the others fold to a slice; the slices slide on each turn, and a tap opens one ("that way we can show
     everything we need"). The bar itself and everything around it keep their size and place.
     [2026-11-21-tower-accordion-bar.md](../decisions/2026-11-21-tower-accordion-bar.md).
+  - Named exception (Eric, Nov 24; widened Dec 2): the Crates tab's "Show unowned" box. Unticked, More crates hides every crate you
+    don't hold ("it shouldn't be showing all these grayed out crates"); one line points to the box. Guard: `e2e/shop.spec.ts`
+    ("Show unowned (Dec 2)"). [2026-12-02-crates-show-unowned-all.md](../decisions/2026-12-02-crates-show-unowned-all.md).
   - Eric, Oct 18: "nothing should actually be forced moving around… those things need to be static."
   - Eric, Oct 25: "if we start making it where you have to press other things to make other options appear, it's just going
     to get sloppy over time… containers should never be getting shifted and… buttons hidden behind pressing other things."
@@ -61,6 +64,23 @@ removed (old → new) and says whether any of them guards a rule here.
     and no sideways scroll (a figure's frame past the window's edge scrolls the page).
   - Decision: [2026-11-04-battle-desktop-fixes.md](../decisions/2026-11-04-battle-desktop-fixes.md).
 
+- **Every screen change is looked at in every key size, and the idea holds in all of them (Eric, Dec 4, a standing rule).**
+  "For any UI change, it has to go through every single thing we've discussed. The tablet, the phone sizes, the desktop sizes ...
+  They all have to be observed based on what I'm saying, and then what like the approved fix looks like roughly ... you got to like
+  use your brain and look and be like, yep, that makes sense ... obviously they can't look the same technically, but like the ideas
+  need to hold throughout all of them."
+  - The key sizes are one list, `KEY_SIZES` in `scripts/key-sizes.mjs`: phones at 360 × 640, 390 × 844 and 430 × 932, a tablet both
+    ways (768 × 1024 and 1024 × 768), and computer windows at 900 × 700, 1366 × 768 and 1920 × 1080.
+  - Every PR that changes what a player sees carries the sheet of every touched screen at all of them
+    (`node scripts/key-sizes.mjs <out.png> <path>`, or `sizesSheet()` from a script that has to reach the screen in steps).
+  - The author looks at every cell against what Eric asked for. So does the director, before merging. In each size: nothing covered,
+    clipped or overlapping, figures where the idea puts them, the same order and spacing.
+  - Guard: the sheet in the PR. It's a check by eye, since a test only measures what someone thought to measure.
+- **A figure keeps its size against the others on every screen (Eric, Dec 4).** "Their ratios should not change just because it goes to a
+  different screen." Your pawn has one size of its own, and every boss and the God King have theirs. A screen picks one scale and draws
+  them all at it, so the pawn beside a boss is the same pair in the boss select, the match and the result screen. Being worked
+  out in notes/briefs/boss-stage-center.md; its guard test lands with that PR.
+
 ## Home
 
 - **The options panel is always there.** On first load nothing is selected: the mode row (50 v 50 / 1 v 1 / Squads) shows
@@ -97,18 +117,23 @@ removed (old → new) and says whether any of them guards a rule here.
   - Decision: [2026-11-04-crowd-votes-afk.md](../decisions/2026-11-04-crowd-votes-afk.md).
 - **50 v 50: the AFK rule (Eric, Nov 4: "no move at all = default to a random top 5 move, but your penalty is simply you get the
   lowest score given to a player on your team that round; but if you miss more than 3 moves in the game you are removed for being
-  AFK").** A player who picks nothing gets a pick made for them, one of the engine's top 5 at random, that never counts in the
-  team's tally; they score the lowest score any teammate who picked got that move; the reveal says so ("Missed: a move was picked
-  for you (1 of 3)"); the 4th miss in the game removes them for being away, as leaving the match (a loss, a bot in the seat), and
+  AFK"; the pick made for them since Eric, Dec 2: "a move that ... doesn't lose you the game, but it shouldn't be like a top engine
+  move", the same in every mode; from the 3rd miss a random move since Eric, Dec 3: "we have some allowance for it, but it can't be
+  abused").** A player who picks nothing gets a pick made for them, the timeout move (`TIMEOUT_MOVE`) for their first `safeAllowed` (2)
+  misses and a legal move at random after that, that never counts in the team's tally; they score the lowest score any teammate who
+  picked got that move; the reveal says so ("Missed: a safe move was picked (1 of 3)", "Missed: a random move was picked (3 of 3)");
+  the 4th miss in the game removes them for being away, as leaving the match (a loss, a bot in the seat), and
   they don't come back. Bots never miss. (`CROWD_MISSES`; the `?afk=0` test switch turns it off for tests that idle on purpose.)
   - Guards: `packages/core/test/crowd-afk.test.ts`, "a miss in 50 v 50"; `packages/chess/test/crowd.test.ts`, "50 v 50's misses
     (CrowdMisses, Eric, Nov 4): …" (both); `packages/server/test/resign.test.ts`, "50 v 50's AFK rule (CrowdMisses, Eric, Nov 4): …";
-    `e2e/crowd.spec.ts`, "50 v 50's AFK rule (Eric, Nov 4): each miss says a move was picked for you (1 of 3) …", phone.
-  - Decision: [2026-11-04-crowd-votes-afk.md](../decisions/2026-11-04-crowd-votes-afk.md).
+    `e2e/crowd.spec.ts`, "50 v 50's AFK rule (Eric, Nov 4): each miss says the move picked for you (a safe one (1 of 3), from the 3rd a
+    random one) …", phone; the limit: `packages/chess/test/timeout-move.test.ts`, "50 v 50's limit (Eric, Dec 3): …".
+  - Decision: [2026-11-04-crowd-votes-afk.md](../decisions/2026-11-04-crowd-votes-afk.md); the pick: [2026-12-02-timeout-move.md](../decisions/2026-12-02-timeout-move.md); the limit: [2026-12-03-timeout-limit.md](../decisions/2026-12-03-timeout-limit.md).
 - **Chat never shows over or above the board (Eric, Nov 4: "delete it, chat stays in the chat box below, not above the board, never
   approved that").** No new-message bubble, in any mode, and no switch for one: a line shows only in the chat box or tab.
   - Guard: `e2e/chat.spec.ts`, "quick chat picks in the profile: … exactly those lines in a match" (with the scoreboard up, nothing
-    of a new line shows outside the box under the board, watched from before it's sent); `packages/app/test/chat.test.ts`, "while a
+    of a new line shows outside the box under the board, watched from before it's sent; its players are signed in and send from the
+    field's quick chat button since Dec 3, with Eric's OK: "yes, you can change that test guard"); `packages/app/test/chat.test.ts`, "while a
     panel is on screen nothing is unread; hidden, a new line counts as unread (no bubble: Eric, Nov 4)".
   - Decision: [2026-11-04-crowd-votes-afk.md](../decisions/2026-11-04-crowd-votes-afk.md).
 
@@ -123,7 +148,7 @@ removed (old → new) and says whether any of them guards a rule here.
   reported once (`TOWN_GL_FALLBACK`, counted in the health view). Since Nov 13 the street town is everyone's (players and guests) and
   the old Canvas 2D town's code is gone.
   - Guard: `packages/app/test/town-gl-fail.test.ts` (the loss rules: hidden losses ignored, a loss not back fails once, one reload then
-    the message); `e2e/town-street.spec.ts`, "the street town's WebGL context lost: …"; `e2e/problems.spec.ts`, "the town on a device
+    the message); `e2e/town-street-render.spec.ts`, "the street town's WebGL context lost: …"; `e2e/problems.spec.ts`, "the town on a device
     without WebGL 2 never falls back to the old town …" (a player's on the phone, an admin's on the computer).
   - Decision: [2026-11-13-town-no-old-fallback.md](../decisions/2026-11-13-town-no-old-fallback.md); everyone's:
     [2026-11-13-street-town-for-everyone.md](../decisions/2026-11-13-street-town-for-everyone.md).
@@ -167,15 +192,23 @@ removed (old → new) and says whether any of them guards a rule here.
     challenge from the town…", "no input for the limit…", phone and computer; `packages/app/test/friends.test.ts`, "in Chess Town, Stay…".
   - Decisions: [2026-11-07-leave-town-confirm.md](../decisions/2026-11-07-leave-town-confirm.md),
     [2026-11-13-town-leave-everywhere.md](../decisions/2026-11-13-town-leave-everywhere.md).
-- **The Hidden Boss's room (Eric, Nov 12 and 13): you challenge him from his room only and wait there; leaving it with your game request
-  in asks "Cancel your game request?" (Stay / Leave and cancel): the stairs, back, the side menu, closing the town; four at most in the
-  room, a 5th at its door gets "The door is locked." and stays out; no four in 5 minutes (not shown): "Sorry, not enough players." with
-  OK.** The one exception to "rooms don't ask" above. The test bots and the online 🏆 are admins' only, the server checking.
+- **The Hidden Boss's room (Eric, Nov 12 and 13, and Dec 4): you challenge him from his room only and wait there; leaving it with your
+  game request in asks "Cancel your game request?" (Stay / Leave and cancel): the stairs, back, the side menu, closing the town; four at
+  most in the room, a 5th at its door is told a team is in it ("A team is in the room right now. Try again in a few minutes.") and stays
+  out; no four in 5 minutes (not shown): "Sorry, not enough players." with OK; someone in a full room who hasn't joined the game request
+  for 5 minutes while others wait is put out, told why, and can come back 5 minutes later.** The one exception to "rooms don't ask"
+  above. The test bots and the online 🏆 are admins' only, the server checking.
+  - Dec 4, on putting someone out and the door's words (until then "The door is locked." for a 5th and for someone put out alike): "do
+    whatever makes sense to just make it so people don't abuse anything… if it says it's locked, it says like there's … a team …
+    currently playing in there… after a certain amount of time we can just boot those people, I guess, if their team hasn't joined up
+    yet. … I don't think we're ever going to run into this issue." So the door never says "locked", and someone put out reads why and
+    how many minutes are left. There is no wait list and no second town for now.
   - Tests (not guards since Eric, Nov 14: "I don't even care about the room rule testing at all… I think that was just holding us
     up"; they change like any other test): `packages/server/test/hidden-room.test.ts`; `e2e/hidden-boss-room.spec.ts`, "his room
-    (Eric, Nov 12 and 13)…" and "a 5th at his door…".
+    (Eric, Nov 12 and 13)…", "a 5th at his door…" and "put out of his room…".
   - Decisions: [2026-11-13-hidden-boss-challenge.md](../decisions/2026-11-13-hidden-boss-challenge.md),
-    [2026-11-14-room-guard-off-ci-traces.md](../decisions/2026-11-14-room-guard-off-ci-traces.md).
+    [2026-11-14-room-guard-off-ci-traces.md](../decisions/2026-11-14-room-guard-off-ci-traces.md),
+    [2026-12-04-town-audit-review-fixes.md](../decisions/2026-12-04-town-audit-review-fixes.md).
 - **Name tags show only near you by default (Eric, Oct 28); "Everyone" in Town settings shows them all.** The figures are always drawn;
   a tag shows within 5 squares of you (|dc| and |dr|, so about a 10 × 10 area), fading over the last square; your own tag, an open card's
   figure and a table partner always show. The one more named exception to "nothing hidden".
@@ -261,6 +294,7 @@ How Eric likes design work run (Eric, Oct 29). These are habits, not hard rules;
     only alone; each wrong move one out, no points; the 3rd and 7th the dark's move; the 10th the loss; "a crowd keeps today's
     points"); `e2e/hollow.spec.ts`, "Hollow's dark, Boss alone: …" and "Hollow's bulbs (Boss alone): …", phone and computer, and
     "Hollow online: …" (no bulbs online, −5).
+  - Nov 30, 2026: the test now reaches his steps through the step API, its checks the same or stronger (Eric's OK: "All good to go").
   - Decision: [2026-11-05-hollow-bulbs.md](../decisions/2026-11-05-hollow-bulbs.md).
 - **His bigger darkness, everywhere he plays:** a few 2 × 2 blocks and, once a game, a 3 × 3 for 2 turns; what's in them is
   hidden ("if you don't know where say the bishop moves to in it, that's just your loss").

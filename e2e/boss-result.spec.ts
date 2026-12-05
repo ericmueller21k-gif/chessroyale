@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { test, bossAloneFromHome, endGaps, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, endGaps, submitMove, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Eric, Nov 7: a boss battle's result screen has no trophy or skull above its title, its title in the God King's pixel type,
@@ -38,6 +38,8 @@ async function watchDuo(page: Page) {
         const pawn = document.querySelector(".results-duo .you-pawn-hop")?.getBoundingClientRect();
         const jolt = document.querySelector(".results-duo .rd-pawn");
         w.__duo.push({
+          // (The row's place in the page: nothing above it changes size as the XP comes, Nov 28.)
+          top: duo.getBoundingClientRect().top + scrollY,
           stage: duo.getAttribute("data-attack") ?? "none",
           frame: attack?.getAttribute("data-frame") ?? null,
           figureHidden: !!fig && getComputedStyle(fig).visibility === "hidden",
@@ -52,7 +54,7 @@ async function watchDuo(page: Page) {
     requestAnimationFrame(frame);
   });
 }
-type DuoSample = { stage: string; frame: string | null; figureHidden: boolean; shift: number; gap: number | null; past: number | null };
+type DuoSample = { top: number; stage: string; frame: string | null; figureHidden: boolean; shift: number; gap: number | null; past: number | null };
 const duoSamples = (page: Page) => page.evaluate(() => (window as unknown as { __duo: DuoSample[] }).__duo);
 
 async function resultOf(page: Page, project: string, name: string) {
@@ -116,12 +118,15 @@ test("a boss battle's victory and defeat screens: the title in the pixel type, n
   // usual figure again. At rest (before and after) his painted figure is at least 16 px from your pawn (Eric's rule: nothing touches);
   // his attack's blow lands on your pawn (pies, ink, the lasso fly to it, as to a king) but never passes it (2026-11-09-boss-result-v2.md).
   await expect(page.locator(".results-duo")).toHaveAttribute("data-attack", "done", { timeout: 10_000 });
+  // (The recorder's frame after "done" reached the page: read before it, the last sample was still "on". Main run on d3c94b64, desktop.)
+  await expect.poll(async () => (await duoSamples(page)).at(-1)?.stage, { timeout: 5_000 }).toBe("done");
   const s = await duoSamples(page);
   const on = s.filter((x) => x.stage === "on");
   expect(new Set(on.map((x) => x.frame)).size, "the attack's frames advance").toBeGreaterThan(8);
   expect(on.every((x) => x.figureHidden), "his usual figure hidden while he attacks").toBe(true);
   expect(on.some((x) => x.shift > 3), "your pawn jolts back").toBe(true);
   expect(s.at(-1)!.stage).toBe("done");
+  for (const x of s) expectSameBoxes(x.top, s[0]!.top, "the row where it first showed (nothing over it changes size)");
   for (const x of s) {
     if (x.stage !== "on" && x.gap !== null) expect(x.gap, `16 px between the boss and your pawn (${x.stage})`).toBeGreaterThanOrEqual(16);
     if (x.stage === "on" && x.past !== null) expect(x.past, `his attack never passes your pawn (${x.frame})`).toBeLessThanOrEqual(0);
@@ -145,7 +150,35 @@ test("a boss battle won: Victory!, no trophy or skull, no record text, the boss'
   // A win: no attack (his defeat as before), and the two 16 px apart throughout.
   const s = await duoSamples(page);
   expect(s.some((x) => x.stage === "on"), "no attack on a win").toBe(false);
+  for (const x of s) expectSameBoxes(x.top, s[0]!.top, "the row where it first showed (nothing over it changes size)");
   for (const x of s) if (x.gap !== null) expect(x.gap, "16 px between the boss and your pawn").toBeGreaterThanOrEqual(16);
+  // The small phone, 360 × 740 (Dec 2, the layout audit's item 4: the row was 352 px in a 332 px column and the page scrolled 6 px
+  // sideways): the row inside its column, nothing sideways, and Smudgy still 16 px from your pawn.
+  if (testInfo.project.name === "phone") {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.waitForTimeout(300);
+    const small = await page.evaluate(() => {
+      const row = document.querySelector(".results-duo")!.getBoundingClientRect();
+      const col = document.querySelector(".results-duo")!.parentElement!.getBoundingClientRect();
+      return { sideways: document.documentElement.scrollWidth - innerWidth, past: Math.max(0, Math.round(row.right - col.right)) };
+    });
+    expect(small, "360 × 740: the row in its column, no sideways scroll").toEqual({ sideways: 0, past: 0 });
+    const gap = (await duoSamples(page)).at(-1)!.gap!;
+    expect(gap, "360 × 740: 16 px between the boss and your pawn").toBeGreaterThanOrEqual(16);
+    // An upright tablet, 1024 × 1366 (this touch screen turned tablet-sized; Dec 2, Eric: "why aren't you doing it based on the available
+    // height"): one column, nothing scrolls, and the move by move's board as big as the room under the result lets it be: the window's
+    // width less the gutters, or down to the window's bottom with its lines (the text under it ends at the screen's padding).
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await page.waitForTimeout(400);
+    const t = await page.evaluate(() => {
+      const board = document.querySelector(".results-review .bm-board-wrap")!.getBoundingClientRect();
+      const text = document.querySelector(".results-review .bm-text")!.getBoundingClientRect();
+      return { scroll: document.documentElement.scrollHeight - innerHeight, w: board.width, wide: innerWidth - 28 - board.width, low: innerHeight - text.bottom };
+    });
+    expect(t.scroll, "1024 × 1366: nothing scrolls").toBeLessThanOrEqual(0);
+    expect(Math.min(t.wide, t.low - 14), `1024 × 1366: the board (${t.w} px) fills the width or the height`).toBeLessThanOrEqual(2);
+    expect(t.w, "1024 × 1366: the board bigger than the phone's column (380)").toBeGreaterThan(450);
+  }
 });
 
 /**
@@ -155,13 +188,14 @@ test("a boss battle won: Victory!, no trophy or skull, no record text, the boss'
  * to stretch; a stack shorter than the screen centered as one block (the room above and under it within 30 px). And a skip tap on its first
  * frame leaves the "No XP" line whole (it used to keep the "+0" the skip wrote).
  */
-test("a boss battle resigned: one gap between every container, nothing stretched, the short stack centered (phone 390×844, laptop 1536×730, desktop 1920×960)", async ({ browser }) => {
+test("a boss battle resigned: one gap between every container, nothing stretched, the short stack centered (phone 390×844, laptop 1536×730, desktop 1920×960, a big monitor 2560×1440)", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "opens its own phone and laptop windows");
   test.setTimeout(4 * 60_000);
   for (const s of [
     { at: "phone 390×844", width: 390, height: 844, scale: 3, phone: true, root: ".screen.es-screen" },
     { at: "laptop 1536×730", width: 1536, height: 730, scale: 1.25, phone: false, root: ".boss-results > .results-top" },
     { at: "desktop 1920×960", width: 1920, height: 960, scale: 1, phone: false, root: ".boss-results > .results-top" },
+    { at: "big monitor 2560×1440", width: 2560, height: 1440, scale: 1, phone: false, root: ".boss-results > .results-top" },
   ]) {
     const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, isMobile: s.phone, hasTouch: s.phone });
     const page = await ctx.newPage();
@@ -198,6 +232,10 @@ test("a boss battle resigned: one gap between every container, nothing stretched
         return { review: !!document.querySelector(".results-review"), off: col.left + col.width / 2 - (page.left + page.width / 2) };
       });
       if (!c.review) expect(Math.abs(c.off), `${s.at}: nothing to review: the column centered in the page (${c.off.toFixed(0)} px off)`).toBeLessThanOrEqual(4);
+      // (Eric, Nov 28, on a big monitor: "it should just be the full height". The column scales with the window's height, up as well
+      // as down: the tallest boss's stack (870 with the padding) fills it, at most 2 times.)
+      const z = await page.evaluate(() => ({ z: parseFloat(getComputedStyle(document.querySelector(".boss-results > .results-top")!).zoom) || 1, h: innerHeight }));
+      expect(z.z, `${s.at}: the column scaled with the window (${z.z})`).toBeCloseTo(Math.min(2, Math.max(0.68, z.h / 870)), 1);
     }
     await ctx.close();
   }

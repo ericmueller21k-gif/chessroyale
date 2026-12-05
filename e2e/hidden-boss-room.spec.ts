@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { devices, expect, type Page } from "@playwright/test";
-import { HIDDEN_ROOM } from "@chessroyale/core";
+import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { asServerAdmin, asSignedIn, submitMove, tapInTown, test } from "./helpers.ts";
 
@@ -9,7 +9,7 @@ import { asServerAdmin, asSignedIn, submitMove, tapInTown, test } from "./helper
  * floor, his card's Challenge ("1 of 4" for everyone in the room), leaving asks "Cancel your game request?", an admin's "Fill with 3 bots"
  * (they join the request one by one: 2 of 4, 3 of 4, 4 of 4), the summoning in the room, and the four into his fight (a party battle
  * online), where the admin's 🏆 ("Win this form") makes the team's next move beat his form: the child (Nov 13: his first form; a new
- * match after him), his adult form, then (Nov 13) his phase change and the four boards online, to the result. And a 5th at his door: "The door is locked." Each test in its own town (`?townroom=`). `STILLS=<dir>` writes the stills for the PR.
+ * match after him), his adult form, then (Nov 13) his phase change and the four boards online, to the result. And a 5th at his door is told a team is in the room, and someone put out for standing by a request is told why and for how long (Eric, Dec 4). Each test in its own town (`?townroom=`). `STILLS=<dir>` writes the stills for the PR.
  */
 
 const STILLS = process.env.STILLS;
@@ -227,15 +227,39 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   await expect.poll(phase, { message: "the team's turn against the man", timeout: 120_000 }).toBe("play");
   await page.waitForTimeout(1500);
   await still(page, "man");
-  // A computer's chat under the Moves panel shows its chips in whole rows, the rest a scroll down (Nov 14's visual check: the third row
-  // cut in half at 1280 x 800): each chip wholly in the chat's box or wholly under it.
+  // His words as his idle loop draws him a pixel lower (Dec 3: frames 6, 7, 16 and 17 of its 24 put them on the left teammate's head on a
+  // computer, and their pop-in dipped into it, main's red 1 run in 6): a line said in each of those beats (`sayKing`), popping in under the
+  // watch above, and at rest clear of your teammates and their checks down to its pop-in's step the watch sees (2 px lower, at 2/3 of
+  // its opacity; the watch's 1 px for a box's fractions). (On a computer they used to sit 4 px into the checks.)
+  for (const [at, line] of [[640, "I sense a tremendous power within this foe."], [1640, "This is no ordinary boss. Trust your own moves."]] as const) {
+    await page.evaluate(
+      ([at, line]) =>
+        new Promise<void>((done) => {
+          const beat = () => (Date.now() % 2400 >= at && Date.now() % 2400 <= at + 20 ? ((window as any).sayKing(line), done()) : setTimeout(beat, 1));
+          beat();
+        }),
+      [at, line] as const,
+    );
+    await page.waitForTimeout(1000);
+    const words = await page.evaluate(() => {
+      const e = document.querySelector<HTMLElement>(".boss-dock.dk-party .gk-bubble")!;
+      const b = e.getBoundingClientRect();
+      const over = [...document.querySelectorAll(".dk-mate-art, .dk-mate-state")]
+        .map((m) => m.getBoundingClientRect())
+        .filter((m) => b.left < m.right - 1 && b.right > m.left + 1 && b.top < m.bottom - 1 && b.bottom + 2 > m.top + 1)
+        .map((m) => [m.top, m.bottom].map(Math.round).join(".."));
+      return { at: `${[b.top, b.bottom].map(Math.round).join("..")} (${e.dataset.tail ? `placed, its tail ${e.dataset.tail}` : "its CSS place"})`, over };
+    });
+    expect(words.over, `"${line}" said ${at} ms into his idle loop: his words at ${words.at}`).toEqual([]);
+  }
+  // A computer's chat under the Moves panel shows its foot whole (Nov 14's visual check: the third row of chips cut in half at 1280 x 800;
+  // since Dec 3 everyone's foot is the typed field, a guest's or chat-off's greyed): the field's row wholly in the chat's box.
   if (test.info().project.name === "desktop") {
     const cut = await page.evaluate(() => {
-      // (What shows: the buttons' box, inside the chat's.)
-      const bottom = Math.min(...[".under-board.side .qbuttons", ".under-board.side > .qchat"].map((q) => document.querySelector(q)!.getBoundingClientRect().bottom));
-      return [...document.querySelectorAll(".under-board.side .qbuttons .qchip")].map((c) => c.getBoundingClientRect()).filter((r) => r.top < bottom - 0.5 && r.bottom > bottom + 0.5).length;
+      const bottom = document.querySelector(".under-board.side > .qchat")!.getBoundingClientRect().bottom;
+      return [...document.querySelectorAll(".under-board.side .qtype-row")].map((c) => c.getBoundingClientRect().bottom <= bottom + 0.5);
     });
-    expect(cut, "chips cut by the chat's bottom").toBe(0);
+    expect(cut, "the field's row whole in the chat's box").toEqual([true]);
   }
   expect(await page.evaluate(() => ((window as any).__gkDone = true) && (window as any).__gkOver), "the God King's words over the chat or a teammate").toEqual([]);
   const manFrame = await frameBoxes(page);
@@ -365,7 +389,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   await still(page, "results");
 });
 
-test("a 5th at his door: \"The door is locked.\", and you stay on the landing; a player can't fill the room with bots", async ({ page: admin, browser }) => {
+test("a 5th at his door is told a team is in the room (Eric, Dec 4), and you stay on the landing; a player can't fill the room with bots", async ({ page: admin, browser }) => {
   test.setTimeout(240_000);
   const townroom = `hb5-${test.info().project.name}-${Date.now().toString(36)}`;
   const phone = test.info().project.name === "phone";
@@ -378,12 +402,13 @@ test("a 5th at his door: \"The door is locked.\", and you stay on the landing; a
     const his = await hisCard(admin);
     await his.getByRole("button", { name: "Fill with 3 bots" }).click();
     await expect.poll(async () => (await hook(admin))?.info?.people ?? 0, { timeout: 10_000 }).toBe(4);
-    // A player: up to the landing, the stairs up: locked.
+    // A player: up to the landing, the stairs up: a team is in the room.
     const player = await b.newPage();
     await player.goto("/");
     await asSignedIn(player, "hb5");
     await toLanding(player, townroom);
-    const note = player.getByRole("alertdialog", { name: "The door is locked." });
+    expect(HIDDEN_ROOM_LINES.full).toBe("A team is in the room right now. Try again in a few minutes.");
+    const note = player.getByRole("alertdialog", { name: HIDDEN_ROOM_LINES.full });
     // (A tap while the landing still fades in is dropped, as a door's is: tapped again until the answer shows.)
     await expect(async () => {
       if (await note.isVisible()) return;
@@ -410,5 +435,49 @@ test("a 5th at his door: \"The door is locked.\", and you stay on the landing; a
     await climb(player, "top", "Go up");
   } finally {
     await b.close();
+  }
+});
+
+test("put out of his room for standing by a request (Eric, Dec 4): a note says why and when you can come back, you're on the landing, and the stairs say it again", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const townroom = `hbout-${test.info().project.name}-${Date.now().toString(36)}`;
+  // (The test switches' numbers: put out after 6 s of standing by, kept out for a minute.)
+  const limits = { cap: 6, shut: 60 };
+  const others = await Promise.all([1, 2, 3].map(async () => (await browser.newContext()).newPage()));
+  try {
+    await page.goto("/");
+    await asSignedIn(page, "hbout");
+    await toLanding(page, townroom);
+    await climb(page, "top", "Go up");
+    await expect.poll(async () => (await hook(page))?.info?.in ?? false, { timeout: 10_000 }).toBe(true);
+    // Three other accounts come in (the room is full) and challenge. You walk about and never tap Challenge.
+    const ask = (p: Page, action: string, k: number) => p.request.post("/api/town/hidden", { data: { action, c: 2 + k, r: 2, hidden: false, room: townroom, limits } });
+    for (const [k, p] of others.entries()) {
+      await asSignedIn(p, `hbo${k}`);
+      expect(await (await ask(p, "enter", k)).json()).toMatchObject({ in: true });
+    }
+    for (const [k, p] of others.entries()) await ask(p, "challenge", k);
+    await expect.poll(async () => (await hook(page))?.info, { timeout: 10_000 }).toMatchObject({ people: 4, count: 3, yours: false });
+    // Six seconds on you're out, with why and for how long, and back on the landing.
+    const note = page.getByRole("alertdialog", { name: HIDDEN_ROOM_LINES.putOut(1) });
+    await expect(note).toBeVisible({ timeout: 30_000 });
+    await expect(note).toHaveText(/^Other players were waiting for the room and you hadn't challenged the Hidden Boss, so your place was freed for someone else\. You can come back in 1 minute\.\s*OK$/);
+    await expect(room(page)).toHaveAttribute("data-part", "landing", { timeout: 20_000 });
+    await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await page.waitForTimeout(700);
+    await still(page, "put-out");
+    await note.getByRole("button", { name: "OK" }).click();
+    await expect(note).toBeHidden();
+    // The room has a place free, and the stairs still keep you out for your minute, with the same words.
+    expect(await (await ask(others[0]!, "look", 0)).json()).toMatchObject({ people: 3 });
+    await expect(async () => {
+      if (await note.isVisible()) return;
+      const up = await stairsCard(page, "top");
+      await up.getByRole("button", { name: "Go up" }).click();
+      await expect(note).toBeVisible({ timeout: 6000 });
+    }).toPass({ timeout: 45_000 });
+    await expect(room(page)).toHaveAttribute("data-part", "landing");
+  } finally {
+    await Promise.all(others.map((p) => p.context().close()));
   }
 });

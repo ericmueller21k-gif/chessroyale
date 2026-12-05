@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { account, keepSoloResult, loadAccount, recordSoloResult, retryAccount, signOut, startSoloBossBattle, startSoloGame, verifyEmailCode } from "../src/account.ts";
+import { account, keepSoloResult, loadAccount, recordSoloResult, retryAccount, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
 import { FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
 import { testSwitchesAllowed } from "../src/test-switches.ts";
@@ -164,6 +164,75 @@ describe("the account's load failing: it knows why (Nov 20: Profile on \"Loading
       timing.accountTimeoutMs = was;
     }
     expect(account().failed).toBe("offline");
+  });
+});
+
+describe("never waiting for good (Dec 3, the app audit: a silent connection)", () => {
+  /** A fetch that answers only when told (`answer()`), or once its time limit gives it up. */
+  function silent() {
+    const waiting: Array<{ path: string; ok: (r: Response) => void }> = [];
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+      new Promise<Response>((ok, fail) => {
+        waiting.push({ path, ok });
+        init?.signal?.addEventListener("abort", () => fail(init.signal!.reason));
+      }),
+    );
+    return {
+      answer: () => {
+        for (const w of waiting.splice(0)) w.ok(w.path.startsWith("/api/auth/config") ? Response.json(CONFIG) : Response.json(PROFILE));
+      },
+    };
+  }
+  /** account.ts loaded afresh (no account loaded yet), with its own settings, `timing`, to shorten. */
+  async function fresh() {
+    vi.resetModules();
+    const core = await import("@chessroyale/core");
+    return { ...(await import("../src/account.ts")), timing: core.FRONT_DOOR as { splashWaitMs: number; apiTimeoutMs: number } };
+  }
+
+  it("the splash waits FRONT_DOOR.splashWaitMs, then home shows as offline; a late answer still fills the account in", async () => {
+    const a = await fresh();
+    a.timing.splashWaitMs = 20;
+    const net = silent();
+    const loading = a.loadAccount();
+    expect(a.account().config).toBeNull();
+    await new Promise((ok) => setTimeout(ok, 40));
+    expect(a.account().config?.accounts, "home, past the splash").toBe(false);
+    expect(a.account().failed).toBe("offline");
+    net.answer();
+    await loading;
+    expect(a.account().failed).toBeNull();
+    expect(a.account().config?.accounts).toBe(true);
+    expect(a.account().profile?.user.id).toBe("u");
+  });
+
+  it("the splash isn't held by its wait: an answer in time shows the account straight away, and the wait does nothing after", async () => {
+    const a = await fresh();
+    a.timing.splashWaitMs = 20;
+    server([200]);
+    await a.loadAccount();
+    await new Promise((ok) => setTimeout(ok, 40));
+    expect(a.account().failed).toBeNull();
+    expect(a.account().profile?.user.id).toBe("u");
+  });
+
+  it("api() gives up a request with no answer after FRONT_DOOR.apiTimeoutMs: no answer (\"offline\"), in words a player can read", async () => {
+    const { api, failureOf, NO_ANSWER, timing } = await fresh();
+    timing.apiTimeoutMs = 20;
+    silent();
+    const e = await api("/api/quests").catch((e: unknown) => e);
+    expect((e as Error).message).toBe(NO_ANSWER);
+    expect(failureOf(e)).toBe("offline");
+  });
+
+  it("a caller's own signal is its limit, not the default", async () => {
+    const { api, timing } = await fresh();
+    timing.apiTimeoutMs = 20;
+    const net = silent();
+    const asked = api<{ accounts: boolean }>("/api/auth/config", { signal: new AbortController().signal });
+    await new Promise((ok) => setTimeout(ok, 40));
+    net.answer();
+    expect((await asked).accounts).toBe(true);
   });
 });
 
@@ -380,5 +449,43 @@ describe("the account's load and a solo game left (SOLO_ABANDON, Nov 22)", () =>
     expect(other.calls.some((c) => c.startsWith("/api/results"))).toBe(false);
     await loadAccount();
     expect(other.calls.filter((c) => c.startsWith("/api/me")).at(-1)).toBe("/api/me?settle=1");
+  });
+});
+
+describe("the chat switch", () => {
+  it("off then on before the off's save is answered: the server gets them in that order, and chat stays on whatever order the answers come in (main ec5b415, Nov 27)", async () => {
+    const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true }, chatOn: true };
+    let server = true;
+    const sent: boolean[] = [];
+    const held: (() => void)[] = [];
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (init?.method === "PATCH") {
+        const on = (JSON.parse(String(init.body)) as { chatOn: boolean }).chatOn;
+        sent.push(on);
+        server = on;
+        const answer = { ...SIGNED, chatOn: on };
+        // (The first save's answer held back until the test lets it go: a slow runner.)
+        if (sent.length === 1) await new Promise<void>((go) => held.push(go));
+        return Response.json(answer);
+      }
+      return Response.json({ ...SIGNED, chatOn: server });
+    });
+    await loadAccount();
+    expect(account().profile?.chatOn).toBe(true);
+    const off = updateChatOn(false);
+    expect(account().profile?.chatOn).toBe(false);
+    const on = updateChatOn(true);
+    expect(account().profile?.chatOn, "shown at once").toBe(true);
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    // The second waits for the first: never two at once at the server.
+    expect(sent).toEqual([false]);
+    held[0]!();
+    await off;
+    expect(account().profile?.chatOn, "the off's late answer doesn't turn it back off").toBe(true);
+    await on;
+    expect(sent).toEqual([false, true]);
+    expect(server).toBe(true);
+    expect(account().profile?.chatOn).toBe(true);
   });
 });

@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { CAPACITY, rankView } from "@chessroyale/core";
+import { readFileSync } from "node:fs";
+import { CAPACITY, RANKED_1V1, RESIDENTS, TOWN_TABLES, rankView } from "@chessroyale/core";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import { Matchmaker, type DuelPlayAnswer } from "../src/matchmaker.ts";
 import { PAIR_BY_RATING, QueueCore, queueName, type QueueConfig } from "../src/queue.ts";
+import { lineBandOf, profilesFor } from "../../../scripts/residents/profiles.ts";
 
 /**
  * Ranked 1 v 1's queue (queue.ts PAIR_BY_RATING, the Matchmaker's duel mode): pairs by the hidden rating with the
@@ -127,7 +129,7 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(d.admit(T0, 0, PAIR_BY_RATING)).toHaveLength(1);
   });
 
-  it("ranked's delayed queue (L1): a ticket with `notBefore` waits for it, keeping its place; then it pairs as usual", () => {
+  it("ranked's delayed queue (L1): a ticket with `notBefore` waits for it, keeping its place; then it pairs as usual, its wait counted from then (Dec 3)", () => {
     const q = new QueueCore(cfg(), T0, nextId);
     const a = q.enqueue(null, T0, { ...info("a", 1500), notBefore: T0 + 120_000 });
     const b = q.enqueue(null, T0, info("b", 1500));
@@ -138,7 +140,8 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     const d = q.enqueue(null, T0 + 60_000, info("d", 1500));
     for (const t of [a, d]) q.enqueue(t.id, T0 + 110_000);
     expect(q.admit(T0 + 119_999, 0, PAIR_BY_RATING)).toEqual([]);
-    expect(q.admit(T0 + 120_000, 0, PAIR_BY_RATING)[0]!.tickets.map((t) => t.info?.uid)).toEqual(["a", "d"]);
+    // (d has waited longer: a's wait counts from its delay's end, the ranked audit's section 2.)
+    expect(q.admit(T0 + 120_000, 0, PAIR_BY_RATING)[0]!.tickets.map((t) => t.info?.uid)).toEqual(["d", "a"]);
     expect(b).toBeTruthy();
   });
 
@@ -176,6 +179,111 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(q.deliver(a.id)).toBeNull();
   });
 
+  it("HunChess AntiCheat's silent pool (Dec 2): a pooled player meets only the pooled or a resident; never anyone else", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    q.enqueue(null, T0, { ...info("p1", 1500), pool: true });
+    q.enqueue(null, T0, info("h1", 1500));
+    // (A pooled player and an honest one, the same rating: never paired.)
+    expect(q.admit(T0, 0, PAIR_BY_RATING)).toEqual([]);
+    expect(q.waiting).toBe(2);
+    // (Two pooled players in line meet each other, as any two players do; the honest ones each other.)
+    q.enqueue(null, T0 + 1_000, { ...info("p2", 1550), pool: true });
+    q.enqueue(null, T0 + 1_000, info("h2", 1500));
+    const both = q.admit(T0 + 1_000, 0, PAIR_BY_RATING);
+    expect(both.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p1", "p2"], ["h1", "h2"]]);
+  });
+
+  it("a resident in range takes a pooled ticket at once, as it would anyone's: no wait, so a pooled search is as quick as anyone's (the #1139 delta review's D3)", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    // (A pooled player alone with an honest player: nobody. A resident in line: the first batch pairs it with the pooled player, who
+    // waited longest, the closest rating; the honest player waits for the next resident, as anyone does.)
+    q.enqueue(null, T0, { ...info("p3", 1500), pool: true });
+    q.enqueue(null, T0, info("h3", 1500));
+    expect(q.admit(T0, 0, PAIR_BY_RATING)).toEqual([]);
+    q.enqueue(null, T0 + 1, { ...info("r3", 1490), resident: true });
+    expect(q.admit(T0 + 1, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["p3", "r3"]]);
+    // (The same at the same moment they press: a pooled ticket and a resident's, in one batch.)
+    const t = new QueueCore(cfg(), T0, nextId);
+    t.enqueue(null, T0, { ...info("p4", 1500), pool: true });
+    t.enqueue(null, T0, { ...info("r4", 1520), resident: true });
+    expect(t.admit(T0, 0, PAIR_BY_RATING).map((g) => g.tickets.map((x) => x.info?.uid))).toEqual([["p4", "r4"]]);
+  });
+
+  it("a pooled new account still meets a resident in a busy queue: after crossAfterMs, whatever else the resident could do (residentTakes; the review of #1143, P4; #1139's delta 2 review)", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    // A pooled account with 3 rated games (new) waits 25 s; then a resident and an established player join, all near one rating: the
+    // resident could meet the established player, its own kind, but takes the pooled one (who can meet nobody else).
+    const fresh = q.enqueue(null, T0, { ...info("fresh", 1500), games: 3, pool: true });
+    const late = T0 + 25_000;
+    // (Its app asks again, as it does every few seconds: the ticket stays in line.)
+    q.enqueue(fresh.id, late);
+    q.enqueue(null, late, { ...info("rez", 1510), games: 400, resident: true });
+    q.enqueue(null, late, { ...info("est", 1505), games: 60 });
+    const pairs = q.admit(late, 0, PAIR_BY_RATING);
+    expect(pairs.map((g) => g.tickets.map((t) => t.info?.uid))).toEqual([["fresh", "rez"]]);
+    // (A resident takes a new account as anyone does: across kinds only when neither has their own kind in range, after crossAfterMs.)
+    const q2 = new QueueCore(cfg(), T0, nextId);
+    q2.enqueue(null, T0, { ...info("newbie", 1500), games: 2 });
+    q2.enqueue(null, T0, { ...info("rez2", 1500), games: 400, resident: true });
+    expect(q2.admit(T0, 0, PAIR_BY_RATING)).toEqual([]);
+  });
+
+  it("an honest and a pooled new account, each alone with a resident, pair at crossAfterMs (20 s) and not before: the pool's search is as long as anyone's (#1139's delta 2 review)", () => {
+    const cross = RANKED_1V1.newAccounts.crossAfterMs;
+    for (const pool of [false, true]) {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const n = q.enqueue(null, T0, { ...info("newbie", 1500), games: 3, ...(pool ? { pool: true } : {}) });
+      const r = q.enqueue(null, T0, { ...info("rez", 1510), games: 400, resident: true });
+      for (const at of [T0, T0 + cross / 2, T0 + cross - 1]) {
+        // (Both apps ask again every few seconds, as they do: the tickets stay in line.)
+        q.enqueue(n.id, at);
+        q.enqueue(r.id, at);
+        expect(q.admit(at, 0, PAIR_BY_RATING), `${pool ? "pooled" : "honest"} at ${at - T0} ms`).toEqual([]);
+      }
+      q.enqueue(n.id, T0 + cross);
+      q.enqueue(r.id, T0 + cross);
+      expect(q.admit(T0 + cross, 0, PAIR_BY_RATING).map((g) => g.tickets.map((t) => t.info?.uid)), pool ? "pooled" : "honest").toEqual([["newbie", "rez"]]);
+    }
+  });
+
+  it("the residents' spread (Dec 2): a pooled ticket at 2,600 meets the resident the gate holds for its band within an honest player's wait; at 1,200 as before", () => {
+    // (An honest player's wait: ranked's measured 90th percentile, 28 s with 4 players queueing; docs/decisions/2026-10-16-ranked-1v1.md.
+    // Residents' tickets settled, as a pooled player's: rd 60. The line holds one resident of each band first: scripts/residents nextInLine.)
+    const honestMs = 28_000;
+    const names = JSON.parse(readFileSync(new URL("../../../scripts/residents/names.json", import.meta.url), "utf8")) as string[];
+    const residents = profilesFor(names, RESIDENTS.accounts);
+    const waitFor = (pooled: number, resident: number): number => {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const p = q.enqueue(null, T0, { ...info("pooled", pooled, 60), pool: true });
+      const r = q.enqueue(null, T0, { ...info("rez", resident, 60), resident: true });
+      for (let ms = 0; ms <= 120_000; ms += 1_000) {
+        q.enqueue(p.id, T0 + ms);
+        q.enqueue(r.id, T0 + ms);
+        if (q.admit(T0 + ms, 0, PAIR_BY_RATING).length) return ms;
+      }
+      return Infinity;
+    };
+    for (const [rating, most] of [[2600, honestMs], [1200, 0]] as const) {
+      const band = residents.filter((x) => lineBandOf(x.rating) === lineBandOf(rating));
+      expect(band.length, `residents in ${rating}'s band`).toBeGreaterThanOrEqual(10);
+      // (At 1,200 the residents near it, as before the spread: at once.)
+      const near = rating === 1200 ? band.filter((x) => Math.abs(x.rating - rating) <= 100) : band;
+      expect(near.length).toBeGreaterThan(0);
+      for (const x of near) expect(waitFor(rating, x.rating), `pooled ${rating}, resident ${x.rating}`).toBeLessThanOrEqual(most);
+    }
+  });
+
+  it("the silent pool read again on each ask: a ticket made before the account was pooled (or released) is dropped, so the next ask makes one as it is now", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    const a = q.enqueue(null, T0, info("a", 1500));
+    expect(q.restrict(a.id, "a", { drop: false, notBefore: null, pool: false })).toBe(false);
+    expect(q.restrict(a.id, "a", { drop: false, notBefore: null, pool: true })).toBe(true);
+    expect(q.known(a.id)).toBe(false);
+    const b = q.enqueue(null, T0, { ...info("b", 1500), pool: true });
+    expect(q.restrict(b.id, "b", { drop: false, notBefore: null })).toBe(false);
+    expect(q.restrict(b.id, "b", { drop: false, notBefore: null, pool: false })).toBe(true);
+  });
+
   it("its own queue name", () => {
     expect(queueName("ranked1v1", "default")).toBe("ranked1v1-default");
     expect(queueName("ranked1v1", "default", "e2e-1")).toBe("ranked1v1-default-e2e-1");
@@ -188,12 +296,32 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
  */
 function duels(throws = 0) {
   const made = new Map<string, { w: DuelPlayerView; b: DuelPlayerView; testSeconds: number | null }>();
-  const D = { made, ns: {} as unknown, calls: 0, told: [] as string[] };
+  const D = {
+    made,
+    ns: {} as unknown,
+    calls: 0,
+    told: [] as string[],
+    over: new Set<string>(),
+    phase: new Map<string, string>(),
+    townTold: [] as string[][],
+    /** Each `status()` waits for the next of these, while any are left (a game slow to answer). */
+    statusGates: [] as Promise<void>[],
+  };
   D.ns = {
     idFromName: (name: string) => name,
     get: (code: string) => ({
       async delivered(uid: string) {
         D.told.push(`${code}:${uid}`);
+      },
+      async townSeated(told: string[] = []) {
+        D.told.push(`${code}:town`);
+        D.townTold.push(told);
+        return made.has(code);
+      },
+      async status() {
+        const gate = D.statusGates.shift();
+        if (gate) await gate;
+        return made.has(code) ? { phase: D.over.has(code) ? "over" : (D.phase.get(code) ?? "play") } : null;
       },
       async create(c: string, players: { w: DuelPlayerView; b: DuelPlayerView }, opts: { testSeconds?: number | null }) {
         if (++D.calls <= throws) throw new Error("Durable Object reset because its code was updated.");
@@ -212,20 +340,135 @@ class TestMatchmaker extends Matchmaker {
     this.holdMs = 60;
     if (q) this.q = q;
   }
+  /** How long an ask waits for its seat from now on. */
+  hold(ms: number) {
+    this.holdMs = ms;
+  }
 }
 
-function matchmaker(ns: unknown, q?: QueueCore) {
-  const store = new Map<string, unknown>();
+/** `store`: the object's storage, kept across instances as Cloudflare keeps it across an eviction or a deploy. */
+function matchmaker(ns: unknown, q?: QueueCore, store = new Map<string, unknown>()) {
   const ctx = {
-    storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v) },
+    storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([k]) => k.startsWith(prefix))) },
     blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn(),
   };
   return new TestMatchmaker(ctx as unknown as DurableObjectState, { DUELS: ns } as never, q);
 }
 
 const ticketOf = (a: DuelPlayAnswer) => ("ticket" in a ? a.ticket! : "");
+/** The constructor's storage read done (a new instance, as after an eviction). */
+const started = () => new Promise((r) => setTimeout(r, 0));
 
 describe("the Matchmaker's 1 v 1 queue", () => {
+  it("one game at a time (Dec 3, the ranked audit's probe 3): a first ask from an account whose game is still open is answered `playing`, never put in line; once it's over, a search as ever", async () => {
+    const D = duels();
+    const mm = matchmaker(D.ns);
+    const ann = await mm.duelNext(null, info("ann", 1500));
+    const bob = await mm.duelNext(null, info("bob", 1500));
+    const game = "code" in bob ? bob.code : "";
+    expect(game).toBeTruthy();
+    expect("code" in (await mm.duelNext(ticketOf(ann)))).toBe(true);
+    // Ann's second device presses PLAY five seconds into the game (a first ask), and so does Cy: Ann isn't paired again.
+    expect(await mm.duelNext(null, info("ann", 1500))).toEqual({ playing: game });
+    const cy = await mm.duelNext(null, info("cy", 1500));
+    expect("searching" in cy).toBe(true);
+    expect(D.made.size).toBe(1);
+    // The game ends: Ann may search again (and meets Cy).
+    D.over.add(game);
+    const again = await mm.duelNext(null, info("ann", 1500));
+    expect("code" in again && again.code).toBeTruthy();
+    expect(D.made.size).toBe(2);
+  });
+
+  it("one game at a time survives an eviction or a deploy (#1195's review, S1 and its probe A): the open game is in the object's storage", async () => {
+    const D = duels();
+    const store = new Map<string, unknown>();
+    const mm = matchmaker(D.ns, undefined, store);
+    const ann = await mm.duelNext(null, info("ann", 1500));
+    const bob = await mm.duelNext(null, info("bob", 1500));
+    const game = "code" in bob ? bob.code : "";
+    await mm.duelNext(ticketOf(ann));
+    // Two quiet minutes later the object was evicted (a new instance over the same storage); the game is still being played. (Cloudflare
+    // holds every ask until the constructor's read is done: blockConcurrencyWhile. The mock doesn't, so the test lets it finish.)
+    const again = matchmaker(D.ns, undefined, store);
+    await started();
+    expect(await again.duelNext(null, info("ann", 1500))).toEqual({ playing: game });
+    await again.duelNext(null, info("cy", 1500));
+    expect(D.made.size).toBe(1);
+    // It ends: the next ask finds it over, forgets it in storage too, and searches as ever.
+    D.over.add(game);
+    const third = matchmaker(D.ns, undefined, store);
+    await started();
+    expect("playing" in (await third.duelNext(null, info("ann", 1500)))).toBe(false);
+    expect(store.has("playing:ann")).toBe(false);
+    expect(store.get("playing:bob")).toMatchObject({ code: game });
+  });
+
+  it("one game at a time holds in every phase before the end: waiting, versus, the vote, the overlay (S1: `!== \"over\"` had no test)", async () => {
+    for (const phase of ["waiting", "versus", "vote", "overlay"]) {
+      const D = duels();
+      const mm = matchmaker(D.ns);
+      const ann = await mm.duelNext(null, info("ann", 1500));
+      const bob = await mm.duelNext(null, info("bob", 1500));
+      const game = "code" in bob ? bob.code : "";
+      await mm.duelNext(ticketOf(ann));
+      D.phase.set(game, phase);
+      expect(await mm.duelNext(null, info("ann", 1500))).toEqual({ playing: game });
+    }
+  });
+
+  it("two devices ask while the old game is slow to answer: the first is seated in a new game, the second hears it, and its key stays (#1195's delta review, nit 1)", async () => {
+    const D = duels();
+    const store = new Map<string, unknown>();
+    const mm = matchmaker(D.ns, undefined, store);
+    const ann = await mm.duelNext(null, info("ann", 1500));
+    const bob = await mm.duelNext(null, info("bob", 1500));
+    const first = "code" in bob ? bob.code : "";
+    await mm.duelNext(ticketOf(ann));
+    // That game ends, and Cy is in line. Ann presses PLAY on two devices at once; the old game answers each in its own time.
+    D.over.add(first);
+    expect("searching" in (await mm.duelNext(null, info("cy", 1500)))).toBe(true);
+    const open: (() => void)[] = [];
+    D.statusGates.push(new Promise<void>((r) => open.push(r)), new Promise<void>((r) => open.push(r)));
+    const a = mm.duelNext(null, info("ann", 1500));
+    const b = mm.duelNext(null, info("ann", 1500));
+    open[0]!();
+    const seated = await a;
+    const second = "code" in seated ? seated.code : "";
+    expect(second && second !== first).toBeTruthy();
+    open[1]!();
+    // The old game is over, but Ann is in the new one: the second device hears it (never a search, never a third game), and the new
+    // game's key stays for a restart.
+    expect(await b).toEqual({ playing: second });
+    expect(D.made.size).toBe(2);
+    expect(store.get("playing:ann")).toMatchObject({ code: second });
+    const restarted = matchmaker(D.ns, undefined, store);
+    await started();
+    expect(await restarted.duelNext(null, info("ann", 1500))).toEqual({ playing: second });
+  });
+
+  it("a stored game older than three hours counts as gone, and its key is deleted", async () => {
+    const D = duels();
+    const store = new Map<string, unknown>([["playing:ann", { code: "OLD", at: Date.now() - 3 * 3_600_000 - 1 }]]);
+    D.made.set("OLD", { w: info("ann", 1500).player, b: info("bob", 1500).player, testSeconds: null });
+    const mm = matchmaker(D.ns, undefined, store);
+    await started();
+    expect(store.has("playing:ann")).toBe(false);
+    expect(await mm.duelNext(null, info("ann", 1500))).toMatchObject({ searching: true });
+    expect(store.has("playing:ann")).toBe(false);
+  });
+
+  it("the queue lets go of a game seated three hours ago and names the account once, for the matchmaker to delete its key", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    q.place([{ id: "t1", at: T0, seenAt: T0, info: info("ann", 1500) }], "G1", T0);
+    q.admit(T0 + 3 * 3_600_000, 0, PAIR_BY_RATING);
+    expect(q.playingOf("ann")).toBe("G1");
+    q.admit(T0 + 3 * 3_600_000 + 1, 0, PAIR_BY_RATING);
+    expect(q.playingOf("ann")).toBeUndefined();
+    expect(q.takeForgottenPlaying()).toEqual(["ann"]);
+    expect(q.takeForgottenPlaying()).toEqual([]);
+  });
+
   it("alone: still looking (with the ticket); a second player close in rating: both get the same game, its players from the tickets", async () => {
     const D = duels();
     const mm = matchmaker(D.ns);
@@ -273,6 +516,91 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     expect(bob).toMatchObject({ searching: true });
     expect("delayMs" in bob).toBe(false);
     expect(D.made.size).toBe(0);
+  });
+
+  it("a search begun at a town's table (Nov 27): the town is told the pair, the longer search first, before either hears the code; the game is a town game only on the town's word (Dec 3)", async () => {
+    const events: string[] = [];
+    const D = duels();
+    const created: Record<string, unknown>[] = [];
+    const ns = {
+      idFromName: (n: string) => n,
+      get: (code: string) => ({
+        ...(D.ns as { get: (c: string) => object }).get(code),
+        async create(c: string, players: { w: DuelPlayerView; b: DuelPlayerView }, opts: Record<string, unknown>) {
+          created.push(opts);
+          events.push("created");
+          return (D.ns as { get: (c: string) => { create: (...a: unknown[]) => Promise<boolean> } }).get(code).create(c, players, opts);
+        },
+      }),
+    };
+    const live = {
+      idFromName: (n: string) => n,
+      get: () => ({
+        async players() {
+          return 2;
+        },
+        async townMatch(code: string, order: { uid: string; pawn: string }[]) {
+          events.push(`town ${order.map((s) => `${s.uid}:${s.pawn}`).join(",")}`);
+          return true;
+        },
+      }),
+    };
+    const store = new Map<string, unknown>();
+    const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([k]) => k.startsWith(prefix))) }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
+    const mm = new TestMatchmaker(ctx as unknown as DurableObjectState, { DUELS: ns, LIVE: live } as never);
+    const first = await mm.duelNext(null, { ...info("ann", 1500), town: true, pawn: "black" });
+    const bob = await mm.duelNext(null, info("bob", 1500));
+    events.push("code");
+    expect("code" in bob && bob.code).toBeTruthy();
+    expect(created[0]).not.toHaveProperty("town");
+    expect(events).toEqual(["created", "town ann:black,bob:white", "code"]);
+    // (The town seated it: the game hears so, and becomes a town game, DuelGame.townSeated.)
+    expect(D.told.filter((t) => t.endsWith(":town"))).toHaveLength(1);
+    // (Only Ann, who searched from the table, counts as told: Bob, at home, still reads "Finding opponent…". #1195's review, S2.)
+    expect(D.townTold).toEqual([["ann"]]);
+    expect("code" in (await mm.duelNext(ticketOf(first)))).toBe(true);
+    // (Neither from a table: no flag, the town never asked.)
+    const D2 = duels();
+    const mm2 = matchmaker(D2.ns);
+    await mm2.duelNext(null, info("cy", 1500));
+    await mm2.duelNext(null, info("di", 1500));
+    expect(D2.made.size).toBe(1);
+  });
+
+  it("the town seated the pair but the game can't take it (#1195's review, S3 and its probe D): a townSeated that throws, or answers no, frees the table", async () => {
+    for (const answer of ["throws", "false"] as const) {
+      const made = new Set<string>();
+      const freed: string[] = [];
+      const DUELS = {
+        idFromName: (n: string) => n,
+        get: (code: string) => ({
+          async delivered() {},
+          async status() {
+            return made.has(code) ? { phase: "play" } : null;
+          },
+          async create(c: string) {
+            if (made.has(c)) return false;
+            made.add(c);
+            return true;
+          },
+          async townSeated(): Promise<boolean> {
+            if (answer === "throws") throw new Error("Durable Object reset because its code was updated.");
+            return false;
+          },
+        }),
+      };
+      const LIVE = { idFromName: (n: string) => n, get: () => ({ players: async () => 2, townMatch: async () => true, townMatchOver: async (code: string) => void freed.push(code) }) };
+      const store = new Map<string, unknown>();
+      const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async () => new Map() }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
+      const mm = new TestMatchmaker(ctx as unknown as DurableObjectState, { DUELS, LIVE } as never);
+      const ann = await mm.duelNext(null, { ...info("ann", 1500), town: true });
+      const bob = await mm.duelNext(null, info("bob", 1500));
+      const code = "code" in bob ? bob.code : "";
+      expect(code).toBeTruthy();
+      await mm.duelNext(ticketOf(ann));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(freed).toEqual([code]);
+    }
   });
 
   it("each player's ask answered with the game's code tells the game, once (ranked's leave rules: a no-show is a dodge only then)", async () => {
@@ -446,5 +774,107 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     const second = await mm.duelNext(null, info("bob", 1500));
     expect(second).toMatchObject({ searching: true });
     expect(D.made.size).toBe(0);
+  });
+});
+
+describe("the town's tables in the 1 v 1 queue (#1027's review: S2, S4, N1)", () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  /** A matchmaker whose games are made at once and whose town's hub answers `townMatch` as `townMatch` does; when each game was made. */
+  function townQueue(townMatch: (code: string, order: { uid: string }[]) => Promise<boolean>) {
+    const D = duels();
+    const made: number[] = [];
+    const ns = {
+      idFromName: (n: string) => n,
+      get: (code: string) => {
+        const g = (D.ns as { get: (c: string) => { create: (...a: unknown[]) => Promise<boolean>; delivered: (uid: string) => Promise<void> } }).get(code);
+        return { delivered: g.delivered, create: async (...a: unknown[]) => (made.push(Date.now()), g.create(...a)) };
+      },
+    };
+    const LIVE = { idFromName: (n: string) => n, get: () => ({ players: async () => 2, townMatch }) };
+    const store = new Map<string, unknown>();
+    const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async ({ prefix }: { prefix: string }) => new Map([...store].filter(([k]) => k.startsWith(prefix))) }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
+    return { D, made, mm: new TestMatchmaker(ctx as unknown as DurableObjectState, { DUELS: ns, LIVE } as never) };
+  }
+  const hung = () => new Promise<boolean>(() => {});
+
+  it("S2: a hub that never answers holds a batch up seatWaitMs once, not once for each town pair in it (before: three pairs, 4.5 s)", async () => {
+    const { made, mm } = townQueue(hung);
+    mm.hold(10_000);
+    const t0 = Date.now();
+    // (Three pairs in one batch, by rating, each with a player from a table.)
+    const asks = [1000, 2000, 3000].flatMap((r) => [mm.duelNext(null, { ...info(`a${r}`, r), town: true }), mm.duelNext(null, info(`b${r}`, r))]);
+    const answers = await Promise.all(asks);
+    expect(answers.every((a) => "code" in a)).toBe(true);
+    expect(made).toHaveLength(3);
+    expect(Date.now() - t0).toBeLessThan(TOWN_TABLES.seatWaitMs + 700);
+    expect(made[2]! - made[0]!).toBeLessThan(TOWN_TABLES.seatWaitMs + 300);
+  });
+
+  it("S4: Cancel pressed while the pair is being seated waits for the seating and answers the game (the Worker hands it to the game: called off, or their dodge once they were told of it, Dec 3)", async () => {
+    const { D, mm } = townQueue(hung);
+    const first = await mm.duelNext(null, { ...info("ann", 1500), town: true });
+    mm.hold(5000);
+    const annAsk = mm.duelNext(ticketOf(first));
+    const bobAsk = mm.duelNext(null, info("bob", 1500));
+    await sleep(200);
+    // (Before: {} at once, and Ann's held ask was then handed the game: her no-show a dodge, for pressing Cancel.)
+    const cancelled = await mm.cancel(ticketOf(first));
+    const [a, b] = await Promise.all([annAsk, bobAsk]);
+    expect(cancelled.code).toBeTruthy();
+    expect("code" in a && a.code).toBe(cancelled.code);
+    expect("code" in b && b.code).toBe(cancelled.code);
+    expect(D.made.size).toBe(1);
+  });
+
+  it("S4: Cancel during a seating that fails: once the pair is put back, out of line, never paired after; the other is paired anew", async () => {
+    const D = duels();
+    let fail = true;
+    const ns = {
+      idFromName: (n: string) => n,
+      get: (code: string) => {
+        const g = (D.ns as { get: (c: string) => { create: (...a: unknown[]) => Promise<boolean>; delivered: (uid: string) => Promise<void> } }).get(code);
+        return { delivered: g.delivered, create: async (...a: unknown[]) => (await sleep(100), fail ? ((fail = false), Promise.reject(new Error("reset"))) : g.create(...a)) };
+      },
+    };
+    const mm = matchmaker(ns);
+    const first = await mm.duelNext(null, info("ann", 1500));
+    // (Bob pairs with Ann: their game's opening is slow, then fails.)
+    const bobAsk = mm.duelNext(null, info("bob", 1500));
+    await sleep(30);
+    // (Before: {} at once, and the failed seating then put Ann back in line, to be paired after all.)
+    expect(await mm.cancel(ticketOf(first))).toEqual({});
+    await bobAsk;
+    await mm.duelNext(null, info("cy", 1500));
+    await sleep(400);
+    const games = [...D.made.values()].map((g) => [g.w.uid, g.b.uid].sort().join(","));
+    expect(games).toEqual(["bob,cy"]);
+  });
+
+  it("S4 (re-review R1): Cancel answers once its own pair is placed, not after the matchmaker's whole run (town pairs batch after batch)", async () => {
+    const { made, mm } = townQueue(hung);
+    const first = await mm.duelNext(null, { ...info("ann", 1500), town: true });
+    mm.hold(30_000);
+    const annAsk = mm.duelNext(ticketOf(first));
+    const bobAsk = mm.duelNext(null, info("bob", 1500));
+    await sleep(200);
+    let cancelAt = 0;
+    const cancelled = mm.cancel(ticketOf(first)).then((a) => ((cancelAt = Date.now()), a));
+    // (A town pair arrives during each batch, so the run goes on: before, Cancel waited for all of it, past the game's join window.)
+    for (let i = 0; i < 4 && !cancelAt; i++) {
+      void mm.duelNext(null, { ...info(`x${i}`, 3000 + i * 500), town: true });
+      void mm.duelNext(null, info(`y${i}`, 3000 + i * 500));
+      await sleep(TOWN_TABLES.seatWaitMs - 100);
+    }
+    expect((await cancelled).code).toBeTruthy();
+    await Promise.all([annAsk, bobAsk]);
+    expect(cancelAt - made[0]!).toBeLessThan(TOWN_TABLES.seatWaitMs + 300);
+  }, 20_000);
+
+  it("N1: the town seats a pair at the table of the one who searched from it first, whoever searched longer", async () => {
+    const told: string[][] = [];
+    const { mm } = townQueue(async (_code, order) => (told.push(order.map((s) => s.uid)), true));
+    const first = await mm.duelNext(null, info("ann", 1500));
+    await Promise.all([mm.duelNext(ticketOf(first)), mm.duelNext(null, { ...info("bob", 1500), town: true })]);
+    expect(told).toEqual([["bob", "ann"]]);
   });
 });

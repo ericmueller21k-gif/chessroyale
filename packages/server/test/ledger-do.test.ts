@@ -120,6 +120,9 @@ describe("an online boss battle's token drop (lobby-do.ts: drop:<code>:<match st
     const { sql, d1, db } = memoryDb();
     await ensureSchema(sql);
     const ann = await signedIn(sql, "Ann");
+    // (Bo is in it when its first move is picked, then resigns, so the raid isn't one person's: a raid nobody else joins drops no token
+    // since Dec 3 (SOLO_PAY), and one whose second account left before move 1 is still one person's (the review of #1204, S1).)
+    const bo = await signedIn(sql, "Bo");
     const me = (await ledgerAccount(sql, ann.id))!;
     // Every roll a lucky one (the window takes up to BOSS_TOKENS.cap drops), so a second drop with a fresh key would go in.
     const real = crypto.getRandomValues.bind(crypto);
@@ -129,28 +132,36 @@ describe("an online boss battle's token drop (lobby-do.ts: drop:<code>:<match st
     });
     const rt = runtime();
     const tokens = () => (db.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM boss_tokens WHERE user_id = ?").get(ann.id) as { n: number }).n;
-    const drops = () => (db.prepare("SELECT COUNT(*) AS n FROM boss_token_drops").get() as { n: number }).n;
+    const drops = () => (db.prepare("SELECT COUNT(*) AS n FROM boss_token_drops WHERE user_id = ?").get(ann.id) as { n: number }).n;
     const phase = () => (rt.store.get("lobby") as LobbyRecord | undefined)?.phase;
-    /** A private raid with Ann in it, played out by its alarms (Ann picks nothing: the boss battle runs its clock). */
+    /**
+     * A private raid with Ann in it (Bo resigns once its first move is being picked), played out by its alarms (Ann picks nothing: the
+     * boss battle runs its clock).
+     */
     const raid = async () => {
       let lobby = await rt.make(Lobby, { DB: d1 });
       expect(await lobby.create("RAIDS", { ...RAID_SETTINGS } as LobbyRecord["overrides"])).toBe(true);
       const ws = new FakeSocket();
       ws.serializeAttachment({ userId: ann.id, guest: false, banned: false });
-      rt.sockets.splice(0, rt.sockets.length, ws);
+      const ws2 = new FakeSocket();
+      ws2.serializeAttachment({ userId: bo.id, guest: false, banned: false });
+      rt.sockets.splice(0, rt.sockets.length, ws, ws2);
       await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", name: "Ann", device: "computer" }));
+      await lobby.webSocketMessage(ws2 as unknown as WebSocket, JSON.stringify({ t: "hello", name: "Bo", device: "computer" }));
       await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "start" }));
-      return {
-        restart: async () => void (lobby = await rt.make(Lobby, { DB: d1 })),
-        ring: async (until: () => boolean) => {
-          for (let i = 0; i < 5_000 && !until() && rt.alarm !== null; i++) {
-            vi.setSystemTime(Math.max(Date.now(), rt.alarm));
-            await lobby.alarm().catch(() => undefined);
-            // (Results are written in the background since the review of #610, m2.)
-            await rt.settle();
-          }
-        },
+      const ring = async (until: () => boolean) => {
+        for (let i = 0; i < 5_000 && !until() && rt.alarm !== null; i++) {
+          vi.setSystemTime(Math.max(Date.now(), rt.alarm));
+          await lobby.alarm().catch(() => undefined);
+          // (Results are written in the background since the review of #610, m2.)
+          await rt.settle();
+        }
       };
+      await ring(() => !!(rt.store.get("lobby") as LobbyRecord | undefined)?.round);
+      await lobby.webSocketMessage(ws2 as unknown as WebSocket, JSON.stringify({ t: "resign" }));
+      // (After move 1 began: his leave isn't `early`, so he counts as a second person.)
+      expect((rt.store.get("lobby") as LobbyRecord).left?.map((l) => l.how)).toEqual(["resigned"]);
+      return { restart: async () => void (lobby = await rt.make(Lobby, { DB: d1 })), ring };
     };
     const first = await raid();
     // The room stops right after its D1 writes (the drop is in), before it stores the record that says so.
@@ -172,7 +183,7 @@ describe("an online boss battle's token drop (lobby-do.ts: drop:<code>:<match st
     const start = (rt.store.get("lobby") as LobbyRecord).startedAt!;
     expect(tokens()).toBe(1);
     expect(drops()).toBe(1);
-    expect(db.prepare("SELECT op_id, asset_kind, delta FROM ledger WHERE op_id LIKE 'drop:%'").all()).toEqual([{ op_id: `drop:RAIDS:${start}:${me.account}`, asset_kind: "token", delta: 1 }]);
+    expect(db.prepare("SELECT op_id, asset_kind, delta FROM ledger WHERE op_id LIKE 'drop:%' AND account = ?").all(me.account)).toEqual([{ op_id: `drop:RAIDS:${start}:${me.account}`, asset_kind: "token", delta: 1 }]);
     // The room closes (its code free), and a new match under the same code: its own key, its own drop.
     await first.ring(() => rt.store.size === 0);
     expect(rt.store.size).toBe(0);
@@ -180,7 +191,7 @@ describe("an online boss battle's token drop (lobby-do.ts: drop:<code>:<match st
     const second = await raid();
     await second.ring(() => phase() === "results");
     expect(tokens()).toBe(2);
-    expect(db.prepare("SELECT COUNT(DISTINCT op_id) AS n FROM ledger WHERE op_id LIKE 'drop:RAIDS:%'").get()).toEqual({ n: 2 });
+    expect(db.prepare("SELECT COUNT(DISTINCT op_id) AS n FROM ledger WHERE op_id LIKE 'drop:RAIDS:%' AND account = ?").get(me.account)).toEqual({ n: 2 });
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   }, 120_000);
 });

@@ -58,6 +58,7 @@ import {
   type EngineLike,
 } from "../src/index.ts";
 import { KIT_OPENING, KIT_STRESS, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
+import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Chandy (Eric's design, Nov 15-16: DESIGN.md on branch stills/boss-chandy; docs/decisions/2026-11-16-chandy-rules.md): his locks
@@ -114,13 +115,14 @@ async function movesOf(seed: number, side: "w" | "b", test: string, opening: typ
   for (let i = 0; i < 400 && !r.isOver() && !r.stageComplete(); i++) {
     look();
     if (r.bossToMove()) {
-      if (r.queenLockDue()) await r.playQueenLock(engines).catch(() => r.applyQueenLock(null));
+      // (An engine failing: playStep lands its fallback, as solo.)
+      if (dueKind(r) === "queenlock") await playDue(r, "queenlock", engines);
       if (r.bossToMove()) await r.playBoss(engines[0]);
       continue;
     }
-    if (r.dodgeDue()) {
+    if (dueKind(r) === "dodge") {
       const d = cOf(r).dodge!;
-      r.finishDodgeRound({ h0: d.rounds[d.results.length]!.safe });
+      landDue(r, "dodge", { h0: d.rounds[d.results.length]!.safe });
       continue;
     }
     r.deal();
@@ -151,7 +153,7 @@ describe("Chandy's sheet", () => {
     expect(S.huntLoss).toBe(1);
     expect([S.upgradeMs, S.meterEvery, S.upgradesMax, BOSS_POWERS.maxUltimates.chandy, S.dodgeAfterMoves]).toEqual([2000, 6, 5, 1, 1]);
     // (D6a: a 3 s vote and 300 ms of lag grace.)
-    expect([S.dodgeVoteMs, S.dodgeGraceMs, S.dodgeRounds]).toEqual([3000, 300, 3]);
+    expect([S.dodgeVoteMs, S.dodgeGraceMs, S.dodgeRounds]).toEqual([3500, 300, 3]);
     for (const k of Object.keys(CHANDY_FX) as (keyof typeof CHANDY_FX)[]) expect(POWER_FX[k]).toBe(CHANDY_FX[k]);
     expect(CHANDY_FX.upgrade).toBe(2000);
   });
@@ -194,7 +196,7 @@ describe("the locks (L1-L6)", () => {
         continue;
       }
       // (The queen lock his first upgrade may unlock: his whole turn, as the game plays it.)
-      if (r.queenLockDue()) await r.playQueenLock().catch(() => r.applyQueenLock(null));
+      if (dueKind(r) === "queenlock") await playDue(r, "queenlock");
       if (!r.bossToMove()) continue;
       const before = fenOf(r);
       // (The upgrades before his move: the Lock-on Shot's shatter of its locked piece, at the start of his turn, is one too (Nov 24).)
@@ -468,6 +470,49 @@ describe("the hunt (Eric, Nov 24: \"aggressively trying to capture a piece and u
   });
 });
 
+describe("whole, he stops locking (Eric, Dec 5: \"once the game sees he's got all of his upgrades, just stop locking on\")", () => {
+  it("the fifth upgrade ends every lock; after it his moves lock nothing and steer nothing", async () => {
+    const r = battle(3);
+    await crowdMove(r);
+    // (Black to move, four upgrades, two locks: the knight on d5 he takes now and your rook on a1.)
+    onPosition(r, "4k3/8/5n2/3N4/8/8/8/R3K3 b - - 0 1", "w", { upgrades: 4, unlocked: CHANDY_MOVES.slice(0, 4), locks: [{ square: "d5", piece: "n", at: 0 }, { square: "a1", piece: "r", at: 0 }], taught: true, marked: 2 });
+    r.applyBossMove("f6d5");
+    expect([cOf(r).upgrades, cOf(r).locks]).toEqual([S.upgradesMax, []]);
+    // (A few turns more: no lock, no lockOn, nothing steered.)
+    for (let i = 0; i < 3 && !r.boss!.result; i++) {
+      await crowdMove(r);
+      expect(r.bossLocks()).toBeNull();
+      await r.playBoss();
+      expect(cOf(r).locks).toEqual([]);
+    }
+    expect(r.boss!.powers!.events.filter((e) => e.kind === "lockOn")).toEqual([]);
+  });
+
+  it("whole, a piece that hangs isn't locked (the passive), and a lock left over steers nothing", async () => {
+    const r = battle(5);
+    await crowdMove(r);
+    // (The re-lock's position: your bishop on e4 hangs to his knight; a lock left on h1 from before.)
+    onPosition(r, "4k3/8/5n2/8/4B3/8/8/4K2N b - - 0 1", "w", { taught: true, marked: 2, upgrades: S.upgradesMax, unlocked: [...CHANDY_MOVES], locks: [{ square: "h1", piece: "n", at: 0 }], moves: 1 });
+    expect(r.bossLocks()).toBeNull();
+    r.applyBossMove("e8d8");
+    expect(cOf(r).locks.map((l) => l.square)).not.toContain("e4");
+    expect(r.boss!.powers!.events.filter((e) => e.kind === "lockOn")).toEqual([]);
+  });
+
+  it("whole, the Lock-on Shot still aims and fires, its victim unlocked: its shatter is no upgrade", async () => {
+    const r = battle(8);
+    await crowdMove(r);
+    onPosition(r, "4k3/pppp4/8/8/8/8/3P4/3QK2R b - - 0 1", "w", { upgrades: S.upgradesMax, unlocked: [...CHANDY_MOVES], due: "queenlock", meter: S.meterEvery, taught: true, marked: 2 });
+    expect(landDue(r, "queenlock", null)).toBe("d1");
+    expect(cOf(r).aim).toMatchObject({ square: "d1", victim: "d2" });
+    expect(cOf(r).locks).toEqual([]);
+    expect(r.boss!.powers!.events.filter((e) => e.kind === "queenAim").map((e) => e.square)).toEqual(["d1"]);
+    expect(r.boss!.powers!.events.filter((e) => e.kind === "lockOn")).toEqual([]);
+    await crowdMove(r, () => "e1f2");
+    expect([cOf(r).shot?.square, cOf(r).upgrades, cOf(r).locks]).toEqual(["d2", S.upgradesMax, []]);
+  });
+});
+
 describe("the Lock-on Shot's victim (Eric, Nov 24: \"we should already know ... which piece you're most likely to sacrifice. So have him mark that piece as well\")", () => {
   it("is the piece already in front of the target; else the cheapest you can put there (never your king); else nothing", () => {
     expect(shotVictim("4k3/8/8/8/8/8/3P4/3QK3 w - - 0 1", "d1", "w", 1, 0)).toBe("d2");
@@ -486,7 +531,7 @@ describe("the Lock-on Shot's victim (Eric, Nov 24: \"we should already know ... 
     const r = battle(8);
     await crowdMove(r);
     onPosition(r, "4k3/pppp4/8/8/8/8/3P4/3QK2R b - - 0 1", "w", { upgrades: 1, unlocked: ["queenlock"], due: "queenlock", meter: S.meterEvery });
-    expect(r.applyQueenLock(null)).toBe("d1");
+    expect(landDue(r, "queenlock", null)).toBe("d1");
     expect(cOf(r).aim).toMatchObject({ square: "d1", victim: "d2" });
     expect(cOf(r).locks).toEqual([{ square: "d2", piece: "p", at: cOf(r).moves, shot: true }]);
     expect(r.boss!.powers!.events.filter((e) => e.kind === "lockOn").map((e) => e.square)).toEqual(["d2"]);
@@ -510,7 +555,7 @@ describe("the Lock-on Shot's victim (Eric, Nov 24: \"we should already know ... 
       const r = battle(8);
       await crowdMove(r);
       onPosition(r, at, "w", { upgrades: 1, unlocked: ["queenlock"], due: "queenlock", meter: S.meterEvery });
-      expect(r.applyQueenLock(null)).toBe("d1");
+      expect(landDue(r, "queenlock", null)).toBe("d1");
       expect(cOf(r).locks.map((l) => l.square)).toEqual(["c2"]);
       await crowdMove(r, () => move);
       expect([cOf(r).shot?.square, cOf(r).upgrades, cOf(r).locks]).toEqual([hit, upgrades, []]);
@@ -761,8 +806,8 @@ describe("the queen lock", () => {
     await crowdMove(r);
     // (Black to move, his meter full with the queen lock: no queen of yours; your rook on d1 behind your d2 pawn.)
     onPosition(r, "4k3/pppp4/8/8/8/8/3PP3/3R2K1 b - - 0 1", "w", { upgrades: 1, unlocked: ["queenlock"], due: "queenlock", meter: S.meterEvery });
-    expect(r.queenLockDue()).toBe(true);
-    expect(r.applyQueenLock(null)).toBe("d1");
+    expect(dueKind(r)).toBe("queenlock");
+    expect(landDue(r, "queenlock", null)).toBe("d1");
     expect(r.boss!.powers!.events.find((e) => e.kind === "queenAim")).toMatchObject({ square: "d1", shape: "r" });
     // (Your free move: the rook slides behind the e2 pawn; the aim follows it, and the shot at the start of his turn shatters e2.)
     await crowdMove(r, () => "d1e1");
@@ -795,8 +840,8 @@ describe("the queen lock", () => {
     await crowdMove(r);
     // (Black to move, his meter full with the queen lock: your queen on d1 behind your d2 pawn.)
     onPosition(r, "4k3/pppp4/8/8/8/8/3P4/3QK2R b - - 0 1", "w", { upgrades: 1, unlocked: ["queenlock"], due: "queenlock", meter: S.meterEvery });
-    expect(r.queenLockDue()).toBe(true);
-    expect(r.applyQueenLock(null)).toBe("d1");
+    expect(dueKind(r)).toBe("queenlock");
+    expect(landDue(r, "queenlock", null)).toBe("d1");
     expect(r.bossToMove()).toBe(false);
     expect(cOf(r).aim).toMatchObject({ square: "d1" });
     expect(r.boss!.powers!.events.some((e) => e.kind === "queenAim")).toBe(true);
@@ -813,10 +858,10 @@ describe("the queen lock's pass guard (the review's M1)", () => {
     const r = battle(8);
     await crowdMove(r);
     onPosition(r, "4k3/pppp4/8/8/8/8/3P4/3QK2R b - - 0 1", "w", { upgrades: 2, unlocked: ["queenlock", "rapidfire"], fresh: "queenlock", due: "queenlock", meter: S.meterEvery });
-    expect(r.queenLockDue()).toBe(true);
-    expect(r.applyQueenLock(PASS_WAIT)).toBeNull();
+    expect(dueKind(r)).toBe("queenlock");
+    expect(landDue(r, "queenlock", PASS_WAIT)).toBeNull();
     expect(cOf(r).due).toBe("rapidfire");
-    expect(r.queenLockDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(r.bossToMove()).toBe(true);
     await r.playBoss();
     expect(r.boss!.powers!.events.some((e) => e.kind === "rapidFire")).toBe(true);
@@ -827,12 +872,12 @@ describe("the queen lock's pass guard (the review's M1)", () => {
     const r2 = battle(8);
     await crowdMove(r2);
     onPosition(r2, "4k3/pppp4/8/8/8/8/3P4/3QK2R b - - 0 1", "w", { upgrades: 1, unlocked: ["queenlock"], fresh: "queenlock", due: "queenlock", meter: S.meterEvery });
-    expect(r2.applyQueenLock(PASS_WAIT)).toBeNull();
-    expect([cOf(r2).due, cOf(r2).meter, r2.queenLockDue(), r2.bossToMove()]).toEqual(["queenlock", S.meterEvery, false, true]);
+    expect(landDue(r2, "queenlock", PASS_WAIT)).toBeNull();
+    expect([cOf(r2).due, cOf(r2).meter, dueKind(r2) === "queenlock", r2.bossToMove()]).toEqual(["queenlock", S.meterEvery, false, true]);
     r2.applyBossMove("a7a6");
     await crowdMove(r2, () => "h1g1");
-    expect([cOf(r2).due, cOf(r2).meter, r2.queenLockDue()]).toEqual(["queenlock", S.meterEvery, true]);
-    expect(r2.applyQueenLock(null)).toBe("d1");
+    expect([cOf(r2).due, cOf(r2).meter, dueKind(r2) === "queenlock"]).toEqual(["queenlock", S.meterEvery, true]);
+    expect(landDue(r2, "queenlock", null)).toBe("d1");
     expect([cOf(r2).due ?? null, cOf(r2).meter]).toEqual([null, 0]);
   });
 });
@@ -881,17 +926,17 @@ describe("Dodge (D1-D12)", () => {
       }
   });
 
-  it("times the teleports from the settings, the last never less than 1.2 s before the vote closes (round 3's exactly); 3 s each round, 300 ms grace", () => {
+  it("times the teleports from the settings, the last never less than 1.7 s before the vote closes (round 3's exactly; Eric, Dec 3: half a second more to react); 3.5 s each round, 300 ms grace", () => {
     const tl = dodgeTimeline();
     expect(tl.rounds.length).toBe(3);
     tl.rounds.forEach((r, k) => {
-      expect(r.voteEnd - r.voteAt).toBe(3000);
+      expect(r.voteEnd - r.voteAt).toBe(3500);
       expect(r.closeAt - r.voteEnd).toBe(300);
       expect(r.teleports.length).toBe(k + 1);
-      expect(r.voteEnd - r.teleports.at(-1)!).toBeGreaterThanOrEqual(1200);
+      expect(r.voteEnd - r.teleports.at(-1)!).toBeGreaterThanOrEqual(1700);
       for (const t of r.teleports) expect(t).toBeGreaterThan(r.voteAt);
     });
-    expect(tl.rounds[2]!.voteEnd - tl.rounds[2]!.teleports.at(-1)!).toBe(1200);
+    expect(tl.rounds[2]!.voteEnd - tl.rounds[2]!.teleports.at(-1)!).toBe(1700);
     expect(S.dodgeTeleports).toEqual([[1200], [900, 1600], [800, 1400, 1800]]);
     // (Eric, Nov 16: the warning volley first, after the scope-in and the slide; each round's beams travel, then hold 2 to 3 s
     // before the next opens; two hits lose, the second's kill about 5 s.)
@@ -904,14 +949,14 @@ describe("Dodge (D1-D12)", () => {
       expect(r.end - r.hitAt).toBeLessThanOrEqual(3000);
     }
     expect([S.dodgeHits, S.dodgeKillMs]).toEqual([2, 5000]);
-    // (The whole of it: about 28 s survived, at most about 32 s when the second hit comes in the last round.)
-    expect(tl.total).toBe(28050);
+    // (The whole of it: about 29.5 s survived since Dec 3 (was 28 s), at most about 33 s when the second hit comes in the last round.)
+    expect(tl.total).toBe(29550);
     const rounds = dodgeRounds("e4", 1, 1);
     expect(dodgeEndAt({ rounds, results: [] as never[] })).toBe(tl.rounds[0]!.end);
     const hit = { placed: "a1", hit: true, votes: {} };
     const ok = { placed: "a1", hit: false, votes: {} };
     expect(dodgeEndAt({ rounds, results: [hit, ok, hit] })).toBe(tl.rounds[2]!.hitAt + S.dodgeKillMs + S.dodgeShatterMs);
-    expect(dodgeEndAt({ rounds, results: [hit, ok, hit] })).toBe(31550);
+    expect(dodgeEndAt({ rounds, results: [hit, ok, hit] })).toBe(33050);
   });
 
   it("the warning volley's lines miss your king: the center is the only square of the 3 x 3 they leave", () => {
@@ -962,26 +1007,26 @@ describe("Dodge (D1-D12)", () => {
   it("comes as your turn begins once the rifle is whole (the test switch): three dodged rounds and your turn; one hit cracks your king and play goes on; the second and the battle is his", async () => {
     for (const hits of [[], [1], [0, 2]] as number[][]) {
       const r = battle(21, "dodge");
-      for (let i = 0; i < 6 && !r.dodgeDue(); i++) {
+      for (let i = 0; i < 6 && dueKind(r) !== "dodge"; i++) {
         if (r.bossToMove()) await r.playBoss();
         else await crowdMove(r);
       }
-      expect(r.dodgeDue()).toBe(true);
+      expect(dueKind(r)).toBe("dodge");
       const before = fenOf(r);
       const d = cOf(r).dodge!;
       expect(d.king).toBe(r.boss!.crowdSide === "w" ? "e1" : d.king);
       expect(safeSquares(d.center, d.volley!)).toEqual([d.center]);
-      for (let k = 0; k < 3 && r.dodgeDue(); k++) {
+      for (let k = 0; k < 3 && dueKind(r) === "dodge"; k++) {
         const safe = cOf(r).dodge!.rounds[k]!.safe;
         const wrong = dodgeArena(d.center).find((sq) => sq !== safe)!;
-        const res = r.finishDodgeRound({ h0: hits.includes(k) ? wrong : safe })!;
+        const res = landDue(r, "dodge", { h0: hits.includes(k) ? wrong : safe })!;
         expect(res.hit).toBe(hits.includes(k));
         // (One hit: no win yet.)
         if (hits.includes(k) && hits.indexOf(k) === 0) expect(r.boss!.powers!.events.some((e) => e.kind === "dodgeWin")).toBe(false);
       }
       const won = hits.length >= S.dodgeHits;
       expect(fenOf(r)).toBe(before);
-      expect(r.dodgeDue()).toBe(false);
+      expect(dueKind(r)).toBeNull();
       expect(r.stageComplete()).toBe(won);
       if (won) {
         expect(r.boss!.powers!.events.some((e) => e.kind === "dodgeWin")).toBe(true);
@@ -1032,7 +1077,7 @@ describe("Dodge (D1-D12)", () => {
       if (r.bossToMove()) await r.playBoss();
       expect(r.boss!.powers!.events.some((e) => e.kind === "warn" || e.kind === "dodge")).toBe(false);
       expect(r.boss!.powers!.warnAt).toBeUndefined();
-      expect(r.dodgeDue()).toBe(false);
+      expect(dueKind(r)).toBeNull();
       expect(rageOf(r.boss)).toBe(0);
     }
   });
@@ -1057,7 +1102,7 @@ describe("Dodge (D1-D12)", () => {
     const whole = r.boss!.powers!.turn;
     onPosition(r, fenOf(r), r.boss!.crowdSide, { upgrades: 5, unlocked: [...CHANDY_MOVES], whole, meter: 0 });
     const seen: { turn: number; rage: number | null; warn: boolean; dodge: boolean }[] = [];
-    for (let i = 0; i < 2 * S.dodgeAfterMoves + 4 && !r.dodgeDue(); i++) {
+    for (let i = 0; i < 2 * S.dodgeAfterMoves + 4 && dueKind(r) !== "dodge"; i++) {
       if (r.bossToMove()) {
         await r.playBoss();
         continue;
@@ -1066,7 +1111,7 @@ describe("Dodge (D1-D12)", () => {
       seen.push({ turn: p.turn, rage: rageOf(r.boss), warn: p.events.some((e) => e.kind === "warn"), dodge: p.events.some((e) => e.kind === "dodge") });
       await crowdMove(r);
     }
-    expect(r.dodgeDue()).toBe(true);
+    expect(dueKind(r)).toBe("dodge");
     const n = S.dodgeAfterMoves;
     expect(seen.map((x) => x.turn)).toEqual(Array.from({ length: n + 1 }, (_, k) => whole + k));
     expect(seen.map((x) => x.rage)).toEqual(Array.from({ length: n + 1 }, (_, k) => Math.min(1, k / n)));
@@ -1079,12 +1124,12 @@ describe("Dodge (D1-D12)", () => {
 
   it("once a battle: after it, his meter stays empty and dimmed, nothing brings another, the admins' trigger refuses", async () => {
     const r = battle(21, "dodge");
-    for (let i = 0; i < 6 && !r.dodgeDue(); i++) {
+    for (let i = 0; i < 6 && dueKind(r) !== "dodge"; i++) {
       if (r.bossToMove()) await r.playBoss();
       else await crowdMove(r);
     }
-    expect(r.dodgeDue()).toBe(true);
-    for (let k = 0; k < 3 && r.dodgeDue(); k++) r.finishDodgeRound({ h0: cOf(r).dodge!.rounds[k]!.safe });
+    expect(dueKind(r)).toBe("dodge");
+    for (let k = 0; k < 3 && dueKind(r) === "dodge"; k++) landDue(r, "dodge", { h0: cOf(r).dodge!.rounds[k]!.safe });
     const at = r.boss!.powers!.ultAt!;
     // (Its own turn: the meter full; your move.)
     expect(rageOf(r.boss)).toBe(1);
@@ -1095,7 +1140,7 @@ describe("Dodge (D1-D12)", () => {
         await r.playBoss();
         continue;
       }
-      expect(r.dodgeDue()).toBe(false);
+      expect(dueKind(r)).toBeNull();
       const p = r.boss!.powers!;
       expect(p.ults).toBe(1);
       expect(p.ultAt).toBe(at);
@@ -1133,7 +1178,7 @@ describe("Dodge from your mate (Eric, Nov 26)", () => {
     expect(matingMoves(fenOf(r))).toContain("h5f7");
     expect(p.events.some((e) => e.kind === "warn" || e.kind === "dodge")).toBe(false);
     expect(p.ults ?? 0).toBe(0);
-    expect(r.dodgeDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(r.crowdAllowed() ?? legalMoves(fenOf(r))).toContain("h5f7");
   });
 
@@ -1148,15 +1193,15 @@ describe("Dodge from your mate (Eric, Nov 26)", () => {
     expect(mateHeld(r.boss)).toBe(true);
     expect(r.stageComplete()).toBe(false);
     expect(r.bossToMove()).toBe(false);
-    expect(r.dodgeDue()).toBe(true);
+    expect(dueKind(r)).toBe("dodge");
     // (His meter full on it, as any Dodge's; no warning came: the opening is its warning.)
     expect(rageOf(r.boss)).toBe(1);
     expect(p.events.some((e) => e.kind === "warn")).toBe(false);
     for (let k = 0; k < 3; k++) {
       expect(r.stageComplete(), `round ${k + 1}`).toBe(false);
-      r.finishDodgeRound({ h0: cOf(r).dodge!.rounds[k]!.safe });
+      landDue(r, "dodge", { h0: cOf(r).dodge!.rounds[k]!.safe });
     }
-    expect(r.dodgeDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(mateHeld(r.boss)).toBe(false);
     expect(fenOf(r)).toBe(fen);
     expect(r.stageComplete()).toBe(true);
@@ -1167,9 +1212,9 @@ describe("Dodge from your mate (Eric, Nov 26)", () => {
     for (const hits of [[1], [0, 2]] as number[][]) {
       const r = await mated();
       const d = cOf(r).dodge!;
-      for (let k = 0; k < 3 && r.dodgeDue(); k++) {
+      for (let k = 0; k < 3 && dueKind(r) === "dodge"; k++) {
         const safe = cOf(r).dodge!.rounds[k]!.safe;
-        r.finishDodgeRound({ h0: hits.includes(k) ? dodgeArena(d.center).find((sq) => sq !== safe)! : safe });
+        landDue(r, "dodge", { h0: hits.includes(k) ? dodgeArena(d.center).find((sq) => sq !== safe)! : safe });
       }
       const lost = hits.length >= S.dodgeHits;
       expect(r.stageComplete()).toBe(true);
@@ -1180,12 +1225,12 @@ describe("Dodge from your mate (Eric, Nov 26)", () => {
 
   it("once a battle: after his meter's Dodge (the test switch), your mate is a mate: the battle ends, yours", async () => {
     const r = battle(21, "dodge");
-    for (let i = 0; i < 6 && !r.dodgeDue(); i++) {
+    for (let i = 0; i < 6 && dueKind(r) !== "dodge"; i++) {
       if (r.bossToMove()) await r.playBoss();
       else await crowdMove(r);
     }
-    expect(r.dodgeDue()).toBe(true);
-    for (let k = 0; k < 3 && r.dodgeDue(); k++) r.finishDodgeRound({ h0: cOf(r).dodge!.rounds[k]!.safe });
+    expect(dueKind(r)).toBe("dodge");
+    for (let k = 0; k < 3 && dueKind(r) === "dodge"; k++) landDue(r, "dodge", { h0: cOf(r).dodge!.rounds[k]!.safe });
     expect(r.boss!.powers!.ults).toBe(1);
     await crowdMove(r);
     if (r.bossToMove()) await r.playBoss();
@@ -1194,7 +1239,7 @@ describe("Dodge from your mate (Eric, Nov 26)", () => {
     await crowdMove(r, () => "h5f7");
     expect(r.boss!.powers!.ults).toBe(1);
     expect(cOf(r).dodge!.mate).toBeUndefined();
-    expect(r.dodgeDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(r.stageComplete()).toBe(true);
     expect(r.finishBossBattle()).toBe("crowd");
   });
@@ -1208,7 +1253,7 @@ describe("Dodge from your mate (Eric, Nov 26)", () => {
     await crowdMove(r, () => "h5f7");
     expect(cOf(r).dodge!.mate).toBe(true);
     expect(r.boss!.powers!.ults).toBe(1);
-    for (let k = 0; k < 3 && r.dodgeDue(); k++) r.finishDodgeRound({ h0: cOf(r).dodge!.rounds[k]!.safe });
+    for (let k = 0; k < 3 && dueKind(r) === "dodge"; k++) landDue(r, "dodge", { h0: cOf(r).dodge!.rounds[k]!.safe });
     expect(r.finishBossBattle()).toBe("crowd");
   });
 
@@ -1251,7 +1296,7 @@ describe("Dodge from your mate (Eric, Nov 26)", () => {
     expect(legalMoves(fenOf(r))).toEqual([]);
     expect(kingAttacked(fenOf(r), "b")).toBe(false);
     expect(cOf(r).dodge).toBeFalsy();
-    expect(r.dodgeDue()).toBe(false);
+    expect(dueKind(r)).toBeNull();
     expect(r.stageComplete()).toBe(true);
     expect(r.finishBossBattle()).toBe("draw");
   });

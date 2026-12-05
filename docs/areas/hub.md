@@ -6,7 +6,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 
 - **Loading (Nov 10, [phone load 2](../decisions/2026-11-10-phone-load-2.md)):** `index.html`'s shell (home's markup, only the logo, hero
   panel and PLAY's outline visible; the splash where this device hasn't landed on home: `shell.ts`) shows before the script runs and goes as
-  the first real screen draws. The match screens (`screens/game-screens.ts`), solo, FAQ, Legal and Auto chess are chunks (`lazy.tsx`),
+  the first real screen draws. The match screens (`screens/game-screens.ts`), solo, the Handbook (with the legal text) and Auto chess are chunks (`lazy.tsx`),
   preloaded when play is near; the match's (`lazy-game.ts`, with every boss's drawings, effects and powers since Nov 16's
   [bundle split](../decisions/2026-11-16-bundle-split.md)) also 1.5 s after home shows, and at once when play is next: the Bot level box,
   the queue, Play with friends, the Boss Battle screen (Nov 17, [decision](../decisions/2026-11-17-match-chunk-on-intent.md)); making a
@@ -15,9 +15,25 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Past `FRONT_DOOR.loadBarAfterMs` (2 s) the shell shows a thin bar and what's loading (under the splash's logo, centered; the shell is always the splash since Eric's Nov 10 call, never home's outline),
   moved by the app's steps (`loadbar.ts`); a script that won't load, or no step for 20 s: "Try again" (a reload).
   [Decision](../decisions/2026-11-10-loading-bar.md); guard: `e2e/home-layout.spec.ts`, "the loading bar".
+  The splash's logo is about half the window's width (Eric, Dec 2): `--splash-logo` in `index.html` (8.5vw, at most 18vh, at least 34 px),
+  shared by the shell's and the app's splash; the bar sits 17 px under it at every size.
+  [Decision](../decisions/2026-12-02-splash-logo-half-width.md); guard: `e2e/home-layout.spec.ts`, "the splash's logo".
   Your profile (`/api/me`) is asked for beside the sign-in options, not after them (`account.ts` `loadAccount`, Nov 10). The service
   worker precaches one file at a time at low priority and, after a deploy, copies what's unchanged from the old version's cache
   (same name under `/assets/`, else the same hash in `sw.js`'s `HASHES`) instead of downloading it again.
+
+- **The day streak** (Dec 3; in the Quests pop-up since Dec 4, [decision](../decisions/2026-12-04-streak-in-quests.md); `components/StreakTrack.tsx`; the rules: [accounts.md](accounts.md), "The day streak"):
+  a panel under the pop-up's title (`StreakTrack`): the flame and "4-day streak" (the days in a row), this week as 7 bubbles on a line, each named "Day 1" to "Day 7" and every week fresh at Day 1 again, with no week tag (Eric, Dec 4, [decision](../decisions/2026-12-04-streak-fresh-week.md)) (today is its ring alone), filled for the days played (day 3's key
+  as big as its bubble holds, day 7's boss crate on a bubble that is always gold: Eric, Dec 4), and one line ("Play a game today: +200 XP", "Tomorrow:", or the saved streak). The line's gold grows to the last day played as the pop-up opens (a transform). One size
+  whatever it shows, greyed until the streak is read. The pop-up reads the profile again each time it opens (`refreshProfile`), so a day that turned with the page open shows as today to play.
+  Today's ring is a solid ring round a gap of the panel's color (the darker gold in light mode), so it reads on day 7's gold bubble. The saved sentence is always whole: under 360 px wide its
+  letters shrink with the card. A screen reader hears each bubble's state and prize ("Day 3, played, crate key"; today's is `aria-current`) and the line's prizes by name. A tap on the panel (its ⓘ is the button) opens how it works over the pop-up (`StreakNote`); Escape closes the note first. Home shows only
+  the flame and the day count on the Quests entry (`StreakBadge`: a badge on the corner of a phone's top-bar button, at the end of a computer's Daily Quests row; greyed with no number until
+  you have a streak; a still picture), and home's card is as it was before the streak. The profile's level line ends with the longest streak, our flame and "12" ("Longest streak: 12 days" read aloud).
+  `?streak=4|3t|2s|0|none` (test switch). Guards: `e2e/quests.spec.ts`, "the day streak in the pop-up" and "the streak is read again as the pop-up opens"; `e2e/home-layout.spec.ts`, "the day streak on home".
+- **Pages and the history (Dec 3, [decision](../decisions/2026-12-03-history-steps.md)):** each front-door page is one history step. `front-steps.ts` `syncStep` runs as App.tsx draws the front door: a new page pushes a step that stores the page (`front`) and the page under it (`under`), and a step with no page yet takes the current page in place, keeping its address unless the address belongs to another screen or page, or (after the app's first draw) a game or queue left it: then the page takes its own (the Weekly Cup's "Back to the event", the side menu out of a game).
+  A page's Back is `pageBack`: the step before, or else its old way out. App.tsx's popstate asks PageLayer's layers first, then the town, then `showView`. Home's Quests and Chat pop-ups use PageLayer's `BackStep`.
+  A reload stays on the page, keeping its shop tab, profile and Handbook way back. Boss Battle's address is `/boss`, and `?mode=raid` opens the full screen. Home's first step still leaves the site, and no step is added in a match, a queue, a game or the town. Settings from the town still leaves the town (Eric's guard in `town-leave.spec.ts`). Guard: `e2e/home-layout.spec.ts`, "every page is a step in the history".
 
 - **The daily quests overlay (Nov 9; the mockup [2026-11-09-quests-mock.md](../decisions/2026-11-09-quests-mock.md), on real quests since
   phase 3: [2026-11-09-quests-screens.md](../decisions/2026-11-09-quests-screens.md); the rules and server: [accounts.md](accounts.md), "Quests"):**
@@ -37,9 +53,16 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   for quests") for a guest where sign-in is set up. A game that finishes a quest says so in its result's toast ("Quest done: Boss Hunter +300 XP").
   Guards: `e2e/home-layout.spec.ts`, "quests (Nov 9, phase 3 …)", and `e2e/quests.spec.ts`, phone and computer.
 
+- **Home's pop-ups wait for a first game (Dec 3, the first-hour review; [2026-12-03-first-hour-fixes.md](../decisions/2026-12-03-first-hour-fixes.md)):**
+  the ones that open by themselves (the Welcome Crate's notice, Daily Quests, the Weekly Cup) never open before the player's first
+  finished game (`first-games.ts`: this device's count, `hunchess.gamesFinished`, or the account's `locker.welcome.games`), and after it at
+  most one opens by itself per home visit (each mount of home); the others stay due for a later visit. Taps (the Quests button, the
+  Events card) always open theirs. e2e starts every context past the first games (`newPlayer: false`). Guard: `e2e/quests.spec.ts`,
+  "a new player's first visits".
 - **The first-time walkthrough** (`components/Walkthrough.tsx`, slides in `tutorial.ts`): 13 slides; each lights every visible
-  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). Only the last slide has OK and "Don't show me this again";
-  `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
+  `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). Only the last slide has OK and "Don't show me this again",
+  ticked from the start since Dec 3, so OK closes it for good unless you untick it; Skip closes it for good too (the first-hour review;
+  Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).
 
 - **Kill switches and the maintenance banner** ([ops.md](ops.md) "Kill switches"): a mode, Solo and Boss alone, or
@@ -48,18 +71,21 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   boss. `MAINTENANCE_BANNER` shows as a slim band over the top of every screen (✕ hides it until the message changes).
 - **The landing page** shows where online play needs signing in (`onlineNeedsSignIn` from `/api/auth/config`) and
   you aren't signed in: sign in, or play against bots as a guest (remembered on the device). An invite link shows it
-  even to a guest. `?nolanding` skips it (tests). Guests play Solo, a Solo raid and Boss alone.
+  even to a guest. `?nolanding` skips it (tests). Guests play bots, the first 3 bosses and one 50 v 50 a day (Dec 2): the town, the shop,
+  Party, ranked and the other bosses show greyed and open the sign-up prompt ([accounts.md](accounts.md), "What a guest may play").
+  Its questions (`FAQ` in `Landing.tsx`) say what's true (Dec 3): what a guest plays (from `GUEST`), that coins are earned and can be
+  bought (following `PAYMENTS.live`), and the emails we send (the two boxes at sign-up, as the privacy policy says). Check: `landing.spec.ts`.
   Its sign-in box (Nov 12, Eric: "put a sign in already [first], and then below that... a sign up button, and then... your age
   thing"): **Sign in** first, Google and the email code with no question; "New to HunChess?" **Sign up** below, which asks
   "Sign up: when were you born?" in the same box, then the same two ways ("Have an account? Sign in" goes back). The heading
   names the view ("Sign in to play online", "Sign up to join lobby ABCDE"). Both views are the same height (the question's rows
-  wrap where the email's do), so switching moves nothing below. [accounts.md](accounts.md), "The age gate";
+  wrap where the email's do), so switching moves nothing below. The question a sign-in waits on (an account new to us, by email or
+  Google) has the email boxes under it and keeps the same size too: Continue shares the month and year's row, and the box keeps unseen
+  room for its tallest view (`SignIn`'s `steady`, the landing only), so narrower than 390 px every view has some space under the ways
+  in (Dec 2, [2026-12-02-signin-question-steady.md](../decisions/2026-12-02-signin-question-steady.md)). [accounts.md](accounts.md), "The age gate";
   [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md).
-  Its **demo reel**, 25 s on a loop, a pixel-font caption each (50 v 50; the park, Big Boy's challenge; ranked, the ranks up to
-  Transcendent; the Hidden Boss), cut twice: a phone's portrait one (`/media/hunchess-reel.*`, 860 × 1544, the screen's whole width)
-  and a computer's 16:9 one from 1024 px (`hunchess-reel-wide.*`, 1920 × 1080). Only one loads. From 1024 px the page fills the
-  window and never scrolls: left, the title and the reel, as big as fits; right, a 380 px column (sign-in, then Questions), the
-  only part that scrolls (`.landing-stage` / `.landing-side`, display: contents below 1024 px). Remake: `scripts/reel/` then `scripts/encode-demo.sh`. [2026-11-11-landing-reel.md](../decisions/2026-11-11-landing-reel.md).
+  **The page (Dec 3; [-overhaul](../decisions/2026-12-03-landing-overhaul.md), [-one-way-in](../decisions/2026-12-03-landing-one-way-in.md), [-guest-quiet](../decisions/2026-12-03-landing-guest-quiet.md)):** the wordmark, the mode carousel, one sign-in box "Sign in or sign up" (SignIn `oneWay`; a quiet "Play as a guest" inside it, `after`; taps and sign-ups counted per day on `/admin/ops`, server `funnel.ts`), then Chess first, HunChess AntiCheat and Rank Protection on the tan ground, three points each and Read more to their Handbook headings (text: `handbook/chess-first.ts`), the links and the sound credit. A computer: the 16:9 demo left, the wordmark level with its top and the sign-in under it, the promises just under the caption and never on the links and credit (`fitComputer` measures `--lp-top`, `--lp-lift`); no page scroll down to the height it needs (`--lp-h`, about 706 px at 1280 wide, 760 at 1024), and a shorter window scrolls the page, laid out as at that height (Dec 4, [-review-fixes](../decisions/2026-12-04-landing-review-fixes.md)). The sign-in box asks the age question when a way in is tapped on a device that hasn't answered, before anything is sent ([accounts.md](accounts.md), "The age gate"); the box keeps one size through every step, a too-young answer and a returning device's email boxes included (`landing.spec.ts`, "Sign in's age question …").
+  **The carousel** (`landing-slides.ts`): 50 v 50, 1 v 1, Squads, Boss Battle, Chess Town, muted loops in the page's theme (`/media/landing/<id>-<theme>[-wide].*`: square on a phone, 16:9 on a computer), one blurb box; dots, a swipe, every `FRONT_DOOR.landingSlideMs` until a tap; only the slide on show loads, in view. A clip asked to play that hasn't started when its slide's time is up is dropped and the slides after it show stills (a slow connection), until a tap on a dot or a swipe. Remake: `scripts/reel/landing.config.ts` (`LP_WIDE=1` for a computer's), then `scripts/encode-landing.sh`.
 - **Home** (built from the approved mockups in `docs/mockups/front-door/`; the RANKED row and the Boss raid card, Eric,
   Oct 16, [docs/decisions/2026-10-16-home-ranked-row-and-boss-raid.md](../decisions/2026-10-16-home-ranked-row-and-boss-raid.md)):
   - **The RANKED row:** a small "RANKED" label over three buttons, a radio group: **50 v 50** ("Crowd chess"), **1 v 1**
@@ -130,10 +156,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     never shows as the open page) with **the crest** (`arena-town-badge`, 40 px, its idle playing) as its icon in place of the crown;
     Boss Battle keeps the crown there. The crest isn't on the button.
   - **Other modes** (Oct 24, Eric: "a tiny text that says other modes, right below play"; Oct 26: three cards; Nov 1: two): an 11 px
-    muted label under Chess Town's button (14 px under it on a phone), then the **Boss Battle** and **Auto chess** cards side by side, half
-    width each (`rd-pair`, Eric, Oct 26). Every card has its picture to the left of its words (Oct 28, Eric: "there's plenty of space for
-    them to sit to the left of the text"): the cards 56 px tall with a 32 px picture (28 px at 320 px wide), the name and one short
-    line ("Any boss, up to 3", "Build an army") beside it, and no › (no room for it beside the picture at 390 px). **Boss Battle's picture
+    muted label under Chess Town's button (14 px under it on a phone), then the **Boss Battle**, **Auto chess** and **Events** cards side by
+    side, a third wide each (`rd-pair rd-trio`; Eric, Oct 26 for the pair, Dec 3 for Events at the far right: [events.md](events.md)).
+    Each card has its picture above its name, both centered, at the row's old height (56 px on a computer, 72.9 on a phone) and no ›;
+    the short lines under the names ("Any boss, up to 3", "Build an army") went to make room (Dec 3). Events' picture is its chip: the
+    countdown to the next Weekly Cup, or LIVE; its tap opens the Weekly Cup pop-up, which also opens by itself once per event's week
+    ([events.md](events.md)). **Boss Battle's picture
     is the rotating boss faces** (Nov 1; from the old Boss Arena card: a still of one boss you can meet, turning to the next every 30 s
     (`FRONT_DOOR.bossCardMs`) with a 0.6 s fade (`bossCardFadeMs`), never the Hidden Boss or a resting boss, the card's size fixed; it
     waits while the app is hidden, and under reduced motion there's no fade (`BossCardFace` in `components/BossSelect.tsx`; test switch
@@ -161,7 +189,15 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     boss's figure on a color of its own, all the same size with a small gap, six to a row on a phone (two rows on a wide computer, Nov 2:
     [docs/decisions/2026-11-02-boss-select-rows.md]), see also
     [docs/decisions/2026-10-23-boss-select-sf.md](../decisions/2026-10-23-boss-select-sf.md)), the Hidden Boss's dark
-    and locked, and "?" for a random boss; under them a stage (the 1 v 1 stage's
+    and locked, and "?" for a random boss. **Beaten bosses** (from GET /api/tower's `beaten`, server `boss-marks.ts`;
+    [decision](../decisions/2026-12-03-boss-marks.md)): each tile's title says it in words ("Beaten on Hard", "Beaten", "Not beaten yet":
+    `markLabel`), and the picked boss's platform wears a small green ribbon across the left of its top face (Eric, Dec 4:
+    `BossRibbon.tsx`, `.bs-ribbon`, drawn in the platform's own box so nothing moves; it replaced the tiles' round marks) at the picked
+    difficulty when you've beaten him alone on it or a harder one, and on every difficulty for a win with no difficulty kept (`ribbonAt`
+    in `unlocks.ts`; [decision](../decisions/2026-12-04-boss-ribbon.md); guard: `e2e/boss-select.spec.ts`, "a boss you've beaten wears a
+    green ribbon"). Boss alone's menu keeps a round mark on each portrait's corner (`BossMark.tsx`: the difficulty's color once beaten
+    alone on it, gold beaten another way, a greyed ring until then). The difficulty's name sits centered between its two arrows in one
+    width for every level (`.bs-level`, 6.2em; Dec 4). Under them a stage (the 1 v 1 stage's
     platform) with the picked boss in its idle, its name and its strength against you: skulls and Boss alone's level at
     your difficulty ("💀 Rating 1800 · Hard": the Maia rating it plays at, Oct 18; the difficulty named unless it's Normal), the same number Boss alone's menu
     shows, worked out by one function (`bossAloneElo`) and following the menu's difficulty as it changes. One number per
@@ -180,7 +216,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     While a 1 v 1 search runs, a choice asks "Leave the 1 v 1 queue?" first (App's `leavingDuelFirst`).
   - **`/bosses`** (unlisted, not admin-gated; Eric's shortcut): opens the solo boss picker at once ("Choose your boss":
     every boss you can meet and a random one, and for an admin the Hidden Boss after them; the difficulty), over home.
-  - Your icon (no coins at the top: the shop shows them, Eric, Oct 18; the profile's coins pill went Nov 17), and the live line ("214 online · 9 matches running · 31 in queue") with the typical
+  - Your icon (no coins at the top: the shop shows them, Eric, Oct 18; the profile's coins pill went Nov 17), and the live line ("1,234 games played today"; the online count hidden by `LIVE_LINE.showOnline`, Eric, Nov 28, which follows `PLAYER_COUNTS.show`) with the typical
   - **On a game's screen** (Nov 1, Eric: "the side menu… on the desktop still"; docs/decisions/2026-11-01-game-screens-computer.md):
     a computer with a mouse has the same side menu beside every game screen (`GameFrame`, `game-frame.css`): 232 px with labels
     wherever the board keeps its size (Eric's order, Nov 25 round 2, [decision](../decisions/2026-11-25-menu-labels-2.md): the board never
@@ -197,7 +233,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     (with "N new") opens the friends list. The full Boss raid screen's Play with friends makes a raid, as before (the
     Boss Battle form has none).
   - **The rank line under your name** (Oct 28, Eric: "get rid of the novice weighty … we're going with the new ranking
-    system"): your ranked 1 v 1 rank (`RankLine`, `homeRankLine()` in `ranked.ts`): the tier and division in the tier's
+    system"): your ranked 1 v 1 rank, or with 50 v 50 or Squads picked that mode's own, its name first ("50 v 50 · Gold II – 45"; R2, Dec 5,
+    `homeModeRankLine`, from `/api/me`'s `crowdRank` and `squadsRank`; 1 v 1's while that mode's rank isn't recorded). With a mode picked,
+    its own leaves warn as 1 v 1's do: the line above PLAY says how many more lock it, then counts the lock down with PLAY greyed
+    (`modeLeavesLine`, `/api/me`'s `modeLeaves`), and home's note says "Finish 50 v 50 matches to clear your leaves." (`modeLeavesNote`).
+    In a ranked lobby the match menu's Resign confirm says what leaving costs that mode's rank (`modeLeaveCost`; ranked.md, "Mode ranks").
+    1 v 1's (`RankLine`, `homeRankLine()` in `ranked.ts`): the tier and division in the tier's
     color, then the RP ("Gold III – 45"), "Placement 2/5", or "Unranked" before your first ranked game (a blank line of the
     same height while your account loads). No rating rank's name: `RATING_RANKS` is retired
     ([2026-10-28-ranked-tiers.md](../decisions/2026-10-28-ranked-tiers.md)).
@@ -224,15 +265,24 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     the tag stands beside the pawn instead, as it did when the room was short (Oct 18), so home fits with no scrolling
     from 360×640 up in every mode. At 320×568 home fits too, with a small pawn (about 51 px).
     ([docs/decisions/2026-10-18-phone-home-fits.md](../decisions/2026-10-18-phone-home-fits.md)). Big tap targets, no
-    sideways scroll at 320–430 px; a long name on your home card ellipsizes.
+    sideways scroll at 320–430 px; on a short card (beside the pawn) your name wraps, up to three lines, and shows whole from 360 px, the tag
+    centered above "View profile" (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)); on a tall card it's one line and ellipsizes.
   - **Your profile (Nov 11):** "View profile" in the card's bottom-right corner (13 px words and its box at the bottom edge on cards under 110 px); `e2e/home-layout.spec.ts`, "View profile never covers your name".
   - **Portrait (Nov 11, Eric: rotation off on phones):** a phone held sideways (landscape, 500 px high or less) is covered by `#rotate-lock` in `index.html`; the installed app is locked by its manifest, and `main.tsx` asks `screen.orientation.lock` where a browser allows it.
-  - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
-    Chess Town the middle five open over the town: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
-    row, its panel, the line above PLAY and PLAY (Oct 28), then Chess Town's button (PLAY's size), then Other modes with Boss Battle and Auto chess side by side (a little shorter) at the
+  - **An upright tablet (Dec 2, Eric: "the same as mobile"):** a touch screen taller than wide is never a computer, whatever its width
+    (`src/media.ts`, run over every stylesheet by `vite.config.ts` and by `useMedia`): no side menu, the phone's home and pages in their
+    560 px column, a game's screens at the full width. A tablet on its side keeps the computer's layout. The phone's pages are zoomed up
+    (Dec 2, Eric: "the same as mobile", just bigger, "not edge to edge"; `styles.css`, `--tz`): the front door's column (every page and
+    its pop-ups), sign-in and the end screens with no board, to about 75% of the window's width (1.37 at 1024 × 1366), less where the
+    height is the limit; `vw` and the app's height are divided back by the zoom inside. Check: `landing.spec.ts`, "demo loop", at 1024 × 1366.
+    [2026-12-02-tablet-portrait.md](../decisions/2026-12-02-tablet-portrait.md).
+  - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Events (Dec 3: the Weekly Cup's page, [events.md](events.md)), Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
+    Chess Town the middle five open over the town, and Events asks to leave it first: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
+    row, its panel, the line above PLAY and PLAY (Oct 28), then Chess Town's button (PLAY's size), then Other modes with Boss Battle, Auto chess and Events side by side (a little shorter) at the
     bottom; the right column (Nov 7, Eric's mockup; the same place on every framed page: a 62 px slot, TOWN and its tools in the
     town; FRIENDS ›; the live line; the global chat, [chat.md](chat.md)). The pawn hops on a computer too (Oct 24: the hop was phone-only). Nov 11: no pawn or chat button in the top area on a computer.
-    From 1280 px the play column starts with the **live window**: the featured real match (a matchmade one, most
+    From 1280 px the play column starts with the **live window**: while a Weekly Cup runs, its board 1 ("Weekly Cup · Round N of M",
+    the final round said so; Dec 3, [events.md](events.md)); otherwise the featured real match (a matchmade one, most
     people, then newest) or, when none runs, bot-match replays played on a shared clock cycle so everyone sees the same
     moment (`LIVE_WINDOW`; replays in `packages/app/public/replays/crowd-bots.json`, never fetched on phones).
     A computer's only (`LIVE_WINDOW_MEDIA`: 1280 px wide, 600 px tall, a mouse; never mounted on a phone or tablet)
@@ -244,10 +294,20 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Nov 11: one that never answered stopped every later one, and the chats riding on it). The same request says you're here. Online = seen
   within `onlineWindowMs`. The numbers come from the live hub (see [ops.md](ops.md)). Squads' lobbies report to the
   hub too (Oct 15) but stay off this line: they count for the overload limit and the ops health view only.
+  **Games played today** (Eric, Nov 28, [decision](../decisions/2026-11-28-games-today.md)): the line is "● 34 online · 1,234 games
+  played today"; below `LIVE_LINE.minGames` (50) games the count gives way to "● You can start a game any time" in the same box (Dec 3,
+  the first-hour review: "0 games played today" said nobody was here; `LIVE_FEW_GAMES`; guard: `e2e/front-door.spec.ts`, the first test) (FrontDoor's `LiveLine`, the computer column's `.rc-online`; `liveLineParts` in `live.ts`), one line always (ellipsized
+  if ever too long). The number is every match recorded in the last `GAMES_TODAY.windowHours` (24, rolling), counted from D1 by the
+  hub at most every `GAMES_TODAY.refreshMinutes` (5) and kept in memory (server `live.ts` `gamesPlayed`/`gamesToday`), by time through
+  `results_played` (Dec 4: before, a scan of every result); "matches running" and "in queue" left the line (still in `/api/live`).
 - **The queue screen:** the lobby's seats fill on screen (people, then bots popping in after the fill time), the wait
-  so far, "Switch to Default" in Bots off. The match starts in place.
-- **The season ladder** (`/ladder`, Nov 25, [decision](../decisions/2026-11-25-ladder.md); server: [ranked.md](ranked.md)): home's **LADDER ›** (end of the RANKED label, out of the flow), the side menu's **Ladder** (over the town in Chess Town). Tabs in the RANKED row's order, 1 v 1 picked
-  (50 v 50, Squads greyed, a tap says why); the top `LADDER.size` (200) in one scroll; your row always pinned (your place, placements, or Sign in); greyed rows
+  so far, "Switch to Default" in Bots off. The match starts in place. On a phone under 800 px tall the seats are 4:3, so the lobby's chat
+  is on screen without scrolling (Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)).
+- **Player counts hidden** (Eric, Nov 29, [decision](../decisions/2026-11-29-hide-player-counts.md)): `PLAYER_COUNTS.show` (settings.ts, off) hides every count of how
+  many players there are (the ladder's total, home's online count, the Colosseum's viewers); `true` brings them all back. The server still sends them.
+- **The season ladder** (`/ladder`, Nov 25, [decision](../decisions/2026-11-25-ladder.md); server: [ranked.md](ranked.md)): home's **LADDER ›** (end of the RANKED label, out of the flow), the side menu's **Ladder** (over the town in Chess Town). Tabs in the RANKED row's order, each mode its own ladder since R2 (Dec 5,
+  [decision](../decisions/2026-12-05-mode-ranks-screens.md)): it opens on `?mode=` (50v50, 1v1 or squads; kept on /ladder, `front-steps.ts`), else
+  home's pick, else 1 v 1 (`firstLadderMode`), Back from a profile on the tab it came from; a mode's columns are 1st places of matches (and Matches, 1st % on a computer); its season line just "SEASON 1" (the "N ranked players" after it hidden by `PLAYER_COUNTS.show`, Nov 29); the top `LADDER.size` (200) in one scroll; your row always pinned (your place, placements, or Sign in); greyed rows
   while it loads; a row opens that profile (yours as others see it), whose own Back (`profile-nav.ts` `profileBack`) returns to the same place in the list (`ladder.ts`
   `cameBack`; the answer kept a minute, then asked again). Your own row in the list is the server's (fresh). Tests: `test/ladder.test.ts`, `home-ranked.spec.ts`.
 - **Profiles** ([docs/decisions/2026-10-28-public-profile.md](../decisions/2026-10-28-public-profile.md), [2026-10-29-public-profile-fit.md](../decisions/2026-10-29-public-profile-fit.md)). Two screens:
@@ -255,11 +315,14 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     viewer, opened by a tap on another player's name or face anywhere (`PlayerName`, the queue's pawns, the town card, a lobby; the
     address `/profile/<id>`). Back, "Player Profile", ••• (Block, Report); their dressed pawn in a circle over their icon (blurred and
     faded; the theme's light yellow with the default pawn) with a green dot while they're online; their name; "Online now · Joined
-    Oct 2026" (or "Last seen 2h ago · …", or just "Joined …" if they hide it); "Level 7" (everyone's, from their XP, since Nov 9; the line is there while the page loads); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
+    Oct 2026" (or "Last seen 2h ago · …", or just "Joined …" if they hide it); "Level 7" (everyone's, from their XP, since Nov 9; the line is there while the page loads),
+    and under it "Battle Tower: best solo floor 12 · best squad floor 30" (Dec 4, `towerBests`, `TowerBests` in `ProfileParts.tsx`: two lines on a phone,
+    one on the wide page, a dash for none or if banned or boss-flagged; on your own profile's card too); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
     own page, for a guest, while loading and for someone you blocked; then three cards: **Ranked Standing** (1v1 / 50 v 50 /
-    Squads menu, "Season 1": the 1v1 emblem, tier and division, RP, peak rank, win rate, W / L, win streak; "Placement 2/5",
-    "Unranked", "Banned" and "Coming soon" in the same room), **Recent Matches** (the last five games in any mode, a ranked 1 v 1's
-    RP change; "View all" opens today's list; a Hidden Boss fight's row, titled "Hidden Boss", shows his three forms' faces in the RP's place,
+    Squads menu, "Season 1": the mode's emblem, tier and division, RP, peak rank, then 1 v 1's win rate, W / L and win streak, or 50 v 50's and
+    Squads' matches, 1st places and "1st %" (their share, the ladder's word; R2, Dec 5: `crowdRank`, `squadsRank`, `modeStats`); "Placement 2/5", "Unranked", "Banned" and
+    "Not ranked right now" (a mode's rank resting) in the same room), **Recent Matches** (the last five games in any mode, a ranked 1 v 1's,
+    50 v 50's or Squads' RP change; "View all" opens today's list; a Hidden Boss fight's row, titled "Hidden Boss", shows his three forms' faces in the RP's place,
     the beaten ones grayed: `RecluseForms` in `ProfileParts.tsx`, `recluseFormsShown`, the final form's face `FINAL_FORM` in portraits.gen.ts; View all's rows the same, "Hidden Boss" with no "unranked", 20 px faces, one line at 360) and **Equipped Cosmetics** (one row of compact tiles, three or four, each a picture, name, "<Slot> · <colors>" and a rarity pill; "View all" opens each
     item's purity and Shiny). One column on a phone; from 744 px wide two (header, Ranked beside Recent, Cosmetics). Nothing private: no
     email, sign-in method, age, the hidden 1 v 1 rating or fair-play details; the icon is public since Oct 28. Its words are in
@@ -281,7 +344,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - **Friends** (Oct 15; [docs/decisions/2026-10-15-friends-and-invites.md](../decisions/2026-10-15-friends-and-invites.md); the rules and data on [accounts.md](accounts.md)):
   - **The friends page** (`/friends`, `screens/Friends.tsx`; Eric, Nov 11, [decision](../decisions/2026-11-11-friends-page.md): it replaced the Nov 9
     pop-up): Back, a search box (names starting with what's typed, any case, from 2 characters, 250 ms after typing stops: `GET /api/friends/search`,
-    public fields only, banned, test accounts and, where sign-in is set up, guests left out; its own rate limit), the results in a fixed-size box over
+    public fields only, banned, test accounts, closed accounts (seen as deleted ones, Dec 2) and, where sign-in is set up, guests left out; its own rate limit), the results in a fixed-size box over
     the page (icon, name, level; a tap opens their profile, where Add Friend is), **Private lobby** ("Make one or join with a code": Play with friends'
     sheet), **Online** (each with what they're doing: the app's live line says `?doing=`, core's `ACTIVITIES`,
     kept in the live hub's memory beside "in a match"; Invite) and **Offline** ("Last online 2h ago", Invite greyed), then invites and friend
@@ -305,8 +368,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   - **A new invite** shows in a small box at the top right of a front-door page (never over a match or the queue; Eric, Nov 16; a
     phone's under its top bar), on top, pushing nothing, for `FRIENDS.toastMs`: "<Name> invited you", Accept (into the lobby or
     party; off your list) or Decline.
-  - **Settings → Friends:** "Invites from" (Everyone, Friends, No one), "Show when I'm online" and **Do Not Disturb** (no invites or
-    friend requests reach you, nor show, earlier ones too; senders get the "No one" words).
+  - **Settings → Friends:** **Do Not Disturb (Streamer mode)** first (Dec 3), then "Invites from" (Everyone, Friends, No one) and
+    "Show when I'm online". Do Not Disturb: no invites or friend requests reach you, nor show, earlier ones too; senders get the
+    "No one" words. While it's on, every join code of a private lobby or party you're in (the lobby's heading and big code, the
+    Squads and Boss Battle party sheets' code and link, the join sheet's heading) shows as dots until tapped, one tap showing that
+    code everywhere and another hiding it; the dots and the code share one cell, so nothing moves. Copy and share still give the
+    real link. `components/JoinCode.tsx`; docs/decisions/2026-12-03-streamer-mode.md.
   - **Fresh:** the list loads with your account and again when the live line's `inbox` grows (something new arrived
     for you). While a list is on screen (the phone's line, the computer's panel, the friends list, Invite friends) and
     you have a friend who shows when they're online, who's online in it refreshes every `FRIENDS.refreshMs`
@@ -360,12 +427,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   use `SoundPicker` in `Settings.tsx`: a future sound list gets the same by using it.
 - **Piece sounds** (Settings → Sound; Eric, Oct 11; all wood, Oct 12; the classics back as the defaults, Oct 12): a
   **Move sound** and a **Capture sound** picker, chosen separately, each option a radio (picking plays it) with its own
-  ▶. Nine each, every one wood (Eric: "slightly different wooden sounds, not chips or clicks"). Moves: Classic knock
-  (the default), Classic light, Classic deep, Classic soft, Light wood, Wooden tap, Bright wood, Ringing wood, Deep
-  wood. Captures: Classic double knock (the default), Classic light double, Classic deep double, Classic soft double,
-  Heavy wood, Double knock, Short wood, Wood block, Big wood. The classics are PyChess's knocks (GPL-3.0, credited in
-  Settings and the FAQ; id `wood`, as before Oct 12, so an old pick of them still works); the three after each are
-  close variations of it (pitch, EQ and decay changed a little, GPL-3.0 too); the rest are Kenney's (CC0) or ours.
+  ▶. Five moves and four captures, every one wood (Eric: "slightly different wooden sounds, not chips or clicks")
+  and every one ours, made from scratch (Eric, Dec 1: Kenney's nine CC0 options were removed). Moves: Classic knock
+  (the default), Classic light, Classic deep, Classic soft, Wooden tap. Captures: Classic double knock (the default),
+  Classic light double, Classic deep double, Classic soft double. The classics are ours since Dec 1, 2026 (made from nothing
+  by `scripts/make-sounds.py`, castling's too; id `wood`, as before Oct 12, so an old pick of them still works); the three after each are
+  close variations of it (pitch, EQ and decay changed a little).
   Kept on the device (`piece-sounds.ts`: `brc.moveSound`, `brc.captureSound`; an unknown or removed id reads as the
   default). `sound.ts` plays the pick for every move and capture (every mode, replays, Classic's ripple); castling is
   the classic king-and-rook knock (`castle.mp3`) with the default move sound, else the picked one twice; the Crowd
@@ -379,29 +446,35 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - **Coming back from another app** (Eric, Nov 3, iPhone: the sound was gone after switching apps): the page coming back
   (visibilitychange, pageshow, focus) tries `resume()`; the first tap or key after it (`wakeAudio`, a capture listener ahead of
   the page's) makes a new audio context if the old one isn't running with its clock moving (iOS: suspended, interrupted, closed,
-  or "running" but stopped), warms the boss sounds again and moves the Colosseum's ambience to a new element
+  or "running" but stopped), warms the boss sounds again and tells the music and the rides
   (`onAudioRebuilt`). That tap's own sound plays as the new context wakes; nothing plays while the page is hidden. The old
   context is closed at once, unless a listener still needs it: the boss music fades out on it once the new one has taken over (Nov 14,
   at most 2 s; [bosses.md](bosses.md) "Music").
   `packages/app/test/sound-return.test.ts`, `e2e/sound.spec.ts`; docs/decisions/2026-11-03-sound-after-app-switch.md.
-- **The FAQ, "How HunChess works"** (Eric, Oct 11): Settings → HOW TO PLAY → "📖 FAQ · How it works" (`/faq`; back
-  goes to Settings), or "📖 How each mode works" (`/faq#faq-modes`). Settings keeps no rules of its own: the FAQ is
-  the one copy (Oct 15). A long page for the curious: a table of contents with tap-to-jump links, then the modes, how
-  moves are scored (with the math and a worked example), how a boss decides its moves (its strength, Stockfish and
-  Maia, the handover between them, what a rating gap means), boss powers and the rage meter (one block per boss), the
-  God King and his Last Stand, leaving or resigning (the modes' last entry), crates and items, fair play (high level
-  only), credits, and links to the privacy policy and terms (the game's own pages open in the same tab, so their Back
-  returns to the FAQ). Its words are in
-  `packages/app/src/faq/content.ts`, one entry per section in a small Markdown-like format (`faq/markdown.ts`), drawn
-  by `screens/Faq.tsx`. **Every number comes from the settings objects** (`FaqSources`), never typed in.
-  - **When a rule changes, its words in the FAQ change in the same PR** (a new boss: its block in `BOSS_BLOCKS`; a
-    test fails without one). Something built but off for players is marked "Being tested"; a plan, "Planned".
-  - **The Crowd's boss final's boss** (the Hidden Boss, Oct 14) isn't "playable" (he's hidden from players elsewhere),
-    so his block isn't in `BOSS_BLOCKS`: `crowdFinalBlock` writes it after the rest, and the endings, his strength and
-    brain and the God King's section name him from the roster (`crowdFinalBoss`), the counts from `crowdFinalists`.
-    "Still to come" lists only bosses without their art and powers.
-  - **Only how the game works for a player:** never how the app talks to the server (messages, routes, who computes
-    what), limits, secrets, admin or test controls, or how cheating is detected (a test checks for the obvious words).
+- **The HunChess Handbook** (Eric, Dec 1, [decision](../decisions/2026-12-01-handbook.md); it replaced the FAQ of Oct 11 and the
+  legal pages): one page (`/handbook`, sections `#hb-<id>`), its contents with tap-to-jump links, then **Chess first** (our commitment, the
+  director's text for Eric, Dec 1: built around chess, team modes ranked and real chess, bosses balanced on purpose, tested hard, two engines unnamed), 1 v 1, 50 v 50, Squads, Bosses (powers, the God King, each live boss with the boss menu's own power words,
+  `powersLine`), Fair play, Crates and items (every odds table: the terms promise them), XP, quests and coins, then the **Privacy
+  policy** and **Terms of service** word for word (`screens/Legal.tsx`; the copyright page is one line in the terms, `#hb-copyright`;
+  Credits and licenses close the terms: three lines, Stockfish and Maia with their source and everything else one link to `/licenses/third-party.txt`, which holds every other notice). The draft notice is one line for players; its list of what's still to decide shows to
+  admins only. Ways in: Settings → HOW TO PLAY → "📖 HunChess Handbook ›" (its Back: Settings); a phone's **Chess first ⓘ** under
+  home's wordmark (the top bar's left column, so the bar keeps its height; below 344 px the bar grows by its line), a computer's under
+  the side menu's logo, and the side menu's **Handbook**, second (their Back: home); and the old addresses, which keep working
+  (`handbook/route.ts`): /privacy, /terms and /copyright land on their sections, /faq#faq-<old id> on the section that took it over
+  (`OLD_FAQ_IDS`); Back from an address is the browser's back, else home. The wordmark is **HunChess™** everywhere (the Logo, the shell's splash).
+  - **What a player needs, never how we do it** (Eric, Dec 1: "people can steal"): no engine names but the credits, no depths,
+    thresholds or formulas, never which device checks what; numbers only where a player needs them (time controls, costs, odds),
+    each from the settings (`HandbookSources`). Only what's live for players (no Mercenary, Auto chess, admins-first bosses); never
+    the Hidden Boss's name. `handbook.test.ts` checks the words for all of it, and the Handbook stays under a third of the FAQ's words.
+  - **Short, plain, human** (Eric, Dec 1): one- or two-sentence points, short headers, no long paragraphs or stacked parentheticals;
+    `handbook.test.ts` keeps each point under 60 words.
+  - **The full internal handbook** (Eric, Dec 1: keep it "as an internal tool... not forward exposed at all"): the FAQ as it stood,
+    every section and every number from the settings, in `packages/app/internal/faq-content.ts`, outside `src/` so the app never
+    imports it (`handbook.test.ts` checks; the built bundle has none of its words). `npm run handbook:internal` writes
+    `docs/internal/handbook.md`; `internal-handbook.test.ts` keeps its numbers following the settings, and the boss tests check
+    their blocks there.
+  - **A new boss needs nothing here:** the boss list is every playable boss with its `POWER_WORDS`. A rule change edits the
+    Handbook only where a player would play differently (a time control, a cost).
 - **The look:** dark ground `#14161b`, panels `#1b1e25` / `#232731`, gold `#f2c14e`, green `#4ade80` for online;
   Archivo and Archivo Black (self-hosted); the "Hun**Chess**" logo with "Chess" in gold.
 
@@ -414,10 +487,11 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 | Friends' pieces (rows, the live panel's section, the toast, Invite friends, the settings, a profile's buttons) | `packages/app/src/components/Friends.tsx`; the list and actions `friends.ts` |
 | The computer's frame and menus | `components/FrontDoor.tsx`, `FrontMenu.tsx`, `LiveWindow.tsx`, `LiveNumber.tsx`, `MiniBoard.tsx`, `TinyBoard.tsx`, `LeaderboardSheet.tsx` |
 | The season ladder: the page, its answer and words | `screens/Ladder.tsx`, `ladder.ts`, `ladder.css` (`ld-`); home's LADDER in `screens/Home.tsx`; server `packages/server/src/ladder.ts` |
+| Pages in the history (each page's step, Back, the back gesture) | `packages/app/src/front-steps.ts`; App.tsx (`frontView`, `showView`, the popstate); pop-ups' steps: `components/PageLayer.tsx` (`useBackStep`, `BackStep`) |
 | Names and icons everywhere | `components/PlayerName.tsx`, `PixelIcon.tsx` (`UserIcon`), `profile-nav.ts` |
 | The public profile's words and numbers, shared pieces | `packages/app/src/public-profile.ts` (+ `test/public-profile.test.ts`), `components/ProfileParts.tsx` (what they wear, recent matches, the report sheet), `public-profile.css` |
 | The live line, app side | `packages/app/src/live.ts` |
-| The FAQ (its words and numbers; the format; the screen) | `packages/app/src/faq/content.ts`, `faq/markdown.ts`, `screens/Faq.tsx` |
+| The Handbook (its words and numbers; the format; the addresses; the screen; the legal text) | `packages/app/src/handbook/content.ts`, `handbook/markdown.ts`, `handbook/route.ts`, `screens/Handbook.tsx`, `screens/Legal.tsx` |
 | Light and dark (Settings → Theme; the gear's Light / Dark row, Nov 1) | `packages/app/src/theme.ts`; `components/MatchMenu.tsx` (`ThemeRow`) |
 | Piece sounds (the pickers' options, storage) | `packages/app/src/piece-sounds.ts`; played by `sound.ts`; files in `public/sounds/` (the classics) and `public/sounds/pieces/` (from `scripts/piece-sounds.py`); sources in `public/sounds/SOURCES.md` |
 | Bot-match replays | `packages/app/src/bot-replays.ts`; made by `npm run replays:bots` (`packages/sim/scripts/bot-replays.ts`) |
@@ -435,8 +509,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - Unit: `packages/server/test/accounts.test.ts`, `live.test.ts`, `packages/core/test/profile.test.ts`, `packages/app/test/public-profile.test.ts` (the public profile: the online line's forms, the merged recent list, the rarity and color text, the stats),
   `packages/app/test/theme.test.ts`, `under-board.test.ts`, `king-attack.test.ts` (the eval bar is off for everyone),
   `piece-sounds.test.ts` (the piece-sound picks: storage, fallback, files), `testers.test.ts` (practice mode, and the
-  eval bar off for everyone), `faq.test.ts` (the FAQ: contents against sections, links, every boss, numbers following the
-  settings); `packages/server/test/lobby-do-practice.test.ts` (online practice: testers only).
+  eval bar off for everyone), `handbook.test.ts` (the Handbook: its order, Chess first's length, links, what it never says, every live boss, numbers following
+  the settings, the old addresses); `packages/server/test/lobby-do-practice.test.ts` (online practice: testers only).
 - e2e: `e2e/front-door.spec.ts`, `home-ranked.spec.ts` (the RANKED row at 320-390 px and on a computer, home keeping still through every click
   (PLAY, the line above it, the board preview, Chess Town's button and the panel within 1 px, at 320 and 390 px and 1280-1920 px), "home, said
   once" (Oct 28: no ⓘ, titles only, the line above PLAY, the cards' pictures beside their words, PLAY's height, Chess Town's button PLAY's size, a phone fits) and "test rank
@@ -451,8 +525,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   `install.spec.ts`, `crate-banner.spec.ts`, `friends.spec.ts` (two players: request, accept, online, the invites
   setting, an invite joined from its toast, a block; the friends page: search, profile, accept, "In Chess Town", phone and computer), `eval-bar.spec.ts` (never shown, testers
   too: the Testing row shown, off and disabled, the board's room, phone and computer; players: no bar, no switch), `piece-sounds.spec.ts`
-  (pick, preview, reload, what loads, every file's start and loudness; the Reveal sound), `faq.spec.ts` (Settings →
-  FAQ, a jump to a section, a link to a heading, back).
+  (pick, preview, reload, what loads, every file's start and loudness; the Reveal sound), `handbook.spec.ts` (Settings' one row, the
+  wordmark's ™ and Chess first ⓘ, the side menu's Handbook, /privacy, /terms, /copyright and an old FAQ link, back).
 - Frames: `npm run frames:home`, `frames:queue`.
 - Real-phone check by Eric: `TESTING.md`.
 
@@ -460,9 +534,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 
 - Phone first, the computer as good: check both in Playwright screenshots, at 320–430 px and 1024 px+, and a laptop's
   maximized window (1280×600, 1366×768): a sheet on a computer sits in the middle with room all round (Oct 17).
-- A new piece sound: wood, CC0 or ours (then CC BY, credited in Settings; never non-commercial). GPL only as a
-  separate data file, credited, with the license served, as the PyChess classics and their variations are (Eric's
-  call, Oct 12). Record its source (and, if changed, how) in `public/sounds/SOURCES.md` and level it with
+- A new piece sound: wood, and ours, made from scratch (Eric, Dec 1: every chess sound is original). Before that: CC0 or ours (then CC BY, credited in Settings; never non-commercial). GPL only as a
+  separate data file, credited, with the license served, as the PyChess classics and their variations were until Dec 1, 2026
+  (Eric's call, Oct 12). Record its source (and, if changed, how) in `public/sounds/SOURCES.md` and level it with
   `scripts/piece-sounds.py`.
 - Real numbers only: every count, stat and rating comes from the server; never fake one.
 - A number that grows (coins, ratings, counts) is tested at its widest realistic value (fake the server's answer with
@@ -470,7 +544,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 - Wherever an item is named, show the item (`ItemArt`, `Avatar`), never a stand-in.
 - Give state classes a prefix (`ub-board`, not `board`); test every control from every state.
 - Server pieces stay on the Durable Objects and D1 Eric already pays for; ask before anything that costs more.
-- The FAQ (`faq/content.ts`) is updated in the same PR as any rule it explains; its numbers come from settings.
+- The Handbook (`handbook/content.ts`) is updated in the same PR as any rule it explains a player needs; its numbers come from settings.
 - Home's boxes get their heights from fixed sizes, never from the font showing (Oct 28): the play column is anchored to the
   bottom, so a card that is 3 px taller for the moment Archivo loads moves everything above it. Short names get
   `white-space: nowrap`, and a text whose `normal` line height differs between Archivo and the fallback font gets a px one. Run

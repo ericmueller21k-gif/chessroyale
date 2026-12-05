@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { RANKED_1V1, rankView, type RankView } from "@chessroyale/core";
-import { named, switchesOff, test } from "./helpers.ts";
+import { named, switchesOff, test, readsProfile, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1's tiers and emblems (Eric, Oct 28; docs/decisions/2026-10-28-ranked-tiers.md): Wood 5 … Radiant 1, then
@@ -28,7 +28,7 @@ async function player(browser: Browser, name: string, rank: RankView | null, { a
   await named(page, name);
   if (asPlayer) await switchesOff(page);
   await page.route(/\/api\/(me|profile\/[\w-]+)(\?|$)/, async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     try {
       const res = await route.fetch();
       const body = await res.json();
@@ -96,7 +96,7 @@ test("the versus screen shows both ranks' emblems; the result of a division up s
   await expectEmblem(a, ".dv-st-them", "transcendent", size);
   // Your emblem where it was; neither under "VS", a name or a rank, nor off the screen.
   await a.waitForTimeout(500);
-  expect((await emblemOf(a, ".dv-st-you").boundingBox())!).toEqual(yours);
+  expectSameBoxes((await emblemOf(a, ".dv-st-you").boundingBox())!, yours);
   const vw = await a.evaluate(() => document.documentElement.clientWidth);
   for (const side of [".dv-st-you", ".dv-st-them"]) {
     const e = (await emblemOf(a, side).boundingBox())!;
@@ -264,7 +264,7 @@ test("?rank= shows that rank on an admin's own screens, and does nothing for a p
   await expect(p.locator(".dv-profile")).toHaveCount(0);
 
   // An admin: Gold 3 on home, on the stage and on their profile; then Transcendent, the loop.
-  const a = await player(browser, "Ada Admin", null, { asPlayer: true, admin: () => true, path: "/?nolanding&rank=gold-3" });
+  const a = await player(browser, "Ada Tiers", null, { asPlayer: true, admin: () => true, path: "/?nolanding&rank=gold-3" });
   await a.getByRole("radio", { name: /1 v 1/ }).click();
   await expect(a.locator(".fd-rank1v1")).toHaveText("Your rank: Gold III – 45");
   await expectEmblem(a, ".fd-rank-words", "gold-d3", 48);

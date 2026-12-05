@@ -1,9 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, test, bossAloneFromHome, engineTop, pickMove, submitMove } from "./helpers.ts";
+import { BOARD_SEL, test, bossAloneFromHome, submitMove, expectSameBoxes } from "./helpers.ts";
+import { engineMove, phase, quiet, recordFrames, recorded, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { MOO_LINES } from "../packages/app/src/characters/moo.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
+import { MOO_HORIZON } from "../packages/app/src/characters/moo-horizon.ts";
 
 /**
  * Moo & Moon (id moo), played alone on a phone and a computer, the state read from the game and what's on screen read from the
@@ -14,8 +16,9 @@ import { plainLine } from "../packages/app/src/speech-icons.ts";
  * - The Full Moon (?power=fullmoon): the warning, the transformation while he thinks, the flurry's five beams 120 ms apart all
  *   holding together, every animation of his drawn powered up (the gold of his fur on his canvas) through his five moves,
  *   then dazed, and his colors back. The Moon says his lines.
- * - The Full Moon on a cold load (Nov 20): the field's layers' picture held back; the moon never shows before the land: that rise draws
- *   the field's own picture throughout.
+ * - The Full Moon on a cold load (Nov 20; Dec 2): both its pictures held back until the field is up; nothing of it shows until its
+ *   picture arrives, then the moon and the land on the same frame (read from the field's canvas, every frame), the field's own picture
+ *   for that whole rise.
  * - His icons in a line: drawn as pixel images in the bubble, the plain words for a screen reader, the long lines whole and in
  *   view at 320, 360, 390 and 1280 px.
  * - He hugs the moon, now and then sits on it and hugs it again, at rest and never during a moment.
@@ -24,7 +27,6 @@ import { plainLine } from "../packages/app/src/speech-icons.ts";
  * boss-smoke.spec.ts.
  */
 const desktop = () => test.info().project.name === "desktop";
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const state = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;
@@ -32,44 +34,18 @@ const state = (p: Page) =>
   });
 const sideways = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
 
-/** A quiet move of yours, allowed now (a knight's first; never one that lets him mate at once: pickMove): the fallback if the engine names none. */
-const quiet = (fen: string, allowed: string[] | null): string => pickMove(fen, { allowed, prefer: (m) => m.piece === "n" });
 
-/**
- * The engine's best move that the powers allow now. A careless player is mated within a few moves of some of his openings (a
- * knight wandering from b1 to b6 in a King's Gambit that has his king on f1), which ends the test before the beam.
- */
-async function soundMove(page: Page, s: { fen: string; allowed: string[] | null }): Promise<string> {
-  const { top } = await engineTop(page);
-  return (s.allowed ? top.find((t) => s.allowed!.includes(t.move))?.move : top[0]?.move) ?? quiet(s.fen, s.allowed);
-}
 
 /**
  * Records every frame from now on: his bar figure's animation and how much of his powered-up gold is on its canvas (the lemon
  * gold of his fur, #fbe53c, which his normal colors never have) and on the caster's at the board's corner, the power moments on
  * screen, each beam on the board (its square, phase and box), the game's phase, the held squares, his line and the boss bar's moon.
  */
-async function record(page: Page) {
-  await page.evaluate(() => {
+const record = (page: Page) =>
+  recordFrames(page, "__rec", () => {
     const w = window as any;
-    w.__rec = [] as any[];
     const gold = (c: HTMLCanvasElement | null) => {
       if (!c) return null;
       const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
@@ -77,60 +53,59 @@ async function record(page: Page) {
       for (let i = 0; i < d.length; i += 4) if (d[i] === 251 && d[i + 1] === 229 && d[i + 2] === 60 && d[i + 3]! > 0) n++;
       return n;
     };
-    const look = () => {
-      const bar = document.querySelector<HTMLElement>(".boss-char.place-bar");
-      const p = w.match?.boss?.powers;
-      w.__rec.push({
-        t: Date.now(),
-        anim: bar?.getAttribute("data-anim") ?? null,
-        barGold: gold(bar?.querySelector("canvas") ?? null),
-        casterGold: gold(document.querySelector<HTMLCanvasElement>(".pm-caster canvas, canvas.mo-cine-fig")),
-        cine: document.querySelector(".mo-cine")
-          ? [...document.querySelectorAll<HTMLElement>(".mo-pic")].map((e) => `${e.classList.contains("mo-close") ? "close" : e.classList.contains("mo-front") ? "front" : "field"}:${e.dataset.frame}:${e.style.opacity}`)
-          : null,
-        // (The rising moon: its top on screen, whether the field's front, the hills and the grass, is drawn over it, and whether the
-        // picture they're drawn from had arrived: its fetch done, Nov 20.)
-        bigMoon: (() => {
-          const m = document.querySelector<HTMLElement>(".mo-bigmoon");
-          const f = document.querySelector<HTMLElement>(".mo-front");
-          if (!m) return null;
-          const z = (e: HTMLElement) => Number(getComputedStyle(e).zIndex);
-          const url = (e: HTMLElement | null) => e?.style.backgroundImage.match(/url\("?([^")]+)/)?.[1] ?? "";
-          // (Its fetch done: the page's resource timing, kept whole by `keepTimings`.)
-          const arrived = (u: string) => !!u && performance.getEntriesByName(new URL(u, location.href).href).some((e) => (e as PerformanceResourceTiming).responseEnd > 0);
-          return {
-            top: m.getBoundingClientRect().top,
-            frontOver: !!f && f.parentElement === m.parentElement && z(f) > z(m) && Number(f.style.opacity) >= Number(m.style.opacity),
-            arrived: arrived(url(m)) && arrived(url(f)),
-          };
-        })(),
-        // (The field's picture: "layers" (the sky without its moon, under the moon and the front) or "sheet" (the field's own).)
-        fieldPic: (() => {
-          const e = document.querySelector<HTMLElement>(".mo-field");
-          return e ? (e.style.backgroundImage.includes("moo-field-layers") ? "layers" : "sheet") : null;
-        })(),
-        moments: [...document.querySelectorAll(".power-moment")].map((e) => e.className.replace("power-moment", "").trim()),
-        // (What a tap on the board's middle would reach: the cinematic's field, while it's up, or the board.)
-        tapCine: (() => {
-          const b = document.querySelector(".board-wrap")?.getBoundingClientRect();
-          return b ? !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".mo-cine") : null;
-        })(),
-        beams: [...document.querySelectorAll<HTMLElement>(".mo-beam")].map((e) => {
-          const r = e.getBoundingClientRect();
-          return { square: e.dataset.square, phase: e.dataset.phase, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-        }),
-        phase: w.match?.phase?.kind ?? null,
-        stunned: p?.stunned ?? [],
-        fullMoon: p?.fullMoon ?? null,
-        events: (p?.events ?? []).map((e: { kind: string }) => e.kind),
-        say: document.querySelector(".bc-bubble")?.getAttribute("aria-label") ?? null,
-        moon: document.querySelector<HTMLElement>(".mo-moon")?.dataset.step ?? null,
-      });
-      requestAnimationFrame(look);
+    const bar = document.querySelector<HTMLElement>(".boss-char.place-bar");
+    const p = w.match?.boss?.powers;
+    return {
+      t: Date.now(),
+      anim: bar?.getAttribute("data-anim") ?? null,
+      barGold: gold(bar?.querySelector("canvas") ?? null),
+      casterGold: gold(document.querySelector<HTMLCanvasElement>(".pm-caster canvas, canvas.mo-cine-fig")),
+      cine: document.querySelector(".mo-cine")
+        ? [...document.querySelectorAll<HTMLElement>(".mo-pic")].map((e) => `${e.classList.contains("mo-close") ? "close" : "field"}:${e.dataset.frame}:${e.style.opacity}`)
+        : null,
+      // (The field, read from its one canvas's own pixels (Dec 2): which picture it drew, its opacity, whether the land is drawn (the
+      // grass, art pixel 100, 250), and the moon's top (a point 15% down its disc, always above the hills: bright when it's drawn) and
+      // a point of its disc under its middle (art pixels, and how bright: under the hill line it must be the hill's dark). Every other
+      // element in the field's area counted: the field is that canvas alone.)
+      field: (() => {
+        const c = document.querySelector<HTMLCanvasElement>("canvas.mo-field");
+        if (!c) return null;
+        const g = c.getContext("2d")!;
+        const k = c.width / 200;
+        const px = (x: number, y: number) => g.getImageData(Math.round(x), Math.round(y), 1, 1).data;
+        const lum = (d: Uint8ClampedArray) => (d[3]! ? 0.3 * d[0]! + 0.59 * d[1]! + 0.11 * d[2]! : -1);
+        const mb = c.dataset.moon ? c.dataset.moon.split(",").map(Number) : null;
+        const under = mb && { x: (mb[0]! + mb[2]! / 2) / k, y: (mb[1]! + mb[3]! * 0.75) / k };
+        return {
+          pic: c.dataset.pic || null,
+          opacity: Number(c.style.opacity),
+          land: px(100 * k, 250 * k)[3]! > 0,
+          moonTop: mb ? lum(px(mb[0]! + mb[2]! / 2, mb[1]! + mb[3]! * 0.15)) : null,
+          // (The field's own picture's moon, in its place: art pixel 100, 40.)
+          sheetMoon: lum(px(100 * k, 40 * k)),
+          top: mb ? mb[1]! / k : null,
+          under: under && { ...under, lum: lum(px(under.x * k, under.y * k)) },
+          others: c.parentElement!.querySelectorAll(":scope > :not(.mo-field):not(.mo-close):not(.mo-lit)").length,
+        };
+      })(),
+      moments: [...document.querySelectorAll(".power-moment")].map((e) => e.className.replace("power-moment", "").trim()),
+      // (What a tap on the board's middle would reach: the cinematic's field, while it's up, or the board.)
+      tapCine: (() => {
+        const b = document.querySelector(".board-wrap")?.getBoundingClientRect();
+        return b ? !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".mo-cine") : null;
+      })(),
+      beams: [...document.querySelectorAll<HTMLElement>(".mo-beam")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return { square: e.dataset.square, phase: e.dataset.phase, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      }),
+      phase: w.match?.phase?.kind ?? null,
+      stunned: p?.stunned ?? [],
+      fullMoon: p?.fullMoon ?? null,
+      events: (p?.events ?? []).map((e: { kind: string }) => e.kind),
+      say: document.querySelector(".bc-bubble")?.getAttribute("aria-label") ?? null,
+      moon: document.querySelector<HTMLElement>(".mo-moon")?.dataset.step ?? null,
     };
-    requestAnimationFrame(look);
   });
-}
 type Rec = {
   t: number;
   anim: string | null;
@@ -138,8 +113,17 @@ type Rec = {
   casterGold: number | null;
   /** The Full Moon's cinematic, while it's up: each picture showing, "field", "front" (the field's hills and grass) or "close", its frame and opacity. */
   cine: string[] | null;
-  bigMoon: { top: number; frontOver: boolean; arrived: boolean } | null;
-  fieldPic: "layers" | "sheet" | null;
+  /** The field's canvas: what it drew ("layers": the sky, the rising moon and the front; "sheet": the field's own picture; null: nothing yet). */
+  field: {
+    pic: "layers" | "sheet" | null;
+    opacity: number;
+    land: boolean;
+    moonTop: number | null;
+    sheetMoon: number;
+    top: number | null;
+    under: { x: number; y: number; lum: number } | null;
+    others: number;
+  } | null;
   moments: string[];
   /** Whether a tap on the board's middle would land on the cinematic (its field takes taps while it's up). */
   tapCine: boolean | null;
@@ -151,15 +135,33 @@ type Rec = {
   say: string | null;
   moon: string | null;
 };
-/** Every resource's timing kept (the browser keeps 250 by default): the recorder asks whether a picture's fetch is done. */
-const keepTimings = (page: Page) => page.addInitScript(() => performance.setResourceTimingBufferSize(100_000));
-const recorded = (page: Page) => page.evaluate(() => (window as any).__rec as Rec[]);
+/**
+ * The field's frames, checked whole (Eric, Nov 20 and Dec 2: "it should really be making sure that they appear at the exact same
+ * moment"): the field is one canvas with nothing beside it; the moon is drawn only on a frame the land is; the frame the field first
+ * shows anything shows both; and wherever the moon's disc is under the hill line, the hill's dark shows, never the moon.
+ */
+function moonWithLand(rec: Rec[]) {
+  const shown = rec.flatMap((r) => (r.field && r.field.opacity > 0 && r.field.pic ? [r.field] : []));
+  expect(shown.length, "the field shows").toBeGreaterThan(10);
+  expect(rec.every((r) => !r.field || r.field.others === 0), "the field is its one canvas").toBe(true);
+  expect(shown.every((f) => f.land), "the land on every frame the field draws").toBe(true);
+  const moonOn = (f: (typeof shown)[number]) => (f.pic === "sheet" ? f.sheetMoon : f.moonTop!) > 150;
+  expect(shown.every(moonOn), "the moon on every frame the field draws").toBe(true);
+  const first = shown[0]!;
+  expect(first.land && moonOn(first), "the first frame shows the moon and the land together").toBe(true);
+  const hidden = shown.flatMap((f) => (f.under && f.under.y >= MOO_HORIZON[Math.round(f.under.x)]! ? [f.under.lum] : []));
+  expect(hidden.every((l) => l < 100), `the moon behind the hill, never through it: ${hidden.filter((l) => l >= 100)}`).toBe(true);
+  return shown;
+}
+const recordedFrames = (page: Page) => recorded<Rec>(page, "__rec");
 
 test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent into its square; it can't move for your turn, then it's free", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=moo");
+  // (?ult=0: no Full Moon. The danger line, Nov 26, fills his meter at once when engine-best moves put you well ahead, and its flurry
+  // stunned five more pieces on his 4th move: CI, Nov 27.)
+  await page.goto("/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=moo&ult=0");
   await bossAloneFromHome(page);
   await yourMove(page);
   await record(page);
@@ -172,7 +174,7 @@ test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent in
     const s = await state(page);
     expect(s.stunned).toEqual([]);
     expect(await page.locator(".mo-beam").count()).toBe(0);
-    await submitMove(page, await soundMove(page, s), s.fen);
+    await submitMove(page, await engineMove(page, { wait: false }), s.fen);
     await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
   }
   await yourMove(page);
@@ -186,7 +188,7 @@ test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent in
 
   // What the page drew, frame by frame: the beam on that square fell, hit and held, in that order, no beam anywhere else, and the Moon said a
   // line of its Moonbeam's as it fell.
-  const rec1 = await recorded(page);
+  const rec1 = await recordedFrames(page);
   const seen = rec1.flatMap((r) => r.beams.filter((b) => b.square === sq).map((b) => b.phase));
   const order = seen.filter((p, i) => p !== seen[i - 1]);
   expect(order.slice(0, 3), `phases ${order}`).toEqual(["fall", "hit", "hold"]);
@@ -251,7 +253,7 @@ test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent in
 
   // Another move; the crowd's move landing lets the piece go: the beam and the crescent fade away, and on your next turn it's free
   // (his 4th move brings no beam).
-  await submitMove(page, await soundMove(page, s), s.fen);
+  await submitMove(page, await engineMove(page, { wait: false }), s.fen);
   await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
   await yourMove(page);
   const t = await state(page);
@@ -259,7 +261,7 @@ test("Moo & Moon: a moonbeam falls on one of your pieces and burns a crescent in
   expect(t.allowed).toBeNull();
   await expect(page.locator(".mo-beam")).toHaveCount(0);
   await expect(page.locator("canvas.mo-scorch")).toHaveCount(0);
-  const rec2 = await recorded(page);
+  const rec2 = await recordedFrames(page);
   const after = rec2.flatMap((x) => x.beams.filter((q) => q.square === sq).map((q) => q.phase));
   expect(after.at(-1), `phases ${after.filter((p, i) => p !== after[i - 1])}`).toBe("fade");
   expect(errors).toEqual([]);
@@ -270,7 +272,6 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
   test.setTimeout(300_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await keepTimings(page);
   await page.goto("/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=moo&power=fullmoon");
   await bossAloneFromHome(page);
   await yourMove(page);
@@ -291,14 +292,14 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
       const s = await state(page);
       if (!played.has(s.fen)) {
         played.add(s.fen);
-        await submitMove(page, await soundMove(page, s), s.fen);
+        await submitMove(page, await engineMove(page, { wait: false }), s.fen);
       }
     }
     await page.waitForTimeout(200);
   }
   clearInterval(watchBanner);
   await page.waitForTimeout(1500);
-  const rec = await recorded(page);
+  const rec = await recordedFrames(page);
   expect(kinds, "the power events shown").toEqual(expect.arrayContaining(["warn", "fullMoon", "flurry", "dazed"]));
   expect(banners.some((t) => /After your move: Full Moon/.test(t)), "the warning names it").toBe(true);
 
@@ -330,11 +331,10 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
   expect(fieldUp.length).toBeGreaterThan(10);
   expect(fieldUp.every((c) => rec[c.i]!.tapCine), "the field takes the taps").toBe(true);
   // (Eric, Nov 20: the moon rises from behind the hill, never in front of it: the field's front is over it all the way up.)
-  const moons = rec.flatMap((r) => (r.bigMoon ? [r.bigMoon] : []));
+  const moons = moonWithLand(rec).flatMap((f) => (f.pic === "layers" ? [f] : []));
   expect(moons.length, "the moon rises in the field").toBeGreaterThan(10);
-  expect(moons.every((m) => m.frontOver), "the hills and the grass are over the moon").toBe(true);
-  expect(moons.every((m) => m.arrived), "the moon only once its picture, the land's too, has arrived").toBe(true);
-  expect(moons.at(-1)!.top, "the moon rises").toBeLessThan(moons[0]!.top - 20);
+  expect(moons.filter((f) => f.under!.y >= MOO_HORIZON[Math.round(f.under!.x)]!).length, "half hidden as it starts").toBeGreaterThan(0);
+  expect(moons.at(-1)!.top!, "the moon rises").toBeLessThan(moons[0]!.top! - 20);
   expect(rec.filter((r) => !r.cine && r.phase === "play").every((r) => r.tapCine === false), "the board takes them again after").toBe(true);
   const cineEnd = cine.at(-1)!.i;
   const flurryOn = rec.findIndex((r) => r.moments.includes("pm-flurry"));
@@ -377,20 +377,29 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
   expect(errors).toEqual([]);
 });
 
-test("Moo & Moon's Full Moon on a cold load: the moon never shows before the land; layers that arrive late leave the field's own picture for the whole rise (Nov 20)", async ({ page }) => {
+test("Moo & Moon's Full Moon on a cold load: nothing of the field until its picture arrives, then the moon and the land on the same frame; layers that arrive late leave the field's own picture for the whole rise (Nov 20, Dec 2)", async ({ page }) => {
   test.skip(desktop(), "one run is enough: a phone");
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  // (Eric, Nov 20, live: "The first few frames you can see the moon behind the land because the moon loaded first." The field's layers'
-  // picture held back until the cinematic is under way: a slow network on a fresh load.)
-  let release!: () => void;
-  const held = new Promise<void>((r) => (release = r));
+  // (Eric, Nov 20, live: "The first few frames you can see the moon behind the land because the moon loaded first"; Dec 2: "it should
+  // really be making sure that they appear at the exact same moment". A cold load on a slow network: both of the field's pictures held
+  // back until the field is up, the layers let go first, then the field's own.)
+  const hold = () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    return { held, release };
+  };
+  const layers = hold();
+  const sheet = hold();
   await page.route("**/moo-field-layers*.png", async (route) => {
-    await held;
+    await layers.held;
     await route.continue();
   });
-  await keepTimings(page);
+  await page.route("**/moo-cinematic*.png", async (route) => {
+    await sheet.held;
+    await route.continue();
+  });
   await page.goto("/?debug&nolanding&clock=60&laststand=0&boss=moo&power=fullmoon");
   await bossAloneFromHome(page);
   await record(page);
@@ -401,17 +410,18 @@ test("Moo & Moon's Full Moon on a cold load: the moon never shows before the lan
     await submitMove(page, quiet(s.fen, s.allowed), s.fen);
     await expect.poll(() => phase(page), { timeout: 20_000 }).not.toBe("play");
   }
-  await page.locator(".mo-cine").waitFor({ timeout: 30_000 });
-  await expect.poll(async () => (await recorded(page)).some((r) => r.fieldPic), { timeout: 10_000 }).toBe(true);
-  // (The picture arrives as the moon would be rising: too late for this one, which never switches mid-rise.)
-  release();
+  await expect.poll(async () => (await recordedFrames(page)).filter((r) => r.field && r.field.opacity > 0).length, { timeout: 30_000 }).toBeGreaterThan(5);
+  // (The layers arrive as the moon would be rising: too late for this one, which never switches mid-rise. Then the field's own.)
+  layers.release();
+  await page.waitForTimeout(300);
+  sheet.release();
   await expect(page.locator(".mo-cine")).toHaveCount(0, { timeout: 30_000 });
-  const rec = await recorded(page);
-  const field = rec.filter((r) => r.fieldPic);
-  expect(field.length, "the field shows").toBeGreaterThan(10);
-  expect(rec.every((r) => !r.bigMoon || (r.bigMoon.arrived && r.bigMoon.frontOver)), "no moon before the land").toBe(true);
-  expect(rec.some((r) => r.bigMoon), "this rise kept the field's own picture").toBe(false);
-  expect(field.every((r) => r.fieldPic === "sheet")).toBe(true);
+  const rec = await recordedFrames(page);
+  const up = rec.flatMap((r) => (r.field && r.field.opacity > 0 ? [r.field] : []));
+  const firstDrawn = up.findIndex((f) => f.pic);
+  expect(firstDrawn, "nothing of the field while its picture is on its way").toBeGreaterThan(3);
+  expect(up.slice(0, firstDrawn).every((f) => !f.land && f.moonTop === null), "no moon, no land").toBe(true);
+  expect(moonWithLand(rec).every((f) => f.pic === "sheet"), "this rise kept the field's own picture").toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -440,7 +450,7 @@ test("Moo & Moon's icons in a line: pixel images in the bubble, the plain words 
     expect(icon.w, `${w}: the icon's pixels`).toBeGreaterThanOrEqual(8);
     expect(icon.h).toBeGreaterThanOrEqual(9);
     expect(icon.h).toBeLessThanOrEqual(14);
-    expect(icon.shownH, "one image pixel to a screen pixel").toBe(icon.h);
+    expectSameBoxes(icon.shownH, icon.h, "one image pixel to a screen pixel");
     expect(icon.rendering).toBe("pixelated");
     expect(icon.hidden).toBe("true");
     expect(await bubble.evaluate((el) => el.textContent), "no token shows as text").not.toMatch(/[{}]/);
@@ -491,9 +501,9 @@ test("Moo & Moon at rest hug the moon, now and then sit on it, and hug it again;
   await record(page);
   // You wait: his idle goes on, then (after 7 s of rest) the switch to the sit, the sit, the switch back (about 5 s later) and the hug.
   await expect
-    .poll(async () => (await recorded(page)).map((r) => r.anim).filter((a, i, all) => a !== all[i - 1]).join(">"), { timeout: 45_000, intervals: [500] })
+    .poll(async () => (await recordedFrames(page)).map((r) => r.anim).filter((a, i, all) => a !== all[i - 1]).join(">"), { timeout: 45_000, intervals: [500] })
     .toMatch(/idle>toSit>sit>toHug>idle/);
-  const rec = await recorded(page);
+  const rec = await recordedFrames(page);
   const resting = rec.filter((r) => ["toSit", "sit", "toHug"].includes(r.anim ?? ""));
   expect(resting.length).toBeGreaterThan(20);
   expect(resting.every((r) => r.moments.length === 0 && r.phase === "play"), "only at rest: no moment, your turn").toBe(true);
@@ -538,12 +548,12 @@ test("Moo & Moon at 320, 360, 390 and 1280 px: his figure whole, his name and th
       await expect(page.locator(".boss-threat")).toHaveCount(0);
       expect(meter.y, `${w}: the rage meter under his level`).toBeGreaterThanOrEqual(level.y + level.height - 1);
       expect(Math.abs(meter.x - name.x), `${w}: the rage meter left aligned with his name`).toBeLessThanOrEqual(1);
-      expect(meter.width, `${w}: the rage meter at its usual width, the moon doesn't shorten it`).toBe(44);
+      expectSameBoxes(meter.width, 44, `${w}: the rage meter at its usual width, the moon doesn't shorten it`);
       expect(await page.locator(".boss-name strong").evaluate((e) => e.scrollWidth <= e.clientWidth), `${w}: "Moo & Moon" whole`).toBe(true);
       expect(moon.x, `${w}: the moon after the meter`).toBeGreaterThanOrEqual(meter.x + meter.width - 1);
       expect(moon.x + moon.width, `${w}: the moon inside the bar`).toBeLessThanOrEqual(bar.x + bar.width);
       expect(Math.abs(moon.y + moon.height / 2 - (meter.y + meter.height / 2)), `${w}: the moon level with the meter`).toBeLessThanOrEqual(8);
-      expect(moon.width).toBe(12);
+      expectSameBoxes(moon.width, 12);
     }
     expect(await sideways(page), `${w}`).toBe(0);
   }

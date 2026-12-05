@@ -7,7 +7,7 @@
  *
  * - `power`: his Clock Slap (the rules' `slap`: a capture of his stole your time); `capture`: his capture as it lands (a short
  *   one, seldom: his slap's line comes as your turn begins).
- * - `ultimateWarn`: Time Scramble's warning; `ultimate`: Time Scramble (`scramble`); `flag`: your time ran out, a random move
+ * - `ultimateWarn`: Time Scramble's warning; `ultimate`: Time Scramble (`scramble`); `flag`: your time ran out, the timeout move
  *   played for you (`flag`).
  * - `thinking`: he never thinks (his moves come at once): what he says while you do.
  * - The rest are every boss's beats.

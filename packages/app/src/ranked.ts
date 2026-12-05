@@ -1,4 +1,4 @@
-import { LEAVES, RANKED_1V1, rankView, type RankView, type RankedLeaves } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, rankView, type ModeRankResult, type ModeSummary, type RankMode, type RankView, type RankedLeaves } from "@chessroyale/core";
 import { account } from "./account.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
 
@@ -129,4 +129,125 @@ export function abortNote(l: RankedLeaves | null): string {
 export function resignNote(l: RankedLeaves | null, movesMade: number, placed: boolean): string {
   if (!l || movesMade >= LEAVES.quickResignMoves) return "It counts as a loss.";
   return placed ? `It counts as a loss, and resigning this early costs ${LEAVES.leaveRp} RP more.` : "It counts as a loss, and resigning this early goes on your record.";
+}
+
+// ---------------- 50 v 50's and Squads' ranks (R2, Dec 5; docs/ideas/mode-ranks.md section 4) ----------------
+
+/**
+ * A mode rank as the screens show it: the server's answer, or (`late`, the app's own) a Squads wait that reached MODE_RANK_WAIT's
+ * deadline without an answer (xp.ts waitForRank), whose line then points to the profile.
+ */
+export type ShownModeRank = ModeRankResult & { late?: true };
+
+/** Each mode's name as players read it. */
+export const MODE_RANK_NAME: Record<RankMode, string> = { crowd: "50 v 50", squads: "Squads" };
+
+/** Your rank in a mode from your profile (/api/me): null with no account loaded, or while that mode's rank isn't recorded. */
+export function yourModeRank(mode: RankMode): ModeSummary | null {
+  const p = account().profile;
+  return (mode === "crowd" ? p?.crowdRank : p?.squadsRank) ?? null;
+}
+
+/**
+ * Home's line under your name with a mode picked (Dec 5: "the RANKED row's line reads the picked mode's rank"): 1 v 1's (none picked, or
+ * 1 v 1) as before; 50 v 50's or Squads' own, "unranked" before its first counted match (null while loading, or while that mode's rank
+ * isn't recorded: 1 v 1's then).
+ */
+export function homeModeRankLine(mode: RankMode | "1v1" | null): HomeRankLine {
+  if (mode !== "crowd" && mode !== "squads") return homeRankLine();
+  const m = yourModeRank(mode);
+  if (!m) return homeRankLine();
+  return m.rank.placement && !m.games ? "unranked" : m.rank;
+}
+
+/**
+ * A 50 v 50's or Squads' result's rank, in two parts for a small fixed box (the podium's): `big` the change ("+18 RP", "Placed",
+ * "No change") and `small` the rank or why ("Gold II – 45", "Only bots"). `r`: the server's answer (undefined while it's coming;
+ * null: none, an unranked match). `othersReal`: whether anyone else in the match was a person (false: say so when nothing moved).
+ */
+/**
+ * Whether a 50 v 50's or Squads' result can move a rank: someone real besides you to compare with (the server counts a match only then,
+ * `recordModeResult`'s `counted`). 50 v 50: another person on the standings. Squads: another squad with a person in it. The results
+ * screens and the Resign confirm's cost line read it (Dec 5, #1263's review B1: a bots-only match charges nothing, so it says nothing).
+ */
+export const crowdOthersReal = (rows: readonly { isYou?: boolean; isBot: boolean }[]) => rows.some((r) => !r.isYou && !r.isBot);
+export function squadsOthersReal(
+  lobby: { squads: readonly { id: number; seats: readonly string[] }[]; players: readonly { id: string; isBot: boolean }[] } | null | undefined,
+  mine: number | undefined,
+): boolean {
+  return !!lobby?.squads.some((sq) => sq.id !== mine && sq.seats.some((id) => lobby.players.some((p) => p.id === id && !p.isBot)));
+}
+
+export function modeRankParts(r: ShownModeRank | null | undefined, othersReal: boolean): { big: string; small: string; tone: "gain" | "loss" | "none" | "wait" } {
+  // (Short words: the box is narrow, so your row's middle keeps its room on a 360 px phone.)
+  if (r === undefined) return { big: "— RP", small: "Updating…", tone: "wait" };
+  if (r === null) return { big: "— RP", small: "Unranked", tone: "none" };
+  if (r.late) return { big: "— RP", small: "See profile", tone: "none" };
+  if (r.waiting) return { big: "— RP", small: "Waiting…", tone: "wait" };
+  if (!r.counted) return { big: "No change", small: othersReal ? r.rank.label : "Only bots", tone: "none" };
+  if (r.rank.placement) return { big: "Placement", small: `${r.rank.placement.played} of ${r.rank.placement.of}`, tone: "none" };
+  if (r.rp === null) return { big: "Placed", small: r.rank.label, tone: "none" };
+  // (A change of zero reads "+0 RP", as 1 v 1's result line's "(+0)": the review of #1258, N3.)
+  return { big: `${r.rp < 0 ? "−" : "+"}${Math.abs(r.rp)} RP`, small: r.rank.label, tone: r.rp > 0 ? "gain" : r.rp < 0 ? "loss" : "none" };
+}
+
+/**
+ * The same in one line, as 1 v 1's result says it: "Gold II – 45 (+18)", "Placement 2/3", "Placed: Gold IV – 25", "Gold II – 45 (no
+ * change)", "No rank change: no other players" (Squads: "only bot squads"); a Squads wait past its deadline, "Your rank will show on
+ * your profile".
+ */
+export function modeRankLine(r: ShownModeRank | null | undefined, othersReal: boolean): string {
+  if (r === undefined) return "Updating your rank…";
+  if (r === null) return "Unranked match";
+  if (r.late) return "Your rank will show on your profile";
+  if (r.waiting) return "Rank updates when every squad is placed";
+  // (The rank where a reason went read as the reason: "Gold II – 45 (no change)", in the counted line's "(+18)" form. #1258's M5.)
+  if (!r.counted) return othersReal ? `${r.rank.label} (no change)` : `No rank change: ${r.mode === "squads" ? "only bot squads" : "no other players"}`;
+  if (r.rank.placement) return r.rank.label;
+  if (r.rp === null) return `Placed: ${r.rank.label}`;
+  return `${r.rank.label} (${r.rp >= 0 ? "+" : "−"}${Math.abs(r.rp)})`;
+}
+
+/** Your standing with a mode's leave rules (its own marks), as /api/me last said: null with none, or while they rest. */
+export function yourModeLeaves(mode: RankMode): RankedLeaves | null {
+  return account().profile?.modeLeaves?.[mode] ?? null;
+}
+
+/**
+ * Home's line above PLAY with 50 v 50 or Squads picked (Dec 5), from that mode's leaves (null: nothing to say): a lockout's countdown
+ * (PLAY greyed meanwhile), or, from LEAVES.noteAt marks, how many more leaves lock it. These modes have no delayed queue. One line on
+ * a phone at 320 px.
+ */
+export function modeLeavesLine(mode: RankMode, l: RankedLeaves | null, now: number): string | null {
+  const until = rankedLockedUntil(l, now);
+  const name = MODE_RANK_NAME[mode];
+  if (until) return `Too many leaves: ${name} opens in ${untilShown(until - now)}`;
+  if (l && l.marks >= LEAVES.noteAt) {
+    const left = Math.max(1, LEAVES.lockAt - l.marks);
+    return `${left} more ${left === 1 ? "leave locks" : "leaves lock"} ${name} for ${LEAVES.lockHours} h`;
+  }
+  return null;
+}
+
+/**
+ * The match menu's Resign confirm in a ranked 50 v 50 or Squads lobby (Dec 5, the review of #1258's M1): what leaving mid-match costs
+ * the rank, in 1 v 1's form (resignNote), and in the Handbook's words for each mode. `l`: your leaves in that mode (/api/me; null with no
+ * account, the rank not recorded or the leave rules resting: nothing to say). `placed`: past the mode's placements (the fee is skipped in
+ * them, so a leave only goes on your record).
+ */
+export function modeLeaveCost(mode: RankMode, l: RankedLeaves | null, placed: boolean): string | null {
+  if (!l) return null;
+  const where = mode === "squads" ? "Leaving counts as the lowest place your squad could still finish" : "Leaving puts you in the lowest place still open";
+  return placed ? `${where} and costs ${LEAVES.leaveRp} RP more.` : `${where} and goes on your record.`;
+}
+
+/** The same for you now, from your profile (/api/me): `modeLeaveCost` with your leaves and placements in that mode. */
+export function yourModeLeaveCost(mode: RankMode): string | null {
+  const m = yourModeRank(mode);
+  return modeLeaveCost(mode, yourModeLeaves(mode), !!m && !m.rank.placement);
+}
+
+/** Home's note (its top slot) for a mode, from LEAVES.noteAt marks: finishing matches clears them. */
+export function modeLeavesNote(mode: RankMode, l: RankedLeaves | null): string | null {
+  return l && l.marks >= LEAVES.noteAt ? `Finish ${MODE_RANK_NAME[mode]} matches to clear your leaves.` : null;
 }

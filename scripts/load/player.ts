@@ -170,7 +170,9 @@ export class FakePlayer {
     ws.on("open", () => {
       opened = true;
       this.m.time("wsOpen", performance.now() - t);
-      this.send({ t: "hello", token: this.seatToken, name: `Load ${this.n}`, device: "computer", look: {} });
+      // (`steps`: it's asked a boss battle's steps too, as the app is, so their traffic is measured; its random move is junk to most, which
+      // the server's checks turn into the step's fallback.)
+      this.send({ t: "hello", token: this.seatToken, name: `Load ${this.n}`, device: "computer", look: {}, steps: true });
     });
     ws.on("message", (data) => {
       let msg: ServerMessage;
@@ -246,6 +248,8 @@ export class FakePlayer {
       case "results":
         this.m.count("matchesFinishedSeen");
         return this.finish("results");
+      // (A 50 v 50's vote during the game: its own message, the same fields.)
+      case "midVote":
       case "vote": {
         if (this.state === "queue") this.set("match");
         const v = m.vote;

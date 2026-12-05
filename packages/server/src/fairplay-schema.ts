@@ -1,10 +1,11 @@
 /**
  * Fair play's tables in D1 (made with the rest of the schema in accounts.ts; see fairplay.ts for what they hold), and
  * the statements that move a guest's file to the account it signs in to. Nothing from the server's own files at run
- * time, so accounts.ts can include it without a cycle.
+ * time but fairplay-bosses.ts (which has none of its own), so accounts.ts can include it without a cycle.
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import type { Stmt } from "./accounts.ts";
+import { bossMoves } from "./fairplay-bosses.ts";
 
 // A banned (or deleted in review) account's sign-in identities (hashed: a normalized email, a Google id), so a new
 // account made with the same one is banned too (or goes to review). Each owner has its own row, so clearing one
@@ -92,11 +93,76 @@ export const FAIRPLAY_SCHEMA = [
     reply TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS fairplay_appeals_status ON fairplay_appeals (status, at)`,
-  // The deep re-check's daily budget (fairplay-deep.ts): searches made each day.
+  // Ranked 1 v 1's level (fairplay-duel.ts duelRelevel): one row per player at watch or review, their score and the numbers behind it
+  // (JSON: reasons, signals, parts), for the review page's 1 v 1 tab. Gone when their level is none again, and with the account.
+  `CREATE TABLE IF NOT EXISTS fairplay_duel (
+    user_id TEXT PRIMARY KEY,
+    level TEXT NOT NULL,
+    score REAL NOT NULL,
+    verdict TEXT NOT NULL,
+    at INTEGER NOT NULL
+  )`,
+  // Ranked 1 v 1's human-move check (fairplay-duel.ts): each player's hidden rating and deviation before each of their last
+  // FAIRPLAY.duel.human.anchor.games checked games ([rating, deviation], oldest first: JSON), so the level a game is read against is who
+  // they were that many games before, whatever games were purged since. Gone with the account; a guest's moves with it.
+  `CREATE TABLE IF NOT EXISTS fairplay_duel_trail (
+    user_id TEXT PRIMARY KEY,
+    trail TEXT NOT NULL
+  )`,
+  // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it).
   `CREATE TABLE IF NOT EXISTS fairplay_budget (
     day TEXT PRIMARY KEY,
     searches INTEGER NOT NULL
   )`,
+  // HunChess AntiCheat's silent pool (Dec 2; fairplay-pool.ts): a pooled player's row beside their `pool` case (when, a second pooling,
+  // the lock, the detection that pooled them, their ranked 1 v 1 record when pooled and the level their pool games are read at); and the
+  // events Rank Protection reads (a game a release undid). Indexed by player and by opponent: a guest's sign-in and an account's deletion
+  // move or clear both (the #1139 review's m6).
+  `CREATE TABLE IF NOT EXISTS anticheat_pool (
+    user_id TEXT PRIMARY KEY,
+    since INTEGER NOT NULL,
+    again INTEGER NOT NULL DEFAULT 0,
+    locked_at INTEGER,
+    mode TEXT,
+    snap TEXT,
+    snap_at INTEGER,
+    level REAL,
+    above INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS anticheat_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    game TEXT,
+    opp TEXT,
+    points INTEGER,
+    detail TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS anticheat_events_kind ON anticheat_events (kind, at)`,
+  // (Rank Protection's listing asks whether a release undid one player's game: rank-protection.ts.)
+  `CREATE INDEX IF NOT EXISTS anticheat_events_user ON anticheat_events (user_id, kind, game)`,
+  `CREATE INDEX IF NOT EXISTS anticheat_events_opp ON anticheat_events (opp)`,
+  // Rank Protection's points back (Dec 2; rank-protection.ts): one row per player, ranked match and player a person banned, for what that
+  // banned player cost them there (two banned players in one 50 v 50 each owe their own: the review of #1143, 2). Listed in the ban's own
+  // write (again by the schedule for a day, or as a kept case's account is deleted), paid once (`paid_at`, the paying try's `nonce`),
+  // shown to the player once (`seen_at`). `points`: what comes back (0 once paid if they had no ladder to give it to). `cheater`: the
+  // banned account (the key's last part; the case page's total; never shown to the player, never in their download; null once a
+  // paid row's banned account is deleted, which the key allows: a unique index treats each null as its own).
+  `CREATE TABLE IF NOT EXISTS rank_protection (
+    user_id TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    match TEXT NOT NULL,
+    cheater TEXT,
+    points INTEGER NOT NULL,
+    listed_at INTEGER NOT NULL,
+    paid_at INTEGER,
+    nonce TEXT,
+    seen_at INTEGER
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS rank_protection_key ON rank_protection (user_id, mode, match, cheater)`,
+  `CREATE INDEX IF NOT EXISTS rank_protection_cheater ON rank_protection (cheater)`,
+  `CREATE INDEX IF NOT EXISTS rank_protection_due ON rank_protection (listed_at) WHERE paid_at IS NULL`,
 ];
 
 const DAY = 86_400_000;
@@ -104,8 +170,23 @@ const DAY = 86_400_000;
 /** SQL: the account in `column` isn't in the engine pool (public leaderboards and percentiles leave pooled accounts out). */
 export const NOT_POOLED = (column: string) => `${column} NOT IN (SELECT user_id FROM fairplay_cases WHERE status = 'pool')`;
 
+/** An open appeal's reply when a person lifts its ban with no note for the player (fairplay.ts setCase). */
+export const APPEAL_LIFTED = "A person lifted the ban on your account.";
+
 /** A case's status as a strength, in SQL, to keep the stricter of two: banned, the engine pool, review, watch, then the rest. */
 const strength = (status: string) => `CASE ${status} WHEN 'banned' THEN 4 WHEN 'pool' THEN 3 WHEN 'review' THEN 2 WHEN 'watch' THEN 1 ELSE 0 END`;
+
+/**
+ * A banned or pooled account's sign-in identities (`identities`, hashed: identityHashes), kept as they come to it: a guest's row merged into
+ * the account (fairPlayMoves), a pooled guest signing up in place, Google bringing an email (accounts.ts signInWithIdentity; the #1169
+ * review's S3). setCase keeps the ones it has as the case opens; nothing here for any other account.
+ */
+export function keepIdentities(userId: string, now: number, identities: readonly (readonly [string, string])[]): Stmt[] {
+  return identities.map(([kind, hash]) => ({
+    sql: "INSERT OR IGNORE INTO fairplay_identities (kind, hash, user_id, at) SELECT ?2, ?3, ?1, ?4 WHERE EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ?1 AND status IN ('banned', 'pool'))",
+    params: [userId, kind, hash, now],
+  }));
+}
 
 /**
  * A guest's fair-play file joins the account it signs in to: the statements, for the sign-in's one batch, run once the
@@ -118,12 +199,14 @@ const strength = (status: string) => `CASE ${status} WHEN 'banned' THEN 4 WHEN '
  *     case doesn't move;
  *   - the guest's log joins the account's with each action marked "guest …" ("guest cleared"): readable as the
  *     guest's, and never the account's own clearing (banCheck's line);
- *   - the guest's judged matches, appeals, device markers and reports (made and about it) become the account's; a
+ *   - the guest's judged matches, appeals, device markers, boss battles (weighed again) and boss flag (unless the account has its own)
+ *     and reports (made and about it) become the account's; a
  *     report between the two goes (it's the same person), and so does the guest's open appeal when the account has one
  *     open (one at a time: the account's case is the one kept);
  *   - then what setCase does as a case opens: a guest's open case keeps the account's evidence the full time and queues
  *     it for the deep re-check; the account in review or banned has its online results of the last holdBackDays held,
- *     banned all of them, and a ban keeps its sign-in identities (`identities`, hashed: identityHashes).
+ *     banned all of them, and a ban or the pool keeps its sign-in identities (`identities`, hashed: identityHashes; the pool's since
+ *     Fable 1.4, fairplay.ts linkPooled).
  * A guest has no identities of its own (it has no email or Google account), so fair play keeps none for it.
  */
 export function fairPlayMoves(from: string, to: string, now: number, identities: readonly [string, string][]): Stmt[] {
@@ -150,7 +233,23 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
     ),
     s("DELETE FROM fairplay_appeals WHERE user_id = ?2 AND status = 'open' AND EXISTS (SELECT 1 FROM fairplay_appeals WHERE user_id = ?1 AND status = 'open')", to, from),
     s("UPDATE fairplay_log SET user_id = ?1, action = 'guest ' || action WHERE user_id = ?2", to, from),
-    ...["fairplay_matches", "fairplay_appeals"].map((t) => s(`UPDATE ${t} SET user_id = ?1 WHERE user_id = ?2`, to, from)),
+    ...["fairplay_matches", "fairplay_appeals", "anticheat_events"].map((t) => s(`UPDATE ${t} SET user_id = ?1 WHERE user_id = ?2`, to, from)),
+    // (HunChess AntiCheat, fairplay-pool.ts: a guest's pool row comes with its case when the account has none; the events name the account.)
+    s("UPDATE anticheat_events SET opp = ?1 WHERE opp = ?2", to, from),
+    s(
+      `INSERT OR IGNORE INTO anticheat_pool (user_id, since, again, locked_at, mode, snap, snap_at, level, above)
+       SELECT ?1, since, again, locked_at, mode, (SELECT json_object('rating', rating, 'rd', rd, 'ladder', ladder, 'peak', peak, 'streak', streak) FROM ranked_1v1 WHERE user_id = ?1), ?3, NULL, NULL
+       FROM anticheat_pool WHERE user_id = ?2`,
+      to,
+      from,
+      now,
+    ),
+    s("DELETE FROM anticheat_pool WHERE user_id = ?", from),
+    // (Rank Protection's give-backs, rank-protection.ts: the guest's become the account's, one a match; a ban's list names the account.)
+    s("UPDATE OR IGNORE rank_protection SET user_id = ?1 WHERE user_id = ?2", to, from),
+    s("DELETE FROM rank_protection WHERE user_id = ?", from),
+    s("UPDATE OR IGNORE rank_protection SET cheater = ?1 WHERE cheater = ?2", to, from),
+    s("DELETE FROM rank_protection WHERE cheater = ? AND paid_at IS NULL", from),
     s("INSERT OR IGNORE INTO fairplay_devices (device, user_id, first_seen, last_seen) SELECT device, ?1, first_seen, last_seen FROM fairplay_devices WHERE user_id = ?2", to, from),
     s("DELETE FROM fairplay_devices WHERE user_id = ?", from),
     s("UPDATE reports SET reporter = ?1 WHERE reporter = ?2", to, from),
@@ -170,8 +269,13 @@ export function fairPlayMoves(from: string, to: string, now: number, identities:
       to,
       now - FAIRPLAY.holdBackDays * DAY,
     ),
-    ...identities.map(([kind, hash]) =>
-      s(`INSERT OR IGNORE INTO fairplay_identities (kind, hash, user_id, at) SELECT ?2, ?3, ?1, ?4 WHERE ${hasCase("?1", "'banned'")}`, to, kind, hash, now),
-    ),
+    ...keepIdentities(to, now, identities),
+    // The boss results guard's battles and flag (fairplay-bosses.ts): the account's, to weigh again with its own.
+    ...bossMoves(from, to),
+    // (A guest's 1 v 1 level, unless the account has its own: worked out again after its next check.)
+    s("UPDATE OR IGNORE fairplay_duel SET user_id = ?1 WHERE user_id = ?2", to, from),
+    s("DELETE FROM fairplay_duel WHERE user_id = ?", from),
+    s("UPDATE OR IGNORE fairplay_duel_trail SET user_id = ?1 WHERE user_id = ?2", to, from),
+    s("DELETE FROM fairplay_duel_trail WHERE user_id = ?", from),
   ];
 }

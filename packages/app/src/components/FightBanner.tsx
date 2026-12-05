@@ -2,6 +2,15 @@ import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { play, type SoundName } from "../sound.ts";
 
+// (Every banner's title face, bundled (styles.css `.fb-text`), is fetched on first use: ask for it now, so no banner's first frame
+// draws in a fallback. Once the page has loaded: a font fetched before that holds the page's load open, and a reload from stale.ts
+// in that window cut it off, #1257's xp.spec.ts:675 run.)
+if (typeof document !== "undefined") {
+  const face = () => void document.fonts?.load('italic 900 10px "Banner Inter"').catch(() => {});
+  if (document.readyState === "complete") face();
+  else addEventListener("load", face, { once: true });
+}
+
 /**
  * A fighting-game banner across the board: a slanted band shoots in over speed
  * lines, big italic text slams down with a flash, holds, and the band shoots

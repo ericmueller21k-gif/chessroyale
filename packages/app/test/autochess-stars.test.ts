@@ -311,7 +311,7 @@ describe("auto chess stars: prices and refunds", () => {
     expect(sellValue("n", AUTOCHESS, 2)).toBe(3);
     expect(sellValue("r", AUTOCHESS, 3)).toBe(5);
     expect(sellValue("q", AUTOCHESS, 3)).toBe(8);
-    expect(sellValue("p", AUTOCHESS)).toBe(1);
+    expect(sellValue("p", AUTOCHESS)).toBe(0);
   });
 
   it("selling a starred piece pays for its stars and takes them with it, from the board and from the bench", () => {

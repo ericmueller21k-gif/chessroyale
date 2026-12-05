@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { asAdmin, test, lookDrag, townTap } from "./helpers.ts";
+import { rampOf } from "../packages/app/src/town/kit/bake.ts";
 
 /**
  * The street town, round 5 (Nov 5; brief-town-fixed-cam.md): one fixed view. The camera faces north whatever you press (Eric: "There
@@ -23,7 +24,7 @@ const STILLS = process.env.STILLS;
 const canvas = (p: Page) => p.locator("canvas.town-canvas");
 const you = async (p: Page) => (await canvas(p).getAttribute("data-you"))!.split(",").map(Number) as [number, number];
 type Fig = { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number };
-type Box = { id: string; kind: string; facing: string; front: boolean; x: number; y: number; foot: number[] | null };
+type Box = { id: string; kind: string; facing: string; front: boolean; facesYou: boolean; x: number; y: number; foot: number[] | null };
 type Cam = { heading: number; headingTo: number; headingBase: number; look: number; snapped: number | null; strip: string | null; figures: Fig[]; boxes: Box[] };
 type Me = { c: number; r: number; facing: number; view: number; moving: boolean; way: [number, number] };
 type W = {
@@ -32,6 +33,7 @@ type W = {
   __townYou: () => Me;
   __townAt: (k: string, id?: unknown) => { x: number; y: number } | null;
   __townHeading: (h: number | null) => void;
+  __townGlide: (to: string | readonly [number, number]) => void;
 };
 const cam = (page: Page) => page.evaluate(() => (window as unknown as W).__townCam());
 const me = (page: Page) => page.evaluate(() => (window as unknown as W).__townYou());
@@ -221,7 +223,15 @@ test(`the Colosseum against the back wall: ahead up the promenade, the plaza's w
 
 test(`the plaza: a drag all the way round shows nothing past the back line, the Colosseum as faces; out onto Colosseum Row`, async ({ page }) => {
   test.setTimeout(150_000);
+  // (The bots held from the town's first moment (LESSONS: hold the town's bots): a bot that wandered onto the gateway's square stopped
+  // your walk a square short, and the steps down went down the wrong column. Main run on cf68798f, Nov 30: walked to 16,41, not 15,40.)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __townStill?: () => void };
+    const t = setInterval(() => w.__townStill?.(), 20);
+    setTimeout(() => clearInterval(t), 120_000);
+  });
   await open(page);
+  await expect.poll(() => page.evaluate(() => ((window as unknown as { __townBots: () => { moving: boolean }[] | null }).__townBots() ?? []).some((b) => b.moving)), { timeout: 20_000, message: "no bot walking" }).toBe(false);
   await walkTo(page, [20, 41]);
   // Eight eighths of a turn, a drag each: at every one, nothing past the line drawn; facing it, its ring's faces.
   let ringSeen = 0;
@@ -383,6 +393,101 @@ test(`the Colosseum stays put as the view turns: its portal and ring drawn where
   await page.evaluate(() => (window as unknown as W).__townHeading(null));
 });
 
+test("a front seen at a slant is drawn one ramp step darker, worked out in the shader (Nov 28, phase 3): its colors on screen are its own colors' dark steps, to the level", async ({ page }) => {
+  // (Until phase 3 the build painted every wall a second time with its palette a step darker; now the shader takes the step as the wall
+  // is drawn, and must land on the same colors: packages/app/test/town-kit.test.ts checks the arithmetic, this the pixels the GPU makes.)
+  test.setTimeout(120_000);
+  // (Nothing walks in front of the walls measured: the bots held from the town's first moment (LESSONS: hold the town's bots), and the
+  // slanted wall read again until no boss wandering by stands before it. A walker took up to 63% of its pixels: main run 46201284565.)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __townStill?: () => void };
+    const t = setInterval(() => w.__townStill?.(), 20);
+    setTimeout(() => clearInterval(t), 60_000);
+  });
+  await open(page);
+  await expect.poll(() => page.evaluate(() => ((window as unknown as { __townBots: () => { moving: boolean }[] | null }).__townBots() ?? []).some((b) => b.moving)), { timeout: 20_000, message: "no bot walking" }).toBe(false);
+  // Up close (a wall's texels drawn whole, nearest), looking north at Fountain Street's fronts by Sawyer's Woodshed.
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.evaluate(() => (window as unknown as W).__townGlide("sawyer"));
+  const rest = async () => {
+    const at = () =>
+      page.evaluate(() => {
+        const c = (window as unknown as { __townCam: () => { focus: number[]; zoom: number } }).__townCam();
+        return [...c.focus, c.zoom].map((x) => x.toFixed(4)).join();
+      });
+    let last = await at();
+    await expect(async () => {
+      await page.waitForTimeout(400);
+      const now = await at();
+      const same = now === last;
+      last = now;
+      expect(same, "the camera at rest").toBe(true);
+    }).toPass({ timeout: 20_000 });
+  };
+  await rest();
+  /**
+   * The colors of a front's wall from `lo` to `hi` px over its foot's line (its upper floors: over the heads of whoever stands before
+   * it), the middle three fifths between its foot's ends as drawn: how many pixels of each (0xrrggbb).
+   */
+  const colors = (foot: number[], lo: number, hi: number) =>
+    canvas(page).evaluate((cv: HTMLCanvasElement, [f, lo, hi]: [number[], number, number]) => {
+      const k = cv.width / cv.clientWidth;
+      const x0 = Math.floor(Math.min(f[0]!, f[2]!) * k);
+      const x1 = Math.ceil(Math.max(f[0]!, f[2]!) * k);
+      const top = Math.max(0, Math.floor((Math.min(f[1]!, f[3]!) - hi) * k) - 1);
+      const d = cv.getContext("2d")!.getImageData(x0, top, x1 - x0, Math.ceil((Math.max(f[1]!, f[3]!) - lo) * k) + 1 - top);
+      const out: Record<number, number> = {};
+      for (let i = 0; i <= 60; i++) {
+        const s = 0.2 + (0.6 * i) / 60;
+        const fx = (f[0]! + (f[2]! - f[0]!) * s) * k;
+        const fy = (f[1]! + (f[3]! - f[1]!) * s) * k;
+        for (let h = lo; h <= hi; h += 2) {
+          const y = Math.round(fy - h * k) - top;
+          const x = Math.round(fx) - x0;
+          if (y < 0 || y >= d.height || x < 0 || x >= d.width) continue;
+          const o = (y * d.width + x) * 4;
+          const c = (d.data[o]! << 16) | (d.data[o + 1]! << 8) | d.data[o + 2]!;
+          out[c] = (out[c] ?? 0) + 1;
+        }
+      }
+      return out;
+    }, [foot, lo, hi] as [number[], number, number]);
+  const wide = (b: Box) => !!b.foot && Math.abs(b.foot[2]! - b.foot[0]!) > 100;
+  // An everyday front facing you, the widest on screen (no boss, no sign: its wall and windows).
+  const box0 = (await cam(page)).boxes.filter((b) => b.front && b.facesYou && b.kind === "house" && wide(b)).sort((a, b) => Math.abs(b.foot![2]! - b.foot![0]!) - Math.abs(a.foot![2]! - a.foot![0]!))[0];
+  expect(box0, "an everyday front facing you").toBeDefined();
+  // (Its second and third floors: a house front is about twice as tall as wide.)
+  const width = Math.abs(box0!.foot![2]! - box0!.foot![0]!);
+  const lit = await colors(box0!.foot!, 0.55 * width, 1.1 * width);
+  // The view turned 45 degrees east: the same front at a slant, a step darker.
+  await page.evaluate(() => (window as unknown as W).__townHeading(45));
+  await expect.poll(async () => Math.round((await cam(page)).heading), { timeout: 5000 }).toBe(45);
+  await page.waitForTimeout(300);
+  const box1 = (await cam(page)).boxes.find((b) => b.id === box0!.id && b.x === box0!.x && b.y === box0!.y);
+  expect(box1 && { front: box1.front, facesYou: box1.facesYou }, `${box0!.id} at a slant`).toEqual({ front: true, facesYou: false });
+  let shaded = await colors(box1!.foot!, 0.55 * width, 1.1 * width);
+  const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
+  const darkOf = (c: number) => parseInt(rampOf(hex(c))[0].slice(1), 16);
+  const total = (m: Record<number, number>) => Object.values(m).reduce((a, b) => a + b, 0);
+  const dark = new Set(Object.keys(lit).map((c) => darkOf(Number(c))));
+  const rampShare = (m: Record<number, number>) => Object.entries(m).reduce((n, [c, k]) => n + (dark.has(Number(c)) ? k : 0), 0) / total(m);
+  // (Read until clear of anyone walking by: the wall itself is still, so its share holds once nothing stands before it.)
+  await expect
+    .poll(async () => rampShare((shaded = await colors(box1!.foot!, 0.55 * width, 1.1 * width))), { timeout: 10_000, message: "the share of its slanted wall's pixels that are a dark step of a color it showed facing you" })
+    .toBeGreaterThan(0.5);
+  const onRamp = rampShare(shaded);
+  const main = Number(Object.entries(lit).sort((a, b) => b[1] - a[1])[0]![0]);
+  // Its commonest color facing you (the wall's own) is gone, and its dark step stands in its place, to the level: a shader a level
+  // off would show none of it. (Something before the wall, drawn as it is, takes some of the rest: a lamp, a neighbor's eave.)
+  expect((shaded[main] ?? 0) / total(shaded), `${box0!.id}: its commonest color ${hex(main)}, still there at a slant`).toBeLessThan(0.02);
+  // (A quarter of its share facing you, not a half: at a slant the sampled band holds another mix of wall and windows, 0.10 to 0.15
+  // of the 0.28 facing you; main run 46214324223 read 0.108 against 0.142. A shader a level off shows none of it, so any share is the
+  // proof; the floor only keeps out a stray pixel.)
+  expect((shaded[darkOf(main)] ?? 0) / total(shaded), `its dark step ${hex(darkOf(main))} in its place`).toBeGreaterThan(0.25 * (lit[main]! / total(lit)));
+  expect(onRamp, "the share of its slanted wall's pixels that are a dark step of a color it showed facing you").toBeGreaterThan(0.5);
+  await page.evaluate(() => (window as unknown as W).__townHeading(null));
+});
+
 /** The north edge's stills (Eric's second look: from the park; from Colosseum Row looking north; the plaza close; beside it looking west and
  * east; a gate; Meadow Street; the overview). */
 test("stills: the north edge", async ({ page }) => {
@@ -420,6 +525,8 @@ test("stills: the north edge", async ({ page }) => {
   await walkTo(page, [36, 6]);
   await shot("7-meadow-street");
   await walkTo(page, [22, 41]);
-  for (let k = 0; k < 3; k++) await page.getByRole("button", { name: "Zoom out" }).click();
+  // (Dec 4: − greys at the farthest step, so it's pressed until it does.)
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  for (let k = 0; k < 3 && (await zoomOut.isEnabled()); k++) await zoomOut.click();
   await shot("8-overview");
 });

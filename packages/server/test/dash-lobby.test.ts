@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, DASH_HANG_ON, DASH_STALL, DASH_TAP, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
-import { MatchRunner, hangOnTimeline, legalMoves, rushTimeline, sanLineToUci, stallTimeline, type BoardScore, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { MatchRunner, hangOnTimeline, legalMoves, rushTimeline, sanLineToUci, stallTimeline, timeoutChoices, type BoardScore, type Opening, type ScoredMove, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
 /**
  * Dash online (docs/decisions/2026-11-03-dash.md): the server sets every clock against him. A raid's move timer after his slap is
  * slapMoveSeconds shorter; a scrambled move's deadline is scrambleSeconds from its start, and a pick after it (and its grace) is
- * refused; nobody picking in time gets a move played for the crowd from the host's top moves (the flag), never a loss.
+ * refused; nobody picking in time gets the timeout move played for the crowd from the host's scores (the flag), never a loss.
  */
 
 type Msg = ServerMessage;
@@ -23,7 +23,8 @@ function dashLobby(test: string, players = ["P1", "P2"]) {
   const inbox = new Map<string, Msg[]>();
   const settings = { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, lastStandFrom: 999, bossId: "dash", bossUnfinished: true, bossStumbleBelow: 0, bossPowerTest: test } as Settings;
   const core = new LobbyCore(newLobbyRecord("DASHX", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), msg as Msg]), icon: () => undefined }, library, mulberry32(7), settings);
-  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500);
+  // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, true);
   core.message("p1", { t: "start" });
   const last = <T extends Msg["t"]>(id: string, t: T) => [...(inbox.get(id) ?? [])].reverse().find((m) => m.t === t) as Extract<Msg, { t: T }> | undefined;
   const drop = (id: string, t: Msg["t"]) => inbox.set(id, (inbox.get(id) ?? []).filter((m) => m.t !== t));
@@ -32,16 +33,18 @@ function dashLobby(test: string, players = ["P1", "P2"]) {
     if (core.nextAlarm && core.nextAlarm <= now) core.alarm();
   };
   const runner = () => (core as unknown as { runner: MatchRunner }).runner;
-  /** The host's scores: every legal move scored, the best by a hash; its top moves, best first. */
-  const scored = new Map<string, string[]>();
+  /** The host's scores: every legal move scored, the best by a hash; its moves, best first, with their losses; the moves the job allowed (null: every legal one). */
+  const scored = new Map<string, ScoredMove[]>();
+  const allowedAt = new Map<string, readonly string[] | null>();
   const hostScores = () => {
     const req = last("p1", "scoreRequest");
     if (!req) return false;
     const boards: BoardScore[] = req.jobs.map((j) => {
       const legal = j.allowed ?? legalMoves(j.fen);
       const exp = Object.fromEntries(legal.map((m) => [m, 0.3 + 0.4 * hash(j.fen + m)]));
-      scored.set(j.fen, [...legal].sort((a, b) => exp[b]! - exp[a]!));
       const best = legal.reduce((a, b) => (exp[b]! > exp[a]! ? b : a));
+      allowedAt.set(j.fen, j.allowed ?? null);
+      scored.set(j.fen, [...legal].sort((a, b) => exp[b]! - exp[a]!).map((move) => ({ move, expected: exp[move]!, loss: (exp[best]! - exp[move]!) * 100 })));
       return { boardId: j.boardId, bestMove: best, bestExpected: exp[best]!, expectedAfter: exp, botPicks: {}, botThinkMs: {} };
     });
     core.message("p1", { t: "scores", key: req.key, boards });
@@ -75,7 +78,7 @@ function dashLobby(test: string, players = ["P1", "P2"]) {
   };
   advance(1000);
   advance(60_000);
-  return { core, inbox, last, advance, runner, toRound, crowdPlays, hostScores, scored, now: () => now, settings };
+  return { core, inbox, last, advance, runner, toRound, crowdPlays, hostScores, scored, allowedAt, now: () => now, settings };
 }
 
 /** The move takes a piece on `fen` (the square it lands on holds one). */
@@ -124,12 +127,12 @@ describe("Dash online: the server's clocks", () => {
     L.advance(first * 1000 + L.settings.lateGraceMs + 1);
     L.core.message("p2", { t: "pick", key: r.key, move: legalMoves(fen)[0]! });
     expect(L.hostScores()).toBe(true);
-    // Nobody picked in time: the flag's move, one of the host's top flagTop moves, played for the crowd; no loss on time.
+    // Nobody picked in time: the flag's move, the timeout move of the host's scores (TIMEOUT_MOVE), played for the crowd; no loss on time.
     const played = L.runner().boards.get(L.runner().state.boards[0]!)!.history.at(-1);
     const d = L.runner().boss!.powers!.dash!;
     expect(d.flags).toBe(1);
     expect(d.flag!.move).toBe(played);
-    expect(L.scored.get(fen)!.slice(0, BOSS_POWERS.flagTop)).toContain(played);
+    expect(timeoutChoices(fen, L.allowedAt.get(fen)!, L.scored.get(fen)!)).toContain(played);
     expect(L.runner().boss!.result ?? null).toBeNull();
     // The next move is scrambled too, its jab first.
     const next = L.toRound();
@@ -198,7 +201,8 @@ describe("Dash online: his \"Hang on\"", () => {
     L.advance(5_000);
     const token = L.last("p2", "welcome")!.token;
     L.inbox.set("p2", []);
-    L.core.connect(token, "P2", "phone", false, 1500);
+    // (The last `true`: its app answers steps, hello's `steps`, as the app says it.)
+    L.core.connect(token, "P2", "phone", false, 1500, undefined, undefined, null, null, false, {}, false, false, true);
     expect(thinking("p2").at(-1)?.boss.powers!.dash!.popOff!.since).toBe(since);
     // (No start on any other turn's messages: the plain pop-off off, the next round's none.)
     expect(L.toRound().boss?.powers?.dash?.popOff?.since).toBeUndefined();
@@ -285,7 +289,7 @@ describe("Dash online: the Scramble Rush", () => {
     expect(L.runner().boards.get(L.runner().state.boards[0]!)!.fen).toBe(fen);
     L.advance(tl.total - tl.placeUntil + 10);
     const req = L.last("p1", "bossRequest")!;
-    expect(req.extra).toBe(true);
+    expect(req.step?.kind).toBe("extra");
   });
 });
 

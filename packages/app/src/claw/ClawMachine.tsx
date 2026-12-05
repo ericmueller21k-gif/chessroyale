@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useReducer, useState } from "preact/hooks";
 import { BOSS_CRATES, CLAW, adminFirst, bossCrateDef, clawWonLine, tokenBossName, type BossCrateDef } from "@chessroyale/core";
 import { grantTestItems, playClawOnServer } from "../account.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
-import { CrateOpening } from "../screens/Crates.tsx";
+import { CrateOpening, openTap } from "../screens/Crates.tsx";
 import { useAccount } from "../screens/Profile.tsx";
-import { play, warmSounds } from "../sound.ts";
+import { play, warmCrateSounds, warmSounds } from "../sound.ts";
 import { testParams } from "../test-switches.ts";
 import { CLAW_START, clawStep, newRequestId, type ClawStage } from "./flow.ts";
 import { CLAW_PLAY, COIN_MS, clawStage } from "./view.ts";
@@ -73,7 +73,11 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
     const wait = stage === "drop" ? CLAW.dropMs : stage === "lift" ? CLAW.liftMs : stage === "carry" ? CLAW.carryMs : 0;
     if (stage === "lift") play("clawGrab");
     if (stage === "carry") play("clawWhir");
-    if (stage === "won") play("clawThud");
+    if (stage === "won") {
+      play("clawThud");
+      // (Its opening's sounds made ahead while "Open now" waits, as a crate's page does as it opens: Dec 2.)
+      if (s.answer?.won) warmCrateSounds();
+    }
     if (!wait) return;
     const t = setTimeout(() => dispatch({ kind: "next" }), wait);
     return () => clearTimeout(t);
@@ -155,7 +159,15 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
           )}
           {s.stage === "won" && (
             <div class="claw-actions">
-              <button type="button" class="claw-open" onClick={() => dispatch({ kind: "open" })}>
+              <button
+                type="button"
+                class="claw-open"
+                onClick={() => {
+                  // (The Crates tab's own Open tap: Crates.tsx `openTap`, Dec 2.)
+                  openTap();
+                  dispatch({ kind: "open" });
+                }}
+              >
                 Open now
               </button>
               <button type="button" class="claw-again" onClick={() => dispatch({ kind: "again" })}>

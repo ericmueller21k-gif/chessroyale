@@ -6,8 +6,8 @@ import type { RankView } from "./ranked.ts";
  * server (packages/server/src/ladder.ts) and the page (packages/app/src/screens/Ladder.tsx). Numbers in `LADDER` (settings.ts).
  */
 
-/** The ranked modes with a ladder of their own today. 50 v 50 and Squads have no rank of their own yet (their tabs are greyed). */
-export type LadderMode = "1v1";
+/** The ranked modes with a ladder of their own: 1 v 1, 50 v 50 (PR 3, Nov 30) and Squads (PR 4), each once its rank is recorded. */
+export type LadderMode = "1v1" | "50v50" | "squads";
 
 /** One player's row: their place this season, how they look, their rank and record. */
 export interface LadderRow {
@@ -18,10 +18,14 @@ export interface LadderRow {
   /** 1 + how many ladders are higher (equal ladders share a place), among the players the ladder shows. */
   place: number;
   rank: RankView;
+  /** Counted games (1 v 1) or matches (50 v 50, Squads). */
+  games: number;
+  /** 1 v 1: games won; 50 v 50 and Squads: 1st places. */
   wins: number;
+  /** 1 v 1's; 0 in 50 v 50 and Squads (a place isn't a loss or a draw). */
   losses: number;
   draws: number;
-  /** Wins in a row now. */
+  /** Wins in a row now (1 v 1; 0 in 50 v 50 and Squads, which keep none). */
   streak: number;
 }
 

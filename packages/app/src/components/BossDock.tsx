@@ -8,7 +8,7 @@ import { account } from "../account.ts";
 import { bossAlone, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
-import { play, warmSounds } from "../sound.ts";
+import { GOD_KING_MADE, play, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
 import { GodKingFallen, GodKingSprite, kingCommandAct } from "./GodKing.tsx";
 import { Avatar } from "./Items.tsx";
@@ -168,7 +168,8 @@ export function BossDock({
   const stacks = strip && pawn && !match.party;
   useLayoutEffect(() => lineUpWithBoard(dockRef.current!, strip ? undefined : setBeside, stacks ? setStack : undefined), [strip, stacks]);
   // (His "can't" made ahead in the sound worker, so its first tap never stalls a slow phone.)
-  useEffect(() => warmSounds(["kingCant"]), []);
+  // (His sounds and the battle's START!, made in code: made ahead in the sound worker, never on a frame that plays one.)
+  useEffect(() => warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE]), []);
   return (
     <>
     <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? " dk-party" : ""}${stacks && stack ? " dk-stack" : ""}`} ref={dockRef}>
@@ -526,6 +527,8 @@ function ClockPlus({ inc, since, anchor }: { inc: number; since: number; anchor:
       if (!el || !r) return;
       el.style.setProperty("--px", `${r.right}px`);
       el.style.setProperty("--py", `${r.top}px`);
+      // (At the clock's own digit size.)
+      el.style.setProperty("--plus-size", getComputedStyle(anchor.current!).fontSize);
     };
     // (Once the dock has lined its row up with the board, before the paint: its own layout effect, a parent's, runs after this one, so
     // a screen drawn anew as the move begins had it 12 px off. And again a frame later, should the board settle then.)
@@ -730,7 +733,7 @@ const GodKingUnit = memo(function GodKingUnit({
     const count = power ? (power.left === Infinity ? "∞" : String(power.left)) : "";
     return (
       <div class={`gk-unit fallen${power ? " has-power" : ""}`}>
-        <VoiceBubble voice={kingVoice} class="gk-bubble" />
+        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" />
         {power && (
           <button
             type="button"
@@ -762,7 +765,7 @@ const GodKingUnit = memo(function GodKingUnit({
     return (
       <div class="gk-unit benched">
         {/* (Silent: his words in this fight ended with phase 1.) */}
-        <VoiceBubble voice={kingVoice} class="gk-bubble" hidden />
+        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden />
         <button type="button" class="gk-unit-btn" disabled aria-label="God King: can't be called in phase 2">
           <GodKingSprite side={side} anim="idle" since={0} class="idle" />
         </button>
@@ -774,7 +777,7 @@ const GodKingUnit = memo(function GodKingUnit({
   return (
     <div class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope ? " nope" : ""}`}>
       {menu}
-      <VoiceBubble voice={kingVoice} class="gk-bubble" hidden={!!menu || away || leaping} />
+      <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden={!!menu || away || leaping} />
       <button
         type="button"
         class="gk-unit-btn"

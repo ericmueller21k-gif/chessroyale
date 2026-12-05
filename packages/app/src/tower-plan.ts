@@ -1,11 +1,20 @@
 import type { NetTowerPlan } from "@chessroyale/chess/squads";
 import { BATTLE_TOWER } from "@chessroyale/core";
 
-/** What READY or START asks first (your own climb ends, or goes back floors), or null. */
+/** What READY or START asks first (your own climb ends, or goes back floors, or turns into a squad climb), or null. */
 export interface PlanAsk {
   heading: string;
   note: string;
+  /** The squad heads-up (Dec 4): shown with its "Don't show this again" box, and only while it's due (tower.ts squadHeadsUp). */
+  headsUp?: true;
 }
+
+/** The squad heads-up's words (tower.ts TOWER_WORDS: one copy, here for a pure module). */
+const HEADS_UP = {
+  heading: "Heads up:",
+  note: `Playing with others after floor ${BATTLE_TOWER.soloFloors} turns this climb into a squad climb. It will count for your squad best instead of your solo best.`,
+} as const;
+export { HEADS_UP as SQUAD_HEADS_UP };
 
 /** "1 party climb", "3 party climbs". */
 const climbs = (n: number) => `${n} party climb${n === 1 ? "" : "s"}`;
@@ -21,6 +30,19 @@ const climbs = (n: number) => `${n} party climb${n === 1 ? "" : "s"}`;
 export function planWords(plan: NetTowerPlan | undefined, me: string | null): { line: string; up: string; ask: PlanAsk | null; ok: boolean } {
   if (!plan) return { line: "", up: "START", ask: null, ok: false };
   if (plan.kind === "wait") return { line: plan.message, up: "START", ask: null, ok: false };
+  // (Dec 4: the party plays its leader's solo climb, saved for them alone. Their START onto a floor after 10 turns it squad: the heads-up.)
+  if (plan.kind === "host") {
+    const mine = plan.host === me;
+    const lives = plan.lives === undefined || plan.lives >= BATTLE_TOWER.lives ? "" : plan.lives <= 0 ? ", no lives left" : `, ${plan.lives} ${plan.lives === 1 ? "life" : "lives"} left`;
+    // (Only the host is told it turns squad: a friend's own climbs and bests aren't touched.)
+    const squad = plan.turns && mine ? " Playing it together makes it a squad climb." : "";
+    return {
+      line: mine ? `Your climb goes on: floor ${plan.floor}${lives}.${squad}` : `You're joining ${plan.name}'s climb: floor ${plan.floor}${lives}.${squad}`,
+      up: `Up to floor ${plan.floor}`,
+      ask: mine && plan.turns ? { ...HEADS_UP, headsUp: true } : null,
+      ok: true,
+    };
+  }
   if (plan.kind === "continue") {
     const back = plan.back ?? [];
     const mine = back.find((b) => b.id === me)?.floor;

@@ -10,7 +10,9 @@
  * - **solid** fills (premultiplied colors; paths fanned, each subpath convex as all the town's are; MSAA smooths edges);
  * - **textured** quads, any four corners, from the atlas (one array texture, a page a layer) and one texture of its own
  *   a draw (a light layer, a picture over 1024 px), each sampled nearest or smooth per quad as `imageSmoothingEnabled` said
- *   when it was drawn (nearest: the texel's middle, sampled smooth, so the two never break a batch);
+ *   when it was drawn (nearest: the texel's middle, sampled smooth, so the two never break a batch), and taken a ramp step
+ *   darker or lighter where the caller asks (`step`: a wall turned from the light, a roof's slope; Nov 28, phase 3), in any
+ *   convex shape of the picture (`drawPoly`: a roof's face cut along its diagonal);
  * - **soft lines**: a stroke's shadow (the table's ring, the pressed square's glow) as the stroke blurred, worked out per
  *   pixel (a Gaussian across a line has a closed form), not a blur pass;
  * - **soft pictures**: the far band's softening (render.ts's `blitSoft`: shrunk, hazed, stretched back), the two
@@ -18,10 +20,11 @@
  *
  * The composites the town uses all blend as premultiplied source-over (ONE, ONE_MINUS_SRC_ALPHA): "lighter" adds its
  * color with no alpha, "destination-out" (and clearRect) cuts with no color, so lights and the cuts out of them batch
- * together. Textures come from the canvases render.ts already makes: kept by their source (a WeakMap), packed into 2048 px
- * atlas pages (layers of one array texture; big ones on their own), and uploaded again only when render.ts says a canvas changed (`changed`). Text is
- * drawn once into a canvas per string and style (the tags already are; the homes' names and the bubble's lines become so
- * here). A fill with a shadow (the bubble) is drawn once into a canvas by the 2D context itself, shadow and all.
+ * together. Textures come from the pictures it's handed (`keep`: the build's baked pages whole, `adopt`, and what the device makes,
+ * through the picture service, picture-service.ts): kept by their source (a WeakMap), packed into 2048 px atlas pages (layers of one
+ * array texture; big ones on their own) and uploaded between frames (`kept`). **Nothing is uploaded as it's drawn** (Nov 28, the town's
+ * structure, phase 2): a picture not on the GPU is left out of the frame, and no page is ever started again. Text and shadowed fills are
+ * pictures like any other, made by whoever draws them (the tags, the homes' names, the bubble): this file makes none.
  *
  * Clips: an upright rectangle is cut on the CPU; any other shape takes a stencil bit (a bit a clip level: one pass a
  * clip, nothing to let it go, and the same shape again is still there). Kept lean for software WebGL too (SwiftShader,
@@ -30,10 +33,12 @@
  * Nothing is allocated per frame on the hot path: the streams, the path, the state stack and the scratch vertices are
  * typed arrays and objects that grow and are reused.
  */
-import { REC, upName } from "./frame-report.ts";
-import type { TownGlFallback } from "@chessroyale/core";
+import { REC } from "./frame-report.ts";
+import { TOWN_PICTURES, type TownGlFallback } from "@chessroyale/core";
 import type { Ctx, PaintLayer, Painter } from "./paint.ts";
-import { ATLAS, art2d, artInMemory, type AtlasPage } from "./paint.ts";
+import { ATLAS, artInMemory, type AtlasPage } from "./paint.ts";
+import { DARK_MIX, LIGHT_MUL, SHADE, rgba } from "./kit/bake.ts";
+import { TOWN_FEEL } from "./feel.ts";
 
 /** Floats a vertex: x, y, u, v, color (rgba8), flags (u32), p0 to p5. */
 const VF = 12;
@@ -42,18 +47,16 @@ const PAGE = ATLAS.page;
 const BIG = ATLAS.big;
 const PAD = ATLAS.pad;
 /**
- * The atlas (Nov 11, the town's loading screen): one array texture of 2048 px pages (16 MB a page). Its kept pages hold the pictures
- * the loading screen keeps (`keep`, `kept`): made once as deep as they need, never started again. The rest (SPARE pages) hold whatever's
- * drawn later (tags, boards, the bubble, signs, text, figures dressed later), the least lately drawn of them started again when full.
- * Until the loading screen has run: up to DEFAULT_PAGES, growing two at a time. At most MAX_PAGES.
+ * The atlas (Nov 11, the town's loading screen; Nov 28, phase 2): one array texture of 2048 px pages (16 MB a page), made once by the
+ * first `kept` as deep as every group needs. A page belongs to a group (`keep`'s): 0, the town's own (the build's baked files, whole:
+ * `adopt`); the others (the picture service's: the text, the looks) have pages of their own, with room to spare (`reserve`), where a
+ * picture let go (`free`) leaves its place to the next. No page is ever started again. At most MAX_PAGES.
  */
-const DEFAULT_PAGES = 6;
-const SPARE = 2;
 const MAX_PAGES = 48;
 /** The shader's slot for "a texture of its own" (a light layer, a big picture); an atlas page's is its layer. */
 const OWN = 127;
 
-// Flags: mode (bits 0-2), smooth (6), composite (7-8), texture slot (9-15), haze (16-23).
+// Flags: mode (bits 0-2), ramp step (3-4: 1 a step darker, 2 a step lighter), smooth (6), composite (7-8), texture slot (9-15), haze (16-23).
 const M_SOLID = 0;
 const M_TEX = 1;
 const M_SOFTLINE = 2;
@@ -61,6 +64,69 @@ const M_SOFTIMG = 3;
 const C_OVER = 0;
 const C_ADD = 1;
 const C_CUT = 2;
+
+/**
+ * A picture's color one ramp step along (kit/bake.ts `rampOf`), as the shader works it out (Nov 28, the town's structure, phase 3:
+ * until then the build painted every wall a second time, a step darker, and every roof once a camera quarter). In levels (0 to 255),
+ * premultiplied by `a` (0 to 1) as the textures are: the dark step DARK_MIX of the way to SHADE, the light step LIGHT_MUL times as
+ * bright; rounded half up, as `rampOf` rounds, so an opaque texel drawn nearest comes out the very color the baked copy held
+ * (test/town-kit.test.ts: every level).
+ */
+const SHADE_MIX = rgba(SHADE).slice(0, 3).map((v) => v * DARK_MIX);
+/** Added before the floor: a half (to round), and a little over it so a tie (x.5, a float away either side) always goes up. */
+const HALF_UP = 0.502;
+/**
+ * The two steps, one table: `stepLevel` and the shader's lines (`stepGlsl`) are both built from it, so neither can be edited alone.
+ * A step's level: floor(color * `mul` + `add` * alpha + HALF_UP), capped at alpha's own level where `cap` (premultiplied: a color is
+ * never over its alpha). `bit` is its flag (bits 3-4).
+ */
+const STEP_TABLE = [
+  { step: -1, bit: 1, mul: (1 - DARK_MIX) * 255, add: SHADE_MIX as readonly number[] | null, cap: false },
+  { step: 1, bit: 2, mul: LIGHT_MUL * 255, add: null, cap: true },
+] as const;
+const STEP_DARK = STEP_TABLE[0].bit << 3;
+const STEP_LIGHT = STEP_TABLE[1].bit << 3;
+export function stepLevel(v: number, a: number, step: -1 | 0 | 1, channel: 0 | 1 | 2): number {
+  const t = STEP_TABLE.find((s) => s.step === step);
+  if (!t) return v;
+  const f = Math.fround;
+  let x = f(f(v / 255) * f(t.mul));
+  if (t.add) x = f(x + f(t.add[channel]! * a));
+  const level = Math.floor(f(x + HALF_UP));
+  return t.cap ? Math.min(level, f(a * 255)) : level;
+}
+const glsl = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
+/** The shader's lines for the steps (on `c`, the texel, with `st` its flag's bits), from STEP_TABLE, term for term as `stepLevel`. */
+export const stepGlsl = (): string =>
+  STEP_TABLE.map((t, i) => {
+    const sum = `c.rgb * ${glsl(t.mul)}${t.add ? ` + vec3(${t.add.map(glsl).join(", ")}) * c.a` : ""} + ${HALF_UP}`;
+    const level = t.cap ? `min(floor(${sum}), vec3(c.a * 255.0))` : `floor(${sum})`;
+    return `${i ? "else " : ""}if (st == ${t.bit}u) c.rgb = ${level} / 255.0;`;
+  }).join("\n    ");
+
+/**
+ * (Nov 30, snow.ts) The shader's snow, on a texel `c` (premultiplied) of a picture drawn with `Ctx.snow` (its flag's bits 24 and 25),
+ * while `u_snow` is on: 1, all over by `TOWN_FEEL.snow.cover`; 2, by `cap` where any of the `capTexels` texels above it is clear (the
+ * tops of things). Toward the snow's color, a touch of the texel's own light kept so the pixel art still reads; its darkest texels
+ * (the ink edge, the gaps) kept as they are.
+ */
+const snowGlsl = (): string => {
+  const f = TOWN_FEEL.snow;
+  const above = Array.from({ length: f.capTexels }, (_, i) => `clear = min(clear, smoothAt(slot, q - vec2(0.0, ${glsl(i + 1)} / n.y)).a);`).join(" ");
+  return `uint sn = (v_flags >> 24u) & 3u;
+    if (sn != 0u && u_snow.a > 0.0 && c.a > 0.5) {
+      float k = ${glsl(f.cover)};
+      if (sn == 2u) {
+        vec2 n = slot == ${OWN}u ? u_tsize : vec2(${PAGE}.0);
+        vec2 q = nearUv(slot, v_uv);
+        float clear = 1.0;
+        ${above}
+        k = clear < 0.5 ? ${glsl(f.cap)} : 0.0;
+      }
+      float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)) / c.a;
+      c.rgb = mix(c.rgb, u_snow.rgb * (0.9 + 0.1 * l) * c.a, k * smoothstep(0.1, 0.25, l));
+    }`;
+};
 
 const VS = `#version 300 es
 in vec2 a_pos;
@@ -101,6 +167,8 @@ precision highp int;
 uniform highp sampler2DArray A;
 uniform sampler2D T;
 uniform vec2 u_tsize;
+// Snow (Nov 30, snow.ts): its color; a, 1 on, 0 off (the draws flagged for it as painted).
+uniform vec4 u_snow;
 in vec2 v_uv;
 in vec4 v_col;
 flat in uint v_flags;
@@ -137,7 +205,12 @@ void main() {
   vec4 c = v_col;
 #if TEX
   if (mode == 1u) {
-    c = smoothAt(slot, smoothed ? v_uv : nearUv(slot, v_uv)) * v_col;
+    c = smoothAt(slot, smoothed ? v_uv : nearUv(slot, v_uv));
+    // Its ramp step (stepLevel, above): a wall turned from the light, a roof's slope in shade or in the light.
+    uint st = (v_flags >> 3u) & 3u;
+    ${stepGlsl()}
+    ${snowGlsl()}
+    c *= v_col;
   }
 #endif
 #if SOFT
@@ -177,6 +250,7 @@ interface Prog {
   uSize: WebGLUniformLocation | null;
   uFlip: WebGLUniformLocation | null;
   uTSize: WebGLUniformLocation | null;
+  uSnow: WebGLUniformLocation | null;
 }
 
 /** A GL texture: an atlas page (a layer of the atlas's array texture), a big picture's own, or a light layer's. */
@@ -195,10 +269,11 @@ interface Page {
   tex: Tex;
   shelves: { y: number; h: number; x: number }[];
   top: number;
-  used: number;
   entries: Entry[];
-  /** It holds the loading screen's kept pictures (`kept`): never started again. */
-  kept: boolean;
+  /** Whose pictures it holds (`keep`'s group). */
+  group: number;
+  /** The places pictures let go left free (`free`): the next picture that fits takes one (`takeFree`). */
+  free: FreePlace[];
 }
 
 /** A source picture's place in the textures: which, where (texels), uploaded in which generation, and whether it changed. */
@@ -211,12 +286,47 @@ interface Entry {
   w: number;
   h: number;
   gen: number;
-  dirty: boolean;
-  used: number;
-  /** Kept for good (`keep`): never let go by the sweep, its page never started again. */
-  kept: boolean;
-  /** A kept page's picture (`adopt`): its canvas empty until `fill` puts its pixels on it, before it's ever uploaded alone. */
+  /** Its group (`keep`'s): the pages it may go on. */
+  group: number;
+  /** Its shelf on its page (its top and height), for the place it leaves when it's let go; and whether that place held another before. */
+  sy: number;
+  sh: number;
+  reused: boolean;
+  /** Handed to `keep` (once). */
+  asked: boolean;
+  /** Let go (`free`) while it waited for `kept`: not uploaded. */
+  gone: boolean;
+  /** A baked file's picture (`adopt`): on the GPU with its file, never uploaded alone (its canvas is empty until something reads it). */
   stand: boolean;
+  /**
+   * (Phase 4) Its place on its district's far copy, at half size: the texture, its top left there, and the generation it was uploaded in.
+   * Drawn from there, stretched, while its full page isn't on the GPU (`tex` null, or of an older generation).
+   */
+  far: Tex | null;
+  fx: number;
+  fy: number;
+  fgen: number;
+}
+
+/** A baked file on the atlas, or on its way there (`adopt`): where it goes, its pictures, and how many of its rows are uploaded. */
+interface FilePlace {
+  id: number;
+  far: boolean;
+  /** Its layer among the town's own (`FileRoom`), -1: a texture of its own (one big picture); and its top left there. */
+  layer: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  tex: Tex | null;
+  page: Page | null;
+  /** Its decoded pixels, until all of it is uploaded. */
+  img: TexImageSource | null;
+  pics: { e: Entry; x: number; y: number }[];
+  rows: number;
+  /** Uploaded whole in one go (handed over on the loading screen), not a strip a slice. */
+  whole: boolean;
+  done: boolean;
 }
 
 /** A target's recorded triangles: its vertices, how many, whether they read the atlas, and the texture of its own they read (one a draw). */
@@ -340,35 +450,6 @@ const newState = (): State => ({
   level: 0,
 });
 
-/** A string drawn once (fillText/strokeText): its canvas, where its anchor is in it, and when it was last drawn. */
-interface TextArt {
-  text: string;
-  font: string;
-  align: string;
-  base: string;
-  style: string;
-  stroke: number;
-  join: string;
-  scale: number;
-  cv: HTMLCanvasElement;
-  ox: number;
-  oy: number;
-  used: number;
-  /** Its font was in as it was drawn: a web font coming later doesn't draw it again (Nov 25). */
-  ready: boolean;
-}
-const TEXT_MAX = 160;
-
-/** A filled path with a shadow, drawn once by a 2D context (the bubble): its canvas, where it goes, its key. */
-interface Baked {
-  key: number;
-  cv: HTMLCanvasElement;
-  ox: number;
-  oy: number;
-  used: number;
-}
-const BAKE_MAX = 24;
-
 /**
  * The WebGL 2 painter for the town's canvas, or why there's none (Town.tsx falls back to Canvas 2D, silently, and reports
  * the reason once: problems.ts, `reportTownFallback`): no WebGL 2 in this browser, no context to be had, or the shader
@@ -401,11 +482,16 @@ export function painterGL(cv: HTMLCanvasElement, onLost: (lost: boolean) => void
 const wOf = (e: Entry) => (e.src as HTMLCanvasElement).width;
 const hOf = (e: Entry) => (e.src as HTMLCanvasElement).height;
 /**
+ * (Pure: tests) Whether a shelf `sh` texels high takes a picture `H` high (padding included): as tall, or up to half as tall again.
+ * The one rule for a shelf (`fitShelf`), a freed place (`takeFree`) and what may be let go to make room (`GLPainter.fits`).
+ */
+export const shelfTakes = (sh: number, H: number): boolean => sh >= H && sh <= H * 1.5 + 8;
+/**
  * The shelf on `pg` a W x H picture (padding included) goes on: one as tall or up to half as tall again with room left, or a new one
  * under the others; null if the page is full. `dry`: only says whether it would fit (nothing taken).
  */
 function fitShelf(pg: { shelves: { y: number; h: number; x: number }[]; top: number }, W: number, H: number, dry = false): { y: number; h: number; x: number } | null {
-  const s = pg.shelves.find((sh) => sh.h >= H && sh.h <= H * 1.5 + 8 && PAGE - sh.x >= W);
+  const s = pg.shelves.find((sh) => shelfTakes(sh.h, H) && PAGE - sh.x >= W);
   if (s) return s;
   if (pg.top + H > PAGE) return null;
   if (dry) return { y: pg.top, h: H, x: 0 };
@@ -414,9 +500,12 @@ function fitShelf(pg: { shelves: { y: number; h: number; x: number }[]; top: num
   pg.top += H;
   return n;
 }
-/** (Pure: tests) How many pages pictures of these sizes (padding included), placed in this order, take. */
-export function countPages(sizes: readonly (readonly [number, number])[]): number {
-  const pages: { shelves: { y: number; h: number; x: number }[]; top: number }[] = [];
+/**
+ * (Pure: tests) How many new pages pictures of these sizes (padding included), placed in this order, take. `open`: pages there already
+ * with room left (each one's shelves and how far down it's filled; not changed): the pictures go on those first.
+ */
+export function countPages(sizes: readonly (readonly [number, number])[], open: readonly { shelves: readonly { y: number; h: number; x: number }[]; top: number }[] = []): number {
+  const pages: { shelves: { y: number; h: number; x: number }[]; top: number }[] = open.map((pg) => ({ shelves: pg.shelves.map((sh) => ({ ...sh })), top: pg.top }));
   for (const [W, H] of sizes) {
     let s = null;
     for (const pg of pages) if ((s = fitShelf(pg, W, H))) break;
@@ -427,8 +516,151 @@ export function countPages(sizes: readonly (readonly [number, number])[]): numbe
     }
     if (s) s.x += W;
   }
-  return pages.length;
+  return pages.length - open.length;
 }
+
+/** A place on an atlas page a picture let go left free: its padding included, the full height of its shelf. */
+export interface FreePlace {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/**
+ * (Pure: tests) Gives the place (x, y, w, h) back to `free`, a page's free places: joined to the free places right beside it on its
+ * shelf (the same y), so a row of small pictures let go is room for a wide one.
+ */
+export function giveFree(free: FreePlace[], x: number, y: number, w: number, h: number): void {
+  for (let k = free.length - 1; k >= 0; k--) {
+    const f = free[k]!;
+    if (f.y !== y || (f.x + f.w !== x && x + w !== f.x)) continue;
+    x = Math.min(x, f.x);
+    w += f.w;
+    free.splice(k, 1);
+  }
+  free.push({ x, y, w, h });
+}
+/**
+ * (Pure: tests) A place of `free` for a W x H picture (padding included): the first one as tall, or up to half as tall again (as a
+ * shelf is chosen: `fitShelf`), and wide enough. Its left end is taken (x, y and the shelf's height `h`), the rest stays free (a
+ * sliver no picture's padding fits in is dropped); null: none fits.
+ */
+export function takeFree(free: FreePlace[], W: number, H: number): { x: number; y: number; h: number } | null {
+  for (let i = 0; i < free.length; i++) {
+    const f = free[i]!;
+    if (!shelfTakes(f.h, H) || f.w < W) continue;
+    const at = { x: f.x, y: f.y, h: f.h };
+    f.x += W;
+    f.w -= W;
+    if (f.w <= 2 * PAD) free.splice(i, 1);
+    return at;
+  }
+  return null;
+}
+
+/**
+ * (Pure: tests) A place on page `pg` for a W x H picture (padding included), taken: a place a picture let go left free first, then a
+ * shelf. Its top left, its shelf's height, and whether another picture was there before. Null: this page has no room for it.
+ */
+export function placeOn(pg: { shelves: { y: number; h: number; x: number }[]; top: number; free: FreePlace[] }, W: number, H: number): { x: number; y: number; h: number; reused: boolean } | null {
+  const f = takeFree(pg.free, W, H);
+  if (f) return { ...f, reused: true };
+  const s = fitShelf(pg, W, H);
+  if (!s) return null;
+  const at = { x: s.x, y: s.y, h: s.h, reused: false };
+  s.x += W;
+  return at;
+}
+
+
+/**
+ * (Pure: tests) Where whole files go on the town's own layers of the atlas (`adopt`: a district's page, a far copy), each a rectangle
+ * as it is (its pictures padded inside it already): on shelves, a file beside another where both fit across. A file let go (`free`)
+ * leaves its place to the next that fits: the lowest shelf tall enough is taken first, an empty shelf taller than the file is cut in
+ * two (the rest stays a shelf of its own), empty shelves one under another join again, and one emptied at the bottom of its layer is
+ * given back. Handed the files tallest first, the shelves fill as the atlas's pages do.
+ */
+export class FileRoom {
+  /** Each layer's shelves, top down (each one's free runs across), and how far down it's filled. */
+  readonly layers: { shelves: { y: number; h: number; free: [x: number, w: number][] }[]; top: number }[] = [];
+  /** A place for a w x h file, taken: its layer (from 0), x and y. Null: none on `max` layers (nothing taken), or it's bigger than one. */
+  place(w: number, h: number, max: number): { layer: number; x: number; y: number } | null {
+    if (w < 1 || h < 1 || w > PAGE || h > PAGE) return null;
+    let on: { layer: number; k: number; run: number } | null = null;
+    let low = Infinity;
+    for (let l = 0; l < this.layers.length && l < max; l++)
+      this.layers[l]!.shelves.forEach((shelf, k) => {
+        if (shelf.h < h || shelf.h >= low) return;
+        const run = shelf.free.findIndex((f) => f[1] >= w);
+        if (run >= 0) [on, low] = [{ layer: l, k, run }, shelf.h];
+      });
+    if (on) {
+      const { layer, k, run } = on as { layer: number; k: number; run: number };
+      const shelves = this.layers[layer]!.shelves;
+      const shelf = shelves[k]!;
+      // (An empty shelf taller than the file: the file's height of it, the rest a shelf of its own.)
+      if (shelf.h > h && empty(shelf)) {
+        shelves.splice(k + 1, 0, { y: shelf.y + h, h: shelf.h - h, free: [[0, PAGE]] });
+        shelf.h = h;
+      }
+      const f = shelf.free[run]!;
+      const x = f[0];
+      f[0] += w;
+      f[1] -= w;
+      if (!f[1]) shelf.free.splice(run, 1);
+      return { layer, x, y: shelf.y };
+    }
+    for (let l = 0; l < max; l++) {
+      const L = this.layers[l] ?? { shelves: [], top: 0 };
+      if (L.top + h > PAGE) continue;
+      this.layers[l] = L;
+      const y = L.top;
+      L.shelves.push({ y, h, free: w < PAGE ? [[w, PAGE - w]] : [] });
+      L.top += h;
+      return { layer: l, x: 0, y };
+    }
+    return null;
+  }
+  /** Gives a file's place back: the `w` texels across from `x` on the shelf at `y` of `layer`. */
+  free(layer: number, x: number, y: number, w: number): void {
+    const L = this.layers[layer];
+    const shelf = L?.shelves.find((sh) => sh.y === y);
+    if (!L || !shelf) return;
+    shelf.free.push([x, w]);
+    shelf.free.sort((a, b) => a[0] - b[0]);
+    for (let i = shelf.free.length - 1; i > 0; i--) {
+      const a = shelf.free[i - 1]!;
+      const b = shelf.free[i]!;
+      if (a[0] + a[1] !== b[0]) continue;
+      a[1] += b[1];
+      shelf.free.splice(i, 1);
+    }
+    // (Empty shelves one under another: one again, room for a taller file.)
+    for (let k = L.shelves.length - 1; k > 0; k--) {
+      const a = L.shelves[k - 1]!;
+      const b = L.shelves[k]!;
+      if (!empty(a) || !empty(b)) continue;
+      a.h += b.h;
+      L.shelves.splice(k, 1);
+    }
+    // (The one emptied at the bottom of the layer: its room again, for a file of any height.)
+    const last = L.shelves[L.shelves.length - 1];
+    if (last && empty(last)) {
+      L.shelves.pop();
+      L.top = last.y;
+    }
+  }
+  /** How many layers hold a file now. */
+  get used(): number {
+    let n = 0;
+    this.layers.forEach((L, l) => {
+      if (L.shelves.length) n = l + 1;
+    });
+    return n;
+  }
+}
+/** (`FileRoom`) A shelf with no file on it. */
+const empty = (shelf: { free: [number, number][] }) => shelf.free.length === 1 && shelf.free[0]![0] === 0 && shelf.free[0]![1] === PAGE;
 
 class GLPainter implements Painter {
   readonly kind = "webgl" as const;
@@ -438,10 +670,25 @@ class GLPainter implements Painter {
   drawCalls = 0;
   lost = false;
   private calls = 0;
-  /** (Tests and the frame-rate check) Pictures uploaded in the last frame, and atlas pages started again so far. */
+  /** (paint.ts `Painter.snow`) The shader's `u_snow`: the snow's color (0 to 1) and 1, or all 0 (off). */
+  private readonly snowU = new Float32Array(4);
+  snowColor: readonly number[] | null = null;
+  snow(rgb: readonly number[] | null): void {
+    this.snowColor = rgb ? [...rgb] : null;
+    for (let i = 0; i < 3; i++) this.snowU[i] = rgb ? rgb[i]! / 255 : 0;
+    this.snowU[3] = rgb ? 1 : 0;
+  }
+  /**
+   * (Tests) Pictures uploaded inside the last frame: none, ever (nothing in a frame's path uploads; `kept` does nothing inside one).
+   * Counted all the same, so a test would see one. And atlas pages started again: none (kept for the tests that read it).
+   */
   uploads = 0;
-  resets = 0;
+  /** (Tests) The same in every frame since the painter was made: a running total, so a test that reads now and then misses none. */
+  inFrames = 0;
+  readonly resets = 0;
   private ups = 0;
+  /** Between `frame` and `done`: a frame is being drawn. */
+  private drawing = false;
   frameNo = 0;
   gen = 1;
   /** The shader's three builds (`fsFor`): solid fills; solid and textured; everything. */
@@ -450,16 +697,18 @@ class GLPainter implements Painter {
   private vbo: WebGLBuffer | null = null;
   private vboSize = 0;
   private sLinear: WebGLSampler | null = null;
-  /** The atlas: one array texture, `cap` pages deep (up to `limit`), its pages; and a blank texture for "none of its own". */
+  /** The atlas: one array texture, `cap` pages deep, its pages; and a blank texture for "none of its own". */
   private atlas: WebGLTexture | null = null;
   private cap = 0;
-  private limit = DEFAULT_PAGES;
   private pages: Page[] = [];
+  /** How many pages each group may have (set as the atlas is made, `kept`), and the room each asked for beyond its first pictures (`reserve`). */
+  private quota: number[] = [];
+  private readonly spare: number[] = [];
   private dummy: WebGLTexture | null = null;
   private readFb: WebGLFramebuffer | null = null;
   readonly main: Stream = newStream(null, -1);
   private readonly reg = new WeakMap<object, Entry>();
-  private readonly live: Entry[] = [];
+  private readonly live = new Set<Entry>();
   /** The light layers' textures, by the stand-in each one's `src` is. */
   private readonly layers = new Map<object, { tex: Tex; fb: WebGLFramebuffer | null; stream: Stream; g: GLCtx }>();
   /** The same, as a list (walked every frame: no iterator made). */
@@ -520,7 +769,7 @@ class GLPainter implements Painter {
       gl.useProgram(prog);
       gl.uniform1i(gl.getUniformLocation(prog, "A"), 0);
       gl.uniform1i(gl.getUniformLocation(prog, "T"), 1);
-      this.progs.push({ p: prog, uSize: gl.getUniformLocation(prog, "u_size"), uFlip: gl.getUniformLocation(prog, "u_flip"), uTSize: gl.getUniformLocation(prog, "u_tsize") });
+      this.progs.push({ p: prog, uSize: gl.getUniformLocation(prog, "u_size"), uFlip: gl.getUniformLocation(prog, "u_flip"), uTSize: gl.getUniformLocation(prog, "u_tsize"), uSnow: gl.getUniformLocation(prog, "u_snow") });
     }
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
@@ -556,9 +805,18 @@ class GLPainter implements Painter {
     this.pages = [];
     // (Made again as it's needed: one from before a lost context is dead, and a page started again wasn't cleared through it.)
     this.readFb = null;
-    // (Kept pages not uploaded yet, after a lost context: their pictures are filled and uploaded one by one as they show, `upload`.)
-    this.adoptQ = [];
-    this.adoptAt = 0;
+    // (After a lost context: nothing is on the GPU. The files that were there are handed over again (`adopt`: the town fetches them
+    // again, as their decoded copies were let go once uploaded), and every picture kept one by one waits for `kept` again: uploaded
+    // under the loading card once more, not one by one as each first shows.)
+    this.files.clear();
+    this.fileQ = [];
+    this.fileAt = 0;
+    this.fileRoom = new FileRoom();
+    this.town = [];
+    this.keepQ = [...this.live].filter((e) => !e.stand);
+    this.keepAt = 0;
+    this.sized = false;
+    this.quota = [];
     this.dummy = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.dummy);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -573,8 +831,10 @@ class GLPainter implements Painter {
     if (this.lost) return;
     const { gl, cv, main } = this;
     this.frameNo++;
+    this.drawing = true;
     this.calls = 0;
     this.ups = 0;
+    this.farNow = 0;
     main.w = cv.width;
     main.h = cv.height;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -596,7 +856,10 @@ class GLPainter implements Painter {
     this.flush(this.main);
     this.drawCalls = this.calls;
     this.uploads = this.ups;
-    if (this.frameNo % 300 === 0) this.sweep();
+    this.inFrames += this.ups;
+    this.farDraws = this.farNow;
+    this.farTotal += this.farNow;
+    this.drawing = false;
   }
 
   layer(): PaintLayer {
@@ -644,178 +907,339 @@ class GLPainter implements Painter {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  changed(src: CanvasImageSource): void {
-    const e = this.reg.get(src);
-    if (e) e.dirty = true;
+  /** (paint.ts `settle`) The GPU's queue done: one pixel of the canvas read back. */
+  settle(): void {
+    if (this.lost) return;
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.onePx);
   }
+  private readonly onePx = new Uint8Array(4);
 
   /**
-   * The town's loading screen (Nov 11): `src` uploaded now and kept for good: the sweep never lets it go and its atlas page is
-   * never started again, so nothing kept is uploaded twice (unless it changes, or the context is lost). Pictures drawn later
-   * (tags, boards, bubbles) go on pages of their own, which start again when full.
+   * `src` handed over (the loading screen, Nov 11; since Nov 28, phase 2, the one way a picture reaches the GPU): it waits for `kept`,
+   * which uploads it onto a page of its `group` and keeps it there until it's let go (`free`). Handed over again: nothing.
    */
-  keep(src: CanvasImageSource): void {
-    if (this.lost || this.layers.has(src)) return;
+  keep(src: CanvasImageSource, group = 0): void {
+    // (With the context lost too, since Nov 28: it waits for `kept` once the context is back, `init`. Until then a picture handed over
+    // during a loss, the labels made in that moment of the loading screen, was dropped, and uploaded in a frame as it first showed.)
+    if (this.layers.has(src)) return;
     const e = this.entryOf(src);
-    if (e.kept) return;
-    e.kept = true;
+    if (e.asked) return;
+    e.asked = true;
+    e.group = group;
     this.keepQ.push(e);
   }
-  /** Pictures `keep` was handed, waiting for `kept`; and how far `kept` has come through them (-1: not started). */
+  /** Pictures `keep` was handed, waiting for `kept`; and how far `kept` has come through them. */
   private keepQ: Entry[] = [];
-  private keepAt = -1;
-  /** (`stats`) Pictures `keep` was handed that didn't fit in MAX_PAGES (drawn and let go as before, on the spare pages). */
+  private keepAt = 0;
+  /** The atlas has been made as deep as its groups need (the first `kept`; again after a lost context, `init`). */
+  private sized = false;
+  /** (`stats`) Pictures `keep` was handed that found no room on their group's pages: not on the GPU, so not drawn (`holds` says so). */
   private unkept = 0;
+  /** (`stats`) Pictures placed where another, let go, had been. */
+  private reuses = 0;
+
+  reserve(group: number, px: number): void {
+    this.spare[group] = px;
+  }
+
+  holds(src: CanvasImageSource): boolean {
+    const e = this.reg.get(src);
+    return !this.lost && !!e && ((!!e.tex && e.gen === this.gen) || (!!e.far && e.fgen === this.gen));
+  }
 
   /**
-   * Uploads the pictures `keep` was handed, a slice at a time (up to `budgetMs`): the first call sorts them tallest first (the shelves
-   * fill), works out the pages they need, and makes the atlas that deep plus SPARE, once (no page copied as it grows). Says how much is
-   * done (0 to 1).
+   * Whether letting `held` go could make room for `src`: `held` is on a shelf that takes `src`'s height (`shelfTakes`). A freed place
+   * keeps its shelf's height and a shelf is never given back, so letting go a picture on any other shelf makes none (the review of
+   * phase 2: a statue's quote no shelf took had every tag let go for it, again every second).
+   */
+  fits(src: CanvasImageSource, held: CanvasImageSource): boolean {
+    const e = this.reg.get(held);
+    return !!e && !!e.page && e.gen === this.gen && shelfTakes(e.sh, (src as HTMLCanvasElement).height + 2 * PAD);
+  }
+
+  /**
+   * Lets `src` go: its place on its page is free for the next picture that fits (its texels stay until then: nothing draws them), a
+   * big one's own texture is deleted. One still waiting for `kept` isn't uploaded.
+   */
+  free(src: CanvasImageSource): void {
+    const e = this.reg.get(src);
+    if (!e) return;
+    e.gone = true;
+    this.reg.delete(src);
+    this.live.delete(e);
+    const pg = e.page;
+    if (pg && e.gen === this.gen) {
+      const i = pg.entries.indexOf(e);
+      if (i >= 0) pg.entries.splice(i, 1);
+      // (Its place, its padding included, the full height of its shelf; joined to a free place beside it.)
+      giveFree(pg.free, e.x - PAD, e.sy, e.w + 2 * PAD, e.sh);
+    } else if (!pg && e.tex?.t && e.tex.layer < 0 && e.gen === this.gen && !this.lost) this.gl.deleteTexture(e.tex.t);
+    e.tex = null;
+    e.page = null;
+  }
+
+  /**
+   * Uploads the pictures `keep` was handed, a slice at a time (up to `budgetMs`), between frames only. The first call (the loading
+   * screen's; the first after a lost context) sorts them tallest first (the shelves fill), works out the pages each group needs (its
+   * pictures', and the room it asked for beyond them: `reserve`), and makes the atlas that deep, once (no page is ever copied or started
+   * again). Says how much is done (0 to 1). A picture that finds no room on its group's pages isn't uploaded (`holds`: false).
    */
   kept(budgetMs: number): number {
-    const q = this.keepQ;
     if (this.lost) return 1;
-    if (this.keepAt < 0) {
-      q.sort((a, b) => hOf(b) - hOf(a) || wOf(b) - wOf(a));
-      const need = countPages(q.map((e) => [wOf(e) + 2 * PAD, hOf(e) + 2 * PAD] as const).filter(([w, h]) => w > 2 * PAD && w - 2 * PAD <= BIG && h - 2 * PAD <= BIG));
-      const room = Math.min(MAX_PAGES, this.gl.getParameter(this.gl.MAX_ARRAY_TEXTURE_LAYERS) as number);
-      this.limit = Math.max(this.limit, Math.min(room, this.pages.length + need + SPARE));
-      this.grow(this.limit);
+    // (Inside a frame: nothing. Uploads are between frames, never in one.)
+    if (this.drawing) return this.keepAt < this.keepQ.length || this.fileAt < this.fileQ.length ? 0 : 1;
+    const q = this.keepQ;
+    if (!this.sized) {
+      this.sized = true;
+      // (Not what the atlas holds as it is.)
+      const mine = q.filter((e) => !e.gone && !(e.tex && e.gen === this.gen));
+      mine.sort((a, b) => hOf(b) - hOf(a) || wOf(b) - wOf(a));
+      q.length = 0;
+      q.push(...mine);
       this.keepAt = 0;
+      const room = Math.min(MAX_PAGES, this.gl.getParameter(this.gl.MAX_ARRAY_TEXTURE_LAYERS) as number);
+      const groups = Math.max(1, this.spare.length, ...q.map((e) => e.group + 1));
+      let total = 0;
+      for (let g = 0; g < groups; g++) {
+        // (On its pages there already: the town's own, the layers its files were placed on, `adopt`.)
+        const had = this.pages.filter((pg) => pg.group === g);
+        const sizes = q.filter((e) => e.group === g).map((e) => [wOf(e) + 2 * PAD, hOf(e) + 2 * PAD] as const).filter(([w, h]) => w > 2 * PAD && w - 2 * PAD <= BIG && h - 2 * PAD <= BIG);
+        let need = countPages(sizes, had);
+        // (Its room to spare: pages enough for its pictures' area and that much more, a tenth over for the shelves' waste. The town's
+        // own: pages enough for that many texels in all, for the districts' pages that come and go after the loading screen.)
+        const px = this.spare[g] ?? 0;
+        if (px > 0) need = Math.max(need, Math.ceil((sizes.reduce((s, [w, h]) => s + w * h, 0) * 1.1 + px) / (PAGE * PAGE)) - had.length);
+        need = Math.max(0, Math.min(need, room - total - had.length));
+        this.quota[g] = had.length + need;
+        total += had.length + need;
+      }
+      this.make(total);
     }
     const t0 = performance.now();
-    // (A later visit's kept pages first, each whole, `adopt`.)
-    while (this.adoptAt < this.adoptQ.length) {
-      this.pageUp(this.adoptQ[this.adoptAt++]!);
-      if (performance.now() - t0 > budgetMs) return this.adoptAt / (this.adoptQ.length + q.length);
-    }
+    const share = () => (this.fileAt + this.keepAt) / (this.fileQ.length + q.length);
+    // (The pictures first: a tag or a bubble never waits behind a district's page going up a strip a slice.)
     while (this.keepAt < q.length) {
       const e = q[this.keepAt++]!;
-      this.entry(e.src as CanvasImageSource);
-      // (One that didn't fit the kept pages went on a spare one: not kept.)
-      if (e.page && !e.page.kept) {
-        e.kept = false;
-        this.unkept++;
-      }
+      if (e.gone || e.stand || (e.tex && e.gen === this.gen)) continue;
+      this.upload(e);
+      if (!e.tex && wOf(e) > 0 && hOf(e) > 0) this.unkept++;
       if (performance.now() - t0 > budgetMs) break;
     }
-    if (this.keepAt >= q.length) {
+    // (The files: one handed over on the loading screen whole, in one upload; one that came later, its next strips. A strip at least
+    // a call once the pictures are up, whatever is left of the slice: a busy town's tags never keep a district's page waiting for good.)
+    if (this.keepAt >= q.length && this.fileAt < this.fileQ.length)
+      do {
+        if (this.fileUp(this.fileQ[this.fileAt]!, t0, budgetMs)) this.fileAt++;
+      } while (this.fileAt < this.fileQ.length && performance.now() - t0 <= budgetMs);
+    if (this.keepAt >= q.length && this.fileAt >= this.fileQ.length) {
       this.keepQ = [];
-      this.keepAt = -1;
-      this.adoptQ = [];
-      this.adoptAt = 0;
+      this.keepAt = 0;
+      this.fileQ = [];
+      this.fileAt = 0;
       return 1;
     }
-    return (this.adoptAt + this.keepAt) / (this.adoptQ.length + q.length);
+    return share();
   }
 
-  /** (`adopt`) The kept pages waiting for `kept` to upload them whole, and how far it has come through them. */
-  private adoptQ: { tex: Tex; img: TexImageSource; w: number; h: number }[] = [];
-  private adoptAt = 0;
-  /** (`adopt`) Puts a kept picture's pixels on its canvas. */
-  private fill: ((src: HTMLCanvasElement) => void) | null = null;
+  /** (`adopt`) Each baked file placed on the atlas, by its id; those waiting for `kept` to upload them, and how far it has come through them. */
+  private readonly files = new Map<number, FilePlace>();
+  private fileQ: FilePlace[] = [];
+  private fileAt = 0;
+  /** (`adopt`) Where the files are on the town's own layers, and those layers' pages (their layer in the array). */
+  private fileRoom = new FileRoom();
+  private town: Page[] = [];
+  /** (`fileUp`) The strip a file's next rows are copied to and uploaded from: in memory, so its upload is a plain copy. */
+  private strip: HTMLCanvasElement | null = null;
+  /** (Tests, `stats`) Pictures drawn from their far copy in the last frame (their full page not on the GPU). */
+  farDraws = 0;
+  /** (Tests) The same in every frame since the painter was made: a running total, like `inFrames`, so a walk's late page shows. */
+  farTotal = 0;
+  farNow = 0;
 
   /**
-   * A later visit's kept pages (keep-pictures.ts, Nov 25), packed as the atlas packs (`ATLAS`): each a layer of the atlas (or, one big
-   * picture's, its own texture), uploaded whole by `kept`, and each picture on it kept where its page put it, as `keep` would keep it.
-   * Until 7.0 s to a slowed phone's first frame, 3.3 s of it cutting 1,912 pictures out of these pages and 0.55 s uploading each.
-   * (Called once, before `kept` starts. Pages that wouldn't all fit, or one not of the atlas's layout, leave every picture to `keep`,
-   * filled as it's uploaded.)
+   * Whole files of pictures, packed as the atlas packs (`ATLAS`: each picture with its clear pixels round it): the build's baked files
+   * (baked.ts: a district's page, as wide and tall as its pictures reach, or its far copy, phase 4). Each is placed on a layer of the
+   * town's own beside and under the others (`FileRoom`; one big picture's, in a texture of its own) and uploaded by `kept`; each picture
+   * on it is kept where its file put it once all of the file is up. Until Nov 25, 7.0 s to a slowed phone's first frame, 3.3 s of it
+   * cutting 1,912 pictures out of these pages and 0.55 s uploading each.
+   * Before the first `kept` (the loading screen; again after a lost context) the town's layers are as many as the files need, and the
+   * atlas is made that deep (or as deep as `reserve` says, if deeper). After it they're what the atlas has: false, and none placed, if
+   * these don't all fit. `now`: see paint.ts.
    */
-  adopt(pages: readonly AtlasPage[], fill: (src: HTMLCanvasElement) => void): void {
-    this.fill = fill;
-    const own = (pg: AtlasPage) => pg.pics.length === 1 && (pg.width > BIG || pg.height > BIG);
-    const fits = (pg: AtlasPage) =>
-      own(pg) ? pg.pics[0]!.x === 0 && pg.pics[0]!.y === 0 && pg.pics[0]!.src.width === pg.width && pg.pics[0]!.src.height === pg.height : pg.width <= PAGE && pg.height <= PAGE;
-    const layers = pages.filter((pg) => !own(pg)).length;
-    const room = Math.min(MAX_PAGES, this.gl.getParameter(this.gl.MAX_ARRAY_TEXTURE_LAYERS) as number) - SPARE;
-    const whole = !this.lost && this.keepAt < 0 && this.pages.length + layers <= room && pages.every(fits);
-    for (const pg of pages) {
-      let tex: Tex | null = null;
-      let page: Page | null = null;
-      if (whole) {
-        if (own(pg)) tex = { t: null, w: pg.width, h: pg.height, stream: null, layer: -1 };
-        else {
-          page = { tex: { t: this.atlas, w: PAGE, h: PAGE, stream: null, layer: this.pages.length }, shelves: [], top: PAGE, used: 0, entries: [], kept: true };
-          this.pages.push(page);
-          tex = page.tex;
+  adopt(pages: readonly AtlasPage[], now = false): boolean {
+    if (this.lost) return false;
+    const limit = Math.min(MAX_PAGES, this.gl.getParameter(this.gl.MAX_ARRAY_TEXTURE_LAYERS) as number);
+    const max = this.sized ? (this.quota[0] ?? 0) : limit - (this.pages.length - this.town.length);
+    const own = (pg: AtlasPage) => !pg.far && pg.pics.length >= 1 && (pg.width > BIG || pg.height > BIG) && pg.pics.every((p) => p.x === 0 && p.y === 0 && p.src.width === pg.width && p.src.height === pg.height);
+    const put: FilePlace[] = [];
+    for (const pg of pages.filter((p) => !this.files.has(p.id)).sort((a, b) => b.height - a.height || b.width - a.width || a.id - b.id)) {
+      const at = own(pg) ? null : this.fileRoom.place(pg.width, pg.height, max);
+      if (!at && !own(pg)) {
+        for (const f of put) if (f.layer >= 0) this.fileRoom.free(f.layer, f.x, f.y, f.w);
+        return false;
+      }
+      put.push({ id: pg.id, far: !!pg.far, layer: at ? at.layer : -1, x: at?.x ?? 0, y: at?.y ?? 0, w: pg.width, h: pg.height, tex: null, page: null, img: pg.img, pics: pg.pics.map((p) => ({ e: this.entryOf(p.src), x: p.x, y: p.y })), rows: 0, whole: !this.sized, done: false });
+    }
+    for (const f of put) {
+      if (f.layer >= 0) {
+        while (this.town.length <= f.layer) {
+          const pg: Page = { tex: { t: this.atlas, w: PAGE, h: PAGE, stream: null, layer: this.pages.length }, shelves: [], top: PAGE, entries: [], group: 0, free: [] };
+          this.pages.push(pg);
+          this.town.push(pg);
         }
-        this.adoptQ.push({ tex, img: pg.img, w: pg.width, h: pg.height });
-      }
-      for (const p of pg.pics) {
-        const e = this.entryOf(p.src);
-        e.stand = true;
-        if (!tex) continue;
-        Object.assign(e, { kept: true, tex, page, x: p.x, y: p.y, w: p.src.width, h: p.src.height, gen: this.gen, dirty: false });
-        page?.entries.push(e);
-      }
+        f.page = this.town[f.layer]!;
+        f.tex = f.page.tex;
+      } else f.tex = { t: null, w: f.w, h: f.h, stream: null, layer: -1 };
+      for (const p of f.pics) p.e.stand = true;
+      this.files.set(f.id, f);
+      // (`now`: all of it up at once, between frames: a far copy in the place its district's full page just left.)
+      if (now && this.sized && !this.drawing) {
+        f.whole = true;
+        const t0 = REC ? performance.now() : 0;
+        this.fileUp(f, 0, Infinity);
+        if (REC) REC.upload(performance.now() - t0);
+      } else this.fileQ.push(f);
+    }
+    return true;
+  }
+
+  placed(ids: readonly number[]): boolean {
+    return !this.lost && ids.every((id) => this.files.get(id)?.done);
+  }
+
+  drop(ids: readonly number[]): void {
+    for (const id of ids) {
+      const f = this.files.get(id);
+      if (!f) continue;
+      this.files.delete(id);
+      const k = this.fileQ.indexOf(f, this.fileAt);
+      if (k >= 0) this.fileQ.splice(k, 1);
+      if (f.done)
+        for (const { e } of f.pics) {
+          if (f.far) e.far = null;
+          else {
+            e.tex = null;
+            e.page = null;
+          }
+        }
+      if (f.page) {
+        f.page.entries = f.page.entries.filter((e) => e.page === f.page);
+        this.fileRoom.free(f.layer, f.x, f.y, f.w);
+      } else if (f.tex?.t && !this.lost) this.gl.deleteTexture(f.tex.t);
+      f.img = null;
     }
   }
 
-  /** (`kept`) A kept page uploaded whole: onto its layer of the atlas, or into a texture of its own. */
-  private pageUp(a: { tex: Tex; img: TexImageSource; w: number; h: number }): void {
+  /**
+   * (`kept`) A file's upload: whole in one go (handed over on the loading screen), or its next strips of rows until `budgetMs` from
+   * `t0` is spent (between frames: never a whole page in one). True once all of it is up: its pictures are drawn from it from then.
+   */
+  private fileUp(f: FilePlace, t0: number, budgetMs: number): boolean {
     const { gl } = this;
-    if (a.tex.layer >= 0) {
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, a.tex.t);
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, a.tex.layer, a.w, a.h, 1, gl.RGBA, gl.UNSIGNED_BYTE, a.img);
-    } else {
-      a.tex.t = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, a.tex.t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, a.w, a.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, a.img);
+    const tex = f.tex!;
+    const array = tex.layer >= 0;
+    if (!array && !tex.t) {
+      tex.t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex.t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, f.w, f.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     }
+    gl.bindTexture(array ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, tex.t);
+    const up = (y: number, w: number, h: number, from: TexImageSource) => {
+      if (array) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, f.x, f.y + y, tex.layer, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, from);
+      else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, from);
+    };
+    if (f.whole) {
+      up(0, f.w, f.h, f.img!);
+      f.rows = f.h;
+    }
+    while (f.rows < f.h) {
+      const t1 = REC ? performance.now() : 0;
+      const n = Math.min(TOWN_PICTURES.strip, f.h - f.rows);
+      const c = (this.strip ??= document.createElement("canvas"));
+      const g = c.getContext("2d", { willReadFrequently: true })!;
+      if (c.width !== f.w || c.height !== n) {
+        c.width = f.w;
+        c.height = n;
+      } else g.clearRect(0, 0, f.w, n);
+      g.drawImage(f.img as CanvasImageSource, 0, f.rows, f.w, n, 0, 0, f.w, n);
+      up(f.rows, f.w, n, c);
+      f.rows += n;
+      if (REC) REC.upload(performance.now() - t1);
+      if (performance.now() - t0 > budgetMs) break;
+    }
+    if (f.rows < f.h) return false;
+    for (const p of f.pics) {
+      const e = p.e;
+      e.w = (e.src as HTMLCanvasElement).width;
+      e.h = (e.src as HTMLCanvasElement).height;
+      if (f.far) Object.assign(e, { far: tex, fx: f.x + p.x, fy: f.y + p.y, fgen: this.gen });
+      else {
+        Object.assign(e, { tex, page: f.page, x: f.x + p.x, y: f.y + p.y, gen: this.gen });
+        f.page?.entries.push(e);
+      }
+    }
+    f.img = null;
+    f.done = true;
+    return true;
   }
 
   private entryOf(src: CanvasImageSource): Entry {
     let e = this.reg.get(src);
     if (!e) {
-      e = { src, tex: null, page: null, x: 0, y: 0, w: 0, h: 0, gen: 0, dirty: true, used: 0, kept: false, stand: false };
+      e = { src, tex: null, page: null, x: 0, y: 0, w: 0, h: 0, gen: 0, group: 0, sy: 0, sh: 0, reused: false, asked: false, gone: false, stand: false, far: null, fx: 0, fy: 0, fgen: 0 };
       this.reg.set(src, e);
-      this.live.push(e);
+      this.live.add(e);
     }
     return e;
   }
 
-  /** The texture (and the place in it) for `src`, uploaded if it's new, changed or lost; null for an empty picture. */
+  /**
+   * The texture (and the place in it) for `src`, or null: it isn't on the GPU (never handed to `keep`, still waiting for `kept`, or
+   * empty), and so isn't drawn. Nothing is uploaded here (Nov 28, phase 2): until then whatever a draw was handed went up on its first
+   * draw, inside the frame.
+   */
   entry(src: CanvasImageSource): Entry | Tex | null {
     const l = this.layers.get(src);
     if (l) {
       if (!l.tex.t) this.layerTex(l);
       return l.tex;
     }
-    const e = this.entryOf(src);
-    e.used = this.frameNo;
-    if (e.dirty || e.gen !== this.gen || !e.tex) this.upload(e, src);
-    if (e.page) e.page.used = this.frameNo;
-    return e.tex ? e : null;
+    const e = this.reg.get(src);
+    return e && ((e.tex && e.gen === this.gen) || (e.far && e.fgen === this.gen)) ? e : null;
   }
 
-  private upload(e: Entry, src: CanvasImageSource): void {
+  /** (`kept`) Uploads `e`'s picture onto a place of its group's pages (or its own texture): left without one if there's no room. */
+  private upload(e: Entry): void {
     const { gl } = this;
-    const s = src as HTMLCanvasElement;
-    // (A kept page's picture uploaded alone (a lost context, a page `adopt` couldn't take): its pixels on its canvas first.)
-    if (e.stand) {
-      e.stand = false;
-      this.fill?.(s);
-    }
+    const s = e.src as HTMLCanvasElement;
+    // (A baked file's picture is never uploaded alone: it comes with its file, `adopt`.)
+    if (e.stand) return;
     const w = s.width;
     const h = s.height;
-    e.dirty = false;
-    if (!w || !h) {
-      e.tex = null;
-      return;
-    }
+    e.tex = null;
+    e.page = null;
+    if (!w || !h) return;
     // (`?report`: the upload's time, its place in the atlas included, frame-report.ts; and why, for its count by source, Nov 26.)
     const t0 = REC ? performance.now() : 0;
-    const why = !REC ? "" : e.tex && e.gen !== this.gen ? "after a lost context" : e.tex ? "redrawn" : e.gen ? "its page started again" : "";
-    // Pending draws that read its old pixels go first.
-    if (e.tex && e.gen === this.gen) this.flushUsing(e.tex);
-    if (!(e.tex && e.gen === this.gen && e.w === w && e.h === h)) this.place(e, w, h);
+    const why = !REC ? "" : e.gen && e.gen !== this.gen ? "after a lost context" : "";
+    if (!this.place(e, w, h)) return;
     e.gen = this.gen;
     this.ups++;
-    const t = e.tex!;
+    const t = e.tex! as Tex;
     if (t.layer >= 0) {
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, t.t);
+      // (A place another picture held: cleared first, its padding too, so smoothing at this one's edge reads nothing of the old one.
+      // Premultiplying is off round it: WebGL 2 refuses an array's upload to an array texture while it's on (INVALID_OPERATION, the
+      // old texels left as they were: the review of phase 2), and zeros are zeros either way.)
+      if (e.reused) {
+        const W = w + 2 * PAD;
+        const H = h + 2 * PAD;
+        if (this.zeros.length < W * H * 4) this.zeros = new Uint8Array(W * H * 4);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, e.x - PAD, e.y - PAD, t.layer, W, H, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.zeros);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      }
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, e.x, e.y, t.layer, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, s);
     } else {
       gl.bindTexture(gl.TEXTURE_2D, t.t);
@@ -823,142 +1247,110 @@ class GLPainter implements Painter {
     }
     if (REC) REC.upload(performance.now() - t0, s, why);
   }
+  /** (`upload`) Clear texels, as many as the biggest place cleared so far. */
+  private zeros = new Uint8Array(0);
 
-  /** A place for a w x h picture: an atlas page's shelf, or its own texture. */
-  private place(e: Entry, w: number, h: number): void {
+  /** A place for a w x h picture: on a page of its group (a freed place first, then a shelf, then a new page while its group may have one), or its own texture. False: no room. */
+  private place(e: Entry, w: number, h: number): boolean {
     const { gl } = this;
     e.w = w;
     e.h = h;
+    e.reused = false;
     if (w > BIG || h > BIG) {
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      if (e.tex && !e.page && e.tex.t) gl.deleteTexture(e.tex.t);
       e.tex = { t, w, h, stream: null, layer: -1 };
       e.page = null;
       e.x = e.y = 0;
-      return;
+      return true;
     }
-    if (e.tex && !e.page && e.tex.t) gl.deleteTexture(e.tex.t);
     const W = w + 2 * PAD;
     const H = h + 2 * PAD;
-    // A kept picture goes on a kept page, anything else on another (so starting a page again never touches a kept one); a new page
-    // while there may be one more (a kept one keeps SPARE pages free for the rest).
-    for (const pg of this.pages) if (pg.kept === e.kept && this.shelf(pg, e, W, H)) return;
-    if (this.pages.length < this.limit - (e.kept ? SPARE : 0)) {
-      const layer = this.pages.length;
-      this.grow(layer + 1);
-      const pg: Page = { tex: { t: this.atlas, w: PAGE, h: PAGE, stream: null, layer }, shelves: [], top: 0, used: 0, entries: [], kept: e.kept };
-      this.pages.push(pg);
-      this.shelf(pg, e, W, H);
-      return;
+    let n = 0;
+    for (const pg of this.pages) {
+      if (pg.group !== e.group) continue;
+      n++;
+      if (this.shelf(pg, e, W, H)) return true;
     }
-    // (A kept one that doesn't fit: on the other pages, as anything else.)
-    for (const pg of this.pages) if (!pg.kept && this.shelf(pg, e, W, H)) return;
-    let pg: Page | undefined;
-    {
-      // Full: the least lately drawn from of the pages holding nothing kept starts again, empty (its pictures are uploaded again as
-      // they show). (None: the least lately drawn from of all; it isn't kept from then on.)
-      for (const p of this.pages) if (!p.kept && (!pg || p.used < pg.used)) pg = p;
-      pg ??= this.pages.reduce((a, b) => (a.used <= b.used ? a : b));
-      pg.kept = false;
-      this.resets++;
-      REC?.reset();
-      this.flushUsing(pg.tex);
-      for (const o of pg.entries) if (o.page === pg) ((o.tex = null), (o.page = null));
-      pg.entries.length = 0;
-      pg.shelves.length = 0;
-      pg.top = 0;
-      // (Cleared through a framebuffer on its layer.)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, (this.readFb ??= gl.createFramebuffer()));
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.atlas, 0, pg.tex.layer);
-      gl.disable(gl.SCISSOR_TEST);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    }
-    this.shelf(pg, e, W, H);
+    if (n >= (this.quota[e.group] ?? 0) || this.pages.length >= this.cap) return false;
+    const pg: Page = { tex: { t: this.atlas, w: PAGE, h: PAGE, stream: null, layer: this.pages.length }, shelves: [], top: 0, entries: [], group: e.group, free: [] };
+    this.pages.push(pg);
+    return this.shelf(pg, e, W, H);
   }
 
-  /**
-   * The atlas's array texture at least `n` pages deep: made, or made again deeper (two pages more at a time, up to the limit), the
-   * pages it held copied over on the GPU. (The loading screen's `kept` makes it once, as deep as it needs.)
-   */
-  private grow(n: number): void {
+  /** The atlas's array texture, `n` pages deep, made once (`kept`'s first call; again after a lost context): clear. */
+  private make(n: number): void {
     const { gl } = this;
-    if (this.cap >= n && this.atlas) return;
-    const cap = Math.min(this.limit, Math.max(n, this.cap + 2));
-    const old = this.atlas;
-    if (old) for (let i = 0; i < this.pages.length; i++) this.flushUsing(this.pages[i]!.tex);
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, PAGE, PAGE, cap);
-    if (old) {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, (this.readFb ??= gl.createFramebuffer()));
-      for (let i = 0; i < this.cap; i++) {
-        gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, old, 0, i);
-        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 0, 0, PAGE, PAGE);
-      }
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      gl.deleteTexture(old);
-    }
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, PAGE, PAGE, Math.max(1, n));
     this.atlas = t;
-    this.cap = cap;
+    this.cap = Math.max(1, n);
     for (const pg of this.pages) pg.tex.t = t;
   }
 
   private shelf(pg: Page, e: Entry, W: number, H: number): boolean {
-    const s = fitShelf(pg, W, H);
-    if (!s) return false;
+    // (A place a picture let go left free, first; then a shelf: `placeOn`.)
+    const at = placeOn(pg, W, H);
+    if (!at) return false;
+    if (at.reused) this.reuses++;
     e.tex = pg.tex;
     e.page = pg;
-    e.x = s.x + PAD;
-    e.y = s.y + PAD;
-    s.x += W;
+    e.x = at.x + PAD;
+    e.y = at.y + PAD;
+    e.sy = at.y;
+    e.sh = at.h;
+    e.reused = at.reused;
     pg.entries.push(e);
-    pg.used = this.frameNo;
     return true;
   }
 
   /**
-   * (Tests and `?report`) The atlas: its pages made (16 MB each), how many are kept, and the share of their area pictures take
-   * (padding included); kept pictures, live ones, pictures `keep` couldn't fit, own-texture ones and their pixels.
+   * (Tests and `?report`) The atlas: its pages made (16 MB each), how many are the town's own (group 0) and the share of their area
+   * pictures take (padding included), and the same of the other groups' pages; pictures on the GPU (a baked one: in full), pictures
+   * handed over, pictures that found no room, pictures placed where one let go had been, own-texture ones and their pixels; each
+   * group's pages, pictures and texels; and the town's own files (`town`).
    */
-  stats(): { pages: number; keptPages: number; keptFill: number; spareFill: number; kept: number; live: number; unkept: number; big: number; bigPx: number } {
-    const fill = (kept: boolean) => {
+  stats(): { pages: number; keptPages: number; keptFill: number; spareFill: number; kept: number; live: number; unkept: number; reused: number; big: number; bigPx: number; groups: { pages: number; pictures: number; px: number }[]; town: { room: number; files: number; far: number; soft: number; bare: number; farDraws: number; farTotal: number } } {
+    const groups: { pages: number; pictures: number; px: number }[] = [];
+    const of = (g: number) => (groups[g] ??= { pages: 0, pictures: 0, px: 0 });
+    const fill = (town: boolean) => {
       let used = 0;
       let n = 0;
       for (const pg of this.pages) {
-        if (pg.kept !== kept) continue;
+        if ((pg.group === 0) !== town) continue;
         n++;
         for (const e of pg.entries) if (e.page === pg) used += (e.w + 2 * PAD) * (e.h + 2 * PAD);
       }
       return n ? used / (n * PAGE * PAGE) : 0;
     };
+    for (const pg of this.pages) of(pg.group).pages++;
     let kept = 0;
     let big = 0;
     let bigPx = 0;
+    /** (Phase 4) Pictures whose far copy alone is on the GPU: drawn soft, if they're drawn. */
+    let soft = 0;
+    let bare = 0;
     for (const e of this.live) {
-      if (e.kept && e.tex) kept++;
-      if (e.tex && !e.page && e.tex.layer < 0) ((big += 1), (bigPx += e.w * e.h));
+      if (!e.tex || e.gen !== this.gen) {
+        if (e.far && e.fgen === this.gen) soft++;
+        else if (e.stand) bare++;
+        continue;
+      }
+      kept++;
+      const g = of(e.group);
+      g.pictures++;
+      g.px += e.w * e.h;
+      if (!e.page && e.tex.layer < 0) ((big += 1), (bigPx += e.w * e.h));
     }
-    return { pages: this.cap, keptPages: this.pages.filter((p) => p.kept).length, keptFill: fill(true), spareFill: fill(false), kept, live: this.live.length, unkept: this.unkept, big, bigPx };
-  }
-
-  /** Lets go of pictures not drawn for a while (a big one's own texture is freed; a page's place comes back when the page starts again). */
-  private sweep(): void {
-    const { gl, live } = this;
-    for (let i = live.length - 1; i >= 0; i--) {
-      const e = live[i]!;
-      // (A picture on an atlas page stays until its page starts again: letting it go would only upload it again into new room.)
-      if (e.kept || e.page || this.frameNo - e.used < 600) continue;
-      if (e.tex && !e.page && e.tex.t) gl.deleteTexture(e.tex.t);
-      e.tex = null;
-      e.page = null;
-      this.reg.delete(e.src);
-      live[i] = live[live.length - 1]!;
-      live.pop();
-    }
+    for (let g = 0; g < groups.length; g++) of(g);
+    const files = [...this.files.values()].filter((f) => f.done);
+    // (The town's own: the layers it may have, its files on the GPU and how many of them are far copies, the pictures only a far copy
+    // holds, the baked pictures with neither copy there (none, once the loading card has lifted), and how many pictures the last
+    // frame drew from a far copy.)
+    const town = { room: this.quota[0] ?? this.town.length, files: files.length, far: files.filter((f) => f.far).length, soft, bare, farDraws: this.farDraws, farTotal: this.farTotal };
+    return { pages: this.cap, keptPages: this.pages.filter((p) => p.group === 0).length, keptFill: fill(true), spareFill: fill(false), kept, live: this.live.size, unkept: this.unkept, reused: this.reuses, big, bigPx, groups, town };
   }
 
   /** Where the shader finds `tex` in `st`'s next draw: an atlas page's layer, or OWN (one texture of its own a draw: another one draws what `st` holds first). */
@@ -987,15 +1379,6 @@ class GLPainter implements Painter {
     } else this.flush(st);
   }
 
-  /** Draws what's pending that reads `tex` (before its pixels change). */
-  private flushUsing(tex: Tex): void {
-    this.flushIfUses(this.main, tex);
-    for (let i = 0; i < this.layerList.length; i++) this.flushIfUses(this.layerList[i]!.stream, tex);
-  }
-  private flushIfUses(st: Stream, tex: Tex): void {
-    if (tex.layer >= 0 ? st.atlas : st.big === tex) this.flush(st);
-  }
-
   /** Draws a stream's triangles in one call. */
   flush(st: Stream): void {
     if (st.n === 0 || this.lost) {
@@ -1019,6 +1402,7 @@ class GLPainter implements Painter {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, st.big?.t ?? this.dummy);
     if (st.big) gl.uniform2f(pg.uTSize, st.big.w, st.big.h);
+    if (pg.uSnow) gl.uniform4fv(pg.uSnow, this.snowU);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
     const bytes = st.n * VF * 4;
@@ -1126,6 +1510,7 @@ class GLPainter implements Painter {
   private readonly fullV = new Float32Array(6 * VF);
 
   soft = (img: CanvasImageSource, x: number, y: number, w: number, h: number, k: number, haze: number, horizon: string): void => this.g.softImage(img, x, y, w, h, k, haze, horizon);
+  quads = (pts: Float64Array, order: Int32Array, from: number, to: number, only: Uint8Array | null): void => this.g.quads(pts, order, from, to, only);
 
   pixels(x: number, y: number, w: number, h: number): ImageData {
     const { gl, cv } = this;
@@ -1143,6 +1528,42 @@ class GLPainter implements Painter {
         d[o + 3] = a;
         for (let c = 0; c < 3; c++) d[o + c] = a === 0 ? 0 : a === 255 ? buf[s + i + c]! : Math.min(255, Math.round((buf[s + i + c]! * 255) / a));
       }
+    }
+    return out;
+  }
+
+  /**
+   * (paint.ts `read`) What the textures hold for `src` now, as a canvas would give its pixels (not premultiplied): a picture whose
+   * decoded page was let go once uploaded (baked.ts `release`), asked for by a 2D context. Null: nothing of it is on the GPU just now.
+   */
+  read(src: object): ImageData | null {
+    const { gl } = this;
+    const e = this.reg.get(src);
+    if (this.lost || !e || !e.w || !e.h) return null;
+    const full = !!e.tex?.t && e.gen === this.gen;
+    const tex = full ? e.tex! : e.far?.t && e.fgen === this.gen ? e.far : null;
+    if (!tex) return null;
+    // (From its far copy: half its size, each texel four pixels.)
+    const w = full ? e.w : (e.w + 1) >> 1;
+    const h = full ? e.h : (e.h + 1) >> 1;
+    const got = new Uint8ClampedArray(w * h * 4);
+    // (Its rows as uploaded, top first. The framebuffer is bound again by whatever draws next: `flush`, `frame`.)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, (this.readFb ??= gl.createFramebuffer()));
+    if (tex.layer >= 0) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.atlas, 0, tex.layer);
+    else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex.t, 0);
+    gl.readPixels(full ? e.x : e.fx, full ? e.y : e.fy, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(got.buffer));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const out = new ImageData(e.w, e.h);
+    const d = out.data;
+    if (full) d.set(got);
+    else for (let y = 0; y < e.h; y++) for (let x = 0, i = y * e.w * 4, row = (y >> 1) * w; x < e.w; x++, i += 4) d.set(got.subarray((row + (x >> 1)) * 4, (row + (x >> 1)) * 4 + 4), i);
+    // (Its colors out of its alpha again: a canvas multiplies them back in exactly, so what a 2D context then holds is the texels.)
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3]!;
+      if (a === 0 || a === 255) continue;
+      d[i] = Math.min(255, Math.round((d[i]! * 255) / a));
+      d[i + 1] = Math.min(255, Math.round((d[i + 1]! * 255) / a));
+      d[i + 2] = Math.min(255, Math.round((d[i + 2]! * 255) / a));
     }
     return out;
   }
@@ -1186,6 +1607,36 @@ class GLPainter implements Painter {
     return each;
   }
 
+  /**
+   * (Tests, `__townPadding`) The pictures placed where another, let go, had been, and how many texels of the clear pixels round them
+   * (PAD on each side) aren't clear: none, ever (`upload` clears a freed place before its next picture). Each page is read once.
+   */
+  padding(): { reused: number; dirty: number } {
+    const { gl } = this;
+    const out = { reused: 0, dirty: 0 };
+    if (this.lost) return out;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, (this.readFb ??= gl.createFramebuffer()));
+    const d = new Uint8Array(PAGE * PAGE * 4);
+    for (const pg of this.pages) {
+      const es = pg.entries.filter((e) => e.reused && e.page === pg && e.gen === this.gen);
+      if (!es.length) continue;
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.atlas, 0, pg.tex.layer);
+      gl.readPixels(0, 0, PAGE, PAGE, gl.RGBA, gl.UNSIGNED_BYTE, d);
+      for (const e of es) {
+        out.reused++;
+        for (let y = e.y - PAD; y < e.y + e.h + PAD; y++)
+          for (let x = e.x - PAD; x < e.x + e.w + PAD; x++) {
+            // (Inside the picture: on to its right edge.)
+            if (y >= e.y && y < e.y + e.h && x === e.x) x += e.w;
+            const j = (y * PAGE + x) * 4;
+            if (d[j]! | d[j + 1]! | d[j + 2]! | d[j + 3]!) out.dirty++;
+          }
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return out;
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -1220,6 +1671,10 @@ class GLCtx {
   textAlign: CanvasTextAlign = "start";
   textBaseline: CanvasTextBaseline = "alphabetic";
   filter = "none";
+  /** (paint.ts `Ctx.step`) The ramp step pictures are drawn at: in the shader. */
+  step: -1 | 0 | 1 = 0;
+  /** (paint.ts `Ctx.snow`) Snow on the pictures drawn now: 1 all over, 2 their tops (the shader's `snowGlsl`). */
+  snow: 0 | 1 | 2 = 0;
   /** The transform (a, b, c, d, e, f), the clip's rectangle (device pixels) when there is one, the stencil's level (the canvas's). */
   private readonly m = new Float64Array([1, 0, 0, 1, 0, 0]);
   private readonly clipR = new Float64Array(4);
@@ -1242,24 +1697,13 @@ class GLCtx {
   // Scratch polygons (and their clipped copies).
   private poly = new Float32Array(RF * 64);
   private polyB = new Float32Array(RF * 64);
-  private readonly texts = new Map<string, TextArt[]>();
-  private nTexts = 0;
-  private textGen = 0;
-  private static fontsGen = 0;
-  private readonly baked: Baked[] = [];
   private measure: CanvasRenderingContext2D | null = null;
 
   constructor(
     private readonly P: GLPainter,
     private readonly st: Stream,
     readonly canvas: HTMLCanvasElement,
-  ) {
-    if (!GLCtx.listening && typeof document !== "undefined") {
-      GLCtx.listening = true;
-      document.fonts?.addEventListener?.("loadingdone", () => GLCtx.fontsGen++);
-    }
-  }
-  private static listening = false;
+  ) {}
 
   // ---- State.
 
@@ -1502,8 +1946,10 @@ class GLCtx {
     let c = this.colorCache.get(s);
     if (!c) {
       c = parseColor(s, { r: 0, g: 0, b: 0, a: 1 });
-      // (Colors made fresh each frame, such as a pulse's alpha, aren't kept: the cache stays small.)
-      if (this.colorCache.size > 600) this.colorCache.clear();
+      // (Colors made fresh each frame, such as a pulse's alpha, aren't kept: the cache stays small. Nov 27: 4,000, not 600: the ground's
+      // colors alone are 1,300 (65 haze steps, 5 grounds, light and dark, face and seam), so at 600 it emptied every few frames while
+      // walking and every color was parsed again.)
+      if (this.colorCache.size > 4000) this.colorCache.clear();
       this.colorCache.set(s, c);
     }
     out.r = c.r;
@@ -1535,26 +1981,47 @@ class GLCtx {
     }
     const st = this.st;
     this.P.room(st, (n - 2) * 3);
-    // Each vertex's color packed once (most polygons are one color: packed once for all).
+    // Each vertex's color packed once (most polygons are one color: packed once for all). (Written here, not through a call a vertex: a
+    // call carrying floats boxes each one, Nov 27: about 1 MB of garbage a frame, a minor GC every two seconds or so while walking.)
     const src = this.poly;
-    if (this.packed.length < n) this.packed = new Uint32Array(n * 2);
+    if (this.packed.length < n) this.packed = new Int32Array(n * 2);
     const pk = this.packed;
-    pk[0] = this.pack(0);
-    for (let k = 1; k < n; k++) {
-      const s = k * RF;
-      pk[k] = src[s + 4] === src[4] && src[s + 5] === src[5] && src[s + 6] === src[6] && src[s + 7] === src[7] ? pk[0]! : this.pack(k);
+    for (let k = 0; k < n; k++) {
+      const s = k * RF + 4;
+      if (k > 0 && src[s] === src[4] && src[s + 1] === src[5] && src[s + 2] === src[6] && src[s + 3] === src[7]) {
+        pk[k] = pk[0]!;
+        continue;
+      }
+      const r = Math.round(Math.min(1, Math.max(0, src[s]!)) * 255);
+      const g = Math.round(Math.min(1, Math.max(0, src[s + 1]!)) * 255);
+      const b = Math.round(Math.min(1, Math.max(0, src[s + 2]!)) * 255);
+      const a = Math.round(Math.min(1, Math.max(0, src[s + 3]!)) * 255);
+      pk[k] = (a << 24) | (b << 16) | (g << 8) | r;
     }
+    const { f, u } = st;
     let o = st.n * VF;
-    for (let t = 1; t < n - 1; t++) {
-      this.put(o, 0, flags, pk[0]!);
-      this.put(o + VF, t, flags, pk[t]!);
-      this.put(o + 2 * VF, t + 1, flags, pk[t + 1]!);
-      o += 3 * VF;
-    }
+    for (let t = 1; t < n - 1; t++)
+      for (let j = 0; j < 3; j++) {
+        const k = j === 0 ? 0 : t + j - 1;
+        const s = k * RF;
+        f[o] = src[s]!;
+        f[o + 1] = src[s + 1]!;
+        f[o + 2] = src[s + 2]!;
+        f[o + 3] = src[s + 3]!;
+        u[o + 4] = pk[k]!;
+        u[o + 5] = flags;
+        f[o + 6] = src[s + 8]!;
+        f[o + 7] = src[s + 9]!;
+        f[o + 8] = src[s + 10]!;
+        f[o + 9] = src[s + 11]!;
+        f[o + 10] = src[s + 12]!;
+        f[o + 11] = src[s + 13]!;
+        o += VF;
+      }
     st.n += (n - 2) * 3;
     st.modes |= 1 << (flags & 7);
   }
-  private packed = new Uint32Array(64);
+  private packed = new Int32Array(64);
 
   /** Whether the polygon lies wholly inside the clip's rectangle (nothing to cut). */
   private insideClip(n: number): boolean {
@@ -1566,36 +2033,6 @@ class GLCtx {
       if (x < c[0]! || x > c[2]! || y < c[1]! || y > c[3]!) return false;
     }
     return true;
-  }
-
-  /** Vertex `k`'s color (premultiplied, 0 to 1) as four bytes. */
-  private pack(k: number): number {
-    const src = this.poly;
-    const s = k * RF + 4;
-    const r = Math.round(Math.min(1, Math.max(0, src[s]!)) * 255);
-    const g = Math.round(Math.min(1, Math.max(0, src[s + 1]!)) * 255);
-    const b = Math.round(Math.min(1, Math.max(0, src[s + 2]!)) * 255);
-    const a = Math.round(Math.min(1, Math.max(0, src[s + 3]!)) * 255);
-    return ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
-  }
-
-  /** Vertex `k` of `poly` into the stream at float `o`, with its packed color. */
-  private put(o: number, k: number, flags: number, color: number): void {
-    const { f, u } = this.st;
-    const src = this.poly;
-    const s = k * RF;
-    f[o] = src[s]!;
-    f[o + 1] = src[s + 1]!;
-    f[o + 2] = src[s + 2]!;
-    f[o + 3] = src[s + 3]!;
-    u[o + 4] = color;
-    u[o + 5] = flags;
-    f[o + 6] = src[s + 8]!;
-    f[o + 7] = src[s + 9]!;
-    f[o + 8] = src[s + 10]!;
-    f[o + 9] = src[s + 11]!;
-    f[o + 10] = src[s + 12]!;
-    f[o + 11] = src[s + 13]!;
   }
 
   /** Clips `poly` (n vertices) to the clip's rectangle, every attribute along (Sutherland–Hodgman); the result back in `poly`. */
@@ -1649,6 +2086,108 @@ class GLCtx {
     P[o + 11] = p3;
     P[o + 12] = p4;
     P[o + 13] = p5;
+  }
+
+  /**
+   * (Nov 27) Quads in one solid fill, as a path of them filled would draw them: quad `order[i]` (its four corners at 8 floats from
+   * `pts[order[i] * 8]`, in the current transform's space), for i from `from` to `to - 1`, those with `only[order[i]]` set (null: all).
+   * Written straight into the stream: no path, no call a point (the ground's squares, render.ts fillRuns: a thousand quads a frame).
+   */
+  quads(pts: Float64Array, order: Int32Array, from: number, to: number, only: Uint8Array | null): void {
+    if (from >= to) return;
+    const fs = this.fillStyle;
+    const c = typeof fs === "string" ? this.color(fs, this.col) : this.color("#000000", this.col);
+    const a = this.globalAlpha;
+    if (a * c.a <= 0 || this.shadowOn()) {
+      // (Never so for the ground: the path's way, the same pixels.)
+      this.beginPath();
+      for (let i = from; i < to; i++) {
+        if (only && !only[order[i]!]) continue;
+        const o = order[i]! * 8;
+        this.moveTo(pts[o]!, pts[o + 1]!);
+        this.lineTo(pts[o + 2]!, pts[o + 3]!);
+        this.lineTo(pts[o + 4]!, pts[o + 5]!);
+        this.lineTo(pts[o + 6]!, pts[o + 7]!);
+        this.closePath();
+      }
+      return this.fill();
+    }
+    const flags = M_SOLID | (this.comp() << 7);
+    const col = (Math.round(Math.min(1, Math.max(0, c.a * a)) * 255) << 24) | (Math.round(Math.min(1, Math.max(0, c.b * c.a * a)) * 255) << 16) | (Math.round(Math.min(1, Math.max(0, c.g * c.a * a)) * 255) << 8) | Math.round(Math.min(1, Math.max(0, c.r * c.a * a)) * 255);
+    const m = this.m;
+    const m0 = m[0]!, m1 = m[1]!, m2 = m[2]!, m3 = m[3]!, m4 = m[4]!, m5 = m[5]!;
+    const st = this.st;
+    const cr = this.clipR;
+    const poly = this.poly;
+    for (let i = from; i < to; i++) {
+      const q = order[i]!;
+      if (only && !only[q]) continue;
+      const o = q * 8;
+      // (Clipped by a rectangle and crossing it: the polygon's way.)
+      if (this.clipOn) {
+        let inside = true;
+        for (let k = 0; k < 4; k++) {
+          const X = m0 * pts[o + 2 * k]! + m2 * pts[o + 2 * k + 1]! + m4;
+          const Y = m1 * pts[o + 2 * k]! + m3 * pts[o + 2 * k + 1]! + m5;
+          if (X < cr[0]! || X > cr[2]! || Y < cr[1]! || Y > cr[3]!) inside = false;
+        }
+        if (!inside) {
+          this.polyRoom(4);
+          for (let k = 0; k < 4; k++) {
+            const P = k * RF;
+            poly[P] = m0 * pts[o + 2 * k]! + m2 * pts[o + 2 * k + 1]! + m4;
+            poly[P + 1] = m1 * pts[o + 2 * k]! + m3 * pts[o + 2 * k + 1]! + m5;
+            poly[P + 2] = poly[P + 3] = 0;
+            poly[P + 4] = c.r * c.a * a;
+            poly[P + 5] = c.g * c.a * a;
+            poly[P + 6] = c.b * c.a * a;
+            poly[P + 7] = c.a * a;
+            poly[P + 8] = poly[P + 9] = poly[P + 10] = poly[P + 11] = poly[P + 12] = poly[P + 13] = 0;
+          }
+          this.emitPoly(4, flags);
+          continue;
+        }
+      }
+      this.P.room(st, 6);
+      const { f, u } = st;
+      let w = st.n * VF;
+      // (A fan from the first corner, as emitPoly's: 0 1 2, 0 2 3.)
+      for (let t = 0; t < 6; t++) {
+        const k = t === 0 || t === 3 ? 0 : t === 1 ? 1 : t === 2 || t === 4 ? 2 : 3;
+        const x = pts[o + 2 * k]!;
+        const y = pts[o + 2 * k + 1]!;
+        f[w] = m0 * x + m2 * y + m4;
+        f[w + 1] = m1 * x + m3 * y + m5;
+        f[w + 2] = f[w + 3] = 0;
+        u[w + 4] = col;
+        u[w + 5] = flags;
+        f[w + 6] = f[w + 7] = f[w + 8] = f[w + 9] = f[w + 10] = f[w + 11] = 0;
+        w += VF;
+      }
+      st.n += 6;
+    }
+    st.modes |= 1 << (flags & 7);
+  }
+
+  /** Points `p0` to `p0 + k - 1` of the path into `poly`, one solid color (as `v` does each, without a call a point). */
+  private solidPoly(p0: number, k: number, c: RGBA, a: number): void {
+    const P = this.poly;
+    const px = this.px;
+    const r = c.r * c.a * a;
+    const g = c.g * c.a * a;
+    const b = c.b * c.a * a;
+    const al = c.a * a;
+    for (let i = 0; i < k; i++) {
+      const o = i * RF;
+      P[o] = px[(p0 + i) * 2]!;
+      P[o + 1] = px[(p0 + i) * 2 + 1]!;
+      P[o + 2] = P[o + 3] = 0;
+      P[o + 4] = r;
+      P[o + 5] = g;
+      P[o + 6] = b;
+      P[o + 7] = al;
+      P[o + 8] = P[o + 9] = P[o + 10] = P[o + 11] = P[o + 12] = P[o + 13] = 0;
+    }
   }
 
   // ---- Fills.
@@ -1753,7 +2292,8 @@ class GLCtx {
     if (this.np < 3) return;
     const fs = this.fillStyle;
     const c = typeof fs === "string" ? this.color(fs, this.col) : this.color("#000000", this.col);
-    if (this.shadowOn()) return this.bakeFill();
+    // (A fill's shadow isn't drawn: until Nov 28 a shadowed fill, the bubble's, was drawn into a canvas here and uploaded in the frame.
+    // A shape with a soft shadow is a picture now, asked of the picture service. A stroke's shadow is worked out per pixel: `stroke`.)
     const a = this.globalAlpha;
     if (a * c.a <= 0) return;
     const flags = M_SOLID | (this.comp() << 7);
@@ -1764,105 +2304,9 @@ class GLCtx {
       const k = p1 - p0;
       if (k < 3) continue;
       this.polyRoom(k);
-      for (let i = 0; i < k; i++) this.v(i, this.px[(p0 + i) * 2]!, this.px[(p0 + i) * 2 + 1]!, 0, 0, c, a);
+      this.solidPoly(p0, k, c, a);
       this.emitPoly(k, flags);
     }
-  }
-
-  /**
-   * A fill with a shadow (the speech bubble): drawn once into a canvas by a 2D context, shadow and all, kept by its shape,
-   * colors and shadow, and laid on at the nearest device pixel.
-   */
-  private bakeFill(): void {
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    for (let i = 0; i < this.np; i++) {
-      const x = this.px[i * 2]!;
-      const y = this.px[i * 2 + 1]!;
-      if (x < x0) x0 = x;
-      if (y < y0) y0 = y;
-      if (x > x1) x1 = x;
-      if (y > y1) y1 = y;
-    }
-    // (A shape laid on whole device pixels (the bubble) keeps its corner as the speaker moves: a hair under a whole one is that one.)
-    const bx = Math.floor(x0 + 1e-6);
-    const by = Math.floor(y0 + 1e-6);
-    // Its key: the shape (a quarter pixel) from its corner, its fill, its shadow, its alpha.
-    let h = 2166136261;
-    const mixIn = (v: number) => (h = Math.imul(h ^ (v | 0), 16777619));
-    for (let i = 0; i < this.np; i++) {
-      mixIn(Math.round((this.px[i * 2]! - bx) * 4));
-      mixIn(Math.round((this.px[i * 2 + 1]! - by) * 4));
-    }
-    for (let s = 0; s < this.nSub; s++) mixIn(this.sub[s]! * 31 + this.closed[s]!);
-    const fs = this.fillStyle as string;
-    for (let i = 0; i < fs.length; i++) mixIn(fs.charCodeAt(i));
-    for (let i = 0; i < this.shadowColor.length; i++) mixIn(this.shadowColor.charCodeAt(i));
-    mixIn(Math.round(this.shadowBlur * 16));
-    mixIn(Math.round(this.shadowOffsetX * 16));
-    mixIn(Math.round(this.shadowOffsetY * 16));
-    const key = h >>> 0;
-    let b: Baked | undefined;
-    for (const e of this.baked) if (e.key === key) b = e;
-    if (!b) {
-      const blur = this.shadowBlur;
-      const pad = Math.ceil(blur * 1.6 + Math.max(Math.abs(this.shadowOffsetX), Math.abs(this.shadowOffsetY)) * this.unit()) + 2;
-      const old = this.baked.length >= BAKE_MAX ? this.baked.reduce((a, e) => (a.used <= e.used ? a : e)) : null;
-      const cv = old?.cv ?? document.createElement("canvas");
-      cv.width = Math.ceil(x1 - bx) + 2 * pad + 1;
-      cv.height = Math.ceil(y1 - by) + 2 * pad + 1;
-      const g = art2d(cv);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(0, 0, cv.width, cv.height);
-      g.shadowColor = this.shadowColor;
-      g.shadowBlur = blur;
-      // (Shadow offsets are in the canvas's pixels, whatever the transform: as on the town's canvas.)
-      g.shadowOffsetX = this.shadowOffsetX;
-      g.shadowOffsetY = this.shadowOffsetY;
-      g.fillStyle = this.fillStyle as string;
-      g.beginPath();
-      for (let s = 0; s < this.nSub; s++) {
-        const p0 = this.sub[s]!;
-        const p1 = s + 1 < this.nSub ? this.sub[s + 1]! : this.np;
-        for (let i = p0; i < p1; i++) {
-          const X = this.px[i * 2]! - bx + pad;
-          const Y = this.px[i * 2 + 1]! - by + pad;
-          if (i === p0) g.moveTo(X, Y);
-          else g.lineTo(X, Y);
-        }
-        if (this.closed[s]) g.closePath();
-      }
-      g.fill();
-      if (old) {
-        old.key = key;
-        old.ox = pad;
-        old.oy = pad;
-        b = old;
-        this.P.changed(cv);
-      } else this.baked.push((b = { key, cv, ox: pad, oy: pad, used: 0 }));
-    }
-    b.used = this.P.frameNo;
-    this.deviceImage(b.cv, bx - b.ox, by - b.oy, this.globalAlpha);
-  }
-
-  /** A canvas laid on 1:1 at device pixel (x, y), nearest (text, baked fills). */
-  private deviceImage(cv: HTMLCanvasElement, x: number, y: number, a: number): void {
-    const e = this.P.entry(cv);
-    if (!e || a <= 0) return;
-    const { tex, u0, v0, u1, v1 } = this.uvOf(e, 0, 0, cv.width, cv.height);
-    const slot = this.P.slot(this.st, tex);
-    const flags = M_TEX | (slot << 9) | (this.comp() << 7);
-    const c = this.white(a);
-    this.polyRoom(4);
-    const w = cv.width;
-    const h = cv.height;
-    this.v(0, x, y, u0, v0, c, 1);
-    this.v(1, x + w, y, u1, v0, c, 1);
-    this.v(2, x + w, y + h, u1, v1, c, 1);
-    this.v(3, x, y + h, u0, v1, c, 1);
-    this.emitPoly(4, flags);
   }
 
   private white(a: number): RGBA {
@@ -1872,17 +2316,24 @@ class GLCtx {
     return c;
   }
 
-  private readonly uv = { tex: null as unknown as Tex, u0: 0, v0: 0, u1: 0, v1: 0, ox: 0, oy: 0, tw: 1, th: 1 };
+  private readonly uv = { tex: null as unknown as Tex, u0: 0, v0: 0, u1: 0, v1: 0, ox: 0, oy: 0, tw: 1, th: 1, k: 1 };
   /** Texture coordinates of the source rectangle (sx, sy, sw, sh) of an entry (or a layer's texture). */
   private uvOf(e: Entry | Tex, sx: number, sy: number, sw: number, sh: number) {
     const r = this.uv;
+    r.k = 1;
     if ("src" in e) {
-      const t = e.tex!;
+      // (Its full page where that's on the GPU; else its far copy, half the size: phase 4, a district in from afar.)
+      const full = !!e.tex && e.gen === this.P.gen;
+      const t = full ? e.tex! : e.far!;
       r.tex = t;
-      r.ox = e.x;
-      r.oy = e.y;
+      r.ox = full ? e.x : e.fx;
+      r.oy = full ? e.y : e.fy;
       r.tw = t.w;
       r.th = t.h;
+      if (!full) {
+        r.k = 0.5;
+        this.P.farNow++;
+      }
     } else {
       r.tex = e;
       r.ox = 0;
@@ -1890,10 +2341,10 @@ class GLCtx {
       r.tw = e.w;
       r.th = e.h;
     }
-    r.u0 = (r.ox + sx) / r.tw;
-    r.v0 = (r.oy + sy) / r.th;
-    r.u1 = (r.ox + sx + sw) / r.tw;
-    r.v1 = (r.oy + sy + sh) / r.th;
+    r.u0 = (r.ox + sx * r.k) / r.tw;
+    r.v0 = (r.oy + sy * r.k) / r.th;
+    r.u1 = (r.ox + (sx + sw) * r.k) / r.tw;
+    r.v1 = (r.oy + (sy + sh) * r.k) / r.th;
     return r;
   }
 
@@ -1922,6 +2373,10 @@ class GLCtx {
   private strokeStrip(hw: number, half: number, c: RGBA, a: number, flags: number, sigma: number, ox: number, oy: number): void {
     const P = this.px;
     const soft = (flags & 7) === M_SOFTLINE;
+    const cr = c.r * c.a * a;
+    const cg = c.g * c.a * a;
+    const cb = c.b * c.a * a;
+    const ca = c.a * a;
     for (let s = 0; s < this.nSub; s++) {
       const p0 = this.sub[s]!;
       let p1 = s + 1 < this.nSub ? this.sub[s + 1]! : this.np;
@@ -1944,7 +2399,7 @@ class GLCtx {
         if (ip >= 0) {
           const dx = P[(p0 + i) * 2]! - P[(p0 + ip) * 2]!;
           const dy = P[(p0 + i) * 2 + 1]! - P[(p0 + ip) * 2 + 1]!;
-          const l = Math.hypot(dx, dy) || 1;
+          const l = Math.sqrt(dx * dx + dy * dy) || 1;
           n1x = -dy / l;
           n1y = dx / l;
           nx += n1x;
@@ -1954,12 +2409,12 @@ class GLCtx {
         if (inx >= 0) {
           const dx = P[(p0 + inx) * 2]! - P[(p0 + i) * 2]!;
           const dy = P[(p0 + inx) * 2 + 1]! - P[(p0 + i) * 2 + 1]!;
-          const l = Math.hypot(dx, dy) || 1;
+          const l = Math.sqrt(dx * dx + dy * dy) || 1;
           if (!have) ((n1x = -dy / l), (n1y = dx / l));
           nx += -dy / l;
           ny += dx / l;
         }
-        const l = Math.hypot(nx, ny);
+        const l = Math.sqrt(nx * nx + ny * ny);
         if (l < 1e-6) {
           off[i * 2] = n1x;
           off[i * 2 + 1] = n1y;
@@ -1986,10 +2441,23 @@ class GLCtx {
         const box = off[B * 2]! * half;
         const boy = off[B * 2 + 1]! * half;
         const d = soft ? half : 0;
-        this.v(0, ax - aox, ay - aoy, -d, 0, c, a, hw, sigma);
-        this.v(1, bx - box, by - boy, -d, 0, c, a, hw, sigma);
-        this.v(2, bx + box, by + boy, d, 0, c, a, hw, sigma);
-        this.v(3, ax + aox, ay + aoy, d, 0, c, a, hw, sigma);
+        // (The four corners written here, not through `v`: Nov 27, a call carrying floats boxes each.)
+        const Q = this.poly;
+        for (let q = 0; q < 4; q++) {
+          const o = q * RF;
+          const sg = q < 2 ? -1 : 1;
+          Q[o] = q === 0 || q === 3 ? ax + sg * aox : bx + sg * box;
+          Q[o + 1] = q === 0 || q === 3 ? ay + sg * aoy : by + sg * boy;
+          Q[o + 2] = sg * d;
+          Q[o + 3] = 0;
+          Q[o + 4] = cr;
+          Q[o + 5] = cg;
+          Q[o + 6] = cb;
+          Q[o + 7] = ca;
+          Q[o + 8] = hw;
+          Q[o + 9] = sigma;
+          Q[o + 10] = Q[o + 11] = Q[o + 12] = Q[o + 13] = 0;
+        }
         this.emitPoly(4, flags);
       }
     }
@@ -2147,7 +2615,7 @@ class GLCtx {
     if (a <= 0 || !dw || !dh) return;
     const { tex, u0, v0, u1, v1 } = this.uvOf(e, sx, sy, sw, sh);
     const slot = this.P.slot(this.st, tex);
-    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7);
+    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0) | (this.snow << 24);
     const c = this.white(a);
     const m = this.m;
     this.polyRoom(4);
@@ -2157,6 +2625,25 @@ class GLCtx {
       this.v(i, m[0]! * X + m[2]! * Y + m[4]!, m[1]! * X + m[3]! * Y + m[5]!, i === 1 || i === 2 ? u1 : u0, i >= 2 ? v1 : v0, c, 1);
     }
     this.emitPoly(4, flags);
+  }
+  /** (paint.ts `Ctx.drawPoly`) A picture's pixels inside a convex polygon, each corner (x, y) showing the picture's (x + ox, y + oy). */
+  drawPoly(img: CanvasImageSource, pts: ArrayLike<number>, n: number, ox: number, oy: number): void {
+    const e = this.P.entry(img);
+    const a = this.globalAlpha;
+    if (!e || a <= 0 || n < 3) return;
+    const r = this.uvOf(e, 0, 0, 0, 0);
+    const slot = this.P.slot(this.st, r.tex);
+    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0) | (this.snow << 24);
+    const c = this.white(a);
+    const m = this.m;
+    const { tw, th, k } = r;
+    this.polyRoom(n);
+    for (let i = 0; i < n; i++) {
+      const X = pts[2 * i]!;
+      const Y = pts[2 * i + 1]!;
+      this.v(i, m[0]! * X + m[2]! * Y + m[4]!, m[1]! * X + m[3]! * Y + m[5]!, (r.ox + (ox + X) * k) / tw, (r.oy + (oy + Y) * k) / th, c, 1);
+    }
+    this.emitPoly(n, flags);
   }
 
   /**
@@ -2207,7 +2694,7 @@ class GLCtx {
     this.emitPoly(4, flags);
   }
 
-  // ---- Text: each string drawn once into a canvas (per font, style and alignment), laid on at the nearest device pixel.
+  // ---- Text is never drawn here (a string is a picture, made by the picture service); only measured.
 
   measureText(text: string): TextMetrics {
     const g = this.measuring();
@@ -2218,102 +2705,4 @@ class GLCtx {
   private measuring(): CanvasRenderingContext2D {
     return (this.measure ??= document.createElement("canvas").getContext("2d")!);
   }
-
-  fillText(text: string, x: number, y: number): void {
-    this.text(text, x, y, 0);
-  }
-
-  strokeText(text: string, x: number, y: number): void {
-    this.text(text, x, y, this.lineWidth);
-  }
-
-  private text(text: string, x: number, y: number, stroke: number): void {
-    const a = this.globalAlpha;
-    if (a <= 0) return;
-    if (this.textGen !== GLCtx.fontsGen) {
-      // (A web font came: what was drawn in the fallback is drawn again. Not what was drawn in its own font: any font's load, the
-      // chat's included, drew every string again, and uploaded it, Nov 25.)
-      this.textGen = GLCtx.fontsGen;
-      this.nTexts = 0;
-      for (const [k, list] of this.texts) {
-        const keep = list.filter((t) => t.ready);
-        if (keep.length) this.texts.set(k, keep);
-        else this.texts.delete(k);
-        this.nTexts += keep.length;
-      }
-    }
-    const style = (stroke ? this.strokeStyle : this.fillStyle) as string;
-    const scale = Math.round(this.unit() * 100) / 100;
-    let list = this.texts.get(text);
-    let art: TextArt | undefined;
-    if (list)
-      for (const t of list)
-        if (t.font === this.font && t.align === this.textAlign && t.base === this.textBaseline && t.style === style && t.stroke === stroke && t.scale === scale && (!stroke || t.join === this.lineJoin)) {
-          art = t;
-          break;
-        }
-    if (!art) {
-      art = this.drawText(text, style, stroke, scale);
-      if (!list) this.texts.set(text, (list = []));
-      list.push(art);
-      this.nTexts++;
-      if (this.nTexts > TEXT_MAX) this.forgetTexts();
-    }
-    art.used = this.P.frameNo;
-    const m = this.m;
-    const X = m[0]! * x + m[2]! * y + m[4]!;
-    const Y = m[1]! * x + m[3]! * y + m[5]!;
-    this.deviceImage(art.cv, Math.round(X) - art.ox, Math.round(Y) - art.oy, a);
-  }
-
-  private drawText(text: string, style: string, stroke: number, scale: number): TextArt {
-    const g = this.measuring();
-    g.font = this.font;
-    g.textAlign = this.textAlign;
-    g.textBaseline = this.textBaseline;
-    const mt = g.measureText(text);
-    const pad = stroke + 2;
-    const left = Math.ceil((mt.actualBoundingBoxLeft + pad) * scale);
-    const top = Math.ceil((mt.actualBoundingBoxAscent + pad) * scale);
-    const cv = upName(document.createElement("canvas"), "text");
-    cv.width = Math.max(1, left + Math.ceil((mt.actualBoundingBoxRight + pad) * scale));
-    cv.height = Math.max(1, top + Math.ceil((mt.actualBoundingBoxDescent + pad) * scale));
-    const c = art2d(cv);
-    c.setTransform(scale, 0, 0, scale, left, top);
-    c.font = this.font;
-    c.textAlign = this.textAlign;
-    c.textBaseline = this.textBaseline;
-    if (stroke) {
-      c.lineWidth = stroke;
-      c.lineJoin = this.lineJoin;
-      c.strokeStyle = style;
-      c.strokeText(text, 0, 0);
-    } else {
-      c.fillStyle = style;
-      c.fillText(text, 0, 0);
-    }
-    let ready = true;
-    try {
-      ready = !document.fonts?.check || document.fonts.check(this.font);
-    } catch {
-      /* (a font string it can't read: as drawn) */
-    }
-    return { text, font: this.font, align: this.textAlign, base: this.textBaseline, style, stroke, join: this.lineJoin, scale, cv, ox: left, oy: top, used: 0, ready };
-  }
-
-  /** Drops the strings least lately drawn (half of them). */
-  private forgetTexts(): void {
-    const all: TextArt[] = [];
-    for (const l of this.texts.values()) all.push(...l);
-    all.sort((a, b) => a.used - b.used);
-    const cut = all[Math.floor(all.length / 2)]!.used;
-    for (const [k, l] of this.texts) {
-      const keep = l.filter((t) => t.used > cut);
-      if (keep.length) this.texts.set(k, keep);
-      else this.texts.delete(k);
-    }
-    this.nTexts = 0;
-    for (const l of this.texts.values()) this.nTexts += l.length;
-  }
 }
-

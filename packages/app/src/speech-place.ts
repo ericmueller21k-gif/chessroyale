@@ -1,0 +1,265 @@
+/**
+ * Where a speech bubble stands by its speaker (Eric, Dec 2: "we should be measuring the space and using the space we have above these
+ * guys when they talk"): one rule for every figure's words, measured from the page as laid out now.
+ *
+ * - **His head** is read from his drawing as shown now (`drawnHead`): the top of the drawn pixels, and the columns drawn in the top part
+ *   of him. A figure that grows, crouches or turns is measured as he is, never by one number per character.
+ * - **Above him** when the room is there: the bubble's bottom a tail's length over his head, its tail pointing down at him, slid
+ *   sideways only as far as its tail still reaches his head; never over a panel, the chat, your pawn or your team's, the board, the bars
+ *   or off the screen. Where something beside his head stands taller (a party's teammates by the God King), a little higher (ABOVE_RISE).
+ * - **Its pop-in** (`gk-bubble-in`) starts BUBBLE_DIP lower: kept clear of what's below the box too.
+ * - **Else beside him**, on the side with more room, level with his head, its tail pointing at him; never over his face, the board's
+ *   squares, the bars or off the screen (a soft panel, the moves list, may be covered then).
+ * - Neither fits: null, and the box keeps its own place (SpeechBox then only keeps it on the screen).
+ *
+ * `choosePlace` is pure (unit-tested); `placeBubble` reads the page and calls it.
+ */
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+export type Tail = "down" | "left" | "right";
+/** Where the bubble goes (page px, its top-left), which way its tail points and where along that edge it sits (px from its left or top). */
+export interface Place {
+  left: number;
+  top: number;
+  tail: Tail;
+  at: number;
+  /** Narrower than its own width (px, its border box), its words wrapped to fit the room there is: a tablet's figure between the menu and the board. */
+  width?: number;
+  /** In the speech font's smaller size (`fit1`, 8 px) as well: the narrowest rooms. */
+  small?: boolean;
+}
+
+/** The gap between the bubble's edge and the head it points at: the tail's length and a little air. */
+export const BUBBLE_GAP = 14;
+/** The tail keeps this far from a corner of the box (its square is 12 px and the frame 3), or at its middle on a smaller box. */
+const TAIL_INSET = 18;
+/** The share of his drawn height counted as his head (the face a bubble must never cover). */
+export const HEAD_SHARE = 0.3;
+
+/** Things a bubble never covers (the board's squares, the bars, your clock's row, the top tools). */
+export const HARD_SEL = ".hb-board, .boss-bar, .boss-dock-main, .hud-row, .gm-tools";
+/** The same while its speaker stands on the board (`awayFigure`): over the squares by him is where his words go then. */
+export const HARD_AWAY_SEL = ".boss-bar, .boss-dock-main, .hud-row, .gm-tools";
+const hardSel = (away: boolean) => (away ? HARD_AWAY_SEL : HARD_SEL);
+
+/**
+ * Where a speaker stands while a moment draws him away from his spot (Eric, Dec 4: the Stranger struck at e4 and his words stayed by his
+ * empty place: "it ... needs to follow him"): his figure at home hidden (a computer's `.boss-char-sprite` while `.boss-moment` draws him
+ * elsewhere, styles.css) and his drawing shown by a moment (`.boss-moment`, BossEffect.tsx `BossMoment`: any boss's, any move onto the
+ * board), by his drawing's id (`data-fx`, his box's `data-ch`). Null at home. One rule for every boss: his words are placed by this
+ * figure's head as by his own (placeBubble), and where that can't be done they wait, hidden, until he's back (SpeechBox).
+ */
+export function awayFigure(home: HTMLCanvasElement): HTMLCanvasElement | null {
+  if (getComputedStyle(home).visibility !== "hidden") return null;
+  const id = home.closest<HTMLElement>("[data-ch]")?.dataset.ch;
+  if (!id) return null;
+  for (const c of document.querySelectorAll<HTMLCanvasElement>(`canvas.boss-moment[data-fx="${CSS.escape(id)}"]`))
+    if (c.getClientRects().length && getComputedStyle(c).visibility !== "hidden") return c;
+  return null;
+}
+/**
+ * Things a bubble keeps off when it stands above a head, but may cover beside one: the side panels and the chat, your pawn, and a
+ * party's teammates and their checks (Dec 3: on a computer they stand taller than the God King beside them, and his words sat on their
+ * heads, over their checks).
+ */
+export const SOFT_SEL = ".dk-panel, .under-board, .you-pawn, .dk-mate-art, .dk-mate-state";
+/** How far below its place a bubble's pop-in starts (`gk-bubble-in`, styles.css: 6 px down, rising in 3 steps). */
+export const BUBBLE_DIP = 6;
+/**
+ * How much higher than a tail's length over his head a bubble may stand above him when that spot is taken (well inside TAIL_REACH, so a
+ * kept line still fits as he breathes).
+ */
+export const ABOVE_RISE = 24;
+
+const hits = (a: Box, b: Box) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** The values from `from` toward both ends of [lo, hi], nearest first, `step` apart (and the ends). */
+function around(from: number, lo: number, hi: number, step = 4): number[] {
+  if (hi < lo) return [];
+  const c = clamp(from, lo, hi);
+  const out = [c];
+  for (let d = step; c - d >= lo || c + d <= hi; d += step) {
+    if (c - d >= lo) out.push(c - d);
+    if (c + d <= hi) out.push(c + d);
+  }
+  if (!out.includes(lo)) out.push(lo);
+  if (!out.includes(hi)) out.push(hi);
+  return out;
+}
+
+/**
+ * Where a `w` × `h` bubble goes for a speaker whose head is `head`, inside `bounds`, never over `hard`, and above him never over `soft`
+ * either; see the top of this file. Null when it fits neither above nor beside.
+ */
+export function choosePlace(w: number, h: number, head: Box, bounds: Box, hard: readonly Box[], soft: readonly Box[], gap = BUBBLE_GAP): Place | null {
+  const cx = (head.left + head.right) / 2;
+  // (Clear of his head where it stands, and of everything else down to where its pop-in starts: BUBBLE_DIP lower.)
+  const clear = (b: Box, list: readonly Box[]) => !hits(b, head) && list.every((o) => !hits({ ...b, bottom: b.bottom + BUBBLE_DIP }, o));
+  // Above: its bottom `gap` over his head, slid sideways no further than its tail is still over his head; then a step higher at a time,
+  // up to ABOVE_RISE, when something beside his head stands taller (whole pixels, as it's drawn).
+  const all = [...hard, ...soft];
+  const inX = Math.min(TAIL_INSET, w / 2);
+  const lefts = around(cx - w / 2, Math.max(bounds.left, head.left - w + inX), Math.min(bounds.right - w, head.right - inX));
+  for (let rise = 0; rise <= ABOVE_RISE; rise += 2) {
+    const top = Math.round(head.top - gap - h) - rise;
+    if (top < bounds.top) break;
+    for (const left of lefts) {
+      const b = { left: Math.round(left), top, right: Math.round(left) + w, bottom: top + h };
+      // (Its tail at his head's middle, or as near it as the box's corner allows: over his head either way.)
+      if (clear(b, all)) return { left: b.left, top, tail: "down", at: Math.round(clamp(cx - b.left, inX, w - inX)) };
+    }
+  }
+  // Beside: on the side with more room, its tail at his head's middle height, slid up or down no further than the tail still reaches it.
+  const cy = (head.top + head.bottom) / 2;
+  const rightRoom = bounds.right - head.right;
+  const leftRoom = head.left - bounds.left;
+  const sides: ("right" | "left")[] = rightRoom >= leftRoom ? ["right", "left"] : ["left", "right"];
+  for (const list of [[...hard, ...soft], hard]) {
+    for (const side of sides) {
+      const left = side === "right" ? head.right + gap : head.left - gap - w;
+      if (left < bounds.left || left + w > bounds.right) continue;
+      // (A short box, one row: its tail as near its middle as its corners allow.)
+      const inY = Math.min(TAIL_INSET, h / 2);
+      for (const t of around(cy - h / 2, Math.max(bounds.top, cy - h + inY), Math.min(bounds.bottom - h, cy - inY))) {
+        const b = { left, top: t, right: left + w, bottom: t + h };
+        // (The tail points back at him: on its left edge when it stands right of him.)
+        if (clear(b, list)) return { left: Math.round(left), top: Math.round(t), tail: side === "right" ? "left" : "right", at: Math.round(clamp(cy - t, inY, h - inY)) };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * His head as drawn now, on the page: the top of his drawn pixels and the columns drawn in his top HEAD_SHARE, read from his canvas
+ * (mirrored or not, at its size). Null when it isn't laid out; his canvas's box when its pixels can't be read.
+ */
+export function drawnHead(cv: HTMLCanvasElement): Box | null {
+  const r = cv.getBoundingClientRect();
+  if (!r.width || !r.height || !cv.width || !cv.height) return null;
+  let data: Uint8ClampedArray;
+  try {
+    const g = cv.getContext("2d", { willReadFrequently: true });
+    if (!g) return { left: r.left, top: r.top, right: r.right, bottom: r.top + r.height * HEAD_SHARE };
+    data = g.getImageData(0, 0, cv.width, cv.height).data;
+  } catch {
+    return { left: r.left, top: r.top, right: r.right, bottom: r.top + r.height * HEAD_SHARE };
+  }
+  const W = cv.width;
+  const H = cv.height;
+  const solid = (x: number, y: number) => data[(y * W + x) * 4 + 3]! > 40;
+  let y0 = -1;
+  let y1 = -1;
+  for (let y = 0; y < H && y0 < 0; y++) for (let x = 0; x < W; x++) if (solid(x, y)) (y0 = y), (x = W);
+  if (y0 < 0) return null;
+  for (let y = H - 1; y >= y0 && y1 < 0; y--) for (let x = 0; x < W; x++) if (solid(x, y)) (y1 = y), (x = W);
+  const yHead = y0 + Math.max(6, Math.round((y1 - y0 + 1) * HEAD_SHARE));
+  let x0 = W;
+  let x1 = -1;
+  for (let y = y0; y < Math.min(H, yHead); y++)
+    for (let x = 0; x < W; x++)
+      if (solid(x, y)) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+      }
+  const kx = r.width / W;
+  const ky = r.height / H;
+  // (Drawn mirrored about his feet: his own transform turns him, as BossCharacter's drawnMirrored reads it.)
+  const mirrored = new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0;
+  const left = mirrored ? r.right - (x1 + 1) * kx : r.left + x0 * kx;
+  const right = mirrored ? r.right - x0 * kx : r.left + (x1 + 1) * kx;
+  return { left, top: r.top + y0 * ky, right, bottom: r.top + yHead * ky };
+}
+
+const visibleBoxes = (sel: string, not: Element): Box[] =>
+  [...document.querySelectorAll(sel)]
+    .filter((e) => !e.contains(not) && !not.contains(e))
+    .map((e) => e.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
+
+/** The room a bubble may use: the window, less a computer's side menu at its left and past the game screen's right edge. */
+export function bubbleBounds(e: Element, margin = 4): Box {
+  const nav = document.querySelector(".gm-frame > .fd-side")?.getBoundingClientRect();
+  const minX = nav && nav.width > 0 && nav.right < innerWidth / 2 ? Math.ceil(nav.right) : 0;
+  const clip = e.closest(".screen")?.getBoundingClientRect();
+  const maxX = clip && clip.width > 0 ? Math.min(innerWidth, Math.floor(clip.right)) : innerWidth;
+  return { left: minX + margin, top: margin, right: maxX - margin, bottom: innerHeight - margin };
+}
+
+/** How much further than BUBBLE_GAP a kept bubble may end up from his head (he crouched, knelt) before it's placed again by it. */
+export const TAIL_REACH = 40;
+
+/**
+ * Whether a bubble `e` standing at `box` (page px), its tail pointing `tail`, still fits by a speaker whose head is `head`: its tail still
+ * reaches his head (over it, or level with it beside him, no more than TAIL_REACH further off than it was placed), it's clear of his head
+ * and a tail's length around it, inside its room, and over none of the things it never covers (nor, above him, those it keeps off
+ * there). A line keeps its place while it does (SpeechBox).
+ */
+export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away = false): boolean {
+  const far = BUBBLE_GAP + TAIL_REACH;
+  const reaches =
+    tail === "down"
+      ? box.left < head.right && box.right > head.left && head.top - box.bottom <= far
+      : box.top < head.bottom && box.bottom > head.top && (tail === "left" ? box.left - head.right : head.left - box.right) <= far;
+  if (!reaches) return false;
+  const b = bubbleBounds(e);
+  const reach = 8;
+  const near = { left: head.left - reach, top: head.top - reach, right: head.right + reach, bottom: head.bottom + reach };
+  const inside = box.left >= b.left - 0.5 && box.top >= b.top - 0.5 && box.right <= b.right + 0.5 && box.bottom <= b.bottom + 0.5;
+  if (!inside || hits(box, near) || visibleBoxes(hardSel(away), e).some((o) => hits(box, o))) return false;
+  // (Above him, clear of what it keeps off there too, as placed (placeBubble: what stands on his head aside): a teammate or the chat
+  // come in under a line carried from a screen without them.)
+  return tail !== "down" || visibleBoxes(SOFT_SEL, e).every((o) => !hits(box, o) || hits(o, head));
+}
+
+/** The narrowest a bubble is made to fit a room (px, its border box): a word or two a row in the speech font. */
+export const BUBBLE_MIN_W = 96;
+
+/**
+ * Where a bubble `e` goes for a speaker whose head is `head` (drawnHead), from the page as laid out now (choosePlace); at its own
+ * width first, then narrower a step at a time (its words wrapped, down to BUBBLE_MIN_W) when the room there is is narrower. With its
+ * own size (`w`, `h`: its width set by its CSS, not by a placement), so a caller can tell when its words or font changed. Undefined when
+ * it isn't laid out.
+ */
+export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = false): { place: Place | null; w: number; h: number } | undefined {
+  if (!e.getClientRects().length) return undefined;
+  // (Its own size, a placement's width and font taken off for the measure (`ownSmall`: its own fit step made it small): offsetWidth and
+  // offsetHeight, not its box, which its entrance moves.)
+  const was = e.style.width;
+  const wasSmall = e.classList.contains("fit1");
+  e.style.width = "";
+  e.classList.toggle("fit1", ownSmall);
+  const w = e.offsetWidth;
+  const h = e.offsetHeight;
+  if (!w || !h) {
+    e.style.width = was;
+    e.classList.toggle("fit1", wasSmall);
+    return undefined;
+  }
+  const hard = visibleBoxes(hardSel(away), e);
+  const soft = visibleBoxes(SOFT_SEL, e).filter((b) => !hits(b, head));
+  const bounds = bubbleBounds(e);
+  let place = choosePlace(w, h, head, bounds, hard, soft);
+  // (Narrower a step at a time; then in the smaller font, from its own width down.)
+  const small = ownSmall;
+  for (const fit of small ? [true] : [false, true]) {
+    if (place) break;
+    e.classList.toggle("fit1", fit);
+    e.style.width = "";
+    for (let tw = e.offsetWidth - (fit ? 0 : 16); !place && tw >= BUBBLE_MIN_W * (fit ? 8 / 9 : 1); tw -= 8) {
+      e.style.width = `${tw}px`;
+      const p = choosePlace(e.offsetWidth, e.offsetHeight, head, bounds, hard, soft);
+      if (p) place = { ...p, width: tw, ...(fit && !small ? { small: true } : {}) };
+    }
+  }
+  e.classList.toggle("fit1", wasSmall);
+  e.style.width = was;
+  return { place, w, h };
+}

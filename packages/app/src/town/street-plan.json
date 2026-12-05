@@ -122,6 +122,152 @@
    "cam": 90
   }
  ],
+ "districts": [
+  {
+   "id": "meadow-w",
+   "name": "Meadow Street West",
+   "squares": [
+    [
+     0,
+     0,
+     12,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "meadow-c",
+   "name": "Meadow Street Middle",
+   "squares": [
+    [
+     13,
+     0,
+     32,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "meadow-e",
+   "name": "Meadow Street East",
+   "squares": [
+    [
+     33,
+     0,
+     53,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "south-w",
+   "name": "South Street West",
+   "squares": [
+    [
+     0,
+     10,
+     12,
+     22
+    ]
+   ]
+  },
+  {
+   "id": "south-c",
+   "name": "South Street Middle",
+   "squares": [
+    [
+     13,
+     10,
+     32,
+     22
+    ]
+   ]
+  },
+  {
+   "id": "south-e",
+   "name": "South Street East",
+   "squares": [
+    [
+     33,
+     10,
+     53,
+     22
+    ]
+   ]
+  },
+  {
+   "id": "park-w",
+   "name": "Fountain Street West",
+   "squares": [
+    [
+     0,
+     23,
+     12,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "park-c",
+   "name": "The Park",
+   "squares": [
+    [
+     13,
+     23,
+     32,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "park-e",
+   "name": "Fountain Street East",
+   "squares": [
+    [
+     33,
+     23,
+     53,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "north-w",
+   "name": "Colosseum Row West",
+   "squares": [
+    [
+     0,
+     35,
+     12,
+     53
+    ]
+   ]
+  },
+  {
+   "id": "north-c",
+   "name": "The Colosseum",
+   "squares": [
+    [
+     13,
+     35,
+     32,
+     53
+    ]
+   ]
+  },
+  {
+   "id": "north-e",
+   "name": "Colosseum Row East",
+   "squares": [
+    [
+     33,
+     35,
+     53,
+     53
+    ]
+   ]
+  }
+ ],
  "start": {
   "c": 22,
   "r": 25,
@@ -1384,12 +1530,6 @@
    "kind": "lamp",
    "x": 4,
    "y": 26,
-   "v": 0
-  },
-  {
-   "kind": "lamp",
-   "x": 1,
-   "y": 39,
    "v": 0
   },
   {

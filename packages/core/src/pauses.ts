@@ -16,11 +16,19 @@ import { BOSS_ROSTER, bossDef, bossInText } from "./boss.ts";
  *     reward is granted while it's on (the result's XP box says so). Levels reached are paid at the next counted game after it.
  *   - "leave-penalties": ranked's leave rules (PAUSE_LEAVE_PENALTIES, Nov 9; LEAVES): no dodge or leave is charged or marked, and no
  *     lockout or delayed queue applies while it's on (if they misfire). Games play as usual.
+ *   - "mode-ranks": 50 v 50's and Squads' ranks (PAUSE_MODE_RANKS, Nov 30; MODE_RANKS_LIVE): matches play and their results are kept, but no mode rank
+ *     is read, moved or shown while it's on (nobody's rank changes; a match ending meanwhile counts for nobody's rank).
+ *   - "points-back": Rank Protection's points back (PAUSE_POINTS_BACK, Dec 2; server rank-protection.ts): a person's ban still lists
+ *     what its opponents lost, but nothing is paid while it's on; it's all paid once it's off. Nothing in the app changes.
+ *   - "signin": signing in (PAUSE_SIGNIN, Dec 3, the accounts audit): no code is emailed or checked and no Google sign-in starts or
+ *     finishes while it's on; everyone already signed in stays signed in, and guests play as guests.
  *   - "payments": buying coins (PAUSE_PAYMENTS, Nov 26; the payments design's section 1): every Buy greyed with its line ("Buying is
  *     paused for a moment."), no new checkout or band answer; a checkout already paid is still credited, refunds still work.
+ *   - "events": the Weekly Cup (PAUSE_EVENTS, Dec 3; docs/areas/events.md): sign-up closes and the Events card says so; an event already
+ *     running finishes, and one due to start while it's on is cancelled for that week.
  *   - "boss:<id>": one boss (PAUSE_BOSS_<ID>): never met, at random or picked.
  */
-export const PAUSABLE = ["classic", "crowd", "raid", "squads", "ranked1v1", "solo", "shop", "friends", "town-chat", "rewards", "leave-penalties", "payments"] as const;
+export const PAUSABLE = ["classic", "crowd", "raid", "squads", "ranked1v1", "solo", "shop", "friends", "town-chat", "rewards", "leave-penalties", "mode-ranks", "points-back", "payments", "signin", "events"] as const;
 export type Pausable = (typeof PAUSABLE)[number] | `boss:${string}`;
 
 /** Every switch there is: the parts above, then one per boss in the roster. */
@@ -42,7 +50,11 @@ const NAMES: Record<(typeof PAUSABLE)[number], string> = {
   "town-chat": "Town chat is",
   rewards: "Rewards are",
   "leave-penalties": "Leave penalties are",
+  "mode-ranks": "Mode ranks are",
+  "points-back": "Points back are",
   payments: "Buying coins is",
+  signin: "Signing in is",
+  events: "Events are",
 };
 
 /** Parts whose line isn't "… resting for a bit": the town chat's field says this in its place (the director's line). */
@@ -50,8 +62,11 @@ const LINES: Partial<Record<(typeof PAUSABLE)[number], string>> = {
   "town-chat": "Chat is paused.",
   rewards: "Rewards are paused for a moment.",
   "leave-penalties": "Leave penalties are paused.",
+  "mode-ranks": "Ranks for this mode are paused.",
+  "points-back": "Points back are paused.",
   // (The payments design's line, section 1; core's BUY_LINES.paused.)
   payments: "Buying is paused for a moment.",
+  signin: "Signing in is paused for a moment. You can keep playing as a guest.",
 };
 
 /** The short friendly line for a part that's resting: on its way in (the app), and in the server's refusal. */

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { CROWD_VOTES, type Settings } from "@chessroyale/core";
+import { crowdOthersReal, modeRankParts, type ShownModeRank } from "../ranked.ts";
 import { inCheck, legalMoves } from "@chessroyale/chess";
 import { Avatar } from "./Items.tsx";
 import { PlayerName } from "./PlayerName.tsx";
@@ -55,11 +56,24 @@ function Step({ p, place, titles }: { p: Standing | undefined; place: 1 | 2 | 3;
 
 /**
  * The 50 v 50 rework's results (C3; mockup crowd-podium, the design's rule 6): the headline, the podium (1st tallest in the
- * middle, 2nd left, 3rd right), a fixed line naming the best player, your row (place, out at move, points a move; RP's spot greyed
- * until the ranks come, C5) and the chart of everyone in a fixed box that scrolls inside, your row pinned at its foot. Every box
+ * middle, 2nd left, 3rd right), a fixed line naming the best player, your row (place, out at move, points a move; your rank and its
+ * change in a box of a fixed width, R2, Dec 5: "+18 RP" over "Gold II – 45"), a gold Play again (Dec 3) and the chart of everyone in a fixed box that scrolls inside, your row pinned at its foot. Every box
  * has its size from the first frame: nothing moves as it fills (Eric's rules).
  */
-export function CrowdPodium({ match, titles, gameWinner }: { match: GameView; titles: PodiumTitles; gameWinner?: "w" | "b" | null }) {
+export function CrowdPodium({
+  match,
+  titles,
+  gameWinner,
+  onAgain,
+  rank,
+}: {
+  match: GameView;
+  titles: PodiumTitles;
+  gameWinner?: "w" | "b" | null;
+  onAgain?: () => void;
+  /** Your 50 v 50 rank from this match (undefined: still coming; null: none, an unranked match). */
+  rank?: ShownModeRank | null;
+}) {
   const s = match.settings;
   const rows = [...match.standings()].sort((a, b) => (a.placement ?? 999) - (b.placement ?? 999));
   const at = (place: number) => rows.find((r) => r.placement === place);
@@ -117,12 +131,15 @@ export function CrowdPodium({ match, titles, gameWinner }: { match: GameView; ti
           </span>
           <span class="muted">{perMove(me?.perMove)} a move</span>
         </span>
-        {/* (Rank points come with the 50 v 50's ranks, step C5: their place is kept, greyed, until then.) */}
-        <span class="pod-rp" aria-disabled="true" title="Rank points come with the 50 v 50's ranks">
-          <strong>— RP</strong>
-          <span class="small">ranks soon</span>
-        </span>
+        {/* (Your rank and its change (R2, Dec 5), in a box of one width whatever it says, so nothing moves as it comes.) */}
+        <RankBox rank={rank} othersReal={crowdOthersReal(rows)} />
       </div>
+      {/* (Play again, gold, between your row and the table, so it's in reach without scrolling past everyone: Dec 3, the first-hour review.) */}
+      {onAgain && (
+        <button type="button" class="fd-btn primary pod-again" onClick={onAgain}>
+          Play again
+        </button>
+      )}
       <div class="pod-chart" ref={box} role="table" aria-label={`All ${rows.length}`}>
         <div class="pod-row pod-title" role="row">
           <span>All {rows.length}</span>
@@ -149,5 +166,17 @@ export function CrowdPodium({ match, titles, gameWinner }: { match: GameView; ti
         ))}
       </div>
     </div>
+  );
+}
+
+/** Your row's rank box: the change over the rank ("+18 RP" over "Gold II – 45"), greyed while it's coming or for an unranked match. */
+function RankBox({ rank, othersReal }: { rank: ShownModeRank | null | undefined; othersReal: boolean }) {
+  const p = modeRankParts(rank, othersReal);
+  const tier = rank && !rank.waiting && rank.counted && !rank.rank.placement ? rank.rank.color : undefined;
+  return (
+    <span class={`pod-rp ${p.tone}`} data-testid="pod-rank" aria-busy={rank === undefined ? true : undefined} style={tier ? { "--tier": tier } : undefined}>
+      <strong>{p.big}</strong>
+      <span class="small">{p.small}</span>
+    </span>
   );
 }

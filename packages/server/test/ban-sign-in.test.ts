@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
+import { BANNED_LINE, BUY_LINES, FAIRPLAY } from "@chessroyale/core";
 import { createSession, ensureSchema, markAgeOk, sha256, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseOf, decide, setCase } from "../src/fairplay.ts";
 import { deleteAccount } from "../src/account-data.ts";
@@ -206,6 +206,36 @@ describe("signing in to a banned account (Eric, Nov 13)", () => {
     expect(await sessionsOf(w.sql, evader!.id)).toBe(0);
     // (Its guest, the one signing in, is ended; nothing joined it to the new account.)
     expect(c.jar.has("hc_session")).toBe(false);
+  });
+
+  it("by Google whose verified address is a banned email account's own (the outside audit of Dec 4, finding 4: the sign-in would link the two): refused as that account, its case as it was, nothing linked", async () => {
+    const w = await setUp();
+    const cleo = await account(w.sql, "email", "cleo@gmail.com");
+    await setCase(w.sql, cleo.id, "banned", "admin:eric@example.com", "engine moves", 1600);
+    Object.assign(w.google, { sub: "g-cleo", email: "cleo@gmail.com" });
+    const c = browser(w);
+    await c.call("/api/me");
+    expect(await c.googleSignIn()).toBe(`${origin}/town?signin=banned`);
+    expect(c.jar.get("hc_banned")).toBe(cleo.id);
+    expect(await caseOf(w.sql, cleo.id)).toMatchObject({ status: "banned", decided_by: "admin:eric@example.com" });
+    expect(await w.sql.first("SELECT id FROM users WHERE google_sub = ?", "g-cleo")).toBeNull();
+  });
+
+  it("by Google whose verified address is a banned email account's own, from a browser signed in to another email account (the review of #1244, R1): its own account, banned by evasion; the banned account's case and Google id as they were", async () => {
+    const w = await setUp();
+    const cleo = await account(w.sql, "email", "cleo@gmail.com");
+    await setCase(w.sql, cleo.id, "banned", "admin:eric@example.com", "engine moves", 1600);
+    // Signed in to another email account on this browser, then "Continue with Google" with Cleo's Gmail.
+    const c = browser(w);
+    expect((await c.emailSignIn("other@example.com")).status).toBe(200);
+    Object.assign(w.google, { sub: "g-cleo", email: "cleo@gmail.com" });
+    expect(await c.googleSignIn()).toBe(`${origin}/town?signin=banned`);
+    const evader = await w.sql.first<{ id: string }>("SELECT id FROM users WHERE google_sub = ?", "g-cleo");
+    expect(evader!.id).not.toBe(cleo.id);
+    expect(await caseOf(w.sql, evader!.id)).toMatchObject({ status: "banned", decided_by: "evasion", reason: `signed in with the email address of banned account ${cleo.id}` });
+    expect(c.jar.get("hc_banned")).toBe(evader!.id);
+    expect(await caseOf(w.sql, cleo.id)).toMatchObject({ status: "banned", decided_by: "admin:eric@example.com", reason: "engine moves" });
+    expect(await w.sql.first("SELECT google_sub FROM users WHERE id = ?", cleo.id)).toEqual({ google_sub: null });
   });
 
   it("ban evasion: an account with a banned account's identity is banned by evasion as it signs in; one new to us (a +tag, or the account deleted while banned) gets its own account, banned by evasion, which a person can clear", async () => {
@@ -454,5 +484,29 @@ describe("the review of #687's fixes", () => {
     await other.call("/api/me");
     const again = await other.call("/api/auth/email/verify", { json: JSON.parse(body) });
     expect([again.status, other.jar.has("hc_banned")]).toEqual([400, false]);
+  });
+});
+
+describe("a closed account can't sign in (payments PR 9: the 2nd chargeback closes it; the design's section 4)", () => {
+  it("by email: once the code is right, 403 with the closed line and no session; by Google: back with ?signin=closed; the browser isn't banned, so another account signs in on it", async () => {
+    const w = await setUp();
+    const pia = await account(w.sql, "email", "pia@example.com");
+    const gus = await account(w.sql, "google", "g-gus");
+    await w.sql.run("UPDATE users SET closed_at = 5000, closed_reason = 'chargebacks' WHERE id IN (?, ?)", pia.id, gus.id);
+    const before = await users(w.sql);
+    const b = browser(w);
+    const r = await b.emailSignIn("pia@example.com");
+    expect([r.status, r.body, r.banHeader]).toEqual([403, { message: BUY_LINES.closed }, null]);
+    expect(await sessionsOf(w.sql, pia.id)).toBe(0);
+    // (The code is spent: the same code again is refused as any used code.)
+    expect((await b.call("/api/auth/email/verify", { json: { email: "pia@example.com", code: w.codes.get("pia@example.com") } })).status).toBe(400);
+    w.google.sub = "g-gus";
+    w.google.email = "gus@gmail.com";
+    expect(await b.googleSignIn()).toBe(`${origin}/town?signin=closed`);
+    expect(await sessionsOf(w.sql, gus.id)).toBe(0);
+    expect(await users(w.sql)).toBe(before + 1); // (only this browser's own guest)
+    expect(b.jar.has("hc_banned")).toBe(false);
+    await account(w.sql, "email", "ok@example.com");
+    expect((await b.emailSignIn("ok@example.com")).status).toBe(200);
   });
 });

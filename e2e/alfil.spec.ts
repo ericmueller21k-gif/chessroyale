@@ -2,7 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { fusionOptions } from "@chessroyale/chess";
-import { BOARD_SEL, asAdmin, engineTop, test, bossAloneFromHome, watchFor } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, pickMove, test, bossAloneFromHome, watchFor, expectSameBoxes } from "./helpers.ts";
+import { engineMove, goesOn, phase, play, powers, squareAt, yourMove } from "./boss-battle.ts";
 
 /**
  * Alfil, the woolly mammoth (live since Oct 17), played alone with real taps on a phone and a computer: his tile and
@@ -16,46 +17,13 @@ import { BOARD_SEL, asAdmin, engineTop, test, bossAloneFromHome, watchFor } from
  *   down as the turn after begins. (A Slam that lifts nothing, every lift past its cap, keeps the meter and comes again
  *   on his next turn: the test plays on until one lifts.)
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
+/**
+ * engineMove's options for a move after which the battle goes on (no promotion; never one that ends the game) and that `avoid` doesn't
+ * rule out.
+ */
+const going = (avoid?: (fen: string, move: string) => boolean) => ({ keep: (mv: string, fen: string) => mv.length === 4 && goesOn(fen, mv) && !avoid?.(fen, mv) });
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
-/** A good move now (the engine's, as the judge ranks them; never a promotion) that keeps the battle going and isn't one of `avoid`. */
-async function goodMove(page: Page, avoid: (fen: string, move: string) => boolean = () => false): Promise<string> {
-  await yourMove(page);
-  const { fen, top } = await engineTop(page);
-  const goesOn = (mv: string) => {
-    const after = new Chess(fen);
-    after.move({ from: mv.slice(0, 2), to: mv.slice(2, 4), promotion: mv[4] ?? "q" });
-    return !after.isGameOver();
-  };
-  const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ""));
-  return [...top.map((m) => m.move), ...legal].find((m) => !m.slice(4) && goesOn(m) && !avoid(fen, m))!;
-}
 /** The pieces drawn on the board now, by color and kind (what the app shows: ghosts and fading pieces aside). */
 const drawn = (page: Page, color: "white" | "black", kind: string) => page.locator(`${BOARD_SEL.piece}.${color}.${kind}:not(.ghost):not(.fading)`).count();
 /** The pieces a position has, by color and kind. */
@@ -81,7 +49,7 @@ test("Alfil's Tusks (the test switch): two of his pawns marked before his move, 
   // Your first move (no check); his turn begins with the cast ("TUSKS!", his two pawns glowing from its beat), then his
   // move.
   const castSeen = await watchFor(page, { banner: { selector: ".fight-banner", text: /TUSKS!/ }, glow: { selector: ".al-glow" } });
-  await play(page, await goodMove(page, checks));
+  await play(page, await engineMove(page, going(checks)));
   await yourMove(page);
   const cast = await powers(page);
   expect(await castSeen.seen()).toEqual({ banner: true, glow: true });
@@ -122,7 +90,7 @@ test("Alfil's Tusks (the test switch): two of his pawns marked before his move, 
     bishops = counted(fen, his, "b");
     pawns = counted(fen, his, "p");
     plies = await page.evaluate(() => (window as any).match.phase.board.history.length as number);
-    await play(page, await goodMove(page, loud));
+    await play(page, await engineMove(page, going(loud)));
     await yourMove(page);
     fused = await powers(page);
   }
@@ -163,7 +131,7 @@ test("Alfil's Mammoth Slam (the test switch): your pieces up for three turns, th
   await yourMove(page);
   const crowd: "w" | "b" = await page.evaluate(() => (window as any).match.boss.crowdSide);
   const you = crowd === "w" ? "white" : "black";
-  await play(page, await goodMove(page));
+  await play(page, await engineMove(page, going()));
   await yourMove(page);
   expect((await powers(page)).warned).toBe(true);
   let p: any = null;
@@ -176,7 +144,7 @@ test("Alfil's Mammoth Slam (the test switch): your pieces up for three turns, th
       expect(p.warned).toBe(true);
       expect(p.airborne).toEqual([]);
     }
-    const mine = await goodMove(page);
+    const mine = await engineMove(page, going());
     before = new Chess(await fenNow(page));
     before.move({ from: mine.slice(0, 2), to: mine.slice(2, 4) });
     at = await page.evaluate(() => (window as any).match.boss.crowdMoves + 1);
@@ -222,7 +190,7 @@ test("Alfil's Mammoth Slam (the test switch): your pieces up for three turns, th
     landSeen.push(await watchFor(page, { drop: { selector: '.al-layer[data-land="on"] piece.al-piece' }, dock: { selector: ".dock-line", text: /Your pieces? (is|are) back\./ } }));
     const fen = await fenNow(page);
     for (const k of ["pawn", "knight", "bishop"] as const) await expect.poll(() => drawn(page, you, k)).toBe(counted(fen, crowd, k[0] === "k" ? "n" : k[0]!));
-    await play(page, await goodMove(page));
+    await play(page, await engineMove(page, going()));
   }
   // Back down as your next turn begins: each on its own square, or the nearest one allowed.
   await yourMove(page);
@@ -342,11 +310,21 @@ test("Alfil's Mammoth Slam right after a queen is taken: QUEEN DOWN! and QUEEN S
       continue;
     }
     if (await slamPending()) {
-      await play(page, (await goodMove(page, queenAttacked)) ?? (await goodMove(page)));
+      // (It's your move already, above: neither asks again. Only "no move kept" falls back to any going move; a lost turn or an engine
+      // error fails here, as it did.)
+      const noneKept = (e: unknown) => {
+        if (e instanceof Error && /no move kept/.test(e.message)) return null;
+        throw e;
+      };
+      await play(page, (await engineMove(page, { ...going(queenAttacked), wait: false }).catch(noneKept)) ?? (await engineMove(page, { ...going(), wait: false })));
       continue;
     }
-    const hang = legal.find((m) => m.piece === "q" && !m.captured && hangs(s.fen, m));
-    await play(page, hang ? hang.from + hang.to : await goodMove(page));
+    // (The hang through the shared picker: never one that lets him mate at once, which ends the battle before his take; none safe, the
+    // engine's move. docs/decisions/2026-11-30-pickmove-sweep.md)
+    const isHang = (m: (typeof legal)[number]) => m.piece === "q" && !m.captured && hangs(s.fen, m);
+    const picked = legal.length ? pickMove(s.fen, { allowed: legal.map((m) => m.lan), prefer: isHang }) : null;
+    const hang = legal.find((m) => m.lan === picked && isHang(m));
+    await play(page, hang ? hang.from + hang.to : await engineMove(page, going()));
   }
   const order = await page.evaluate(() => (window as any).__banners as string[]);
   console.log(`alfil slam after queens: his takes of yours ${took}, yours of his ${slew}; banners in order: ${order.join(" | ")}`);
@@ -370,12 +348,24 @@ test("Alfil's tile and stage, and his figure by the board: whole on a phone (320
   await expect(page.locator(".bs-name")).toHaveText("Alfil");
   await page.waitForTimeout(500);
   const stage = (await page.locator(".bs-spot:not(.bs-mine)").boundingBox())!;
-  const fig = (await page.locator(".bs-sprite").boundingBox())!;
+  // (What he draws, read from the canvas's painted pixels: the frame's empty room may hang off the spot since Dec 4, when every boss
+  // stands by his body's middle and is drawn smaller rather than slid aside where his drawing is wide; boss-select.spec's layout check.)
+  const fig = await page.locator(".bs-sprite").evaluate((c: HTMLCanvasElement) => {
+    const { data, width, height } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+    let a = width;
+    let b = -1;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]! > 0) (a = Math.min(a, x)), (b = Math.max(b, x));
+    const r = c.getBoundingClientRect();
+    const k = r.width / width;
+    const turned = getComputedStyle(c).transform.startsWith("matrix(-1");
+    const [l, rr] = turned ? [width - 1 - b, width - 1 - a] : [a, b];
+    return { x: r.left + l * k, width: (rr - l + 1) * k, box: r.width };
+  });
   expect(fig.x).toBeGreaterThanOrEqual(stage.x - 1);
   expect(fig.x + fig.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
   // (Full size: drawn at the stage's one pixel size, 0.8 of a frame pixel per cqi, as every boss up to 70 px tall.)
   // (Nov 11, Eric: bosses bigger on this stage: STAGE_SCALE, capped by the stage's room. At least the old full size, never past the stage.)
-  expect(fig.width).toBeGreaterThanOrEqual((81 * 0.8 * stage.width) / 100 - 1);
+  expect(fig.box).toBeGreaterThanOrEqual((81 * 0.8 * stage.width) / 100 - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   // In his battle: on a phone in the bar's wide box at its left, whole on the screen (his hops too: their room is in his
   // frame), never over the board; on a computer by the board's bottom-left corner.
@@ -384,7 +374,7 @@ test("Alfil's tile and stage, and his figure by the board: whole on a phone (320
   await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
   const char = page.locator(phone ? ".boss-char.place-bar" : ".boss-char.place-side");
   await expect(char).toBeVisible();
-  if (phone) expect((await char.boundingBox())!.width).toBe(58);
+  if (phone) expectSameBoxes((await char.boundingBox())!.width, 58);
   const sprite = (await char.locator("canvas").boundingBox())!;
   const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
   const vw = page.viewportSize()!.width;

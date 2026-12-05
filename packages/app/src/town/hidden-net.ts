@@ -1,4 +1,4 @@
-import { HIDDEN_ROOM } from "@chessroyale/core";
+import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { tooYoung } from "../account.ts";
 import { mayTownChat } from "./chat-net.ts";
@@ -6,7 +6,7 @@ import { showBanNotice } from "../components/FairPlay.tsx";
 
 /**
  * The Hidden Boss's room challenge, the app's side (Eric, Nov 12 and 13; the server's: server/src/hidden-room.ts; POST /api/town/hidden).
- * One client while you're at his room: `enter` on the stairs up (four at most: "The door is locked."), then a look every
+ * One client while you're at his room: `enter` on the stairs up (four at most: the server's line says a team is in it), then a look every
  * HIDDEN_ROOM.pollMs while you're in it (where you stand, whether the page is hidden: the server drops a disconnect and a page hidden
  * too long; an idle player is dropped by the town's own away rule, watchAway, which takes them out of the town and so out of the room), Challenge,
  * Cancel, "Fill with 3 bots" (admins; the server checks), and `leave` (the stairs down, back, the town closed). Its answers are the
@@ -76,7 +76,7 @@ export class HiddenRoomClient {
     private readonly self: () => { c: number; r: number; idleMs: number } | null,
     /** Your request's end, once each. */
     private readonly onOutcome: (o: RoomOutcome) => void,
-    /** The server says you're no longer in the room (a disconnect dropped you) and it's full now: you can't stay. */
+    /** The server says you're no longer in the room and can't come back in: full now (a disconnect dropped you), or you were put out. Its line. */
     private readonly onShut: (message: string) => void,
   ) {}
 
@@ -139,14 +139,14 @@ export class HiddenRoomClient {
   }
 
   /**
-   * The stairs up: in, or "The door is locked." (`locked`). A guest (or a device too young) watches: in, uncounted. No answer (the
+   * The stairs up: in, or the server's line why not (a team is in the room, or you were put out). A guest (or a device too young) watches: in, uncounted. No answer (the
    * server down): in, as a guest is, so the stairs never strand you. Your fight made meanwhile (a lost answer): not in, no words
    * (`message` null): its summoning takes you.
    */
   async enter(): Promise<{ ok: true } | { ok: false; message: string | null }> {
     this.done = false;
     const b = await this.ask("enter");
-    if (b && !b.in) return { ok: false, message: this.done ? null : (b.message ?? "The door is locked.") };
+    if (b && !b.in) return { ok: false, message: this.done ? null : (b.message ?? HIDDEN_ROOM_LINES.full) };
     return { ok: true };
   }
 
@@ -163,9 +163,9 @@ export class HiddenRoomClient {
     const b = await this.ask("look");
     this.inFlight = false;
     if (!b || this.done || b.in || b.outcome?.kind === "fight") return;
-    // (Dropped meanwhile, a disconnect: back in if there's room; full, out you go.)
+    // (Dropped meanwhile, a disconnect: back in if there's room; full, out you go. Put out for standing by a request: out, with why.)
     const again = await this.ask("enter");
-    if (again && !again.in && !this.done) this.onShut(again.message ?? "The door is locked.");
+    if (again && !again.in && !this.done) this.onShut(again.message ?? HIDDEN_ROOM_LINES.full);
   }
 
   stop() {

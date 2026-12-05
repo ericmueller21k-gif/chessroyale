@@ -1,8 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import { FRONT_DOOR, type Activity } from "@chessroyale/core";
+import { FRONT_DOOR, LIVE_LINE, type Activity } from "@chessroyale/core";
 
 /**
- * The live line ("214 online · 9 matches running · 31 in queue") and the playing-now list, from GET /api/live.
+ * The live line ("214 online · 1,234 games played today") and the playing-now list, from GET /api/live.
  * The same request tells the server you're here, so it runs on every screen: every few seconds while a front-door
  * screen shows the numbers (`useLive`), every 30 s otherwise (a match), and not while the tab is hidden.
  */
@@ -32,6 +32,8 @@ export interface LiveCounts {
   /** One running match for the home page's live window (with the most people in it), or null. */
   featured?: (PlayingNow & { board: LiveMatchBoard }) | null;
   waits: { crowd: number | null; boss: number | null };
+  /** Home's line: matches recorded in the last GAMES_TODAY.windowHours (24), every kind; null (or missing) until the server has counted. */
+  gamesToday?: number | null;
   /** Seconds a matchmade lobby waits before bots fill it. */
   fillSeconds?: number;
   /** Friends' news for you (when something last arrived): it grows, and friends.ts fetches the friends list. */
@@ -57,6 +59,23 @@ export interface LiveRider {
 const riders = new Set<LiveRider>();
 /** This app is in a match (App says): the request says so, and friends lists show "In a match". */
 let busy = false;
+/** The live line below LIVE_LINE.minGames games today (Dec 3): something true, in the count's place. */
+export const LIVE_FEW_GAMES = "You can start a game any time";
+
+/**
+ * Home's live line in words: "34 online · 1,234 games played today" (just the online count until the server has counted). Below
+ * LIVE_LINE.minGames games today the count gives way to LIVE_FEW_GAMES (Dec 3, the first-hour review: "0 games played today" says
+ * nobody is here), so the line keeps its box.
+ */
+export function liveLineParts(live: LiveCounts): string[] {
+  const n = live.gamesToday;
+  // (The online count hidden while LIVE_LINE.showOnline is off: Eric, Nov 28. The server still sends it.)
+  return [
+    LIVE_LINE.showOnline ? `${live.online.toLocaleString("en-US")} online` : null,
+    typeof n !== "number" ? null : n < LIVE_LINE.minGames ? LIVE_FEW_GAMES : `${n.toLocaleString("en-US")} games played today`,
+  ].filter((x): x is string => x !== null);
+}
+
 export function setLiveBusy(on: boolean) {
   busy = on;
 }

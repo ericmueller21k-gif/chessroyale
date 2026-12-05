@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { test, expectSameBoxes } from "./helpers.ts";
+import { phase } from "./boss-battle.ts";
 import { bossAloneFromHome } from "./helpers.ts";
 
 /**
@@ -11,7 +12,6 @@ import { bossAloneFromHome } from "./helpers.ts";
  * - a computer's result page has no gear (its side bar has Settings); a phone keeps it.
  */
 
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
 const plies = (p: Page) =>
   p.evaluate(() => {
     const m = (window as any).match;
@@ -114,6 +114,37 @@ test("a boss battle alone: one board stepped with ◀ ▶ (and ← →), startin
   expect(bar!.width).toBeCloseTo(board!.width, 0);
   expect(text!.width).toBeCloseTo(board!.width, 0);
   expect(bar!.x + bar!.width / 2).toBeCloseTo(board!.x + board!.width / 2, 0);
+  // A computer at 1920 × 1080 (Eric, Dec 2: "that board should be noticeably bigger"): the board is as big as its column and the
+  // window's height allow (200 px for the heading, the stepper, Est. rating, two lines of caption and the page's padding), with the
+  // stepper and the caption in the window and no scroll; a step keeps the board's place.
+  if (!phone) {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const big = () =>
+      page.evaluate(() => {
+        const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        const b = r(".bm-board-wrap");
+        return { board: [b.x, b.y, b.width, b.height].map(Math.round), col: Math.round(r(".results-review").width), step: r(".bm-step").top, text: r(".bm-text").bottom, h: innerHeight, scroll: document.documentElement.scrollHeight };
+      });
+    // (Read once the boxes hold across painted frames: the app's ResizeObserver runs after setViewportSize.)
+    await expect.poll(async () => { const a = JSON.stringify(await big()); await page.waitForTimeout(150); return a === JSON.stringify(await big()); }).toBe(true);
+    const g = await big();
+    expect(g.board[2], `the board fills its column or the window's height (${g.board[2]} px; column ${g.col}, window ${g.h})`).toBeGreaterThanOrEqual(Math.min(g.col, g.h - 200) - 2);
+    expect(g.board[2], "noticeably bigger than the old 680 px cap").toBeGreaterThan(800);
+    expect(g.scroll, "no scroll").toBeLessThanOrEqual(g.h);
+    expect(g.step, "the stepper in the window").toBeGreaterThanOrEqual(0);
+    expect(g.text, "the caption in the window").toBeLessThanOrEqual(g.h);
+    await page.keyboard.press("ArrowRight");
+    await expect(step).toHaveText(new RegExp(`^Move ${total} of ${total} · `));
+    expectSameBoxes((await big()).board, g.board, "a step keeps the big board's place");
+    // With a bar over the page (the queue's or a maintenance banner: --banner-h), the board leaves it room too: still no scroll (the layout
+    // sweep, Dec 2: the board read the window's whole height, 100vh, so the bar pushed the caption out of the window).
+    await page.evaluate(() => document.documentElement.style.setProperty("--qbar-h", "48px"));
+    await expect.poll(async () => (await big()).board[2]).toBeLessThan(g.board[2]!);
+    const q = await big();
+    expect(q.scroll, "no scroll under a bar").toBeLessThanOrEqual(q.h);
+    expect(q.text, "the caption in the window under a bar").toBeLessThanOrEqual(q.h);
+    await page.evaluate(() => document.documentElement.style.removeProperty("--qbar-h"));
+  }
   // The result stopped: no timer, no move brings anything back.
   expect(await phase(page)).toBe("results");
   await page.getByRole("button", { name: "Home", exact: true }).click();

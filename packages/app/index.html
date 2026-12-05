@@ -64,7 +64,13 @@
          splash's logo, centered on the screen on a phone and a computer alike (Eric, Nov 10): from home's outline it switches to the
          splash first; out of the flow, so nothing else moves when it shows. */
       #shell .fd-splash { position: relative; }
-      .hc-load { position: absolute; left: 50%; top: calc(50% + 36px); transform: translateX(-50%); width: min(240px, calc(100vw - 64px));
+      /* The splash's logo (Eric, Dec 2: "about half the width of the screen"): the wordmark is about 5.85 em wide, so 8.5vw spans
+         about half the window; capped by the height (18vh) so a short window still fits it, and never below 34 px on a phone.
+         styles.css's `.fd-splash .fd-logo` uses this same size, so the shell hands over to the app's splash without a jump. The bar
+         sits 17 px under the logo (half its 1.1 line height below the middle) at every size. */
+      :root { --splash-logo: max(34px, min(8.5vw, 18vh)); }
+      .fd-splash .fd-logo { font-size: var(--splash-logo); }
+      .hc-load { position: absolute; left: 50%; top: calc(50% + var(--splash-logo) * 0.55 + 17px); transform: translateX(-50%); width: min(240px, calc(100vw - 64px));
         display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; transition: opacity 0.25s; }
       .hc-load.on { opacity: 1; }
       #shell .hc-load.on, #shell .hc-load.on * { visibility: visible; }
@@ -86,7 +92,7 @@
     </style>
   </head>
   <body>
-    <div id="shell" aria-hidden="true"><div class="fd-splash"><div class="fd-logo">Hun<span>Chess</span></div></div></div>
+    <div id="shell" aria-hidden="true"><div class="fd-splash"><div class="fd-logo">Hun<span>Chess</span><sup class="fd-tm">™</sup></div></div></div>
     <script>
       // The loading bar (Eric, Nov 10): hidden for the first AFTER ms (most loads are done by then), then a thin bar and the step
       // loading now. The app moves it as each step finishes (loadbar.ts calls hcLoad); it never goes back. No step for STALL ms, or
@@ -102,7 +108,7 @@
         function host() {
           var splash = shell.querySelector(".fd-splash");
           if (!splash) {
-            shell.innerHTML = '<div class="fd-splash"><div class="fd-logo">Hun<span>Chess</span></div></div>';
+            shell.innerHTML = '<div class="fd-splash"><div class="fd-logo">Hun<span>Chess</span><sup class="fd-tm">™</sup></div></div>';
             splash = shell.querySelector(".fd-splash");
           }
           if (bar.parentNode !== splash) splash.appendChild(bar);

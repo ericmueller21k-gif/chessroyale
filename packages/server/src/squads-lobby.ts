@@ -1,5 +1,7 @@
-import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, shuffle, voteResultMs, type ItemLook, type MercItem, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, voteResultMs, type ItemLook, type MercItem, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
 import { botRoster, type LobbyCloseReason, type MoveScore, type Opening } from "@chessroyale/chess";
+import type { FairMove } from "@chessroyale/anticheat";
+import { expectedFromAfter, fairBoards, fairMoveOf, positionAfter, type FairBoard } from "./squads-fair.ts";
 import { Chess } from "chess.js";
 import {
   NO_INPUTS,
@@ -125,6 +127,7 @@ import {
 import { seatName } from "./text-filter.ts";
 import { cleanTop, distanceFromVerdict, fallbackTop, topsAgree, verdictMovesOf } from "./squads-bots.ts";
 import type { LobbySummary } from "./live.ts";
+import type { ModeSeat } from "./lobby.ts";
 
 /**
  * One Squads lobby's logic, independent of Cloudflare (docs/areas/squads.md, "The server"): seats and parties, the
@@ -182,6 +185,12 @@ export interface SquadsHuman {
   badge?: PlayerBadge;
   /** May use the test controls (an admin, or SQUADS_TEST where it's on). */
   test?: true;
+  /**
+   * An admin (ADMIN_EMAILS): the only people with the test controls in production, whose Cheat lines the server never hears of, so
+   * fair play never records their picks (squads-fair.ts). Where SQUADS_TEST gives everyone the controls (local and e2e) the rest are
+   * recorded as anywhere, so a test can see it.
+   */
+  admin?: true;
 }
 
 /** A party's seats here: its pass (from the party's own object), how many seats it holds, who has taken them. */
@@ -215,6 +224,7 @@ export interface WorkJob {
   referee?: string;
   refereeAt?: number;
   top?: MoveScore[];
+  /** How its answer was settled. ("cached": a record stored before Dec 3 only; nothing shares answers between lobbies.) */
   how?: "agreed" | "one" | "server" | "referee" | "cached" | "fallback";
   /** Waiting for a device with room (every one holds its most unanswered jobs): given out as one answers. */
   queued?: true;
@@ -222,6 +232,28 @@ export interface WorkJob {
   follows?: string;
   /** Settled on one answer while these devices were still searching: their answers are compared when they come (lateTop). */
   late?: string[];
+  /**
+   * The devices whose answers it was settled on, as they stood then (settle): an answer that comes later never changes whose word it
+   * rests on (fair play's trustedFor; the review's M2).
+   */
+  by?: string[];
+  /**
+   * Fair play's work (squads-fair.ts), on `side`'s people's picks (`pickers`: whose, on the board): given only to idle devices, never to
+   * the pickers' own parties' (their word can never count for them), their squad's last, settled on two parties' answers whenever two
+   * other parties' devices are up, and it moves no bot (never unvouches a squad) nor strikes one from the bots' work (fairStrikes).
+   */
+  fair?: { side: Side; pickers?: string[] };
+}
+
+/**
+ * Fair play (squads-fair.ts): a board's people's picks this half waiting for the judge's numbers: its top moves (the half's own bot
+ * work on that board when it had them), then each pick outside them scored from the position after it (`after`, by the move; a pick
+ * that ends the game is scored at once, `ended`).
+ */
+export interface FairAsk extends FairBoard {
+  top: WorkJob;
+  after?: Record<string, WorkJob>;
+  ended?: Record<string, number>;
 }
 
 /**
@@ -248,6 +280,8 @@ export interface HalfRecord {
   botChips?: Record<string, number>;
   /** Bot work, by board. */
   work: Record<number, WorkJob>;
+  /** Fair play: the moves each person chose this half, each with when they first chose it (ms after the half began). */
+  picked?: Record<string, Record<string, number>>;
 }
 
 export interface LiveMatch {
@@ -271,6 +305,9 @@ export interface LiveMatch {
   brilliantSeq?: number;
   /** Mercenary: brilliant moves paid to each side in this match (Armageddon's with its final), up to the cap. */
   brilliantPaid?: [number, number];
+  /** Fair play: boards whose people's picks wait for the judge, by number (`fairSeq` counts them). */
+  fair?: Record<number, FairAsk>;
+  fairSeq?: number;
 }
 
 /** A reward to write: a results row (when `recorded`) and coins and crates, for one person. */
@@ -301,6 +338,19 @@ export interface SquadsReward {
    * then, then it's written without them (logged), as a 50 v 50 result's are (the review's M1, Nov 25).
    */
   failedAt?: number;
+  /**
+   * When it was queued, which is when the placement was decided (or the leave taken). While its person has a pick waiting for fair
+   * play's judge (SquadsCore.fairOpen), it waits for it up to SQUADS_LOBBY.fairHoldMs from then (squads-do.ts writeRewardQueue), so a
+   * match's last half's picks go in with the result. It's also its results row's time and its mode rank's (mode ranks PR 4: a retry's
+   * time never counts). Missing on a reward queued before Dec 2: written at the write's time.
+   */
+  queuedAt?: number;
+  /**
+   * Written, all but its Squads rank (mode ranks PR 4; the review of #1116, S1): its XP, coins, crates and results row went in at once,
+   * the row waiting for its rank (results.rank_wait), and it stays queued for its rank alone, written once its place can be compared
+   * with every other squad's (squads-do.ts writeRewardQueue, squadsSettled).
+   */
+  rankOnly?: true;
 }
 
 export type SquadsTimer = "fill" | "begin" | "voteEnd" | "voteNext" | "bracket";
@@ -336,8 +386,17 @@ export interface SquadsRecord {
   timer: { kind: SquadsTimer; at: number } | null;
   /** Signed-in people's accounts, by player id (results and rewards go there). */
   accounts: Record<string, string>;
-  /** Devices that can take bot work: speed (nodes/s), strikes for wrong answers, jobs given. */
-  devices: Record<string, { nps: number; strikes: number; jobs: number }>;
+  /**
+   * The mode ranks (PR 4, Nov 30; server mode-ranks.ts): in a ranked Squads lobby while they're recorded, each person's Squads record as
+   * read when they took their seat (by player id; once, never an app's word): their squad's strength, the other squads' expected
+   * results, the level their squad's fill bots play at (fill) and the level a bot plays at in their seat (botAct).
+   */
+  modes?: Record<string, ModeSeat>;
+  /**
+   * Devices that can take bot work: speed (nodes/s), strikes for wrong answers, jobs given. `fairStrikes`: wrong answers to fair play's
+   * work, which stop only its fair-play work (at botWork.strikes), never the bots' (the review's m1).
+   */
+  devices: Record<string, { nps: number; strikes: number; jobs: number; fairStrikes?: number }>;
   /** Squads whose placement is decided (and rewarded). */
   placed: Record<number, SquadsPlacement>;
   /** Rewards for the Durable Object to write (each stays here until it's written: squads-do.ts, writeRewards). */
@@ -364,9 +423,16 @@ export interface SquadsRecord {
    * A late answer that disagreed with the one used (lateTop): its position and the two answers, by device, until the server's verdict
    * (or, with no engine server, the `referee` device's answer).
    */
-  lateChecks?: Record<string, { fen: string; tops: Record<string, MoveScore[]>; referee?: string }>;
+  lateChecks?: Record<string, { fen: string; tops: Record<string, MoveScore[]>; referee?: string; fair?: true }>;
   /** People whose placement reward the daily cap took (SQUADS_LOBBY.rewardsPerDay: its write found today's spent), told so. */
   capped?: Record<string, true>;
+  /**
+   * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): each person's picks recorded so far, in the order their numbers came in,
+   * written with their result (squads-do.ts writeReward). Stored under its own key, "fair", only when `fairV` (bumped as picks are
+   * added) has moved: a pick or a vote never rewrites it.
+   */
+  fair?: Record<string, FairMove[]>;
+  fairV?: number;
   /** XP (Nov 9): when the bracket began, and each person's own moves (halves they acted in) and when their last one went in. */
   bracketAt?: number;
   played?: Record<string, { moves: number; at: number }>;
@@ -387,6 +453,13 @@ export interface SquadsRecord {
   viewsFresh?: string[];
   viewsSentAt?: number;
 }
+
+/**
+ * A Squads lobby whose placements count for the mode rank: matchmade (the queue, `auto`), not a test lobby, no test control used. (Here,
+ * beside the lobby, so its message can say so: the match menu's cost line, Dec 5. Its people's records are read as they take their
+ * seats: squads-do.ts.)
+ */
+export const squadsRankedLobby = (rec: Pick<SquadsRecord, "auto" | "test" | "testUsed">): boolean => !!rec.auto && !rec.test && !rec.testUsed;
 
 export function newSquadsRecord(code: string, now: number, seed: number, opts: { auto?: boolean; fillAt?: number | null; test?: SquadsRecord["test"]; keepMs?: number } = {}): SquadsRecord {
   return {
@@ -457,6 +530,16 @@ export function squadsClosing(r: SquadsRecord, connected: boolean, life = LOBBY_
   if (r.phase === "waiting") return { at: r.activeAt + life.lobbyIdleMinutes * min, reason: "idle" };
   if (connected) return null;
   return { at: r.activeAt + life.lobbyAbandonedMinutes * min, reason: "abandoned" };
+}
+
+/**
+ * The level a bot plays a seat at: a bot's own; a person's whose Squads record a ranked lobby read (SquadsRecord.modes), at that person's
+ * level (Eric, Nov 9: a leaver's seat "a bot at their level"; core leaverBotSkill), whether they left or missed three in a row; anyone
+ * else's, replacementBotSkill (botSkillOf).
+ */
+export function seatBotSkill(p: SquadPlayer, modes: SquadsRecord["modes"], s: SquadsSettings = SQUADS): number {
+  const seat = p.isBot ? undefined : modes?.[p.id];
+  return seat ? leaverBotSkill(seat.rating) : botSkillOf(p, s);
 }
 
 /** Whether these parties (their sizes) can all be placed in one lobby's squads (formSquads keeps parties whole). */
@@ -536,14 +619,12 @@ export function testLobbyOptions(q: URLSearchParams, now: number): { fillAt: num
   };
 }
 
-/**
- * Top moves shared by the lobbies here. Empty for now: devices' answers are used for their own job only, and the engine
- * server's verdict only scores the moves devices sent, so it isn't the server's own choice either. It fills again once
- * the server picks its own top moves (ROADMAP; 2026-11-10-device-trust.md, review fixes).
- */
-const TOP_CACHE = new Map<string, MoveScore[]>();
-/** For tests: forget the shared cache. */
-export const clearTopCache = () => TOP_CACHE.clear();
+
+/** Bot work going out, by device. */
+type Jobs = Map<string, { id: string; fen: string; n: number; nodes: number }[]>;
+
+/** A match's fair-play jobs: its boards' top moves, and the positions after picks outside them. */
+const fairJobs = (lm: LiveMatch): WorkJob[] => Object.values(lm.fair ?? {}).flatMap((a) => [a.top, ...Object.values(a.after ?? {})]);
 
 /** When a job's second answer is out of time: graceMs after the first, or graceFactor of the first's own time if longer (as JUDGES). */
 const graceUntil = (job: WorkJob) => job.firstAt! + Math.max(SQUADS_LOBBY.botWork.graceMs, SQUADS_LOBBY.botWork.graceFactor * (job.firstAt! - job.sentAt));
@@ -678,7 +759,7 @@ export class SquadsCore {
 
   connect(
     token: string | undefined,
-    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: unknown; userId?: string; test?: boolean; v?: number; badge?: PlayerBadge },
+    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: unknown; userId?: string; test?: boolean; admin?: boolean; v?: number; badge?: PlayerBadge; modeSeat?: ModeSeat | null },
   ): { ok: true; playerId: string } | { ok: false; message: string; ended?: true; left?: SquadsLeft } {
     const now = this.io.now();
     this.r.activeAt = now;
@@ -695,6 +776,7 @@ export class SquadsCore {
       if (opts.look !== undefined) existing.look = cleanLook(opts.look);
       if (opts.badge) existing.badge = opts.badge;
       if (opts.test) existing.test = true;
+      if (opts.admin) existing.admin = true;
       this.resendTo(existing.id);
       this.sendAll((id) => (id === existing.id ? null : { t: "lobby", lobby: this.lobbyView(null) }));
       // A matchmade lobby whose fill time came while nobody was here: it fills now.
@@ -736,8 +818,12 @@ export class SquadsCore {
       ...(opts.look !== undefined ? { look: cleanLook(opts.look) } : {}),
       ...(opts.badge ? { badge: opts.badge } : {}),
       ...(opts.test ? { test: true as const } : {}),
+      ...(opts.admin ? { admin: true as const } : {}),
     });
     if (opts.userId) this.r.accounts[id] = opts.userId;
+    // The mode ranks (PR 4): their Squads record as squads-do.ts read it for this seat, kept before the fill below (its bots' level reads
+    // it). A new seat is taken only while waiting, so never once the bracket has begun; one per account (a second tab takes this seat).
+    if (opts.modeSeat && opts.userId && !Object.entries(this.r.accounts).some(([pid, uid]) => uid === opts.userId && this.r.modes?.[pid])) (this.r.modes ??= {})[id] = opts.modeSeat;
     this.resendTo(id);
     this.sendAll((to) => (to === id ? null : { t: "lobby", lobby: this.lobbyView(id) }));
     // Full, or (someone the matchmaker promised a seat, arriving late) the fill time has passed: it fills now.
@@ -886,7 +972,7 @@ export class SquadsCore {
       }
       if (this.assignQueued()) changed = true;
       for (const lm of this.liveMatches()) if (this.advance(lm, now)) changed = true;
-      for (const lm of this.allMatches()) if ((lm.judge || lm.brilliant) && this.judgeDue(lm, now)) changed = true;
+      for (const lm of this.allMatches()) if ((lm.judge || lm.brilliant || lm.fair) && this.judgeDue(lm, now)) changed = true;
       if (this.botShopDue(now)) changed = true;
       if (this.viewersDue(now)) changed = true;
       if (!changed) return;
@@ -937,7 +1023,7 @@ export class SquadsCore {
     }
     const used = new Set(squads.flatMap((sq) => sq.players.filter((p) => p.isBot).map((p) => p.id)));
     this.r.bots = roster.filter((b) => used.has(b.id));
-    this.r.squads = squads;
+    this.r.squads = this.r.modes ? squads.map((sq) => this.rankedFill(sq, now)) : squads;
     this.r.phase = "filled";
     this.r.filledAt = now;
     this.r.solos = [];
@@ -948,9 +1034,17 @@ export class SquadsCore {
 
   // ---------------- The votes ----------------
 
-  /** The votes this lobby holds: Mode, Start and Clock (a test lobby whose mode is set: Start and Clock). */
+  /**
+   * The votes this lobby holds: Mode, Start and Clock (a test lobby whose mode is set: Start and Clock). Only a test
+   * lobby may vote Mercenary; for players its card is "Coming soon", which can't be voted for (Dec 2).
+   */
   private votes() {
-    return heldVotes(this.r.test?.mode, this.s);
+    return heldVotes(this.r.test?.mode, this.s, this.mercenaryOffered());
+  }
+
+  /** Whether this lobby's Mode vote offers Mercenary: a test lobby only (players never see it, Dec 2). */
+  private mercenaryOffered(): boolean {
+    return !!this.r.test;
   }
 
   /**
@@ -994,7 +1088,7 @@ export class SquadsCore {
     // The Mode vote: the lobby's bots lean Classic or Mercenary (botModeVotes). In a test lobby they sit it out, so its
     // opener's vote decides it (Eric tests a mode by voting for it, or sets it with the link's mode=).
     const rng = squadsRng(this.r.seed, "vote", this.voteStream(index), "bots");
-    const cast = def.id === "mode" ? (this.r.test ? [] : botModeVotes(rng, bots, ms, this.s.voteBotSkip, this.s)) : botVotes(rng, bots, def.options.length, ms, this.s.voteBotSkip);
+    const cast = def.id === "mode" ? (this.r.test ? [] : botModeVotes(rng, bots, ms, this.s.voteBotSkip, this.s, this.mercenaryOffered())) : botVotes(rng, bots, def.options.length, ms, this.s.voteBotSkip);
     this.r.vote = {
       index,
       key: `v${index}-${++this.r.counter}`,
@@ -1045,7 +1139,7 @@ export class SquadsCore {
   private drawTheBracket() {
     if (this.r.phase !== "vote" && this.r.phase !== "filled") return;
     const now = this.io.now();
-    const rules = rulesFromVotes(this.r.voteResults, this.s, this.r.test?.mode);
+    const rules = rulesFromVotes(this.r.voteResults, this.s, this.r.test?.mode, this.mercenaryOffered());
     if (this.r.test?.clock) rules.clock = this.r.test.clock;
     this.r.rules = rules;
     this.r.plan = planLobby(this.r.seed, rules, this.library, this.s);
@@ -1290,6 +1384,8 @@ export class SquadsCore {
     if ("error" in r) return no(r.error);
     lm.half.inputs = r.inputs;
     lm.half.at[id] = Math.min(elapsed, deadline);
+    // (Fair play: when they first chose it, so a teammate who picked it after them is known: squads-fair.ts.)
+    ((lm.half.picked ??= {})[id] ??= {})[move] ??= lm.half.at[id]!;
     this.touch(lm);
     this.sendChoices(lm, d.duty);
   }
@@ -1571,7 +1667,7 @@ export class SquadsCore {
     const job = half.work[d.duty.board];
     if (!job || job.how || (!job.devices.length && !job.queued && !job.follows)) return planned;
     // Waiting for its devices, a bot plays from the quick look by its fallback moment: before its deadline, and before
-    // its squad's bank would run out (Bullet near zero: a random move for want of time is worse than the quick look).
+    // its squad's bank would run out (Bullet near zero: the timeout move for want of time is worse than the quick look).
     const fallback = Math.min(dutyDeadline(half.inputs, d.duty, this.s) - SQUADS_LOBBY.botWork.fallbackMarginMs, liveCutoff(lm.m, half.inputs, d.duty, half.at, this.s) * this.s.bots.inTime);
     return Math.max(planned, half.startedAt + Math.max(0, fallback));
   }
@@ -1606,7 +1702,7 @@ export class SquadsCore {
         }
       }
     }
-    const skill = strong ? DEFAULT_SETTINGS.botSkillRange[0] : squadBotSkill(top, p ? botSkillOf(p, this.s) : this.s.replacementBotSkill, this.s);
+    const skill = strong ? DEFAULT_SETTINGS.botSkillRange[0] : squadBotSkill(top, p ? seatBotSkill(p, this.r.modes, this.s) : this.s.replacementBotSkill, this.s);
     const cands = candidatesFrom(top, this.s);
     const rng = squadsRng(m.seed, m.key, m.turn, m.half, board, "bot", bot);
     const partner = d.partner ? (half.inputs.choices[d.partner] ?? null) : null;
@@ -1648,10 +1744,13 @@ export class SquadsCore {
     const half = lm.half!;
     const now = this.io.now();
     const out = resolveHalf(lm.m, half.inputs, half.at, this.s);
+    // Fair play (squads-fair.ts): each board's people's picks, as the half stood (nothing is recorded in a lobby a test control touched,
+    // nor an admin's picks: their Cheat lines never reach the server; nor anyone's without an account: nowhere to write them, the m5).
+    const fair = this.r.test || this.r.testUsed ? [] : fairBoards(lm.m, half.inputs, half.at, half.picked ?? {}, (id) => !!this.r.accounts[id] && !!this.human(id) && !this.human(id)!.admin);
     const was = new Set(this.r.squads.flatMap((sq) => sq.players.filter((p) => p.replacedByBot).map((p) => p.id)));
     // Out of time (sudden death, or the bank ran out mid-half) is a miss on the record but not a no-show (the rules'
     // `timeouts`): a slow move never hands a seat to a bot. Unless the person isn't there at all (disconnected, no move):
-    // then it's a no-show as any other, or an absent player in sudden death would play random moves for good.
+    // then it's a no-show as any other, or an absent player in sudden death would play timeout moves for good.
     const present = new Set(out.timeouts.filter((id) => !!half.inputs.choices[id] || !!this.human(id)?.connected));
     this.r.squads = noteActions(this.r.squads, [...out.acted, ...present], out.missed.filter((id) => !present.has(id)), this.s);
     // (XP: each person's own moves, and when the last went in: their time in the games ends there.)
@@ -1672,6 +1771,7 @@ export class SquadsCore {
     // Mercenary: the half's coins into the wallets, and its possibly brilliant moves to the judge.
     const earned = this.earnFrom(lm, out.events);
     for (const cand of out.brilliant) this.requestBrilliant(lm, cand, half, jobs);
+    for (const b of fair) this.askFair(lm, half, b, jobs);
     for (const [device, list] of jobs) this.send(device, { t: "botWork", jobs: list });
     this.touch(lm);
     this.sendAll({ t: "half", key: lm.key, seq: half.seq, events: out.events, acted: out.acted, missed: out.missed, replaced, match: this.netMatch(lm, false) });
@@ -1700,11 +1800,6 @@ export class SquadsCore {
       judge[index] = { ...base, devices: [], top: own.top, how: own.how };
       return;
     }
-    const cached = TOP_CACHE.get(use.fen);
-    if (cached) {
-      judge[index] = { ...base, devices: [], top: cached, how: "cached" };
-      return;
-    }
     const devices = this.pickDevices(lm, SQUADS_LOBBY.botWork.perJob, [], new Set(lm.m.sides[use.side].seats));
     const queued = !devices.length && Object.keys(this.r.devices).some((d) => this.deviceUp(d));
     judge[index] = { ...base, devices, ...(queued ? { queued: true as const } : {}) };
@@ -1730,11 +1825,6 @@ export class SquadsCore {
       jobs[n] = { ...base, devices: [], top: own.top, how: own.how };
       return;
     }
-    const cached = TOP_CACHE.get(cand.fen);
-    if (cached) {
-      jobs[n] = { ...base, devices: [], top: cached, how: "cached" };
-      return;
-    }
     if (!cand.finders.some((p) => !this.botPlays(p))) return;
     const devices = this.pickDevices(lm, SQUADS_LOBBY.botWork.perJob, [], new Set(lm.m.sides[cand.side].seats));
     const queued = !devices.length && Object.keys(this.r.devices).some((d) => this.deviceUp(d));
@@ -1749,16 +1839,18 @@ export class SquadsCore {
   /** When a match's judge work is next due: its devices' answers (the grace, the time limit), then its verdicts. */
   private judgeWakes(lm: LiveMatch): number[] {
     const out: number[] = [];
-    for (const job of [...Object.values(lm.judge ?? {}), ...Object.values(lm.brilliant ?? {})]) {
-      if (job.how) {
-        out.push(job.notBefore);
-        continue;
-      }
-      if (job.queued) continue;
+    const answers = (job: WorkJob) => {
+      if (job.queued) return;
       if (job.firstAt !== undefined) out.push(graceUntil(job));
       out.push(job.sentAt + SQUADS_LOBBY.botWork.answerMs);
       if (job.refereeAt !== undefined) out.push(job.refereeAt + SQUADS_LOBBY.botWork.answerMs);
+    };
+    for (const job of [...Object.values(lm.judge ?? {}), ...Object.values(lm.brilliant ?? {})]) {
+      if (job.how) out.push(job.notBefore);
+      else answers(job);
     }
+    // (Fair play's work: its answers only, no reveal to wait for.)
+    for (const job of fairJobs(lm)) if (!job.how) answers(job);
     return out;
   }
 
@@ -1800,8 +1892,170 @@ export class SquadsCore {
       if (!pay.capped) this.sendWallets();
     }
     if (lm.brilliant && !Object.keys(lm.brilliant).length) delete lm.brilliant;
+    if (lm.fair && this.fairDue(lm)) changed = true;
     if (changed) this.touch(lm);
     return changed;
+  }
+
+  // ---------------- Fair play (docs/decisions/2026-12-02-squads-fairplay.md) ----------------
+
+  /**
+   * A board's people's picks this half go to the judge (squads-fair.ts), as a token's do: its top moves from the half's own bot work
+   * on that board when it had them (and they may stand for every picker: trustedFor; never a twin's, which can rest on any device: the
+   * review's m3), else devices (fairJob). With no device up outside the pickers' own parties, nothing is asked: their own parties' word
+   * never counts for them.
+   */
+  private askFair(lm: LiveMatch, half: HalfRecord, b: FairBoard, out: Jobs) {
+    const pickers = b.picks.map((p) => p.player);
+    if (!this.fairOutside(pickers)) return;
+    const n = (lm.fairSeq = (lm.fairSeq ?? 0) + 1);
+    const id = `${lm.key}/f/${n}`;
+    const own = half.work[b.board];
+    let top: WorkJob;
+    if (own?.top && own.how && own.how !== "fallback" && !own.follows && own.fen === b.fen && b.picks.every((p) => this.trustedFor(own, p.player))) {
+      const { late: _, ...done } = own;
+      top = { ...done, answers: { ...own.answers }, id, fair: { side: b.side, pickers } };
+    } else top = this.fairJob(lm, id, b.fen, b.side, pickers, out);
+    (lm.fair ??= {})[n] = { ...b, top };
+  }
+
+  /**
+   * A fair-play job: devices as fairDevices gives them, else waiting for them (queued) while a device outside the pickers' parties is
+   * up; none, it settles with no answer (nothing recorded).
+   */
+  private fairJob(lm: LiveMatch, id: string, fen: string, side: Side, pickers: string[], out: Jobs): WorkJob {
+    const devices = this.fairDevices(lm, side, pickers);
+    const queued = !devices.length && this.fairOutside(pickers);
+    for (const d of devices) {
+      this.r.devices[d]!.jobs++;
+      out.set(d, [...(out.get(d) ?? []), { id, fen, n: this.s.bots.candidates, nodes: SQUADS_LOBBY.botWork.nodes }]);
+    }
+    return { id, fen, devices, sentAt: this.io.now(), answers: {}, fair: { side, pickers }, ...(queued ? { queued: true as const } : {}) };
+  }
+
+  /**
+   * Devices for fair play's work (never urgent): idle ones only, so it never holds up the bots' work, outside the match first and the
+   * picks' own squad last (pickDevices), never the pickers' own parties' (the review's M2: their answers could never count for them);
+   * and two parties' devices whenever two other parties' are up (else none yet: the job waits for them).
+   */
+  private fairDevices(lm: LiveMatch, side: Side, pickers: readonly string[]): string[] {
+    const devices = this.pickDevices(lm, SQUADS_LOBBY.botWork.perJob, pickers, new Set(lm.m.sides[side].seats), true);
+    const partyOf = (id: string) => this.human(id)?.partyId || id;
+    const up = new Set(Object.keys(this.r.devices).filter((d) => this.fairUp(d) && !pickers.some((p) => this.ownDevice(d, p))).map(partyOf)).size;
+    return new Set(devices.map(partyOf)).size >= Math.min(SQUADS_LOBBY.botWork.perJob, up) ? devices : [];
+  }
+
+  /** A device up for fair play's work: up for the bots' (deviceUp), and not stopped from fair play's by its own wrong answers (m1). */
+  private fairUp(id: string): boolean {
+    return this.deviceUp(id) && (this.r.devices[id]!.fairStrikes ?? 0) < SQUADS_LOBBY.botWork.strikes;
+  }
+
+  /** A device up for fair play's work outside every picker's own party: one whose word could count for them. */
+  private fairOutside(pickers: readonly string[]): boolean {
+    return Object.keys(this.r.devices).some((d) => this.fairUp(d) && !pickers.some((p) => this.ownDevice(d, p)));
+  }
+
+  /** A device of the person's own party (theirs, or a party member's). */
+  private ownDevice(device: string, player: string): boolean {
+    return device === player || this.sameParty(device, player);
+  }
+
+  /**
+   * Whether a job's numbers may stand for a person's pick: settled on two devices that agree, a referee, the engine server or a
+   * remembered answer; or on one party's word that isn't the person's own (their own device could make their picks look like anyone's).
+   * Whose word it rests on is read as it was settled (`by`): an answer coming after never changes it (the review's M2).
+   */
+  private trustedFor(job: WorkJob, player: string): boolean {
+    if (!job.how || job.how === "fallback" || !job.top?.length) return false;
+    return job.how !== "one" || (!!job.by && !job.by.some((d) => this.ownDevice(d, player)));
+  }
+
+  /**
+   * Fair play's work in a match: settles what can be; once a board's top moves are in, each pick outside them is scored from the
+   * position after it; once those are in too, its people's picks are recorded (noteFair).
+   */
+  private fairDue(lm: LiveMatch): boolean {
+    let changed = false;
+    const out: Jobs = new Map();
+    for (const [key, ask] of Object.entries(lm.fair ?? {})) {
+      for (const job of [ask.top, ...Object.values(ask.after ?? {})]) {
+        // (Waiting for a device that can no longer come: none is up outside the pickers' parties. It settles with no answer.)
+        if (job.queued && !this.fairOutside(job.fair?.pickers ?? [])) delete job.queued;
+        if (!job.how && this.settle(lm, job)) changed = true;
+      }
+      if (!ask.top.how) continue;
+      if (!ask.after) {
+        this.askAfter(lm, Number(key), ask, out);
+        changed = true;
+      }
+      if (Object.values(ask.after ?? {}).some((job) => !job.how)) continue;
+      this.noteFair(ask);
+      delete lm.fair![Number(key)];
+      changed = true;
+    }
+    if (lm.fair && !Object.keys(lm.fair).length) delete lm.fair;
+    for (const [device, list] of out) this.send(device, { t: "botWork", jobs: list });
+    return changed;
+  }
+
+  /** Each pick outside the board's top moves (with any picker its top may stand for), scored from the position after it. */
+  private askAfter(lm: LiveMatch, n: number, ask: FairAsk, out: Jobs) {
+    ask.after = {};
+    const top = new Set((ask.top.top ?? []).map((m) => m.move));
+    if (!top.size) return;
+    for (const move of [...new Set(ask.picks.map((p) => p.move))].sort()) {
+      if (top.has(move) || !ask.picks.some((p) => p.move === move && this.trustedFor(ask.top, p.player))) continue;
+      const next = positionAfter(ask.fen, move);
+      if ("expected" in next) (ask.ended ??= {})[move] = next.expected;
+      else ask.after[move] = this.fairJob(lm, `${lm.key}/f/${n}/${move}`, next.fen, ask.side, ask.picks.map((p) => p.player), out);
+    }
+  }
+
+  /**
+   * A board's people's picks, each recorded with the judge's numbers that may stand for them (fairMoveOf; none: not recorded). Not once
+   * their result has been written (a pick judged after that would go nowhere: the review's m5).
+   */
+  private noteFair(ask: FairAsk) {
+    let added = false;
+    for (const p of ask.picks) {
+      if (!this.trustedFor(ask.top, p.player) || this.resultWritten(p.player)) continue;
+      const after: Record<string, number> = { ...ask.ended };
+      for (const [move, job] of Object.entries(ask.after ?? {})) {
+        const e = this.trustedFor(job, p.player) ? expectedFromAfter(job.top!) : null;
+        if (e !== null) after[move] = e;
+      }
+      const move = fairMoveOf(ask, p, ask.top.top!, after);
+      if (!move) continue;
+      ((this.r.fair ??= {})[p.player] ??= []).push(move);
+      added = true;
+    }
+    if (added) this.r.fairV = (this.r.fairV ?? 0) + 1;
+  }
+
+  /** Fair play: a person's recorded picks in this lobby (squads-do.ts writes them with their result). */
+  fairMoves(playerId: string): FairMove[] {
+    return this.r.fair?.[playerId] ?? [];
+  }
+
+  /**
+   * Fair play: the person has a pick waiting for the judge's numbers that a device could still give (one is up outside its pickers'
+   * parties). Their result waits for it a while (squads-do.ts writeRewardQueue, SQUADS_LOBBY.fairHoldMs), so a match's last half's
+   * picks go in with it (the review's known gap).
+   */
+  fairOpen(playerId: string): boolean {
+    return this.allMatches().some((lm) =>
+      Object.values(lm.fair ?? {}).some((a) => a.picks.some((p) => p.player === playerId) && this.fairOutside(a.picks.map((p) => p.player))),
+    );
+  }
+
+  /**
+   * Their result is written: placed (their squad's, or resigning) and no longer waiting in the queue. A `rankOnly` entry doesn't count:
+   * its reward and picks are written, only its rank waits (the delta review's N1).
+   */
+  private resultWritten(id: string): boolean {
+    const sq = this.squadOf(id);
+    const placed = (!!sq && this.r.placed[sq.id] !== undefined) || this.human(id)?.leftAs?.how === "resigned";
+    return placed && !this.r.rewardQueue.some((r) => r.playerId === id && !r.rankOnly);
   }
 
   // ---------------- A match's end ----------------
@@ -1873,6 +2127,20 @@ export class SquadsCore {
     this.sendAll((id) => this.matchMessage(lm, id, true));
   }
 
+  /**
+   * A ranked lobby's squad as it fills (the mode ranks, PR 4; Risks 2 of docs/ideas/mode-ranks.md): its fill bots play at its people's
+   * level (core squadFillBotSkill: their mean Squads rating through the bot curve), so the squad plays at the level its people's ratings
+   * say and no bot's draw reaches anyone's rank. A squad with no person whose record was read keeps its bots' own draws.
+   */
+  private rankedFill(sq: Squad, now: number): Squad {
+    const people = sq.players.flatMap((p) => {
+      const seat = p.isBot ? undefined : this.r.modes?.[p.id];
+      return seat ? [{ id: p.id, record: { rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt } }] : [];
+    });
+    const skill = squadFillBotSkill({ people }, now);
+    return skill === null ? sq : { ...sq, players: sq.players.map((p) => (p.isBot ? { ...p, skill } : p)) };
+  }
+
   /** Squads whose placement the bracket has just decided: rewards for their people (once each). */
   private placeNew() {
     for (const [sq, placement] of placements(this.r.bracket!)) {
@@ -1882,7 +2150,16 @@ export class SquadsCore {
         // (Someone who left before their squad's place was decided has their own row already: a loss as they left.)
         if (p.isBot || this.human(p.id)?.left) continue;
         const reward = this.rewardFor(p.id, placement);
-        this.r.rewardQueue.push({ playerId: p.id, userId: this.r.accounts[p.id] ?? null, squadId: sq, placement, ...reward, ...this.xpSpan(p.id), ...(p.replacedByBot ? { abandoned: true as const } : {}) });
+        this.r.rewardQueue.push({
+          playerId: p.id,
+          userId: this.r.accounts[p.id] ?? null,
+          squadId: sq,
+          placement,
+          ...reward,
+          ...this.xpSpan(p.id),
+          ...(p.replacedByBot ? { abandoned: true as const } : {}),
+          queuedAt: this.io.now(),
+        });
         this.send(p.id, { t: "placed", squadId: sq, placement, ...reward });
       }
     }
@@ -2014,6 +2291,8 @@ export class SquadsCore {
       }
       delete this.r.accounts[id];
       delete this.r.devices[id];
+      // (Their Squads record as read: read again if they come back, to a new seat.)
+      if (this.r.modes) delete this.r.modes[id];
       this.io.send(id, { t: "left" });
       this.io.close?.(id);
       this.sendAll({ t: "lobby", lobby: this.lobbyView(null) });
@@ -2042,7 +2321,8 @@ export class SquadsCore {
       const placement = worstPlacement(this.r.bracket, sq.id);
       leftAs = { how: "resigned", result: { placement, players: this.s.squadCount } };
       const testing = !!this.r.test || !!this.r.testUsed;
-      if (!testing && this.r.accounts[id]) this.r.rewardQueue.push({ playerId: id, userId: this.r.accounts[id]!, squadId: sq.id, placement, coins: 0, crates: 0, recorded: true, ...this.xpSpan(id), resigned: true });
+      if (!testing && this.r.accounts[id])
+        this.r.rewardQueue.push({ playerId: id, userId: this.r.accounts[id]!, squadId: sq.id, placement, coins: 0, crates: 0, recorded: true, ...this.xpSpan(id), resigned: true, queuedAt: this.io.now() });
     }
     h.left = true;
     h.leftAs = leftAs;
@@ -2164,19 +2444,34 @@ export class SquadsCore {
    * computers before phones, the least loaded, the fastest. None holding its most unanswered jobs already. Never two of
    * one party (nor one beside a device in `exclude`): two devices that agree must be two people who answer apart. With
    * no outside device free (and no `exclude`: not a referee), a second device of the first's party is asked as a
-   * checker: its disagreement still goes to the server, its agreement counts as one answer (`settle`).
+   * checker: its disagreement still goes to the server, its agreement counts as one answer (`settle`). Within each of those (outside,
+   * in the match, `last`), devices holding fair play's work after the rest: on a device with one engine, a bot's work would wait behind
+   * it (the review's m2). `fair`: fair play's own work, only devices with no job unanswered (it never holds up the bots') that fair
+   * play hasn't stopped (fairUp).
    */
-  private pickDevices(lm: LiveMatch, n: number, exclude: readonly string[] = [], last: ReadonlySet<string> = new Set()): string[] {
+  private pickDevices(lm: LiveMatch, n: number, exclude: readonly string[] = [], last: ReadonlySet<string> = new Set(), fair = false): string[] {
     const inMatch = new Set(lm.m.sides.flatMap((x) => x.seats));
     const busy = this.inFlight();
     const cap = SQUADS_LOBBY.botWork.maxInFlight;
+    const fairBusy = new Set(
+      this.allMatches()
+        .flatMap(fairJobs)
+        .filter((job) => !job.how)
+        .flatMap((job) => [...job.devices, ...(job.referee ? [job.referee] : [])].filter((d) => !(d in job.answers))),
+    );
     const parties = new Set(exclude.flatMap((id) => this.human(id)?.partyId ?? []));
     const ranked = Object.keys(this.r.devices)
-      .filter((id) => this.deviceUp(id) && !exclude.includes(id) && (busy.get(id) ?? 0) < cap[this.human(id)!.device])
+      .filter((id) => (fair ? this.fairUp(id) : this.deviceUp(id)) && !exclude.includes(id) && (busy.get(id) ?? 0) < (fair ? 1 : cap[this.human(id)!.device]))
       .sort((a, b) => {
         const da = this.r.devices[a]!;
         const db = this.r.devices[b]!;
-        const key = (id: string, d: { nps: number; jobs: number }) => [last.has(id) ? 2 : inMatch.has(id) ? 1 : 0, this.human(id)!.device === "phone" ? 1 : 0, d.jobs, -d.nps];
+        const key = (id: string, d: { nps: number; jobs: number }) => [
+          last.has(id) ? 2 : inMatch.has(id) ? 1 : 0,
+          fairBusy.has(id) ? 1 : 0,
+          this.human(id)!.device === "phone" ? 1 : 0,
+          d.jobs,
+          -d.nps,
+        ];
         const ka = key(a, da);
         const kb = key(b, db);
         for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i]! - kb[i]!;
@@ -2225,12 +2520,8 @@ export class SquadsCore {
     const fen = lm.m.boards[board]!.fen;
     const id = `${lm.key}/${half.seq}/${board}`;
     const now = this.io.now();
-    const cached = TOP_CACHE.get(fen);
-    if (cached) {
-      half.work[board] = { id, fen, devices: [], sentAt: now, answers: {}, top: cached, how: "cached" };
-      return;
-    }
-    const twin = this.liveJobs().find(({ job, judge }) => !judge && job.fen === fen && !job.how && !job.follows && job.id !== id);
+    // (Never fair play's work: it goes to idle devices only, so a bot waiting on it could wait past its move.)
+    const twin = this.liveJobs().find(({ job, judge }) => !judge && !job.fair && job.fen === fen && !job.how && !job.follows && job.id !== id);
     if (twin) {
       half.work[board] = { id, fen, devices: [], sentAt: now, answers: {}, follows: twin.job.id };
       return;
@@ -2244,11 +2535,12 @@ export class SquadsCore {
     }
   }
 
-  /** Every bot-work job of the halves being played, and every token waiting for the judge (finished matches too). */
+  /** Every bot-work job of the halves being played, every token waiting for the judge, and fair play's work (finished matches too). */
   private liveJobs(): { lm: LiveMatch; job: WorkJob; judge?: JudgeJob }[] {
     return [
       ...this.liveMatches().flatMap((lm) => Object.values(lm.half?.work ?? {}).map((job) => ({ lm, job }))),
       ...this.allMatches().flatMap((lm) => [...Object.values(lm.judge ?? {}), ...Object.values(lm.brilliant ?? {})].map((job) => ({ lm, job, judge: job }))),
+      ...this.allMatches().flatMap((lm) => fairJobs(lm).map((job) => ({ lm, job }))),
     ];
   }
 
@@ -2260,6 +2552,8 @@ export class SquadsCore {
     const waiting = this.liveJobs().filter(({ job }) => job.queued && !job.how);
     if (!waiting.length) return false;
     const need = ({ lm, job, judge }: { lm: LiveMatch; job: WorkJob; judge?: JudgeJob }) => {
+      // (Fair play's work last: it's never urgent.)
+      if (job.fair) return Infinity;
       if (judge) return judge.notBefore;
       const half = lm.half;
       if (!half) return Infinity;
@@ -2271,9 +2565,13 @@ export class SquadsCore {
     const out = new Map<string, { id: string; fen: string; n: number; nodes: number }[]>();
     let changed = false;
     for (const { lm, job, judge } of waiting) {
-      // (A token's judge or a brilliant move's: the squad it concerns last.)
+      // (A token's judge or a brilliant move's: the squad it concerns last. Fair play's: as fairDevices gives them.)
       const concerns = judge?.brilliant?.side ?? (judge ? lm.m.tokenLog[judge.index]?.side : undefined);
-      const devices = this.pickDevices(lm, SQUADS_LOBBY.botWork.perJob, [], new Set(concerns !== undefined ? lm.m.sides[concerns].seats : []));
+      const devices = job.fair
+        ? this.fairDevices(lm, job.fair.side, job.fair.pickers ?? [])
+        : this.pickDevices(lm, SQUADS_LOBBY.botWork.perJob, [], new Set(concerns !== undefined ? lm.m.sides[concerns].seats : []));
+      // (Fair play's jobs each leave out their own pickers' devices: one with none free doesn't stop the next.)
+      if (!devices.length && job.fair) continue;
       if (!devices.length) break;
       delete job.queued;
       job.devices = devices;
@@ -2290,10 +2588,22 @@ export class SquadsCore {
   }
 
   private jobById(id: string): { lm: LiveMatch; job: WorkJob } | null {
-    const [key, seq, board] = String(id).split("/");
+    const [key, seq, board, move] = String(id).split("/");
     const lm = key ? this.matches.get(key) : undefined;
+    // (Fair play's: "<key>/f/<n>" a board's top moves, "<key>/f/<n>/<move>" the position after a pick.)
+    const ask = seq === "f" ? lm?.fair?.[Number(board)] : undefined;
     const job =
-      seq === "t" ? lm?.judge?.[Number(board)] : seq === "b" ? lm?.brilliant?.[Number(board)] : lm?.half && String(lm.half.seq) === seq ? lm.half.work[Number(board)] : undefined;
+      seq === "f"
+        ? move
+          ? ask?.after?.[move]
+          : ask?.top
+        : seq === "t"
+          ? lm?.judge?.[Number(board)]
+          : seq === "b"
+            ? lm?.brilliant?.[Number(board)]
+            : lm?.half && String(lm.half.seq) === seq
+              ? lm.half.work[Number(board)]
+              : undefined;
     return lm && job && job.id === id ? { lm, job } : null;
   }
 
@@ -2307,17 +2617,27 @@ export class SquadsCore {
     if (job.how || (!job.devices.includes(id) && job.referee !== id) || id in job.answers) return;
     const clean = cleanTop(job.fen, top, this.s.bots.candidates);
     job.answers[id] = clean;
-    if (!clean) this.strike(id, `${job.id}: an answer that doesn't hold together`);
+    if (!clean) this.strike(id, `${job.id}: an answer that doesn't hold together`, !!job.fair);
     else job.firstAt ??= this.io.now();
     this.settle(lm, job);
     this.touch(lm);
   }
 
-  private strike(id: string, why: string) {
+  /** A wrong answer: a strike (`fair`: fair play's work, which stops only that device's fair-play work: the review's m1). */
+  private strike(id: string, why: string, fair = false) {
     const d = this.r.devices[id];
     if (!d) return;
-    d.strikes++;
-    console.log(`squads ${this.r.code}: strike for ${id} (${why})`);
+    if (fair) d.fairStrikes = (d.fairStrikes ?? 0) + 1;
+    else d.strikes++;
+    console.log(`squads ${this.r.code}: ${fair ? "fair play strike" : "strike"} for ${id} (${why})`);
+  }
+
+  /**
+   * A third device to referee two answers that disagree: another party's than theirs; for fair play's work, an idle one outside the
+   * pickers' parties too (pickDevices' `fair`).
+   */
+  private referee(lm: LiveMatch, job: WorkJob): string | undefined {
+    return job.fair ? this.pickDevices(lm, 1, [...job.devices, ...(job.fair.pickers ?? [])], new Set(), true)[0] : this.pickDevices(lm, 1, job.devices)[0];
   }
 
   /** Settles a job if it can be: two answers that agree, one alone after the grace, a verdict, a referee, or none. */
@@ -2327,23 +2647,26 @@ export class SquadsCore {
     const cfg = SQUADS_LOBBY.botWork;
     if (job.follows) {
       // The twin's answer (remembered once settled, so a twin from a half that has ended still counts).
-      const cached = TOP_CACHE.get(job.fen);
       const twin = this.jobById(job.follows)?.job;
-      if (!cached && twin && !twin.how) return false;
-      job.how = cached ? "cached" : twin?.top ? twin.how! : "fallback";
-      if (cached ?? twin?.top) job.top = cached ?? twin!.top;
+      if (twin && !twin.how) return false;
+      job.how = twin?.top ? twin.how! : "fallback";
+      if (twin?.top) job.top = twin.top;
       // (The twin's answer stood on one party's word: this match's bots rest on it too.)
       if (job.how === "one" && twin) this.noteAlone(lm, twin);
       this.touch(lm);
       return true;
     }
     if (job.queued) return false;
+    const up = (d: string) => (job.fair ? this.fairUp(d) : this.deviceUp(d));
     const valid = job.devices.filter((d) => job.answers[d]).map((d) => ({ d, top: job.answers[d]! }));
-    const pending = job.devices.filter((d) => !(d in job.answers) && this.deviceUp(d));
+    const pending = job.devices.filter((d) => !(d in job.answers) && up(d));
     const done = (top: MoveScore[] | undefined, how: NonNullable<WorkJob["how"]>) => {
       job.how = how;
       if (top) job.top = top;
-      if (how === "one") this.noteAlone(lm, job);
+      // (Whose answers it rests on, as they stand now: fair play's trust reads this, never answers that come after.)
+      job.by = valid.map((v) => v.d);
+      // (Fair play's work moves no bot: nobody's match rests on it.)
+      if (how === "one" && !job.fair) this.noteAlone(lm, job);
       this.touch(lm);
       return true;
     };
@@ -2357,12 +2680,12 @@ export class SquadsCore {
         if (ref) {
           const right = topsAgree(ref, a.top) ? a : topsAgree(ref, b.top) ? b : null;
           if (right) {
-            this.strike(right === a ? b.d : a.d, `${job.id}: outvoted`);
+            this.strike(right === a ? b.d : a.d, `${job.id}: outvoted`, !!job.fair);
             return done(right.top, "referee");
           }
           return done(undefined, "fallback");
         }
-        if (job.referee in job.answers || !this.deviceUp(job.referee) || now >= (job.refereeAt ?? now) + cfg.answerMs) return done(undefined, "fallback");
+        if (job.referee in job.answers || !up(job.referee) || now >= (job.refereeAt ?? now) + cfg.answerMs) return done(undefined, "fallback");
         return false;
       }
       if (!job.server && this.io.serverEngine && this.io.serverTop) {
@@ -2371,7 +2694,7 @@ export class SquadsCore {
         return false;
       }
       if (job.server === "asked") return false;
-      const referee = this.pickDevices(lm, 1, job.devices)[0];
+      const referee = this.referee(lm, job);
       if (!referee) return done(undefined, "fallback");
       job.referee = referee;
       job.refereeAt = now;
@@ -2380,7 +2703,8 @@ export class SquadsCore {
       return false;
     }
     if (valid.length === 1) {
-      if (!pending.length || now >= graceUntil(job)) {
+      // (Fair play's work isn't urgent: it waits for every device asked, up to answerMs, so two answers are compared when they can be.)
+      if (!pending.length || now >= (job.fair ? job.sentAt + cfg.answerMs : graceUntil(job))) {
         // (Those still searching: their answers are compared as they come, lateTop.)
         if (pending.length) job.late = pending;
         return done(valid[0]!.top, "one");
@@ -2401,17 +2725,21 @@ export class SquadsCore {
     job.late = job.late!.filter((d) => d !== id);
     const clean = cleanTop(job.fen, top, this.s.bots.candidates);
     job.answers[id] = clean;
-    if (!clean) return this.strike(id, `${job.id}: a late answer that doesn't hold together`);
+    if (!clean) return this.strike(id, `${job.id}: a late answer that doesn't hold together`, !!job.fair);
     const first = job.devices.find((d) => d !== id && job.answers[d]);
     if (!first || !job.top || topsAgree(job.top, clean)) return;
     console.log(`squads ${this.r.code}: ${job.id}: ${id}'s late answer disagrees with ${first}'s, used`);
     const lid = `${job.id}~late`;
-    const check: { fen: string; tops: Record<string, MoveScore[]>; referee?: string } = { fen: job.fen, tops: { [first]: job.top, [id]: clean } };
+    const check: { fen: string; tops: Record<string, MoveScore[]>; referee?: string; fair?: true } = {
+      fen: job.fen,
+      tops: { [first]: job.top, [id]: clean },
+      ...(job.fair ? { fair: true as const } : {}),
+    };
     if (this.io.serverEngine && this.io.serverTop) {
       (this.r.lateChecks ??= {})[lid] = check;
       return this.io.serverTop({ id: lid, fen: job.fen, moves: verdictMovesOf([job.top, clean]), nodes: SQUADS_LOBBY.botWork.serverNodes });
     }
-    const referee = this.pickDevices(lm, 1, job.devices)[0];
+    const referee = this.referee(lm, job);
     if (!referee) return;
     (this.r.lateChecks ??= {})[lid] = { ...check, referee };
     this.r.devices[referee]!.jobs++;
@@ -2424,10 +2752,10 @@ export class SquadsCore {
     if (!check || check.referee !== id) return;
     delete this.r.lateChecks![lid];
     const ref = cleanTop(check.fen, top, this.s.bots.candidates);
-    if (!ref) return this.strike(id, `${lid}: an answer that doesn't hold together`);
+    if (!ref) return this.strike(id, `${lid}: an answer that doesn't hold together`, !!check.fair);
     const [a, b] = Object.keys(check.tops) as [string, string];
     const right = topsAgree(ref, check.tops[a]!) ? a : topsAgree(ref, check.tops[b]!) ? b : null;
-    if (right) this.strike(right === a ? b : a, `${lid}: outvoted (a late answer's dispute)`);
+    if (right) this.strike(right === a ? b : a, `${lid}: outvoted (a late answer's dispute)`, !!check.fair);
   }
 
   /** The engine server's verdict on a late answer's disagreement: the device further from it gets a strike (none: nothing). */
@@ -2440,7 +2768,7 @@ export class SquadsCore {
     const answers = Object.entries(check.tops).map(([d, top]) => ({ d, dist: distanceFromVerdict(top, verdict) }));
     if (answers.length === 2 && Math.abs(answers[0]!.dist - answers[1]!.dist) > 0.01) {
       const far = answers[0]!.dist > answers[1]!.dist ? answers[0]! : answers[1]!;
-      this.strike(far.d, `${id}: further from the engine server (a late answer's dispute)`);
+      this.strike(far.d, `${id}: further from the engine server (a late answer's dispute)`, !!check.fair);
     }
   }
 
@@ -2461,7 +2789,7 @@ export class SquadsCore {
       const answers = job.devices.filter((d) => job.answers[d]).map((d) => ({ d, dist: distanceFromVerdict(job.answers[d]!, verdict) }));
       if (answers.length === 2 && Math.abs(answers[0]!.dist - answers[1]!.dist) > 0.01) {
         const far = answers[0]!.dist > answers[1]!.dist ? answers[0]! : answers[1]!;
-        this.strike(far.d, `${job.id}: further from the engine server`);
+        this.strike(far.d, `${job.id}: further from the engine server`, !!job.fair);
       }
       job.how = "server";
       job.top = verdict;
@@ -2506,6 +2834,7 @@ export class SquadsCore {
       clocks: this.clocksView(),
       wallets: this.walletsView(),
       ...(this.r.test ? { test: { start: this.r.test.start, used: true } } : this.r.testUsed ? { test: { start: 0 as SquadsRound, used: true } } : {}),
+      ...(squadsRankedLobby(this.r) ? { ranked: true as const } : {}),
     };
   }
 

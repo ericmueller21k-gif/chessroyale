@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { END_SCREEN, XP } from "../src/settings.ts";
-import { XP_NONE_LINES, crateCount, everyLevel, gameXp, isXpNone, levelOf, ownMoves, tookTurn, levelProgress, levelReward, readRewards, rewardLines, xpAt, xpDayStart, xpFillMs, xpGrant, xpPingHz, xpInLevel, xpParts, xpShownParts, xpStretches } from "../src/xp.ts";
+import { XP_NONE_LINES, crateCount, everyLevel, gameXp, hasRewards, isXpNone, levelOf, ownMoves, tookTurn, levelProgress, levelReward, readRewards, rewardLines, xpAt, xpDayStart, xpFillMs, xpGrant, xpPingHz, xpInLevel, xpParts, xpShownParts, xpStretches, streakLine, waitLine } from "../src/xp.ts";
 import { pausedLine, pauseVariable } from "../src/pauses.ts";
 
 const min = 60_000;
@@ -68,6 +68,7 @@ describe("XP and levels (Eric, Nov 9)", () => {
       banned: "No XP: this account is banned.",
       limit: "No XP: daily solo limit reached.",
       paused: "Rewards are paused for a moment.",
+      unchecked: "No XP: we couldn't check this game.",
     });
     expect(isXpNone("left")).toBe(true);
     expect(isXpNone("toString")).toBe(false);
@@ -232,8 +233,25 @@ describe("phase 2's rewards (Nov 9): the words and the numbers", () => {
 
   it("the lines: \"+1 Winter Crate\", \"+2 Winter Crates · +1 crate key\", \"Choose your boss crate\"", () => {
     const r = { crate: "winter-1", daily: 1, crates: 2, keys: 1, bossPicks: 1, levels: [10] };
-    expect(rewardLines(r, "Winter Crate · Series 1")).toEqual({ daily: "+1 Winter Crate", level: "+2 Winter Crates · +1 crate key", pick: "Choose your boss crate", quests: [], drops: [] });
-    expect(rewardLines({ ...r, daily: 0, crates: 4, keys: 2, bossPicks: 2 }, "Winter Crate · Series 1")).toEqual({ daily: null, level: "+4 Winter Crates · +2 crate keys", pick: "Choose your 2 boss crates", quests: [], drops: [] });
+    expect(rewardLines(r, "Winter Crate · Series 1")).toEqual({ daily: "+1 Winter Crate", level: "+2 Winter Crates · +1 crate key", pick: "Choose your boss crate", quests: [], drops: [], streak: null });
+    expect(rewardLines({ ...r, daily: 0, crates: 4, keys: 2, bossPicks: 2 }, "Winter Crate · Series 1")).toEqual({ daily: null, level: "+4 Winter Crates · +2 crate keys", pick: "Choose your 2 boss crates", quests: [], drops: [], streak: null });
+    // (The day streak's prize, Dec 3: its own line; day 7's boss crate joins the pick line.)
+    expect(rewardLines({ ...r, crates: 0, keys: 0, bossPicks: 0, streak: { days: [3], keys: 1, bossPicks: 0 } }, "Winter Crate").streak).toBe("Day 3 of your streak: +1 crate key");
+    expect(rewardLines({ ...r, crates: 0, keys: 0, bossPicks: 0, streak: { days: [7], keys: 0, bossPicks: 1 } }, "Winter Crate")).toMatchObject({ pick: "Choose your boss crate", streak: "Day 7 of your streak: +1 boss crate" });
+    // (Prizes that waited, paid by a game that earns coins: every day they were for.)
+    expect(streakLine({ days: [3, 7], keys: 1, bossPicks: 1 })).toBe("Days 3 and 7 of your streak: +1 crate key · +1 boss crate");
+    expect(streakLine({ days: [3, 7, 10], keys: 2, bossPicks: 1 })).toBe("Days 3, 7 and 10 of your streak: +2 crate keys · +1 boss crate");
+  });
+
+  it("a streak prize that waits (SOLO_PAY, Dec 3): its line says when it comes, and it's in neither the pick line nor the box's counts", () => {
+    const r = { crate: "winter-1", daily: 1, crates: 0, keys: 0, bossPicks: 0, levels: [] };
+    expect(rewardLines({ ...r, streak: { days: [7], keys: 0, bossPicks: 1, wait: 1 } }, "Winter Crate")).toMatchObject({
+      pick: null,
+      streak: "Day 7 of your streak: the boss crate comes with your next game that earns full coins.",
+    });
+    expect(streakLine({ days: [3], keys: 1, bossPicks: 0, wait: 2 })).toBe("Day 3 of your streak: the crate key comes within your next 2 games that earn full coins.");
+    expect(hasRewards({ ...r, daily: 0, streak: { days: [7], keys: 0, bossPicks: 1, wait: 1 } })).toBe(true);
+    expect(streakLine({ days: [3], keys: 0, bossPicks: 0, wait: 1 })).toBeNull();
     expect(crateCount(1, "Beta Crate · Series 001")).toBe("1 Beta Crate");
     expect([1, 2, 3, 11, 20, 22].map(everyLevel)).toEqual(["every level", "every other level", "every 3rd level", "every 11th level", "every 20th level", "every 22nd level"]);
   });
@@ -242,12 +260,39 @@ describe("phase 2's rewards (Nov 9): the words and the numbers", () => {
     const r = { crate: "winter-1", daily: 1, crates: 0, keys: 0, bossPicks: 0, levels: [] };
     expect(readRewards(JSON.stringify(r))).toEqual(r);
     expect(readRewards("{nope")).toBeUndefined();
+    expect(readRewards(JSON.stringify({ ...r, streak: { days: [10], keys: 1, bossPicks: 0 } }))?.streak).toEqual({ days: [10], keys: 1, bossPicks: 0 });
+    expect(readRewards(JSON.stringify({ ...r, streak: { days: [7], keys: 0, bossPicks: 1, wait: 2 } }))?.streak).toEqual({ days: [7], keys: 0, bossPicks: 1, wait: 2 });
+    expect(readRewards(JSON.stringify({ ...r, streak: { days: [0], keys: 1 } }))).not.toHaveProperty("streak");
     expect(readRewards(null)).toBeUndefined();
     expect(readRewards(JSON.stringify({ ...r, daily: 0 }))).toBeUndefined();
     expect(readRewards({ daily: -3, crates: 2.5, keys: 1, levels: ["x", 3] })).toEqual({ crate: XP.rewardCrate, daily: 0, crates: 0, keys: 1, bossPicks: 0, levels: [3] });
     // A grant with none carries no rewards; one with nothing paid none either.
     expect(xpGrant(100, [], "paused", r)).not.toHaveProperty("rewards");
     expect(xpGrant(100, [{ label: "12 min", xp: 120 }], undefined, r).rewards).toEqual(r);
+  });
+
+  it("levels whose rewards wait (SOLO_PAY.levelsWait, Dec 3): rewards on their own, kept as stored (junk dropped), and the card's line", () => {
+    const wait = { levels: [2], crates: 1, keys: 1, bossPicks: 0 };
+    const r = { crate: "winter-1", daily: 0, crates: 0, keys: 0, bossPicks: 0, levels: [], wait };
+    expect(hasRewards(r)).toBe(true);
+    expect(hasRewards({ ...r, wait: { ...wait, levels: [] } })).toBe(false);
+    expect(readRewards(JSON.stringify(r))).toEqual(r);
+    expect(readRewards({ ...r, wait: { levels: ["x", 1], crates: 1 } })).toBeUndefined();
+    expect(readRewards({ ...r, daily: 1, wait: { levels: [4, "x"], crates: -1, keys: 2 } })).toEqual({ ...r, daily: 1, wait: { levels: [4], crates: 0, keys: 2, bossPicks: 0 } });
+    expect(xpGrant(400, [{ label: "12 min", xp: 120 }], undefined, r).rewards).toEqual(r);
+    expect(waitLine(wait)).toBe("The crate and key from leveling up come with your next game that earns full coins.");
+    expect(waitLine({ levels: [20], crates: 1, keys: 1, bossPicks: 1 })).toBe("The crate, key and boss crate from leveling up come with your next game that earns full coins.");
+    expect(waitLine({ levels: [2, 4], crates: 2, keys: 2, bossPicks: 0 })).toBe("The 2 crates and 2 keys from leveling up come with your next game that earns full coins.");
+    expect(waitLine({ levels: [2], crates: 1, keys: 0, bossPicks: 0 })).toBe("The crate from leveling up comes with your next game that earns full coins.");
+    expect(waitLine(undefined)).toBeNull();
+    // More levels waiting than a game pays (SOLO_PAY.waitingPerGame; the review of #1204, N1): within how many games, kept as stored.
+    const many = { ...r, wait: { ...wait, levels: [46], games: 12 } };
+    expect(waitLine(many.wait)).toBe("The crate and key from leveling up come within your next 12 games that earn full coins.");
+    expect(waitLine({ levels: [20], crates: 1, keys: 1, bossPicks: 1, games: 5 })).toBe("The crate, key and boss crate from leveling up come within your next 5 games that earn full coins.");
+    expect(waitLine({ ...wait, games: 1 })).toBe("The crate and key from leveling up come with your next game that earns full coins.");
+    expect(readRewards(JSON.stringify(many))).toEqual(many);
+    expect(readRewards({ ...r, wait: { ...wait, games: 1 } })).toEqual(r);
+    expect(readRewards({ ...r, wait: { ...wait, games: "x" } })).toEqual(r);
   });
 
   it("PAUSE_REWARDS says so in plain words", () => {

@@ -329,4 +329,19 @@ export const ALFIL_UI = {
       ),
     };
   },
+  turnMoments: (b) => {
+    const m = earlyLanding(b);
+    return m ? [m] : [];
+  },
+  // (The fusion's pawns until they lift and its elephant once it lands, the Slam's pieces until they fly, the landing's once they're
+  // down: each moment draws its own on their way, and the board doesn't animate those.)
+  shownBoard: ({ boss, moments, now, fen }) => {
+    const shown = alfilFen(boss, moments, now, fen);
+    return shown ? { fen: shown, still: true } : null;
+  },
+  jolt: ({ moment, now }) => alfilJolt(moment, now),
+  // (His cast, fusion and Slam, and the shadows his pieces cast while they're up.)
+  prewarm: (ch) => {
+    if (ch.id === "alfil") prewarmAlfil(ch.name);
+  },
 } satisfies BossUi;

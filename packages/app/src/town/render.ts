@@ -6,39 +6,22 @@
  * fade, haze and blur (a shrink and a stretch back, which needs no ctx.filter); sprites are drawn only once their square
  * is inside the rim, always whole, fading in; the haze strip is drawn behind them.
  *
- * Everything that can be made ahead is cached (square colors, fonts, the clouds, each boss's and home's frames, drawn
- * once with renderFrame the first time they show, the pawns), so a frame allocates nothing on its hot path.
+ * Nothing is made in a frame (Nov 28, the town's structure, phase 2): the pictures of the world are the build's baked ones, in place
+ * before the first frame, and whatever the device makes itself (the tags, the names, the bubble, the pawns and their outfits and rides,
+ * the sky) is asked of the picture service (picture-service.ts), made and uploaded between frames, and left out until it's ready.
  */
 import { frameKeys, renderFrame, type Character } from "../characters/sprite.ts";
 import { mirrorFor } from "../characters/sprite-kit.ts";
 import { artFacing } from "../characters/sprites.ts";
-import { GINGERBREAD } from "../characters/gingerbread.ts";
-import { GREX } from "../characters/grex.ts";
-import { HOLLOW } from "../characters/hollow.ts";
-import { MOO } from "../characters/moo.ts";
-import { ALFIL } from "../characters/alfil.ts";
-import { BIGBOY } from "../characters/bigboy.ts";
-import { CLOWN } from "../characters/clown.ts";
-import { GARDENER } from "../characters/gardener.ts";
-import { HOPPER } from "../characters/hopper.ts";
-import { PIG } from "../characters/pig.ts";
-import { SAWYER } from "../characters/sawyer.ts";
-import { SMUDGY } from "../characters/smudgy.ts";
-import { TIGER_FIGURE } from "../characters/tiger-figure.ts";
-import { FOLIO } from "../characters/folio.ts";
-import { BOSS_BEAVER } from "../characters/timber.ts";
-import { BOSS_BLITZ } from "../characters/boss-blitz.ts";
-import { CHANDY_TOWN } from "../characters/chandy-figure.ts";
-import { BIRDIE_TOWN, YOUNG_DX, YOUNG_DY } from "../characters/birdie-figure.ts";
+import { YOUNG_DX, YOUNG_DY } from "../characters/birdie-figure.ts";
 import { TIMBER_ROOM } from "../characters/timber-figure.ts";
 import { portraitOf } from "../characters/portraits.ts";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { NPC_ZEBRA_GUARD_A } from "./shops/zebra-crew.ts";
-import { N, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
+import { TOWN_D, TOWN_W, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { TOWN_FEEL } from "./feel.ts";
-import { PIECE_ART, statueSpot } from "./houses/coliseum.ts";
+import { statueSpot } from "./houses/coliseum.ts";
 import { COLISEUM_CHIP, artOf } from "./houses/index.ts";
 import { HOUSE_ZEBRA_CHIP } from "./houses/zebra.ts";
 import { HOUSE_RECLUSE_CHIP } from "./houses/recluse.ts";
@@ -46,62 +29,38 @@ import { HOUSE_TOWER_CHIP } from "./houses/tower.ts";
 import { CLOSE, QUOTE_INK, STATUE_W, quoteFace, statueArt, statueFrame, statueH, statueSteps } from "./houses/statues.ts";
 import { CAP, LEADING, layout, lineWidth, renderLines } from "./sign-font.ts";
 import { look, mixLights, mixMist, mixRGB, mixTint, type SkyWeights } from "./sky.ts";
+import { Snowfall } from "./snow.ts";
 import { SkyPainter } from "./sky-draw.ts";
 import type { Ctx, PaintLayer, Painter } from "./paint.ts";
-import { ATLAS, art2d } from "./paint.ts";
-import type { LightPool, LightSpot } from "./houses/kit.ts";
-import { PARK_BENCH, PARK_FOUNTAIN, PARK_LAMP, PARK_LAMP_HEAD, PARK_LAMP_LIGHTS, PARK_LAMP_POOLS, PARK_TABLE, PARK_TREES, TABLE_BACK_RANK, TABLE_BOARD, TABLE_CLOCK_INK, TABLE_DIGITS, TABLE_INK, TABLE_PIECES, TABLE_RING, TABLE_TOP } from "./houses/park.ts";
+import { art2d } from "./paint.ts";
+import type { LightSpot } from "./houses/kit.ts";
+import { PARK_LAMP, PARK_LAMP_HEAD, PARK_TABLE, TABLE_BACK_RANK, TABLE_BOARD, TABLE_CLOCK_INK, TABLE_DIGITS, TABLE_INK, TABLE_PIECES, TABLE_RING, TABLE_TOP } from "./houses/park.ts";
 import type { SidekickSheet } from "./sidekick-sheets.ts";
 import type { Rider, RiderTrail } from "./rides.ts";
 import { building } from "./buildings.ts";
 import type { TownBox } from "./town-kit.ts";
-import { HEDGE, bed, bush, hedgeFront, hedgeTop, shed } from "./dressing.ts";
-import { ROW_GROUND, STREET_BUILDINGS, STREET_GROUND, STREET_GROUND_KEY, STREET_LOTS } from "./street.ts";
+import { HEDGE } from "./dressing.ts";
+import { ROW_GROUND, STREET_GROUND, STREET_GROUND_KEY } from "./street.ts";
 /** The lots' squares (a camera standing in one, backed up to a front, sees from your square only). */
 const ROW_LOT = STREET_GROUND.map((g) => +(g === STREET_GROUND_KEY.L));
-import { affine, boxPoint, geomOf, lotArt, newPlan, planBox, streetBoxes, type BoxInst, type BoxPlan, type WallPlan } from "./boxes.ts";
-import { seenEither, seenFrom, seenReady, seenWorked } from "./seen.ts";
+import { affine, boxPoint, faceStep, geomOf, newPlan, planBox, setSolidTop, worldNormal, type BoxInst, type BoxPlan, type WallPlan } from "./boxes.ts";
+import { flatFace } from "./box-geom.ts";
+import type { Step } from "./kit/prims.ts";
+import { seenEither, seenFrom, seenReady, seenWorked, type Seen } from "./seen.ts";
 import { P, REC, upName, type PartId } from "./frame-report.ts";
-import { bakeRoof, type Piece, type RoofArt } from "./box-draw.ts";
-import { Pictures, type Restored } from "./keep-pictures.ts";
-import { framePixels, glowPixels, type GlowPixels, type PaintSpec, type Pixels } from "./paint-jobs.ts";
-import type { PaintPool } from "./paint-pool.ts";
-import type { Cut } from "./kit/bake.ts";
-import { stepChar } from "./kit/bake.ts";
-import { ALL_HOMES, ARENA, COLISEUM_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasTownBoss, isSprite, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type IndoorId, type NoFigureId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
-import { drawZzz } from "./zzz.ts";
-import { TAG_STYLE, TagCache, easeTag, namesMode, tagAlpha, type NamesMode, type TagKind } from "./tags.ts";
+import { halves, type Piece, type RoofArt } from "./box-draw.ts";
+import type { Baked } from "./baked.ts";
+import { Pictures, cutAfar } from "./keep-pictures.ts";
+import { framePixels } from "./paint-jobs.ts";
+import { BOSS_ART, SHEET_ANIMS, faceArt, figureArt, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
+import { ALL_HOMES, ARENA, COLISEUM_PLACE, SHOP_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
+import { drawZzz, zzzGlyph } from "./zzz.ts";
+import { PIC_GROUP, PictureService } from "./picture-service.ts";
+import { makeGrid, type Grid } from "./grid.ts";
+import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, tagMade, type NamesMode, type TagKind } from "./tags.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
-export const BOSS_ART: Record<TownBossId, Character> = {
-  tiger: TIGER_FIGURE,
-  gingerbread: GINGERBREAD,
-  grex: GREX,
-  hollow: HOLLOW,
-  moo: MOO,
-  clown: CLOWN,
-  bigboy: BIGBOY,
-  sawyer: SAWYER,
-  pig: PIG,
-  smudgy: SMUDGY,
-  hopper: HOPPER,
-  gardener: GARDENER,
-  alfil: ALFIL,
-  folio: FOLIO,
-  // (His approved drawing, without the room his game figure keeps over his head for his entrance's drop: timber-figure.ts.)
-  timber: BOSS_BEAVER,
-  // (Dash as drawn, without the room his game figure keeps on its right for his entrance's zip-in: dash-figure.ts.)
-  dash: BOSS_BLITZ,
-  // (Chandy at rest, his rifle slung, without the room his board figure keeps for it held out: chandy-figure.ts.)
-  chandy: CHANDY_TOWN,
-  // (Young Birdie on his toy diesel, as drawn: birdie-figure.ts.)
-  birdie: BIRDIE_TOWN,
-};
-/** A home whose boss is inside: its stand-in's sprite out front (world.ts STAND_IN). Rolling Dough's guard (Nov 11): the front room's
- * flat-cap door guard, his roll at port arms; Don's size, as drawn. */
-const STAND_IN_ART: Record<Exclude<IndoorId, NoFigureId>, Character> = { zebra: NPC_ZEBRA_GUARD_A };
-/** The town figure's sprite for a home: its boss's, or its stand-in's (a home with nobody out front, world.ts hasFigure, has none). */
-const figureArt = (id: HomeId): Character => (id === "zebra" ? STAND_IN_ART[id] : BOSS_ART[id as TownBossId]);
+export { BOSS_ART };
 /**
  * Each town figure's face box (x, y and a side, in its own pixels): what its edge chip and its large-map portrait show. Taken from its
  * boss's portrait window (portraits.gen.ts, made from the drawing and kept in step with it by portraits.test.ts), so a redrawn boss
@@ -143,6 +102,12 @@ const rgb = (v: readonly number[]) => `rgb(${v[0]! | 0},${v[1]! | 0},${v[2]! | 0
 
 /** The haze strip's lines under the horizon. */
 const HAZE_LINES = 10;
+/** Whether `k[i]` is `x` already; if not, it is now (`planInputsSame`). */
+function keyed(k: Float64Array, i: number, x: number): boolean {
+  if (k[i] === x) return true;
+  k[i] = x;
+  return false;
+}
 /**
  * The squares' colors: 65 steps toward the sky, light or dark, and the ground (the board, the board under a home or the
  * Colosseum, the park's paving, its grass); and at most this many squares a frame.
@@ -172,7 +137,12 @@ interface GroundColors {
 }
 /** A square's color key: its step toward the sky, its ground (0 board, 1 board under a home, 2 paving, 3 grass, 4 garden), light or dark. */
 const sqKeyOf = (mix: number, ground: number, alt: number) => (mix * GROUNDS + ground) * 2 + alt;
-function groundColors(skyh: readonly number[]): GroundColors {
+/** (Nov 30, snow.ts) How far each ground (`sqKeyOf`'s order) goes toward the snow's color: none without snow. */
+const snowOf = (on: boolean): readonly number[] => {
+  const g = TOWN_FEEL.snow.ground;
+  return on ? [g.board, g.home, g.paving, g.grass, g.garden] : [0, 0, 0, 0, 0];
+};
+function groundColors(skyh: readonly number[], snow: readonly number[] = snowOf(false)): GroundColors {
   const fill: string[] = [];
   const seam: string[] = [];
   for (let i = 0; i <= MIX_STEPS; i++)
@@ -180,6 +150,8 @@ function groundColors(skyh: readonly number[]): GroundColors {
       for (let alt = 0; alt < 2; alt++) {
         let base: readonly number[] = g === 2 ? (alt ? PAVE_DARK : PAVE_LIGHT) : g === 3 ? (alt ? GRASS_DARK : GRASS_LIGHT) : g === 4 ? (alt ? GARDEN_DARK : GARDEN_LIGHT) : alt ? SQ_DARK : SQ_LIGHT;
         if (g === 1) base = base.map((x) => x * 0.9); // a faint darker tint under a home (and the Colosseum)
+        // (Snow: toward its color, the light and dark squares a little apart still, so the board and the lawns' mowing read.)
+        if (snow[g]) base = mix(base, TOWN_FEEL.snow.groundColor, snow[g]!).map((x, j) => x - (alt ? 10 : 0) * (j === 2 ? 0.6 : 1));
         const t = i / MIX_STEPS;
         const f = mix(base, skyh, t);
         const k = sqKeyOf(i, g, alt);
@@ -191,11 +163,28 @@ function groundColors(skyh: readonly number[]): GroundColors {
   const haze = Array.from({ length: HAZE_LINES }, (_, i) => `rgba(${skyh[0]! | 0},${skyh[1]! | 0},${skyh[2]! | 0},${(0.75 * Math.pow(1 - i / HAZE_LINES, 1.7)).toFixed(3)})`);
   return { fill, seam, haze, skirt: rgb(mix(SQ_LIGHT, skyh, 0.85)), horizon: rgb(skyh) };
 }
+/** (Nov 27) A board's squares in `quads`' order: the 32 light ones (file + rank even) first, then the 32 dark, each in the path's order. */
+const BOARD_ORDER = (() => {
+  const o = new Int32Array(64);
+  let n = 0;
+  for (const dark of [false, true]) for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) if (((f + r) % 2 === 1) === dark) o[r * 8 + f] = n++;
+  return o;
+})();
+const BOARD_IDS = Int32Array.from({ length: 64 }, (_, i) => i);
+/** A set of pieces far ones first (at rest: kept a set, as a set's pieces don't move then). */
+const farSorted = new WeakMap<readonly TablePiece[], TablePiece[]>();
+function farFirst(pcs: readonly TablePiece[]): readonly TablePiece[] {
+  let s = farSorted.get(pcs);
+  if (!s || s.length !== pcs.length) farSorted.set(pcs, (s = [...pcs].sort((p1, p2) => p2.g - p1.g)));
+  return s;
+}
 /** Fonts by whole pixel size (tags, signs). */
 const TAG_FONT = Array.from({ length: 16 }, (_, s) => `600 ${s}px ${FONT}`);
 /**
- * A name tag drawn once (`Renderer.tagArtOf`): its canvas (four rows, each `rh` device pixels high, TAG_PAD device pixels
- * round the pill for its shadow's blur, 4), the pill's size, its size and kind (yours, a pawn's or a sidekick's: its colors), the frame it was last drawn.
+ * A name tag's picture (`Renderer.paintTag`, made by the picture service): its canvas (four rows, each `rh` device pixels high, TAG_PAD
+ * device pixels round the pill for its shadow's blur, 4), the pill's size (CSS pixels) at the font size `s` it was made at, its kind
+ * (yours, a pawn's or a sidekick's: its colors) and the device's pixel ratio it was made for. One a name and kind (Nov 28, phase 2:
+ * until then one for each of the five sizes a tag shows at); the GPU scales it to the size drawn.
  */
 interface TagArt {
   cv: HTMLCanvasElement;
@@ -204,27 +193,40 @@ interface TagArt {
   rh: number;
   s: number;
   kind: TagKind;
-  used: number;
-  /** `fontsLoaded` when it was drawn: a tag drawn before its font came is drawn again (-2: its font was in; -1: not drawn yet). */
-  fonts: number;
+  dpr: number;
 }
-/** A home's name drawn once a size (`Renderer.nameArtOf`): its outline's row and its white's, `rh` device pixels each; where x, y fall. */
+/** A home's name's picture (`Renderer.paintName`): its outline's row and its white's, `rh` device pixels each; where x, y fall; the font size and pixel ratio it was made at. One a name (until Nov 28 one for each of nine sizes). */
 interface NameArt {
   cv: HTMLCanvasElement;
   ox: number;
   oy: number;
   rh: number;
-  /** As TagArt's. */
-  fonts: number;
+  s: number;
+  dpr: number;
 }
 /** The homes' names' outline (CSS pixels). */
 const NAME_LINE = 3.5;
-/** The sizes a home's name shows at (drawNames' clamp) and a tag (`tag`'s): the loading screen makes each (`makeLabels`). */
+/**
+ * The sizes a home's name shows at (drawNames' clamp) and a tag (`tag`'s). Each is one picture, made at `TOWN_FEEL.namePicSizes` /
+ * `tagPicSizes` (the biggest it shows at: never stretched) and scaled by the GPU (`picSize`); on a 1x screen, a picture for every
+ * size (`Renderer.tagSizes`, `nameSizes`: `TOWN_FEEL.picOneSizeFrom`).
+ */
 const NAME_SIZES = [12, 20] as const;
 const TAG_SIZES = [8, 12] as const;
-/** Device pixels round the speech bubble's pictures for their shadow; how many lines' bubbles are kept. */
+const NAME_EVERY: readonly number[] = Array.from({ length: NAME_SIZES[1] - NAME_SIZES[0] + 1 }, (_, i) => NAME_SIZES[0] + i);
+const TAG_EVERY: readonly number[] = Array.from({ length: TAG_SIZES[1] - TAG_SIZES[0] + 1 }, (_, i) => TAG_SIZES[0] + i);
+/** The size a label's picture is made at to be drawn at `want`: the smallest of `sizes` (rising) that's at least as big, else the biggest. */
+const picSize = (sizes: readonly number[], want: number): number => sizes.find((s) => s >= want) ?? sizes[sizes.length - 1]!;
+/** Device pixels round the speech bubble's pictures for their shadow. */
 const BUBBLE_PAD = 17;
-const BUBBLE_MAX = 8;
+/** A line's bubble's picture (`Renderer.paintBubble`): its canvas, its body's size (CSS pixels), the pixel ratio it was made for. */
+interface BubbleArt {
+  cv: HTMLCanvasElement;
+  w: number;
+  h: number;
+  dpr: number;
+}
+/** The kinds of tag, in the order their pictures' keys are kept (`Renderer.tagPic`). */
 /** The speech bubble's shadow (in the canvas's pixels, whatever the transform, as on the town's canvas). */
 function bubbleShadow(g: CanvasRenderingContext2D): void {
   g.shadowColor = "rgba(0,0,0,.25)";
@@ -232,6 +234,8 @@ function bubbleShadow(g: CanvasRenderingContext2D): void {
   g.shadowOffsetY = 2;
   g.fillStyle = "#fff";
 }
+/** The table pieces' pictures' keys (the picture service's), by kind, light and dark. */
+const PIECE_KEYS = { l: Object.fromEntries(Object.keys(TABLE_PIECES).map((k) => [k, `piece|${k}|l`])), d: Object.fromEntries(Object.keys(TABLE_PIECES).map((k) => [k, `piece|${k}|d`])) } as { l: Record<string, string>; d: Record<string, string> };
 /** The tables' clock's characters (TABLE_DIGITS), and the digits by value. */
 const CLOCK_CHARS = "0123456789:";
 const DIGIT = "0123456789".split("");
@@ -246,6 +250,18 @@ function fontReady(font: string): boolean {
 const TAG_PAD = 8;
 /** Counts the web fonts' loads finished (a tag's font, Archivo, may come after the town opens). */
 let fontsLoaded = 0;
+/** The fonts known to be in (`fontIn`), and the count of loads each other one was last checked at. */
+const fontsIn = new Set<string>();
+const fontChecked = new Map<string, number>();
+/** Whether `font` is in, asked every frame for every label drawn: the browser is asked only when a font has loaded since the last asking. */
+function fontIn(font: string): boolean {
+  if (fontsIn.has(font)) return true;
+  if (fontChecked.get(font) === fontsLoaded) return false;
+  fontChecked.set(font, fontsLoaded);
+  if (!fontReady(font)) return false;
+  fontsIn.add(font);
+  return true;
+}
 if (typeof document !== "undefined" && document.fonts) {
   const loaded = () => void fontsLoaded++;
   document.fonts.addEventListener?.("loadingdone", loaded);
@@ -253,14 +269,15 @@ if (typeof document !== "undefined" && document.fonts) {
 }
 /** How far off its canvas a tag's pill is drawn to throw its shadow alone onto it (CSS pixels). */
 const TAG_THROW = 1000;
-const TAG_ART_MAX = 64;
 /** The homes' floating names (the game's display font), by whole pixel size. */
 const NAME_FONT = Array.from({ length: 41 }, (_, s) => `400 ${s}px ${FONT_BLACK}`);
 const BUBBLE_FONT = `500 12px ${FONT}`;
 
-// ---- The pawn (cburnett's, as on the boards: src/board/pieces/SOURCES.md), drawn once per look at a good size.
+// ---- The pawn (the boards' own, HunChess's: scripts/pieces/build.mjs `PAWN`), drawn once per look at a good size.
 export const PAWN_PATH =
-  "m 22.5,9 c -2.21,0 -4,1.79 -4,4 0,0.89 0.29,1.71 0.78,2.38 C 17.33,16.5 16,18.59 16,21 c 0,2.03 0.94,3.84 2.41,5.03 C 15.41,27.09 11,31.58 11,39.5 H 34 C 34,31.58 29.59,27.09 26.59,26.03 28.06,24.84 29,23.03 29,21 29,18.59 27.67,16.5 25.72,15.38 26.21,14.71 26.5,13.89 26.5,13 c 0,-2.21 -1.79,-4 -4,-4 z";
+  "M 22.5,9 A 4,4 0 0 1 25.7,15.4 C 27.8,16.4 29.1,18.4 29.1,20.6 C 29.1,22.8 28,24.6 26.5,25.7 C 29.6,27.2 32.6,31 33,36 L 33.8,36.5 C 34.3,36.8 34.4,37.2 34.4,37.7 L 34.4,38.9 C 34.4,39.3 34.1,39.5 33.7,39.5 L 22.5,39.5 L 11.3,39.5 C 10.9,39.5 10.6,39.3 10.6,38.9 L 10.6,37.7 C 10.6,37.2 10.7,36.8 11.2,36.5 L 12,36 C 12.4,31 15.4,27.2 18.5,25.7 C 17,24.6 15.9,22.8 15.9,20.6 C 15.9,18.4 17.2,16.4 19.3,15.4 A 4,4 0 0 1 22.5,9 Z";
+/** The pawn's base, its left and right edges at its widest (x of its 45): where it stands. */
+export const PAWN_BASE: readonly [number, number] = [10.6, 34.4];
 export const PAWN_PX = 160;
 /** The pawn's head is this far down its box (its top at y 9 of the piece's 45): name tags sit on it. */
 export const PAWN_HEAD = 9 / 45;
@@ -276,6 +293,30 @@ export interface YouArt {
   pad: number;
   /** The top of what's drawn (a hat over the head), down its box: your name tag sits on it. */
   top: number;
+  /**
+   * (Nov 27) An item that plays in the town: its loop's frames, painted once as it was dressed (you-look.ts), each the size of `img`; they
+   * cover `fromMs` to `toMs` of every `loopMs`, the still `img` the rest (TOWN_ITEM_FRAMES).
+   */
+  loop?: ItemLoop;
+}
+/**
+ * (Nov 27) An item's loop as patches over the still picture (you-look.ts `patches`): each frame only the box of pixels the loop changes, at
+ * (`x`, `y`) px of `img`, the rest cleared; they cover `fromMs` to `toMs` of every `loopMs`, the still alone the rest (TOWN_ITEM_FRAMES).
+ */
+export interface ItemLoop {
+  frames: HTMLCanvasElement[];
+  x: number;
+  y: number;
+  loopMs: number;
+  fromMs: number;
+  toMs: number;
+}
+/** The patch to draw over a dressed pawn's still at `now` (one clock for everyone), or null: the still alone. Nothing made. */
+export function loopAt(l: ItemLoop | undefined, now: number): HTMLCanvasElement | null {
+  if (!l?.frames.length) return null;
+  const u = ((now % l.loopMs) + l.loopMs) % l.loopMs;
+  if (u < l.fromMs || u >= l.toMs) return null;
+  return l.frames[Math.min(l.frames.length - 1, Math.floor(((u - l.fromMs) / (l.toMs - l.fromMs)) * l.frames.length))]!;
 }
 const pawnCache = new Map<string, HTMLCanvasElement>();
 export function pawnImage(side: "light" | "dark", tint: string | null): HTMLCanvasElement {
@@ -297,83 +338,90 @@ export function pawnImage(side: "light" | "dark", tint: string | null): HTMLCanv
   return c;
 }
 
-/** Each frame's canvas, by the cache and frame it came from: so a wall in shade finds its own frame one ramp step darker. */
-const frameOf = new WeakMap<HTMLCanvasElement, { fc: FrameCache; i: number }>();
-/** A frame's canvas one step darker along its palette's ramps (kit/bake.ts): a wall turned from the light, every pixel a palette color. */
-function darkFrame(img: HTMLCanvasElement): HTMLCanvasElement {
-  const f = frameOf.get(img);
-  return f ? f.fc.dark(f.i) : img;
-}
+/** The camera's heading's cosine and sine, facing each quarter (0 north, 1 east, 2 south, 3 west): a roof's light is the quarter's. */
+const QUARTER_C = [1, 0, -1, 0] as const;
+const QUARTER_S = [0, 1, 0, -1] as const;
 
-/** A character's frames as canvases, drawn the first time each shows (a frame at a time, never all at once). */
+/** An empty picture: what stands in for one that isn't there (the painter draws nothing for it). */
+let blank: HTMLCanvasElement | null = null;
+const BLANK = (): HTMLCanvasElement => (blank ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }));
+
+/** An art's frames' times (ms a frame) by its id, where they're known without its animation (the build's manifest, baked.ts). */
+type FrameTimes = (id: string) => readonly number[] | undefined;
+/**
+ * A character's frames as canvases: the build's baked pictures, put in place by the loading screen. How many frames it has and
+ * when each ends are laid out the first time they're asked for (Nov 28, phase 1b): from `times` if it knows this art (the baked town's
+ * manifest: then the character's animation is never built just to count its frames, 0.8 s of a slowed phone's load), else from its
+ * animation, as before.
+ */
 class FrameCache {
-  private darker: FrameCache | null = null;
-  readonly frames: (HTMLCanvasElement | null)[];
-  /** When each frame ends, from the loop's start; and the loop's length. */
-  readonly ends: number[];
-  readonly loop: number;
-  constructor(readonly ch: Character) {
-    const idle = ch.anims.idle!;
-    this.frames = idle.frames.map(() => null);
+  private laid: { frames: (HTMLCanvasElement | null)[]; ends: number[]; loop: number } | null = null;
+  constructor(
+    readonly ch: Character,
+    private readonly times: FrameTimes | null = null,
+  ) {}
+  private lay(): { frames: (HTMLCanvasElement | null)[]; ends: number[]; loop: number } {
+    if (this.laid) return this.laid;
+    const ms = this.times?.(this.ch.id) ?? this.ch.anims.idle!.frames.map((f) => f.ms);
     let t = 0;
-    this.ends = idle.frames.map((f) => (t += Math.max(16, f.ms)));
-    this.loop = t;
+    const ends = ms.map((m) => (t += Math.max(16, m)));
+    return (this.laid = { frames: ms.map(() => null), ends, loop: t });
+  }
+  get frames(): (HTMLCanvasElement | null)[] {
+    return (this.laid ?? this.lay()).frames;
+  }
+  /** When each frame ends, from the loop's start; and the loop's length. */
+  get ends(): number[] {
+    return (this.laid ?? this.lay()).ends;
+  }
+  get loop(): number {
+    return (this.laid ?? this.lay()).loop;
   }
   /** The frame showing at `now` (each copy offset by `phase` ms, so two never move together). */
   at(now: number, phase: number): HTMLCanvasElement {
-    const t = (now + phase) % this.loop;
+    const { ends, loop } = this.laid ?? this.lay();
+    const t = (now + phase) % loop;
     let i = 0;
-    while (i < this.ends.length - 1 && t >= this.ends[i]!) i++;
+    while (i < ends.length - 1 && t >= ends[i]!) i++;
     return this.get(i);
   }
-  /** Frame `i`, painted the first time it's asked for (from `px`, its pixels as a paint worker made them, if given: paint-pool.ts). */
-  get(i: number, px?: Pixels | null): HTMLCanvasElement {
-    let c = this.frames[i];
+  /**
+   * Frame `i`: the build's baked picture, put here by the loading screen (`kept`). Nothing is painted here (Nov 28, phase 2: until then
+   * a frame not on the town's list was painted, and uploaded, the first time it was drawn): one that isn't here is a blank the painter
+   * leaves out.
+   */
+  get(i: number): HTMLCanvasElement {
+    return (this.laid ?? this.lay()).frames[i] ?? BLANK();
+  }
+  /** Frame `i` painted here, for a 2D context to read (the Colosseum's chip icon, which the town itself never draws): made once. */
+  painted(i: number): HTMLCanvasElement {
+    const frames = (this.laid ?? this.lay()).frames;
+    let c = frames[i];
     if (c) return c;
-    const t0 = REC ? performance.now() : 0;
-    const { w, h, data } = px ?? framePixels(this.ch, i);
-    c = upName(document.createElement("canvas"), `frame ${this.ch.id}`);
+    const { w, h, data } = framePixels(this.ch, i);
+    c = document.createElement("canvas");
     c.width = w;
     c.height = h;
     art2d(c).putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
-    this.frames[i] = c;
-    frameOf.set(c, { fc: this, i });
-    if (REC) REC.paint(performance.now() - t0);
+    frames[i] = c;
     return c;
-  }
-  /** Frame `i` one ramp step darker. */
-  dark(i: number, px?: Pixels | null): HTMLCanvasElement {
-    return this.darkFc().get(i, px);
-  }
-  private darkFc(): FrameCache {
-    return (this.darker ??= new FrameCache(stepChar(this.ch, -1)));
   }
   /**
-   * (The loading screen on a later visit, keep-pictures.ts) Frame `i` (or a step darker) as the last visit painted it: `made()` is
-   * that picture, asked for only if the frame isn't here already.
+   * (The loading screen, with the build's baked pictures: baked.ts) Frame `i` as the build painted it: `made()` is that picture, asked
+   * for only if the frame isn't here already.
    */
-  kept(i: number, dark: boolean, made: () => HTMLCanvasElement): HTMLCanvasElement {
-    const fc = dark ? this.darkFc() : this;
-    let c = fc.frames[i];
-    if (!c) {
-      c = fc.frames[i] = made();
-      frameOf.set(c, { fc, i });
-    }
-    return c;
+  kept(i: number, made: () => HTMLCanvasElement): HTMLCanvasElement {
+    return (this.frames[i] ??= made());
   }
 }
 
-const SPRITE_ANIMS: readonly SpriteAnim[] = ["idle", "walk", "sit", "wave"];
-/** Each sidekick's sheet (scripts/bake-sidekicks.ts), by its sprite's file name: its picture's address. */
-const SHEET_URL: Record<string, string> = Object.fromEntries(
-  Object.entries(import.meta.glob<string>("./sidekicks/*.png", { eager: true, query: "?url", import: "default" })).map(([path, url]) => [path.replace(/^.*\/|\.png$/g, ""), url]),
-);
+const SPRITE_ANIMS: readonly SpriteAnim[] = SHEET_ANIMS;
 /**
- * A sidekick's four animations (Oct 28), every frame cut once from its baked sheet into a canvas of its own, never per
- * frame (Eric's frame-rate rule). The sheet is fetched as the town opens and cut when its sidekick first appears (`cut`;
- * Nov 10, phone load: not all 14 sheets into some 875 canvases on entry); until then it isn't drawn. When each frame
- * ends; how tall it stands (its frame's height in squares, so it's a pawn's height from its idle's top to its feet); and
- * where its head is in each animation (its name tag sits there).
+ * A sidekick's four animations (Oct 28), a picture a frame, never cut or made per frame (Eric's frame-rate rule). Since Nov 28 (the
+ * town's structure, phase 1c) each frame is one of the build's baked pictures (pictures.ts `sidekickFrame`, by its sheet's name in
+ * SIDEKICK_SHEETS), put here by the loading screen (`take`); until then the device fetched each sheet and cut it into canvases, 875 of
+ * them, each uploaded alone. When each frame ends; how tall it stands (its frame's height in squares, so it's a pawn's height from its
+ * idle's top to its feet); and where its head is in each animation (its name tag sits there).
  */
 class SpriteFrames {
   readonly frames: Record<SpriteAnim, HTMLCanvasElement[]> = { idle: [], walk: [], sit: [], wave: [] };
@@ -381,9 +429,6 @@ class SpriteFrames {
   readonly top: Record<SpriteAnim, number>;
   readonly squares: number;
   ready = false;
-  /** Its sheet didn't load. */
-  failed = false;
-  private img: HTMLImageElement | null = null;
   constructor(readonly sheet: SidekickSheet) {
     for (const a of SPRITE_ANIMS) {
       let t = 0;
@@ -393,31 +438,18 @@ class SpriteFrames {
     const idle = sheet.top.idle / sheet.h;
     this.top = { idle, walk: idle, wave: idle, sit: sheet.top.sit / sheet.h };
     this.squares = TOWN_FEEL.sidekickSquares / (sheet.foot[1] / sheet.h - idle);
-    const img = new Image();
-    img.src = SHEET_URL[sheet.id.replace(/^sidekick-/, "")]!;
-    // (Decoded off the main thread as it loads (Nov 11): cutting its frames, on the town's loading screen, is then quick. A browser
-    // that can't decode ahead: as it loads, as before.)
-    // (One that fails to load is never drawn, as before; the loading screen doesn't wait for it.)
-    const got = () => void (img.naturalWidth ? (this.img = img) : (this.failed = true));
-    if (img.decode) img.decode().then(got, () => (img.complete ? got() : ((img.onload = got), (img.onerror = got))));
-    else ((img.onload = got), (img.onerror = got));
   }
-  /** Its frames cut from its sheet, once, the first time it's drawn (or its face asked for) after the sheet has loaded. */
-  cut(): void {
-    const img = this.img;
-    if (this.ready || !img) return;
-    const sheet = this.sheet;
-    SPRITE_ANIMS.forEach((a, row) => {
-      this.frames[a] = sheet.ms[a].map((_, col) => {
-        const c = upName(document.createElement("canvas"), "sidekick");
-        c.width = sheet.w;
-        c.height = sheet.h;
-        art2d(c).drawImage(img, col * sheet.w, row * sheet.h, sheet.w, sheet.h, 0, 0, sheet.w, sheet.h);
-        return c;
-      });
-    });
+  /** Each of its frames' pictures' names, in its animations' order (the baked town's: `sidekickFrame`). */
+  names(): string[] {
+    const id = sheetName(this.sheet);
+    return SPRITE_ANIMS.flatMap((a) => this.sheet.ms[a].map((_, k) => sidekickFrame(id, a, k)));
+  }
+  /** (The loading screen) Its frames put in place: `pic(name)` is the baked picture of that name. */
+  take(pic: (name: string) => HTMLCanvasElement): void {
+    if (this.ready) return;
+    const id = sheetName(this.sheet);
+    for (const a of SPRITE_ANIMS) this.frames[a] = this.sheet.ms[a].map((_, k) => upName(pic(sidekickFrame(id, a, k)), "sidekick"));
     this.ready = true;
-    this.img = null;
   }
   /** Its frame `t` ms into `anim` (looping; the wave holds its last frame). */
   at(anim: SpriteAnim, t: number): HTMLCanvasElement {
@@ -430,7 +462,6 @@ class SpriteFrames {
   }
   /** Its idle's first frame cut to what's drawn, as an image's address (the game's strip shows it): made when asked. */
   face(): string | null {
-    this.cut();
     const c = this.frames.idle[0];
     if (!c) return null;
     const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
@@ -472,8 +503,17 @@ interface Item {
   hy: number;
   /** Faded out in front of a statue up close: taps go through it. */
   faded: boolean;
+  /** Its place in the order the items were made (the homes, the bosses, the props, the boxes' parts, the people): two at one depth are drawn in it. */
+  seq: number;
+  /**
+   * (Phase 4, the grid) It stands still (a home, a prop, a box's part): on the frame's list only while the grid has it within reach
+   * (`listed`; `at`: the frame it was last in reach). A boss and a person are always on it.
+   */
+  still: boolean;
+  listed: boolean;
+  at: number;
 }
-const newItem = (kind: Item["kind"], i: number): Item => ({ kind, i, dx: 0, dz: 0, sz: 0, on: false, depth: 0, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, faded: false });
+const newItem = (kind: Item["kind"], i: number, seq: number): Item => ({ kind, i, dx: 0, dz: 0, sz: 0, on: false, depth: 0, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, faded: false, seq, still: kind === "house" || kind === "prop" || kind === "part", listed: false, at: -1 });
 
 /** An edge chip this frame: which place (a home, or the Colosseum), where on the box's edge, which way its arrow points (degrees). */
 export interface Chip {
@@ -488,6 +528,7 @@ export type Hit =
   | { kind: "square"; c: number; r: number }
   | { kind: "house"; home: Home }
   | { kind: "coliseum" }
+  | { kind: "shop" }
   | { kind: "statue"; statue: Statue }
   | { kind: "table"; table: Table }
   | { kind: "boss"; boss: Boss }
@@ -515,6 +556,17 @@ interface QuoteArt {
   n: number;
   pitch: number;
   lineH: number;
+}
+
+/** A quote's lettering laid out at one size (`Renderer.quoteFor`): its picture's key, its lines, its size in device pixels, its edge, `s` device pixels a font pixel, its leading. */
+interface QuoteLay {
+  key: string;
+  lines: string[];
+  w: number;
+  h: number;
+  e: number;
+  s: number;
+  lead: number;
 }
 
 /** A quote wrapped into lines no wider than `maxW` font pixels (null: a word alone is wider). */
@@ -595,26 +647,12 @@ function litOf(g: Glow): Uint8Array {
       }
   return lit;
 }
-/** A glow from its sheet (null: no pieces) and seven numbers a piece (paint-jobs.ts GlowPixels; as the last visit kept it: keep-pictures.ts `Manifest.glows`). */
+/** A glow from its sheet (null: no pieces) and seven numbers a piece (paint-jobs.ts GlowPixels; as the build's manifest has it: `TownManifest.glows`). */
 function keptGlow(cv: HTMLCanvasElement | null, row: readonly number[], ch: Character, spots: readonly LightSpot[]): Glow {
   const pieces: GlowPiece[] = [];
   for (let k = 0; cv && k < row.length; k += 7) pieces.push({ cv, sx: row[k]!, sy: row[k + 1]!, w: row[k + 2]!, h: row[k + 3]!, x: row[k + 4]!, y: row[k + 5]!, flicker: row[k + 6] === 1 });
   return { pieces, lit: null, ch, spots };
 }
-/**
- * A picture's lights baked (paint-jobs.ts `glowPixels`, or a paint worker's `px`), its sheet on a canvas: one picture a glow (Nov 26:
- * a canvas a piece was 2,551 canvases).
- */
-function bakeGlow(ch: Character, spots: readonly LightSpot[], pools: readonly LightPool[], px?: GlowPixels | null): Glow {
-  const { sheet, pieces: at } = px ?? glowPixels(ch, spots, pools);
-  if (!sheet) return { pieces: [], lit: null, ch, spots };
-  const cv = upName(document.createElement("canvas"), "glow");
-  cv.width = sheet.w;
-  cv.height = sheet.h;
-  art2d(cv).putImageData(new ImageData(new Uint8ClampedArray(sheet.data.buffer as ArrayBuffer, sheet.data.byteOffset, sheet.data.length), sheet.w, sheet.h), 0, 0);
-  return keptGlow(cv, at, ch, spots);
-}
-
 /** A piece on a table's board: its square (f: rank from white's side, g: file), where it slid from, when, and when it's gone. */
 interface TablePiece {
   f: number;
@@ -640,8 +678,14 @@ function setUp(): TablePiece[] {
 /** The street town's camera this frame: its zoom steps' numbers blended at the step it's at (feel.ts streetZoomSteps). */
 const STREET_CAMS = { tall: { ...TOWN_FEEL.camStreetTall }, wide: { ...TOWN_FEEL.camStreetWide } };
 
+/** (The picture service's) The "zzz"'s glyph. */
+const zzzPic = () => ({ cv: zzzGlyph() });
+
 /** The most "zzz"s drawn in a frame. */
 const ZZZ_MAX = 64;
+
+/** A person's name tag's kind: yours gold, a boss's sidekick's blue, a pawn's (a bot, another player) white. */
+const tagKindOf = (p: Person): TagKind => (p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot");
 
 export class Renderer {
   readonly view: View = newView();
@@ -656,7 +700,26 @@ export class Renderer {
   /** This frame's name tags, homes' names and bubble, as boxes (x, y, w, h each) that no chip may cover. */
   private readonly clearBoxes = new Float32Array(4 * 96);
   private nClear = 0;
+  /**
+   * The things placed, sorted and drawn each frame, far to near as the last frame left them: the bosses and the people, and of what
+   * stands still (`statics`: the homes, the props, the boxes' parts) only what the grid has within reach of the camera (Nov 28, phase 4:
+   * until then every thing in the town, every frame).
+   */
   private items: Item[];
+  private readonly statics: Item[];
+  /**
+   * The grid (grid.ts): the boxes by their front line's middle, and what stands still by where it stands (a box's front and parts: where
+   * their box does, so they're visited at least whenever it's planned: a box planned means its items listed, not the reverse).
+   * `nearIds`: a frame's answer for what stands still; `boxNow`: the boxes planned this frame
+   * (`nBoxNow` of them), `boxWas` the last frame's, `boxAt` the frame each was last planned in.
+   */
+  private readonly boxGrid: Grid;
+  private readonly itemGrid: Grid;
+  private readonly nearIds: Int32Array;
+  private boxNow: Int32Array;
+  private boxWas: Int32Array;
+  private nBoxNow = 0;
+  private readonly boxAt: Int32Array;
   /** Every place the town names: the homes (in the bosses' order), then the Colosseum. */
   private readonly places: readonly Place[];
   /** The places' items, by place (the items themselves are sorted every frame). */
@@ -698,33 +761,31 @@ export class Renderer {
   quoteCap = 0;
   /** Where each statue was drawn this frame (screen pixels), for taps, chips and tests. */
   readonly statueBox = STATUES.map(() => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0 }));
-  /** The statues at the world's scale; their close-ups (null until made, a slice a frame) and when each was ready. */
+  /** The statues at the world's scale; their close-ups (null until made: under the loading card, `askAhead`) and when each was ready. */
   private readonly statueImg: (HTMLCanvasElement | null)[] = STATUES.map(() => null);
   /** Which of each world's-scale statue's pixels are drawn (taps read this, never the canvas: a read-back stalls). */
   private readonly statueMask: (Uint8Array | null)[] = STATUES.map(() => null);
-  /** Statue i at the world's scale and its mask, made the first time it's drawn (Nov 10, phone load 3: not all as the town opens). */
+  /** Statue i at the world's scale: the build's baked picture, put here by the loading screen (`made`), its mask read from its pixels then. */
   private statueAt(i: number, made?: () => HTMLCanvasElement): HTMLCanvasElement {
     let c = this.statueImg[i];
     if (!c && made) {
-      // (As the last visit painted it, keep-pictures.ts: its mask read from its pixels, whose alpha is kept exactly.)
+      // (As the build painted it, baked.ts: its mask read from its pixels, whose alpha is kept exactly.)
       c = this.statueImg[i] = made();
       const a = art2d(c).getImageData(0, 0, c.width, c.height).data;
       const m = (this.statueMask[i] = new Uint8Array(c.width * c.height));
       for (let j = 0; j < m.length; j++) m[j] = a[j * 4 + 3]! > 0 ? 1 : 0;
     }
-    if (!c) {
-      const m: Uint8Array[] = [];
-      c = this.statueImg[i] = canvasOf(statueArt(STATUES[i]!.id, 1), m);
-      this.statueMask[i] = m[0]!;
-    }
-    return c;
+    return c ?? BLANK();
   }
-  private readonly closeImg: (HTMLCanvasElement | null)[] = STATUES.map(() => null);
+  /**
+   * The statues' close-up drawings: each asked of the picture service on the loading screen (`askAhead`) and made there under its
+   * card, a step a call (`closeStep`); when each was first drawn.
+   */
   private readonly closeReady: number[] = STATUES.map(() => NaN);
-  private closeJob: { i: number; steps: ReturnType<typeof statueSteps>; layers: { part: import("../characters/sprite.ts").Part; at: readonly [number, number] }[] | null; next: number; cv: HTMLCanvasElement | null } | null = null;
-  private buildFrom = NaN;
-  /** The quotes' lettering, by statue and size (device pixels a font pixel): one canvas, its lines' pitch and height. */
-  private readonly quoteArt = new Map<string, QuoteArt>();
+  private readonly closeJobs: ({ steps: ReturnType<typeof statueSteps>; layers: { part: import("../characters/sprite.ts").Part; at: readonly [number, number] }[] | null; next: number; cv: HTMLCanvasElement | null } | null)[] = STATUES.map(() => null);
+  private readonly closeKeys = STATUES.map((_, i) => `close|${i}`);
+  /** The quotes' lettering laid out, by statue, size (device pixels a font pixel) and leading: its lines and its picture's size and key. */
+  private readonly quoteLay = new Map<string, QuoteLay>();
   /** How deep (squares ahead of the camera) the statue in close-up stands: the people nearer than it fade. */
   private statueDz = Infinity;
   /** This sprite's fade (the people in front of a statue in close-up), multiplied into its alpha. */
@@ -770,6 +831,8 @@ export class Renderer {
   private readonly q4 = new Float64Array(8);
   /** Your dressed pawn (null: the plain pawn): set by Town.tsx when your look changes. */
   youArt: YouArt | null = null;
+  /** (Tests) Your pawn's picture as the last frame drew it (your item's loop frame, or its still). */
+  youDrawn: HTMLCanvasElement | null = null;
   /** Each bot's dressed pawn (its crate items, drawn once when the page opens: Town.tsx), by person id; none: plain. */
   readonly botArt = new Map<string, YouArt>();
   /**
@@ -787,23 +850,24 @@ export class Renderer {
   readonly ridersSoon = new Map<string, Rider>();
   /** (Tests) Your ride as the last frame drew it: the animation ("" on foot), its frame, which way it faced, its view (0 side, 1 back, 2 front). */
   readonly youRide = { anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0 };
-  /** Each sidekick's frames, by its sheet: every one cut from it as the town opens (the constructor), never per frame. */
+  /** Each sidekick's frames, by its sheet: put in place by the loading screen (`plan`), never made per frame. */
   private readonly spriteArt = new Map<SidekickSheet, SpriteFrames>();
-  /** Tag widths by name and size; sign and bubble layouts by text. */
   /**
-   * The name tags, each drawn once (its pill, its shadow and its name) at the device's pixels and stamped every frame
-   * (Oct 28: a tag's shadow blur and its text, redrawn each frame, were the costliest part of a figure): by name, one
-   * per size and color; about TAG_ART_MAX in all, the least lately used making way (its canvas reused).
+   * The picture service (picture-service.ts): every picture the device makes is asked of it and drawn once it's ready (the name
+   * tags, the homes' names, the bubble, the signs, the pawns and their outfits and rides, the sky, the statues' close-ups).
    */
-  private readonly tagArt = new TagCache<TagArt>(TAG_ART_MAX);
-  private tagDpr = 0;
+  readonly svc: PictureService;
+  /** The keys of the labels' pictures, built once each (a frame builds no string): a tag's by its name (forgotten with the name's tags, `forgetTags`), a bubble's by its line. */
+  private readonly tagKeys = new Map<string, (string | undefined)[]>();
+  private readonly bubbleKeys = new Map<string, string>();
+  private readonly lookKeys = new WeakMap<object, string>();
+  private nLooks = 0;
   private readonly nameW = new Map<string, number[]>();
-  /** Each home's sign lettering: laid out once, drawn once per size (in device pixels a font pixel). */
-  private readonly signs: { lines: string[]; w: number; h: number; art: HTMLCanvasElement | null }[];
+  /** Each home's sign lettering: laid out once, its picture made once (the picture service's, by `key`). */
+  private readonly signs: { lines: string[]; w: number; h: number; key: string }[];
   /** Where each place's name floats this frame (drawn over everything, after the homes): x, the building's top, its fade. */
   private readonly names: { x: number; y: number; a: number; k: number; eave: number; dz: number }[];
   private readonly tops: number[] = [];
-  private readonly bubbles = new Map<string, { cv: HTMLCanvasElement; w: number; h: number }>();
   private readonly drawSquare: (c: number, r: number, cu: number, ru: number, q: Quad) => void;
   /** This frame's squares: corners, faces' corners, colors; and a counting sort of them by color. */
   private readonly sqQuad = new Float64Array(SQ_MAX * 8);
@@ -848,21 +912,69 @@ export class Renderer {
    * see over the roofs), and the squares seen from where you and the camera stand (seen.ts), and which squares they were worked out for.
    */
   private cull = false;
-  private readonly seen = new Uint8Array(N * N);
+  private readonly seen = new Uint8Array(TOWN_W * TOWN_D);
   private seenKey = -1;
+  /** The two views `seen` holds now (seen.ts `seenEither`). */
+  private seenOf: [Seen, Seen] | null = null;
   /** Whether square (x, y) (world, rounded) is seen this frame (always, when nothing is left out). */
   private seenAt(x: number, y: number): boolean {
     if (!this.cull) return true;
     const c = colI(Math.round(x));
     const r = rowI(Math.round(y));
-    return c >= 0 && r >= 0 && this.seen[r * N + c] === 1;
+    return c >= 0 && r >= 0 && this.seen[r * TOWN_W + c] === 1;
   }
-  private readonly homeBox: (BoxInst | null)[];
-  private readonly propBox: (BoxInst | null)[];
+  private readonly homeBox: readonly (BoxInst | null)[];
+  private readonly propBox: readonly (BoxInst | null)[];
   private readonly partItems: Item[];
   private readonly wallFrames = new Map<Character, FrameCache>();
+  /** The town's art (pictures.ts), and the frame cache of each of its characters' caches (made the first time it's asked for). */
+  private readonly art: TownArt;
+  private readonly fcs = new Map<ArtCache, FrameCache>();
+  private fcOf(c: ArtCache): FrameCache {
+    let fc = this.fcs.get(c);
+    if (!fc) this.fcs.set(c, (fc = new FrameCache(c.ch, this.frameTimes)));
+    return fc;
+  }
+  /**
+   * The build's baked town, once the loading screen has it (`takeBaked`; baked.ts): its pictures are the town's (`plan`: none is painted
+   * here since Nov 28, phase 1c), and its manifest has each animation's frame times (`frameTimes`: no animation built to count its
+   * frames) and each box's top.
+   */
+  private baked: Baked | null = null;
+  /** (`takeBaked`) The town's list as it was checked against the baked town: `plan`'s, read once. */
+  private wants: Want[] | null = null;
+  private readonly frameTimes: FrameTimes = (id) => this.baked?.manifest.anims[id];
+  /** How many frames `ch`'s idle has: the manifest's count where it knows the art, else its animation's. */
+  private readonly frameCount = (ch: Character): number => this.frameTimes(ch.id)?.length ?? ch.anims.idle!.frames.length;
+  /**
+   * Takes the build's baked town (before the first `warm`): false, and nothing taken, if it isn't this town's: a picture, a roof's or a
+   * glow's pieces, a sidekick's frame, a box's top or a place's top row this town's list names isn't in it. From then on `plan` puts
+   * its pictures in their places, by name, and the boxes' tops and the places' top rows are the manifest's.
+   */
+  takeBaked(b: Baked): boolean {
+    if (this.pics || this.warmJobs || this.baked) return false;
+    const m = b.manifest;
+    const wants = townWants(this.art, (ch) => m.anims[ch.id]?.length ?? ch.anims.idle!.frames.length);
+    for (const w of wants) {
+      if (w.kind === "roof") {
+        const r = m.roofs[w.name];
+        if (!r || r.length !== geomOf(w.b.box).faces.length * 7 || !r.every((v, j) => j % 7 !== 0 || b.has(`${w.name}/${v}`))) return false;
+      } else if (w.kind === "glow") {
+        const g = m.glows[w.name];
+        if (!g || (g.length > 0 && !b.has(w.name))) return false;
+      } else if (!b.has(w.name)) return false;
+    }
+    if (!this.boxes.every((bx) => typeof m.tops[bx.box.id] === "number") || !this.houseFrames.every((fc) => typeof m.rows[fc.ch.id] === "number")) return false;
+    // (And every frame of each sidekick this town shows: phase 1c.)
+    for (const sp of this.spriteArt.values()) if (!sp.names().every((n) => b.has(n))) return false;
+    this.baked = b;
+    this.wants = wants;
+    // (Each box's solid top, boxes.ts `solidTop`: the manifest's, none worked out here, up to 20 to 45 ms a box on a slowed phone.)
+    for (const bx of this.boxes) setSolidTop(bx.box, m.tops[bx.box.id]!);
+    return true;
+  }
   private readonly wallGlow = new Map<Character, Glow | null>();
-  private readonly roofs = new Map<TownBox, Map<string, RoofArt>>();
+  private readonly roofs = new Map<TownBox, RoofArt>();
   /** The camera's heading this frame (degrees from north: the street town's turn). */
   heading = 0;
 
@@ -874,20 +986,25 @@ export class Renderer {
     private readonly homes: readonly Home[],
   ) {
     this.ctx = paint.ctx;
+    this.svc = new PictureService(paint);
+    this.sky.ask = (key, stamp, make) => this.svc.ask(PIC_GROUP.looks, key, stamp, make, true);
     this.places = [...homes, COLISEUM_PLACE];
-    this.houseItems = this.places.map((_, i) => newItem("house", i));
+    let seq = 0;
+    this.houseItems = this.places.map((_, i) => newItem("house", i, seq++));
     this.names = this.places.map(() => ({ x: 0, y: 0, a: 0, k: 0, eave: NaN, dz: 0 }));
-    this.signs = this.places.map((h) => {
+    this.signs = this.places.map((h, i) => {
       const face = artOf(h).sign;
-      return { ...layout(h.name, face.w, face.h), art: null };
+      return { ...layout(h.name, face.w, face.h), key: `sign|${i}` };
     });
-    this.bossItems = town.bosses.map((_, i) => newItem("boss", i));
-    this.propItems = PROPS.map((_, i) => newItem("prop", i));
+    this.bossItems = town.bosses.map((_, i) => newItem("boss", i, seq++));
+    this.propItems = PROPS.map((_, i) => newItem("prop", i, seq++));
     // The street town's boxes (Nov 5, round 3): each lot's, shed's and hedge's; its front is its home's or prop's item, its sides, back
     // and roof items of their own (sorted with everything else); a shed's and a hedge's drawn with their front.
-    this.boxes = streetBoxes(PROPS);
+    // (The town's art, Nov 28: its boxes and the character behind every frame cache, from the picture list's module, pictures.ts, which
+    // the loading screen (`plan`) and the build's bake read too.)
+    const art = (this.art = makeTownArt(homes, town.bosses.map((bs) => bs.home.id)));
+    this.boxes = art.boxes;
     this.plans = this.boxes.map((b) => newPlan(b.box));
-    this.warmAt = [new Int32Array(this.boxes.length), new Int32Array(this.boxes.length)];
     // (Each box's footprint's squares: it shows when the rows let you see any of them, seen.ts.)
     const pt = { x: 0, y: 0 };
     this.boxSq = this.boxes.map((b) => {
@@ -898,44 +1015,43 @@ export class Renderer {
           boxPoint(b, B, Math.min(u, B.front.w - 0.5), t, pt);
           const c = colI(Math.round(pt.x));
           const r = rowI(Math.round(pt.y));
-          if (c >= 0 && r >= 0) ks.add(r * N + c);
+          if (c >= 0 && r >= 0) ks.add(r * TOWN_W + c);
         }
       return Int32Array.from(ks);
     });
-    this.homeBox = this.places.map((h) => this.boxes.find((b) => b.home === h.id) ?? null);
-    this.propBox = PROPS.map((pr, i) => (pr.kind === "front" ? this.boxes.find((b) => b.kind !== "home" && b.lot === STREET_LOTS.indexOf(STREET_BUILDINGS[pr.lot!]!)) : this.boxes.find((b) => b.prop === i || b.props.includes(i))) ?? null);
+    this.homeBox = art.homeBox;
+    this.propBox = art.propBox;
     this.partItems = [];
-    for (const b of this.boxes) if (b.kind !== "shed" && b.kind !== "hedge") for (let k = 0; k < 4; k++) this.partItems.push(newItem("part", b.i * 4 + k));
-    this.items = [...this.houseItems, ...this.bossItems, ...this.propItems, ...this.partItems];
-    const trees = PARK_TREES.map((t) => new FrameCache(t));
-    const bench = new FrameCache(PARK_BENCH);
-    const table = new FrameCache(PARK_TABLE);
-    const fountain = new FrameCache(PARK_FOUNTAIN);
-    const lamp = new FrameCache(PARK_LAMP);
-    // (The street town's, Nov 5: the gardens' hedges, bushes, beds and sheds, and the everyday buildings' fronts, one cache a picture.)
-    const street = new Map<string, FrameCache>();
-    const art = (key: string, ch: () => Character) => street.get(key) ?? street.set(key, new FrameCache(ch())).get(key)!;
-    this.propFrames = PROPS.map((p) => {
-      // (The street town's plaza, the north edge round: the chess pieces on their plinths and the statues stand on it as figures.)
-      if (p.kind === "piece") return art(`piece${p.v}`, () => PIECE_ART[p.v]!);
-      if (p.kind === "statue") return art(`statue${p.v}`, () => statueArt(STATUES[p.v]!.id, 1));
-      if (p.kind === "hedge") return art(`hedge${p.v}`, () => hedgeFront(p.v));
-      if (p.kind === "bush") return art(`bush${p.v}`, () => bush(p.v));
-      if (p.kind === "bed") return art(`bed${p.v}`, () => bed(p.v));
-      if (p.kind === "shed") return art(`shed${p.v}`, () => shed(p.v).front);
-      if (p.kind === "front") {
-        const b = STREET_BUILDINGS[p.lot!]!;
-        const box = lotArt(b);
-        // (One cache a picture: the Colosseum's stretches share theirs.)
-        return art(box.front.id, () => box.front);
+    for (const b of this.boxes) if (b.kind !== "shed" && b.kind !== "hedge") for (let k = 0; k < 4; k++) this.partItems.push(newItem("part", b.i * 4 + k, seq++));
+    this.personSeq = seq;
+    // The grid (phase 4): each box where its front line's middle is (what `planBoxes` measures its distance from); each thing that
+    // stands still where it stands, a box's front and parts where their box is. The frame's list starts with the bosses; what's in
+    // reach joins it as it's drawn.
+    this.items = [...this.bossItems];
+    this.statics = [...this.houseItems, ...this.propItems, ...this.partItems];
+    const cell = TOWN_FEEL.gridCell;
+    this.boxGrid = makeGrid(TOWN_W, TOWN_D, cell, WRAP.ew, WRAP.ns);
+    this.itemGrid = makeGrid(TOWN_W, TOWN_D, cell, WRAP.ew, WRAP.ns);
+    for (const b of this.boxes) this.boxGrid.add(b.i, b.fx, b.fy);
+    this.statics.forEach((it, k) => {
+      const bx = it.kind === "part" ? this.boxes[it.i >> 2]! : it.kind === "house" ? this.homeBox[it.i] : this.propBox[it.i];
+      if (bx) this.itemGrid.add(k, bx.fx, bx.fy);
+      else {
+        this.standsAt(it, pt);
+        this.itemGrid.add(k, pt.x, pt.y);
       }
-      return p.kind === "tree" ? trees[p.v]! : p.kind === "bench" ? bench : p.kind === "table" ? table : p.kind === "lamp" ? lamp : fountain;
     });
-    this.hedgeTops = [0, 1, 2].map((v) => new FrameCache(hedgeTop(v)));
+    this.nearIds = new Int32Array(this.statics.length);
+    this.boxNow = new Int32Array(this.boxes.length);
+    this.boxWas = new Int32Array(this.boxes.length);
+    this.boxAt = new Int32Array(this.boxes.length).fill(-1);
+    // (One cache a picture: the park's things, the gardens' hedges, bushes, beds and sheds, the everyday buildings' fronts; pictures.ts.)
+    this.propFrames = art.props.map((c) => this.fcOf(c));
+    this.hedgeTops = art.hedgeTops.map((c) => this.fcOf(c));
     this.propTop = PROPS.map(() => 0);
-    this.bossFrames = town.bosses.map((b) => new FrameCache(figureArt(b.home.id)));
+    this.bossFrames = art.bosses.map((c) => this.fcOf(c));
     for (const p of town.people) if (isSprite(p.look) && !this.spriteArt.has(p.look.sprite)) this.spriteArt.set(p.look.sprite, new SpriteFrames(p.look.sprite));
-    this.houseFrames = this.places.map((h) => new FrameCache(artOf(h).ch));
+    this.houseFrames = art.houses.map((c) => this.fcOf(c));
     this.placeGlow = this.places.map(() => null);
     this.chipIcon = new FrameCache(COLISEUM_CHIP);
     // Each square is kept this frame (its corners, its face's corners, its color) and drawn with all the others of its
@@ -945,15 +1061,15 @@ export class Renderer {
       if (n >= SQ_MAX) return;
       const m = Math.round(clamp(hazeMix(this.view, cu - this.camX, ru - this.camY, this.mist), 0, 1) * MIX_STEPS);
       // (Ground the rows hide, round 4: left out.)
-      if (this.cull && r >= 0 && c >= 0 && !this.seen[r * N + c]) return;
+      if (this.cull && r >= 0 && c >= 0 && !this.seen[r * TOWN_W + c]) return;
       // (Off the world, past the street town's north or south edge: a meadow, nothing on it.)
       if (r < 0 || c < 0) {
         this.sqKey[n] = sqKeyOf(m, 4, (cu + ru) & 1);
       } else {
-      const gk = groundAt[r * N + c]!;
+      const gk = groundAt[r * TOWN_W + c]!;
       // (The street town's Colosseum, the north edge round: the board's squares under its oval only; round it, behind the back wall, the
       // meadow, as past the edge.)
-      this.sqKey[n] = sqKeyOf(m, gk === PAVING || gk === WALL || ROW_GROUND[r * N + c] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[r * N + c] ? 1 : 0, (c + r) & 1);
+      this.sqKey[n] = sqKeyOf(m, gk === PAVING || gk === WALL || ROW_GROUND[r * TOWN_W + c] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[r * TOWN_W + c] ? 1 : 0, (c + r) & 1);
       }
       const o = n * 8;
       const cx = (q[0]! + q[2]! + q[4]! + q[6]!) / 4;
@@ -968,7 +1084,7 @@ export class Renderer {
         // The face: its corners pulled toward its middle by half a seam.
         const dx = cx - q[i]!;
         const dy = cy - q[i + 1]!;
-        const t = Math.min(0.45, s / (Math.hypot(dx, dy) || 1));
+        const t = Math.min(0.45, s / (Math.sqrt(dx * dx + dy * dy) || 1));
         this.sqFace[o + i] = q[i]! + dx * t;
         this.sqFace[o + i + 1] = q[i + 1]! + dy * t;
       }
@@ -982,18 +1098,34 @@ export class Renderer {
     this.H = H;
     this.DPR = DPR;
     this.sky.resize(W, H, DPR);
-    // (The labels' pictures are drawn at the device's pixel ratio: a new one, they're drawn again as they show.)
-    if (this.labelDpr !== DPR) {
-      this.labelDpr = DPR;
-      this.nameArt.length = 0;
-      this.bubbles.clear();
-    }
+    this.snowfall?.resize(W, H);
+    // (The labels' pictures are made at the device's pixel ratio, part of each one's stamp: at a new ratio each is asked for again as
+    // it's drawn, the one it had drawn meanwhile.)
   }
 
+  /**
+   * Snow (Nov 30, snow.ts) on or off, for this visit: the ground's colors, the shader's snow (the roofs, the hedges' tops, the props'
+   * tops: `Ctx.snow`) and, unless `fall` is false (reduced motion), the snowfall.
+   */
+  setSnow(on: boolean, fall = true): void {
+    this.snowOn = on;
+    this.snowfall = on && fall ? new Snowfall() : null;
+    this.snowfall?.resize(this.W, this.H);
+    this.paint.snow?.(on ? TOWN_FEEL.snow.color : null);
+    this.colors = groundColors(mixRGB(this.skyW, (c) => c.sky[4]!), snowOf(on));
+  }
+  private snowOn = false;
+  private snowfall: Snowfall | null = null;
+  private skyW: SkyWeights = { dawn: 0, day: 1, dusk: 0, night: 0 };
+  /** (Tests) Snow now: on, the shader's color, the flakes drawn in the last frame. */
+  snowState(): { on: boolean; color: readonly number[] | null; flakes: number } {
+    return { on: this.snowOn, color: this.paint.snowColor ?? null, flakes: this.snowfall?.drawn ?? 0 };
+  }
   /** The sky's look changed (the clock, or `?sky=`): the sky, the horizon's colors and the world's tint follow. */
   setSky(w: SkyWeights): void {
     this.sky.setWeights(w);
-    this.colors = groundColors(mixRGB(w, (c) => c.sky[4]!));
+    this.skyW = w;
+    this.colors = groundColors(mixRGB(w, (c) => c.sky[4]!), snowOf(this.snowOn));
     const t = mixTint(w);
     this.tint = t[3] > 0.004 ? `rgba(${t[0] | 0},${t[1] | 0},${t[2] | 0},${t[3].toFixed(3)})` : null;
     this.mist = mixMist(w);
@@ -1010,6 +1142,7 @@ export class Renderer {
     const { ctx, W, H, DPR } = this;
     this.paint.frame();
     this.frameNo++;
+    this.svc.tick();
     this.nSoft = 0;
     this.camX = camX;
     this.camY = camY;
@@ -1031,14 +1164,18 @@ export class Renderer {
       // glide to a home's middle), nothing is left out.)
       const yc = colI(Math.round(camX));
       const yr = rowI(Math.round(camY));
-      if (yc < 0 || yr < 0 || ROW_LOT[yr * N + yc]) this.cull = false;
+      if (yc < 0 || yr < 0 || ROW_LOT[yr * TOWN_W + yc]) this.cull = false;
       const v = this.view;
       const cc = colI(Math.round(camX - v.back * v.hs));
       const cr = rowI(Math.round(camY - v.back * v.hc));
-      const key = ((yr * N + yc) * N + cc) * N + cr;
+      const key = ((yr * TOWN_W + yc) * TOWN_W + cc) * TOWN_D + cr;
       if (this.cull && key !== this.seenKey) {
         this.seenKey = key;
-        seenEither(seenFrom(yc, yr), cr >= 0 && cc >= 0 && !ROW_LOT[cr * N + cc] ? seenFrom(cc, cr) : seenFrom(yc, yr), this.seen);
+        const a = seenFrom(yc, yr);
+        const b = cr >= 0 && cc >= 0 && !ROW_LOT[cr * TOWN_W + cc] ? seenFrom(cc, cr) : a;
+        // (Phase 4: only the squares the last two views saw and these two see are touched, not every square of the town.)
+        seenEither(a, b, this.seen, this.seenOf);
+        this.seenOf = [a, b];
       }
       // (Ahead of need: the square ahead of the focus, then the one ahead of the camera, worked out a frame early, so a step doesn't wait.)
       if (this.cull) {
@@ -1052,7 +1189,6 @@ export class Renderer {
       this.sightN = seenWorked();
       REC!.sight(performance.now() - sightT);
     }
-    this.buildCloseUps(now);
     REC?.mark(P.camera);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalAlpha = 1;
@@ -1063,14 +1199,18 @@ export class Renderer {
     this.drawHorizonHaze(); // on the ground, behind every home, boss and pawn
     if (TOWN_FEEL.rimLine) this.drawRimLine();
     this.nTags = 0;
+    this.nNames = 0;
     this.nZzz = 0;
     this.nClear = 0;
     this.bubble.on = false;
+    this.bubbleShown = false;
     this.drawMarks(now); // on the ground, under everyone: the trail, your destination, the pressed square
     REC?.mark(P.ground);
     const lit = this.beginLights();
     REC?.mark(P.lights);
     this.drawThings(now);
+    // The snowfall (snow.ts), over the world and under the hour's tint, so it takes the look of the hour as the snow on the ground does.
+    if (this.snowfall) this.snowfall.draw(ctx, dt, heading);
     // The light of the hour over the world and everything on it: one fill (none by day).
     if (this.tint) {
       ctx.fillStyle = this.tint;
@@ -1083,7 +1223,10 @@ export class Renderer {
       const t = this.tags[i]!;
       this.drawTag(t.text, t.x, t.y, t.kind, t.size, t.alpha);
     }
-    for (let i = 0; i < this.nZzz; i++) drawZzz(ctx, this.zX[i]!, this.zY[i]!, this.zS[i]!, now, this.zA[i]!);
+    if (this.nZzz) {
+      const z = this.svc.ask(PIC_GROUP.text, "zzz", 0, zzzPic, true);
+      if (z) for (let i = 0; i < this.nZzz; i++) drawZzz(ctx, this.zX[i]!, this.zY[i]!, this.zS[i]!, now, this.zA[i]!, z.cv);
+    }
     ctx.globalAlpha = 1;
     if (TOWN_FEEL.floatingNames) this.drawNames(now);
     if (this.bubble.on) this.drawBubble(this.bubble.text, this.bubble.x, this.bubble.y); // (over a home's name)
@@ -1151,42 +1294,34 @@ export class Renderer {
   }
 
   /**
-   * Makes the statues' close-up drawings ahead, a slice a frame (`closeBuildBudgetMs` of painting, or one layer drawn):
-   * starting a little after the page opens, or at once for one the camera is coming in on.
+   * Statue `i`'s close-up drawing, once the picture service has made it (null until then: the world's figure is drawn). Asked for on
+   * the loading screen (`askAhead`), so its steps (about 66 slices for the two, six of them 16 to 30 ms on a slowed phone) all run
+   * under the card: until the review of phase 2 they started 1.5 s after the first frame, in the first seconds of play.
    */
-  private buildCloseUps(now: number): void {
-    if (!this.closeImg.includes(null)) return;
-    const f = TOWN_FEEL;
-    if (Number.isNaN(this.buildFrom)) this.buildFrom = now + f.closeBuildAfterMs;
-    const want = this.close.i >= 0 && !this.closeImg[this.close.i] ? this.close.i : -1;
-    if (now < this.buildFrom && want < 0) return;
-    const t0 = performance.now();
-    do {
-      let job = this.closeJob;
-      if (!job) {
-        const i = want >= 0 ? want : this.closeImg.indexOf(null);
-        job = this.closeJob = { i, steps: statueSteps(STATUES[i]!.id, CLOSE), layers: null, next: 0, cv: null };
-      }
-      if (!job.layers) {
-        const r = job.steps.next();
-        if (r.done) job.layers = r.value;
-        continue;
-      }
-      // One layer drawn (outlined and colored) at most a frame.
-      const id = STATUES[job.i]!.id;
-      if (!job.cv) {
-        job.cv = upName(document.createElement("canvas"), "statue");
-        job.cv.width = STATUE_W * CLOSE;
-        job.cv.height = statueH(id) * CLOSE;
-      }
-      job.cv.getContext("2d")!.drawImage(canvasOf(statueFrame(id, CLOSE, [job.layers[job.next]!])), 0, 0);
-      if (++job.next === job.layers.length) {
-        this.closeImg[job.i] = job.cv;
-        this.closeReady[job.i] = now;
-        this.closeJob = null;
-      }
-      return;
-    } while (performance.now() - t0 < f.closeBuildBudgetMs);
+  private closePic(i: number): { cv: HTMLCanvasElement } | null {
+    return this.svc.ask(PIC_GROUP.looks, this.closeKeys[i]!, 0, () => this.closeStep(i), true);
+  }
+  /**
+   * (The picture service's, on the loading screen) One step of statue `i`'s close-up drawing: a step of its sculpting, or one layer drawn
+   * (outlined and colored) on its canvas. Its picture once the last layer is on; null until then (called again).
+   */
+  private closeStep(i: number): { cv: HTMLCanvasElement } | null {
+    const id = STATUES[i]!.id;
+    const job = (this.closeJobs[i] ??= { steps: statueSteps(id, CLOSE), layers: null, next: 0, cv: null });
+    if (!job.layers) {
+      const r = job.steps.next();
+      if (r.done) job.layers = r.value;
+      return null;
+    }
+    if (!job.cv) {
+      job.cv = upName(document.createElement("canvas"), "statue");
+      job.cv.width = STATUE_W * CLOSE;
+      job.cv.height = statueH(id) * CLOSE;
+    }
+    art2d(job.cv).drawImage(canvasOf(statueFrame(id, CLOSE, [job.layers[job.next]!])), 0, 0);
+    if (++job.next < job.layers.length) return null;
+    this.closeJobs[i] = null;
+    return { cv: job.cv };
   }
 
   /**
@@ -1216,7 +1351,8 @@ export class Renderer {
       b.y0 = sy;
       b.x1 = sx + sw;
       b.y1 = sy + sh;
-      const close = this.closeImg[i];
+      const close = c.i === i ? (this.closePic(i)?.cv ?? null) : null;
+      if (close && Number.isNaN(this.closeReady[i]!)) this.closeReady[i] = now;
       let swap = 0;
       if (c.i === i && close) {
         const [a0, a1] = f.closeSwap;
@@ -1260,15 +1396,20 @@ export class Renderer {
     const fw = face.w * px;
     const fh = face.h * px;
     const m = f.quoteInset * px;
-    const q = this.quoteFor(i, (fw - 2 * m) * DPR, (fh - 2 * m) * DPR);
-    if (!q) return;
-    this.quoteCap = (q.s / DPR) * CAP;
+    const lay = this.quoteFor(i, (fw - 2 * m) * DPR, (fh - 2 * m) * DPR);
+    if (!lay) return;
+    this.quoteCap = (lay.s / DPR) * CAP;
+    // (Its lettering asked of the picture service as the camera arrives, while its first line is still to fade in: made between
+    // frames, and left out of a frame it isn't ready for.)
+    const { lines, s, e: edge, lead } = lay;
+    const q = this.svc.ask(PIC_GROUP.text, lay.key, 0, () => quoteArt(id, lines, s, edge, lead));
     const a0 = clamp(c.quoteMs / f.quoteFadeMs, 0, 1) * c.quoteLeft;
     if (a0 <= 0) return;
     ctx.globalAlpha = alpha * a0;
     ctx.fillStyle = QUOTE_INK[id].field;
     const e = 0.25 * px; // (inside the field: its rim stays as drawn)
     ctx.fillRect(fx + e, fy + e, fw - 2 * e, fh - 2 * e);
+    if (!q) return;
     const w = q.cv.width / DPR;
     const h = q.cv.height / DPR;
     const ox = Math.round((fx + (fw - w) / 2) * DPR) / DPR;
@@ -1284,23 +1425,24 @@ export class Renderer {
   }
 
   /**
-   * The quote's lettering for a panel fw x fh device pixels: the biggest whole size whose wrapped lines fit (with the
-   * signs' leading, or a pixel less where that lets it be bigger); cached.
+   * The quote's lettering laid out for a panel fw x fh device pixels: the biggest whole size whose wrapped lines fit (with the signs'
+   * leading, or a pixel less where that lets it be bigger), laid out once a size. Its picture is the picture service's (`drawQuote`).
    */
-  private quoteFor(i: number, fw: number, fh: number): QuoteArt | null {
+  private quoteFor(i: number, fw: number, fh: number): QuoteLay | null {
     const st = STATUES[i]!;
     for (let s = Math.floor(fh / CAP); s >= 1; s--) {
       const e = Math.max(1, Math.round(s / 3)); // the lettering's lit (or shadowed) edge, down and right
       for (const lead of [LEADING, LEADING - 1]) {
-        const key = `${i}:${s}:${lead}`;
-        let art = this.quoteArt.get(key) ?? null;
-        if (!art) {
+        const key = `quote|${i}|${s}|${lead}`;
+        let lay = this.quoteLay.get(key);
+        if (!lay) {
           const lines = wrapQuote(st.quote, (fw - e) / s);
-          if (!lines) continue;
-          if ((lines.length * CAP + (lines.length - 1) * lead) * s + e > fh) continue;
-          this.quoteArt.set(key, (art = quoteArt(st.id, lines, s, e, lead)));
+          const h = lines ? (lines.length * CAP + (lines.length - 1) * lead) * s + e : 0;
+          // (Lines that don't fit this panel: asked again for the next, as before: only a layout that fit is kept.)
+          if (!lines || h > fh) continue;
+          this.quoteLay.set(key, (lay = { key, lines, w: Math.max(...lines.map(lineWidth)) * s + e, h, e, s, lead }));
         }
-        if (art.cv.width <= fw && art.cv.height <= fh) return art;
+        if (lay.w <= fw && lay.h <= fh) return lay;
       }
     }
     return null;
@@ -1348,17 +1490,20 @@ export class Renderer {
   }
 
   /**
-   * (Tests, `__townTags`) The name tags drawn in the last frame: each one's name, kind, alpha, pill and ink (`TAG_STYLE`) and where its
-   * pill is on the screen (CSS pixels in the world's box). Allocates its answer, so it's asked only by a test, never in the frame.
+   * (Tests, `__townTags`) The name tags drawn in the last frame: each one's name, kind, alpha, pill and ink (`TAG_STYLE`), where its
+   * pill is on the screen (CSS pixels in the world's box), the size it's drawn at and the size its picture was made at (0: not made
+   * yet, left out). Allocates its answer, so it's asked only by a test, never in the frame. Reads what's made, asking for nothing
+   * (tags.ts `tagMade`): asked, a leaver's tag in the last frame was made again after `forgetTags` let it go (Nov 29).
    */
-  tagList(): { text: string; kind: TagKind; alpha: number; pill: string; ink: string; x: number; y: number; w: number; h: number; who: number }[] {
+  tagList(): { text: string; kind: TagKind; alpha: number; pill: string; ink: string; x: number; y: number; w: number; h: number; who: number; size: number; made: number }[] {
     const out = [];
     for (let i = 0; i < this.nTags; i++) {
       const t = this.tags[i]!;
-      const a = this.tagArt.find(t.text, Math.round(t.size), t.kind);
-      const w = a?.w ?? 0;
-      const h = a?.h ?? 0;
-      out.push({ text: t.text, kind: t.kind, alpha: t.alpha, ...TAG_STYLE[t.kind], x: t.x - w / 2, y: t.y - h, w, h, who: t.who });
+      const s = Math.round(t.size);
+      const a = tagMade<TagArt>(this.tagKeys, t.text, t.kind, picSize(this.tagSizes(), s), (key) => this.svc.get<TagArt>(key));
+      const w = a ? (a.w * s) / a.s : 0;
+      const h = a ? (a.h * s) / a.s : 0;
+      out.push({ text: t.text, kind: t.kind, alpha: t.alpha, ...TAG_STYLE[t.kind], x: t.x - w / 2, y: t.y - h, w, h, who: t.who, size: s, made: a?.s ?? 0 });
     }
     return out;
   }
@@ -1467,10 +1612,18 @@ export class Renderer {
   /** One fill per color: every square of that color's quad (from `pts`) in one path (`seams`: only squares with one). */
   private fillRuns(pts: Float64Array, colors: readonly string[], seams: boolean): void {
     const { ctx, sqOrder: order, keyStart: start, sqSeam: seam } = this;
+    const quads = this.paint.quads;
     let i = 0;
     for (let k = 0; k < SQ_KEYS; k++) {
       const end = start[k]!;
       if (i === end) continue;
+      // (WebGL, Nov 27: straight into its stream, no path.)
+      if (quads) {
+        ctx.fillStyle = colors[k]!;
+        quads(pts, order, i, end, seams ? seam : null);
+        i = end;
+        continue;
+      }
       ctx.beginPath();
       for (; i < end; i++) {
         if (seams && !seam[order[i]!]) continue;
@@ -1521,65 +1674,33 @@ export class Renderer {
     for (const it of this.items) if (it.kind === "person") np++;
     if (np !== people.length) {
       this.items = this.items.filter((it) => it.kind !== "person");
-      for (let i = 0; i < people.length; i++) this.items.push(newItem("person", i));
+      for (let i = 0; i < people.length; i++) this.items.push(newItem("person", i, this.personSeq + i));
     }
     const items = this.items;
     // The street town's boxes this frame (boxes.ts): what of each shows, and how.
     this.planBoxes();
+    // What stands still within reach (the grid): on the list from now on; whatever has left the reach comes off it below.
+    const near = this.itemGrid.near(this.camX, this.camY, this.reach(), this.nearIds, v.hs, v.hc, v.back + 4, v.rimX);
+    for (let k = 0; k < near; k++) {
+      const it = this.statics[this.nearIds[k]!]!;
+      it.at = this.frameNo;
+      if (!it.listed) {
+        it.listed = true;
+        items.push(it);
+      }
+    }
     // Where each one stands relative to the camera, and whether it's drawn at all.
-    for (const it of items) {
-      if (it.kind === "part") {
-        this.partPos(it);
+    let kept = 0;
+    for (let k = 0; k < items.length; k++) {
+      const it = items[k]!;
+      if (it.still && it.at !== this.frameNo) {
+        it.listed = it.on = false;
         continue;
       }
-      let x: number;
-      let y: number;
-      let margin = 1;
-      let below = 3.2;
-      if (it.kind === "house") {
-        const h = places[it.i]!;
-        x = h.cx;
-        y = h.cy - h.foot; // where the picture's foot stands (a home's: half a square in front of the plot's middle)
-        // (The Colosseum is wide and tall: its sides and top show while its foot is off to the side or well under the box.)
-        margin = Math.max(h.half + 1, this.houseFrames[it.i]!.ch.w / 2 / f.housePxPerSquare + 0.5);
-        below = h.half > 2 ? 10 : below;
-      } else if (it.kind === "prop") {
-        const pr = PROPS[it.i]!;
-        // (A hedge's foot is its face, 0.4 of a square before the back of its top, where the plan puts it; Seam Avenue's run north
-        // to south, the middle of their top.)
-        const side = pr.kind === "hedge" && pr.x !== Math.round(pr.x);
-        x = side ? pr.x - HEDGE.deep / 2 : pr.x;
-        y = pr.kind === "hedge" && !side ? pr.y - HEDGE.deep : pr.y;
-        // (A front is up to 4 squares wide, and up to 4 tall: drawn from that far off the box's sides, its top showing from under it.)
-        margin = pr.kind === "front" ? this.propFrames[it.i]!.ch.w / 2 / f.housePxPerSquare + 0.5 : 2;
-        if (pr.kind === "front") below = 4.2;
-      } else {
-        const w = it.kind === "boss" ? town.bosses[it.i]!.walker : people[it.i]!.walker;
-        w.pose(now, pose);
-        x = pose.x;
-        y = pose.y;
-        if (it.kind === "boss") margin = 2;
-        // (A ride reaches up to about 1.46 squares from its foot at its size as drawn: drawn from that far off the box's sides, more
-        // if it's drawn bigger, so it never pops in.)
-        else {
-          const rd = this.riderOf(people[it.i]!) ?? this.soonOf(people[it.i]!);
-          if (rd) margin = rd.margin;
-        }
-      }
-      rel(v, this.camX, this.camY, x, y, it);
-      if (it.kind === "person" && people[it.i]!.you) {
-        // (Where you stand, from the camera: the name tags near you show, the far ones don't.)
-        this.youDx = it.dx;
-        this.youDz = it.dz;
-      }
-      it.sz = it.kind === "prop" ? it.dz + 0.05 : it.dz;
-      it.on = drawable(v, it.dx, it.dz, margin, below) && !(it.kind === "person" && people[it.i]!.home);
-      // (A street-town box's front, or a shed or hedge whole: where its plan has it.)
-      const bx = it.kind === "house" ? this.homeBox[it.i] : it.kind === "prop" ? this.propBox[it.i] : null;
-      if (bx) this.frontPos(it, bx);
-      // (A tree, lamp, bench, bush or bed the rows hide: left out, round 4.)
-      else if (this.cull && it.kind === "prop" && it.on && !this.seenAt(x, y)) it.on = false;
+      items[kept++] = it;
+      this.place(it, now);
     }
+    items.length = kept;
     // The street town's near side (Nov 5): no front (nor shed, nor home) between the camera and you; the trees there fade out.
     this.nearCut(items);
     sortFarFirst(items);
@@ -1622,6 +1743,12 @@ export class Renderer {
         if (this.fade > 0.004) this.drawSprite(it, img, f.bossSquares * (f.bossScale[b.home.id] ?? 1), ch.foot[0] / ch.w, ch.foot[1] / ch.h, ch.w / ch.h, 0, 0, flip, 1.6);
         b.onScreen = !it.faded && it.fx > -40 && it.fx < this.W + 40 && it.fy > 0 && it.hy < this.H && bandOf(v, it.dx, it.dz) < 0.6; // (a boss deep in the haze doesn't talk)
         this.fade = 1;
+        // (Its next line's bubble asked for now, ahead of the line (Nov 28, phase 2): a boss on screen talks only once it's made,
+        // world.ts `updateSpeech`. Until then a line's bubble was made and uploaded in the frame it first showed. The line itself is
+        // picked in the world's tick, `pickLines`: nothing here takes the town's random numbers.)
+        // (With the bosses hushed, a test's switch, no line is coming: none asked for.)
+        // (A bubble whose maker threw: the boss gives that line up and the next tick picks another, world.ts `lineBubble`.)
+        if (b.onScreen && b.nextLine !== null && town.speech.next < Infinity) lineBubble(b, !!this.bubblePic(b.nextLine), this.svc.failedNow(this.bubbleKeys.get(b.nextLine)!));
         if (town.speech.boss === b) {
           this.bubble.on = true;
           this.bubble.text = town.speech.line;
@@ -1644,40 +1771,47 @@ export class Renderer {
         this.personAlpha[it.i] = this.fade;
         if (person.you) {
           // Your shadows are a bot's: sized from the pawn, not from the margin your look's items are drawn in.
-          const art = this.youArt;
+          // (Dressed once its pictures are on the GPU: plain until then, `lookReady`.)
+          const art = this.youArt && this.lookReady(this.youArt) ? this.youArt : null;
           const k = 1 + 2 * (art?.pad ?? 0);
           const pad = art?.pad ?? 0;
           this.youRide.anim = "";
-          if (this.youRider && !table) this.drawRider(it, this.youRider, pose, facing, wview, f.youSquares, now, this.youRide);
+          const rider = !table && this.youRider && this.lookReady(this.youRider) ? this.youRider : null;
+          if (rider) this.drawRider(it, rider, pose, facing, wview, f.youSquares, now, this.youRide);
           else {
-            this.drawSprite(it, art?.img ?? (isSprite(person.look) ? pawnImage("light", null) : pawnImage(person.look.side, person.look.tint)), f.youSquares * k, 0.5, (pad + PAWN_FOOT) / k, 1, pose.hop * f.youHop, pose.tilt * f.hobbleTilt, facing, 1, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k), true, 1 / k, f.youSquares);
-            this.soonBox(it, this.soonOf(person), wview, f.youSquares);
+            const img = art?.img ?? (isSprite(person.look) ? this.pawnPic("light", null) : this.pawnPic(person.look.side, person.look.tint));
+            if (img) this.drawSprite(it, img, f.youSquares * k, 0.5, (pad + PAWN_FOOT) / k, 1, pose.hop * f.youHop, pose.tilt * f.hobbleTilt, facing, 1, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k), true, 1 / k, f.youSquares, (this.youDrawn = loopAt(art?.loop, now)), art?.loop);
+            else it.on = false; // (its picture not on the GPU yet: not drawn, not tapped)
+            this.soonBox(it, this.soonOf(person) ?? (this.youRider && !table ? this.youRider : null), wview, f.youSquares);
           }
           if (this.fade > 0.02) this.tag(person.name, it.fx, it.hy - 2, "you", clamp((11 * this.p.k) / v.kf, TAG_SIZES[0], TAG_SIZES[1]), this.fade, it.i);
           if (person.zzz) this.zzz(it.i, it.fx, it.hy, clamp((11 * this.p.k) / v.kf, TAG_SIZES[0], TAG_SIZES[1]), this.fade);
         } else {
           const lk = person.look;
           if (isSprite(lk)) {
-            // A sidekick (Oct 28): its own frames, cut from its sheet the first time it's drawn. It walks, stands, sits (its sit has its own
+            // A sidekick (Oct 28): its own frames, the build's baked pictures. It walks, stands, sits (its sit has its own
             // stool, drawn over the table's: not lowered, no shadow) and waves once when tapped. No hop: its walk steps.
             const sp = this.spriteArt.get(lk.sprite)!;
-            sp.cut();
             this.sitting = false;
             if (sp.ready) {
               const anim = spriteAnim(person, now);
               const sh = sp.sheet;
               this.drawSprite(it, sp.at(anim, anim === "wave" ? now - person.waved : now + it.i * 613), sp.squares, sh.foot[0] / sh.w, sh.foot[1] / sh.h, sh.w / sh.h, 0, 0, facing, table ? 0 : f.sidekickShadow, sp.top[anim]);
-            } else it.on = false; // (its sheet still loading: not drawn, not tapped)
+            } else it.on = false; // (its frames not in place yet: not drawn, not tapped)
           } else {
             // A bot's dressed pawn (its one or two crate items, made once), drawn as yours is; on its ride if it has one.
-            const art = this.botArt.get(person.id);
+            const worn = this.botArt.get(person.id);
+            const art = worn && this.lookReady(worn) ? worn : null;
             const k = 1 + 2 * (art?.pad ?? 0);
             const pad = art?.pad ?? 0;
-            const rider = this.riders.get(person.id);
-            if (rider && !table) this.drawRider(it, rider, pose, facing, wview, f.botSquares, now + it.i * 577);
+            const on = table ? undefined : this.riders.get(person.id);
+            const rider = on && this.lookReady(on) ? on : null;
+            if (rider) this.drawRider(it, rider, pose, facing, wview, f.botSquares, now + it.i * 577);
             else {
-              this.drawSprite(it, art?.img ?? pawnImage(lk.side, lk.tint), f.botSquares * k, 0.5, (pad + PAWN_FOOT) / k, 1, pose.hop * f.botHop, pose.tilt * f.hobbleTilt, facing, 1, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k), true, 1 / k, f.botSquares);
-              this.soonBox(it, this.soonOf(person), wview, f.botSquares);
+              const img = art?.img ?? this.pawnPic(lk.side, lk.tint);
+              if (img) this.drawSprite(it, img, f.botSquares * k, 0.5, (pad + PAWN_FOOT) / k, 1, pose.hop * f.botHop, pose.tilt * f.hobbleTilt, facing, 1, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k), true, 1 / k, f.botSquares, loopAt(art?.loop, now), art?.loop);
+              else it.on = false; // (its picture not on the GPU yet: not drawn, not tapped)
+              this.soonBox(it, this.soonOf(person) ?? on ?? null, wview, f.botSquares);
             }
           }
           // Name tags on the near ones only: not far toward the rim (as before), and (Oct 28, Eric) not far from you either, by default: within
@@ -1704,26 +1838,159 @@ export class Renderer {
       this.partNow = P.plan;
     }
   }
+  /** The first person's `seq` (the people come after everything else). */
+  private readonly personSeq: number;
+  /**
+   * How far ahead of the camera's focus anything can show, in squares (the grid's reach): the rim and the 4 squares past it a box is
+   * planned to (`planBoxes`); across, the rim's sideways stretch times as far (`view.rimX`: camera.ts `radial`). Nothing past it is
+   * placed, sorted or planned.
+   */
+  private reach(): number {
+    return this.view.rim + 4;
+  }
+  /**
+   * How far from where you stand a frame can show anything, whichever way the camera turns and at any zoom step, in squares (phase 4,
+   * job C: the districts within it are loaded in full before the loading card lifts, district-load.ts).
+   */
+  reachAll(): number {
+    // (No box yet: everything, so nothing is left to load from afar on a guess.)
+    if (!(this.W > 0 && this.H > 0)) return Infinity;
+    const v = newView();
+    const cams = { tall: { ...TOWN_FEEL.camStreetTall }, wide: { ...TOWN_FEEL.camStreetWide } };
+    let most = 0;
+    for (let s = 0; s < TOWN_FEEL.streetZoomSteps.length; s++) {
+      setView(v, this.W, this.H, 0, 1, 0, 0, stepCams(TOWN_FEEL.streetZoomSteps, s, cams));
+      most = Math.max(most, (v.rim + 4) * Math.max(1, v.rimX));
+    }
+    return most;
+  }
+  /** Where a home's or a prop's item stands in the world (its picture's foot), into `out`. */
+  private standsAt(it: Item, out: { x: number; y: number }): void {
+    if (it.kind === "house") {
+      const h = this.places[it.i]!;
+      out.x = h.cx;
+      out.y = h.cy - h.foot; // where the picture's foot stands (a home's: half a square in front of the plot's middle)
+      return;
+    }
+    const pr = PROPS[it.i]!;
+    // (A hedge's foot is its face, 0.4 of a square before the back of its top, where the plan puts it; Seam Avenue's run north
+    // to south, the middle of their top.)
+    const side = pr.kind === "hedge" && pr.x !== Math.round(pr.x);
+    out.x = side ? pr.x - HEDGE.deep / 2 : pr.x;
+    out.y = pr.kind === "hedge" && !side ? pr.y - HEDGE.deep : pr.y;
+  }
+  private readonly at = { x: 0, y: 0 };
+  /** Where item `it` stands relative to the camera this frame, and whether it's drawn at all. */
+  private place(it: Item, now: number): void {
+    const { town, view: v, places, pose } = this;
+    const f = TOWN_FEEL;
+    const people = town.people;
+    if (it.kind === "part") {
+      this.partPos(it);
+      return;
+    }
+    let x: number;
+    let y: number;
+    let margin = 1;
+    let below = 3.2;
+    if (it.kind === "house") {
+      const h = places[it.i]!;
+      this.standsAt(it, this.at);
+      x = this.at.x;
+      y = this.at.y;
+      // (The Colosseum is wide and tall: its sides and top show while its foot is off to the side or well under the box.)
+      margin = Math.max(h.half + 1, this.houseFrames[it.i]!.ch.w / 2 / f.housePxPerSquare + 0.5);
+      below = h.half > 2 ? 10 : below;
+    } else if (it.kind === "prop") {
+      const pr = PROPS[it.i]!;
+      this.standsAt(it, this.at);
+      x = this.at.x;
+      y = this.at.y;
+      // (A front is up to 4 squares wide, and up to 4 tall: drawn from that far off the box's sides, its top showing from under it.)
+      margin = pr.kind === "front" ? this.propFrames[it.i]!.ch.w / 2 / f.housePxPerSquare + 0.5 : 2;
+      if (pr.kind === "front") below = 4.2;
+    } else {
+      const w = it.kind === "boss" ? town.bosses[it.i]!.walker : people[it.i]!.walker;
+      w.pose(now, pose);
+      x = pose.x;
+      y = pose.y;
+      if (it.kind === "boss") margin = 2;
+      // (A ride reaches up to about 1.46 squares from its foot at its size as drawn: drawn from that far off the box's sides, more
+      // if it's drawn bigger, so it never pops in.)
+      else {
+        const rd = this.riderOf(people[it.i]!) ?? this.soonOf(people[it.i]!);
+        if (rd) margin = rd.margin;
+      }
+    }
+    rel(v, this.camX, this.camY, x, y, it);
+    if (it.kind === "person" && people[it.i]!.you) {
+      // (Where you stand, from the camera: the name tags near you show, the far ones don't.)
+      this.youDx = it.dx;
+      this.youDz = it.dz;
+    }
+    it.sz = it.kind === "prop" ? it.dz + 0.05 : it.dz;
+    it.on = drawable(v, it.dx, it.dz, margin, below) && !(it.kind === "person" && people[it.i]!.home);
+    // (A street-town box's front, or a shed or hedge whole: where its plan has it.)
+    const bx = it.kind === "house" ? this.homeBox[it.i] : it.kind === "prop" ? this.propBox[it.i] : null;
+    if (bx) this.frontPos(it, bx);
+    // (A tree, lamp, bench, bush or bed the rows hide: left out, round 4.)
+    else if (this.cull && it.kind === "prop" && it.on && !this.seenAt(x, y)) it.on = false;
+  }
+  /**
+   * (Tests, `__townGrid`) The last frame's reach: how many boxes it planned and how many things it placed and sorted, of how many in
+   * the town; and `missed`: whatever a walk over the whole town, as every frame made until phase 4, would have planned or drawn that
+   * the grid left out. None, ever. Of the things, it checks only those with no box: a box's front and parts are placed by its plan,
+   * off while it isn't planned, so they never show here; the box check covers them (they're listed wherever their box is).
+   * Allocates and walks the town: a test asks, never the frame.
+   */
+  gridState(now: number): { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[]; frame: number; planned: number } {
+    const v = this.view;
+    const missed: string[] = [];
+    for (const b of this.boxes) {
+      if (this.boxAt[b.i] === this.frameNo) continue;
+      rel(v, this.camX, this.camY, b.fx, b.fy, this.rq);
+      if (!(radial(v, this.rq.dx, this.rq.dz) > v.rim + 4 || this.rq.dz < -v.back - 4)) missed.push(`box ${b.box.id} #${b.i}`);
+    }
+    for (const it of this.statics) {
+      if (it.listed) continue;
+      this.place(it, now);
+      if (it.on) missed.push(`${it.kind} ${it.i}`);
+      it.on = false;
+    }
+    // (`frame`: the frames drawn; `planned`: how many of them worked the boxes' plans out, the others keeping the last's: Dec 3.)
+    return { boxes: this.nBoxNow, allBoxes: this.boxes.length, items: this.items.length, still: this.items.filter((it) => it.still).length, allStill: this.statics.length, cells: this.itemGrid.visited, missed, frame: this.frameNo, planned: this.planned };
+  }
   /** (`?report`) The part the thing being drawn is (frame-report.ts). */
   private partNow: PartId = P.plan;
 
   // ---- The street town's boxes (Nov 5, round 3): planned each frame (boxes.ts planBox), drawn here (the art's order: each part by its
   // own depth among everything else; a roof's faces far to near; a shed and a hedge whole, with their fronts).
 
-  /** Plans every box near enough to show, and gets the roofs near the camera painted ahead (a little a frame, nearest first). */
+  /**
+   * Plans every box near enough to show. (Until Nov 28, phase 2, it also painted the roofs and walls near the camera ahead, a little a
+   * frame: every one is the build's baked picture now, in place before the first frame.)
+   */
   private planBoxes(): void {
     const v = this.view;
     const cut = -TOWN_FEEL.streetNearCut;
-    const ahead = this.ahead;
-    let na = 0;
-    for (const b of this.boxes) {
+    // (Dec 3: the camera still, the plans as they were: kept, the boxes they cover marked as planned this frame.)
+    if (this.planInputsSame(cut)) {
+      for (let k = 0; k < this.nBoxNow; k++) this.boxAt[this.boxNow[k]!] = this.frameNo;
+      return;
+    }
+    this.planned++;
+    // (Phase 4: the boxes the grid has within reach, not every box in the town.)
+    const now = this.boxWas;
+    this.boxWas = this.boxNow;
+    this.boxNow = now;
+    const was = this.nBoxNow;
+    const n = (this.nBoxNow = this.boxGrid.near(this.camX, this.camY, this.reach(), now, v.hs, v.hc, v.back + 4, v.rimX));
+    for (let k = 0; k < n; k++) {
+      const b = this.boxes[now[k]!]!;
+      this.boxAt[b.i] = this.frameNo;
       const p = this.plans[b.i]!;
       rel(v, this.camX, this.camY, b.fx, b.fy, this.rq);
       const R = radial(v, this.rq.dx, this.rq.dz);
-      if (R < v.rim + 6 && na < ahead.length) {
-        ahead[na] = b.i;
-        this.aheadD[na++] = R;
-      }
       // (What the rows hide is left out; a skyline tower no ray reaches shows over them out to `streetTowerReach`, past it in the haze.)
       // (The Colosseum's ring and portal, the north edge round: never left out by the rows; its walls rise over their roofs.)
       const big = b.kind === "ring" || b.kind === "portal";
@@ -1737,288 +2004,147 @@ export class Renderer {
       // camera and you; left out, a drag round beside it would look into its bowl.)
       planBox(p, b, b.box, v, this.camX, this.camY, b.kind === "hedge" || big ? -Infinity : cut);
     }
-    // Paint ahead (Nov 11, Eric: "turning is dropping it to like 40 frames"): the pictures of the boxes within reach, nearest first,
-    // until the frame's budget is spent, in the order they're needed. Always: the roofs for the quarter the camera faces, then the sides'
-    // and backs' pictures and their shaded steps (a side shows at the screen's edge as you walk). Mid-turn, the next quarter's roofs.
-    // Standing still (when you look round), the rest a look round shows: the fronts' frames and their shaded steps (a front at a slant),
-    // and the other quarters' roofs, with a bigger budget while the view is at rest (`boxBakeStillMs`). Before, only the faced quarter's
-    // roofs (and the next, mid-turn) were painted ahead, so a first look round painted hundreds of pictures as they showed, up to 20 ms
-    // a frame (the frame report, `?report`); painting all of them while walking too cost the walk frames (pictures a walk never shows).
-    // (One being drawn this frame and not yet painted is still painted then, whatever the budget.)
-    const t0 = performance.now();
-    const hq = ((this.heading % 360) + 360) % 360;
-    const q0 = Math.floor(hq / 90) % 4;
-    const still = !this.town.you.walker.moving();
-    const turning = hq - q0 * 90 >= 0.5;
-    // (Standing still with the view at rest, a frame has room: a bigger budget.)
-    const budget = still && !turning ? TOWN_FEEL.boxBakeStillMs : TOWN_FEEL.boxBakeMs;
-    const qs = this.warmQ;
-    qs[0] = q0;
-    qs[1] = (q0 + 1) % 4;
-    qs[2] = (q0 + 3) % 4;
-    qs[3] = (q0 + 2) % 4;
-    // (Tiers: 0, the faced quarter's roofs; 1, the sides' pictures; 2, the next quarter's roofs; 3, the fronts' pictures; 4 and 5, the
-    // other quarters' roofs.)
-    for (let tier = 0; tier < 6; tier++) {
-      if (tier >= 2 && !still && !(tier === 2 && turning)) break;
-      const list = tier === 1 ? 0 : tier === 3 ? 1 : -1;
-      const q = qs[tier === 0 ? 0 : tier === 2 ? 1 : tier - 2]!;
-      const at = list < 0 ? null : this.warmAt[list as 0 | 1];
-      for (;;) {
-        let best = -1;
-        for (let j = 0; j < na; j++) {
-          const b = this.boxes[ahead[j]!]!;
-          if (at ? at[b.i]! < 0 : this.instArt[q]![b.i]) continue;
-          if (best < 0 || this.aheadD[j]! < this.aheadD[best]!) best = j;
-        }
-        if (best < 0 || performance.now() - t0 > budget) break;
-        const b = this.boxes[ahead[best]!]!;
-        if (list >= 0) this.warmNext(b, list);
-        else this.roofArt(b, q);
-      }
-      if (performance.now() - t0 > budget) break;
+    // (A box planned last frame and out of reach now: off, as one past the rim is.)
+    for (let k = 0; k < was; k++) {
+      const i = this.boxWas[k]!;
+      if (this.boxAt[i] === this.frameNo) continue;
+      const p = this.plans[i]!;
+      p.on = p.front.on = p.left.on = p.right.on = p.back.on = false;
+      p.nOrder = 0;
     }
   }
   /**
-   * The town's loading screen (Nov 11, Eric: "I have no issue with doing a loading screen for the town… loads it all in at once and
-   * then it stays there"): every picture the street town can show, painted and handed to `keep` (the painter's: uploaded now and
-   * kept for good), a slice at a time: each box's sides, back and front frames (and each a step darker), its roof for each of the
-   * four quarters, every home's, boss's, prop's and statue's frames, the hedges' tops, the sidekicks' frames. Spends up to `budgetMs` and says how much is
-   * done (0 to 1). (Measured Nov 11: nothing else is painted as you then walk and turn; the figures, tags and boards are drawn as
-   * before, on the atlas's spare pages.)
+   * What the boxes' plans were last worked out from (Dec 3, the performance hunt, docs/decisions/2026-12-03-town-still-plans.md): the
+   * view's numbers, the camera's focus, the near cut and the sight lines (`cull`, `seenKey`), everything `planBoxes` reads that can
+   * change (the boxes, their art and the grid are made once). At rest the camera stands exactly still, and working the plans out again
+   * gave the same plans every frame: 2.6 ms of a slowed phone's frame. NaN at first, never the same.
    */
-  warm(budgetMs: number, keep: (src: CanvasImageSource) => void, from: Restored | null = null, pool: PaintPool | null = null): number {
-    if (!this.pics) {
-      this.pics = new Pictures(keep, from);
-      // (A first visit's pictures painted ahead on the device's other cores, as the pool has them: paint-pool.ts. Not with kept ones.)
-      this.pool = from ? null : pool;
-    }
-    const jobs = this.plan().jobs;
+  private readonly planKey = new Float64Array(26).fill(NaN);
+  /** The frames that worked the plans out (`__townGrid`'s `planned`). */
+  private planned = 0;
+  /** Whether `planBoxes`' inputs are the last plans' (their key updated either way). Allocates nothing. */
+  private planInputsSame(cut: number): boolean {
+    const v = this.view;
+    const k = this.planKey;
+    let s = keyed(k, 0, v.W);
+    s = keyed(k, 1, v.H) && s;
+    s = keyed(k, 2, v.zoom) && s;
+    s = keyed(k, 3, v.mag) && s;
+    s = keyed(k, 4, v.ox) && s;
+    s = keyed(k, 5, v.oy) && s;
+    s = keyed(k, 6, v.h) && s;
+    s = keyed(k, 7, v.back) && s;
+    s = keyed(k, 8, v.cs) && s;
+    s = keyed(k, 9, v.sn) && s;
+    s = keyed(k, 10, v.F) && s;
+    s = keyed(k, 11, v.cy) && s;
+    s = keyed(k, 12, v.c) && s;
+    s = keyed(k, 13, v.kx) && s;
+    s = keyed(k, 14, v.rim) && s;
+    s = keyed(k, 15, v.rimX) && s;
+    s = keyed(k, 16, v.hy) && s;
+    s = keyed(k, 17, v.kf) && s;
+    s = keyed(k, 18, v.fy) && s;
+    s = keyed(k, 19, v.heading) && s;
+    s = keyed(k, 20, v.hc) && s;
+    s = keyed(k, 21, v.hs) && s;
+    s = keyed(k, 22, this.camX) && s;
+    s = keyed(k, 23, this.camY) && s;
+    s = keyed(k, 24, cut) && s;
+    s = keyed(k, 25, this.cull ? this.seenKey : -2) && s;
+    return s;
+  }
+  /**
+   * The town's loading screen (Nov 11, Eric: "I have no issue with doing a loading screen for the town… loads it all in at once and
+   * then it stays there"): every picture the street town can show put in its place, a slice at a time: each box's sides, back and front
+   * frames (and each a step darker), its roof for each of the four quarters, every home's, boss's, prop's and statue's frames, the
+   * hedges' tops, the lights' glows, the sidekicks' frames; then the pictures the device makes itself asked of the picture service
+   * (`askAhead`) and made there. The pictures are the build's baked ones (`takeBaked` first; Nov 28, phase 1c: none is painted on the
+   * device), uploaded with their files (`Painter.adopt`). Spends up to `budgetMs` and says how much is done (0 to 1). A job that
+   * throws stops the load (the town never shows with a picture short).
+   */
+  warm(budgetMs: number): number {
+    if (!this.baked) throw new Error("town warm: no baked town");
+    this.pics ??= new Pictures(this.baked);
+    const jobs = this.plan();
     const t0 = performance.now();
-    // (The workers' next pictures first, so they're busy while this thread runs the jobs and waits for its next slice.)
-    this.pool?.pump(budgetMs / 2);
     while (this.warmAt0 < jobs.length) {
-      // (A job that can't be done yet (a sidekick's sheet still loading) waits for the next slice, up to `loadSheetWaitMs` all told.)
-      let done: boolean | "wait" | void = true;
-      try {
-        done = jobs[this.warmAt0]!();
-      } catch (e) {
-        console.warn("town warm:", e); // (that one picture is made as it shows instead, as before)
-        this.warmClean = false;
-      }
-      // (Its picture is being painted by a worker: meanwhile this thread hands the workers more or, with them all busy, paints the last
-      // pictures no worker has taken, then asks again; with nothing to do, it waits for the next slice.)
-      if (done === "wait") {
-        const left = budgetMs - (performance.now() - t0);
-        if (left <= 0 || !(this.pool!.pump(left) || this.pool!.steal())) break;
-        continue;
-      }
-      if (done === false && t0 - (this.warmWait ||= t0) < TOWN_FEEL.loadSheetWaitMs) break;
-      this.warmAt0++;
+      // (A job in steps, the device's pictures: its next slice now, or in the next.)
+      if (jobs[this.warmAt0]!(Math.max(1, budgetMs - (performance.now() - t0))) !== "more") this.warmAt0++;
       if (performance.now() - t0 > budgetMs) break;
     }
     return jobs.length ? this.warmAt0 / jobs.length : 1;
   }
-  /** (`warm`) The first visit's paint workers (paint-pool.ts), while the loading screen runs. */
-  private pool: PaintPool | null = null;
-  private warmJobs: { jobs: (() => boolean | "wait" | void)[]; sig: string; specs: PaintSpec[] } | null = null;
+  private warmJobs: ((budgetMs: number) => "more" | void)[] | null = null;
   private warmAt0 = 0;
-  private warmWait = 0;
-  /** The loading screen's pictures, painted or kept from the last visit (keep-pictures.ts; set by the first `warm`). */
+  /** The loading screen's pictures: the build's baked ones, each listed once in the order the jobs come to them (keep-pictures.ts; set by the first `warm`). */
   pics: Pictures | null = null;
-  /** (`warm`) Whether every job ran without throwing: only then are its pictures kept for the next visit. */
-  warmClean = true;
   /**
-   * What the loading screen's pictures are, as a string (keep-pictures.ts keys the kept pictures by it): each job's picture by its art's
-   * id, frame and shade, or its roof's art and painting. The same layout, the same string; an admin's town (more homes) another.
+   * The loading screen's jobs (`warm`): one picture (or one roof) each, in the picture list's order (pictures.ts `townWants`: the list
+   * the build bakes from). Each is the baked picture of its name (`pics.baked`), listed by `pics.add`.
    */
-  pictureSig(): string {
-    return this.plan().sig;
-  }
-  /** The loading screen's pictures painted fresh, in the order its jobs come to them: what paint workers can paint ahead (paint-pool.ts). */
-  paintSpecs(): readonly PaintSpec[] {
-    return this.plan().specs;
-  }
-  /**
-   * The loading screen's jobs (`warm`): one picture (or one roof) each. Each picture is painted, or on a later visit taken from the
-   * last visit's (`pics.from`, in the same order: keep-pictures.ts), and handed to `pics.add` (the painter's `keep`).
-   */
-  private plan(): { jobs: (() => boolean | "wait" | void)[]; sig: string; specs: PaintSpec[] } {
+  private plan(): ((budgetMs: number) => "more" | void)[] {
     if (this.warmJobs) return this.warmJobs;
-    const jobs: (() => boolean | "wait" | void)[] = [];
-    const sig: string[] = [];
+    const jobs: ((budgetMs: number) => "more" | void)[] = [];
     const P = () => this.pics!;
-    // (Each picture painted fresh, the first time a job comes to it, for the paint workers to paint ahead (paint-pool.ts): its index there.)
-    const specs: PaintSpec[] = [];
-    const framesOf = new Map<FrameCache, Set<number>>();
-    const frameSpec = (fc: FrameCache, k: number, dark: boolean): number => {
-      let m = framesOf.get(fc);
-      if (!m) framesOf.set(fc, (m = new Set()));
-      const key = dark ? -1 - k : k;
-      if (m.has(key)) return -1;
-      m.add(key);
-      return specs.push({ kind: "frame", ch: fc.ch, k, dark }) - 1;
-    };
-    const roofsOf = new Map<TownBox, Set<string>>();
-    const roofSpec = (b: BoxInst, q: number): number => {
-      let m = roofsOf.get(b.box);
-      if (!m) roofsOf.set(b.box, (m = new Set()));
-      const key = this.roofKey(b, q);
-      if (m.has(key)) return -1;
-      m.add(key);
-      return specs.push({ kind: "roof", b, q: key === "flat" ? 0 : q }) - 1;
-    };
-    const frame = (fc: FrameCache, k: number, dark: boolean) => {
-      sig.push(`${fc.ch.id}#${k}${dark ? "d" : ""}`);
-      const si = frameSpec(fc, k, dark);
-      jobs.push(() => {
-        const p = P();
-        if (p.from) return p.add(fc.kept(k, dark, () => p.next()));
-        const px = si < 0 || !this.pool ? null : this.pool.take(si);
-        if (px === "wait") return "wait";
-        p.add(dark ? fc.dark(k, px as Pixels | null) : fc.get(k, px as Pixels | null));
-      });
-    };
-    const fcs = new Set<FrameCache>();
-    const frames = (fc: FrameCache) => {
-      if (fcs.has(fc)) return;
-      fcs.add(fc);
-      for (let k = 0; k < fc.frames.length; k++) frame(fc, k, false);
-    };
-    const roof = (b: BoxInst, q: number) => {
-      sig.push(`roof:${b.box.id}:${this.roofKey(b, q)}`);
-      const si = roofSpec(b, q);
-      jobs.push(() => {
-        const p = P();
-        const cuts = si < 0 || p.from || !this.pool ? null : this.pool.take(si);
-        if (cuts === "wait") return "wait";
-        let fresh = false;
-        const a = this.roofArt(b, q, (flat, qq) => {
-          fresh = true;
-          return p.from ? p.roof() : bakeRoof(b, b.box, flat ? 0 : qq, (cuts as Cut[][] | null) ?? undefined);
+    for (const w of this.wants ?? townWants(this.art, this.frameCount)) {
+      const { name } = w;
+      if (w.kind === "frame") {
+        const fc = this.fcOf(w.cache);
+        const { k } = w;
+        jobs.push(() => P().add(fc.kept(k, () => P().baked.pic(name))));
+      } else if (w.kind === "roof") {
+        const { b } = w;
+        jobs.push(() => {
+          const p = P();
+          for (const f of this.roofArt(b, () => p.bakedRoof(name)).faces) p.add(f.cv);
         });
-        for (const f of a.faces) {
-          p.add(f.whole.cv);
-          for (const t of f.tris) p.add(t.cv);
-        }
-        if (fresh) p.roofDone(a);
-      });
-    };
-    // The lights (Nov 26): every home's, front's, side's and lamp's glow, baked and kept whatever the sky now (the clock brings dusk as
-    // you play). Eric's laptop at night: 1,211 uploads in 16.7 s of walking, each window's light baked and uploaded as it first shone,
-    // 3 to 12 a frame, the worst frames 50 to 117 ms. First, so this thread bakes them while the paint workers start on the frames; a
-    // later visit takes each glow's sheet and pieces from the kept pages (`pics.glow`). One job a glow, each glow once.
-    const glowSeen = new Set<object>();
-    const glow = (id: string, key: object, ch: Character, spots: readonly LightSpot[], pools: readonly LightPool[], put: (g: Glow) => void) => {
-      if (glowSeen.has(key)) return;
-      glowSeen.add(key);
-      sig.push(`glow:${id}`);
-      const si = specs.push({ kind: "glow", ch, spots, pools }) - 1;
-      jobs.push(() => {
-        const p = P();
-        if (p.from) {
-          const row = p.glow();
-          const cv = row.length ? p.next() : null;
+      } else if (w.kind === "glow") {
+        // The lights (Nov 26): every home's, front's, side's and lamp's glow, whatever the sky now (the clock brings dusk as you play).
+        // Eric's laptop at night: 1,211 uploads in 16.7 s of walking, each window's light baked and uploaded as it first shone, 3 to 12 a
+        // frame, the worst frames 50 to 117 ms. One job a glow, each glow once: its sheet and pieces as the build baked them.
+        const { ch, spots, to } = w;
+        jobs.push(() => {
+          const p = P();
+          const row = p.baked.manifest.glows[name]!;
+          const cv = row.length ? p.baked.pic(name) : null;
           if (cv) p.add(cv);
-          put(keptGlow(cv, row, ch, spots));
-          return;
-        }
-        const px = !this.pool ? null : this.pool.take(si);
-        if (px === "wait") return "wait";
-        const g = bakeGlow(ch, spots, pools, px as GlowPixels | null);
-        put(g);
-        if (g.pieces.length) p.add(g.pieces[0]!.cv);
-        p.glowDone(g.pieces.flatMap((pc) => [pc.sx, pc.sy, pc.w, pc.h, pc.x, pc.y, pc.flicker ? 1 : 0]));
-      });
-    };
-    for (let i = 0; i < this.places.length; i++) {
-      const art = artOf(this.places[i]!);
-      if (art.lights.length || art.pools.length) glow(`home${i}`, art, art.ch, art.lights, art.pools, (g) => (this.placeGlow[i] = g));
-    }
-    for (let i = 0; i < PROPS.length; i++) {
-      const pr = PROPS[i]!;
-      const fc = this.propFrames[i]!;
-      if (pr.lot !== undefined) {
-        const box = lotArt(STREET_BUILDINGS[pr.lot]!);
-        if (box.lights.length) glow(`front${i}`, fc, box.front, box.lights, [], (g) => this.frontGlow.set(fc, g));
+          const g = keptGlow(cv, row, ch, spots);
+          if (to.of === "place") this.placeGlow[to.i] = g;
+          else if (to.of === "front") this.frontGlow.set(this.propFrames[to.i]!, g);
+          else if (to.of === "lamp") this.lampGlow = g;
+          else this.wallGlow.set(to.ch, g);
+        });
+      } else {
+        const { i } = w;
+        jobs.push(() => P().add(this.statueAt(i, () => P().baked.pic(name))));
       }
-      if (pr.kind === "lamp") glow("lamp", PARK_LAMP, PARK_LAMP, PARK_LAMP_LIGHTS, PARK_LAMP_POOLS, (g) => (this.lampGlow = g));
     }
-    for (const b of this.boxes)
-      for (const side of [b.box.left, b.box.right, b.box.back ?? b.box.rear])
-        if (side?.lights.length) glow(`side:${side.ch.id}`, side.ch, side.ch, side.lights, [], (g) => this.wallGlow.set(side.ch, g));
-    for (const b of this.boxes) {
-      for (const list of [0, 1]) for (const w of this.warmList(b, list)) frame(w.fc, w.k, w.dark);
-      for (let q = 0; q < 4; q++) roof(b, q);
-    }
-    for (const fc of this.hedgeTops) frames(fc);
-    for (const fc of this.propFrames) frames(fc);
-    for (const fc of this.houseFrames) frames(fc);
-    for (const fc of this.bossFrames) frames(fc);
-    for (let i = 0; i < STATUES.length; i++) {
-      sig.push(`statue:${STATUES[i]!.id}`);
-      jobs.push(() => {
-        const p = P();
-        p.add(this.statueAt(i, p.from ? () => p.next() : undefined));
-      });
-    }
-    // (The sidekicks' frames: cut from their sheets once they've loaded, as the town opens. Not kept between visits: the sheets are
-    // the site's own files, and cutting them is quick.)
-    for (const sp of this.spriteArt.values())
-      jobs.push(() => {
-        sp.cut();
-        if (!sp.ready) return sp.failed ? undefined : false;
-        for (const a of SPRITE_ANIMS) for (const c of sp.frames[a]) P().keep(c);
-      });
-    // (The labels, Nov 25: once their fonts are in, up to `loadSheetWaitMs` all told; made fresh each visit, as they're quick.)
-    jobs.push(() => this.fontsIn());
-    jobs.push(() => this.makeLabels((c) => P().keep(c)));
-    // (Painted ahead by planBoxes from here on: nothing left to paint. Marked done so it doesn't walk them again.)
-    jobs.push(() => {
-      for (const at of this.warmAt) at.fill(-1);
+    // (The sidekicks' frames, phase 1c: the baked pictures too, a file a sidekick. Not on the list above: `pics.list` is the painted
+    // pictures', as the picture hash has counted them since phase 1a.)
+    for (const sp of this.spriteArt.values()) jobs.push(() => sp.take((name) => P().baked.pic(name)));
+    // What a 2D context reads of these pictures later, read now (phase 1c), while their files are in memory: each park thing's first
+    // frame (its taps' mask), each place's face (its boss's first frame or its own: its chip's, the map's, its card's) and each
+    // sidekick's. Each is cut from its file onto its own canvas here, a job a picture, so nothing reads the GPU back for it once the
+    // files are let go (baked.ts `release`). (Phase 4, job C: the faces are `common`'s, in whole wherever you start; a park thing in a
+    // district in from afar is cut from its far copy, and again from its full page as that's let go: `propMask`. A home's top row is
+    // the manifest's.)
+    for (const fc of new Set(this.propFrames)) jobs.push(() => void this.propMask(fc));
+    this.places.forEach((_, i) => {
+      const face = faceArt(this.art, i);
+      if (face) jobs.push(() => void art2d(this.fcOf(face).get(0)));
     });
-    return (this.warmJobs = { jobs, sig: sig.join("|"), specs });
-  }
-  /** The quarters in the order they're painted ahead (planBoxes). */
-  private readonly warmQ = new Int32Array(4);
-  /** Each box's next picture to paint ahead in each of its two lists (warmList); -1: all painted. */
-  private warmAt!: [Int32Array, Int32Array];
-  private readonly warmLists: ({ fc: FrameCache; k: number; dark: boolean }[] | undefined)[][] = [[], []];
-  /**
-   * Box `b`'s pictures to paint ahead (made once a box): list 0, its sides' and back's (as drawWall shows them, and a step darker,
-   * turned from the light); list 1, its front's frames and each a step darker (a front at a slant: drawBoxFront's drawWall).
-   */
-  private warmList(b: BoxInst, list: number): { fc: FrameCache; k: number; dark: boolean }[] {
-    let l = this.warmLists[list]![b.i];
-    if (l) return l;
-    l = [];
-    if (list === 0) {
-      const B = b.box;
-      for (const side of [b.hideL ? null : B.left, b.hideR ? null : B.right, B.back ?? B.rear]) {
-        if (!side) continue;
-        const fc = this.wallFc(side.ch);
-        l.push({ fc, k: 0, dark: false }, { fc, k: 0, dark: true });
-      }
-    } else {
-      const hi = b.home ? this.places.findIndex((h) => h.id === b.home) : -1;
-      const pi = hi < 0 ? this.propBox.indexOf(b) : -1;
-      const fc = hi >= 0 ? this.houseFrames[hi] : pi >= 0 ? this.propFrames[pi] : undefined;
-      if (fc) for (let k = 0; k < fc.frames.length; k++) l.push({ fc, k, dark: false }, { fc, k, dark: true });
-    }
-    this.warmLists[list]![b.i] = l;
-    return l;
-  }
-  /** Paints the next picture of box `b`'s list ahead (one a call: a frame's budget is checked between them). */
-  private warmNext(b: BoxInst, list: number): void {
-    const l = this.warmList(b, list);
-    const at = this.warmAt[list]!;
-    const k = at[b.i]!;
-    const w = l[k];
-    if (w) {
-      if (w.dark) w.fc.dark(w.k);
-      else w.fc.get(w.k);
-    }
-    at[b.i] = k + 1 >= l.length ? -1 : k + 1;
+    for (const sp of this.spriteArt.values()) jobs.push(() => void (sp.frames.idle[0] && art2d(sp.frames.idle[0])));
+    // (Every box's roof found now: `roofArt` only looks one up from here on. One not baked stops the load: nothing is painted as it's
+    // first drawn.)
+    jobs.push(() => {
+      for (const b of this.boxes) this.roofArt(b);
+    });
+    // (What the device makes itself, Nov 25; since Nov 28, phase 2, asked of the picture service and made there, a slice a call: the
+    // labels, the pawns, the sky. Their fonts are in by now: Town.tsx waits for `labelFonts`.)
+    jobs.push(() => this.askAhead());
+    jobs.push((budgetMs) => (this.svc.pump(budgetMs, false) ? "more" : undefined));
+    return (this.warmJobs = jobs);
   }
   /** Whether any square of box `i`'s footprint is seen this frame. */
   private boxSeen(i: number): boolean {
@@ -2026,33 +2152,25 @@ export class Renderer {
     for (let j = 0; j < ks.length; j++) if (this.seen[ks[j]!]) return true;
     return false;
   }
-  private readonly ahead = new Int32Array(512);
-  private readonly aheadD = new Float64Array(512);
-  /** A box's roof painted for the camera facing north or east (box-draw.ts), made the first time it's asked for (shared by every box of that art facing that way). */
-  private roofArt(b: BoxInst, q: number, make?: (flat: boolean, q: number) => RoofArt): RoofArt {
-    const box = b.box;
-    const had = this.instArt[q]![b.i];
+  /**
+   * A box's roof as the build painted it (box-draw.ts: a picture a face, shared by every box of that art, whichever way it stands and
+   * the camera faces, since phase 3): `make`, the loading screen's, puts the baked one in place. Without it the roof is only looked up
+   * (Nov 28, phase 2: until then one not there was painted, and uploaded, as it was first drawn): one that was never baked is an
+   * error, at the loading screen.
+   */
+  private roofArt(b: BoxInst, make?: () => RoofArt): RoofArt {
+    const had = this.instArt[b.i];
     if (had) return had;
-    let m = this.roofs.get(box);
-    if (!m) this.roofs.set(box, (m = new Map()));
-    const key = this.roofKey(b, q);
-    let a = m.get(key);
+    let a = this.roofs.get(b.box);
     if (!a) {
-      const t0 = REC ? performance.now() : 0;
-      const flat = key === "flat";
-      m.set(key, (a = make ? make(flat, q) : bakeRoof(b, box, flat ? 0 : q)));
-      if (REC) REC.paint(performance.now() - t0);
+      if (!make) throw new Error(`town: the roof "${b.box.id}" isn't baked`);
+      this.roofs.set(b.box, (a = make()));
     }
-    this.instArt[q]![b.i] = a;
+    this.instArt[b.i] = a;
     return a;
   }
-  /** Which of its art's roof paintings box `b` shows facing quarter `q`. (A flat roof is lit the same whichever way the camera faces:
-   * one painting serves all four. Round 4's flat fronts are most of them.) */
-  private roofKey(b: BoxInst, q: number): string {
-    return geomOf(b.box).faces.every((f) => f.nz > 0.999) ? "flat" : `${b.facing}${q}`;
-  }
-  /** Each box's roof paintings as it last asked for them, by heading (no lookup a frame). */
-  private readonly instArt: (RoofArt | undefined)[][] = [[], [], [], []];
+  /** Each box's roof as it last asked for it (no lookup a frame). */
+  private readonly instArt: (RoofArt | undefined)[] = [];
 
   /** A box-backed item's place (its front's; a shed or hedge: the whole box's), from its plan. */
   private frontPos(it: Item, b: BoxInst): void {
@@ -2122,7 +2240,11 @@ export class Renderer {
       ctx.globalAlpha = alpha;
       ctx.imageSmoothingEnabled = px < 1.5;
       if (s > 0.02) this.blitSoft(img, x0, y0, W, H, s, 0.88 * s);
-      else ctx.drawImage(img, x0, y0, W, H);
+      else {
+        ctx.snow = this.capsOf(b);
+        ctx.drawImage(img, x0, y0, W, H);
+        ctx.snow = 0;
+      }
       const ta = alpha * clamp(1 - 2 * s, 0, 1);
       if (sign && sign.w > 0 && TOWN_FEEL.signNames && ta > 0.02) this.writeSign(it.i, x0 + sign.x * px, y0 + sign.y * px, sign.w * px, sign.h * px, ta);
       ctx.restore();
@@ -2130,7 +2252,7 @@ export class Renderer {
       if (glow) this.lightUp(glow, x0, y0, px, alpha * (1 - 0.88 * s), now, phase);
       this.box(it, k, x0, y0, x0 + W, y0 + H, x0 + W / 2, fy, y0);
     } else {
-      this.drawWall(w, img, ch, alpha, glow, false, now, phase);
+      this.drawWall(w, img, ch, alpha, glow, false, now, phase, this.capsOf(b));
       const ta = alpha * clamp(1 - 2 * s, 0, 1);
       if (sign && sign.w > 0 && TOWN_FEEL.signNames && ta > 0.02) {
         this.wallAffine(w, ch, sign.x, sign.x + sign.w, false);
@@ -2147,6 +2269,14 @@ export class Renderer {
       nm.a = alpha;
       nm.k = k;
     }
+  }
+
+  /**
+   * (Snow) A box's walls with snow on their tops (2), or none (0): the town's walls and the Colosseum's ring and portal, whose tops are
+   * their walls' own (a building's are under its roof, which takes the snow).
+   */
+  private capsOf(b: BoxInst): 0 | 2 {
+    return this.snowOn && (b.kind === "wall" || b.kind === "ring" || b.kind === "portal") ? 2 : 0;
   }
 
   /** A shed or a square of hedge: its sides, its roof (a hedge's top) and its front, together. */
@@ -2181,7 +2311,7 @@ export class Renderer {
     const alpha = this.partAlpha(w.dx, w.dz);
     if (alpha <= 0.004) return;
     const glow = this.lightK > 0.01 ? this.wallGlowOf(side.ch, side.lights) : null;
-    this.drawWall(w, this.wallFrame(side.ch), side.ch, alpha, glow, true, now, b.i * 97 + k);
+    this.drawWall(w, this.wallFrame(side.ch), side.ch, alpha, glow, true, now, b.i * 97 + k, this.capsOf(b));
     const bb = this.bb;
     this.box(it, (w.k0 + w.k1) / 2, bb[0]!, bb[1]!, bb[2]!, bb[3]!, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, bb[1]!);
   }
@@ -2191,14 +2321,13 @@ export class Renderer {
   }
   private wallFc(ch: Character): FrameCache {
     let fc = this.wallFrames.get(ch);
-    if (!fc) this.wallFrames.set(ch, (fc = new FrameCache(ch)));
+    if (!fc) this.wallFrames.set(ch, (fc = this.fcOf(this.art.wall(ch))));
     return fc;
   }
   /** A side's windows lit at dusk and night (the art's: its own lights, baked as a front's are), once a picture. */
   private wallGlowOf(ch: Character, lights: readonly LightSpot[]): Glow | null {
-    let g = this.wallGlow.get(ch);
-    if (g === undefined) this.wallGlow.set(ch, (g = lights.length ? bakeGlow(ch, lights, []) : null));
-    return g;
+    // (As the build baked it, put here by the loading screen: none is made here.)
+    return lights.length ? (this.wallGlow.get(ch) ?? null) : null;
   }
 
   /** Where on screen a wall's picture column `s` of the way along stands (perspective-correct between its ends): into wq. */
@@ -2244,11 +2373,13 @@ export class Renderer {
   private readonly bb = new Float64Array(4);
 
   /** A wall in its strips (its shade over each), cutting what it covers out of the lights behind; its own lights. */
-  private drawWall(w: WallPlan, img: HTMLCanvasElement, ch: Character, alpha: number, glow: Glow | null, tall: boolean, now: number, phase: number): void {
+  private drawWall(w: WallPlan, img: HTMLCanvasElement, ch: Character, alpha: number, glow: Glow | null, tall: boolean, now: number, phase: number, snow: 0 | 2 = 0): void {
     const n = w.strips;
     const pw = ch.w;
-    // (Its light: the picture as it is, or its frame one ramp step darker, a side turned from the light: kit/bake.ts.)
-    const pic = w.step < 0 ? darkFrame(img) : img;
+    // (Its light: the picture as it is, or one ramp step darker, a side turned from the light: kit/bake.ts `rampOf`, in the shader.)
+    this.ctx.step = w.step;
+    // (Snow on its tops: the town's walls and the Colosseum's, `capsOf`.)
+    this.ctx.snow = snow;
     const bb = this.bb;
     bb[0] = bb[1] = Infinity;
     bb[2] = bb[3] = -Infinity;
@@ -2260,7 +2391,7 @@ export class Renderer {
       const u1 = p0 + ((j + 1) * pr) / n;
       this.wallAffine(w, ch, u0, u1, tall);
       const m = this.M;
-      this.drawT(pic, m, u0, 0, u1 - u0, ch.h, u0, 0, u1 - u0, ch.h, alpha, j < n - 1);
+      this.drawT(img, m, u0, 0, u1 - u0, ch.h, u0, 0, u1 - u0, ch.h, alpha, j < n - 1);
       this.coverT(img, m, u0, 0, u1 - u0, ch.h, alpha);
       // (Its box: the strip's corners.)
       for (let c = 0; c < 4; c++) {
@@ -2274,6 +2405,8 @@ export class Renderer {
         if (y > bb[3]!) bb[3] = y;
       }
     }
+    this.ctx.step = 0;
+    this.ctx.snow = 0;
     this.untransform();
     if (glow && this.lightK * alpha > 0.004) {
       const fl = this.flicker(now, phase);
@@ -2285,45 +2418,88 @@ export class Renderer {
     }
   }
 
-  /** A box's roof: its faces far to near, the north and east paintings blended as the camera turns. */
+  /**
+   * A box's roof: its faces far to near, each its one picture at its light's step (box-geom.ts `faceStep`: the light stays with the
+   * camera, so a slope's step is the camera's quarter's; in the shader, paint.ts `Ctx.step`). As the camera turns from one quarter to
+   * the next, a face whose step changes is drawn again at the next quarter's, the two blended.
+   */
   private drawRoof(b: BoxInst, B: TownBox, p: BoxPlan, alpha: number): void {
     if (p.nOrder === 0 || alpha <= 0.004) return;
     const g = geomOf(B);
-    // (Its painting for the quarter the camera faces to 38 degrees round, the next quarter's from 52, the two blended between: a blend
-    // draws twice, so it's kept short.)
+    const art = this.roofArt(b);
+    // (Its light for the quarter the camera faces to 38 degrees round, the next quarter's from 52, the two blended between.)
     const hq = ((this.heading % 360) + 360) % 360;
     const q0 = Math.floor(hq / 90) % 4;
     const east = clamp((hq - q0 * 90 - 38) / 14, 0, 1);
-    const artN = east < 0.996 ? this.roofArt(b, q0) : null;
-    const artE = east > 0.004 ? this.roofArt(b, (q0 + 1) % 4) : null;
+    const q1 = (q0 + 1) % 4;
+    const steps = this.roofSteps[b.i] ?? this.stepsOf(b);
+    if (this.snowOn) this.ctx.snow = 1;
     for (let o = 0; o < p.nOrder; o++) {
       const i = p.order[o]!;
       const fg = g.faces[i]!;
       const fp = p.faces[i]!;
-      for (let pass = 0; pass < 2; pass++) {
-        const art = pass ? artE : artN;
-        if (!art) continue;
-        const a = pass && artN ? alpha * east : alpha;
-        const fa = art.faces[i]!;
+      const pc = art.faces[i]!;
+      const s0 = steps[i * 4 + q0] as Step;
+      const s1 = steps[i * 4 + q1] as Step;
+      // (One step all the way round, or the turn not begun: drawn once. Past its end: the next quarter's alone.)
+      const first = east >= 0.996 ? s1 : s0;
+      const again = s1 !== s0 && east > 0.004 && east < 0.996;
+      for (let pass = 0; pass < (again ? 2 : 1); pass++) {
+        const a = pass ? alpha * east : alpha;
+        this.ctx.step = pass ? s1 : first;
         if (fp.whole) {
           const l = fg.n - 1;
-          if (affine(fg.tx[0]!, fg.ty[0]!, fp.x[0]!, fp.y[0]!, fg.tx[1]!, fg.ty[1]!, fp.x[1]!, fp.y[1]!, fg.tx[l]!, fg.ty[l]!, fp.x[l]!, fp.y[l]!, this.M)) this.drawPiece(fa.whole, a);
-        } else
-          for (let t = 0; t < fg.n - 2; t++) {
+          if (!affine(fg.tx[0]!, fg.ty[0]!, fp.x[0]!, fp.y[0]!, fg.tx[1]!, fg.ty[1]!, fp.x[1]!, fp.y[1]!, fg.tx[l]!, fg.ty[l]!, fp.x[l]!, fp.y[l]!, this.M)) continue;
+          this.pieceSmoothing();
+          this.drawT(pc.cv, this.M, pc.sx, pc.sy, pc.w, pc.h, pc.sx - pc.ox, pc.sy - pc.oy, pc.w, pc.h, a, false);
+          this.coverT(pc.cv, this.M, pc.sx, pc.sy, pc.w, pc.h, a, pc.sx - pc.ox, pc.sy - pc.oy);
+        } else {
+          // (Its perspective too strong for one affine: its two halves, each through its own, cut along the diagonal between them.)
+          const hv = halves(fg);
+          for (let t = 0; t < 2; t++) {
             const c1 = t + 1;
             const c2 = t + 2;
-            if (affine(fg.tx[0]!, fg.ty[0]!, fp.x[0]!, fp.y[0]!, fg.tx[c1]!, fg.ty[c1]!, fp.x[c1]!, fp.y[c1]!, fg.tx[c2]!, fg.ty[c2]!, fp.x[c2]!, fp.y[c2]!, this.M)) this.drawPiece(fa.tris[t]!, a);
+            if (!affine(fg.tx[0]!, fg.ty[0]!, fp.x[0]!, fp.y[0]!, fg.tx[c1]!, fg.ty[c1]!, fp.x[c1]!, fp.y[c1]!, fg.tx[c2]!, fg.ty[c2]!, fp.x[c2]!, fp.y[c2]!, this.M)) continue;
+            this.pieceSmoothing();
+            this.drawHalf(pc, hv[t]!, a);
           }
+        }
       }
     }
+    this.ctx.step = 0;
+    this.ctx.snow = 0;
     this.untransform();
   }
-  /** A roof's painted piece through this.M (its texture's points to the screen). */
-  private drawPiece(pc: Piece, a: number): void {
+  /**
+   * Each box's roof faces' light steps, four a face (the camera facing north, east, south, west: box-geom.ts `faceStep`), worked out
+   * once a box: nothing of it in a frame. A flat face's are 0: it's painted lit (`flatFace`), and drawn as it is.
+   */
+  private readonly roofSteps: (Int8Array | undefined)[] = [];
+  private stepsOf(b: BoxInst): Int8Array {
+    const faces = geomOf(b.box).faces;
+    const s = (this.roofSteps[b.i] = new Int8Array(faces.length * 4));
+    const n = { x: 0, y: 0 };
+    faces.forEach((fg, i) => {
+      if (flatFace(fg)) return;
+      worldNormal(b, fg.nx, fg.ny, n);
+      for (let q = 0; q < 4; q++) s[i * 4 + q] = faceStep(n.x, n.y, fg.nz, QUARTER_C[q]!, QUARTER_S[q]!);
+    });
+    return s;
+  }
+  /** A roof's piece through this.M (its texture's points to the screen): nearest at 1.5 screen pixels a texel and above. */
+  private pieceSmoothing(): void {
     const m = this.M;
     this.ctx.imageSmoothingEnabled = Math.sqrt(Math.abs(m[0]! * m[3]! - m[1]! * m[2]!)) < 1.5;
-    this.drawT(pc.cv, m, pc.sx, pc.sy, pc.w, pc.h, pc.sx - pc.ox, pc.sy - pc.oy, pc.w, pc.h, a, false);
-    this.coverT(pc.cv, m, pc.sx, pc.sy, pc.w, pc.h, a, pc.sx - pc.ox, pc.sy - pc.oy);
+  }
+  /** Half of a face's picture (box-draw.ts `halves`: a polygon in its texture's points) through this.M, cutting its shape out of the lights it covers. */
+  private drawHalf(pc: Piece, poly: Float64Array, a: number): void {
+    if (a <= 0.004) return;
+    const { ctx, DPR } = this;
+    const m = this.M;
+    ctx.setTransform(DPR * m[0]!, DPR * m[1]!, DPR * m[2]!, DPR * m[3]!, DPR * m[4]!, DPR * m[5]!);
+    ctx.globalAlpha = a;
+    ctx.drawPoly!(pc.cv, poly, poly.length >> 1, pc.ox, pc.oy);
+    this.coverT(pc.cv, m, pc.sx, pc.sy, pc.w, pc.h, a, pc.sx - pc.ox, pc.sy - pc.oy, poly, pc.ox, pc.oy);
   }
 
   /** `img`'s (sx, sy, sw, sh) drawn at (dx, dy, dw, dh) through the affine `m` (CSS px), `a` strong (`seam`: half a pixel wider, so strips meet). */
@@ -2332,7 +2508,7 @@ export class Renderer {
     const { ctx, DPR } = this;
     ctx.setTransform(DPR * m[0]!, DPR * m[1]!, DPR * m[2]!, DPR * m[3]!, DPR * m[4]!, DPR * m[5]!);
     ctx.globalAlpha = a;
-    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, seam ? dw + 0.6 / Math.max(0.01, Math.hypot(m[0]!, m[1]!)) : dw, dh);
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, seam ? dw + 0.6 / Math.max(0.01, Math.sqrt(m[0]! * m[0]! + m[1]! * m[1]!)) : dw, dh);
     // (The transform is left as it is: the caller puts the town's back once its pieces are drawn, `untransform`.)
   }
   /** The town's own transform and full strength back, after pieces drawn through `drawT`. */
@@ -2341,8 +2517,8 @@ export class Renderer {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalAlpha = 1;
   }
-  /** What was just drawn through `m` cuts its shape out of the lights it covers (as `cover`). */
-  private coverT(img: CanvasImageSource, m: Float64Array, sx: number, sy: number, sw: number, sh: number, a: number, dx = sx, dy = sy): void {
+  /** What was just drawn through `m` cuts its shape out of the lights it covers (as `cover`): the picture's rectangle, or only `poly` of it (`drawHalf`). */
+  private coverT(img: CanvasImageSource, m: Float64Array, sx: number, sy: number, sw: number, sh: number, a: number, dx = sx, dy = sy, poly?: Float64Array, ox = 0, oy = 0): void {
     if (this.nLit === 0 || a <= 0.02) return;
     let x0 = Infinity;
     let y0 = Infinity;
@@ -2380,7 +2556,8 @@ export class Renderer {
     g.rect(cx0, cy0, cx1 - cx0, cy1 - cy0);
     g.clip();
     g.setTransform(DPR * m[0]!, DPR * m[1]!, DPR * m[2]!, DPR * m[3]!, DPR * m[4]!, DPR * m[5]!);
-    g.drawImage(img, sx, sy, sw, sh, dx, dy, sw, sh);
+    if (poly) g.drawPoly!(img, poly, poly.length >> 1, ox, oy);
+    else g.drawImage(img, sx, sy, sw, sh, dx, dy, sw, sh);
     g.restore();
   }
   /** Adds a light through the affine `m` (as `light`): piece `pc` at its place in the picture's pixels. */
@@ -2441,6 +2618,7 @@ export class Renderer {
     const s = Math.floor(fit * DPR + 0.25);
     if (s < 1 || (s / DPR) * CAP < TOWN_FEEL.signMinCap) return;
     const art = this.signArt(sg);
+    if (!art) return;
     // (In the picture's pixels: the lettering's CSS size over the front's scale.)
     const w = (sg.w * s) / DPR / px;
     const h = (sg.h * s) / DPR / px;
@@ -2552,11 +2730,16 @@ export class Renderer {
     ctx.globalAlpha = alpha;
     ctx.imageSmoothingEnabled = px < 1.5;
     if (s > 0.02) this.blitSoft(img, x0, y0, w, h, s, 0.88 * s);
-    else ctx.drawImage(img, x0, y0, w, h);
+    else {
+      // (Snow on its tops: a bench's, a lamp's, a tree's, a front's.)
+      if (this.snowOn) ctx.snow = 2;
+      ctx.drawImage(img, x0, y0, w, h);
+      ctx.snow = 0;
+    }
     ctx.globalAlpha = 1;
     this.cover(img, x0, y0, w, h, alpha);
     // A lamp, lit at dusk and night (fading and hazing in the far band as its picture does).
-    if (this.lightK > 0.01 && PROPS[it.i]!.kind === "lamp") this.lightUp((this.lampGlow ??= bakeGlow(PARK_LAMP, PARK_LAMP_LIGHTS, PARK_LAMP_POOLS)), x0, y0, px, alpha * (1 - 0.88 * s), now, it.i * 389);
+    if (this.lightK > 0.01 && PROPS[it.i]!.kind === "lamp") this.lightUp(this.lampGlow, x0, y0, px, alpha * (1 - 0.88 * s), now, it.i * 389);
     // A building's front, its windows lit at dusk and night (the street town's: each picture's lights baked once).
     if (this.lightK > 0.01 && prop.kind === "front") this.lightUp(this.frontGlowOf(fc, prop.lot!), x0, y0, px, alpha * (1 - 0.88 * s), now, it.i * 389);
     this.propTop[it.i] = p.y - (PROPS[it.i]!.kind === "table" ? TABLE_TOP * px : ch.foot[1] * px);
@@ -2573,7 +2756,9 @@ export class Renderer {
     if (yFace - yBack < 0.5) return;
     ctx.globalAlpha = alpha;
     ctx.imageSmoothingEnabled = true;
+    if (this.snowOn) ctx.snow = 1;
     ctx.drawImage(this.hedgeTops[v % 3]!.at(now, 0), x0, yBack, w, yFace - yBack + 0.5);
+    ctx.snow = 0;
     ctx.globalAlpha = 1;
   }
   /**
@@ -2597,7 +2782,9 @@ export class Renderer {
     // Its top: the tile's columns along the avenue (south to north), its rows across its depth.
     const top = this.hedgeTops[v % 3]!.at(now, 0);
     ctx.setTransform((DPR * (b.x - a.x)) / S, (DPR * (up(b) - up(a))) / S, (DPR * (c.x - a.x)) / S, (DPR * (up(c) - up(a))) / S, DPR * a.x, DPR * up(a));
+    if (this.snowOn) ctx.snow = 1;
     ctx.drawImage(top, 0, 0);
+    ctx.snow = 0;
     // Its side: the face's columns along the avenue, its rows down to the ground (a picture pixel k / 37 screen pixels).
     const k = (a.k + b.k) / 2;
     ctx.setTransform((DPR * (b.x - a.x)) / S, (DPR * (up(b) - up(a))) / S, 0, (DPR * k) / S, DPR * a.x, DPR * up(a));
@@ -2613,13 +2800,8 @@ export class Renderer {
   private readonly hC = newPt();
   /** A front's lights (its building's), baked once a picture; null: none. */
   private frontGlowOf(fc: FrameCache, lot: number): Glow | null {
-    let g = this.frontGlow.get(fc);
-    if (g === undefined) {
-      const box = lotArt(STREET_BUILDINGS[lot]!);
-      g = box.lights.length ? bakeGlow(box.front, box.lights, []) : null;
-      this.frontGlow.set(fc, g);
-    }
-    return g;
+    // (As the build baked it, put here by the loading screen: none is made here.)
+    return this.frontGlow.get(fc) ?? null;
   }
 
   // ---- The chess tables' boards (Oct 27; Eric: "even tiny little pieces that look like pieces … facing the right way …
@@ -2630,7 +2812,6 @@ export class Renderer {
   private tables: TableState[] = [];
   private tablesAt = -1;
   private games: ({ pcs: TablePiece[]; moves: number; next: number; since: number } | null)[] = [];
-  private pieceImgs = new Map<string, HTMLCanvasElement>();
   private bp = newPt();
   private bq = newPt();
   private grid = Array.from({ length: 81 }, () => newPt());
@@ -2680,16 +2861,18 @@ export class Renderer {
     return game;
   }
 
-  /** A piece in pixels (TABLE_PIECES: its fill shaded on the right, an outline round it), made once. */
-  private pieceImg(kind: string, light: boolean): HTMLCanvasElement {
-    const key = kind + (light ? "l" : "d");
-    let c = this.pieceImgs.get(key);
-    if (c) return c;
+  /** A piece's picture (`paintPiece`), the picture service's: asked for on the loading screen, each kind and side (null until made). */
+  private pieceImg(kind: string, light: boolean): HTMLCanvasElement | null {
+    const key = (light ? PIECE_KEYS.l : PIECE_KEYS.d)[kind]!;
+    return this.svc.ask(PIC_GROUP.text, key, 0, () => ({ cv: this.paintPiece(kind, light) }), true)?.cv ?? null;
+  }
+  /** A piece in pixels (TABLE_PIECES: its fill shaded on the right, an outline round it). */
+  private paintPiece(kind: string, light: boolean): HTMLCanvasElement {
     let rows = TABLE_PIECES[kind]!;
     if (!light && kind === "N") rows = rows.map((r) => [...r].reverse().join("")); // black's knight faces white
     const w = rows[0]!.length + 2;
     const h = rows.length + 2;
-    c = upName(document.createElement("canvas"), "table piece");
+    const c = upName(document.createElement("canvas"), "table piece");
     c.width = w;
     c.height = h;
     const g = art2d(c);
@@ -2706,7 +2889,6 @@ export class Renderer {
           g.fillRect(x, y, 1, 1);
         }
       }
-    this.pieceImgs.set(key, c);
     return c;
   }
 
@@ -2714,8 +2896,10 @@ export class Renderer {
    * The clock's digits and colon (TABLE_DIGITS: black, their top edge lighter, a grey side under) side by side in one picture, made
    * once (Nov 25: before, each second's face was a picture of its own, made and uploaded as it ticked).
    */
-  private clockStrip(): HTMLCanvasElement {
-    if (this.clockArt) return this.clockArt;
+  private clockStrip(): HTMLCanvasElement | null {
+    return this.svc.ask(PIC_GROUP.text, "clock", 0, () => ({ cv: this.paintClock() }), true)?.cv ?? null;
+  }
+  private paintClock(): HTMLCanvasElement {
     const ink = TABLE_CLOCK_INK;
     const c = upName(document.createElement("canvas"), "clock");
     let x = 0;
@@ -2739,15 +2923,15 @@ export class Renderer {
           }
         });
       }
-    return (this.clockArt = c);
+    return c;
   }
-  private clockArt: HTMLCanvasElement | null = null;
   private readonly clockAt: Record<string, number> = {};
   private readonly clockText: string[] = [];
 
   /** A game's clock, "m:ss" for `secs`, centered on x with its foot on y, `ps` pixels a font pixel: each character from `clockStrip`. */
   private drawClock(secs: number, x: number, y: number, ps: number): void {
     const strip = this.clockStrip();
+    if (!strip) return;
     const t = this.clockText;
     t.length = 0;
     for (let mins = Math.floor(secs / 60); ; mins = Math.floor(mins / 10)) {
@@ -2802,12 +2986,11 @@ export class Renderer {
   /**
    * Table `ti`'s top: the slab (its front face, its stone top), the board's 8 x 8 squares lying flat (two fills over one
    * 9 x 9 grid of points), its pieces standing up (far ones first), and over a game its clock. `s`: how far into the far
-   * band it stands (its pieces and clock are left out far off). While nothing on it moves and the camera holds still, the
-   * slab, board and pieces are one picture, made on the second frame alike and reused (`boardCache`): one draw a frame. (Canvas 2D
-   * only: WebGL draws it as it is, Nov 25.)
+   * band it stands (its pieces and clock are left out far off). Drawn as it is every frame (until Nov 28, phase 2, Canvas 2D kept a
+   * still board as one picture: the street town has drawn with WebGL alone since Nov 6, which never did).
    */
   private drawBoard(it: Item, ti: number, state: TableState, now: number, alpha: number, s: number): void {
-    const { ctx, view: v, DPR } = this;
+    const { ctx, view: v } = this;
     const B = TABLE_BOARD;
     const a = this.bp;
     const b = this.bq;
@@ -2838,30 +3021,13 @@ export class Renderer {
     const near = s <= TOWN_FEEL.tableFarCut;
     const game = near ? this.gameFor(ti, state.kind === "playing", now) : null;
     const pcs = near ? (game?.pcs ?? (this.stillSet ??= setUp())) : [];
-    const f = TOWN_FEEL;
-    const moving = !!game && pcs.some((q) => now - q.t0 < f.tableSlideMs || (q.gone > 0 && now < q.gone));
-    const paint = (g: Ctx) => {
-      if (m === 1) return this.paintBoard(g, it.dx, dz, top, thick, shift, pcs, game ? now : -1);
-      g.save();
-      g.transform(m, 0, 0, m, tx, ty);
-      this.paintBoard(g, it.dx, dz, top, thick, shift, pcs, game ? now : -1);
-      g.restore();
-    };
-    // The same picture as the last frame (camera, alpha and pieces alike): once seen twice, it's kept and reused. (Not with WebGL,
-    // Nov 25: a picture made on the CPU is uploaded, a hitch each time the camera comes to rest; drawn as it is while you walk instead.)
-    const c0 = this.grid[0]!;
-    const c8 = this.grid[80]!;
-    const key = `${Math.round((c0.x * m + tx) * 8)},${Math.round((c0.y * m + ty) * 8)},${Math.round((c8.x * m + tx) * 8)},${Math.round((c8.y * m + ty) * 8)},${Math.round(shift * m * 8)},${pcs.length},${game?.moves ?? -1},${game ? game.since : 0},${DPR}`;
-    const cache = (this.boardCache[ti] ??= { key: "", seen: "", cv: null, x: 0, y: 0, w: 0, h: 0 });
     ctx.globalAlpha = alpha;
-    if (moving || key !== cache.seen || this.paint.kind === "webgl") {
-      cache.seen = moving ? "" : key;
-      cache.key = "";
-      paint(ctx);
-    } else {
-      if (cache.key !== key) this.cacheBoard(cache, key, it.dx, dz, top, thick, shift, b.k * B.piecePx * m, m, tx, ty, paint);
-      if (cache.cv) ctx.drawImage(cache.cv, cache.x, cache.y, cache.w, cache.h);
-      else paint(ctx);
+    if (m === 1) this.paintBoard(ctx, it.dx, dz, top, thick, shift, pcs, game ? now : -1);
+    else {
+      ctx.save();
+      ctx.transform(m, 0, 0, m, tx, ty);
+      this.paintBoard(ctx, it.dx, dz, top, thick, shift, pcs, game ? now : -1);
+      ctx.restore();
     }
     // The game's clock, floating over the middle of the board, straight above the leg.
     if (game && proj(v, it.dx, dz, top + B.clockLift, a)) {
@@ -2873,46 +3039,9 @@ export class Renderer {
   }
 
   private readonly lift: TableLift = { dz: 0, top: 0, thick: 0, grow: 1 };
+  /** (WebGL) A board's 64 squares' corners this frame, light squares first (BOARD_ORDER), for `quads`. */
+  private readonly boardPts = new Float64Array(64 * 8);
   private stillSet: TablePiece[] | null = null;
-  private boardCache: { key: string; seen: string; cv: HTMLCanvasElement | null; x: number; y: number; w: number; h: number }[] = [];
-
-  /**
-   * Paints table's slab, board and pieces into `cache` (its box: the slab's corners and the tallest piece over them),
-   * worked out at (dx, dz) and drawn at x * m + tx, y * m + ty (drawBoard).
-   */
-  private cacheBoard(cache: (typeof this.boardCache)[number], key: string, dx: number, dz: number, top: number, thick: number, shift: number, ps: number, m: number, tx: number, ty: number, paint: (g: Ctx) => void): void {
-    const { view: v, DPR } = this;
-    const a = this.bp;
-    const h = TABLE_BOARD.half;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const [x, z, l] of [[-h, -h, top], [h, -h, top], [h, h, top], [-h, h, top], [-h, -h, top - thick], [h, -h, top - thick]] as const) {
-      if (!proj(v, dx + x, dz + z, l, a)) return void (cache.cv = null);
-      x0 = Math.min(x0, (a.x - shift) * m + tx);
-      x1 = Math.max(x1, (a.x - shift) * m + tx);
-      y0 = Math.min(y0, a.y * m + ty);
-      y1 = Math.max(y1, a.y * m + ty);
-    }
-    // (The tallest piece, the king, stands 13 of its pixels over its square.)
-    const king = 13 * ps + 2;
-    x0 = Math.floor((x0 - 2) * DPR) / DPR;
-    y0 = Math.floor((y0 - king) * DPR) / DPR;
-    const w = Math.ceil((x1 + 2 - x0) * DPR);
-    const hh = Math.ceil((y1 + 2 - y0) * DPR);
-    if (w <= 0 || hh <= 0 || w * hh > 4_000_000) return void (cache.cv = null);
-    const cv = cache.cv ?? upName(document.createElement("canvas"), "board");
-    if (cv.width !== w || cv.height !== hh) {
-      cv.width = w;
-      cv.height = hh;
-    }
-    const g = art2d(cv);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, w, hh);
-    g.setTransform(DPR, 0, 0, DPR, -x0 * DPR, -y0 * DPR);
-    paint(g);
-    this.paint.changed(cv);
-    Object.assign(cache, { key, cv, x: x0, y: y0, w: w / DPR, h: hh / DPR });
-  }
-
   /** The slab, the board and `pcs` on it, into `g` in the screen's coordinates (`now` < 0: the pieces at rest). */
   private paintBoard(g: Ctx, dx: number, dz: number, top: number, thick: number, shift: number, pcs: readonly TablePiece[], now: number): void {
     const { view: v } = this;
@@ -2937,7 +3066,32 @@ export class Renderer {
     quad([[-h, -h, top], [h, -h, top], [h, -h, top - thick], [-h, -h, top - thick]], pal["4"]!);
     quad([[-h, -h, top], [h, -h, top], [h, h, top], [-h, h, top]], pal["2"]!);
     quad([[-h, h, top], [h, h, top], [h, h - 0.03, top], [-h, h - 0.03, top]], pal["1"]!);
-    // The board: the light squares in one fill and the dark in another, over the grid's points.
+    // The board: the light squares in one fill and the dark in another, over the grid's points. (WebGL, Nov 27: its 64 quads straight
+    // into the stream, `quads`, the same triangles as the path's fill.)
+    const quads = g === this.ctx ? this.paint.quads : undefined;
+    if (quads) {
+      const bp = this.boardPts;
+      for (let r = 0; r < 8; r++)
+        for (let f = 0; f < 8; f++) {
+          const o = (BOARD_ORDER[r * 8 + f]!) * 8;
+          const p0 = this.grid[r * 9 + f]!;
+          const p1 = this.grid[r * 9 + f + 1]!;
+          const p2 = this.grid[(r + 1) * 9 + f + 1]!;
+          const p3 = this.grid[(r + 1) * 9 + f]!;
+          bp[o] = p0.x - shift;
+          bp[o + 1] = p0.y;
+          bp[o + 2] = p1.x - shift;
+          bp[o + 3] = p1.y;
+          bp[o + 4] = p2.x - shift;
+          bp[o + 5] = p2.y;
+          bp[o + 6] = p3.x - shift;
+          bp[o + 7] = p3.y;
+        }
+      g.fillStyle = pal.L!;
+      quads(bp, BOARD_IDS, 0, 32, null);
+      g.fillStyle = pal.D!;
+      quads(bp, BOARD_IDS, 32, 64, null);
+    } else
     for (const dark of [false, true]) {
       g.beginPath();
       for (let f = 0; f < 8; f++)
@@ -2960,7 +3114,8 @@ export class Renderer {
     const f = TOWN_FEEL;
     const hb = B.board;
     const sq = (2 * hb) / 8;
-    const live = (now < 0 ? [...pcs] : pcs.filter((q) => !q.gone || now < q.gone)).sort((p1, p2) => p2.g - p1.g);
+    // (At rest, the pieces' far-first order is worked out once a set, Nov 27: not copied and sorted every frame.)
+    const live = now < 0 ? farFirst(pcs) : pcs.filter((q) => !q.gone || now < q.gone).sort((p1, p2) => p2.g - p1.g);
     g.imageSmoothingEnabled = false;
     for (const q of live) {
       const t = now < 0 ? 1 : clamp((now - q.t0) / f.tableSlideMs, 0, 1);
@@ -2970,6 +3125,7 @@ export class Renderer {
       const lift = t < 1 ? f.tableHop * Math.sin(Math.PI * t) : 0;
       if (!proj(v, dx - hb + (pf + 0.5) * sq, dz - hb + (pg + 0.5) * sq, top + lift, b)) continue;
       const img = this.pieceImg(q.kind, q.light);
+      if (!img) continue;
       const ps = b.k * B.piecePx;
       g.globalAlpha = base * (q.gone && now >= 0 ? clamp((q.gone - now) / f.tableTakeMs, 0, 1) : 1);
       g.drawImage(img, b.x - shift - (img.width * ps) / 2, b.y - (img.height - 1) * ps, img.width * ps, img.height * ps);
@@ -3038,13 +3194,8 @@ export class Renderer {
 
   /** A picture's lights (a place's: its index; made the first time it's drawn lit), or null when it has none. */
   private glowOf(i: number): Glow | null {
-    let g = this.placeGlow[i];
-    if (g === null) {
-      const art = artOf(this.places[i]!);
-      if (!art.lights.length && !art.pools.length) return null;
-      g = this.placeGlow[i] = bakeGlow(art.ch, art.lights, art.pools);
-    }
-    return g ?? null;
+    // (As the build baked it, put here by the loading screen: none is made here.)
+    return this.placeGlow[i] ?? null;
   }
 
   /** The flicker of a candle's or a torch's light at `now` (1 at its brightest): two slow sways out of step, never a blink. */
@@ -3228,34 +3379,89 @@ export class Renderer {
       y += (1 - a) * f.nameRise;
       this.keepFree(nm.x - tw / 2 - 2, y - size - 2, tw + 4, size + 4);
       this.drawName(i, size, nm.x, y);
+      // (For the test hook, `namesList`: kept in place, nothing made.)
+      const nd = (this.namesDrawn[this.nNames++] ??= { i: 0, x: 0, y: 0, w: 0, size: 0, alpha: 0 });
+      nd.i = i;
+      nd.x = nm.x - tw / 2;
+      nd.y = y - size;
+      nd.w = tw;
+      nd.size = size;
+      nd.alpha = a;
     }
     ctx.globalAlpha = 1;
   }
+  private readonly namesDrawn: { i: number; x: number; y: number; w: number; size: number; alpha: number }[] = [];
+  private nNames = 0;
+  /**
+   * (Tests, `__townNames`) The homes' names drawn in the last frame: each one's text, its size (px), its alpha, where it is on the screen
+   * (CSS pixels in the world's box) and whether its picture was there to draw. Allocates: a test asks, never the frame.
+   */
+  namesList(): { text: string; size: number; alpha: number; x: number; y: number; w: number; h: number; drawn: boolean; made: number }[] {
+    return this.namesDrawn.slice(0, this.nNames).map((d) => {
+      const a = this.namePic(d.i, d.size);
+      return { text: this.places[d.i]!.name, size: d.size, alpha: d.alpha, x: d.x, y: d.y, w: d.w, h: d.size, drawn: !!a, made: a?.s ?? 0 };
+    });
+  }
 
   /**
-   * Home `i`'s name at `size` (centered on x, its foot on y), from its picture (`nameArtOf`): its outline, then its white over it, at the
-   * alpha set, as strokeText and fillText drew them (Nov 25: before, each size a string came to was drawn and uploaded as it showed).
+   * Home `i`'s name at `size` (centered on x, its foot on y), from its picture (`namePic`): its outline, then its white over it, at the
+   * alpha set, as strokeText and fillText drew them. The picture is made at one size and scaled here by the GPU (Nov 28, phase 2; at
+   * its own size it lands pixel for pixel, as before). Not made yet: left out.
    */
   private drawName(i: number, size: number, x: number, y: number): void {
     const { ctx, DPR } = this;
-    const a = this.nameArtOf(i, size);
+    const a = this.namePic(i, size);
+    if (!a) return;
+    const k = size / a.s / a.dpr;
     const cw = a.cv.width;
-    // (On the device's pixel grid, so the picture lands pixel for pixel.)
-    const X = (Math.round(x * DPR) - a.ox) / DPR;
-    const Y = (Math.round(y * DPR) - a.oy) / DPR;
-    ctx.drawImage(a.cv, 0, 0, cw, a.rh, X, Y, cw / DPR, a.rh / DPR);
-    ctx.drawImage(a.cv, 0, a.rh, cw, a.rh, X, Y, cw / DPR, a.rh / DPR);
+    // (On the device's pixel grid, so at its own size the picture lands pixel for pixel.)
+    const X = Math.round(x * DPR) / DPR - a.ox * k;
+    const Y = Math.round(y * DPR) / DPR - a.oy * k;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(a.cv, 0, 0, cw, a.rh, X, Y, cw * k, a.rh * k);
+    ctx.drawImage(a.cv, 0, a.rh, cw, a.rh, X, Y, cw * k, a.rh * k);
   }
 
-  /** Home `i`'s name's picture at `size` (NAME_FONT): two rows, `rh` device pixels each, its outline and its white; made once. */
-  private nameArtOf(i: number, size: number): NameArt {
-    const row = (this.nameArt[i] ??= []);
-    const had = row[size];
-    if (had && (had.fonts === -2 || had.fonts === fontsLoaded)) return had;
+  /** A label's stamp (the picture service's): the device's pixel ratio it's made for, and whether its font was in (0) or which load it waits on. */
+  private labelStamp(font: string): number {
+    return this.DPR * 4096 + (fontIn(font) ? 0 : 1 + (fontsLoaded % 4095));
+  }
+
+  /**
+   * The font sizes a tag's and a home's name's pictures are made at on this device: one, the biggest, where the screen has the pixels
+   * for the GPU to scale it unseen (`picOneSizeFrom`); every size it shows at on a 1x screen, where small text scaled down goes dim.
+   */
+  private tagSizes(): readonly number[] {
+    return this.DPR < TOWN_FEEL.picOneSizeFrom ? TAG_EVERY : TOWN_FEEL.tagPicSizes;
+  }
+  private nameSizes(): readonly number[] {
+    return this.DPR < TOWN_FEEL.picOneSizeFrom ? NAME_EVERY : TOWN_FEEL.namePicSizes;
+  }
+
+  /**
+   * Home `i`'s name's picture for drawing at `size`: the picture service's, made at `picSize`. Never let go. Until it's made, the one
+   * of the nearest size that is (`nearPic`); null: none yet.
+   */
+  private namePic(i: number, size: number): NameArt | null {
+    const S = picSize(this.nameSizes(), size);
+    const keys = (this.nameKeys[i] ??= []);
+    return this.svc.ask(PIC_GROUP.text, (keys[S] ??= `name|${i}|${S}`), this.labelStamp(NAME_FONT[S]!), () => this.paintName(i, S), true) ?? this.nearPic<NameArt>(keys, 0, keys.length, S);
+  }
+  private readonly nameKeys: string[][] = [];
+  /**
+   * A label's picture of the size nearest `S` that is ready, among its sizes' keys (tags.ts `nearestMade`): drawn, scaled, for the
+   * few slices until the one asked for is made (a window dragged from a laptop's 2x screen to a 1x monitor: every label's key is new).
+   */
+  private nearPic<T extends { cv: HTMLCanvasElement }>(keys: readonly (string | undefined)[], from: number, n: number, S: number): T | null {
+    return nearestMade(keys, from, n, S, (key) => this.svc.get<T>(key));
+  }
+
+  /** Home `i`'s name's picture at font size `S` (NAME_FONT): two rows, `rh` device pixels each, its outline and its white. */
+  private paintName(i: number, S: number): NameArt {
     const { DPR } = this;
     const text = this.places[i]!.name;
-    const font = NAME_FONT[size]!;
-    const cv = had?.cv ?? upName(document.createElement("canvas"), "home name");
+    const font = NAME_FONT[S]!;
+    const cv = upName(document.createElement("canvas"), "home name");
     const g = art2d(cv);
     g.font = font;
     g.textAlign = "center";
@@ -3278,57 +3484,130 @@ export class Renderer {
     g.setTransform(DPR, 0, 0, DPR, ox, rh + oy);
     g.fillStyle = "#ffffff";
     g.fillText(text, 0, 0);
-    const a: NameArt = { cv, ox, oy, rh, fonts: fontReady(font) ? -2 : fontsLoaded };
-    row[size] = a;
-    if (had) this.paint.changed(cv);
-    return a;
+    return { cv, ox, oy, rh, s: S, dpr: DPR };
   }
-  private readonly nameArt: (NameArt | undefined)[][] = [];
-  private labelDpr = 0;
 
-  /** A home's sign's lettering at its font's own pixels (sign-font.ts), made once: drawn `s` times over (writeSign, writeSignT). */
-  private signArt(sg: (typeof this.signs)[number]): HTMLCanvasElement {
-    return (sg.art ??= renderLines(sg.lines, sg.w, sg.h, 1, SIGN_INK));
+  /** A home's sign's lettering at its font's own pixels (sign-font.ts): the picture service's, made once (null until then); drawn `s` times over (writeSign, writeSignT). */
+  private signArt(sg: (typeof this.signs)[number]): HTMLCanvasElement | null {
+    return this.svc.ask(PIC_GROUP.text, sg.key, 0, () => ({ cv: renderLines(sg.lines, sg.w, sg.h, 1, SIGN_INK) }), true)?.cv ?? null;
   }
 
   /**
-   * (The loading screen, Nov 25: Eric's laptop, "1063 uploads" in 15 s of walking.) The labels, made here and kept (`keep`), so walking
-   * and zooming make and upload none: every home's sign and its name at every size it can show (NAME_SIZES), the tags of everyone in
-   * the town now at every size (TAG_SIZES, as `tag` sizes them), the sky's clouds and sun, the tables' clock digits, the bubble's tail.
-   * Someone arriving later has theirs made as they show (a few small pictures, once), and a line said its bubble (one).
+   * (The loading screen; Nov 25: Eric's laptop, "1063 uploads" in 15 s of walking.) Everything the device makes that the town can
+   * show from its first frame, asked of the picture service here, so the loading screen makes and uploads it under its card
+   * (`warm`'s next job, then Town.tsx's): every home's sign and its name, the tags of everyone in the town now, each one's pawn,
+   * the sky's clouds and sun for every hour, the tables' pieces and clock digits, the "zzz", the bubble's tail, the bubble of a
+   * line being said as the town opens (a boss's goodbye), and the statues' close-ups (shown only once you walk up to one, but made
+   * in steps, some of them long: all of it under the card). Whoever comes later has theirs asked for as they come (`askTags`), and
+   * a line its bubble while its boss is on screen, before it's said.
    */
-  private makeLabels(keep: (c: HTMLCanvasElement) => void): void {
-    for (const sg of this.signs) keep(this.signArt(sg));
-    for (let i = 0; i < this.places.length; i++) for (let s = NAME_SIZES[0]; s <= NAME_SIZES[1]; s++) keep(this.nameArtOf(i, s).cv);
-    const people = this.town.people;
-    // (Room for them all, and as many again: the tags are let go only past it.)
-    this.tagArt.max = Math.max(TAG_ART_MAX, 2 * people.length * (TAG_SIZES[1] - TAG_SIZES[0] + 1));
-    for (const p of people) {
-      if (p.remote && !p.name) continue;
-      const kind: TagKind = p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot";
-      for (let s = TAG_SIZES[0]; s <= TAG_SIZES[1]; s++) keep(this.tagReady(p.name, s, kind).cv);
-    }
-    this.sky.warm(keep);
-    keep(this.clockStrip());
-    keep(this.tailArt());
+  private askAhead(): void {
+    for (const sg of this.signs) this.signArt(sg);
+    for (let i = 0; i < this.places.length; i++) for (const S of this.nameSizes()) this.namePic(i, S);
+    this.askTags(this.town.people);
+    for (const p of this.town.people) if (!isSprite(p.look)) this.pawnPic(p.look.side, p.look.tint);
+    this.pawnPic("light", null);
+    this.pawnPic("dark", null);
+    this.sky.warm();
+    for (const kind of Object.keys(TABLE_PIECES)) for (const light of [true, false]) this.pieceImg(kind, light);
+    this.clockStrip();
+    this.tailArt();
+    this.svc.ask(PIC_GROUP.text, "zzz", 0, zzzPic, true);
+    if (this.town.speech.boss) this.bubblePic(this.town.speech.line);
+    for (let i = 0; i < STATUES.length; i++) this.closePic(i);
+    this.askLooks();
   }
 
-  /** (The loading screen) Whether the labels' fonts are in (asked for the first time it's called): their pictures wait for them. */
-  private fontsIn(): boolean {
-    const fonts = typeof document === "undefined" ? undefined : document.fonts;
-    if (!fonts?.check) return true;
-    const list = [TAG_FONT[11]!, NAME_FONT[16]!, BUBBLE_FONT];
-    if (!this.fontsAsked) {
-      this.fontsAsked = true;
-      for (const f of list) void fonts.load(f).catch(() => undefined);
+  /**
+   * The outfits and rides of everyone in the town now, asked of the picture service (the loading screen, once they're made: Town.tsx;
+   * and `askAhead`): the frame asks for each as it draws it (`lookReady`), and this asks ahead, so a look made off the frame is on
+   * the GPU before its first frame.
+   */
+  askLooks(): void {
+    for (const a of [this.youArt, this.youRider]) if (a) this.lookReady(a);
+    for (const p of this.town.people) {
+      // (Whoever left took theirs with them, `forgetLook`: asked for again only if they come back and are drawn.)
+      if (hasLeft(p)) continue;
+      for (const a of [this.botArt.get(p.id), this.riders.get(p.id)]) if (a) this.lookReady(a);
     }
-    return list.every(fontReady);
   }
-  private fontsAsked = false;
+
+  /**
+   * (Town.tsx `others`, as the server's list is put in the town) The name tags nobody in the town wears now are let go (the picture
+   * service's `drop`; tags.ts `dropGoneTags`): whoever left takes theirs with them, every size, their places free for whoever comes
+   * next, so the text's pages hold only who's here. Until Nov 28 nothing let a leaver's pictures go: the pages held everyone seen
+   * on a visit and were full after about 120 names on a phone (the delta review of phase 2), when a statue's quote or a long name's
+   * tag could wait for good. If they come back, theirs are asked for again (`askTags`).
+   */
+  forgetTags(): void {
+    const here = this.town.people.filter((p) => !hasLeft(p)).map((p) => ({ name: p.name, kind: tagKindOf(p) }));
+    dropGoneTags(this.tagKeys, here, (key) => this.svc.drop(key));
+  }
+
+  /**
+   * `p` left the town, or changed clothes (Town.tsx `others`, before their new ones are put on): their outfit's and their ride's
+   * pictures are let go, unless you or someone still here wears the same (one set of pictures for all who look the same: Town.tsx
+   * `dressedShared`, rides.ts `shareRider`). Asked for again if they're drawn again (`lookReady`).
+   */
+  forgetLook(p: Person): void {
+    const here = this.town.people.filter((o) => o !== p && !hasLeft(o));
+    for (const look of [this.botArt.get(p.id), this.riders.get(p.id)]) {
+      const key = look && this.lookKeys.get(look);
+      if (!key || look === this.youArt || look === this.youRider || here.some((o) => this.botArt.get(o.id) === look || this.riders.get(o.id) === look)) continue;
+      this.svc.drop(key);
+    }
+  }
+
+  /** (Tests, `__townHere`) How many pictures the picture service holds for `p` now: their name's tags, their outfit and their ride. */
+  picsOf(p: Person): number {
+    let n = 0;
+    const ks = this.tagKeys.get(p.name);
+    const k0 = TAG_KINDS.indexOf(tagKindOf(p)) * TAG_KEY_SPAN;
+    for (let i = k0; ks && i < k0 + TAG_KEY_SPAN; i++) if (ks[i] && this.svc.get(ks[i]!)) n++;
+    for (const look of [this.botArt.get(p.id), this.riders.get(p.id)]) if (look && this.svc.get(this.lookKeys.get(look) ?? "")) n++;
+    return n;
+  }
+  /** (Tests, `__townPaint`) How many of the statues' close-ups are made and on the GPU (all of them once the loading card lifts: `askAhead`). */
+  closeUpsMade(): number {
+    return this.closeKeys.filter((key) => this.svc.get(key)).length;
+  }
+
+  /**
+   * Whether a look's pictures (a dressed pawn's still and its item's loop frames; a ride's frames and trail marks: made off the frame,
+   * you-look.ts, rides.ts) are on the GPU: asked of the picture service the first time, uploaded there between frames; drawn only
+   * from then on (plain, or on foot, until then). One not drawn for a while may make room for another, and is asked for again when
+   * it's next drawn.
+   */
+  private lookReady(look: YouArt | Rider): boolean {
+    // (A ride whose frames aren't composed yet has nothing to hand over.)
+    if (!("img" in look) && !look.ready) return false;
+    let key = this.lookKeys.get(look);
+    if (!key) this.lookKeys.set(look, (key = `look|${++this.nLooks}`));
+    return !!this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cvs: "img" in look ? [upName(look.img, "dressed pawn"), ...(look.loop?.frames ?? []).map((c) => upName(c, "dressed pawn frame"))] : look.pictures() }));
+  }
+
+  /** A pawn's picture (`pawnImage`) once it's on the GPU: the picture service's, asked for as its person comes (null until then: not drawn). */
+  private pawnPic(side: "light" | "dark", tint: string | null): HTMLCanvasElement | null {
+    const key = tint ? (this.pawnKeys.get(tint) ?? this.pawnKeys.set(tint, [`pawn|light|${tint}`, `pawn|dark|${tint}`]).get(tint)!)[side === "light" ? 0 : 1]! : side === "light" ? "pawn|light" : "pawn|dark";
+    return this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cv: pawnImage(side, tint) }), true)?.cv ?? null;
+  }
+  private readonly pawnKeys = new Map<string, [string, string]>();
+
+  /**
+   * (The loading screen) The labels' fonts, asked for now: a promise a font, settled once it's in or has failed (Town.tsx waits for
+   * them before the labels are made, `askAhead`; a label drawn before its font came is drawn again when it does, as ever).
+   */
+  labelFonts(): Promise<unknown>[] {
+    const fonts = typeof document === "undefined" ? undefined : document.fonts;
+    if (!fonts?.load) return [];
+    // (One that fails has settled too; caught here, as nothing may be waiting on it yet.)
+    return [TAG_FONT[11]!, NAME_FONT[16]!, BUBBLE_FONT].map((f) => fonts.load(f).catch(() => undefined));
+  }
 
   /** Whether the box (x, y, w, h) on screen lies under a street-town building standing nearer than `dz` (drawn this frame): it'd hide it. */
   private overNearer(x: number, y: number, w: number, h: number, dz: number): boolean {
-    for (const b of this.boxes) {
+    for (let k = 0; k < this.nBoxNow; k++) {
+      const b = this.boxes[this.boxNow[k]!]!;
       if (b.kind === "hedge" || b.kind === "shed") continue;
       const p = this.plans[b.i]!;
       if (!p.on || p.front.dz >= dz - 0.5 || p.maxX < x || p.minX > x + w || p.maxY < y || p.minY > y + h) continue;
@@ -3338,7 +3617,8 @@ export class Renderer {
   }
   /** Whether the box (x, y, w, h) on screen lies over a street-town building standing behind `dz` (drawn this frame). */
   private overBehind(x: number, y: number, w: number, h: number, dz: number): boolean {
-    for (const b of this.boxes) {
+    for (let k = 0; k < this.nBoxNow; k++) {
+      const b = this.boxes[this.boxNow[k]!]!;
       if (b.kind === "hedge") continue;
       const p = this.plans[b.i]!;
       if (!p.on || p.front.dz <= dz + 0.5 || p.maxX < x || p.minX > x + w || p.maxY < y || p.minY > y + h) continue;
@@ -3354,7 +3634,7 @@ export class Renderer {
    * lifts. Fills the item's box; its head is `head` of the way down the box; the pawn is `base` of the box's width (less
    * than 1 when the box has a margin for items).
    */
-  private drawSprite(it: Item, img: CanvasImageSource, sq: number, fx: number, fy: number, aspect: number, lift: number, tilt: number, flip: number, shadow: number, head = 0, pawn = false, base = 1, body = sq): void {
+  private drawSprite(it: Item, img: CanvasImageSource, sq: number, fx: number, fy: number, aspect: number, lift: number, tilt: number, flip: number, shadow: number, head = 0, pawn = false, base = 1, body = sq, patch: HTMLCanvasElement | null = null, at: ItemLoop | undefined = undefined): void {
     const { ctx, view: v, p } = this;
     if (!proj(v, it.dx, it.dz, 0, p)) return;
     const h = sq * p.k;
@@ -3405,7 +3685,14 @@ export class Renderer {
     // Pixel art stays crisp when it's drawn bigger than its pixels, smooth when smaller.
     ctx.imageSmoothingEnabled = h < (img as HTMLCanvasElement).height * 1.5;
     if (s > 0.02) this.blitSoft(img, x0, y0, w, h, s, 0.75 * s);
-    else ctx.drawImage(img, x0, y0, w, h);
+    else {
+      ctx.drawImage(img, x0, y0, w, h);
+      // (Nov 27: an item's loop frame, a patch over the still in the same place; in the far band, softened, the still alone.)
+      if (patch && at) {
+        const k = w / (img as HTMLCanvasElement).width;
+        ctx.drawImage(patch, x0 + at.x * k, y0 + at.y * k, patch.width * k, patch.height * k);
+      }
+    }
     ctx.restore();
     this.cover(img, x0, y0, w, h, alpha, flip, tilt, p.x, p.y, this.sitting ? seat : Infinity);
     this.box(it, p.depth, x0, y0, x0 + w, y0 + h, p.x, p.y, y0 + head * h);
@@ -3447,6 +3734,8 @@ export class Renderer {
   }
 
   /** (Tests) Your trail now: the ride's marks showing (by view: side, back, front) and the droplets showing. */
+  /** Your destination's ring was drawn in the last frame (the test hook's `ring`). */
+  ringShown = false;
   marksShown(): { side: number; back: number; front: number; drops: number } {
     const now = performance.now();
     const out = { side: 0, back: 0, front: 0, drops: 0 };
@@ -3565,21 +3854,9 @@ export class Renderer {
     this.box(it, p.depth, x0, y0, x0 + w, y0 + h, p.x, p.y, y0);
   }
 
-  /** The first row of a home's picture with anything drawn in it (its building's top), found once. */
+  /** The first row of a home's picture with anything drawn in it (its building's top): the manifest's (until phase 4, read from the picture). */
   private houseTop(i: number): number {
-    let t = this.tops[i];
-    if (t === undefined) {
-      const img = this.houseFrames[i]!.get(0);
-      const d = img.getContext("2d")!.getImageData(0, 0, img.width, img.height).data;
-      let first = d.length;
-      for (let j = 3; j < d.length; j += 4)
-        if (d[j]! > 0) {
-          first = j;
-          break;
-        }
-      this.tops[i] = t = Math.floor(first / 4 / img.width);
-    }
-    return t;
+    return (this.tops[i] ??= this.baked?.manifest.rows[this.houseFrames[i]!.ch.id] ?? 0);
   }
 
   /**
@@ -3594,6 +3871,7 @@ export class Renderer {
     const s = Math.floor(fit * DPR + 0.25); // device pixels a font pixel, whole, so the letters stay crisp
     if (s < 1 || (s / DPR) * CAP < TOWN_FEEL.signMinCap) return;
     const art = this.signArt(sg);
+    if (!art) return;
     const w = (sg.w * s) / DPR;
     const h = (sg.h * s) / DPR;
     ctx.globalAlpha = alpha;
@@ -3601,65 +3879,76 @@ export class Renderer {
     ctx.drawImage(art, Math.round((fx + (fw - w) / 2) * DPR) / DPR, Math.round((fy + (fh - h) / 2) * DPR) / DPR, w, h);
   }
 
-  /** A name tag over a figure: white for the pawns, gold for you, blue for a boss's sidekick; it shrinks with distance. Stamped from its drawing (`tagArtOf`). */
+  /**
+   * (Nov 27; Nov 28, phase 2) Newcomers' name tags (another player arriving: here-net.ts's answer, Town.tsx `others`; everyone, on the
+   * loading screen) asked of the picture service ahead, so each is made and uploaded between frames, not in the frame it first shows:
+   * 55 arriving at once cost the busy town's frames 3 ms of painting and 2 of uploads each (the busy town's perf check). One a name
+   * and kind since phase 2 (five before, one a size; still so on a 1x screen: `tagSizes`), on the text's own atlas pages: 55 players'
+   * fit with room to spare, and no page is ever started again.
+   */
+  askTags(people: readonly Person[]): void {
+    for (const p of people) {
+      if (!p.name || p.home) continue;
+      for (const S of this.tagSizes()) this.tagPic(p.name, tagKindOf(p), S);
+    }
+  }
+
+  /** A name tag over a figure: white for the pawns, gold for you, blue for a boss's sidekick; it shrinks with distance. Stamped from its picture (`tagPic`), scaled by the GPU to its size. */
   private drawTag(text: string, ax: number, ay: number, kind: TagKind, size: number, alpha: number): void {
     const { ctx, DPR } = this;
-    const a = this.tagReady(text, Math.round(size), kind);
-    a.used = this.frameNo;
-    this.keepFree(ax - a.w / 2, ay - a.h, a.w, a.h);
-    // (On the device's pixel grid, so the drawing lands pixel for pixel.)
+    const s = Math.round(size);
+    // (Not made yet, someone just come: left out; the picture service makes it between frames and it shows from the frame after.)
+    const a = this.tagPic(text, kind, s);
+    if (!a) return;
+    // (Its picture's pixels a CSS pixel as drawn: its own size on the device's grid at the size it was made at.)
+    const k = s / a.s / a.dpr;
+    const w = (a.w * s) / a.s;
+    const h = (a.h * s) / a.s;
+    this.keepFree(ax - w / 2, ay - h, w, h);
+    // (On the device's pixel grid, so at its own size the drawing lands pixel for pixel.)
     const cw = a.cv.width;
-    const x = (Math.round((ax - a.w / 2) * DPR) - TAG_PAD) / DPR;
-    const y = (Math.round((ay - a.h) * DPR) - TAG_PAD) / DPR;
+    const x = Math.round((ax - w / 2) * DPR) / DPR - TAG_PAD * k;
+    const y = Math.round((ay - h) * DPR) / DPR - TAG_PAD * k;
     ctx.globalAlpha = alpha;
-    if (alpha >= 1) ctx.drawImage(a.cv, 0, 0, cw, a.rh, x, y, cw / DPR, a.rh / DPR);
+    ctx.imageSmoothingEnabled = true;
+    if (alpha >= 1) ctx.drawImage(a.cv, 0, 0, cw, a.rh, x, y, cw * k, a.rh * k);
     // Fading: its shadow, its pill and its name each at that alpha, one over the other, as they were drawn before (the
     // whole tag at that alpha would show less of the pill through the name).
-    else for (let r = 1; r < 4; r++) ctx.drawImage(a.cv, 0, r * a.rh, cw, a.rh, x, y, cw / DPR, a.rh / DPR);
+    else for (let r = 1; r < 4; r++) ctx.drawImage(a.cv, 0, r * a.rh, cw, a.rh, x, y, cw * k, a.rh * k);
   }
 
   /**
-   * A name tag's drawing at size `s` of a kind (drawn by paintTag, as drawTag drew it each frame before): its pill (white, gold for
-   * you, blue for a sidekick: `TAG_STYLE`) with its soft shadow and its name; in four rows of its canvas, each `rh` device pixels high:
-   * the whole tag, then its shadow alone, its pill alone and its name alone (for a fading tag). One per name, size and kind.
+   * A name tag's picture for drawing at size `s`: the picture service's, one a name and kind (`tagKey`), made at `picSize` (the
+   * biggest a tag shows at) and scaled by the GPU; until it's made, the one of the nearest size that is (`nearPic`), or null. Asked
+   * for every frame it's drawn, so the tags in use stay and the one least lately drawn makes room when the text's pages fill. Made
+   * again when the device's pixel ratio changes or its font comes.
    */
-  private tagArtOf(text: string, s: number, kind: TagKind): TagArt {
-    const { DPR } = this;
-    if (this.tagDpr !== DPR) {
-      this.tagArt.clear();
-      this.tagDpr = DPR;
+  private tagPic(text: string, kind: TagKind, s: number): TagArt | null {
+    const S = picSize(this.tagSizes(), s);
+    let keys = this.tagKeys.get(text);
+    if (!keys) {
+      this.tagKeys.set(text, (keys = []));
     }
-    const had = this.tagArt.find(text, s, kind);
-    if (had) return had;
-    // A new one: a canvas of its own, or the least lately used one's (never one drawn this frame or the last, which
-    // this frame may still draw: a crowd of more names than TAG_ART_MAX on screen keeps them all).
-    const old = this.tagArt.evict(this.frameNo);
-    const a: TagArt = { cv: old?.cv ?? upName(document.createElement("canvas"), "tag"), w: 0, h: 0, rh: 0, s, kind, used: this.frameNo, fonts: -1 };
-    this.tagArt.add(text, a);
-    return a;
+    const k0 = TAG_KINDS.indexOf(kind) * TAG_KEY_SPAN;
+    return this.svc.ask(PIC_GROUP.text, (keys[k0 + S] ??= tagKey(kind, S, text)), this.labelStamp(TAG_FONT[S]!), () => this.paintTag(text, S, kind)) ?? this.nearPic<TagArt>(keys, k0, TAG_KEY_SPAN, S);
   }
 
-  /** A tag's drawing (`tagArtOf`), painted if it's new or was painted before its font came. */
-  private tagReady(text: string, s: number, kind: TagKind): TagArt {
-    const a = this.tagArtOf(text, s, kind);
-    if (a.fonts !== -2 && a.fonts !== fontsLoaded) this.paintTag(a, text);
-    return a;
-  }
-
-  /** Draws a tag's four rows (`tagArtOf`) into its canvas, sized to its name in its font. */
-  private paintTag(a: TagArt, text: string): void {
+  /**
+   * A name tag's picture at font size `s` of a kind (as drawTag drew it each frame before Oct 28): its pill (white, gold for you, blue
+   * for a sidekick: `TAG_STYLE`) with its soft shadow and its name; in four rows of its canvas, each `rh` device pixels high: the whole
+   * tag, then its shadow alone, its pill alone and its name alone (for a fading tag).
+   */
+  private paintTag(text: string, s: number, kind: TagKind): TagArt {
     const { DPR } = this;
-    const { cv, s } = a;
-    // (Its font in: never painted again. Not yet: painted again when a font comes.)
-    a.fonts = fontReady(TAG_FONT[s]!) ? -2 : fontsLoaded;
+    const cv = upName(document.createElement("canvas"), "tag");
     const g = art2d(cv);
     g.font = TAG_FONT[s]!;
-    const w = (a.w = g.measureText(text).width + s * 1.25);
-    const h = (a.h = s + (8 * s) / 11);
-    const rh = (a.rh = Math.ceil(h * DPR) + 2 * TAG_PAD);
+    const w = g.measureText(text).width + s * 1.25;
+    const h = s + (8 * s) / 11;
+    const rh = Math.ceil(h * DPR) + 2 * TAG_PAD;
     cv.width = Math.ceil(w * DPR) + 2 * TAG_PAD;
     cv.height = 4 * rh;
-    const { pill, ink } = TAG_STYLE[a.kind];
+    const { pill, ink } = TAG_STYLE[kind];
     g.font = TAG_FONT[s]!;
     g.textAlign = "center";
     g.textBaseline = "middle";
@@ -3685,41 +3974,50 @@ export class Renderer {
         g.fillText(text, w / 2, h / 2);
       }
     }
-    this.paint.changed(cv);
+    return { cv, w, h, rh, s, kind, dpr: DPR };
   }
 
   /**
    * The speech bubble: white, rounded, its tail pointing down at the speaker's head. Its body and words are one picture a line
-   * (`bubbleArt`), its tail one picture (`tailArt`, made on the loading screen), each laid on whole device pixels (Nov 25: drawn as
+   * (`bubblePic`), its tail one picture (`tailArt`, made on the loading screen), each laid on whole device pixels (Nov 25: drawn as
    * shapes, the shadowed body and tail were drawn again into new pictures, and uploaded, every frame the speaker glided a fraction
-   * of a pixel).
+   * of a pixel). Its picture is made ahead of its line (Nov 28, phase 2: asked for while its boss is on screen, `drawThings`; a boss
+   * talks only once it's made), so it's here when the line starts; one that isn't is left out.
    */
   private drawBubble(text: string, ax: number, ay: number): void {
     const { ctx, W, DPR } = this;
-    const b = this.bubbleArt(text);
+    const b = this.bubblePic(text);
+    const tail = this.tailArt();
+    if (!b || !tail) return;
+    this.bubbleShown = true;
     const bx = Math.round(clamp(ax - b.w / 2, 6, W - b.w - 6) * DPR);
     const by = Math.round(Math.max(6, ay - b.h - 9) * DPR);
     this.keepFree(bx / DPR, by / DPR, b.w, b.h + 7);
     ctx.globalAlpha = 1;
-    ctx.drawImage(b.cv, (bx - BUBBLE_PAD) / DPR, (by - BUBBLE_PAD) / DPR, b.cv.width / DPR, b.cv.height / DPR);
-    const tail = this.tailArt();
+    ctx.imageSmoothingEnabled = true;
+    // (Made for the device's pixel ratio: one made for another, drawn while its own is on its way, at its own size all the same.)
+    ctx.drawImage(b.cv, (bx - BUBBLE_PAD * (DPR / b.dpr)) / DPR, (by - BUBBLE_PAD * (DPR / b.dpr)) / DPR, b.cv.width / b.dpr, b.cv.height / b.dpr);
     const tx = Math.round((clamp(ax, bx / DPR + 14, bx / DPR + b.w - 14) - 6) * DPR);
     const ty = Math.round(by + (b.h - 1) * DPR);
-    ctx.drawImage(tail, (tx - BUBBLE_PAD) / DPR, (ty - BUBBLE_PAD) / DPR, tail.width / DPR, tail.height / DPR);
+    ctx.drawImage(tail.cv, (tx - BUBBLE_PAD * (DPR / tail.dpr)) / DPR, (ty - BUBBLE_PAD * (DPR / tail.dpr)) / DPR, tail.cv.width / tail.dpr, tail.cv.height / tail.dpr);
   }
 
-  /** A line's bubble (`drawBubble`): its body, shadow and words, BUBBLE_PAD device pixels round it; the last BUBBLE_MAX lines kept. */
-  private bubbleArt(text: string): { cv: HTMLCanvasElement; w: number; h: number } {
-    const had = this.bubbles.get(text);
-    if (had) return had;
+  /** (Tests) Whether the last frame drew the speech bubble; and whether it had one to draw (a line being said by a boss it drew). */
+  bubbleShown = false;
+  get bubbleWanted(): boolean {
+    return this.bubble.on;
+  }
+  /** A line's bubble (`paintBubble`): the picture service's, asked for ahead of its line; the least lately said make room when the text's pages fill. */
+  private bubblePic(text: string): BubbleArt | null {
+    let key = this.bubbleKeys.get(text);
+    if (!key) this.bubbleKeys.set(text, (key = `bubble|${text}`));
+    return this.svc.ask(PIC_GROUP.text, key, this.labelStamp(BUBBLE_FONT), () => this.paintBubble(text));
+  }
+
+  /** A line's bubble's picture: its body, shadow and words, BUBBLE_PAD device pixels round it. */
+  private paintBubble(text: string): BubbleArt {
     const { DPR } = this;
-    let cv: HTMLCanvasElement | undefined;
-    if (this.bubbles.size >= BUBBLE_MAX) {
-      const [oldest, old] = this.bubbles.entries().next().value!;
-      this.bubbles.delete(oldest);
-      cv = old.cv;
-    }
-    cv ??= upName(document.createElement("canvas"), "bubble");
+    const cv = upName(document.createElement("canvas"), "bubble");
     const g = art2d(cv);
     g.font = BUBBLE_FONT;
     const words = text.split(" ");
@@ -3751,18 +4049,16 @@ export class Renderer {
     g.textBaseline = "middle";
     // (Each line's middle on a whole device pixel, as the town's text is laid.)
     for (let i = 0; i < lines.length; i++) g.fillText(lines[i]!, Math.round((w / 2) * DPR) / DPR, Math.round((5 + lh / 2 + i * lh) * DPR) / DPR);
-    const b = { cv, w, h };
-    this.bubbles.set(text, b);
-    this.paint.changed(cv);
-    return b;
+    return { cv, w, h, dpr: DPR };
   }
 
-  /** The bubble's tail (a 12 x 8 triangle, its top left at BUBBLE_PAD device pixels in) with its shadow, made once a pixel ratio. */
-  private tailArt(): HTMLCanvasElement {
+  /** The bubble's tail (a 12 x 8 triangle, its top left at BUBBLE_PAD device pixels in) with its shadow: the picture service's, made once a pixel ratio. */
+  private tailArt(): { cv: HTMLCanvasElement; dpr: number } | null {
+    return this.svc.ask(PIC_GROUP.text, "tail", this.DPR, () => this.paintTail(), true);
+  }
+  private paintTail(): { cv: HTMLCanvasElement; dpr: number } {
     const { DPR } = this;
-    if (this.tail && this.tailDpr === DPR) return this.tail;
-    const cv = (this.tail ??= upName(document.createElement("canvas"), "bubble tail"));
-    this.tailDpr = DPR;
+    const cv = upName(document.createElement("canvas"), "bubble tail");
     cv.width = Math.ceil(12 * DPR) + 2 * BUBBLE_PAD;
     cv.height = Math.ceil(8 * DPR) + 2 * BUBBLE_PAD;
     const g = art2d(cv);
@@ -3774,11 +4070,8 @@ export class Renderer {
     g.lineTo(6, 8);
     g.closePath();
     g.fill();
-    this.paint.changed(cv);
-    return cv;
+    return { cv, dpr: DPR };
   }
-  private tail: HTMLCanvasElement | null = null;
-  private tailDpr = 0;
 
   // ---- Taps: the pressed square; what a finger landed on; where a card stands.
 
@@ -3921,13 +4214,16 @@ export class Renderer {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    // Your destination: a small gold ring on its square, while you walk there.
-    if (w.moving()) {
+    // Your destination: a small gold ring on its square, while you walk there on foot. On a ride, never (Eric, Nov 27: "only when
+    // we're not on anything"): its frames on their way (`youSoon`) count as on it, so the ring doesn't show for a moment as it comes.
+    this.ringShown = false;
+    if (w.moving() && !rd && !this.youSoon) {
       const gc = w.goalC();
       const gr = w.goalR();
       const ps = this.pressSq;
       rel(this.view, this.camX, this.camY, gc, gr, this.rq);
       if (!(ps.on && ps.c === gc && ps.r === gr) && proj(this.view, this.rq.dx, this.rq.dz, 0, this.p)) {
+        this.ringShown = true;
         const k = this.p.k;
         ctx.strokeStyle = f.pressEdge;
         ctx.fillStyle = "rgba(255,215,106,.35)";
@@ -3983,7 +4279,16 @@ export class Renderer {
   }
 
   /** Where a card points: over a boss's head or a place's top (`i`: its index in the homes, then the Colosseum), on screen (false: not drawn this frame). */
-  anchor(kind: "boss" | "home" | "table" | "person", i: number, out: { x: number; y: number }): boolean {
+  anchor(kind: "boss" | "home" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+    if (kind === "shop") {
+      // Over the shop's sign (the top of its front), or the box's top when its top is above it.
+      const it = SHOP_PLACE ? this.propItems[SHOP_PLACE.prop] : undefined;
+      if (!it?.on) return false;
+      out.x = it.fx;
+      out.y = it.y0 - 4;
+      if (out.y <= 0 && it.y1 > 0) out.y = 1;
+      return out.y > 0 && out.y < this.H && out.x > 0 && out.x < this.W;
+    }
     if (kind === "person") {
       // Over its name tag (`i`: its index in the people).
       const it = this.personItem(i);
@@ -4028,7 +4333,19 @@ export class Renderer {
    * tap lands on it: if something nearer stands over that point (a boss in front of its home, a bot at the gate), the
    * first point of a grid over its picture that a tap would hit. False if it isn't drawn or none is clear. (For tests.)
    */
-  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person", i: number, out: { x: number; y: number }): boolean {
+  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+    if (kind === "shop") {
+      // Its upper floors' middle, or off it either side or lower if someone stands in front of that.
+      const it = SHOP_PLACE ? this.propItems[SHOP_PLACE.prop] : undefined;
+      if (!it?.on || it.faded) return false;
+      for (const v of [0.4, 0.3, 0.55])
+        for (const u of [0.5, 0.3, 0.7]) {
+          out.x = it.x0 + u * (it.x1 - it.x0);
+          out.y = it.y0 + v * (it.y1 - it.y0);
+          if (this.clearAt(out.x, out.y, (h) => h?.kind === "shop")) return true;
+        }
+      return false;
+    }
     if (kind === "person") {
       // Its body's middle, or higher or lower on it if something nearer stands in front; then off the middle, either side (Nov 14,
       // round 6: Glim called beside you stood half behind your pawn on a computer, its middle covered top to bottom, and read as not
@@ -4196,7 +4513,7 @@ export class Renderer {
         // (Its front faces you: turned neither way from the camera, so unshaded.)
         // (Its front line's middle in the world, round 5: what stands where.)
         // (The north edge round: its front's foot on screen as drawn, its ends' x and y (s0..s1 of it if cut): where it stands as you turn.)
-        return { id: b.box.id, kind: b.kind, facing: b.facing, front: f.on, facesYou: f.on && f.shade < 0.004, sides: +p.left.on + +p.right.on, x: ((b.fx % N) + N) % N, y: b.fy, foot: f.on ? this.footOf(b, f) : null };
+        return { id: b.box.id, kind: b.kind, facing: b.facing, front: f.on, facesYou: f.on && f.shade < 0.004, sides: +p.left.on + +p.right.on, x: ((b.fx % TOWN_W) + TOWN_W) % TOWN_W, y: b.fy, foot: f.on ? this.footOf(b, f) : null };
       });
   }
   /** (Tests) A box's front's drawn ends on screen and the world points they stand for: [x0, y0, x1, y1, s0, s1, wx0, wy0, wx1, wy1]. */
@@ -4205,7 +4522,7 @@ export class Renderer {
     const out = [f.x0, f.y0, f.x1, f.y1, f.s0, f.s1];
     for (const s of [f.s0, f.s1]) {
       boxPoint(b, b.box, s * b.box.front.w, 0, pt);
-      out.push(((pt.x % N) + N) % N, pt.y);
+      out.push(((pt.x % TOWN_W) + TOWN_W) % TOWN_W, pt.y);
     }
     return out;
   }
@@ -4216,6 +4533,15 @@ export class Renderer {
   drawnBox(i: number): { x0: number; y0: number; x1: number; y1: number; fx: number; fy: number; hy: number } | null {
     const it = this.personItem(i);
     return it?.on ? { x0: it.x0, y0: it.y0, x1: it.x1, y1: it.y1, fx: it.fx, fy: it.fy, hy: it.hy } : null;
+  }
+
+  /** Where person `i`'s head was drawn this frame (box pixels), into `out`: false if they weren't drawn. Nothing allocated. */
+  headOf(i: number, out: { x: number; y: number }): boolean {
+    const it = this.personItem(i);
+    if (!it?.on) return false;
+    out.x = it.fx;
+    out.y = it.hy;
+    return true;
   }
 
   private personItem(i: number): Item | null {
@@ -4261,6 +4587,8 @@ export class Renderer {
         if (b.kind === "ring" || b.kind === "portal") return { kind: "coliseum" };
         const home = b.home ? this.homes.find((o) => o.id === b.home) : null;
         if (home) return { kind: "house", home };
+        // (The shop's side or roof: the shop, Dec 2.)
+        if (!b.home && SHOP_PLACE && b.lot === SHOP_PLACE.lot) return { kind: "shop" };
         overFront = true;
         continue;
       }
@@ -4277,6 +4605,8 @@ export class Renderer {
         if (pr.kind === "piece" && this.propHit(it, x, y)) return { kind: "coliseum" };
         if (pr.kind === "front" && this.propHit(it, x, y)) {
           if (this.propBox[it.i]?.kind === "ring") return { kind: "coliseum" };
+          // (The shop's front, Dec 2: the shop.)
+          if (it.i === SHOP_PLACE?.prop) return { kind: "shop" };
           overFront = true;
         }
         continue;
@@ -4288,27 +4618,35 @@ export class Renderer {
     const sq = pickSquare(this.view, this.camX, this.camY, x, y);
     // (Nov 12, Eric: "more grace where you can click anywhere near or on the building".) A see-through pixel of a home's picture (between
     // its pyramid and its flagpole, round its door) over ground within a square of its plot, and no other home's: that home.
-    if (sq && boxOf && plotDist(boxOf, sq.c, sq.r) <= 1 && !plotAt[sq.r * N + sq.c]) return { kind: "house", home: boxOf };
+    if (sq && boxOf && plotDist(boxOf, sq.c, sq.r) <= 1 && !plotAt[sq.r * TOWN_W + sq.c]) return { kind: "house", home: boxOf };
     return sq ? { kind: "square", c: sq.c, r: sq.r } : null;
   }
 
   /** Is (x, y) on a drawn pixel of a park thing's picture? (A mask made once a kind: no read-back per tap.) */
   private propHit(it: Item, x: number, y: number): boolean {
     const fc = this.propFrames[it.i]!;
-    let m = this.propMasks.get(fc);
-    if (!m) {
-      const img = fc.get(0);
-      const d = img.getContext("2d")!.getImageData(0, 0, img.width, img.height).data;
-      m = new Uint8Array(img.width * img.height);
-      for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3]! > 0 ? 1 : 0;
-      this.propMasks.set(fc, m);
-    }
+    const m = this.propMask(fc);
     const w = fc.ch.w;
     const px = clamp(Math.floor(((x - it.x0) / (it.x1 - it.x0)) * w), 0, w - 1);
     const py = clamp(Math.floor(((y - it.y0) / (it.y1 - it.y0)) * fc.ch.h), 0, fc.ch.h - 1);
     return !!m[py * w + px];
   }
-  private readonly propMasks = new Map<FrameCache, Uint8Array>();
+  private readonly propMasks = new Map<FrameCache, { m: Uint8Array; afar: boolean }>();
+  /**
+   * Which of a park thing's first frame's pixels are drawn, read once a picture; again once its full page has come, if it was read
+   * from its far copy (phase 4: a district in from afar; keep-pictures.ts `cutAfar`).
+   */
+  private propMask(fc: FrameCache): Uint8Array {
+    const img = fc.get(0);
+    let k = this.propMasks.get(fc);
+    if (!k || (k.afar && !cutAfar(img))) {
+      const d = img.getContext("2d")!.getImageData(0, 0, img.width, img.height).data;
+      const m = new Uint8Array(img.width * img.height);
+      for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3]! > 0 ? 1 : 0;
+      this.propMasks.set(fc, (k = { m, afar: cutAfar(img) }));
+    }
+    return k.m;
+  }
 
   /** The statue (its figure or its pedestal) drawn under (x, y), or null. */
   private statueHit(x: number, y: number): Statue | null {
@@ -4421,7 +4759,7 @@ export class Renderer {
 
   /** What a place's chip shows: its boss's first idle frame and the box round the boss's head, or the Colosseum's crown. */
   chipFace(place: Place): { img: HTMLCanvasElement; box: readonly [x: number, y: number, size: number] } {
-    if (place.id === "coliseum") return { img: this.chipIcon.get(0), box: CHIP_ICON_BOX };
+    if (place.id === "coliseum") return { img: this.chipIcon.painted(0), box: CHIP_ICON_BOX };
     const b = this.town.bosses.findIndex((x) => x.home.id === place.id);
     // (A stand-in's home, Rolling Dough's: its own picture's door, not him.)
     return { img: b < 0 || !hasTownBoss(this.town.bosses[b]!.home) ? this.houseFrames[this.places.indexOf(place)]!.get(0) : this.bossFrames[b]!.get(0), box: BOSS_FACE[place.id] };
@@ -4434,15 +4772,15 @@ const SHADOW = "rgb(60,35,10)";
 const CORNERS = [-1, 1, 1, 1, 1, -1, -1, -1] as const;
 const SCRATCH_ORDER: number[] = [];
 /**
- * The things far to near, in place (Oct 28): an insertion sort, stable like Array.prototype.sort (the same order), and
- * nothing allocated (the engine's sort copies the array each time); the list is nearly in order from the last frame, so
- * it's a pass or so.
+ * The things far to near, in place (Oct 28): an insertion sort, nothing allocated (the engine's sort copies the array each time);
+ * the list is nearly in order from the last frame, so it's a pass or so. Two at one depth: in the order they were made (`seq`;
+ * Nov 28, phase 4: the list holds only what's in reach, so their order can't be left to how each came onto it).
  */
 function sortFarFirst(a: Item[]): void {
   for (let i = 1; i < a.length; i++) {
     const it = a[i]!;
     let j = i - 1;
-    while (j >= 0 && a[j]!.sz < it.sz) {
+    while (j >= 0 && (a[j]!.sz < it.sz || (a[j]!.sz === it.sz && a[j]!.seq > it.seq))) {
       a[j + 1] = a[j]!;
       j--;
     }

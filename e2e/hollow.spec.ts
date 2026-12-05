@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome } from "./helpers.ts";
+import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome , readsProfile } from "./helpers.ts";
+import { phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Hollow, the Darkness boss, played alone on a phone and a computer with real taps: his first cover of the dark (the
@@ -10,40 +11,14 @@ import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome } fro
  * night over every square, a piece found, a wrong square, the misses costing 10 each, the lights back. Online (a crowd)
  * a wrong attempt still costs -5 (only for you), with his taunt.
  */
-const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none").catch(() => "none");
-const powers = (p: Page) => p.evaluate(() => (window as any).match?.boss?.powers ?? null).catch(() => null);
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 const myPoints = (p: Page) => p.evaluate(() => (window as any).match.standings().find((s: { isYou: boolean }) => s.isYou).points as number);
 
 /** A square's middle on screen. */
-async function squareAt(page: Page, square: string) {
-  const board = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
-  const flip = (await page.evaluate(() => (window as any).match.boss?.crowdSide)) === "b";
-  const f = square.charCodeAt(0) - 97;
-  const r = Number(square[1]) - 1;
-  return { x: board.x + ((flip ? 7 - f : f) + 0.5) * (board.width / 8), y: board.y + ((flip ? r : 7 - r) + 0.5) * (board.height / 8) };
-}
-const tap = async (page: Page, square: string) => {
-  const q = await squareAt(page, square);
-  await page.mouse.click(q.x, q.y);
-};
 
 /** Your move's clock has started (the board takes taps). */
-async function yourMove(page: Page) {
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  await expect.poll(() => page.evaluate(() => Date.now() >= (window as any).match.phase.startsAt + 300), { timeout: 10_000 }).toBe(true);
-}
 
 /** Plays a move with two taps (again if the board wasn't taking moves yet). */
-async function play(page: Page, move: string) {
-  await yourMove(page);
-  for (let i = 0; i < 5 && (await phase(page)) === "play"; i++) {
-    await tap(page, move.slice(0, 2));
-    await tap(page, move.slice(2, 4));
-    await page.waitForTimeout(300);
-  }
-  await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
-}
 
 /** How opaque a canvas over the board is at a square's middle (255: it hides what's under it). */
 const covered = (page: Page, square: string, canvas: string) =>
@@ -117,15 +92,15 @@ test("Hollow's dark, Boss alone: his first cover, a dark square selected, his te
   // Your move knocks as it lands, before any sound of his (Eric, Oct 10: a new sound instead of the move's). A real
   // player thinks a while, so the engine's search is done and the move is scored at once: the screen it went in on is
   // replaced before it paints, which had taken its knock with it.
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   await page.waitForTimeout(2500);
   await page.evaluate(() => ((window as any).__soundLog = []));
-  await play(page, "e2e4");
+  await play(page, "e2e4", { timeout: 60_000 });
   await expect.poll(() => soundsHeard(page), { timeout: 10_000 }).toContain("move");
   const heard = await soundsHeard(page);
   expect(heard[0], heard.join(", ")).toBe("move");
   await expect.poll(async () => (await seen.seen()).banner, { timeout: 30_000 }).toBe(true);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const p2 = await powers(page);
   expect(p2.dark).toHaveLength(1);
   const sq: string = p2.dark[0].square;
@@ -185,7 +160,7 @@ test("Hollow's dark, Boss alone: his first cover, a dark square selected, his te
 
   // Next turn: two more wrong attempts, and the 3rd bulb out: the dark moves for you (a short dark flash, his line), a bad
   // move the rules picked, played as yours. No 5-a-turn cutoff alone: the bulbs replace it.
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const fen = await fenNow(page);
   // (From a dark square that isn't yours, nothing is legal: his piece's, or an empty one.)
   const his = ((await powers(page)).dark as { square: string }[]).map((d) => d.square).find((s) => new Chess(fen).get(s as never)?.color !== "w")!;
@@ -218,7 +193,7 @@ test("Hollow's taunts and \"The dark moves for you.\" show whole in his bubble, 
   await page.setViewportSize(test.info().project.name === "phone" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   await page.goto("/?debug&clock=60&boss=hollow&laststand=0");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const bad: string[] = [];
   for (const line of [...TAUNT_LINES, "The dark moves for you."]) {
     await page.evaluate((t) => (globalThis as { sayBoss?: (t: string) => boolean }).sayBoss!(t), line);
@@ -239,12 +214,12 @@ test("Hollow's bulbs (Boss alone): a 2 x 2 block of the dark drawn, then the 10t
   // (Test switches: 9 bulbs already out; his first cover brings a 2 x 2 block too.)
   await page.goto("/?debug&clock=60&boss=hollow&laststand=0&bulbs=9&darkblock=2");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   await expect(page.locator(".life-strip")).toHaveAttribute("data-lit", "1");
   const seen = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /DEEPER DARK!/ } });
-  await play(page, "e2e4");
+  await play(page, "e2e4", { timeout: 60_000 });
   await expect.poll(async () => (await seen.seen()).banner, { timeout: 30_000 }).toBe(true);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   // The block: four squares in a 2 x 2, each dark and hiding what's there.
   const block = await page.evaluate(() => (window as any).match.boss.powers.events.find((e: { kind: string }) => e.kind === "darkBlock"));
   expect(block.size).toBe(2);
@@ -286,7 +261,7 @@ test("Hollow's bulbs, Nov 12: his six under his bar count every move, yours and 
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?debug&clock=60&boss=hollow&laststand=0");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const strip = page.locator(".bulb-strip");
   const lit = () => strip.getAttribute("data-lit");
   // Before his first cover: your first move and his (which brings it).
@@ -321,13 +296,13 @@ test("Hollow's bulbs, Nov 12: his six under his bar count every move, yours and 
     requestAnimationFrame(look);
   });
   const lits = () => page.evaluate(() => (window as unknown as { __lits: string[] }).__lits);
-  await play(page, "e2e4");
-  await yourMove(page);
+  await play(page, "e2e4", { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   expect((await powers(page)).dark).toHaveLength(1);
   await expect.poll(lit, { timeout: 10_000 }).toBe("6");
   expect(await lits()).toEqual(["2", "1", "6"]);
-  await play(page, "d2d4");
-  await yourMove(page);
+  await play(page, "d2d4", { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
   expect(await lit()).toBe("4");
   expect(await lits()).toEqual(["2", "1", "6", "5", "4"]);
   expect(await strip.getAttribute("data-bulbs")).toBe("2");
@@ -379,7 +354,7 @@ async function watchLine(page: Page) {
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
 async function asAdmin(page: Page) {
   await page.route("**/api/me*", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+    if (!readsProfile(route.request())) return route.continue();
     const res = await route.fetch();
     const body = await res.json().catch(() => null);
     await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });
@@ -393,14 +368,14 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   await asAdmin(page);
   await page.goto("/?debug&clock=60&boss=hollow&laststand=0");
   await bossAloneFromHome(page);
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   // Pressed during your turn: it comes at the start of his turn, after your move.
   const btn = page.locator(".ult-test");
   await expect(btn).toHaveAccessibleName("Trigger ultimate (testing)");
   await btn.click();
   await expect(btn).toHaveAccessibleName("Ultimate next turn (testing)");
   const banner = await watchFor(page, { lights: { selector: ".fight-banner.power-cut", text: /LIGHTS OUT!/ } });
-  await play(page, "e2e4");
+  await play(page, "e2e4", { timeout: 60_000 });
   await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.lights), { timeout: 20_000 }).toBe(true);
   const line = await watchLine(page);
   const lights = await page.evaluate(() => (window as any).match.phase.lights);
@@ -480,7 +455,7 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   expect(errors).toEqual([]);
 });
 
-test("Hollow online: the server judges an attempt into the dark (-5, only for you) and runs Lights out", { tag: "@phone-only" }, async ({ page }) => {
+test("Hollow online: the server judges an attempt into the dark (-5, only for you) and runs Lights out", async ({ page }) => {
   test.setTimeout(6 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run is enough");
   const errors: string[] = [];
@@ -500,11 +475,11 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
   await page.goto("/?debug&pace=quick&mode=raid&boss=hollow&power=lightsout&bossMoves=6&clock=40");
   await createLobbyFromHome(page);
   await page.getByRole("button", { name: /^Start with 1 player$/ }).click();
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   expect(await page.evaluate(() => (window as any).match.boss.name)).toBe("Hollow");
-  await play(page, "e2e4");
+  await play(page, "e2e4", { timeout: 60_000 });
   // His first cover, sent to everyone with the battle.
-  await yourMove(page);
+  await yourMove(page, { timeout: 60_000 });
   const sq: string = (await powers(page)).dark[0].square;
   await tap(page, sq);
   await expect(page.locator(".board-wrap").first()).toHaveAttribute("data-dark-sel", sq);
@@ -517,7 +492,7 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
   expect((await powers(page)).strand).toBeUndefined();
   await expect(page.locator(".life-strip")).toHaveCount(0);
   expect(await phase(page)).toBe("play");
-  await play(page, "d2d4");
+  await play(page, "d2d4", { timeout: 60_000 });
   // Lights out at the start of his turn (the meter full as this turn began): the server's rounds.
   await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.lights), { timeout: 60_000 }).toBe(true);
   const lights = await page.evaluate(() => (window as any).match.phase.lights);

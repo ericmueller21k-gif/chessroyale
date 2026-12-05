@@ -2,11 +2,11 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { OPS, SHOP_ITEMS, WELCOME_OPEN_XP, bossCrateOf, crateDef, itemDef, mulberry32, rollCrate, tokenBosses, type CrateDef } from "@chessroyale/core";
+import { OPS, SHOP_ITEMS, WELCOME_OPEN_XP, bossCrateOf, crateDef, itemDef, mulberry32, rollCrate, tokenBosses, xpDayStart, type CrateDef } from "@chessroyale/core";
 import { buyItem, createGuest, createSession, ensureSchema, grantReward, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { buyBossCrate, countBossBattle, grantTestItems, openBossCrate } from "../src/boss-tokens.ts";
-import { applyOp, backfillLedger, clawOp, cond, leg, ledgerAccount, ledgerCheck, ledgerCheckDue, ledgerMismatches, opKeys, requestId, spendLegs } from "../src/ledger.ts";
+import { applyOp, backfillLedger, clawOp, coinsDay, cond, leg, ledgerAccount, ledgerCheck, ledgerCheckDue, ledgerMismatches, opKeys, requestId, spendLegs } from "../src/ledger.ts";
 import { deleteLockerItems, lockerState, openCrate } from "../src/locker.ts";
 import { pickBossCrate } from "../src/rewards.ts";
 import { grantXp, setTestXp } from "../src/xp.ts";
@@ -75,7 +75,6 @@ const duel = (w: string, b: string, result: FinishedDuel["result"], endedAt: num
   startedAt: endedAt - 6 * MIN,
   endedAt,
 });
-const notHeld = async () => false;
 
 describe("an op", () => {
   it("applied twice, or three times at once, changes the balance once", async () => {
@@ -139,8 +138,8 @@ describe("each path, keyed by its event: replayed or raced, it changes a balance
     // Ranked: a game recorded twice (a retry whose answer was lost) pays no coins of its own; its play coins come with its XP, granted
     // once however often it's tried, three of them at once.
     const g = duel(a.id, b.id, "1-0", T0 + 10 * MIN);
-    await recordDuel(sql, g, notHeld);
-    await recordDuel(sql, g, notHeld);
+    await recordDuel(sql, g);
+    await recordDuel(sql, g);
     expect(coinsOf(db, a.id)).toBe(1000 - STORM);
     const won = { key: `duel:${g.id}`, facts: { ms: 15 * MIN, moves: 30, won: true }, signedInOnly: true, now: T0 + 16 * MIN, coin: { draw: false } };
     const grants = [await grantXp(sql, a.id, won), ...(await Promise.all([grantXp(sql, a.id, won), grantXp(sql, a.id, won)]))];
@@ -463,7 +462,7 @@ describe("the backfill (backfill:v1:<ledger id>:<kind>:<asset>) and the daily ch
         env as never,
       ))!;
     expect((await call(other)).status).toBe(404);
-    expect((await call(admin, { origin: "https://elsewhere.test" })).status).toBe(404);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect((await call(admin, { method: "GET" })).status).toBe(404);
     expect(await (await call(admin)).json()).toEqual({ legs: 1, disagree: 0 });
     expect(await (await call(admin)).json()).toEqual({ legs: 0, disagree: 0 });
@@ -532,7 +531,7 @@ describe("reconciliation: each balance is its ledger's sum", () => {
         const other = pick(people.filter((p) => p.id !== u.id));
         const g = duel(u.id, other.id, pick(["1-0", "0-1", "1/2-1/2"] as const), now);
         // (Its coins come with its XP since Nov 25: PLAY_COINS, play-coins.ts.)
-        return recordDuel(sql, g, notHeld).then(() =>
+        return recordDuel(sql, g).then(() =>
           grantXp(sql, u.id, { key: `duel:${g.id}`, facts: { ms: g.endedAt - g.startedAt, moves: 30, won: g.result === "1-0" }, signedInOnly: true, now, coin: { draw: g.result === "1/2-1/2" } }),
         );
       },
@@ -611,8 +610,8 @@ describe("reconciliation: each balance is its ledger's sum", () => {
   });
 });
 
-/** The balance tables: only ledger.ts writes them. */
-const BALANCE_TABLES = ["wallets", "inventory", "items", "boss_tokens", "boss_crates", "welcome_crates", "purchases"];
+/** The balance tables: only ledger.ts writes them. (series_crates since Nov 28: a balance since Nov 9, the guard never had it.) */
+const BALANCE_TABLES = ["wallets", "inventory", "items", "boss_tokens", "boss_crates", "welcome_crates", "purchases", "series_crates"];
 const WRITE = new RegExp(`\\b(?:INSERT(?:\\s+OR\\s+\\w+)?\\s+INTO|UPDATE|DELETE\\s+FROM|REPLACE\\s+INTO)\\s+(${BALANCE_TABLES.join("|")})\\b`, "g");
 /** Writes to them elsewhere, each with why: none is a balance. (Part II moved the last paths, grantReward and openCrate.) */
 const NOT_YET: Record<string, Record<string, { n: number; why: string }>> = {
@@ -621,8 +620,8 @@ const NOT_YET: Record<string, Record<string, { n: number; why: string }>> = {
   // purchases.ts's writes to the table; it can't see which columns they set: review n5.)
   "purchases.ts": {
     purchases: {
-      n: 3,
-      why: "not a balance: the checkout's pending row (remaining 0), the payment and its status (paid, in the credit's op; or unclaimed), and a pending checkout marked expired (PR 6: remaining stays 0)",
+      n: 7,
+      why: "not a balance: the checkout's pending row (remaining 0), the payment and its status (paid, in the credit's op; or unclaimed), a pending checkout marked expired (PR 6: remaining stays 0), a refund's status and refunded_cents (PR 9, in the refund's op), a support refund's (PR 9, in its op) and a chargeback's status (PR 9, in its batch): their remaining goes to 0 through takeBackLegs; a deleted account's kept sale erased after PAYMENTS.salesKeepYears (Dec 3: remaining 0 and no ref, as deleting left it)",
     },
   },
 };
@@ -633,6 +632,24 @@ const MOVED: Record<string, string> = {
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "../src");
 const sources = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? sources(join(dir, f)) : f.endsWith(".ts") ? [join(dir, f)] : []));
+
+describe("the day's coins, one log line (Dec 3, the money review's section 3: coinsDay)", () => {
+  it("every coin leg of the XP day before, made by reason and taken away by reason, with the totals; nothing from another day or kind", async () => {
+    const { sql } = await world();
+    const day = xpDayStart(T0);
+    const ann = await signedIn(sql, "ann@example.com", day + MIN);
+    // In the day: 500 made by a test op and 120 by a reward; 300 spent in the coin shop. A key and the day after: left out.
+    await giveCoins(sql, ann.id, 500, day + 2 * MIN);
+    await grantReward(sql, ann.id, 120, 1, undefined, day + 3 * MIN);
+    expect(await buyItem(sql, ann.id, "king-storm", day + 4 * MIN)).toMatchObject({ ok: true });
+    await giveCoins(sql, ann.id, 7, day + DAY + MIN);
+    await giveCoins(sql, ann.id, 9, day - MIN);
+    const d = await coinsDay(sql, day + DAY + 60 * MIN);
+    expect(d).toEqual({ day: new Date(day).toISOString().slice(0, 10), minted: { reward: 120, test: 500 }, spent: { shop: STORM }, mintedTotal: 620, spentTotal: STORM });
+    // (A day with nothing: empty, never an error.)
+    expect(await coinsDay(sql, day - 5 * DAY)).toMatchObject({ minted: {}, spent: {}, mintedTotal: 0, spentTotal: 0 });
+  });
+});
 
 describe("the static guard", () => {
   it("no write to a balance table outside ledger.ts (the claw's included); none to the ledger but INSERT, anywhere", () => {

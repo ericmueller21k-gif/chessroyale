@@ -14,6 +14,7 @@ import { CRITICAL, bossVoice } from "../speech.tsx";
 import { prewarmSprite } from "./BossEffect.tsx";
 import { figureLoop, playInPlace } from "./BossCharacter.tsx";
 import { hash, type BossUi, type KitMoment, type MomentProps } from "./PowerParts.tsx";
+import { resetGrowing } from "./RecluseChild.ts";
 
 /**
  * The Hidden Boss on screen (his rules: packages/chess/src/bosses/recluse.ts; an admin's Boss alone, and the Crowd's boss
@@ -134,7 +135,7 @@ export function prewarmRecluse(side: "w" | "b"): void {
       ),
     ),
   );
-  warmSounds(["recluseSpark", "recluseArc"]);
+  warmSounds(["recluseSpark", "recluseArc", "bannerStart"]);
 }
 
 export const RECLUSE_UI = {
@@ -150,4 +151,10 @@ export const RECLUSE_UI = {
       view: bulletPlusMoment,
     },
   },
+  // (His phase change: his rage, his leap onto the board, the book thrown down, the chant.)
+  prewarm: (ch, boss) => {
+    if (ch.id === "recluse") prewarmRecluse(boss.crowdSide);
+  },
+  // (His child's growing figure: its run forgotten.)
+  reset: () => resetGrowing(),
 } satisfies BossUi;

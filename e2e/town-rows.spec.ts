@@ -40,6 +40,8 @@ async function open(page: Page, sky: string) {
   await page.goto(`/town?sky=${sky}`);
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
+  // (The bots held where they stand as it opens: one on a square a test walks to left you a step short; main 182e1fa0, desktop.)
+  await page.evaluate(() => (window as unknown as { __townStill: () => void }).__townStill());
 }
 
 /** Every figure drawn (a boss, a bot, you) whole inside the world's box (Eric, Nov 4), its foot on screen; a faded one may be off. */
@@ -135,13 +137,14 @@ test("the zoom steps: − and + move a step at a time (in, the mockup's, out (th
     await figuresOnScreen(page, `step ${step}`);
   }
   if (process.env.ZOOM_SHOT) await page.screenshot({ path: `${process.env.ZOOM_SHOT}-${test.info().project.name}.png` });
-  await page.getByRole("button", { name: "Zoom out" }).click();
-  // (Eric, Nov 13: the old town's zoomed-out camera "should be the furthest zoom you can go".)
+  // (Eric, Nov 13: the old town's zoomed-out camera "should be the furthest zoom you can go". Dec 4: − is greyed there, so it can't be
+  // pressed again.)
   expect((await cam(page)).zoomTarget, "the farthest is the last").toBe(4);
-  await expect(page.getByRole("button", { name: "Zoom out" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
   for (let k = 0; k < 3; k++) await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(async () => (await cam(page)).zoom, { timeout: 3000 }).toBe(1);
-  await expect(page.getByRole("button", { name: "Zoom in" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeEnabled();
 });
 
 test("the park zooms a step out as you come in and back as you leave; a press in it wins", async ({ page }) => {

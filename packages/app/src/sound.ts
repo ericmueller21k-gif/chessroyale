@@ -1,6 +1,6 @@
 /**
  * Game sounds: pieces use recorded knocks: the move and capture sounds the player picked in Settings (piece-sounds.ts;
- * all wood; the defaults are the classic PyChess knocks, GPL-3.0, as is castling's); every timer uses one clean clock tick; the reveal's
+ * all wood; the defaults are our own classic knocks, as is castling's: scripts/make-sounds.py); every timer uses one clean clock tick; the reveal's
  * "selecting move" reel has a roulette-style arpeggio and three tones for the
  * winner (all synthesised with Web Audio, placeholders until real samples). Browsers
  * only allow audio after a tap, so call unlockAudio() from one. The mute
@@ -31,8 +31,10 @@ import { chandySound, type ChandySound } from "./characters/chandy-sounds.ts";
 import { birdieSound, type BirdieSound } from "./characters/birdie-sounds.ts";
 import { strangerSound, type StrangerSound } from "./characters/stranger-sounds.ts";
 import { clawSound, type ClawSound } from "./claw/sounds.ts";
+import { menuSound, type MenuSound } from "./menu-sounds.ts";
 import { CRATE_SOUNDS, crateSound } from "./crate-open/sounds.ts";
 import { godKingSound } from "./characters/god-king-sounds.ts";
+import type { MadeSound } from "./characters/god-king-made.ts";
 import { captureWorkerError } from "./problems.ts";
 import { makeBossSound, type BossSound } from "./characters/boss-sounds.ts";
 import { soundCache } from "./characters/synth.ts";
@@ -85,32 +87,14 @@ const SAMPLE_FILES = {
   capture: CAPTURE_SOUNDS[0].file,
   castle: CASTLE_SOUND,
   // The God King (boss battle): CC0 retro cuts, see public/sounds/god-king/CREDITS.md.
-  gkSummon: "/sounds/god-king/summon.mp3",
-  gkAppear: "/sounds/god-king/appear.mp3",
   // His sword-raise shout: one of four from Eric's own pack, picked at random each time (Eric, Nov 21: "use the 3 sound bites at
   // random in game for him, the most recent ones"; the music helper's cleaned, original-pitch cuts; was hyuah.mp3, a CC0 grunt).
   gkShout1: "/sounds/god-king/shout-1.mp3",
   gkShout2: "/sounds/god-king/shout-2.mp3",
   gkShout3: "/sounds/god-king/shout-3.mp3",
   gkShout4: "/sounds/god-king/shout-4.mp3",
-  gkBolt: "/sounds/god-king/bolt.mp3",
-  gkHit: "/sounds/god-king/hit.mp3",
   gkLeave: "/sounds/god-king/leave.mp3",
   gkSlash: "/sounds/god-king/slash.mp3",
-  gkCutIn: "/sounds/god-king/cutin.mp3",
-  // His Last Stand (same packs, see the credits).
-  gkWarn: "/sounds/god-king/warn.mp3",
-  gkLastLeap: "/sounds/god-king/last-leap.mp3",
-  gkLastCrash: "/sounds/god-king/last-crash.mp3",
-  gkLastSlashes: "/sounds/god-king/last-slashes.mp3",
-  gkLastGrunt1: "/sounds/god-king/last-grunt1.mp3",
-  gkLastGrunt2: "/sounds/god-king/last-grunt2.mp3",
-  gkLastGroan: "/sounds/god-king/last-groan.mp3",
-  bannerStart: "/sounds/banner/start.mp3",
-  queenGasp: "/sounds/banner/queen-gasp.mp3",
-  menuOpen: "/sounds/menu/open.mp3",
-  menuClose: "/sounds/menu/close.mp3",
-  menuSelect: "/sounds/menu/select.mp3",
 } as const;
 
 /**
@@ -214,7 +198,7 @@ export function unlockAudio() {
  * then), and the first tap or key after that (`wakeAudio`; iOS only starts sound inside one) checks the context: running with its
  * clock moving, all is well; anything else, a new context and master chain are made inside that tap (the old one closed), the
  * boss sounds made for it again (`warmSounds`' cache is by sample rate; the recorded files' decoded buffers serve any context),
- * `onAudioRebuilt` listeners hear of it (the Colosseum's streamed ambience), and that tap's own sound plays as it wakes.
+ * `onAudioRebuilt` listeners hear of it (the music, the rides), and that tap's own sound plays as it wakes.
  * Nothing waits to play on the way back: a sound asked for while the page is hidden is dropped (`play`).
  */
 let back: { at: number; t: number } | null = null;
@@ -233,7 +217,7 @@ const warmed = new Set<SoundName>();
  */
 type RebuiltListener = (old: AudioContext | null) => number | void;
 const rebuiltListeners = new Set<RebuiltListener>();
-/** Calls `fn` whenever the audio context is replaced (`mediaGain`'s elements then need a new element). */
+/** Calls `fn` whenever the audio context is replaced. */
 export function onAudioRebuilt(fn: RebuiltListener): () => void {
   rebuiltListeners.add(fn);
   return () => rebuiltListeners.delete(fn);
@@ -442,8 +426,6 @@ export function forgetAudioFile(url: string) {
   decoded.delete(url);
 }
 
-/** The Colosseum's cheer (a queen taken): loaded by `warmFile` when the Colosseum opens. */
-export const COLOSSEUM_CHEER = "/sounds/colosseum/cheer.mp3";
 /** Fetches and decodes a recorded file a screen will play (`fileSample`), if sound has been made ready. */
 export function warmFile(url: string) {
   if (ctx) void loadFile(url);
@@ -453,29 +435,6 @@ function fileSample(url: string, at: number, level = 1) {
   const buf = decoded.get(url);
   if (buf) return startBuffer(buf, at, level, 1);
   void loadFile(url).then((b) => b && ctx && !muted && startBuffer(b, Math.max(at, ctx.currentTime), level, 1));
-}
-
-/**
- * A media element (the Colosseum's streamed ambience) played through the game's sound: its own gain into the master
- * (the same 6 kHz softening as every sound), so it can fade (iOS ignores an element's `volume`). Made once an element;
- * null without audio. The element plays silently until the context runs (the first tap wakes it).
- */
-const mediaGains = new WeakMap<HTMLMediaElement, GainNode>();
-export function mediaGain(el: HTMLMediaElement): { ctx: AudioContext; gain: GainNode } | null {
-  try {
-    ensureContext();
-  } catch {
-    return null;
-  }
-  if (!ctx || !master) return null;
-  let g = mediaGains.get(el);
-  if (!g) {
-    g = ctx.createGain();
-    g.gain.value = 0;
-    ctx.createMediaElementSource(el).connect(g).connect(master);
-    mediaGains.set(el, g);
-  }
-  return { ctx, gain: g };
 }
 
 /** The God King's sword-raise shouts, one at random each time (`gkHyuah`). */
@@ -567,6 +526,7 @@ const tigerBoss = (name: TigerSound) => (t: number) => buffer(tigerSound(name, c
 const folioBoss = (name: FolioSound) => (t: number) => buffer(folioSound(name, ctx!.sampleRate), t);
 const timberBoss = (name: TimberSound) => (t: number) => buffer(timberSound(name, ctx!.sampleRate), t);
 const clawPlay = (name: ClawSound) => (t: number) => buffer(clawSound(name, ctx!.sampleRate), t);
+const menuPlay = (name: MenuSound) => (t: number) => buffer(menuSound(name, ctx!.sampleRate), t);
 const dashBoss = (name: DashSound) => (t: number) => buffer(dashSound(name, ctx!.sampleRate), t);
 const zebraBoss = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, ctx!.sampleRate), t);
 const chandyBoss = (name: ChandySound) => (t: number) => buffer(chandySound(name, ctx!.sampleRate), t);
@@ -577,6 +537,33 @@ const zebraRoom = (name: ZebraSound) => (t: number) => buffer(zebraSound(name, c
 export const TIMBER_BUILD = ["timberTap", "timberWhack", "timberKnock"] as const satisfies readonly SoundName[];
 /** The God King tapped with no charges left: his soft "can't" (god-king-sounds.ts). */
 const kingCant = (t: number) => buffer(godKingSound("cant", ctx!.sampleRate), t);
+/**
+ * His Last Stand's warning, ours, made in code (god-king-sounds.ts; Eric, Dec 2: "W4 is good"): it was warn.mp3, a CC0 8-bit alarm
+ * played at 0.85, "a little obnoxiously loud". How loud: settings.ts GOD_KING_WARN.
+ */
+const gkWarn = (t: number) => buffer(godKingSound("warn", ctx!.sampleRate), t);
+/**
+ * His other moments and the boss battle's START!, ours since Dec 3, made in code (characters/god-king-made.ts; Eric: "You nailed it"):
+ * they were cuts from two CC0 packs. Each is leveled where it's made to the file it replaced as the game played it.
+ */
+const madeKing = (name: MadeSound) => (t: number) => buffer(godKingSound(name, ctx!.sampleRate), t);
+/** Those sounds, for the sound worker's table (MAKE): made ahead where they can play (`GOD_KING_MADE`, warmSounds). */
+const MADE_KING: Partial<Record<SoundName, readonly BossSound[]>> = {
+  gkSummon: [["godKing", "summon"]],
+  gkAppear: [["godKing", "appear"]],
+  gkBolt: [["godKing", "bolt"]],
+  gkHit: [["godKing", "hit"]],
+  gkCutIn: [["godKing", "cutIn"]],
+  gkLastLeap: [["godKing", "lastLeap"]],
+  gkLastCrash: [["godKing", "lastCrash"]],
+  gkLastSlashes: [["godKing", "lastSlashes"]],
+  gkLastGrunt1: [["godKing", "lastGrunt1"]],
+  gkLastGrunt2: [["godKing", "lastGrunt2"]],
+  gkLastGroan: [["godKing", "lastGroan"]],
+  bannerStart: [["godKing", "start"]],
+};
+/** The God King's made sounds, for a boss battle to warm (BossDock). START! is warmed on its own where it can play. */
+export const GOD_KING_MADE = Object.keys(MADE_KING).filter((n) => n !== "bannerStart") as SoundName[];
 /** One of the Roman candle's shots: a whistle (one of three, its pitch a little either way), now and then a crackle at its top. */
 function grexWhistle(t: number) {
   const w = whistlePick(Math.random(), Math.random(), Math.random());
@@ -643,8 +630,10 @@ function sqSting(at: number) {
 /**
  * How loud a sound is (its peak and RMS over where it sounds), rendered offline as it would play: for checking that a
  * sound stays quieter than a move (e2e/squads-play.spec.ts, through ?debug). A sample must have loaded (unlockAudio).
+ * `hz` is its pitch, roughly (half its zero crossings per second, from its first audible sample to its last), and `ms` that
+ * span: which sound played is told by these, which differ by design, never by its peak, which leveling makes alike (Dec 1).
  */
-export async function measureSound(name: SoundName, seconds = 1): Promise<{ peak: number; rms: number }> {
+export async function measureSound(name: SoundName, seconds = 1): Promise<{ peak: number; rms: number; hz: number; ms: number }> {
   const real = { ctx, master };
   const off = new OfflineAudioContext(1, Math.ceil(44100 * seconds), 44100);
   const g = off.createGain();
@@ -662,15 +651,23 @@ export async function measureSound(name: SoundName, seconds = 1): Promise<{ peak
   let peak = 0;
   let sum = 0;
   let n = 0;
-  for (const x of data) {
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < data.length; i++) {
+    const x = data[i]!;
     const a = Math.abs(x);
     peak = Math.max(peak, a);
     if (a > 1e-3) {
       sum += x * x;
       n++;
+      if (first < 0) first = i;
+      last = i;
     }
   }
-  return { peak, rms: n ? Math.sqrt(sum / n) : 0 };
+  let crossings = 0;
+  for (let i = first + 1; i <= last; i++) if (data[i]! >= 0 !== data[i - 1]! >= 0) crossings++;
+  const span = (last - first) / 44100;
+  return { peak, rms: n ? Math.sqrt(sum / n) : 0, hz: span > 0 ? crossings / 2 / span : 0, ms: span * 1000 };
 }
 
 /** One struck note built from partials: [frequency multiple, level, decay seconds]. */
@@ -850,7 +847,6 @@ export type SoundName =
   | "gkLastGrunt2"
   | "gkLastGroan"
   | "bannerStart"
-  | "queenGasp"
   | "menuOpen"
   | "menuClose"
   | "menuSelect"
@@ -1272,7 +1268,6 @@ export type SoundName =
   // Squads: a short tick in the last seconds of your free time, and the sting as a squad enters sudden death.
   | "sqTick"
   | "sqSting"
-  | "colosseumCheer"
   // Boingo's claw machine (Nov 6): synthesized, see claw/sounds.ts. The coin in the slot, the claw's whir, its grab, a prize's thud.
   | "clawCoin"
   | "clawWhir"
@@ -1304,30 +1299,26 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
     const v = REEL_VOICES[reelVoice];
     for (let i = 0; i < 3; i++) v.note(t + i * 0.2, v.base * 1.5, 1.2);
   },
-  gkSummon: (t) => sample("gkSummon", t, 0.7),
-  gkAppear: (t) => sample("gkAppear", t, 0.7),
+  gkSummon: madeKing("summon"),
+  gkAppear: madeKing("appear"),
   gkHyuah: (t) => sample(GK_SHOUTS[Math.floor(Math.random() * GK_SHOUTS.length)]!, t, 0.9),
-  gkBolt: (t) => sample("gkBolt", t, 0.8),
-  gkHit: (t) => sample("gkHit", t, 0.8),
+  gkBolt: madeKing("bolt"),
+  gkHit: madeKing("hit"),
   gkSlash: (t) => sample("gkSlash", t, 0.85),
-  gkCutIn: (t) => sample("gkCutIn", t, 0.85),
-  gkWarn: (t) => sample("gkWarn", t, 0.85),
-  gkLastLeap: (t) => sample("gkLastLeap", t, 0.8),
-  gkLastCrash: (t) => sample("gkLastCrash", t, 0.95),
-  gkLastSlashes: (t) => sample("gkLastSlashes", t, 0.7),
-  gkLastGrunt1: (t) => sample("gkLastGrunt1", t, 0.9),
-  gkLastGrunt2: (t) => sample("gkLastGrunt2", t, 0.9),
-  gkLastGroan: (t) => sample("gkLastGroan", t, 0.95),
-  bannerStart: (t) => sample("bannerStart", t, 0.9),
-  // A woman's short gasp, quieter than a move. Unused for now (Eric, Oct 11: the queen banners are silent; it sounded wrong).
-  queenGasp: (t) => sample("queenGasp", t, 0.9),
-  menuOpen: (t) => sample("menuOpen", t, 0.7),
-  menuClose: (t) => sample("menuClose", t, 0.7),
-  // (30% quieter, Eric Nov 27: "the sharp noise made when you click on an item... hard on the ears": was 0.8.)
-  menuSelect: (t) => sample("menuSelect", t, 0.56),
-  // The Colosseum's crowd cheering a queen taken (sounds/colosseum/CREDITS.md): fetched when the Colosseum opens, not
-  // with the samples every screen loads.
-  colosseumCheer: (t) => fileSample(COLOSSEUM_CHEER, t, 0.9),
+  gkCutIn: madeKing("cutIn"),
+  gkWarn,
+  gkLastLeap: madeKing("lastLeap"),
+  gkLastCrash: madeKing("lastCrash"),
+  gkLastSlashes: madeKing("lastSlashes"),
+  gkLastGrunt1: madeKing("lastGrunt1"),
+  gkLastGrunt2: madeKing("lastGrunt2"),
+  gkLastGroan: madeKing("lastGroan"),
+  bannerStart: madeKing("start"),
+  // Ours, made in code (menu-sounds.ts; Eric, Dec 2: "we just need to make our own sound"): they were cuts from a CC0 8-bit pack, turned
+  // down on Nov 27 and 28 and still sharp. Which open/close pair plays and how loud all three are: settings.ts MENU_SOUND.
+  menuOpen: menuPlay("open"),
+  menuClose: menuPlay("close"),
+  menuSelect: menuPlay("select"),
   clawCoin: clawPlay("coin"),
   clawWhir: clawPlay("whir"),
   clawGrab: clawPlay("grab"),
@@ -2131,10 +2122,15 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   zebraKiss: [["zebra", "kiss"]],
   zebraClink: [["zebra", "clink"]],
   kingCant: [["godKing", "cant"]],
+  gkWarn: [["godKing", "warn"]],
+  ...MADE_KING,
   clawCoin: [["claw", "coin"]],
   clawWhir: [["claw", "whir"]],
   clawGrab: [["claw", "grab"]],
   clawThud: [["claw", "thud"]],
+  menuOpen: [["menu", "open"]],
+  menuClose: [["menu", "close"]],
+  menuSelect: [["menu", "select"]],
 };
 /** The sound worker (sound-worker.ts), started with the first warmSounds; null where there's none (or it failed). */
 let worker: Worker | null | undefined;
@@ -2215,7 +2211,7 @@ function warmMade(list: readonly BossSound[]) {
  * opens, once sound is on): a few seconds before the first click plays. A no-op before the first tap.
  */
 export function warmCrateSounds(tier?: string): void {
-  warmMade((tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]));
+  warmMade([...(tier ? [`shake-${tier}`, `sting-${tier}`] : CRATE_SOUNDS).map((n): BossSound => ["crate", n]), ["godKing", "start"]]);
 }
 
 /**

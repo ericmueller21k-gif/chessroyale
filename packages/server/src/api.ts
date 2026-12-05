@@ -1,41 +1,55 @@
+import { countFunnel } from "./funnel.ts";
 import { deleteLockerItems, equipLocker, lockerState, openCrate, type AdminCheck, type BonusMode } from "./locker.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
-import { cachedUserId, firstSighting, forgetToken, inboxOf, markSeen, rememberInbox } from "./presence.ts";
+import { cachedUserId, firstSighting, forgetToken, forgetUser, inboxOf, markSeen, rememberInbox } from "./presence.ts";
 import { REPORT_THANKS, evasionAccount, reportPlayer, signInBan } from "./fairplay.ts";
+import { bossLevelOf, outcomeOf, recordBossBattle } from "./fairplay-bosses.ts";
 import { banAnswer, banRedirect } from "./ban-gate.ts";
-import { NAME_NOT_ALLOWED, NAME_RESERVED, isBlockedText, isReservedName } from "./text-filter.ts";
-import { chatNoticeSeen } from "./chat-mod.ts";
+import { NAME_HELD, chatNoticeSeen } from "./chat-mod.ts";
+import { pointsBackSeen } from "./rank-protection.ts";
 import { isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { isPaused, pausedBosses, pausedResponse } from "./kill-switches.ts";
+import { jsonBody } from "./body.ts";
 import { battleToken, buyBossCrate, endSoloBattle, grantTestItems, openBossCrate, startSoloBattle } from "./boss-tokens.ts";
 import { playClaw } from "./claw.ts";
 import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcome.ts";
 import { requestId } from "./ledger.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
-import { SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
+import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
 import { towerResponse, type LobbyGone } from "./tower.ts";
 import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./global-chat-api.ts";
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
-import { enterOnly } from "./town-chat.ts";
-import { SIGN_IN_TO_TOWN_CHAT, TOWN_CHAT_AGE, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
+import { heldLines, matchLinesFrom, type ChatReportEnv } from "./chat-report.ts";
+import { CHAT_REPORT_AGE, SIGN_IN_TO_TOWN_CHAT, chatRoomOf, mayTownChat, reportedLine, townChallengeNote, townPostResponse, townRemoveResponse, townSlice } from "./town-chat-api.ts";
 import { accountDownload, deleteAccount } from "./account-data.ts";
-import { answerBand, buyStatus, heldTap } from "./purchases.ts";
-import { XP, AGE_GATE, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName } from "@chessroyale/core";
+import { guestCrowdPlayed } from "./guest-crowd.ts";
+import { countCall } from "./ops.ts";
+import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
+import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
+  checkName,
   buyItem,
+  buyKey,
   cleanEmail,
   createGuest,
   createSession,
   d1Sql,
+  endAllSessions,
   endSession,
   ensureSchema,
   equipItem,
   markAgeOk,
   answeredSignIn,
+  googleLink,
+  googleVouches,
+  emailChoicesOf,
+  setEmailChoices,
   profile,
   publicProfile,
   randomToken,
@@ -47,11 +61,14 @@ import {
   signInIfAnswered,
   signInWithIdentity,
   spendEmailCode,
+  forgetEmailCode,
   startEmailCode,
   touchSession,
   updateProfile,
   userFromToken,
   verifyEmailCode,
+  codeState,
+  CODE_LINES,
   type MatchResult,
   type Sql,
   type User,
@@ -69,6 +86,16 @@ export interface AccountEnv {
   MATCH_FILL_SECONDS?: string;
   /** The live hub (live-hub.ts): presence and the live line in memory. Without it, both go through D1 as before. */
   LIVE?: DurableObjectNamespace<LiveHub>;
+  /**
+   * The key sign-in codes are hashed with (HMAC; accounts.ts codeHash), a Worker secret. Unset: RESEND_API_KEY, the secret every code's
+   * email needs anyway. Never stored or sent anywhere. (The e2e's local server sets its own.)
+   */
+  SIGNIN_KEY?: string;
+  /** Cloudflare's rate limit at the edge on sign-in codes per caller's address (wrangler.jsonc `ratelimits`; SIGN_IN.sendsPerIpMinute). */
+  SIGNIN_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  /** Turnstile on the emailed code's start (Dec 3): on only once both are set (Eric's Cloudflare account; DEPLOY.md, "Turnstile"). */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 /** Keeps background work (presence batches) running after the response: the Worker's or a Durable Object's. */
@@ -82,7 +109,7 @@ export const presenceTouch = (env: AccountEnv, waitUntil?: WaitUntil) =>
  * Values that may be a plain Worker variable or secret, or a binding to the account's Secrets Store: the sign-in
  * secrets, and fair play's admin emails and reviewer token (admin.ts).
  */
-const SECRET_KEYS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "FAIRPLAY_REVIEW_TOKEN"] as const;
+const SECRET_KEYS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "FAIRPLAY_REVIEW_TOKEN", "SIGNIN_KEY", "TURNSTILE_SECRET_KEY"] as const;
 let secretCache: { at: number; values: Partial<Record<(typeof SECRET_KEYS)[number], string>> } | null = null;
 /** Forgets the cached secrets (tests that change them). */
 export const forgetSecrets = () => void (secretCache = null);
@@ -127,9 +154,15 @@ export const AGE_COOKIE = "hc_age";
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 
+/** A cookie's value, or null. One that can't be decoded (a hand-made "%E0%A4%A") is no cookie: never a thrown error (the Dec 3 audit's issue 5). */
 export function readCookie(request: Request, name: string): string | null {
   const m = (request.headers.get("cookie") ?? "").match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
-  return m ? decodeURIComponent(m[1]!) : null;
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]!);
+  } catch {
+    return null;
+  }
 }
 const cookie = (name: string, value: string, maxAge: number) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
@@ -150,6 +183,19 @@ export function ageAnswer(request: Request): "ok" | "under" | null {
  */
 const ageOk = () => cookie(AGE_COOKIE, "ok", AGE_GATE.answerMinutes * 60);
 /**
+ * The email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md), sent with the request that makes the account: the email code's
+ * check (its body), or Google's start (`?emails=10`, kept in this cookie for the callback as long as the age answer lasts: account email
+ * yes, offers no). A sign-in that waited for the age question sends the boxes shown with it when it goes again. HttpOnly; the account
+ * keeps them (setEmailChoices), only one that never made them.
+ */
+const EMAILS_COOKIE = "hc_emails";
+const emailsCookie = (v: string) => cookie(EMAILS_COOKIE, v, AGE_GATE.answerMinutes * 60);
+/** The boxes as the email code's check sends them ({updates, offers}, two booleans), as the cookie keeps them ("10"); else null. */
+const signUpChoices = (e: unknown): string | null => {
+  const c = e as { updates?: unknown; offers?: unknown } | null;
+  return c && typeof c.updates === "boolean" && typeof c.offers === "boolean" ? `${c.updates ? 1 : 0}${c.offers ? 1 : 0}` : null;
+};
+/**
  * Every sign-in step starts here (null: go ahead): a device that answered "too young" can't sign in at all, new account or not
  * (the email would be a child's), at any step. One that hasn't answered may start a sign-in (Eric, Nov 12: "log in without
  * having to select an age if you already have an account"); it finishes only into an account that has answered
@@ -161,10 +207,65 @@ function ageRefusal(request: Request): Response | null {
 /** A sign-in that can't finish until this device answers the age question: nothing was made, moved or signed in. */
 const askAgeFirst = () => json({ message: AGE_STEP_LINE, askAge: true }, 403);
 
+/** The key sign-in codes are hashed with (AccountEnv.SIGNIN_KEY, else RESEND_API_KEY), or null where neither is set. */
+const codeKey = (env: AccountEnv): string | null => env.SIGNIN_KEY || env.RESEND_API_KEY || null;
+/** Turnstile's site key where the check is on (both of its keys set), else null. */
+export const turnstileSiteKey = (env: AccountEnv): string | null => (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null);
+export const TURNSTILE_LINE = "Please finish the check above, then try again.";
+/**
+ * Whether Turnstile's token for this request passes (Cloudflare's siteverify; a token works once, for 5 minutes), and was solved on this
+ * site (its `hostname`, as Cloudflare advises: a token solved on another site with our key is refused; the review of #1193, N3).
+ */
+async function turnstilePassed(env: AccountEnv, token: unknown, fetcher: typeof fetch, host: string): Promise<boolean> {
+  if (typeof token !== "string" || !token || token.length > 4096) return false;
+  const res = await fetcher("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ secret: env.TURNSTILE_SECRET_KEY, response: token }),
+  }).catch(() => null);
+  const body = res?.ok ? ((await res.json().catch(() => null)) as { success?: unknown; hostname?: unknown } | null) : null;
+  return body?.success === true && body.hostname === host;
+}
+export const SENDS_FROM_HERE = "Too many codes asked for from here. Wait a minute and try again.";
+/** The email an account's owner gets when a Google account is added to it as a way to sign in (the Google callback, below). */
+export const GOOGLE_ADDED = {
+  subject: "A Google account can now sign in to your HunChess account",
+  text: `A Google account was just added as a way to sign in to your HunChess account. If you did this, there's nothing to do. If you didn't, email ${SUPPORT_EMAIL} and we'll remove it.`,
+} as const;
+/**
+ * A wrong code checked against a long one (the delta review of #1193, N2): it isn't recorded in the row (a wrong code never ends a long
+ * one, so a stranger can't lock the owner out), so this is how ops sees guessing. Counted per Worker instance (ops.ts countCall, in the
+ * load-test counters) and logged on the first and every `LONG_WRONG_LOG_EVERY`th (`{ops: "signin-long-wrong", n}`, in the Worker's logs).
+ * Never the address. The real bound on guessing: docs/decisions/2026-12-03-long-codes.md.
+ */
+const LONG_WRONG_LOG_EVERY = 1000;
+let longWrongs = 0;
+export function longCodeRefused(): number {
+  countCall("signin.longWrong");
+  if (longWrongs++ % LONG_WRONG_LOG_EVERY === 0) console.log(JSON.stringify({ ops: "signin-long-wrong", n: longWrongs }));
+  return longWrongs;
+}
+/**
+ * Codes asked for by one caller, by their address, counted by Cloudflare's rate limit at the edge (SIGNIN_LIMIT, SIGN_IN.sendsPerIpMinute a
+ * minute in each Cloudflare location): the address is its key there and never stored by us (the privacy page). Without the binding (tests,
+ * a local server) or the address, nothing is counted; a binding that fails lets the request through (the per-address limits still hold).
+ */
+async function callerMaySend(env: AccountEnv, request: Request): Promise<boolean> {
+  const ip = request.headers.get("cf-connecting-ip");
+  if (!env.SIGNIN_LIMIT || !ip) return true;
+  return (await env.SIGNIN_LIMIT.limit({ key: `code:${ip}` }).catch(() => ({ success: true }))).success;
+}
+
 /** Online play needs a signed-in account once a way to sign in is set up (guests play solo against bots). */
 export const signInRequired = (env: AccountEnv) => !!((env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) || env.RESEND_API_KEY);
 export const isSignedIn = (user: User | null) => !!(user && (user.email || user.google_sub));
 export const SIGN_IN_TO_PLAY = "Sign in to play online. Guests can play solo against bots.";
+/**
+ * A guest where sign-in is set up (Dec 2: guest.ts, docs/decisions/2026-12-02-guest-limits.md): the shop, Chess Town, the Battle Tower and
+ * all but a guest's bosses are refused, each with its line and `signUp` (the app opens the sign-up prompt).
+ */
+export const limitedGuest = (env: AccountEnv, user: User | null) => signInRequired(env) && !isSignedIn(user);
+export const signUpFirst = (message: string) => json({ message, signUp: true }, 403);
 /** A guest's answer from the quests' routes, where sign-in is set up (Nov 9, phase 3). */
 export const SIGN_IN_FOR_QUESTS = "Sign in for quests.";
 
@@ -192,6 +293,8 @@ export const dayOf = (at: number) => Math.floor(at / 86_400_000) * 86_400_000 + 
 let liveCache: { at: number; body: LiveCounts } | null = null;
 let prunedAt = 0;
 const LIVE_CACHE_MS = 3_000;
+/** A boss result with no game id is written once per what it says in this long (and the span after): api.ts /api/results. */
+const UNTIMED_MS = 600_000;
 
 /** Handles /api/me, /api/results, /api/live, /api/profile/* and /api/auth/*; returns null for other paths. */
 export async function handleAccountApi(request: Request, env: AccountEnv, fetcher: typeof fetch = fetch, waitUntil?: WaitUntil): Promise<Response | null> {
@@ -229,7 +332,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const google = !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
   const email = !!env.RESEND_API_KEY;
   // (`testSwitches`: TEST_SWITCHES is on here, so the app honors its test switches for everyone: local, e2e, staging.
-  // `age`: this device's answer to the age question, once it has one.)
+  // `age`: this device's answer to the age question, once it has one. `updatesTicked`: the first email box starts ticked, only where
+  // Cloudflare places the request in the US (CAN-SPAM); everywhere else both start unticked (Canada's CASL, the EU's and UK's rules).
+  // docs/decisions/2026-12-02-email-choices.md.)
   if (path === "/api/auth/config") {
     const age = ageAnswer(request);
     return json({
@@ -239,6 +344,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       onlineNeedsSignIn: !!env.DB && signInRequired(env),
       ...((env as AdminEnv).TEST_SWITCHES === "1" ? { testSwitches: true } : {}),
       ...(age ? { age } : {}),
+      ...(countryOf(request) === "US" ? { updatesTicked: true } : {}),
+      // (Turnstile's site key, public: the emailed code's start shows its check while it's on.)
+      ...(turnstileSiteKey(env) ? { turnstile: turnstileSiteKey(env) } : {}),
     });
   }
   if (!env.DB) return json({ message: "Accounts aren't set up yet." }, 503);
@@ -250,7 +358,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // shop and locker answers carry their admin copies, and others see the ones they wear.
   const admins: AdminCheck = (u) => isAdmin(env as AdminEnv, u);
   // (Ranked's leave rules on the profile, L1: none while PAUSE_LEAVE_PENALTIES is on.)
-  const leaves = { leaves: !isPaused(env, "leave-penalties") };
+  // (And 50 v 50's and Squads' ranks and leave rules on your own profile, R2: each only while that mode's rank is recorded.)
+  const leaves = { leaves: !isPaused(env, "leave-penalties"), modes: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) } };
 
   // GET /api/live: the live line (online, matches running, in queue, the playing-now list, typical waits). Polled by
   // the front door every few seconds and by matches every 30 s, so it also marks you as online.
@@ -292,21 +401,18 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       chatSince !== null && env.LIVE
         ? await chatSlice(liveHub(env as Required<Pick<AccountEnv, "LIVE">>), Number(chatSince), now, {
             room: globalRoomOf(url.searchParams.get("chatroom"), (env as AdminEnv).TEST_SWITCHES === "1"),
-            typed: ageAnswer(request) !== "under",
           }).catch(() => null)
         : null;
     // ?town=N (the town square is open): the town chat's lines after N, for anyone (a guest reads it too: Eric, on #542, "they
-    // should be able to see the chat. They just can't type in it"); on a device the age gate marked too young, only the server's
-    // "Ann has entered the town." lines (Nov 12: no one's typed words: town-chat.ts `enterOnly`); while its switch is off, only that
-    // it's paused. Sending stays signed-in only (townPostResponse).
+    // should be able to see the chat. They just can't type in it"); a device the age gate marked too young too since Dec 3 (Eric: "the
+    // underage can just read like guests"; it was the "entered the town" lines alone from Nov 12); while its
+    // switch is off, only that it's paused. Sending stays signed-in and not too young (townPostResponse).
     const townSince = url.searchParams.get("town");
     let town: unknown = null;
     if (townSince !== null && env.LIVE) {
-      const young = ageAnswer(request) === "under";
       town = isPaused(env, "town-chat", now)
         ? { paused: true }
         : await townSlice(liveHub(env as Required<Pick<AccountEnv, "LIVE">>), Number(townSince), now, url.searchParams.get("room"), waitUntil, chatRoomOf(url.searchParams.get("townroom"), (env as AdminEnv).TEST_SWITCHES === "1"))
-            .then((t) => (young ? enterOnly(t) : t))
             .catch(() => null);
     }
     // ?watch=CODE (a test switch): the live window shows that lobby's match alone, never another test's (live.ts `counts`).
@@ -326,7 +432,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // there, each with their "zzz" (town-here-api.ts; the away rule, TOWN_AFK). No session lookup past the cached ones.
   if (path === "/api/town/here" && request.method === "POST") {
     if (!env.LIVE) return json({ others: [] });
-    return townHereResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, tooYoung: ageAnswer(request) === "under", testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }) }, now);
+    // (`guestsOut`: where sign-in is set up a guest has no town, Dec 2: refused with the sign-up line.)
+    return townHereResponse(request, sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), { token, tooYoung: ageAnswer(request) === "under", testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin: (email) => isAdmin(env as AdminEnv, { email }), guestsOut: signInRequired(env) }, now);
   }
 
   // POST /api/town/hidden: a device at the Hidden Boss's room in the town (hidden-room-api.ts: the room's four, its request, the start
@@ -345,7 +452,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // GET /api/profile/ID: anyone's public profile (what any player can see; nothing private).
   const pm = path.match(/^\/api\/profile\/([A-Za-z0-9_-]{1,64})$/);
   if (pm && request.method === "GET") {
-    const p = await publicProfile(sql, pm[1]!, now, admins);
+    const p = await publicProfile(sql, pm[1]!, now, admins, { modeRanks: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) } });
     if (!p) return json({ message: "No such player." }, 404);
     // Hiding when you're online hides when you played too: others get each recent match's day, not its time (you get
     // yours exact: "See your result" finds a match by it). The session from this instance's cache, usually no D1 read.
@@ -367,18 +474,25 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
    * Switches the browser to `user` (a new session) and answers with `body` or a redirect. Every sign-in comes through
    * the age gate: either this device `answered` "old enough" just before (the account keeps that its holder said so, and the
    * answer is used up, so a sign-in into an account that hasn't answered asks again), or the account had answered already
-   * (signInIfAnswered).
+   * (signInIfAnswered). `choices`: the email boxes sent with the email code's check ("10"); none, Google's (its start kept them in a cookie).
    */
-  const signInAs = async (user: User, answered: boolean, redirect?: string) => {
+  const signInAs = async (user: User, answered: boolean, redirect?: string, choices?: string | null) => {
     const headers = new Headers({ "cache-control": "no-store" });
     if (answered) {
       await markAgeOk(sql, user.id, now);
       headers.append("set-cookie", cookie(AGE_COOKIE, "", 0));
+      // (The email boxes: kept only by an account that never made them.)
+      const emails = emailChoicesOf(choices ?? readCookie(request, EMAILS_COOKIE));
+      if (emails) await setEmailChoices(sql, user.id, emails, true);
+      if (readCookie(request, EMAILS_COOKIE) !== null) headers.append("set-cookie", cookie(EMAILS_COOKIE, "", 0));
     }
-    if (!token || current?.id !== user.id) {
-      if (token) await endSession(sql, token);
-      headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
+    // A new session at every sign-in, whatever account it lands on (the Dec 3 audit's issue 1): a guest's token copied off a shared
+    // computer before someone signs up there ends here, so it never becomes the account's. docs/decisions/2026-12-03-new-session-at-sign-in.md.
+    if (token) {
+      forgetToken(token);
+      await endSession(sql, token);
     }
+    headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
     if (redirect) {
       headers.set("location", redirect);
       return new Response(null, { status: 302, headers });
@@ -387,8 +501,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return new Response(JSON.stringify(await profile(sql, user, admins, leaves)), { status: 200, headers });
   };
 
-  // GET /api/me: your profile (a guest account is made the first time). It also gives the device its marker.
-  if (path === "/api/me" && request.method === "GET") {
+  // GET /api/me: your profile (a guest account is made the first time). It also gives the device its marker. POST /api/me: the same, from
+  // the app's load, which may also settle a solo game left (`settle=1`, below): a write, so never on a GET, which a link from any site
+  // can send with your cookie (Dec 3, the accounts audit; a POST from another site is refused in index.ts).
+  if (path === "/api/me" && (request.method === "GET" || request.method === "POST")) {
+    // (A guest where sign-in is set up: whether this device or guest played today's 50 v 50, Dec 2. A read that fails: not played; PLAY's
+    // lobby still decides.)
+    const guestAnswer = async (u: User) =>
+      limitedGuest(env, u) ? { guest: { crowdPlayed: await guestCrowdPlayed(sql, { uid: u.id, device: readCookie(request, DEVICE_COOKIE) }, now).catch(() => false) } } : {};
     const headers = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
     if (!readCookie(request, DEVICE_COOKIE)) headers.append("set-cookie", cookie(DEVICE_COOKIE, randomToken(16), 400 * 86_400));
     // (A solo game left after SOLO_ABANDON.minMoves goes on your record as a loss before your results are read (xp.ts): the app's load
@@ -400,98 +520,128 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const unsent = soloGameKey(url.searchParams.get("unsent"));
       const resume = soloGameKey(url.searchParams.get("resume"));
       const stale = soloStaleBefore(now);
-      const which = { ...(url.searchParams.get("settle") === "1" ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
+      const settle = request.method === "POST" && url.searchParams.get("settle") === "1";
+      const which = { ...(settle ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
       const settled = abandonSoloGame(sql, current.id, which).catch((e: unknown) => console.log(`solo game left: ${String(e)}`));
       const open = resume ? settled.then(() => soloGameOpen(sql, current.id, resume)) : null;
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
-      const me = await profile(sql, current, admins, { ...leaves, after: settled });
-      return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
+      const [me, guest] = await Promise.all([profile(sql, current, admins, { ...leaves, after: settled }), guestAnswer(current)]);
+      return new Response(JSON.stringify({ ...me, ...guest, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
     }
     // (A device that answered "too young" plays under the default name.)
     const g = await createGuest(sql, now, ageAnswer(request) === "under" ? "Player" : (url.searchParams.get("name") ?? "Player"));
     headers.append("set-cookie", sessionCookie(g.token));
-    return new Response(JSON.stringify(await profile(sql, g.user, admins, leaves)), { headers });
+    const [me, guest] = await Promise.all([profile(sql, g.user, admins, leaves), guestAnswer(g.user)]);
+    return new Response(JSON.stringify({ ...me, ...guest }), { headers });
   }
   // ---- Signing in: the age question, an emailed code, Google. These run without a session too (Nov 13): a browser the ban gate marked
   // banned never reaches them (the whole device is banned: ban-gate.ts). ----
 
   // A sign-in refused for a ban (Eric, Nov 13: signInBan) ends whatever session this browser carried (the whole device is banned).
-  // TODO (payments PR 9; the design's section 4 and table 13's row 9): a closed account (`users.closed_at`, the 2nd chargeback) is
-  // refused sign-in here too, by email and Google, as a ban is (every session ended), with core's BUY_LINES.closed ("This account is
-  // closed. Questions: support@hunchess.com"). Until then a closed account still signs in; only its buying is refused (purchases.ts).
+  // A closed account (`users.closed_at`, the 2nd chargeback; payments PR 9, the design's section 4) is refused sign-in too, by email and
+  // by Google (purchases.ts closedSignIn), with core's BUY_LINES.closed ("This account is closed. Questions: support@hunchess.com"). Its
+  // sessions ended when it closed; nothing is made for it, and this browser keeps whatever it had (a guest), as the device isn't banned.
 
   // POST /api/auth/age {oldEnough}: the age question's answer, asked before any sign-in (the app works it out from the
   // birth month and year and sends only this; the date never leaves the device). Old enough: this device may sign in
   // once within AGE_GATE.answerMinutes. Too young: for AGE_GATE.tooYoungDays this device can't sign in, a later answer
   // doesn't change that, and its guest goes back to the default name and icon. From this site's own page, as JSON.
   if (path === "/api/auth/age" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const b = (await request.json().catch(() => ({}))) as { oldEnough?: unknown };
+    const b = (await jsonBody(request)) as { oldEnough?: unknown; email?: unknown; code?: unknown };
     if (typeof b?.oldEnough !== "boolean") return json({ message: "Answer the question." }, 400);
     if (b.oldEnough && ageAnswer(request) !== "under") return json({ age: "ok" }, 200, { "set-cookie": ageOk() });
+    // (Too young, with a sign-in by email waiting on the answer: the app sends that address and its code, and the code's record goes
+    // now instead of at the next purge: accounts.ts forgetEmailCode. The answer is the same whatever it finds.)
+    const key = codeKey(env);
+    const address = cleanEmail(b.email);
+    if (key && address && typeof b.code === "string") await forgetEmailCode(sql, address, b.code, now, key).catch((e: unknown) => console.log(`too young, code record: ${String(e)}`));
     if (current && !isSignedIn(current)) await resetNameAndIcon(sql, current.id);
     return json({ age: "under" }, 200, { "set-cookie": cookie(AGE_COOKIE, "under", AGE_GATE.tooYoungDays * 86_400) });
   }
 
-  // ---- Email: a 6-digit code (no email is taken from a device that answered "too young"; one that hasn't answered is asked once
+  // ---- Email: an emailed code, 6 digits or a long one (accounts.ts startEmailCode) (no email is taken from a device that answered "too young"; one that hasn't answered is asked once
   // the code shows whose email it is, unless that account has answered). From this site's own page, as JSON (as the age question:
   // the review of #687, minor 2). ----
   if (path === "/api/auth/email/start" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     if (!email) return json({ message: "Email sign-in isn't set up yet." }, 503);
+    // (PAUSE_SIGNIN, Dec 3: the kill switch for every way to sign in.)
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
-    const { email: raw } = (await request.json().catch(() => ({}))) as { email?: unknown };
+    const { email: raw, turnstile } = (await jsonBody(request)) as { email?: unknown; turnstile?: unknown };
     const address = cleanEmail(raw);
     if (!address) return json({ message: "That doesn't look like an email address." }, 400);
-    const started = await startEmailCode(sql, address, now);
+    // (The accounts audit's issue 3, Dec 3: a cap on codes per caller, at the edge; then Turnstile where it's on; then the address's own
+    // limits, which a stranger can't turn against its owner: accounts.ts startEmailCode. docs/decisions/2026-12-03-signin-codes.md.)
+    if (!(await callerMaySend(env, request))) return json({ message: SENDS_FROM_HERE }, 429);
+    if (turnstileSiteKey(env) && !(await turnstilePassed(env, turnstile, fetcher, url.hostname))) return json({ message: TURNSTILE_LINE, turnstile: true }, 403);
+    const started = await startEmailCode(sql, address, now, codeKey(env)!);
     if (!started.ok) return json({ message: started.message }, 429);
+    // (The hour's emails are used, and the newest code still works: no email, and the app asks for that code.)
+    // (`long`: the code is a long one, past the address's wrong codes for the day: the app's field takes it. docs/decisions/2026-12-03-long-codes.md.)
+    const long = started.long ? { long: true } : {};
+    if (started.code === null) return json({ ok: true, sent: false, message: CODE_LINES.keep, ...long }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    const shown = shownCode(started.code);
+    const why = started.long ? " Someone tried wrong codes for this address today, so this code is longer than usual." : "";
     const sent = await fetcher("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({
         from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>",
         to: [address],
-        subject: `${started.code} is your HunChess code`,
-        text: `Your HunChess sign-in code is ${started.code}. It works for 10 minutes. If you didn't ask for it, ignore this email.`,
-        html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:6px">${started.code}</p><p>It works for 10 minutes. If you didn't ask for it, ignore this email.</p>`,
+        subject: `${shown} is your HunChess code`,
+        text: `Your HunChess sign-in code is ${shown}. It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.`,
+        html: `<p>Your HunChess sign-in code is</p><p style="font-size:28px;font-weight:800;letter-spacing:${started.long ? 3 : 6}px">${shown}</p><p>It works for ${SIGN_IN.codeMinutes} minutes.${why} If you didn't ask for it, ignore this email.</p>`,
       }),
     });
     if (!sent.ok) return json({ message: "We couldn't send the email. Try again in a minute." }, 502);
     // (An answer starts its time again, so it outlasts the code.)
-    return json({ ok: true }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
+    return json({ ok: true, ...long }, 200, ageAnswer(request) === "ok" ? { "set-cookie": ageOk() } : {});
   }
   if (path === "/api/auth/email/verify" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
+    const key = codeKey(env);
+    if (!key) return json({ message: "Email sign-in isn't set up yet." }, 503);
+    if (isPaused(env, "signin", now)) return pausedResponse("signin");
     const tooYoung = ageRefusal(request);
     if (tooYoung) return tooYoung;
-    const b = (await request.json().catch(() => ({}))) as { email?: unknown; code?: unknown };
+    const b = (await jsonBody(request)) as { email?: unknown; code?: unknown; emails?: unknown };
     const address = cleanEmail(b.email);
-    if (!address || typeof b.code !== "string") return json({ message: "Enter the 6-digit code." }, 400);
+    if (!address || typeof b.code !== "string") return json({ message: "Enter the code from the email." }, 400);
     // Whether it can finish now: this device just answered "old enough", or the account it lands on has. Read before the code is
     // checked, so a right code is used up only by a check that signs in; one that must ask first keeps it live, and the app sends it
     // again with the answer (no new code). The answer is the same for a wrong code either way.
     const answered = ageAnswer(request) === "ok";
     const finish = answered || (await answeredSignIn(sql, current, "email", address));
-    if (!(await verifyEmailCode(sql, address, b.code, now, !finish))) return json({ message: "That code didn't work. Check it, or send a new one." }, 400);
+    if (!(await verifyEmailCode(sql, address, b.code, now, key, !finish))) {
+      // (`long`: the live code is a long one, so the app's field takes that form; and the refusal is counted, as nothing else records a
+      // wrong long code: longCodeRefused. The delta review of #1193, S1 and N2.)
+      const state = await codeState(sql, address, now);
+      if (state.long) longCodeRefused();
+      return json({ message: state.ended ? CODE_LINES.wrongDay : "That code didn't work. Check it, or send a new one.", ...(state.long ? { long: true } : {}) }, 400);
+    }
     // A ban means you can't sign in (Eric, Nov 13): once the code shows the address is theirs, a banned account (or ban evasion:
     // signInBan) gets the ban answer and nothing else: no session for it, this browser marked (ban-gate.ts), the code spent (so one
     // code can't be refused again and again). An account that exists is refused before the age question; an address new to us that's
     // a banned account's makes its own account, banned by evasion, once it can finish (the age question first, as for any new account).
-    const ban = await signInBan(sql, "email", address, null, now);
+    const ban = await signInBan(sql, "email", address, {}, now);
     const refuse = async (id: string) => {
       await spendEmailCode(sql, address);
       return banAnswer(sql, token, id);
     };
     if (ban && "banned" in ban) return refuse(ban.banned);
+    if (await closedSignIn(sql, "email", address)) {
+      await spendEmailCode(sql, address);
+      return json({ message: BUY_LINES.closed }, 403);
+    }
     if (!finish) return askAgeFirst();
     if (ban) return refuse(await evasionAccount(sql, "email", address, {}, ban, answered, now));
     const user = answered ? await signInWithIdentity(sql, current, "email", address, {}, now) : await signInIfAnswered(sql, current, "email", address, {}, now);
     // (The account went between the two reads: asked first, and the code's used: the finish fails and the player sends a new code.)
-    return user ? signInAs(user, answered) : askAgeFirst();
+    // (The email boxes, sent with this check: kept by the account it makes.)
+    return user ? signInAs(user, answered, undefined, signUpChoices(b.emails)) : askAgeFirst();
   }
 
   // ---- Google (behind the age gate too: a device that's too young goes back to the page; one that hasn't answered is asked when it
@@ -499,6 +649,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const redirectUri = `${url.origin}/api/auth/google/callback`;
   if (path === "/api/auth/google/start" && request.method === "GET") {
     if (!google) return json({ message: "Google sign-in isn't set up yet." }, 503);
+    // (PAUSE_SIGNIN: back to the page, which shows the line, as Settings and the landing grey the ways in.)
+    if (isPaused(env, "signin", now)) return Response.redirect(`${url.origin}${safeNext(url.searchParams.get("next"))}?signin=paused`, 302);
     // (?signin=age: the app shows the friendly line to a device that's too young.)
     if (ageRefusal(request)) return Response.redirect(`${url.origin}${safeNext(url.searchParams.get("next"))}?signin=age`, 302);
     const state = randomToken(16);
@@ -513,8 +665,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const headers = new Headers({ location: `https://accounts.google.com/o/oauth2/v2/auth?${q}`, "cache-control": "no-store" });
     headers.append("set-cookie", cookie(STATE_COOKIE, state, 600));
     headers.append("set-cookie", cookie(NEXT_COOKIE, safeNext(url.searchParams.get("next")), 600));
-    // (An answer starts its time again, so it outlasts the trip to Google.)
+    // (An answer starts its time again, so it outlasts the trip to Google; with it, the email boxes (`?emails=10`), for the account the
+    // callback makes.)
     if (ageAnswer(request) === "ok") headers.append("set-cookie", ageOk());
+    const choices = emailChoicesOf(url.searchParams.get("emails")) ? url.searchParams.get("emails")! : null;
+    if (ageAnswer(request) === "ok" && choices) headers.append("set-cookie", emailsCookie(choices));
     return new Response(null, { status: 302, headers });
   }
   if (path === "/api/auth/google/callback" && request.method === "GET") {
@@ -522,6 +677,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const state = url.searchParams.get("state");
     const code = url.searchParams.get("code");
     if (!state || state !== readCookie(request, STATE_COOKIE) || !code || ageRefusal(request)) return Response.redirect(`${url.origin}/?signin=failed`, 302);
+    if (isPaused(env, "signin", now)) return Response.redirect(`${url.origin}${safeNext(readCookie(request, NEXT_COOKIE))}?signin=paused`, 302);
     const res = await fetcher("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -530,16 +686,22 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!res.ok) return Response.redirect(`${url.origin}/?signin=failed`, 302);
     const { id_token } = (await res.json()) as { id_token?: string };
     // The token came straight from Google over TLS, so its claims can be read without checking the signature.
-    const claims = id_token ? (JSON.parse(atob(id_token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string; email?: string; email_verified?: boolean; aud?: string }) : null;
+    const claims = id_token ? (JSON.parse(atob(id_token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string; email?: string; email_verified?: unknown; hd?: unknown; aud?: string }) : null;
     if (!claims?.sub || claims.aud !== env.GOOGLE_CLIENT_ID) return Response.redirect(`${url.origin}/?signin=failed`, 302);
     const answered = ageAnswer(request) === "ok";
-    const extra = { email: claims.email_verified ? (claims.email ?? null) : null };
+    // (Verified only by a real `true`, never a string "false": the review of #1244, R3. It links to an account by its address only when
+    // Google is that address's authority, a Gmail address or its Workspace domain's (`hd`): accounts.ts googleVouches, R2.)
+    const email = claims.email_verified === true ? (claims.email ?? null) : null;
+    const extra = { email, link: googleVouches(email, claims.hd) };
     const back = `${url.origin}${safeNext(readCookie(request, NEXT_COOKIE))}`;
     // A ban means you can't sign in (Eric, Nov 13): back to the page with no session for it, this browser marked; the app's first
     // request there shows the ban screen (ban-gate.ts). As for the emailed code: an account that exists is refused before the age
     // question; a Google account new to us that's a banned account's (or brings its address) makes its own account, banned by evasion,
     // once it can finish.
-    const ban = await signInBan(sql, "google", claims.sub, extra.email, now);
+    // (An email account this Google account will be linked to by its verified address, for the owner's email below: accounts.ts
+    // googleLink, the outside audit of Dec 4, finding 4.)
+    const linking = await googleLink(sql, current, claims.sub, extra);
+    const ban = await signInBan(sql, "google", claims.sub, extra, now, current);
     const refuse = async (id: string) => {
       const refused = await banRedirect(sql, token, id, `${back}?signin=banned`);
       refused.headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
@@ -547,6 +709,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return refused;
     };
     if (ban && "banned" in ban) return refuse(ban.banned);
+    if (await closedSignIn(sql, "google", claims.sub, extra.email)) {
+      const headers = new Headers({ location: `${back}?signin=closed`, "cache-control": "no-store" });
+      headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
+      headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
+      return new Response(null, { status: 302, headers });
+    }
     if (ban && (answered || (await answeredSignIn(sql, current, "google", claims.sub)))) return refuse(await evasionAccount(sql, "google", claims.sub, extra, ban, answered, now));
     const user = ban ? null : answered ? await signInWithIdentity(sql, current, "google", claims.sub, extra, now) : await signInIfAnswered(sql, current, "google", claims.sub, extra, now);
     if (!user) {
@@ -556,6 +724,20 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
       headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
       return new Response(null, { status: 302, headers });
+    }
+    // A Google account just added to an account that signs in by email: its owner hears of it by email, so one added on a shared computer
+    // they stayed signed in on doesn't go unnoticed (the review of #1193, S3: Sign out everywhere doesn't remove it; removing a way in from
+    // Settings is the follow-up).
+    // (Linked from a signed-out device or a guest by its verified address too: Dec 4.)
+    const owner = current?.email && !current.google_sub && user.id === current.id ? current.email : linking?.email && user.id === linking.id ? linking.email : null;
+    if (owner && env.RESEND_API_KEY) {
+      const told = fetcher("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+        body: JSON.stringify({ from: env.EMAIL_FROM ?? "HunChess <login@hunchess.com>", to: [owner], subject: GOOGLE_ADDED.subject, text: GOOGLE_ADDED.text }),
+      }).catch((e: unknown) => console.log(`google added: the owner's email failed: ${String(e)}`));
+      if (waitUntil) waitUntil(told);
+      else await told;
     }
     return signInAs(user, answered, `${back}?signin=google`);
   }
@@ -568,16 +750,34 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // Nov 7) is kept for a signed-in account only: a guest's stays on its device.
   if (path === "/api/me" && request.method === "PATCH") {
     if (ageAnswer(request) === "under" && !isSignedIn(current)) return json({ message: "Guests play under the default name and icon." }, 403);
-    const body = (await request.json().catch(() => ({}))) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown };
-    // (A name with a slur or a hate term in it: text-filter.ts.)
-    if (typeof body.name === "string" && isBlockedText(String(body.name).slice(0, 64))) return json({ message: NAME_NOT_ALLOWED }, 400);
-    // ("HunChess" in a name: staff only, Eric Nov 27.)
-    if (typeof body.name === "string" && isReservedName(String(body.name).slice(0, 64)) && !admins(current)) return json({ message: NAME_RESERVED }, 400);
+    const body = (await jsonBody(request)) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown; emails?: { updates?: unknown; offers?: unknown } };
+    // (A moderator's reset holds the name and icon, Dec 3: the player can't change them until a moderator lets them.)
+    if ((body.name !== undefined || body.icon !== undefined) && current.name_held) return json({ message: NAME_HELD }, 403);
+    // (A name the list refuses, one with a character that doesn't show or turns the line around, or staff's words for anyone but an
+    // admin: accounts.ts checkName, text-filter.ts. "HunChess" since Nov 27; the rest since Dec 3.)
+    const staff = admins(current);
+    if (typeof body.name === "string") {
+      const c = checkName(body.name.slice(0, 64), staff);
+      if ("message" in c) return json({ message: c.message }, 400);
+    }
     if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: "Pick white or black." }, 400);
     if (typeof body.chatOn === "boolean" && isSignedIn(current)) await setChatOn(sql, current.id, body.chatOn);
-    const updated = await updateProfile(sql, current.id, body);
+    // (The email choices, Dec 2: a signed-in account's, either or both.)
+    const e = body.emails;
+    if (e && isSignedIn(current)) await setEmailChoices(sql, current.id, { ...(typeof e.updates === "boolean" ? { updates: e.updates } : {}), ...(typeof e.offers === "boolean" ? { offers: e.offers } : {}) });
+    const updated = await updateProfile(sql, current.id, body, staff);
     if (body.pawn !== undefined) forgetLook(current.id);
     return json(await profile(sql, updated, admins, leaves));
+  }
+
+  // POST /api/me/points-back {upTo}: the player read Rank Protection's notice (its OK): the give-backs paid by `upTo` (the notice's own)
+  // are shown (rank-protection.ts), so one paid since still shows next time.
+  if (path === "/api/me/points-back" && request.method === "POST") {
+    const b = (await jsonBody(request)) as { upTo?: unknown };
+    const upTo = Number(b?.upTo);
+    if (!Number.isFinite(upTo)) return json({ message: "Which notice?" }, 400);
+    await pointsBackSeen(sql, current.id, upTo, now);
+    return json({ ok: true });
   }
 
   // GET /api/me/data: "Download my data" (Settings), everything kept about your account as a JSON file, the global
@@ -602,12 +802,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // (online now, its global chat lines). The app then starts afresh as a new guest.
   if (path === "/api/me/delete" && request.method === "POST") {
     // Only from this site's own page, as JSON (a form from anywhere else can't send it), and only confirmed.
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const b = (await request.json().catch(() => ({}))) as { confirm?: unknown };
+    const b = (await jsonBody(request)) as { confirm?: unknown };
     if (b?.confirm !== "delete") return json({ message: "Confirm that you want to delete your account." }, 400);
     await deleteAccount(sql, current, now);
-    if (token) forgetToken(token);
+    forgetUser(current.id);
     if (env.LIVE) {
       await liveHub(env as Required<Pick<AccountEnv, "LIVE">>)
         .forgetAccount(current.id)
@@ -616,10 +815,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json({ ok: true }, 200, { "set-cookie": cookie(SESSION_COOKIE, "", 0) });
   }
 
+  // A guest where sign-in is set up has no shop (Dec 2, guest.ts): every buy, equip, open, pick and play under the shop, the locker and
+  // buying coins is refused with the sign-up line. (The reads answer as ever: a guest's empty shop.)
+  if (request.method === "POST" && (path.startsWith("/api/shop/") || path.startsWith("/api/locker/") || path.startsWith("/api/buy/")) && limitedGuest(env, current)) return signUpFirst(GUEST_LINES.shop);
   // The shop. GET /api/shop: your coins, items and what's equipped. POST /api/shop/buy {item}, /api/shop/equip {item}.
   if (path === "/api/shop" && request.method === "GET") return json(await shopState(sql, current.id, admin));
   // (The shop resting, a kill switch: nothing new from it. Equipping what you have still works.)
-  if ((path === "/api/shop/buy" || path === "/api/locker/open" || path === "/api/locker/boost" || path === "/api/shop/boss-crate" || path === "/api/shop/claw") && request.method === "POST" && isPaused(env, "shop"))
+  if ((path === "/api/shop/buy" || path === "/api/shop/key" || path === "/api/locker/open" || path === "/api/locker/boost" || path === "/api/shop/boss-crate" || path === "/api/shop/claw") && request.method === "POST" && isPaused(env, "shop"))
     return pausedResponse("shop");
   // POST /api/shop/claw {boss, request, seed?}: Boingo's claw machine (Nov 6; claw.ts, playClaw): one of the boss's tokens in, and a
   // chance (CLAW.winChance) at its Boss Crate, into your inventory unopened. The server rolls it now, in one transaction with the
@@ -628,7 +830,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // production and never an admin's. Answers {won, crate?, boss, again?, locker}.
   if (path === "/api/shop/claw" && request.method === "POST") {
     if (!isSignedIn(current)) return json({ message: "Sign in to play the claw machine." }, 403);
-    const b = (await request.json().catch(() => ({}))) as { boss?: unknown; request?: unknown; seed?: unknown };
+    const b = (await jsonBody(request)) as { boss?: unknown; request?: unknown; seed?: unknown };
     const seed = (env as AdminEnv).TEST_SWITCHES === "1" && typeof b?.seed === "number" && Number.isInteger(b.seed) ? b.seed : undefined;
     const r = await playClaw(sql, current.id, b?.boss, b?.request, now, { admin, ...(seed !== undefined ? { seed } : {}) });
     return r.ok ? json(r) : json({ message: r.message }, 400);
@@ -637,12 +839,19 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // token and a crate key ("key"), into your inventory, unopened (Nov 2): one transaction (boss-tokens.ts, buyBossCrate). Answers
   // {crate, locker}. (The Crates tab opens it: /api/locker/open.) `request`: the app's id for the buy (a retry buys it once).
   if (path === "/api/shop/boss-crate" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { crate?: unknown; way?: unknown; request?: unknown };
+    const b = (await jsonBody(request)) as { crate?: unknown; way?: unknown; request?: unknown };
     const r = await buyBossCrate(sql, current.id, b?.crate, b?.way, now, admin, requestId(b?.request));
     return r.ok ? json(r) : json({ message: r.message }, 400);
   }
+  // POST /api/shop/key {request}: buys a crate key for coins (Dec 3; accounts.ts buyKey): one transaction, once per request id. Answers
+  // {shop, locker}; short of coins, a 402 with the line ("You need 100 coins. You have 40."), so the app can gray its Buy.
+  if (path === "/api/shop/key" && request.method === "POST") {
+    const b = (await jsonBody(request)) as { request?: unknown };
+    const r = await buyKey(sql, current.id, requestId(b?.request), now, admin);
+    return r.ok ? json({ shop: r.shop, locker: r.locker }) : json({ message: r.message }, r.short ? 402 : 400);
+  }
   if ((path === "/api/shop/buy" || path === "/api/shop/equip") && request.method === "POST") {
-    const { item } = (await request.json().catch(() => ({}))) as { item?: unknown };
+    const { item } = (await jsonBody(request)) as { item?: unknown };
     const r = path === "/api/shop/buy" ? await buyItem(sql, current.id, item, now, admin) : await equipItem(sql, current.id, item, admin);
     return r.ok ? json(r.shop) : json({ message: r.message }, 400);
   }
@@ -650,29 +859,73 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // these, PR 8's checkout refuses by the same rule (recordCheckout). The request's country is Cloudflare's (`request.cf.country`), and
   // PAUSE_PAYMENTS greys every Buy (PAUSE_SHOP doesn't: it rests the coin shop and crates, not buying coins). ----
   // GET /api/buy: may this account buy, and if not, each Buy's greyed line (core's BuyStatus: `line`, `askBand`, `held`, `leftCents`, `packs`).
-  if (path === "/api/buy" && request.method === "GET") return json(await buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now)));
+  // Since PR 7 (Dec 2) with `headsUp`: the coin screen opens with its heads-up first (until "Don't show this again" is ticked).
+  if (path === "/api/buy" && request.method === "GET") {
+    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now), salesOpen(env as AdminEnv)), buyHeadsUp(sql, current.id)]);
+    return json({ ...status, headsUp });
+  }
+  // POST /api/buy/heads-up: the heads-up's "Don't show this again", ticked (stored on the account; a guest's on its guest account).
+  if (path === "/api/buy/heads-up" && request.method === "POST") {
+    await buyHeadsUpOff(sql, current.id);
+    return json({ ok: true });
+  }
+  // GET /api/buy/purchases: the Purchases page and the profile's line: {coins, refundable, purchases} (purchases.ts purchaseList).
+  if (path === "/api/buy/purchases" && request.method === "GET") return json(await purchaseList(sql, current.id, now));
+  // POST /api/buy/fake {pack}: the stand-in for Stripe's checkout until PR 8 replaces it: made and paid at once, through the real rule
+  // and credit. Only where TEST_SWITCHES is on (local, the e2e, staging); anywhere else it isn't there. It sells only while packs are on
+  // sale (salesOpen: PAYMENTS.live, or SALES_TEST on a test server), like any checkout. Answers {coins, first}; a refusal, 409 with its line.
+  if (path === "/api/buy/fake" && request.method === "POST") {
+    if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);
+    const b = (await jsonBody(request)) as { pack?: unknown };
+    const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now), salesOpen(env as AdminEnv));
+    return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
+  }
   // POST /api/buy/band {band}: the band question's answer ("under-16", "16-17" or "18+": the device works it out from a birth month and
   // year, which never leave it), taken only when it's due. Answers the new BuyStatus. From this site's own page, as JSON. Not a band:
   // 400; refused (not due, or the account can't buy): 409 with why.
   if (path === "/api/buy/band" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const b = (await request.json().catch(() => ({}))) as { band?: unknown };
+    const b = (await jsonBody(request)) as { band?: unknown };
     if (!isBuyBand(b?.band)) return json({ message: BUY_LINES.answer }, 400);
-    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now));
+    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now), salesOpen(env as AdminEnv));
     return r.ok ? json(r.status) : json({ message: r.message }, 409);
   }
   // POST /api/buy/tap: a greyed Buy tapped while held (counted for the admins' Payments tab, at most once a minute), from this site's own
   // page. Answers {counted}.
   if (path === "/api/buy/tap" && request.method === "POST") {
-    if (request.headers.get("origin") !== url.origin) return json({ message: "Not from here." }, 403);
     return json({ counted: await heldTap(sql, current.id, now) });
+  }
+  // ---- Refunds and item returns (Dec 2, payments PR 9; purchases.ts; docs/decisions/2026-12-02-refunds.md). From this site's own page,
+  // as JSON, signed in (a guest has no purchases; where sign-in is set up the guest limits refused it above). Refunds work while
+  // PAUSE_PAYMENTS is on and while the account is held (the hold stops buying only). ----
+  if ((path === "/api/buy/refund" || path === "/api/buy/refund/comment" || path === "/api/buy/return" || path === "/api/buy/notice") && request.method === "POST") {
+    if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
+    if (!isSignedIn(current)) return json({ message: REFUND_LINES.guest }, 403);
+    const b = (await jsonBody(request)) as { order?: unknown; comment?: unknown; item?: unknown };
+    // POST /api/buy/refund {order}: a purchase's unspent coins refunded (coins first, money second). Answers {coins, cents}; refused, 409.
+    if (path === "/api/buy/refund") {
+      const r = await refundCoins(sql, current.id, b?.order, now);
+      return r.ok ? json({ coins: r.coins, cents: r.cents }) : json({ message: r.message }, 409);
+    }
+    // POST /api/buy/refund/comment {order, comment}: the refund message's optional comment, kept with that refund.
+    if (path === "/api/buy/refund/comment") {
+      const r = await refundComment(sql, current.id, b?.order, b?.comment);
+      return r.ok ? json({ ok: true }) : json({ message: r.message }, 400);
+    }
+    // POST /api/buy/return {item}: an item bought with coins returned for its coins (2 for life). Answers {coins}; refused, 409.
+    if (path === "/api/buy/return") {
+      const r = await returnItem(sql, current.id, b?.item, now);
+      return r.ok ? json({ coins: r.coins }) : json({ message: r.message }, 409);
+    }
+    // POST /api/buy/notice: the chargeback message seen (it shows once).
+    await chargebackNoticeSeen(sql, current.id);
+    return json({ ok: true });
   }
 
   // POST /api/shop/chat {lines?, emoji?}: the quick chat lines and emoji you see in your games (your profile's
   // "Quick chat and emoji"), in your order; null puts one back to the defaults. Answers with your shop.
   if (path === "/api/shop/chat" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { lines?: unknown; emoji?: unknown };
+    const b = (await jsonBody(request)) as { lines?: unknown; emoji?: unknown };
     return json(await setChatPicks(sql, current.id, b && typeof b === "object" ? b : {}, admin));
   }
 
@@ -685,7 +938,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // items for good).
   if (path === "/api/locker" && request.method === "GET") return json(await lockerState(sql, current.id, admin));
   if (path === "/api/locker/open" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown };
+    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown };
     const testing = (env as AdminEnv).TEST_SWITCHES === "1";
     const force = testing ? { fischer: b.fischer === true, shiny: b.shiny === true } : {};
     // The bonus crate (Nov 24; core bonus-crate.ts): the server's roll on every opening. Where TEST_SWITCHES is "1" (local, e2e,
@@ -713,12 +966,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/locker/boost {request}: opens a Coin Boost Crate you hold (Nov 26; coin-boost.ts openBoostCrate): free, no key, one crate
   // off and COIN_BOOST.minutes of boost on, once per request id. Answers {locker}. The shop's kill switch rests it, as every crate's open.
   if (path === "/api/locker/boost" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { request?: unknown };
+    const b = (await jsonBody(request)) as { request?: unknown };
     const r = await openBoostCrate(sql, current.id, requestId(b?.request), now);
     return r.ok ? json({ locker: await lockerState(sql, current.id, admin) }) : json({ message: r.message }, 400);
   }
   if (path === "/api/locker/pick" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { crate?: unknown; request?: unknown };
+    const b = (await jsonBody(request)) as { crate?: unknown; request?: unknown };
     const r = await pickBossCrate(sql, current.id, b?.crate, requestId(b?.request), now);
     return r.ok ? json({ crate: r.crate, locker: await lockerState(sql, current.id, admin) }) : json({ message: r.message }, 400);
   }
@@ -728,7 +981,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json(await lockerState(sql, current.id, admin));
   }
   if (path === "/api/locker/equip" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { slot?: unknown; item?: unknown };
+    const b = (await jsonBody(request)) as { slot?: unknown; item?: unknown };
     const r = await equipLocker(sql, current.id, b.slot, b.item ?? null, admin);
     return r.ok ? json(r.locker) : json({ message: r.message }, 400);
   }
@@ -737,12 +990,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // once per request id); for anyone else it isn't there. Answers the locker.
   if (path === "/api/locker/grant" && request.method === "POST") {
     if (!admin) return json({ message: "Not found" }, 404);
-    const b = (await request.json().catch(() => ({}))) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; request?: unknown };
+    const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; request?: unknown };
     const r = await grantTestItems(sql, current.id, b && typeof b === "object" ? b : {}, now);
     return r.ok ? json(await lockerState(sql, current.id, admin)) : json({ message: r.message }, 400);
   }
   if (path === "/api/locker/delete" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { items?: unknown };
+    const b = (await jsonBody(request)) as { items?: unknown };
     const r = await deleteLockerItems(sql, current.id, b.items, admin, now);
     return r.ok ? json(r.locker) : json({ message: r.message }, 400);
   }
@@ -750,13 +1003,23 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/report {target, reason, match?}: a report about a player (a profile's Report button; `match`: the lobby
   // code when made during a match). One per player per match (outside a match, one a day); see fairplay.ts.
   if (path === "/api/report" && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { target?: unknown; reason?: unknown; match?: unknown; line?: unknown; townroom?: unknown };
+    const b = (await jsonBody(request)) as { target?: unknown; reason?: unknown; match?: unknown; line?: unknown; townroom?: unknown; chatroom?: unknown };
     // A line of the town's chat (`line`: its number): the words are read from the room, never taken from the request; only
-    // someone who may read the town's chat can report a line of it (a guest or a young device can't probe who spoke).
+    // someone who may chat in the town can report a line of it (a guest or a young device reads it since Dec 3 and reports none of it, as
+    // it sends none: the app greys its Report with why). A chat report (the profile sheet's typedReason) likewise: for someone who may
+    // type, and its lines come from the rooms (chat-report.ts).
     const chatReport = b.reason === FAIRPLAY.reports.chatReason;
-    if (chatReport && (!mayTownChat(current) || ageAnswer(request) === "under")) return json({ message: mayTownChat(current) ? TOWN_CHAT_AGE : SIGN_IN_TO_TOWN_CHAT }, 403);
-    const line = chatReport && env.LIVE ? await reportedLine(liveHub(env as Required<Pick<AccountEnv, "LIVE">>), b.line, b.target, chatRoomOf(b.townroom, (env as AdminEnv).TEST_SWITCHES === "1")) : null;
-    const r = await reportPlayer(sql, current, b.target, b.reason, b.match, now, line);
+    const typedReport = b.reason === FAIRPLAY.reports.typedReason;
+    if ((chatReport || typedReport) && (!mayTownChat(current) || ageAnswer(request) === "under")) return json({ message: ageAnswer(request) === "under" ? CHAT_REPORT_AGE : SIGN_IN_TO_TOWN_CHAT }, 403);
+    const tests = (env as AdminEnv).TEST_SWITCHES === "1";
+    const hub = env.LIVE ? liveHub(env as Required<Pick<AccountEnv, "LIVE">>) : null;
+    const line = chatReport && hub ? await reportedLine(hub, b.line, b.target, chatRoomOf(b.townroom, tests)) : null;
+    const code = typeof b.match === "string" && /^[A-Z2-9]{5}$/.test(b.match) ? b.match : null;
+    const held =
+      typedReport && typeof b.target === "string"
+        ? () => heldLines({ hub, rooms: { global: globalRoomOf(b.chatroom, tests), town: chatRoomOf(b.townroom, tests) }, match: matchLinesFrom(env as AccountEnv & ChatReportEnv) }, b.target as string, current.id, code, now)
+        : null;
+    const r = await reportPlayer(sql, current, b.target, b.reason, b.match, now, line, held);
     if (!r.ok) return json({ message: r.message }, 400);
     const already = typeof b.match === "string" ? "You've already reported this player in this match." : "You've already reported this player today.";
     return json({ ok: true, ...(r.already ? { already: true } : {}), message: r.already ? already : REPORT_THANKS });
@@ -784,14 +1047,16 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return townPostResponse(request, sql, hub, { user: current, tooYoung: ageAnswer(request) === "under", paused: isPaused(env, "town-chat", now), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1" }, now, waitUntil);
   }
 
-  // Boss tokens (boss-tokens.ts). A solo boss battle is counted by the server's clock: POST /api/boss/solo/start as it begins
-  // ({battle}: its id, or null when this account can't earn tokens), POST /api/boss/solo/finish {battle} on its result screen
-  // ({counted, token}). An online battle's match room counts it; GET /api/boss/token?battle=CODE answers the token it dropped
+  // Boss tokens (boss-tokens.ts). A solo boss battle: POST /api/boss/solo/start as it begins ({battle}: its id, or null when this
+  // account can't earn tokens), POST /api/boss/solo/finish {battle, log} on its result screen ({counted, token}: counted by the
+  // server's clock and its replay of the game, `log`, Dec 3). An online battle's match room counts it; GET /api/boss/token?battle=CODE answers the token it dropped
   // you ({token}: a boss's id, or null).
   // A boss challenged from the town (Nov 2): its start carries {town: boss}, its finish {outcome: "won" | "lost" | "drew"} (none for
-  // a resign); the server's line in the town's chat goes out from here (town-chat-api.ts townChallengeNote: the no-spam rule).
+  // a resign); the server's line in the town's chat goes out from here (town-chat-api.ts townChallengeNote: the no-spam rule). A
+  // finish posts its line only when the server counted the battle (Dec 4, the town audit, M2: a start and a finish in a loop flooded
+  // the chat with lines nobody could mute). One it didn't count still ends the challenge, with no line (the review of #1231, S-3).
   if ((path === "/api/boss/solo/start" || path === "/api/boss/solo/finish") && request.method === "POST") {
-    const b = (await request.json().catch(() => ({}))) as { battle?: unknown; town?: unknown; outcome?: unknown; moves?: unknown };
+    const b = (await jsonBody(request)) as { battle?: unknown; town?: unknown; outcome?: unknown; moves?: unknown; log?: unknown };
     const asker = { user: current, tooYoung: ageAnswer(request) === "under", paused: isPaused(env, "town-chat", now) };
     const note = (boss: string, n: Parameters<typeof townChallengeNote>[4]) =>
       env.LIVE ? townChallengeNote(sql, liveHub(env as Required<Pick<AccountEnv, "LIVE">>), asker, boss, n, now).catch(() => null) : null;
@@ -808,32 +1073,32 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       if (typeof b?.town === "string" && bossDef(b.town) && !adminFirst(bossDef(b.town))) await note(b.town, { kind: "start", boss: b.town, battle });
       return json({ battle });
     }
-    const done = await endSoloBattle(sql, current.id, b?.battle, now, { off: pausedBosses(env, now), signedInOnly: signInRequired(env) });
+    const done = await endSoloBattle(sql, current.id, b?.battle, now, { off: pausedBosses(env, now), signedInOnly: signInRequired(env) }, b?.log);
     // (The outcome and your moves are the device's word: a solo battle is played there. The token is the server's own drop.)
     const outcome = b?.outcome === "won" || b?.outcome === "lost" || b?.outcome === "drew" || b?.outcome === "surrendered" ? b.outcome : null;
     const moves = typeof b?.moves === "number" && Number.isInteger(b.moves) && b.moves >= 0 && b.moves <= 999 ? b.moves : null;
-    if (done.ended && outcome) await note("", { kind: "finish", battle: b!.battle as string, outcome, moves, token: done.token ? tokenBossName(done.token) : null });
+    if (done.ended && outcome) await note("", { kind: "finish", battle: b.battle as string, counted: done.counted, outcome, moves, token: done.token ? tokenBossName(done.token) : null });
     const { ended: _ended, ...answer } = done;
     return json(answer);
   }
   if (path === "/api/boss/token" && request.method === "GET") return json({ token: await battleToken(sql, current.id, url.searchParams.get("battle"), now) });
 
-  // XP (Nov 9; xp.ts). POST /api/xp/solo/start as any solo game begins ({game}: its id; the server notes the time); its result's POST
-  // /api/results carries it back, and answers the game's XP. GET /api/xp?game=CODE: your XP from an online game, once its room has
+  // XP (Nov 9; xp.ts). POST /api/xp/solo/start {mode} as any solo game begins ({game}: its id; the server notes the time and the mode,
+  // which its result must say too, Dec 3); its result's POST /api/results carries it back, and answers the game's XP. GET /api/xp?game=CODE: your XP from an online game, once its room has
   // written it ({xp}: null until then). POST /api/xp/test {xp} (test switches only): sets your XP, for tests and stills.
   if (path === "/api/xp/solo/start" && request.method === "POST") {
     // (`unsent`: the device's finished game whose result it still has to send, never recorded as left by this start: SOLO_ABANDON.)
-    const b = (await request.json().catch(() => ({}))) as { xpgame?: unknown; unsent?: unknown } | null;
+    const b = (await jsonBody(request)) as { xpgame?: unknown; unsent?: unknown; mode?: unknown } | null;
     // (?xpgame=MINUTES counts the game that long only where TEST_SWITCHES is "1" (local, e2e, staging). Anywhere else, an admin's
     // included, it's a test switch like the others: the game is a test game, no XP (SOLO_TESTED). Review m1, Nov 9.)
     const asked = typeof b?.xpgame === "number" && Number.isFinite(b.xpgame) && testSwitchesOn(env as AdminEnv, current);
     const minutes = !asked ? null : (env as AdminEnv).TEST_SWITCHES === "1" ? Math.max(0, Math.min(XP.maxMinutes, Math.floor(b!.xpgame as number))) : SOLO_TESTED;
-    return json({ game: await startSoloGame(sql, current.id, now, minutes, soloGameKey(b?.unsent)) });
+    return json({ game: await startSoloGame(sql, current.id, now, minutes, soloGameKey(b?.unsent), soloModeOf(b?.mode)) });
   }
   // POST /api/xp/solo/real {game, mode, players, team, bossId, bossElo}: sent once, at your SOLO_ABANDON.minMoves-th own move of a solo
   // game (never a Battle Tower floor's or a test game's): left from now on, the game is recorded as a loss (xp.ts markSoloGame). {ok}.
   if (path === "/api/xp/solo/real" && request.method === "POST") {
-    const b = (await request.json().catch(() => null)) as { game?: unknown } | null;
+    const b = (await jsonBody(request)) as { game?: unknown } | null;
     const real = soloRealOf(b);
     if (!real) return json({ message: "Bad game" }, 400);
     return json({ ok: await markSoloGame(sql, current.id, b?.game, real, now) });
@@ -841,15 +1106,22 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/xp/solo/forfeit {game, real?}: the device's kept game given up from its card (step 2, Nov 22): past SOLO_ABANDON.minMoves
   // (`real`: its loss row's facts, as the mark's) a loss now, as a game left; under it nothing (xp.ts forfeitSoloGame). {lost}.
   if (path === "/api/xp/solo/forfeit" && request.method === "POST") {
-    const b = (await request.json().catch(() => null)) as { game?: unknown; real?: unknown } | null;
+    const b = (await jsonBody(request)) as { game?: unknown; real?: unknown } | null;
     return json({ lost: await forfeitSoloGame(sql, current.id, b?.game, b?.real ? soloRealOf(b.real) : null, now) });
   }
-  if (path === "/api/xp" && request.method === "GET") return json({ xp: await gameXpOf(sql, current.id, url.searchParams.get("game"), now) });
+  if (path === "/api/xp" && request.method === "GET") {
+    // (And a 50 v 50's or Squads' rank beside it, once the room has written the result: mode-ranks.ts gameRankOf; only while that
+    // mode's rank is recorded.)
+    const game = url.searchParams.get("game");
+    const on = (mode: RankMode) => modeRanksOn(env, mode, now);
+    const [xp, rank] = await Promise.all([gameXpOf(sql, current.id, game, now), on("crowd") || on("squads") ? gameRankOf(sql, current.id, game, now - ASK_WITHIN_MS, now, on) : null]);
+    return json({ xp, ...(rank ? { rank } : {}) });
+  }
   if (path === "/api/xp/test" && request.method === "POST") {
     // (Only where TEST_SWITCHES is "1" (local, e2e, staging), never an admin's on production: a jump there would be owed real level
     // rewards, crates, keys and boss picks. Review of #574, M1, Nov 9.)
     if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not allowed" }, 403);
-    const b = (await request.json().catch(() => ({}))) as { xp?: unknown } | null;
+    const b = (await jsonBody(request)) as { xp?: unknown } | null;
     const xp = await setTestXp(sql, current.id, b?.xp, now);
     return xp === null ? json({ message: "Bad XP" }, 400) : json({ xp });
   }
@@ -862,13 +1134,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const paused = isPaused(env, "rewards", now);
     if (path === "/api/quests" && request.method === "GET") return json(await questsAnswer(sql, current.id, now, paused));
     if (path === "/api/quests/reroll" && request.method === "POST") {
-      const b = (await request.json().catch(() => ({}))) as { quest?: unknown } | null;
+      const b = (await jsonBody(request)) as { quest?: unknown } | null;
       const done = await rerollQuest(sql, current.id, b?.quest, now);
       return done.ok ? json({ ok: true, quests: await questsAnswer(sql, current.id, now, paused) }) : json({ message: done.message }, 409);
     }
     if (path === "/api/quests/test" && request.method === "POST") {
       if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not allowed" }, 403);
-      const b = (await request.json().catch(() => ({}))) as { quests?: unknown } | null;
+      const b = (await jsonBody(request)) as { quests?: unknown } | null;
       return (await setTestQuests(sql, current.id, b?.quests, now)) ? json(await questsAnswer(sql, current.id, now, paused)) : json({ message: "Bad quests" }, 400);
     }
   }
@@ -877,6 +1149,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // saved as an account's. Solo resting (PAUSE_SOLO): no new run or floor; one under way still answers, finishes or stops. The bosses
   // resting are never dealt.
   if (path === "/api/tower" || path.startsWith("/api/tower/")) {
+    // (A guest where sign-in is set up: no Battle Tower, Dec 2: refused with the sign-up line, nothing read or dealt.)
+    if (limitedGuest(env, current)) return signUpFirst(GUEST_LINES.tower);
     // (A party copy played alone whose party floor's room has gone without its result: let go, free. The room is asked: tower.ts settleStale.)
     const lobbies = (env as { LOBBIES?: DurableObjectNamespace<import("./lobby-do.ts").Lobby> }).LOBBIES;
     const lobbyGone: LobbyGone | undefined = lobbies ? async (f) => (f.lobby ? !(await lobbies.get(lobbies.idFromName(f.lobby)).holdsTowerFloor(f.id)) : null) : undefined;
@@ -888,21 +1162,38 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // and now by the server's clock (`game`: its id from /api/xp/solo/start); the moves, the win, a resign, leaving (`left`: removed
   // for idling) and a test switch are the device's word, so they can only lower it. A result the server never timed (no `game`, or
   // one already ended) earns no XP at all; a win needs XP.soloWinMinMinutes of the server's time and is capped (XP.soloWinsPerDay
-  // a day), and the time too (XP.soloMinutesPerDay a day). Review M1 and M2, Nov 9. Answers {ok, xp}.
+  // a day), and the time too (XP.soloMinutesPerDay a day). Review M1 and M2, Nov 9. Since Dec 3 (the money review's issue 1,
+  // SOLO_CHECK) it carries the game (`log`: chess's checkSoloLog) and pays only when the server's replay takes it, in the mode its
+  // start named: your moves are those the replay ties to its boards, and a win one its boards show (never Classic's, which sends no
+  // boards: the review of #1192). Else nothing ("No XP: we couldn't check this game."), and the result is kept with no moves (so it
+  // counts for no Welcome Crate). Since Dec 3 (SOLO_PAY, Eric's option 2) it pays coins only from the day's SOLO_PAY.coinsPerDay (Dec 5) and leaves its level rewards owed for the next
+  // game that earns coins; XP, the daily reward and quests as before. Answers {ok, xp}.
   if (path === "/api/results" && request.method === "POST") {
-    const b = (await request.json().catch(() => null)) as
-      | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown })
+    const b = (await jsonBody(request)) as
+      | (Partial<MatchResult> & { game?: unknown; won?: unknown; resigned?: unknown; left?: unknown; test?: unknown; tower?: unknown; resent?: unknown; bossLevel?: unknown; log?: unknown })
       | null;
     if (!b || typeof b.placement !== "number" || typeof b.players !== "number") return json({ message: "Bad result" }, 400);
+    // (A guest's Boss Battle against a boss beyond a guest's (Dec 2, guest.ts): never recorded, timed or counted. The battle itself is
+    // played on the device; the app greys those bosses.)
+    if (b.mode === "boss" && typeof b.bossId === "string" && limitedGuest(env, current) && !guestMayMeet(b.bossId)) return signUpFirst(GUEST_LINES.boss);
     const timed = await endSoloGame(sql, current.id, b.game, now);
+    const mode: SoloMode = b.mode === "crowd" || b.mode === "boss" ? b.mode : "classic";
     // (An app from before XP sends no moves: NULL, as for every result from before.)
-    const moves = typeof b.moves === "number" && Number.isFinite(b.moves) ? Math.max(0, Math.min(10_000, Math.round(b.moves))) : null;
+    const claimed = typeof b.moves === "number" && Number.isFinite(b.moves) ? Math.max(0, Math.min(10_000, Math.round(b.moves))) : null;
     const tested = timed?.testMinutes === SOLO_TESTED;
     const forced = tested ? null : (timed?.testMinutes ?? null);
     // (`resent`: a finished game's result the device kept and sends again (SOLO_ABANDON, Nov 22), the device's word, which can only
     // lower: the server's clock ran on after the game, so it pays no time, and so no win (XP.soloWinMinMinutes) nor the daily reward's
     // minutes. Airplane mode can't stretch a short game.)
     const ms = b.resent === true ? 0 : forced !== null ? forced * 60_000 : (timed?.ms ?? 0);
+    // (The game itself, replayed (Dec 3, SOLO_CHECK): in the mode its start named, every move legal, the time the server's clock
+    // allows, and the moves and the win it holds. A result sent again has no time of its own to check.)
+    const check = timed ? checkSoloLog(b.log, { mode, won: b.won === true, ms: b.resent === true ? null : ms }) : null;
+    const checked = check?.ok === true && timed?.mode === mode ? check : null;
+    // (Your moves: what the device says, never more than the replay counted; none for a game the check didn't take. A test server's
+    // ?xpgame game keeps what the device says, as it always counted "with enough moves" (TEST_SWITCHES only). Fair play's boss results
+    // guard below keeps what the device said: a made-up result is what it looks for.)
+    const moves = !timed || claimed === null ? claimed : !checked ? 0 : forced !== null ? claimed : Math.min(claimed, checked.turns);
     const xp = !timed
       ? null
       : await grantXp(sql, current.id, {
@@ -910,12 +1201,16 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
           facts: {
             ms,
             moves: forced !== null ? Math.max(moves ?? 0, XP.minMoves) : (moves ?? 0),
-            won: b.won === true && ms >= XP.soloWinMinMinutes * 60_000,
+            won: !!checked?.won && ms >= XP.soloWinMinMinutes * 60_000,
             resigned: b.resigned === true,
             abandoned: b.left === true,
             test: tested || (forced === null && b.test === true),
+            unchecked: !checked,
           },
           cap: "solo",
+          // (The device reported it: SOLO_PAY (Eric's option 2, Dec 3), coins only from the day's SOLO_PAY.coinsPerDay, and its levels wait. A Battle Tower floor too, until its
+          // floors are played in a room: `tower` is the device's word as much as the rest.)
+          soloPay: "device",
           signedInOnly: signInRequired(env),
           now,
           paused: isPaused(env, "rewards", now),
@@ -926,20 +1221,57 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
           console.log(`xp for a solo game: ${String(e)}`);
           return null;
         });
-    const { game: _game, won: _won, resigned: _resigned, left: _left, test: _test, tower: _tower, resent: _resent, ...result } = b;
+    const { game: _game, won: _won, resigned: _resigned, left: _left, test: _test, tower: _tower, resent: _resent, bossLevel: _bossLevel, log: _log, ...result } = b;
     // (`playMs`: the server's time, as XP counted it (a test server's ?xpgame minutes included); none for a game it never timed. The
     // Welcome Crate counts a solo game only with WELCOME_GIFT.soloMinSeconds of it and XP.minMoves moves: Nov 10.)
     // (Once per game (SOLO_ABANDON, Nov 22): a game already recorded, as left after its minMoves-th move or by an earlier post, writes nothing.)
     const soloGame = soloGameKey(b.game);
     await recordResult(sql, current.id, { ...result, online: false, mode: b.mode === "crowd" || b.mode === "boss" ? b.mode : "classic", playMs: timed ? ms : null, moves, xp } as MatchResult, now, soloGame ? { soloGame } : undefined);
+    // (Fair play's boss results guard (fairplay-bosses.ts): a solo boss battle, Boss alone (you alone) or a Solo raid (bots beside you,
+    // recorded and never weighed). A tower floor's is the tower's routes' (tower.ts), never this post's. All the device's word but its
+    // time, the server's clock (none for a game never timed or sent again). A test game, never. Keyed by its game; one with no game id
+    // by what it says and its 10 minutes, so the same post sent again then or in the 10 minutes after writes nothing (#1088, N6).)
+    if (b.mode === "boss" && b.tower !== true && b.test !== true && !tested) {
+      const outcome = outcomeOf(typeof b.teamWon === "boolean" ? b.teamWon : null);
+      const level = bossLevelOf(b.bossLevel);
+      const said = `${typeof b.bossId === "string" && bossDef(b.bossId) ? b.bossId : "-"}:${level ?? "-"}:${outcome}:${claimed ?? "-"}:${b.players}`;
+      const untimed = (k: number) => `solo:untimed:${said}:${Math.floor(now / UNTIMED_MS) - k}`;
+      await recordBossBattle(
+        sql,
+        current.id,
+        {
+          kind: b.players === 1 ? "alone" : "raid",
+          battle: soloGame ? `solo:${soloGame}` : untimed(0),
+          ...(soloGame ? {} : { unless: untimed(1) }),
+          boss: typeof b.bossId === "string" ? b.bossId : null,
+          level,
+          outcome,
+          moves: claimed,
+          ms: timed && b.resent !== true ? timed.ms : null,
+        },
+        now,
+      );
+    }
     // (A finished game: maybe the Welcome Crate, once ever. The app's next /api/me shows it.)
     await grantWelcomeCrate(sql, current.id, now).catch(() => false);
     return json({ ok: true, xp });
   }
 
-  // POST /api/auth/logout: a fresh guest account on this device.
-  if (path === "/api/auth/logout" && request.method === "POST") {
-    if (token) {
+  // POST /api/auth/guest-start (Eric, Dec 3): "Play as a guest" on the landing page, counted for the day (funnel.ts: a number, nothing about
+  // who). Only from a guest's own session, so a signed-in account or a request with no session counts nothing.
+  if (path === "/api/auth/guest-start" && request.method === "POST") {
+    if (current && !isSignedIn(current)) await countFunnel(sql, "guest", now);
+    return json({ ok: true });
+  }
+
+  // POST /api/auth/logout: a fresh guest account on this device. POST /api/auth/logout/everywhere (Settings' "Sign out everywhere", Dec 3):
+  // every session of a signed-in account ends (another device, a copied cookie), then the same. A guest has only this device's.
+  const everywhere = path === "/api/auth/logout/everywhere";
+  if ((path === "/api/auth/logout" || everywhere) && request.method === "POST") {
+    if (everywhere && isSignedIn(current)) {
+      forgetUser(current.id);
+      await endAllSessions(sql, current.id);
+    } else if (token) {
       forgetToken(token);
       await endSession(sql, token);
     }

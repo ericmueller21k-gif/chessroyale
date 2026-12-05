@@ -1,7 +1,8 @@
-import type { JSX } from "preact";
-import { useLayoutEffect, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type ShopSlot } from "@chessroyale/core";
-import { account, buyShopItem } from "../account.ts";
+import type { ComponentChildren, JSX } from "preact";
+import { ChatText, sayLabel } from "../chat-emoji.tsx";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, keyPrice, pausedLine, shopItem, shopOffersPack, shopPrice, shortOfCoins, discountLabel, wornFromLocker, type ShopSlot } from "@chessroyale/core";
+import { account, buyCrateKey, buyShopItem } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, WinterCrateArt } from "../components/Items.tsx";
@@ -10,6 +11,7 @@ import { useAccount } from "./Profile.tsx";
 import { CratesPanel, LockerPanel } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
+import { CoinsPopup } from "./Coins.tsx";
 import { isPaused, useServerStatus } from "../status.ts";
 
 /**
@@ -17,7 +19,7 @@ import { isPaused, useServerStatus } from "../status.ts";
  * with your crate items (one place to wear things, Eric, Oct 8, 2026). Chat packs are yours to use once you have
  * them. Your choices are saved to your account.
  */
-export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: "shop" | "crates" | "locker" | "chat" }) {
+export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void; initial?: "shop" | "crates" | "locker" | "chat"; onHandbook?: (section: string) => void }) {
   const { profile, config } = useAccount();
   useServerStatus();
   // (A profile's locked quick chat line opens it on the chat packs.)
@@ -33,6 +35,7 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shop = profile?.shop;
+  const [coins, setCoins] = useState(false);
   // (With every tab hidden, nothing of a hidden tab shows: no blurb, no items.)
   const shown = shopCategories.some((c) => c.slot === slot);
   const category = SHOP_CATEGORIES.find((c) => c.slot === slot) ?? SHOP_CATEGORIES[0]!;
@@ -62,9 +65,13 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
     <div class="screen shop">
       <div class="shop-head">
         <BackButton onClick={onBack} />
-        <span class="shop-coins" aria-label={`${shop?.coins ?? 0} coins`}>
+        {/* (The coin count opens the coin pop-up over the shop: Eric, Dec 2, "it should be like a pop-up, big pop-up".) */}
+        <button type="button" class="shop-coins shop-coins-buy" aria-label={`${shop?.coins ?? 0} coins. Get coins`} onClick={() => (play("menuSelect"), setCoins(true))}>
           <Coin size={30} /> {shop?.coins ?? 0}
-        </span>
+          <span class="shop-coins-plus" aria-hidden="true">
+            +
+          </span>
+        </button>
       </div>
       <div class="area-tabs" role="tablist">
         {(["shop", "crates", "locker"] as const).map((a) => (
@@ -87,7 +94,7 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
         <p class="muted">{config && (!config.accounts || profile) ? "The shop needs your account, which isn't available here." : "Loading the shop…"}</p>
       ) : (
         <>
-          <ShopPage />
+          <ShopPage onCrates={() => setArea("crates")} />
           <div class="shop-tabs" role="tablist">
             {shopCategories.map((c) => (
               <button type="button" role="tab" key={c.slot} aria-selected={c.slot === slot} class={c.slot === slot ? "on" : ""} onClick={() => setSlot(c.slot)}>
@@ -104,18 +111,33 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
           {error && <p class="shop-error">{error}</p>}
           {slot === "chat" && gotPack && <GotPackNote got={gotPack} />}
           <div class="shop-grid">
-            {SHOP_ITEMS.filter((i) => shown && i.slot === slot && (i.slot !== "chat" || shopOffersPack(i.look.pack ?? ""))).map((item) => {
+            {/* (A paid chat pack retired from chat, Dec 3, shows greyed until it's redrawn: nothing hidden. The free Basics left for good.) */}
+            {SHOP_ITEMS.filter((i) => shown && i.slot === slot && (i.slot !== "chat" || shopOffersPack(i.look.pack ?? "") || !!chatPack(i.look.pack ?? "")?.retired && !chatPack(i.look.pack ?? "")?.free)).map((item) => {
               const owned = shop.owned.includes(item.id);
               const equipped = item.slot !== "chat" && shop.equipped[item.slot] === item.id;
               // Chat packs: their lines are the preview, and owning one is all it takes (nothing to equip).
               const pack = item.slot === "chat" ? chatPack(item.look.pack ?? "") : undefined;
+              if (pack?.retired) {
+                return (
+                  <div key={item.id} class="shop-item chat-pack retired" aria-disabled="true">
+                    <div class="shop-preview" />
+                    <strong>{item.name}</strong>
+                    <span class="muted small">{RETIRED_PACK}</span>
+                    <button type="button" class="btn btn-small" disabled>
+                      {owned ? "Yours" : "Not on sale"}
+                    </button>
+                  </div>
+                );
+              }
               return (
                 <div key={item.id} class={`shop-item${equipped ? " equipped" : ""}${pack ? " chat-pack" : ""}`}>
                   <div class="shop-preview">
                     {pack ? (
-                      <div class={`chat-pack-lines${pack.kind === "emoji" ? " emoji" : ""}`} aria-label={`${pack.name}: ${pack.lines.map((l) => l.text).join(", ")}`}>
+                      <div class={`chat-pack-lines${pack.kind === "emoji" ? " emoji" : ""}`} aria-label={`${pack.name}: ${pack.lines.map((l) => sayLabel({ ...l, kind: pack.kind === "emoji" ? "emoji" : "phrase" })).join(", ")}`}>
                         {pack.lines.slice(0, pack.kind === "emoji" ? 8 : 4).map((l) => (
-                          <span key={l.id}>{l.text}</span>
+                          <span key={l.id}>
+                            <ChatText text={l.text} />
+                          </span>
                         ))}
                         {pack.kind !== "emoji" && pack.lines.length > 4 && <span class="more">+{pack.lines.length - 4} more</span>}
                       </div>
@@ -149,7 +171,7 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
           </div>
           {slot === "chat" ? (
             <div class="shop-soon shop-chat-foot">
-              <p class="muted small">Quick chat is in online 50 v 50 matches and Boss Battles: preset lines only, no typing.</p>
+              <p class="muted small">Your quick lines and emoji are one tap away in every match's chat.</p>
               <button type="button" class="btn btn-small" onClick={pickInProfile}>
                 Choose your lines and emoji in your profile ›
               </button>
@@ -161,9 +183,13 @@ export function ShopScreen({ onBack, initial }: { onBack: () => void; initial?: 
       )}
         </>
       )}
+      {coins && <CoinsPopup onClose={() => setCoins(false)} onHandbook={onHandbook} />}
     </div>
   );
 }
+
+/** A paid chat pack's card while it's off sale to be redrawn in our pixel art (Dec 3: no system emoji in chat). */
+const RETIRED_PACK = "This pack is being redrawn.";
 
 /** Your profile, at its Quick chat and emoji section (closing it comes back to the shop). */
 const pickInProfile = () => openProfile({ you: true, name: account().profile?.user.name ?? "", section: "chat" });
@@ -197,12 +223,15 @@ function GotPackNote({ got }: { got: { pack: string; added: string[]; left: numb
 }
 
 type Offer = keyof typeof SHOP.prices;
-/** The grid's cards, in the mockup's order (Eric, Nov 9), then the key. Their prices are SHOP.prices; the clock is SHOP.limited. */
+/**
+ * The grid's cards, in the mockup's order (Eric, Nov 9), then the key. Their prices are SHOP.prices; the clock is SHOP.limited (none
+ * since Dec 3). The Gift and Beta crates' lines said "limited-time" until Dec 3, as their clocks did: nothing in the shop rotates yet.
+ */
 const CARDS: readonly { id: Exclude<Offer, "bundle">; name: string; line: string; Art: () => JSX.Element }[] = [
   { id: "boss", name: "Boss Crate", line: "A random boss's crate. Opens without a key.", Art: () => <BossCrateArt /> },
   { id: "hunchess", name: "HunChess Crate", line: "A classic crate with a variety of rewards.", Art: HunchessCrateArt },
-  { id: "gift", name: "Gift Crate", line: "A limited-time crate with special rewards.", Art: WinterCrateArt },
-  { id: "beta", name: "Beta Crate", line: "A limited-time crate for early supporters.", Art: BetaCrateArt },
+  { id: "gift", name: "Gift Crate", line: "A crate with special rewards.", Art: WinterCrateArt },
+  { id: "beta", name: "Beta Crate", line: "A crate for early supporters.", Art: BetaCrateArt },
   { id: "key", name: "Crate Key", line: "Opens one crate.", Art: KeyArt },
 ];
 const POP = {
@@ -211,17 +240,20 @@ const POP = {
 } as const;
 
 /**
- * The Shop tab's page (Eric's mockup, Nov 9, in our own art): the special offer, then the crates and the key. Look only: a price
- * tapped says "Buying opens soon" (the buttons are there, nothing hidden). With SHOP.discount on, every card and the bundle wear its
- * red ribbon ("50% OFF") and their pills strike the full price through beside the discounted one.
+ * The Shop tab's page (Eric's mockup, Nov 9, in our own art): the special offer, then the crates and the key. The Crate Key's price
+ * buys a key for coins (Dec 3: KeyPop); every other price tapped says "Buying opens soon" (the buttons are there, nothing hidden). With
+ * SHOP.discount on (0 since Dec 3), every card and the bundle wear its red ribbon ("50% OFF") and their pills strike the full price
+ * through beside the discounted one. `onCrates`: the Crates tab, where a bought key opens a crate.
  */
-function ShopPage() {
-  const [pop, setPop] = useState<keyof typeof POP | null>(null);
+function ShopPage({ onCrates }: { onCrates: () => void }) {
+  const [pop, setPop] = useState<keyof typeof POP | "key" | null>(null);
   const ribbon = discountLabel();
   const soon = () => setPop("soon");
   return (
     <>
-      <p class="muted shop-line">{ribbon ? `Everything in the shop is ${ribbon.replace(" OFF", " off")} during beta.` : "Buying opens soon."}</p>
+      <p class="muted shop-line">
+        {ribbon ? `Everything in the shop is ${ribbon.replace(" OFF", " off")} during beta.` : "You can buy crate keys with coins now. The rest of the shop opens soon."}
+      </p>
       <section class="shop-offer" data-offer="bundle" aria-label="Special offer: Crate + Key Bundle">
         <span class="shop-offer-tab">
           <svg viewBox="0 0 20 14" aria-hidden="true">
@@ -246,6 +278,8 @@ function ShopPage() {
           <Price id="bundle" onTap={soon} />
         </div>
       </section>
+      {/* (The cards' room: five a row on a computer where it's 540 px or more, styles.css.) */}
+      <div class="shop-cards-room">
       <div class="shop-cards">
         {CARDS.map(({ id, name, line, Art }) => (
           <div key={id} class="shop-card" data-offer={id}>
@@ -263,16 +297,17 @@ function ShopPage() {
             </span>
             <strong>{name}</strong>
             <span class="shop-card-line">{line}</span>
-            <Price id={id} onTap={soon} />
+            <Price id={id} onTap={id === "key" ? () => (play("menuSelect"), setPop("key")) : soon} />
           </div>
         ))}
       </div>
-      {pop && <ShopPop text={POP[pop]} onClose={() => setPop(null)} />}
+      </div>
+      {pop === "key" ? <KeyPop onClose={() => setPop(null)} onCrates={onCrates} /> : pop && <ShopPop text={POP[pop]} onClose={() => setPop(null)} />}
     </>
   );
 }
 
-/** A price pill (a button: look only for now): the coin, the full price struck through while the discount is on, the price to pay. */
+/** A price pill (a button): the coin, the full price struck through while the discount is on, the price to pay. */
 function Price({ id, onTap }: { id: Offer; onTap: () => void }) {
   const full = SHOP.prices[id];
   const now = shopPrice(full);
@@ -285,23 +320,105 @@ function Price({ id, onTap }: { id: Offer; onTap: () => void }) {
   );
 }
 
-/** The shop's small pop-up (the limited clock's words, "Buying opens soon"): OK, Escape or a tap outside closes it. */
-function ShopPop({ text, onClose }: { text: string; onClose: () => void }) {
+/**
+ * The shop's small pop-up (the limited clock's words, "Buying opens soon", the key's buy): OK (or `children`, its own buttons), Escape
+ * or a tap outside closes it.
+ */
+function ShopPop({ text, onClose, children, class: cls }: { text: string; onClose: () => void; children?: ComponentChildren; class?: string }) {
+  // (The latest onClose, so the listener below stays the one added as it opened.)
+  const close = useRef(onClose);
+  close.current = onClose;
   // (A layout effect: an effect waits for a paint, and an Escape pressed as it opened was lost: shop.spec.ts, CI, Nov 11.)
   useLayoutEffect(() => {
     // (Its Escape is its own, heard first: nothing under it (the inventory layer, a screen) acts on it too.)
-    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onClose());
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), close.current());
     addEventListener("keydown", key, true);
     return () => removeEventListener("keydown", key, true);
-  }, [onClose]);
+  }, []);
   return (
-    <div class="locker-dialog-back" onClick={onClose}>
-      <div class="shop-pop" role="dialog" aria-modal="true" aria-label="Shop" onClick={(e) => e.stopPropagation()}>
+    <div class="locker-dialog-back" onClick={() => close.current()}>
+      <div class={`shop-pop${cls ? ` ${cls}` : ""}`} role="dialog" aria-modal="true" aria-label="Shop" onClick={(e) => e.stopPropagation()}>
         <p>{text}</p>
-        <button type="button" class="btn btn-small btn-primary" autoFocus onClick={onClose}>
-          OK
-        </button>
+        {children ?? (
+          <button type="button" class="btn btn-small btn-primary" autoFocus onClick={onClose}>
+            OK
+          </button>
+        )}
       </div>
     </div>
+  );
+}
+
+type KeyStep = { at: "ask" } | { at: "busy" } | { at: "done"; keys: number } | { at: "refused"; text: string; short: boolean };
+
+/**
+ * The Crate Key card's buy (Dec 3; docs/decisions/2026-12-03-keys-for-coins.md), in the shop's pop-up: "Buy a Crate Key for 100
+ * coins?" with Buy and Cancel; short of coins, "You need 100 coins. You have 40." with Buy grayed. Buy sends one request (buyCrateKey:
+ * the server buys once per tap, a retry included); while it's out both buttons are grayed, a second tap does nothing, and a close asked
+ * for (Escape, a tap outside) waits for the answer. Bought: the coin count at the top drops, and the pop-up says how many keys you have,
+ * with Go to Crates and Done. Refused: the server's line and nothing moved. An answer that never came: "We couldn't reach the server.
+ * Tap Buy to try again.", the coins read again, and Buy asks about the same buy (buyCrateKey keeps its request id until the server
+ * answers, in this pop-up or a later one), so the server answers the first buy and never charges a second (PR #1218's reviews, M1 and
+ * D1). The pop-up keeps its size: its words sit in a two-line box and its two buttons change in place.
+ */
+function KeyPop({ onClose, onCrates }: { onClose: () => void; onCrates: () => void }) {
+  const { profile } = useAccount();
+  const coins = profile?.shop?.coins ?? 0;
+  const price = keyPrice();
+  const [step, setStep] = useState<KeyStep>({ at: "ask" });
+  const sending = useRef(false);
+  const closeAfter = useRef(false);
+  const busy = step.at === "busy";
+  // (Short as the pop-up asks: once Buy is out, the coins the answer brings back don't change its words before they say it's bought.)
+  const short = step.at === "refused" ? step.short : step.at === "ask" && coins < price;
+  const buy = async () => {
+    if (sending.current || short) return;
+    sending.current = true;
+    setStep({ at: "busy" });
+    try {
+      await buyCrateKey();
+      play("sell");
+      setStep({ at: "done", keys: account().profile?.locker?.keys ?? 0 });
+    } catch (e) {
+      setStep({ at: "refused", text: e instanceof Error ? e.message : "Something went wrong.", short: (e as { status?: number }).status === 402 });
+    } finally {
+      sending.current = false;
+      if (closeAfter.current) onClose();
+    }
+  };
+  // (A close asked for while the buy is out is kept, never dropped: it closes as the answer lands.)
+  const close = () => (sending.current ? (closeAfter.current = true) : onClose());
+  const text =
+    step.at === "done"
+      ? `You bought a Crate Key. You have ${step.keys} crate ${step.keys === 1 ? "key" : "keys"}.`
+      : step.at === "refused"
+        ? step.text
+        : short
+          ? shortOfCoins(price, coins)
+          : `Buy a Crate Key for ${price.toLocaleString("en-US")} coins?`;
+  return (
+    <ShopPop text={text} onClose={close} class="shop-pop-key">
+      <span class="shop-pop-buttons">
+        {step.at === "done" ? (
+          <>
+            <button type="button" class="btn btn-small btn-primary" onClick={() => (play("menuSelect"), onCrates())}>
+              Go to Crates
+            </button>
+            <button type="button" class="btn btn-small" autoFocus onClick={onClose}>
+              Done
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" class="btn btn-small btn-primary" autoFocus={!short} disabled={busy || short} onClick={() => void buy()}>
+              Buy
+            </button>
+            <button type="button" class="btn btn-small" autoFocus={short} disabled={busy} onClick={onClose}>
+              Cancel
+            </button>
+          </>
+        )}
+      </span>
+    </ShopPop>
   );
 }

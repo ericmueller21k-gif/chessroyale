@@ -342,6 +342,8 @@ const boardOf = (b: Battle): BoardState => b.boards.get(b.state.boards[0]!)!;
 /** Birdie: his train smashes the one piece of yours left on a warned line; his fall makes him Armored Birdie. */
 export const BIRDIE: BossRules = {
   id: "birdie",
+  // (What plays while he thinks, his thinking waiting for it: his train and his fall. BossRules.turnHoldMs.)
+  turnHoldMs: (view, _state, t) => t.birdieTurnMs(view),
   // The Fall comes at the start of his turn (afterCrowdMove), never with a warning: the admins' trigger is kept until then.
   ultimateOnHisTurn: true,
   ultimateOnce: true,

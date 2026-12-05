@@ -6,11 +6,8 @@ const FILES = __FILES__;
 // The Maia box (/engine/maia/: the worker, its runtime and the model, about 40 MB): not precached, but kept once
 // fetched (a battle that uses it, or the boss menu's prefetch), in a cache named by its files' contents.
 const MAIA = "__MAIA__";
-// Media streamed by an <audio> element (the Colosseum's hour of ambience): never precached nor answered here, so the
-// browser's own Range requests go straight to the network (Safari won't stream media through a service worker's reply).
-const STREAMED = ["/sounds/colosseum/ambient.mp3"];
 // Pictures (not precached: vite.config.ts's LAZY_FILES, the same test): kept in this version's cache the first time they're
-// shown, then answered from it. The landing page's demo video (/media/) streams from the network like the ambience.
+// shown, then answered from it. The landing page's demo video (/media/) streams from the network.
 const LAZY = /\.(png|jpe?g|webp|gif|avif)$/;
 // The bosses' music (/music/, not precached: fetched after the town's first frame or when a battle needs it, music.ts): kept once
 // fetched in MUSIC_CACHE, which every version shares, each piece with its contents' hash (HASH_HEADER), and answered from it only
@@ -18,6 +15,17 @@ const LAZY = /\.(png|jpe?g|webp|gif|avif)$/;
 const MUSIC = "/music/";
 const MUSIC_CACHE = "brc-music";
 const MUSIC_HASHES = __MUSIC_HASHES__;
+
+// The baked town (/town-pictures/, Nov 28: Chess Town's pictures as the build painted them, and their manifest): not precached, as the
+// music isn't: fetched by the town's loading screen, or by home when idle (town/baked-files.ts), then kept in this version's cache. Each
+// is named by its contents (TOWN_FILE), so it's answered from any version's cache, and a new version copies over the ones an older
+// version keeps (precache): a deploy fetches only the groups it changed, and a deploy that leaves the town alone fetches none.
+const TOWN_FILES = __TOWN_FILES__;
+// (A baked file's path: filled in from the bake's own test of a name, the app's town/manifest.ts TOWN_FILE_PATH, so the two can't drift.)
+const TOWN_FILE = __TOWN_FILE_PATH__;
+
+// The app's page (the server sends it for any path it doesn't have: the single-page app's fallback), never kept as a file.
+const isPage = (res) => (res.headers.get("content-type") ?? "").includes("text/html");
 
 // Each precached file's contents' hash (but under /assets/, where Vite puts it in the name), kept on its cached copy as HASH_HEADER.
 const HASHES = __HASHES__;
@@ -28,17 +36,21 @@ const HASH_HEADER = "x-brc-hash";
 // for those, 2.7 s now). After a deploy only what changed is downloaded: a file an older version keeps with the same contents (the
 // same name under /assets/, else the same hash) is copied over (a deploy's update: 3.8 MB before). A file already in this version's
 // cache (an install tried before) is left as it is.
+// Only the file itself is kept (Nov 28, the review of phase 1b): a 200, and under /assets/ never the app's page (a deploy caught half
+// way answers a file it doesn't have yet with the page; kept under a name that carries its contents' hash, every later version would
+// have copied it). Anything else fails this install, and the browser tries again at its next check.
 async function precache() {
   const cache = await caches.open(VERSION);
   for (const file of FILES) {
     if (await cache.match(file)) continue;
+    const hashed = file.startsWith("/assets/");
     const kept = await caches.match(file);
-    if (kept && (file.startsWith("/assets/") || (HASHES[file] && kept.headers.get(HASH_HEADER) === HASHES[file]))) {
+    if (kept && (hashed ? !isPage(kept) : HASHES[file] && kept.headers.get(HASH_HEADER) === HASHES[file])) {
       await cache.put(file, kept);
       continue;
     }
     const res = await fetch(file, { priority: "low" });
-    if (!res.ok) throw new Error(`precache: ${file} ${res.status}`);
+    if (res.status !== 200 || (hashed && isPage(res))) throw new Error(`precache: ${file} ${res.status}${res.status === 200 ? " (the app's page)" : ""}`);
     if (!HASHES[file]) await cache.put(file, res);
     else {
       const headers = new Headers(res.headers);
@@ -46,10 +58,36 @@ async function precache() {
       await cache.put(file, new Response(res.body, { status: res.status, statusText: res.statusText, headers }));
     }
   }
+  // (The baked town's files an older version keeps: copied, never fetched here. A saving only: a copy that fails (no room left) never
+  // fails the install, and the town fetches that file again.)
+  try {
+    for (const file of TOWN_FILES) {
+      if (await cache.match(file)) continue;
+      const kept = await caches.match(file);
+      if (kept) await cache.put(file, kept);
+    }
+  } catch {
+    // (Fetched again when the town asks.)
+  }
+}
+
+// The API goes straight to the network, never through this worker (Dec 2), where the browser can route requests past it (Chrome's static
+// routes; elsewhere the fetch handler below lets it pass). The town's heartbeat and the live counts ask every few seconds, and each ask
+// woke this worker and kept it running. After a deploy that kept the old worker from going: Chrome stops it to let the next one take over,
+// and a heartbeat arriving as it stopped started it again, as a fresh worker no longer marked to go. That worker then waits for 30 s with
+// no event before it lets go, and the heartbeats never gave it one, so the new version waited up to Chrome's 5-minute limit (town.spec's
+// "an old tab after a deploy", Nov 19 to Dec 2). (A route that can't be added fails nothing: the fetch handler still lets the API pass.)
+function routeApiPast(event) {
+  try {
+    return event.addRoutes?.([{ condition: { urlPattern: "/api/*" }, source: "network" }]).catch(() => undefined);
+  } catch {
+    return undefined;
+  }
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(precache().then(() => self.skipWaiting()));
+  const routed = routeApiPast(event);
+  event.waitUntil(Promise.all([routed, precache()]).then(() => self.skipWaiting()));
 });
 
 // (The music cache's pieces that this version doesn't have, or has with other contents: let go.)
@@ -129,29 +167,42 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "brc-loaded") event.waitUntil(prune());
 });
 
+// The app's page on a return visit (Dec 3, the app audit): the network's answer if it comes within PAGE_WAIT_MS, else the kept copy. A
+// connection that has stopped answering (a phone between Wi-Fi and cell) never fails a request, so waiting for it to fail drew nothing,
+// not even the logo, for 30 s and more. With no copy kept (a first visit), the page waits for the network as any page does.
+const PAGE_WAIT_MS = __PAGE_WAIT_MS__;
+
+/** The app's page as this version keeps it (else as any version does), or null. */
+const keptPage = () =>
+  caches
+    .open(VERSION)
+    .then((cache) => cache.match("/"))
+    .then((kept) => kept || caches.match("/"))
+    .then((kept) => kept || null);
+
+function openPage(request) {
+  // (No answer at all, offline: the kept page, else the browser's own error.)
+  const network = fetch(request).catch(() => keptPage().then((kept) => kept || Response.error()));
+  const late = new Promise((ok) => setTimeout(ok, PAGE_WAIT_MS)).then(() => keptPage().then((kept) => kept || network));
+  return Promise.race([network, late]);
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || STREAMED.includes(url.pathname)) return;
+  if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   // (The landing page's demo video: streamed too, never cached.)
   if (url.pathname.startsWith("/media/")) return;
 
   // Every page (including /lobby/CODE invite links) is the single-page app. Fetch it fresh so an
-  // update shows up on the next open; fall back to the cached copy only when offline.
+  // update shows up on the next open; fall back to the cached copy when offline, or when the network hasn't answered in PAGE_WAIT_MS.
   // Whatever the network answers is passed on as it is: an error page, and the site's gate's redirect to its login (before launch,
   // Cloudflare Access; a page's request keeps its redirects for the browser to follow, so it comes here as an "opaqueredirect"), which
-  // the browser then follows. The cached app is only for no answer at all (the fetch failing: offline), never in place of an answer
-  // (Nov 20: the app shell running behind an expired gate, every /api/* call failing, and no way to the gate's login; site-gate.ts).
+  // the browser then follows. The cached app is only for no answer at all (the fetch failing: offline, or no answer in time), never in
+  // place of an answer (Nov 20: the app shell running behind an expired gate, every /api/* call failing, and no way to the gate's login;
+  // site-gate.ts). (A gate that answers only after PAGE_WAIT_MS: the kept app opens, and its first /api/* call finds the gate.)
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request).catch(() =>
-        caches
-          .open(VERSION)
-          .then((cache) => cache.match("/"))
-          .then((cached) => cached || caches.match("/"))
-          .then((cached) => cached || Response.error()),
-      ),
-    );
+    event.respondWith(openPage(request));
     return;
   }
 
@@ -194,8 +245,9 @@ self.addEventListener("fetch", (event) => {
   }
 
   // A file under /assets/ (Vite's names carry their contents' hash) from any version kept: an older tab's own files are its version's.
+  // The baked town's files too (TOWN_FILE: named by their contents).
   // Any other file (one name, whatever the version) from this version only, as the server would answer it: never an older copy.
-  const hashed = url.pathname.startsWith("/assets/");
+  const hashed = url.pathname.startsWith("/assets/") || TOWN_FILE.test(url.pathname);
   event.respondWith(
     (hashed ? caches.match(request) : caches.open(VERSION).then((cache) => cache.match(request))).then(
       (cached) =>
@@ -203,10 +255,13 @@ self.addEventListener("fetch", (event) => {
         fetch(request).then((res) => {
           // (And a Vite asset fetched here, a new version's while the old worker still answers: the next version's precache copies it.
           // Not a page sent for a file the server no longer has.)
-          const page = (res.headers.get("content-type") ?? "").includes("text/html");
-          if ((LAZY.test(url.pathname) || hashed) && res.ok && res.status === 200 && !page) {
+          // (A request the page stopped part way, home's fetch ahead as home closes: its copy fails, and nothing is kept.)
+          if ((LAZY.test(url.pathname) || hashed) && res.ok && res.status === 200 && !isPage(res)) {
             const copy = res.clone();
-            void caches.open(VERSION).then((cache) => cache.put(request, copy));
+            void caches
+              .open(VERSION)
+              .then((cache) => cache.put(request, copy))
+              .catch(() => undefined);
           }
           return res;
         }),

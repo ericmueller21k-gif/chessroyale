@@ -6,7 +6,7 @@ import { PAYMENTS, shopItem, type SpendPlan } from "@chessroyale/core";
 import { buyItem, createGuest, d1Sql, ensureSchema, grantReward, schemaParts, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, backfillLedger, cond, leg, ledgerAccount, ledgerCheck, ledgerMismatches, opStatements, spendLegs } from "../src/ledger.ts";
-import { answerBand, coinSplit, creditOpId, creditPurchase, recordCheckout, refundable, spendGuard, type PaidSession } from "../src/purchases.ts";
+import { answerBand, coinSplit, creditOpId, creditPurchase, eraseOldSales, recordCheckout, refundable, spendGuard, type PaidSession } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -21,7 +21,11 @@ import { memoryDb } from "./memory-db.ts";
  */
 
 // (Everything in the shop is free while SHOP_FREE is on: these spend coins, so it's off, as shop-buy.test.ts does.)
-vi.mock("@chessroyale/core", async (orig) => ({ ...(await orig<typeof import("@chessroyale/core")>()), SHOP_FREE: false }));
+// (Coin packs are on sale in these tests: PAYMENTS.live is the server's switch, off until the design's PR 12; purchases.ts salesOpen.)
+vi.mock("@chessroyale/core", async (orig) => {
+  const real = await orig<typeof import("@chessroyale/core")>();
+  return { ...real, SHOP_FREE: false, PAYMENTS: { ...real.PAYMENTS, live: true } };
+});
 
 const T0 = Date.UTC(2026, 10, 26, 12, 0);
 const DAY = 86_400_000;
@@ -96,7 +100,10 @@ describe("the migration, on a copy of the schema as it was before (live data, ev
     // (The wallet's rows gain the coin boost's three counts, at 0: payments PR 4, Nov 26.)
     kept.wallets = kept.wallets!.map((r) => ({ ...(r as object), boost_crates: 0, boost_minutes: 0, crate_bonus: 0 }));
     // (A result's row gains the Hidden Boss's forms count, NULL on every older row (no backfill): #990, Nov 27.)
-    kept.results = kept.results!.map((r) => ({ ...(r as object), forms_beaten: null }));
+    // (And a 50 v 50's rank points, NULL on every older row (no backfill): mode ranks PR 3, Nov 30. And whether a Squads rank is still
+    // to come, NULL on every older row: mode ranks PR 4's review fixes, Dec 2.)
+    // (And Rank Protection's share of a 50 v 50: its opponents and party, NULL on every older row: Dec 2.)
+    kept.results = kept.results!.map((r) => ({ ...(r as object), forms_beaten: null, rp: null, rank_wait: null, rp_opponents: null, rp_party: null }));
 
     // (As a request runs it: the D1 binding, its batches.)
     const live = d1Sql(d1);
@@ -532,6 +539,10 @@ describe("deleting the account, and Download my data", () => {
         expect.objectContaining({ session_id: "cs_test_B", status: "pending", remaining: 0, created_at: iso(T0 + 2), paid_at: null }),
       ],
       refunds: [{ session_id: "cs_test_A", kind: "coins", cents: 0, coins: 0, stripe_ref: "re_1", status: "done", comment: "Not for me.", created_at: iso(T0 + 3) }],
+      // (What an admin did to its payments, PR 10: none here; payments-admin.test.ts has one.)
+      adminActions: [],
+      // (Its email or Google id wasn't a closed account's: closed-accounts.test.ts has one that was.)
+      closedAccountBefore: false,
     });
     expect(data.account).toMatchObject({ buy_band: "18+", buy_band_at: iso(T0), refund_count: 0, hold_until: null, chargebacks: 0, closed_at: null, closed_reason: null, held_taps: 0 });
     expect(JSON.stringify(data)).not.toContain("cs_test_bo");
@@ -562,6 +573,30 @@ describe("deleting the account, and Download my data", () => {
     expect(await creditPurchase(sql, await paid(sql, "cs_test_A"), T0 + 7)).toEqual({ ok: false, why: "gone" });
     // (Only the day of the sale is kept: its exact time would lead to the credit's ledger legs (delta review D1).)
     expect(await rowOf(sql, "cs_test_A")).toMatchObject({ status: "paid", paid_at: T0 - (T0 % 86_400_000) });
+    // (And of its checkout: PR 7's delta review D1.)
+    expect(await sql.all("SELECT created_at FROM purchases WHERE user_id = 'deleted' ORDER BY session_id")).toEqual([{ created_at: T0 - (T0 % 86_400_000) }, { created_at: T0 - (T0 % 86_400_000) }]);
+  });
+
+  it("a deleted buyer's sales records are erased PAYMENTS.salesKeepYears after each sale, as the privacy policy says; a live account's never (Dec 3, the money review)", async () => {
+    const { sql } = await world();
+    const YEARS = PAYMENTS.salesKeepYears * 365 * DAY;
+    const ann = await signedIn(sql, "ann@example.com");
+    await buy(sql, ann, 200, "cs_test_old_1", T0);
+    await buy(sql, ann, 520, "cs_test_old_2", T0 + 30 * DAY);
+    await deleteAccount(sql, ann, T0 + 60 * DAY);
+    await sql.run("INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, status, created_at) VALUES ('deleted:x', 'cs_test_old_1', 'deleted', 'chargeback', 199, 0, 'lost', ?)", T0);
+    const bo = await signedIn(sql, "bo@example.com");
+    await buy(sql, bo, 200, "cs_test_live_1", T0);
+    const sessions = async () => (await sql.all<{ session_id: string }>("SELECT session_id FROM purchases ORDER BY session_id")).map((r) => r.session_id);
+    // The day before its 7 years: all kept.
+    await eraseOldSales(sql, T0 + YEARS - DAY);
+    expect(await sessions()).toEqual(["cs_test_live_1", "cs_test_old_1", "cs_test_old_2"]);
+    // 7 years after the first sale: it and its refund go; the later sale and the live account's stay.
+    await eraseOldSales(sql, T0 + YEARS + DAY);
+    expect(await sessions()).toEqual(["cs_test_live_1", "cs_test_old_2"]);
+    expect(await sql.all("SELECT op_id FROM refunds")).toEqual([]);
+    await eraseOldSales(sql, T0 + 30 * DAY + YEARS + DAY);
+    expect(await sessions()).toEqual(["cs_test_live_1"]);
   });
 
   it("a deleted buyer's kept purchase and refund rows lead to no ledger row, so not to the account's history (review M1)", async () => {
@@ -592,10 +627,17 @@ describe("deleting the account, and Download my data", () => {
         user,
       );
     expect((await history(ann.id)).length).toBeGreaterThan(3);
-    // And by time (delta review D1): a sale's paid_at is its credit legs' created_at, a refund row's created_at its op's.
+    // And by time (delta review D1): a sale's paid_at is its credit legs' created_at, a refund row's created_at its op's. And a sale's
+    // created_at is its checkout's: its credit legs of its coins follow within the hour (PR 7's delta review D1: the order number finds
+    // a kept row, and its exact created_at led to them).
     const byTime = async () => [
       ...(await sql.all(
         `SELECT DISTINCT l2.reason FROM purchases p JOIN ledger l ON l.reason = 'purchase' AND l.created_at = p.paid_at AND l.delta = p.coins
+         JOIN ledger l2 ON l2.account = l.account WHERE p.payment_intent = 'pi_cs_test_A'`,
+      )),
+      ...(await sql.all(
+        `SELECT DISTINCT l2.reason FROM purchases p JOIN ledger l ON l.reason = 'purchase' AND l.delta = p.coins
+         AND l.created_at BETWEEN p.created_at AND p.created_at + 3600000
          JOIN ledger l2 ON l2.account = l.account WHERE p.payment_intent = 'pi_cs_test_A'`,
       )),
       ...(await sql.all(

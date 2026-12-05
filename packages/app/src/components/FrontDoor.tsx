@@ -1,10 +1,10 @@
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { FRONT_DOOR, divisionTitle, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot } from "@chessroyale/core";
 import type { HomeRankLine } from "../ranked.ts";
 import { Avatar } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
-import type { LiveCounts } from "../live.ts";
+import { liveLineParts, type LiveCounts } from "../live.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 
 /**
@@ -13,11 +13,12 @@ import { testSwitchesAllowed } from "../test-switches.ts";
  * Avatar; nothing here draws an item.
  */
 
-/** "Hun" + "Chess" in gold. */
+/** "Hun" + "Chess" in gold, then ™ (Eric, Dec 1: wherever the wordmark shows; ™ needs no filing, never ®). */
 export function Logo({ onClick }: { onClick?: () => void }) {
   const inner = (
     <>
       Hun<span>Chess</span>
+      <sup class="fd-tm">™</sup>
     </>
   );
   return onClick ? (
@@ -26,6 +27,24 @@ export function Logo({ onClick }: { onClick?: () => void }) {
     </button>
   ) : (
     <div class="fd-logo">{inner}</div>
+  );
+}
+
+/**
+ * "Chess first ⓘ" under the wordmark (Eric, Dec 1: "a little thing in blue underneath it... the whole thing is clickable, and then it
+ * brings up the page"): small, in the link blue, the whole line one tap target at least 44 px tall (its padding, which takes no room:
+ * styles.css `.fd-chess-first`). Opens the Handbook at Chess first.
+ */
+export function ChessFirst({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" class="fd-chess-first" onClick={onClick} aria-label="Chess first: our commitment">
+      Chess first
+      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.6" />
+        <circle cx="8" cy="4.9" r="1" fill="currentColor" />
+        <path d="M8 7.2v4.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+      </svg>
+    </button>
   );
 }
 
@@ -176,11 +195,26 @@ export function FdButton({
   );
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+/**
+ * "● 1,234 games played today" (with LIVE_LINE.showOnline, "● 214 online · 1,234 games played today"), from the server (an empty line
+ * of the same height until then).
+ */
+/** One part of the live line, its number in HunChess gold and bold ("1,234" of "1,234 games played today": Eric, Nov 28). */
+export function LivePart({ text }: { text: string }) {
+  const m = /^([\d,]+)(.*)$/.exec(text);
+  return m ? (
+    <>
+      <strong class="live-num">{m[1]}</strong>
+      {m[2]}
+    </>
+  ) : (
+    <>{text}</>
+  );
+}
 
-/** "● 214 online · 9 matches running · 31 in queue", from the server (an empty line of the same height until then). */
 export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?: boolean }) {
-  if (!live) {
+  const parts = live ? liveLineParts(live) : [];
+  if (!parts.length) {
     return (
       <div class="fd-live" aria-hidden="true">
         <span class="fd-dot off" />
@@ -188,16 +222,18 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
       </div>
     );
   }
-  const label = `${live.online} online, ${live.matches} matches running, ${live.queue} in queue`;
+  const label = parts.join(", ");
   // (The computer's side panel: one number to a line.)
   if (stacked) {
     return (
       <div class="fd-live stacked" role="status" aria-label={label}>
         <span class="fd-dot" />
         <span class="fd-live-lines">
-          <strong>{live.online.toLocaleString("en-US")} online</strong>
-          <span>{plural(live.matches, "match", "matches")} running</span>
-          <span>{live.queue.toLocaleString("en-US")} in queue</span>
+          {parts.map((p) => (
+            <span key={p}>
+              <LivePart text={p} />
+            </span>
+          ))}
         </span>
       </div>
     );
@@ -205,8 +241,13 @@ export function LiveLine({ live, stacked }: { live: LiveCounts | null; stacked?:
   return (
     <div class="fd-live" role="status" aria-label={label}>
       <span class="fd-dot" />
-      <span>
-        <strong>{live.online.toLocaleString("en-US")} online</strong> · {plural(live.matches, "match", "matches")} running · {live.queue.toLocaleString("en-US")} in queue
+      <span class="fd-live-text">
+        {parts.map((p, i) => (
+          <Fragment key={p}>
+            {i > 0 && " · "}
+            <LivePart text={p} />
+          </Fragment>
+        ))}
       </span>
     </div>
   );

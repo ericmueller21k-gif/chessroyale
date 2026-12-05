@@ -1,7 +1,8 @@
-import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type Settings } from "@chessroyale/core";
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { accountReady } from "./boss-tokens.ts";
+import { SQUAD_HEADS_UP } from "./tower-plan.ts";
 
 /**
  * The Battle Tower's solo climb on this device (PR 10; docs/areas/battle-tower.md): the server's routes (`/api/tower`, PR 9: the run
@@ -40,6 +41,8 @@ export interface TowerRun {
   /** A party copy's (Nov 20): the others who climbed it, and whether it's played on alone. */
   mates?: { uid: string; name: string }[];
   alone?: boolean;
+  /** A squad climb (Dec 4): a floor after BATTLE_TOWER.soloFloors was played with others, so it counts for the squad best. */
+  squad?: boolean;
 }
 
 /**
@@ -51,6 +54,12 @@ export interface TowerStripInfo {
   readonly bosses: readonly string[];
   readonly beaten: readonly string[][];
   readonly lives?: number;
+  /**
+   * A party floor (Dec 4): which of your climbs it's under way on, your party copy ("party") or your solo climb as its host ("solo"), or
+   * "none": a friend's solo climb (`host`, their name), nothing of yours written.
+   */
+  readonly mine?: RunKind | "none";
+  readonly host?: string;
 }
 
 /** Which of your runs: your solo run, or your party copy played on alone (Nov 20: solo from then on). */
@@ -61,6 +70,12 @@ export interface TowerState {
   runs: { solo: TowerRun | null; party: TowerRun | null };
   best: { solo: number; party: number };
   unlocked?: string[];
+  /** The bosses unlocked whose farewell in the floor room is still to play (Nov 29: the Stranger's, once; town/Town.tsx). */
+  farewell?: string[];
+  /** The bosses beaten, each with the hardest difficulty beaten alone where known (Dec 3; server boss-marks.ts): the boss tiles' marks. */
+  beaten?: { boss: string; difficulty: BossDifficultyId | null }[];
+  /** Whether the squad heads-up still shows (Dec 4): until its "Don't show this again" is ticked; missing from an older server. */
+  notice?: boolean;
 }
 
 /** POST /api/tower/floor/start: the floor begun, or (`under`) the one already under way; `resting`: its bosses rest now (leaving is free). */
@@ -77,7 +92,7 @@ export interface FloorStart {
 export type FloorOutcome = "won" | "lost" | "drawn";
 
 /** An answer: the body, or the refusal's status and body (a 409 carries `run` and `best` to read again, or `confirm`). */
-export type Answer<T> = { ok: true; body: T } | { ok: false; status: number; body: { message?: string; confirm?: boolean; run?: TowerRun | null; best?: number; fight?: Fight } };
+export type Answer<T> = { ok: true; body: T } | { ok: false; status: number; body: { message?: string; confirm?: boolean; run?: TowerRun | null; best?: number; squad?: boolean; fight?: Fight } };
 
 /** A run's lives in words, from the setting (the review of #839, finding 5: never a number written into the words): "two lives", "one life", "no lives"; 11 and up in digits. */
 export function livesWords(n: number): string {
@@ -105,7 +120,44 @@ export const TOWER_WORDS = {
   climb: `How high can you climb? ${capital(livesWords(BATTLE_TOWER.lives))}: the ${ordinal(BATTLE_TOWER.lives + 1)} loss ends it.`,
   /** The clerk's card's lives line with no solo climb: "Two lives a climb". */
   livesAClimb: `${capital(livesWords(BATTLE_TOWER.lives))} a climb`,
+  /** The squad heads-up (Eric, Dec 4): before others first join a solo climb past floor 10 (squadHeadsUp). */
+  squadHeading: SQUAD_HEADS_UP.heading,
+  squadNote: SQUAD_HEADS_UP.note,
 } as const;
+
+/**
+ * The squad heads-up (Eric, Dec 4: a one-time heads-up, "Invite anyway" and "Cancel", and a "Don't show this again" box kept on the
+ * account): due before you bring others into your solo climb past BATTLE_TOWER.soloFloors (Invite friends, Open your own party, Add a bot,
+ * or your START onto such a floor) while it's still solo. Once you said yes for a climb, not again for it here; once the box was ticked,
+ * never (the server's `notice`, read with GET /api/tower; until it's read, it shows). The server decides when a climb turns squad.
+ */
+let noticeOn = true;
+const saidYes = new Set<string>();
+export const squadHeadsUp = {
+  /** Due for this solo climb (yours, or null)? */
+  due: (run: Pick<TowerRun, "id" | "floor" | "squad"> | null | undefined): boolean => noticeOn && !!run && run.floor > BATTLE_TOWER.soloFloors && !run.squad && !saidYes.has(run.id),
+  /** Whether it shows at all for this account (a START onto such a floor, where the run isn't at hand). */
+  on: (): boolean => noticeOn,
+  /** The server's word (GET /api/tower's `notice`). */
+  read: (on: boolean | undefined) => {
+    if (on !== undefined) noticeOn = on;
+  },
+  /** Its go button pressed: not again for this climb; `never` ticked, never again (kept on the account). */
+  yes: (run: { id: string } | null | undefined, never: boolean) => {
+    if (run) saidYes.add(run.id);
+    if (never) {
+      noticeOn = false;
+      void ask("/api/tower/notice", {});
+    }
+  },
+  /** Its Cancel: only the box is kept (Eric: "Don't show this again" whatever the button). */
+  no: (never: boolean) => {
+    if (never) {
+      noticeOn = false;
+      void ask("/api/tower/notice", {});
+    }
+  },
+};
 
 /** The lives a run has as the screens show them: none known (a floor or answer from before lives), all of them; never fewer than 0 or more than all. */
 export const livesOf = (n: number | undefined): number => (n === undefined || !Number.isFinite(n) ? BATTLE_TOWER.lives : Math.max(0, Math.min(BATTLE_TOWER.lives, Math.floor(n))));
@@ -167,13 +219,21 @@ async function ask<T>(path: string, body?: object): Promise<Answer<T>> {
 const kindOf = (kind: RunKind = "solo") => (kind === "party" ? { kind } : {});
 
 export const towerApi = {
-  state: () => ask<TowerState>("/api/tower"),
+  state: () =>
+    ask<TowerState>("/api/tower").then((a) => {
+      if (a.ok) squadHeadsUp.read(a.body.notice);
+      return a;
+    }),
   newRun: (confirm: boolean) => ask<{ run: TowerRun }>("/api/tower/run", confirm ? { confirm: true } : {}),
   start: (kind?: RunKind) => ask<FloorStart>("/api/tower/floor/start", { device: deviceId(), ...kindOf(kind) }),
-  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind) =>
-    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number }>("/api/tower/floor/finish", { fight, outcome, ...kindOf(kind) }),
+  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number) =>
+    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number; squad?: boolean }>("/api/tower/floor/finish", { fight, outcome, ...kindOf(kind), ...(moves !== undefined ? { moves } : {}) }),
   stop: (fight: string, moves: number | undefined, free = false, kind?: RunKind) =>
-    ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind) }),
+    ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null; squad?: boolean }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind) }),
+  /** An admin's jump (Settings, "For testers"): their solo run's next floor set to `floor`, lives full (server tower.ts setTowerFloor). */
+  adminFloor: (floor: number) => ask<{ message: string; floor: number; run: TowerRun | null }>("/api/tower/admin/floor", { floor }),
+  /** His farewell played to its end (server tower.ts seenFarewell): the server's pending ones after. */
+  farewell: (boss: string) => ask<{ farewell: string[] }>("/api/tower/farewell", { boss }),
 };
 
 /** A boss as the screens draw it: his own, or a safe stand-in for an id this app doesn't know (a boss renamed or removed since). */
@@ -406,7 +466,12 @@ export interface TowerEnd {
   floor: number;
   status: "open" | "top" | "out";
   run: TowerRun | null;
+  /**
+   * The best the climb counts for: the squad best for a squad climb (`squad`, Dec 4), else the solo best. `squad` comes with every
+   * answer that carries a best, so nothing reads a squad best as the solo one (the lobby's SOLO sign: the review of #1242, finding 2).
+   */
   best: number;
+  squad: boolean;
   lives: number;
   lost: number[];
   /** A leave before your 2nd move: free, the same floor waiting (back to the lobby, no result). */
@@ -430,11 +495,13 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
   });
   if (done === "left") {
     const a = await towerApi.stop(k.fight, k.moves, false, k.kind);
-    if (!a.ok && a.status !== 409) return { ...base, status: "open", run: null, best: 0, ...lives("open", null), error: a.body.message ?? TOWER_WORDS.offline };
+    if (!a.ok && a.status !== 409) return { ...base, status: "open", run: null, best: 0, squad: false, ...lives("open", null), error: a.body.message ?? TOWER_WORDS.offline };
     clearKept();
     const s = await towerApi.state();
-    const best = s.ok ? s.body.best.solo : 0;
     const run = s.ok ? s.body.runs[k.kind ?? "solo"] : null;
+    // (The best the climb counts for: a squad climb's the squad best, Dec 4.)
+    const squad = run ? !!run.squad : a.ok && !!a.body.squad;
+    const best = s.ok ? (squad ? s.body.best.party : s.body.best.solo) : 0;
     // (The stop's own word on the run, else (refused: the floor ended elsewhere) the run now: open, or over.)
     const said = a.ok ? a.body.status : undefined;
     const status = said === "open" || said === "top" || said === "out" ? said : run ? "open" : "out";
@@ -442,15 +509,16 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     // after a reload), with the run still on this floor: a counted leave always moves the floor on or ends the run (the review of #839,
     // finding 3).)
     const free = a.ok && (a.body.stopped === "free" || (a.body.stopped === "between" && run?.floor === k.floor));
-    return { ...base, status, run, best, ...lives(status, run, a.ok ? a.body : undefined), ...(free ? { free } : {}) };
+    return { ...base, status, run, best, squad, ...lives(status, run, a.ok ? a.body : undefined), ...(free ? { free } : {}) };
   }
-  const a = await towerApi.finish(k.fight, done, k.kind);
+  // (Your moves on it: fair play's boss results guard records them with the floor, the device's word: server fairplay-bosses.ts.)
+  const a = await towerApi.finish(k.fight, done, k.kind, k.moves);
   // (A 409 carrying the fight: the floor still under way (a win too soon): the result stays kept, sent again later; audit 2, finding 5.)
-  if (!a.ok && a.status === 409 && a.body.fight) return { ...base, status: "open", run: a.body.run ?? null, best: a.body.best ?? 0, ...lives("open", a.body.run ?? null), error: a.body.message ?? TOWER_WORDS.offline };
+  if (!a.ok && a.status === 409 && a.body.fight) return { ...base, status: "open", run: a.body.run ?? null, best: a.body.best ?? 0, squad: !!a.body.squad, ...lives("open", a.body.run ?? null), error: a.body.message ?? TOWER_WORDS.offline };
   if (a.ok) {
     clearKept();
     const status = a.body.status === "top" ? "top" : a.body.status === "open" ? "open" : "out";
-    return { ...base, status, run: a.body.run, best: a.body.best, ...lives(status, a.body.run, a.body) };
+    return { ...base, status, run: a.body.run, best: a.body.best, squad: !!a.body.squad, ...lives(status, a.body.run, a.body) };
   }
   if (a.status === 409 && !a.body.confirm && "run" in a.body) {
     clearKept();
@@ -458,10 +526,10 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     // (The floor counted lost on another device while this one played it out (that device's counted leave): the server's loss stands,
     // never this device's win (the review of #839, finding 2).)
     const outcome = done === "won" && run?.lost?.includes(k.floor) ? "lost" : done;
-    return { ...base, outcome, status: run ? "open" : "out", run, best: a.body.best ?? 0, ...lives(run ? "open" : "out", run) };
+    return { ...base, outcome, status: run ? "open" : "out", run, best: a.body.best ?? 0, squad: !!a.body.squad, ...lives(run ? "open" : "out", run) };
   }
   if (a.status === 409 && a.body.confirm) clearKept();
-  return { ...base, status: "out", run: null, best: 0, ...lives("out", null), error: a.body.message ?? TOWER_WORDS.offline };
+  return { ...base, status: "out", run: null, best: 0, squad: false, ...lives("out", null), error: a.body.message ?? TOWER_WORDS.offline };
 }
 
 /** Results being sent, by the floor's fight id: the result screen and the tower's screen never send one twice at once. */
@@ -609,7 +677,16 @@ export function partyFloorOf(code: string): KeptPartyFloor | null {
   try {
     const v = JSON.parse(localStorage.getItem(PARTY_KEY) ?? "null") as Partial<KeptPartyFloor> | null;
     if (!v || typeof v.lobby !== "string" || v.lobby.toUpperCase() !== code.toUpperCase() || !Number.isInteger(v.floor) || !Array.isArray(v.bosses) || !Array.isArray(v.beaten)) return null;
-    return { lobby: v.lobby, floor: v.floor!, bosses: v.bosses.filter((b): b is string => typeof b === "string"), beaten: v.beaten.filter(Array.isArray) as string[][], ...(Number.isInteger(v.lives) ? { lives: livesOf(v.lives) } : {}) };
+    const mine = v.mine === "party" || v.mine === "solo" || v.mine === "none" ? { mine: v.mine } : {};
+    return {
+      lobby: v.lobby,
+      floor: v.floor!,
+      bosses: v.bosses.filter((b): b is string => typeof b === "string"),
+      beaten: v.beaten.filter(Array.isArray) as string[][],
+      ...(Number.isInteger(v.lives) ? { lives: livesOf(v.lives) } : {}),
+      ...mine,
+      ...(typeof v.host === "string" ? { host: v.host } : {}),
+    };
   } catch {
     return null;
   }

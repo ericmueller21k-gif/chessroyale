@@ -5,6 +5,8 @@
 // the Boss raid screen. Records every painted frame (Chrome's screencast), saves a GIF of each moment and stills through them.
 //   npm run frames:moo -- <out-dir> [tile|beam|full|intro|attack|all] [phone|desktop] [light|dark] [width]
 //   MOO_LAYERS_MS=<ms>: the Full Moon field's layers' picture held back that long (a slow network on a cold load, Nov 20).
+// The full stage also saves every painted frame of the field's first moments (`<name>-first-frames/`, a slow GIF beside it): the moon
+// and the land first show on the same frame (Dec 2).
 // The page draws what a player sees; the script reads the game (window.match) only to pick moves and to say, in the log, what
 // the rules did. Read the frames before calling a moment done (.claude/LESSONS.md: watch it frame by frame).
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -26,10 +28,10 @@ const wide = Number(widthArg) || (device === "desktop" ? 1280 : 390);
 const context = device === "desktop" ? { viewport: { width: wide, height: 800 } } : { ...devices["iPhone 13"], viewport: { width: wide, height: 844 } };
 const gifWidth = device === "desktop" ? 720 : Math.min(390, wide);
 
-function gif(dir, file) {
+function gif(dir, file, fps = 12) {
   try {
     execFileSync("python3", ["-c", "import sys,glob\nfrom collections import Counter\nfrom PIL import Image\nfs=sorted(glob.glob(sys.argv[1]+'/*.jpg'))\nsz=Counter(Image.open(f).size for f in fs).most_common(1)[0][0]\nfor f in fs:\n  i=Image.open(f)\n  if i.size!=sz: i.convert('RGB').resize(sz).save(f)", dir]);
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "12", "-i", join(dir, "%04d.jpg"), "-vf", `scale=${gifWidth}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse`, file]);
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-i", join(dir, "%04d.jpg"), "-vf", `scale=${gifWidth}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse`, file]);
   } catch (e) {
     console.log("gif failed", e.message);
   }
@@ -72,6 +74,8 @@ async function run(stage) {
   for (let i = 0; i < 20 && !(await p.evaluate(() => !!window.match)); i++) await p.waitForTimeout(500);
   const log = (s) => console.log(`${name} +${Date.now() - t0}ms ${s}`);
   const gifs = [];
+  /** The Full Moon field's first frames (from, to: page ms), saved whole. */
+  let firstFrames = null;
   const stills = [];
   const st = () =>
     p.evaluate(() => {
@@ -209,6 +213,8 @@ async function run(stage) {
       clip("full-moon", startAt - 200, flurryAt + 4200);
       // (Its start alone: the hop, the field fading in, the moon rising from behind the hill.)
       clip("full-moon-start", startAt - 200, startAt + 3200);
+      // (The field's first frames, every painted frame, not one a tick: the moon and the land appear on the same one (Eric, Dec 2).)
+      firstFrames = { from: startAt + 300, to: startAt + 1900 };
       if (dazedAt) clip("dazed", dazedAt - 900, dazedAt + 3800);
     }
   } else if (stage === "attack") {
@@ -249,6 +255,13 @@ async function run(stage) {
     sample(g.from, g.to).forEach((f, i) => writeFileSync(join(dir, `${String(i).padStart(4, "0")}.jpg`), Buffer.from(f.data, "base64")));
     gif(dir, join(outDir, `${name}-${g.label}.gif`));
     rmSync(dir, { recursive: true, force: true });
+  }
+  if (firstFrames) {
+    const dir = join(outDir, `${name}-first-frames`);
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    frames.filter((f) => f.t >= firstFrames.from && f.t <= firstFrames.to).forEach((f, i) => writeFileSync(join(dir, `${String(i).padStart(4, "0")}.jpg`), Buffer.from(f.data, "base64")));
+    gif(dir, join(outDir, `${name}-first-frames.gif`), 6);
   }
   log(`${gifs.map((g) => g.label).join(", ")}; ${errors.length} page errors`);
   await p.close();

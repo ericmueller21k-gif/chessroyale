@@ -4,7 +4,7 @@ import { createGuest, createSession, ensureSchema, getUser, publicProfile, recor
 import { caseOf, logCase, reportPlayer, setCase } from "../src/fairplay.ts";
 import { forgetTopPlaces, topPlace } from "../src/ranked-schema.ts";
 import { handleTestAccounts, testEmail } from "../src/test-accounts.ts";
-import { memoryDb } from "./memory-db.ts";
+import { memoryDb, sharedGame } from "./memory-db.ts";
 
 /**
  * Test accounts (docs/decisions/2026-11-10-cheater-demo.md): an admin's script makes named accounts with a dummy email
@@ -58,11 +58,8 @@ describe("test accounts: who may use the route", () => {
     expect((await call("GET", { "x-e2e-sql": "wrong".repeat(10) }, undefined, { e2e: E2E_KEY }))!.status).toBe(404);
     expect((await call("GET", { "x-e2e-sql": "short" }, undefined, { e2e: "short" }))!.status).toBe(404);
     expect((await call("GET", { "x-e2e-sql": E2E_KEY }))!.status).toBe(404);
-    // An admin's change only from the site itself (a page elsewhere can't make or delete accounts with their session).
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     const admin = await signedIn(sql, ADMIN);
-    expect((await call("POST", { cookie: admin.cookie }, { name: "Engine Eddie" }))!.status).toBe(404);
-    expect((await call("DELETE", { cookie: admin.cookie, origin: "https://elsewhere.example" }))!.status).toBe(404);
-    expect(await sql.first("SELECT id FROM users WHERE test = 1")).toBeNull();
     // Other paths aren't this route's.
     expect(await handleTestAccounts(new Request("https://hunchess.test/api/admin/fairplay/cases"), { DB: memoryDb().d1 })).toBeNull();
   });
@@ -198,7 +195,11 @@ describe("test accounts: their reports", () => {
       expect((await reportPlayer(sql, (await getUser(sql, t.id))!, real.user.id, "Cheating", null, T0 + 1000)).ok).toBe(true);
     }
     expect((await caseOf(sql, real.user.id))?.status).not.toBe("review");
-    for (const email of ["a@example.com", "b@example.com"]) await reportPlayer(sql, (await signedIn(sql, email)).user, real.user.id, "Cheating", null, T0 + 2000);
+    for (const email of ["a@example.com", "b@example.com"]) {
+      const u = (await signedIn(sql, email)).user;
+      await sharedGame(sql, u.id, real.user.id);
+      await reportPlayer(sql, u, real.user.id, "Cheating", null, T0 + 2000);
+    }
     expect((await caseOf(sql, real.user.id))?.status).toBe("review");
   });
 });

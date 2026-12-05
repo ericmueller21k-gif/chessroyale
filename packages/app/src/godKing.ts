@@ -215,7 +215,7 @@ const KIND: Record<KingCue, Kind> = {
 const PRIORITY: Record<Kind, Priority> = { critical: CRITICAL, lead: NORMAL, remark: NORMAL, paced: LOW, info: LOW };
 
 /** His voice: one line at a time, each for its time (speech.tsx); his bubble in the dock draws from it (useVoice). */
-export const kingVoice = new Voice();
+export const kingVoice = new Voice(false, "sayKing");
 let lastAt = 0;
 let quietMoves = 0;
 /** Crowd moves so far, and the move of the last remark. */

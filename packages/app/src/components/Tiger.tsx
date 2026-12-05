@@ -16,10 +16,11 @@ import type { SoundName } from "../sound.ts";
 import type { BossView } from "../game.ts";
 import { gardenNow, realMs } from "../garden-clock.ts";
 import { NORMAL, bossVoice } from "../speech.tsx";
-import { FLY_MS, LAND_MS, colorLook, flyAnim, landAnim, landBeats, noteTiger, popReactAt, pumpShows, ringShows, type EndShow, type TigerShow } from "../tiger-show.ts";
+import { FLY_MS, LAND_MS, colorLook, flyAnim, landAnim, landBeats, noteTiger, popReactAt, resetTiger, pumpShows, ringShows, type EndShow, type TigerShow } from "../tiger-show.ts";
 import { SpriteAnim, prewarm, prewarmSprite } from "./BossEffect.tsx";
 import { figureBusy, figurePoint, figureRestBox, playInPlace, type FigureMove } from "./BossCharacter.tsx";
 import { casterPoint, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { media } from "../media";
 
 /**
  * Babur's, the circus tiger's, powers on screen (his rules: packages/chess/src/bosses/tiger.ts; docs/decisions/2026-10-23-tiger-rules.md
@@ -180,11 +181,11 @@ function actEnd(kit: BossKit, rec: TigerShow, end: EndShow): void {
 }
 
 /**
- * A balloon on the board is as tall as a queen piece on its square (Eric, Oct 24: "a full balloon the size of a piece"). The cburnett
+ * A balloon on the board is as tall as a queen piece on its square (Eric, Oct 24: "a full balloon the size of a piece"). The board's
  * queen's art fills QUEEN_ART of its square's height (measured on the board; e2e/tiger.spec.ts checks it), and the stage-4 balloon is
  * BALLOON_ROWS art px tall: one art px is PX board units (the board as 1, a square as 1/8). The sprite's frame is 32 art px: FRAME.
  */
-const QUEEN_ART = 0.772;
+const QUEEN_ART = 0.772; // (The first set's queen. Ours, Dec 1, is 0.793: within 3%, kept so the pump's bar on a computer stays put.)
 const BALLOON_ROWS = BALLOON_SHAPES.queen[3].sil.length;
 const PX = QUEEN_ART / 8 / BALLOON_ROWS;
 const FRAME = 32 * PX;
@@ -263,7 +264,7 @@ let lastPlace: PumpPlace = PHONE;
  */
 function pumpPlace(slot: HTMLElement, kit: BossKit | null): PumpPlace {
   if (slot.closest(".tw-part, .tw-side-body")) return TOWER;
-  if (!matchMedia(COMPUTER).matches) return PHONE;
+  if (!matchMedia(media(COMPUTER)).matches) return PHONE;
   const screen = slot.closest<HTMLElement>(".screen") ?? document.body;
   const board = screen.querySelector<HTMLElement>(".hb-board");
   slot.classList.remove("tg-tall");
@@ -592,4 +593,9 @@ export const TIGER_UI = {
   // (A tower floor of several: the pump in his part of the split bar, 1x, phone and computer: Nov 20.)
   towerProp: true,
   board: (p) => ({ over: <TigerLayer {...p} /> }),
+  // (Babur's trip to the pump, his place, reactions and hoops, and the balloons and rings on the board.)
+  prewarm: (ch) => {
+    if (ch.id === "tiger") prewarmTiger(ch.name);
+  },
+  reset: () => resetTiger(),
 } satisfies BossUi;

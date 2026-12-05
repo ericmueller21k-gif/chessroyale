@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { createLobbyFromHome, joinFromInvite, named, settled, switchesOff, test } from "./helpers.ts";
+import { createLobbyFromHome, joinFromInvite, localSql, named, settled, switchesOff, test, expectSameBoxes } from "./helpers.ts";
 import { DEMO_ID, MOCKUP_LOOK, demoProfile, rankAt, routeProfile, skyIcon } from "./public-profile-data.ts";
 import { rankView } from "@chessroyale/core";
 
@@ -43,8 +43,7 @@ const layout = (page: Page) =>
   page.evaluate(() => {
     const at = (s: string, whole: boolean) => {
       const r = document.querySelector(s)!.getBoundingClientRect();
-      const n = (v: number) => Math.round(v * 10) / 10;
-      return whole ? [n(r.x), n(r.y + scrollY), n(r.width), n(r.height)] : [n(r.y + scrollY), n(r.height)];
+      return whole ? [r.x, r.y + scrollY, r.width, r.height] : [r.y + scrollY, r.height];
     };
     return {
       ...Object.fromEntries([".pp-head", ".pp-avatar", ".pp-actions", ".pp-ranked", ".pp-recent", ".pp-cosmetics"].map((s) => [s, at(s, true)])),
@@ -230,8 +229,9 @@ test("the blocks' sizes and spaces are the mockup's: each card's height, the gap
     });
     const at = (s: string) => `${vp.width}, ${s}`;
     if (isComputer()) {
-      // (The level line is everyone's since Nov 9: the mockup's own 281 with it; docs/decisions/2026-10-29-public-profile-fit.md.)
-      near(at("the header card's height (with the level line)"), m.card.h, 281, 3);
+      // (The level line is everyone's since Nov 9: the mockup's own 281 with it; docs/decisions/2026-10-29-public-profile-fit.md. The Battle
+      // Tower line under it since Dec 4: one 20 px line and its 2.6 px gap more.)
+      near(at("the header card's height (with the level line and the Battle Tower line)"), m.card.h, 281 + 22.6, 3);
       near(at("Ranked's height"), m.ranked.h, 312.7, 4);
       near(at("Recent's height"), m.recent.h, 312.7, 4);
       near(at("Cosmetics' height"), m.cos.h, 175.1, 4);
@@ -281,7 +281,8 @@ test("the blocks' sizes and spaces are the mockup's: each card's height, the gap
       near("the gap between tiles", m.tileGap, 5.8, 2);
       near("the last tile to Cosmetics' bottom", m.tilesToBottom, 4.5, 2);
       // The whole page at 390 × 844 with five matches and three items: about 950 (the director's), and no more.
-      near("the page's height", m.pageH, 950, 20);
+      // (The Battle Tower line under the level since Dec 4: two 20 px lines and its 2.6 px gap more on a phone.)
+      near("the page's height (with the Battle Tower line)", m.pageH, 950 + 42.6, 20);
     }
   }
 });
@@ -309,7 +310,7 @@ test("the mockup's three items fit whole, the color line too: a phone, and a com
   }
 });
 
-test("the Ranked Standing menu: 1v1, 50 v 50, Squads; the others say Coming soon, and the card is the same height in every mode", async ({ page }) => {
+test("the Ranked Standing menu: 1v1, 50 v 50, Squads; 50 v 50 shows its own rank, matches, 1st places and peak (R2), Squads resting says so, and the card is the same height in every mode", async ({ page }) => {
   await openDemo(page);
   await loaded(page);
   for (const vp of sizes()) {
@@ -323,22 +324,28 @@ test("the Ranked Standing menu: 1v1, 50 v 50, Squads; the others say Coming soon
     const menu = page.getByRole("menu", { name: /^Ranked mode/ });
     await expect(menu.getByRole("menuitemradio")).toHaveText(["1v1", "50 v 50", "Squads"]);
     await expect(menu.getByRole("menuitemradio", { name: "1v1" })).toHaveAttribute("aria-checked", "true");
-    expect(await layout(page)).toEqual(before);
-    for (const [mode, label] of [["50 v 50", "50 v 50"], ["Squads", "Squads"]] as const) {
-      await menu.getByRole("menuitemradio", { name: mode }).click();
-      await expect(menu).toHaveCount(0);
-      await expect(trigger).toHaveText(label);
-      await expect(ranked.getByText("Coming soon")).toBeVisible();
-      // (1v1's numbers are gone from view, the card is the very same size, and nothing around it moved.)
-      await expect(ranked.locator(".pp-tier")).toBeHidden();
-      expect(await layout(page), `${vp.width}: ${mode}`).toEqual(before);
-      // "Coming soon" sits in the middle of the card's body.
-      const body = (await ranked.locator(".pp-body").boundingBox())!;
-      const soon = (await ranked.getByText("Coming soon").boundingBox())!;
-      expect(Math.abs(soon.x + soon.width / 2 - (body.x + body.width / 2))).toBeLessThan(2);
-      expect(Math.abs(soon.y + soon.height / 2 - (body.y + body.height / 2))).toBeLessThan(2);
-      await trigger.click();
-    }
+    expectSameBoxes(await layout(page), before);
+    // 50 v 50: its own rank in the same layer (R2, Dec 5).
+    await menu.getByRole("menuitemradio", { name: "50 v 50" }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toHaveText("50 v 50");
+    await expect(ranked.locator(".pp-tier")).toHaveText("Silver II");
+    await expect(ranked.locator(".pp-rp")).toHaveText("30 RP");
+    await expect(ranked.locator(".pp-peak")).toHaveText("Peak rank: Gold V");
+    await expect(ranked.locator(".pp-stat")).toHaveText(["21Matches", "21st places", "10%1st %"]);
+    expectSameBoxes(await layout(page), before, `${vp.width}: 50 v 50`);
+    // Squads, its rank resting (none on the profile): says so in the middle of the card's body.
+    await trigger.click();
+    await menu.getByRole("menuitemradio", { name: "Squads" }).click();
+    await expect(trigger).toHaveText("Squads");
+    await expect(ranked.getByText("Not ranked right now")).toBeVisible();
+    await expect(ranked.locator(".pp-tier")).toBeHidden();
+    expectSameBoxes(await layout(page), before, `${vp.width}: Squads`);
+    const body = (await ranked.locator(".pp-body").boundingBox())!;
+    const soon = (await ranked.getByText("Not ranked right now").boundingBox())!;
+    expect(Math.abs(soon.x + soon.width / 2 - (body.x + body.width / 2))).toBeLessThan(2);
+    expect(Math.abs(soon.y + soon.height / 2 - (body.y + body.height / 2))).toBeLessThan(2);
+    await trigger.click();
     // Back to 1v1; Escape closes a menu; a tap outside does too.
     await menu.getByRole("menuitemradio", { name: "1v1" }).click();
     await expect(ranked.locator(".pp-tier")).toHaveText("Gold III");
@@ -348,7 +355,7 @@ test("the Ranked Standing menu: 1v1, 50 v 50, Squads; the others say Coming soon
     await trigger.click();
     await page.locator(".pp-menu-scrim").click({ position: { x: 5, y: 5 } });
     await expect(menu).toHaveCount(0);
-    expect(await layout(page)).toEqual(before);
+    expectSameBoxes(await layout(page), before);
   }
 });
 
@@ -398,7 +405,7 @@ test("placements, no games and a ban: the card says so, in the same room", { tag
     await page.goto(`/profile/${DEMO_ID}?nolanding`);
     await loaded(page);
     await check();
-    expect(await layout(page), name).toEqual(full);
+    expectSameBoxes(await layout(page), full, name);
   }
   // Pearlescent and Transcendent: no division, their RP above the floor.
   await page.unroute(new RegExp(`/api/profile/${DEMO_ID}$`));
@@ -548,7 +555,7 @@ test("View all: the full list of matches and each worn item's details open in sh
   await expect(page.locator(".pp-recent").getByRole("button", { name: /^View all/ })).toBeDisabled();
   await expect(page.locator(".pp-cosmetics")).toContainText("Nothing equipped");
   await expect(page.locator(".pp-recent")).toContainText("No matches yet.");
-  expect(await layout(page)).toEqual(full);
+  expectSameBoxes(await layout(page), full);
 });
 
 test("four worn items all fit, nothing cut", async ({ page }) => {
@@ -665,7 +672,7 @@ test("online: a dot at the picture's lower right and 'Online now'; last seen wit
     await expect(page.locator(".pp-seen"), name).toHaveText(line);
     await expect(page.locator(".pp-seen .fd-dot"), name).toHaveCount(dotShown ? 1 : 0);
     await expect(page.locator(".pp-online"), name).toHaveCount(0);
-    expect(await layout(page), name).toEqual(before);
+    expectSameBoxes(await layout(page), before, name);
   }
 });
 
@@ -691,6 +698,31 @@ test("the level (Nov 9: real, from their XP): everyone's page reads it, admin or
   await player2.context().close();
 });
 
+test("the Battle Tower line (Dec 4; on the level line Dec 3): best solo floor and best squad floor, a dash for none; two whole lines at 320 px", { tag: "@phone-only" }, async ({ page }) => {
+  await named(page, "Climber");
+  await page.goto("/");
+  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+  await page.goto(`/profile/${id}?nolanding`);
+  await expect(page.locator(".pp-level")).toHaveText(/^Level \d+$/);
+  await expect(page.locator(".pp-tower")).toHaveAttribute("aria-label", "Battle Tower: best solo floor — · best squad floor —");
+  await localSql(page, "INSERT INTO tower_best (user_id, kind, floor, at) VALUES (?, 'solo', 12, 1), (?, 'party', 99, 1)", id, id);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.reload();
+  const line = page.locator(".pp-tower");
+  await expect(line).toHaveAttribute("aria-label", "Battle Tower: best solo floor 12 · best squad floor 99");
+  await expect(page.locator(".pp-level")).toHaveText(/^Level \d+$/);
+  // (Two lines on a phone, each whole: the solo half, then the squad half capitalized.)
+  const halves = await line.locator(":scope > span").evaluateAll((els) => els.map((e) => ({ text: (e as HTMLElement).innerText, r: e.getBoundingClientRect().toJSON() as DOMRect })));
+  expect(halves.map((h) => h.text)).toEqual(["Battle Tower: best solo floor 12", "Best squad floor 99"]);
+  for (const h of halves) {
+    expect(h.r.left).toBeGreaterThanOrEqual(0);
+    expect(h.r.right).toBeLessThanOrEqual(320);
+    expect(h.r.height).toBeLessThan(28);
+  }
+  expect(halves[1]!.r.top).toBeGreaterThan(halves[0]!.r.top);
+  expect(await noSideScroll(page)).toBe(0);
+});
+
 test("nothing shifts while it loads: every part is where it will be, at the size it will be", async ({ page }) => {
   await openDemo(page, demoProfile(), { delay: 6000 });
   await expect(page.locator(".pp.pp-loading")).toBeVisible();
@@ -707,7 +739,7 @@ test("nothing shifts while it loads: every part is where it will be, at the size
     await expect(page.locator(".pp-row")).toHaveCount(5);
     if (vp === sizes().at(-1)) {
       await loaded(page);
-      expect(await layout(page)).toEqual(wait);
+      expectSameBoxes(await layout(page), wait);
       expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(waitHeight);
       await expect(page.locator(".pp-tile")).toHaveCount(3);
     }
@@ -727,7 +759,7 @@ test("nothing shifts when a note appears: it's a toast over the page's bottom, i
   await expect(page.locator(".fr-note")).toHaveText(/\S/);
   await expect(page.locator(".pp-note")).toBeVisible();
   expect(await page.locator(".pp-note").evaluate((e) => getComputedStyle(e).position)).toBe("fixed");
-  expect(await layout(page)).toEqual(before);
+  expectSameBoxes(await layout(page), before);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
 });
 
@@ -777,9 +809,9 @@ test("your own page: from your pawn, today's profile with View public profile at
 });
 
 test("an admin's ?rank= shows on their own public page, as on their profile", { tag: "@phone-only" }, async ({ page }) => {
-  await named(page, "Rank Admin");
+  await named(page, "Rank Tester");
   await page.goto("/?rank=gold-3");
-  await expect(page.locator(".fd-hero-name")).toHaveText("Rank Admin");
+  await expect(page.locator(".fd-hero-name")).toHaveText("Rank Tester");
   await page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
   await page.getByRole("button", { name: "View public profile" }).click();
   await expect(page.locator(".pp-tier")).toHaveText("Gold III");
@@ -817,6 +849,13 @@ test("a tap on another player's name opens the public profile; Challenge sends t
   await ann.page.getByRole("button", { name: "Challenge" }).click();
   await expect(ann.page.getByRole("heading", { name: /^Lobby [A-Z2-9]{5}$/ })).toBeVisible();
   await expect(bo.page.locator(".fr-toast")).toContainText("Ann Pub invited you to a Crowd lobby", { timeout: 25_000 });
+
+  // Bo's account closed (payments PR 9's 2nd chargeback): others see it as a deleted one (Dec 2), so his page answers as a deleted
+  // account's does (account-delete.spec): no such player.
+  await localSql(ann.page, "UPDATE users SET chargebacks = 2, closed_at = ?, closed_reason = 'chargebacks' WHERE id = ?", Date.now(), bo.id);
+  expect((await ann.page.request.get(`/api/profile/${bo.id}`)).status()).toBe(404);
+  await ann.page.goto(`/profile/${bo.id}?nolanding`);
+  await expect(ann.page.locator(".pp.pp-failed .pp-note")).toHaveText("No such player.");
 });
 
 test("Add Friend, Block and Report from the page: a request, the ••• menu with today's two-tap block, today's report sheet", { tag: "@phone-only" }, async ({ browser }) => {
@@ -909,7 +948,8 @@ test("the Gift-Wrap Tube twists like a barber's pole wherever it's drawn: its st
   // don't play the other items' animations, such as the duel's strips.)
   await openDemo(page);
   const twists = page.locator(".ia-twist");
-  expect(await twists.count(), "the pawn's tube and its tile's").toBeGreaterThanOrEqual(2);
+  // (Waited for: the demo draws its items after it opens, so a count read at once can find none; main a92ba06, Nov 27.)
+  await expect(twists.nth(1), "the pawn's tube and its tile's").toBeAttached();
   const state = await page.evaluate(() => {
     const bare = document.createElement("div");
     bare.append(document.querySelector(".ia-twist")!.closest("svg")!.cloneNode(true));

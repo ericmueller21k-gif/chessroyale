@@ -33,6 +33,11 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   (`GodKingUnit`) is memoized, and draws again every frame only while he commands from his spot or shakes his "can't";
   his figure animates on its own canvas loop, his words in their own box (`VoiceBubble` on `kingVoice`), so a screen
   drawn every frame doesn't draw him with it.
+- **His words stand above his head** where there's room up to the next panel, else beside him on the side with more room (a phone:
+  left of him, over the moves panel), never over his head (Eric, Dec 2; `speech-place.ts`, the same placement as the bosses';
+  docs/decisions/2026-12-02-bubbles-above-heads.md). Above him they keep off the chat and a party's teammates and their checks,
+  rising up to 24 px over a computer's taller team, with the pop-in's 6 px dip clear too (Dec 3, docs/decisions/2026-12-03-words-over-team.md;
+  guard: `e2e/hidden-boss-room.spec.ts`, a line said in each of his idle loop's low frames).
 - **The clock stands still** while he acts, for everyone, solo and online: a move lengthens the reveal by
   `KING_COMMAND.moveMs`, a strike stops every deadline for `kingStrikeMs`. Nothing he does costs anyone time. His
   cut-in (2.5 s) and the Last Stand's (3.1 s) carry the banners' extra since Oct 24 (`BANNER_PLUS_MS`, 0.75 s), and
@@ -64,6 +69,17 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   they keep him off only when they take away the boss's reply the judge fears, as the blocks will stand for that reply (a
   topple's scattered blocks too), or when that reply isn't known; docs/decisions/2026-11-18-bigboy-powerturn.md. The test
   switch `?laststand=1` still calls him on any board.
+- **The Last Stand's warning sound** (`gkWarn`, as the blundered move lands; Eric, Dec 2): ours, made in code
+  (`characters/god-king-sounds.ts`, made ahead in the sound worker's table). It copies the CC0 alarm it replaced (four short beeps
+  warbling between 1,000 and 880 Hz over an impact) at half its loudness, with nothing above 6 kHz; `GOD_KING_WARN.level` sets how
+  loud. docs/decisions/2026-12-02-own-god-king-warning.md.
+- **His other sounds and START!, ours** (Dec 3; docs/decisions/2026-12-03-own-god-king-sounds.md): his summon, appearance, bolt, the boss's
+  hit, his cut-in and the Last Stand's leap, crash, 25 slashes, two grunts and death groan, and the boss battle's START!, were cuts from
+  two CC0 packs. Each is now made in code (`characters/god-king-made.ts`) to its old file's measured shape across the whole range (up to
+  18 kHz: a first round cut at 6 kHz sounded muffled to Eric), leveled to the old file as the game played it (A-weighted loudest 30 ms),
+  and made ahead in the sound worker as sound turns on (`MADE_KING` in `sound.ts`). START! took four rounds: its hit is smooth noise (a
+  thick low body, a hiss whose top falls) with a short click, as the old one's was, never stepped 8-bit noise (Eric, of round 3: "it
+  sounds like an asteroid explosion from an old-school video game").
 - **The Last Stand on screen** (`LAST_STAND` in `boss-timing.ts`, `LastStand.tsx`): the warning, the freeze, his dive
   onto the piece's square, his cut-in, the piece sliding back, the blow meant for it, his stagger, collapse and fade.
   The blow is 25 red slashes with red numbers; against a boss whose kit has a `kingAttack` (Hollow, Eric, Oct 10;
@@ -142,16 +158,19 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
 | His lines | `packages/app/src/godKing.ts` (against the Hidden Boss: `characters/recluse-lines.ts`) |
 | Power tips (the boss and he explaining a power) | `packages/app/src/power-tips.ts`, said from `useMomentSpeech` in `components/BossPowers.tsx` |
 | The boss screens | `packages/app/src/screens/Boss.tsx`, the boss parts of `Crowd.tsx` and `Play.tsx` |
-| Sounds | `packages/app/public/sounds/god-king/`, `public/sounds/banner/` (CC0, credited in `CREDITS.md`), `src/sound.ts`; synthesized (his "can't"): `src/characters/god-king-sounds.ts` |
+| Sounds | Every one ours. Made in code: his moments, his Last Stand's warning, his "can't" and the boss battle's START! (`src/characters/god-king-made.ts`, `god-king-sounds.ts`; played by `madeKing` and `gkWarn` in `src/sound.ts`, made ahead in the sound worker once sound is on). Files: his four shouts in Eric's own voice, `slash.mp3` and `leave.mp3` (`packages/app/public/sounds/god-king/`, `CREDITS.md`). docs/decisions/2026-12-03-own-god-king-sounds.md. His menu's open, close and select (the locker's, the shop's and the crates page's too): ours, made in code since Dec 2, `src/menu-sounds.ts`, settings `MENU_SOUND` (select D; which open/close pair, G, H or I; how loud) |
 
 ## Settings
 
 `packages/core/src/settings.ts`: the `king*` keys (`kingChargesMax`, `kingPowerUpsPerCharge`, `kingStrikeLoss`,
 `kingStrikeMs`, `kingBotLoss`, `kingBotFollow`, `kingOnBoard`: the old summon-onto-the-board style, kept off), the
-`lastStand*` keys, `KING_SPEECH`, and `POWER_TIPS` (the tips' schedule and his reply's beat).
+`lastStand*` keys, `KING_SPEECH`, `POWER_TIPS` (the tips' schedule and his reply's beat), and `GOD_KING_WARN` (the Last Stand
+warning's loudness).
 
 ## Tests and tools
 
+- His Last Stand warning: unit `packages/app/test/god-king.test.ts` (made in code with no file left, the old alarm's four
+  warbling beeps, nothing above 6 kHz, under a move's knock).
 - His "can't" (no charges left): unit `packages/app/test/god-king.test.ts` (under a move's loudness, the same every
   time, in the sound worker's table); e2e `e2e/recluse.spec.ts` (the sound and the shake, no menu).
 - Against the Hidden Boss: unit `packages/chess/test/recluse.test.ts` (blocked; a try spends its charge, the Last Stand
@@ -181,8 +200,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
 
 - Everything he shows comes in white and black versions.
 - Tunables in `settings.ts`; timings the server and the screens must agree on in `boss-timing.ts`.
-- The FAQ explains his charges, strike and Last Stand to players (`packages/app/src/faq/content.ts`, "The God King"):
-  a change to his rules changes its words in the same PR.
+- The Handbook says what his charges, strike and Last Stand do, without numbers (`packages/app/src/handbook/content.ts`, Bosses → "The God King"; Dec 1). His full rules and numbers are in the internal handbook (`packages/app/internal/faq-content.ts`); a change to his rules changes both in the same PR.
 - Add a test switch (a `?query` flag) that forces any new moment in solo, so Eric can see it on demand.
 - His words go through his voice (`kingSay`), held by the speech rule; never draw a line in a box a screen owns.
 - Watch every moment frame by frame on a phone (`npm run frames:god-king`), in light and dark mode

@@ -2,11 +2,11 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bossBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
 import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
-import { growingRun, resetGrowing } from "./RecluseChild.ts";
+import { growingRun } from "./RecluseChild.ts";
+// (Every boss's screen, for his prewarm and reset; and Chandy's weapon screen and the Stranger's storm sheets, with no hook yet.)
+import { ChandyLook, bossUi, everyBossUi, keepStranger, releaseStranger } from "./BossPowers.tsx";
 import { figure, onResetBeats, setFigureRun, suit } from "./boss-figure.ts";
 import { stanceAt } from "../characters/stance.ts";
-import { resetMoo } from "../characters/moo-state.ts";
-import { resetBirdie } from "../characters/birdie-state.ts";
 import { type Anim, type Character, type Frame } from "../characters/sprite.ts";
 import type { Facing } from "../characters/sprite-kit.ts";
 import type { BossView, GameView, Phase } from "../game.ts";
@@ -14,26 +14,7 @@ import { play, warmSounds } from "../sound.ts";
 import { cueHaptic } from "../haptics.ts";
 import { EFFECTS, POWER_MOMENTS } from "../characters/power-art.ts";
 // (Each frame's pixels from BossEffect's one cache, so what's drawn ahead there (prewarmSprite) is what's drawn here: Nov 14 review.)
-import { frameImage, prewarmAnims } from "./BossEffect.tsx";
-import { prewarmBigBoy } from "./BigBoy.tsx";
-import { prewarmGinger } from "./Ginger.tsx";
-import { prewarmBoingo } from "./Boingo.tsx";
-import { prewarmGrex } from "./Grex.tsx";
-import { prewarmStranger } from "./Stranger.tsx";
-import { prewarmSawyer } from "./Sawyer.tsx";
-import { prewarmPig } from "./Pig.tsx";
-import { prewarmAlfil } from "./Alfil.tsx";
-import { prewarmHopper } from "./Hopper.tsx";
-import { prewarmSmudgy } from "./Smudgy.tsx";
-import { prewarmMoo } from "./Moo.tsx";
-import { prewarmChandy } from "./Chandy.tsx";
-import { prewarmBirdie } from "./Birdie.tsx";
-import { ChandyLook } from "./ChandyWeapon.tsx";
-import { prewarmGardener, resetGarden } from "./Gardener.tsx";
-import { prewarmTiger } from "./Tiger.tsx";
-import { resetTiger } from "../tiger-show.ts";
-import { prewarmFolio } from "./Folio.tsx";
-import { prewarmRecluse } from "./Recluse.tsx";
+import { LATE_CUE_MS, frameImage, prewarmAnims } from "./BossEffect.tsx";
 import { coated } from "../characters/recluse.ts";
 import { CRITICAL, LOW, NORMAL, VoiceBubble, bossVoice, holdMs, type Priority } from "../speech.tsx";
 import { mateAttack, prewarmKingAttack } from "./KingAttack.tsx";
@@ -42,6 +23,8 @@ import { seenFen } from "../camo.ts";
 import { KING_REACH, SIDE_FEEL, SIDE_REACH, SIDE_SWING, sideSizes } from "../characters/side-size.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
+import { media } from "../media";
+import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 
 /**
  * A raid boss as a character (if it has one: see characters/kits.ts), standing across the board from the God King: on a
@@ -73,11 +56,8 @@ onResetBeats(() => {
   started.clear();
   played.clear();
   inPlace.run = null;
-  resetMoo();
-  resetBirdie();
-  resetGarden();
-  resetTiger();
-  resetGrowing();
+  // (Each boss's screen's own state too: Moo's daze, Birdie's armor, Puddles' garden, Babur's show, the Hidden Boss's growing child.)
+  for (const ui of everyBossUi()) ui.reset?.();
 });
 export { resetBeats, setFigureRun, setSuitAt, type FigureRun } from "./boss-figure.ts";
 
@@ -199,6 +179,26 @@ export function figureBusy(ch: Character, now = Date.now()): boolean {
 
 
 const length = (a: Anim) => a.frames.reduce((s, f) => s + f.ms, 0);
+
+/** How finely `skippedFrames` looks between two drawings: every cued frame lasts over twice this (a unit test). */
+export const SKIP_STEP_MS = 10;
+/**
+ * The frames the figure showed between its drawing at `from` and its drawing at `to` that neither drew, in order, each once: `at(t)`
+ * says what it shows at `t`. A slow tick on a busy page jumps past a short frame (Smudgy's 60 ms `drip`, CI main Dec 2), and its cue's
+ * sound would never play; looked up again over the gap, it plays a moment late. Only the last LATE_CUE_MS are looked at.
+ */
+export function skippedFrames(at: (t: number) => { anim: string; frame: number; tag: string }, from: number, to: number): { anim: string; frame: number; tag: string }[] {
+  const out: { anim: string; frame: number; tag: string }[] = [];
+  const end = at(to).tag;
+  let last = at(from).tag;
+  for (let t = Math.max(from, to - LATE_CUE_MS) + SKIP_STEP_MS; t < to; t += SKIP_STEP_MS) {
+    const s = at(t);
+    if (s.tag === last || s.tag === end) continue;
+    last = s.tag;
+    if (!out.some((o) => o.tag === s.tag)) out.push(s);
+  }
+  return out;
+}
 function frameAt(a: Anim, t: number): number {
   let acc = 0;
   for (let i = 0; i < a.frames.length; i++) if (t < (acc += a.frames[i]!.ms)) return i;
@@ -212,21 +212,26 @@ export const beatShot = (kit: BossKit, beat: Pick<BeatResult, "anim" | "shot">):
 export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "key" | "shot">, now: number, since: number): { anim: string; frame: number; tag: string } {
   const shotName = beatShot(kit, beat);
   const shot = kit.ch.anims[shotName];
-  if (shot && !shot.loop && (now - since < length(shot) || shotName === beat.loop)) {
+  // (A one-shot named as its loop holds its last frame, unless its kit names a loop of its own for it: beaten, Big Boy's defeatLoop.)
+  if (shot && !shot.loop && (now - since < length(shot) || (shotName === beat.loop && !kit.loops?.[beat.loop]))) {
     const frame = frameAt(shot, now - since);
     return { anim: shotName, frame, tag: `${beat.key}:${frame}` };
   }
-  // (A loop by another name in its kit: the Hidden Boss beaten slumps in his collapseLoop.)
+  // (A loop by another name in its kit: the Hidden Boss beaten slumps in his collapseLoop.) A loop the character has no drawing for
+  // (Chandy's thinking, smug, victory) rests in the kit's own idle: at his figure's stage or powered up as he is (stagedKit, poweredKit),
+  // never the plain one (Eric, Dec 5: "the upgraded gun should be persistent through all of his animations").
   const loopName = kit.loops?.[beat.loop] ?? beat.loop;
-  const loop = kit.ch.anims[loopName] ?? kit.ch.anims.idle!;
+  const rest = kit.loops?.idle && kit.ch.anims[kit.loops.idle] ? kit.loops.idle : "idle";
+  const name = kit.ch.anims[loopName] ? loopName : rest;
+  const loop = kit.ch.anims[name]!;
   const total = length(loop);
   const cycle = Math.floor(now / total);
   const frame = frameAt(loop, now - cycle * total);
-  return { anim: kit.ch.anims[loopName] ? loopName : "idle", frame, tag: `${loopName}:${cycle}:${frame}` };
+  return { anim: name, frame, tag: `${loopName}:${cycle}:${frame}` };
 }
 
 /** How much a reaction's line matters (speech.tsx): the battle's start and end over the rest, which wait their turn. */
-// (Wrangler's "I've got you in my sights.": his only tell before his showdown, so it doesn't lapse behind a moment's line.)
+// (Wrangler's ready line ("I've got you in my sights." and its others): his only tell before his showdown, so it doesn't lapse behind a moment's line.)
 const BEAT_PRIORITY: Partial<Record<Beat, Priority>> = { entrance: NORMAL, ready: NORMAL, defeat: CRITICAL, victory: CRITICAL };
 
 /** Where the battle is, from the screen's phase. */
@@ -294,6 +299,13 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
   // (When this beat's one-shot ends, for figureBusy.)
   const shot = kit && beat ? kit.ch.anims[beatShot(kit, beat)] : undefined;
   beatEnds.at = shot && !shot.loop ? since + length(shot) : 0;
+  // (The Stranger's storm sheets let go once his battle's screen has closed: not as a phase draws it again, keepStranger. One figure of
+  // his at a time today (one Character per boss); two at once would need a count here, or one's release would let the other's sheets go.)
+  useEffect(() => {
+    if (kit?.ch.id !== "stranger") return;
+    keepStranger();
+    return () => releaseStranger();
+  }, [kit?.ch.id]);
   // His sounds and his powers' made ahead, in idle moments, so a first play never stalls a slow phone.
   useEffect(() => {
     if (!kit) return;
@@ -304,40 +316,8 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
     // what follows draws ahead from them without building a boss in one stall.
     const chs = [kit.ch, ...(full && full.ch !== kit.ch ? [full.ch] : []), ...new Set(fx.map((e) => EFFECTS[e].ch))];
     return prewarmAnims(chs.flatMap((ch) => Object.values(ch.anims)), () => {
-      // (Big Boy's snack, toss and bounce drawn ahead too: his bounce is big, and his snack plays seconds in.)
-      if (kit.ch.id === "bigboy") prewarmBigBoy(kit.ch.name, boss.crowdSide === "b" ? "blackPawn" : undefined);
-      // (Sawyer's split, cuts and board saw too: the split plays seconds in, after his first move.)
-      if (kit.ch.id === "sawyer") prewarmSawyer(kit.ch.name);
-      // (The Stranger's finisher's board art: his square's fire and ice, a piece burning.)
-      if (kit.ch.id === "stranger") prewarmStranger();
-      // (Wrangler's leap and lasso too: his long pull comes a move in; then his wind-up and haul.)
-      if (kit.ch.id === "pig") prewarmPig(kit.ch.name);
-      // (Ginger's ice: its crack, thin ice and thaw.)
-      if (kit.ch.id === "gingerbread") prewarmGinger();
-      // (Boingo's freeze, a piece his pie splatted twice: the cream heaping up, its loop and its slide.)
-      if (kit.ch.id === "clown") prewarmBoingo();
-      // (Grex's Roman candle: him, its shots and fireballs.)
-      if (kit.ch.id === "grex") prewarmGrex(kit.ch.name);
-      // (Alfil's cast, fusion and Slam, and the shadows his pieces cast while they're up.)
-      if (kit.ch.id === "alfil") prewarmAlfil(kit.ch.name);
-      // (Chub & Chirp's hop, cast and race, and the carrots.)
-      if (kit.ch.id === "hopper") prewarmHopper(kit.ch.name);
-      // (Smudgy's splash, reveal and Repaint, and the paint.)
-      if (kit.ch.id === "smudgy") prewarmSmudgy(kit.ch.name);
-      // (Moo's moonbeam, flurry and daze, his powered-up twins, his sit, and the beams on the board.)
-      if (kit.ch.id === "moo") prewarmMoo(kit.ch.name);
-      // (Puddles' tosses, watering and reactions, and the seeds, sweep and plants on the board.)
-      if (kit.ch.id === "gardener") prewarmGardener(kit.ch.name);
-      // (Babur's trip to the pump, his place, reactions and hoops, and the balloons and rings on the board.)
-      if (kit.ch.id === "tiger") prewarmTiger(kit.ch.name);
-      // (Folio's ink, its paper, the crease and Revision's strokes on the board.)
-      if (kit.ch.id === "folio") prewarmFolio();
-      // (The Hidden Boss's phase change: his rage, his leap onto the board, the book thrown down, the chant.)
-      if (kit.ch.id === "recluse") prewarmRecluse(boss.crowdSide);
-      // (Chandy's Dodge clones, the rifle's stages, his figure at each (his phone bar's too, "chandy-bar"), his board art.)
-      if (kit.ch.id === "chandy" || kit.ch.id === "chandy-bar") prewarmChandy();
-      // (Birdie's train, its crossing and smash, and his fall's cutscene picture.)
-      if (kit.ch.id === "birdie") prewarmBirdie();
+      // (His powers' own drawings too, his BossUi.prewarm: Big Boy's bounce, Sawyer's split, Birdie's train...)
+      bossUi(boss)?.prewarm?.(kit.ch, boss);
       // (Its attack on a king too: the God King's Last Stand, or its mate.)
       prewarmKingAttack(kit.ch.name);
     });
@@ -350,6 +330,8 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
   nowRef.current = { boss, stage, yourTurn };
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
+  // When the figure was last drawn (kept across a new beat's effect: the frames between still count), null before its first drawing.
+  const drawnAt = useRef<number | null>(null);
   // Drawn before the paint (no empty first frame), then on every animation frame that changes the picture.
   useLayoutEffect(() => {
     if (!kit || !beat || !cv.current) return;
@@ -363,13 +345,44 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
     // (Which way he faces where he stands (placeFacing): a run that moves him turns him the way he goes, `bc-flip` against his place's turn.)
     const stand = placeFacing(full ?? kit, kit.ch, place).faces;
     const tallest = kit.heads ? Math.max(...Object.values(kit.heads)) : 0;
-    const draw = () => {
-      const now = Date.now();
+    /** What the figure shows at `now`: a run in place, a figure run, else its beat (and Moo's rest between). */
+    const pick = (now: number) => {
       // (A run of its own animations in place, over its beat, while one lasts: the Hidden Boss's spellbook, his slam.)
       // (Moo's Full Moon: every animation of his is its powered-up twin while it lasts.)
       const live = liveKit(kit, nowRef.current.boss, now, nowRef.current.stage);
       const own = inPlaceShowing(kit.ch, now);
       let s = own ?? figureShowing(kit.ch, now) ?? showing(live, beat, now, since);
+      // (Moo at rest: his idle, then now and then the sit and back: stance.ts. Never over a moment, which has settled into its
+      // idle first, and never powered up.)
+      if (kit.rest && live === kit && !figure.run && s.anim === (kit.loops?.idle ?? "idle")) {
+        const shot = kit.ch.anims[beatShot(kit, beat)];
+        const rest = stanceAt(kit.ch, kit.rest, now - since - (shot && !shot.loop ? length(shot) : 0));
+        if (rest) s = rest;
+      }
+      return { s, own };
+    };
+    /** A frame's cue played once (by its tag): its sound and its haptic. */
+    const cue = (s: { anim: string; frame: number; tag: string }) => {
+      const c = kit.ch.anims[s.anim]?.frames[s.frame]?.cue;
+      if (!c) return;
+      // (A cue whose sound comes from the battle: Birdie's train run by how far his piece went, BossKit.cueSound.)
+      const pickSound = kit.cueSound?.(c, nowRef.current.boss, nowRef.current.yourTurn, s.anim);
+      const sound = pickSound !== null ? (pickSound ?? kit.sounds[c]) : undefined;
+      if (sound && !played.has(s.tag)) {
+        played.add(s.tag);
+        play(sound);
+        cueHaptic(kit.ch.id, s.anim, c);
+      }
+    };
+    const draw = () => {
+      const now = Date.now();
+      // The frames a slow tick jumped past since the last drawing (a busy page skips Smudgy's 60 ms `drip`) still play their cues, a
+      // moment late rather than never (skippedFrames; the phone's cast does the same: BossEffect framesSince).
+      const before = drawnAt.current;
+      // (A tick on time can't jump a whole cued frame, every one longer than two steps: no look then.)
+      if (before !== null && now - before > 2 * SKIP_STEP_MS) for (const f of skippedFrames((t) => pick(t).s, before, now)) cue(f);
+      drawnAt.current = now;
+      const { s, own } = pick(now);
       // (A run that moves or turns the figure: Babur's hop along a phone's bar to his pump, his toss to it on a computer.)
       const mv = own && inPlace.run?.move ? inPlace.run.move(now - inPlace.run.since) : null;
       const moveId = mv ? `${Math.round(mv.x)},${Math.round(mv.y)},${mv.face}` : "";
@@ -379,13 +392,6 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
         const turn = !!mv && stand !== "front" && stand !== mv.face;
         box.current.classList.toggle("bc-flip", turn);
         box.current.dataset.faces = turn ? mv!.face : stand;
-      }
-      // (Moo at rest: his idle, then now and then the sit and back: stance.ts. Never over a moment, which has settled into its
-      // idle first, and never powered up.)
-      if (kit.rest && live === kit && !figure.run && s.anim === (kit.loops?.idle ?? "idle")) {
-        const shot = kit.ch.anims[beatShot(kit, beat)];
-        const rest = stanceAt(kit.ch, kit.rest, now - since - (shot && !shot.loop ? length(shot) : 0));
-        if (rest) s = rest;
       }
       const look = lookRef.current();
       // (The Hidden Boss in his final form from his transformation on: the same frames, worn; each frame's number turns his helix.)
@@ -409,14 +415,7 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
         box.current?.setAttribute("data-frame", String(s.frame));
         box.current?.setAttribute("data-cue", frame.cue ?? "");
         box.current?.setAttribute("data-look", look);
-        // (A cue whose sound comes from the battle: Birdie's train run by how far his piece went, BossKit.cueSound.)
-        const pick = frame.cue ? kit.cueSound?.(frame.cue, nowRef.current.boss, nowRef.current.yourTurn, s.anim) : undefined;
-        const sound = frame.cue && pick !== null ? (pick ?? kit.sounds[frame.cue]) : undefined;
-        if (sound && !played.has(s.tag)) {
-          played.add(s.tag);
-          play(sound);
-          cueHaptic(kit.ch.id, s.anim, frame.cue!);
-        }
+        cue(s);
       }
       raf = requestAnimationFrame(draw);
     };
@@ -463,11 +462,12 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
   // (A phone's bar: his size and his drawing's shift in the box (kits.ts barScale, barShift; styles.css). Full size and no shift otherwise.)
   const barSize = place === "bar" ? { "--bc-scale": kit.barScale ?? 1, "--bc-shift": kit.barShift ?? 0 } : {};
   return (
-    <div ref={box} class={`boss-char place-${place} ch-${ch.id}${kit.tall ? " tall" : ""}${kit.wide ? " wide" : ""}${kit.heads ? " bc-heads" : ""}${facing.mirror ? " bc-mirror" : ""}`} data-anim={beat.anim} data-faces={facing.faces} aria-hidden="true" style={{ "--bc-w": ch.w, "--bc-h": ch.h, "--bc-fx": ch.foot[0], "--bc-fy": ch.foot[1], ...barSize }}>
+    <div ref={box} class={`boss-char place-${place} ch-${ch.id}${kit.tall ? " tall" : ""}${kit.wide ? " wide" : ""}${kit.heads ? " bc-heads" : ""}${facing.mirror ? " bc-mirror" : ""}`} data-anim={beat.anim} data-faces={facing.faces} data-ch={ch.id} aria-hidden="true" style={{ "--bc-w": ch.w, "--bc-h": ch.h, "--bc-fx": ch.foot[0], "--bc-fy": ch.foot[1], ...barSize }}>
       <canvas ref={cv} class="boss-char-sprite" width={ch.w} height={ch.h} />
       {/* Its words: a pixel text box beside it that types itself out and fades at the end (like the God King's). In the
-          boss bar, the bar holds them instead, in its name's room (BossBar): never over its status or the board. */}
-      {place !== "bar" && <VoiceBubble voice={bossVoice} class="bc-bubble" />}
+          boss bar, the bar holds them instead, in its name's room (BossBar): never over its status or the board. Beside the board, placed
+          by his head (speech-place.ts: above it where there's room, Eric, Dec 2); on the results, centered above him (its CSS, Nov 7). */}
+      {place !== "bar" && <VoiceBubble voice={bossVoice} class="bc-bubble" speaker={place === "side" ? ".boss-char-sprite" : undefined} />}
       {children}
     </div>
   );
@@ -636,7 +636,7 @@ export function bossPortraitUrl(name: string): string | null {
  * A boss with a character, on a computer: standing by the board's bottom-left corner, facing the God King across the
  * board (by its bottom-right). Goes first in a screen's `.board-row`; on a phone it's hidden (the boss bar has him).
  */
-export function BossSide({ match }: { match: GameView }) {
+export function BossSide({ match, children }: { match: GameView; children?: ComponentChildren }) {
   const el = useRef<HTMLDivElement>(null);
   const name = match.boss?.name;
   // Its size and the God King's by the room beside the board (characters/side-size.ts): measured as it's first drawn and as the window
@@ -652,12 +652,35 @@ export function BossSide({ match }: { match: GameView }) {
   return (
     <div ref={el} class="boss-side">
       <BossCharacter match={match} place="side" />
+      {children}
     </div>
   );
 }
 
+/**
+ * From 900 to 1099 px he stands at 1× and the window keeps room left of the board for a drawing 44 sprite px out from his box's middle
+ * (Sawyer's; styles.css `--bs-reach`). `--bs-head`: how much further his own drawing reaches out, at rest and where each beat ends
+ * (SIDE_REACH, turned as he stands, and moved as his box moves it: Timber's and Folio's `--bc-shift`), so every boss is whole in the
+ * window there (Eric, Dec 5: Timber's saw was 9 px past the left edge of a tablet held across; docs/decisions/2026-12-05-boss-room-every-size.md).
+ * Worked out from his drawing, no number per boss. Elsewhere none.
+ */
+function sideHead(side: HTMLElement, name: string, at: CSSStyleDeclaration) {
+  const kit = bossKit(name);
+  const box = side.querySelector(".boss-char")?.getBoundingClientRect();
+  const sprite = side.querySelector(".boss-char-sprite");
+  const drawn = kit ? SIDE_REACH[kit.ch.id] : undefined;
+  if (!matchMedia(media(COMPUTER_LAYOUT)).matches || !kit || !box?.width || !sprite || !drawn) return void at.removeProperty("--bs-head");
+  const mirror = placeFacing(kit, kit.ch, "side").mirror;
+  const cv = figureRestBox(sprite, kit.ch, mirror);
+  const sx = cv.width / kit.ch.w;
+  if (!sx) return;
+  const feetX = mirror ? cv.right - kit.ch.foot[0] * sx : cv.left + kit.ch.foot[0] * sx;
+  const out = (mirror ? drawn[2] : drawn[0]) * sx - (feetX - (box.left + box.width / 2));
+  at.setProperty("--bs-head", `${Math.max(0, Math.ceil(out - 44 * sx))}px`);
+}
+
 /** Where the figures beside the board are sized (styles.css reads `--side-s` and `--king-k` there): a computer from 1100 px wide. */
-const SIDES = "(min-width: 1100px) and (min-height: 600px)";
+export const SIDES = "(min-width: 1100px) and (min-height: 600px)";
 /**
  * The figures' sizes and places on this screen for the room beside its board (sideSizes): `--side-s` (the boss's size), `--side-d` (his
  * box's middle, px left of his anchor), `--side-room` (the room his words open into, from his box's right edge to the side menu's), `--king-k`
@@ -673,8 +696,9 @@ function fitSides(side: HTMLElement | null, name: string) {
   if (!side || !screen) return;
   const vars = ["--side-s", "--side-d", "--side-lift", "--side-room", "--king-k", "--first-d", "--king-room"];
   const at = (screen.closest<HTMLElement>(".arena") ?? screen).style;
-  if (!matchMedia(SIDES).matches) {
+  if (!matchMedia(media(SIDES)).matches) {
     for (const v of vars) at.removeProperty(v);
+    sideHead(side, name, at);
     return;
   }
   const rect = (e: Element | null | undefined) => {

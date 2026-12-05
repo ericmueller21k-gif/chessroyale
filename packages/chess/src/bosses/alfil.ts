@@ -28,7 +28,7 @@ import { applyMove, gameEnd, keptEnPassant, legalMoves, mateInOne, sideToMove } 
 import { stockfishRefuses } from "../uci.ts";
 import { passTurn } from "./hollow.ts";
 import type { BossAhead, EngineLike } from "../runner.ts";
-import { PASS_WAIT, bossPowers, eachOn, from, logit, meterFull, other, passAnswer, passScores, powerRoll, testSwitch, to, topEach, turnOf, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
+import { PASS_WAIT, bossPowers, eachOn, from, logit, meterFull, other, passAnswer, passScores, pickOf, powerRoll, testSwitch, to, topEach, turnOf, unleashed, type Battle, type BossRules, type Side, type StepPick } from "./base.ts";
 import { PIECE_VALUE, gridAttackers, gridHanging, gridKing, gridKingAttacked, gridOf, isLight, placementOf, sideOf, type Grid } from "./grid.ts";
 
 /**
@@ -534,8 +534,40 @@ export function airborneView(p: Pick<BossPowerState, "airborne" | "slam" | "turn
 // ---------------- His rules ----------------
 
 /** Alfil: Tusks (his pawns fuse into elephants) and the Mammoth Slam (the crowd's pieces up for three turns). */
+/** Alfil's step's ask (BossStep.ask): the candidates, and for his fusion the Slam's pieces that land right after it. */
+type AlfilAsk = StepPick & { land?: SlamPiece[] };
+
 export const ALFIL: BossRules = {
   id: "alfil",
+  // (His turn's steps, one after another (the Mammoth Slam, the fusion of his last cast, a new cast), each its own screen, then his
+  // move; the fusion is his move (his whole turn: the pass guard may have it wait). alfilBattle.step.)
+  steps: [
+    {
+      kind: "alfil",
+      kinds: ["slam", "fuse", "tusks"],
+      when: "hisTurn",
+      due: (b) => alfilBattle.step(b),
+      ask: (b, kind): AlfilAsk | null => {
+        if (!alfilBattle.needsEngine(b)) return null;
+        // (The fusion with the Slam's pieces landing right after it: its squares weighed with them down.)
+        const land = kind === "fuse" ? landsAfterHisMove(b.state.boss) : null;
+        return { candidates: alfilBattle.candidates(b), ...(land?.length ? { land } : {}) };
+      },
+      answer: async (engines, fen, ask: AlfilAsk, kind) => {
+        if (kind === "slam") return (await slamFrom(engines, fen, ask.candidates))?.fen ?? "";
+        const pick = await fuseFrom(engines, fen, ask.candidates, undefined, ask.land ? landingAhead(ask.land, sideToMove(fen) === "w" ? "b" : "w") : null);
+        return (kind === "fuse" ? passAnswer(pick) : pick?.fen) ?? "";
+      },
+      play: (b, engines) => alfilBattle.play(b, engines),
+      apply: (b, answer, kind) => alfilBattle.apply(b, pickOf(answer), null, kind as AlfilStep),
+      // (The fusion alone is his whole turn and waits under the pass guard; the Slam and the cast are followed by his move.)
+      wholeTurn: ["fuse"],
+      passGuard: ["fuse"],
+      moment: (done) => (done && done !== "fuse" ? (done as AlfilStep) : null),
+    },
+  ],
+  // (What plays while he thinks, his thinking waiting for it: his pieces come down early after your move. BossRules.turnHoldMs.)
+  turnHoldMs: (_view, state, t) => t.landedEarlyMs(state),
   ultimateOnHisTurn: true,
   // The Mammoth Slam: the meter full as a turn begins, its warning ("RAGE!") that turn; it comes at the start of his
   // turn, after the crowd's move (slamDue). The test switch: warned as the second turn begins. The trigger (`ultNext`,

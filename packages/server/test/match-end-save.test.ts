@@ -4,14 +4,16 @@ import { DEFAULT_SETTINGS, MATCH_SAVE, RAID_SETTINGS, mulberry32, type Settings 
 import { legalMoves, type BoardScore, type ServerMessage } from "@chessroyale/chess";
 import { grantWelcomeCrate } from "../src/welcome.ts";
 import { LobbyCore, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
+import { emptyStats } from "../src/judges.ts";
 import { library } from "./lobby-fixture.ts";
 import { createGuest, d1Sql, ensureSchema, recordResult, signInWithIdentity } from "../src/accounts.ts";
 import { opsStats } from "../src/ops.ts";
+import { gameXpOf, setTestXp } from "../src/xp.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
-import { Lobby } from "../src/lobby-do.ts";
+import { Lobby, lobbyXpGame } from "../src/lobby-do.ts";
 
 /**
  * A match's end on players' profiles (the outside review of Nov 10, finding 9; its proof test, turned around): a raid played to its
@@ -193,6 +195,25 @@ describe("a match's end: saved once, a few players a wake, a failure kept and re
     expect({ results: w.count("results"), fair: w.count("fairplay_matches"), ledger: w.count("ledger") }).toEqual(rows);
   }, 60_000);
 
+  it("a judge's strikes go on its account's fair-play record with the results: a watch case by \"judges\", once (the outside review of Dec 3, issue 3)", async () => {
+    const w = await world(3);
+    const [judge, other] = w.ids as [string, string];
+    w.rec.judges = { devices: { [judge]: { nps: 250_000, strikes: 1, jobs: 4, answered: 4, why: ["failed audit on 1-3-12/0: the agreed numbers 61.0 points off the engine server's"] } }, stats: emptyStats() };
+    w.lobby.queueResults(w.core, w.rec);
+    for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
+    const caseOf = (uid: string) => w.db.prepare("SELECT status FROM fairplay_cases WHERE user_id = ?").get(uid) as { status: string } | undefined;
+    const lines = (uid: string) => w.db.prepare("SELECT action, by, reason FROM fairplay_log WHERE user_id = ? AND by = 'judges'").all(uid) as { action: string; reason: string }[];
+    expect(caseOf(w.rec.accounts![judge]!)?.status).toBe("watch");
+    expect(lines(w.rec.accounts![judge]!)).toEqual([{ action: "watch", by: "judges", reason: expect.stringContaining("failed audit on 1-3-12/0") }]);
+    expect(caseOf(w.rec.accounts![other]!)).toBeUndefined();
+    // Written again (a restart before `resultsSaved` was stored): no second line.
+    w.rec.resultsSaved = false;
+    w.rec.saveQueue = [];
+    w.lobby.queueResults(w.core, w.rec);
+    for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
+    expect(lines(w.rec.accounts![judge]!)).toHaveLength(1);
+  }, 60_000);
+
   it("a match that rested on one device's word (unvouched) writes its results but no fair-play rows (the review of #611, m4)", async () => {
     const w = await world(3);
     w.rec.unvouched = "the host scored a round alone";
@@ -200,6 +221,50 @@ describe("a match's end: saved once, a few players a wake, a failure kept and re
     for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
     expect({ results: w.count("results"), fair: w.count("fairplay_matches") }).toEqual({ results: 3, fair: 0 });
   });
+
+  it("a judge whose job went unchecked (unaudited) is paid as a solo game, everyone else as ever, and the fair-play rows are kept (the review of #1194, S3; its delta review, S1)", async () => {
+    const w = await world(3);
+    const [first, second] = w.ids as [string, string];
+    w.rec.unaudited = { [first]: "the day's checks on the engine server are spent" };
+    const cap = (id: string, rec = w.rec) => lobbyXpGame(rec, { playerId: id, placement: 1, teamWon: true }, rec.accounts![id]!, { moves: 20, ms: 600_000 }, "boss", [], true, Date.now()).cap;
+    expect(cap(first)).toBe("solo");
+    expect(cap(second)).not.toBe("solo");
+    // (Their account's other seat in the match, as after a seat freed and taken again: theirs too.)
+    expect(cap(second, { ...w.rec, accounts: { ...w.rec.accounts, [second]: w.rec.accounts![first]! } })).toBe("solo");
+    const before = opsStats().calls["lobby.unaudited"] ?? 0;
+    w.lobby.queueResults(w.core, w.rec);
+    for (let i = 0; i < 20 && w.rec.saveQueue?.length; i++) expect(await w.lobby.writeResults()).toBe(true);
+    // (Spending the day's checks hides nobody's fair-play evidence: two devices agreed on the numbers.)
+    expect({ results: w.count("results"), fair: w.count("fairplay_matches") }).toEqual({ results: 3, fair: 3 });
+    // (The ops page counts each such player once, as their result is queued.)
+    expect((opsStats().calls["lobby.unaudited"] ?? 0) - before).toBe(1);
+  });
+
+  it("a raid nobody else joined pays as a device's game (SOLO_PAY, the director's call 1, Dec 3; Dec 5: up to 30 coins a day): XP, its coins from the day's 30, no bonus or boss token, its level waits; a raid of two pays both as ever", async () => {
+    const one = await world(1);
+    // (The Durable Object keeps a raid's settings in its record's overrides; the fixture's core was handed them directly. Its 8 moves
+    // counted as a 12-minute game with enough (?xpgame=12): 120 XP.)
+    one.rec.overrides = { ...one.rec.overrides, raid: true, xpGame: 12 };
+    const me = one.rec.accounts!.p1!;
+    // (Just short of level 2: the raid's XP reaches it.)
+    await setTestXp(d1Sql(one.counting.db), me, 490, Date.now());
+    one.lobby.queueResults(one.core, one.rec);
+    for (let i = 0; i < 20 && one.rec.saveQueue?.length; i++) expect(await one.lobby.writeResults()).toBe(true);
+    const reasons = (db: typeof one.db) => (db.prepare("SELECT reason FROM ledger WHERE reason IN ('xp', 'daily', 'play', 'play-solo', 'play-bonus', 'drop', 'level') GROUP BY reason ORDER BY reason").all() as { reason: string }[]).map((r) => r.reason);
+    expect(reasons(one.db)).toEqual(["play-solo", "xp"]);
+    expect(one.count("boss_token_drops")).toBe(0);
+    const grant = await gameXpOf(d1Sql(one.counting.db), me, one.rec.code, Date.now());
+    // (12 minutes: 22 coins of the day's 30.)
+    expect(grant?.coins).toMatchObject({ play: 22, bonus: 0, soloPay: "alone", today: { solo: 22 } });
+    expect(grant?.rewards?.wait).toEqual({ levels: [2], crates: 1, keys: 1, bossPicks: 0 });
+    // Two people: coins, a boss token each (the window's first) and no SOLO_PAY.
+    const two = await world(2);
+    two.rec.overrides = { ...two.rec.overrides, raid: true, xpGame: 12 };
+    two.lobby.queueResults(two.core, two.rec);
+    for (let i = 0; i < 20 && two.rec.saveQueue?.length; i++) expect(await two.lobby.writeResults()).toBe(true);
+    expect(reasons(two.db)).toEqual(["drop", "play", "play-bonus", "xp"]);
+    expect(two.count("boss_token_drops")).toBe(2);
+  }, 60_000);
 
   it("at most MATCH_SAVE.perWake players a wake, so a wake's D1 calls stay far under D1's 1,000 a invocation", async () => {
     (MATCH_SAVE as Record<string, number>).perWake = 4;

@@ -151,6 +151,14 @@ describe("sending a kept result", () => {
     const again = await settleKept(won);
     expect(again.error).toBeUndefined();
     expect(loadKept()).toBeNull();
+    // (Either 409 says which best it carries: a squad climb's never reaches the lobby's SOLO sign. The review of #1242, finding 2.)
+    for (const body of [{ message: "Too soon.", fight, run: null, best: 14, squad: true }, { message: "Read it again.", run: null, best: 14, squad: true }]) {
+      saveKept(won);
+      vi.stubGlobal("fetch", answer(409, body));
+      expect(await settleKept(won)).toMatchObject({ best: 14, squad: true });
+    }
+    vi.stubGlobal("fetch", answer(409, { message: "Read it again.", run: null, best: 1 }));
+    expect(await settleKept(won)).toMatchObject({ best: 1, squad: false });
   });
 
   it("a floor lost with a life spent (Nov 20): the climb goes on, the lives and floors lost the server's; a counted leave too, never taken for a free one", async () => {
@@ -158,7 +166,10 @@ describe("sending a kept result", () => {
     const run = { id: "r", kind: "solo", floor: 3, bosses: ["moo"], beaten: [["clown"], ["gingerbread", "moo"]], fight: null, startedAt: 1, lives: 1, lost: [2] };
     const lost: KeptFloor = { ...kept, game: undefined, done: "lost", moves: 9, lives: 2 };
     vi.stubGlobal("fetch", answer(200, { outcome: "lost", floor: 2, status: "open", lives: 1, lost: [2], run, best: 1 }));
-    expect(await settleKept(lost)).toEqual({ outcome: "lost", floor: 2, status: "open", run, best: 1, lives: 1, lost: [2] });
+    expect(await settleKept(lost)).toEqual({ outcome: "lost", floor: 2, status: "open", run, best: 1, squad: false, lives: 1, lost: [2] });
+    // (A squad climb (Dec 4): the best it counts for is the squad best, and the end screen says so.)
+    vi.stubGlobal("fetch", answer(200, { outcome: "lost", floor: 2, status: "open", lives: 1, lost: [2], run: { ...run, squad: true }, best: 14, squad: true }));
+    expect(await settleKept(lost)).toMatchObject({ best: 14, squad: true });
     // (The third loss: out, none left, every floor lost listed.)
     vi.stubGlobal("fetch", answer(200, { outcome: "lost", floor: 2, status: "out", lives: 0, lost: [1, 2, 2], run: null, best: 0 }));
     expect(await settleKept(lost)).toMatchObject({ status: "out", lives: 0, lost: [1, 2, 2], run: null });
@@ -228,6 +239,31 @@ describe("the party's plan in words (tower-plan.ts planWords; the review of #835
     expect(planWords({ kind: "new", ends }, "d").line).toBe("A new climb from floor 1. It ends 3 party climbs.");
     expect(planWords({ kind: "new", ends: [] }, "a").line).toBe("A new climb from floor 1.");
     expect(planWords({ kind: "wait", message: "Reading everyone's climbs…" }, "a")).toMatchObject({ ok: false, up: "START", ask: null });
+  });
+  it("a host's solo climb (Dec 4): the host's own words, a friend's with the host's name; turning squad says so, and asks the host first with the heads-up", () => {
+    const plan = { kind: "host" as const, host: "a", name: "Ann", floor: 3 };
+    expect(planWords(plan, "a")).toEqual({ line: "Your climb goes on: floor 3.", up: "Up to floor 3", ask: null, ok: true });
+    expect(planWords(plan, "b")).toEqual({ line: "You're joining Ann's climb: floor 3.", up: "Up to floor 3", ask: null, ok: true });
+    expect(planWords({ ...plan, floor: 9, lives: 1 }, "a").line).toBe("Your climb goes on: floor 9, 1 life left.");
+    const turns = { ...plan, floor: 11, turns: true as const };
+    expect(planWords(turns, "a")).toEqual({ line: "Your climb goes on: floor 11. Playing it together makes it a squad climb.", up: "Up to floor 11", ask: { heading: TOWER_WORDS.squadHeading, note: TOWER_WORDS.squadNote, headsUp: true }, ok: true });
+    expect(planWords(turns, "b")).toMatchObject({ line: "You're joining Ann's climb: floor 11.", ask: null });
+    expect(TOWER_WORDS.squadNote).toBe(`Playing with others after floor ${BATTLE_TOWER.soloFloors} turns this climb into a squad climb. It will count for your squad best instead of your solo best.`);
+  });
+  it("the squad heads-up is due only for a solo climb past floor 10 that's still solo, until said yes for it, and never once its box was ticked", async () => {
+    const { squadHeadsUp } = await import("../src/tower.ts");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
+    const at = (floor: number, squad = false, id = "r1") => ({ id, floor, squad });
+    expect([squadHeadsUp.due(null), squadHeadsUp.due(at(BATTLE_TOWER.soloFloors)), squadHeadsUp.due(at(BATTLE_TOWER.soloFloors + 1, true))]).toEqual([false, false, false]);
+    expect(squadHeadsUp.due(at(BATTLE_TOWER.soloFloors + 1))).toBe(true);
+    squadHeadsUp.no(false);
+    expect(squadHeadsUp.due(at(11))).toBe(true);
+    squadHeadsUp.yes(at(11), false);
+    expect([squadHeadsUp.due(at(11)), squadHeadsUp.due(at(11, false, "r2"))]).toEqual([false, true]);
+    squadHeadsUp.no(true);
+    expect([squadHeadsUp.due(at(11, false, "r3")), squadHeadsUp.on()]).toEqual([false, false]);
+    squadHeadsUp.read(true);
+    expect(squadHeadsUp.due(at(11, false, "r3"))).toBe(true);
   });
   it("no names in the line, so a party of four's is never longer than its worst case (the clerk's card keeps three lines for it)", () => {
     const back = ["a", "b", "c", "d"].map((id) => ({ id, floor: 99 }));

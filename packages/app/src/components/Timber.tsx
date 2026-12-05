@@ -238,4 +238,6 @@ export const TIMBER_UI = {
   // His workshop, in the boss bar's free room right of his bars.
   barProp: ({ boss }) => <WorkshopStrip boss={boss} />,
   board: (p) => ({ over: <TimberLayer {...p} /> }),
+  // (A piece he dropped off its square until his plank lands; a pawn he gnaws on its square until his last chomp.)
+  shownBoard: ({ boss, moments, now, fen }) => timberFen(boss, moments, now, fen),
 } satisfies BossUi;

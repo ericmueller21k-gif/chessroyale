@@ -109,7 +109,7 @@ function lastOn(m: LocalMatch, board: number): RevealEvent | null {
   return m.last?.events.find((e): e is RevealEvent => (e.kind === "pair" || e.kind === "vote") && e.board === board) ?? null;
 }
 
-/** The moves a reveal's reel steps between (the coin's choice), or none: the same move, a clear majority, a random move. */
+/** The moves a reveal's reel steps between (the coin's choice), or none: the same move, a clear majority, the timeout move. */
 function reelOf(e: RevealEvent): readonly string[] {
   if (e.kind === "pair") return e.same ? [] : e.picks;
   return e.tied.length > 1 ? e.tied : [];
@@ -184,7 +184,8 @@ export function revealCaption(client: SquadsClient, e: RevealEvent, fen: string,
     if (e.same) return landed ? `Same move: ${san(e.move)} plays · a token used` : "Same move: no coin";
     return landed ? `The coin plays ${whose(e.players[e.coin ?? 0])} ${san(e.move)}` : "Flipping the coin…";
   }
-  if (e.random) return `Nobody picked: a random move, ${san(e.move)}`;
+  // (Past TIMEOUT_MOVE.safeAllowed of the squad's this match, a random one: the timeout limit.)
+  if (e.random) return `Nobody picked: a ${e.anyMove ? "random" : "safe"} move, ${san(e.move)}`;
   const most = e.tally[0]?.votes ?? 0;
   const counted = e.picks.filter(Boolean).length;
   if (e.tied.length > 1) return landed ? `A tie: the coin plays ${san(e.move)}` : `A tie, ${e.tied.length} moves on ${most} ${most === 1 ? "vote" : "votes"}: the coin…`;
@@ -268,7 +269,7 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
   const myDuty = live && client.myId ? m.current!.duties.find((d) => d.players.includes(client.myId!)) : undefined;
   const canChip = merc && !!myDuty && myDuty.board === board && canTapChip(m, client.myId, now);
   return (
-    <span class="sq-clockline">
+    <span class={`sq-clockline${merc ? " merc" : ""}`}>
       {order.map((side, i) => (
         <>
           {i === 1 && (
@@ -388,9 +389,9 @@ export function freeLine(m: LocalMatch, me: string | null): string {
 function rulesLine(m: LocalMatch): string {
   // (Relay: no blocks, Mercenary too; they come from the shop, after round 1: Eric, Oct 19.)
   // (3 boards and 4 a squad since Nov 5: the ring. A match stored on 4 boards keeps its line.)
-  if (m.format === "relay") return m.boards.length < 4 ? "Your squad moves in turn, each move one board along; one of you waits to slot in. Best 2 of 3 boards." : "Each turn you make one move, one board along.";
-  if (m.format === "pairs") return "You and your partner each pick; a coin plays one. Pick the same move and it plays for sure: a token.";
-  return "Your whole squad votes: the most picked move plays (a tie: a coin). Copy a teammate with a tap.";
+  if (m.format === "relay") return m.boards.length < 4 ? "Your squad takes turns, each move one board along, and one of you waits to slot in. Win 2 of the 3 boards." : "Each turn you make one move, one board along.";
+  if (m.format === "pairs") return "You and your partner each pick, and a coin decides which move plays. If you both pick the same move, it plays for sure and uses a token.";
+  return "Your whole squad votes, and the most-picked move plays (a coin breaks a tie). Tap a teammate's pick to copy it.";
 }
 
 /**
@@ -1338,7 +1339,7 @@ function DutyPanel({
       {same && <span class="sq-same">Same move: it plays for sure, and uses a token.</span>}
       {noTokens && <span class="sq-same none">No same-move tokens left: pick a different move.</span>}
       {blockBar}
-      <span class="muted small">{noTokens ? "You can change until you lock in." : "Pick your partner's move too and it plays for sure (a token). You can change until you lock in."}</span>
+      <span class="muted small">{noTokens ? "You can change until you lock in." : "Pick your partner's move too and it plays for sure, using a token. You can change until you lock in."}</span>
     </div>
   );
 }

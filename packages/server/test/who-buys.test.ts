@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BUY_LINES, PAYMENTS, buyMonthStart, capLine } from "@chessroyale/core";
-import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import {
@@ -12,9 +12,29 @@ import {
   holdCount,
   openCheckouts,
   recordCheckout,
+  salesOpen,
   type PaidSession,
 } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
+
+// (Coin packs are on sale in these tests unless one turns them off: PAYMENTS.live is the server's switch, off until the design's PR 12;
+// purchases.ts salesOpen.)
+const sale = vi.hoisted(() => ({ live: true }));
+vi.mock("@chessroyale/core", async (orig) => {
+  const real = await orig<typeof import("@chessroyale/core")>();
+  return {
+    ...real,
+    PAYMENTS: {
+      ...real.PAYMENTS,
+      get live() {
+        return sale.live;
+      },
+    },
+  };
+});
+afterEach(() => {
+  sale.live = true;
+});
 
 /**
  * Who may buy (Nov 26, payments PR 6; server/purchases.ts, core's buyAnswer; docs/decisions/2026-11-26-who-may-buy.md; the design's
@@ -38,7 +58,9 @@ async function world() {
 /** A signed-in account, its band not asked yet (and its session's token, for the API). */
 async function account(sql: Sql, email: string, now = T0): Promise<User & { token: string }> {
   const g = await createGuest(sql, now, "Player");
-  return { ...(await signInWithIdentity(sql, g.user, "email", email, {}, now)), token: g.token };
+  const user = await signInWithIdentity(sql, g.user, "email", email, {}, now);
+  // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+  return { ...user, token: await createSession(sql, user.id, now) };
 }
 /** A signed-in account with its band answered. */
 async function buyer(sql: Sql, email: string, band: "under-16" | "16-17" | "18+", now = T0) {
@@ -504,6 +526,43 @@ describe("paused (PAUSE_PAYMENTS)", () => {
   });
 });
 
+describe("PAYMENTS.live is the server's switch (Dec 3, the money review's first change and its probe 2)", () => {
+  it("off: every Buy greyed with its own line before anything else, no band asked or stored, no checkout; a session paid before is still credited", async () => {
+    const { sql } = await world();
+    const ann = await buyer(sql, "ann@example.com", "18+");
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_before", T0, "US")).toMatchObject({ ok: true });
+    sale.live = false;
+    // (Each function's own default is the setting, so a caller that forgets the switch keeps sales closed.)
+    expect(await buyStatus(sql, ann.id, "US", T0 + MIN)).toMatchObject({ line: BUY_LINES.notOnSale, askBand: false, held: false, leftCents: null });
+    expect(await lines(sql, ann.id, T0 + MIN)).toEqual(all(BUY_LINES.notOnSale));
+    expect(await recordCheckout(sql, ann, "coins-520", "cs_live_probe0001", T0 + 40 * MIN, "US")).toEqual({ ok: false, message: BUY_LINES.notOnSale });
+    expect(await purchases(sql)).toEqual([{ session_id: "cs_test_before", status: "pending" }]);
+    expect(await creditPurchase(sql, await paid(sql, "cs_test_before"), T0 + 2 * MIN)).toMatchObject({ ok: true, credited: "now" });
+    // No age asked of anyone while nothing can be bought, and its line comes before every other (a guest's, the pause's, a hold's).
+    const bo = await account(sql, "bo@example.com");
+    expect(await buyStatus(sql, bo.id, "US", T0)).toMatchObject({ line: BUY_LINES.notOnSale, askBand: false });
+    expect(await answerBand(sql, bo.id, "18+", "US", T0)).toEqual({ ok: false, message: BUY_LINES.notOnSale });
+    expect(await bandOf(sql, bo.id)).toEqual({ buy_band: null, buy_band_at: null });
+    await sql.run("UPDATE users SET hold_until = ? WHERE id = ?", T0 + DAY, bo.id);
+    expect(await buyStatus(sql, bo.id, "US", T0, true)).toMatchObject({ line: BUY_LINES.notOnSale, held: false });
+    const { user: gus } = await createGuest(sql, T0, "Gus");
+    expect(await buyStatus(sql, gus.id, "US", T0)).toMatchObject({ line: BUY_LINES.notOnSale });
+    // On again: buying as before.
+    sale.live = true;
+    expect(await buyStatus(sql, bo.id, "US", T0 + 2 * DAY)).toMatchObject({ line: null, askBand: true });
+  });
+
+  it("salesOpen: the setting, or a test server's SALES_TEST; TEST_SWITCHES alone doesn't open sales", () => {
+    sale.live = false;
+    expect(salesOpen({})).toBe(false);
+    expect(salesOpen({ TEST_SWITCHES: "1" } as never)).toBe(false);
+    expect(salesOpen({ SALES_TEST: "1" })).toBe(true);
+    expect(salesOpen({ SALES_TEST: "0" })).toBe(false);
+    sale.live = true;
+    expect(salesOpen({})).toBe(true);
+  });
+});
+
 describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
   const origin = "https://hunchess.com";
   const call = async (env: object, path: string, init: RequestInit & { cookie?: string; country?: string } = {}) => {
@@ -529,7 +588,7 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     expect(await get("FR")).toMatchObject({ line: BUY_LINES.country });
 
     const band = (body: unknown, headers: Record<string, string> = asJson, country = "US") => call(env, "/api/buy/band", { method: "POST", cookie, country, headers, body: JSON.stringify(body) });
-    expect((await band({ band: "18+" }, { origin: "https://evil.example", "content-type": "application/json" })).status).toBe(403);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect((await band({ band: "18+" }, { origin })).status).toBe(415);
     // Not a band: 400 (bad input), not 409 (review n3).
     for (const bad of [{ band: "18" }, {}, "18+"]) {
@@ -556,8 +615,7 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     expect(await get("US")).toMatchObject({ line: BUY_LINES.held, held: true });
     const tap = async () => (await (await call(env, "/api/buy/tap", { method: "POST", cookie, headers: { origin } })).json()) as { counted: boolean };
     // (From this site's own page only, as the band's answer: review n5.)
-    expect((await call(env, "/api/buy/tap", { method: "POST", cookie, headers: { origin: "https://evil.example" } })).status).toBe(403);
-    expect((await call(env, "/api/buy/tap", { method: "POST", cookie })).status).toBe(403);
+    // (A change from another site is refused before any route, by index.ts's one Origin check: accounts-audit.test.ts, Dec 3.)
     expect(await tap()).toEqual({ counted: true });
     expect(await tap()).toEqual({ counted: false });
     expect(await sql.first("SELECT held_taps FROM users WHERE id = ?", ann.id)).toEqual({ held_taps: 1 });
@@ -570,5 +628,23 @@ describe("the API: GET /api/buy, POST /api/buy/band, POST /api/buy/tap", () => {
     expect([gb.status, await gb.json()]).toEqual([409, { message: BUY_LINES.guest }]);
     // No session at all: nothing to answer for.
     expect((await call(env, "/api/buy", { country: "US" })).status).toBe(401);
+  });
+
+  it("while packs aren't on sale: GET /api/buy says so on every pack, and the band isn't taken (the probe's production: TEST_SWITCHES on doesn't change it)", async () => {
+    const { sql, d1 } = await world();
+    sale.live = false;
+    const now = Date.now();
+    const ann = await account(sql, "ann@example.com", now);
+    const cookie = `hc_session=${ann.token}`;
+    for (const env of [{ DB: d1 }, { DB: d1, TEST_SWITCHES: "1" }]) {
+      const status = (await (await call(env, "/api/buy", { cookie, country: "US" })).json()) as { line: string; askBand: boolean; packs: { line: string }[] };
+      expect(status).toMatchObject({ line: BUY_LINES.notOnSale, askBand: false });
+      expect(status.packs.map((p) => p.line)).toEqual(all(BUY_LINES.notOnSale));
+      const b = await call(env, "/api/buy/band", { method: "POST", cookie, country: "US", headers: asJson, body: JSON.stringify({ band: "18+" }) });
+      expect([b.status, await b.json()]).toEqual([409, { message: BUY_LINES.notOnSale }]);
+    }
+    expect(await bandOf(sql, ann.id)).toEqual({ buy_band: null, buy_band_at: null });
+    // A test server's SALES_TEST opens them.
+    expect(await (await call({ DB: d1, SALES_TEST: "1" }, "/api/buy", { cookie, country: "US" })).json()).toMatchObject({ line: null, askBand: true });
   });
 });

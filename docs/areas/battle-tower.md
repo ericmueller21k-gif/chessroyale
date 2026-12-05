@@ -95,8 +95,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `tower_runs` (one row a climb: `seed` the server's, `floor` the floor to fight, `met` core's deal (`floors` dealt, `deck`, `decks`),
   `fight` the floor under way `{ id, startedAt, device? }` (device: the starting device's id, answered back; a party's floor `{ id,
   startedAt, lobby }`) or null, `last` the last result taken `{ id, outcome, floor, status, party? }`, `status`
-  open, top, out or abandoned (only the sign-in merge sets that); `kind` 'party' and `members` for a party copy: PR 12, below) and `tower_best` (the highest floor won, an account and kind, at most `BATTLE_TOWER.floors`; it only rises, worked out
-  again from the runs after every result). One open run an account and kind (`tower_runs_open`, a unique index). A run that ended
+  open, top, out or abandoned (only the sign-in merge sets that); `kind` 'party' and `members` for a party copy: PR 12, below) and `tower_best` (the highest floor won, an account and kind ('party' is the squad best), at most `BATTLE_TOWER.floors`; it only rises;
+  since Dec 4 it holds climbs no longer kept, folded in as their rows go, and the bests shown add the kept climbs: `towerBests`). One open run an account and kind (`tower_runs_open`, a unique index). A run that ended
   (or was set aside by the merge) stays until the next new run of its kind; a confirmed new run deletes the open one it replaces in
   its batch, after the best counts its floors.
 - **Lives** (Nov 20, docs/decisions/2026-11-20-tower-lives.md): `met.lost`, the floors lost (each a life), and `met.won`, the highest
@@ -120,7 +120,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   kind: the higher floor stays (the account's on a tie), the other is abandoned; bests: the higher. **Download** (store `tower`:
   each climb's floors met and last result, never the seed, deck or a floor's id; bests) and **deleting** (every row):
   `account-data.ts`; the privacy policy's "The Battle Tower".
-- A solo best is the device's word (as Boss alone's): it stays off any leaderboard and out of anything that pays.
+- A solo best is the device's word (as Boss alone's): it stays off any leaderboard and out of anything that pays. Every floor's result is fair play's too (`fairplay_bosses`: the boss results guard, [fairplay.md](fairplay.md)); a tower leaderboard, when one is built, leaves its flagged players out (`NOT_BOSS_FLAGGED`).
 - Calls made: [2026-11-19-tower-saving.md](../decisions/2026-11-19-tower-saving.md).
 
 ## Lives (built, Nov 20)
@@ -161,12 +161,15 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 
 - **No tower screen** (PR 10's `/tower` page out of the flow, its code kept unused at Eric's word): the clerk's card (`town/TowerDesk.tsx`: Start, or Continue: floor N with a small
   Start over that asks) → you walk into the elevator → the floor room (`shops/tower-floor*.ts`: N on its walls, you to your mark, its bosses out
-  of the elevator one by one, the pieces up, the zoom) → `enterTowerFloor()` → Boss alone's battle (no Last Stand; `TowerBar.tsx`) → the
-  end screen ([2026-11-20-end-screen.md](../decisions/2026-11-20-end-screen.md): `useTowerEnd` in `TowerResult.tsx` puts "Floor 3 cleared!" / "Floor 4 lost · 1 life left" in the headline, the floor's bosses 1-2-1, the next floor's line and one button, Back to the Battle Tower (Eric, Nov 22), live once the server has the result) → the floor room on your mark: won (or a life spent), the elevator open
+  of the elevator one by one, the pieces up, the zoom; a floor that is the Stranger's alone plays his own entrance, about 10 s: out of the
+  elevator slower, his two lines in the town's bubble, his blades drawn as the pieces come up: `tower-floor.ts` `STRANGER_ENTRANCE`, `ownEntrance`, the scene's `entrance`, `bubble.ts`; Nov 27) → `enterTowerFloor()` → Boss alone's battle (no Last Stand; `TowerBar.tsx`) → the
+  end screen ([2026-11-20-end-screen.md](../decisions/2026-11-20-end-screen.md): `useTowerEnd` in `TowerResult.tsx` puts "Floor 3 cleared!" / "Floor 4 lost · 1 life left" in the headline, the floor's bosses 1-2-1, the next floor's line and one button, Back to the Battle Tower (Eric, Nov 22), live once the server has the result) → the floor room on your mark, straight in (Nov 27: the street not loaded again; town-square.md, "Straight into a building"): won (or a life spent), the elevator open
   (Up to floor N+1), a blinking arrow on the floor before it; out, shut, the arrow before the way down. The room's table is solid: held keys
   walk you round it (Nov 21: [2026-11-21-tower-room-arrow.md](../decisions/2026-11-21-tower-room-arrow.md); town-square.md, "Floor room"). Bests on the lobby's board. Between floors leave by the way down or Back. A match's address is `/tower`: a reload rejoins it
   (`brc.tower.solo`, the restore). A start carries this device's id (`brc.tower.device`, kept in `fight`): a lost start answer is still its own. Calls: [2026-11-19-tower-solo-screens.md](../decisions/2026-11-19-tower-solo-screens.md), [2026-11-19-tower-flow.md](../decisions/2026-11-19-tower-flow.md).
-- **Its music (Nov 19):** the tower's own theme (`tower-loop`, themes.json's `tower`) plays in the lobby and the floor room (`shops.ts`: its home's theme; Town.tsx `towerBack` starts it back in the room). A floor's battle plays one of its bosses' themes, picked at random as it starts and kept for the whole match and a reload (tower.ts `FloorPlay.music` → `KeptFloor.music`), avoiding the themes of the last `MUSIC.towerRecent` (5) floors on the device (`brc.tower.music`), else the least recent (`pickFloorTheme`). [2026-11-19-tower-music.md](../decisions/2026-11-19-tower-music.md).
+- **His farewell (Nov 29):** the first time you beat the Stranger, he's still in the floor room as you come back (on the boss's mark), says "Don't think that was my real strength.", a beat, turns and walks out by the way down, saying "I look forward to our next battle." at the door; then the blue "The Stranger is now available in Boss Battle" (moved off the end screen). About 10 s; you can walk meanwhile, but the floor room's ways out (the elevator's Up, Down to the lobby) wait, greyed, "The Stranger has something to say first." under them, until he's gone (Nov 30: going up as he talked cut it off). Played to its end he's gone from the room for good, and never drawn once a floor's walk-in has begun (Nov 30: he stood on his mark again beside floor 11's bosses). Pending on the server from his first unlock (GET /api/tower `farewell`: `boss_unlocks` without its `farewell:stranger` row, written by POST /api/tower/farewell at its end), so a reload, leaving, a failed POST or another device plays it (and its notice) again in the next floor room you're in; it plays only while the page shows (hidden: stopped, unseen never cleared; shown again: from its start); his notice closes as the floor room changes; a floor to fight there walks in after it and the notice's OK (not a party's floor going in). `?farewell=1` replays it (admins). `tower-floor.ts` `STRANGER_FAREWELL`, the scene's `farewell`, Town.tsx `floorShown`. [2026-11-29-stranger-farewell.md](../decisions/2026-11-29-stranger-farewell.md), [2026-11-30-stranger-farewell-floor.md](../decisions/2026-11-30-stranger-farewell-floor.md).
+- **Its music (Nov 19):** the tower's own theme (`tower-loop`, themes.json's `tower`) plays in the lobby and the floor room (`shops.ts`: its home's theme; Town.tsx `towerBack` starts it back in the room). A floor's battle plays one of its bosses' themes, picked at random as it starts and kept for the whole match and a reload (tower.ts `FloorPlay.music` → `KeptFloor.music`), avoiding the themes of the last `MUSIC.towerRecent` (5) floors on the device (`brc.tower.music`), else the least recent (`pickFloorTheme`). [2026-11-19-tower-music.md](../decisions/2026-11-19-tower-music.md). Off with every room's music on Nov 23, back for the tower alone on Nov 28 (`ROOM_OWN_MUSIC`, `shops.ts` `roomMusicOn`; [2026-11-28-tower-room-music.md](../decisions/2026-11-28-tower-room-music.md)).
+- **The seal's shop (Dec 5):** across the lobby from the clerk (his mirror: shelf on row 1 with the "SHOP" sign the game writes, `SHOP_TOWER_SHOP_SIGN`; counter on row 3; the seal at (6.5, 2.7) on (6, 2) and (7, 2), his tag kept under the sign's frame on screen (`signLow`)), a harbor seal in the clerk's gold cap and bow tie (`characters/tower-shopkeeper.ts`, drawn from its art at its own size: idle, a wave as his card opens, talk while his line shows). Tag and card "Shop"; Talk has him say one of `SHOPS.tower.aside.says` until his shop opens (its card, currency and items: later PRs). A room's second keeper is `ShopDef.aside` (room.ts `Room.aside`, `inAsideRange`, tap kind "aside"; ShopRoom figure 7, `__shopAt("aside")`, `__shopAside`); a room may write several signs (`RoomArt.signs`). [2026-12-05-tower-shopkeeper.md](../decisions/2026-12-05-tower-shopkeeper.md); checks: app `tower-floor.test.ts` ("the tower's shopkeeper"), `e2e/battle-tower.spec.ts` ("the seal's shop").
 - **The restore (audit 2):** kept as each round begins, with your move in (Nov 22: a reload on its reveal can't take it back; and as it's accepted, before it's scored: `KeptGame.pending`, played as that turn's move on the rejoin, the review of #885, I2; with the God King's call in it, D5) **and** as a power-up is used (`KeptGame.powerUp`: a rejoin's turn starts with it spent, its hints fetched again; D4) **and** through Chandy's Dodge with the time into it and your vote (`KeptGame.dodgeMs`, `dodgeVote`: as each round closes and as the page goes; a rejoin carries the round on from there, never reopening it; D2) **and** as each step of the bosses' turn has played (solo.ts `nextRoundIn`), so a reload
   rejoins after his reply; **the clock** (the director's call): the time used on your turn is kept with the game as the page is hidden
   or closed (`KeptGame.turnMs`) and given back as used on a rejoin, and while the page is hidden your turn's clock stands still (no time
@@ -282,7 +285,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   solo half inside one. Open your own party greyed but for its leader, full, open, during a floor, or a run's own members climbing on
   (`tower.closed`: such a party isn't opened to newcomers).
 - **The party** (`squads-party.ts` kind "tower", `squads-do.ts`; routes `POST /api/tower/party`, `/api/tower/party/CODE[/ws]`): Boss
-  Battle's party for `TOWER_PARTY.max` (4), one seat an account, accounts only, no bots, two or more to START. Its plan (`NetParty.tower`:
+  Battle's party for `TOWER_PARTY.max` (4), one seat an account, accounts only, two or more seats to START (an admin's bots count: below). Its plan (`NetParty.tower`:
   "Your climb together goes on: floor N. Yours goes back from floor 30, and 1 more.", or "A new climb from floor 1. It ends 2 party
   climbs.") is the Durable
   Object's read of everyone's copies (`preparePartyFloor`), read again when its people change or a floor ends (3 s later while a member's
@@ -304,6 +307,10 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `MATCH_SAVE.strictMinutes`, then the floor is written without it, logged; `partyFloorWrite`, keyed by the floor's id): the party's result for those
   still in it, a leave for those who left (free before the party's 2nd move, else a loss), a free leave for anyone who never came; a win
   raises the party best and pays a crate on `TOWER_PARTY.crateFloors` (once an account). A device can't finish or leave a party floor.
+  **Its pay (Dec 4, the outside audit's finding 1):** the boss's moves are the host's alone (no checker is drawn from a party), so a party
+  floor pays as a Boss Battle party does (`SOLO_PAY`, `soloPayRoom` "tower"): XP under the solo caps, coins only from the day's 30 shared with solo games (Dec 5; strip
+  line "Battle Tower floors earn up to 30 coins a day."), no boss token, its levels wait. The crates stay (4 an account, once ever): Eric's call, Dec 4
+  ([2026-12-04-audit-party-pay.md](../decisions/2026-12-04-audit-party-pay.md)).
 - **Climbing on together:** two or more members of a run, all holding an open copy of it, nobody new: on together from the lowest floor any
   of them reached with the party (`members.party`, set only by the party's writes; a copy played on alone keeps the deal there, `partyMet`,
   copied as its first floor alone begins), the copies above it going back to it, each named in the plan and asked first (the review of
@@ -318,6 +325,12 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   others' copies (once, where both were in it; only read through when the guest holds a party copy: `holdsPartyCopy`); deleting takes the
   account out of them, and a new run's copies are written only for accounts still there (the batch refused otherwise); the download says
   how many climbed a copy, never who. `?win=1` (Qxf7 mates) only where `TEST_SWITCHES` is on, never an admin's on the live site.
+- **Solo and squad climbs, a host's climb, bots (Dec 4, [2026-12-04-tower-squad-climbs.md](../decisions/2026-12-04-tower-squad-climbs.md)):** a
+  party that isn't a run's own members climbing on plays its leader's open solo climb (plan `host`: `hostFloor`; only the host's run is written, no crate). A floor
+  after `BATTLE_TOWER.soloFloors` begun with others sets `tower_runs.squad` for good; bests are worked out as read (`towerBests`: `tower_best` plus kept climbs by
+  `squad`, `peak` keeping floors won through going back; party copies from before whose party began a floor after 10 were marked squad as
+  the column was added: `SQUAD_BEFORE`). The lobby's SOLO sign takes a result's best only for a climb that isn't squad. The clerk's heads-up (`squadHeadsUp`; `users.tower_notice_off`) comes before others join a solo climb
+  past 10. Admins' **Add a bot** (first free seat; `TOWER_PARTY.botsForAll`): `botLook`, the room's bots under those names at the floor's strength, no copy.
 - Calls made: [2026-11-20-tower-party.md](../decisions/2026-11-20-tower-party.md).
 
 ## Admins' 🏆 "Win this match" (Nov 20)
@@ -327,6 +340,14 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   the server takes an admin's at once (`TowerEnv.admin`: `soloWinMinSeconds` holds for everyone else; TEST_SWITCHES as before). A party
   floor: the room's `winFormTrigger`, an admin's seat only; the floor is then a test game (no XP), its ends written as for real.
   [2026-11-20-admin-win-match.md](../decisions/2026-11-20-admin-win-match.md).
+
+## Admins: jump to a floor (Nov 28)
+
+- Settings, Testing (admins only): "Battle Tower floor", a number (1 to 99) and **Set** → `POST /api/tower/admin/floor {floor}` (server
+  `setTowerFloor`; 404 unless the server's ADMIN_EMAILS). The admin's open solo run (made if none) fights that floor next: its own seed's deal
+  won up to there (`runToFloor`), lives full; a floor under way: 409, nothing set. No best, unlock, crate, XP or party copy written.
+  Checks: server `tower.test.ts` ("an admin's jump"), `e2e/battle-tower.spec.ts` ("an admin's Battle Tower floor in Settings").
+  [2026-11-28-tower-admin-floor.md](../decisions/2026-11-28-tower-admin-floor.md).
 
 ## The audit
 
@@ -348,11 +369,11 @@ take from `startSide`) fixed in PR 8 (above).
 
 ## Tests (planned)
 
-`packages/chess/test/board-layer.test.ts` (every mark, overlaps, the lift, castling, promotion, en passant); each family's twin
-(today's rule, frozen, against the layer over seeded battles: `held-layer-twin.test.ts` for the held pieces, `square-layer-twin.test.ts` for the square marks, `shield-layer-twin.test.ts` for the shields); the boss kit (`packages/chess/test/boss-kit.test.ts`) and `e2e/boss-smoke.spec.ts` guard every boss
+`packages/chess/test/board-layer.test.ts` (every mark, overlaps, the lift, castling, promotion, en passant) and each boss's own test; the
+families' twins (today's rule, frozen, against the layer) retired with their migrations on Nov 30 (docs/decisions/2026-11-30-migration-checks.md); the boss kit (`packages/chess/test/boss-kit.test.ts`) and `e2e/boss-smoke.spec.ts` guard every boss
 moved onto the layer; `boss-kit-side.test.ts` runs the kit over every pair (on main; a PR plays 1 in 4, rotated by its number: `KIT_PAIR_SHARE`) and a sample of threes (and audit 1's seeds), `several-bosses.test.ts` the side's
 rules (Chandy in every order: a mate in one brings no Dodge, your mate is a mate on a floor of several; Folio's crease line at the floor's rates), and `boss-kit-parity.test.ts` solo against online
-for every boss in a pair and two threes (more by hand: `KIT_PARITY_SIDES`); core `tower.test.ts` (the design's table, the deal over 300 seeds and two pools, the run's steps and lives, finding 7's start) and the runner's
+for every boss in a pair and two threes (on main; a PR plays 1 in 4: `KIT_PAIR_SHARE`; more by hand: `KIT_PARITY_SIDES`); core `tower.test.ts` (the design's table, the deal over 300 seeds and two pools, the run's steps and lives, finding 7's start) and the runner's
 side of finding 7 in `several-bosses.test.ts`; server `tower.test.ts` (the index, every route's happy path and refusals, a result once and
 only for the floor started, the same result sent again, a win too soon, a free leave against a counted one, a floor whose bosses rest
 since it began, a deal that doesn't parse, the best and its cap, an admin's quick win taken and a player's refused, the merge, the download and deleting; lives: a life spent and the climb

@@ -1,6 +1,5 @@
-import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { expect, type Page, type Route } from "@playwright/test";
-import { RECLUSE_MUSIC } from "@chessroyale/core";
+import { mkdirSync } from "node:fs";
+import { expect, type Page } from "@playwright/test";
 import { asAdmin, tapInTown, test, townHeld, townTap } from "./helpers.ts";
 
 /**
@@ -15,6 +14,9 @@ import { asAdmin, tapInTown, test, townHeld, townTap } from "./helpers.ts";
  * their plans (round 4's are in e2e/town-rows.spec.ts). Round 5 (one fixed view): the chase camera's turn test went with it
  * (e2e/town-fixed.spec.ts has the fixed view, the strips and the look round). Nov 6: on WebGL only. Nov 13: never the old town (a context
  * lost for good reloads the street town once, then says so).
+ *
+ * Split Dec 2 (the file took 8.6 to 9.9 minutes on a phone in CI): this file walks the streets and the places (homes, the park,
+ * Alfil's Pyramid, the Hidden Boss, the Battle Tower); the drawing is e2e/town-street-render.spec.ts, the loading e2e/town-street-load.spec.ts.
  */
 test.use({ actionTimeout: 15_000 });
 
@@ -84,12 +86,13 @@ test("the street town opens at its default zoom step, at the start (22, 25; the 
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
   expect(await you(page)).toEqual([22, 25]);
-  await expect(page.getByRole("button", { name: "Zoom in" })).toHaveAttribute("aria-pressed", "true");
+  // (Dec 4: at the opening step − and + are both live; each greys only at its end.)
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   // An admin's: the same.
   await openStreet(page);
   expect(await you(page)).toEqual([22, 25]);
-  await expect(page.getByRole("button", { name: "Zoom in" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Zoom out" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeEnabled();
   const cam = (await page.evaluate(() => (window as unknown as Hooks).__townCam?.()))!;
   // (Round 4: the zoom is a step, 0 in .. 3 the overview; the default from the first frame, 2 since Nov 5 (Eric: "we're going with number
   // three for the default"). You open in the park: no step out.)
@@ -171,7 +174,7 @@ test("Smudgy's Art Gallery: a tap walks you to its door square (19, 16); from th
   expect(errors, "no page or console errors").toEqual([]);
 });
 
-test("a park table: a tap on the one ahead on your left walks you to a free stool and you sit; its card shows 'Casual' and 'Ranked' greyed; a tap elsewhere closes it and you stand", async ({ page }) => {
+test("a park table: a tap on the one ahead on your left walks you to a free stool and you sit; its card shows 'Ranked' (Nov 27: live) and 'Casual' greyed; a tap elsewhere closes it and you stand", async ({ page }) => {
   const errors = watchErrors(page);
   await openStreet(page);
   await expect(canvas(page)).toHaveAttribute("data-sit", "0");
@@ -182,7 +185,8 @@ test("a park table: a tap on the one ahead on your left walks you to a free stoo
   const cv = (await canvas(page).boundingBox())!;
   const card = page.getByRole("dialog", { name: "Chess table", exact: true });
   await expect(card).toBeVisible();
-  for (const name of ["Casual", "Ranked"]) await expect(card.getByRole("button", { name, exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Ranked", exact: true })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Casual", exact: true })).toBeDisabled();
   await expect.poll(async () => (await you(page)).join(","), { message: "you walk to a stool", timeout: 5000 }).toMatch(/^(18|20),31$/);
   await expect(canvas(page)).toHaveAttribute("data-sit", "1");
   const stool = (await you(page)).join(",");
@@ -289,327 +293,6 @@ test("Alfil's Pyramid (Eric, Nov 12: \"more grace\"): a tap on the half-hidden t
   await expect(card, "a tap on you at his door: the card").toBeVisible({ timeout: 5000 });
   if (STILLS) await page.screenshot({ path: `${STILLS}/alfil-door-tap-${test.info().project.name}.png` });
   expect(errors, "no page or console errors").toEqual([]);
-});
-
-test("the street town's WebGL context lost: nothing drawn until it's back, then it draws again, twice in a minute too; not back, the street town reloads once (never today's town); not back again, \"The town didn't load. Please retry.\" with Retry (Nov 13, Eric's rule)", async ({ page }) => {
-  test.setTimeout(200_000);
-  await openStreet(page);
-  const lose = (restore: boolean) =>
-    page.evaluate(async (restore) => {
-      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
-      const ext = (cv.getContext("webgl2") as WebGL2RenderingContext).getExtension("WEBGL_lose_context")!;
-      const lost = new Promise((ok) => cv.addEventListener("webglcontextlost", ok, { once: true }));
-      ext.loseContext();
-      await lost;
-      if (restore) {
-        // (Restoring is allowed once the lost event's dispatch is over.)
-        await new Promise((ok) => setTimeout(ok, 50));
-        const back = new Promise((ok) => cv.addEventListener("webglcontextrestored", ok, { once: true }));
-        ext.restoreContext();
-        await back;
-      }
-    }, restore);
-  type P = { __townPaint: () => { backend: string; lost: boolean } };
-  const paint = () => page.evaluate(() => (window as unknown as P).__townPaint());
-  const colors = () =>
-    canvas(page).evaluate((cv: HTMLCanvasElement) => {
-      const d = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data;
-      const seen = new Set<number>();
-      for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
-      return seen.size;
-    });
-  // (A mark on this page: gone once the page has loaded again.)
-  const mark = () => page.evaluate(() => void ((window as unknown as { __mark?: number }).__mark = 1));
-  // (Read while the page may be loading again: a read the reload cuts off is the old page gone, so its mark too. Main's run, Nov 15:
-  // the poll's read landed mid-reload, threw "Execution context was destroyed", and expect.poll doesn't retry a throw.)
-  const marked = () =>
-    page.evaluate(() => (window as unknown as { __mark?: number }).__mark === 1).catch((e: Error) => {
-      if (/Execution context was destroyed|navigation/.test(e.message)) return false;
-      throw e;
-    });
-  await mark();
-  for (let i = 0; i < 2; i++) {
-    await lose(true);
-    // Back: drawing again with WebGL (its textures made again), the world not blank, still the street town, the same page.
-    await expect.poll(async () => (await paint())?.lost, { message: "back" }).toBe(false);
-    expect((await paint())!.backend).toBe("webgl");
-    expect(await colors(), "the world drawn again with WebGL").toBeGreaterThan(40);
-    expect(await you(page)).toEqual([22, 25]);
-  }
-  expect(await marked(), "lost twice within a minute and back each time: no reload").toBe(true);
-  // Lost and not back within 5 s: the street town loads again (the same address, never `?street=off`), drawn with WebGL.
-  await lose(false);
-  await expect.poll(marked, { timeout: 30_000, message: "reloaded" }).toBe(false);
-  expect(page.url()).not.toMatch(/street=off/);
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
-  expect(await you(page), "the street town").toEqual([22, 25]);
-  await expect(page.locator(".town-broken")).toHaveCount(0);
-  // Not back again soon after: no second reload; the town's box says so, with a Retry button, and nothing else.
-  await mark();
-  await lose(false);
-  const box = page.locator(".town-broken");
-  await expect(box).toBeVisible({ timeout: 15_000 });
-  await expect(box).toHaveText(/^The town didn't load\. Please retry\.\s*Retry$/);
-  expect(await marked(), "no second reload").toBe(true);
-  if (STILLS) await page.screenshot({ path: `${STILLS}/town-didnt-load-${test.info().project.name}.png` });
-  // Retry loads the street town again.
-  await box.getByRole("button", { name: "Retry" }).click();
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
-  await expect(box).toHaveCount(0);
-});
-
-test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of walking and turning, and Done shows one panel with the numbers, inside the box; without ?report there's no pill and no panel", { tag: "@phone-only" }, async ({ page }) => {
-  type R = { __townReport: () => { state: string; frames: number; summary: { frames: number; p50: number; segs: { name: string; frames: number }[]; worst: unknown[] } | null } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean };
-  const errors = watchErrors(page);
-  const pill = page.locator(".tfr-pill");
-  const panel = page.getByRole("dialog", { name: "Town frame report" });
-  await openStreet(page);
-  await page.waitForTimeout(1000);
-  await expect(pill).toHaveCount(0);
-  expect(await page.evaluate(() => (window as unknown as R).__townReport())).toBeNull();
-  await openStreet(page, "&report");
-  await expect(pill).toContainText("Report: walk or turn to start");
-  await expect(pill.getByRole("button", { name: "Done" })).toBeDisabled();
-  await page.waitForTimeout(500);
-  expect((await page.evaluate(() => (window as unknown as R).__townReport()))!.state).toBe("wait");
-  // Walking (1.5 s), then turning on the spot (1.5 s, 120° a second).
-  await page.evaluate(() => (window as unknown as R).__townWalk([4, 25]));
-  await expect(pill).toContainText(/● Recording \d+ s/);
-  await page.waitForTimeout(1500);
-  await page.evaluate(() => {
-    const w = window as unknown as R & { __spin?: boolean };
-    let h = 0;
-    let last = performance.now();
-    w.__spin = true;
-    const f = (now: number) => {
-      if (!w.__spin) return;
-      h += (120 * (now - last)) / 1000;
-      last = now;
-      w.__townHeading(h);
-      requestAnimationFrame(f);
-    };
-    requestAnimationFrame(f);
-  });
-  await page.waitForTimeout(1500);
-  await pill.getByRole("button", { name: "Done" }).click();
-  await page.evaluate(() => ((window as unknown as { __spin: boolean }).__spin = false));
-  await expect(panel).toBeVisible();
-  const rep = (await page.evaluate(() => (window as unknown as R).__townReport()))!;
-  expect(rep.state).toBe("done");
-  const s = rep.summary!;
-  expect(s.frames, "frames recorded").toBeGreaterThan(10);
-  expect(s.p50).toBeGreaterThan(0);
-  const seg = (n: string) => s.segs.find((g) => g.name === n)!.frames;
-  expect(seg("Walk"), "walking frames").toBeGreaterThan(0);
-  expect(seg("Turn"), "turning frames").toBeGreaterThan(0);
-  expect(s.worst.length).toBe(Math.min(10, s.frames));
-  // The panel: the device line, the frame rates, a row a part with numbers, the worst frames; all inside the world's box, nothing cut.
-  await expect(panel.locator(".tfr-dev")).toContainText(/ratio \d(\.\d+)? \(drawn \d(\.\d+)?\) · \d+×\d+ px · WebGL · /);
-  await expect(panel.locator(".tfr-fps b").first()).toHaveText(/^\d+$/);
-  await expect(panel.locator(".tfr-parts tbody tr")).toHaveCount(20);
-  await expect(panel.locator(".tfr-parts tbody tr").filter({ hasText: "New pictures" }).locator("td").nth(1)).toHaveText(/^\d+(\.\d)?$/);
-  await expect(panel.locator(".tfr-worst li")).toHaveCount(s.worst.length);
-  if (STILLS) {
-    mkdirSync(STILLS, { recursive: true });
-    await page.screenshot({ path: `${STILLS}/report-${test.info().project.name}.png` });
-  }
-  const fit = await panel.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight, r: el.getBoundingClientRect(), box: el.parentElement!.getBoundingClientRect() }));
-  expect(fit.sh, "the panel's content fits it").toBeLessThanOrEqual(fit.ch + 1);
-  expect(fit.r.bottom).toBeLessThanOrEqual(fit.box.bottom + 0.5);
-  expect(fit.r.right).toBeLessThanOrEqual(fit.box.right + 0.5);
-  // Close: the panel goes; the town goes on.
-  await panel.getByRole("button", { name: "Close" }).click();
-  await expect(panel).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
-test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and then it stays there\"): its bar fills and goes, then walking across the town at night among the bots and a crowd's tags (Nov 26), a full turn and zooming in and out paint nothing new, upload nothing (Nov 25) and start no atlas page again, on a first visit and a second (its pictures kept)", { tag: "@phone-only" }, async ({ page }) => {
-  type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][] } | null } | null; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townPaint: () => { loading: boolean; resets: number; atlas: { kept: number; keptPages: number; unkept: number }; pictures: { kept: boolean; saved: number | null | undefined } } };
-  const errors = watchErrors(page);
-  const bar = page.locator(".town-loading").getByRole("progressbar", { name: "Loading Chess Town" });
-  // The bar's share as it shows (sampled every frame until it goes): it only goes up. And the step named under it (Nov 14), each new one.
-  await page.addInitScript(() => {
-    const seen: number[] = ((window as unknown as { __bar: number[] }).__bar = []);
-    const steps: string[] = ((window as unknown as { __steps: string[] }).__steps = []);
-    const f = () => {
-      const v = document.querySelector(".town-loading [role=progressbar]")?.getAttribute("aria-valuenow");
-      if (v !== null && v !== undefined) seen.push(Number(v));
-      const step = document.querySelector(".town-loading .boss-loading-note")?.textContent;
-      if (step && steps.at(-1) !== step) steps.push(step);
-      requestAnimationFrame(f);
-    };
-    requestAnimationFrame(f);
-  });
-  await asAdmin(page);
-  // (At night, Nov 26: Eric's laptop's 1,211 uploads in 16.7 s of walking were the windows' lights, each baked and uploaded as it first
-  // shone; by day none shine. A crowd: more tags than the bots'. A run of 120 s, not the report's 30 (Nov 26): the town's steps are
-  // capped at 0.1 s, so on a CI runner drawing two software-WebGL towns at once, at 4 fps, the roam took 40 s, the run ended itself
-  // and Done was greyed; every frame of the roam is recorded now, checked below as Done is pressed.)
-  const at = "/town?sky=night&crowd=12&report=120";
-  await page.goto(at);
-  await expect(bar).toBeVisible({ timeout: 30_000 });
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  await expect(page.locator(".town-loading")).toHaveCount(0);
-  const shares = await page.evaluate(() => (window as unknown as { __bar: number[] }).__bar);
-  expect(shares.length, "the bar showed").toBeGreaterThan(0);
-  expect(shares.every((v, i) => i === 0 || v >= shares[i - 1]!), `the bar only goes up: ${shares.join(",")}`).toBe(true);
-  expect(await page.evaluate(() => (window as unknown as { __steps: string[] }).__steps), "its steps, named in order").toEqual(["Loading the town's pictures…", "Building the town…"]);
-  const paint = await page.evaluate(() => (window as unknown as R).__townPaint());
-  expect(paint.loading).toBe(false);
-  expect(paint.atlas.kept, "the town's pictures kept").toBeGreaterThan(1000);
-  expect(paint.atlas.unkept, "all of them").toBe(0);
-  // Walking, then a full turn on the spot (360° in about 2 s), then zooming in and out: nothing painted, nothing uploaded (Eric's laptop,
-  // Nov 25: "1063 uploads" in 15 s of walking, every worst frame one with uploads), no page started again. (The bosses hushed: a line
-  // said is a new picture, its bubble, the one thing made as it comes.)
-  const roam = async (visit: string) => {
-    await page.evaluate(() => (window as unknown as R).__townHush(true));
-    // Across the town (Nov 26): the square, the park, the east homes, north, round to the west (a new area's lights and tags on the way).
-    for (const sq of [[24, 30], [36, 30], [39, 12], [17, 9], [5, 27]] as const) {
-      await page.evaluate((s) => (window as unknown as R).__townWalk(s), sq);
-      await page.waitForTimeout(300);
-      await page.waitForFunction(() => !(window as unknown as R).__townYou()?.moving, null, { timeout: 8000 }).catch(() => undefined);
-    }
-    await page.evaluate(() => {
-      const w = window as unknown as R & { __spin?: boolean };
-      let h = 0;
-      let last = performance.now();
-      w.__spin = true;
-      const f = (now: number) => {
-        if (!w.__spin) return;
-        h += (180 * (now - last)) / 1000;
-        last = now;
-        w.__townHeading(h);
-        requestAnimationFrame(f);
-      };
-      requestAnimationFrame(f);
-    });
-    await page.waitForTimeout(2200);
-    await page.evaluate(() => ((window as unknown as { __spin: boolean }).__spin = false));
-    await page.evaluate(() => (window as unknown as R).__townHeading(null));
-    for (const z of ["Zoom in", "Zoom out", "Zoom in"]) {
-      await page.getByRole("button", { name: z, exact: true }).click();
-      await page.waitForTimeout(900);
-    }
-    expect((await page.evaluate(() => (window as unknown as R).__townReport()))!.state, `${visit}: still recording as the roam ends (all of it in the run)`).toBe("rec");
-    await page.locator(".tfr-pill").getByRole("button", { name: "Done" }).click();
-    const s = (await page.evaluate(() => (window as unknown as R).__townReport()))!.summary!;
-    expect(s.frames, `${visit}: frames recorded`).toBeGreaterThan(10);
-    expect(s.bakes, `${visit}: pictures painted after the loading screen`).toBe(0);
-    expect(s.uploads, `${visit}: pictures uploaded after the loading screen (${(s.uploadsBy ?? []).map(([k, n]) => `${k} ${n}`).join(", ")})`).toBe(0);
-    expect(s.resets, `${visit}: atlas pages started again`).toBe(0);
-    expect((await page.evaluate(() => (window as unknown as R).__townPaint())).resets).toBe(0);
-  };
-  // (Nov 25) The context lost and back: every picture on screen uploaded again (on the second visit, each cut from its kept page as it
-  // is): what the GPU holds for each the same as before.
-  const lossCheck = async (visit: string) => {
-    type S = { __townPictureSum: (each: boolean) => { each: number[] | null } };
-    const sums = () => page.evaluate(() => (window as unknown as S).__townPictureSum(true).each!);
-    await page.evaluate(() => (window as unknown as { __townHold: (on: boolean) => void }).__townHold(true));
-    const before = await sums();
-    expect(before.every((k) => k !== 0), `${visit}: every kept picture on the GPU`).toBe(true);
-    await page.evaluate(async () => {
-      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
-      const ext = (cv.getContext("webgl2") as WebGL2RenderingContext).getExtension("WEBGL_lose_context")!;
-      const lost = new Promise((ok) => cv.addEventListener("webglcontextlost", ok, { once: true }));
-      ext.loseContext();
-      await lost;
-      await new Promise((ok) => setTimeout(ok, 50));
-      const back = new Promise((ok) => cv.addEventListener("webglcontextrestored", ok, { once: true }));
-      ext.restoreContext();
-      await back;
-      // (A frame drawn: what's on screen uploaded again.)
-      cv.getContext("2d")!.getImageData(0, 0, 1, 1);
-    });
-    const after = await sums();
-    await page.evaluate(() => (window as unknown as { __townHold: (on: boolean) => void }).__townHold(false));
-    const again = after.flatMap((k, i) => (k ? [[k, before[i]]] : []));
-    expect(again.length, `${visit}: pictures uploaded again after the context came back`).toBeGreaterThan(10);
-    expect(again.filter(([a, b]) => a !== b).length, `${visit}: pictures not as they were before the context was lost`).toBe(0);
-  };
-  await roam("the first visit");
-  await lossCheck("the first visit");
-  // The second visit: its pictures' pages uploaded whole (keep-pictures.ts, paint-gl.ts `adopt`, Nov 25), and the labels made again; the same.
-  await expect.poll(() => page.evaluate(() => (window as unknown as R).__townPaint().pictures.saved), { timeout: 60_000 }).not.toBeUndefined();
-  await page.goto(at);
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  expect((await page.evaluate(() => (window as unknown as R).__townPaint())).pictures.kept, "the second visit's pictures were kept").toBe(true);
-  await roam("the second visit");
-  await lossCheck("the second visit");
-  expect(errors).toEqual([]);
-});
-
-// (Its own service worker blocked: page.route sees only what the page fetches itself, never what a worker answers.)
-test.describe(() => {
-  test.use({ serviceWorkers: "block" });
-  test("the town's first frame doesn't wait for the music (Eric, Nov 14: \"christ it's taking forever\"); then the town's own theme, played in the street (Nov 15), its solos, then every boss theme fetched once, one piece at a time, none decoded, but the Hidden Boss's (fetched as his fight starts); Music off fetches none", { tag: "@phone-only" }, async ({ page }) => {
-    const dir = "packages/app/public/music";
-    const themes = JSON.parse(readFileSync(`${dir}/themes.json`, "utf8")) as { themes: Record<string, { intro: string | null; loop: string }>; town: { loop: string; solos: { file: string }[] } };
-    const town = [themes.town.loop, ...themes.town.solos.map((s) => s.file)].map((n) => `/music/${n}.mp3`);
-    const hidden: string[] = Object.values(RECLUSE_MUSIC);
-    // (Each file once: a loop shared by two themes, Birdie's theme and his ult's, is fetched once.)
-    const names = [
-      ...new Set(
-        Object.entries(themes.themes)
-          .filter(([k]) => !hidden.includes(k))
-          .flatMap(([, t]) => (t.intro ? [t.intro, t.loop] : [t.loop])),
-      ),
-    ];
-    const sizes = names.map((n) => statSync(`${dir}/${n}.mp3`).size);
-    // (Every decode's size: a theme's would be its file's.)
-    await page.addInitScript(() => {
-      const w = window as unknown as { __soundLog: string[]; __decoded: number[] };
-      w.__soundLog = [];
-      w.__decoded = [];
-      const dec = AudioContext.prototype.decodeAudioData;
-      AudioContext.prototype.decodeAudioData = function (this: AudioContext, b: ArrayBuffer, ...rest: unknown[]) {
-        w.__decoded.push(b.byteLength);
-        return (dec as (...a: unknown[]) => Promise<AudioBuffer>).call(this, b, ...rest);
-      } as typeof dec;
-    });
-    const gets: string[] = [];
-    page.on("request", (r) => void (/^\/music\/.*\.mp3$/.test(new URL(r.url()).pathname) && gets.push(new URL(r.url()).pathname)));
-    // Every piece held (never answered) until released: the town must draw its first frame all the same.
-    const held: Route[] = [];
-    let release = false;
-    await page.route(/\/music\/.*\.mp3$/, (route) => void (release ? route.continue() : held.push(route)));
-    await asAdmin(page);
-    await page.goto("/town?sky=day");
-    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-    // Then, in the background, one piece at a time: the first held (the town's theme), no second asked for meanwhile.
-    await expect.poll(() => held.length, { timeout: 15_000 }).toBe(1);
-    await page.waitForTimeout(1000);
-    expect(held.length, "one piece at a time").toBe(1);
-    expect(new URL(held[0]!.request().url()).pathname, "the town's theme first").toBe(town[0]);
-    release = true;
-    for (const r of held.splice(0)) await r.continue();
-    // The town's theme plays in the street once decoded (Nov 15).
-    const townLog = () => page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.filter((l) => l.startsWith("music:town:")));
-    await expect.poll(townLog, { timeout: 30_000 }).toContain("music:town:start");
-    await expect.poll(() => gets.length, { timeout: 30_000 }).toBe(town.length + names.length);
-    await page.waitForTimeout(1000);
-    expect(gets.slice(0, town.length), "the town's theme, then its solos, before any boss's").toEqual(town);
-    expect(gets.sort(), "each piece, once").toEqual([...town, ...names.map((n) => `/music/${n}.mp3`)].sort());
-    const decoded = await page.evaluate(() => (window as unknown as { __decoded: number[] }).__decoded);
-    expect(decoded.filter((b) => sizes.includes(b)), "no theme decoded").toEqual([]);
-    // (The town's solos: fetched, not decoded till a solo's turn nears; Nov 15, memory on phones. Since Nov 16 a third of the starts are
-    // partway in, the first solo (a) under 70 s away: that one, and only it, decoded at once.)
-    const soloSizes = town.slice(1).map((u) => statSync(`${dir}/${u.slice("/music/".length)}`).size);
-    const early = (await townLog()).some((l) => l.startsWith("music:town:entry:"));
-    const solosDecoded = async () => (await page.evaluate(() => (window as unknown as { __decoded: number[] }).__decoded)).filter((b) => soloSizes.includes(b));
-    if (early) await expect.poll(solosDecoded, { timeout: 15_000, message: "only the first solo decoded" }).toEqual([soloSizes[0]]);
-    else expect(decoded.filter((b) => soloSizes.includes(b)), "no solo decoded").toEqual([]);
-    const log = await page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog);
-    expect(log.filter((l) => l.startsWith("music:load")), "no theme loaded to play").toEqual([]);
-    // Music off (Settings → Sound): none fetched.
-    await page.evaluate(() => localStorage.setItem("brc.music", "0"));
-    gets.length = 0;
-    await page.reload();
-    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-    await page.waitForTimeout(3000);
-    expect(gets, "Music off: nothing fetched").toEqual([]);
-  });
 });
 
 /**
@@ -731,6 +414,22 @@ test("the Hidden Boss's walk-up: its door, the hall, up two flights to his room,
  * the clerk's card ("Clerk") starts your climb (Start, "Start over" greyed with no run: PR 11b, the tower's flow is battle-tower.spec.ts),
  * and Go out at the glass doors brings you back to the street. `STILLS=<dir>` writes the stills for the PR.
  */
+test("the shop on Colosseum Row (Dec 2): a tap on its front walks you to its door square (0, 39) and its card says \"Shop\" with Go in; Go in opens Shop & crates over the town", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const card = await tapInTown(page, "shop", "shop", page.getByRole("dialog", { name: "Shop", exact: true }), { glide: [0, 39] });
+  expect(await you(page)).toEqual([0, 39]);
+  await expect(card.getByRole("heading")).toHaveText("Shop");
+  await expect(card.getByRole("button")).toHaveText(["Go in"]);
+  await card.getByRole("button", { name: "Go in" }).click();
+  // (The menu's Shop & crates, its own tab row: the same page the town's bar opens.)
+  await expect(page.getByRole("tab", { name: "Shop", exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(card).toBeHidden();
+  expect(errors, "no page or console errors").toEqual([]);
+});
+
 test("the Battle Tower: its door opens the lobby, the clerk's card offers Start, and back out", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);

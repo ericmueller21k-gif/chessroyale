@@ -1,0 +1,5 @@
+# Main's two flakes after #1186 (Dec 3, 2026)
+
+- **crowd-play:328** (Extra time stayed 2): the test picked about 160 ms after the clock turned amber. The game takes a pick up to `lateGraceMs` (300 ms) past the move's own time as made in it, in solo and in the lobby alike (`extraTimeAt(…, now - lateGraceMs, …)`), so no extra was spent. The game is right: the grace is the same unseen slack every move clock gives, in the player's favor. The test now waits for the game's own start of the extra (`deadline + lateGraceMs`) before picking. It checks the same `1`.
+- **grex:285** (nothing charred): the failed attempt's raid ended in a win at the crowd's 8th move, the first one on which the candle's fire can char. In a Solo raid the bots' votes pick the crowd's move, so the test can't keep the battle going (on a busy runner Grex lost early). When a battle ends with nothing charred, the test starts another, up to 8 minutes. It checks every char against its reveal, as before.
+- Proof: 20 runs of each in a row passed locally. A forced early end of battle 1 went on to battle 2 and passed.

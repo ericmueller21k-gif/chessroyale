@@ -10,7 +10,7 @@ import { memoryDb } from "./memory-db.ts";
 const T0 = 1_800_000_000_000;
 const opts = (patch: Partial<GlobalChatOptions> = {}): GlobalChatOptions => ({ ...GLOBAL_CHAT, bots: true, ...patch });
 const ann: GlobalSender = { id: "ann", name: "Ann", rating: 1520, icon: "♞", owned: [] };
-const bo: GlobalSender = { id: "bo", name: "Bo", rating: null, icon: null, owned: [chatPackItem("emoji-royal")] };
+const bo: GlobalSender = { id: "bo", name: "Bo", rating: null, icon: null, owned: [chatPackItem("winter")] };
 // (A 1 × 1 PNG: stands in for a drawn icon.)
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==";
 
@@ -20,7 +20,7 @@ describe("global chat: the room", () => {
     expect(c.post(ann, "l-hey", T0)).toMatchObject({ ok: true, delayMs: 0, line: { n: 1, name: "Ann", rating: 1520, icon: "♞", say: "l-hey" } });
     expect(c.post(ann, "gg", T0 + 1_000)).toMatchObject({ ok: false, reason: "rate", retryMs: 4_000, message: "One message every 5 s." });
     expect(c.postText({ ...ann, typed: true }, "hello", T0 + 4_999)).toMatchObject({ ok: false, reason: "rate", retryMs: 1 });
-    expect(c.post(bo, "e-dragon", T0 + 2_000)).toMatchObject({ ok: true, line: { n: 2, icon: PAWN } });
+    expect(c.post(bo, "w-hohoho", T0 + 2_000)).toMatchObject({ ok: true, line: { n: 2, icon: PAWN } });
     expect(c.post(ann, "gg", T0 + 5_000)).toMatchObject({ ok: true, line: { n: 3 } });
     // A refused line doesn't reset the clock, and the gap is counted from the last line that went.
     expect(c.readyAt("ann", T0 + 6_000)).toBe(T0 + 10_000);
@@ -37,7 +37,7 @@ describe("global chat: the room", () => {
 
   it("presets only: free text, unknown ids, plans and packs not owned never reach anyone", () => {
     const c = new GlobalChat(opts({ bots: false }));
-    for (const say of ["hello there", "<b>hi</b>", "", 7, null, "defend-king", "gk-crown", "e-dragon"]) {
+    for (const say of ["hello there", "<b>hi</b>", "", 7, null, "defend-king", "gk-crown", "e-dragon", "px-nope"]) {
       expect(c.post(ann, say, T0)).toMatchObject({ ok: false, reason: "unknown" });
     }
     expect(c.snapshot(T0).lines).toEqual([]);
@@ -224,7 +224,7 @@ describe("global chat: the live hub relays and keeps history", () => {
     await ready();
     expect((await hub.chatPost({ ...ann, icon: PNG }, "l-raid")).post).toMatchObject({ ok: true });
     vi.setSystemTime(T0 + 1_000);
-    expect((await hub.chatPost(bo, "e-dragon")).post).toMatchObject({ ok: true });
+    expect((await hub.chatPost(bo, "w-hohoho")).post).toMatchObject({ ok: true });
     vi.setSystemTime(T0 + 2_000);
     const refused = await hub.chatPost(ann, "gg");
     expect(refused.post).toMatchObject({ ok: false, reason: "rate" });
@@ -232,14 +232,14 @@ describe("global chat: the live hub relays and keeps history", () => {
     const read = await hub.chatRead();
     expect(read.lines.map((l) => [l.name, l.say])).toEqual([
       ["Ann", "l-raid"],
-      ["Bo", "e-dragon"],
+      ["Bo", "w-hohoho"],
     ]);
     expect(await hub.chatIcon(iconKey(PNG))).toBe(PNG);
     expect(await hub.chatIcon("00000000000000")).toBeNull();
     // A restart (a deploy): the history and the icon come back from storage.
     const again = hubWith(store);
     await again.ready();
-    expect((await again.hub.chatRead()).lines.map((l) => l.say)).toEqual(["l-raid", "e-dragon"]);
+    expect((await again.hub.chatRead()).lines.map((l) => l.say)).toEqual(["l-raid", "w-hohoho"]);
     expect(await again.hub.chatIcon(iconKey(PNG))).toBe(PNG);
     // Once Ann's line has gone (50 newer), her icon goes from storage too.
     for (let i = 0; i < 50; i++) await again.hub.chatPost({ ...bo, id: `p${i}` }, "gg");
@@ -365,17 +365,20 @@ describe("global chat: the API", () => {
     expect((await call("/api/chat", cy.token, { text: "x".repeat(5000) })).status).toBe(400);
     expect((await call("/api/chat", cy.token, { say: "gk-crown" })).status).toBe(400);
     expect((await call("/api/chat", cy.token, {})).status).toBe(400);
-    // A device the age gate marked too young (signed in there all the same): the quick chips only; typed lines never reach it.
-    const young = await call("/api/chat", cy.token, { text: "hi" }, { under: true });
-    expect(young.status).toBe(403);
-    expect(await young.json()).toMatchObject({ message: TYPED_AGE });
-    expect((await call("/api/chat", cy.token, { say: "l-hey" }, { under: true })).status).toBe(200);
+    // A device the age gate marked too young (signed in there all the same) reads as a guest does and posts nothing, typed or a preset
+    // line, with words that never ask a child to sign in (Dec 3, Eric: "the underage can just read like guests").
+    for (const body of [{ text: "hi" }, { say: "l-hey" }]) {
+      const young = await call("/api/chat", cy.token, body, { under: true });
+      expect(young.status).toBe(403);
+      expect(await young.json()).toMatchObject({ message: TYPED_AGE });
+    }
+    expect(TYPED_AGE).toBe("Chat is read-only.");
     forgetChatCache();
     const seen = (await (await call("/api/live?chat=0", cy.token, undefined, { under: true })).json()) as { chat: { lines: { say?: string; text?: string }[] } };
-    expect(seen.chat.lines.map((l) => l.say ?? l.text)).toEqual(["l-hey"]);
+    expect(seen.chat.lines.map((l) => l.say ?? l.text)).toEqual(["gg all"]);
     forgetChatCache();
     const all = (await (await call("/api/live?chat=0", cy.token)).json()) as { chat: { lines: { say?: string; text?: string }[] } };
-    expect(all.chat.lines.map((l) => l.say ?? l.text)).toEqual(["gg all", "l-hey"]);
+    expect(all.chat.lines.map((l) => l.say ?? l.text)).toEqual(["gg all"]);
     await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'banned', 'test', ?, ?)", cy.user.id, Date.now(), Date.now());
     vi.useFakeTimers({ now: Date.now() + 10_000, toFake: ["Date"] });
     const banned = await call("/api/chat", cy.token, { text: "hi" });

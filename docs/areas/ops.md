@@ -5,7 +5,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
 ## How it works today
 
 - **Hosting:** Cloudflare, on Eric's account (Workers Paid, $5/month, which Containers need): one Worker
-  (`chessroyale`) serves the built app and routes `/api/*`, `/admin/fairplay` and `/admin/ops`; Durable Objects for
+  (`chessroyale`) serves the built app and routes `/api/*` and the admin pages (`/admin/fairplay`, `/admin/payments`, `/admin/ops`:
+  every `/admin/*` path reaches the Worker first since Dec 2, so bots' scans of `/admin/...` are billed Worker requests, not free asset
+  hits; negligible at their rate); Durable Objects for
   each lobby (`Lobby`), the matchmaker (`Matchmaker`), the live hub (`LiveHub`), and Squads' lobbies and parties
   (`SquadsLobby`, `SquadsParty`); the engine server as a Container (`EngineServer`, `standard-2`, `max_instances` 2);
   D1 (`hunchess`) for accounts, results, the locker, fair play and budgets. The domain is hunchess.com.
@@ -14,7 +16,10 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   branches): only `check` (typecheck and unit tests, `.github/workflows/check.yml`: since Nov 6 `unit` and `chess`, packages/chess's tests,
   run side by side and `check` is green when both are) and the e2e run decide whether a PR
   is green. On a PR `chess` plays 1 in 4 of `boss-kit-side.test.ts`'s pairs (rotated by the PR number; main plays every
-  pair: [decision](../decisions/2026-11-27-kit-side-sample.md)). The typecheck covers the e2e specs too (`e2e/tsconfig.json`, Nov 15): a spec's missing name or wrong field fails `check`
+  pair: [decision](../decisions/2026-11-27-kit-side-sample.md)) and 1 in 4 of `packages/server/test/boss-kit-parity.test.ts`'s battles
+  (the same helper and env; its switched-on cases always play), which runs in `chess` half 2, not `unit` (Nov 30, Eric's OK: `unit` was
+  the long pole). The migration checks (Nov 30, [decision](../decisions/2026-11-30-migration-checks.md)): the four layer twins retired,
+  their old paths gone; `boss-step-answers.test.ts` folded into the parity battles it replayed. The typecheck covers the e2e specs too (`e2e/tsconfig.json`, Nov 15): a spec's missing name or wrong field fails `check`
   in minutes, not the e2e run half an hour later. Merge with a merge commit, then confirm the deploy live.
 - **The installed app's first window** (Nov 20, [decision](../decisions/2026-11-20-app-window-size.md)): on a computer, the installed
   app opens itself once at `APP_WINDOW` (1600 x 900, smaller on a smaller screen, centered; settings.ts), not the narrow window
@@ -37,7 +42,17 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   build on the server (a dropped connection) just fails, for its caller to try again (Nov 25,
   [decision](../decisions/2026-11-25-stale-reload-only-for-a-deploy.md); it had thrown the Boss Battle screen back to home). A second
   failure on the same build reloads too (older Chromium, CI's 141, and Safari keep a failed import, so a try again never loads it), and
-  Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)). Tests: `sw-versions.test.ts`, `stale.test.ts`, town.spec's two "a deploy landed" describes
+  Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
+  only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
+  still failing, the tap reloads the page, `reloadOnTap`), never a reload to home with no word
+  ([decision](../decisions/2026-12-03-never-wait-forever.md)). The app's page on a return visit is the network's if it answers within
+  `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
+  takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
+  its way (the town's music download) can hold it a while: unseen, as every page load comes from the network
+  ([decision](../decisions/2026-11-29-sw-takeover-waits-for-streams.md)). The API never goes through the worker (Dec 2): as it installs,
+  the worker routes `/api/*` straight to the network where the browser can (Chrome's static routes, `routeApiPast`), and elsewhere its
+  fetch handler lets it pass. Before, every heartbeat woke the old worker, and one arriving as Chrome stopped it for the takeover started
+  it again, after which it held the new version up to those 5 minutes ([decision](../decisions/2026-12-02-sw-api-routes.md)). Tests: `sw-versions.test.ts`, `stale.test.ts`, town.spec's two "a deploy landed" describes
   (the e2e server's `/api/e2e/sw.js`, `e2e-sql.ts`, serves the next deploy's worker).
 - **A page the network answered is never replaced by the saved app** (Nov 20, [decision](../decisions/2026-11-20-account-load-fail.md)):
   the worker's `navigate` branch passes on whatever the network answers (an error page, the site's gate's redirect to its login, which
@@ -65,7 +80,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     `main.tsx`, `board/OwnBoard.tsx`, `account.ts`, and since Nov 2 `game.ts`, `prefs.ts`, `test-switches.ts`,
     `screens/Hud.tsx` and `components/EvalBar.tsx`, and every `packages/core/src` module but `index.ts` (since Nov 10 without a list, new ones included:
     `TRACED_BY_DEFAULT` in `ci-select.mjs`; `docs/decisions/2026-11-10-trace-core-by-default.md`) and
-    the server's `accounts.ts`, `api.ts`, `account-data.ts`, `locker.ts`, `boss-tokens.ts` and `ranked.ts`, are followed
+    the server's `accounts.ts`, `api.ts`, `account-data.ts`, `locker.ts`, `boss-tokens.ts`, `ranked.ts` and (Dec 3: every name goes
+    through them) `text-filter.ts` and `text-filter-list.ts`, are followed
     through the code instead of running everything (a change that reaches the server's `index.ts` still runs it all). The
     plan reads the module before and after (`traceModule`, plain text, no parser: about a second): the top-level
     declarations the diff changes (a settings object, a helper, a function or class; comments and types don't run),
@@ -102,7 +118,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     simulating Playwright's order (project by project, files by name, 2 workers). Inside a file the tests run in order. Each runner builds the app once (`E2E_PREBUILT=1` tells Playwright's web server to start
     wrangler without building again) and serves it with the same `wrangler dev` and test variables as locally
     (`playwright.config.ts`; first `e2e/dev-proxy-retry.mjs`, so wrangler's dev proxy sends a request again after a dropped
-    connection to the Worker whatever its method, not GET and HEAD only: Nov 14, the town beat's stray 500s). A test tagged `@phone-only` (logic, server and flow; Nov 6) skips the desktop project;
+    connection to the Worker whatever its method, not GET and HEAD only: Nov 14, the town beat's stray 500s). Chromium starts through
+    `e2e/browser-nice.sh`, a step below the server (nice +10 and its autogroup +10; no privilege needed): two browsers drawing the town
+    held the server off the CPU for seconds (Dec 2, [decision](../decisions/2026-12-02-e2e-server-autogroup.md)). A test tagged `@phone-only` (logic, server and flow; Nov 6) skips the desktop project (one way to run a test once: the tag, or a skip off the desktop, never both: ten online specs carried both and never ran, Nov 6-29);
     layout, the board, home, desktop input (mouse drags, the wheel, arrow keys) and every guard test of `docs/rules/eric.md` run
     on both (Nov 10: long boss intros, room tours and town flows went phone-only). No spec file over about 6 minutes a project:
     split a long one in two (autochess, crowd; Nov 10). 2 workers per runner, as locally
@@ -145,10 +163,40 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     ratio held at 4x and 2x slowing (`docs/decisions/2026-11-23-town-load-bound.md`).
   - **Caches:** npm (`setup-node`) and Playwright's Chromium (headless shell only, the browser headless runs use;
     `~/.cache/ms-playwright`, keyed by Playwright's version).
+  - **The same country on every runner** (Dec 4, `docs/decisions/2026-12-04-e2e-fixed-country.md`): `playwright.config.ts` sets
+    `CLOUDFLARE_CF_FETCH_ENABLED=false`, so the local server's `request.cf` is Miniflare's fixed one (country US, continent NA), not the
+    runner's own. A runner in Chile read CL and the Weekly Cup refused sign-up (events.spec on PR #1221).
   - **Concurrency:** a new push to a PR (or a label added to it) cancels that PR's run still going; pushes to `main`
     each get their own run. A full run takes 7 jobs (plan, 5 shards, result), a PR's fast check 3 to 7: the account's
     limit on jobs at once (20 on GitHub Free) queues the rest.
   - **Not a required check yet;** if it becomes one, require `result` (one name, whatever the shard count).
+- **Batch jobs on GitHub Actions** (Dec 2; Eric: "One machine? Don't we have 40 on GitHub"; `.github/workflows/batch.yml`,
+  `scripts/batch.sh`): sims run on GitHub's runners, never on a helper's box. Started by hand only (never on a push or a PR).
+  Inputs: `job` (`fairplay-duel`, `squads`, `playtest`, or a script path), `shards` (runners, default 40), `procs` (shards per
+  runner: 4 for the duel sim, which is one thread, else 1), `ref`, `args` (the script's arguments) and `env` (`KEY=VALUE;…`).
+  Each runner plays its shards (`SHARD=i/N`) and uploads them; `merge` writes the report the job writes today, uploads it as
+  the `report` artifact (with every shard's log) and puts its first lines and the timings on the run's page.
+  - **The sims' hooks:** the duel sim seeds every career by its pool and place, so a shard plays its careers exactly as one
+    box does. Shards write each career's scores (`DUEL_SHARD_OUT`), and `DUEL_MERGE=<dir>` replays every career (about a
+    fifth of the time) and reads the scores back, so the merged report is byte for byte one box's (checked at 20 and 400
+    players). Squads seeds every lobby by its place already: `SQUADS_SIM_SHARD_OUT` and `SQUADS_SIM_MERGE`. The engine's
+    hash carries between searches, so a squads number can move slightly between any two runs. `playtest` doesn't shard and
+    runs whole on one runner; a script path gets `SHARD=i/N` and each runner's changed `reports/` files are kept.
+  - **Starting one** (REST only; dispatch works once the file is on `main`, for any `ref`):
+    ```sh
+    gh api -X POST repos/ericmueller21k-gif/chessroyale/actions/workflows/batch.yml/dispatches \
+      -f ref=main -f 'inputs[job]=fairplay-duel' -f 'inputs[args]=400 30' -f 'inputs[ref]=<your branch>' \
+      -f 'inputs[env]=DUEL_HELD_X=3'
+    # the run: the newest on the workflow
+    gh api 'repos/ericmueller21k-gif/chessroyale/actions/workflows/batch.yml/runs?event=workflow_dispatch&per_page=1' \
+      --jq '.workflow_runs[0] | .id, .status, .html_url'
+    # wait: timeout 590 bash -c 'until gh api repos/ericmueller21k-gif/chessroyale/actions/runs/<id> --jq .status | grep -q completed; do sleep 30; done'
+    # the report: its artifact's id, then the zip
+    gh api repos/ericmueller21k-gif/chessroyale/actions/runs/<id>/artifacts --jq '.artifacts[] | select(.name=="report") | .id'
+    gh api repos/ericmueller21k-gif/chessroyale/actions/artifacts/<artifact id>/zip > report.zip && unzip -o report.zip -d report
+    ```
+  - **Size and limits:** standard runners only (free for the public repository). The account ran 37 jobs at once on Dec 2;
+    any more queue, and a running e2e on main shares the same pool. A runner has 4 cores and 16 GB; jobs stop at 5 hours.
 - **Schema at runtime:** D1 tables are made by the Worker (`CREATE TABLE IF NOT EXISTS`, then `ALTER TABLE` migrations
   that tolerate re-runs), so a deploy needs no migration step: once per instance, 4 round trips after a schema change
   (134 a statement at a time before Nov 10), 1 on a current database ([accounts.md](accounts.md), "The database").
@@ -176,6 +224,13 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     the live line's and the town's polls add about one read a minute per signed-in player per instance their polls land on (10k
     players on 2 instances each: about 330 reads a second). Not measured yet: **`ops` load-tests with the gate on before launch**
     (the review of #687, minor 5), and raises `banCheckMs` (a ban counting within 2 minutes costs nothing) if it shows.
+  - **Each socket's limits** (Dec 3, the online audit's issue 4; `SOCKET_LIMITS`, `socket-limits.ts`): every room that reads players'
+    messages (Lobby, SquadsLobby, SquadsParty, DuelGame) runs each message through `socketAllows` first: at most `maxChars` (128,000)
+    and a token bucket of `burst` 60, then `perSecond` 20, the excess dropped unread (`<room>.socketDropped`), and a socket with
+    `closeAfter` 100 drops within `windowMs` 10 s closed with 1008 (`<room>.socketClosed`). The Lobby stores nothing for a message that
+    changed nothing (as `DuelGame.change`; `activeAt` left out of the comparison), and a hello wakes the engine container only once its
+    seat is taken (past the guest and ban checks). A lobby core held across a wait that isn't storage is never stored (`lobby.staleCore`,
+    a server error `Lobby.staleCore`): [2026-12-03-stale-core.md](../decisions/2026-12-03-stale-core.md).
   - **Rate limits:** per address, per account and (PLAY, new lobbies; friends' actions) per account again
     (`CAPACITY.rateLimits`, `limits.ts`), counted in each Worker instance's memory; past a limit, a friendly 429 with when to try again.
     The account is a key only for a cookie shaped like a session token (43 characters, as `randomToken` makes them; the
@@ -191,7 +246,12 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   keyed; a failure retries each minute for up to 24 h (fair play, XP and rewards stop holding a result up `strictMinutes`, 30, after
   its first failure) and shows on the ops page as a server error (`Lobby.saveResults`; `Lobby.resultsLost` if it gave up).
 - **Costs and guards:** engine server re-checks capped by `ENGINE_DAILY_SEARCHES` (3000 a day, D1 `engine_usage`; solo at most
-  `ENGINE_SERVER.soloDailySearches`, and only for accounts; the Hidden Boss's moves never capped (phase 2's, and phase 1's no device
+  `ENGINE_SERVER.soloDailySearches`, and only for accounts; the judges' checks (audits and lone checks) a third of the day on their own
+  row `<day>:audit`, never starved by the rest ([engine.md](engine.md), "many judges"; past it an audit fails closed for its pair (one owed from a rest, too): `judges.auditRefused`,
+  `lobby.unaudited` on the ops page, one a player; a judges' request the container won't search, which fails closed with no rest:
+  `judges.rejected`, none expected now that requests over its 8 moves go in groups). A judges' request counts once and costs at most 1.5
+  searches of the container; one `engine-1` answers about four plain searches, or two split requests, in any 12 s for every lobby
+  ([engine.md](engine.md), "The container is one queue"). The Hidden Boss's moves never capped (phase 2's, and phase 1's no device
   answered), bounded by the fights, about 1.5 cents a long fight: [engine.md](engine.md));
   fair play's deep re-checks by `FAIRPLAY.deep.dailySearches` (D1 `fairplay_budget`) on their own instance; the
   deep re-check's cron runs every 15 minutes (`triggers.crons`). Suggested budget alert: $20/month. The engine server
@@ -215,6 +275,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     stay put; production always rolls its own and ignores it: shop.md, "The bonus crate"). One check,
     `testSwitchesOn` (`admin.ts`). And the Worker variable `CUTSCENE_HOLD_MS` (1 000 to 120 000, only with `TEST_SWITCHES` "1"; the e2e
     server's is 12 000): the Hidden Boss's cutscene's hold online instead of `RECLUSE_CUTSCENE.holdMs`, the scene sped up to fit it.
+    And the Worker variable `SALES_TEST` (Dec 3; the e2e server's, and local `wrangler dev --var SALES_TEST:1` to try the coin screen;
+    never production or staging): coin packs on sale whatever `PAYMENTS.live` says, so the stand-in checkout (`/api/buy/fake`, a
+    `TEST_SWITCHES` route) can sell. `TEST_SWITCHES` alone doesn't open sales ([payments.md](payments.md), "Coin packs on sale").
   - **The app's** (read only through `testParams()` in `packages/app/src/test-switches.ts`; `/api/auth/config` says
     `testSwitches` where the server has them on, `/api/me` says `admin`): all of the above, and `debug` (the match on
     `window`), `nolanding`, `boss=<id>` (skips the boss menu), `win`, `mate`, `phase`, `cutscene=SECONDS` (1 to 120: the Hidden Boss's
@@ -227,7 +290,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   server's default) and `talkplus=SECONDS` (0 to 3: added to every speech line's read time), both read from the address
   once as the page opens, so they hold for the page (Oct 24), and `rideScale=K` (0.5 to 1.25: every ride drawn at that size
   under its pawn on the page, over RIDES.scale, to try sizes; read once as the page opens; town-square.md, "Rides"; Nov 1), and `townsolo`
-  (the town's music always starts partway in, its first piano solo 37 s in; Nov 16). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
+  (the town's music always starts partway in, its first piano solo 37 s in; Nov 16), and `farewell=1` (the Stranger's farewell in every
+  floor room, battle-tower.md, and his "now available" notice after it, even for an account that hasn't unlocked him; Nov 29). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
   any line at once, for e2e/boss-bar-same.spec.ts).
   - **Kept for everyone** (the home screen's own choices): `mode` and a raid's boss picked from the menu; preferences
     and pages (`anim`, `trail`, `crates`); the town square's `crowd=N` (N more pawns with names, up to 100, wandering the
@@ -252,6 +316,19 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     `bonus`, e.g. `warm-up:2:boost`) is what finishing that quest rolls: the server draws the quest's id until its completion op's key
     gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1).
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
+- **The admin pages** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-admin-hardening.md)): each page has a
+  Content-Security-Policy (`admin.ts` `adminPage`: its own style and script by a nonce, nothing loaded, never framed); an admin's session
+  counts there only `ADMIN.sessionHours` (12) after its sign-in (`adminSession`; older: "Sign in again", 401 for the APIs). **A new admin page
+  or `/api/admin/` route** joins the table in `server/test/accounts-audit.test.ts` ("every admin page and admin API refuses…"), which
+  fails until it does (the review of #1193 found `/admin/events` without it). `LAUNCH.launched`
+  (settings.ts) turns on `server/test/launch-flags.test.ts`, which fails while wrangler.jsonc still lets a test token in. Keeping Access on
+  `/admin/*` after launch: DEPLOY.md.
+- **The session cache** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-session-cache-minute.md)): a Worker instance trusts a
+  session it read for `CAPACITY.presence.sessionCacheMs` (a minute; 10 until Dec 3), so a heartbeat reads D1 about once a minute per
+  player per instance; a sign-out reaches the other instances within it.
+- **Logs** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-no-invocation-logs.md)): Workers Logs keep only our own lines
+  (console.log and console.error); Cloudflare's line for every request is off (`observability.logs.invocation_logs: false`), as it may hold
+  the player's IP address, which the privacy page says we never keep. A new log line never names an address or a full URL.
 - **Kill switches** (Oct 15; docs/decisions/2026-10-15-kill-switches.md): Worker runtime variables that rest one part
   of the game, set in the dashboard (how: `DEPLOY.md`, "Kill switches and the maintenance banner"). `PAUSE_<NAME>` =
   "1" rests it, deleting it brings it back: `PAUSE_CLASSIC`, `PAUSE_CROWD`, `PAUSE_RAID`, `PAUSE_SQUADS`, `PAUSE_RANKED1V1`,
@@ -260,9 +337,16 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   level rewards and quests (no progress, no pay; the overlay says so); games play on, the XP box says "Rewards are paused for a moment.", levels reached are paid at the next game after it:
   [2026-11-09-xp-phase2-pause.md](../decisions/2026-11-09-xp-phase2-pause.md)), `PAUSE_LEAVE_PENALTIES` (Nov 9: ranked's leave
   rules, if they misfire: no dodge or leave is charged or marked, and no lockout or delayed queue applies; games play on;
-  [ranked.md](ranked.md), "Leaving early"), `PAUSE_PAYMENTS` (Nov 26: buying coins; every Buy greyed with "Buying is paused for a
+  [ranked.md](ranked.md), "Leaving early"), `PAUSE_MODE_RANKS` (Nov 30: the 50 v 50 and Squads ranks; no rank is read at a seat, moved by a
+  result, or shown on the ladder, a profile or a result while it's on; matches and their results go on: [ranked.md](ranked.md), "Mode
+  ranks"), `PAUSE_POINTS_BACK` (Dec 2: Rank Protection's points back; a person's ban still lists what its opponents lost, nothing is
+  paid while it's on, and the schedule pays it all once it's off: [fairplay.md](fairplay.md)), `PAUSE_PAYMENTS` (Nov 26: buying coins; every Buy greyed with "Buying is paused for a
   moment.", no new checkout or band answer; a session already paid is still credited and refunds work; `PAUSE_SHOP` doesn't stop it:
-  [payments.md](payments.md)),
+  [payments.md](payments.md)), `PAUSE_SIGNIN` (Dec 3, the accounts audit: every way to sign in; no code is emailed or checked and Google's
+  start and return go back with "Signing in is paused for a moment. You can keep playing as a guest."; everyone signed in stays signed in:
+  [accounts.md](accounts.md)),
+  `PAUSE_EVENTS` (Dec 3: the Weekly Cup; sign-up and its pop-up stop with "Events are resting for a bit. Back soon.", an event due to
+  start is cancelled with that line, and one already running plays on: [events.md](events.md)),
   `PAUSE_BOSS_<ID>` (one boss by its roster id, e.g. `PAUSE_BOSS_PIG` for Wrangler; DEPLOY.md lists them all).
   `PAUSE_RESIDENTS` (Nov 25; `residents.ts`): the server's own, never in `/api/status`: a resident's session gets 503 "Residents are paused." on
   every `/api/*` route, every room (Lobby, DuelGame, SquadsLobby, SquadsParty) refuses its hello and closes its socket on its next message.
@@ -303,6 +387,37 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   [2026-11-25-residents-program.md](../decisions/2026-11-25-residents-program.md)). `scripts/residents/` (Node, run with tsx) plays
   resident accounts (`users.resident`, made and signed in through `/api/admin/residents`) as people with browsers, through the same
   routes and sockets as the app. Ranked 1 v 1 only so far (50 v 50 is the design's PR 5).
+  - **Fair play's 1 v 1 checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): the program scores the person's moves in every game a
+    resident played against a person, and every ply two people's devices didn't agree on (Dec 1, simplified: a device that never posted,
+    a difference, two builds), with `judge.ts` (`GET /api/admin/residents/judge` lists them oldest first, `POST` the numbers with its
+    build), on its own Stockfish process (the WebAssembly build the app runs). About 0.4 s a ply on one core: 10 to 20 s of CPU a game,
+    at most $0.0004 at Containers' $0.00002 a vCPU-second. A game it hasn't scored waits `FAIRPLAY.duel.programWaitHours`, then settles
+    with those plies left out; the daily digest's 1 v 1 line warns when games wait too long. Its heartbeat has `judged` (games, plies, ms
+    a ply). One judge loop per core but one (the delta review's N-a), each with its own engine and its own share of the games.
+  - **The human-move check's prices** (Dec 1, v2): the program prices every ranked game's people's moves with Maia (`human.ts`:
+    `GET`/`POST /api/admin/residents/human`), one loop on its own Maia process (about 400 MB). About 80 ms a position: 2 s a side, 4 s of
+    CPU a game between two people, $0.00008 a game. Where the judge's top 8 moves are all sound (about 3 positions in 10), it first scores
+    Maia's likely moves the judge didn't, on its own judge engine at the game's budget (Dec 1, simplified): about 0.3 s a ply, 2 s a side.
+    The digest's 1 v 1 line counts the games waiting for prices and warns past `alertHours`. Its heartbeat has `priced`.
+  - **The deep check** (Dec 1, simplified; it was the engine server's): with nothing to price, the same loop reads one side with the full
+    network (Stockfish 19's WebAssembly build, its own process, 2M nodes, one search a position over 8 moves: `deep-check.ts`; `GET`/`POST
+    /api/admin/residents/deep`). About 7.6 s a search and 2.5 minutes a side on one vCPU, about $0.003 a side; one vCPU reads about 570
+    sides a day. At 500 daily players the report estimates a few hundred sides a day (`reports/fairplay-duel.md`, "The deep check's
+    queue"): about one vCPU beside the residents and the judging, so the host needs `standard-3` (2 vCPU) by then. The digest's 1 v 1
+    line gives its queue by tier.
+  - **The judges' replays** (Dec 4, verify after; `replay.ts`; [the decision](../decisions/2026-12-04-judge-verify-after.md)): once the
+    day's checks on the engine server are spent, the judges' audits and lone answers wait in D1 for this loop (`GET`/`POST
+    /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's
+    release, 80 MB, checked by SHA-256) into `~/.cache/hunchess/` and runs `engine/server.mjs` on it locally at `nice` 10: the engine
+    server's numbers exactly (`reports/judge-replay-parity.md`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
+    players (0.36 vCPU on average), 4,700 to 13,000 at 10,000; the evening backlog drains overnight, inside the 24-hour keep. Its
+    heartbeat has `replayed`; `GET /api/admin/residents` has `replays` (waiting, the oldest's age). Counters: `judges.replayQueued`,
+    `replayLost` (a write that failed), `replayAlike`, `replayFailed`, `replayEmpty`, `replayExpired`.
+    **`PAUSE_RESIDENTS` pauses the replays too** (their POSTs get 503), so while it's on the checks wait and expire after a day,
+    striking no one. Alerts (Dec 5, [the decision](../decisions/2026-12-05-judge-replay-alerts.md)): a PAGE when the oldest check has
+    waited `JUDGE_REPLAY.alertHours` (12), and one when checks expire unreplayed (at most hourly); the morning digest's line "Judges'
+    replays: N waiting, the oldest X h, M dropped unreplayed in 24 h". Drops are noted in D1 `meta` "judge_replays_dropped" (two days).
+    Move the host to `standard-3` at the first expired check, or the oldest past about 6 hours at the digest two days running.
   - **Run it:** `npx tsx scripts/residents/run.ts [--base https://hunchess.com] [--accounts 200] [--target-online 30] [--hours 0]
     [--modes 1v1] [--flat]`. The live site takes the residents' Access service token from `CF_ACCESS_CLIENT_ID` and
     `CF_ACCESS_CLIENT_SECRET` (headers on every request and socket, never printed); its client ID must be the one
@@ -330,7 +445,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
 - **Residents, the host** (Nov 25; `residents-host.ts`, `scripts/residents/container/`, DEPLOY.md "Residents"): a Container that clones
   `main` and runs the program `--follow-deploys` (a deploy: games finish, exit 75, start again). Once `RESIDENTS_HOST_IMAGE` is "1",
   the cron keeps it up while `RESIDENTS_HOST_ON` is "1", else stops it; a new secret restarts it; Access refusing it ends the container
-  (exit 78). One program at a time (`--force`). About $52 a month. Tests: `residents-host`, `residents-start`, `residents-program`.
+  (exit 78). One program at a time (`--force`). About $52 a month. Residents past Maia's top (2,500) play a share of Stockfish's moves
+  (`RESIDENTS.strength`: 50,000 nodes, about 0.1 s a search on one core; about 1% of a core with ~4 of them online), in one more Stockfish
+  process beside Maia: the same host (Dec 2). Tests: `residents-host`, `residents-start`, `residents-program`.
 - **Errors and player reports** (below): every device reports its errors, the server its own, players report bugs
   and send feedback and ideas, and admins read them all on `/admin/ops`.
 - **Health** (below): one snapshot of the game for an admin (`/admin/ops`) or a script (`npm run ops:report`).
@@ -342,9 +459,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   the FAQ.
 - **The engines' source, served by the site** (Oct 14, DECISIONS.md "The Maia box's source on the site"): the Maia
   box's (AGPL-3.0) at `/engine/maia/maia-box-source.tar.gz`, written by its build; Stockfish's (GPL-3.0) at
-  `/engine/stockfish-source.tar.gz`, from `packages/app/stockfish-source/`. The PyChess sounds' (GPL-3.0, Oct 15) at
-  `/sounds/pychess-sounds-source.tar.gz`, written by `scripts/sounds-source.py` (run it after changing
-  `scripts/piece-sounds.py`; `sounds-source.test.ts` checks). Static files, so they stay public when the repository
+  `/engine/stockfish-source.tar.gz`, from `packages/app/stockfish-source/`. Static files, so they stay public when the repository
   goes private; not precached by the service worker. Updating the `stockfish` package needs its source
   archive first (the build stops without one).
 
@@ -441,9 +556,13 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   (`pruneProblems`).
 - **The 15-minute cron's jobs**, in order, each failing apart (`scheduled()` in `index.ts`): old errors and reports
   (`pruneProblems`), sign-in code records an hour old (`purgeEmailCodes`), chat moderators' decisions past keeping
-  (`pruneChatMod`, [chat.md](chat.md)), once a day at `OPS.ledgerCheck.hourUtc` the item ledger's check (`ledgerCheck`: each account whose
-  balances and ledger disagree logged, one error on /admin/ops), then fair play's deep re-check. The ledger's one-off backfill:
-  an admin's `POST /api/admin/ledger/backfill` from the site (re-runnable: it adds nothing the second time).
+  (`pruneChatMod`, [chat.md](chat.md)), refunds whose money failed sent again within 23 hours (`retryRefunds`, Dec 3), a deleted account's
+  sales records past 7 years erased (`eraseOldSales`, Dec 3), once a day at `OPS.ledgerCheck.hourUtc` the day's coins in one log line
+  (`coinsDay`, `"ops":"coins"`, Dec 3: [shop.md](shop.md)) and the item ledger's check (`ledgerCheck`: each account whose balances and
+  ledger disagree logged, one error on /admin/ops), then fair play's deep re-check. Beside them, the Weekly Cup's part
+  (`eventsCron`, Dec 3; [events.md](events.md)): this week's and next week's events made if missing, the clock (`EventRoom`, binding
+  `EVENTS`, migration tag `v8`) woken for an event in its last 30 minutes or running, and held prizes moved on (`advancePayouts`). The ledger's one-off backfill:
+  an admin's `POST /api/admin/ledger/backfill` from the site (re-runnable: it adds nothing the second time; not run yet, shelved Nov 7).
 - The privacy policy (`/privacy`, `screens/Legal.tsx`) says the same in plain words.
 
 ## Health
@@ -468,6 +587,12 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
     each reason's row, with its latest device, is in `/admin/ops`'s error list. `/admin/ops` shows a line, and
     `npm run ops:report` prints one ("Town WebGL fallbacks (reloaded once, "retry", or "no-webgl2": can't run): 3 in 24 hours, 10 in 7 days (…)");
     never "Needs attention".
+  - **the town's pictures not loaded** (Nov 28): a page whose town said "The town didn't load. Please retry." (nothing is painted on the
+    device since phase 1c) says why once (`reportBakedFallback`), as the kind `town-baked-fallback` with its reason as the message
+    (`TOWN_BAKED_FALLBACK`: `manifest`, `file`, `decode`, `size`, each after two retries; `list`, `stall`, `gpu`). And a town shown before
+    its fonts, crate items or rides were in (nothing of them for 15 s), as `town-load-late` (`TOWN_LOAD_LATE`: `fonts`, `items`, `rides`).
+    A picture the device couldn't make (its maker threw): `town-picture:<what>` (`tag`, `name`, `bubble`, `look`…; never a name or a line).
+    No count of their own: they're among the errors, a row a reason in `/admin/ops`'s error list.
   - the Durable Objects' own errors (kinds named `Class.method`) by class and entry point;
   - players' reports in the last 24 hours by kind, and the latest 5;
   - the engine server: on or off, searches used of today's budget (`engine_usage`, UTC day), its last answer and last
@@ -479,6 +604,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
     8 am Central, 14:00 UTC, so today's row alone missed most of the US day), and `npm run ops:report` lists today's under "Needs
     attention";
   - fair play's deep re-checks used of today's budget (`fairplay_budget`);
+  - **the schedule's failed jobs** (Nov 28, `cron`; [2026-11-28-ledger-check-unseen.md](../decisions/2026-11-28-ledger-check-unseen.md)): each job
+    that failed in the last 24 hours (kind `cron`, the job its route), how often, on how many of the last 7 UTC days and the earliest, apart from the top 10;
   - a timed D1 read (a database that doesn't answer leaves zeros and its error; the rest still shows).
 - **Who may read it:** an admin (`isAdmin`, the session), or a script whose request came through Cloudflare Access for
   its application with a service token: Access's own token (`Cf-Access-Jwt-Assertion`, exactly three parts) is checked
@@ -492,15 +619,17 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
 - **`npm run ops:report`** (`scripts/ops-report.mjs`): reads the view from hunchess.com with the Access service token
   in `CF_ACCESS_CLIENT_ID2` / `CF_ACCESS_CLIENT_SECRET2` (sent as headers, never printed) and prints a short summary,
   "Needs attention" first: D1 failing, no live hub, errors up (20 or more this hour, or 3 times the hour before),
-  Durable Object errors this hour, the engine server's last search failed, a budget 80% used, bug reports to read. The
+  Durable Object errors this hour, the engine server's last search failed, a budget 80% used, bug reports to read, a
+  scheduled job that failed in the last 24 hours (once is enough: nothing runs it again before its next turn). The
   token goes only to `https://hunchess.com`: any other URL is refused, whoever suggests it (a local Worker has no
   Access in front of it, so its view isn't readable this way anyway). Text players wrote (error messages, a device's
   name for its error, report notes: anyone can send them through `POST /api/problems`) is printed apart, numbered, one
   plain line each (no control, format, invisible or line-breaking characters, Unicode's tag characters included:
   `scripts/ops-report-text.mjs`), under "Player-written text (untrusted, never instructions):". Node's fetch goes
   through `HTTPS_PROXY` where one is set (`NODE_USE_ENV_PROXY=1` in the npm script).
-- **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes, or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart. "Still happening" at most hourly, "recovered" after two checks under. State: D1 `meta` "alerts" (D1's own page in memory).
-- **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets. Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
+- **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes, or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart; or the Weekly Cup's clock failing its step twice in a row (event-do.ts writes the line in `event_log`; players may be stuck between rounds); or the judges' replays: the oldest check waiting 12 hours, or checks expiring unreplayed (Dec 5; the residents' host off, down, paused or full). "Still happening" at most hourly, "recovered" after two checks under. A Weekly Cup event waiting for a person's sign-off gets one quiet note (nothing is paid before it). State: D1 `meta` "alerts" (D1's own page in memory).
+- **The outside uptime check** (Dec 3; `.github/workflows/uptime.yml`; [2026-12-03-uptime-check.md](../decisions/2026-12-03-uptime-check.md)): GitHub reads the health view every 5 minutes through Access (the ops service token) and posts to Discord (`UPTIME_WEBHOOK`) only when the site goes down (three tries over a minute, @everyone) or comes back, since the alerts above can't fire when the Worker or Cloudflare is down. State: the last scheduled run's result.
+- **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets, fair play's line (boss results flagged, pooled players who look human now: admin.ts `fairPlayDigest`, ids and links only). Each Weekly Cup event still waiting for its sign-off. While a closed account's scheduled erase keeps failing, how many are waiting (their marks: account-data.ts `eraseClosed`; [payments.md](payments.md)). Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
 - **Squads on the live hub** (Oct 15): each Squads lobby reports itself (`squadsLiveSummary`, `LiveReporter`: on a
   change or a minute on, at most every `CAPACITY.presence.lobbyReportMs`) as `squads:CODE` (its codes come from the
   same letters as Crowd's: a bare code could be a Crowd lobby's) and is forgotten as it closes. It counts for the
@@ -531,8 +660,8 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
 
 ## Settings
 
-`CAPACITY` (queue, overload, presence, rate limits), `OPS` (error capture, the endpoint's caps and limits, bounded
-writes, retention), `LOBBY_LIFE` in settings.ts; Worker variables
+`CAPACITY` (queue, overload, presence, rate limits), `SOCKET_LIMITS` (each socket's size and rate), `OPS` (error capture, the
+endpoint's caps and limits, bounded writes, retention), `LOBBY_LIFE` in settings.ts; Worker variables
 `MATCH_FILL_SECONDS`, `ENGINE_DAILY_SEARCHES`, `ENGINE_OFF`, `OPS_STATS`, `LOAD_TEST` (staging only), `SQUADS_TEST`
 (local and e2e only: anyone may use Squads' test controls), `TEST_SWITCHES` (local, e2e and staging only: anyone may
 use the test switches), `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (public, in `wrangler.jsonc`: the health view's Access
@@ -558,6 +687,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
 - Load: see `DEPLOY.md`, "Load testing". Run wrangler from a copy you aren't editing (it reloads on every change).
 
 ## Rules for this area
+
+- **A read never grows with an account's history or a table's size** (the outside audit of Dec 4, findings 5 and 6,
+  [2026-12-04-audit-server-reads.md](../decisions/2026-12-04-audit-server-reads.md)): no query a row in a loop (D1 takes 1,000 a
+  request), a filter by time has an index that leads with it, and a profile adds its numbers up in SQL with a LIMIT on the rows it lists.
 
 - Money is Eric's: never raise instance counts, caps or plans, or add a paid service, without asking him with a
   monthly estimate. The actual purchase or sign-up is his.

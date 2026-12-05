@@ -40,7 +40,7 @@ const offer = (kind: Kind, square: string): Offer => ({ kind, square });
 describe("auto chess: buying an offer", () => {
   it("sells for 75% of the price, to the nearest whole gold (a half up), from the board or the bench", () => {
     expect(AUTOCHESS.sellBack).toBe(0.75);
-    expect(["p", "n", "b", "r", "q"].map((k) => sellValue(k as Kind))).toEqual([1, 2, 2, 4, 7]);
+    expect(["p", "n", "b", "r", "q"].map((k) => sellValue(k as Kind))).toEqual([0, 2, 2, 4, 7]);
     const placed = buyOffer(emptyArmy("w", "e1"), offer("n", "c3"));
     expect(sellPiece(placed, "c3", "n")).toEqual({ army: emptyArmy("w", "e1"), gold: 2 });
     const held = holdOffer(holdOffer(emptyArmy("w", "e1"), offer("r", "a1")), offer("q", "d1"));

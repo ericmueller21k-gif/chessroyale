@@ -10,11 +10,19 @@ record it in a new file in `docs/decisions/`.
 American English everywhere: game text, lines, FAQ, docs, commits, PR text and chat (Eric, Oct 13). New code uses US
 spelling in names too; older names (e.g. `colour`) stay until touched.
 
+**Writing what players read (Eric, Dec 1, a standing rule): `docs/rules/writing.md`.** Whole, plain sentences with only what the
+reader needs: no tag-on fragments ("…, nothing else.", "…, never cheap."), no "X, not Y" slogans, no over-explaining. Read it before
+writing any game text, Handbook, legal page or line a player sees.
+
 ## Start here: how it works now
 
 - **`docs/areas/`**: one short page per area (bosses, the God King, the match, matchmaking, the front door, accounts,
   chat, the shop, the engine, fair play, ops): how it works today, where the code is, its settings, its tests and
   the lessons that apply. Read your area's page before changing anything in it; `docs/areas/README.md` lists them.
+- **`docs/internal/handbook.md`**: the full internal handbook (Eric, Dec 1): every mode's rules, the scoring math, the bosses' powers
+  and brains, with every number from the settings. Internal only, never shipped to players (its generator,
+  `packages/app/internal/faq-content.ts`, is outside the app's code; `npm run handbook:internal` rewrites it). The area pages stay each
+  area's truth; the players' Handbook is the short `packages/app/src/handbook/content.ts`.
 - **`DECISIONS.md`**: why things are the way they are. It indexes every decision up to Oct 10, 2026 (now word for word
   in `docs/history/<area>.md`) and keeps the sections added up to Oct 15.
 - **`docs/decisions/`**: every newer decision, one file each (`YYYY-MM-DD-short-title.md`), with the date and the
@@ -50,6 +58,10 @@ spelling in names too; older names (e.g. `colour`) stay until touched.
   applies. Exceptions are Eric's to name. **Eric's standing rules** are in
   `docs/rules/eric.md`, each with the test that guards it: a change that breaks one, or edits a guard test, needs Eric's OK
   first, and every PR lists the test checks it changed or removed.
+- **Every key size, every screen change (Eric, Dec 4, a standing rule).** A change a player sees is looked at in every key size
+  (`KEY_SIZES` in `scripts/key-sizes.mjs`: three phones, a tablet both ways, three computer windows), and the idea Eric asked for holds
+  in all of them. The PR carries the sheet (`node scripts/key-sizes.mjs <out.png> <path>`); author and director check each cell by eye.
+  A figure (your pawn, the bosses, the God King) keeps its size against the others on every screen. `docs/rules/eric.md`.
 - **Computing priorities (Eric, Oct 8), in this order:**
   1. **Never compromise the game.** Fair scoring, correct results and smooth play come first, whatever it costs.
   2. **Use players' devices wherever they can do the job.** Judging, deep checks and other engine work go to
@@ -58,6 +70,9 @@ spelling in names too; older names (e.g. `colour`) stay until touched.
   3. **Use our servers when they're truly needed:** too few capable devices, devices disagreeing, or a check that
      must be beyond any player's reach. Never skimp on the server when it's needed; never use it when a device would
      do.
+- **Legal calls are ours (Eric, Nov 30, a standing rule):** policies, terms, privacy and consumer law are decided here, with the reasoning
+  written down, never left as "a lawyer's call". Eric gives only what only he can: facts, sign-ups, filings and money.
+  `docs/decisions/2026-11-30-legal-calls.md`.
 - **Fix the cause, not add a checker (Eric, Nov 13, a standing rule).** Every step of the process (reviews, delta
   reviews, tests, sims, bug hunts) is itself reviewed: after each batch, the director looks at what each step actually
   caught. A step that keeps catching real problems stays. When the same kind of bug or issue keeps coming back, the
@@ -90,8 +105,11 @@ spelling in names too; older names (e.g. `colour`) stay until touched.
     (the director decides when). Flakes only: "Re-run failed jobs" once; a test that fails again is real. Locally, run
     just the specs you're working on, and the `@perf` specs (frame budgets, which CI leaves out:
     `npx playwright test --grep @perf --project phone`), under the shared e2e lock.
-  - **The director checks main's full run after every merge** and fixes red forward right away, before the next merge
-    (or reverts). A red spec: re-run it once; if it's real, find the PR that caused it and fix it forward.
+  - **Merge on the PR's own green; one main run covers the batch (Eric, Dec 5: "There's got to be a way that you don't have to
+    single file everything").** A PR whose own run is green with no flaky test merges right away, without waiting for main's run
+    on the merge before it: each PR's run already tests it in its own copy of the game with main mixed in, and a waiting main run
+    covers every push before it. The director checks each main run and fixes red forward right away (or reverts): a red spec names
+    the PR that caused it. While main is red, only fixes for that red merge. `docs/decisions/2026-12-05-merge-on-green.md`.
   - **Light lane** (numbers or data in settings or vote data, copy, CSS-only, docs, and small UI and layout moves:
     markup and CSS that move or resize things, no new logic): `check` and the PR's e2e run, plus the live check after the
     deploy. No sims: estimate instead. Eric, Oct 29 (a 30-line layout move cost a helper about 470k tokens, nearly all of
@@ -236,6 +254,8 @@ Specialist agents live in `.claude/agents/` (one file each: a name, when to use 
   `src/node.ts`), the opening library (`data/openings.json`, built by `scripts/build-openings.ts`), the match runner
   (`src/runner.ts`), the lobby protocol (`src/protocol.ts`) and Squads' rules (`src/squads/`, imported as
   `@chessroyale/chess/squads`; see `docs/areas/squads.md`).
+- `packages/anticheat`: HunChess AntiCheat, one block for every PvP mode: each mode's adapter, the scorer, the outcomes (watch, the
+  silent pool, the lock, release, a person's review) and their settings. See `docs/areas/fairplay.md`.
 - `packages/sim`: bot simulation that writes `reports/playtest.md`; `scripts/calibrate-rating.ts` fits the engine-rating
   curve (`packages/core/src/rating-curve.ts`, report in `reports/rating-calibration.md`) against Stockfish's UCI_Elo.
 - `packages/app`: the web app (Vite + Preact, our own board in `src/board/`, Stockfish in Web Workers). Screens in `src/screens/`;
@@ -259,6 +279,7 @@ npx playwright test e2e/solo.spec.ts           # one spec (locally: under the sh
 npx playwright test --grep @perf --project phone   # the perf specs (frame budgets; CI leaves them out)
 npm run simulate                               # bot simulation -> reports/playtest.md (about 1–2 hours)
 npm run sim:squads                             # Squads bot simulation -> reports/squads-sim.md (about 15 min)
+# Sims on GitHub's runners, 40 at once (fairplay-duel, squads, playtest): .github/workflows/batch.yml; dispatch and fetch: docs/areas/ops.md, "Batch jobs"
 npx tsx packages/sim/scripts/calibrate-rating.ts   # refit the engine-rating curve (~20 min)
 npx tsx packages/chess/scripts/build-openings.ts   # rebuild the opening library (~15 min, 4 engines)
 ```

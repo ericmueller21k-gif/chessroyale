@@ -24,13 +24,14 @@ const lockerNow = (page: Page) => page.evaluate(async () => (await (await fetch(
 /**
  * One finished game, saved as a solo game saves it (the app's own path): the server times it from its start (the test switch
  * ?xpgame counts it as a minute long: WELCOME_GIFT.soloMinSeconds), then its result with XP.minMoves moves. Since Nov 10 a result
- * the server never timed, or timed shorter, or with fewer moves, doesn't count toward a Welcome Crate.
+ * the server never timed, or timed shorter, or with fewer moves, doesn't count toward a Welcome Crate; since Dec 3 one without a game
+ * the server can replay (SOLO_CHECK), or in another mode than its start named, doesn't either. (A Classic game's record: its turns.)
  */
 const finishGame = (page: Page) =>
   page.evaluate(async (moves) => {
     const json = { "content-type": "application/json" };
-    const { game } = (await (await fetch("/api/xp/solo/start", { method: "POST", headers: json, body: JSON.stringify({ xpgame: 1 }) })).json()) as { game: string };
-    return (await fetch("/api/results", { method: "POST", headers: json, body: JSON.stringify({ mode: "classic", placement: 2, players: 8, evalBar: true, moves, game }) })).ok;
+    const { game } = (await (await fetch("/api/xp/solo/start", { method: "POST", headers: json, body: JSON.stringify({ xpgame: 1, mode: "classic" }) })).json()) as { game: string };
+    return (await fetch("/api/results", { method: "POST", headers: json, body: JSON.stringify({ mode: "classic", placement: 2, players: 8, evalBar: true, moves, game, log: { turns: [] } }) })).ok;
   }, XP.minMoves);
 
 test("the Welcome Crates: the first given on the first visit (its notice, Go to inventory), held and shown but locked below level 5 (the server refuses), opening at level 5 to a HunChess ride, riding it in the town, never tradeable; 25 games earn the second, a different ride", { tag: "@phone-only" }, async ({ page }) => {
@@ -224,7 +225,7 @@ test("the Welcome Crates: the first given on the first visit (its notice, Go to 
   await expect(page.locator(".welcome-crate-hero .welcome-progress")).toHaveText("Opened");
   // Both used: no Welcome Crate rows at all (Nov 25).
   await page.goto("/shop?crates");
-  await expect(page.locator(".series-crate-row").first()).toBeVisible();
+  await expect(page.locator(".crates-more .no-boss-crates")).toBeVisible();
   await expect(page.locator(".welcome-crate-row")).toHaveCount(0);
   await shot(page, "both-opened");
   locker = await lockerNow(page);

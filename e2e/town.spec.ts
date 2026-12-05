@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { BOTS, STATUES, TABLES, TOWN_LINES, sidekickText } from "../packages/app/src/town/world.ts";
-import { BOARD_SEL, aDeployLanded, giveItems, tapInTown, test, townTap, townTapPoint, wearItem } from "./helpers.ts";
+import { BOARD_SEL, aDeployLanded, giveItems, tapInTown, test, townTap, townTapPoint, wearItem, expectSameBoxes } from "./helpers.ts";
+import { TOWN_ITEM_FRAMES } from "@chessroyale/core";
 
 /**
  * The town square (/town; hidden: docs/areas/town-square.md), on a phone and a computer: the page loads, its world is
@@ -64,10 +65,12 @@ const fingerprint = (p: Page) =>
 
 test("the town square at /town: the world is drawn and fills its box under the bar; a tap a few rows ahead walks you there; the zoom pair works; back goes home", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(page.getByRole("heading", { name: "Town square" })).toBeVisible();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   expect(await colors(page), "the world is drawn, not blank").toBeGreaterThan(40);
+  // No "Save image as" on the world (Eric, Dec 2): a right-click on the canvas is the game's, never the browser's image menu.
+  expect(await canvas(page).evaluate((el) => !el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })))).toBe(true);
 
   // The world fills the rest of the screen under the bar: the whole screen's width on a phone, the front door's center column's on a
   // computer (Oct 29: the town sits in the frame, between the menu and the live panel; its box is tested in town-desktop.spec.ts).
@@ -87,20 +90,21 @@ test("the town square at /town: the world is drawn and fills its box under the b
   await page.mouse.click(cv.x + cv.width / 2, cv.y + cv.height / 3);
   await expect.poll(async () => (await you(page))[1], { message: "you walk ahead", timeout: 5000 }).toBeGreaterThanOrEqual(r0 + 2);
 
-  // The zoom pair (the street town's, everyone's since Nov 13: steps, opening at the default step with + pressed; the look round and the
-  // steps are tested in full in e2e/town-controls.spec.ts and e2e/town-fixed.spec.ts).
+  // The zoom pair (the street town's, everyone's since Nov 13: steps, opening at the default step, the third of five, with − and + both
+  // live (Dec 4: each greys only at its end, e2e/town-controls.spec.ts; the look round and the steps are tested in full there and in
+  // e2e/town-fixed.spec.ts).
   const zoomOut = page.getByRole("button", { name: "Zoom out" });
   const zoomIn = page.getByRole("button", { name: "Zoom in" });
-  await expect(zoomIn).toHaveAttribute("aria-pressed", "true");
-  await expect(zoomOut).toHaveAttribute("aria-pressed", "false");
+  await expect(zoomIn).toBeEnabled();
+  await expect(zoomOut).toBeEnabled();
   await page.waitForTimeout(1200); // (the walk and the camera settle)
   const before = await fingerprint(page);
   await zoomOut.click();
-  await expect(zoomOut).toHaveAttribute("aria-pressed", "true");
-  await expect(zoomIn).toHaveAttribute("aria-pressed", "false");
+  await expect(zoomOut).toBeEnabled();
+  await expect(zoomIn).toBeEnabled();
   await expect.poll(() => fingerprint(page), { message: "the view zooms out" }).not.toBe(before);
   await zoomIn.click();
-  await expect(zoomIn).toHaveAttribute("aria-pressed", "true");
+  await expect(zoomIn).toBeEnabled();
   // The controls stay put whatever the zoom (nothing shifts).
   const focus = page.getByRole("button", { name: "Back to me" });
   await expect(focus).toBeVisible();
@@ -185,7 +189,7 @@ test("a deploy landed while the page was open: the town square's files are gone,
   // back), and Playwright's framenavigated fires for a pushState too.)
   let loads = 0;
   page.on("request", (r) => r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   // (After the server's answer that a deploy landed: stale.ts asks /version.json first, Nov 25.)
   await expect.poll(() => loads, { message: "the page loaded again", timeout: 20_000 }).toBe(2);
   // (The second load fetches the town's chunk again, from the network now: a busy runner took over 5 s.)
@@ -204,7 +208,7 @@ test("a deploy landed and a challenge's room code is gone: the page loads again,
   let loads = 0;
   page.on("request", (r) => r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   const card = await tapInTown(page, "boss", "tiger", page.getByRole("dialog", { name: "Babur", exact: true }));
   await card.getByRole("button", { name: "Challenge alone" }).click();
@@ -225,7 +229,25 @@ test.describe("a deploy landed, the service worker in charge", () => {
     test.setTimeout(180_000);
     let loads = 0;
     page.on("request", (r) => r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++);
-    await page.goto("/town");
+    // (Music off, Nov 29: after its first frame the town fetches its own music in the background, a piece at a time (music.ts
+    // preloadMusic; every boss's too, about 44 MB, until Nov 29), each from the network through the worker in charge. Chromium lets a next worker that called skipWaiting() take over
+    // only once the old one has no reply still streaming to the page, so on a busy runner the next worker sat "installed" behind a theme
+    // on its way: the flaky poll below. This test is about a version's files across a deploy; the music isn't one of them.)
+    await page.addInitScript(() => localStorage.setItem("brc.music", "0"));
+    // (The page's requests still on their way, for the poll's failure: what the old worker may still be answering.)
+    const open = new Map<object, string>();
+    page.on("request", (r) => open.set(r, new URL(r.url()).pathname));
+    page.on("requestfinished", (r) => open.delete(r));
+    page.on("requestfailed", (r) => open.delete(r));
+    // (And the browser's own view of each worker, for the same message: Dec 2, a heartbeat that came and went had started the old one
+    // again as Chrome stopped it, which the page's requests can't show.)
+    const runs: string[] = [];
+    const cdp = await page.context().newCDPSession(page);
+    cdp.on("ServiceWorker.workerVersionUpdated", (e) => {
+      for (const v of e.versions) runs.push(`${new URL(v.scriptURL).pathname}:${v.runningStatus}/${v.status}`);
+    });
+    await cdp.send("ServiceWorker.enable");
+    await page.goto("/town?sky=day");
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
     // (The worker is in charge once it has every file of this version: it takes over only after its precache.)
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 60_000 }).toBe(true);
@@ -262,7 +284,7 @@ test.describe("a deploy landed, the service worker in charge", () => {
           const w = (s: ServiceWorker | null | undefined) => (s ? `${new URL(s.scriptURL).pathname}:${s.state}` : "none");
           return `the next worker's states ${JSON.stringify((window as any).__nextStates)}; now installing ${w(reg?.installing)}, waiting ${w(reg?.waiting)}, active ${w(reg?.active)}, in charge ${w(navigator.serviceWorker.controller)}`;
         });
-        throw new Error(`${e.message}\n${at}`);
+        throw new Error(`${e.message}\n${at}; the page's requests still on their way ${JSON.stringify([...open.values()])}; the workers' runs ${JSON.stringify(runs.filter((r, i) => r !== runs[i - 1]).slice(-20))}`);
       });
     // Babur's challenge: his room's code and his intro's art, chunks of the tab's version, from its version's cache.
     const card = await tapInTown(page, "boss", "tiger", page.getByRole("dialog", { name: "Babur", exact: true }));
@@ -395,7 +417,7 @@ test("the lights at dusk and night: at ?sky=night a park lamp's glass and Babur'
 test("a boss's card: 'Challenge alone', then 'Leave the town square?'; Stay keeps you, Leave opens the Boss raid screen with that boss's tile picked", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.addInitScript(() => ((window as any).__soundLog = []));
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await toBabur(page, "sawyer", "Sawyer's Woodshed");
   let card = await openCard(page, "boss", "Sawyer", "sawyer");
@@ -422,14 +444,16 @@ test("a boss's card: 'Challenge alone', then 'Leave the town square?'; Stay keep
   await expect(tiles).toBeVisible();
   await expect(tiles.getByRole("radio", { name: "Sawyer", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".bs-name")).toHaveText("Sawyer");
-  expect(new URL(page.url()).pathname).toBe("/");
+  // (Boss Battle's own address since Dec 3, #1216, with Eric's OK: docs/decisions/2026-12-03-history-steps.md; his guard in town-leave.spec
+  // expects it too.)
+  expect(new URL(page.url()).pathname).toBe("/boss");
   await expect(page.getByRole("heading", { name: "Town square" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
 test("a home you can go into (Babur's): its card is its name, then 'Go in' under it, both centered, nothing else (Eric, Nov 2: \"chop the Shop and Coming soon\"); a tap anywhere else closes it", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await toBabur(page);
   const card = await openCard(page, "home", "Babur's Circus");
@@ -462,7 +486,7 @@ test("a home you can go into (Babur's): its card is its name, then 'Go in' under
 
 test("the Colosseum: a tap on its gate walks you to the apron in front of it and opens its card ('Raids with people' greyed, 'Coming soon'); a tap elsewhere closes it", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // It stands just ahead of your start, in view from the first frame on a phone and a computer.
   const at = await page.evaluate(() => (window as unknown as { __townAt?: (k: string) => { x: number; y: number } | null }).__townAt?.("coliseum") ?? null);
@@ -514,7 +538,7 @@ for (const st of [
 ] as const) {
   test(`the ${st.id} statue: a tap on it walks you up to it, the camera glides in close on it and its quote shows word for word; a tap elsewhere glides back out to the zoom you had and clears it`, async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto("/town");
+    await page.goto("/town?sky=day");
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
     const live = page.locator(".town-sr");
     await expect(live).toHaveText("");
@@ -550,7 +574,10 @@ for (const st of [
     expect(close.box![1] - close.box![0], `the statue fills the box (${close.box})`).toBeGreaterThan(0.7);
     expect(close.box![0], "its head in view").toBeGreaterThanOrEqual(0);
     expect(close.box![1], "its pedestal's foot in view").toBeLessThanOrEqual(1);
-    expect(close.cap, "the quote's letters readable on a phone (12 px or more, on a pedestal of normal size)").toBeGreaterThanOrEqual(12);
+    // (Dec 4: a touch screen's controls are 44 px, and the close-up fits above or beside them, so on this phone (390 × 664) the letters are
+    // 10 px, a size down from 12. A computer's are unchanged. docs/decisions/2026-12-04-town-controls.md.)
+    const floor = test.info().project.name === "phone" ? 10 : 12;
+    expect(close.cap, `the quote's letters readable (${floor} px or more, on a pedestal of normal size)`).toBeGreaterThanOrEqual(floor);
     expect(Math.abs(close.focus[0] - st.sq[0]) + Math.abs(close.focus[1] - st.sq[1]), "the camera looks at the statue's square").toBeLessThan(0.1);
     expect(close.zoom, "the − / + zoom itself is untouched").toBe(before.zoom);
     await expect(live).toHaveText(st.quote, { useInnerText: true });
@@ -570,9 +597,9 @@ for (const st of [
   });
 }
 
-test("a chess table in the park: a tap on one walks you to a free stool and you sit; its card (no title: Eric, Oct 27) shows 'Casual' and 'Ranked' greyed and 'Coming soon'; a tap elsewhere closes it and you stand", { tag: "@phone-only" }, async ({ page }) => {
+test("a chess table in the park: a tap on one walks you to a free stool and you sit; its card (no title: Eric, Oct 27) shows 'Ranked' (Nov 27: live) and 'Casual' greyed and 'Coming soon'; a tap elsewhere closes it and you stand", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(canvas(page)).toHaveAttribute("data-sit", "0");
   // The park table nearest your start (the street town's, everyone's since Nov 13: table 7, square (19, 26), its stools (18, 26) and (20, 26)).
@@ -581,11 +608,10 @@ test("a chess table in the park: a tap on one walks you to a free stool and you 
   const card = page.getByRole("dialog", { name: "Chess table", exact: true });
   await expect(card).toBeVisible();
   await expect(card.getByRole("heading")).toHaveCount(0);
-  for (const name of ["Casual", "Ranked"]) {
-    const b = card.getByRole("button", { name, exact: true });
-    await expect(b).toBeVisible();
-    await expect(b).toBeDisabled();
-  }
+  for (const name of ["Casual", "Ranked"]) await expect(card.getByRole("button", { name, exact: true })).toBeVisible();
+  // (Ranked live since Nov 27, Eric: the 1 v 1 search from the table, town-ranked.spec.ts; Casual still to come.)
+  await expect(card.getByRole("button", { name: "Ranked", exact: true })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Casual", exact: true })).toBeDisabled();
   await expect(card.getByText("Coming soon", { exact: true })).toBeVisible();
   // You walk to its nearer stool (nobody on it at the start) and sit.
   await expect.poll(async () => (await you(page)).join(","), { message: "you walk to a stool", timeout: 5000 }).toMatch(/^(18|20),26$/);
@@ -659,7 +685,7 @@ const seat = (p: Page, i: number, n: 1 | 2) => p.evaluate(([i, n]) => (window as
 
 test("the tables' boards (Eric, Oct 27): one bot sitting waits (a green ring under the free stool); two play (the pieces move, a clock over the board); a tap on a game offers 'Spectate', greyed, 'Coming soon', and you don't sit", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   expect((await tables(page)).every((s) => s === "still" || s.startsWith("waiting") || s === "playing")).toBe(true);
   // One bot on the west stool of the table on your left: it waits, the east stool free.
@@ -708,7 +734,7 @@ async function tapMove(p: Page, uci: string) {
   for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) await p.mouse.click(at(sq).x, at(sq).y);
 }
 /** The game against the town bot: past Maia's loading step and the vote, one move each, then resign (the gear). */
-async function playAndResign(p: Page, bot: string) {
+async function playAndResign(p: Page, bot: string, opts: { offer?: boolean } = {}) {
   const game = p.locator(".duel-screen");
   await expect(game).toBeVisible({ timeout: 15_000 });
   // The gear (Eric's rule: on every screen with a chessboard).
@@ -724,6 +750,19 @@ async function playAndResign(p: Page, bot: string) {
   if ((await sideOf(p)) === "b") await expect(p.locator(".dv-status")).toHaveText(/^Your first move/, { timeout: 30_000 });
   await tapMove(p, (await sideOf(p)) === "w" ? "e2e4" : "e7e5");
   await expect(p.locator(".dv-status")).toHaveText("Your move", { timeout: 30_000 });
+  if (opts.offer) {
+    // A draw offered to the bot (Eric, Dec 2: "locked out of the game while I wait for it to accept"; RANKED_1V1.bot.draw): it
+    // answers within about a second, in the opening a decline, said in the offer's place until your next move; that move plays
+    // (g1f3 / g8f6: legal after any first moves), and the offer is greyed for a few moves.
+    await p.getByRole("button", { name: "Offer a draw" }).click();
+    await expect(p.locator(".dv-draw-sent")).toHaveText("Draw offered");
+    await expect(p.locator(".dv-draw-sent")).toHaveText(`${bot} declined the draw`, { timeout: 5000 });
+    await expect(p.getByRole("button", { name: "Offer a draw" })).toHaveCount(0);
+    await tapMove(p, (await sideOf(p)) === "w" ? "g1f3" : "g8f6");
+    await expect(p.getByRole("button", { name: "Offer a draw" })).toBeDisabled();
+    await expect(p.locator(".dv-draw-sent")).toHaveCount(0);
+    await expect(p.locator(".dv-status")).toHaveText("Your move", { timeout: 30_000 });
+  }
   await p.getByRole("button", { name: "Match options" }).click();
   await p.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Resign/ }).click();
   await p.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
@@ -767,7 +806,7 @@ test("a town bot: a tap opens its card ('<name> (bot)', its rating, Play); Play 
   await expect(page).toHaveURL(/\/town\?.*at=\d+\.[01]\.\d+/);
   const seat = new URL(page.url()).searchParams.get("at")!.split(".").map(Number) as [number, number, number];
   expect(seat[2]).toBe(i);
-  await playAndResign(page, "Tempo Tess (bot)");
+  await playAndResign(page, "Tempo Tess (bot)", { offer: true });
   // Back to town: at that table, on your stool, the bot across; its card closed.
   await page.getByRole("button", { name: "Back to town" }).click();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -783,10 +822,10 @@ test("a town bot: a tap opens its card ('<name> (bot)', its rating, Play); Play 
   expect(errors).toEqual([]);
 });
 
-test("a bot sitting at a table: a tap on the table walks you to the free stool; its card's first button plays it ('Play <name> (bot) · <rating>', Casual and Ranked greyed under it); a reload or the back button from the game lands you back at the table", { tag: "@phone-only" }, async ({ page }) => {
+test("a bot sitting at a table: a tap on the table walks you to the free stool; its card's first button plays it ('Play <name> (bot) · <rating>', Ranked and Casual greyed under it); a reload or the back button from the game lands you back at the table", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
-  await page.goto("/town?debug");
+  await page.goto("/town?debug&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await seat(page, 7, 1);
   await expect.poll(async () => (await tables(page))[7], { message: "a bot sits and waits", timeout: 15_000 }).toBe("waiting:1");
@@ -797,7 +836,8 @@ test("a bot sitting at a table: a tap on the table walks you to the free stool; 
   const play = card.getByRole("button").first();
   await expect(play).toHaveText(`Play ${bot.name} (bot) · ${bot.rating}`);
   await expect(play).toBeEnabled();
-  for (const name of ["Casual", "Ranked"]) await expect(card.getByRole("button", { name, exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Ranked", exact: true })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Casual", exact: true })).toBeDisabled();
   // You walk to the free (east) stool and sit, across from it; it stays while the card is open.
   await expect.poll(async () => (await you(page)).join(","), { timeout: 5000 }).toBe("20,26");
   await expect(canvas(page)).toHaveAttribute("data-sit", "1");
@@ -820,7 +860,7 @@ test("a bot sitting at a table: a tap on the table walks you to the free stool; 
   });
   await page.reload();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  await expect(page).toHaveURL(/\/town(\?debug)?$/);
+  await expect(page).toHaveURL(/\/town\?debug&sky=day$/);
   expect((await you(page)).join(",")).toBe("20,26");
   await expect(canvas(page)).toHaveAttribute("data-sit", "1");
   expect((await bots(page)).find((b) => b.name === sitter.name)).toMatchObject({ at: "18,26", table: 7 });
@@ -841,7 +881,7 @@ test("a bot sitting at a table: a tap on the table walks you to the free stool; 
 test("a sidekick: a tap and it waves, then stands while its card is open ('Glim (bot)', 'Hollow's sidekick', its rating, Play); Play: both seated, the game against it with its face on its strip; resign, back at the table", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
-  await page.goto("/town?debug");
+  await page.goto("/town?debug&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // Glim, Hollow's critter (the top rung), comes to stand beside you, and every bot holds still.
   const i = BOTS.findIndex((b) => b.name === "Glim");
@@ -872,7 +912,7 @@ test("a sidekick: a tap and it waves, then stands while its card is open ('Glim 
   await expect(face).toBeVisible();
   expect(await face.getAttribute("src")).toMatch(/^data:image\/png/);
   expect(await face.evaluate((img: HTMLImageElement) => img.naturalWidth > 10 && img.naturalHeight > 10)).toBe(true);
-  await playAndResign(page, "Glim (bot)");
+  await playAndResign(page, "Glim (bot)", { offer: true });
   // Back to town: at that table, on your stool, Glim across in its sit.
   await page.getByRole("button", { name: "Back to town" }).click();
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -886,7 +926,7 @@ test("a sidekick: a tap and it waves, then stands while its card is open ('Glim 
 
 test("Hollow's card: one of his three lines (Eric's words), the next one each time it opens", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   const lines = TOWN_LINES.hollow!;
   const at = async () => {
@@ -1045,17 +1085,36 @@ async function openBotCard(p: Page, name: string) {
   await p.evaluate((i) => (window as unknown as { __townCall: (i: number) => void }).__townCall(i), i);
   await expect.poll(async () => (await bots(p))[i]!.moving, { timeout: 10_000 }).toBe(false);
   await p.waitForTimeout(400);
-  await tapAt(p, "bot", i);
+  // (Dec 4: on a phone a bot standing just right of and below you can be under an arrow key, which is 44 px now. The camera glides two
+  // squares east first, so the bot is drawn left of the keys, and the tap reaches it.)
+  if (!(await townTap(p, "bot", i, 2000))) {
+    await p.evaluate(() => {
+      const w = window as unknown as { __townYou: () => { c: number; r: number }; __townGlide: (to: readonly [number, number]) => void };
+      const me = w.__townYou();
+      w.__townGlide([me.c + 2, me.r]);
+    });
+    // (Settled before the tap: a card is placed every frame, so one opened on a camera still easing moves between two reads of its box.)
+    await camSettles(p);
+    await tapAt(p, "bot", i);
+  }
   const card = p.getByRole("dialog", { name: `${name} (bot)`, exact: true });
   await expect(card).toBeVisible();
+  // (And after it: a tap sets the camera following you again, so after the last card's glide it eases back as this one opens. Dec 4, main
+  // 7956f56b: Tempo Tess's card was read the first time in that ease's last tenth of a pixel.)
+  await camSettles(p);
   return card;
+}
+/** The camera holds still: where it looks, to a thousandth of a square, the same in two reads 400 ms apart. */
+async function camSettles(p: Page) {
+  let last = "";
+  await expect.poll(async () => { const f = (await p.evaluate(() => (window as unknown as { __townCam: () => { focus: [number, number] } }).__townCam().focus)).map((v) => v.toFixed(3)).join(","); const same = f === last; last = f; return same; }, { message: "the camera settles", timeout: 15_000, intervals: [400] }).toBe(true);
 }
 const fillTables = (p: Page, on: boolean) => p.evaluate((on) => (window as unknown as { __townFull: (on: boolean) => void }).__townFull(on), on);
 
 test("a person's card (Eric's mockup, Oct 28): a sidekick's has its picture in a blue ring (no button), its name in bold white with '(bot)' gray, its line, its rating with bars and Play with crossed swords; a pawn's has an ivory ring, the same size and places", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // ---- A sidekick: Glim, Hollow's.
   let card = await openBotCard(page, "Glim");
@@ -1071,7 +1130,7 @@ test("a person's card (Eric's mockup, Oct 28): a sidekick's has its picture in a
   expect(look.radius).toBeGreaterThanOrEqual(12);
   // One size, on a phone and a computer alike.
   const size = await rectIn(page, ".town-card");
-  expect([size.w, size.h].map((v) => Math.round(v * 10) / 10)).toEqual([CARD_SIZE.w, CARD_SIZE.h]);
+  expectSameBoxes([size.w, size.h], [CARD_SIZE.w, CARD_SIZE.h]);
   // Its picture: a sidekick's face (an image of its idle's first frame) in a blue ring, round; not a button.
   const pic = card.locator(".town-pic");
   await expect(pic).toHaveClass(/sidekick/);
@@ -1142,7 +1201,7 @@ test("a person's card (Eric's mockup, Oct 28): a sidekick's has its picture in a
 test("tables full: a bot's Play is greyed (not tappable) and reads 'Full'; the card, its words and its Play don't move or change size (sidekick and pawn)", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   for (const name of ["Glim", "Tempo Tess"]) {
     const card = await openBotCard(page, name);
@@ -1180,7 +1239,7 @@ test("tables full: a bot's Play is greyed (not tappable) and reads 'Full'; the c
 test("a long name or line shrinks its own words to fit its row (Eric, Oct 29), never below its floor, and never the card: every bot's name, line and rating fit", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   let card = await openBotCard(page, "Tempo Tess");
   // Every bot's words, measured in the card's own fonts against its rows: the size each would shrink to is at or above its floor.
@@ -1219,7 +1278,7 @@ test("a long name or line shrinks its own words to fit its row (Eric, Oct 29), n
   expect(tess).toBeGreaterThanOrEqual(10);
   await whole();
   const tessSize = await rectIn(page, ".town-card");
-  expect([tessSize.w, tessSize.h].map((v) => Math.round(v * 10) / 10)).toEqual([CARD_SIZE.w, CARD_SIZE.h]);
+  expectSameBoxes([tessSize.w, tessSize.h], [CARD_SIZE.w, CARD_SIZE.h]);
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
   // Bun & Bug (Chub & Chirp's sidekick, the widest line): the line shrinks, the rating doesn't, all whole; same rows, same card.
@@ -1255,7 +1314,7 @@ test("the other cards on the same dark look: the boss's, the home's, the Colosse
   // (Five cards, each tapped once the view holds still: under a full shard's slow frames that can outlast 2 minutes, Nov 13.)
   test.setTimeout(180_000);
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   /** The open card is dark with a gold border, white words, a gold primary button, greyed ones and "Coming soon" that read. */
   const onDark = async (what: string, texts: string[]) => {
@@ -1290,7 +1349,8 @@ test("the other cards on the same dark look: the boss's, the home's, the Colosse
   await page.waitForTimeout(600);
   await tapAt(page, "table", 7);
   card = page.getByRole("dialog", { name: "Chess table", exact: true });
-  for (const b of ["Casual", "Ranked"]) await expect(card.getByRole("button", { name: b, exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Ranked", exact: true })).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Casual", exact: true })).toBeDisabled();
   await expect(card.getByText("Coming soon", { exact: true })).toBeVisible();
   await onDark("a table's card", []);
   await page.keyboard.press("Escape");
@@ -1329,7 +1389,7 @@ test("a real player's card (a test player; no real players walk in the town yet)
   await other.evaluate(() => fetch("/api/me", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Cyrus" }) }));
   const uid = ((await (await other.request.get("/api/me")).json()) as { user: { id: string; name: string } }).user.id;
   expect(((await (await other.request.get("/api/me")).json()) as { user: { name: string } }).user.name).toBe("Cyrus");
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // The test player: a pawn with that account's id, a drawn icon and a rating, beside you.
   await page.evaluate(
@@ -1349,7 +1409,7 @@ test("a real player's card (a test player; no real players walk in the town yet)
   const card = await tapInTown(page, "player", uid, page.getByRole("dialog", { name: "Cyrus", exact: true }));
   // The same size and row as a bot's; no "(bot)", no line; their rating; Play greyed (challenging a player isn't built yet), with its note.
   const size = await rectIn(page, ".town-card");
-  expect([size.w, size.h].map((v) => Math.round(v * 10) / 10)).toEqual([CARD_SIZE.w, CARD_SIZE.h]);
+  expectSameBoxes([size.w, size.h], [CARD_SIZE.w, CARD_SIZE.h]);
   await expect(card.getByRole("heading", { name: "Cyrus", exact: true })).toBeVisible();
   await expect(card.getByText("(bot)")).toHaveCount(0);
   await expect(card.getByText("Rating 1432", { exact: true })).toBeVisible();
@@ -1393,6 +1453,8 @@ interface RideSeen {
     at: [number, number];
     stepMs: number;
     marks: { side: number; back: number; front: number; drops: number };
+    /** Your destination's gold ring drawn in the last frame (on foot only: Eric, Nov 27). */
+    ring: boolean;
     /** ride-sound.ts `rideSoundState`. */
     sound: { ride: string | null; live: number; loop: unknown[] | null; level: number; rate: number; boings: number; boingsLive: number; decoded: string[] };
   };
@@ -1497,6 +1559,7 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
         const m = r.you.marks;
         for (const k of ["side", "back", "front"] as const) if (m[k]) w.__marksSeen.add(k);
         if (m.drops) w.__marksSeen.add("drops");
+        if (r.you.ring) w.__marksSeen.add("ring");
       }
       requestAnimationFrame(look);
     };
@@ -1561,7 +1624,8 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   // Side (0) walking left and right, mirrored to face its walk; back (1) up and front (2) down, as drawn (never mirrored).
   expect(steps).toEqual(expect.arrayContaining(["move:0:1", "move:0:-1", "move:1:1", "move:2:1", "idle:0:-1", "idle:1:1", "idle:2:1"]));
   expect(steps.filter((s) => /^\w+:[12]:-1$/.test(s))).toEqual([]);
-  // Its trail: Chirp's prints on the squares you left, pointing each way you went; never the droplets while it rides.
+  // Its trail: Chirp's prints on the squares you left, pointing each way you went; never the droplets while it rides, and never the
+  // destination's gold ring (Eric, Nov 27: "only when we're not on anything"): taps and the walk hook alike.
   const marks = await page.evaluate(() => [...(window as unknown as { __marksSeen: Set<string> }).__marksSeen]);
   expect(marks.sort()).toEqual(["back", "front", "side"]);
   // Nothing while you stand: the last prints fade (in 600 ms) and none come.
@@ -1611,9 +1675,9 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect.poll(async () => (await rideNow(page)).you.ready, { message: "your shoes' frames are ready", timeout: 30_000 }).toBe(true);
   expect([(await rideNow(page)).you.ride, (await rideNow(page)).you.stepMs]).toEqual(["cheetah-shoes", 45]);
-  // Its moving sound (Nov 14, Eric: "one continuous sound"; RIDE_SOUND): Cheetah Shoes have none, so walking on them is silent; Sawyer's
-  // Dozer plays one looping source from its first step, and standing still it stops (holdMs after the last step; a hard stop since
-  // Nov 16, no fade).
+  // Its moving sound (Nov 14, Eric: "one continuous sound"; RIDE_SOUND): Cheetah Shoes tap once a square (a `steps` ride since Dec 2,
+  // as the pogo), never a loop; Sawyer's Dozer plays one looping source from its first step, and standing still it stops (holdMs after
+  // the last step; a hard stop since Nov 16, no fade).
   // (Each ride line of the sound log with its time, as the app writes it: ride-sound.ts.)
   const logRides = () =>
     page.evaluate(() => {
@@ -1634,7 +1698,10 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   await ride([24, 25]);
   await ride([24, 29]);
   await page.waitForTimeout(400);
-  expect(await rideLog(), "Cheetah Shoes walk silently").toEqual([]);
+  // (Their taps come once their file is in: the town fetches it after its first frame, so by the second walk at the latest.)
+  const taps = (await rideLog()).map(([l]) => l);
+  expect(taps.length, "Cheetah Shoes tap as they walk").toBeGreaterThan(0);
+  expect(taps.filter((l) => !/^ride:boing:cheetah-shoes:[0-3]$/.test(l)), "only their taps: no loop").toEqual([]);
   expect((await rideNow(page)).you.sound).toMatchObject({ ride: null, live: 0 });
   await wearItem(page, "ride", dozer!);
   await page.goto("/town?sky=day");
@@ -1810,7 +1877,7 @@ test("a home's door (Eric, Nov 5): a tap on Folio's house walks you to the squar
 
 test("the arrow keys: holding ArrowUp walks you up and the up key lights while it's held; the on-screen down arrow walks you back; a release stops you", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/town");
+  await page.goto("/town?sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await page.waitForTimeout(800); // (the first walk settles)
   const up = page.locator(".town-key-up");
@@ -1839,5 +1906,46 @@ test("the arrow keys: holding ArrowUp walks you up and the up key lights while i
   await expect.poll(async () => (await you(page))[1], { message: "the on-screen down arrow walks you down", timeout: 8000 }).toBeLessThanOrEqual(r1 - 2);
   await page.mouse.up();
   await expect(down).not.toHaveClass(/\bon\b/);
+  expect(errors, "no page or console errors").toEqual([]);
+});
+
+test("an item that plays in the town (Eric, Nov 27: \"it needs to be playing in the town\"): your pawn wearing the Gift-Wrap Tube twists, its loop's frames painted once as you're dressed, the picture drawn changing as time passes, and walking uploads none of them", { tag: "@phone-only" }, async ({ page }) => {
+  type W = { __townYou: () => { moving: boolean; item: { frames: number; drawn: number } | null } | null; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townPaint: () => { uploads: number; resets: number } };
+  const errors = watchErrors(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first()).toBeVisible();
+  const [tube] = await giveItems(page, [{ def: "gift-tube", color: "cobalt", blemish: 30 }]);
+  await wearItem(page, "weapon", tube!);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await page.evaluate(() => (window as unknown as W).__townHush(true));
+  // The frames drawn over 2 s (its loop is 1.5 s): several of them, each picked by the clock, none made in the frame.
+  const look = () =>
+    page.evaluate(async () => {
+      const w = window as unknown as W;
+      const seen = new Set<number>();
+      const t0 = performance.now();
+      while (performance.now() - t0 < 2000) {
+        await new Promise((go) => requestAnimationFrame(go));
+        const it = w.__townYou()?.item;
+        if (it) seen.add(it.drawn);
+      }
+      return { frames: w.__townYou()?.item?.frames ?? 0, seen: [...seen] };
+    });
+  const still = await look();
+  expect(still.frames, "the tube's loop: its frames").toBe(TOWN_ITEM_FRAMES.items["gift-tube"]!.n);
+  expect(still.seen.filter((i) => i >= 0).length, `frames drawn standing (${still.seen.join(", ")})`).toBeGreaterThanOrEqual(3);
+  // Walking a few squares, the loop still playing: nothing uploaded, no atlas page started again (its frames were kept on the loading screen).
+  const before = await page.evaluate(() => (window as unknown as W).__townPaint());
+  for (const sq of [[25, 20], [20, 20], [22, 17]] as const) {
+    await page.evaluate((s) => (window as unknown as W).__townWalk(s), sq);
+    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !(window as unknown as W).__townYou()?.moving, null, { timeout: 8000 }).catch(() => undefined);
+  }
+  const walked = await look();
+  expect(walked.seen.filter((i) => i >= 0).length, `frames drawn after the walk (${walked.seen.join(", ")})`).toBeGreaterThanOrEqual(3);
+  const after = await page.evaluate(() => (window as unknown as W).__townPaint());
+  expect(after.uploads - before.uploads, "pictures uploaded while it played and you walked").toBe(0);
+  expect(after.resets - before.resets, "atlas pages started again").toBe(0);
   expect(errors, "no page or console errors").toEqual([]);
 });

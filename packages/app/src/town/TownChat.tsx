@@ -44,6 +44,7 @@
  */
 import { ChatText } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { VNode } from "preact";
 import { account, onAccountChange } from "../account.ts";
 import { mutes } from "../chat-mod.ts";
 import { openProfile } from "../profile-nav.ts";
@@ -51,11 +52,14 @@ import { useServerStatus } from "../status.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { CHAT, CHAT_BOX, ChatLog, Stick, chatBlurs, chatHint, chatShows, clampBox, loadChatPos, onTownChatLineTap, saveChatPos, say, setTownChatLineTap, startChatter, tooSoonText, townTone, type ChatKind, type ChatLine, type Rect } from "./chat.ts";
 import type { SkyTone } from "./sky.ts";
-import { GUEST_CHAT, cutTownText, mayHearTown, mayReadTownChat, openTownFeed, removeTownLine, reportTownLine, sendTownChat, townChars, townChatOff } from "./chat-net.ts";
+import { GUEST_CHAT, chatReportOff, cutTownText, mayHearTown, mayReadTownChat, openTownFeed, removeTownLine, reportTownLine, sendTownChat, townChars, townChatOff } from "./chat-net.ts";
 import { NAME_COLORS, nameColorIndex } from "./names.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { useChatBackground, useChatMode } from "./TownChatTools.tsx";
 import "./town-chat.css";
+import { media } from "../media";
+import { TYPE_LOCK_TEXT, onChatOn } from "../chat-on.ts";
+import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 /**
  * A party line's "Go to the tower" (Eric, Nov 20: "wouldn't it make more sense to just say like go to the battle tower ... you should be
  * able to click on the clerk and see the parties and like which ones you could join"): into the Battle Tower's lobby by its clerk, his
@@ -92,9 +96,10 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   // (The handlers below are set up once and read the mode as it is when a press comes.)
   const modeNow = useRef(mode);
   modeNow.current = mode;
-  const [computer, setComputer] = useState(() => matchMedia(CHAT.computerQuery).matches);
-  /** What of the town's lines this device reads: every one (an account here, a guest's too), the server's "entered the town" alone (a device marked too young), or none (no account yet). */
+  const [computer, setComputer] = useState(() => matchMedia(media(CHAT.computerQuery)).matches);
+  /** What of the town's lines this device reads: every one (an account here with chat on, a guest's and a too-young device's too), the server's own lines alone (chat off, Dec 3), or none (no account yet). */
   const [hear, setHear] = useState(hearing);
+  const turnOn = useTurnChatOn();
   /** Typing is open: a tap on the box opened it; a send, a press on the map or Escape closes it. (`typingNow`: the same, for the handlers set up once.) */
   const [typing, setTyping] = useState(false);
   const typingNow = useRef(false);
@@ -104,6 +109,8 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   const [tone, setTone] = useState(townTone);
   const [, redraw] = useState(0);
   const log = useMemo(() => new ChatLog(() => redraw((n) => n + 1)), []);
+  /** Each line's element, made the first time it's drawn (a line never changes once said). */
+  const lineEls = useMemo(() => new WeakMap<ChatLine, VNode>(), []);
   // Scrolled up from the foot: the lines that came since are counted for the "↓ new" marker.
   const stick = useMemo(() => new Stick(), []);
   const [unseen, setUnseen] = useState(0);
@@ -162,13 +169,16 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   // The computer's size (a window crossing it) changes the box's size and type; the test switches can turn on late (the
   // account loads after the town opens), which is when the field appears.
   useEffect(() => {
-    const mq = matchMedia(CHAT.computerQuery);
+    const mq = matchMedia(media(CHAT.computerQuery));
     const on = () => setComputer(mq.matches);
     mq.addEventListener("change", on);
     const off = onAccountChange(() => setHear(hearing()));
+    // (Chat turned on or off, here or anywhere: players' lines come, or go. Dec 3.)
+    const offChat = onChatOn(() => setHear(hearing()));
     return () => {
       mq.removeEventListener("change", on);
       off();
+      offChat();
     };
   }, []);
 
@@ -195,15 +205,18 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
     box.classList.toggle("up", box.scrollTop > 2);
     if (stick.unseen !== unseen) setUnseen(stick.unseen);
   });
+  // (Both may run just after the town has gone: a scroll event already on its way, Nov 30's "reading 'scrollHeight'" error: no box, nothing to do.)
   const scrolled = () => {
-    const box = scroller.current!;
+    const box = scroller.current;
+    if (!box) return;
     stick.scrolled(box);
     box.classList.toggle("up", box.scrollTop > 2);
     if (stick.unseen !== unseen) setUnseen(stick.unseen);
     log.poke();
   };
   const toFoot = () => {
-    const box = scroller.current!;
+    const box = scroller.current;
+    if (!box) return;
     stick.toFoot();
     box.scrollTop = box.scrollHeight;
     setUnseen(0);
@@ -432,10 +445,14 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
       {/* (Focusable, so a keyboard gets to the box: Enter opens typing, as a tap does.) */}
       <div class="tc-log" ref={scroller} role="log" aria-label="Town chat" tabIndex={0} onScroll={scrolled} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && openTyping()}>
         {lines.map((l) => {
+          // (Each line's markup made once, Nov 27: a line said draws only itself; the lines already there are the same elements, which
+          // Preact passes over. A party line's Join reads `onGoTower`: made fresh each time.)
+          const had = l.party ? undefined : lineEls.get(l);
+          if (had) return had;
           // A player's name is bold in a palette color: both shades are on the name (the box's tone picks one), `data-c` is its place in the palette.
           const c = l.kind === "player" ? nameColorIndex(l) : -1;
           const shade = NAME_COLORS[c];
-          return (
+          const el = (
             <div class={`tc-line tc-${l.kind}`} key={l.id} data-id={l.id}>
               <span class="tc-time">[{l.time}]</span> {l.name && <b class="tc-name" data-c={shade ? c : undefined} style={shade ? `--nd:${shade.day};--nn:${shade.night}` : undefined}>{l.name}</b>}
               {l.name && ": "}
@@ -445,6 +462,8 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
               {l.party && <PartyGo go={onGoTower} />}
             </div>
           );
+          if (!l.party) lineEls.set(l, el);
+          return el;
         })}
       </div>
       {unseen > 0 && (
@@ -481,7 +500,10 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
         {left <= CHAT.nearEnd && !off && <span class="tc-left">{left} left</span>}
         {/* A guest (Eric, on #542): the greyed line says "Make a free account to chat." and a tap on it is the app's sign-in. */}
         {off === GUEST_CHAT && onSignIn && <button type="button" class="tc-signup" aria-label={GUEST_CHAT} onClick={onSignIn} />}
+        {/* Chat's opt-in off (Dec 3): a tap on the greyed line turns chat on, the notice first once, as in every chat. */}
+        {(off === TYPE_LOCK_TEXT.off || off === TYPE_LOCK_TEXT.guestOff) && <button type="button" class="tc-signup" aria-label={off} onClick={turnOn.ask} />}
       </form>
+      {turnOn.notice}
       {/* The hint (Eric, Nov 12: "in very faint, like gray… tap the box to type… it will disappear when the text box disappears as well"):
           on the typing line's strip, in line with the timestamps' "[", while the box shows and you aren't typing (the form's `data-open`
           hides it the instant a tap opens typing: town-chat.css); it fades and goes with the box. Not a line, not the field's placeholder. */}
@@ -495,8 +517,9 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
 
 /**
  * A player's line's menu, opened by a tap on the name (or, with the chat always on, the text): Profile, Mute, Report, and Remove for a moderator.
- * Your own line's Mute and Report are greyed. Report is fair play's report with "Offensive chat" and the line (the server
- * reads its words); the answer shows in the menu, which then closes. A tap anywhere else, or Escape, closes it.
+ * Your own line's Mute and Report are greyed. Report is greyed too, with why under it, on a device that reads chat and can't report it
+ * (a too-young device, a guest: `chatReportOff`; the review of #1228, S3). Report is fair play's report with "Offensive chat" and the
+ * line (the server reads its words); the answer shows in the menu, which then closes. A tap anywhere else, or Escape, closes it.
  */
 function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: ChatLog }) {
   /** The line, and where its menu goes in the box's pixels (`above`: the line's top, should the menu not fit below it). */
@@ -560,6 +583,7 @@ function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: 
   const me = account().profile;
   const you = me?.user.id === uid;
   const act = async (what: () => Promise<string>) => setSaid(await what());
+  const noReport = chatReportOff();
   return (
     <div class="tc-menu" ref={menu} role="group" aria-label={`${line.name}'s message`} style={{ left: `${open.at.x}px`, top: `${open.at.y}px` }}>
       <strong>{you ? "You" : line.name}</strong>
@@ -590,9 +614,10 @@ function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: 
           >
             Mute
           </button>
-          <button type="button" class="town-btn" disabled={you} onClick={() => void act(() => reportTownLine({ from: uid, n: line.n! }).catch((e: Error) => e.message))}>
+          <button type="button" class="town-btn" disabled={you || !!noReport} onClick={() => void act(() => reportTownLine({ from: uid, n: line.n! }).catch((e: Error) => e.message))}>
             Report
           </button>
+          {noReport && <p class="tc-menu-why">{noReport}</p>}
           {me?.admin && (
             <button type="button" class="town-btn" onClick={() => void act(() => removeTownLine(line.n!))}>
               Remove

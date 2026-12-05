@@ -1,5 +1,5 @@
 import { devices, expect, type Page } from "@playwright/test";
-import { asSignedIn, settled, tapInTown, test } from "./helpers.ts";
+import { asSignedIn, settled, tapInTown, test, townReady } from "./helpers.ts";
 
 /**
  * The town square on a computer (Oct 29, Eric; docs/decisions/2026-10-29-town-on-computer.md, docs/areas/town-square.md): in the front
@@ -21,7 +21,9 @@ const nearBox = (a: Box | null, b: Box, tol: number, what: string) => {
 };
 /** `a` lies inside `b` (a pixel's give). */
 const inside = (a: Box, b: Box) => a[0] >= b[0] - 1 && a[1] >= b[1] - 1 && a[0] + a[2] <= b[0] + b[2] + 1 && a[1] + a[3] <= b[1] + b[3] + 1;
-const ready = (p: Page) => p.locator("canvas.town-canvas[data-ready='1']").waitFor();
+// (The shared wait for a fresh town load (40 s): this spec's own copy waited the default 15 s and a busy runner's fresh context
+// took longer, main's run after #1089.)
+const ready = (p: Page) => townReady(p);
 const onlyComputer = () => test.skip(test.info().project.name !== "desktop", "a computer's window: the desktop project");
 
 /** The bar's parts and the box's, measured. */
@@ -234,6 +236,35 @@ test("a mouse window narrower than the frame (900 × 700) has the whole screen a
   expect(Math.abs(900 - 18 - (t.gear[0] + t.gear[2])), "the gear is at the right end (home's 18 px margin since Nov 22)").toBeLessThanOrEqual(1);
 });
 
+test("squeezed too narrow on a computer (Eric, Nov 27): the town pauses under \"Make the window wider to keep playing\" and comes back as it widens; a 390 × 844 window's shape never pauses it", async ({ page }) => {
+  onlyComputer();
+  await page.setViewportSize({ width: 1360, height: 948 });
+  await page.goto("/town?sky=day");
+  await ready(page);
+  const note = page.getByRole("alert").filter({ hasText: "Make the window wider to keep playing" });
+  const you = () => page.evaluate(() => {
+    const y = (window as unknown as { __townYou: () => { c: number; r: number } }).__townYou();
+    return `${y.c},${y.r}`;
+  });
+  await expect(note).toHaveCount(0);
+  // (A 1024 px window on a tall screen: the frame's middle box 512 px wide, 0.39 of its height.)
+  await page.setViewportSize({ width: 1024, height: 1300 });
+  await expect(note).toBeVisible();
+  // (Paused: a walk asked for goes nowhere until it's wider.)
+  const at = await you();
+  expect(await page.evaluate(() => (window as unknown as { __townWalk: (s: [number, number]) => boolean }).__townWalk([28, 25])), "a way there").toBe(true);
+  await page.waitForTimeout(800);
+  expect(await you(), "no step taken while paused").toBe(at);
+  await page.setViewportSize({ width: 1360, height: 948 });
+  await expect(note).toHaveCount(0);
+  await expect.poll(you, { message: "the walk goes on once it's wider" }).not.toBe(at);
+  // (A phone's shape, 390 × 844, in a mouse window: the whole screen, never paused.)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ready(page);
+  await page.waitForTimeout(300);
+  await expect(note).toHaveCount(0);
+});
+
 test("a phone's bar (Nov 22): back and home's six buttons fit a 320 px phone at 40 px, in order, none touching; Shop & crates and Play with friends open over the town and close back to the same town", async ({ browser }) => {
   onlyComputer();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: 320, height: 568 } });
@@ -285,7 +316,7 @@ test("a phone's bar (Nov 22): back and home's six buttons fit a 320 px phone at 
  * Phones and tablets: the town's boxes, with the frame absent: each is the whole screen, the bar's back button, map, chat icon, Quests, Shop & crates, Friends and
  * gear, the world, the arrow keys over the zoom pair and the focus button (Eric, Nov 4: the pair and the focus button 27 px and 57 px
  * wide, 87 px together with the keys' width, right-aligned: town-arrow-keys-v3), and the chat box. The bar, the world and the chat box
- * are main's (5e70aeed), to the pixel (the bar's buttons since Nov 22: back and home's six, measured then); the controls' boxes are the arrow keys' layout. Measured the same way (`devices["iPhone 13"]`
+ * are main's (5e70aeed), to the pixel (the bar's buttons since Nov 22: back and home's six, measured then); the controls' boxes are the arrow keys' layout at a touch screen's 44 px (Dec 4: 140 × 142, the same corner; they were 87 × 90). Measured the same way (`devices["iPhone 13"]`
  * with each window size: a touch screen, a tablet on its side included). The town animates, so boxes, not pixels.
  */
 const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
@@ -301,9 +332,9 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
     gear: [328, 3.5, 44, 44],
     box: [0, 52, 390, 792],
     canvas: [0, 52, 390, 792],
-    controls: [289, 740, 87, 90],
-    zoom: [289, 803, 57, 27],
-    focus: [349, 803, 27, 27],
+    controls: [236, 688, 140, 142],
+    zoom: [236, 786, 92, 44],
+    focus: [332, 786, 44, 44],
     chat: [8, 60, 249.4, 182.2],
   },
   "430x932": {
@@ -318,9 +349,9 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
     gear: [368, 3.5, 44, 44],
     box: [0, 52, 430, 880],
     canvas: [0, 52, 430, 880],
-    controls: [329, 828, 87, 90],
-    zoom: [329, 891, 57, 27],
-    focus: [389, 891, 27, 27],
+    controls: [276, 776, 140, 142],
+    zoom: [276, 874, 92, 44],
+    focus: [372, 874, 44, 44],
     chat: [8, 60, 275.8, 202.4],
   },
   "768x1024": {
@@ -335,9 +366,9 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
     gear: [706, 3.5, 44, 44],
     box: [0, 52, 768, 972],
     canvas: [0, 52, 768, 972],
-    controls: [667, 920, 87, 90],
-    zoom: [667, 983, 57, 27],
-    focus: [727, 983, 27, 27],
+    controls: [614, 868, 140, 142],
+    zoom: [614, 966, 92, 44],
+    focus: [710, 966, 44, 44],
     chat: [8, 60, 300, 223.5],
   },
   "1024x768": {
@@ -352,9 +383,9 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
     gear: [962, 3.5, 44, 44],
     box: [0, 52, 1024, 716],
     canvas: [0, 52, 1024, 716],
-    controls: [923, 664, 87, 90],
-    zoom: [923, 727, 57, 27],
-    focus: [983, 727, 27, 27],
+    controls: [870, 612, 140, 142],
+    zoom: [870, 710, 92, 44],
+    focus: [966, 710, 44, 44],
     chat: [8, 60, 500, 340],
   }
 };

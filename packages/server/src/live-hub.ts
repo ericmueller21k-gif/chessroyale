@@ -1,12 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 import { BOSS_ROSTER, CAPACITY, FRIENDS, FRONT_DOOR, HIDDEN_ROOM, bossInText, hiddenRoomSettings, pausedLine, type Activity, type ItemLook, type PawnColor } from "@chessroyale/core";
 import { d1Sql, ensureSchema } from "./accounts.ts";
-import { LiveBoard, pruneLive, typicalWait, writeLastSeen, type LiveCounts, type LiveHealth, type LobbySummary, type Presence } from "./live.ts";
+import { LiveBoard, gamesToday, pruneLive, typicalWait, writeLastSeen, type LiveCounts, type LiveHealth, type LobbySummary, type Presence } from "./live.ts";
 import { countCall } from "./ops.ts";
 import { GlobalChat, TEST_GLOBAL_CHAT, type GlobalChatSnapshot, type GlobalLine, type GlobalPost, type GlobalSender } from "./global-chat.ts";
 import { TOWN_CHAT_ROOM, TownChat, type ChallengeNote, type TownLine, type TownPost, type TownSender, type TownSnapshot } from "./town-chat.ts";
 import { pruneFriends, recentNews } from "./friends.ts";
-import { TownHere, type HereBeat, type HereLimits, type HereOther } from "./town-here.ts";
+import { TownHere, type HereBeat, type HereLimits } from "./town-here.ts";
+import type { HereView } from "./town-here-api.ts";
+import { TownTables, type TableClaim, type TableSeat } from "./town-tables.ts";
 import { HiddenRooms, fightingText, type RoomBeat, type RoomLimits, type RoomStart, type RoomView } from "./hidden-room.ts";
 import type { RoomAction } from "./hidden-room-api.ts";
 import type { LobbyRecord, PartyLobby } from "./lobby.ts";
@@ -45,6 +47,11 @@ export class LiveHub extends DurableObject<Env> {
   private towns = new Map<string, TownChat>();
   /** Who's in the town square now (town-here.ts): in memory only, from each device's beat; a restart forgets it. */
   private here = new TownHere();
+  /**
+   * The ranked games at the town's park tables (town-tables.ts), kept in this object's storage too ("town-match:CODE"): a game lasts
+   * minutes and nothing beats it back after a restart, as the devices do their pawns.
+   */
+  private tables = new TownTables();
   /** The Hidden Boss's room in each town (hidden-room.ts): its people and its request; in memory only, a restart forgets it. */
   private hidden = new HiddenRooms();
   /** Each room's fight being made now (`hiddenFight` awaits the lobby's Durable Object): the room's next answers wait for it. */
@@ -61,6 +68,7 @@ export class LiveHub extends DurableObject<Env> {
       for (const [, s] of await ctx.storage.list<LobbySummary & { updatedAt: number }>({ prefix: "lobby:" })) {
         this.board.report(s, s.updatedAt);
       }
+      for (const [, c] of await ctx.storage.list<TableClaim>({ prefix: "town-match:" })) this.tables.restore(c);
       if (env.DB) {
         try {
           const sql = d1Sql(env.DB);
@@ -141,7 +149,9 @@ export class LiveHub extends DurableObject<Env> {
         this.waits = { at: now, value: this.waits?.value ?? { crowd: null, boss: null } };
       }
     }
-    return this.board.counts(now, this.waits?.value ?? { crowd: null, boss: null }, only);
+    // (Home's "N games played today": D1 at most every GAMES_TODAY.refreshMinutes, kept in memory between: live.ts gamesToday.)
+    const games = this.env.DB ? await gamesToday(d1Sql(this.env.DB), now).catch(() => null) : null;
+    return { ...this.board.counts(now, this.waits?.value ?? { crowd: null, boss: null }, only), gamesToday: games };
   }
 
   /** The live line's numbers (each Worker instance asks at most every 3 s). `only`: the live window's match is that lobby's (a test switch). */
@@ -226,6 +236,30 @@ export class LiveHub extends DurableObject<Env> {
     if (this.chat.dropLines(id)) await this.saveChat();
   }
 
+  /**
+   * A moderator takes one of player `from`'s lines out of the global chat (fair play's review page, on their case: admin.ts): it leaves
+   * the chat, and every reader's app drops it (its number in the chat's `gone`). Someone else's line stays (GlobalChat.remove).
+   */
+  async chatRemove(n: number, from: string, room?: string | null): Promise<"removed" | "gone" | "other"> {
+    const chat = room ? this.chatTest(room) : this.chat;
+    const r = chat.remove(n, from);
+    if (r === "removed" && !room) await this.saveChat();
+    return r;
+  }
+
+  /**
+   * A chat report's lines (chat-report.ts): the reported account's typed lines this hub still holds from `since` on, in the global chat
+   * (`global`: a test's own room, or the one chat) and the town's (`town`: its room's key). The server's copy, never the reporter's words.
+   */
+  async reportLines(target: string, since: number, rooms: { global?: string | null; town?: string | null } = {}): Promise<{ global: { n: number; at: number; text: string }[]; town: { at: number; text: string }[] }> {
+    countCall("hub.reportLines");
+    const now = Date.now();
+    const chat = rooms.global ? this.chatTest(rooms.global) : this.chat;
+    const global = chat.typedSince(target, since, now);
+    const town = rooms.town === null ? [] : this.townIn(rooms.town ?? TOWN_CHAT_ROOM).snapshot(now).lines.filter((l) => l.from === target && !l.sys && l.at >= since).map((l) => ({ at: l.at, text: l.text }));
+    return { global, town };
+  }
+
   /** The chat room `room` (created on first use): the town's own, or a test's. */
   private townIn(room: string): TownChat {
     let t = this.towns.get(room);
@@ -295,18 +329,47 @@ export class LiveHub extends DurableObject<Env> {
    * A device in the town square says where its player is (`beat`), or that it left (null). Answers everyone else in its room's
    * town square (not in a shop), each with their "zzz", after dropping every pawn past its limit (town-here.ts).
    */
-  async townHere(id: string, name: string, room: string, beat: HereBeat | null, limits?: HereLimits, look?: ItemLook | null, pawn?: PawnColor): Promise<HereOther[]> {
+  async townHere(id: string, name: string, room: string, beat: HereBeat | null, limits?: HereLimits, look?: ItemLook | null, pawn?: PawnColor): Promise<HereView> {
     countCall("hub.townHere");
     const now = Date.now();
     if (!beat) {
       this.here.leave(id);
-      return [];
+      return { others: [], tables: [] };
     }
     const fresh = this.here.beat(id, name, room, beat, now, limits, look ?? null, pawn);
     // "Ann has entered the town." (Eric, Nov 12) in the chat room of the same name as this town (the town's own, or a test's).
     const chat = this.townIn(room);
     if (chat.arrive({ id, name }, now, fresh) || chat.holdsEntering) await this.townAlarm();
-    return this.here.view(room, now, id);
+    return this.townView(room, now, id, true);
+  }
+
+  /**
+   * A town's square as a device there sees it: everyone else walking (not those playing at its tables), and the games at its tables
+   * (not one the device plays in). Matches past TOWN_TABLES.matchMaxMinutes are let go first.
+   */
+  private async townView(room: string, now: number, except: string | null, names: boolean): Promise<HereView> {
+    const old = this.tables.sweep(now);
+    if (old.length) await this.ctx.storage.delete(old.map((c) => `town-match:${c}`));
+    const away = this.tables.size ? (uid: string) => this.tables.playing(uid, room) : undefined;
+    return { others: this.here.view(room, now, except, undefined, names, away), tables: this.tables.view(room, except, names) };
+  }
+
+  /**
+   * A pair the ranked queue found, at least one of them searching from a town's table (matchmaker.ts `seatDuel`; `order`: the one who
+   * searched longer first): seated at a table (town-tables.ts `found`) where the town has one of them sitting. Whether it was.
+   */
+  async townMatch(code: string, order: [TableSeat, TableSeat]): Promise<boolean> {
+    countCall("hub.townMatch");
+    const now = Date.now();
+    const c = this.tables.found(code, order, (uid) => this.here.seatOf(uid, now), now);
+    if (c) await this.ctx.storage.put(`town-match:${code}`, c);
+    return !!c;
+  }
+
+  /** A game found from a town's table is over (duel-do.ts `tellTown`): its table is free (and a late `townMatch` for it seats nothing). */
+  async townMatchOver(code: string): Promise<void> {
+    countCall("hub.townMatchOver");
+    if (this.tables.over(code, Date.now())) await this.ctx.storage.delete(`town-match:${code}`);
   }
 
   /**
@@ -391,14 +454,14 @@ export class LiveHub extends DurableObject<Env> {
     this.hidden.started(s, lobby, passes, Date.now());
     if (!lobby) return;
     const him = BOSS_ROSTER.find((b) => b.id === HIDDEN_ROOM.boss);
-    this.townIn(s.room).fighting(fightingText(s.seats.map((x) => x.name), him ? bossInText(him.name) : "the boss"), Date.now());
+    this.townIn(s.room).fighting(people.map((p) => p.id), fightingText(s.seats.map((x) => x.name), him ? bossInText(him.name) : "the boss"), Date.now());
     await this.townAlarm();
   }
 
   /** A guest watching the town square (no pawn of their own): everyone there, their looks and "zzz"s, no names. */
-  async townWatch(room: string): Promise<HereOther[]> {
+  async townWatch(room: string): Promise<HereView> {
     countCall("hub.townWatch");
-    return this.here.view(room, Date.now(), null, undefined, false);
+    return this.townView(room, Date.now(), null, false);
   }
 
   /** One line still in the town's room (a report reads what was said from here). */

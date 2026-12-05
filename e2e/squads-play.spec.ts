@@ -205,6 +205,10 @@ test("the final (a test lobby): the whole squad votes, teammates' picks named on
   await page.getByRole("button", { name: "Next round" }).click();
   await expect(page.locator(".sq-places li")).toHaveCount(8, { timeout: 20_000 });
   await expect(page.getByRole("button", { name: /Play again|Back to your party/ })).toBeVisible();
+  // Your Squads rank's line under your place (R2, Dec 5): a test lobby records nothing, so it says so, on one line.
+  const rank = page.getByTestId("sq-rank");
+  await expect(rank).toHaveText("Unranked match");
+  expect((await rank.boundingBox())!.height).toBeLessThan(26);
 });
 
 test("Relay (a test lobby): your move on your board shows at once, then the tiny boards open; watch one, a tap on yours brings you back", { tag: "@phone-only" }, async ({ page }) => {
@@ -310,6 +314,41 @@ test("sounds: ticks in the last free seconds, a sting at sudden death, quieter t
   await page.evaluate(() => ((window as any).__soundLog = []));
   await expect.poll(() => page.evaluate(() => (window as any).__soundLog.length), { timeout: 30_000 }).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as any).__soundLog.every((l: string) => l.endsWith(":muted")))).toBe(true);
+});
+
+test("the clock line never moves (Dec 4): both squads' boxes keep their edges while the free pill shows a number, then runs out, and the drain arrows come and go", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  await testLobby(page, "pairs");
+  await nextDuty(page, null);
+  // Every 40 ms: each squad's box edges and the free pill's text, from here on.
+  await page.evaluate(() => {
+    const seen: { xs: number[]; pill: string }[] = [];
+    (window as any).__clockLine = seen;
+    const t = setInterval(() => {
+      const sides = [...document.querySelectorAll<HTMLElement>(".sq-clockline > .sq-clockline-side")];
+      const pill = document.querySelector(".sq-clockline .sq-free")?.textContent ?? "";
+      if (sides.length === 2) seen.push({ xs: sides.flatMap((el) => [el.getBoundingClientRect().left, el.getBoundingClientRect().right]), pill });
+    }, 40);
+    (window as any).__stopClockLine = () => clearInterval(t);
+  });
+  // The free seconds show as a number, and later the pill is empty again (the team clock runs): both states are seen.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const seen = (window as any).__clockLine as { pill: string }[];
+          const at = seen.findIndex((s) => /^free \d\.\d$/.test(s.pill));
+          return at >= 0 && seen.slice(at).some((s) => s.pill === "");
+        }),
+      { timeout: 90_000, intervals: [500] },
+    )
+    .toBe(true);
+  await page.evaluate(() => (window as any).__stopClockLine());
+  const seen = (await page.evaluate(() => (window as any).__clockLine)) as { xs: number[]; pill: string }[];
+  expect(seen.some((s) => /^free \d\.\d$/.test(s.pill))).toBe(true);
+  // Each edge stays where it was first placed, within 1 px, whatever the pill and the arrows show.
+  const first = seen[0]!.xs;
+  for (const s of seen) s.xs.forEach((x, i) => expect(Math.abs(x - first[i]!)).toBeLessThanOrEqual(1));
 });
 
 /** A second player's browser, the same kind of device as the project's. */

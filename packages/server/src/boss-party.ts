@@ -24,5 +24,5 @@ export function bossPartyOverrides(s: Pick<BossStart, "boss" | "difficulty">, un
  */
 export function partyLobby(s: BossStart, partyCode: string, now: number, tower?: { fight: string }): PartyLobby {
   const admits = Object.fromEntries(s.members.map((m) => [m.pass, { seat: m.seat, member: m.id, ...(m.userId ? { userId: m.userId } : {}) }]));
-  return { admits, size: s.members.length, bots: s.bots, leaderSeat: s.leaderSeat, startBy: now + BOSS_PARTY.joinWaitSec * 1000, seats: {}, partyCode, startId: s.id, ...(tower ? { tower: { fight: tower.fight } } : {}) };
+  return { admits, size: s.members.length, bots: s.bots, ...(s.botNames?.length ? { botNames: [...s.botNames] } : {}), leaderSeat: s.leaderSeat, startBy: now + BOSS_PARTY.joinWaitSec * 1000, seats: {}, partyCode, startId: s.id, ...(tower ? { tower: { fight: tower.fight } } : {}) };
 }

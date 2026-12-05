@@ -1,21 +1,28 @@
 /**
  * Many judges, the lobby's side (pure helpers; the flow is in lobby.ts). See DECISIONS.md, "Many judges".
  */
-import type { JudgeConfig } from "@chessroyale/core";
+import { ENGINE_SERVER, type JudgeConfig } from "@chessroyale/core";
 import type { JudgedBoard, JudgeJob, JudgeReport, MoveScore } from "@chessroyale/chess";
 
 /** What the lobby knows about a device that can judge (by player id). */
 export interface JudgeDevice {
-  /** Its engine's speed (nodes per second), from its speed check on joining. */
+  /**
+   * Its engine's speed (nodes per second) as the device reports it from its speed check: its own word, so never what judges are drawn
+   * by (measuredNps). Read for a boss's checks (a fast tablet) and deep checks on devices (off).
+   */
   nps: number;
   strikes: number;
   /** Jobs it has been given, and answered. */
   jobs: number;
   answered: number;
+  /** Its last answer times (ms, a job sent to its answer that held together), at most JUDGES.speedSamples: its measured speed. */
+  ms?: number[];
+  /** Why it was struck, for its account's fair-play record (written with the match's results; at most a few). */
+  why?: string[];
 }
 
 /** How a board's scores were settled. */
-export type JudgeHow = "agreed" | "verdict" | "majority" | "single" | "fallback" | "none";
+export type JudgeHow = "agreed" | "verdict" | "majority" | "audit" | "single" | "fallback" | "none";
 
 /** One board's scoring job in progress (online, many judges). */
 export interface JudgeTask {
@@ -34,13 +41,19 @@ export interface JudgeTask {
   reports: Record<string, JudgeReport>;
   /** Each report as worked out (null: it didn't hold together). */
   boards: Record<string, JudgedBoard | null>;
-  /** After the first answer: how long the second has (then the first is used alone). */
+  /** After the first answer: how long the second has (then the engine server checks the first alone). */
   waitUntil?: number;
   /**
-   * Waiting on the engine server (a verdict on a disagreement, or a re-check of close calls), or with no server, on a
-   * third device's second opinion (two of three decide); since when.
+   * The engine server can't check one judge's answer alone this time (there's none, it refused for the day's budget, it failed, or it's
+   * resting after a failure): the other judge keeps its whole window to answer and match (the review of #1194, M1).
    */
-  server?: { kind: "verdict" | "recheck" | "referee"; id: string; at: number };
+  noLone?: true;
+  /**
+   * Waiting on the engine server (a verdict on a disagreement, a re-check of close calls, an audit of an agreed job, or one judge's
+   * answer alone), or with no server, on a third device's second opinion (two of three decide); since when. While it checks one judge's
+   * answer alone ("lone"), the other judge's answer can still settle the job first.
+   */
+  server?: { kind: ServerKind; id: string; at: number };
   done?: { board: JudgedBoard; how: JudgeHow };
   /** A dispute that went to a third device too (its second opinion decides the blame, not distance from the verdict). */
   refereed?: boolean;
@@ -57,6 +70,9 @@ export interface JudgeTask {
   deepBoards?: Record<string, JudgedBoard | null>;
 }
 
+/** What the lobby waits on the engine server (or a third device) for. */
+export type ServerKind = "verdict" | "recheck" | "referee" | "audit" | "lone";
+
 /** Counts for the logs and the harness (reports/many-judges.md). */
 export interface JudgeStats {
   jobs: number;
@@ -66,10 +82,23 @@ export interface JudgeStats {
   fallback: number;
   invalid: number;
   replaced: number;
-  /** Engine server searches: verdicts, spot checks, re-checks of close calls; and ones it couldn't answer. */
+  /**
+   * Engine server searches: verdicts, checks after the fact (a late answer's dispute), re-checks of close calls, audits of agreed jobs
+   * (and those that failed), one judge's answer alone; and ones it couldn't answer.
+   */
   serverVerdict: number;
   serverSpot: number;
   serverRecheck: number;
+  serverAudit: number;
+  auditFailed: number;
+  /**
+   * Jobs the engine server couldn't check where audits are due: audits drawn it couldn't make (refused, failing or resting), and answers
+   * used alone. Each fails closed for the job's judges (LobbyRecord.unaudited).
+   */
+  auditMissed: number;
+  /** Checks put on the residents' host's replay queue because the day's checks were spent (lobby.ts verifyAfter, Dec 4). */
+  replayQueued: number;
+  serverLone: number;
   serverFailed: number;
   /** Disputes settled by two of three devices (no engine server). */
   majority: number;
@@ -99,6 +128,11 @@ export const emptyStats = (): JudgeStats => ({
   serverVerdict: 0,
   serverSpot: 0,
   serverRecheck: 0,
+  serverAudit: 0,
+  auditFailed: 0,
+  auditMissed: 0,
+  replayQueued: 0,
+  serverLone: 0,
   serverFailed: 0,
   majority: 0,
   strikes: 0,
@@ -112,6 +146,19 @@ export const emptyStats = (): JudgeStats => ({
   deepDisagreed: 0,
   deepLate: 0,
 });
+
+/**
+ * A device's speed as the lobby measured it (the outside review of Dec 3): JUDGES.jobNodes over the median of its last answer times, so a
+ * claimed speed buys nothing and one quick answer moves it little. None measured yet: `defaultNps`. At least 10,000, at most `maxNps`.
+ */
+export function measuredNps(d: Pick<JudgeDevice, "ms"> | undefined, cfg: Pick<JudgeConfig, "defaultNps" | "jobNodes" | "maxNps">): number {
+  const ms = d?.ms ?? [];
+  if (!ms.length) return cfg.defaultNps;
+  const s = [...ms].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  const median = s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+  return Math.round(Math.max(10_000, Math.min(cfg.maxNps, (cfg.jobNodes * 1000) / Math.max(1, median))));
+}
 
 /** A device's weight when judges are drawn: faster devices more often, and less once it has jobs this round. */
 export function judgeWeight(nps: number, load: number, cfg: Pick<JudgeConfig, "speedWeight">): number {
@@ -143,6 +190,8 @@ const median = (xs: number[]) => {
 /**
  * Draws `count` different judges at random by weight, leaving out `exclude`. Never two of one owner, nor one whose owner
  * is excluded: two judges that agree are accepted unchecked, so they must be two people (2026-11-10-device-trust.md).
+ * Never beside a device it judged with last round (`apart`: each device's partners then) while anyone else can judge, so two
+ * accounts are never the same pair job after job (the outside review of Dec 3, issue 2); the excluded devices count as beside it.
  * A speed counts at most `maxNps` and `medianCap` times the median of `devices` (a claimed speed buys little in a
  * lobby of phones). Each judge after the first, and the first when `kind` is given (a refill beside a remaining judge),
  * comes from that class (computer with computer) only while the class has `pairClassMin` other owners left, and at least
@@ -157,16 +206,21 @@ export function drawJudges(
   load: Map<string, number> = new Map(),
   exclude: ReadonlySet<string> = new Set(),
   kind?: JudgeCandidate["kind"],
+  apart: (id: string) => readonly string[] = () => [],
 ): string[] {
   const cap = Math.min(cfg.maxNps ?? Infinity, cfg.medianCap && devices.length ? cfg.medianCap * median(devices.map((d) => d.nps)) : Infinity);
   const owners = new Set(devices.filter((d) => exclude.has(d.id)).map(ownerOf));
   let pool = devices.filter((d) => !exclude.has(d.id) && !owners.has(ownerOf(d)));
   const out: string[] = [];
+  // (Each device already on the job, or drawn, keeps its last partners off it while others are left.)
+  const away = new Set<string>([...exclude].flatMap((id) => apart(id)));
   const minOwners = Math.max(cfg.pairClassMin ?? 1, Math.ceil((cfg.pairClassShare ?? 0) * new Set(devices.map(ownerOf)).size));
   let paired = kind !== undefined;
   while (out.length < count && pool.length) {
-    const same = paired ? pool.filter((d) => d.kind === kind) : pool;
-    const from = same.length && new Set(same.map(ownerOf)).size >= minOwners ? same : pool;
+    const fresh = pool.filter((d) => !away.has(d.id));
+    const open = fresh.length ? fresh : pool;
+    const same = paired ? open.filter((d) => d.kind === kind) : open;
+    const from = same.length && new Set(same.map(ownerOf)).size >= minOwners ? same : open;
     const weights = from.map((d) => judgeWeight(Math.min(d.nps, cap), load.get(d.id) ?? 0, cfg));
     const total = weights.reduce((a, b) => a + b, 0);
     let x = rng() * total;
@@ -179,6 +233,7 @@ export function drawJudges(
       kind = chosen.kind;
     }
     pool = pool.filter((d) => ownerOf(d) !== ownerOf(chosen));
+    for (const id of apart(chosen.id)) away.add(id);
   }
   return out;
 }
@@ -193,11 +248,12 @@ export function assignJudges(
   devices: readonly JudgeCandidate[],
   perJob: number,
   cfg: DrawConfig,
+  apart?: (id: string) => readonly string[],
 ): Map<number, string[]> {
   const load = new Map<string, number>();
   const out = new Map<number, string[]>();
   for (const b of [...boards].sort((x, y) => y.cost - x.cost || x.boardId - y.boardId)) {
-    const judges = drawJudges(rng, devices, perJob, cfg, load);
+    const judges = drawJudges(rng, devices, perJob, cfg, load, new Set(), undefined, apart);
     for (const j of judges) load.set(j, (load.get(j) ?? 0) + 1);
     out.set(b.boardId, judges);
   }
@@ -220,4 +276,89 @@ export function seedFor(key: string, boardId: number): number {
   let h = 2166136261;
   for (const c of `${key}#${boardId}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return h >>> 0;
+}
+
+// ---------------- The judges' requests in groups the engine container takes ----------------
+//
+// The container searches at most ENGINE_SERVER.movesMax moves at once (engine/server.mjs answers 400 to more), and a verdict, an audit or
+// a lone check names the job's picks, the bots' picks and both judges' top moves: often more than 8 in a crowd (the delta review 3 of
+// #1194, M1). Such a request goes in groups, every one with the anchor (the request's first move: the board's best), so each group's
+// numbers can be put on the first group's scale. lobby-do.ts serve searches them (engine.ts serverJudgeAt); every test's fake engine
+// server answers through the same two functions (test/engine-fake.ts).
+
+/**
+ * A request's moves in searches the container takes: one, as asked, when they fit (each move once); else the anchor (`moves[0]`) in every
+ * group with near-equal shares of the rest (16 others: the anchor with 6, 5 and 5, never 7, 7 and 2, which would search two moves far
+ * deeper than the rest).
+ */
+export function judgeGroups(moves: readonly string[], max: number = ENGINE_SERVER.movesMax): string[][] {
+  const unique = [...new Set(moves)];
+  if (unique.length <= max) return unique.length ? [unique] : [];
+  const [anchor, ...rest] = unique as [string, ...string[]];
+  const count = Math.ceil(rest.length / (max - 1));
+  const groups: string[][] = [];
+  for (let g = 0, at = 0; g < count; g++) {
+    const size = Math.floor(rest.length / count) + (g < rest.length % count ? 1 : 0);
+    groups.push([anchor, ...rest.slice(at, at + size)]);
+    at += size;
+  }
+  return groups;
+}
+
+/**
+ * The groups' answers as one (null if any group has none): the first group's as they are, and each later group's moved by the anchor's
+ * difference from the first (kept 0 to 1), its anchor dropped. A group that left the anchor out is taken as it is.
+ */
+export function mergeGroups(anchor: string | undefined, answers: readonly (readonly MoveScore[] | null)[]): MoveScore[] | null {
+  if (!answers.length || answers.some((a) => !a)) return null;
+  const at = (a: readonly MoveScore[]) => a.find((m) => m.move === anchor)?.expected;
+  const base = at(answers[0]!);
+  const out = [...answers[0]!];
+  const seen = new Set(out.map((m) => m.move));
+  for (const a of answers.slice(1)) {
+    const here = at(a!);
+    const shift = base !== undefined && here !== undefined ? base - here : 0;
+    for (const m of a!) {
+      if (seen.has(m.move)) continue;
+      seen.add(m.move);
+      out.push(shift ? { ...m, expected: Math.min(1, Math.max(0, m.expected + shift)) } : m);
+    }
+  }
+  return out;
+}
+
+/**
+ * Each group's node count: one search, the request's; split, ENGINE_SERVER.splitSearches searches' nodes shared among the groups, so a
+ * split request's time on the container stays well under half its 12 s (the delta review 4 of #1194, M1).
+ */
+export function groupNodes(nodes: number, groups: number): number {
+  return groups <= 1 ? nodes : Math.round((nodes * ENGINE_SERVER.splitSearches) / groups);
+}
+
+/** The engine server's search for the judges and the re-checks: 2M nodes (engine.ts SERVER_RECHECK_NODES). */
+export const SERVER_NODES = 2_000_000;
+
+/** A judges' request's node count (lobby-do.ts serve): the server's search shared among the round's boards, at least 400k. */
+export function serveNodes(boards: number): number {
+  return Math.max(400_000, Math.round(SERVER_NODES / Math.max(1, boards)));
+}
+
+/** One judges' check to replay after the day's checks were spent (lobby.ts verifyAfter; the queue: judge-replays.ts). */
+export interface JudgeReplay {
+  /** The match's id and the job's: "<code>:<lobby created>:<job id>". */
+  id: string;
+  /** An audit of two devices' agreed numbers (both accounts struck), or one device's answer used alone (its account). */
+  kind: "audit" | "lone";
+  /** The match, as its own strikes name it (lobby-do.ts writeResult: "<code>:<created>"). */
+  match: string;
+  /** The judges' accounts a failed replay strikes. */
+  accounts: string[];
+  fen: string;
+  /** The request's moves, the board's best first (the groups' anchor), as the live check would have sent them. */
+  moves: string[];
+  /** The live check's node count (judges.ts serveNodes): split among the groups as the live one is (groupNodes). */
+  nodes: number;
+  job: JudgeJob;
+  /** The numbers that scored the job: the agreed board, or the lone answer's. */
+  board: JudgedBoard;
 }

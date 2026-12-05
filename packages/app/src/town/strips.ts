@@ -6,7 +6,7 @@
  *
  * Pure: no canvas. Town.tsx asks `stripAt` for the square you're on.
  */
-import { N, colI, rowI } from "./camera.ts";
+import { TOWN_W, colI, rowI } from "./camera.ts";
 import { homeSpan, type Facing } from "./rows.ts";
 import { STREET_GROUND, STREET_GROUND_KEY, STREET_HOMES } from "./street.ts";
 import type { HomeId } from "./home-boxes.ts";
@@ -43,7 +43,7 @@ export function stripOf(l: (typeof STREET_HOMES)[number]): Strip {
     if (hi - lo < 0.5) continue;
     const c = colI(across ? k : line);
     const r = rowI(across ? line : k);
-    if (c < 0 || r < 0 || STREET_GROUND[r * N + c] !== STREET_GROUND_KEY["="]) continue;
+    if (c < 0 || r < 0 || STREET_GROUND[r * TOWN_W + c] !== STREET_GROUND_KEY["="]) continue;
     squares.push({ c, r });
   }
   return { home: l.id as HomeId, facing: l.facing, heading: headingFacing(l.facing), squares };
@@ -52,13 +52,13 @@ export function stripOf(l: (typeof STREET_HOMES)[number]): Strip {
 /** Every home's strip. */
 export const STRIPS: readonly Strip[] = STREET_HOMES.map(stripOf);
 const byKey = new Map<number, Strip>();
-for (const s of STRIPS) for (const q of s.squares) byKey.set(q.r * N + q.c, s);
+for (const s of STRIPS) for (const q of s.squares) byKey.set(q.r * TOWN_W + q.c, s);
 
 /** The strip square (c, r) is on, or null (a look-alike's sidewalk, the street, the park: none). */
 export function stripAt(c: number, r: number): Strip | null {
   const cc = colI(Math.round(c));
   const rr = rowI(Math.round(r));
-  return cc < 0 || rr < 0 ? null : (byKey.get(rr * N + cc) ?? null);
+  return cc < 0 || rr < 0 ? null : (byKey.get(rr * TOWN_W + cc) ?? null);
 }
 
 /**

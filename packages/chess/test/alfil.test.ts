@@ -43,6 +43,7 @@ import {
   type NetBoss,
   type Opening,
 } from "../src/index.ts";
+import { dueKind, playDue } from "./steps-lib.ts";
 
 /**
  * Alfil, the woolly mammoth (Eric, Oct 17): Tusks (at the start of his turn he marks two of his pawns, then plays his
@@ -87,9 +88,9 @@ async function turn(r: MatchRunner, move?: string): Promise<Done> {
   await r.score(new Map([["h0", { move: move ?? [...allowed].sort()[0]!, thinkMs: 1000 }]]));
   const done: Done = [];
   if (r.isOver() || r.stageComplete()) return done;
-  for (let s = r.alfilStep(); s; s = r.alfilStep()) {
+  for (let s = dueKind(r); s; s = dueKind(r)) {
     done.push(s);
-    await r.playAlfil();
+    await r.playStep();
     expect(done.length).toBeLessThanOrEqual(3);
   }
   // (His fusion is his move: then his turn is over.)
@@ -374,25 +375,27 @@ describe("Tusks: the counter and the fusion", () => {
     r.deal();
     const move = [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort().find((m) => !marked.includes(m.slice(2, 4)))!;
     await r.score(new Map([["h0", { move, thinkMs: 1000 }]]));
-    expect(r.alfilStep()).toBe("fuse");
+    expect(dueKind(r)).toBe("fuse");
     const plies = r.boards.get(0)!.history.length;
     const turnBefore = r.boss!.powers!.turn;
-    await r.playAlfil();
+    await playDue(r, "fuse");
     const v = r.bossView()!;
     const p = r.boss!.powers!;
     expect(p.fusion!.to).toBeTruthy();
     expect(r.bossToMove()).toBe(false);
-    expect(r.alfilStep()).toBeNull();
+    expect(dueKind(r)).toBeNull();
     expect(r.boards.get(0)!.history.length).toBe(plies);
     expect(v.lastMove).toBeNull();
     expect(v.board.lastMove ?? null).toBeNull();
     // The crowd's turn has begun (its powers set), the fusion's moment first among its moments.
     expect(p.turn).toBe(turnBefore + 1);
     expect(p.events.find((e) => e.kind === "fuse")).toEqual({ kind: "fuse", turn: p.turn, squares: [...p.fusion!.from], square: p.fusion!.to });
-    // On: your move, then his next turn (his 3rd: from the first, every other, the next cast), a move after it.
+    // On: your move, then his next turn (his 3rd, when the test switch would cast again): no second cast, one elephant a battle
+    // (tusksMax 1, Eric Dec 5), and a move.
+    expect(BOSS_POWERS.tusksMax).toBe(1);
     const done = await turn(r);
-    expect(done).toEqual(["tusks"]);
-    expect(r.boss!.powers!.tusks!.turn).toBe(3);
+    expect(done).toEqual([]);
+    expect(r.boss!.powers!.fused).toBe(1);
     expect(r.boards.get(0)!.history.length).toBe(plies + 2);
   });
 
@@ -508,8 +511,8 @@ describe("Tusks: the counter and the fusion", () => {
     const move = [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort().find((m) => !marked.includes(m.slice(2, 4)) && !kingAttacked(applyMove(fenOf(r), m), r.boss!.crowdSide === "w" ? "b" : "w"))!;
     await r.score(new Map([["h0", { move, thinkMs: 1000 }]]));
     expect(r.boss!.staggerNext).toBe(true);
-    expect(r.alfilStep()).toBe("fuse");
-    await r.playAlfil();
+    expect(dueKind(r)).toBe("fuse");
+    await playDue(r, "fuse");
     expect(r.boss!.powers!.fusion!.to).toBeTruthy();
     expect(r.bossToMove()).toBe(false);
     expect(r.bossView()!.staggerNext).toBe(false);
@@ -770,14 +773,15 @@ describe("the Mammoth Slam: when", () => {
     r.deal();
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
     expect(slamDue(r.boss)).toBe(true);
-    expect(r.alfilStep()).toBe("slam");
-    expect(r.alfilNeedsEngine()).toBe(true);
+    expect(dueKind(r)).toBe("slam");
+    // (An engine to ask: the step's ask.)
+    expect(r.stepAsk()).not.toBeNull();
     const plies = r.boards.get(0)!.history.length;
-    await r.playAlfil();
+    await playDue(r, "slam");
     // Not a move: his move comes after it.
     expect(r.boards.get(0)!.history.length).toBe(plies);
     expect(r.bossToMove()).toBe(true);
-    expect(r.alfilStep()).toBeNull();
+    expect(dueKind(r)).toBeNull();
     expect(r.boss!.powers).toMatchObject({ ultAt: 2, ults: 1 });
     expect(r.boss!.powers!.events.at(-1)!.kind).toBe("slam");
     await r.playBoss();
@@ -792,10 +796,10 @@ describe("the Mammoth Slam: when", () => {
     await turn(r);
     r.deal();
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
-    expect(r.alfilStep()).toBe("slam");
+    expect(dueKind(r)).toBe("slam");
     const fen = fenOf(r);
     const events = r.boss!.powers!.events.length;
-    expect(await r.playAlfil([mates])).toBeNull();
+    expect(await playDue(r, "slam", [mates])).toBeNull();
     const p = r.boss!.powers!;
     expect(fenOf(r)).toBe(fen);
     expect(p.ultAt).toBeUndefined();
@@ -805,15 +809,15 @@ describe("the Mammoth Slam: when", () => {
     expect(p.events).toHaveLength(events);
     expect(r.bossView()!.powers!.warned).toBe(true);
     // Not again this turn: his move.
-    expect(r.alfilStep()).not.toBe("slam");
+    expect(dueKind(r)).not.toBe("slam");
     expect(r.bossToMove()).toBe(true);
     await r.playBoss();
     expect(r.bossView()!.powers!.warned).toBe(true);
     // Your move, then his turn: the Slam again, and this time it lifts; the meter spent then.
     r.deal();
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
-    expect(r.alfilStep()).toBe("slam");
-    expect(await r.playAlfil([even])).toBe("slam");
+    expect(dueKind(r)).toBe("slam");
+    expect(await playDue(r, "slam", [even])).toBe("slam");
     expect(r.boss!.powers!.airborne!.length).toBeGreaterThan(0);
     expect(r.boss!.powers!).toMatchObject({ ultAt: r.boss!.crowdMoves, ults: 1 });
     expect(r.boss!.powers!.events.at(-1)!.kind).toBe("slam");
@@ -910,8 +914,8 @@ describe("Alfil: the ground rules, over many battles", () => {
         r.deal();
         await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
         if (r.isOver() || r.stageComplete()) break;
-        for (let s = r.alfilStep(); s; s = r.alfilStep()) {
-          await r.playAlfil();
+        for (let s = dueKind(r); s; s = dueKind(r)) {
+          await r.playStep();
           const board = r.boards.get(0)!;
           expect(stockfishRefuses(board.fen)).toBeNull();
           expect(legalMoves(board.fen).length).toBeGreaterThan(0);
@@ -935,10 +939,10 @@ describe("Alfil: the ground rules, over many battles", () => {
     await turn(r);
     r.deal();
     await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
-    expect(r.alfilStep()).toBe("slam");
+    expect(dueKind(r)).toBe("slam");
     const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 2000, bossId: "alfil", lastStandFrom: 999, bossPowerTest: "slam" } as Settings;
     const restored = MatchRunner.restore(structuredClone(r.snapshot()), { settings, rng: mulberry32(5), engines: [fakeEngine()], library: [opening(LINE)] });
-    expect(restored.alfilStep()).toBe("slam");
-    expect(restored.alfilCandidates()).toEqual(r.alfilCandidates());
+    expect(dueKind(restored)).toBe("slam");
+    expect(restored.stepAsk()).toEqual(r.stepAsk());
   });
 });

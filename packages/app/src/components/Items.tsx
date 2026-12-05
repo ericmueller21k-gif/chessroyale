@@ -1,13 +1,14 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { render, type ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PAWN_OUTLINE_ON_BLACK, aboveHat, behindPiece, isShiny, secondColor, showsPurity, shownLook, smileyExpression, type ItemLook, type ItemSlot } from "@chessroyale/core";
-import { LINE, Region, darken, isLight, lighten, lw, mirror, usePaint as paintIn, type Finish, type Paint } from "./item-paint.tsx";
+import { LINE, Region, Sparkle, darken, isLight, lighten, lw, mirror, usePaint as paintIn, type Finish, type Paint } from "./item-paint.tsx";
 
 import { HIDE_ALL, type RiderDraft } from "./rides/kit.ts";
-import { rideCells, useRide } from "./rides/load.ts";
+import { loadRide, rideCells, rideDrawing, useRide } from "./rides/load.ts";
 import type { RideCells } from "../town/ride-cells.ts";
 import { rideScale, scaledAt, scaledSeat, seatAnchor } from "./rides/scale.ts";
 import { TokenArt } from "./TokenArt.tsx";
+import { artKept, artKey, drawLater, inIdle, keepArt, keptArt } from "./item-art-cache.ts";
 
 export { type Finish } from "./item-paint.tsx";
 export { blotchPath } from "./blotches.ts";
@@ -408,9 +409,9 @@ function Gingerbread({ p, side }: { p: Paint; side: "w" | "b" }) {
   );
 }
 
-/** The cburnett pawn (Colin M.L. Burnett, BSD: board/pieces/LICENSE.txt), on the 100 × 100 square (for skins that show the pawn itself). */
+/** The board's pawn (HunChess's own: its outline, scripts/pieces/build.mjs `PAWN`), on the 100 × 100 square (for skins that show the pawn itself). */
 const PAWN_PATH =
-  "m 22.5,9 c -2.21,0 -4,1.79 -4,4 0,0.89 0.29,1.71 0.78,2.38 C 17.33,16.5 16,18.59 16,21 c 0,2.03 0.94,3.84 2.41,5.03 C 15.41,27.09 11,31.58 11,39.5 H 34 C 34,31.58 29.59,27.09 26.59,26.03 28.06,24.84 29,23.03 29,21 29,18.59 27.67,16.5 25.72,15.38 26.21,14.71 26.5,13.89 26.5,13 c 0,-2.21 -1.79,-4 -4,-4 z";
+  "M 22.5,9 A 4,4 0 0 1 25.7,15.4 C 27.8,16.4 29.1,18.4 29.1,20.6 C 29.1,22.8 28,24.6 26.5,25.7 C 29.6,27.2 32.6,31 33,36 L 33.8,36.5 C 34.3,36.8 34.4,37.2 34.4,37.7 L 34.4,38.9 C 34.4,39.3 34.1,39.5 33.7,39.5 L 22.5,39.5 L 11.3,39.5 C 10.9,39.5 10.6,39.3 10.6,38.9 L 10.6,37.7 C 10.6,37.2 10.7,36.8 11.2,36.5 L 12,36 C 12.4,31 15.4,27.2 18.5,25.7 C 17,24.6 15.9,22.8 15.9,20.6 C 15.9,18.4 17.2,16.4 19.3,15.4 A 4,4 0 0 1 22.5,9 Z";
 
 /**
  * A chimney (a skin): the pawn sitting in a brick chimney up to its chest. The bricks and the cap take the color;
@@ -1320,7 +1321,7 @@ const FRAMES: Record<string, [number, number, number, number]> = {
  * middle of its head) and its eye line. Each item names the line in its own drawing that meets its anchor (a hat's
  * brim, a beard's top edge, goggles' lens line, a scarf's middle at the neck), and the avatar lines them up. A head or face item meets its slot's
  * anchor, unless `ATTACH_TO` names another (goggles are a face item worn at the eyes). A new item needs only that
- * number; a new skin, its anchors. (The cburnett pawn's head: top at y 20, center 29, radius 9.)
+ * number; a new skin, its anchors. (The pawn's head: top at y 20, center 29, radius 9.)
  */
 type Anchors = { head: number; face: number; eyes: number; neck: number; mouth: number };
 /**
@@ -1386,7 +1387,7 @@ const anchorsFor = (skin?: string) => (skin && SKIN_ANCHORS[skin]) || PAWN_ANCHO
 export function ItemLayer({ def, finish, side = "w" }: { def: string; finish: Finish; side?: "w" | "b" }) {
   const p = usePaint(finish, def);
   // The second color (two-color items): the same blemish, its own blotches.
-  const p2 = usePaint({ color: secondColor({ def, ...finish }) ?? finish.color, blemish: finish.blemish, seed: finish.seed + 101 }, def);
+  const p2 = usePaint({ color: secondColor({ def, ...finish }) ?? finish.color, blemish: finish.blemish, seed: finish.seed + 101, blemishes: finish.blemishes }, def);
   const Art = ITEM_ART[def];
   if (!Art) return null;
   return (
@@ -1396,6 +1397,7 @@ export function ItemLayer({ def, finish, side = "w" }: { def: string; finish: Fi
         {p2.defs}
       </defs>
       <Art p={p} p2={p2} side={side} />
+      <Sparkle p={p} frame={FRAMES[def] ?? [0, 0, 100, 100]} />
     </g>
   );
 }
@@ -1405,30 +1407,109 @@ export function ItemLayer({ def, finish, side = "w" }: { def: string; finish: Fi
  * box measured ahead, so the pawn sits in place while the ride's drawing loads, and the ride appears under it: `data-drawn` once it has).
  * `live` (Nov 25): its animation plays (the crate's reveal, a profile's cosmetics); in the grids and lists it rests still.
  */
-export function ItemArt({ def, finish, side = "w", class: cls, live = false }: { def: string; finish: Finish; side?: "w" | "b"; class?: string; live?: boolean }) {
+export function ItemArt({
+  def,
+  finish,
+  side = "w",
+  class: cls,
+  live = false,
+  kept = false,
+  later = false,
+}: {
+  def: string;
+  finish: Finish;
+  side?: "w" | "b";
+  class?: string;
+  live?: boolean;
+  /** Its drawing kept for the session (item-art-cache.ts): set from the kept markup when there is one, kept once drawn otherwise. */
+  kept?: boolean;
+  /** Drawn before the first paint only if it's in view then, otherwise a slice a frame after it, in order (the locker's cells). Its box is there from the start. */
+  later?: boolean;
+}) {
   const ride = rideCells(def);
   const d = useRide(ride && def);
+  const [ready, setReady] = useState(!later);
+  const box = useRef<HTMLSpanElement>(null);
+  // (In view as it shows: drawn before the first paint. Otherwise a slice a frame after it, in order. Where its frame is, not where it is:
+  // inside a frame with content-visibility, as the locker's, asking where it is lays the frame out to answer, 79 times a slowed phone's
+  // 3 ms on opening an admin's locker.)
+  useLayoutEffect(() => {
+    if (ready) return;
+    const r = (box.current!.parentElement ?? box.current!).getBoundingClientRect();
+    if (r.top < innerHeight && r.bottom > 0) setReady(true);
+    else return drawLater(() => setReady(true));
+  }, []);
+  const key = kept && (ride || ITEM_ART[def]) ? artKey(def, finish, side) : "";
+  const markup = useMemo(() => (key && ready ? keptArt(key) : undefined), [key, ready]);
+  const svg = useRef<SVGSVGElement>(null);
+  // (Kept once drawn: a ride once its drawing has loaded, not while it's the pawn alone.)
+  useLayoutEffect(() => {
+    if (key && ready && !markup && (!ride || d) && svg.current && !artKept(key)) keepArt(key, svg.current.innerHTML);
+  });
   const [x, y, w, h] = FRAMES[def] ?? ride?.frame ?? [0, 0, 100, 100];
   const s = Math.max(w, h) * 1.12;
   const vb = `${x + w / 2 - s / 2} ${y + h / 2 - s / 2} ${s} ${s}`;
   return (
-    <span class={`item-art${isShiny(finish.blemish) && showsPurity(def) ? " shiny" : ""}${live ? " ia-live" : ""}${cls ? ` ${cls}` : ""}`} style={{ "--sw": String(Math.max(0.4, s / 100)) }} data-drawn={ride ? String(+!!d) : undefined}>
-      <svg viewBox={vb} aria-hidden="true">
-        {ride ? (
-          <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side={side} anim="idle" f={0}>
-            <PawnShape side={side} />
-          </RideLayers>
-        ) : (
-          <ItemLayer def={def} finish={finish} side={side} />
-        )}
-      </svg>
+    <span
+      ref={box}
+      class={`item-art${isShiny(finish.blemish) && showsPurity(def) ? " shiny" : ""}${live ? " ia-live" : ""}${cls ? ` ${cls}` : ""}`}
+      style={{ "--sw": String(Math.max(0.4, s / 100)) }}
+      data-drawn={ride ? String(+(!!markup || (!!d && ready))) : undefined}
+    >
+      {markup ? (
+        <svg key="kept" viewBox={vb} aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />
+      ) : (
+        <svg key="drawn" ref={svg} viewBox={vb} aria-hidden="true">
+          {ready && <ArtInside def={def} finish={finish} side={side} d={d} />}
+        </svg>
+      )}
     </span>
   );
 }
 
+/** What's inside an item's framed svg: a ride with a pawn on it (its drawing `d` once loaded), or the item. */
+function ArtInside({ def, finish, side, d }: { def: string; finish: Finish; side: "w" | "b"; d: RiderDraft | undefined }) {
+  const ride = rideCells(def);
+  return ride ? (
+    <RideLayers id={def} c={ride} d={d} finish={{ ...finish, def }} side={side} anim="idle" f={0}>
+      <PawnShape side={side} />
+    </RideLayers>
+  ) : (
+    <ItemLayer def={def} finish={finish} side={side} />
+  );
+}
+
+/**
+ * Draws these items' drawings ahead into the session's keep (item-art-cache.ts), as the locker's cells draw them (white's side), in the
+ * page's idle time a few at a time while `go()` answers true (home's warm-up: Crates.tsx, warmLocker). A ride whose drawing hasn't
+ * loaded is asked for and tried again at the end (once). Answers a stop.
+ */
+export function warmItemArt(items: readonly (Finish & { def: string })[], go: () => boolean): () => void {
+  const todo = items.filter((it) => rideCells(it.def) || ITEM_ART[it.def]).map((it) => ({ it, tries: 0 }));
+  return inIdle(() => {
+    const next = todo.shift();
+    if (!next) return false;
+    const { it } = next;
+    const key = artKey(it.def, it, "w");
+    const d = rideDrawing(it.def);
+    if (artKept(key)) return todo.length > 0;
+    if (rideCells(it.def) && !d) {
+      if (next.tries++ < 1) {
+        void loadRide(it.def);
+        todo.push(next);
+      }
+      return todo.length > 0;
+    }
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    render(<ArtInside def={it.def} finish={it} side="w" d={d} />, svg);
+    keepArt(key, svg.innerHTML);
+    return todo.length > 0;
+  }, go);
+}
+
 // ---------------- Rides (Oct 31) ----------------
 
-/** The plain pawn on its 100 × 100 square (the board's cburnett pawn, as the chimney draws it), in SVG: what rides a ride. */
+/** The plain pawn on its 100 × 100 square (the board's pawn, as the chimney draws it), in SVG: what rides a ride. */
 function PawnShape({ side, outlined = false }: { side: "w" | "b"; outlined?: boolean }) {
   // (`outlined`: the default color's black pawn, its outline light; a match's black piece keeps its own.)
   return (
@@ -1465,7 +1546,7 @@ function seatsAt(id: string, c: RideCells, k: number) {
  */
 export function RideLayers({ id, c, d, finish, side, anim, f, k = 1, children }: { id: string; c: RideCells; d: RiderDraft | undefined; finish: Finish & { def: string }; side: "w" | "b"; anim: "idle" | "move"; f: number; k?: number; children: ComponentChildren }) {
   const p = paintIn(finish, c.frame as [number, number, number, number]);
-  const p2 = paintIn({ color: secondColor(finish) ?? finish.color, blemish: finish.blemish, seed: finish.seed + 101 }, c.frame as [number, number, number, number]);
+  const p2 = paintIn({ color: secondColor(finish) ?? finish.color, blemish: finish.blemish, seed: finish.seed + 101, blemishes: finish.blemishes }, c.frame as [number, number, number, number]);
   const [pawnX, pawnY, tilt, cut] = seatsAt(id, c, k)[anim][f]!;
   const a = rideAnchor(c);
   const sized = k === 1 ? undefined : `translate(${a[0]} ${a[1]}) scale(${k}) translate(${-a[0]} ${-a[1]})`;
@@ -1494,6 +1575,11 @@ export function RideLayers({ id, c, d, finish, side, anim, f, k = 1, children }:
         </g>
       )}
       {d ? <g transform={sized}>{d.Front({ p, p2, side, f, anim })}</g> : null}
+      {d ? (
+        <g transform={sized}>
+          <Sparkle p={p} frame={c.frame as [number, number, number, number]} ride />
+        </g>
+      ) : null}
     </g>
   );
 }
@@ -1902,7 +1988,7 @@ export function WinterCrateArt() {
 /**
  * HunChess's own key (Eric, Nov 9: "our own proprietary key … just the head of the king [from] the king piece that we use for the
  * normal chessboard"), on the 100 × 100 square, its bow's center at 32, 50: a gold bow, and in its navy middle the top of our board's
- * king (the cburnett set's: its cross, its center bulb and its crown, cut off at the crown's band) in gold. The only key the game
+ * king (its cross, its center bulb and its crown, cut off at the crown's band) in gold. The only key the game
  * draws: the key's tile, the rewards, the quests and the shop bundle's stack.
  */
 function KeyShape({ id = "k" }: { id?: string }) {
@@ -1915,13 +2001,12 @@ function KeyShape({ id = "k" }: { id?: string }) {
       </defs>
       <circle cx="32" cy="50" r="17" fill="#fbbf24" {...LINE} />
       <circle cx="32" cy="50" r="12.5" fill="#1b2f74" stroke="#1d1d1f" {...lw(2)} />
-      {/* (The board's king, Chess_klt45.svg, its top only: scaled into the bow.) */}
-      <g transform="translate(16.25 37.6) scale(0.7)" clip-path={`url(#${id}-head)`} fill="#fbbf24" stroke="#1d1d1f" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
-        <path fill="none" stroke-width="4.4" d="M22.5 11.63V6M20 8h5" />
-        <path fill="none" stroke="#fbbf24" stroke-width="2" d="M22.5 11.63V6M20 8h5" />
-        <path stroke-linecap="butt" stroke-linejoin="miter" d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" />
-        <path d="M12.5 37c5.5 3.5 14.5 3.5 20 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-2.5-7.5-12-10.5-16-4-3 6 6 10.5 6 10.5v7" />
-        <path fill="none" d="M12.5 30c5.5-3 14.5-3 20 0" />
+      {/* (The board's king, hunchess/wk.svg, its top only: scaled into the bow.) */}
+      <g transform="translate(18.05 39.27) scale(0.62)" clip-path={`url(#${id}-head)`} fill="#fbbf24" stroke="#1d1d1f" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4">
+        <path d="M22.5 24.2C24.6 17.8 30.4 15.2 34.6 17C38.8 19 39 24.6 35.6 27.6C34.6 28.6 33.4 29.4 32.7 29.8V36H12.3V29.8C11.6 29.4 10.4 28.6 9.4 27.6C6 24.6 6.2 19 10.4 17C14.6 15.2 20.4 17.8 22.5 24.2Z" />
+        <path d="M22.5 12.4C24.6 12.4 26 14.2 25.6 16.4C25.2 18.8 23.7 21.8 22.5 24.6C21.3 21.8 19.8 18.8 19.4 16.4C19 14.2 20.4 12.4 22.5 12.4Z" />
+        <path d="M21.3 5.6H23.7L24 7.5L26 7.3V9.5L24 9.3L23.7 12.6H21.3L21 9.3L19 9.5V7.3L21 7.5Z" />
+        <path fill="none" stroke-width="1.8" d="M22.5 24.4V28.2" />
       </g>
       <path d="M48.5 46 H86 V54 H80 V62 H72 V54 H66 V60 H58 V54 H48.5 Z" fill="#fbbf24" {...LINE} />
     </>

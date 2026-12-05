@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BOSS_DIFFICULTY, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
+import { newVisit } from "../characters/said.ts";
+import { BOSS_DIFFICULTY, GUEST_LINES, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
+import { limitedGuest } from "../account.ts";
 import { isAdmin } from "../boss-brain.ts";
 import { DressedPawn } from "./FrontDoor.tsx";
-import { rowSizes, SAY_AT, SAY_AT_DEFAULT, SELECT_SOUND, SELECT_TINT, selectLine, STAGE_RISE, TILE_GAP, TILE_RATIO, TILES_PER_ROW } from "../characters/boss-select.ts";
+import { rowSizes, SAY_AT, SAY_AT_DEFAULT, SELECT_SOUND, SELECT_TINT, selectLine, STAGE_MIN_SW, STAGE_RISE, STAGE_TILE_MIN, TILE_GAP, TILE_RATIO, TILES_PER_ROW } from "../characters/boss-select.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 import { playOnTap, warmSounds } from "../sound.ts";
 import { NORMAL, Voice, VoiceBubble } from "../speech.tsx";
@@ -10,7 +12,8 @@ import { BossArt, BossPortrait } from "./BossPortrait.tsx";
 import { game } from "../lazy-game.ts";
 import { portraitName } from "../characters/portraits.ts";
 import { useMedia } from "./QuickChat.tsx";
-import { unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
+import { markLabel, ribbonAt, unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
+import { BossRibbon } from "./BossRibbon.tsx";
 
 /**
  * The Boss raid screen's character select (Eric, Oct 16: "old school Street Fighter 2 style… slanted squares… the current
@@ -19,6 +22,7 @@ import { unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
  * and "?" for a random boss; under them a stage, the 1 v 1 versus stage's platform (`dv-st-`), the picked boss on it in
  * its idle animation, and its name, with its difficulty named under it unless it's Normal. No number or skulls on the
  * stage (Eric, Oct 25; Boss alone's menu keeps its number).
+ * A boss you've beaten at the picked difficulty has a small green ribbon across his platform (Eric, Dec 4; BossRibbon.tsx).
  *
  * The tiles are a fighting game's select grid (Eric, Oct 21 to 23; the last look from Street Fighter 6's): tall slanted tiles,
  * all the same size, a small gap between them, six to a row on a phone and a computer alike (a short row centered), each
@@ -132,6 +136,7 @@ export function BossSelect({
   onDifficulty,
   onInvite,
   party,
+  fit = false,
 }: {
   value: string;
   difficulty: BossDifficultyId;
@@ -143,6 +148,8 @@ export function BossSelect({
   onInvite?: () => void;
   /** In a Boss Battle party: who stands behind you, the checks and crowns, and the member menu. */
   party?: StageParty;
+  /** The START form (a window's height, never a scroll): the stage's platforms sized to the room the grid leaves (`--bs-fit`). */
+  fit?: boolean;
 }) {
   useServerStatus();
   // The member menu open (by member id): above their head; a tap elsewhere or Escape closes it.
@@ -173,6 +180,8 @@ export function BossSelect({
   // Their sounds made ahead (in the sound worker), so a tap never waits on one.
   useEffect(() => {
     warmSounds(Object.values(SELECT_SOUND));
+    // (The select shows: a new visit, nothing said yet. characters/said.ts.)
+    newVisit();
     return () => selectVoice.reset();
   }, []);
   const tap = (id: string) => {
@@ -197,6 +206,55 @@ export function BossSelect({
     if (next) onDifficulty(next.id);
   };
   const rise = roomy && (twoRows || rowSizes(bosses.length + unlock.length + hidden.length + 1, TILES_PER_ROW).length <= 3);
+  // The stage's platforms sized to the room the grid leaves above START (Dec 4, Eric's 890 px window: START over the difficulty row). The
+  // room is measured, never guessed from the window's height (before, 100dvh less 547 px on a phone and 625 px on a computer: right for
+  // the grid's height they were measured at, wrong where the tiles are bigger, four rows of 90 px in a 900 px window, so the stage ran
+  // under START). The stage's height is its platform's (124:96) and the bubble's band (STAGE_RISE of it) on top of what doesn't grow with
+  // it (the names, the level, its dots, the band's base): solved for the platform's width and written as `--bs-fit` (styles.css caps
+  // `--bs-sw` by it). Where that leaves a platform under STAGE_MIN_SW and the tiles are bigger than a phone's (STAGE_TILE_MIN), the tiles
+  // give up just the height it needs, shared by their rows (`--bs-cap`), never below that. Measured from the tiles' own size (the cap
+  // off), so it settles at once. Depends only on the window and the tiles, never on the boss picked: nothing moves as you pick.
+  const selRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const sel = selRef.current;
+    if (!sel || !fit) return;
+    const set = (el: HTMLElement, k: string, v: string | null) => {
+      if ((el.style.getPropertyValue(k) || null) !== v) v === null ? el.style.removeProperty(k) : el.style.setProperty(k, v);
+    };
+    const place = () => {
+      const tiles = sel.querySelector<HTMLElement>(".bs-tiles");
+      const stage = sel.querySelector<HTMLElement>(".bs-stage");
+      const spot = stage?.querySelector<HTMLElement>(".bs-spot:not(.bs-mine)");
+      if (!tiles || !stage || !spot || !spot.offsetWidth) return;
+      // (The tiles at their own size: the cap off for the measure, set again below in the same task, so no frame shows it off.)
+      const cap = tiles.style.getPropertyValue("--bs-cap");
+      tiles.style.removeProperty("--bs-cap");
+      const riseCqi = rise ? STAGE_RISE : 0;
+      const per = 96 / 124 + riseCqi / 100;
+      const sw = spot.offsetWidth;
+      const still = stage.offsetHeight - spot.offsetHeight - (riseCqi * sw) / 100;
+      const gap = parseFloat(getComputedStyle(sel).rowGap) || 0;
+      const room = sel.getBoundingClientRect().bottom - tiles.getBoundingClientRect().bottom - gap - still;
+      const tile = tiles.querySelector<HTMLElement>(".bs-tile:not(.bs-random)");
+      const rowsNow = new Set([...tiles.querySelectorAll<HTMLElement>(".bs-tile")].map((t) => Math.round(t.getBoundingClientRect().top))).size;
+      const w = tile?.offsetWidth ?? 0;
+      const short = STAGE_MIN_SW * per - room;
+      if (cap) tiles.style.setProperty("--bs-cap", cap);
+      if (short > 0 && w > STAGE_TILE_MIN && rowsNow) {
+        // (Each row gives up its share; a tile's height is its width (TILE_RATIO 1).)
+        const capped = Math.max(STAGE_TILE_MIN, Math.floor(w - short / rowsNow / TILE_RATIO));
+        set(tiles, "--bs-cap", `${capped}px`);
+        set(sel, "--bs-fit", `${Math.floor((room + (w - capped) * TILE_RATIO * rowsNow) / per)}px`);
+      } else {
+        set(tiles, "--bs-cap", null);
+        set(sel, "--bs-fit", `${Math.max(0, Math.floor(room / per))}px`);
+      }
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(sel);
+    return () => ro.disconnect();
+  }, [fit, rise]);
   // The bubble's tail: moved along its bottom edge to the picked boss's mouth (SAY_AT), angled when the mouth is past its edge.
   // Only its custom properties change, so nothing moves; re-measured when the boss drops in, the line changes or the stage resizes.
   const sayStage = useRef<HTMLElement | null>(null);
@@ -234,15 +292,18 @@ export function BossSelect({
     obs[1]!.observe(stage, { childList: true, subtree: true });
     return () => obs.forEach((o) => o.disconnect());
   }, [value, drop.n]);
+  // (Each boss's tile says whether you've beaten him in its title, Dec 3; its round mark is gone, Dec 4: his platform's ribbon shows it. Not "?".)
   const tile = (id: string, label: string, body: preact.ComponentChildren, cls = "", tint?: string) => (
-    <button type="button" role="radio" key={id || "random"} aria-checked={value === id} aria-label={label} class={`bs-tile${cls}${value === id ? " on" : ""}`} data-boss={hiddenIds.has(id) ? "hidden" : id || "random"} onClick={() => tap(id)}>
+    <button type="button" role="radio" key={id || "random"} aria-checked={value === id} aria-label={label} title={id ? markLabel(id) : undefined} class={`bs-tile${cls}${value === id ? " on" : ""}`} data-boss={hiddenIds.has(id) ? "hidden" : id || "random"} onClick={() => tap(id)}>
       <span class={`bs-tile-in${tint ? " bs-tinted" : ""}`} style={tint ? { "--bs-tint": tint } : undefined}>
         {body}
       </span>
     </button>
   );
+  // (A guest where sign-in is set up, Dec 2: the bosses beyond a guest's greyed in place; a tap shows him, START greyed, and the prompt.)
+  const guest = limitedGuest();
   const tiles = [
-    ...bosses.map((b) => tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id])),
+    ...bosses.map((b) => (guest && !guestMayMeet(b.id) ? tile(b.id, `Locked boss: ${b.name}. ${GUEST_LINES.boss}`, <BossArt boss={b} />, " guest-locked", SELECT_TINT[b.id]) : tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id]))),
     // (Locked until won (Eric, Nov 27: "You can click on him and it'll show him"): a tap shows him on the stage, START greyed, and how.)
     ...unlock.map((b) => (lockedIds.has(b.id) ? tile(b.id, `Locked boss: ${b.name}. ${unlockLine(b.id)}`, <BossArt boss={b} class="bs-shadow" />, " bs-locked bs-unlock") : tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id]))),
     ...hidden.map((b) => tile(b.id, "Locked boss", <BossArt boss={b} class="bs-shadow" />, " bs-locked")),
@@ -252,7 +313,7 @@ export function BossSelect({
   const two = Math.ceil(tiles.length / 2);
   const rows = rowSizes(tiles.length, TILES_PER_ROW).map((n) => tiles.splice(0, n));
   return (
-    <div class="bs-select">
+    <div class="bs-select" ref={selRef}>
       {/* (Rows are layout only: the radios stay one group, in order.) */}
       <div class={`bs-tiles${locked ? " bs-theirs" : ""}`} role="radiogroup" aria-label="Bosses" aria-disabled={locked || undefined} style={{ "--bs-per": TILES_PER_ROW, "--bs-two": two, "--bs-gap": `${TILE_GAP}px`, "--bs-ratio": TILE_RATIO }}>
         {rows.map((row, i) => (
@@ -320,6 +381,8 @@ export function BossSelect({
           <div class="bs-side" aria-label="Your boss" role="group">
             <div class="bs-spot">
               <span class="dv-st-plat" aria-hidden="true" />
+              {/* (His ribbon once you've beaten him at this difficulty, Dec 4: in the platform's own box, so nothing moves.) */}
+              {ribbonAt(value, difficulty) && <BossRibbon />}
               {/* (Its own key each tap: the drop plays again, from the top.) */}
               <span class="dv-st-pawn bs-fig" key={drop.n}>
                 {def && hasPortrait(def.name) ? (

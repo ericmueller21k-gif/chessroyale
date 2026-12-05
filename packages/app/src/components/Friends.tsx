@@ -182,7 +182,10 @@ export function InviteToast() {
   return (
     <div class="fr-toast" role="status" aria-label={`${inv.name} invited you`}>
       <div class="fr-toast-text">
-        <strong>{inv.name} invited you</strong> <span>to {inviteWhat(inv.kind)}</span>
+        <strong>
+          <PlayerName name={inv.name} uid={inv.from} /> invited you
+        </strong>{" "}
+        <span>to {inviteWhat(inv.kind)}</span>
       </div>
       <div class="fr-toast-actions">
         <FdButton class="small" onClick={() => void dismissInvite(inv).catch(hideToast)}>
@@ -282,7 +285,7 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
   );
 }
 
-/** Settings → Friends: who may invite you, whether others see when you're online, and Do Not Disturb (Eric, Nov 16). */
+/** Settings → Friends: Do Not Disturb (Eric, Nov 16; Streamer mode and first since Dec 3), who may invite you, and whether others see when you're online. */
 export function FriendSettings() {
   const { state, status } = useFriends();
   const [note, setNote] = useState<string | null>(null);
@@ -303,6 +306,13 @@ export function FriendSettings() {
   return (
     <section class="fd-section">
       <h2 class="fd-label">FRIENDS</h2>
+      <label class="fd-toggle">
+        <span class="fd-toggle-text">
+          <strong>Do Not Disturb (Streamer mode)</strong>
+          <span>Invites and friend requests don't reach you, and the code of a lobby or party you're in shows as dots until you tap it.</span>
+        </span>
+        <input type="checkbox" role="switch" checked={!!s.dnd} onChange={(e) => save({ dnd: e.currentTarget.checked })} />
+      </label>
       <div class="fd-toggle-text fr-setting-head">
         <strong>Invites from</strong>
         <span>Who can invite you to their lobby or party. Blocked players never can.</span>
@@ -326,13 +336,6 @@ export function FriendSettings() {
           <span>Your profile and your friends' lists show when you're online or in a match. Off: nobody sees it.</span>
         </span>
         <input type="checkbox" role="switch" checked={s.showOnline} onChange={(e) => save({ showOnline: e.currentTarget.checked })} />
-      </label>
-      <label class="fd-toggle">
-        <span class="fd-toggle-text">
-          <strong>Do Not Disturb</strong>
-          <span>No invites or friend requests reach you. Others are told you aren't taking them right now.</span>
-        </span>
-        <input type="checkbox" role="switch" checked={!!s.dnd} onChange={(e) => save({ dnd: e.currentTarget.checked })} />
       </label>
       {note && <p class="fd-error">{note}</p>}
     </section>

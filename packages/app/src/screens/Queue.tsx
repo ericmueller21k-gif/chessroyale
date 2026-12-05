@@ -50,8 +50,11 @@ export interface QueueParty {
   leading: boolean;
   /** No search yet: the count is the party's, its line says what to do. */
   idle: boolean;
-  /** Asking for a lobby: "Servers are busy" with its wait (seconds), or null while the matchmaker answers. */
-  asking?: { busy: number | null };
+  /**
+   * Asking for a lobby: the server's line while it waits (`line`: the servers busy, the mode resting, a member locked out by ranked's
+   * leave rules) and its wait (seconds), or null while the matchmaker answers.
+   */
+  asking?: { busy: number | null; line?: string };
   /** A "+" tapped: the friends sheet. */
   onInvite: () => void;
   onFind: () => void;
@@ -288,7 +291,7 @@ export function QueueScreen({
   const members = 1 + (partySeats?.players.length ?? 0);
   const line = party?.asking
     ? party.asking.busy !== null
-      ? `Servers are busy, you're in line: about ${party.asking.busy} s`
+      ? (party.asking.line ?? `Servers are busy, you're in line: about ${party.asking.busy} s`)
       : "Finding a lobby for your party…"
     : idle
       ? party!.leading

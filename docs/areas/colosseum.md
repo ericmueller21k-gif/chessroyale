@@ -84,48 +84,28 @@ links Eric's notes); this page is what's built.
   the first time it's switched on. Off, the flat pieces exactly as before. Decision: `docs/decisions/2026-10-30-colosseum-3d-pieces.md`.
 - **The overlay** (HTML over the arena, as Eric's mockup; on a phone the bar has no title: Exit, Change seat and the gear): each player's card (portrait, name with "(bot)", ELO, the pieces
   taken, the clock: lit gold for the side to move, tenths under 20 s), the middle (Turn N, the viewers: the crowd's size,
-  "2.1K"), the last four moves (the one just played in gold), the flat board (the game's `Board`, small, silent; Black's
+  "2.1K", hidden while `PLAYER_COUNTS.show` is off, Nov 29), the last four moves (the one just played in gold), the flat board (the game's `Board`, small, silent; Black's
   player view turns it round) with its eval bar ("+0.3", "M3"), a status line ("Game 2 · 3+2", then "White wins on time.
   Next game soon."), the chat's box (empty for now: "Coming soon"), and in the top bar Exit, Change seat and the gear
   (`MatchMenu` with `extra` and `animations`: Sound, **Animations** (the Colosseum's own since Nov 2, Eric: "the default animation
   toggle should be no animation", "the colosseum settings are separate": the pieces' slide and the crowd's jump; off unless
   chosen on, remembered on this device as `colosseum-animations`; Settings → Board's Animations is its own, unchanged),
   **Pieces** (Pixel, 3D or 2D: a tap steps through them, the gear's pill
-  showing the one chosen; Pixel by default, remembered on this device), **Ambient crowd noise** (Normal, Low or Off: a tap steps
-  through them, the gear's pill showing the one chosen (`CycleRow`); Normal by default, remembered on this device: the
-  sound below), Report a bug). Phone (under 900 × 600): the stands at the top (31% of the height), the cards, the moves in
+  showing the one chosen (`CycleRow`); Pixel by default, remembered on this device), Report a bug). Phone (under 900 × 600): the stands at the top (31% of the height), the cards, the moves in
   one line, the board, the chat below. Computer: the arena fills the screen, the cards and moves along its top, the board
   and the chat down its right. Every box keeps its size and place.
-- **Sound** (Eric, Oct 31; `docs/decisions/2026-10-31-colosseum-sound.md`). `colosseum/ambient.ts`:
-  - **The ambience** is Eric's hour of gladiator arena ambience (`sounds/colosseum/ambient.mp3`). It plays while the gear's
-    Ambient crowd noise is Normal or Low, the game's Sound is on and the tab shows.
-  - **Its levels** (Eric, Oct 31: "turn it down overall … normal volume or low or off"; `AMBIENT_DB` in `ambient.ts`):
-    Normal is 4 dB under the file as made (the file's average is 15 dB under a move, so Normal sits about 19 dB under).
-    Low is 12 dB under the file, and Off pauses it. A change fades over 1 s. An old saved "on" reads as Normal; "off"
-    stays Off.
-  - **How it's made:** `scripts/crowd-sounds.py` tames the clangs (a fast compressor above 2 kHz, a -5 dB high shelf),
-    mixes it to mono at 22.05 kHz and encodes it at 40 kb/s CBR, about 18 MB. Its average sits 15 dB under a move.
-  - **How it streams:** an `<audio>` element, so only what plays is downloaded, by Range requests. The service worker
-    neither precaches nor answers for it (`STREAMED` in `sw-template.js`).
-  - **Who answers the Range requests:** the Worker (`packages/server/src/ranged.ts`). Cloudflare's asset server sends a
-    file whole and without its length, so the path is in `run_worker_first`. The Worker asks for the whole file and
-    passes on only the asked-for bytes as a 206, reading only as far as the range's end. The file's size is in
-    `RANGED_ASSETS`, and a test checks it against the file.
-  - **How it plays:** it starts at a random point in the hour (a `#t=` media fragment, with a seek as a fallback) and
-    loops at the end. Its level goes through Web Audio (`mediaGain` in `sound.ts`: through the master, with a 1 s fade
-    in and out), since iOS ignores an element's volume. If the browser won't start it before a tap, it starts on the
-    next tap or key.
+- **Sound** (Eric, Oct 31; `docs/decisions/2026-10-31-colosseum-sound.md`):
+  - **No crowd noise** (Eric, Dec 3: "we can just pull the Coliseum crowd noise out completely"): the hour of arena ambience
+    Eric supplied (Oct 31), its gear row, its streaming (the Worker's Range answers, the service worker's exception) and its
+    credit are gone, so every sound in the game is ours. `docs/decisions/2026-12-03-no-colosseum-crowd.md`.
   - **The floor's moves** (Eric, Oct 31: "the normal chess capture sounds while people are watching the game"): each move
     plays the game's own piece sound, as a played game does: the move, capture or castle sound picked in Settings →
     Sound (`moveKnock`, `FloorState.knock`). It plays as the piece lands: after its 0.45 s slide, or at once with
     Animations off, with the giant pieces flat or 3D. It follows the game's Sound setting. The game has no check or
     checkmate sounds, so none play. The overlay's small board stays silent, so nothing doubles.
-  - **The cheer:** a queen taken plays the crowd's cheer (`sounds/colosseum/cheer.mp3`, Quendel's CC BY 4.0 cheering with
-    CC0 applause) as the piece lands, with the jump, on top of the capture sound. It is under the game's Sound, not the ambient switch, and is
-    fetched when the screen opens (`warmFile`).
-  - **Credits:** the cheer is credited in Settings, the FAQ and `/licenses/third-party.txt`; both files are in
-    `sounds/colosseum/CREDITS.md`.
-  - **Not on the frame loop:** none of this runs per frame, so the frame budget is unchanged.
+  - **No cheer** (Eric, Dec 1: "I actually don't even want that cheering sound in the Coliseum anyway. It's just
+    obnoxious after testing it"): a queen taken still makes the crowd jump, with the capture sound, and nothing more.
+    `docs/decisions/2026-12-01-no-colosseum-cheer.md`.
 - **No WebGL 2:** a still of the stands (`colosseum/still.jpg`, the eighth seat, retaken with the API art) in the arena's
   place; everything else the same.
 - **The frame rate.** Three draw calls a frame with 2D (the arena, the crowd with the arena's figures, the props), eight with
@@ -154,16 +134,15 @@ of your seat (`arena-railing`, a 32 px strip along the arena's foot in the seats
 **Where they came from:** `colosseum/sprites/arena-*.ts` are copied from `scripts/boss-art/out/arena-<id>/arena-<id>.ts` on
 the branch `claude/colosseum-art` (commit `f3d56f8a`; the report `scripts/boss-art/out/arena-report.md` there), only their
 imports changed. Not used: `arena-pieces` and `arena-pieces-2` (Eric: the giant pieces stay the game's basic pieces, the
-board's cburnett, Black's in slate, or the gear's 3D pieces), and `arena-crowd-back` (its plain pawns from behind would
+board's own pieces, Black's in slate, or the gear's 3D pieces), and `arena-crowd-back` (its plain pawns from behind would
 drop the crowd's crate items up close; the backs stay each pawn's own picture mirrored and darkened, the far crowd the
 same pictures made smaller by mipmaps). Still placeholders: the board's squares (the town's colors) and the sky.
 
 ## Files
 
 `packages/app/src/colosseum/`: `ColosseumPage.tsx` (the lazy page), `Colosseum.tsx` (the screen, the loop, the hooks),
-`arena.ts`, `arena-gl.ts`, `art.ts`, `sprites/` (the API art's drawings), `pieces3d.ts`, `pieces-gba.ts` and `arena-pieces-gba.ts` (Pixel's models, from the art session), `match.ts`, `floor-engine.ts`, `ambient.ts` (the streamed ambience),
-`colosseum.css`, `still.jpg`. Sound: `packages/app/public/sounds/colosseum/` (`ambient.mp3`, `cheer.mp3`, `CREDITS.md`),
-made by `scripts/crowd-sounds.py`; `sound.ts` (`colosseumCheer`, `warmFile`, `mediaGain`). The link:
+`arena.ts`, `arena-gl.ts`, `art.ts`, `sprites/` (the API art's drawings), `pieces3d.ts`, `pieces-gba.ts` and `arena-pieces-gba.ts` (Pixel's models, from the art session), `match.ts`, `floor-engine.ts`,
+`colosseum.css`, `still.jpg`. Sound: the game's piece sounds (`sound.ts`). The link:
 `town/Town.tsx` (the card), `town/TownPage.tsx`, `town/town.css` (`a.town-btn.town-look`). The gear's extra rows:
 `components/MatchMenu.tsx` (`extra`, `SwitchRow`).
 
@@ -191,23 +170,13 @@ made by `scripts/crowd-sounds.py`; `sound.ts` (`colosseumCheer`, `warmFile`, `me
   by default (three draw calls), a tap steps to 3D (eight), 2D (three) and Pixel again at once, the game plays, a reload keeps
   3D and 2D, an old "3D pieces" on comes back as 3D; the first test: the gear's Animations off by default, on with a tap,
   saved as the Colosseum's own (Settings → Board's untouched).
-- Sound: `e2e/colosseum.spec.ts`, "sound: the gear's Ambient crowd noise…" (phone and computer):
-  - Normal by default, the ambience plays from a non-zero point in the hour and keeps going, fetched by Range requests.
-  - Normal, Low and Off each set a lower gain, and Off pauses it.
-  - A reload keeps Off; Normal plays it again.
-  - The floor's moves log their piece sounds (`move:running` and the like in `__soundLog`).
-  - `jump()` logs the cheer (`colosseumCheer:running`).
-
-  `packages/app/test/colosseum.test.ts` covers:
-  - a floor game's piece sounds (moves, castling, a capture);
-  - the ambient's levels and how an old saved choice reads.
-  
-  `packages/app/test/colosseum-sounds.test.ts`:
-  - The hour is mono, 22.05 kHz, 40 kb/s CBR, has no cover image and is under 25 MiB.
-  - The service worker leaves it alone.
-  - The cheer's credit is in Settings, the FAQ and the notice.
-- Test hooks (test switches on): `window.__colosseum` (`state()` (with `pieces`: "pixel", "3d" or "flat", and `pixelScale`; `ambient`: playing, time, start, level, gain), `seat(i)`, `flag()`,
-  `jump()` (the crowd's jump and its cheer), `sample()`, `pieces(style)` and `freeze()` for still pairs: the same frame in 3D and flat; `lens(view)` and `place(pieces, slideStart?)` for close-up
+- Sound: `e2e/colosseum.spec.ts`, "sound: no crowd noise…" (phone and computer): no crowd noise row in the gear and nothing
+  fetched from `sounds/colosseum/`; the floor's moves log their piece sounds (`move:running` and the like in `__soundLog`);
+  `jump()` logs no cheer and fetches none. `packages/app/test/colosseum.test.ts` covers a floor game's piece sounds (moves,
+  castling, a capture); `packages/app/test/colosseum-sounds.test.ts`, that the crowd's file, code, gear row, streaming and
+  credit are gone, and the cheer's.
+- Test hooks (test switches on): `window.__colosseum` (`state()` (with `pieces`: "pixel", "3d" or "flat", and `pixelScale`), `seat(i)`, `flag()`,
+  `jump()` (the crowd's jump), `sample()`, `pieces(style)` and `freeze()` for still pairs: the same frame in 3D and flat; `lens(view)` and `place(pieces, slideStart?)` for close-up
   stills: a view of their own and a position of their own; `snap(time?, box?)`, the arena drawn at a time and read back, and
   `screenBox(squares)`, for stills and GIFs: `scripts/frames-colosseum-crisp.mjs`), and
   `?fast` makes the bots move at once and the next game come in 1.2 s.

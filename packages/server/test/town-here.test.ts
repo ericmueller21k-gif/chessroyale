@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { TOWN_AFK, TOWN_MAP, TOWN_TABLES, stoolSquare } from "@chessroyale/core";
 import { HERE_LIMITS, TownHere, type HereBeat } from "../src/town-here.ts";
-import { readBeat, readLimits } from "../src/town-here-api.ts";
+import { readBeat, readLimits, townHereResponse } from "../src/town-here-api.ts";
+import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
+import { memoryDb } from "./memory-db.ts";
 import { TownChat } from "../src/town-chat.ts";
 
 const S = 1000;
@@ -152,3 +155,124 @@ describe("who's in the town square (town-here.ts): the server drops an away pawn
     expect(chat.arrive(ann, back + 60 * 60 * S, h.beat("ann", "Ann", "town", at(1, 2), back + 60 * 60 * S))).toMatchObject({ text: "Ann has entered the town.", sys: "enter" });
   });
 });
+
+describe("the town audit, S1 (Dec 4): a beat's square and seat are checked against the map, and over 100 a device is sent those nearest it", () => {
+  it("a square off the map isn't a beat (it took 0 to 999 either way)", () => {
+    const last = { c: TOWN_MAP.cols - 1, r: TOWN_MAP.rows - 1 };
+    expect(readBeat({ ...last, idleMs: 0, hidden: false })).toMatchObject(last);
+    expect(readBeat({ c: 0, r: 0 })).toMatchObject({ c: 0, r: 0 });
+    for (const bad of [{ c: 999, r: 999 }, { c: TOWN_MAP.cols, r: 5 }, { c: 5, r: TOWN_MAP.rows }, { c: -1, r: 5 }, { c: 5, r: -1 }]) expect(readBeat(bad), JSON.stringify(bad)).toBeNull();
+    // (The doubled test town, twice as wide, only where the route passes its width: the test switches.)
+    expect(readBeat({ c: 2 * TOWN_MAP.cols - 1, r: 5 }, 2 * TOWN_MAP.cols)).toMatchObject({ c: 2 * TOWN_MAP.cols - 1 });
+    expect(readBeat({ c: 2 * TOWN_MAP.cols, r: 5 }, 2 * TOWN_MAP.cols)).toBeNull();
+  });
+
+  it("the route refuses it (400), so nothing off the map reaches the town; the doubled width only with the test switches", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const guest = await createGuest(sql, Date.now(), "Ann");
+    const ann = await signInWithIdentity(sql, guest.user, "email", "ann@example.com", {}, Date.now());
+    const token = await createSession(sql, ann.id, Date.now());
+    const seen: (HereBeat | null)[] = [];
+    const hub = { townHere: async (_id: string, _name: string, _room: string, beat: HereBeat | null) => (seen.push(beat), { others: [], tables: [] }), townWatch: async () => ({ others: [], tables: [] }) };
+    const post = (body: object, testSwitches = false) =>
+      townHereResponse(new Request("https://hunchess.test/api/town/here", { method: "POST", body: JSON.stringify(body) }), sql, hub, { token, tooYoung: false, testSwitches, admin: () => false }, Date.now());
+    const off = await post({ c: 999, r: 999, idleMs: 0, hidden: false });
+    expect(off.status).toBe(400);
+    expect(await off.json()).toEqual({ message: "Not a beat." });
+    expect((await post({ c: TOWN_MAP.cols, r: 3, idleMs: 0, hidden: false })).status).toBe(400);
+    expect(seen).toEqual([]);
+    expect((await post({ c: TOWN_MAP.cols, r: 3, idleMs: 0, hidden: false }, true)).status).toBe(200);
+    expect((await post({ c: 22, r: 25, idleMs: 0, hidden: false, seat: [3, 0] })).status).toBe(200);
+    expect(seen).toMatchObject([{ c: TOWN_MAP.cols, r: 3 }, { c: 22, r: 25 }]);
+    expect(seen.some((b) => !!b?.seat)).toBe(false);
+  });
+
+  it("a seat is kept only when its stool is the square the pawn stands on (it was the device's word alone)", () => {
+    expect(TOWN_TABLES.parkTables).toBe(TOWN_MAP.tables.length);
+    for (const [table, [c, r]] of TOWN_MAP.tables.entries()) {
+      expect(stoolSquare(table, 0)).toEqual({ c: c - 1, r });
+      expect(stoolSquare(table, 1)).toEqual({ c: c + 1, r });
+      expect(readBeat({ c: c - 1, r, seat: [table, 0] })).toMatchObject({ seat: { table, stool: 0 } });
+      expect(readBeat({ c: c + 1, r, seat: [table, 1] })).toMatchObject({ seat: { table, stool: 1 } });
+      // The other stool, the table's own square, a square away: the beat stands, without the seat.
+      for (const b of [{ c: c + 1, r, seat: [table, 0] }, { c, r, seat: [table, 0] }, { c: c - 1, r: r + 1, seat: [table, 0] }]) {
+        const beat = readBeat(b)!;
+        expect(beat).toMatchObject({ c: b.c, r: b.r });
+        expect("seat" in beat, JSON.stringify(b)).toBe(false);
+      }
+    }
+    // The audit's case: "seat [3, 0]" while standing at (22, 25).
+    expect("seat" in readBeat({ c: 22, r: 25, seat: [3, 0] })!).toBe(false);
+    expect(stoolSquare(TOWN_MAP.tables.length, 0)).toBeNull();
+    // (No seat inside a shop, as before.)
+    const [c, r] = TOWN_MAP.tables[0]!;
+    expect("seat" in readBeat({ c: c - 1, r, seat: [0, 0], shop: "babur" })!).toBe(false);
+  });
+
+  it("the review of #1231, S-5: over 100, a device is sent those nearest its pawn, so accounts beating faster push nobody out of its view", () => {
+    const h = new TownHere();
+    const max = TOWN_AFK.maxShown;
+    // 60 real players in the park beat every 5 s; 100 scripted accounts along the top of the map beat once a second. (By the newest
+    // beat, a real player's view held none of the other 59.)
+    const real = Array.from({ length: 60 }, (_, i) => `real${i}`);
+    const bots = Array.from({ length: max }, (_, i) => `bot${i}`);
+    let seen = 0;
+    let views = 0;
+    for (let s = 0, t = 1_000_000; s < 60; s++, t += S) {
+      real.forEach((id, i) => i % 5 === s % 5 && h.beat(id, id, "town", at(20 + (i % 10), 20 + Math.floor(i / 10)), t + i));
+      bots.forEach((id, i) => h.beat(id, id, "town", at(1 + (i % 50), 1 + Math.floor(i / 50)), t + 500 + i));
+      if (s < 10) continue;
+      const view = h.view("town", t + 900, "real0");
+      expect(view).toHaveLength(max);
+      seen += view.filter((o) => o.id.startsWith("real")).length;
+      views++;
+    }
+    expect(seen / views).toBe(59);
+    // Nearest first, by the larger of the columns and the rows apart: the three beside real0, and the last is a bot.
+    const view = h.view("town", 1_060_000, "real0");
+    expect(view.slice(0, 3).map((o) => o.id).sort()).toEqual(["real1", "real10", "real11"]);
+    expect(view.at(-1)!.id).toMatch(/^bot/);
+  });
+
+  it("an account takes a place in your view only by standing nearer to you than the player it hides; at 100 or fewer, everyone shows", () => {
+    const h = new TownHere();
+    const max = TOWN_AFK.maxShown;
+    h.beat("me", "Me", "town", at(10, 10), 0);
+    h.beat("friend", "Friend", "town", at(12, 10), 0);
+    // 100 accounts three squares away, beating later and more often: the friend, two away, stays in view.
+    for (let n = 1; n <= 3; n++) for (let k = 0; k < max; k++) h.beat(`bot${k}`, "B", "town", at(13, 10), n);
+    expect(h.view("town", 3, "me").map((o) => o.id)).toContain("friend");
+    // Standing one square away, they fill it.
+    for (let k = 0; k < max; k++) h.beat(`bot${k}`, "B", "town", at(11, 10), 4);
+    expect(h.view("town", 4, "me").map((o) => o.id)).not.toContain("friend");
+    // Under the limit nothing is chosen: everyone shows, in the beats' order.
+    for (let k = 1; k < max; k++) h.leave(`bot${k}`);
+    expect(h.view("town", 4, "me").map((o) => o.id)).toEqual(["friend", "bot0"]);
+  });
+
+  it("a viewer with no pawn (a guest watching) is sent the 100 whose beat is newest: pawns parked first don't hold every place", () => {
+    const h = new TownHere();
+    const max = TOWN_AFK.maxShown;
+    // The parked accounts come in first and beat once a minute; the real players come later and beat every 5 s.
+    for (let k = 0; k < max; k++) h.beat(`parked${k}`, "P", "town", at(1, 1), 0);
+    for (let k = 0; k < 30; k++) h.beat(`real${k}`, "R", "town", at(2 + k, 2), 1000);
+    const ids = (now: number) => h.view("town", now, "me").map((o) => o.id);
+    // Every real player shows, with the newest of the parked.
+    expect(ids(1000)).toHaveLength(max);
+    expect(ids(1000).filter((id) => id.startsWith("real"))).toHaveLength(30);
+    // A beat is news: one who beats again moves ahead of those who haven't.
+    h.beat("parked0", "P", "town", at(1, 1), 2000);
+    expect(ids(2000)).toContain("parked0");
+    expect(ids(2000)).not.toContain("parked1");
+    expect(ids(2000).filter((id) => id.startsWith("real"))).toHaveLength(30);
+    expect(ids(2000).at(-1)).toBe("parked0");
+    // Under the limit, everyone shows, as before.
+    const few = new TownHere();
+    few.beat("a", "A", "town", at(1, 1), 0);
+    few.beat("b", "B", "town", at(1, 2), 0);
+    few.beat("a", "A", "town", at(1, 3), 5);
+    expect(few.view("town", 5, null).map((o) => o.id).sort()).toEqual(["a", "b"]);
+  });
+});
+

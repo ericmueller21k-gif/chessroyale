@@ -20,7 +20,7 @@ import { LastStand, clearSquare, lastStandBoard } from "../components/LastStand.
 import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale/chess";
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { SideFigures, TowerBoardLives } from "./TowerBar.tsx";
-import { allowanceNote, allowanceShort, bossAlone, missLine, elimination, finalName, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
+import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, finalName, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -99,6 +99,21 @@ export function namesLine(ids: readonly string[], match: Pick<GameView, "isYou" 
   return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
+/**
+ * Crowd 50 v 50's Extra time (CROWD_MIDGAME): the player of the side to move whose extra 30 s the board waits for now, and the seconds
+ * left (online: GameView.extraWait). Null: nobody's.
+ */
+export function useExtraWait(match: GameView): { name: string; secs: number } | null {
+  const w = match.extraWait ?? null;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!w) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [w?.key, w?.until]);
+  return w && w.until > now ? { name: w.name, secs: Math.ceil((w.until - now) / 1000) } : null;
+}
+
 /** Crowd 50 v 50: the other team is choosing (or their votes are being counted). You watch. */
 export function WatchScreen({
   match,
@@ -115,6 +130,7 @@ export function WatchScreen({
 }) {
   const side = sideToMove(board.fen);
   const team = myTeam(match) ?? (side === "w" ? "b" : "w");
+  const extraWait = useExtraWait(match);
   // The moves of this board you haven't seen replay first, as on your own turn (Play): a board you first see watching
   // plays out from its start, with the opening (Eric, Oct 25). The replay marks the board seen; nothing else does, so
   // the replay isn't skipped as already seen (before, this screen marked it seen and the opening never played).
@@ -132,7 +148,7 @@ export function WatchScreen({
   const spectating = !!you?.out;
   const powerRow = fifty ? <LockedPowerRow match={match} /> : null;
   return (
-    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}`}>
+    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`}>
       <Hud match={match} />
       <div class="board-area">
         <div class="opening-name">
@@ -162,8 +178,8 @@ export function WatchScreen({
               <i />
             </span>
             <span>
-              <strong>{counting ? "Counting the votes…" : `${sideName(side)} is voting.`}</strong>{" "}
-              {counting ? "" : spectating ? "You're watching." : "Your team moves next."}
+              <strong>{counting ? "Counting the votes…" : extraWait ? `${extraWait.name} is on extra time.` : `${sideName(side)} is voting.`}</strong>{" "}
+              {counting ? "" : extraWait ? `${extraWait.secs} s left.` : spectating ? "You're watching." : "Your team moves next."}
             </span>
             {choosing.length > 0 && (
               <span class="waiting-count">
@@ -674,7 +690,9 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   }, [match, mine, still, landed, grow, slots]);
 
   return (
-    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}`} onClick={() => played && !stand && match.skipReveal()}>
+    // (A boss battle's reveal, the God King's move and his Last Stand among it, takes the battle's shared frame like every other screen of it
+    // (bossFramed, game.ts): without it its columns had other sizes and the whole page moved as it came in. Eric, Dec 2.)
+    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`} onClick={() => played && !stand && match.skipReveal()}>
       {hud}
       <div class={`board-area${stand && ts >= LAST_STAND.crashAt && ts < LAST_STAND.crashAt + 450 ? " ls-shake" : ""}`}>
         {/* (A boss battle has no line above its board: the dock says what's happening, and "N votes" is in it, Eric, Oct 24.) */}
@@ -1064,7 +1082,7 @@ function CutOut({
             <span class="co-btn-sub">your place stands</span>
           </button>
         </div>
-        <p class="co-note muted small">Spectating: the live board, who's left and the scores. Leave any time from ⚙.</p>
+        <p class="co-note muted small">You're watching the live board, who's left and the scores. Leave any time from ⚙.</p>
       </div>
     </div>
   );

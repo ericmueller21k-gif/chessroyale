@@ -4,7 +4,6 @@ import { BLACK_VIEW, BOARD, BOARD_SPHERE, FLOOR_R, GALLERY_H, GALLERY_R, HIGH, H
 import { PILLAR_TOP_PX } from "../src/colosseum/art.ts";
 import { ARENA_PILLAR } from "../src/colosseum/sprites/arena-pillar.ts";
 import { ARENA_STATUE } from "../src/colosseum/sprites/arena-statue.ts";
-import { AMBIENT_DB, AMBIENT_LEVELS, AMBIENT_LEVEL_NAME, ambientLevelOf } from "../src/colosseum/ambient.ts";
 import { FLOOR, FloorMatch, PLAYERS, clockText, evalText, piecesAfter, piecesOf, resultText, viewersText, type FloorDeps } from "../src/colosseum/match.ts";
 import { BOTS } from "../src/town/world.ts";
 
@@ -332,13 +331,6 @@ describe("the game on the floor", () => {
     await vi.waitFor(() => expect(knocks).toHaveLength(8));
     m.stop();
     expect(knocks).toEqual(["move", "move", "move", "move", "move", "move", "castle", "capture"]);
-  });
-
-  it("the gear's ambient levels: Normal 4 dB and Low 12 dB under the file as made; the old On is Normal, Off stays Off", () => {
-    expect(AMBIENT_LEVELS).toEqual(["normal", "low", "off"]);
-    expect(AMBIENT_DB).toMatchObject({ normal: -4, low: -12 });
-    expect(Object.values(AMBIENT_LEVEL_NAME)).toEqual(["Normal", "Low", "Off"]);
-    expect([null, "on", "normal", "low", "off", "junk"].map(ambientLevelOf)).toEqual(["normal", "normal", "normal", "low", "off", "normal"]);
   });
 
   it("flags the side to move (the e2e's way to end a game at once) and calls a flag a loss on time", () => {

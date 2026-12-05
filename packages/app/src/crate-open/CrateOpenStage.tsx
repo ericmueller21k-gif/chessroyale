@@ -19,11 +19,13 @@
 import "./crate-open.css";
 import type { ComponentChildren, JSX } from "preact";
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { tierInfo, type ItemTier } from "@chessroyale/core";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { CRATE_OPEN, tierInfo, type ItemTier } from "@chessroyale/core";
 import { lightMasks } from "../components/recluse-light.ts";
 import { playCrateCues } from "../sound.ts";
-import { BONUS, OVERSHOOT, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, type Timeline } from "./timeline.ts";
+import { holdOpening } from "./cover.ts";
+import { BONUS, OVERSHOOT, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
+import { media, UPRIGHT_TOUCH } from "../media";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -45,10 +47,30 @@ function maskVars(): Record<string, string> {
   return masks;
 }
 
+// (Made ahead, once, in the app's first idle moment, for whichever screen opens a crate first: its first frames don't wait on them. Dec 2,
+// docs/decisions/2026-12-02-crate-open-start.md.)
+// (Safari without requestIdleCallback: a few seconds on.)
+if (typeof document !== "undefined") {
+  if (typeof requestIdleCallback === "function") requestIdleCallback(() => void maskVars());
+  else setTimeout(() => void maskVars(), 3000);
+}
+
 /** The stage's own size (crate-open.css `.cox-stages`), and on a computer how far it's scaled up at most. */
 const STAGE_W = 430;
 const STAGE_H = 540;
 const DESK_MAX = 1.5;
+/** On an upright tablet (the phone's layout, Dec 2), how far the stage is scaled up at most: about three quarters of a 1024 px window. */
+const TABLET_MAX = 1.8;
+/**
+ * The stage's middle line, in its own px: the strip's middle (crate-open.css `.cox-reel`, top 150, 132 tall), and within a few px the
+ * card's. The layer puts this line on its own middle, not the stage's box (whose middle is 54 px lower, the light under the box), as far
+ * as the room round the stage allows (the layout audit's item 8, Dec 2).
+ */
+const STAGE_FOCUS = 216;
+/** The foot of what's drawn on the stage (the box: `--box-top` 300 + 150, and its squash), in its own px; under it only light. */
+const STAGE_BODY = 460;
+/** On a computer the strip's window spans the middle column (less 10 px each side), up to this many tiles (TILE_STEP each). */
+const DESK_TILES = 7;
 
 /**
  * The opening's layer: on the body, over everything; on a computer (the frame's three columns) only the middle column, read from the
@@ -63,7 +85,7 @@ export function OpenLayer({ label, children }: { label: string; children: Compon
       const el = root.current;
       if (!el) return;
       const frame = anchor.current?.closest<HTMLElement>(".fd-root.framed");
-      const wide = typeof matchMedia === "function" && matchMedia("(min-width: 1024px)").matches;
+      const wide = typeof matchMedia === "function" && matchMedia(media("(min-width: 1024px)")).matches;
       const cs = frame && wide ? getComputedStyle(frame) : null;
       const side = (v: string | undefined) => (v && v.trim() ? v.trim() : "0px");
       el.style.left = cs ? side(cs.getPropertyValue("--fd-menu")) : "0px";
@@ -78,13 +100,38 @@ export function OpenLayer({ label, children }: { label: string; children: Compon
       const pad = parseFloat(ps.paddingTop) + parseFloat(ps.paddingBottom);
       const room = el.clientHeight - pad - (head?.offsetHeight ?? 0) - 8;
       const across = el.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
-      const fit = cs ? Math.max(0.4, Math.min(DESK_MAX, room / STAGE_H, across / STAGE_W)) : Math.min(1, Math.max(0.4, room / STAGE_H));
+      // (An upright tablet, Dec 2, the layout sweep: the phone's stage scaled up whole to the window as a computer's is, up to TABLET_MAX; it
+      // was the phone's 430 px strip in the middle of the big blue room.)
+      const tablet = !cs && typeof matchMedia === "function" && matchMedia(`${UPRIGHT_TOUCH} and (min-width: 700px)`).matches;
+      const most = cs ? DESK_MAX : tablet ? TABLET_MAX : 0;
+      const fit = most ? Math.max(0.4, Math.min(most, room / STAGE_H, across / STAGE_W)) : Math.min(1, Math.max(0.4, room / STAGE_H));
       el.style.setProperty("--cox-fit", String(fit));
+      // The strip's window on a computer: the column's width in the stage's px, capped. Set once, before the strip is built (it reads
+      // the window's width for where it stops: CrateStage), so a resize mid-spin never moves the stop off the winning tile.
+      if (cs && !el.style.getPropertyValue("--cox-reel-w")) el.style.setProperty("--cox-reel-w", String(Math.round(Math.max(STAGE_W - 20, Math.min(DESK_TILES * TILE_STEP, across / fit - 20)))));
+      // Its middle line on the layer's middle, within the room the stage leaves (it never leaves the room).
+      const stages = el.querySelector<HTMLElement>(".cox-stages");
+      const box = el.querySelector<HTMLElement>(".cox-room")?.getBoundingClientRect();
+      if (stages && box) {
+        const lr = el.getBoundingClientRect();
+        const top = box.top + Math.max(0, box.height - STAGE_H * fit) / 2;
+        const want = (lr.top + lr.bottom) / 2 - STAGE_FOCUS * fit - top;
+        // (Its top no higher than the room's (under the title); the box's foot (STAGE_BODY) above the layer's padding. Only the light
+        // under the box, the stage's last 80 px, may pass the window's foot, where the layer cuts it.)
+        const up = box.top - top;
+        const down = lr.bottom - parseFloat(ps.paddingBottom) - (top + STAGE_BODY * fit);
+        stages.style.setProperty("--cox-shift", `${Math.round(Math.max(Math.min(0, up), Math.min(Math.max(0, down), want)))}px`);
+      }
     };
     place();
     root.current?.focus({ preventScroll: true });
     addEventListener("resize", place);
-    return () => removeEventListener("resize", place);
+    // (The town and the shop rooms under it draw no frames while it's up, whichever screen it was opened from: cover.ts, Dec 2.)
+    const release = holdOpening();
+    return () => {
+      removeEventListener("resize", place);
+      release();
+    };
   }, []);
   // (A wheel or a drag on it moves nothing, under it or in it.)
   const still = (e: Event) => e.preventDefault();
@@ -131,6 +178,7 @@ export function CrateStage({
   cardBody,
   go,
   hidden = false,
+  onShown,
   onStop,
   onCard,
 }: {
@@ -155,6 +203,8 @@ export function CrateStage({
   go: boolean;
   /** Mounted ahead and out of sight (Fischer Random's second strip, under its banner). */
   hidden?: boolean;
+  /** The first strip has shown (it waits unseen until it starts, then holds still `CRATE_OPEN.stillMs` before its pull-back). */
+  onShown?: () => void;
   /** The strip has stopped and settled (and a beat). */
   onStop?: () => void;
   /** The card has formed: the reveal is shown. */
@@ -166,14 +216,19 @@ export function CrateStage({
   const color = tier ? tierInfo(tier).color : "#c7d2fe";
   const T = timeline(undefined, ending !== "beam");
   const reduced = reducedMotion();
+  // The first strip (the one with a pull-back) waits unseen, laid out, until it starts (Dec 2): then it shows and holds still.
+  const [shown, setShown] = useState(T.pullMs === 0);
 
-  // Set up while "Opening…" waits: the strip, and (unless it's known there's none) the ending, all paused at their first frame.
+  // Set up while "Opening…" waits: the strip, and (unless it's known there's none) the ending, all paused at their first frame. (Every
+  // size read first, before any animation exists: one layout, not one forced after each, and the box measured where it rests, not
+  // where its drop's first frame holds it. Dec 2.)
   useEffect(() => {
     const root = stage.current!;
-    for (const [k, v] of Object.entries(maskVars())) root.style.setProperty(k, v);
     const width = root.querySelector<HTMLElement>(".cox-reel-window")!.offsetWidth;
+    const kind = ending === "none" ? null : (ending ?? "box");
+    const rise = kind && riseFrom(root, kind, lid);
     const strip = buildStrip(root, T, land, width, reduced);
-    const end = ending === "none" ? [] : buildEnding(root, T, ending ?? "box", lid, reduced);
+    const end = kind && rise ? buildEnding(root, T, kind, rise, reduced) : [];
     for (const a of [...strip, ...end]) a.pause();
     built.current = { T, anims: strip, ending: end, width };
     return () => {
@@ -196,12 +251,18 @@ export function CrateStage({
     const light = ending !== "none" && tier ? buildTierLight(root, b.T, tier, reduced) : [];
     for (const a of light) all.push((a.pause(), a));
     let ran = false;
+    // (Shown on the next frame; then, timed from the frame after, the strip holds still `CRATE_OPEN.stillMs` and its clock starts: the
+    // same beat every time, whatever work lands in it. A strip without a pull-back: a frame's lead, so its first frame drawn is its first.)
     let raf = requestAnimationFrame(() => {
+      setShown(true);
+      onShown?.();
       raf = requestAnimationFrame(() => {
         ran = true;
-        // (A frame's lead, so the first frame drawn is the strip's first.)
-        const lead = 50;
-        const start = (document.timeline.currentTime as number) + lead;
+        const lead = b.T.pullMs ? CRATE_OPEN.stillMs : 50;
+        // (Counted from now, once the frame that first shows the strip is drawn, not from this frame's own time: drawing the strip shown
+        // can take a frame or two on a phone, and this frame's time, from before that drawing finished, took up to 35 ms off the still the
+        // player sees (Dec 3, crate-banner.spec on #1210: 364 ms). Its sounds are timed from now too: they now land with it.)
+        const start = performance.now() + lead;
         for (const a of all) a.startTime = start;
         hooks.__crateAnims = all;
         stopSound = playCrateCues(cues(b.T, clickTimes(b.T.spinMs, b.width, land, reduced ? 0 : b.T.pullPx), ending === "none" ? "transcendent" : tier), lead);
@@ -223,9 +284,9 @@ export function CrateStage({
 
   return (
     <div
-      class={`cox-stage${tier && isBig(tier) ? " big" : ""}${ending === "beam" ? " beam" : ""}${hidden ? " cox-ahead" : ""}${reduced ? " still" : ""}`}
+      class={`cox-stage${tier && isBig(tier) ? " big" : ""}${ending === "beam" ? " beam" : ""}${hidden ? " cox-ahead" : ""}${shown ? "" : " cox-wait"}${reduced ? " still" : ""}`}
       ref={stage}
-      style={{ "--tier": color, "--power": String(tier ? TIER_POWER[tier] : 0.5), "--lid": String(lid) }}
+      style={{ ...maskVars(), "--tier": color, "--power": String(tier ? TIER_POWER[tier] : 0.5), "--lid": String(lid) }}
       aria-hidden={hidden ? "true" : undefined}
     >
       {/* The light, behind everything it lights: the rays over the whole stage (Legendary and Mythic), the rays, the pool, the beam. */}
@@ -394,8 +455,37 @@ function buildStrip(root: HTMLElement, T: Timeline, land: number, width: number,
   return out;
 }
 
+/** Where the item rises from (the box's lid line, or the winning tile) and to (the card's picture), in the stage's own pixels. */
+type Rise = { from: { x: number; y: number }; to: { x: number; y: number } };
+
+/**
+ * The item's path, measured before any of the opening's animations exist (Dec 2: measured after them, the box was read where its drop's
+ * first frame holds it, 340 px up, and the item came down into the card from above the strip instead of rising out of the box).
+ */
+function riseFrom(root: HTMLElement, ending: "box" | "beam", lidCut: number): Rise {
+  const $ = (s: string) => root.querySelector(s) as HTMLElement;
+  const sr = root.getBoundingClientRect();
+  const ar = $(".cox-card-art").getBoundingClientRect();
+  let from: { x: number; y: number };
+  if (ending === "box") {
+    const br = $(".cox-box").getBoundingClientRect();
+    from = { x: br.left + br.width / 2 - sr.left, y: br.top + br.height * lidCut - sr.top };
+  } else {
+    const wr = $(".cox-reel-window").getBoundingClientRect();
+    from = { x: wr.left + wr.width / 2 - sr.left, y: wr.top + wr.height / 2 - sr.top };
+  }
+  const to = { x: ar.left + ar.width / 2 - sr.left, y: ar.top + ar.height / 2 - sr.top };
+  // (In the stage's own pixels: the stages are scaled down whole on a short window.)
+  const k = sr.width / root.offsetWidth || 1;
+  for (const p of [from, to]) {
+    p.x /= k;
+    p.y /= k;
+  }
+  return { from, to };
+}
+
 /** After the strip: the box (or the winning tile's flare), the beam, the item rising and the card forming. The tier's color is CSS. */
-function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", lidCut: number, reduced: boolean): Animation[] {
+function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", { from, to }: Rise, reduced: boolean): Animation[] {
   const $ = (s: string) => root.querySelector(s) as HTMLElement;
   const out: Animation[] = [];
   const at = animator(out);
@@ -461,23 +551,6 @@ function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", lid
 
   // ---- The item rises out of the box (or the tile) into the card's picture; the card forms round it.
   const item = $(".cox-item");
-  const sr = root.getBoundingClientRect();
-  const ar = $(".cox-card-art").getBoundingClientRect();
-  let from: { x: number; y: number };
-  if (ending === "box") {
-    const br = box.getBoundingClientRect();
-    from = { x: br.left + br.width / 2 - sr.left, y: br.top + br.height * lidCut - sr.top };
-  } else {
-    const wr = $(".cox-reel-window").getBoundingClientRect();
-    from = { x: wr.left + wr.width / 2 - sr.left, y: wr.top + wr.height / 2 - sr.top };
-  }
-  const to = { x: ar.left + ar.width / 2 - sr.left, y: ar.top + ar.height / 2 - sr.top };
-  // (In the stage's own pixels: the stages are scaled down whole on a short window.)
-  const k = sr.width / root.offsetWidth || 1;
-  for (const p of [from, to]) {
-    p.x /= k;
-    p.y /= k;
-  }
   item.style.left = `${to.x}px`;
   item.style.top = `${to.y}px`;
   const move = reduced ? "" : ` translate(${from.x - to.x}px, ${from.y - to.y}px) scale(0.25)`;

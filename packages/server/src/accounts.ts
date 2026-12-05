@@ -6,6 +6,7 @@
  * so it can be tested with an in-memory SQLite.
  */
 
+import { funnelStmt } from "./funnel.ts";
 import { countD1 } from "./ops.ts";
 import {
   BOSS_TIERS,
@@ -35,27 +36,42 @@ import {
   type StoredChatPicks,
   levelOf,
   XP,
+  SIGN_IN,
+  LONG_ALPHABET,
+  cleanCode,
+  keyPrice,
+  shortOfCoins,
   type XpGrant,
 } from "@chessroyale/core";
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerMoves, lockerState, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA, tokenMoves } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
-import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, keyFor, leg, ledgerAccount, mergeMoves, type Cond, type OpKey, type Outcome } from "./ledger.ts";
+import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, mergeMoves, opKeys, type Cond, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
-import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves } from "./fairplay-schema.ts";
+import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
+import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
+import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
-import type { RankedLeaves } from "@chessroyale/core";
+import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
+import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
+import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
+import { userStreak } from "./rewards.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
+import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
-import { TOWER_SCHEMA, holdsPartyCopy, towerMoves } from "./tower.ts";
-import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend } from "./purchases.ts";
-import { isBlockedText, isReservedName } from "./text-filter.ts";
+import { TOWER_COLUMNS, TOWER_SCHEMA, holdsPartyCopy, towerBests, towerMoves } from "./tower.ts";
+import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
+import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
+// (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
+export { identityHashes, normalizeEmail, sha256 };
+import { cut16, nameRefusal } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 import { chatModMoves, chatStanding, type ChatNotice } from "./chat-mod.ts";
+import { pointsBackNotice, type PointsBackNotice } from "./rank-protection.ts";
 import type { ChatBlock } from "@chessroyale/chess";
 
 export interface Sql {
@@ -112,6 +128,8 @@ const SCHEMA = [
     expires_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
+  // (Expired sessions, purged by the Worker's schedule: purgeSessions, Dec 3.)
+  `CREATE INDEX IF NOT EXISTS sessions_expires ON sessions (expires_at)`,
   `CREATE TABLE IF NOT EXISTS email_codes (
     email TEXT PRIMARY KEY,
     code_hash TEXT NOT NULL,
@@ -135,6 +153,9 @@ const SCHEMA = [
     played_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS results_user ON results (user_id, played_at)`,
+  // (The games played today, every 5 minutes: live.ts gamesPlayed, by time alone. Without it, a scan of every result: the outside audit
+  // of Dec 4, finding 6.)
+  `CREATE INDEX IF NOT EXISTS results_played ON results (played_at)`,
   // The shop: what each player owns and has equipped, and their coins.
   `CREATE TABLE IF NOT EXISTS inventory (
     user_id TEXT NOT NULL,
@@ -180,6 +201,8 @@ const SCHEMA = [
     at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter, at)`,
+  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes, alerts.ts chatReportsWaiting.)
+  `CREATE INDEX IF NOT EXISTS reports_reason ON reports (reason, at)`,
   // Fair play: cases and their log (fairplay.ts).
   ...FAIRPLAY_SCHEMA,
   // Errors (the app's and the server's), one row per kind of error per hour, and the feedback sheet's reports: bugs,
@@ -215,16 +238,26 @@ const SCHEMA = [
   ...CHAT_MOD_SCHEMA,
   // Ranked 1 v 1: each player's rank, and each ranked game kept for a while (ranked.ts).
   ...RANKED_SCHEMA,
+  // The mode ranks (Nov 30: 50 v 50; Squads later): each player's rank in each mode (mode-ranks.ts).
+  ...MODE_RANKS_SCHEMA,
   // XP (Nov 9): the solo game the server is timing for each account (xp.ts).
   ...XP_SCHEMA,
   // Quests (Nov 9, phase 3): each account's quests, each game that moved one, and the day last dealt (quests.ts).
   ...QUESTS_SCHEMA,
   // The engine server's per-account cap (Nov 10): each account's calls to its open routes today (engine-calls.ts).
   ...ENGINE_CALLS_SCHEMA,
+  // A guest's one public 50 v 50 a day (Dec 2): the day's claim by device and guest account (guest-crowd.ts).
+  ...GUEST_CROWD_SCHEMA,
   // Purchases (Nov 26, payments PR 5): bought coins and their refunds (purchases.ts).
   ...PURCHASES_SCHEMA,
   // The Battle Tower (Nov 19): each account's climbs and best floors (tower.ts).
   ...TOWER_SCHEMA,
+  // The boss results guard (Nov 30): each boss battle's result and the flags it raised (fairplay-bosses.ts).
+  ...FAIRPLAY_BOSSES_SCHEMA,
+  // The judges' checks replayed on the residents' host once the day's are spent (Dec 4): the queue (judge-replays.ts).
+  ...JUDGE_REPLAYS_SCHEMA,
+  // The Weekly Cup (Dec 3): each week's event, who's in, its games, its payouts and the winners' chests (event-schema.ts).
+  ...EVENT_SCHEMA,
 ];
 
 /**
@@ -264,9 +297,14 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // A report made during a match: that match's lobby code (one report per reporter, player and match).
   { table: "reports", column: "match", type: "TEXT" },
   // A report of a line in the town square's chat (Oct 28, 2026): the line's text and when it was said, from the server's
-  // room (never from the reporter), so a moderator sees what was said. Kept as the report is.
+  // room (never from the reporter), so a moderator sees what was said. Deleted CHAT_MOD.keepDecisionsDays after the report
+  // (chat-mod.ts pruneChatMod); the report stays.
   { table: "reports", column: "line", type: "TEXT" },
   { table: "reports", column: "line_at", type: "INTEGER" },
+  // A chat report (Dec 3, FAIRPLAY.reports.typedReason; chat-report.ts): the reported player's typed lines the server held, JSON
+  // HeldReport {lines: [{text, at, where, n?}] ([]: none held), unread?, readAt?}, from the rooms' memory (never from the reporter).
+  // Deleted (NULL) CHAT_MOD.keepDecisionsDays after the report (chat-mod.ts pruneChatMod); NULL for any other reason.
+  { table: "reports", column: "lines", type: "TEXT" },
   // Fair play's deep re-check (fairplay-deep.ts): 1 while a match waits for it, and 1 once its counted moves have all
   // been searched again.
   { table: "fairplay_matches", column: "deep_queued", type: "INTEGER" },
@@ -323,6 +361,10 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "users", column: "age_ok_at", type: "INTEGER" },
   // Ranked 1 v 1's columns added after its table first shipped (to a test server).
   ...RANKED_COLUMNS,
+  // The Weekly Cup's (Dec 3): an event game's event in ranked_1v1_games.
+  ...EVENT_COLUMNS,
+  // The mode ranks' (Nov 30, 2026): the rank points each 50 v 50 result moved.
+  ...MODE_RANKS_COLUMNS,
   // The chat's opt-in (Nov 7, 2026: typed chat, off by default): 1 once the player turned chat on (after its one-time notice); NULL off.
   // Only a signed-in account's; a guest's is on its device. docs/decisions/2026-11-07-typed-chat-column.md.
   { table: "users", column: "chat_on", type: "INTEGER" },
@@ -334,14 +376,34 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // Residents (Nov 25, 2026; residents.ts): 1 for an account the residents program plays (a dummy email at resident.hunchess). Unlike
   // `test`, it counts on rankings and in name search; fair play records it but never opens a case for it (fairplay.ts). NULL for everyone else.
   { table: "users", column: "resident", type: "INTEGER" },
+  // The email choices made at sign-up (Dec 2, 2026; docs/decisions/2026-12-02-email-choices.md): 1 yes, 0 no, NULL never made (reads as
+  // no: an email goes only on a recorded yes; the #1130 review's 2 and 3). Sign-in codes and security notices go regardless.
+  { table: "users", column: "email_updates", type: "INTEGER" },
+  { table: "users", column: "email_offers", type: "INTEGER" },
+  // A moderator's reset of the name and icon holds (Dec 3, 2026; chat-mod.ts): when it was made, and the player can't change either
+  // until a moderator lets them (NULL: free to). docs/decisions/2026-12-03-chat-names-list.md.
+  { table: "users", column: "name_held", type: "INTEGER" },
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
   // Buying coins (Nov 26, payments PR 5; purchases.ts): the age band, refunds and chargebacks, the hold, closing. Defaults for every
   // account from before: never asked, none, not held, open.
   ...PURCHASES_COLUMNS,
+  // The Battle Tower's solo and squad climbs (Dec 4; tower.ts): each climb's squad mark and kept best, the squad heads-up's box.
+  ...TOWER_COLUMNS,
+  // Sign-in codes (Dec 3, 2026, the accounts audit; docs/decisions/2026-12-03-signin-codes.md): the live code's seed (the code itself only
+  // with the Worker's key, so the same code can be emailed again), and the address's wrong codes today (when the day began, how many).
+  // NULL on a row from before: no live code (a new one is sent), no wrong codes.
+  { table: "email_codes", column: "code_seed", type: "TEXT" },
+  { table: "email_codes", column: "wrong_at", type: "INTEGER" },
+  { table: "email_codes", column: "wrong_n", type: "INTEGER" },
+  // (The live code is a long one, Dec 3, the review of #1193: emailed past the address's wrong codes for the day. NULL or 0: 6 digits.)
+  { table: "email_codes", column: "code_long", type: "INTEGER" },
 ];
 const AFTER_COLUMNS = [
+  // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,
+  // after the columns, since a table from before Oct 16 is rebuilt first and its indexes would go with it: fairplay-schema.ts IDENTITIES_REKEY.)
+  `CREATE INDEX IF NOT EXISTS fairplay_identities_user ON fairplay_identities (user_id)`,
   `CREATE INDEX IF NOT EXISTS users_rating ON users (rating)`,
   // (The friends page's player search, Nov 11, 2026: a name's prefix in any case is a range on this, never a scan: friends.ts, searchPlayers.)
   `CREATE INDEX IF NOT EXISTS users_name ON users (name COLLATE NOCASE)`,
@@ -350,10 +412,18 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_name_signed ON users (name COLLATE NOCASE) WHERE ${SIGNED_IN}`,
   // (The few test accounts, so 1 v 1's top places leave them out without scanning the table: ranked-schema.ts, topPlace.)
   `CREATE INDEX IF NOT EXISTS users_test ON users (id) WHERE test = 1`,
+  // (Closed accounts (payments PR 9; a few), so the rankings leave them out (ranked-schema.ts LEFT_OUT) and the schedule finds those past
+  // their 90 days (account-data.ts eraseClosed) without scanning the table.)
+  `CREATE INDEX IF NOT EXISTS users_closed ON users (closed_at, id) WHERE closed_at IS NOT NULL`,
   // (The residents (a few hundred at most), so their report and the purge never scan the table: residents.ts.)
   `CREATE INDEX IF NOT EXISTS users_resident ON users (id) WHERE resident = 1`,
+  // (Guests by when they were last seen, for the idle guests' purge: account-data.ts purgeIdleGuests, Dec 3. Its WHERE is IDLE_GUEST's.)
+  `CREATE INDEX IF NOT EXISTS users_guest_seen ON users (last_seen) WHERE email IS NULL AND google_sub IS NULL`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_matches_deep ON fairplay_matches (deep_queued) WHERE deep_queued = 1`,
+  // (Rank Protection's 50 v 50 listing, Dec 2: a banned player's match's other results by its lobby code, only the rows that moved rank
+  // points, so the index stays small: rank-protection.ts. After the columns: `rp` is one.)
+  `CREATE INDEX IF NOT EXISTS results_lobby_rp ON results (lobby, played_at) WHERE rp IS NOT NULL`,
   // Solo results stopped counting for ranking (Oct 16, 2026: their rating is the browser's word, and the ones from
   // before Oct 7 were stored with ranked NULL, which counted). The accounts that have one get their rating again from
   // their online results; only those, so it's cheap each time the schema changes
@@ -503,10 +573,6 @@ function b64url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 export const randomToken = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
-export async function sha256(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /** The emoji icons from before the icon builder (still accepted for older accounts). */
 export const ICONS = ["♟", "♞", "♝", "♜", "♛", "♚", "🦁", "🦊", "🐺", "🦅", "🐉", "🔥", "⚡", "👑", "🎯", "🧠"] as const;
@@ -535,11 +601,27 @@ export function isPixelIcon(icon: unknown): icon is string {
   return signature && ihdr && u32(16) === PIXEL_ICON_SIZE && u32(20) === PIXEL_ICON_SIZE;
 }
 
-/** A display name: trimmed, 1-16 visible characters, no control characters, nothing the name filter refuses (text-filter.ts). */
-export function cleanName(name: unknown): string | null {
-  if (typeof name !== "string") return null;
-  const n = name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 16);
-  return n.length && !isBlockedText(n) ? n : null;
+/**
+ * A display name as it's kept (control characters out, any other space as a plain one, trimmed, at most 16 characters, never half of an
+ * emoji), or why it can't be one (text-filter.ts nameRefusal: the list, a character that doesn't show or turns the line around, staff's
+ * words for anyone but `staff`).
+ */
+export function checkName(name: unknown, staff = false): { name: string } | { message: string } {
+  const typed = typeof name === "string" ? name : "";
+  // (Cut at 16 by cut16: an emoji sequence cut after a joiner keeps its first emoji.)
+  const spaced = typed
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "")
+    .replace(/\p{Zs}/gu, " ")
+    .trim();
+  const n = cut16(spaced);
+  const why = nameRefusal(n, staff);
+  return why ? { message: why } : { name: n };
+}
+
+/** A display name as it's kept, or null when it can't be one (checkName). `staff`: an admin, who may use staff's words. */
+export function cleanName(name: unknown, staff = false): string | null {
+  const c = checkName(name, staff);
+  return "name" in c ? c.name : null;
 }
 
 /** A normalized email address, or null if it doesn't look like one. */
@@ -549,24 +631,6 @@ export function cleanEmail(email: unknown): string | null {
   return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null;
 }
 
-/**
- * An email as one person's address (fair play's ban evasion): lower case, without a "+tag", and for Gmail without dots
- * (Gmail ignores them), so a.b+2@gmail.com and ab@gmail.com are the same.
- */
-export function normalizeEmail(email: string): string {
-  const [local = "", domain = ""] = email.trim().toLowerCase().split("@");
-  const base = local.split("+")[0]!;
-  const gmail = domain === "gmail.com" || domain === "googlemail.com";
-  return `${gmail ? base.replace(/\./g, "") : base}@${gmail ? "gmail.com" : domain}`;
-}
-
-/** An account's sign-in identities as fair play keeps them for a ban: hashed. */
-export async function identityHashes(u: Pick<User, "email" | "google_sub">): Promise<[string, string][]> {
-  const out: [string, string][] = [];
-  if (u.email) out.push(["email", await sha256(`email:${normalizeEmail(u.email)}`)]);
-  if (u.google_sub) out.push(["google", await sha256(`google:${u.google_sub}`)]);
-  return out;
-}
 
 /**
  * A deleted account's results keep this as their account (account-data.ts): no account has it (ids are 16 random
@@ -593,6 +657,8 @@ export interface User {
   pawn_color?: string | null;
   /** 1 for a resident (users.resident; residents.ts), read with the session and by getUser; NULL or absent for anyone else. */
   resident?: number | null;
+  /** When a moderator reset the name and icon and held them (users.name_held; chat-mod.ts), read with the session and by getUser. */
+  name_held?: number | null;
 }
 
 // ---------------- Users and sessions ----------------
@@ -600,9 +666,8 @@ export interface User {
 /** A new guest account and a session for it. */
 export async function createGuest(sql: Sql, now: number, name = "Player"): Promise<{ user: User; token: string }> {
   const id = randomToken(12);
-  // (A guest is never staff: "HunChess" in its name is refused, Eric Nov 27: isReservedName.)
-  const named = cleanName(name);
-  await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, named && !isReservedName(named) ? named : "Player", now, now);
+  // (A guest is never staff: "HunChess" and staff's words in its name are refused, Eric Nov 27 and Dec 3: isReservedName.)
+  await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, cleanName(name) ?? "Player", now, now);
   const token = await createSession(sql, id, now);
   return { user: (await getUser(sql, id))!, token };
 }
@@ -617,8 +682,21 @@ export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
 }
 
+/**
+ * Expired sessions go (Dec 3, the accounts audit's issue 4: a sign-in is kept for a year, then nothing of it stays): the Worker's 15-minute
+ * schedule, at most SIGN_IN.sessionPurgePerRun a run, oldest first.
+ */
+export async function purgeSessions(sql: Sql, now: number): Promise<void> {
+  await sql.run("DELETE FROM sessions WHERE rowid IN (SELECT rowid FROM sessions WHERE expires_at < ? ORDER BY expires_at LIMIT ?)", now, SIGN_IN.sessionPurgePerRun);
+}
+
+/** "Sign out everywhere" (Dec 3): every session of the account ends, on every device. */
+export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
+  await sql.run("DELETE FROM sessions WHERE user_id = ?", userId);
+}
+
 export const getUser = (sql: Sql, id: string) =>
-  sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE id = ?", id);
+  sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident, name_held FROM users WHERE id = ?", id);
 
 /** The user a session token belongs to (null if unknown or expired). */
 /**
@@ -629,7 +707,9 @@ export async function userFromToken(sql: Sql, token: string | null | undefined, 
   if (!token) return null;
   // (The session and its account in one read, Nov 10: each D1 read is a round trip, and every signed-in request starts here.)
   const s = await sql.first<User & { expires_at: number }>(
-    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+    // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
+    // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
+    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
     await sha256(token),
   );
   if (!s || s.expires_at < now) return null;
@@ -651,15 +731,19 @@ export async function touchSession(sql: Sql, token: string | null | undefined, n
   if (s && s.expires_at >= now) await touchUser(sql, s.user_id, now);
 }
 
-export async function updateProfile(sql: Sql, userId: string, patch: { name?: unknown; icon?: unknown; pawn?: unknown }): Promise<User> {
-  const name = patch.name === undefined ? null : cleanName(patch.name);
-  if (name) await sql.run("UPDATE users SET name = ? WHERE id = ?", name, userId);
+/**
+ * Changes a profile's name, default pawn color and icon. `staff`: an admin, who may use staff's words in a name. A name or icon a
+ * moderator reset and holds (users.name_held) doesn't change: the route tells the player (api.ts).
+ */
+export async function updateProfile(sql: Sql, userId: string, patch: { name?: unknown; icon?: unknown; pawn?: unknown }, staff = false): Promise<User> {
+  const name = patch.name === undefined ? null : cleanName(patch.name, staff);
+  if (name) await sql.run("UPDATE users SET name = ? WHERE id = ? AND name_held IS NULL", name, userId);
   // The default pawn color: only "white" or "black" (the route refuses anything else before this).
   const pawn = cleanPawnColor(patch.pawn);
   if (pawn) await sql.run("UPDATE users SET pawn_color = ? WHERE id = ?", pawn, userId);
   // A drawn icon (the icon builder), or one of the old emoji icons.
   if (isPixelIcon(patch.icon) || (typeof patch.icon === "string" && (ICONS as readonly string[]).includes(patch.icon))) {
-    await sql.run("UPDATE users SET icon = ? WHERE id = ?", patch.icon, userId);
+    await sql.run("UPDATE users SET icon = ? WHERE id = ? AND name_held IS NULL", patch.icon, userId);
   }
   return (await getUser(sql, userId))!;
 }
@@ -671,6 +755,28 @@ export async function updateProfile(sql: Sql, userId: string, patch: { name?: un
 /** The chat's opt-in (Eric, Nov 7: off by default, "stored per account"): users.chat_on, 1 on, NULL off. */
 export async function setChatOn(sql: Sql, userId: string, on: boolean): Promise<void> {
   await sql.run("UPDATE users SET chat_on = ? WHERE id = ?", on ? 1 : null, userId);
+}
+
+/** The two email choices (Dec 2; docs/decisions/2026-12-02-email-choices.md). */
+export interface EmailChoices {
+  /** Email about your account, fair play (points returned after a cheater is caught) and game updates. */
+  updates: boolean;
+  /** Email about events, sponsors and offers. */
+  offers: boolean;
+}
+
+/** The sign-up's choices as its cookie carries them ("10": updates yes, offers no); null if it's anything else. */
+export const emailChoicesOf = (raw: string | null | undefined): EmailChoices | null => (raw && /^[01][01]$/.test(raw) ? { updates: raw[0] === "1", offers: raw[1] === "1" } : null);
+
+/**
+ * Stores the email choices: at sign-up (`first`: only an account that never made them, so signing up into an account you already have
+ * keeps yours), or changed in Settings.
+ */
+export async function setEmailChoices(sql: Sql, userId: string, c: Partial<EmailChoices>, first = false): Promise<void> {
+  const sets = [...(c.updates !== undefined ? ["email_updates = ?"] : []), ...(c.offers !== undefined ? ["email_offers = ?"] : [])];
+  if (!sets.length) return;
+  const vals = [...(c.updates !== undefined ? [c.updates ? 1 : 0] : []), ...(c.offers !== undefined ? [c.offers ? 1 : 0] : [])];
+  await sql.run(`UPDATE users SET ${sets.join(", ")} WHERE id = ?${first ? " AND email_updates IS NULL AND email_offers IS NULL" : ""}`, ...vals, userId);
 }
 
 export async function markAgeOk(sql: Sql, userId: string, now: number): Promise<void> {
@@ -693,10 +799,19 @@ export async function signInWithIdentity(
   current: User | null,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null } = {},
+  extra: SignInExtra = {},
   now: number,
 ): Promise<User> {
   return (await signIn(sql, current, kind, value, extra, now, true))!;
+}
+
+/**
+ * The account a sign-in landed on, with any counts a deleted account kept by its email or Google id taken back (purchases.ts
+ * restoreCounts, Dec 3: refunds and chargebacks counted and a hold follow the person, not the account).
+ */
+async function withCounts(sql: Sql, u: User | null, now: number): Promise<User | null> {
+  if (u) await restoreCounts(sql, u, now);
+  return u;
 }
 
 /**
@@ -706,7 +821,7 @@ export async function signInWithIdentity(
  * on. Anything else (an identity with no account, which would make one or turn a guest into one; an account from before the
  * question) is null, and nothing is written: the device is asked first.
  */
-export async function signInIfAnswered(sql: Sql, current: User | null, kind: "google" | "email", value: string, extra: { email?: string | null } = {}, now: number): Promise<User | null> {
+export async function signInIfAnswered(sql: Sql, current: User | null, kind: "google" | "email", value: string, extra: SignInExtra = {}, now: number): Promise<User | null> {
   return signIn(sql, current, kind, value, extra, now, false);
 }
 
@@ -733,16 +848,102 @@ async function signIn(
   current: User | null,
   kind: "google" | "email",
   value: string,
-  extra: { email?: string | null },
+  extra: SignInExtra,
+  now: number,
+  answered: boolean,
+): Promise<User | null> {
+  return withCounts(sql, await signInTo(sql, current, kind, value, extra, now, answered), now);
+}
+
+/**
+ * A statement for the start of a sign-in's batch that writes nothing while `cond` (SQL on the users row `?`) holds and fails the batch
+ * once it doesn't (meta.value is NOT NULL), so nothing in it lands: another tab's sign-in changed the row since it was read (the outside
+ * audit of Dec 4, finding 4). signInTo then runs once more on the row as it is now.
+ */
+const stillSo = (cond: string, ...params: unknown[]) => stmt(`INSERT INTO meta (key, value) SELECT 'sign-in-guard', NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE ${cond})`, ...params);
+
+async function signInTo(
+  sql: Sql,
+  current: User | null,
+  kind: "google" | "email",
+  value: string,
+  extra: SignInExtra,
+  now: number,
+  answered: boolean,
+  again = false,
+): Promise<User | null> {
+  try {
+    return await signInOnce(sql, current, kind, value, extra, now, answered);
+  } catch (e) {
+    // (A batch's guard failed, or a write lost a race to another tab's sign-in: once more, with the signed-in row read fresh, as if this
+    // sign-in had come after the other. A second failure is a real one. The first is logged, so a real failure the retry got past, or
+    // that fails again, still shows: the review of #1244, R6.)
+    if (again) throw e;
+    console.log(`sign-in: tried once more after: ${String(e)}`);
+    return signInTo(sql, current ? await getUser(sql, current.id) : null, kind, value, extra, now, answered, true);
+  }
+}
+
+const SIGN_IN_READ = "SELECT id, name, icon, email, google_sub, created_at, age_ok_at, name_held FROM users";
+
+/**
+ * What a Google sign-in brings besides its id (api.ts reads it from Google's ID token): `email`, its address when Google marks it
+ * verified, and `link`, true when Google is also the authority for that address (googleVouches), so the sign-in may link to the account
+ * that has it (googleLink). An email sign-in brings nothing.
+ */
+export type SignInExtra = { email?: string | null; link?: boolean };
+
+/**
+ * Whether Google is the authority for a verified address (the review of #1244, R2; Google's sign-in guidance): a Gmail address, or one in
+ * the Workspace domain the ID token's `hd` names. For any other address (a Google account made with a Yahoo, school or work address), the
+ * verified mark says only that the address was confirmed when the Google account was made: its holder may have changed since (a
+ * university's `jo@uni.edu` given to a new person). An email code proves the mailbox today, so only these addresses link.
+ */
+export function googleVouches(email: string | null | undefined, hd: unknown): boolean {
+  const e = cleanEmail(email);
+  if (!e) return false;
+  return /@(gmail|googlemail)\.com$/.test(e) || (typeof hd === "string" && hd.length > 0 && e.endsWith(`@${hd.toLowerCase()}`));
+}
+
+/**
+ * The account a Google sign-in links to (the outside audit of Dec 4, finding 4): a Google account new to us whose verified `email` is an
+ * account's with no Google account yet, when Google vouches for the address (`extra.link`), signing in signed out, as a guest, or from an
+ * account that has a Google account of its own (as if signed out first: the review of #1244, R5). Its holder signed up with an email code
+ * and later chose Google on another device; before, that made a second account. An address Google vouches for proves the same mailbox an
+ * email code does, so it opens nothing a code wouldn't. Null: no such account, the Google account is ours already, no `link`, or you're
+ * signed in to an account without one (adding a way in attaches it to the account you're on, as before). An account with a Google account
+ * keeps it, and the new one is its own. signInTo links it; fair play's signInBan checks it first, as the account being signed in to, and
+ * its evasionAccount never links (`link: false`).
+ */
+export async function googleLink(sql: Sql, current: User | null, sub: string, extra: SignInExtra): Promise<(User & { age_ok_at: number | null }) | null> {
+  const verified = extra.link ? cleanEmail(extra.email) : null;
+  if (!verified || (current && !current.google_sub && current.email)) return null;
+  if (await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", sub)) return null;
+  return sql.first<User & { age_ok_at: number | null }>(`${SIGN_IN_READ} WHERE email = ? AND google_sub IS NULL`, verified);
+}
+
+async function signInOnce(
+  sql: Sql,
+  current: User | null,
+  kind: "google" | "email",
+  value: string,
+  extra: SignInExtra,
   now: number,
   answered: boolean,
 ): Promise<User | null> {
   const col = kind === "google" ? "google_sub" : "email";
-  const found = await sql.first<User & { age_ok_at: number | null }>(`SELECT id, name, icon, email, google_sub, created_at, age_ok_at FROM users WHERE ${col} = ?`, value);
+  const byIdentity = await sql.first<User & { age_ok_at: number | null }>(`${SIGN_IN_READ} WHERE ${col} = ?`, value);
+  const link = !byIdentity && kind === "google" ? await googleLink(sql, current, value, extra) : null;
+  const found = byIdentity ?? link;
   // (Not answered on this device: only into an account that has, checked before anything is moved or made.)
   if (!answered && (found ? found.age_ok_at === null : !(await attachAnswered(sql, current, col)))) return null;
   if (found) {
     const { age_ok_at: _answeredAt, ...owner } = found;
+    if (link) {
+      // (Only while it still has no Google account: the guard fails the batch if another sign-in gave it one meanwhile.)
+      await sql.batch([stmt("UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL", value, owner.id), stillSo("id = ? AND google_sub = ?", owner.id, value)]);
+      owner.google_sub = value;
+    }
     if (current && current.id !== owner.id && !current.email && !current.google_sub) {
       // A guest signing in to an existing account: its matches, items, coins, reports, fair-play and chat files and the rest join
       // the account and the guest goes, in one batch (one transaction), so nothing lands halfway: a buy in another tab
@@ -751,6 +952,8 @@ async function signIn(
       // id, where deleting the account couldn't reach it, and a case can't be shed by signing in
       // (docs/decisions/2026-10-16-integrity-followups.md).
       await sql.batch([
+        // (Only while it's still a guest: another tab may have signed it up meanwhile, and a signed-up account is never deleted here.)
+        stillSo("id = ? AND email IS NULL AND google_sub IS NULL", current.id),
         // (The guest's open solo game (xp.ts): if real (SOLO_ABANDON), recorded as left first, so the loss moves with its results; then
         // taken off, as nothing could reach it under the guest's id.)
         ...abandonStatements(current.id, {}),
@@ -764,6 +967,8 @@ async function signIn(
         ...tokenMoves(current.id, owner.id),
         // (The balances themselves, with their ledger legs: ledger.ts.)
         ...mergeMoves(current.id, owner.id, now),
+        // (The mode ranks, Nov 30: before rankedMoves, whose last step deletes the guest's marks left over.)
+        ...modeMoves(current.id, owner.id),
         ...rankedMoves(current.id, owner.id),
         // (Quests, Nov 9: the guest's go; the account keeps its own. What they paid is in the balances moved above.)
         ...questDeletes(current.id),
@@ -772,25 +977,56 @@ async function signIn(
         ...towerMoves(current.id, owner.id, now, { party: await holdsPartyCopy(sql, current.id) }),
         // (The guest's calls to the engine server today: the account's own count stands.)
         stmt("DELETE FROM engine_calls WHERE user_id = ?", current.id),
+        // (The guest's 50 v 50 claim today, Dec 2: the account plays without one; the device's day stays used.)
+        ...guestCrowdDeletes(current.id),
         stmt("DELETE FROM sessions WHERE user_id = ?", current.id),
         ...socialDeletes(current.id),
         stmt("DELETE FROM users WHERE id = ?", current.id),
       ]);
+      // (A held guest's hold is the account's now, its name and icon reset: chatModMoves.)
+      if (current.name_held) Object.assign(owner, await sql.first<Pick<User, "name" | "icon" | "name_held">>("SELECT name, icon, name_held FROM users WHERE id = ?", owner.id));
     }
-    if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return (await getUser(sql, owner.id))!;
+    if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
+    // (A Google sign-in to an account: its Google id kept as fair play keeps a banned or pooled account's others, as one attached below
+    // is; nothing is written for any other account. Every time, not only as it's linked: a retry after a link that landed (its guest's
+    // merge failing on another tab's change) finds the account by its Google id, with no link left to see: the review of #1244, R4.)
+    if (kind === "google") return keptIdentities(sql, owner, now);
     return owner;
   }
   if (current && !current[col]) {
-    await sql.run(`UPDATE users SET ${col} = ? WHERE id = ?`, value, current.id);
+    // (A guest signing up in place: its sessions end in the same batch that gives it the identity, so a guest token copied off a shared
+    // computer is never the account's, not even until signInAs ends it (the review of #1193, S1). A guest has only the one session, and
+    // signInAs gives the browser a new one. A signed-in account adding a way in keeps its other devices.)
+    const guest = !current.email && !current.google_sub;
+    // (A guest signing up is a sign-up, counted for the day; one that had already finished a game played as a guest first. Counts only:
+    // funnel.ts.)
+    const played = guest && !!(await sql.first("SELECT 1 AS one FROM results WHERE user_id = ? LIMIT 1", current.id));
+    const counts = guest ? [funnelStmt("signup", now), ...(played ? [funnelStmt("signupAfterGuest", now)] : [])] : [];
+    // (Only while it has none of this kind: two tabs adding two different ones never leave the second in place of the first.)
+    await sql.batch([
+      stmt(`UPDATE users SET ${col} = ? WHERE id = ? AND ${col} IS NULL`, value, current.id),
+      stillSo(`id = ? AND ${col} = ?`, current.id, value),
+      ...(guest ? [stmt("DELETE FROM sessions WHERE user_id = ?", current.id)] : []),
+      ...counts,
+    ]);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email);
-    return (await getUser(sql, current.id))!;
+    return keptIdentities(sql, (await getUser(sql, current.id))!, now);
   }
   const id = randomToken(12);
   // A new account is "Player" until its owner picks a name: never their Google name or the start of their email,
   // which everyone would see (docs/decisions/2026-10-15-delete-my-account-and-download-my-data.md).
-  await sql.run(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now);
+  await sql.batch([stmt(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now), funnelStmt("signup", now)]);
   if (kind === "google") await adoptGoogleEmail(sql, id, extra.email);
   return (await getUser(sql, id))!;
+}
+
+/**
+ * A banned or pooled account's new email or Google id kept as fair play keeps its others (fairplay-schema.ts keepIdentities): a pooled guest
+ * signing up in place keeps its case, so setCase never runs again for it (the #1169 review's S3). Answers the account.
+ */
+async function keptIdentities(sql: Sql, u: User, now: number): Promise<User> {
+  await sql.batch(keepIdentities(u.id, now, await identityHashes(u)));
+  return u;
 }
 
 /**
@@ -806,70 +1042,190 @@ async function adoptGoogleEmail(sql: Sql, userId: string, email: string | null |
 
 // ---------------- Email codes ----------------
 
-const CODE_MINUTES = 10;
-const RESEND_SECONDS = 30;
-const SENDS_PER_HOUR = 5;
-const MAX_ATTEMPTS = 5;
+// (The numbers: SIGN_IN in settings.ts. The rules: docs/decisions/2026-12-03-signin-codes.md, the accounts audit's issues 2 and 3.)
+const HOUR = 3_600_000;
+const CODE_DAY = 86_400_000;
 
-export type CodeStart = { ok: true; code: string } | { ok: false; message: string };
+export type CodeStart =
+  /** Emailed: a new code, or (`again`) the live one sent again. `long`: a long code (past the address's wrong codes for the day). */
+  | { ok: true; code: string; again: boolean; long: boolean }
+  /** Not emailed (the hour's sends are used), but the newest code emailed to the address still works: the app asks for it. */
+  | { ok: true; code: null; again: true; long: boolean }
+  | { ok: false; message: string };
+
+/** The lines a refused code says (api.ts answers them). */
+export const CODE_LINES = {
+  justSent: "A code was just sent. Wait a few seconds and try again.",
+  hour: "Too many codes for this address. Try again in an hour.",
+  keep: "We've already emailed this address a code. Enter the code from the newest email; it still works.",
+  wrongDay: "Too many wrong codes were tried for this address today, so this code stopped working. Send a new one and we'll email you a longer code.",
+} as const;
+
+const keys = new Map<string, Promise<CryptoKey>>();
+/** HMAC-SHA256 of `text` under the Worker's key (codeKey in api.ts: never stored, never in D1), as hex. */
+async function hmac(key: string, text: string): Promise<Uint8Array> {
+  let k = keys.get(key);
+  if (!k) {
+    k = crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    if (keys.size > 8) keys.clear();
+    keys.set(key, k);
+  }
+  return new Uint8Array(await crypto.subtle.sign("HMAC", await k, new TextEncoder().encode(text)));
+}
+const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+/**
+ * A code as the row keeps it (Dec 3: keyed, so a copy of the database alone can't turn a hash back into its code; a plain sha256 of
+ * a 6-digit code reverses in a million tries). What was typed is cleaned first as core's cleanCode cleans a long code (a 6-digit one's
+ * digits stay as they are): a pasted code with its dash or spaces is the same code.
+ */
+export const codeHash = async (key: string, email: string, code: string) => hex(await hmac(key, `code:${email}:${cleanCode(String(code).slice(0, 64), true)}`));
+/**
+ * The code a row's seed stands for (only with the key): the same code can be emailed again without the row holding it. `long`:
+ * SIGN_IN.longLength characters of LONG_ALPHABET, 5 bits of the key's hash each (1 in about 10^15 for a guess); else 6 digits.
+ */
+async function codeOf(key: string, email: string, seed: string, long: boolean): Promise<string> {
+  const b = await hmac(key, `seed:${email}:${seed}`);
+  if (long) return Array.from({ length: SIGN_IN.longLength }, (_, i) => LONG_ALPHABET[b[i]! & 31]!).join("");
+  return String((((b[0]! << 24) | (b[1]! << 16) | (b[2]! << 8) | b[3]!) >>> 0) % 1_000_000).padStart(6, "0");
+}
 
 /**
- * Sign-in code records go an hour after their last code was sent (by then it has expired and its hour's count is
- * spent): the Worker's 15-minute schedule runs this (index.ts), so none stays much past the hour.
+ * Sign-in code records go once nothing in them is needed: an hour after their last code was sent (by then it has expired and its
+ * hour's count is spent), and not while the address's wrong codes today still count (a day from the first: until then its codes are
+ * long). The Worker's 15-minute schedule runs this (index.ts).
  */
 export async function purgeEmailCodes(sql: Sql, now: number): Promise<void> {
-  await sql.run("DELETE FROM email_codes WHERE sent_at < ?", now - 3_600_000);
+  await sql.run("DELETE FROM email_codes WHERE sent_at < ? AND (wrong_at IS NULL OR wrong_at < ?)", now - HOUR, now - CODE_DAY);
 }
 
-/** A fresh 6-digit sign-in code for an address (rate-limited). */
-export async function startEmailCode(sql: Sql, email: string, now: number): Promise<CodeStart> {
-  const n = crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
-  const code = String(n).padStart(6, "0");
-  // One statement checks the limits and records the send, so starts at once can't all pass them and send more emails
-  // (docs/decisions/2026-10-16-integrity-followups.md): it writes the code only if the last one went RESEND_SECONDS
-  // ago or more and the hour has sends left (a new hour starts the count again). Only the start that wrote it sends it.
-  const sent = await sql.first<{ sent: number }>(
-    `INSERT INTO email_codes (email, code_hash, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES (?1, ?2, ?3, 0, ?4, ?4, 1)
-     ON CONFLICT (email) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at,
-       hour_start = CASE WHEN ?4 - hour_start > ?7 THEN ?4 ELSE hour_start END,
-       sends_this_hour = CASE WHEN ?4 - hour_start > ?7 THEN 1 ELSE sends_this_hour + 1 END
-     WHERE ?4 - sent_at >= ?5 AND (?4 - hour_start > ?7 OR sends_this_hour < ?6)
-     RETURNING 1 AS sent`,
+/** Whether the address is past its wrong codes for the day (SQL over an email_codes row; `now` and `n` are the statement's parameters). */
+const pastWrongs = (now: string, n: string, day: string) => `(COALESCE(wrong_n, 0) >= ${n} AND wrong_at IS NOT NULL AND ${now} - wrong_at < ${day})`;
+
+/**
+ * A sign-in code for an address, to email (`key`: the Worker's, codeKey in api.ts). One statement checks the limits and records the
+ * send, so starts at once can't all pass them and send more emails (docs/decisions/2026-10-16-integrity-followups.md):
+ *   - one send per SIGN_IN.resendSeconds and SIGN_IN.sendsPerHour an hour (a new hour starts the count again);
+ *   - while the address has a live code, the send is that same code again, never a new one: a stranger asking for the owner's address
+ *     can't void the code the owner is about to type (and their request only emails the owner the owner's code);
+ *   - the hour's last send keeps its code working until the hour is up, so a stranger using up the hour never leaves the owner without
+ *     a code that works (nothing a stranger does ends it early: verifyEmailCode). Asked again then, the answer is `code: null`: no
+ *     email, and the app asks for the code already sent;
+ *   - past SIGN_IN.wrongPerDay wrong codes today, a new code is long (`long`). The 6-digit code the last of them ended is replaced at the
+ *     next request whatever the hour's count (once a day at most: the next is long, and no wrong code ends that), so the owner is never
+ *     left without a code (docs/decisions/2026-12-03-long-codes.md).
+ */
+export async function startEmailCode(sql: Sql, email: string, now: number, key: string): Promise<CodeStart> {
+  const seed = randomToken(12);
+  const [short, long] = await Promise.all([codeOf(key, email, seed, false), codeOf(key, email, seed, true)]);
+  const S = SIGN_IN;
+  // (?4 now, ?5 the resend gap, ?6 the hour's sends, ?7 an hour, ?8 a code's life, ?9 the long code's hash, ?10 wrong codes a day, ?11 a
+  // day. A 6-digit code is never live past the day's wrong codes: their last ends it.)
+  const live = "(code_seed IS NOT NULL AND expires_at >= ?4)";
+  const past = pastWrongs("?4", "?10", "?11");
+  const reset = "(?4 - hour_start > ?7)";
+  const count = `(CASE WHEN ${reset} THEN 1 ELSE sends_this_hour + 1 END)`;
+  const windowEnd = `((CASE WHEN ${reset} THEN ?4 ELSE hour_start END) + ?7)`;
+  const sent = await sql.first<{ seed: string; long: number }>(
+    `INSERT INTO email_codes (email, code_hash, code_seed, code_long, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES (?1, ?2, ?3, 0, ?4 + ?8, 0, ?4, ?4, 1)
+     ON CONFLICT (email) DO UPDATE SET
+       code_hash = CASE WHEN ${live} THEN code_hash WHEN ${past} THEN ?9 ELSE excluded.code_hash END,
+       code_seed = CASE WHEN ${live} THEN code_seed ELSE excluded.code_seed END,
+       code_long = CASE WHEN ${live} THEN code_long WHEN ${past} THEN 1 ELSE 0 END,
+       attempts = CASE WHEN ${live} THEN attempts ELSE 0 END,
+       expires_at = MAX(CASE WHEN ${live} THEN MAX(expires_at, ?4 + ?8) ELSE ?4 + ?8 END, CASE WHEN ${count} >= ?6 THEN ${windowEnd} ELSE 0 END),
+       sent_at = ?4,
+       hour_start = CASE WHEN ${reset} THEN ?4 ELSE hour_start END,
+       sends_this_hour = ${count}
+     WHERE ?4 - sent_at >= ?5 AND (${reset} OR sends_this_hour < ?6 OR (${past} AND COALESCE(code_long, 0) = 0))
+     RETURNING code_seed AS seed, code_long AS long`,
     email,
-    await sha256(`${email}:${code}`),
-    now + CODE_MINUTES * 60_000,
+    await codeHash(key, email, short),
+    seed,
     now,
-    RESEND_SECONDS * 1000,
-    SENDS_PER_HOUR,
-    3_600_000,
+    S.resendSeconds * 1000,
+    S.sendsPerHour,
+    HOUR,
+    S.codeMinutes * 60_000,
+    await codeHash(key, email, long),
+    S.wrongPerDay,
+    CODE_DAY,
   );
-  if (sent) return { ok: true, code };
-  // Refused: the resend gap, or the hour's limit (the read only picks the message).
-  const row = await sql.first<{ sent_at: number }>("SELECT sent_at FROM email_codes WHERE email = ?", email);
-  if (row && now - row.sent_at < RESEND_SECONDS * 1000) return { ok: false, message: "A code was just sent. Wait a few seconds and try again." };
-  return { ok: false, message: "Too many codes for this address. Try again in an hour." };
+  if (sent) {
+    const isLong = sent.long === 1;
+    if (sent.seed === seed) return { ok: true, code: isLong ? long : short, again: false, long: isLong };
+    return { ok: true, code: await codeOf(key, email, sent.seed, isLong), again: true, long: isLong };
+  }
+  // Refused (the read only picks the answer): the resend gap, or the hour's sends (with a code that still works, or none).
+  const row = await sql.first<{ sent_at: number; expires_at: number; code_seed: string | null; code_long: number | null }>(
+    "SELECT sent_at, expires_at, code_seed, code_long FROM email_codes WHERE email = ?",
+    email,
+  );
+  if (row && now - row.sent_at < S.resendSeconds * 1000) return { ok: false, message: CODE_LINES.justSent };
+  if (row && row.code_seed !== null && row.expires_at >= now) return { ok: true, code: null, again: true, long: row.code_long === 1 };
+  return { ok: false, message: CODE_LINES.hour };
 }
 
 /**
- * Checks a code; it works once, for 10 minutes, with 5 tries. `keep`: a right code is reported but left live, for a sign-in that
- * must ask the age question before it can finish (docs/decisions/2026-11-12-signin-without-age.md): the finish sends the same code
- * again, and that check uses it up. Every check counts a try either way.
+ * Checks a code (`key`: the Worker's, as startEmailCode); it works once, for SIGN_IN.codeMinutes (or until the hour is up: startEmailCode).
+ * `keep`: a right code is reported but left live, for a sign-in that must ask the age question before it can finish
+ * (docs/decisions/2026-11-12-signin-without-age.md): the finish sends the same code again, and that check uses it up. A wrong code never
+ * ends the code early, so a stranger's guesses can't take the owner's code away (the review of #1193, Dec 3), with one exception: a wrong
+ * 6-digit code counts toward the address's SIGN_IN.wrongPerDay, and the last of them ends it (more guesses at 6 digits would be too
+ * many). The codes emailed after it that day are long, and a wrong code against one is not even recorded.
  */
-export async function verifyEmailCode(sql: Sql, email: string, code: string, now: number, keep = false): Promise<boolean> {
-  // One statement, so checks at once can't share a code or a try (docs/decisions/2026-10-16-sign-in-races.md): it
-  // counts the try while the code is live with tries left, and uses the code up if it's right (unless kept). Only the check whose
-  // statement used it up gets in.
-  const hash = await sha256(`${email}:${String(code).trim()}`);
+export async function verifyEmailCode(sql: Sql, email: string, code: string, now: number, key: string, keep = false): Promise<boolean> {
+  // One statement, so checks at once can't share a code or a count (docs/decisions/2026-10-16-sign-in-races.md): it counts the check
+  // while the code is live, and uses the code up if it's right (unless kept). Only the check whose statement used it up gets in.
+  // (?3 now, ?4 keep, ?5 wrong codes a day, ?6 a day; `day`: the address's day is over, so its count starts again.)
+  const day = "(wrong_at IS NULL OR ?3 - wrong_at >= ?6)";
+  const wrongs = `(CASE WHEN ${day} THEN 1 ELSE COALESCE(wrong_n, 0) + 1 END)`;
   const row = await sql.first<{ ok: number }>(
-    `UPDATE email_codes SET attempts = attempts + 1, expires_at = CASE WHEN code_hash = ?1 AND ?5 = 0 THEN 0 ELSE expires_at END
-     WHERE email = ?2 AND expires_at >= ?3 AND attempts < ?4 RETURNING code_hash = ?1 AS ok`,
-    hash,
+    `UPDATE email_codes SET attempts = attempts + 1,
+       expires_at = CASE WHEN code_hash = ?1 THEN (CASE WHEN ?4 = 1 THEN expires_at ELSE 0 END) WHEN ${wrongs} >= ?5 THEN 0 ELSE expires_at END,
+       wrong_at = CASE WHEN code_hash = ?1 THEN wrong_at WHEN ${day} THEN ?3 ELSE wrong_at END,
+       wrong_n = CASE WHEN code_hash = ?1 THEN wrong_n ELSE ${wrongs} END
+     WHERE email = ?2 AND code_seed IS NOT NULL AND expires_at >= ?3 AND (COALESCE(code_long, 0) = 0 OR code_hash = ?1)
+     RETURNING code_hash = ?1 AS ok`,
+    await codeHash(key, email, code),
     email,
     now,
-    MAX_ATTEMPTS,
     keep ? 1 : 0,
+    SIGN_IN.wrongPerDay,
+    CODE_DAY,
   );
   return row?.ok === 1;
+}
+
+/**
+ * What a refused check says about the address's code: `ended`, its 6-digit code was ended by its wrong codes today (the next code is
+ * long; not once a long code is out, as a wrong code then is only wrong), and `long`, its live code is a long one (the app's field takes
+ * it, and the refusal is counted for ops: api.ts). The delta review of #1193, S1 and N2.
+ */
+export async function codeState(sql: Sql, email: string, now: number): Promise<{ ended: boolean; long: boolean }> {
+  const row = await sql.first<{ ended: number; long: number }>(
+    `SELECT ${pastWrongs("?2", "?3", "?4")} AND COALESCE(code_long, 0) = 0 AS ended, (code_long = 1 AND code_seed IS NOT NULL AND expires_at >= ?2) AS long FROM email_codes WHERE email = ?1`,
+    email,
+    now,
+    SIGN_IN.wrongPerDay,
+    CODE_DAY,
+  );
+  return { ended: row?.ended === 1, long: row?.long === 1 };
+}
+
+/**
+ * A too-young answer to the question a sign-in by email waited on (api.ts, POST /api/auth/age; the review of #1225, S5): the address's
+ * code record goes at once, so nothing of an address typed on that device stays with us. Only with the address's live code (one
+ * statement), so nobody can delete a record that isn't theirs; a wrong code changes nothing and the caller is told nothing either way.
+ * docs/decisions/2026-12-04-landing-review-fixes.md.
+ */
+export async function forgetEmailCode(sql: Sql, email: string, code: string, now: number, key: string): Promise<boolean> {
+  const row = await sql.first<{ email: string }>(
+    "DELETE FROM email_codes WHERE email = ?1 AND code_seed IS NOT NULL AND expires_at >= ?3 AND code_hash = ?2 RETURNING email",
+    email,
+    await codeHash(key, email, code),
+    now,
+  );
+  return !!row;
 }
 
 /** A code spent without signing in (a sign-in refused for a ban, api.ts): it can't be checked again. */
@@ -928,13 +1284,31 @@ const count = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Mat
 const flag = (b: unknown) => (b === true ? 1 : b === false ? 0 : null);
 /** A move in SAN (e.g. Nxe5, O-O-O, e8=Q+), or null. */
 export const cleanSan = (m: unknown) => (typeof m === "string" && /^(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?$/.test(m) ? m : null);
+/** The largest average move score a result keeps (either sign): far past any real one, so only a made-up value is held to it. */
+const AVG_SCORE_MAX = 1_000_000;
 
 /**
  * `once.since`: written only if this account has no result from this online lobby (`r.lobby`) since then (a lobby writing it again).
  * `once.soloGame` (a solo result: its game's id, the device's word): written only if this account has no result of that game yet,
  * its own or the loss recorded when it was left (xp.ts abandonStatements, SOLO_ABANDON), and kept on the row for the next.
  */
-export async function recordResult(sql: Sql, userId: string, r: MatchResult, now: number, once?: { since: number } | { soloGame: string }): Promise<void> {
+/**
+ * A mode rank's part of an online result's batch (mode-ranks.ts recordCrowdResult; never from an app): `pre` runs first (the rank's
+ * guarded write, a leave's mark), `guard` is one more condition on the result row (it goes in only with the rank's write), and `rp` the
+ * rank points the match moved (null: none). `waits`: the rank isn't written with it but after it (results.rank_wait 1: Squads, a place
+ * that can't be compared yet; mode-ranks.ts recordModeRank).
+ */
+export interface ResultRankPart {
+  pre: Stmt[];
+  guard?: Stmt;
+  rp: number | null;
+  waits?: boolean;
+  /** How many opponents the rank points were measured against (null: none moved), and the player's party in the lobby (null: none). */
+  opponents?: number | null;
+  party?: string | null;
+}
+
+export async function recordResult(sql: Sql, userId: string, r: MatchResult, now: number, once?: { since: number } | { soloGame: string }, rank?: ResultRankPart): Promise<void> {
   const rating = typeof r.rating === "number" && Number.isFinite(r.rating) ? Math.round(r.rating) : null;
   const cuts = count(r.cuts);
   const strikes = count(r.strikes);
@@ -954,22 +1328,31 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
     mode === "boss" && bossId === HIDDEN_ROOM.boss && (teamWon === 1 || (typeof r.formsBeaten === "number" && Number.isFinite(r.formsBeaten)))
       ? recluseFormsBeaten(teamWon === 1, r.formsBeaten ?? 0)
       : null;
+  // (A mode rank's points only with an online lobby's result, whose rank part the server wrote: never a solo result's. A rank part that
+  // can't ride with its result (no lobby code, or one that fails the code's test, or no `since`) is refused, never dropped: dropped, its
+  // rank write and the row's guard would go, and each try would insert another result row. #1111's review, N1.)
+  const part = r.online && lobby !== null && since !== null ? rank : undefined;
+  if (rank && !part) throw new Error(`recordResult: a rank part needs an online result keyed by its lobby (${String(r.lobby)})`);
   await sql.batch([
+    ...(part?.pre ?? []),
     stmt(
       `INSERT INTO results (user_id, mode, online, placement, players, team, team_won, avg_score, rating, played_at,
          brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, lobby, ranked, held, boss_id, eval_bar, abandoned,
-         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
+         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
        ${since !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?)" : ""}
-       ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}`,
+       ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}
+       ${part?.guard ? `AND ${part.guard.sql}` : ""}`,
       userId,
       mode,
       r.online ? 1 : 0,
       Math.max(1, Math.round(r.placement)),
       Math.max(1, Math.round(r.players)),
-      r.team ?? null,
+      // (A side's letter and a finite number only: POST /api/results spreads the device's body into this, and these two were bound raw,
+      // so a row could hold up to a body's 256 KB of text: the outside audit of Dec 4, pass 2a, finding 3.)
+      r.team === "w" || r.team === "b" ? r.team : null,
       teamWon,
-      r.avgScore ?? null,
+      typeof r.avgScore === "number" && Number.isFinite(r.avgScore) ? Math.max(-AVG_SCORE_MAX, Math.min(AVG_SCORE_MAX, r.avgScore)) : null,
       rating,
       now,
       count(r.brilliant),
@@ -994,10 +1377,15 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
       ...xpColumns(r.xp),
       soloGame,
       formsBeaten,
+      part?.rp ?? null,
+      part?.waits ? 1 : null,
+      part?.rp == null ? null : (part.opponents ?? null),
+      part?.party ?? null,
       // (An account deleted mid-match gets nothing new.)
       userId,
       ...(since !== null ? [userId, lobby, since] : []),
       ...(soloGame !== null ? [userId, soloGame] : []),
+      ...(part?.guard?.params ?? []),
     ),
     // Only a ranked match moves your ranking (and not while fair play holds your results).
     ...(rated ? [stmt(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, userId)] : []),
@@ -1022,6 +1410,17 @@ export async function lobbyResult(sql: Sql, userId: string, code: string): Promi
   return row ? { mode: row.mode, placement: row.placement, players: row.players, playedAt: row.played_at } : null;
 }
 
+/** One mode's results added up for an account (profile's stats): SQL's sums, null over no rows. */
+interface ModeSums {
+  mode: string;
+  matches: number;
+  wins: number | null;
+  finals: number | null;
+  total: number | null;
+  best: number | null;
+  team_wins: number | null;
+}
+
 export interface ModeStats {
   matches: number;
   wins: number;
@@ -1032,7 +1431,7 @@ export interface ModeStats {
 }
 
 export interface Profile {
-  user: Pick<User, "id" | "name" | "icon"> & { signedIn: boolean; email: string | null; google: boolean; pawn: PawnColor };
+  user: Pick<User, "id" | "name" | "icon"> & { signedIn: boolean; email: string | null; google: boolean; pawn: PawnColor; nameHeld?: true };
   shop: ShopState;
   locker: LockerState;
   stats: { all: ModeStats; classic: ModeStats; crowd: ModeStats; boss: ModeStats };
@@ -1042,8 +1441,16 @@ export interface Profile {
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** Your chat ban in force and a moderator's notice you haven't seen (chat-mod.ts); missing when neither. */
   chatMod?: { block?: ChatBlock; notice?: ChatNotice };
+  /** Rank Protection (rank-protection.ts): rank points given back since you last looked, by mode (the notice shows once). */
+  pointsBack?: PointsBackNotice;
   /** Chat is on for this account (its opt-in, users.chat_on; off by default, and always for a guest: theirs is on the device). */
   chatOn: boolean;
+  /** A signed-in account's email choices (users.email_updates, email_offers; Dec 2): account, fair play and game updates; offers. */
+  emails?: EmailChoices;
+  /** A chargeback's one-time message is due (payments PR 9; purchases.ts chargeback): shown once, then POST /api/buy/notice. */
+  chargebackNotice?: true;
+  /** A guest where sign-in is set up (Dec 2, GET /api/me): whether this device or guest has played today's 50 v 50. */
+  guest?: { crowdPlayed: boolean };
   /** Your XP (Nov 9): your level and its ring come from it (core's levelOf, levelProgress). */
   xp: number;
   /**
@@ -1051,53 +1458,116 @@ export interface Profile {
    * note after a dodge. Null while PAUSE_LEAVE_PENALTIES is on (nothing applies).
    */
   leaves: RankedLeaves | null;
+  /**
+   * The 50 v 50 and Squads ranks (R2, Dec 5; mode-ranks-schema.ts modeSummary): each mode's rank, counted matches, 1st places and peak,
+   * as the public profile's `crowdRank` and `squadsRank`; null while that mode's rank isn't recorded (mode-ranks.ts modeRanksOn).
+   */
+  crowdRank: ModeSummary | null;
+  squadsRank: ModeSummary | null;
+  /**
+   * Each mode's leave rules (Dec 5: its own marks lock it alone; rankedLeaves with the mode), for home's line and note with that mode
+   * picked. A mode's null while its rank isn't recorded or PAUSE_LEAVE_PENALTIES rests the rules. No delayed queue in these modes.
+   */
+  modeLeaves: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
+  /** The day streak (Dec 3; rewards.ts userStreak, core's streak.ts): today's and the longest. Missing if it couldn't be read. */
+  streak?: StreakView;
 }
 
 /**
  * Your profile. `admins`: who's an admin (admin.ts): an admin's shop and locker have one of every item, never stored. `opts.after`: a
  * write the results wait for (GET /api/me: a solo game left, recorded as a loss first: xp.ts abandonSoloGame), beside the other reads.
  */
-export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMINS, opts: { leaves?: boolean; after?: Promise<unknown> } = {}): Promise<Profile> {
+export async function profile(
+  sql: Sql,
+  user: User,
+  admins: AdminCheck = NO_ADMINS,
+  opts: { leaves?: boolean; after?: Promise<unknown>; modes?: Partial<Record<RankMode, boolean>> } = {},
+): Promise<Profile> {
   const admin = admins(user);
   // The Welcome Crate's backfill (Nov 6): an account that has finished enough games gets it here, on its next sign-in or app load,
   // once ever (welcome.ts). Never in the way of the profile. The locker's holdings are read after it; nothing else waits on it.
   const welcome = grantWelcomeCrate(sql, user.id, Date.now()).catch((e: unknown) => console.log(`welcome crate for ${user.id}: ${String(e)}`));
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
-  const [rows, chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves] = await Promise.all([
+  // (The results: each mode's numbers added up, the latest rating that counts and the 10 latest games, never every row of the account: the
+  // outside audit of Dec 4, finding 6, as GET /api/me runs this on every app load.)
+  // (A mode's rank and leaves only while it's recorded: `opts.modes`, the caller's modeRanksOn.)
+  const now = Date.now();
+  const modeOn = (m: RankMode) => !!opts.modes?.[m];
+  // (One read of each mode's row for its summary and its leave rules: the review of #1258, N2.)
+  const modeRow = { crowd: modeOn("crowd") ? readModeRow(sql, user.id, "crowd") : null, squads: modeOn("squads") ? readModeRow(sql, user.id, "squads") : null };
+  const modeLeave = (m: RankMode) => (opts.leaves === false || !modeRow[m] ? null : rankedLeaves(sql, user.id, now, m, modeRow[m]!).catch(() => null));
+  const modeRank = (m: RankMode) => (modeRow[m] ? modeSummary(sql, user.id, m, now, modeRow[m]!).catch(() => null) : null);
+  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves] = await Promise.all([
     (opts.after ?? Promise.resolve()).then(() =>
-      sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; rating: number | null; played_at: number; ranked: number | null; held: number | null }>(
-        "SELECT mode, online, placement, players, team_won, rating, played_at, ranked, held FROM results WHERE user_id = ? ORDER BY played_at DESC",
-        user.id,
-      ),
+      Promise.all([
+        sql.all<ModeSums>(
+          "SELECT mode, COUNT(*) AS matches, SUM(placement = 1) AS wins, SUM(placement <= 4) AS finals, SUM(placement) AS total, MIN(placement) AS best, SUM(team_won = 1) AS team_wins FROM results WHERE user_id = ? GROUP BY mode",
+          user.id,
+        ),
+        sql.first<{ rating: number | null }>(`SELECT ${LATEST_RATING("?")} AS rating`, user.id),
+        sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; played_at: number }>(
+          "SELECT mode, online, placement, players, team_won, played_at FROM results WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT 10",
+          user.id,
+        ),
+      ]),
     ),
     chatStanding(sql, user.id, Date.now()).catch(() => null),
-    sql.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", user.id).catch(() => null),
+    sql
+      .first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null; chargebacks: number; chargeback_seen: number }>(
+        "SELECT chat_on, email_updates, email_offers, chargebacks, chargeback_seen FROM users WHERE id = ?",
+        user.id,
+      )
+      .catch(() => null),
     shopState(sql, user.id, admin),
     lockerState(sql, user.id, admin, welcome),
     rankedSummary(sql, user.id, admins),
     xpOf(sql, user.id),
     opts.leaves === false ? null : rankedLeaves(sql, user.id, Date.now()).catch(() => null),
+    pointsBackNotice(sql, user.id).catch(() => null),
+    userStreak(sql, user.id, Date.now()).catch(() => null),
+    modeRank("crowd"),
+    modeRank("squads"),
+    modeLeave("crowd"),
+    modeLeave("squads"),
   ]);
-  const stats = (rs: typeof rows): ModeStats => ({
-    matches: rs.length,
-    wins: rs.filter((r) => r.placement === 1).length,
-    finals: rs.filter((r) => r.placement <= 4).length,
-    avgPlacement: rs.length ? Math.round((rs.reduce((s, r) => s + r.placement, 0) / rs.length) * 10) / 10 : null,
-    best: rs.length ? Math.min(...rs.map((r) => r.placement)) : null,
-    teamWins: rs.filter((r) => r.team_won === 1).length,
-  });
+  const stats = (ms: readonly ModeSums[]): ModeStats => {
+    const sum = (k: "matches" | "wins" | "finals" | "total" | "team_wins") => ms.reduce((s, m) => s + (m[k] ?? 0), 0);
+    const matches = sum("matches");
+    const bests = ms.flatMap((m) => (m.best === null ? [] : [m.best]));
+    return {
+      matches,
+      wins: sum("wins"),
+      finals: sum("finals"),
+      avgPlacement: matches ? Math.round((sum("total") / matches) * 10) / 10 : null,
+      best: bests.length ? Math.min(...bests) : null,
+      teamWins: sum("team_wins"),
+    };
+  };
   const chatOn = chatOnRow?.chat_on === 1;
   return {
-    user: { id: user.id, name: user.name, icon: user.icon, signedIn: !!(user.email || user.google_sub), email: user.email, google: !!user.google_sub, pawn: pawnColorOf(user.pawn_color) },
+    user: {
+      id: user.id,
+      name: user.name,
+      icon: user.icon,
+      signedIn: !!(user.email || user.google_sub),
+      email: user.email,
+      google: !!user.google_sub,
+      pawn: pawnColorOf(user.pawn_color),
+      // (A moderator's reset holds the name and icon: the edit sheet shows why it's greyed.)
+      ...(user.name_held ? { nameHeld: true } : {}),
+    },
     shop,
     locker,
-    stats: { all: stats(rows), classic: stats(rows.filter((r) => r.mode === "classic")), crowd: stats(rows.filter((r) => r.mode === "crowd")), boss: stats(rows.filter((r) => r.mode === "boss")) },
-    rating: rows.find((r) => r.rating !== null && countsForRanking(r))?.rating ?? null,
+    stats: { all: stats(byMode), classic: stats(byMode.filter((m) => m.mode === "classic")), crowd: stats(byMode.filter((m) => m.mode === "crowd")), boss: stats(byMode.filter((m) => m.mode === "boss")) },
+    rating: ratingRow?.rating ?? null,
     ranked1v1,
     xp,
     leaves,
-    recent: rows.slice(0, 10).map((r) => ({
+    crowdRank,
+    squadsRank,
+    modeLeaves: { crowd: crowdLeaves, squads: squadsLeaves },
+    recent: rows.map((r) => ({
       mode: r.mode,
       online: !!r.online,
       placement: r.placement,
@@ -1106,7 +1576,12 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
       playedAt: r.played_at,
     })),
     ...(chatMod ? { chatMod } : {}),
+    ...(pointsBack ? { pointsBack } : {}),
+    ...(streak ? { streak } : {}),
     chatOn,
+    // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
+    ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
+    ...(chatOnRow && chatOnRow.chargebacks > chatOnRow.chargeback_seen ? { chargebackNotice: true as const } : {}),
   };
 }
 
@@ -1165,12 +1640,26 @@ export interface PublicProfile {
   banned: boolean;
   /** Ranked 1 v 1: the rank (the rank shown everywhere since Oct 28), the record, the peak, the streak and the recent games (null when banned, as the rating). */
   ranked1v1: RankedSummary | null;
+  /**
+   * The 50 v 50 rank (PR 3, Nov 30; mode-ranks-schema.ts modeSummary): the rank, counted matches, 1st places and the peak. Null when
+   * banned, and while 50 v 50's rank isn't recorded (mode-ranks.ts modeRanksOn: on for players since Dec 5; off while PAUSE_MODE_RANKS).
+   */
+  crowdRank: ModeSummary | null;
+  /** The Squads rank (PR 4, Nov 30): as `crowdRank`, while Squads' rank is recorded. */
+  squadsRank: ModeSummary | null;
   crowd: CrowdStats;
   boss: RaidStats;
   /** The rating after each of the last 30 rated matches, oldest first. */
   ratingHistory: number[];
   /** Boss tiers (their strengths) beaten in online raids (a solo win is the browser's word). */
   bossesBeaten: number[];
+  /**
+   * The best Battle Tower floors won, of solo climbs and of squad climbs (Dec 4: tower.ts towerBests; docs/decisions/2026-12-04-tower-squad-climbs.md),
+   * each null for none. Null: banned, or flagged by the boss results guard (left out as the tower's leaderboards leave them out: NOT_BOSS_FLAGGED).
+   */
+  towerBests: { solo: number | null; squad: number | null } | null;
+  /** Their longest day streak (Dec 3; rewards.ts userStreak): 0 for none. Null if it couldn't be read, or banned. */
+  bestStreak: number | null;
   recent: {
     mode: string;
     online: boolean;
@@ -1190,6 +1679,8 @@ export interface PublicProfile {
     playedAt: number;
     /** It counted for ranking (false: under 30% real players, solo or practice; null: from before the rule). */
     ranked: boolean | null;
+    /** A 50 v 50's or Squads' rank points (null: none moved, or that mode's rank isn't shown: its `crowdRank` / `squadsRank` null). */
+    rp: number | null;
   }[];
 }
 
@@ -1215,6 +1706,7 @@ interface ResultRow {
   forms_beaten?: number | null;
   ranked: number | null;
   held: number | null;
+  rp?: number | null;
 }
 
 /** The sum of a column over the rows that have it (null if none do). */
@@ -1250,17 +1742,20 @@ export function raidStats(rows: ResultRow[]): RaidStats {
 
 /**
  * Anyone's profile by account id (null if there's no such account). `admins`: who's an admin (admin.ts), so an admin's
- * look has the admin copies they wear (the email is read only for that, never answered).
+ * look has the admin copies they wear (the email is read only for that, never answered). `modeRanks`: which mode ranks are recorded
+ * here now (mode-ranks.ts modeRanksOn, by mode; true: every one): their entries and their rank points shown.
  */
-export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS): Promise<PublicProfile | null> {
+export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
+  const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
   const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null }>(
-    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ?",
+    // (A closed account is seen as a deleted one, Dec 2: no profile, as for an id that's gone.)
+    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ? AND closed_at IS NULL",
     userId,
   );
   if (!u) return null;
   const rows = await sql.all<ResultRow>(
     `SELECT mode, online, placement, players, team, team_won, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes,
-       strikes_survived, survived, last_stand, boss_elo, boss_id, forms_beaten, ranked, held
+       strikes_survived, survived, last_stand, boss_elo, boss_id, forms_beaten, ranked, held, rp
      FROM results WHERE user_id = ? ORDER BY played_at DESC, id DESC`,
     userId,
   );
@@ -1268,12 +1763,13 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
   let top: number | null = null;
   if (rating !== null) {
     // (The engine pool is left out of everyone's "Top N%": a pooled player's own is worked out among the rest and them, so it looks
-    // as ever: fairplay.ts, NOT_POOLED. Test accounts likewise: test-accounts.ts.)
+    // as ever: fairplay.ts, NOT_POOLED. Test accounts likewise: test-accounts.ts. Closed accounts too, seen as deleted ones (Dec 2):
+    // a closed account has no profile, so its own isn't shown.)
     const pooled = (await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", userId))?.status === "pool";
     const self = pooled || u.test === 1 ? 1 : 0;
-    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
+    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
     if (total >= FRONT_DOOR.percentileMinPlayers) {
-      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
+      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
       top = topPercent(above + 1, total);
     }
   }
@@ -1295,6 +1791,8 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
     topPercent: banned ? null : top,
     banned,
     ranked1v1: banned ? null : await rankedSummary(sql, u.id, admins),
+    crowdRank: banned || !shown("crowd") ? null : await modeSummary(sql, u.id, "crowd", now),
+    squadsRank: banned || !shown("squads") ? null : await modeSummary(sql, u.id, "squads", now),
     level: levelOf(await xpOf(sql, u.id)),
     crowd: crowdStats(rows.filter((r) => r.mode === "crowd")),
     boss: raidStats(raids),
@@ -1304,6 +1802,9 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       .map((r) => r.rating!)
       .reverse(),
     bossesBeaten: [...new Set(raids.filter((r) => r.online === 1 && r.team_won === 1 && r.boss_elo !== null).map((r) => r.boss_elo!))].sort((a, b) => a - b),
+    towerBests:
+      banned || !(await sql.first(`SELECT 1 AS x WHERE ${NOT_BOSS_FLAGGED("?")}`, u.id)) ? null : await towerBests(sql, u.id).then((b) => ({ solo: b.solo || null, squad: b.party || null })),
+    bestStreak: banned ? null : await userStreak(sql, u.id, Date.now()).then((s) => s.best, () => null),
     recent: rows.slice(0, 10).map((r) => ({
       mode: r.mode,
       online: !!r.online,
@@ -1319,6 +1820,7 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
       formsBeaten: r.forms_beaten ?? null,
       playedAt: r.played_at,
       ranked: r.ranked === null ? null : r.ranked === 1,
+      rp: !banned && shown(r.mode) ? (r.rp ?? null) : null,
     })),
   };
 }
@@ -1374,27 +1876,41 @@ async function storeChatPicks(sql: Sql, userId: string, kind: ChatPickKind, ids:
 
 /**
  * Quick chat: the lines and/or emoji a player picked in their profile, in their order. Each is cleaned (known lines
- * of that kind, from packs they own, no repeats, at most the cap); null puts that kind back to the defaults.
+ * of that kind, from packs they own, no repeats, at most the cap); null puts that kind back to the defaults, and so does a list with
+ * nothing left once cleaned.
  */
 export async function setChatPicks(sql: Sql, userId: string, body: { lines?: unknown; emoji?: unknown }, admin = false): Promise<ShopState> {
   const packs = ownedChatPacks((await shopState(sql, userId)).owned);
   for (const kind of ["lines", "emoji"] as const) {
     const v = body[kind];
     if (v === null) await storeChatPicks(sql, userId, kind, null);
-    else if (Array.isArray(v)) await storeChatPicks(sql, userId, kind, cleanChatPickList(v, kind, packs));
+    else if (Array.isArray(v)) {
+      // (Picks that were all lines since gone, as an app loaded before Dec 3 sends its Unicode emoji: back to the defaults, never an
+      // empty row nobody chose. The review of #1228, N4. An empty list sent stays empty: they cleared it.)
+      const clean = cleanChatPickList(v, kind, packs);
+      await storeChatPicks(sql, userId, kind, clean.length || !v.length ? clean : null);
+    }
   }
   return shopState(sql, userId, admin);
 }
+
+/** A coin spend that didn't go through (a change meanwhile, twice; no request id): nothing was charged. */
+export const SPEND_RETRY = "That didn't go through. Try again.";
 
 /**
  * Gets an item (free while SHOP_FREE is on, otherwise paid in coins). What you really own decides (an admin copy is
  * never one: it neither stops nor pays for a real one); `admin` only shapes the shop it answers with, as shopState's.
  */
+/** A retired chat pack's refusal (core/chat.ts `retired`). */
+export const RETIRED_PACK_OFF_SALE = "That pack is off sale while it's redrawn.";
+
 export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: number, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; message: string }> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
   if (!item) return { ok: false, message: "That item isn't in the shop." };
   const state = await shopState(sql, userId);
   if (state.owned.includes(item.id)) return { ok: true, shop: admin ? await shopState(sql, userId, true) : state };
+  // (A chat pack retired from chat, the Unicode emoji, Dec 3: off sale until it's redrawn. Owners keep it.)
+  if (item.slot === "chat" && chatPack(item.look.pack ?? "")?.retired) return { ok: false, message: RETIRED_PACK_OFF_SALE };
   const price = SHOP_FREE ? 0 : item.price;
   if (price > state.coins) return { ok: false, message: "Not enough coins." };
   // One op in the ledger (`shop:<ledger id>:<item>`; ledger.ts), as one transaction (D1's batch: all of it or none), as another buy
@@ -1403,9 +1919,11 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // once (the second is the same op); two items at once can't go below zero. The coins: earned first, then bought (Nov 26,
   // purchases.ts applySpend: planned from a fresh read, guarded on it, planned again once if something changed meanwhile).
   const me = await ledgerAccount(sql, userId);
+  // (Its op: `shop:<ledger id>:<item>`, then `…:r<n>` once it has been returned n times (an item return, PR 9), so it can be bought again.)
+  const returned = me ? await itemReturned(sql, me.account, item.id) : 0;
   const done = me
     ? await applySpend(sql, me, price, (spend) => ({
-        id: `shop:${me.account}:${item.id}`,
+        id: shopOpId(me.account, item.id, returned),
         reason: "shop",
         now,
         when: cond(`NOT EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?) AND (${spend.when.sql})`, userId, item.id, ...spend.when.params),
@@ -1415,7 +1933,7 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // Owned: bought now, or by another buy since (this one refused, changing nothing): a no-op success, as above. Not owned: short of
   // coins, or refused twice by changes meanwhile.
   if (done !== "applied" && !(await sql.first("SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?", userId, item.id)))
-    return { ok: false, message: done === "refused" ? "That didn't go through. Try again." : "Not enough coins." };
+    return { ok: false, message: done === "refused" ? SPEND_RETRY : "Not enough coins." };
   // A chat pack's lines go into any empty slots of the player's quick chat (the rest they pick in their profile).
   if (item.slot === "chat" && item.look.pack) {
     const { picks, added } = chatPicksAfterGetting(state.chat, item.look.pack);
@@ -1423,6 +1941,36 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
     if (added.length) await storeChatPicks(sql, userId, kind, picks[kind]);
   }
   return { ok: true, shop: await shopState(sql, userId, admin) };
+}
+
+/**
+ * Buys one crate key for coins (Dec 3, the economy review's first change; docs/decisions/2026-12-03-keys-for-coins.md): the Shop's
+ * Crate Key card. Its price is core's keyPrice (SHOP.prices.key; SHOP_FREE never makes it free). One ledger op, one transaction (D1's
+ * batch: all of it or none), as buyItem's: the key goes into the wallet and the coins come off, earned first (applySpend: planned from a
+ * fresh read, guarded on it, planned again once if something changed meanwhile), so it's paid exactly when the key is given and the
+ * coins never go below zero. Its key is the app's request id for the tap (`key:<ledger id>:<request>`): a retry buys nothing more and
+ * answers the first buy, even once the coins for another are gone; two taps are two requests, two buys, each paid in full or refused.
+ * No request id (not our app): refused, nothing charged. `short`: refused for want of coins ("You need 100 coins. You have 40.").
+ */
+export async function buyKey(
+  sql: Sql,
+  userId: string,
+  request: string | null,
+  now: number,
+  admin = false,
+): Promise<{ ok: true; shop: ShopState; locker: LockerState } | { ok: false; short?: true; message: string }> {
+  const me = request ? await ledgerAccount(sql, userId) : null;
+  if (!request || !me) return { ok: false, message: SPEND_RETRY };
+  const op = keyFor(opKeys.request("key", request), me);
+  const bought = async () => ({ ok: true as const, shop: await shopState(sql, userId, admin), locker: await lockerState(sql, userId, admin) });
+  // (A retry of a buy made already: answered as it is, never planned again, so a retry after the last coins went is no refusal.)
+  if (await firstLeg(sql, op)) return bought();
+  const price = keyPrice();
+  const done = await applySpend(sql, me, price, (spend) => ({ id: op, reason: "key", now, when: spend.when, legs: [leg.keys(userId, 1), ...spend.legs] }));
+  // (Not applied by this attempt: another attempt of the same request may have, meanwhile.)
+  if (done === "applied" || done === "replay" || (await firstLeg(sql, op))) return bought();
+  if (done === "short") return { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) };
+  return { ok: false, message: SPEND_RETRY };
 }
 
 /** Equips an item you own in its slot. `admin`: as shopState's, so an admin may wear any God King effect. */

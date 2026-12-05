@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -17,6 +18,20 @@ const PORT = Number(process.env.E2E_PORT || 8788);
  */
 const E2E_SQL_KEY = (process.env.E2E_SQL_KEY ||= randomBytes(24).toString("hex"));
 /**
+ * The key the local server hashes sign-in codes with (SIGNIN_KEY; server accounts.ts codeHash, Dec 3), new each run: the specs that put a
+ * code in the local database (age-gate.spec.ts, fairplay.spec.ts `codeFor`) hash it with the same key. (Set before the workers start.)
+ */
+const E2E_SIGNIN_KEY = (process.env.E2E_SIGNIN_KEY ||= randomBytes(24).toString("hex"));
+/**
+ * The local server's `request.cf` is the same wherever the run is (Dec 4, docs/decisions/2026-12-04-e2e-fixed-country.md): wrangler dev
+ * (Miniflare) otherwise fills it from workers.cloudflare.com/cf.json, which reports the machine's own country and continent. GitHub sent
+ * shard 2 of PR #1221's run to a runner in Chile (Azure chilecentral): the Weekly Cup read country CL, refused sign-up ("open to players in
+ * the US and Canada for now") and events.spec failed on both projects and both tries, though nothing in the PR touched it. Off, Miniflare
+ * uses its fixed fallback (country US, continent NA). Set here, in the main process, so the webServer and the specs that start their own
+ * wrangler (kill-switches.spec.ts) inherit it.
+ */
+process.env.CLOUDFLARE_CF_FETCH_ENABLED = "false";
+/**
  * Where that server keeps its D1 and Durable Objects: a fresh temp folder each run (removed when it ends), as the schema is made at run time
  * and an old `.wrangler` keeps old rows and columns. E2E_KEEP_STATE=1 keeps `.wrangler/state` across runs instead; with
  * E2E_REUSE, set E2E_STATE_DIR to the reused server's folder for the specs that read D1. Set here once, in the main
@@ -31,21 +46,45 @@ if (!process.env.E2E_STATE_DIR && process.env.E2E_KEEP_STATE !== "1") {
 process.env.E2E_STATE_DIR ||= ".wrangler/state";
 
 /** The local Worker's admins (asServerAdmin, e2e/helpers.ts): one address per lane, spec file and project, as files run side by side. */
-const ADMINS = [["ops", "problems"], ["ops", "profile"], ["chat", "chat-mod"], ["chat", "town-chat"], ["chat", "town-chat-history"], ["ops", "shop"], ["ops", "claw"], ["ops", "xp-rewards"], ["ops", "fairplay"], ["ops", "hidden-boss-room"]]
+const ADMINS = [["ops", "problems"], ["ops", "profile"], ["chat", "chat-mod"], ["chat", "town-chat"], ["chat", "town-chat-history"], ["ops", "shop"], ["ops", "claw"], ["ops", "xp-rewards"], ["ops", "fairplay"], ["ops", "hidden-boss-room"], ["ops", "battle-tower"], ["ops", "tower-party"]]
   .flatMap(([who, file]) => ["phone", "desktop"].map((project) => `${who}-admin-${file}-${project}@e2e.test`))
   .join(",");
+
+/**
+ * The browsers run a step below the local server (Dec 2, docs/decisions/2026-12-02-e2e-server-autogroup.md): Chromium starts through
+ * `e2e/browser-nice.sh`, at nice +10 and in a scheduler group (autogroup) at +10. Two browsers drawing the town starved the server at the
+ * same priority, for 2 to 4 s on CI and up to 16 s in a helper's container (where Linux shares the CPU between sessions first and each
+ * browser has its own): replies stalled, the dev proxy dropped them, and whatever test waited failed (live-window:24 on main). Lowering
+ * the browsers needs no privilege; raising the server needs SYS_NICE, which Chromium then used to raise its own threads and starved a
+ * page's script (tried on CI and dropped). The real server never shares a player's CPU. Linux only; elsewhere Chromium starts as usual.
+ */
+function niceChromium(): string | undefined {
+  if (process.platform !== "linux") return undefined;
+  try {
+    const { registry } = createRequire(import.meta.url)("playwright-core/lib/server/registry/index");
+    const real: string | undefined = registry.findExecutable("chromium-headless-shell")?.executablePath("javascript");
+    if (!real || !existsSync(real)) return undefined;
+    process.env.E2E_REAL_CHROMIUM = real;
+    return join(import.meta.dirname, "e2e", "browser-nice.sh");
+  } catch (e) {
+    console.warn(`playwright.config.ts: Chromium starts at the server's priority (no headless shell found: ${String(e).slice(0, 120)})`);
+    return undefined;
+  }
+}
+const BROWSER_NICE = niceChromium();
 
 export default defineConfig({
   testDir: "e2e",
   timeout: 300_000,
   reporter: "list",
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", ...(BROWSER_NICE ? { launchOptions: { executablePath: BROWSER_NICE } } : {}) },
   webServer: {
     // The real Worker and Durable Objects, run locally by wrangler, serving the built app.
     // (Without the engine server container, so the phones' own re-checks are what's tested; see DEPLOY.md.)
     // E2E_PREBUILT=1: the app is already built (CI builds it in its own step), so start wrangler at once.
     // (e2e/dev-proxy-retry.mjs first: the dev proxy sends a request again after a dropped connection, a POST too, Nov 14.)
-    command: (process.env.E2E_PREBUILT ? "" : "npm run build && ") + `node e2e/dev-proxy-retry.mjs && npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
+    // (`TOWN_DOUBLED=1`: the build bakes the test plan's town too, the town twice, for `?towndouble`; a deploy's build never does.)
+    command: (process.env.E2E_PREBUILT ? "" : "TOWN_DOUBLED=1 npm run build && ") + `node e2e/dev-proxy-retry.mjs && npx wrangler dev --port ${PORT} --persist-to ${JSON.stringify(process.env.E2E_STATE_DIR)} --enable-containers=false` + " --var MATCH_FILL_SECONDS:8 --var ENGINE_OFF:1 --var SQUADS_TEST:1 --var MAIA_TEST:1 --var TEST_SWITCHES:1 --var SALES_TEST:1 --var CUTSCENE_HOLD_MS:12000 --var E2E_SQL:" + E2E_SQL_KEY + " --var SIGNIN_KEY:" + E2E_SIGNIN_KEY + " --var FAIRPLAY_REVIEW_TOKEN:e2e-review-token-0123456789 --var ADMIN_EMAILS:" + ADMINS,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !!process.env.E2E_REUSE,
     timeout: 120_000,
