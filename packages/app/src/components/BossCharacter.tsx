@@ -230,7 +230,7 @@ export function showing(kit: BossKit, beat: Pick<BeatResult, "anim" | "loop" | "
 }
 
 /** How much a reaction's line matters (speech.tsx): the battle's start and end over the rest, which wait their turn. */
-// (Wrangler's "I've got you in my sights.": his only tell before his showdown, so it doesn't lapse behind a moment's line.)
+// (Wrangler's ready line ("I've got you in my sights." and its others): his only tell before his showdown, so it doesn't lapse behind a moment's line.)
 const BEAT_PRIORITY: Partial<Record<Beat, Priority>> = { entrance: NORMAL, ready: NORMAL, defeat: CRITICAL, victory: CRITICAL };
 
 /** Where the battle is, from the screen's phase. */

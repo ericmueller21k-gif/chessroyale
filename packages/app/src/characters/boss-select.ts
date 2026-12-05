@@ -7,6 +7,7 @@
  * The lines are the bosses' existing ones until Eric approves new ones (drafts from each boss's lore: the PR and the
  * decision file); an approved set replaces a boss's list here, in one edit.
  */
+import { noteSaid, unsaid } from "./said.ts";
 import type { SoundName } from "../sound.ts";
 
 /** Each boss's sound as it steps onto the stage, by its roster id. */
@@ -89,8 +90,8 @@ export const SELECT_LINES: Readonly<Record<string, readonly string[]>> = {
   gardener: ["Mind the flower beds.", "Good soil here. Very good soil.", "Everything's coming up roses."],
   // The director's draft (Oct 24), as written: lines that read right outside a match.
   tiger: ["No roaring tonight. Balloons only.", "Another masterpiece.", "Don't rush the artist."],
-  // Folio (the director's, Oct 26): its select and intro line, the only one (its tile comes with the wiring lane).
-  folio: ["Every game's a draft. Write one?"],
+  // Folio (the director's first, Oct 26; the rest Dec 5, so it never says one twice in a visit: characters/said.ts).
+  folio: ["Every game's a draft. Write one?", "I was a letter once. Nobody sent it.", "Mind the edges. I'm sharper than I look.", "Sit a while. The page is still blank."],
   timber: ["Hard hats on. We're building today.", "Measure twice, checkmate once.", "Got wood? I've got plenty."],
   dash: ["Yo yo yo! Dash in the building, cuz!", "Sup, cuz. Ready to get cooked?", "Bet. Let's run it, broski."],
   zebra: ["Nothing here but a bakery.", "You want a game? Sit down, kid.", "Pop! Ha! Relax, it's just a roll."],
@@ -106,15 +107,20 @@ export const SELECT_LINES: Readonly<Record<string, readonly string[]>> = {
 const IN_TURN = new Set(["recluse"]);
 
 /**
- * The line for this tap: in turn for the Hidden Boss, else one at random that isn't the one said last (`last`).
+ * The line for this tap: in turn for the Hidden Boss, else one at random that isn't the one said last (`last`), of the lines not yet
+ * said this visit (none left: null).
  * `rand` in [0, 1) (Math.random; a test's own).
  */
 export function selectLine(id: string, last: string | null, rand: number = Math.random()): string | null {
-  const lines = SELECT_LINES[id];
-  if (!lines?.length) return null;
-  if (IN_TURN.has(id)) return lines[(lines.indexOf(last ?? "") + 1) % lines.length]!;
-  const pool = lines.length > 1 ? lines.filter((l) => l !== last) : lines;
-  return pool[Math.min(pool.length - 1, Math.floor(rand * pool.length))]!;
+  // (Only a line not yet said this visit, and it's said now: Eric, Dec 5, characters/said.ts. All said: no line.)
+  const lines = unsaid(SELECT_LINES[id] ?? []).filter((l) => l !== last);
+  if (!lines.length) return null;
+  const all = SELECT_LINES[id]!;
+  const line = IN_TURN.has(id)
+    ? (lines.find((l) => all.indexOf(l) > all.indexOf(last ?? "")) ?? lines[0]!)
+    : lines[Math.min(lines.length - 1, Math.floor(rand * lines.length))]!;
+  noteSaid(line);
+  return line;
 }
 
 /**

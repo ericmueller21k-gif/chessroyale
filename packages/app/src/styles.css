@@ -6443,8 +6443,18 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   justify-items: center;
   transform: skewY(7deg);
 }
+/* Every banner's title face (Dec 5): Inter's Black Italic, bundled, so a phone draws what the stills Eric picked on Nov 29 drew.
+   "Arial Black" was named here, but no iPhone has it: his phone drew Helvetica Neue, which reads like Nov 28's rejected face.
+   docs/decisions/2026-12-05-banners-and-lines-once.md. */
+@font-face {
+  font-family: "Banner Inter";
+  src: url("/fonts/inter-black-italic.woff2") format("woff2");
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+}
 .fb-text {
-  font-family: "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif;
+  font-family: "Banner Inter", "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif;
   font-size: 16cqw;
   font-weight: 900;
   font-style: italic;
@@ -6453,9 +6463,10 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   color: #fff7d6;
   -webkit-text-stroke: 3px #1a0a00;
   paint-order: stroke fill;
-  text-shadow:
-    5px 5px 0 #1a0a00,
-    0 0 var(--fb-glow, 24px) rgba(255, 200, 80, 0.85);
+  /* (Its hard shadow and glow as a filter, the whole title's shape: as text-shadow, an iPhone's Safari cast the shadow from the dark
+     outline alone, a hollow ghost copy behind every banner's title (Eric's REVISION, Dec 5). Every rule giving a title its colors
+     does the same.) */
+  filter: drop-shadow(5px 5px 0 #1a0a00) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(255, 200, 80, 0.85));
   white-space: nowrap;
   /* (Its slam is over by 0.48 s, the 1.5 s banner's entrance: the animation ends there and holds, so the words, their glow
      the costliest thing on the board to draw, are drawn once, not again every frame of a 2.5 s run that changes nothing after
@@ -6466,9 +6477,7 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   font-size: 8.4cqw;
   -webkit-text-stroke-width: 2px;
   color: #fee2e2;
-  text-shadow:
-    5px 5px 0 #1a0a00,
-    0 0 var(--fb-glow, 24px) rgba(248, 113, 113, 0.9);
+  filter: drop-shadow(5px 5px 0 #1a0a00) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(248, 113, 113, 0.9));
 }
 .fb-sub {
   margin-top: 2px;
@@ -6683,9 +6692,7 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .fight-banner.king-cut .kc-text {
   font-size: 11cqw;
   color: #fff7d6;
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(147, 197, 253, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(147, 197, 253, 0.9));
 }
 .kc-target {
   position: relative;
@@ -7512,9 +7519,7 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   font-size: 8.4cqw;
   -webkit-text-stroke-width: 2px;
   color: #fffbeb;
-  text-shadow:
-    5px 5px 0 #0b1020,
-    0 0 var(--fb-glow, 24px) rgba(253, 224, 71, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b1020) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(253, 224, 71, 0.9));
 }
 
 /* Motion trail: a pick flying in (from --dx/--dy squares away), two echoes behind it; it fades as it lands. */
@@ -10101,9 +10106,7 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .fight-banner.last-stand-cut .kc-text {
   font-size: 9.6cqw;
   color: #fff7d6;
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(248, 113, 113, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(248, 113, 113, 0.9));
 }
 .ls-line {
   margin-top: 1.6cqw;
@@ -17403,14 +17406,10 @@ img.qicon {
   color: #bae6fd;
 }
 .fight-banner.power-cut .kc-text {
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(252, 165, 165, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(252, 165, 165, 0.9));
 }
 .fight-banner.power-cut.cold .kc-text {
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(186, 230, 253, 0.95);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(186, 230, 253, 0.95));
 }
 /* The title's lines (one or two, PowerBanner's fit) and the line under it, which wraps inside the words' share. */
 .fight-banner.power-cut .kc-line {
@@ -17670,9 +17669,7 @@ img.qicon {
   color: #fed7aa;
 }
 .fight-banner.power-cut.fire .kc-text {
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(253, 186, 116, 0.95);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(253, 186, 116, 0.95));
 }
 
 /* Nearly full: it glows (then the warning, then the ultimate). */
@@ -18443,9 +18440,7 @@ img.qicon {
   color: #ddd6fe;
 }
 .fight-banner.power-cut.dark .kc-text {
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    0 0 var(--fb-glow, 24px) rgba(167, 139, 250, 0.95);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(167, 139, 250, 0.95));
 }
 /* Lights out: the night on one canvas over everything on the board; his spot above the board's top edge; his words
    above the board's top-left; every square takes a tap while a round is open. */
@@ -31394,10 +31389,7 @@ piece.bd-smashed {
   color: #f3e8ff;
 }
 .fight-banner.power-cut.storm .kc-text {
-  text-shadow:
-    5px 5px 0 #0b0b1a,
-    -6px 0 var(--fb-glow, 24px) rgba(253, 186, 116, 0.9),
-    6px 0 var(--fb-glow, 24px) rgba(186, 230, 253, 0.9);
+  filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(-6px 0 calc(var(--fb-glow, 24px) / 2) rgba(253, 186, 116, 0.9)) drop-shadow(6px 0 calc(var(--fb-glow, 24px) / 2) rgba(186, 230, 253, 0.9));
 }
 
 /*

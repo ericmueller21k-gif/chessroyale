@@ -7,6 +7,7 @@
  */
 import { BOSS_ROSTER, adminFirst, type ItemLook } from "@chessroyale/core";
 import { GOODBYE_LINES, SELECT_LINES } from "../characters/boss-select.ts";
+import { newVisit, noteSaid, unsaid } from "../characters/said.ts";
 import { takeGoodbyeFrom } from "./goodbye.ts";
 import { TOWN_D, TOWN_W, WRAP, colI, rowI, wrapF, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
@@ -1006,6 +1007,8 @@ export function seatOf(text: string | null | undefined): Seat | null {
  * are out in the square (`botsOut`; the tests may have them all out).
  */
 export function createTown(now: number, seed = 20261025, seat: Seat | null = null, outN = TOWN_FEEL.botsOut, stand: Stand | null = null): Town {
+  // (The town opens: a new visit, nothing said yet. characters/said.ts.)
+  newVisit();
   const rnd = lcg(seed);
   const f = TOWN_FEEL;
   const table = seat ? TABLES[seat.table]! : null;
@@ -1657,9 +1660,12 @@ function pickLines(t: Town): void {
   if (t.speech.next === Infinity) return;
   for (const b of t.bosses) {
     if (!b.onScreen || b.nextLine !== null || !hasTownBoss(b.home)) continue;
-    const pool = SELECT_LINES[b.home.id] ?? [];
+    // (Only a line not yet said this visit, here, in its building or its battle (Eric, Dec 5: "he should only say that once"); once
+    // its lines are all said it's quiet. characters/said.ts.)
+    const pool = unsaid(SELECT_LINES[b.home.id] ?? []);
     if (!pool.length) continue;
-    const line = pool.length > 1 ? pick(t, pool.filter((l) => l !== b.lastLine)) : pool[0]!;
+    const line = pool.length > 1 ? pick(t, pool) : pool[0]!;
+    noteSaid(line);
     b.lastLine = line;
     b.nextLine = line.replace("{heart}", "♥").replace("{question}", "?"); // (Moo's pixel icons, as plain characters here)
     b.lineReady = false;

@@ -394,11 +394,12 @@ export function Flight({ name, anim, square, orientation, since, ms, aim = false
 
 /**
  * The power banner's type (Eric, Nov 29: "the ones on the left win out completely ... the style for all of the text on the left ...
- * just with the proper alignment"): the cut-in's own faces, as before Nov 28: the title in the heavy italic (`.fb-text`), the name
+ * just with the proper alignment"): the cut-in's own faces, as before Nov 28: the title in the heavy italic (`.fb-text`: Inter's Black
+ * Italic, bundled since Dec 5, the face the stills he picked drew; no iPhone has Arial Black), the name
  * in the pixel face (`.kc-label`), the line in capitals; kept from Nov 28: centered, the title's lines one size, at most two. Sizes
  * in cqw (hundredths of the board's width: styles.css, `.power-cut`), so the fit needs no layout.
  */
-export const BANNER_FONT = '"Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif';
+export const BANNER_FONT = '"Banner Inter", "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif';
 /** The name's face (styles.css `.kc-label`). */
 export const NAME_FONT = '"Press Start 2P", ui-monospace, monospace';
 /** The words' share of the banner (cqw): between the boss's portrait and your pawn (styles.css, `.power-cut .kc-words`). */

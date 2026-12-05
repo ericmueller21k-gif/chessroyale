@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { newVisit } from "../characters/said.ts";
 import { BOSS_DIFFICULTY, GUEST_LINES, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
 import { limitedGuest } from "../account.ts";
 import { isAdmin } from "../boss-brain.ts";
@@ -179,6 +180,8 @@ export function BossSelect({
   // Their sounds made ahead (in the sound worker), so a tap never waits on one.
   useEffect(() => {
     warmSounds(Object.values(SELECT_SOUND));
+    // (The select shows: a new visit, nothing said yet. characters/said.ts.)
+    newVisit();
     return () => selectVoice.reset();
   }, []);
   const tap = (id: string) => {
