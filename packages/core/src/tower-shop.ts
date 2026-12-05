@@ -81,9 +81,9 @@ export interface ShopItemView {
   state: TowerItemState;
   unlockAfter: number;
 }
-export const shopItems = (stock: readonly TowerItemId[], f: ShopFacts): ShopItemView[] =>
+export const shopItems = (stock: readonly TowerItemId[], f: ShopFacts, defs: (id: TowerItemId) => TowerItemDef = towerItem): ShopItemView[] =>
   stock.map((id) => {
-    const d = towerItem(id);
+    const d = defs(id);
     return { id, name: d.name, line: d.line, price: d.price, state: itemState(d, f), unlockAfter: d.unlockAfter };
   });
 
