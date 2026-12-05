@@ -82,9 +82,8 @@ ranked." This fixes what the audit's pass 3 found, gives both modes 1 v 1's leav
 
 ### For the director
 
-- **Calls to look at:** no delayed queue in these modes (decision 3); the lock read only as a search starts, not on asks in line (a
-  leave in another tab meanwhile locks the next search); a 50 v 50 or Squads leave in a match with nobody to compare with is still
-  marked (PR 3's rule), and only counted matches clear the window.
+- **Calls to look at:** no delayed queue in these modes (decision 3). (The lock's read and the marks with nobody to compare with:
+  changed by the review, below.)
 - **Rank Protection doesn't list Squads yet** (its named follow-up), so a banned Squads cheater's victims get nothing back. That is live
   with this PR.
 - **The mode ranks' fair-play hold stays.** Dec 3's no-hold note left it for this switch: a held player's 50 v 50 or Squads rank doesn't
@@ -94,6 +93,40 @@ ranked." This fixes what the audit's pass 3 found, gives both modes 1 v 1's leav
 - **For R2 (screens):** home's line per mode (`rankedLeaves(sql, id, now, mode)` has the lock's countdown and the marks for a
   warning), the players' Handbook's leave rule for these modes (players get no warning before the lock until then), and the Podium's
   "— RP · ranks soon" placeholder.
+
+### Review fixes (Dec 5, `notes/review-mode-ranks-live.md`)
+
+- **F1, the lock read on every ask.** `/api/play` (50 v 50) and `/api/squads/play` read the leave lock whether or not the ask carries a
+  `ticket` (the `!ticket` condition is gone from both). Before, any `?ticket=…` skipped the lock and the matchmaker turned a ticket it
+  never issued into a fresh search, so a locked player got a seat. It also covers a lock that begins while the player is in line. Two
+  indexed D1 reads per ask with a ticket, which only come while servers are busy.
+- **F2, a leave marked only where the match counted.** `recordModeResult` and `recordModeRank` mark a leave only when the match had
+  someone to compare with, held or not (a held leave with a field is still marked, as 1 v 1's). Only counted matches clear the window,
+  so a party of friends in otherwise-bot lobbies could otherwise be locked for good.
+- **N1** `crowdLastPlace` dropped (no caller); its checks now ask `crowdIsLast`. **N2** `lastPlaceRule`'s comment says "placed
+  strictly ahead" and why a leaver placed ahead counts. **N3** the lock's ops counter is per mode: `ranked.locked.crowd` and
+  `ranked.locked.squads` (1 v 1 keeps `ranked.locked`). **N6** the gate pinned (below).
+- Docs: the decision note's call 3, `docs/areas/ranked.md` (the lockout's read, the marks, the tests) and `docs/ideas/mode-ranks.md`
+  (the function's name).
+
+**Checks changed (old → new):**
+- `mode-leaves.test.ts`, the queues' test: `POST /api/play?ticket=ticket-0001` from a locked player went to the matchmaker → refused
+  with 403 and no matchmaker asked, as are `?ticket=x`, Bots off with a ticket, and Squads' `?ticket=x` and `?ticket=ticket-0001`.
+- `mode-leaves.test.ts`, the gate's test: new lines. The lock holds with the live switch alone (no `TEST_SWITCHES`), and with
+  `MODE_RANKS_LIVE.crowd` off and no test server there's none.
+- `mode-ranks-store.test.ts`: a new test. Nine leaves with only a party friend real write nine results and no mark, and 50 v 50 isn't
+  locked; a held leave with nobody to compare with is unmarked too. (A held leave with a field stays marked: the existing test.)
+- `squads-mode-ranks.test.ts`, the leaver test: new lines. A squad of two friends against bots, one leaves: the result with no rank
+  points and no mark.
+- `e2e/squads.spec.ts`, "a matchmade lobby records its Squads rank": its leave in a lobby with no other squad with a person expected
+  the mark `{ squads, leave, rp 0 }` → no mark. It now polls for the result row with its rank written (`rank_wait` null, the same batch
+  a mark would go in) and then expects no `ranked_conduct` row.
+- `core/test/mode-ranks.test.ts`: four `crowdLastPlace` checks → `crowdIsLast` on the same lobbies (99th last and 98th not; nobody
+  stayed: nobody last; 9th and 10th last, 8th not); `crowdLastPlace(won)` is 1 dropped, since `crowdIsLast(won)(1)` is false right after.
+- No check removed or weakened. The three new unit checks (F1, F2 in 50 v 50 and in Squads) each fail on the code before the fix.
+
+**Run:** `npm run typecheck` clean; `npx vitest run packages/core packages/server`: 179 files, 2,995 tests, all pass. No e2e run
+locally (the brief's budget): the changed `squads.spec.ts` check runs in CI's e2e.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
