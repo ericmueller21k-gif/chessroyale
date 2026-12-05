@@ -48,22 +48,22 @@ export interface ModeRecord {
   lastAt: number | null;
 }
 
-/** What a player's other ratings are, for a new mode record's seed (each null when there's none). */
+/** A player's ranked ratings elsewhere, for a new mode record's seed (each null when there's none): the server's records only. */
 export interface KnownRatings {
-  /** The account's move-quality Rating (users.rating). */
-  account?: number | null;
-  /** The 1 v 1 hidden rating. */
+  /** The 1 v 1 hidden rating (ranked_1v1: moved only by rated games). */
   duel?: number | null;
-  /** The 50 v 50 hidden rating. */
+  /** The 50 v 50 hidden rating (ranked_modes). */
   crowd?: number | null;
 }
 
 /**
- * A new player's hidden rating in a mode (anti-smurf: from what they've shown elsewhere, clamped as 1 v 1's seed): 50 v 50 from the
- * account's Rating, else the 1 v 1 rating; Squads from the 50 v 50 rating, else the 1 v 1 rating, else the account's Rating; else 1500.
+ * A new player's hidden rating in a mode (anti-smurf: from what they've shown in ranked elsewhere, clamped as 1 v 1's seed): 50 v 50
+ * from the 1 v 1 rating; Squads from the 50 v 50 rating, else the 1 v 1 rating; else the start. Only ranked records seed it, as 1 v 1
+ * has started everyone at the start since Dec 3 (docs/decisions/2026-12-03-ranked-no-hold.md): the account's move-quality Rating
+ * (users.rating) moves in casual play, so a seed from it could be farmed (the audit's pass 3, #2).
  */
 export function seedModeRating(mode: RankMode, known: KnownRatings, s: RankSettings = RANKED_1V1): number {
-  const order = mode === "crowd" ? [known.account, known.duel] : [known.crowd, known.duel, known.account];
+  const order = mode === "crowd" ? [known.duel] : [known.crowd, known.duel];
   return seedRating(order.find((r) => typeof r === "number" && Number.isFinite(r)), s);
 }
 

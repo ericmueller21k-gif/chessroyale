@@ -81,13 +81,15 @@ const seatOf = (rec: LobbyRecord, userId: string) => {
 };
 
 describe("the join's read", () => {
-  it("a public 50 v 50 on a test server: each person's record as they take their seat, seeded from the account, kept once", async () => {
+  it("a public 50 v 50 on a test server: each person's record as they take their seat, seeded from 1 v 1 (never the Rating), kept once", async () => {
     const L = await lobbyOf({ TEST_SWITCHES: "1" });
-    const ann = await account(L.sql, "Ann", 1700);
-    const bo = await account(L.sql, "Bo", null);
+    // (Each with an account Rating, which moves in casual play and so never seeds a rank: Ann's seed is her 1 v 1 rating, Bo's the start.)
+    const ann = await account(L.sql, "Ann", 2300);
+    await L.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws) VALUES (?, 1700, 80, 30, 15, 15, 0)", ann);
+    const bo = await account(L.sql, "Bo", 2000);
     await L.hello("Ann", ann);
     await L.hello("Bo", bo);
-    expect(seatOf(L.record(), ann)).toEqual(modeSeatOf(newModeRecord("crowd", { account: 1700 })));
+    expect(seatOf(L.record(), ann)).toEqual(modeSeatOf(newModeRecord("crowd", { duel: 1700 })));
     expect(seatOf(L.record(), bo)).toEqual({ rating: RANKED_1V1.rating.start, rd: RANKED_1V1.rating.startRd, lastAt: null });
     // Coming back to the seat (or a stored row appearing meanwhile) changes nothing: the match keeps what it read first.
     await L.sql.run("INSERT INTO ranked_modes (user_id, mode, rating, rd, games, wins) VALUES (?, 'crowd', 2400, 60, 9, 0)", ann);

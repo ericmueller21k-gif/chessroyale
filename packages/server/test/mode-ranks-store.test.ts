@@ -104,14 +104,16 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
 });
 
 describe("the join's read (the snapshot)", () => {
-  it("a stored row as it is; none: seeded from the account's Rating, else the 1 v 1 rating, else the start; no account: null", async () => {
+  it("a stored row as it is; none: seeded from the 1 v 1 rating, else the start, never the account's Rating; no account: null", async () => {
     const { sql, user } = await setup();
     const [ann, bo, cy, di] = [await user("Ann"), await user("Bo"), await user("Cy"), await user("Di")];
     await store(sql, ann, settled(1700));
     await sql.run("UPDATE users SET rating = 1300 WHERE id = ?", bo);
     await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws) VALUES (?, 1900, 80, 30, 15, 15, 0)", cy);
     expect(await modeRecordOf(sql, ann, "crowd")).toEqual({ record: settled(1700), stored: true });
-    expect(await modeRecordOf(sql, bo, "crowd")).toEqual({ record: newModeRecord("crowd", { account: 1300 }), stored: false });
+    // (The account's Rating moves in casual play, so it never seeds a rank: the audit's pass 3, #2.)
+    expect(await modeRecordOf(sql, bo, "crowd")).toEqual({ record: newModeRecord("crowd"), stored: false });
+    expect((await modeRecordOf(sql, bo, "crowd"))!.record.rating).toBe(RANKED_1V1.rating.start);
     expect(await modeRecordOf(sql, cy, "crowd")).toEqual({ record: newModeRecord("crowd", { duel: 1900 }), stored: false });
     expect((await modeRecordOf(sql, di, "crowd"))!.record.rating).toBe(RANKED_1V1.rating.start);
     expect(await modeRecordOf(sql, "nobody", "crowd")).toBeNull();

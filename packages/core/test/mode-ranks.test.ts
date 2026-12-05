@@ -366,7 +366,7 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
 
 describe("mode ranks: placements, peak, wins", () => {
   it("3 counted matches, then placed from the hidden rating (at most Radiant 5 0)", () => {
-    let r = newModeRecord("crowd", { account: 1700 });
+    let r = newModeRecord("crowd", { duel: 1700 });
     const others = (place: number) => Array.from({ length: 10 }, (_, i) => ({ rating: { rating: 1500, rd: 80 }, score: place <= i ? 1 : 0 }));
     for (let i = 1; i <= crowd.placements; i++) {
       const done = modeMatch(r, others(0), { first: true }, NOW + i * 1000, "crowd")!;
@@ -575,7 +575,7 @@ describe("mode ranks: one player's change, their own row fresh (the write)", () 
       seat("b", 2, { ...settled(1500), rd: 140, lastAt: NOW - 5 * 86_400_000 }, { perMoveAt: [0.9, 1.0], party: "x" }),
       seat("c", 3, settled(1500), { perMoveAt: [0.4], party: "x" }),
       seat("bot", 4, null),
-      seat("d", 5, newModeRecord("crowd", { account: 1300 }), { perMoveAt: [1.5] }),
+      seat("d", 5, newModeRecord("crowd", { duel: 1300 }), { perMoveAt: [1.5] }),
       seat("gone", 6, settled(1600), { left: true }),
       seat("bot2", 7, null),
     ];
@@ -610,14 +610,16 @@ describe("mode ranks: one player's change, their own row fresh (the write)", () 
 });
 
 describe("mode ranks: seeding and leavers", () => {
-  it("50 v 50 from the account's Rating, else 1 v 1; Squads from 50 v 50, else 1 v 1, else the Rating; clamped", () => {
-    expect(seedModeRating("crowd", { account: 1700, duel: 1300 })).toBe(1700);
-    expect(seedModeRating("crowd", { account: null, duel: 1300 })).toBe(1300);
+  it("ranked records only (the audit's pass 3, #2): 50 v 50 from 1 v 1; Squads from 50 v 50, else 1 v 1; else the start; clamped", () => {
+    expect(seedModeRating("crowd", { duel: 1300 })).toBe(1300);
+    expect(seedModeRating("crowd", { duel: null })).toBe(RANKED_1V1.rating.start);
     expect(seedModeRating("crowd", {})).toBe(RANKED_1V1.rating.start);
-    expect(seedModeRating("squads", { crowd: 1650, duel: 1300, account: 1700 })).toBe(1650);
-    expect(seedModeRating("squads", { duel: 1300, account: 1700 })).toBe(1300);
-    expect(seedModeRating("squads", { account: 1700 })).toBe(1700);
-    expect(seedModeRating("crowd", { account: 3000 })).toBe(RANKED_1V1.rating.seedMax);
+    // (50 v 50 never seeds from Squads: Squads seeds from it.)
+    expect(seedModeRating("crowd", { crowd: 1650 })).toBe(RANKED_1V1.rating.start);
+    expect(seedModeRating("squads", { crowd: 1650, duel: 1300 })).toBe(1650);
+    expect(seedModeRating("squads", { duel: 1300 })).toBe(1300);
+    expect(seedModeRating("squads", {})).toBe(RANKED_1V1.rating.start);
+    expect(seedModeRating("crowd", { duel: 3000 })).toBe(RANKED_1V1.rating.seedMax);
     expect(seedModeRating("squads", { crowd: 100 })).toBe(RANKED_1V1.rating.seedMin);
     expect(newModeRecord("squads", { crowd: 1650 })).toEqual({ rating: 1650, rd: RANKED_1V1.rating.startRd, games: 0, wins: 0, ladder: null, peak: null, lastAt: null });
   });
@@ -662,13 +664,13 @@ describe("mode ranks: each mode's spread, the seed and Squads' equal places (PR 
     }
   });
 
-  it("the seed: a player seeded from a Rating that reads their strength plays near even from the start (was +15 / −13 a match)", () => {
+  it("the seed: a player seeded from a rating that reads their strength plays near even from the start (was +15 / −13 a match)", () => {
     for (const t of [1100, 1900]) {
       // PR 2's season start: everyone sure at their strength.
       const sure = modeMatch(settled(t), among1500s(shareOf(t)), { first: false }, NOW, "crowd")!;
       expect(Math.abs(sure.change.points!)).toBeLessThanOrEqual(1);
-      // A new record seeded from the account's Rating (RD 350): placed in that strength's tier, then near even.
-      let me = newModeRecord("crowd", { account: t });
+      // A new record seeded from their 1 v 1 rating (RD 350): placed in that strength's tier, then near even.
+      let me = newModeRecord("crowd", { duel: t });
       const rp: number[] = [];
       for (let i = 0; i < 13; i++) {
         const done = modeMatch(me, among1500s(shareOf(t)), { first: false }, NOW + i * HOUR, "crowd")!;

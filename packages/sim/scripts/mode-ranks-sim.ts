@@ -239,7 +239,7 @@ function population(n: number, mode: RankMode, seeded: boolean, tag: string, sd 
     const truth = clamp(1500 + sd * gauss(), 600, 2700);
     // Seeded: 60% have another rating to seed from (a noisy read of their strength, as ranked-1v1-sim's), the rest start at 1500.
     const known = seeded && rng() < 0.6 ? truth + SEED_SD * gauss() : null;
-    return { id: `${tag}${i}`, truth, rec: newModeRecord(mode, mode === "crowd" ? { account: known } : { duel: known }), hidden: [], ladder: [], rp: [] };
+    return { id: `${tag}${i}`, truth, rec: newModeRecord(mode, { duel: known }), hidden: [], ladder: [], rp: [] };
   });
 }
 function apply(p: Player, done: { next: ModeRecord; change: { points: number | null } } | undefined) {
@@ -369,7 +369,7 @@ table(["Mode", ...TIERS, "Flag"], Object.entries(spread).map(([name, c]) => {
 }));
 say("");
 
-// The settled field: 600 players seeded at their true strength (a Rating that reads it exactly), MATCHES matches, per reading.
+// The settled field: 600 players seeded at their true strength (a 1 v 1 rating that reads it exactly), MATCHES matches, per reading.
 const BAND_FIT = (p: Player) => p.truth >= 900 && p.truth <= 2100;
 /** Least squares slope of ys on xs. */
 const slope = (xs: number[], ys: number[]) => {
@@ -380,7 +380,7 @@ const slope = (xs: number[], ys: number[]) => {
 const settledField: Record<Reading, Player[]> = { bots: [], wider: [] };
 const settleLines: string[] = [];
 for (const reading of READINGS) {
-  const players = population(600, "crowd", false, `s${reading}`).map((p) => ({ ...p, rec: newModeRecord("crowd", { account: p.truth }) }));
+  const players = population(600, "crowd", false, `s${reading}`).map((p) => ({ ...p, rec: newModeRecord("crowd", { duel: p.truth }) }));
   crowdSeason(players, MATCHES, 100, reading);
   settledField[reading] = players;
   for (const b of BANDS) settleAt[reading].push([b, pct(players.filter((p) => inBand(p, b)).map((p) => p.rec.rating), 0.5)]);
@@ -395,8 +395,8 @@ say(
   "## 3. Eric's lobby cases",
   "",
   "One player among 99 real players, all sure (RD 60, each rank at its rating), 1500 matches each: RP a match (mean, 10th-90th), the share",
-  "that lose RP, the worst. **As seeded:** every hidden rating at its true strength (the season's start, seeded from the account's",
-  "Rating). **As settled:** every hidden rating where that strength settles (shown): a field of 600 seeded at its true strength, after",
+  "that lose RP, the worst. **As seeded:** every hidden rating at its true strength (the season's start, seeded from the 1 v 1",
+  "rating). **As settled:** every hidden rating where that strength settles (shown): a field of 600 seeded at its true strength, after",
   `${MATCHES} matches, which is what the field converges to. Where they settle (the median by band, true 900 / 1200 / 1500 / 1800 / 2100):`,
   "",
   ...settleLines.map((l) => `- ${l}.`),
@@ -518,7 +518,7 @@ say("");
 say(
   "## 8. The seed: a settled player's first 10 ranked matches",
   "",
-  "A player settled elsewhere (an account Rating that reads their true strength) starts 50 v 50 at the season's start, seeded from it,",
+  "A player settled elsewhere (a 1 v 1 rating that reads their true strength) starts 50 v 50 at the season's start, seeded from it,",
   "among 99 real players drawn from section 3's settled field (each where it settled). 100 tries: where the 3 placements put them (the",
   "median try's tier), the RP a match over their first 10 ranked matches (the mean over tries, and the 10th-90th of a try's mean), and how far the hidden",
   "rating moved over the 13 matches.",
@@ -532,7 +532,7 @@ for (const reading of READINGS) {
     const placed: number[] = [];
     let seed = 0;
     for (let k = 0; k < 100; k++) {
-      let me = newModeRecord("crowd", { account: truth });
+      let me = newModeRecord("crowd", { duel: truth });
       seed = me.rating;
       const rps: number[] = [];
       for (let g = 0; g < 13; g++) {
@@ -550,7 +550,7 @@ for (const reading of READINGS) {
     seedRows.push([reading, truth, f0(seed), f0(settleOf(reading, truth)), tierOf(pct(placed, 0.5), "crowd"), sgn(mean(rpMeans)), `${sgn(pct(rpMeans, 0.1))} to ${sgn(pct(rpMeans, 0.9))}`, sgn(mean(moved))]);
   }
 }
-table(["Reading", "True (and Rating)", "Seeded at", "Settles at", "Placed", "RP a match, first 10", "10th-90th", "Hidden moved over 13"], seedRows);
+table(["Reading", "True (and 1 v 1)", "Seeded at", "Settles at", "Placed", "RP a match, first 10", "10th-90th", "Hidden moved over 13"], seedRows);
 say("", `(${((Date.now() - t0) / 1000).toFixed(0)} s.)`);
 
 writeFileSync(OUT.startsWith("/") ? OUT : root + OUT, lines.join("\n") + "\n");

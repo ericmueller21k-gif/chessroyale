@@ -4150,9 +4150,10 @@ export const RANKED_1V1 = {
    */
   colors: { recentGames: 10, maxInRow: 2 },
   /**
-   * The hidden rating: Glicko-1, each game its own rating period. A new player starts at their account's rating (from
-   * other modes, clamped to `seedMin`-`seedMax`) or `start`, with `startRd`; the deviation shrinks with each game to
-   * `minRd`, and grows back with idle days (`rdPerDay`: sqrt(RD² + c² × days)).
+   * The hidden rating: Glicko-1, each game its own rating period. A new player starts at `start` (never the account's Rating
+   * from other modes, since Dec 3), with `startRd`; a new 50 v 50 or Squads rank from the player's ranked rating in another mode,
+   * clamped to `seedMin`-`seedMax` (core mode-ranks.ts seedModeRating). The deviation shrinks with each game to `minRd`, and grows
+   * back with idle days (`rdPerDay`: sqrt(RD² + c² × days)).
    */
   rating: { start: 1500, seedMin: 800, seedMax: 2400, startRd: 350, minRd: 60, rdPerDay: 18 },
   /**

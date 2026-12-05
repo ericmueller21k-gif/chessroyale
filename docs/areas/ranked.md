@@ -219,7 +219,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   they chat: "mod" refusals).
 - **Ranks** (core's `ranked.ts`; Eric, Oct 28: Puzzle Pirates' names, "each tier has numbers 1-5 within it wood 5 being
   the lowest", "80 per division"; [2026-10-28-ranked-tiers.md](../decisions/2026-10-28-ranked-tiers.md)):
-  - **The hidden rating:** Glicko-1, each game its own period; a new player starts at their account's rating from
+  - **The hidden rating:** Glicko-1, each game its own period; a new player starts at
     1500, deviation 350, down to 60 with games, back up with idle days. Every new account starts there (Dec 3: no longer at its
     `users.rating` from other modes, which made a rowless account up to 2400 a seed anyone could farm placements against).
   - **The ladder:** one integer per player: division index × 80 + rank points (Wood 5 0 = 0). Wood, Silver, Gold,

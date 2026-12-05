@@ -40,12 +40,13 @@ export const crowdRankedLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "over
 
 /**
  * A player's record in a mode, read for the lobby as they take their seat and again, fresh, as their result is written: their stored
- * row, or a new one seeded from their other ratings (core seedModeRating: 50 v 50 from the account's Rating, else the 1 v 1 rating).
- * One read. Null: no such account.
+ * row, or a new one seeded from their ranked records elsewhere (core seedModeRating: 50 v 50 from the 1 v 1 rating; Squads from the
+ * 50 v 50 rating, else the 1 v 1 rating; else the start). Never from the account's Rating, which casual play moves (the audit's pass 3,
+ * #2). One read. Null: no such account.
  */
 export async function modeRecordOf(sql: Sql, userId: string, mode: RankMode): Promise<{ record: ModeRecord; stored: boolean } | null> {
-  const row = await sql.first<{ account: number | null; duel: number | null; crowd: number | null } & { [K in keyof ModeRow]: ModeRow[K] | null }>(
-    `SELECT u.rating AS account, d.rating AS duel, c.rating AS crowd, m.rating, m.rd, m.games, m.wins, m.ladder, m.peak, m.last_at, m.last_match
+  const row = await sql.first<{ duel: number | null; crowd: number | null } & { [K in keyof ModeRow]: ModeRow[K] | null }>(
+    `SELECT d.rating AS duel, c.rating AS crowd, m.rating, m.rd, m.games, m.wins, m.ladder, m.peak, m.last_at, m.last_match
      FROM users u LEFT JOIN ranked_1v1 d ON d.user_id = u.id LEFT JOIN ranked_modes c ON c.user_id = u.id AND c.mode = 'crowd'
        LEFT JOIN ranked_modes m ON m.user_id = u.id AND m.mode = ?
      WHERE u.id = ?`,
@@ -54,7 +55,7 @@ export async function modeRecordOf(sql: Sql, userId: string, mode: RankMode): Pr
   );
   if (!row) return null;
   if (row.rating !== null && row.rd !== null && row.games !== null && row.wins !== null) return { record: modeRecordFromRow(row as ModeRow), stored: true };
-  return { record: newModeRecord(mode, { account: row.account, duel: row.duel, crowd: row.crowd }), stored: false };
+  return { record: newModeRecord(mode, { duel: row.duel, crowd: row.crowd }), stored: false };
 }
 
 export type { ModeSeat };
