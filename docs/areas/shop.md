@@ -197,23 +197,24 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   (the town's cells for it; a test fails until it's run).
 - **Crate riders** (Nov 27; Eric: "5 riders... crate exclusives"): the Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket, rides
   with no boss, drawn like the others (`components/rides/<id>.tsx`), no HunChess colorway (`CRATE_RIDES` in crates.ts).
-  [2026-11-27-crate-riders.md](../decisions/2026-11-27-crate-riders.md). **Since Dec 5 only from boss crates** (Eric; they left the Beta
-  Crate, whose Mythic is Tommy Gun and Parrot again at 0.2% each; [2026-12-05-boss-crate-riders.md](../decisions/2026-12-05-boss-crate-riders.md)):
+  [2026-11-27-crate-riders.md](../decisions/2026-11-27-crate-riders.md). **Only from boss crates** (Eric, Dec 5; drawn Nov 27 for the
+  Beta Crate, they never shipped there, and the Beta Crate is unchanged; [2026-12-05-boss-crate-riders.md](../decisions/2026-12-05-boss-crate-riders.md)):
   - **The rider tile** (`RIDER` on a crate's strip, `CrateDef.riders`; `BOSS_CRATE_STRIP`, `BOSS_CRATE_RIDERS` in settings): every boss
     crate's strip is Common 38, Uncommon 26, Rare 18, Epic 14, Transcendent 2, Rider 2 (`tile`, taken from Common's 40). The rider tile
     gives one of the five evenly (0.4% each), no second spin, an ordinary color roll (`rollCrate`). Nothing stores how an item was won:
     core's `landedOn(crate, roll)` reads it back (a crate rider not through Fischer Random is the rider tile), so a retried open lands the same.
   - **The boss's own ride** (Transcendent's only item, 2%, odds unchanged) always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, evenly
     (`exclusiveColors`; Eric, Dec 5: all five). Rainbow, Gold Leaf, Aurora and Galaxy are `EXCLUSIVE_COLORS`, kept out of `ITEM_COLORS`, so no other roll gives them; `itemColor`
-    knows them (the locker, profiles and looks from other players read them by name; `cleanLook` keeps them); their paint is banded
-    (`stops`) in `item-paint.tsx`, Galaxy's stars fixed. The locker sorts them after every ordinary color. Hollow's Smog's glow (its second
-    color) rolls as ever. Galaxy is the third color (Eric, Dec 5).
+    knows them (the locker, profiles and looks from other players read them by name; `cleanLook` keeps one only as a boss ride's first
+    color, and any other item's color or any second color goes to an ordinary one); their paint is banded (`stops`) in `item-paint.tsx`,
+    Galaxy's stars fixed. The locker sorts them after every ordinary color. Hollow's Smog's glow (its second color) rolls as ever. The
+    boss's ride shows only in them on the Transcendent strip's decoys and in What's inside (Rainbow).
   - **On the strip** (`CrateOpening` in Crates.tsx; `crate-open/tease.ts`): rider tiles show among the decoys three times as often as they
-    land (as Transcendent's), each a ride alone in shadow (`TileView` `kind: "rider"`, `ItemArt bare`, framed on its measured side cell,
-    `ride-cells.ts`). Landing on one: no box; its shadow fills in with the ride, its name shows, then the beam (`RIDER_FILL` in
+    land (as Transcendent's), each a ride in shadow with the pawn on it (`TileView` `kind: "rider"`, `pawn: true`: the mockup's row B, since the
+    review, Dec 5; alone, the flat rides read as bars). Landing on one: no box; its shadow fills in with the ride, its name shows, then the beam (`RIDER_FILL` in
     timeline.ts; the pool rises after the fill, and the fill's flash stays in its tile). **The tease** (`rollTease`): 10% of all
     boss-crate opens (only ones landing on a box, so the chance given a box is 10% over the boxes' 96%), the device's own dice: a rider
-    tile beside the winner, the strip slowing onto it, then `shoot` (on into the winner), `back` (slides back) or `miss` (stops short),
+    tile beside the winner, the strip slowing onto it, then `shoot` (on into the winner), `back` (slides back) or `miss` (creeps up and stops short of the rider, the whole line still on the winner),
     evenly (`teases`); none under reduced motion. **A rider landing plays as a tease until its last move** (Eric, Dec 5): one of the
     three ways by the same weights, the same slow-down and teeter on the rider's edge, then it stays on the rider (`teasePath(..., lands)`:
     after `shoot` it slides back into it, after `back` it lurches on into it, after `miss` it tips over the edge), the box the tease would

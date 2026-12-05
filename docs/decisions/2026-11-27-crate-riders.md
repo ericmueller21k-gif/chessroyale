@@ -7,3 +7,6 @@ Calls: Mythic, like every ride (a test requires it), so behind Fischer Random. I
 crate; Winter is themed). No tier's total changes (Fischer 2%, Mythic 20 of it); Beta's Mythic share goes from 2 items to 7 (Tommy
 Gun and Parrot 0.2% → about 0.057% each). No HunChess colorway (`CRATE_RIDES`), so the Welcome Crate's odds stay as they are. No
 moving sound yet: most rides have none, and a sound file is Eric's pick.
+
+Dec 5: this build never reached `main` (#997 closed unmerged). The five rides shipped with boss crates instead, only from their rider
+tile, and the Beta Crate kept its items and odds: [2026-12-05-boss-crate-riders.md](2026-12-05-boss-crate-riders.md).

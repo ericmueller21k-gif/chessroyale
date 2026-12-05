@@ -30,6 +30,7 @@ import {
   BOSS_CLOCK,
   BOSS_CRATES,
   BOSS_CRATE_RIDERS,
+  EXCLUSIVE_COLORS,
   itemColor,
   BOSS_CRATE_PRICE,
   BOSS_TOKENS,
@@ -1251,7 +1252,10 @@ function crates(src: FaqSources): FaqSection {
   const bossTotal = sum(bossLive.map((x) => x.weight)) || 1;
   const bossStrip = bossLive.map((x) => `${name(x.tier)} ${pct(x.weight / bossTotal, 0)}`).join(", ");
   const riderNames = (boss?.riders ?? []).map((id) => itemDef(id)?.name ?? id).join(", ");
-  const rideColors = BOSS_CRATE_RIDERS.exclusiveColors.map((id) => itemColor(id).name).join(", ");
+  const listOf = (xs: string[], and: string) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${and} ${xs[xs.length - 1]}`);
+  const rideColors = listOf(BOSS_CRATE_RIDERS.exclusiveColors.map((id) => itemColor(id).name), "or");
+  // (The ones no other roll gives, from EXCLUSIVE_COLORS: the review, Dec 5, found two of four hard-coded.)
+  const onlyColors = BOSS_CRATE_RIDERS.exclusiveColors.filter((id) => EXCLUSIVE_COLORS.some((c) => c.id === id)).map((id) => itemColor(id).name);
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
   // The Mythic Crate (Nov 27): each item's share of its one Transcendent spin, by tier, and its secret prize's.
   const my = src.mythicCrate;
@@ -1292,7 +1296,7 @@ Some items take a second color (a present's ribbon, a suit's tie), rolled the sa
 |---|---|
 ${purity}
 
-**Boss tokens and boss crates.** A boss battle, won or lost, counts once it reaches ${bt.moves} of your moves or ${bt.minutes} minutes. In any ${bt.windowHours} hours, your first counted battle always gives you a boss's token (one of the bosses you can meet, each as likely), and each one after that gives one ${pct(bt.chance, 0)} of the time, up to ${bt.cap}. Our server decides, never your device. A boss battle played on your device (Boss alone, a Solo raid, a boss challenged in his home) gives no boss token, and neither does a Boss Battle party of only friends or a boss raid nobody else joins: one device's word could be made up. A boss's shop in the town sells its crate for ${n(bp.tokens, "token")} of that boss, or ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "crate key")}: ${bossCrates}. Every boss crate's strip: ${bossStrip}. The Rider tile gives one of ${boss?.riders?.length ?? 0} crate riders, each as likely (${riderNames}), in an ordinary color roll; these rides come from no other crate. Its boss's ride from its own crate always comes in one of ${rideColors}, each as likely; Rainbow and Galaxy come from nothing else. One boss-crate opening in ${Math.round(1 / BOSS_CRATE_RIDERS.tease)} teases (only ever one whose strip lands on a box): the strip teeters on a rider tile beside the winner, then shoots on, slides back or stops short (the device's own dice: the item is the server's roll). A crate you buy goes into your inventory (the Crates tab), where you open it like any crate, once.
+**Boss tokens and boss crates.** A boss battle, won or lost, counts once it reaches ${bt.moves} of your moves or ${bt.minutes} minutes. In any ${bt.windowHours} hours, your first counted battle always gives you a boss's token (one of the bosses you can meet, each as likely), and each one after that gives one ${pct(bt.chance, 0)} of the time, up to ${bt.cap}. Our server decides, never your device. A boss battle played on your device (Boss alone, a Solo raid, a boss challenged in his home) gives no boss token, and neither does a Boss Battle party of only friends or a boss raid nobody else joins: one device's word could be made up. A boss's shop in the town sells its crate for ${n(bp.tokens, "token")} of that boss, or ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "crate key")}: ${bossCrates}. Every boss crate's strip: ${bossStrip}. The Rider tile gives one of ${boss?.riders?.length ?? 0} crate riders, each as likely (${riderNames}), in an ordinary color roll; these rides come from no other crate. Its boss's ride from its own crate always comes in one of ${rideColors}, each as likely; ${listOf(onlyColors, "and")} ${onlyColors.length > 1 ? "come" : "comes"} from nothing else. One boss-crate opening in ${Math.round(1 / BOSS_CRATE_RIDERS.tease)} teases (only ever one whose strip lands on a box): the strip teeters on a rider tile beside the winner, then shoots on, slides back or stops short (the device's own dice: the item is the server's roll). A rider landing plays the same teeter, then lands on the rider. A crate you buy goes into your inventory (the Crates tab), where you open it like any crate, once.
 
 **The Mythic Crate.** The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: ${mythicWords}${myPrize ? `; and its own prize, a Mythic item in no other crate, ${pct(myPrize, 1)}` : ""}. It's never a bonus crate, a daily reward or a level-up crate.
 

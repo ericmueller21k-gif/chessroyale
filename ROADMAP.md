@@ -432,8 +432,8 @@ what the game looks like with friends playing. Both are admins-first while we te
 
 A few rides that have nothing to do with the bosses, put in the regular crates (HunChess, Gift, Beta) to make them worth buying,
 since rides are the most wanted items. item-builder for the rides' art and the crates' odds.
-**Built Nov 27:** five (Shopping Cart, Robo Vac, Magic Carpet, Skateboard, Rocket) in the Beta Crate's Mythic
-([2026-11-27-crate-riders.md](docs/decisions/2026-11-27-crate-riders.md)).
+**Built:** five (Shopping Cart, Robo Vac, Magic Carpet, Skateboard, Rocket), drawn Nov 27 for the Beta Crate; since Dec 5 (Eric) they
+come only from the boss crates' rider tile ([2026-12-05-boss-crate-riders.md](docs/decisions/2026-12-05-boss-crate-riders.md)).
 
 ## Rare items: a special border, and a tap-to-preview on a pawn (Eric, Nov 12, 2026: queued, not started; low weekly usage)
 
