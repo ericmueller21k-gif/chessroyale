@@ -879,7 +879,7 @@ export function HomeScreen({
   // Ranked's leave rules (L1): a lockout greys 1 v 1's PLAY until it's over (the line above PLAY counts it down; the server
   // refuses the search anyway). Drawn again once, as it ends.
   // (50 v 50 online and Squads: each mode's own marks lock it alone, Dec 5; 50 v 50 with bots never.)
-  const leaveMode: "1v1" | RankMode | null = onlineLocked ? null : mode === "1v1" ? "1v1" : mode === "squads" ? "squads" : mode === "crowd" && type !== "solo" ? "crowd" : null;
+  const leaveMode: "1v1" | RankMode | null = onlineLocked ? null : mode === "1v1" ? "1v1" : mode === "squads" ? "squads" : mode === "crowd" && (type !== "solo" || partyPicked) ? "crowd" : null;
   const lockUntil = leaveMode ? rankedLockedUntil(leaveMode === "1v1" ? yourLeaves() : yourModeLeaves(leaveMode), Date.now()) : null;
   const [, lockEnded] = useState(0);
   useEffect(() => {
@@ -941,7 +941,7 @@ export function HomeScreen({
         Sign in to play online
       </button>
     </>
-  ) : type === "solo" ? (
+  ) : type === "solo" && !partyPicked ? (
     `Start at once with ${bots} bots`
   ) : (
     <LeavesLine
