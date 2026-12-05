@@ -332,7 +332,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   in `account.ts`, `LOCKER_SAVE`): the pick shows the same frame (Worn, the preview), "Updating your look…" at the preview's bottom left
   (`.locker-saving`, its place always there) until saved; the saves go one at a time, so a second tap while one saves wins; a failed save puts
   back the server's last look, "Not saved: your last look is back." Guards: `packages/app/test/locker-pick.test.ts`, `e2e/shop.spec.ts`
-  ("a locker tap shows its pick before the save answers…").
+  ("a locker tap shows its pick before the save answers…"). A test that leaves the page after a tap (a `goto`, a reload) first waits for
+  `.locker-saving` to empty: Worn shows before the save is done, and a page load cut it off, so the town read the old look (Dec 5).
 - **Admins own one of every item** (`ADMIN_EMAILS`; Oct 31): every crate item and God King effect they don't really own,
   as an admin copy (`core/admin-copies.ts`: red, emerald second color, 100% purity, id `admin:<item>`), tagged "Admin" in
   the locker. Never stored: the server adds them in `lockerState` and `shopState`, accepts them in `equipLocker` and
@@ -464,6 +465,8 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   can't pass; test a tool many times in a row on its own result.
 - A crate opening is watched frame by frame from every place it opens (its page, a shop's "Open now", the claw machine), and nothing
   under it draws while it's up (`crate-open/cover.ts`; `watchOpening` and `expectOpeningStart` in e2e/helpers.ts). Dec 2.
+- Where an animation starts is read from the animation (set to its first moment and back in one task), not from the first frame a test
+  happens to get: on a busy runner that frame came about 120 px into the item's rise (Dec 5).
 - Read an element's size before animating it: a paused animation with a delay already holds its first keyframe (the box read 340 px up).
   An element's CSS is its animation's first frame, or it flashes as the animation is made. Dec 2.
 
