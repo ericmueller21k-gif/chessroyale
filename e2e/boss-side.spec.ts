@@ -4,6 +4,7 @@ import { BOSS_KITS, placeFacing } from "../packages/app/src/characters/kits.ts";
 import { GOD_KING } from "../packages/app/src/characters/god-king.ts";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
 import { renderFrame, type Character } from "../packages/app/src/characters/sprite.ts";
+import { bodyHeight } from "../packages/app/src/characters/body.ts";
 import { BOARD_SEL, asAdmin, bossAloneFromHome, settled, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /**
@@ -320,20 +321,6 @@ function animBoxes(ch: Character, anims: readonly string[]): number[][] {
     }
   return out;
 }
-/**
- * Your pawn's size against the bosses (Eric, Dec 5: "about 3/4 the height of the average boss"; styles.css `--pawn-bpx`): its art box in a
- * boss's sprite px, from every boss's idle as drawn now (the Hidden Boss's finer frame at his 1.25 for 2.25) and the pawn's drawing, 0.711
- * of its box. A new boss that moves the average more than 3% fails here: then `--pawn-bpx`'s 77.2 is measured again.
- */
-const BOSS_AVG = (() => {
-  const hs = Object.values(BOSS_KITS).map((k) => {
-    const b = animBoxes(k.ch, [k.anims.idle ?? "idle"]);
-    const h = Math.max(...b.map((x) => x[3]!)) - Math.min(...b.map((x) => x[1]!));
-    return k.ch.id === "recluse" ? (h * 1.25) / 2.25 : h;
-  });
-  return hs.reduce((a, b) => a + b, 0) / hs.length;
-})();
-const PAWN_BPX = (0.75 * 77.2) / 0.711;
 for (const [name, kit] of Object.entries(BOSS_KITS)) {
   const id = kit.ch.id;
   test(`every key size (Eric, Dec 5): ${id} whole in the window in the battle and on the result screen, with the God King and your pawn`, async ({ page }) => {
@@ -344,10 +331,11 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
     await bossAloneFromHome(page);
     await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
     const rest = { bar: restBoxes(kit.bar ?? kit.ch), side: restBoxes(kit.ch) };
-    const shown = [kit.anims.idle ?? "idle", kit.anims.defeat ?? "defeat", kit.anims.victory ?? "victory"];
+    // (A resign is a loss: the result shows him in his idle and his victory, the frames ResultDuo stands him by; his defeat, a win's.)
+    const shown = [kit.anims.idle ?? "idle", kit.anims.victory ?? "victory"];
     const result = animBoxes(kit.ch, shown);
     const look = () =>
-      page.evaluate(() => {
+      page.evaluate(async (fh) => {
         const box = (e: Element | null | undefined) => {
           const b = e?.getBoundingClientRect();
           return b && b.width > 0 ? [b.left, b.top, b.right, b.bottom] : null;
@@ -355,19 +343,35 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
         const fig = [...document.querySelectorAll<HTMLElement>(".boss-char")].find((x) => x.getBoundingClientRect().width > 0);
         const cv = fig?.querySelector(".boss-char-sprite");
         const king = [...document.querySelectorAll(".boss-dock .gk-unit .gk-canvas")].find((x) => x.getBoundingClientRect().width > 0);
+        // (The result screen: his frame's scale on the page, and your pawn's drawn height from its painted pixels.)
+        let scale = 0, pawnDrawn = 0;
+        const piece = document.querySelector<HTMLElement>(".results-duo .you-pawn-bob piece");
+        if (cv instanceof HTMLCanvasElement && piece) {
+          scale = cv.getBoundingClientRect().height / fh;
+          const img = new Image();
+          img.src = getComputedStyle(piece).backgroundImage.slice(5, -2);
+          await img.decode();
+          const N = 450, c = document.createElement("canvas");
+          c.width = c.height = N;
+          const g = c.getContext("2d")!;
+          g.drawImage(img, 0, 0, N, N);
+          const pd = g.getImageData(0, 0, N, N).data;
+          let y0 = N, y1 = -1;
+          for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (pd[(y * N + x) * 4 + 3]! > 8) ((y0 = Math.min(y0, y)), (y1 = Math.max(y1, y)));
+          pawnDrawn = ((y1 + 1 - y0) / N) * piece.getBoundingClientRect().height;
+        }
         return {
+          scale,
+          pawnDrawn,
           place: fig?.classList.contains("place-bar") ? "bar" : "side",
           mirror: !!cv && new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0,
           boss: box(cv),
           king: box(king),
           you: box(document.querySelector(".boss-dock .you-pawn-bob, .results-duo .you-pawn-hop")),
-          // (On the result screen: his frame's height on the page, and your pawn's art box's, for its size against his.)
-          frameH: cv?.getBoundingClientRect().height ?? 0,
-          pawnH: document.querySelector(".results-duo .you-pawn-bob")?.getBoundingClientRect().height ?? 0,
           win: [innerWidth, innerHeight],
           sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
-      });
+      }, kit.ch.h);
     const check = async (screen: string, boxes: (place: string) => number[][], ch: (place: string) => Character) => {
       for (const [w, h] of KEY[project]) {
         await page.setViewportSize({ width: w, height: h });
@@ -388,9 +392,10 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
         expect(r.you, `${at}: your pawn drawn`).not.toBeNull();
         inside(r.you!, "your pawn");
         if (screen === "the result") {
-          // (Your pawn at 3/4 of the average boss's height, at his scale on this screen, whatever it is: Eric, Dec 5.)
-          const px = (r.frameH / kit.ch.h) * (id === "recluse" ? 2.25 / 1.25 : 1);
-          expect(Math.abs(r.pawnH / (PAWN_BPX * px) - 1), `${at}: your pawn's box ${r.pawnH} px at ${PAWN_BPX.toFixed(1)} of his ${px.toFixed(3)} px`).toBeLessThan(0.02);
+          // (Your pawn's drawing 3/4 of his body's, head to feet, as both are drawn here: Eric, Dec 5. His body from his idle's pixels at
+          // his scale here: the pose he rests in after a loss may raise an arm or a prop over his head, Tiger's and Don Dough's.)
+          const body = bodyHeight(kit.ch, kit.anims.idle ?? "idle") * r.scale;
+          expect(Math.abs(r.pawnDrawn / body - 0.75), `${at}: your pawn ${r.pawnDrawn.toFixed(1)} px tall beside his body's ${body.toFixed(1)} px`).toBeLessThanOrEqual(0.04);
         }
         expect(r.sideways, `${at}: no sideways scroll`).toBeLessThanOrEqual(0);
       }
@@ -403,6 +408,3 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
     await check("the result", () => result, () => kit.ch);
   });
 }
-test("your pawn's size against the bosses (Eric, Dec 5): --pawn-bpx's average is today's bosses' average", () => {
-  expect(Math.abs(BOSS_AVG / 77.2 - 1), `the bosses' idles average ${BOSS_AVG.toFixed(1)} sprite px`).toBeLessThan(0.03);
-});

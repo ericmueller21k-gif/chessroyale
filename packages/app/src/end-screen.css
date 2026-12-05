@@ -833,13 +833,17 @@
 /* Every boss's whole drawing in its half, your pawn in the other (Eric, Dec 5, Chandy drawn half off the left edge with room to his right:
    "he clearly could be moved over to the right a bit"; docs/decisions/2026-12-05-boss-room-every-size.md). One rule from the drawings, no
    number per boss. The row is the XP bar's width (`.rd-room`, a container: 100cqw). From ResultDuo: `--rd-l` and `--rd-reach`, how far
-   left and right of his feet he's drawn in his idle, defeat and victory (his props too: Chandy's rifle, Folio's wings), his frame's px.
-   - `--rd-k`, his scale: 2.25 (the Hidden Boss 1.25: `--rd-kmax`), or less where his drawing, 16 px and your pawn don't fit the row
-     (Chandy on a phone); your pawn scales with him (`--pawn-bpx`, styles.css: its art box in a boss's sprite px, so its drawing is 3/4
-     of the average boss's height, Eric, Dec 5), so the two keep their sizes against each other on every screen.
+   left and right of his feet he's drawn in his idle, defeat and victory (his props too: Chandy's rifle, Folio's wings), his frame's px;
+   `--rd-bh`, his body's height from his head to his feet (bodyHeight, characters/body.ts: his props left out).
+   - Your pawn's drawing is 3/4 of his body's height as he's drawn here (Eric, Dec 5: "about 3/4 the height of" the boss, "measure ... the
+     boss's head and ... his feet"; docs/decisions/2026-12-05-pawn-three-quarters.md). Its drawing is 0.711 of its art box's height and
+     0.544 of its width, 0.228 in from each side (the pawn's own drawing: 10.25 to 34.75 across and 8.25 to 40.25 down of 45).
+   - `--rd-k`, his scale: 2.25 (the Hidden Boss 1.25: `--rd-kmax`), or less only where his drawing, 16 px and your pawn's drawing don't
+     fit the row by width (his props wide or not, your pawn stays 3/4 of him: both are drawn at his scale). The 16 px are between the two
+     drawings; your pawn's art box keeps inside the row, its empty side may lie over his frame's empty room.
    - His drawing's middle at the left half's middle (25cqw), moved right only as far as his whole drawing needs to stay in the row, and
-     left only as far as 16 px to your pawn needs; your pawn's middle at the right half's (75cqw), moved right only for those 16 px.
-   - Your pawn's column is centered on it and never runs past the row (at most 176 px, as before). */
+     left only as far as 16 px to your pawn needs; your pawn's drawing's middle at the right half's (75cqw), moved right only for those
+     16 px and left only to keep its art box in the row. */
 .es-screen .rd-room {
   width: 100%;
   max-width: 420px;
@@ -850,15 +854,17 @@
   --rd-kmax: 2.25;
   /* (16 px between them, and a pixel for the scale's rounding: a pair shrunk to fit lands on the gap exactly.) */
   --rd-g: 17px;
-  /* (A boss's sprite px on the screen at his scale: `--rd-k` / `--rd-kmax` × 2.25, the Hidden Boss's finer frame drawn at 1.25 for 2.25.) */
-  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0)) * 1px + var(--pawn-bpx) * 2.25px / var(--rd-kmax))));
-  --rd-pk: calc(var(--pawn-bpx) / 68 * 2.25 * var(--rd-k) / var(--rd-kmax));
+  /* (Your pawn's art box in his frame's px: its drawing 3/4 of his body.) */
+  --rd-q: calc(var(--pawn-share) * var(--rd-bh, 70) / 0.711);
+  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q) * 0.772) * 1px)));
+  --rd-pk: calc(var(--rd-q) * var(--rd-k) / 68);
   --rd-s: calc((var(--rd-l, 0) + var(--rd-reach, 0)) * var(--rd-k) * 1px);
-  --rd-p: calc(68px * var(--rd-pk));
-  --rd-cb: max(var(--rd-s) / 2, min(25cqw, 100cqw - var(--rd-p) - var(--rd-g) - var(--rd-s) / 2));
+  /* (Your pawn's art box, and its drawing's width.) */
+  --rd-p: calc(var(--rd-q) * var(--rd-k) * 1px);
+  --rd-pd: calc(var(--rd-p) * 0.544);
+  --rd-cb: max(var(--rd-s) / 2, min(25cqw, 100cqw - var(--rd-p) / 2 - var(--rd-pd) / 2 - var(--rd-g) - var(--rd-s) / 2));
   --rd-fx: calc(var(--rd-cb) - var(--rd-s) / 2 + var(--rd-l, 0) * var(--rd-k) * 1px);
-  /* (Never past the row's right edge: your pawn's art box is wider than a quarter of a phone's row.) */
-  --rd-cp: min(100cqw - var(--rd-p) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-p) / 2));
+  --rd-cp: min(100cqw - var(--rd-p) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-pd) / 2));
   --rd-yw: min(176px, 2 * (100cqw - var(--rd-cp)));
   justify-content: flex-start;
   gap: 0;
