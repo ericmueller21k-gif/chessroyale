@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
-import { CROWD_PARTY_MAX, BOSS_TIERS, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable } from "@chessroyale/core";
+import { CROWD_PARTY_MAX, BOSS_TIERS, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
@@ -43,7 +43,7 @@ export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() &
 import { isPaused, useServerStatus } from "../status.ts";
 import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
 import { ChargebackNotice } from "./Coins.tsx";
-import { homeRankLine, leavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves } from "../ranked.ts";
+import { homeModeRankLine, leavesLine, modeLeavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves, yourModeLeaves, yourModeRank, MODE_RANK_NAME } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
 import { Pic, Scene } from "../home-art/Pic.tsx";
@@ -504,12 +504,12 @@ const types: { id: "default" | "party" | "solo"; label: string; sub: string }[] 
 ];
 
 /**
- * Home's line above PLAY for 1 v 1 under ranked's leave rules (L1): a lockout's countdown, or the delayed queue's extra wait
- * (`otherwise`, 1 v 1's usual line, when neither applies). Its own small part, so only it is drawn each second while a lockout
- * counts down.
+ * Home's line above PLAY under ranked's leave rules (L1; 50 v 50 and Squads since Dec 5, each from its own marks): a lockout's countdown,
+ * 1 v 1's delayed queue's extra wait, or how many more leaves lock 50 v 50 or Squads (`otherwise`, the mode's usual line, when none
+ * applies). Its own small part, so only it is drawn each second while a lockout counts down.
  */
-function LeavesLine({ otherwise }: { otherwise: string }) {
-  const l = yourLeaves();
+function LeavesLine({ otherwise, mode = "1v1" }: { otherwise: ComponentChildren; mode?: "1v1" | RankMode }) {
+  const l = mode === "1v1" ? yourLeaves() : yourModeLeaves(mode);
   const counting = !!rankedLockedUntil(l, Date.now());
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -517,7 +517,9 @@ function LeavesLine({ otherwise }: { otherwise: string }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [counting]);
-  return <span class="fd-leaves">{leavesLine(l, Math.max(now, Date.now())) ?? otherwise}</span>;
+  const at = Math.max(now, Date.now());
+  const line = mode === "1v1" ? leavesLine(l, at) : modeLeavesLine(mode, l, at);
+  return <span class="fd-leaves">{line ?? otherwise}</span>;
 }
 
 /** A short note at the top of the home screen ("That match has ended"), with "See your result" when there is one. */
@@ -876,7 +878,9 @@ export function HomeScreen({
   const soloResting = rest("solo");
   // Ranked's leave rules (L1): a lockout greys 1 v 1's PLAY until it's over (the line above PLAY counts it down; the server
   // refuses the search anyway). Drawn again once, as it ends.
-  const lockUntil = mode === "1v1" && !onlineLocked ? rankedLockedUntil(yourLeaves(), Date.now()) : null;
+  // (50 v 50 online and Squads: each mode's own marks lock it alone, Dec 5; 50 v 50 with bots never.)
+  const leaveMode: "1v1" | RankMode | null = onlineLocked ? null : mode === "1v1" ? "1v1" : mode === "squads" ? "squads" : mode === "crowd" && type !== "solo" ? "crowd" : null;
+  const lockUntil = leaveMode ? rankedLockedUntil(leaveMode === "1v1" ? yourLeaves() : yourModeLeaves(leaveMode), Date.now()) : null;
   const [, lockEnded] = useState(0);
   useEffect(() => {
     if (!lockUntil) return;
@@ -918,10 +922,8 @@ export function HomeScreen({
   ) : mode === "squads" ? (
     onlineLocked ? (
       signIn("Squads")
-    ) : party ? (
-      `Queue with up to ${SQUADS.partyMax - 1} friends`
     ) : (
-      `Solo queue: bots fill any empty seat after ${fill} s`
+      <LeavesLine mode="squads" otherwise={party ? `Queue with up to ${SQUADS.partyMax - 1} friends` : `Solo queue: bots fill any empty seat after ${fill} s`} />
     )
   ) : mode === "1v1" ? (
     // (Your rank: in the panel. A lockout or the delayed queue says so here instead, L1.)
@@ -939,16 +941,21 @@ export function HomeScreen({
         Sign in to play online
       </button>
     </>
-  ) : partyPicked ? (
-    `Queue with up to ${CROWD_PARTY_MAX - 1} friends`
   ) : type === "solo" ? (
     `Start at once with ${bots} bots`
-  ) : type === "botsoff" ? (
-    `People only: starts when ${CROWD_SIZE} have joined`
-  ) : wait ? (
-    `Usually about ${wait} s to find a match`
   ) : (
-    `Starts within ${fill} s; bots fill any empty seats`
+    <LeavesLine
+      mode="crowd"
+      otherwise={
+        partyPicked
+          ? `Queue with up to ${CROWD_PARTY_MAX - 1} friends`
+          : type === "botsoff"
+            ? `People only: starts when ${CROWD_SIZE} have joined`
+            : wait
+              ? `Usually about ${wait} s to find a match`
+              : `Starts within ${fill} s; bots fill any empty seats`
+      }
+    />
   );
   const look = profile?.locker?.look;
   const name = profile?.user.name ?? "Player";
@@ -1027,7 +1034,9 @@ export function HomeScreen({
           <button type="button" class="fd-hero-namebtn" aria-label="View your profile" onClick={onName}>
             <span class="fd-hero-name">{name}</span>
             <span class="fd-hero-sub">
-              <RankLine line={homeRankLine()} />
+              {/* (The picked mode's rank, R2, Dec 5: 50 v 50's or Squads' own with its name first; 1 v 1's otherwise, as ever.) */}
+              {(mode === "crowd" || mode === "squads") && yourModeRank(mode) && <span class="fd-rank-mode">{MODE_RANK_NAME[mode]} · </span>}
+              <RankLine line={homeModeRankLine(mode === "crowd" || mode === "squads" ? mode : null)} />
             </span>
           </button>
         </div>
