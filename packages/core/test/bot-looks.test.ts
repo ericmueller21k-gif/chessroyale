@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT_LOOKS, ITEM_DEFS, botLook, isShiny, itemDef, type BotLook } from "../src/index.ts";
+import { BOT_LOOKS, ITEM_DEFS, botLook, isShiny, itemDef, purityLook, type BotLook } from "../src/index.ts";
 
 /** How many things a look puts on: each crate item. */
 const things = (l: BotLook) => Object.keys(l.look).length;
@@ -41,6 +41,8 @@ describe("bots' outfits", () => {
         expect(def.slot).toBe(slot);
         expect(def.tier).not.toBe("mythic");
         expect(isShiny(it!.blemish)).toBe(false);
+        // (A bot's item is always drawn clean: never a sparkle or a blemish, Dec 5.)
+        expect(purityLook(it!.blemish).finish).toBe("clean");
         expect(it!.color2 !== undefined).toBe(def.colors === 2);
         used.add(def.id);
       }

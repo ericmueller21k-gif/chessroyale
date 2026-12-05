@@ -68,6 +68,7 @@ import {
   PRIOR_RATING,
   PURITY_BANDS,
   PURITY_EXACT,
+  PURITY_LOOK,
   purityOddsText,
   RAID_SETTINGS,
   RANKED_1V1,
@@ -1264,7 +1265,7 @@ Every item from a crate rolls three things, each on its own:
 
 1. **Its tier, which decides the item.** The strip lands on a tier's box, which opens to one of that tier's items, each as likely as the others. Or it lands on **Transcendent**, a second spin for the rarest items: ${fischerWords}.
 2. **Its color.**
-3. **Its purity:** 100% less a blemish (blotches over that share of its color). From 90% it's **shiny**. Exactly 100% and exactly 0% (blotched all over, one color a shade darker) are each ${purityOddsText(PURITY_EXACT)}.
+3. **Its purity:** 100% less its "blemish", a number that decides how the item looks (\`purityLook\`). From 90% it's **shiny** (a band of light rolls across it). From ${num(PURITY_LOOK.sparkleFrom)}% to 89.9% it **sparkles** (two still glints, twinkling only where the item is the focus). From ${num(PURITY_LOOK.cleanFrom)}% to ${num(PURITY_LOOK.sparkleFrom - 0.1, 1)}% it's clean. Below ${num(PURITY_LOOK.cleanFrom)}% blotches cover part of it, from none at ${num(PURITY_LOOK.cleanFrom)}% to ${num(PURITY_LOOK.maxCover)}% of it just above 0%. Exactly 0% is the whole item one shade darker. ${PURITY_LOOK.blemishes ? "With" : "Blemishes are switched off now (\`PURITY_LOOK.blemishes\`); with"} the blemishes switched off, everything under ${num(PURITY_LOOK.cleanFrom)}% draws clean and exactly 0% draws polka dots instead. Exactly 100% and exactly 0% are each ${purityOddsText(PURITY_EXACT)}.
 
 | Box | ${src.crates.map((c) => c.name).join(" | ")} |
 |${src.crates.map(() => "---|").join("")}---|
