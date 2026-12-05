@@ -13,15 +13,16 @@
  *   - **Leaving:** a person who leaves mid-match (resigns, is removed for being away) is placed in the last place still open (lobby.ts),
  *     their result the place part only (core), then LEAVES.leaveRp more (none in placements, the match that completes them included,
  *     nor while held) and a mark (ranked_conduct, mode "crowd"), unless PAUSE_LEAVE_PENALTIES; the bot that takes their seat plays at
- *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill).
+ *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill). Too many marks lock the mode's queue (`modeLockOf`), as 1 v 1's.
  */
-import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type RankMode, type SquadEntrant } from "@chessroyale/core";
+import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
 import { worstPlacement } from "@chessroyale/chess/squads";
 import { recordResult, stmt, type MatchResult, type Sql, type Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
 import type { LobbyRecord, ModeSeat } from "./lobby.ts";
 import type { SquadsRecord } from "./squads-lobby.ts";
 import { modeRankOf, modeRecordFromRow, type ModeRow } from "./mode-ranks-schema.ts";
+import { rankedLeaves } from "./ranked-schema.ts";
 
 /**
  * Whether a mode's rank is recorded here now: never while the kill switch PAUSE_MODE_RANKS rests it; else for players once the
@@ -29,6 +30,19 @@ import { modeRankOf, modeRecordFromRow, type ModeRow } from "./mode-ranks-schema
  */
 export function modeRanksOn(env: object & { TEST_SWITCHES?: string }, mode: RankMode, now?: number): boolean {
   return !isPaused(env, "mode-ranks", now) && (MODE_RANKS_LIVE[mode] || env.TEST_SWITCHES === "1");
+}
+
+/**
+ * A player's lockout from a mode's ranked queue (Dec 5): ranked's leave rules from that mode's own marks (ranked-schema.ts rankedLeaves
+ * with the mode; core leaveStanding, LEAVES: 1 v 1's code and numbers), so too many leaves among their last LEAVES.window counted
+ * matches lock that mode for LEAVES.lockHours. Only while the mode's rank is recorded (modeRanksOn) and the leave rules aren't resting
+ * (PAUSE_LEAVE_PENALTIES). Asked as the solo queue's PLAY is first pressed (index.ts) and as a party first asks for seats (squads-do.ts).
+ * Null: not locked, or a read that failed (it locks nobody).
+ */
+export async function modeLockOf(env: object & { TEST_SWITCHES?: string }, sql: Sql, userId: string, mode: RankMode, now: number): Promise<RankedLeaves | null> {
+  if (!modeRanksOn(env, mode, now) || isPaused(env, "leave-penalties", now)) return null;
+  const leaves = await rankedLeaves(sql, userId, now, mode).catch(() => null);
+  return leaves?.lockedUntil && leaves.lockedUntil > now ? leaves : null;
 }
 
 /**

@@ -119,12 +119,29 @@ export function leaveStanding(marks: readonly LeaveMark[], gamesNow: number, now
   return { marks: n, level, lockedUntil, lock, delaySec: delayFor(n, s), nextDodge: { rp: next.rp, lockoutMin: next.lockoutMs / 60_000 } };
 }
 
+/**
+ * Which ranked mode's leave rules: each mode's marks are its own (ranked_conduct.mode), counted among its own ranked games or matches,
+ * and lock only that mode, by the same numbers (LEAVES). 50 v 50 and Squads have no dodges (leaving before a match begins records
+ * nothing: a bot takes the seat), so their only lockout is too many leaves.
+ */
+export type LeaveMode = "1v1" | "crowd" | "squads";
+
+/** A mode's name in the leave rules' lines. */
+const LEAVE_MODE_NAME: Record<LeaveMode, string> = { "1v1": "1 v 1", crowd: "50 v 50", squads: "Squads" };
+
 /** The queue's refusal while ranked is locked (the countdown is the app's: home's line above PLAY, from `lockedUntil`). */
-export function lockedLine(lock: LeaveStanding["lock"], s: Leaves = LEAVES): string {
+export function lockedLine(lock: LeaveStanding["lock"], s: Leaves = LEAVES, mode: LeaveMode = "1v1"): string {
+  if (mode !== "1v1") return `You've left too many ${LEAVE_MODE_NAME[mode]} matches early, so ${LEAVE_MODE_NAME[mode]} is locked for ${s.lockHours} hours.`;
   return lock === "leaves"
     ? `Too many ranked games left early: 1 v 1 is locked for ${s.lockHours} hours.`
     : "You left a ranked game before it started: 1 v 1 is locked for a few minutes.";
 }
+
+/**
+ * A party's line while one of its members is locked out of its mode (the party waits, asking again, until the lock ends or they leave
+ * the party). Short, about as long as the servers' busy line it stands in for, so the party's queue screen keeps its shape.
+ */
+export const partyLockedLine = (name: string): string => `${name} is locked out for leaving too many matches early.`;
 
 /** Where a player stands with the leave rules, as /api/me and the queue read it: their standing, and home's note after a dodge. */
 export interface RankedLeaves extends LeaveStanding {
