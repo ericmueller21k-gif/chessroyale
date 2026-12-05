@@ -45,7 +45,7 @@ async function intoTower(page: Page, query = "") {
 }
 
 /** A thing in the room tapped (its point as drawn, `__shopAt`) until its card shows. */
-async function tapRoom(page: Page, kind: "keeper" | "pass", name: string, part?: "top" | "front") {
+async function tapRoom(page: Page, kind: "keeper" | "aside" | "pass", name: string, part?: "top" | "front") {
   const card = page.getByRole("dialog", { name, exact: true });
   await expect(async () => {
     if (await card.isVisible()) return;
@@ -289,6 +289,17 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   await expect(room(page)).not.toHaveAttribute("data-part", "top", { timeout: 20_000 });
   const again = await tapRoom(page, "keeper", "Clerk");
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
+});
+
+test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, Talk has him say a line, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
+  await intoTower(page);
+  const shop = await tapRoom(page, "aside", "Shop");
+  // (His card shows with you in front of his counter.)
+  expect(await page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ near: true });
+  await shop.getByRole("button", { name: "Talk", exact: true }).click();
+  await expect(shop).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ anim: "talk", saying: true });
+  await tapRoom(page, "keeper", "Clerk");
 });
 
 test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, the next move wins floor 1, then up to floor 2", { tag: "@phone-only" }, async ({ page }) => {
