@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { adminFirstBosses, playableBosses, unlockBosses } from "@chessroyale/core";
 import { asAdmin, localSql, named, openBossRaid, openSoloBoss, test , readsProfile } from "./helpers.ts";
-import { SAY_AT, SAY_AT_DEFAULT, rowSizes } from "../packages/app/src/characters/boss-select.ts";
+import { SAY_AT, SAY_AT_DEFAULT, SELECT_LINES, rowSizes } from "../packages/app/src/characters/boss-select.ts";
 /** A guest's tiles, counted from the roster: the bosses you can meet, each boss unlocked by a win (his card: the Stranger, Nov 27), the
  * Hidden Boss's tile and "?". (Hard numbers here broke when he went live: 16 then 17.) */
 const GUEST_TILES = playableBosses().length + unlockBosses().length + 2;
@@ -114,13 +114,13 @@ test("the tiles and the stage: a tap drops the boss on, plays its sound once and
   await expect.poll(async () => (await sounds(page)).filter((s) => s.startsWith("tigerHello")).length).toBe(1);
   await expect.poll(async () => BABUR.includes((await bubble(page).getAttribute("aria-label")) ?? "")).toBe(true);
 
-  // Folio: its idle on the stage, a page turning and a flap of its wing once, its one line.
+  // Folio: its idle on the stage, a page turning and a flap of its wing once, one of its lines (four since Dec 5).
   await tile(page, "Folio").click();
   await expect(page.locator(".bs-stage .bs-sprite")).toHaveAttribute("data-fx", "folio");
   await expect(page.locator(".bs-name")).toHaveText("Folio");
   await expect(page.locator(".bs-level")).toHaveText("Medium");
   await expect.poll(async () => (await sounds(page)).filter((s) => s.startsWith("folioHello")).length).toBe(1);
-  await expect.poll(() => bubble(page).getAttribute("aria-label")).toBe("Every game's a draft. Write one?");
+  await expect.poll(async () => SELECT_LINES.folio!.includes((await bubble(page).getAttribute("aria-label")) ?? "")).toBe(true);
   // (Its select line is said in the select's own voice: its whisper is the battle's, never heard here.)
   expect((await sounds(page)).filter((s) => s.startsWith("folioVoice"))).toEqual([]);
 

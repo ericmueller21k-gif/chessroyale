@@ -106,7 +106,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **The world** (`town/world.ts`): the homes (3 × 3 plots) and the Colosseum (`COLISEUM_PLACE`; homes and the Colosseum
   are `Place`s: a name, a chip color, a middle, a half-size and where the picture's foot stands), the walk (square to
   square, around the homes and the Colosseum, by breadth-first search), the bosses' roaming and their lines (their `SELECT_LINES`, one at a time, only from a boss on
-  screen), and the bots. **Everyone in the square is a `Person`** (`{ id, name, look, you, walker }`) in one list,
+  screen, each once a visit and then quiet: `characters/said.ts`, [bosses.md](bosses.md) "Lines said once a visit"), and the bots. **Everyone in the square is a `Person`** (`{ id, name, look, you, walker }`) in one list,
   `town.people`; the bots are one source that moves its people. The drawing and the taps read only that list, so real
   players (rooms of up to about 75 to 100, fed by a server, later) can replace the bots without touching either.
 - **No town for guests where sign-in is set up** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): Chess Town shows greyed and opens the sign-up

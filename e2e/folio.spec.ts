@@ -148,7 +148,9 @@ test("Folio's Draft: the ink mark and its line, DRAFT and its line, a count of y
   const r = await seen(page);
   expect(r.kinds).toEqual(expect.arrayContaining(["draft", "fold"]));
   expect(r.banners).toEqual(expect.arrayContaining(["DRAFT", "FOLDED"]));
-  expect(r.lines).toEqual(expect.arrayContaining([FOLIO_LINES.power![0], FOLIO_LINES.fold![0]]));
+  // (One of each beat's lines: three each since Dec 5.)
+  expect(r.lines.some((l) => FOLIO_LINES.power!.includes(l)), r.lines.join(" | ")).toBe(true);
+  expect(r.lines.some((l) => FOLIO_LINES.fold!.includes(l)), r.lines.join(" | ")).toBe(true);
   // (The piece that was folded counted 2, then 1. A turn can be read twice at one count, as when a Revision takes your move
   // back: CI, Oct 27, [2, 1, 1] and [2, 2, 1]; so repeats in a row count once.)
   const steps = (c: number[]) => c.filter((x, i) => i === 0 || x !== c[i - 1]).join();
@@ -219,7 +221,7 @@ test("Folio's Crease: its pencil line with the warning ('Mind the crease.' once)
   await expect.poll(async () => (await seen(page)).kinds, { timeout: 10_000 }).toEqual(expect.arrayContaining(["warn", "creaseWarn", "crease", "creaseEnd"]));
   const r = await seen(page);
   expect(r.banners).toEqual(expect.arrayContaining(["RAGE!", "CREASE!"]));
-  expect(r.lines.filter((l) => l === FOLIO_LINES.ultimateWarn![0]), "said once").toHaveLength(1);
+  expect(r.lines.filter((l) => FOLIO_LINES.ultimateWarn!.includes(l)), "said once").toHaveLength(1);
   // (The dock's line, its icon first.)
   expect(r.docks.some((d) => d.includes("The crease unfolds. Your pieces may cross again.")), r.docks.join(" | ")).toBe(true);
   expect(await noSideScroll(page)).toBe(0);
@@ -263,7 +265,7 @@ test("Folio's Revision: the board holds your move, both moves are struck out, th
   held.move({ from: yours.slice(0, 2), to: yours.slice(2, 4) });
   const w = await seen(page);
   expect(w.banners).toContain("REVISION");
-  expect(w.lines).toContain(FOLIO_LINES.revision![0]);
+  expect(w.lines.some((l) => FOLIO_LINES.revision!.includes(l)), w.lines.join(" | ")).toBe(true);
   const before = w.rev.filter((x) => x.back === "0");
   const later = w.rev.filter((x) => x.back === "1");
   expect(before.length, "frames before the page turns").toBeGreaterThan(10);
