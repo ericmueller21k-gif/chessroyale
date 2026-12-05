@@ -1,0 +1,8 @@
+small phone 360x640: particles outside the window 0, side scroll 0
+phone 390x844: particles outside the window 0, side scroll 0
+big phone 430x932: particles outside the window 0, side scroll 0
+tablet 768x1024: particles outside the window 0, side scroll 0
+tablet across 1024x768: particles outside the window 0, side scroll 0
+small window 900x700: particles outside the window 0, side scroll 0
+laptop 1366x768: particles outside the window 0, side scroll 0
+desktop 1920x1080: particles outside the window 0, side scroll 0
