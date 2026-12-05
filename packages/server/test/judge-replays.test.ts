@@ -4,7 +4,7 @@ import { JUDGES, JUDGE_REPLAY, modeSettings, DEFAULT_SETTINGS } from "@chessroya
 import { judgedBoard, legalMoves, quickPart, runJudgeJob, verdictMoves, type JudgeJob, type MoveScore } from "@chessroyale/chess";
 import { createGuest, ensureSchema, getUser, type Sql } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
-import { purgeReplays, queueReplay, replayList, replayQueue, replayVerdict, type JudgeReplay } from "../src/judge-replays.ts";
+import { purgeReplays, queueReplay, replayDrops, replayList, replayQueue, replayVerdict, type JudgeReplay } from "../src/judge-replays.ts";
 import { memoryDb } from "./memory-db.ts";
 import { honest, truth } from "./judges-ring.ts";
 import { STOCKFISH_RELEASE, replayPass, type ReplayEngine, type ReplayJob } from "../../../scripts/residents/replay.ts";
@@ -113,11 +113,16 @@ describe("the judges' replay queue (judge-replays.ts)", () => {
     expect(await purgeReplays(sql, late)).toBe(1);
     expect(await waiting(sql)).toBe(0);
     for (const user of [a, b]) expect(await strikesOf(sql, user)).toEqual([]);
+    // (Each drop is noted for the alerts, Dec 5: the late answer's and the schedule's.)
+    expect(await replayDrops(sql, T0)).toEqual([{ at: late, n: 1 }, { at: late, n: 1 }]);
+    expect(await replayDrops(sql, late + 1)).toEqual([]);
   });
 
   it("a check taken isn't listed again until JUDGE_REPLAY.retryMinutes pass (its answer never came); an account deleted since the match isn't struck", async () => {
     const { sql, a, b } = await world();
     await queueReplay(sql, await checkOf("r6/0", [a, b]), T0);
+    // (An admin looking takes nothing: the review of #1249, V5.)
+    expect((await replayList(sql, 10, T0, false)).jobs).toHaveLength(1);
     expect((await replayList(sql, 10, T0)).jobs).toHaveLength(1);
     expect((await replayList(sql, 10, T0 + 60_000)).jobs).toHaveLength(0);
     const [ask] = (await replayList(sql, 10, T0 + JUDGE_REPLAY.retryMinutes * 60_000 + 1)).jobs;

@@ -70,7 +70,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   in a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three), and every job of a pair
   of accounts already seen together that match (`pairAudits` 2: the review of #1194, S1; counted by pair, not by account: by account,
   70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
-  round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (50) or more off it are a failed audit, a strike on
+  round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (60 since Dec 5, 50 before) or more off it are a failed audit, a strike on
   both. Audits and lone checks have their own slice of the day's searches (`ENGINE_SERVER.auditShare`, a third of
   `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); every other search shares the rest. **Once that slice is spent, they're
   replayed after the fact** (Dec 4, verify after; [the decision](../decisions/2026-12-04-judge-verify-after.md)): an audit drawn, refused

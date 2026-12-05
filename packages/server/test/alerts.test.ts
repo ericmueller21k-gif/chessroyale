@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ALERTS, FAIRPLAY } from "@chessroyale/core";
+import { ALERTS, FAIRPLAY, JUDGE_REPLAY } from "@chessroyale/core";
 
 // (The real container needs the Workers runtime; nothing here searches.)
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
 
 import { ensureSchema, type Sql } from "../src/accounts.ts";
-import { alertState, checkAlerts, forgetAlerts, overLine, type DiscordPost } from "../src/alerts.ts";
+import { alertState, checkAlerts, forgetAlerts, overLine, replaysLine, type DiscordPost } from "../src/alerts.ts";
+import { purgeReplays } from "../src/judge-replays.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /** Alerts to Discord (alerts.ts; docs/ideas/live-ops.md, sections 1 and 5). */
@@ -293,5 +294,55 @@ describe("alerts: chat reports (Dec 3, docs/decisions/2026-12-03-chat-report.md)
     await report("t4", NOW + 47 * MIN);
     await check(NOW + 60 * MIN);
     expect(posts.at(-1)!.content).toContain("**1 chat report waiting**");
+  });
+});
+
+describe("alerts: the judges' replays (Dec 5, the review of #1249, V1)", () => {
+  const replay = (sql: Sql, id: string, at: number) =>
+    sql.run("INSERT INTO judge_replays (id, kind, match, accounts, fen, moves, nodes, job, board, created_at) VALUES (?, 'audit', 'M', '[]', 'f', '[]', 1, '{}', '{}', ?)", id, at);
+
+  it("a PAGE when the oldest check waits JUDGE_REPLAY.alertHours, recovered (no ping) once it's under; nothing while the queue keeps up", async () => {
+    const { sql, posts, check } = await setup();
+    expect(JUDGE_REPLAY.alertHours).toBe(12);
+    await replay(sql, "fresh", NOW - HOUR);
+    await check(NOW);
+    expect(posts).toEqual([]);
+    await replay(sql, "old", NOW - JUDGE_REPLAY.alertHours * HOUR);
+    expect(await check(NOW + 15 * MIN)).toEqual(["page:replays"]);
+    expect(posts[0]!.content).toContain("**PAGE: the judges' replays are behind: 2 checks waiting, the oldest 12 h.");
+    expect(posts[0]!.content).toContain("PAUSE_RESIDENTS");
+    expect(posts[0]!.allowed_mentions).toEqual({ parse: ["everyone"] });
+    expect(await check(NOW + 30 * MIN)).toEqual([]); // (Once while it lasts.)
+    await sql.run("DELETE FROM judge_replays WHERE id = 'old'");
+    expect(await check(NOW + 45 * MIN)).toEqual(["recovered:replays"]);
+    expect(posts.at(-1)!.allowed_mentions).toEqual({ parse: [] });
+  });
+
+  it("a PAGE when checks expire unreplayed, at most once an hour while they keep expiring, counting every drop", async () => {
+    const { sql, posts, check } = await setup();
+    await check(NOW);
+    await replay(sql, "a", NOW - DAY - MIN);
+    await replay(sql, "b", NOW - DAY - MIN);
+    expect(await purgeReplays(sql, NOW + 10 * MIN)).toBe(2);
+    expect(await check(NOW + 15 * MIN)).toEqual(["page:replays-dropped"]);
+    expect(posts[0]!.content).toContain("**PAGE: 2 judges' checks expired unreplayed**");
+    await replay(sql, "c", NOW - DAY + 5 * MIN);
+    expect(await purgeReplays(sql, NOW + 25 * MIN)).toBe(1);
+    expect(await check(NOW + 30 * MIN)).toEqual([]); // (Within the hour: held.)
+    expect(await check(NOW + 75 * MIN)).toEqual(["page:replays-dropped"]);
+    expect(posts.at(-1)!.content).toContain("**PAGE: 1 judges' check expired unreplayed**");
+    expect(await check(NOW + 2 * HOUR + 30 * MIN)).toEqual([]);
+  });
+
+  it("the digest's line: how many wait, the oldest, how many were dropped in 24 hours", async () => {
+    const { sql, posts, check } = await setup();
+    const morning = Date.UTC(2026, 10, 10, 14, 5); // 8:05 am Central
+    await replay(sql, "old", morning - DAY - HOUR);
+    expect(await purgeReplays(sql, morning - 30 * MIN)).toBe(1);
+    await replay(sql, "w1", morning - 3 * HOUR);
+    await replay(sql, "w2", morning - HOUR);
+    expect(await check(morning)).toContain("digest");
+    expect(posts.find((p) => p.content.includes("HunChess digest"))!.content).toContain("**Judges' replays:** 2 waiting, the oldest 3 h, 1 dropped unreplayed in 24 h.");
+    expect(replaysLine({ waiting: 0, oldestMs: null }, 0)).toBe("**Judges' replays:** 0 waiting, 0 dropped unreplayed in 24 h.");
   });
 });

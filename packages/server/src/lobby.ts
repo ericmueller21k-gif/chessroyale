@@ -4373,19 +4373,20 @@ export class LobbyCore {
    * minutes later with the engine server's own Stockfish and node count; agreed numbers JUDGES.soloBlame or more off its numbers strike
    * `judges`' accounts on their fair-play record then (judge-replays.ts), and nothing else. The job's numbers score it now, as an unaudited
    * job's do, and nobody is marked unaudited, benched or unvouched for it: the day's budget running out is ours, never the players'. A
-   * judge with no account can't be struck, so it isn't queued for them. False with no queue (no hook): the caller fails it closed as
-   * before.
+   * judge with no account can't be struck, so it isn't queued for them. False with no queue (no hook), or when no judge has an account
+   * (nobody could be struck: the review of #1249, V4): the caller fails it closed as before.
    */
   private verifyAfter(kind: JudgeReplay["kind"], job: JudgeJob, judges: readonly string[], board: JudgedBoard, moves: string[]): boolean {
     if (!this.io.replay) return false;
-    this.jr.stats.replayQueued++;
     const accounts = [...new Set(judges.flatMap((j) => {
       const account = this.r.accounts?.[j];
       return account ? [account] : [];
     }))];
     const match = `${this.r.code}:${this.r.createdAt}`;
     const nodes = serveNodes(Object.keys(this.r.judges?.tasks ?? {}).length || 1);
-    if (accounts.length) this.io.replay({ id: `${match}:${job.id}`, kind, match, accounts, fen: job.fen, moves, nodes, job, board });
+    if (!accounts.length) return false;
+    this.jr.stats.replayQueued++;
+    this.io.replay({ id: `${match}:${job.id}`, kind, match, accounts, fen: job.fen, moves, nodes, job, board });
     return true;
   }
 
