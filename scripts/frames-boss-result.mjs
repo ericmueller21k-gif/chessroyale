@@ -22,7 +22,11 @@ p.on("pageerror", (e) => console.log("pageerror", e.message));
 await p.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
 // (`resign`: a loss for a boss whose first move isn't ?mate=1's mate (Sawyer, Wrangler): you resign at once.)
 const sw = kind === "loss" ? "mate=1" : kind === "win" ? "win=1" : kind === "resign" ? "" : "bossMoves=1";
-await p.goto(`${base}/?debug&pace=quick&${sw}&boss=${boss}&xp=990&xpgame=12`);
+// (A boss in the game for admins first (BOSS_ADMIN_FIRST) is met only with ?wip=1; any other unknown id meets a random boss: the boss met
+// is printed below, so a run is never read as the wrong boss's. HOP=0: no level reached, so no hop.)
+const adminFirst = ["timber", "dash", "zebra", "chandy", "birdie"].includes(boss) ? "&wip=1" : "";
+const xp = process.env.HOP === "0" ? "xp=10" : "xp=990";
+await p.goto(`${base}/?debug&pace=quick&${sw}&boss=${boss}${adminFirst}&${xp}&xpgame=12`);
 await p.getByRole("main").getByRole("button", { name: /^Boss Battle/ }).click();
 await p.getByRole("main").getByRole("button", { name: "START" }).click();
 const deadline = Date.now() + 150_000;
@@ -35,6 +39,7 @@ while (Date.now() < deadline) {
   if (k === "play" && kind === "draw") await p.evaluate(() => window.match.phase.kind === "play" && window.match.submit(window.match.phase.legal?.[0] ?? null));
   await p.waitForTimeout(150);
 }
+console.log("met", await p.evaluate(() => window.match?.boss?.name));
 // Every frame for 4 s, in the page: the boss's painted span (his figure or his attack), the pawn's art box, the attack's state.
 const sampling = p.evaluate(
   () =>
@@ -74,6 +79,8 @@ const sampling = p.evaluate(
           left: bs ? Math.round(bs[0]) : null,
           right: pawn ? Math.round(pawn.right) : null,
           past: bs && pawn ? Math.round(bs[1] - pawn.right) : null,
+          br: bs && !attack ? bs[1] : null,
+          pl: pawn ? pawn.left : null,
         });
         if (performance.now() - t0 < 4000) requestAnimationFrame(tick);
         else resolve(out);
@@ -105,6 +112,9 @@ for (const st of ["-", "wait", "on", "done"]) {
   const ss = samples.filter((s) => s.stage === st);
   if (!ss.length) continue;
   const gaps = ss.map((s) => s.gap).filter((g) => g !== null);
+  // (The worst case whatever the timing: his rightmost painted column in any frame against your pawn's art box's leftmost edge in any frame, the hop's widest.)
+  const brs = ss.map((s) => s.br).filter((v) => v !== null), pls = ss.map((s) => s.pl).filter((v) => v !== null);
+  if (brs.length && pls.length) console.log(`${st}: worst-case gap ${Math.round((Math.min(...pls) - Math.max(...brs)) * 10) / 10} px`);
   console.log(`${st}: max past the pawn ${Math.max(...ss.map((s) => s.past ?? -1e9))}; min gap ${Math.min(...gaps)} px; leftmost ${Math.min(...ss.map((s) => s.left ?? 1e9))}; rightmost ${Math.max(...ss.map((s) => s.right ?? 0))}; vw ${p.viewportSize().width}`);
 }
 // Stills: the row now (after 4 s: at rest), and, for a loss, a fresh run's mid-attack frames are in the timeline above.

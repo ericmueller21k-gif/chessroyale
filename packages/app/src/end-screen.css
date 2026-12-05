@@ -907,6 +907,10 @@
   width: 100%;
   max-width: 420px;
   container-type: inline-size;
+  /* (The screen's sides are 14 px and a boss may be drawn to the row's edge: 2 px more here keeps every painted pixel inside the 16 px
+     gutter (Dec 5: Wrangler's taunt, Grex, Folio, Timber, Dash and Chandy painted 14 px from the left at 390). 100cqw is inside it.) */
+  padding-inline: 2px;
+  box-sizing: border-box;
 }
 .es-screen .results-duo {
   --rd-bw: 104px;
@@ -915,15 +919,20 @@
   --rd-g: 17px;
   /* (Your pawn's art box in his frame's px: its drawing 3/4 of his body.) */
   --rd-q: calc(var(--pawn-share) * var(--rd-bh, 70) / 0.711);
-  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q)) * 1px)));
+  /* (Your pawn's hop as a level is reached (fd-hop, styles.css) widens its art box to 1.13 at its landing, about its middle: the 16 px are
+     kept to that widest box, so they hold through the hop (Dec 5: 7 to 15 px on a draw for several bosses).) */
+  --rd-hop: 1.13;
+  --rd-k: min(var(--rd-kmax), tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q) * (1 + var(--rd-hop)) / 2) * 1px)));
   --rd-pk: calc(var(--rd-q) * var(--rd-k) / 68);
   --rd-s: calc((var(--rd-l, 0) + var(--rd-reach, 0)) * var(--rd-k) * 1px);
   /* (Your pawn's art box: the 16 px are kept to it, not to the bare pawn inside it, since what your pawn wears can fill it. Dec 5, the
      first CI run: the art box's empty side over his room left 11.9 px to Smudgy's defeat.) */
   --rd-p: calc(var(--rd-q) * var(--rd-k) * 1px);
-  --rd-cb: max(var(--rd-s) / 2, min(25cqw, 100cqw - var(--rd-p) - var(--rd-g) - var(--rd-s) / 2));
+  /* (The gap and the hop's widening on his side: half of what the hop adds to the art box.) */
+  --rd-ge: calc(var(--rd-g) + var(--rd-p) * (var(--rd-hop) - 1) / 2);
+  --rd-cb: max(var(--rd-s) / 2, min(25cqw, 100cqw - var(--rd-p) - var(--rd-ge) - var(--rd-s) / 2));
   --rd-fx: calc(var(--rd-cb) - var(--rd-s) / 2 + var(--rd-l, 0) * var(--rd-k) * 1px);
-  --rd-cp: min(100cqw - var(--rd-p) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-p) / 2));
+  --rd-cp: min(100cqw - var(--rd-p) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-ge) + var(--rd-p) / 2));
   --rd-yw: min(176px, 2 * (100cqw - var(--rd-cp)));
   justify-content: flex-start;
   gap: 0;
