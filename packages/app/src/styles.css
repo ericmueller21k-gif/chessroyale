@@ -11850,6 +11850,19 @@ button.fd-logo {
     }
   }
 }
+/* (A mode's rank under your name, R2: under 1024 px its name on a line of its own above the rank, so the line clears "View profile" at
+   the card's foot on every short card (a 360 phone, a 900 window); two lines' room for every pick, so a tap on a mode moves nothing.) */
+@media (max-width: 1023px) {
+  .fd-home:not(.queueing) .fd-hero-sub {
+    min-height: 32px;
+  }
+  .fd-rank-mode {
+    display: block;
+  }
+  .fd-rank-sep {
+    display: none;
+  }
+}
 /* How the day streak works (StreakTrack.tsx's note, opened from the Quests pop-up, so over it). */
 .streak-note-back {
   z-index: 80;

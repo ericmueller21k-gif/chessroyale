@@ -173,3 +173,27 @@ test.afterAll(async ({ browser }) => {
     await page.close();
   }
 });
+
+/** Squads' results (a test lobby straight at the final, ended by Next round): your rank's line under your squad's place. */
+for (const mobile of [true, false]) {
+  test(`squads results (${mobile ? "touch" : "mouse"})`, async ({ browser }) => {
+    test.setTimeout(5 * 60_000);
+    const sizes = KEY_SIZES.filter((s) => s.mobile === mobile);
+    const c = await ctx(browser, sizes[0]!);
+    const page = await c.newPage();
+    await named(page, "Tess");
+    await page.goto("/squads/test/final?nolanding&debug&clock=90,0,3,0");
+    await page.getByRole("button", { name: "Skip votes" }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Next round" }).click({ timeout: 60_000 });
+    await expect(page.getByTestId("sq-rank")).toBeVisible({ timeout: 30_000 });
+    for (const s of sizes) {
+      await page.setViewportSize({ width: s.width, height: s.height });
+      await page.waitForTimeout(700);
+      await page.mouse.click(4, 4);
+      await page.waitForTimeout(700);
+      await page.getByTestId("sq-rank").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${OUT}/squads-results--${s.width}x${s.height}.png` });
+    }
+    await c.close();
+  });
+}
