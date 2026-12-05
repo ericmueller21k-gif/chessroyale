@@ -1,0 +1,243 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Chess, type Square } from "chess.js";
+import { TOWER_SHOP, mulberry32, type PieceItemId, type Settings } from "@chessroyale/core";
+import { ITEM_STEP, MatchRunner, applyMove, itemCandidates, itemGain, itemRuleHolds, itemScores, itemSquares, legalMoves, mateInOne, pickItem, placedSquare, stockfishRefuses, type UciEngine } from "../src/index.ts";
+import { answerStep } from "../src/bosses/index.ts";
+import { createNodeEngine } from "../src/node.ts";
+import { KIT_OPENING, fakeEngine, kitSettings, runBattle, type KitBattle } from "./boss-kit-lib.ts";
+
+/**
+ * The Battle Tower's piece items (Dec 5, the seal's shop, step 2; docs/decisions/2026-12-05-tower-piece-items.md): the rules of where
+ * a piece may land, checked with chess.js over many seeded positions (never check, never a hanging piece, never a mate in one it made,
+ * never a ninth pawn); each item landing once through the runner's step, the kit's checks on every position; the engine's pick in the
+ * swing window.
+ */
+
+const ITEMS: PieceItemId[] = ["extra-pawn", "reinforcement-bishop", "comeback-knight"];
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+
+/** Seeded positions from random games of 6 to 70 plies, the side to move as the crowd (never a game already over). */
+function positions(n: number, seed: number): string[] {
+  const rng = mulberry32(seed);
+  const out: string[] = [];
+  while (out.length < n) {
+    let fen = new Chess().fen();
+    const plies = 6 + Math.floor(rng() * 64);
+    for (let i = 0; i < plies; i++) {
+      const moves = legalMoves(fen);
+      if (!moves.length) break;
+      // (Captures more often than at random, so material comes off and the items' rules hold.)
+      const takes = moves.filter((m) => new Chess(fen).get(m.slice(2, 4) as Square));
+      const pool = takes.length && rng() < 0.45 ? takes : moves;
+      fen = applyMove(fen, pool[Math.floor(rng() * pool.length)]!);
+    }
+    if (legalMoves(fen).length) out.push(fen);
+  }
+  return out;
+}
+
+/** chess.js's word on a candidate: what changed, whose king is attacked, whether the placed piece hangs. */
+function judge(before: string, after: string) {
+  const b = new Chess(before);
+  const a = new Chess(after);
+  const crowd = b.turn();
+  const them = crowd === "w" ? "b" : "w";
+  const square = placedSquare(before, after)!;
+  const piece = a.get(square as Square)!;
+  const theirKing = a.findPiece({ type: "k", color: them })[0]!;
+  const attackers = a.attackers(square as Square, them);
+  const hangs = attackers.length > 0 && (attackers.some((s) => VALUE[a.get(s)!.type]! < VALUE[piece.type]!) || a.attackers(square as Square, crowd).length === 0);
+  const mates = (fen: string) => legalMoves(fen).some((m) => new Chess(applyMove(fen, m)).isCheckmate());
+  return { square, piece, crowd, checks: a.isAttacked(theirKing, crowd), hangs, newMate: !mates(before) && mates(after), turn: a.turn() };
+}
+
+describe("tower items: where a piece may land (pure, over many seeded positions)", () => {
+  const all = positions(160, 2026_12_05);
+
+  it("every candidate is the item's piece on a square its rule allows, never check, never hanging, never a mate in one it made, a position the engine reads", () => {
+    let seen = 0;
+    for (const fen of all)
+      for (const id of ITEMS) {
+        const crowd = fen.split(" ")[1] as "w" | "b";
+        const list = itemCandidates(id, fen, crowd, 7, 12, new Set(), { looks: 64 });
+        for (const after of list) {
+          seen++;
+          const j = judge(fen, after);
+          const where = `${id} in ${fen} as ${after}`;
+          expect(j.piece, where).toEqual({ type: id === "extra-pawn" ? "p" : id === "reinforcement-bishop" ? "b" : "n", color: crowd });
+          expect(j.turn, where).toBe(crowd);
+          const mine = crowd === "w" ? Number(j.square[1]) : 9 - Number(j.square[1]);
+          if (id === "extra-pawn") {
+            expect(mine, where).toBe(3);
+            expect(new Chess(fen).get(`${j.square[0]}${crowd === "w" ? 2 : 7}` as Square), where).toEqual({ type: "p", color: crowd });
+          } else if (id === "reinforcement-bishop") expect(mine, where).toBe(1);
+          else expect(mine, where).toBeLessThanOrEqual(4);
+          expect(j.checks, where).toBe(false);
+          expect(j.hangs, where).toBe(false);
+          expect(j.newMate, where).toBe(false);
+          expect(stockfishRefuses(after), where).toBeNull();
+          expect([...after.split(" ")[0]!].filter((c) => c === (crowd === "w" ? "P" : "p")).length, where).toBeLessThanOrEqual(8);
+        }
+      }
+    // (Enough cases to mean something.)
+    expect(seen).toBeGreaterThan(400);
+  });
+
+  it("never a square a boss has marked (a pie, a plant, fire)", () => {
+    for (const fen of all.slice(0, 40)) {
+      const crowd = fen.split(" ")[1] as "w" | "b";
+      for (const id of ITEMS) {
+        const marked = new Set(itemSquares(id, fen, crowd).filter((_, i) => i % 2 === 0));
+        for (const after of itemCandidates(id, fen, crowd, 3, 1, marked, { looks: 64 })) expect(marked.has(placedSquare(fen, after)!)).toBe(false);
+      }
+    }
+  });
+
+  it("the rules: never in check; the pawn only below 8 pawns; the bishop after move 10; the knight after move 12 and 2 pawns behind", () => {
+    const start = new Chess().fen();
+    expect(itemRuleHolds("extra-pawn", start, "w", 30)).toBe(false);
+    expect(itemCandidates("extra-pawn", start, "w", 1, 0)).toEqual([]);
+    const noE = "rnbqkbnr/pppppppp/8/8/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1";
+    expect(itemRuleHolds("extra-pawn", noE, "w", 0)).toBe(true);
+    expect(itemRuleHolds("reinforcement-bishop", start, "w", TOWER_SHOP.pieces.bishopAfter - 1)).toBe(false);
+    expect(itemRuleHolds("reinforcement-bishop", start, "w", TOWER_SHOP.pieces.bishopAfter)).toBe(true);
+    // (Two pawns down: White without its a- and b-pawns.)
+    const down2 = "rnbqkbnr/pppppppp/8/8/8/8/2PPPPPP/RNBQKBNR w KQkq - 0 1";
+    expect(itemRuleHolds("comeback-knight", down2, "w", TOWER_SHOP.pieces.knightAfter - 1)).toBe(false);
+    expect(itemRuleHolds("comeback-knight", down2, "w", TOWER_SHOP.pieces.knightAfter)).toBe(true);
+    expect(itemRuleHolds("comeback-knight", noE, "w", 40)).toBe(false);
+    // (In check: never, whatever else holds.)
+    const checked = "rnb1kbnr/pppp1ppp/8/4p3/5PPq/8/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+    expect(itemRuleHolds("reinforcement-bishop", checked, "w", 20)).toBe(false);
+    // (Both bishops and all 8 pawns: a third bishop is more than promotions could make: no square.)
+    expect(itemCandidates("reinforcement-bishop", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKB1R w KQkq - 0 1", "w", 1, 10)).toEqual([]);
+  });
+
+  it("the pick: in the window nearest its target; none in it, the nearest to it; never a line where the crowd is mated", () => {
+    const s = { swing: [1, 2] as const, target: 1.5, pawnLogit: 0.95 };
+    const at = (gain: number) => 1 / (1 + Math.exp(-gain * 0.95));
+    expect(pickItem(0.5, [{ fen: "a", crowd: at(0.4) }, { fen: "b", crowd: at(1.4) }, { fen: "c", crowd: at(1.9) }], s)?.fen).toBe("b");
+    expect(pickItem(0.5, [{ fen: "a", crowd: at(0.4) }, { fen: "b", crowd: at(0.8) }], s)?.fen).toBe("b");
+    expect(pickItem(0.5, [{ fen: "a", crowd: at(3.5) }, { fen: "b", crowd: at(2.6) }, { fen: "c", crowd: at(6) }], s)?.fen).toBe("b");
+    expect(pickItem(0.5, [{ fen: "a", crowd: 0, mated: true }, { fen: "b", crowd: at(4) }], s)?.fen).toBe("b");
+    expect(pickItem(0.5, [], s)).toBeNull();
+    expect(itemGain(0.5, at(1.5))).toBeCloseTo(1.5, 5);
+  });
+});
+
+describe("tower items: in the match (the runner's step, the boss kit's checks on every position)", () => {
+  const floor = (item: PieceItemId, boss: string, seed: number): KitBattle => ({
+    boss,
+    seed,
+    side: "w",
+    test: "",
+    triggerFrom: 99,
+    strikes: [],
+    maxMoves: 40,
+    opening: KIT_OPENING,
+    patch: { towerFloor: 3, towerItems: [{ item, holder: "you" }] } satisfies Partial<Settings>,
+  });
+
+  it("each item lands once, as a turn begins, and the battle goes on; one that never lands is left as it was", async () => {
+    const landed: Record<string, number> = {};
+    for (const item of ITEMS)
+      for (const [boss, seed] of [["gingerbread", 3], ["clown", 8], ["grex", 21], ["alfil", 5], ["gardener", 12]] as const) {
+        let r: MatchRunner | null = null;
+        const run = await runBattle(floor(item, boss, seed), null, (runner) => (r = runner));
+        expect(run.failures, `${item} against ${boss}`).toEqual([]);
+        const plays = r!.state.towerItems ?? [];
+        const lands = plays.filter((p) => p.landed).length;
+        expect(lands, `${item} against ${boss}`).toBeLessThanOrEqual(1);
+        expect(run.events.has("item"), `${item} against ${boss}: its moment`).toBe(lands === 1);
+        if (lands) {
+          landed[item] = (landed[item] ?? 0) + 1;
+          const l = plays[0]!.landed!;
+          // (It landed on a turn its rule held: the bishop never before move 10, the knight never before move 12.)
+          if (item === "reinforcement-bishop") expect(l.at).toBeGreaterThanOrEqual(TOWER_SHOP.pieces.bishopAfter);
+          if (item === "comeback-knight") expect(l.at).toBeGreaterThanOrEqual(TOWER_SHOP.pieces.knightAfter);
+          expect(l.piece).toBe(item === "extra-pawn" ? "p" : item === "reinforcement-bishop" ? "b" : "n");
+          // (Every replay of the game goes through its base: the view's history replays to the board.)
+          expect(r!.bossView()!.towerItems?.[0]?.landed?.square).toBe(l.square);
+        }
+      }
+    // (The pawn and the bishop land in most battles; the knight only where the crowd fell behind.)
+    expect(landed["extra-pawn"] ?? 0).toBeGreaterThanOrEqual(3);
+    expect(landed["reinforcement-bishop"] ?? 0).toBeGreaterThanOrEqual(3);
+  }, 240_000);
+
+  it("online: the host's answer must be one of the server's squares; anything else lands the first (the fallback), and a party's two items land one at a time", async () => {
+    const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 40 }, {
+      towerFloor: 3,
+      towerItems: [
+        { item: "extra-pawn", holder: "uid-a" },
+        { item: "extra-pawn", holder: "uid-b" },
+      ],
+    });
+    const r = new MatchRunner({ settings, rng: mulberry32(4), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    // (Play on with the stand-in engine until the first item is due.)
+    let due = r.nextStep();
+    for (let i = 0; i < 80 && due?.kind !== ITEM_STEP && !r.isOver(); i++) {
+      if (due) await r.playStep();
+      else if (r.bossToMove()) await r.playBoss();
+      else {
+        r.deal();
+        const fen = r.boards.get(r.state.boards[0]!)!.fen;
+        const takes = legalMoves(fen).filter((m) => new Chess(fen).get(m.slice(2, 4) as Square));
+        await r.score(new Map([["h0", { move: takes[0] ?? legalMoves(fen)[0]!, thinkMs: 1000 }]]));
+      }
+      due = r.nextStep();
+    }
+    expect(due?.kind).toBe(ITEM_STEP);
+    const ask = r.stepAsk() as { candidates: string[]; index: number };
+    expect(ask.index).toBe(0);
+    const fen = r.boards.get(r.state.boards[0]!)!.fen;
+    // (A tab's answer that isn't one of them: the first of them lands.)
+    const done = r.applyStep("8/8/8/8/8/8/8/8 w - - 0 1", ITEM_STEP);
+    expect(r.boards.get(r.state.boards[0]!)!.fen).toBe(ask.candidates[0]);
+    expect(done?.step.moment?.(done.result, ITEM_STEP)).toBe("item");
+    expect(r.state.towerItems?.[0]?.landed?.square).toBe(placedSquare(fen, ask.candidates[0]!));
+    expect(r.state.boss!.powers!.events.at(-1)).toMatchObject({ kind: "item", item: "extra-pawn" });
+    // (The second, uid-b's, only on a later turn's start, its own rule and squares: never two on one board in one go but each its own step.)
+    const next = r.nextStep();
+    if (next?.kind === ITEM_STEP) expect((r.stepAsk() as { index: number }).index).toBe(1);
+    // (The host's answer goes through answerStep by the step's kind, whichever boss is in focus.)
+    expect(await answerStep({ boss: "gingerbread", kind: ITEM_STEP, ask: { candidates: [] } }, [fakeEngine()], fen)).toBe("");
+  }, 60_000);
+});
+
+describe("tower items: the engine's pick (real Stockfish)", () => {
+  let engine: UciEngine;
+  beforeAll(async () => {
+    engine = await createNodeEngine({ nodes: TOWER_SHOP.pieces.nodes, hashMb: 16 });
+  }, 60_000);
+  afterAll(() => engine?.close());
+
+  it("the pawn lands in or near the window, and the bishop or knight on the square worth least", async () => {
+    // (Positions near level (the crowd's expected score 0.2 to 0.8), where the window means something: random games are mostly decided.)
+    const level: string[] = [];
+    for (const fen of positions(120, 77)) {
+      if (level.length >= 12) break;
+      if (mateInOne(fen)) continue;
+      const top = (await engine.topMovesAt(fen, 1, TOWER_SHOP.pieces.nodes))[0];
+      if (top && top.expected > 0.2 && top.expected < 0.8) level.push(fen);
+    }
+    const gains: Record<PieceItemId, number[]> = { "extra-pawn": [], "reinforcement-bishop": [], "comeback-knight": [] };
+    for (const fen of level)
+      for (const id of ITEMS) {
+        const crowd = fen.split(" ")[1] as "w" | "b";
+        const list = itemCandidates(id, fen, crowd, 9, 11);
+        if (list.length < 2) continue;
+        const scored = await itemScores([engine], fen, list);
+        const pick = scored && pickItem(scored.before, scored.outs);
+        if (!scored || !pick) continue;
+        gains[id].push(pick.gain);
+        const each = scored.outs.filter((o) => !o.mated).map((o) => itemGain(scored.before, o.crowd));
+        const [lo, hi] = TOWER_SHOP.pieces.swing;
+        const off = (g: number) => (g < lo ? lo - g : g > hi ? g - hi : 0);
+        // (No other square comes nearer the window than the pick.)
+        expect(Math.min(...each.map(off))).toBeCloseTo(off(pick.gain), 1);
+      }
+    console.log("tower items' gains (pawns):", JSON.stringify(gains));
+    expect(gains["extra-pawn"].length + gains["reinforcement-bishop"].length + gains["comeback-knight"].length).toBeGreaterThan(10);
+  }, 240_000);
+});

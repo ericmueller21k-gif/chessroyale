@@ -203,6 +203,8 @@ import {
   stepIs,
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
+import { itemStep, itemsOf } from "./tower-items.ts";
+import { mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings } from "@chessroyale/core";
 import { MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
@@ -1973,8 +1975,21 @@ export class MatchRunner {
       });
       if (hit) return { ...hit, owner: i };
     }
+    // (The Battle Tower's piece items (settings.towerItems; chess tower-items.ts): the runner's own step as the crowd's turn begins, after
+    // every boss's, never a timed one's to begin. Its owner is the boss in focus: its moment rides in his queue.)
+    if (when === "crowdTurn" && which !== "begun" && this.settings.towerItems?.length && this.towerItemStep.due(this.battle))
+      return { step: this.towerItemStep, kind: this.towerItemStep.kind, owner: f, boss: this.state.boss!.id ?? "" };
     return null;
   }
+
+  /** The piece items' step (tower-items.ts), reading the board's marks from every boss on the side (their square marks: a pie, a plant, fire). */
+  private readonly towerItemStep = itemStep({
+    marked: (_b, fen) => {
+      const side = this.sideBosses().filter((x) => x.powers);
+      if (!side.length) return new Set();
+      return new Set(mergeLayers(side[0]!.crowdSide, side.map((x) => bossRules(x)?.layer?.(x, fen))).squares.map((m) => m.square));
+    },
+  });
 
   /**
    * A step was played (`fen`: the position before it). Several bosses: a move of the side's it made reaches every other boss's
@@ -2353,17 +2368,19 @@ export class MatchRunner {
     if (!b) return null;
     const board = this.boards.get(this.state.boards[0]!)!;
     const s = this.settings;
-    const same = [b, board, board.fen, board.lastMove, board.history, board.history.length, board.bases, this.alive().length, this.bossLast, justKilled, s.bossMinSurvivors, s.bossMaxMoves, s.bossKillEvery, !!s.raid, !!s.bossNoStrikes, this.state.bosses, this.state.movers];
+    const same = [b, board, board.fen, board.lastMove, board.history, board.history.length, board.bases, this.alive().length, this.bossLast, justKilled, s.bossMinSurvivors, s.bossMaxMoves, s.bossKillEvery, !!s.raid, !!s.bossNoStrikes, this.state.bosses, this.state.movers, this.state.towerItems];
     const m = this.bossViewMemo;
     if (m && m.same.length === same.length && m.same.every((x, i) => x === same[i])) return m.view;
-    const key = JSON.stringify([b, board.id, board.generation, board.fen, board.lastMove, board.history.join(" "), this.alive().length, this.bossLast, justKilled, s.bossMinSurvivors, s.bossMaxMoves, s.bossKillEvery, !!s.raid, !!s.bossNoStrikes, ...(this.state.bosses ? [this.state.bosses, this.state.focus, this.state.moved, this.state.movers] : [])]);
+    const key = JSON.stringify([b, board.id, board.generation, board.fen, board.lastMove, board.history.join(" "), this.alive().length, this.bossLast, justKilled, s.bossMinSurvivors, s.bossMaxMoves, s.bossKillEvery, !!s.raid, !!s.bossNoStrikes, ...(this.state.bosses ? [this.state.bosses, this.state.focus, this.state.moved, this.state.movers] : []), ...(this.state.towerItems ? [this.state.towerItems] : [])]);
     this.bossViewMemo = { key, same, view: m?.key === key ? m.view : this.buildBossView(b, justKilled) };
     return this.bossViewMemo.view;
   }
   private bossViewMemo: { key: string; same: unknown[]; view: NetBoss } | null = null;
 
   private buildBossView(b: BossState, justKilled: string | null): NetBoss {
-    const view = this.oneBossView(b, justKilled);
+    const one = this.oneBossView(b, justKilled);
+    // (The Battle Tower's items on this floor and their landings (tower-items.ts): the side's, at the view's top level.)
+    const view = this.settings.towerItems?.length ? { ...one, towerItems: itemsOf(this.battle) } : one;
     const own = this.state.bosses;
     if (!this.several() || !own) return view;
     // (Several bosses: each one's own part, in the order dealt (his bar, his marks, his own ice: the screens draw each boss from his own,

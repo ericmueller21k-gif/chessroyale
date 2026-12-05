@@ -69,6 +69,8 @@ export interface Moment {
   move?: string;
   /** A Battle Tower floor of several: the boss who cast it (his id), for its banner, his figure and his words (audit 2, finding 1). */
   boss?: string;
+  /** A Battle Tower piece item's landing: which item (TowerItem.tsx). */
+  item?: string;
 }
 
 /** Which of a boss kit's moments a power's moment is (its animation and lines: characters/power-art.ts). */
@@ -91,7 +93,7 @@ export interface MomentProps {
    * length (bossBannerMs): one from the start is up through the moment's `lead` too, before its clock starts; one later
    * in it grows in place. Every window is in POWER_BANNERS (boss-timing.ts; a test keeps them the same). Null outside.
    */
-  banner: (text: string, sub?: string, tone?: string, until?: number, from?: number) => JSX.Element | null;
+  banner: (text: string, sub?: string, tone?: string, until?: number, from?: number, by?: { label: string; face: ComponentChildren }) => JSX.Element | null;
   /**
    * The boss casting by the board's top-left corner, its animation's `hit` cue landing at `hitAt` (ms into the moment). `toward`: the
    * squares it acts on, for a kit that stands where it fits (BossKit.castFit: casterSide).
@@ -493,8 +495,9 @@ export function fitBanner(text: string, name: string, measure: (text: string, we
  * The power's banner: the God King's cut-in style, the boss on the left and your pawn on the right; off the board by
  * `ms` (BOSS_BANNER.ms, or sooner where the power starts sooner: PowerMoment's `banner`).
  */
-export function PowerBanner({ boss, side, text, sub, tone = "", ms }: { boss: BossView; side: "w" | "b"; text: string; sub?: string; tone?: string; ms: number }) {
-  const name = boss.name.replace(/^The /, "");
+export function PowerBanner({ boss, side, text, sub, tone = "", ms, by }: { boss: BossView; side: "w" | "b"; text: string; sub?: string; tone?: string; ms: number; by?: { label: string; face: ComponentChildren } }) {
+  // (`by`: a banner that isn't a boss's power (a Battle Tower item's landing): its own label and face on the left.)
+  const name = by?.label ?? boss.name.replace(/^The /, "");
   // (Fitted again once the face has loaded, where a battle opens before it has: measured in the fallback until then.)
   const [loaded, setLoaded] = useState(0);
   useEffect(() => {
@@ -504,13 +507,11 @@ export function PowerBanner({ boss, side, text, sub, tone = "", ms }: { boss: Bo
   }, []);
   const fit = useMemo(() => fitBanner(text, name), [text, name, loaded]);
   return (
-    <div class={`fight-banner king-cut power-cut ${tone}`} style={bannerLength(ms)} role="alert" aria-label={sub ? `${boss.name}: ${text} ${sub}` : `${boss.name}: ${text}`}>
+    <div class={`fight-banner king-cut power-cut ${tone}`} style={bannerLength(ms)} role="alert" aria-label={sub ? `${by ? by.label : boss.name}: ${text} ${sub}` : `${by ? by.label : boss.name}: ${text}`}>
       <div class="fb-flash" />
       <div class="fb-band">
         <div class="fb-lines" />
-        <span class="kc-portrait pc-boss">
-          <BossFace boss={boss} />
-        </span>
+        <span class="kc-portrait pc-boss">{by ? by.face : <BossFace boss={boss} />}</span>
         <span class="fb-words kc-words">
           <span class="kc-label" style={{ fontSize: `${fit.nameSize}cqw` }}>{name}</span>
           <span class="fb-text kc-text" style={{ fontSize: `${fit.size}cqw` }}>

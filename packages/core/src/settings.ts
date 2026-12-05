@@ -120,6 +120,12 @@ export interface Settings {
    */
   towerFloor?: number;
   /**
+   * The Battle Tower's piece items carried into this floor (the seal's shop, step 2; chess tower-items.ts): each holder's one item (an
+   * id of TOWER_SHOP.items), `holder` solo's "you" or a party member's account id, in seat order. Set only by the server as the floor
+   * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none.
+   */
+  towerItems?: readonly { item: string; holder: string }[];
+  /**
    * The draw rule "party"'s tie (partyMove): with no majority, another tied move within this many centipawns of the engine's best
    * may be played instead, one of them at random. Unset: BOSS_PARTY.closeCp (30). The Battle Tower's party sets 0 (TOWER_PARTY):
    * Eric's "followed by best engine move if draws", always the best.
@@ -1561,13 +1567,28 @@ export const TOWER_SHOP = {
   show: 3,
   carry: 1,
   items: {
-    "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your side as the floor starts.", price: 10, unlockAfter: 0, ready: false },
+    "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 10, unlockAfter: 0, ready: true },
     "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 15, unlockAfter: 0, ready: false },
     cleanse: { name: "Cleanse", line: "Tap the God King once to clear the board of the bosses' effects.", price: 20, unlockAfter: 0, ready: false },
-    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank after your 10th move.", price: 25, unlockAfter: 5, ready: false },
-    "comeback-knight": { name: "Comeback Knight", line: "A knight joins you if you fall 2 pawns behind after move 12.", price: 35, unlockAfter: 10, ready: false },
+    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank after your 10th move.", price: 25, unlockAfter: 5, ready: true },
+    "comeback-knight": { name: "Comeback Knight", line: "A knight joins your half of the board if you're 2 pawns behind after your 12th move.", price: 35, unlockAfter: 10, ready: true },
     "extra-life": { name: "Extra Life", line: "One more life for this climb.", price: 45, unlockAfter: 10, ready: false, perClimb: 1 },
   },
+  /**
+   * The three piece items (step 2, Dec 5; docs/decisions/2026-12-05-tower-piece-items.md; chess tower-items.ts). Eric: "the player never
+   * places anything; our engine picks where a piece lands, so it brings you back without being instantly game-winning". An item lands as
+   * your turn begins, once its rule holds: the Extra Pawn once you have fewer than 8 pawns (a ninth is a position no game can reach, and
+   * the engine refuses it), on your third rank in front of a pawn of yours; the Reinforcement Bishop after your `bishopAfter`th move, on
+   * your back rank; the Comeback Knight after your `knightAfter`th move while you're `knightBehind` pawns or more behind in material
+   * (P 1, N and B 3, R 5, Q 9), on your half of the board. Never while you're in check. The squares it may take (pure, the same on the
+   * server, the host and solo): empty, no boss's mark on them, a position the engine can read (no check on his king, never more pieces
+   * than promotions could make), the piece not left hanging, no more of your material hanging than before, and no mate in one it didn't
+   * leave already; `looks` of them (seeded), each searched at `nodes`. The engine takes the one whose gain (your expected score after,
+   * against before, both your move, in pawns of log-odds: BOSS_POWERS.bouncePawnLogit, as Alfil's Slam measures) is in `swing` nearest
+   * `target`; none in it, the nearest to it (a bishop or knight is a whole piece: from an even position the engine reads one as far more
+   * than 2 pawns, so it takes the square worth least). No square yet: it waits for a later turn. An item that never lands stays yours.
+   */
+  pieces: { swing: [1, 2] as readonly [number, number], target: 1.5, looks: 8, nodes: 20_000, bishopAfter: 10, knightAfter: 12, knightBehind: 2 },
 } as const;
 
 /**

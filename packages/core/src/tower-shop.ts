@@ -108,3 +108,27 @@ export function itemNote(i: Pick<ShopItemView, "state" | "unlockAfter">): string
 
 /** "1 ticket", "23 tickets". */
 export const ticketsWords = (n: number): string => `${n} ${n === 1 ? "ticket" : "tickets"}`;
+
+// ---------------- The piece items (step 2, Dec 5: chess tower-items.ts lands them) ----------------
+
+/** The piece items and the piece each puts on the board (Eric: "our engine picks where a piece lands"). */
+export const PIECE_ITEMS = { "extra-pawn": "p", "reinforcement-bishop": "b", "comeback-knight": "n" } as const satisfies Partial<Record<TowerItemId, "p" | "b" | "n">>;
+export type PieceItemId = keyof typeof PIECE_ITEMS;
+export const isPieceItem = (v: unknown): v is PieceItemId => typeof v === "string" && Object.hasOwn(PIECE_ITEMS, v);
+
+/**
+ * What the match's top bar says of a piece item that hasn't landed yet (greyed, nothing hidden: Eric's rule): when it will. Its numbers
+ * are TOWER_SHOP.pieces'.
+ */
+export function pieceItemWait(id: PieceItemId): string {
+  const s = TOWER_SHOP.pieces;
+  switch (id) {
+    case "extra-pawn":
+      return "Waiting: a pawn lost";
+    case "reinforcement-bishop":
+      return `Waiting: move ${s.bishopAfter}`;
+    case "comeback-knight":
+      return `Waiting: ${s.knightBehind} pawns behind`;
+  }
+}
+
