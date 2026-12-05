@@ -5,6 +5,7 @@ import { expectedScore, glickoUpdate, ladderRating, placeLadder, rankView } from
 import { mulberry32 } from "../src/rng.ts";
 import {
   crowdField,
+  crowdIsLast,
   crowdLastPlace,
   crowdPairScore,
   crowdRankOf,
@@ -21,6 +22,7 @@ import {
   squadPairScore,
   squadShare,
   squadStrength,
+  squadsIsLast,
   squadsRankOf,
   squadsRanks,
   type CrowdEntrant,
@@ -325,6 +327,41 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
     expect(modeMatch(lobby[9]!.record!, crowdField(lobby[9]!, lobby, NOW), { first: false }, NOW, "crowd")).toEqual(gone);
     expect(crowdLastPlace(lobby)).toBe(9);
   });
+
+  it("a lone finisher whose rivals all left isn't last: nobody real finished ahead (the audit's pass 3, #1)", () => {
+    // The winner, every other real player gone mid-match (each placed in the last place still open when they left).
+    const won = [seat("me", 1, settled(1500), { perMoveAt: [1] }), seat("gone", 60.5, settled(1500), { left: true }), seat("gone2", 90.5, settled(1500), { left: true }), seat("bot", 2, null)];
+    expect(crowdLastPlace(won)).toBe(1);
+    expect(crowdIsLast(won)(1)).toBe(false);
+    // (Before: both 1st and last, so a winner beating their expected was clamped to 0.)
+    expect(crowdRanks(won, NOW).get("me")!.change.points!).toBeGreaterThan(0);
+    // The leavers below are still last: they never gain, and the last one's loss stands.
+    expect(crowdIsLast(won)(60.5)).toBe(true);
+    expect(crowdRanks(won, NOW).get("gone")!.change.points!).toBeLessThanOrEqual(0);
+    expect(crowdRanks(won, NOW).get("gone2")!.change.points!).toBeLessThan(0);
+    // The one who stayed, cut by bots, the others gone before: not last either, and their RP for finishing ahead of them stands.
+    const cut = [seat("me", 30, settled(1500)), seat("gone", 70.5, settled(1500), { left: true }), seat("bot", 1, null)];
+    expect(crowdIsLast(cut)(30)).toBe(false);
+    expect(crowdRankOf("me", settled(1500), cut, NOW)!.change.points!).toBeGreaterThan(0);
+    // Gone after they were cut (placed ahead of them): they are last, as before.
+    expect(crowdIsLast([seat("me", 30, settled(1500)), seat("gone", 20.5, settled(1500), { left: true })])(30)).toBe(true);
+  });
+
+  it("a field all tied has nobody last; 1st wins over last in modePoints (the audit's pass 3, #1)", () => {
+    // Every real player at one place: none is behind another, so none is last, and a weaker one beating their expected gains.
+    const tied = [seat("a", 7, settled(1500), { perMoveAt: [1] }), seat("b", 7, settled(1300), { perMoveAt: [1] }), seat("c", 7, settled(1500), { perMoveAt: [1] }), seat("bot", 1, null)];
+    const isLast = crowdIsLast(tied);
+    expect(isLast(7)).toBe(false);
+    expect(crowdRanks(tied, NOW, flat).get("b")!.change.points!).toBeGreaterThan(0);
+    // The same at 1st: everyone first, nobody last; the weaker player gains, the others lose nothing (1st never loses RP).
+    const allFirst = tied.map((e) => ({ ...e, place: e.record ? 1 : 2 }));
+    const ch = crowdRanks(allFirst, NOW, flat);
+    expect(ch.get("b")!.change.points!).toBeGreaterThan(0);
+    expect(ch.get("a")!.change.points).toBe(0);
+    // A finish flagged both 1st and last (no longer given by the rule): 1st wins.
+    expect(modePoints(0.6, 0.5, 3, 1500, 1225, { first: true, last: true }, crowd, crowdS)).toBeGreaterThan(0);
+    expect(modePoints(0.4, 0.5, 3, 1500, 1225, { first: true, last: true }, crowd, crowdS)).toBe(0);
+  });
 });
 
 describe("mode ranks: placements, peak, wins", () => {
@@ -399,6 +436,23 @@ describe("mode ranks: Squads", () => {
     expect(squadFillBotSkill(squad("solo", 1, [["z", 1500]]), NOW)).toBe(leaverBotSkill(1500));
     expect(squadFillBotSkill(squad("duo", 1, [["x", 1800], ["y", 1200]]), NOW)).toBe(botSkillForRating(1500));
     expect(squadFillBotSkill(squad("bots", 1, []), NOW)).toBeNull();
+  });
+
+  it("Eric's last-place rule as 50 v 50's (PR 4's N1): last only behind a real squad; squads all tied have nobody last", () => {
+    // Two squads with people, both out in the first round (5th-8th), the top places taken by squads of bots: nobody real is ahead.
+    const tied = [squad("a", 5, [["x", settled(1600, 1400)]]), squad("b", 5, [["y", 1600]]), squad("c", 1, []), squad("d", 2, [])];
+    expect(squadsIsLast(tied)(5)).toBe(false);
+    // A rank below its hidden rating still climbs by the catch-up (at an expected finish), as it does when not last.
+    expect(squadsRanks(tied, NOW).get("x")!.change.points!).toBeGreaterThan(0);
+    // A squad with people in 1st: the 5th-8th squads are last (they never gain RP); the winner isn't.
+    const won = [squad("a", 5, [["x", settled(1600, 1400)]]), squad("b", 1, [["y", 1600]]), squad("c", 2, [])];
+    expect(squadsIsLast(won)(5)).toBe(true);
+    expect(squadsIsLast(won)(1)).toBe(false);
+    expect(squadsRanks(won, NOW).get("x")!.change.points!).toBeLessThanOrEqual(0);
+    // A leaver at their own place (the worst the squad could still finish) is last behind their squad that went on; nobody stayed: none.
+    const left: SquadEntrant = { id: "a", place: 2, people: [{ id: "x", record: settled(1500), place: 5 }, { id: "z", record: settled(1500) }] };
+    expect(squadsIsLast([left, squad("b", 1, [["y", 1500]])])(5)).toBe(true);
+    expect(squadsIsLast([{ ...left, people: [left.people[0]!] }])(5)).toBe(false);
   });
 
   it("bots never set a person's rating: one 1500 (3 bot seats, at 1200 or strong) splitting 50/50 with a 1500 squad stays near 1500 over 400 matches", () => {
