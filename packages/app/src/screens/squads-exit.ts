@@ -2,7 +2,7 @@ import type { NetSquadsLobby } from "@chessroyale/chess/squads";
 import type { MatchExit } from "../components/MatchMenu.tsx";
 import type { SquadsClient } from "../squads.ts";
 import { squadName } from "../squads-view.ts";
-import { squadsOthersReal, yourModeLeaveCost } from "../ranked.ts";
+import { yourModeLeaveCost } from "../ranked.ts";
 
 // (Off Squads' screens, Squads.tsx, which load on entry: the app asks these on home. Nov 10, phone load.)
 
@@ -28,9 +28,9 @@ export function squadsExit(client: SquadsClient, actions: SquadsActions): MatchE
   const sq = client.mySquad;
   if (lobby.phase !== "bracket") return { kind: "leave", note: "You'll go home, and a bot takes your seat.", go: actions.onHome };
   if (!sq || client.placed) return { kind: "leave", note: "Your squad's result stands. You'll go home.", go: actions.onHome };
-  // (A ranked Squads lobby (the lobby says so): what leaving costs the rank, in 1 v 1's form, when your leaves count (Dec 5). Only with
-  // another squad with a person in it: against bot squads alone the server counts nothing (#1263's review B1).)
-  const cost = lobby.ranked && squadsOthersReal(lobby, sq.id) ? yourModeLeaveCost("squads") : null;
+  // (A Squads lobby that counts for the rank (the server says so: another squad with a person in it): what leaving costs it, in 1 v 1's
+  // form, when your leaves count (Dec 5; #1263's review, B1).)
+  const cost = lobby.ranked ? yourModeLeaveCost("squads") : null;
   const note = `You'll leave the lobby and it counts as a loss. A bot plays your seat for the ${squadName(sq.id)}.`;
   return { kind: "resign", note: cost ? `${note} ${cost}` : note, go: actions.onResign };
 }

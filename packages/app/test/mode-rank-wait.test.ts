@@ -3,12 +3,13 @@ import { MODE_RANK_WAIT, RANKED_1V1, XP, rankView, type ModeRankResult } from "@
 
 /**
  * A Squads rank that waits on the other squads' places (xp.ts waitForRank; the review of #1258, M2 and M3): it asks while something shows
- * the rank, rests when nothing does and asks again when a screen shows it, and at its deadline stops promising an update.
+ * the rank, rests when nothing does and asks again when a screen shows it, at its deadline stops promising an update, and ends at an
+ * answer with no rank.
  */
 
 const gold = rankView({ games: 10, ladder: (2 * RANKED_1V1.divisions + 3) * RANKED_1V1.pointsPerDivision + 45 }, RANKED_1V1);
 const waiting: ModeRankResult = { mode: "squads", counted: false, rp: null, rank: gold, waiting: true };
-let answer: ModeRankResult = waiting;
+let answer: ModeRankResult | undefined = waiting;
 let asks = 0;
 vi.mock("../src/account.ts", () => ({
   onlineGameXp: async () => (asks++, { xp: { none: true }, rank: answer }),
@@ -58,5 +59,21 @@ describe("a Squads rank's wait", () => {
     await run(XP.asksMs[0]! + MODE_RANK_WAIT.waitMinutes * 60_000 + MODE_RANK_WAIT.waitAskMs);
     expect(seen.at(-1)).toMatchObject({ late: true, counted: false, rp: null });
     expect((seen.at(-1) as ModeRankResult).waiting).toBeUndefined();
+  });
+
+  it("ends at an answer with its XP and no rank (ranks paused meanwhile): unranked, and no more asks (#1263's review, N1)", async () => {
+    vi.useFakeTimers();
+    const m = {};
+    const seen: unknown[] = [];
+    followGameRank(m, (r) => seen.push(r));
+    void gameXp(m, { code: "IJKL" });
+    await run(XP.asksMs[0]!);
+    expect(seen.at(-1)).toMatchObject({ waiting: true });
+    answer = undefined;
+    await run(MODE_RANK_WAIT.waitAskMs);
+    expect(seen.at(-1)).toBeNull();
+    const after = asks;
+    await run(MODE_RANK_WAIT.waitAskMs * 4);
+    expect(asks).toBe(after);
   });
 });

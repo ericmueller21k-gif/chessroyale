@@ -363,11 +363,14 @@ lockouts, and what 50 v 50's rank rests on in the judges' scores).
 The math is core's `mode-ranks.ts` (`MODE_RANKS`); the server's `mode-ranks.ts` decides when it runs, `mode-ranks-schema.ts` stores and
 reads it. On screen since R2 (Dec 5, [the note](../decisions/2026-12-05-mode-ranks-screens.md); the pages: [hub.md](hub.md)): the 50 v 50
 podium's rank box and Squads' rank line (`GET /api/xp`'s `rank`; Squads' `waiting` asked again every `MODE_RANK_WAIT.waitAskMs` while a
-screen shows the line, resting otherwise, and after `waitMinutes` "Your rank will show on your profile"; a match that didn't count with
+screen shows the line, resting otherwise, and after `waitMinutes` "Your rank will show on your profile"; an answer with no rank, the
+ranks paused meanwhile, ends it unranked; a match that didn't count with
 other people in it reads "Gold II – 45 (no change)"), the profile card's
 mode entries and rows' RP, home's line and each mode's leave warning and lock (`/api/me`'s `crowdRank`, `squadsRank`, `modeLeaves`; one
 read of each mode's row for its rank and its leaves), the ladder's mode tabs and the Handbook's lines. The match menu's Resign confirm in a
-ranked lobby (the lobby's message says `ranked`: `crowdRankedLobby` in `lobby.ts`, `squadsRankedLobby` in `squads-lobby.ts`) adds what
+lobby that counts (the lobby's message says `ranked` only then: a ranked lobby, `crowdRankedLobby` in `lobby.ts` or `squadsRankedLobby` in
+`squads-lobby.ts`, with someone to compare with, core `crowdCounts` / `squadsCounts` over the entrants its results use; never bots, your
+party or guests alone) adds what
 leaving costs when your leaves count (`modeLeaveCost`: "Leaving puts you in the lowest place still open and costs 10 RP more."; in
 placements "…goes on your record."). Squads: its own section below.
 - **Gated:** recorded only while `modeRanksOn`: `MODE_RANKS_LIVE.crowd` (settings.ts; **on for players since Dec 5**, Eric: "Everything's
@@ -477,8 +480,8 @@ entry says the same.
 | The vote's rule, Glicko-1, the ladder, rank points, placements, pairing (pure); coins: `packages/core/src/play-coins.ts` (`PLAY_COINS`) | `packages/core/src/ranked.ts`; numbers `RANKED_1V1` |
 | The mode ranks' math (50 v 50, Squads: the field's Glicko-1 at each mode's spread, pair results, RP, placements, seeding, the leaver's and fill bots) | `packages/core/src/mode-ranks.ts`; numbers `MODE_RANKS`, `MODE_RANKS_LIVE` |
 | The per-cut windows (each person's points a move at each cut, then at the end) | `packages/core/src/match.ts` (`perMoveWindow`, `endStage`, `finishGame`) |
-| 50 v 50 recorded: the gate, the join's read, the entrants, the one write (`recordModeResult`), the results screen's answer | `packages/server/src/mode-ranks.ts`; called from `lobby-do.ts` (`readModeSeat`, `writeResult`), `lobby.ts` (`keepModeSeat`, `giveSeat`), `api.ts` |
-| Squads recorded: the ranked lobby, its entrants, when a place can be written (`squadsRankedLobby` (in `squads-lobby.ts`), `squadsEntrantsOf`, `squadsSettled`) | `packages/server/src/mode-ranks.ts`; the read at a seat `squads-do.ts` (`readModeSeat`), kept in `squads-lobby.ts` (`connect`, `rankedFill`, `seatBotSkill`), written by `squads-do.ts` (`writeRewardQueue`, `squadsRankOf`, `writeReward`) |
+| 50 v 50 recorded: the gate, the join's read, the entrants (`crowdEntrantsOf`, in `lobby.ts`), the one write (`recordModeResult`), the results screen's answer | `packages/server/src/mode-ranks.ts`; called from `lobby-do.ts` (`readModeSeat`, `writeResult`), `lobby.ts` (`keepModeSeat`, `giveSeat`), `api.ts` |
+| Squads recorded: the ranked lobby, its entrants, when a place can be written (`squadsRankedLobby` and `squadsEntrantsOf` (in `squads-lobby.ts`), `squadsSettled`) | `packages/server/src/mode-ranks.ts`; the read at a seat `squads-do.ts` (`readModeSeat`), kept in `squads-lobby.ts` (`connect`, `rankedFill`, `seatBotSkill`), written by `squads-do.ts` (`writeRewardQueue`, `squadsRankOf`, `writeReward`) |
 | The table and column, each mode's top tiers' place, the profile's read, download, delete, a guest's merge | `packages/server/src/mode-ranks-schema.ts`; the ladder's 50 v 50 source in `ladder.ts` |
 | The game's rules and the protocol (pure, shared with the app) | `packages/chess/src/duel/` (`@chessroyale/chess/duel`) |
 | The game's room (pure) and object | `packages/server/src/duel-room.ts`, `duel-do.ts` (binding `DUELS`, migration v6) |

@@ -6,7 +6,7 @@ import type { BossLobby } from "./bosses/base.ts";
 import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
-import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, botStrength, leaverBotSkill, packParties } from "@chessroyale/core";
+import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
 import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
@@ -824,6 +824,44 @@ export interface PartyLobby {
 export const crowdRankedLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "overrides">): boolean =>
   !!rec.auto && !rec.party && rec.overrides?.mode === "crowd" && !rec.overrides.raid && !rec.overrides.tested;
 
+/** How a person who left the match is placed for the rank: mid-match (a result was taken: the last place still open), or not at all. */
+const LEFT_MID_MATCH = new Set(["resigned", "away", "kicked", "afk"]);
+
+/**
+ * The entrants of a public 50 v 50 for the mode ranks, from the lobby's own record (core CrowdEntrant): every person whose record was
+ * read as they took their seat (LobbyRecord.modes; bots never), with
+ *   - their place: as placed (a leaver's: the last place still open when they left, their result's); a person not placed yet (a leaver's
+ *     write comes mid-match) is 0, ahead of every place there is, as they will be of the leaver's;
+ *   - their windows (the runner's PlayerState.perMoveAt; a leaver's don't count);
+ *   - their party (a matchmade party of 2 or more: its members aren't in each other's field);
+ *   - whether they left mid-match. A person who left before move 1 was never in it, and isn't here; one who left once out keeps their place.
+ * Their records carry only what the others' expected results need (each person's own is read fresh when their result is written).
+ * (Here, beside the lobby, so its message can say whether the match counts: crowdCounts. The results' writes use it too: lobby-do.ts.)
+ */
+export function crowdEntrantsOf(
+  rec: Pick<LobbyRecord, "modes" | "left" | "placements" | "crowdParties"> & { runner: { state: { players: readonly PlayerState[] } } | null },
+): CrowdEntrant[] {
+  const out: CrowdEntrant[] = [];
+  const players = new Map((rec.runner?.state.players ?? []).map((p) => [p.id, p]));
+  const parties = Object.entries(rec.crowdParties ?? {}).filter(([, p]) => p.ids.length >= 2);
+  for (const [id, seat] of Object.entries(rec.modes ?? {})) {
+    const record: ModeRecord = { rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt };
+    const party = parties.find(([, p]) => p.ids.includes(id))?.[0] ?? null;
+    const left = rec.left?.find((l) => l.id === id);
+    if (left?.how === "early") continue;
+    if (left?.result && LEFT_MID_MATCH.has(left.how)) {
+      // (Half a place behind their result's: behind anyone who stayed and was placed the same at a later cut, equal with another leaver
+      // there. The review of #1111, S2: a stayer cut last at the next cut would otherwise tie the one who quit.)
+      out.push({ id, record, party, place: left.result.placement + 0.5, perMoveAt: [], left: true });
+      continue;
+    }
+    const p = players.get(id);
+    if (!p || p.isBot) continue;
+    out.push({ id, record, party, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
+  }
+  return out;
+}
+
 export function newLobbyRecord(code: string, now: number, overrides?: LobbyRecord["overrides"], party?: PartyLobby): LobbyRecord {
   return {
     ...(party ? { party } : {}),
@@ -1100,8 +1138,18 @@ export class LobbyCore {
         ? { auto: true, fillAt: this.r.auto.fillAt, ...(this.r.auto.botsOff ? { botsOff: true } : {}), ...(this.r.auto.filledAt ? { filledAt: this.r.auto.filledAt } : {}) }
         : {}),
       ...(this.r.party ? { party: { seats: { ...this.r.party.seats }, leader: this.partyLeader() } } : {}),
-      ...(crowdRankedLobby(this.r) ? { ranked: true as const } : {}),
+      ...(this.countsForRanks() ? { ranked: true as const } : {}),
     };
+  }
+
+  /**
+   * Whether this match counts for the 50 v 50 rank (its message's `ranked`, for the match menu's cost line): a ranked lobby not resting on
+   * one device's word, with someone to compare with (core crowdCounts over the entrants its results are written with, lobby-do.ts
+   * writeResult). So a match of bots, of your own party or of guests never promises a fee or a mark the server won't write (#1263's
+   * review, B1). None before the match (no runner yet); the lobby's message goes out again as it fills, begins and loses a player.
+   */
+  private countsForRanks(): boolean {
+    return crowdRankedLobby(this.r) && !this.r.unvouched && crowdCounts(crowdEntrantsOf({ ...this.r, runner: this.runner }));
   }
 
   /** Matchmaking: this lobby still takes players (open, not full, and, unless Bots off, a few seconds left before bots fill it). */
@@ -3675,6 +3723,8 @@ export class LobbyCore {
     if (this.r.unvouched || !this.runner) return;
     this.r.unvouched = why;
     console.log(`lobby ${this.r.code}: one device's word alone (${why}): results pay as a solo game's`);
+    // (The match no longer counts for ranks: the lobby says so now, so Resign's cost line goes at once. Review of #1274, M1.)
+    this.broadcast(this.lobbyMessage(), false);
   }
 
   /** `alone`: boards scored on one judge's answer alone this round (no fair-play evidence from them: noteFair). */
