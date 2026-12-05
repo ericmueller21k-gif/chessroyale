@@ -14,7 +14,7 @@ import { KEY_SIZES } from "./key-sizes.mjs";
 
 const [outArg = "boss-room", bossArg = "", screenArg = "play,results,cast"] = process.argv.slice(2);
 const out = resolve(outArg);
-const base = `http://localhost:${process.env.E2E_PORT || 8788}`;
+const base = process.env.BASE || `http://localhost:${process.env.E2E_PORT || 8788}`;
 const ALL = ["clown", "gingerbread", "grex", "hollow", "bigboy", "sawyer", "pig", "alfil", "hopper", "smudgy", "moo", "gardener", "tiger", "folio", "timber", "dash", "zebra", "recluse", "chandy", "birdie", "stranger"];
 const bosses = bossArg ? bossArg.split(",") : ALL;
 const screens = screenArg.split(",");

@@ -17176,12 +17176,22 @@ img.qicon {
 /* The boss steps up to the board's top-left corner (its side) to cast; its usual spot is empty for the moment (not in a
    moment he doesn't cast in, `pm-stay`: Ginger's thaw). */
 .pm-caster {
+  /* Every boss's corner box from its own drawing (Eric, Dec 5: "Look at how he gets squished there"; docs/decisions/2026-12-05-boss-room-every-size.md),
+     from what Cast gives it (PowerParts.tsx): its frame's shape (--pm-w × --pm-h, never another box's, which squeezed it), its size against
+     Boingo's (26% of the board for his 72 px frame at his bar's 1.12) as its bar's is (--pm-scale), its feet 10% across and 16.5% down
+     the board; a boss whose corner was set by hand sets --pm-left, --pm-top and --pm-width (its .pm-by-* rule). Then nudged right only as
+     far as its drawing needs to start inside the board's left edge (--pm-dl, how far in from its frame's left it's drawn), so it's whole
+     on the screen. */
+  --pm-width: calc(26% * var(--pm-w, 72) * var(--pm-scale, 1.12) / 80.64);
+  --pm-left: calc(10% - var(--pm-foot, 36) / var(--pm-w, 72) * var(--pm-width));
+  --pm-top: calc(16.5% - var(--pm-fy, 90) / var(--pm-w, 72) * var(--pm-width));
   position: absolute;
   z-index: 8;
-  left: -3%;
-  top: -16%;
-  width: 26%;
-  aspect-ratio: 72 / 94;
+  left: var(--pm-left);
+  top: var(--pm-top);
+  width: var(--pm-width);
+  aspect-ratio: var(--pm-w, 72) / var(--pm-h, 94);
+  margin-left: max(0%, -1 * (var(--pm-left) + var(--pm-dl, 1) * var(--pm-width)));
   pointer-events: none;
   filter: drop-shadow(0 0.8cqw 0 rgba(0, 0, 0, 0.3));
 }
@@ -17199,6 +17209,7 @@ img.qicon {
    (away from what it acts on), its feet 16% down the board, as the box above stands a figure. Turned to face the other way about its
    frame's middle, so its drawing stays inside its frame and so over the board. */
 .pm-caster.pm-fit {
+  margin-left: 0;
   aspect-ratio: auto;
   width: calc(var(--pm-w) * var(--pm-scale) * 1px);
   height: calc(var(--pm-h) * var(--pm-scale) * 1px);
@@ -18223,9 +18234,9 @@ img.qicon {
 }
 /* Hollow casts from the board's corner: his frame is wider than the others'. */
 .pm-caster.pm-hollow {
-  left: -9%;
-  top: -27%;
-  width: 30%;
+  --pm-left: -9%;
+  --pm-top: -27%;
+  --pm-width: 30%;
 }
 /* Your own wrong attempt into the dark: his slash on the square and a small "−5" rising off it. */
 .pw-dark-cost {
@@ -18978,19 +18989,17 @@ img.qicon {
 }
 /* Casting at the board's corner (the warning, "Not yet..."): his frame's own shape (wide: the room for his throw). */
 .pm-caster.pm-by-pig {
-  aspect-ratio: 115 / 77;
-  width: 40%;
-  left: -12%;
-  top: -12%;
+  --pm-width: 40%;
+  --pm-left: -12%;
+  --pm-top: -12%;
 }
 
 /* ---- Alfil, the woolly mammoth (components/Alfil.tsx; al- for Alfil) ---- */
 /* He casts from the board's top-left corner, in his own frame's shape (81 x 91). */
 .pm-caster.pm-by-alfil {
-  aspect-ratio: 81 / 91;
-  width: 29%;
-  left: -6%;
-  top: -16%;
+  --pm-width: 29%;
+  --pm-left: -6%;
+  --pm-top: -16%;
 }
 /* His banners: the red, blue and gold of his caparison. */
 .fight-banner.power-cut.tusks .fb-band {
@@ -19062,10 +19071,9 @@ img.qicon {
 /* ---- Chub & Chirp, a rabbit riding a grasshopper (components/Hopper.tsx; hp- for hopper) ---- */
 /* They cast from the board's top-left corner, in their own frame's shape (84 x 84: HOPPER_CASTER). */
 .pm-caster.pm-by-hopper {
-  aspect-ratio: 1;
-  width: 30%;
-  left: -6%;
-  top: -17%;
+  --pm-width: 30%;
+  --pm-left: -6%;
+  --pm-top: -17%;
 }
 /* Their banners: carrot orange and the grasshopper's green. */
 .fight-banner.power-cut.carrot .fb-band {
@@ -19523,10 +19531,9 @@ img.qicon {
 /* ---- Smudgy, the chameleon painter (components/Smudgy.tsx; sm- for Smudgy) ---- */
 /* He casts from the board's top-left corner, in his own frame's shape (94 x 84: SMUDGY_CASTER). */
 .pm-caster.pm-by-smudgy {
-  aspect-ratio: 94 / 84;
-  width: 28%;
-  left: -5%;
-  top: -14%;
+  --pm-width: 28%;
+  --pm-left: -5%;
+  --pm-top: -14%;
 }
 /* His banners: his plum beret and his yellow paint. */
 .fight-banner.power-cut.paint .fb-band {
@@ -25529,10 +25536,9 @@ body.mo-on .mm-scrim {
 /* He casts from the board's top-left corner, in his own frame's shape (74 x 108, with room above him for the flurry's rising moon:
    MOO.h). His feet where the others': 17% down the board, his middle 10% across. */
 .pm-caster.pm-by-moo {
-  aspect-ratio: 74 / 108;
-  width: 27%;
-  left: -3.5%;
-  top: -20%;
+  --pm-width: 27%;
+  --pm-left: -3.5%;
+  --pm-top: -20%;
 }
 /* His words' pixel icons (speech.tsx, LineIcon: Moo's heart, milk, sparkle…): one image pixel to a screen pixel, at the text's height,
    sitting on its line. */
@@ -25594,10 +25600,9 @@ body.mo-on .mm-scrim {
 /* ---- Puddles, the hippo gardener (components/Gardener.tsx; gd- for his garden on the board, seed- for his meter) ---- */
 /* He casts from the board's top-left corner, in his own frame's shape (90 x 102, his feet at 55, 96). */
 .pm-caster.pm-by-gardener {
-  aspect-ratio: 90 / 102;
-  width: 27%;
-  left: -3.5%;
-  top: -12%;
+  --pm-width: 27%;
+  --pm-left: -3.5%;
+  --pm-top: -12%;
 }
 /* His seed meter, in the boss bar's row under the rage meter: a seed, "Seeds 7" and a bar filling toward the next one, one unit. */
 .seed-meter {
@@ -25728,10 +25733,9 @@ body.mo-on .mm-scrim {
 /* ---- Babur, the circus tiger (components/Tiger.tsx; tg- for tiger) ---- */
 /* He casts his hoops from the board's top-left corner, in his own frame's shape (76 x 106: room above him for his standing pose). */
 .pm-caster.pm-by-tiger {
-  aspect-ratio: 76 / 106;
-  width: 28%;
-  left: -5%;
-  top: -20%;
+  --pm-width: 28%;
+  --pm-left: -5%;
+  --pm-top: -20%;
 }
 /* A boss faces the board and its foe wherever it stands (Eric, Nov 17; kits.ts `placeFacing`): a figure drawn facing the other way is
    mirrored about its feet (`.bc-mirror`; only the image: the bubble and its words are its own children and stay as they are), and a run
@@ -26638,10 +26642,9 @@ body.mo-on .mm-scrim {
 /* It casts from the board's top-left corner, in its own frame's shape (97 x 92, its feet at 52, 86): its feet where the others',
    17% down the board, its middle 10% across. */
 .pm-caster.pm-by-folio {
-  aspect-ratio: 97 / 92;
-  width: 28%;
-  left: -5%;
-  top: -8%;
+  --pm-width: 28%;
+  --pm-left: -5%;
+  --pm-top: -8%;
 }
 /* Beside the board on a computer its wing reaches 45 sprite px toward the board (its frame 97 wide, its feet at 52), the most
    of any boss: it stands 6 sprite px further out than its feet would put it, so its tip clears the board as the others do.
@@ -26958,10 +26961,9 @@ body.mo-on .mm-scrim {
 /* ---------------- Timber (components/Timber.tsx; docs/decisions/2026-11-01-timber.md) ---------------- */
 /* His cast by the board's corner, as every boss's (phone and computer): his frame is 98 x 129 (37 rows of it over his hat, for his entrance's drop). */
 .pm-caster.pm-by-timber {
-  aspect-ratio: 98 / 129;
-  width: 31%;
-  left: -6%;
-  top: -13%;
+  --pm-width: 31%;
+  --pm-left: -6%;
+  --pm-top: -13%;
 }
 /* At rest his drawing reaches 43 sprite px right of his feet (his tail): 10 sprite px further out, as Folio's 6 (the frame's box
    would otherwise run 18 px over the board's left edge). */
