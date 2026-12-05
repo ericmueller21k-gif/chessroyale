@@ -38,7 +38,7 @@ get a sparkle. Mockup (top hat, Moon's Ride, scarf, Captain's Coat at 0%, 0% swi
 - No check removed or loosened. No e2e check added: nothing can force a sparkle purity on the crate reveal (`?shiny=1` forces
   90%+ only); the unit tests cover the mapping. No key-sizes sheet: no layout or box changed, only the art inside existing boxes.
 
-Local: typecheck green; `vitest run packages/core packages/app` green (3,963 tests).
+Local: typecheck green; `vitest run packages/core packages/app` green (3,962 tests, after re-measuring the ride hashes).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
