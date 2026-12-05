@@ -724,7 +724,9 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
               <div class="tier-items" data-tier={tier}>
                 {defs.map((def) => {
                   const d = itemDef(def)!;
-                  const finish = { def, color: "red", color2: "emerald", blemish: 12, seed: 1 };
+                  // (A boss crate's own ride in Rainbow, one of the exclusive colors it always comes in: the review, Dec 5.)
+                  const ride = def === (crate as Partial<BossCrateDef>).ride;
+                  const finish = { def, color: ride ? "rainbow" : "red", color2: "emerald", blemish: 12, seed: 1 };
                   return (
                     <button type="button" key={def} class={`crate-tile${frameClass(d.tier)}`} aria-label={`Preview ${d.name}`} onClick={() => onPeek(finish)}>
                       <span class="crate-tile-art">
@@ -1027,8 +1029,8 @@ export type Tile =
   | { kind: "item"; def: string; finish: { color: string; color2?: string; blemish: number; seed: number } }
   | { kind: "present"; tier: PresentTier }
   | { kind: "fischer" }
-  // (A boss crate's rider tile, Dec 5: a crate rider's shape in shadow; `pawn`, with a pawn on it (the mockup's row B; the game draws
-  // the ride alone, row A); its real colors under the shadow, shown if the strip lands on it.)
+  // (A boss crate's rider tile, Dec 5: a crate rider's shape in shadow; `pawn`, with a pawn on it (the mockup's row B, which the game
+  // draws since the review, Dec 5; without it the ride alone, row A); its real colors under the shadow, shown if the strip lands on it.)
   | { kind: "rider"; def: string; pawn: boolean; finish: { color: string; color2?: string; blemish: number; seed: number } };
 
 function pickWeighted<T extends { weight: number }>(list: readonly T[]): T {
@@ -1045,8 +1047,11 @@ function stripTiles(pick: () => Tile, landTile: Tile, length: number, land: numb
   return Array.from({ length }, (_, i) => (i === land ? landTile : pick()));
 }
 
-/** A boss crate's rider tile (Dec 5): one of its riders in shadow, alone (row A), its finish a decoy's unless it's the winner. */
-const riderTile = (def: string, finish: Extract<Tile, { kind: "rider" }>["finish"] = decoyFinish()): Tile => ({ kind: "rider", def, pawn: false, finish });
+/**
+ * A boss crate's rider tile (Dec 5): one of its riders in shadow, with the pawn on it (the mockup's row B; the review, Dec 5: alone, the
+ * flat three read as bars), its finish a decoy's unless it's the winner.
+ */
+const riderTile = (def: string, finish: Extract<Tile, { kind: "rider" }>["finish"] = decoyFinish()): Tile => ({ kind: "rider", def, pawn: true, finish });
 
 /** The crate's strip: presents by the odds, Fischer Random and the rider tile a little more often than they land (to tease). */
 const presentTile = (crate: CrateDef) => (): Tile => {
@@ -1055,11 +1060,19 @@ const presentTile = (crate: CrateDef) => (): Tile => {
   if (tier === RIDER) return riderTile(crate.riders![Math.floor(Math.random() * crate.riders!.length)]!);
   return { kind: "present", tier };
 };
-/** A second spin's decoys: items by their odds. */
-const itemTile = (list: readonly { item: string; weight: number }[]) => (): Tile => {
-  const def = pickWeighted(list).item;
-  // (A HunChess ride's decoy in its own finish: no blotches, no other colors.)
-  return { kind: "item", def, finish: isHunchess(def) ? { ...HUNCHESS_FINISH, seed: 1 } : decoyFinish() };
+/** A boss crate's own ride's color in a decoy or a preview: one of its exclusive colors (the review, Dec 5: it comes in no other). */
+const bossRideColor = () => BOSS_CRATE_RIDERS.exclusiveColors[Math.floor(Math.random() * BOSS_CRATE_RIDERS.exclusiveColors.length)]!;
+/** A second spin's decoys: the crate's Transcendent items by their odds. */
+const itemTile = (crate: CrateDef) => {
+  const list = fischerOdds(crate);
+  const ride = (crate as Partial<BossCrateDef>).ride;
+  return (): Tile => {
+    const def = pickWeighted(list).item;
+    // (A HunChess ride's decoy in its own finish: no blotches, no other colors. A boss crate's own ride in one of its exclusive colors.)
+    if (isHunchess(def)) return { kind: "item", def, finish: { ...HUNCHESS_FINISH, seed: 1 } };
+    const finish = decoyFinish();
+    return { kind: "item", def, finish: def === ride ? { ...finish, color: bossRideColor() } : finish };
+  };
 };
 
 /**
@@ -1317,7 +1330,7 @@ export function CrateOpening({
       rider: lands,
       path: tease ? teasePath(tease, land, undefined, undefined, lands) : undefined,
       // Only Fischer Random spins again; a present opens straight to its item (Eric, Oct 7).
-      two: roll.fischer ? stripTiles(itemTile(fischerOdds(crate)), { kind: "item", def: item.def, finish }, STRIPS.fischer.tiles, STRIPS.fischer.land) : [],
+      two: roll.fischer ? stripTiles(itemTile(crate), { kind: "item", def: item.def, finish }, STRIPS.fischer.tiles, STRIPS.fischer.land) : [],
     };
   }, [result]);
   const look = CRATE_LOOKS[crate.look];

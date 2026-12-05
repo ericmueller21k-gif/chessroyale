@@ -538,6 +538,9 @@ describe("boss crates", () => {
     expect(cleanLook({ ride: { def: "balloon-pup", color: "galaxy", blemish: 30, seed: 1 } }).ride?.color).toBe("galaxy");
     expect(cleanLook({ ride: { def: "balloon-pup", color: "aurora", blemish: 30, seed: 1 } }).ride?.color).toBe("aurora");
     expect(cleanLook({ ride: { def: "balloon-pup", color: "plaid", blemish: 30, seed: 1 } }).ride?.color).toBe("red");
+    // (Only a boss ride's first color: a hat in Rainbow is red, and Hollow's Smog keeps Galaxy with an ordinary second color. The review, Dec 5.)
+    expect(cleanLook({ head: { def: "party-hat", color: "rainbow", blemish: 30, seed: 1 } }).head?.color).toBe("red");
+    expect(cleanLook({ ride: { def: "hollow-bulb", color: "galaxy", color2: "rainbow", blemish: 30, seed: 1 } }).ride).toMatchObject({ color: "galaxy", color2: "red" });
   });
 
   it("no Welcome Crate ride belongs to an admins-first boss (Nov 23): every other ride's HunChess colorway is in, and a holder's left-out ride leaves out nothing", () => {

@@ -738,6 +738,9 @@ export function hiddenByOutfit(look: ItemLook | null | undefined, def: string): 
 /** What a pawn is drawn on or in (Nov 10): its outfit if one is on, else its ride (both drawn by the rides' machinery). */
 export const mountOf = (look: ItemLook | null | undefined) => look?.outfit ?? look?.ride;
 
+/** One of ITEM_COLORS by id, or red: the colors any item can roll. */
+const ordinaryColor = (id: string) => (ITEM_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!).id;
+
 /** Keeps only well-formed slots (a look from another player, or from storage). */
 export function cleanLook(raw: unknown): ItemLook {
   const out: ItemLook = {};
@@ -748,8 +751,11 @@ export function cleanLook(raw: unknown): ItemLook {
     const d = itemDef(String(v.def));
     if (!d || d.slot !== slot) continue;
     const blemish = Math.max(0, Math.min(100, Number(v.blemish) || 0));
-    const item: NonNullable<ItemLook[typeof slot]> = { def: d.id, color: itemColor(String(v.color)).id, blemish, seed: Math.abs(Math.floor(Number(v.seed) || 0)) % 2 ** 31 };
-    if (d.colors === 2) item.color2 = itemColor(String(v.color2 ?? v.color)).id;
+    // (An exclusive color only as a boss ride's first color, the one way a roll gives it (rollCrate); anything else that names one, or
+    // an unknown color, goes to red. The review, Dec 5: a modified client could otherwise show a Rainbow hat to a whole match.)
+    const color = BOSS_CRATES.some((c) => c.ride === d.id) ? itemColor(String(v.color)).id : ordinaryColor(String(v.color));
+    const item: NonNullable<ItemLook[typeof slot]> = { def: d.id, color, blemish, seed: Math.abs(Math.floor(Number(v.seed) || 0)) % 2 ** 31 };
+    if (d.colors === 2) item.color2 = ordinaryColor(String(v.color2 ?? v.color));
     out[slot] = item;
   }
   return out;
