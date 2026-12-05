@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { BATTLE_TOWER, floorBossCount } from "@chessroyale/core";
+import { BATTLE_TOWER, TOWER_SHOP, floorBossCount, floorTickets } from "@chessroyale/core";
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes } from "./helpers.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
@@ -291,11 +291,27 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
 });
 
-test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, Talk has him say a line, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
+test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop (your tickets, three items greyed Coming soon, when they change), Talk has him say a line, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
   await intoTower(page);
   const shop = await tapRoom(page, "aside", "Shop");
   // (His card shows with you in front of his counter.)
   expect(await page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ near: true });
+  // (His shop, Dec 5: your tickets (none yet), the counter's three, each greyed with why (nothing for sale in this step: "Coming soon";
+  // nothing hidden), the line saying when they change; in the middle of the room, whole on screen, and one size loaded or not.)
+  const card = shop.getByTestId("tower-shop");
+  await expect(card).toHaveAttribute("data-ready", "");
+  await expect(shop.getByTestId("tower-tickets")).toHaveText("0 tickets");
+  const items = shop.locator(".tws-item");
+  await expect(items).toHaveCount(TOWER_SHOP.show);
+  for (const b of await items.getByRole("button").all()) {
+    await expect(b).toBeDisabled();
+    await expect(b).toHaveText("Coming soon");
+  }
+  await expect(shop.locator(".tws-foot")).toHaveText("New items each time you clear a floor.");
+  const box = (await shop.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height, "the card whole on screen").toBe(true);
+  await still(page, "seal-shop");
   await shop.getByRole("button", { name: "Talk", exact: true }).click();
   await expect(shop).toBeHidden();
   await expect.poll(() => page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ anim: "talk", saying: true });
@@ -331,6 +347,13 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   expect(await moves(page)).toBe(1);
   await expect.poll(() => finishes.length, { timeout: 20_000 }).toBe(1);
   expect(finishes[0]).toMatchObject({ outcome: "won", moves: 1 });
+  // (Its tickets, Dec 5 (Eric: "they just kind of shoot out in different directions and then... land... a single stack"): floor 1's,
+  // as the server paid them, one ticket drawn each, settled into one stack with its count, and your tickets now.)
+  const stack = won.getByTestId("ticket-stack");
+  await expect(stack).toHaveAttribute("data-earned", String(floorTickets(1)));
+  await expect(stack.locator(".tk-fly")).toHaveCount(floorTickets(1));
+  await expect(stack.locator(".tk-count")).toHaveText(`+${floorTickets(1)}`);
+  await expect(stack.locator(".tk-total")).toHaveText(/^You have \d+ tickets\.$/);
   await still(page, "back-to-the-battle-tower");
   // (Back in the town from a floor (Eric, Nov 22): its beats say so until one is answered, so the town's chat never says "entered the
   // town" for it (server town-here.ts `beat`, its unit test).)

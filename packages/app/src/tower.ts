@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { accountReady } from "./boss-tokens.ts";
@@ -227,14 +227,37 @@ export const towerApi = {
   newRun: (confirm: boolean) => ask<{ run: TowerRun }>("/api/tower/run", confirm ? { confirm: true } : {}),
   start: (kind?: RunKind) => ask<FloorStart>("/api/tower/floor/start", { device: deviceId(), ...kindOf(kind) }),
   finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number) =>
-    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number; squad?: boolean }>("/api/tower/floor/finish", { fight, outcome, ...kindOf(kind), ...(moves !== undefined ? { moves } : {}) }),
+    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number; squad?: boolean; tickets?: TicketsPaid }>("/api/tower/floor/finish", {
+      fight,
+      outcome,
+      ...kindOf(kind),
+      ...(moves !== undefined ? { moves } : {}),
+    }),
   stop: (fight: string, moves: number | undefined, free = false, kind?: RunKind) =>
     ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null; squad?: boolean }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind) }),
   /** An admin's jump (Settings, "For testers"): their solo run's next floor set to `floor`, lives full (server tower.ts setTowerFloor). */
   adminFloor: (floor: number) => ask<{ message: string; floor: number; run: TowerRun | null }>("/api/tower/admin/floor", { floor }),
   /** His farewell played to its end (server tower.ts seenFarewell): the server's pending ones after. */
   farewell: (boss: string) => ask<{ farewell: string[] }>("/api/tower/farewell", { boss }),
+  /** The seal's card (Dec 5; server tower-shop.ts towerShopState): your tickets, the items you carry, the counter. */
+  shop: () => ask<TowerShop>("/api/tower/shop"),
+  /** A buy at the seal's counter (`request`: this tap's id, sent again by a retry, so it buys once). Refused: its words and the card now. */
+  buy: (item: string, roll: number, request: string) => ask<{ bought: string; message?: string; shop: TowerShop }>("/api/tower/shop/buy", { item, roll, request }),
 };
+
+/** What a floor won paid (Dec 5; server tower-shop.ts payTickets): its tickets, and your tickets now. */
+export interface TicketsPaid {
+  earned: number;
+  total: number;
+}
+
+/** The seal's card as the server answers it (server tower-shop.ts TowerShopState). */
+export interface TowerShop {
+  tickets: number;
+  held: Partial<Record<TowerItemId, number>>;
+  roll: number;
+  items: ShopItemView[];
+}
 
 /** A boss as the screens draw it: his own, or a safe stand-in for an id this app doesn't know (a boss renamed or removed since). */
 export function towerBoss(id: string): { id: string; name: string; icon: string; known: boolean } {
@@ -478,6 +501,8 @@ export interface TowerEnd {
   free?: boolean;
   /** Couldn't be sent (no connection, or refused): the result is still kept here, sent again by the clerk's card. */
   error?: string;
+  /** A floor won's tickets, as the server paid them (Dec 5): none for a floor not won, or not paid (a guest where signing in is set up). */
+  tickets?: TicketsPaid;
 }
 
 /**
@@ -518,7 +543,7 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
   if (a.ok) {
     clearKept();
     const status = a.body.status === "top" ? "top" : a.body.status === "open" ? "open" : "out";
-    return { ...base, status, run: a.body.run, best: a.body.best, squad: !!a.body.squad, ...lives(status, a.body.run, a.body) };
+    return { ...base, status, run: a.body.run, best: a.body.best, squad: !!a.body.squad, ...lives(status, a.body.run, a.body), ...(a.body.tickets ? { tickets: a.body.tickets } : {}) };
   }
   if (a.status === 409 && !a.body.confirm && "run" in a.body) {
     clearKept();

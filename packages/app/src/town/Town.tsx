@@ -95,6 +95,7 @@ import type { TownPages } from "./TownChatTools.tsx";
 import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
 import { HiddenCard, HiddenCount, RoomNote } from "./HiddenRoom.tsx";
 import { TowerDesk } from "./TowerDesk.tsx";
+import { TowerShop } from "./TowerShop.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
@@ -1331,6 +1332,8 @@ export function TownScreen({
             at={inside.at ?? null}
             atKeeper={!!inside.atKeeper}
             talkCard={inside.room.def.home === "tower" && !inside.room.def.part ? <TowerDesk onGo={towerGo} onBest={(b) => void (towerBest.current = b)} /> : null}
+            /* (The seal's shop across the lobby, Dec 5: your tickets and his counter, his Talk kept.) */
+            {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (talk: () => void) => <TowerShop onTalk={talk} /> } : {})}
             passCard={inside.room.def.home === "tower" ? towerPass : undefined}
             onPass={(to) => askIfWaiting(() => void goThrough(to))}
             fx={inside.fx ?? null}

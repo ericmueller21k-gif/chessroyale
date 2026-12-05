@@ -983,3 +983,76 @@
     line-height: 14px;
   }
 }
+
+/* ---- The seal's shop (Eric, Dec 5; town/TowerShop.tsx): in the middle of the room as the clerk's panel, one size whatever it holds: your
+   tickets, the counter's three items (each one box: its name and price, what it does in two lines' room, its button), the line saying when
+   they change, and Talk. Every row's height kept, blank or full, so nothing moves as it loads or a buy answers. ---- */
+.town-card:has(.tws) {
+  width: 272px;
+  max-width: min(272px, calc(100vw - 24px));
+}
+.tws h2 {
+  margin-bottom: 4px;
+}
+.tws-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 22px;
+  margin: 0 0 6px;
+  font: 800 14px/1 Archivo, sans-serif;
+  color: #ffe1a6;
+}
+.tws-items {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tws-item {
+  padding: 5px 8px 6px;
+  border: 1px solid #45475a;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.tws-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 18px;
+  margin: 0;
+  font: 800 13px/18px Archivo, sans-serif;
+  color: #fff;
+  white-space: nowrap;
+}
+.tws-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 800 12px/1 Archivo, sans-serif;
+  color: #ffe1a6;
+}
+/* (Two lines' room, every item alike.) */
+.tws-line {
+  height: calc(2 * 14px);
+  margin: 1px 0 0;
+  overflow: hidden;
+  font: 500 11.5px/14px Archivo, sans-serif;
+  color: #c9ccd6;
+}
+.town-card .tws-buy {
+  min-height: 30px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.tws-foot {
+  height: 30px;
+  margin: 6px 0 0;
+  overflow: hidden;
+  font: 600 11.5px/15px Archivo, sans-serif;
+  color: #c9ccd6;
+}
