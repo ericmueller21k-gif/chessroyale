@@ -3723,6 +3723,8 @@ export class LobbyCore {
     if (this.r.unvouched || !this.runner) return;
     this.r.unvouched = why;
     console.log(`lobby ${this.r.code}: one device's word alone (${why}): results pay as a solo game's`);
+    // (The match no longer counts for ranks: the lobby says so now, so Resign's cost line goes at once. Review of #1274, M1.)
+    this.broadcast(this.lobbyMessage(), false);
   }
 
   /** `alone`: boards scored on one judge's answer alone this round (no fair-play evidence from them: noteFair). */
