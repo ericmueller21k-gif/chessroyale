@@ -69,7 +69,8 @@ function standAlone(el: SVGSVGElement, vb: string, S: number): string {
     t.style.strokeDasharray = cs.strokeDasharray;
     t.style.strokeDashoffset = cs.strokeDashoffset;
   });
-  svg.querySelectorAll(".item-shine").forEach((n) => n.remove()); // (a shiny item's moving glint: CSS only)
+  // (A shiny item's moving glint is CSS only. The sparkle goes with it, so the town never shows an 80% item finer than a 95% one.)
+  svg.querySelectorAll(".item-shine, .item-sparkle").forEach((n) => n.remove());
   return new XMLSerializer().serializeToString(svg);
 }
 const svgImg = (text: string): Promise<CanvasImageSource> => {

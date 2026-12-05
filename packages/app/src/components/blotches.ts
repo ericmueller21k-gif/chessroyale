@@ -147,3 +147,42 @@ export function blotchPath(seed: number, blemish: number, d: string[] = [], box:
   blotchCache.set(key, path);
   return path;
 }
+
+/** Whether a point is inside a region, by its samples (one per square unit; with no canvas, anywhere in its box). */
+function insideOf(d: string[], box: Box) {
+  const { xs, ys } = regionSamples(d, box);
+  if (!xs.length) return { any: false, at: (x: number, y: number) => x >= box[0] && x <= box[0] + box[2] && y >= box[1] && y <= box[1] + box[3] };
+  const keys = new Set(xs.map((x, n) => `${Math.floor(x)},${Math.floor(ys[n]!)}`));
+  return { any: true, at: (x: number, y: number) => keys.has(`${Math.floor(x)},${Math.floor(y)}`) };
+}
+
+/**
+ * The polka dots (exactly 0% purity with blemishes off, PURITY_LOOK): small round dots scattered over a region on a jittered grid,
+ * by the item's seed, each wholly inside the region. One path, like the blotches.
+ */
+export function dotsPath(seed: number, d: string[] = [], box: Box = [0, 0, 100, 100]): string {
+  const key = `dots:${seed}:${box.join(",")}|${d.join("|")}`;
+  const hit = blotchCache.get(key);
+  if (hit !== undefined) return hit;
+  const rng = mulberry32(seed || 1);
+  const inside = insideOf(d, box);
+  const step = 6.5;
+  const r = 1.6;
+  let path = "";
+  for (let y = box[1] - step; y < box[1] + box[3] + step; y += step)
+    for (let x = box[0] - step; x < box[0] + box[2] + step; x += step) {
+      const cx = x + (rng() - 0.5) * step * 0.7;
+      const cy = y + (rng() - 0.5) * step * 0.7;
+      if (rng() < 0.2) continue;
+      if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dy]) => inside.at(cx + dx!, cy + dy!))) continue;
+      path += `M${(cx - r).toFixed(2)} ${cy.toFixed(2)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+    }
+  blotchCache.set(key, path);
+  return path;
+}
+
+/** A glint: a four-pointed star at (x, y), `r` from its middle to a point. */
+export const glintPath = (x: number, y: number, r: number) => {
+  const f = (n: number) => n.toFixed(2);
+  return `M${f(x)} ${f(y - r)}Q${f(x)} ${f(y)} ${f(x + r)} ${f(y)}Q${f(x)} ${f(y)} ${f(x)} ${f(y + r)}Q${f(x)} ${f(y)} ${f(x - r)} ${f(y)}Q${f(x)} ${f(y)} ${f(x)} ${f(y - r)}Z`;
+};

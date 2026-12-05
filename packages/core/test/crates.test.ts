@@ -14,6 +14,9 @@ import {
   crateDef,
   fischerOdds,
   isShiny,
+  isSparkle,
+  purityLook,
+  PURITY_LOOK,
   itemChance,
   itemDef,
   liveStrip,
@@ -592,6 +595,59 @@ describe("the Mythic Crate and its secret prize, the Banana Suit (Eric, Nov 10; 
         expect(rollCrate(mulberry32(seed), c).def, c.id).not.toBe("banana-suit");
         expect(rollCrate(mulberry32(seed), c, { fischer: true }).def, c.id).not.toBe("banana-suit");
       }
+    }
+  });
+});
+
+describe("purity looks (Eric, Dec 5)", () => {
+  // Purity as shown -> what it draws, at every band edge; blemish = 100 - purity.
+  const look = (p: number, blemishes: boolean) => purityLook(Math.round((100 - p) * 10) / 10, blemishes);
+  it("draws each band with blemishes on", () => {
+    const want: [number, string, number][] = [
+      [0, "dark", 100],
+      [0.1, "blemish", 19.92],
+      [1, "blemish", 19.2],
+      [12, "blemish", 10.4],
+      [24.9, "blemish", 0.08],
+      [25, "clean", 0],
+      [79.9, "clean", 0],
+      [80, "sparkle", 0],
+      [89.9, "sparkle", 0],
+      [90, "shine", 0],
+      [100, "shine", 0],
+    ];
+    for (const [p, finish, cover] of want) expect(look(p, true), `${p}%`).toEqual({ finish, cover });
+  });
+  it("draws clean under 25% and polka dots at 0% with blemishes off", () => {
+    const want: [number, string][] = [
+      [0, "dots"],
+      [0.1, "clean"],
+      [1, "clean"],
+      [24.9, "clean"],
+      [25, "clean"],
+      [79.9, "clean"],
+      [80, "sparkle"],
+      [89.9, "sparkle"],
+      [90, "shine"],
+      [100, "shine"],
+    ];
+    for (const [p, finish] of want) expect(look(p, false), `${p}%`).toEqual({ finish, cover: 0 });
+  });
+  it("never covers more than the cap above 0%, and grows as purity falls", () => {
+    let last = -1;
+    for (let t = 249; t >= 1; t--) {
+      const { cover } = look(t / 10, true);
+      expect(cover).toBeLessThanOrEqual(PURITY_LOOK.maxCover);
+      expect(cover).toBeGreaterThan(last);
+      last = cover;
+    }
+  });
+  it("agrees with isShiny and isSparkle, and follows the setting by default", () => {
+    for (let b = 0; b <= 1000; b++) {
+      const blemish = b / 10;
+      expect(purityLook(blemish).finish === "shine").toBe(isShiny(blemish));
+      expect(purityLook(blemish).finish === "sparkle").toBe(isSparkle(blemish));
+      expect(purityLook(blemish)).toEqual(purityLook(blemish, PURITY_LOOK.blemishes));
     }
   });
 });

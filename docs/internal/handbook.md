@@ -697,7 +697,7 @@ Every item from a crate rolls three things, each on its own:
 
 1. Its tier, which decides the item. The strip lands on a tier's box, which opens to one of that tier's items, each as likely as the others. Or it lands on Transcendent, a second spin for the rarest items: Legendary 80%, Mythic 20%.
 2. Its color.
-3. Its purity: 100% less a blemish (blotches over that share of its color). From 90% it's shiny. Exactly 100% and exactly 0% (blotched all over, one color a shade darker) are each 1 in 5,000.
+3. Its purity: 100% less its "blemish", a number that decides how the item looks (`purityLook`). From 90% it's shiny (a band of light rolls across it). From 80% to 89.9% it sparkles (two still glints, twinkling only where the item is the focus). From 25% to 79.9% it's clean. Below 25% blotches cover part of it, from none at 25% to 20% of it just above 0%. Exactly 0% is the whole item one shade darker. With the blemishes switched off, everything under 25% draws clean and exactly 0% draws polka dots instead. Exactly 100% and exactly 0% are each 1 in 5,000.
 
 Box           Beta Crate · Series 001  Winter Crate · Series 1
 ------------  -----------------------  -----------------------
