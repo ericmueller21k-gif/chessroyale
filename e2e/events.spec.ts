@@ -19,8 +19,11 @@ test.afterEach(async ({ page }) => {
 });
 
 /** An event id of this test's own: a Saturday far in the future (the id is the date; the start is set below, whatever the date says). */
+// (A past date: sign-up opens a few hours after the slot before the earlier of the id's date and the start (server events.ts signUpAtFor),
+// so it's open whatever the clock says. A future date closed it whenever the Cup's real Saturday slot fell between now and the test's start:
+// main went red on Saturday, Dec 5.)
 function eventId(): string {
-  const y = 2100 + Math.floor(Math.random() * 800);
+  const y = 1971 + Math.floor(Math.random() * 49);
   const m = 1 + Math.floor(Math.random() * 12);
   const d = 1 + Math.floor(Math.random() * 28);
   return `wc-${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
