@@ -301,6 +301,17 @@ export function Cast({ boss, anim, since, now, then = "idle", runKey, class: cls
 }
 
 /**
+ * How far right `Cast` nudges a corner box `left` % in and `width` % wide (of the board) so its drawing starts inside the window, as CSS
+ * (styles.css `.pm-caster`'s margin, the same sum): a throw that leaves from a point in a hand-set box (Hollow's darkness from his
+ * chest) starts that much further right too.
+ */
+export function casterNudge(boss: string, anims: readonly string[], left: number, width: number): string {
+  const kit = bossKit(boss);
+  const dl = kit ? castLeft(kit.ch, anims, placeFacing(kit, kit.ch, "caster").mirror) : 1;
+  return `max(0%, -1 * ((100vw - 100%) / 2 + ${left}% + ${dl} * ${width}%))`;
+}
+
+/**
  * How far in from its frame's left a figure's drawing starts in any frame of `anims`, a share of its frame's width, turned about its feet
  * (`mirror`) as `Cast` turns it: the corner keeps that drawing inside the board's left edge (styles.css `.pm-caster`). Once a figure.
  */
@@ -408,15 +419,16 @@ export function kitLine(kit: BossKit | null, moment: KitMoment, key: string): st
  */
 /** Where a flight leaves on a computer (the board 800 across): the board's left edge, at the standing boss's hands. */
 const SIDE_FROM = { x: -16, y: 680 } as const;
-export function Flight({ name, anim, square, orientation, since, ms, aim = false, from: fromPct, fromSquare, bit = false }: { name: "iceBolt" | "pieFly" | "sparkFly" | "darkPour" | "blockFly"; anim?: string; square: string; orientation: "white" | "black"; since: number; ms: number; aim?: boolean; from?: { x: number; y: number }; fromSquare?: string; bit?: boolean }) {
+export function Flight({ name, anim, square, orientation, since, ms, aim = false, from: fromPct, fromNudge, fromSquare, bit = false }: { name: "iceBolt" | "pieFly" | "sparkFly" | "darkPour" | "blockFly"; anim?: string; square: string; orientation: "white" | "black"; since: number; ms: number; aim?: boolean; from?: { x: number; y: number }; /** `from`'s box nudged right as `Cast` nudges it (casterNudge), as CSS. */ fromNudge?: string; fromSquare?: string; bit?: boolean }) {
   const turn = useContext(BoardTurn);
   const { x, y } = squareXY(square, orientation, turn);
   // (From the boss's corner of the board; Hollow's darkness from the void in his chest, given in % of the board. On a computer from
   // where the boss stands, by the board's bottom-left corner: Cast.)
+  const inBox = !fromSquare && !onComputer() && !!fromPct;
   const from = fromSquare ? squareXY(fromSquare, orientation, turn) : onComputer() ? SIDE_FROM : fromPct ? { x: fromPct.x * 8, y: fromPct.y * 8 } : { x: 60, y: 30 };
   const angle = (Math.atan2(y - from.y, x - from.x) * 180) / Math.PI;
   const style: Record<string, string> = {
-    left: `${(from.x - 50) / 8}%`,
+    left: inBox && fromNudge ? `calc(${(from.x - 50) / 8}% + ${fromNudge})` : `${(from.x - 50) / 8}%`,
     top: `${(from.y - 50) / 8}%`,
     "--fx": `${(x - 50) / 8}%`,
     "--fy": `${(y - 50) / 8}%`,

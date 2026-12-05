@@ -53,6 +53,17 @@
 .es-title.es-title-long {
   font-size: 15px;
 }
+/* Clear of the match's gear (Dec 5: at 360 px "You resigned" ran under it and read "You resignec"; docs/decisions/2026-12-05-small-fixes.md).
+   The gear stands over the screen's top corner (.mm-corner: 44 px in the gutter), so a centered title has the window less that corner
+   on both sides. Each title keeps its own size wherever that holds it (every title at every key size but the smallest phone), else takes
+   the size that does, by its letter count (--es-n, EndHeadline; the pixel type's letters are 1 em wide). From the window's width, so
+   it's set from the first frame and never changes. */
+.results-top > .es-head > .es-title[style] {
+  font-size: min(22px, (100vw - 2 * (var(--gutter, 14px) + 48px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
+}
+.results-top > .es-head > .es-title.es-title-long[style] {
+  font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 48px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
+}
 .es-line {
   margin: 0;
   height: 22px;

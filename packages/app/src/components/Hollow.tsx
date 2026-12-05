@@ -6,7 +6,7 @@ import { HOLLOW_CAST_FROM } from "../characters/hollow.ts";
 import { pickLine } from "../characters/boss-beats.ts";
 import type { BossView } from "../game.ts";
 import { BoardEffects, BossEffect } from "./BossEffect.tsx";
-import { Cast, Flight, at, onSquare, stageSince, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
+import { Cast, Flight, at, casterNudge, onSquare, stageSince, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
 import { CRITICAL, NORMAL } from "../speech.tsx";
 import { syncLights } from "../characters/lights.ts";
 import { useFrameNow } from "./Countdown.tsx";
@@ -228,13 +228,15 @@ function darkMoment({ boss, moment, now, t, orientation, kit, banner }: MomentPr
   const cast = kit?.ch.anims.darkCast;
   const castSince = moment.at + DARK.pourAt - ((cast && cueAt(cast, "cast")) ?? 0);
   const fromPt = hollowCastFrom(kit);
+  // (His box is nudged right as every corner box is, to keep him whole on the screen: the darkness leaves his chest there too.)
+  const fromNudge = casterNudge(boss.name, ["darkCast", "idle"], HOLLOW_CASTER.left, HOLLOW_CASTER.width);
   const [title, sub] = moment.kind === "darkBlock" ? blockBanner(moment.size ?? 2) : ["DARKNESS!", moment.square ? `Dark on ${moment.square}` : undefined];
   return (
     <div class={`power-moment pm-dark${moment.kind === "darkBlock" ? ` pm-dark-block size${moment.size ?? 2}` : ""}`}>
       {banner(title, sub, "dark", DARK.bannerMs)}
       {/* (His strand lit in full as he casts, as in every pose: the strip by the bar counts down.) */}
       {cast && <Cast boss={boss.name} anim="darkCast" since={castSince} now={now} runKey={`${moment.key}:cast`} class="pm-hollow" style={{ aspectRatio: `${kit!.ch.w} / ${kit!.ch.h}` }} />}
-      {moment.square && t >= DARK.pourAt && t < DARK.landAt && <Flight name="darkPour" square={moment.square} orientation={orientation} since={moment.at + DARK.pourAt} ms={DARK.landAt - DARK.pourAt} aim from={fromPt} />}
+      {moment.square && t >= DARK.pourAt && t < DARK.landAt && <Flight name="darkPour" square={moment.square} orientation={orientation} since={moment.at + DARK.pourAt} ms={DARK.landAt - DARK.pourAt} aim from={fromPt} fromNudge={fromNudge} />}
       {/* (His words as the darkness pours, his first cover's always and a taunt now and then, are in his text box.) */}
     </div>
   );
