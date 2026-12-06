@@ -2213,7 +2213,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
  * share its left and right edges within 2 px (the card's right edge is its grid's). On a phone the old 14 px gutter is unchanged.
  * PADDED_SHOTS=<dir>: the three tabs' stills at 1440 by 900.
  */
-test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 to 160 px in from the main column, edges aligned; on a phone the 14 px gutter stays", async ({ page }, testInfo) => {
+test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 to 160 px in from the main column, edges aligned; on a phone the 14 px gutter stays; in a small window (900 × 700, Dec 6) nothing runs past its right edge", async ({ page }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   if (computer) await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1")); // (The Crates tab's rows listed, Dec 2.)
@@ -2259,6 +2259,23 @@ test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 
     }
     const shots = process.env.PADDED_SHOTS;
     if (computer && shots) await page.screenshot({ path: `${shots}/${c.shot}-computer-padded.png` });
+  }
+  // The small window (KEY_SIZES, 900 × 700; Dec 6): the front door's column is the phone's there, and the shop ran 340 px past it on
+  // every tab (the computer layout's --col, the window's width, reached it). The page, the coins pill and the tabs stay inside the window.
+  if (!computer) return;
+  await page.setViewportSize({ width: 900, height: 700 });
+  for (const c of cases) {
+    await page.getByRole("tab", { name: c.tab, exact: true }).click();
+    await expect(page.locator(c.card).first()).toBeVisible();
+    const fit = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      win: innerWidth,
+      pill: document.querySelector(".shop-coins-buy")!.getBoundingClientRect().right,
+      tabs: document.querySelector(".area-tabs")!.getBoundingClientRect().right,
+    }));
+    expect(fit.page, `${c.tab}: the page's width at 900`).toBeLessThanOrEqual(fit.win);
+    expect(fit.pill, `${c.tab}: the coins pill's right edge at 900`).toBeLessThanOrEqual(fit.win);
+    expect(fit.tabs, `${c.tab}: the tabs' right edge at 900`).toBeLessThanOrEqual(fit.win);
   }
 });
 
