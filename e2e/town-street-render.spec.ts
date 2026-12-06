@@ -441,6 +441,8 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
   await expect(panel.locator(".tfr-parts tbody tr")).toHaveCount(21);
   await expect(panel.locator(".tfr-parts tbody tr").filter({ hasText: "New pictures" }).locator("td").nth(1)).toHaveText(/^\d+(\.\d)?$/);
   await expect(panel.locator(".tfr-worst li")).toHaveCount(s.worst.length);
+  // (Dec 6) The GPU meter's line: GPU ms where the browser offers its timer (headless SwiftShader may not), the busy share always.
+  await expect(panel.locator(".tfr-gpu")).toHaveText(/^GPU(: [\d.]+ ms a frame, still| time: not offered by this browser\. The GPU was still) busy at the next frame in \d+% of frames\.$/);
   if (STILLS) {
     mkdirSync(STILLS, { recursive: true });
     await page.screenshot({ path: `${STILLS}/report-${test.info().project.name}.png` });
