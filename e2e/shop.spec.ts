@@ -1562,6 +1562,12 @@ test("the Crates tab's backgrounds (Dec 6): the address switch changes only the 
   await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await expect(ring).toHaveCount(0);
   expect(await page.locator(".shop-coins-buy").boundingBox()).toEqual(pill);
+  // (Dec 6: the same background shows behind a crate's own page: the crate room keeps its tint on top of it.)
+  await page.goto("/shop?crates&cratesbg=blue");
+  await page.locator(".crate-row").first().click();
+  const cratePage = page.locator(".crate-page.crates-backdrop.crates-bg-blue");
+  await expect(cratePage).toBeVisible();
+  expect(await cratePage.evaluate((el) => getComputedStyle(el, "::before").backgroundImage)).toBe(blue.paint);
 });
 
 test("boss tokens: a counted Boss alone battle (5 minutes by the server's clock) drops none since Dec 3 (SOLO_PAY), and none is in the inventory; the result screen's square box shows a token an answer gives, OK closes it", { tag: "@phone-only" }, async ({ page }) => {
