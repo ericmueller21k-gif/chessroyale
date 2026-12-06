@@ -156,6 +156,8 @@ export const DASH: BossRules = {
       // (Solo: only your own put-back counts, no bots and no mean; Eric, Nov 8. Online, and nobody at the screen: everyone still in.)
       apply: (b, places, _kind, only) => dashBattle.finishRush(b, places && typeof places === "object" ? (places as Record<string, Record<string, unknown>>) : {}, only),
       timed: { inputs: "placements", timeline: () => rushTimeline(), standIn: () => ({}) },
+      // (Several bosses: it comes at whoever's turn change; he holds the focus for it and his extra move. Audit pass 3, item 23.)
+      holdsFocus: true,
     },
     {
       kind: "extra",
@@ -167,6 +169,7 @@ export const DASH: BossRules = {
       apply: (b, answer) => dashBattle.applyExtraMove(b, pickOf(answer) || null),
       moment: (played) => (played ? "rushExtra" : null),
       extraMove: true,
+      holdsFocus: true,
     },
   ],
   // (What plays while he thinks, his thinking waiting for it: his pop-off or "Hang on". BossRules.turnHoldMs.)

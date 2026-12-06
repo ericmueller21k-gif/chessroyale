@@ -4,7 +4,7 @@ import type { BossState, Settings } from "@chessroyale/core";
 import { MatchRunner, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, type KitBattle } from "./boss-kit-lib.ts";
 import { grows } from "../src/bosses/gardener.ts";
-import { dueKind, landDue } from "./steps-lib.ts";
+import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Several bosses on one side (Battle Tower PR 6; docs/decisions/2026-11-18-several-bosses.md): the deal, the turn order, the
@@ -83,6 +83,36 @@ describe("several bosses: Chub & Chirp's Carrot Patch (audit pass 3, item 22)", 
     const r = racing("4k3/8/8/1n6/8/8/8/1R5K w - - 0 30", ["b5", "g4"]);
     await crowd(r, "h1g1");
     expect(carrots(r).pulls).toEqual([]);
+  });
+});
+
+describe("several bosses: Dash's Scramble Rush at another boss's turn change (audit pass 3, item 23)", () => {
+  it("the Rush comes as warned though the next boss is someone else's turn: Dash holds the focus for it and his extra move, then the order goes on", async () => {
+    const r = runner(["gingerbread", "dash"], "rush");
+    const crowd = async () => {
+      r.deal();
+      const fen = r.boards.get(0)!.fen;
+      await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fen))].sort()[0]!, thinkMs: 1000 }]]));
+    };
+    // (Turn 1: Ginger replies; turn 2: the warning, Dash replies; turn 3 begins with Ginger next up, and the Rush comes.)
+    await crowd();
+    expect(r.boss!.id).toBe("gingerbread");
+    await r.playBoss();
+    expect(sideBoss(r, "dash").powers!.dash!.rushWarn).toBe(2);
+    await crowd();
+    expect(r.boss!.id).toBe("dash");
+    await r.playBoss();
+    expect(sideBoss(r, "dash").powers!.dash!.rush?.at).toBe(2);
+    expect(r.boss!.id).toBe("dash");
+    expect(dueKind(r)).toBe("rush");
+    // (Nobody put anything back: the Rush failed, his extra move due and played, then Ginger's turn as the order goes.)
+    expect(landDue(r, "rush", { h0: {} }, "h0").held).toBe(false);
+    expect(dueKind(r)).toBe("extra");
+    expect(await playDue(r, "extra")).not.toBeNull();
+    expect(dueKind(r)).toBeNull();
+    expect(r.boss!.id).toBe("gingerbread");
+    await crowd();
+    expect(r.boss!.id).toBe("gingerbread");
   });
 });
 

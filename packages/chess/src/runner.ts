@@ -2020,6 +2020,8 @@ export class MatchRunner {
     const moved = due.step.moved?.(result);
     if (moved) this.followOthers(moved, fen);
     if (due.step.extraMove) this.extraMoveOver(typeof result === "string" ? result : null);
+    // (A step that held the focus is over (Dash's Rush, held: no extra move): the focus goes back where the order has it.)
+    else if (due.step.holdsFocus) this.refocus();
     return { kind: due.kind, when: due.step.when, step: due.step, boss, result };
   }
 
@@ -2698,8 +2700,9 @@ export class MatchRunner {
   /**
    * Several bosses: who comes into focus now, from the battle as it stands. The bosses to move: one whose move comes out of turn
    * (BossRules.outOfTurn: Wrangler's reply to the showdown's duel, Folio's move again after Revision), else the boss after the one
-   * who moved last. The crowd to move: the boss after the one who moved (his turn change), or Hollow himself while his second
-   * move is due (a step that holds the focus, BossStep.holdsFocus: Lights out failed, his turn again before the next boss's), or the boss whose ultimate couldn't wait and came as
+   * who moved last. The crowd to move: the boss after the one who moved (his turn change), or a boss while a step of his that holds
+   * the focus is due (BossStep.holdsFocus: Hollow's second move, Lights out failed, his turn again before the next boss's; Dash's
+   * Scramble Rush and his extra move after it, at any boss's turn change), or the boss whose ultimate couldn't wait and came as
    * this crowd turn began (BossRules.ultimateNow, read from him as at his own turn change; no boss uses it since Nov 26). The
    * order goes on from the boss after whoever moved.
    */
@@ -2713,7 +2716,11 @@ export class MatchRunner {
       const k = this.sideBosses().findIndex((b) => !!b.powers && !!bossRules(b)?.outOfTurn?.(b, board));
       return k < 0 ? next : (f + k) % n;
     }
-    if (this.asBoss(moved, () => !!this.state.boss?.powers && !!bossRules(this.state.boss)?.steps?.some((x) => x.holdsFocus && x.when === "crowdTurn" && x.due(this.battle)))) return moved;
+    // (A boss with a step due that holds the focus, the one who moved first: Hollow's second move, Dash's Rush whoever's turn change it is.)
+    for (let k = 0; k < n; k++) {
+      const i = (moved + k) % n;
+      if (this.asBoss(i, () => !!this.state.boss?.powers && !!bossRules(this.state.boss)?.steps?.some((x) => x.holdsFocus && x.when === "crowdTurn" && x.due(this.battle)))) return i;
+    }
     const f = this.state.focus ?? 0;
     const k = this.sideBosses().findIndex((b) => !!b.powers && !!bossRules(b)?.ultimateNow && b.powers.ultAt === b.powers.turn);
     return k < 0 ? next : (f + k) % n;
@@ -2775,10 +2782,11 @@ export class MatchRunner {
     let limits: readonly string[] | null = null;
     const crowdMoves = () => (limits ??= this.sideLimits(start, () => this.sideSteps(board, s, order, (i, came) => cantWait(i) || !mine(i) || came, undefined, false)));
     const first = order.find((i) => this.asBoss(i, () => ultimateNow(this.state.boss!, board.fen, crowdMoves, this.settings.bossPowerTest, s)));
-    if (first === undefined) return this.sideSteps(board, s, order, (i, came) => !mine(i) || came, crowdMoves);
     // (His first, then the rest waiting, but the ultimate the boss who just moved prepared: its line-up is on the board already.)
     const prepared = (i: number) => afterHis(i) && i === moved;
-    this.sideSteps(board, s, [first, ...order.filter((i) => i !== first)], (i, came) => i !== first && (!mine(i) || (came && !prepared(i))), crowdMoves);
+    if (first === undefined) this.sideSteps(board, s, order, (i, came) => !mine(i) || came, crowdMoves);
+    else this.sideSteps(board, s, [first, ...order.filter((i) => i !== first)], (i, came) => i !== first && (!mine(i) || (came && !prepared(i))), crowdMoves);
+    // (Who holds the crowd's turn, from what came as it began: a can't-wait ultimate, Dash's Rush.)
     this.refocus();
   }
 
