@@ -155,6 +155,8 @@ function serviceWorker(): Plugin {
         // Nor the baked town (Nov 28): its files are fetched by the town's loading screen or by home when idle (town/baked-files.ts),
         // then kept by the worker and copied to each later version that still has them (TOWN_FILES below).
         .filter((f) => !f.startsWith(`/${TOWN_PICTURES_DIR}/`))
+        // Nor the flags font (Dec 6): only Windows uses it (components/CountryFlag.tsx), fetched there on first use and kept by the worker.
+        .filter((f) => !/^\/assets\/TwemojiCountryFlags-[\w-]+\.woff2$/.test(f))
         // Hosts redirect /index.html to /, and a cached redirect can't answer a page load.
         .map((f) => (f === "/index.html" ? "/" : f))
         .sort();

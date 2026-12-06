@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ITEM_DEFS, RANKED_1V1, mulberry32, modeSettings, pairUp } from "@chessroyale/core";
+import { ITEM_DEFS, RANKED_1V1, mulberry32, modeSettings, pairUp, residentCountry } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import { DUEL_PROTOCOL } from "@chessroyale/chess/duel";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { forgetAccessKeys } from "../src/access.ts";
-import { createGuest, createSession, ensureSchema, getUser, publicProfile, recordResult, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, getUser, profile, publicProfile, recordResult, signInWithIdentity, userFromToken, type Sql, type User } from "../src/accounts.ts";
 import { banCheck, caseOf, decide, raiseCase, recordFairPlay, relevel, reportPlayer, setCase } from "../src/fairplay.ts";
 import { deepCheckRun } from "../src/fairplay-deep.ts";
 import { searchPlayers } from "../src/friends.ts";
@@ -145,6 +145,27 @@ describe("residents: making one and signing in", () => {
     expect(again.body).toMatchObject({ id: body.id, created: false, seeded: [] });
     expect((await getUser(sql, body.id))!.pawn_color).toBe("black");
     expect(residentEmail("  PawnStorm77 ")).toBe("pawnstorm77@resident.hunchess");
+  });
+
+  it("gives each its own country before its first GET /api/me: two can differ, each keeps its own, the host's is never taken (#1290's review, M1)", async () => {
+    const { sql, make } = await world();
+    const countryOf = async (id: string) => (await sql.first<{ country: string | null }>("SELECT country FROM users WHERE id = ?", id))!.country;
+    const first = "Mossy Bishop";
+    const second = ["PawnStorm77", "quietrook", "Kingside Kate", "Endgame Ed"].find((n) => residentCountry(n) !== residentCountry(first))!;
+    const one = await make(first);
+    const two = await make(second);
+    expect(await countryOf(one.body.id)).toBe(residentCountry(first));
+    expect(await countryOf(two.body.id)).toBe(residentCountry(second));
+    expect(await countryOf(one.body.id)).not.toBe(await countryOf(two.body.id));
+    // The program's GET /api/me from the residents' host (Kosovo here, a country no resident is given) keeps the resident's own.
+    const me = await profile(sql, (await getUser(sql, one.body.id))!, undefined, { country: "XK" });
+    expect(me.flag).toEqual({ show: true, country: residentCountry(first) });
+    // Signing in again keeps it; a resident made before flags (no country yet) gets its own at its next sign-in.
+    await make(first);
+    expect(await countryOf(one.body.id)).toBe(residentCountry(first));
+    await sql.run("UPDATE users SET country = NULL WHERE id = ?", two.body.id);
+    await make(second);
+    expect(await countryOf(two.body.id)).toBe(residentCountry(second));
   });
 
   it("refuses a name the filter refuses, an empty one, and an address a real account has", async () => {

@@ -37,6 +37,13 @@ export function weightedIndex(rng: Rng, weights: readonly number[]): number {
   return weights.length - 1;
 }
 
+/** 32-bit FNV-1a of a string: a seed from a name (a resident's: every draw about it starts here, the program's and the server's). */
+export function hashString(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
 /**
  * An index below `n` chosen by `key` alone (FNV-1a, mixed by one step of mulberry32): random-looking, the same every
  * time, and drawing nothing from a match's random source (a 50 v 50 miss's pick made for it: CrowdMisses).

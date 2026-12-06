@@ -42,6 +42,8 @@ import {
   keyPrice,
   shortOfCoins,
   type XpGrant,
+  cleanCountry,
+  shownFlag,
 } from "@chessroyale/core";
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerMoves, lockerState, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA, tokenMoves } from "./boss-tokens.ts";
@@ -389,6 +391,11 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // A moderator's reset of the name and icon holds (Dec 3, 2026; chat-mod.ts): when it was made, and the player can't change either
   // until a moderator lets them (NULL: free to). docs/decisions/2026-12-03-chat-names-list.md.
   { table: "users", column: "name_held", type: "INTEGER" },
+  // The 1 v 1 flag (Dec 6, 2026; core's country-flag.ts, docs/decisions/2026-12-06-country-flags.md): the account's country (two capital
+  // letters, COUNTRY_CODES), first the one it connected from (Cloudflare's, saved the first time GET or POST /api/me sees it: never looked up
+  // again), then the player's own pick in Settings; and 1 once they turned "Show my flag" off (NULL: on). NULL country: no flag.
+  { table: "users", column: "country", type: "TEXT" },
+  { table: "users", column: "flag_off", type: "INTEGER" },
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
@@ -761,6 +768,25 @@ export async function updateProfile(sql: Sql, userId: string, patch: { name?: un
  * The age gate (docs/decisions/2026-10-16-age-gate-and-real-money.md). An account signed in after its holder said they
  * were old enough keeps when they first did (and nothing else about it); later sign-ins leave that time as it is.
  */
+/** Each account's 1 v 1 flag as others see it (users.country, unless "Show my flag" is off): only the accounts that show one. */
+export async function flagsOf(sql: Sql, ids: readonly string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const rows = await sql.all<{ id: string; country: string | null; flag_off: number | null }>(
+    "SELECT id, country, flag_off FROM users WHERE id IN (SELECT value FROM json_each(?))",
+    JSON.stringify(ids),
+  );
+  return new Map(rows.flatMap((r) => {
+    const f = shownFlag(r.country, r.flag_off);
+    return f ? [[r.id, f] as const] : [];
+  }));
+}
+
+/** The 1 v 1 flag's settings (Settings, POST /api/me/flag): "Show my flag" (users.flag_off, 1 off, NULL on) and the country picked. */
+export async function setFlag(sql: Sql, userId: string, patch: { show?: boolean; country?: string }): Promise<void> {
+  if (patch.show !== undefined) await sql.run("UPDATE users SET flag_off = ? WHERE id = ?", patch.show ? null : 1, userId);
+  if (patch.country !== undefined) await sql.run("UPDATE users SET country = ? WHERE id = ?", patch.country, userId);
+}
+
 /** The chat's opt-in (Eric, Nov 7: off by default, "stored per account"): users.chat_on, 1 on, NULL off. */
 export async function setChatOn(sql: Sql, userId: string, on: boolean): Promise<void> {
   await sql.run("UPDATE users SET chat_on = ? WHERE id = ?", on ? 1 : null, userId);
@@ -992,6 +1018,10 @@ async function signInOnce(
         ...guestCrowdDeletes(current.id),
         stmt("DELETE FROM sessions WHERE user_id = ?", current.id),
         ...socialDeletes(current.id),
+        // (The 1 v 1 flag, Dec 6: the guest's "Show my flag" off always carries, as it's the player's own choice; the guest's country
+        // only where the account has none, as the account's is its own pick or its first-seen guess. The review of #1290, M2.)
+        stmt("UPDATE users SET flag_off = 1 WHERE id = ? AND (SELECT flag_off FROM users WHERE id = ?) = 1", owner.id, current.id),
+        stmt("UPDATE users SET country = (SELECT country FROM users WHERE id = ?) WHERE id = ? AND country IS NULL", current.id, owner.id),
         stmt("DELETE FROM users WHERE id = ?", current.id),
       ]);
       // (A held guest's hold is the account's now, its name and icon reset: chatModMoves.)
@@ -1458,6 +1488,11 @@ export interface Profile {
   chatOn: boolean;
   /** A signed-in account's email choices (users.email_updates, email_offers; Dec 2): account, fair play and game updates; offers. */
   emails?: EmailChoices;
+  /**
+   * The 1 v 1 flag (Dec 6; users.country, flag_off): the account's country (null: none known yet) and whether "Show my flag" is on. A
+   * guest's too: its account is this device's.
+   */
+  flag: { country: string | null; show: boolean };
   /** A chargeback's one-time message is due (payments PR 9; purchases.ts chargeback): shown once, then POST /api/buy/notice. */
   chargebackNotice?: true;
   /** A guest where sign-in is set up (Dec 2, GET /api/me): whether this device or guest has played today's 50 v 50. */
@@ -1492,7 +1527,7 @@ export async function profile(
   sql: Sql,
   user: User,
   admins: AdminCheck = NO_ADMINS,
-  opts: { leaves?: boolean; after?: Promise<unknown>; modes?: Partial<Record<RankMode, boolean>> } = {},
+  opts: { leaves?: boolean; after?: Promise<unknown>; modes?: Partial<Record<RankMode, boolean>>; country?: string | null } = {},
 ): Promise<Profile> {
   const admin = admins(user);
   // The Welcome Crate's backfill (Nov 6): an account that has finished enough games gets it here, on its next sign-in or app load,
@@ -1525,8 +1560,8 @@ export async function profile(
     ),
     chatStanding(sql, user.id, Date.now()).catch(() => null),
     sql
-      .first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null; chargebacks: number; chargeback_seen: number }>(
-        "SELECT chat_on, email_updates, email_offers, chargebacks, chargeback_seen FROM users WHERE id = ?",
+      .first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null; chargebacks: number; chargeback_seen: number; country: string | null; flag_off: number | null }>(
+        "SELECT chat_on, email_updates, email_offers, chargebacks, chargeback_seen, country, flag_off FROM users WHERE id = ?",
         user.id,
       )
       .catch(() => null),
@@ -1556,6 +1591,17 @@ export async function profile(
     };
   };
   const chatOn = chatOnRow?.chat_on === 1;
+  // (The flag's first country (GET or POST /api/me's `opts.country`, Cloudflare's for the request): saved once, while the account has none,
+  // so travel or a VPN never changes it later. A write that fails is tried again at the next load. The answer is the country stored, so a
+  // load that lost the race to another (another tab, or a pick in Settings) shows the one saved first: the review of #1290, m1.)
+  let country = cleanCountry(chatOnRow?.country);
+  const guess = cleanCountry(opts.country);
+  if (!country && guess && chatOnRow) {
+    const saved = await sql
+      .first<{ country: string | null }>("UPDATE users SET country = COALESCE(country, ?) WHERE id = ? RETURNING country", guess, user.id)
+      .catch((e: unknown) => void console.log(`flag's country for ${user.id}: ${String(e)}`));
+    if (saved) country = cleanCountry(saved.country);
+  }
   return {
     user: {
       id: user.id,
@@ -1590,6 +1636,7 @@ export async function profile(
     ...(pointsBack ? { pointsBack } : {}),
     ...(streak ? { streak } : {}),
     chatOn,
+    flag: { country, show: chatOnRow?.flag_off !== 1 },
     // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
     ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
     ...(chatOnRow && chatOnRow.chargebacks > chatOnRow.chargeback_seen ? { chargebackNotice: true as const } : {}),

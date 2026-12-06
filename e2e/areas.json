@@ -1012,6 +1012,7 @@
         "packages/app/src/components/SearchBar.tsx",
         "packages/app/src/search.ts",
         "packages/app/src/components/DuelRankPill.tsx",
+        "packages/app/src/components/CountryFlag.tsx",
         "packages/app/src/components/DuelStage.tsx",
         "packages/app/src/components/DuelVote.tsx",
         "packages/app/src/components/VoteZoneHits.tsx",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { RESIDENTS, botRatingOf, mulberry32 } from "@chessroyale/core";
+import { COUNTRY_CODES, RESIDENTS, botRatingOf, mulberry32, residentCountry } from "@chessroyale/core";
 import { ICONS, cleanName } from "../src/accounts.ts";
 import { lineBandOf, nextInLine, profileOf, profilesFor, stockfishShare } from "../../../scripts/residents/profiles.ts";
 import { QueueGate } from "../../../scripts/residents/gate.ts";
@@ -98,6 +98,14 @@ describe("residents' profiles", () => {
     expect(by("americas")).toBeGreaterThan(by("europe"));
     expect(by("europe")).toBeGreaterThan(by("elsewhere"));
     for (const p of profiles) expect(RESIDENTS.regions.find((r) => r.name === p.region)!.offsets).toContain(p.utcOffset);
+  });
+
+  it("each show a country of their home region, so a flag fits the hours its resident plays, spread over many countries", () => {
+    for (const r of RESIDENTS.regions) for (const c of Object.keys(r.countries)) expect(COUNTRY_CODES).toContain(c);
+    const countries = profiles.map((p) => residentCountry(p.name));
+    profiles.forEach((p, i) => expect(Object.keys(RESIDENTS.regions.find((r) => r.name === p.region)!.countries)).toContain(countries[i]));
+    expect(new Set(countries).size).toBeGreaterThan(15);
+    expect(countries.filter((c) => c === "US").length).toBeLessThan(profiles.length / 2);
   });
 
   it("are mostly normal, with every other behavior present, and keen between 0.3 and 0.9", () => {
