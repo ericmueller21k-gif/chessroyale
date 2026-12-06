@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useState } from "preact/hooks";
 import "../board/pieces.css";
 import "../styles.css";
-import { BOSS_CRATES, CRATES, TIERS, itemDef, opensWithKey, type CrateRoll, type ItemInstance, type ItemTier } from "@chessroyale/core";
+import { BOSS_CRATES, CRATES, MYTHIC_CRATE, TIERS, itemDef, opensWithKey, type CrateRoll, type ItemInstance, type ItemTier } from "@chessroyale/core";
 import type { Tease } from "../crate-open/tease.ts";
 import { CrateOpening } from "../screens/Crates.tsx";
 import { unlockAudio } from "../sound.ts";
@@ -15,13 +15,13 @@ import { unlockAudio } from "../sound.ts";
  * Query: `tier=`, `look=beta|winter|hunchess`, `fischer=0|1` (Legendary and Mythic come through Fischer Random in the game: on by
  * default for them), `delay=` (ms the fake server takes: 300), `capture=1` (opens at once, no controls), `bonus=<crate id>` (the
  * opening also gives that bonus crate, Nov 24: its card after the item's). A boss crate (Dec 5): `look=boss`; `rider=<id>` lands on its
- * rider tile with that crate rider; `tease=shoot|back|miss` teases a box's landing that way (with `rider=`, the way its landing teases).
+ * rider tile with that crate rider; `look=mythic` (Dec 6) opens the Mythic Crate, always through Transcendent;`tease=shoot|back|miss` teases a box's landing that way (with `rider=`, the way its landing teases).
  */
 const q = new URLSearchParams(location.search);
 const capture = q.get("capture") === "1";
 
 function fakeRoll(look: string, tier: ItemTier, fischer: boolean, delay: number) {
-  const crate = look === "boss" ? BOSS_CRATES[0]! : (CRATES.find((c) => c.look === look) ?? CRATES[0]!);
+  const crate = look === "boss" ? BOSS_CRATES[0]! : look === "mythic" ? MYTHIC_CRATE : (CRATES.find((c) => c.look === look) ?? CRATES[0]!);
   const def = q.get("rider") ?? crate.items.find((i) => itemDef(i)?.tier === tier) ?? crate.items[0]!;
   const item: ItemInstance = { id: "preview", def, color: "red", color2: "yellow", blemish: 9, seed: 7 };
   const roll: CrateRoll = { fischer, def, color: item.color, color2: item.color2 ?? undefined, blemish: item.blemish, seed: item.seed };
@@ -35,7 +35,8 @@ function Page() {
   const [look, setLook] = useState(q.get("look") ?? "beta");
   const [open, setOpen] = useState(capture ? 1 : 0);
   const big = tier === "legendary" || tier === "mythic";
-  const fischer = q.get("fischer") ? q.get("fischer") === "1" : big;
+  // (The Mythic Crate: every opening a Transcendent spin, as in the game.)
+  const fischer = look === "mythic" || (q.get("fischer") ? q.get("fischer") === "1" : big);
   const { crate, open: opener } = fakeRoll(look, tier, fischer, Number(q.get("delay") ?? 300));
   return (
     <div style={{ padding: 16, color: "#fff", font: "14px system-ui", display: "grid", gap: 8 }}>
@@ -48,7 +49,7 @@ function Page() {
         ))}
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {["beta", "winter", "hunchess", "boss"].map((l) => (
+        {["beta", "winter", "hunchess", "boss", "mythic"].map((l) => (
           <button type="button" class="ff-button small" style={{ opacity: l === look ? 1 : 0.55 }} onClick={() => setLook(l)}>
             {l}
           </button>

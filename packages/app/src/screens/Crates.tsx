@@ -79,6 +79,7 @@ import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestIt
 import { TokenArt } from "../components/TokenArt.tsx";
 import { Avatar, BetaCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
 import { warmsAhead } from "../components/item-art-cache.ts";
+import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { GamblingWarning } from "../components/GamblingWarning.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
@@ -1165,6 +1166,12 @@ export function openTap() {
 }
 
 /**
+ * The longest the second strip waits for its ride drawings, from the answer (ms): about 2.5 s past its banner on a first strip's 4.7 s and
+ * the banner's 2.7 s (Dec 6, my call: long enough for a slow phone's chunks, short enough that a hung one never strands the opening).
+ */
+const TWO_WAIT_MS = 10_000;
+
+/**
  * A crate opening (the Crates tab's, the Welcome Crate's, a boss crate's: from its page, its shop's "Open now" or Boingo's claw machine):
  * the server rolls, then on the opening's own layer (Nov 24: the whole phone screen, a computer's middle column; crate-open/) the strip
  * spins to a tier's box, which drops in, shakes and bursts open with a beam in the item's tier color, the item rising into the reveal
@@ -1354,6 +1361,23 @@ export function CrateOpening({
     const t = setTimeout(() => setAhead(true), 1500);
     return () => clearTimeout(t);
   }, [result]);
+  // What the second strip waits for, unseen, before it shows and holds still as the first does (Dec 6, Eric on the Mythic Crate: "it
+  // actually waits ... before it spins and properly loads"): its tiles' ride drawings (each its own chunk, loaded on demand), so none
+  // comes in mid-spin. A chunk that fails resolves empty; one that hangs is waited on at most TWO_WAIT_MS from the answer.
+  const [twoReady, setTwoReady] = useState(false);
+  // (The first strip stays until the second has shown, in the same frame: between them the room showed empty for a few frames.)
+  const [twoUp, setTwoUp] = useState(false);
+  useEffect(() => {
+    setTwoReady(false);
+    setTwoUp(false);
+    if (!strips?.two.length) return;
+    let here = true;
+    const defs = [...new Set(strips.two.flatMap((t) => (t.kind === "item" ? [t.def] : [])))];
+    void Promise.race([Promise.all(defs.map(loadRide)), new Promise((ok) => setTimeout(ok, TWO_WAIT_MS))]).then(() => here && setTwoReady(true));
+    return () => {
+      here = false;
+    };
+  }, [strips]);
   const tier = (result ? itemDef(result.item.def)!.tier : null) as PresentTier | null;
   const art = result && <ItemArt def={result.item.def} finish={result.item} live />;
   const details = result && <RevealDetails item={result.item} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />;
@@ -1365,13 +1389,14 @@ export function CrateOpening({
           <CrateName name={crate.name} />
         </h2>
         <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
-          {error ?? ((!result || !stripUp) && !still ? "Opening…" : "")}
+          {/* (And while the second strip waits for its drawings after its banner, Dec 6.) */}
+          {error ?? (((!result || !stripUp) && !still) || (stage === "spin2" && !twoReady) ? "Opening…" : "")}
         </p>
       </div>
       <div class="cox-room">
         <div class="cox-stages" ref={stages}>
           {still && result && <Reveal item={result.item} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />}
-          {!still && stage !== "spin2" && (
+          {!still && (stage !== "spin2" || !twoUp) && (
             <CrateStage
               // (A tease's path or a rider landing is built at mount, as every strip is: those answers set it up anew, under "Opening…".)
               key={`a${round}${strips?.path ? "t" : ""}${rider ? "r" : ""}`}
@@ -1380,6 +1405,7 @@ export function CrateOpening({
               tile={(i) => <TileView tile={one[i]!} look={crate.look} />}
               ending={result ? (fischer ? "none" : rider ? "beam" : "box") : null}
               pull
+              rider={rider}
               path={strips?.path}
               tier={result && !fischer ? tier : null}
               Box={look.Box}
@@ -1401,7 +1427,8 @@ export function CrateOpening({
               onCard={() => setShown(true)}
             />
           )}
-          {/* Fischer Random's second strip: set up under its banner, then spun; its winner's beam comes up without a box. */}
+          {/* Fischer Random's second strip: set up under its banner; after it, shown once its drawings are in, held still and pulled back
+              as the first is (Dec 6), then spun; its winner's beam comes up without a box. */}
           {!still && strips && fischer && (ahead || stage !== "spin") && (
             <CrateStage
               key={`b${round}`}
@@ -1415,8 +1442,10 @@ export function CrateOpening({
               item={art}
               cardClass={revealClass(result!.item)}
               cardBody={details}
-              go={stage === "spin2"}
+              pull
+              go={stage === "spin2" && twoReady}
               hidden={stage !== "spin2"}
+              onShown={() => setTwoUp(true)}
               onCard={() => setShown(true)}
             />
           )}
