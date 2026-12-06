@@ -1176,8 +1176,11 @@ export function stepsFrom(from: Sq, ok: (c: number, r: number) => boolean = walk
   const d = new Int16Array(TOWN_W * TOWN_D).fill(-1);
   const start = from.r * TOWN_W + from.c;
   d[start] = 0;
-  const q = [start];
-  for (let qi = 0; qi < q.length; qi++) {
+  // (Dec 6, the render pass: the queue is one array made once, not one grown square by square on every walk; each square goes in once.)
+  const q = (stepsQ.length < TOWN_W * TOWN_D ? (stepsQ = new Int32Array(TOWN_W * TOWN_D)) : stepsQ);
+  q[0] = start;
+  let n = 1;
+  for (let qi = 0; qi < n; qi++) {
     const k = q[qi]!;
     const c = k % TOWN_W;
     const r = (k - c) / TOWN_W;
@@ -1188,11 +1191,12 @@ export function stepsFrom(from: Sq, ok: (c: number, r: number) => boolean = walk
       const nk = nr * TOWN_W + nc;
       if (d[nk] !== -1 || !ok(nc, nr)) continue;
       d[nk] = d[k]! + 1;
-      q.push(nk);
+      q[n++] = nk;
     }
   }
   return d;
 }
+let stepsQ = new Int32Array(0);
 
 /** How far out a ring around a spot is looked for a free square (the rings fill nearest first). */
 const RINGS = 6;

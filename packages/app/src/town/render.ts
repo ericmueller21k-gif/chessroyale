@@ -2200,7 +2200,7 @@ export class Renderer {
     // files are let go (baked.ts `release`). (Phase 4, job C: the faces are `common`'s, in whole wherever you start; a park thing in a
     // district in from afar is cut from its far copy, and again from its full page as that's let go: `propMask`. A home's top row is
     // the manifest's.)
-    for (const fc of new Set(this.propFrames)) jobs.push(() => void this.propMask(fc));
+    for (const fc of new Set([...this.propFrames, ...this.houseFrames])) if (fc) jobs.push(() => void this.propMask(fc));
     this.places.forEach((_, i) => {
       const face = faceArt(this.art, i);
       if (face) jobs.push(() => void art2d(this.fcOf(face).get(0)));
@@ -4761,8 +4761,8 @@ export class Renderer {
   }
   private readonly propMasks = new Map<FrameCache, { m: Uint8Array; afar: boolean }>();
   /**
-   * Which of a park thing's first frame's pixels are drawn, read once a picture; again once its full page has come, if it was read
-   * from its far copy (phase 4: a district in from afar; keep-pictures.ts `cutAfar`).
+   * Which of a park thing's (or a home's) first frame's pixels are drawn, read once a picture; again once its full page has come, if it
+   * was read from its far copy (phase 4: a district in from afar; keep-pictures.ts `cutAfar`).
    */
   private propMask(fc: FrameCache): Uint8Array {
     const img = fc.get(0);
@@ -4789,13 +4789,17 @@ export class Renderer {
     return null;
   }
 
-  /** Is (x, y) on a drawn pixel of the home's first frame? */
+  /**
+   * Is (x, y) on a drawn pixel of the home's first frame? (Dec 6, the render pass: from its mask, made on the loading screen as the park
+   * things' are, `propMask`; until then each tap read the picture's pixel back, from the GPU once its file was let go.)
+   */
   private houseHit(it: Item, x: number, y: number): boolean {
-    const img = this.houseFrames[it.i]!.get(0);
-    const px = Math.floor(((x - it.x0) / (it.x1 - it.x0)) * img.width);
-    const py = Math.floor(((y - it.y0) / (it.y1 - it.y0)) * img.height);
-    const a = img.getContext("2d")!.getImageData(clamp(px, 0, img.width - 1), clamp(py, 0, img.height - 1), 1, 1).data[3]!;
-    return a > 0;
+    const fc = this.houseFrames[it.i]!;
+    const m = this.propMask(fc);
+    const img = fc.get(0);
+    const px = clamp(Math.floor(((x - it.x0) / (it.x1 - it.x0)) * img.width), 0, img.width - 1);
+    const py = clamp(Math.floor(((y - it.y0) / (it.y1 - it.y0)) * img.height), 0, img.height - 1);
+    return !!m[py * img.width + px];
   }
 
   // ---- The edge chips: the places off screen (the boss homes and the Colosseum), nearest to you first; a face (or the
