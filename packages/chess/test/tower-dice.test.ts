@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Chess, type Square } from "chess.js";
-import { DICE_FACES, DICE_MOVES, DICE_PIECE, TOWER_SHOP, diceMove, mulberry32, type DiceFace, type DiceMoveId, type Settings } from "@chessroyale/core";
+import { DICE_FACES, DICE_MOVES, DICE_PIECE, TOWER_SHOP, diceMove, mulberry32, type DiceFace, type DiceMoveId, type DiceRoll, type Settings } from "@chessroyale/core";
 import {
   DICE_STEP,
   MatchRunner,
@@ -15,12 +15,14 @@ import {
   itemCandidates,
   legalMoves,
   mateInOne,
+  moveCandidates,
   pieceAt,
   pieceCandidates,
   stockfishRefuses,
+  trackedPieces,
 } from "../src/index.ts";
 import { answerStep } from "../src/bosses/index.ts";
-import { KIT_OPENING, fakeEngine, kitSettings, runBattle, type KitBattle } from "./boss-kit-lib.ts";
+import { KIT_OPENING, fakeEngine, kitBattles, kitBosses, kitSettings, kitThrees, runBattle, sideBattle, towerBosses, type KitBattle } from "./boss-kit-lib.ts";
 
 /**
  * The Dice Block (Eric, Dec 6; chess tower-dice.ts; docs/decisions/2026-12-06-dice-block.md): where each face and each boss move may land,
@@ -189,6 +191,40 @@ describe("the Dice Block: where each face and move may land (pure, over many see
     }
   });
 
+  it("M2 (the review of #1305): nothing a boss hides or tracks is caught, moved, eaten, hopped over, fused or landed on", () => {
+    let seen = 0;
+    let left = 0;
+    for (const [n, fen] of all.slice(0, 60).entries()) {
+      const crowd = fen.split(" ")[1] as "w" | "b";
+      // (About a third of the squares hidden, pieces and empty squares alike: Hollow's dark, a hidden rook, tracked pieces.)
+      const rng = mulberry32(n + 1);
+      const hidden = new Set([..."abcdefgh"].flatMap((f) => [1, 2, 3, 4, 5, 6, 7, 8].map((r) => `${f}${r}`)).filter(() => rng() < 0.33));
+      const marks = { ...NO_MARKS, hidden };
+      for (const move of DICE_MOVES) {
+        const hold = !!diceMove(move).hold;
+        const free = moveCandidates(move, fen, crowd, 3, n).length;
+        const kept = moveCandidates(move, fen, crowd, 3, n, marks);
+        left += free - kept.length;
+        for (const c of kept) {
+          const where = `${move} in ${fen} -> ${c} (hidden ${[...hidden].join()})`;
+          // (A hold's pieces; an edit's changed squares, and a hop's pawn hopped over, between its two squares.)
+          const sq = hold ? c.split(",") : changed(fen, c);
+          if (move === "leapfrog") sq.push(`${sq[0]![0]}${(Number(sq[0]![1]) + Number(sq[1]![1])) / 2}`);
+          for (const x of sq) expect(hidden.has(x), where).toBe(false);
+          seen++;
+        }
+      }
+      for (const face of DICE_FACES.filter((f) => f !== "boss"))
+        for (const after of pieceCandidates(face, fen, crowd, 5, n, marks)) {
+          expect(hidden.has(changed(fen, after)[0]!), `${face} in ${fen} -> ${after}`).toBe(false);
+          seen++;
+        }
+    }
+    // (Plenty still land, and the hidden squares left some out.)
+    expect(seen).toBeGreaterThan(200);
+    expect(left).toBeGreaterThan(20);
+  });
+
   it("what can land: a face or move only with a candidate; the boss face only with a move", () => {
     for (const [n, fen] of all.slice(0, 40).entries()) {
       const crowd = fen.split(" ")[1] as "w" | "b";
@@ -319,6 +355,71 @@ describe("the Dice Block in the match (the runner's step, the boss kit's checks 
     const picked = await answerStep({ boss: "gingerbread", kind: DICE_STEP, ask }, [fakeEngine()], ask.candidates[0]!);
     expect(ask.candidates).toContain(picked);
   });
+});
+
+/** The piece faces and the boss moves the test switch can force. */
+const PIECE_FORCES = DICE_FACES.filter((f) => f !== "boss") as string[];
+const MOVE_FORCES = [...DICE_MOVES] as string[];
+
+/** What a roll may never touch now: every square a boss on the side hides or tracks (Hollow's dark, trackedPieces). */
+const hiddenNow = (r: MatchRunner) => new Set([...r.darkSquares(), ...r.sideBosses().flatMap((b) => trackedPieces(b).map(([, sq]) => sq))]);
+
+/**
+ * A floor with the bosses' powers live (`k`: kit battle 1's, the passive switched on; a floor of several, the kit's), a Dice Block forced
+ * to `force`, rolled at the first turn where a boss has your pieces in the air, or from the 3rd on where one hides or tracks something,
+ * else at turn 13 (the trigger pulled by then).
+ */
+function liveFloor(k: KitBattle, force: string, seen: { hidden: Set<string>; aloft: number; at: number }): KitBattle {
+  return {
+    ...k,
+    maxMoves: 22,
+    patch: { ...k.patch, towerFloor: 4, towerItems: [{ item: "dice-block", holder: "you", seed: k.seed * 31 }], towerDiceTest: force },
+    crowdTurn: (r) => {
+      const n = r.boss!.crowdMoves;
+      if (seen.at >= 0 || r.diceRefusal("you")) return;
+      const hidden = hiddenNow(r);
+      const aloft = r.sideBosses().reduce((t, b) => t + (b.powers?.airborne?.length ?? 0), 0);
+      if (!aloft && (n < 3 || !hidden.size) && n < 13) return;
+      if (!r.rollDice("you")) return;
+      Object.assign(seen, { hidden, aloft, at: n });
+    },
+  };
+}
+
+/** The squares a landed roll touched: a piece's square, an edit's from and to, a hold's pieces. */
+const touched = (done: NonNullable<DiceRoll["done"]>) => [done.square, done.from, ...(done.squares ?? [])].filter((x): x is string => !!x);
+
+describe("the Dice Block against every tower boss with his powers live (the review of #1305: the cause B1 and M2 got through)", () => {
+  it("two forces against each boss alone, his passive on and his trigger live, and a few floors of three: the kit's checks on every position, and no roll touches what a boss hides or tracks", async () => {
+    const t0 = Date.now();
+    const battles: [KitBattle, string][] = [];
+    // (Each boss alone, his passive on: a boss move with kit battle 1's trigger (from turn 12), each move in turn, boss by boss; and the
+    // pawn, the face rolled most, with the trigger from turn 2, his ultimate under way early (Alfil's Slam: your pieces in the air, B1).)
+    for (const [i, id] of towerBosses().entries()) {
+      const k = kitBattles(kitBosses().find((d) => d.id === id)!, 22)[0]!;
+      battles.push([k, MOVE_FORCES[i % MOVE_FORCES.length]!], [{ ...k, seed: k.seed + 100, triggerFrom: 2 }, "pawn"]);
+    }
+    for (const [j, three] of kitThrees(6).entries()) battles.push([sideBattle(three, 0, 22), MOVE_FORCES[(2 * j + 1) % MOVE_FORCES.length]!], [sideBattle(three, 1, 22), PIECE_FORCES[j % PIECE_FORCES.length]!]);
+    let rolled = 0;
+    let withHidden = 0;
+    for (const [k, force] of battles) {
+      const seen = { hidden: new Set<string>(), aloft: 0, at: -1 };
+      let r: MatchRunner | null = null;
+      const run = await runBattle(liveFloor(k, force, seen), null, (runner) => (r = runner));
+      const where = `${k.bosses?.join(" + ") ?? k.boss} seed ${k.seed}, ?dice=${force}`;
+      expect(run.failures, where).toEqual([]);
+      const roll = r!.state.towerItems?.[0]?.roll;
+      if (seen.at < 0 || !roll) continue;
+      rolled++;
+      if (seen.hidden.size) withHidden++;
+      expect(roll.done, `${where}: landed`).toBeTruthy();
+      for (const sq of touched(roll.done!)) expect(seen.hidden.has(sq), `${where}: the roll touched ${sq}, hidden or tracked (${[...seen.hidden].join()})`).toBe(false);
+    }
+    // (Most battles reach a roll; some with something hidden or tracked; the whole sweep in about a minute.)
+    expect(rolled).toBeGreaterThan(battles.length * 0.7);
+    expect(withHidden).toBeGreaterThan(5);
+    expect(Date.now() - t0).toBeLessThan(150_000);
+  }, 300_000);
 });
 
 describe("the Dice Block's holds: his pieces held for his moves, and safe from yours while held (the held pieces' rule, mirrored)", () => {
