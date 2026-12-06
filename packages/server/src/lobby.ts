@@ -1781,7 +1781,8 @@ export class LobbyCore {
     const used = new Set(t.used ?? []);
     const out: { uid: string; item: string }[] = [];
     plays.forEach((p, i) => {
-      if (!p.landed || used.has(i)) return;
+      // (A piece item as it lands; the Dice Block as it's rolled.)
+      if (!(p.landed || p.roll) || used.has(i)) return;
       used.add(i);
       out.push({ uid: p.holder, item: p.item });
     });
@@ -2100,6 +2101,8 @@ export class LobbyCore {
         if (this.roundDone() || this.settings.kingAnyCall) this.lock();
         return;
       }
+      case "dice":
+        return this.rollDice(playerId, msg.key);
       case "bossMove": {
         if (this.r.phase !== "boss" || this.r.bossKey !== msg.key || typeof msg.move !== "string" || msg.move.length > 128) return;
         const extras: BossExtras = { ...(typeof msg.drag === "string" ? { drag: msg.drag } : {}), ...(typeof msg.showdown === "string" ? { showdown: msg.showdown } : {}), ...(msg.outside === true ? { outside: true } : {}), ...(Array.isArray(msg.beam) ? { beam: msg.beam.filter((x): x is string => typeof x === "string").slice(0, 32) } : {}), ...(typeof msg.balloon === "string" ? { balloon: msg.balloon.slice(0, 2) } : {}), ...(typeof msg.hoops === "string" ? { hoops: msg.hoops.slice(0, 32) } : {}), ...(typeof msg.crease === "string" ? { crease: msg.crease.slice(0, 8) } : {}), ...(typeof msg.storm === "string" ? { storm: msg.storm.slice(0, 48) } : {}) };
@@ -3495,6 +3498,26 @@ export class LobbyCore {
     }
     this.sendTally();
     this.setTimer("lock", round.deadline + this.settings.lateGraceMs);
+  }
+
+  /**
+   * A Battle Tower floor's Dice Block rolled by a member on their turn (Dec 6; chess tower-dice.ts): on their own clock, as a call of the
+   * God King is (not during the King's strike or Dash's stall beats); their account's Dice Block, once a floor, never in check (the
+   * runner's rollDice draws it from the floor's dice seed and keeps it). The turn as dealt is set aside at once (nobody's pick stands:
+   * the board is about to change; the room leaves "play" now, so no pick can lock it meanwhile), and the round begins again: the roll
+   * lands as the runner's step (asked of the host, nextRound's requestStep), then the turn is dealt afresh with its full clock. The roll
+   * is used as it's drawn (takeItemUses).
+   */
+  private rollDice(playerId: string, key: string) {
+    const round = this.r.round;
+    const runner = this.runner;
+    if (this.r.phase !== "play" || !round || round.key !== key || !runner?.boss || !runner.player(playerId)?.alive || !this.settings.towerItems?.length) return;
+    const now = this.io.now();
+    if (now > (round.deadlines?.[playerId] ?? round.deadline) + this.settings.lateGraceMs || now < round.startedAt - 500) return;
+    if ([round.strike, round.stall?.slam, round.stall?.fake].some((w) => w && now >= w.at && now < w.until)) return;
+    const uid = this.r.accounts?.[playerId];
+    if (!uid || !runner.rollDice(uid)) return;
+    this.nextRound();
   }
 
   /** Time spent on this move so far (or up to `upTo`), leaving out the King's strike and Dash's stall beats. */

@@ -726,6 +726,11 @@ export type ClientMessage =
    * (`strike`) to strike the boss right now, after which the move goes on and they still pick.
    */
   | { t: "king"; key: string; strike?: boolean }
+  /**
+   * A Battle Tower floor (Dec 6): this player rolls their Dice Block (chess tower-dice.ts). The room draws the roll, sets the turn as
+   * dealt aside, lands the roll as the turn begins again (asking the host's engines), and deals the turn again.
+   */
+  | { t: "dice"; key: string }
   /** A pre-game vote (Crowd 50 v 50): the option this player pushed a pawn into. */
   | { t: "vote"; key: string; option: number }
   /**

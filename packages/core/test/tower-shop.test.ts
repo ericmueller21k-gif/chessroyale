@@ -63,9 +63,10 @@ describe("each item's state on the card (nothing hidden: greyed with why)", () =
     expect(itemNote({ state: "locked", unlockAfter: 10 })).toBe("Unlocks after floor 10");
     expect(itemNote({ state: "buy", unlockAfter: 0 })).toBeNull();
   });
-  it("in this build the three piece items are for sale (step 2) and the rest Coming soon, whatever you hold", () => {
+  it("in this build the three piece items (step 2) and the Dice Block (Dec 6) are for sale and the rest Coming soon, whatever you hold", () => {
     const pieces = ["extra-pawn", "reinforcement-bishop", "comeback-knight"];
-    for (const id of TOWER_ITEM_IDS) expect(itemState(towerItem(id), { tickets: 10_000, best: 99, held: 0 }), id).toBe(pieces.includes(id) ? "buy" : "soon");
+    const ready = [...pieces, "dice-block"];
+    for (const id of TOWER_ITEM_IDS) expect(itemState(towerItem(id), { tickets: 10_000, best: 99, held: 0 }), id).toBe(ready.includes(id) ? "buy" : "soon");
     expect(Object.keys(PIECE_ITEMS).sort()).toEqual([...pieces].sort());
     for (const id of pieces) expect(isPieceItem(id) && pieceItemWait(id, 0)).toMatch(/^Wait: /);
   });
