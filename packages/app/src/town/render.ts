@@ -1203,8 +1203,7 @@ export class Renderer {
     // (The street town's turn: the clouds slide across as the camera turns; the sun stays put.)
     this.sky.draw(ctx, this.view, camX, camY, now, dt, (heading / 90) * W * TOWN_FEEL.streetTurnClouds);
     REC?.mark(P.sky);
-    this.drawGround();
-    this.drawHorizonHaze(); // on the ground, behind every home, boss and pawn
+    this.drawGround(); // (and the horizon's haze on it, behind every home, boss and pawn)
     if (TOWN_FEEL.rimLine) this.drawRimLine();
     this.nTags = 0;
     this.nNames = 0;
@@ -1603,6 +1602,8 @@ export class Renderer {
       forEachSquare(v, this.camX, this.camY, false, this.drawSquare);
       this.fillSquares();
     }
+    // (Dec 6, the render pass: in the ground's clip, as it was clipped to the same shape again just after.)
+    this.drawHorizonHaze();
     ctx.restore();
   }
 
@@ -1709,13 +1710,10 @@ export class Renderer {
     }
   }
 
-  /** A soft haze strip just under the horizon, fading out downward. Drawn before the homes, bosses and pawns. */
+  /** A soft haze strip just under the horizon, fading out downward. Drawn before the homes, bosses and pawns, in the ground's clip (`drawGround`'s). */
   private drawHorizonHaze(): void {
     const { ctx, H, view: v } = this;
-    if (v.rimN < 2) return;
     const d = H * TOWN_FEEL.horizonHaze;
-    ctx.save();
-    this.clipToGround();
     ctx.lineJoin = "round";
     ctx.lineWidth = d / HAZE_LINES + 0.6;
     for (let i = 0; i < HAZE_LINES; i++) {
@@ -1726,7 +1724,6 @@ export class Renderer {
       for (let j = 1; j < v.rimN; j++) ctx.lineTo(v.rimPx[j]!, v.rimPy[j]! + off);
       ctx.stroke();
     }
-    ctx.restore();
   }
 
   // ---- The homes, bosses and pawns, far to near.
