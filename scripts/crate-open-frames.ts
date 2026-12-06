@@ -1,5 +1,6 @@
 // The crate opening (crate-open/) on its preview page (packages/app/crate-open-preview.html: the game's own CrateOpening, a fake roll):
-//   npx tsx scripts/crate-open-frames.ts <out dir> [tier=epic] [look=beta] [stills=1] [video=1] [frames=1] [w=390] [h=844]
+//   npx tsx scripts/crate-open-frames.ts <out dir> [tier=epic] [look=beta] [stills=1] [video=1] [frames=1] [w=390] [h=844] [q=<more query>] [reduced=1]
+// q=: more of the preview page's query, e.g. a rider landing (the shockwave, Dec 6): look=boss tier=mythic "q=rider=shopping-cart&fischer=0&tease=back".
 // stills=1: the opening's beats (spin, stop, shake, burst, beam, card) as PNGs, its clock stopped at each (window.__seek), 2x.
 // frames=1: every 1/30 s of it as PNGs (to watch it frame by frame), 1x.
 // video=1: the whole opening played in real time (Legendary and Mythic through Fischer Random, as in the game), recorded, with the
@@ -20,6 +21,8 @@ const arg = (k: string) => args.find((a) => a.startsWith(`${k}=`))?.slice(k.leng
 const tier = arg("tier") ?? "epic";
 const look = arg("look") ?? "beta";
 const size = { width: Number(arg("w") ?? 390), height: Number(arg("h") ?? 844) };
+const more = arg("q") ? `&${arg("q")}` : "";
+const reducedMotion = arg("reduced") === "1" ? ("reduce" as const) : ("no-preference" as const);
 mkdirSync(dir, { recursive: true });
 
 const server = await createServer({ root: "packages/app", configFile: "packages/app/vite.config.ts", server: { port: 5199, strictPort: false }, logLevel: "error" });
@@ -68,7 +71,7 @@ if (arg("frames") === "1") {
 if (arg("video") === "1") {
   const vdir = join(dir, "video-tmp");
   rmSync(vdir, { recursive: true, force: true });
-  const ctx = await browser.newContext({ viewport: size, recordVideo: { dir: vdir, size } });
+  const ctx = await browser.newContext({ viewport: size, recordVideo: { dir: vdir, size }, reducedMotion });
   // (What the page played, and when on its clock: the opening's cues (sound.ts playCrateCues) and the game's sounds by name.)
   // (A string, not a function: tsx's helpers aren't in the page.)
   await ctx.addInitScript(
@@ -84,7 +87,7 @@ if (arg("video") === "1") {
   const videoStart = Date.now();
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.error("page:", e.message));
-  await page.goto(`${url}crate-open-preview.html?tier=${tier}&look=${look}&delay=250`);
+  await page.goto(`${url}crate-open-preview.html?tier=${tier}&look=${look}&delay=250${more}`);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(600);
   const tap = Date.now();

@@ -1,0 +1,6 @@
+# The epic landing: the shockwave on a rider tile and on Transcendent (Dec 6, 2026)
+
+- **Eric, Dec 5:** "we actually need a bit more of an epic like thing when it does land on a rider, or when it lands on a transcendent case"; of the three mockups (`notes/assets/epic-landing/` on `claude/director-notes`), "Shockwave is cool."
+- **What changed:** both landings hit as the strip locks: the stage jolts, the strip squashes, a flash, three rings across the screen and sparks out of the tile (a rider: its tier color, violet and white, and a second, smaller shock as its shadow fills in; Transcendent: violet, cyan and gold rings and rainbow confetti). `crate-open/shockwave.tsx`, mounted only for these two landings. Reduced motion: the dark closes in round the tile with a soft glow.
+- **Timing:** Transcendent's banner comes 250 ms later (`bannerAt` = stop + 700); a rider's fill starts at stop + 280 (was 80), its beam unchanged. Every other landing is as it was.
+- **Calls made:** the mockup's sound ("the box's thud under the lock, louder, with a second thud as a rider fills in") is built from the box's own thud (`impact`, 2 dB over the box's land, still under the ticks); the flash reaches 1200 px past the stage (the mockup's 600 left an edge on a 1920 px window).

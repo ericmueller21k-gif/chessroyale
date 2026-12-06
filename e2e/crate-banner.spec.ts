@@ -211,6 +211,9 @@ test("crates: the Transcendent banner fits its words, phone and computer, with r
     await expect(page.getByLabel("Land on Transcendent")).toBeChecked();
     await page.getByRole("button", { name: /Open · 1 key/ }).click();
     await expect(page.locator(".fischer-stage")).toBeVisible({ timeout: 20_000 });
+    // (Landing on Transcendent hits with the shockwave, in its prism colors, before the banner: Dec 6, crate-open/shockwave.tsx.)
+    await expect(page.locator(".crate-opening .cox-shock.trans")).toHaveCount(1);
+    expect(await page.evaluate(() => document.querySelector(".crate-opening .cox-shock .cs-flash")?.getAnimations().length ?? 0)).toBeGreaterThan(0);
     await page.evaluate(() => ((window as any).__fb.length = 0));
     await expect(page.locator(".fischer-stage")).toHaveCount(0, { timeout: 10_000 });
     const log = await page.evaluate(() => (window as any).__fb as Record<string, number>[]);

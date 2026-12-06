@@ -57,11 +57,16 @@ export function teaseTiles(t: Tease, land: number, lands = false): { rider: numb
   return { rider: land, box: t === "shoot" ? land + 1 : land - 1 };
 }
 
-/** A strip's own path: how much longer than the plain spin it runs, and its travel (px) at `ms` from the spin's first frame. */
-export type StripPath = { extraMs: number; at: (ms: number, width: number) => number };
+/**
+ * A strip's own path: how much longer than the plain spin it runs, and its travel (px) at `ms` from the spin's first frame. `plainMs`:
+ * how long it spins one way, as a plain spin does (then a tease rocks and may slide back); `span`: the tiles it stays on after that (the
+ * tease's two, from the first one's near edge to the second's far edge, in tiles as `travel` reads them). The e2e opening check reads both
+ * (helpers.ts `expectOpeningStart`, Dec 6).
+ */
+export type StripPath = { extraMs: number; plainMs: number; span: readonly [number, number]; at: (ms: number, width: number) => number };
 
 /** The strip's travel (px) that puts the center line at `p` (in tiles: tile k spans k - 0.5 to k + 0.5) in a window `width` wide. */
-const travel = (p: number, width: number) => (p + 0.5) * TILE_STEP - width / 2;
+export const travel = (p: number, width: number) => (p + 0.5) * TILE_STEP - width / 2;
 const smooth = (v: number) => v * v * (3 - 2 * v);
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const outCubic = (v: number) => 1 - (1 - clamp(v)) ** 3;
@@ -103,8 +108,11 @@ export function teasePath(t: Tease, land: number, spinMs: number = CRATE_OPEN.sp
     if (c <= resolveMs) return p1 + (pf + dir * over - p1) * (dir > 0 ? outCubic(c / resolveMs) : smooth(clamp(c / resolveMs)));
     return pf + dir * over * (1 - smooth(clamp((c - resolveMs) / settleMs)));
   };
+  const { box } = teaseTiles(t, land, lands);
   return {
     extraMs: teeterMs + resolveMs,
+    plainMs: spinMs,
+    span: [Math.min(rider, box) - 0.5, Math.max(rider, box) + 0.5],
     at: (ms, width) => {
       const x1 = travel(p1, width);
       if (ms <= spinMs) return -pullPx + (x1 + pullPx) * stripEase(ms / spinMs);
