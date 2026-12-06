@@ -316,3 +316,5 @@ Paste into every helper brief, under "Before you start":
   how long it saved or cost you (Eric asked for a report on the first helpers that use it).
 
 - **American words in chat too (Eric, Dec 6):** "dearer" confused him (it means pricier). No dearer, whilst, amongst, fortnight, sat/stood for sitting/standing. docs/rules/writing.md.
+
+- **API jobs run in their own chat (Eric, Dec 6):** a job on the API credits starts as a new session (create_session, permission_mode default) whose command runs `claude -p` with `ANTHROPIC_API_KEY="$BOSS_LINES_API_KEY"` in a clean `env -i` and `--max-budget-usd`, so Eric sees it and approves there. Tested Dec 6: $0.01, provider firstParty. Never run unattended helpers with bypassPermissions (the safety check refuses it).
