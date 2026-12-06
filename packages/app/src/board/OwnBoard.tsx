@@ -103,21 +103,6 @@ export function OwnBoard(props: BoardProps) {
   onRefusedRef.current = props.onRefused;
   const stoppedRef = useRef(props.stopped);
   stoppedRef.current = props.stopped;
-  // The promotion picker: shown only where the board stood as it opened (a new position or the board stopping closes it).
-  const at = promoAt(fen, interactive);
-  const atRef = useRef(at);
-  atRef.current = at;
-  const [opened, setOpened] = useState<PromotionAt | null>(null);
-  const promotion = promoNow(opened, at);
-  // (And forgotten, as the dark square below is: it never comes back when the board does.)
-  useLayoutEffect(() => setOpened(null), [at]);
-  // (Escape cancels it, as a tap on the board around its pieces does.)
-  useEffect(() => {
-    if (!promotion) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpened(null);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [promotion]);
   // Hollow's dark: a dark square tapped (selected without picking anything up).
   const [darkSel, setDarkSel] = useState<string | null>(null);
   const darkOn = !!interactive && !!dark?.length && !!onDarkTry;
@@ -138,6 +123,29 @@ export function OwnBoard(props: BoardProps) {
   // A new position or the dark changing: no dark square stays selected.
   useLayoutEffect(() => setDarkSel(null), [fen, dark?.join(), interactive]);
 
+  // The promotion picker: shown only where the board stood as it opened (a new position or the board stopping closes it).
+  const at = promoAt(fen, interactive);
+  const atRef = useRef(at);
+  atRef.current = at;
+  const [opened, setOpened] = useState<PromotionAt | null>(null);
+  const promotion = promoNow(opened, at);
+  // (And forgotten, as the dark square is: it never comes back when the board does.)
+  useLayoutEffect(() => setOpened(null), [at]);
+  // Cancelled (Escape, or a tap on the board around its pieces): the pawn shown on its last square goes back, and the board takes moves again.
+  const cancelPromo = () => {
+    if (local.current) {
+      local.current = null;
+      cleared.current++;
+    }
+    setOpened(null);
+  };
+  useEffect(() => {
+    if (!promotion) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && cancelPromo();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [promotion]);
+
   const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: (p) => setOpened({ ...p, at: atRef.current }), selectDark: setDarkSel, local }), []);
   // (The same element while nothing it shows has changed: Preact leaves it, and everything in it, alone.)
   const layer = useMemo(
@@ -152,7 +160,7 @@ export function OwnBoard(props: BoardProps) {
       {layer}
       <BoardTurn.Provider value={turn}>{children}</BoardTurn.Provider>
       {promotion && (
-        <div class="promo" role="dialog" aria-label="Promote to" onClick={(e) => e.target === e.currentTarget && setOpened(null)}>
+        <div class="promo" role="dialog" aria-label="Promote to" onClick={(e) => e.target === e.currentTarget && cancelPromo()}>
           {(["q", "r", "b", "n"] as const).map((p) => (
             <button
               type="button"
