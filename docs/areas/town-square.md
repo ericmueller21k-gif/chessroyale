@@ -545,8 +545,10 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   [2026-12-02-ride-sounds-all.md](../decisions/2026-12-02-ride-sounds-all.md)). Moon's Ride, Hollow's Smog (`hollow-bulb`), Giraffe
   Gallop, Rodeo Bull and the Log Roller are loops. Brush Ride (two strokes, from each step's start: `on: "start"`), Cheetah Shoes (a tap
   as each shoe lands, 45 ms a square) and Pen Pony (a wooden clip-clop on landing) are steps. All are files made in code by
-  `scripts/ride-sounds.ts --game` from `scripts/ride-synths.ts`. Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the
-  Paper Crane are made but silent until Eric OKs them (the test's `WAITING`). The test holds every ride's file under the loudest Eric
+  `scripts/ride-sounds.ts --game` from `scripts/ride-synths.ts`. Riding Chirp (a hop as it lands, a chirp
+  every other square), Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the Paper Crane joined on Dec 6 (Eric: "I thought the cricket had a
+  noise"; [2026-12-06-ride-sounds-five.md](../decisions/2026-12-06-ride-sounds-five.md)). Rides still to get a sound are on the test's
+  `SOUND_TO_MAKE` list. The test holds every ride's file under the loudest Eric
   has OK'd, with nothing over 6 kHz but the sled's bells.
   Tests: `test/ride-sound.test.ts`; `e2e/town.spec.ts`, "rides (Oct 31; …)", its end.
   Test hook: `__townRide()` (yours: its ride, color and size, ready, the

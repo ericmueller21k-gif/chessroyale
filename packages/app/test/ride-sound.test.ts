@@ -135,7 +135,7 @@ afterEach(() => {
 
 describe("a ride's moving sound", () => {
   it("each listed ride's loop is fetched once, from /sounds/rides/<id>.wav; a ride with no entry never is", () => {
-    warmRideSound("riding-chirp");
+    warmRideSound("shopping-cart");
     expect(sound.asked).toEqual(["/sounds/rides/sawyer-dozer.wav", "/sounds/rides/boingo-pogo.wav", "/sounds/rides/ginger-sled.wav"]);
   });
 
@@ -155,7 +155,7 @@ describe("a ride's moving sound", () => {
   });
 
   it("a ride with no entry, or on foot, stays silent", () => {
-    move("riding-chirp", 300);
+    move("shopping-cart", 300);
     move(null, 300);
     expect(ctx.sources).toEqual([]);
   });
@@ -420,7 +420,7 @@ describe("the pogo's boings: one a step, on the hop (Eric, Nov 15: \"from one sq
   it("on foot, another ride (the dozer's loop is by frames, not steps) or one with no sound: no boing", () => {
     walk(3, null);
     walk(3, "sawyer-dozer");
-    walk(3, "riding-chirp");
+    walk(3, "shopping-cart");
     expect(ctx.sources).toEqual([]);
   });
 
@@ -474,8 +474,6 @@ describe("a ride's HunChess colorway sounds as its ride (Eric, Nov 22: the gold 
  * Each file is read as the game plays it and held to the loudest Eric has OK'd, with nothing harsh above 6 kHz.
  */
 describe("every ride has a sound (Dec 2)", () => {
-  /** Made and heard, but waiting for Eric's second listen (Dec 2: he'll listen again): silent until he OKs them, never missing. */
-  const WAITING = ["riding-chirp", "alfil-howdah", "balloon-pup", "bigboy-buggy", "folio-crane"];
   /**
    * Rides that may ship silent; their sounds are still to make (Eric, Dec 5: "When I said all of them need sound, that just means,
    * like, that we just need to remember to get those added to the game"). This list is the reminder: take a ride off it when its
@@ -523,11 +521,10 @@ describe("every ride has a sound (Dec 2)", () => {
   }
   const energy = (x: Float64Array) => x.reduce((s, v) => s + v * v, 0);
 
-  it("every ride in crates.ts has an entry in RIDE_SOUND, or waits for Eric; a waiting one has none yet", () => {
+  it("every ride in crates.ts has an entry in RIDE_SOUND, or is on the to-make list", () => {
     expect(RIDES.length).toBeGreaterThan(15);
-    expect(RIDES.filter((id) => !RIDE_SOUND.rides[id] && !WAITING.includes(id) && !SOUND_TO_MAKE.includes(id)), "rides with no sound").toEqual([]);
+    expect(RIDES.filter((id) => !RIDE_SOUND.rides[id] && !SOUND_TO_MAKE.includes(id)), "rides with no sound").toEqual([]);
     expect(SOUND_TO_MAKE.filter((id) => !RIDES.includes(id) || RIDE_SOUND.rides[id]), "still to make, yet no ride or already wired").toEqual([]);
-    expect(WAITING.filter((id) => !RIDES.includes(id) || RIDE_SOUND.rides[id]), "waiting, yet no ride or already wired").toEqual([]);
     expect(Object.keys(RIDE_SOUND.rides).filter((id) => !RIDES.includes(id)), "a sound for no ride").toEqual([]);
   });
 
