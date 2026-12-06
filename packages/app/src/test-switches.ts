@@ -111,11 +111,29 @@ const TIMING_ASKED = (() => {
 export const TOWN_ASKED = (() => {
   try {
     const q = new URLSearchParams(globalThis.location?.search ?? "");
-    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow") };
+    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q) };
   } catch {
-    return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null };
+    return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, draw: drawAsked(new URLSearchParams()) };
   }
 })();
+/**
+ * (Dec 6, the town's render pass: docs/decisions/2026-12-06-town-render-pass.md) Ways of drawing the town that change its pixels, each
+ * only with its switch, anyone's (as `?report`), for Eric to try on his own phone and laptop; none of them without it:
+ * `?opaque` (the canvas without alpha: an opaque layer the page needn't blend), `?msaa=0` (no 4x multisampling), `?dpr=1.5` (the
+ * canvas's device pixels a CSS pixel capped there, 1 to 2, instead of 2), `?lighthalf` (the night's light layer at half the
+ * canvas's resolution) and `?snowcap=N` (a snow cap looks N texels up, 1 to 4, instead of 4).
+ */
+function drawAsked(q: URLSearchParams) {
+  const dpr = Number(q.get("dpr"));
+  const cap = Number(q.get("snowcap"));
+  return {
+    opaque: q.has("opaque"),
+    msaa: q.get("msaa") !== "0",
+    dpr: q.has("dpr") && dpr >= 1 && dpr <= 2 ? dpr : 2,
+    lightHalf: q.has("lighthalf"),
+    snowCap: q.has("snowcap") && Number.isInteger(cap) && cap >= 1 && cap <= 4 ? cap : null,
+  };
+}
 let gameOnDevice = true;
 /** The game now is played on this device (a solo game), or online (false: the server's times, the default extra). */
 export function timingOnDevice(on: boolean): void {

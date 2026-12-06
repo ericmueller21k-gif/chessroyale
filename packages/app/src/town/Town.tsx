@@ -2274,7 +2274,8 @@ function startTown(
     const rc = box.getBoundingClientRect();
     const W = Math.max(1, rc.width);
     const H = Math.max(1, rc.height);
-    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    // (2 at most; `?dpr=1.5`, a pixel change for Eric to try, caps it lower: test-switches.ts `drawAsked`.)
+    const DPR = Math.min(TOWN_ASKED.draw.dpr, window.devicePixelRatio || 1);
     if (W === r.W && H === r.H && DPR === r.DPR) return false;
     cv.width = Math.round(W * DPR);
     cv.height = Math.round(H * DPR);

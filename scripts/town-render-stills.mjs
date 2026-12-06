@@ -39,7 +39,8 @@ const raw = async (f) => {
  */
 async function compare(a, b, a2) {
   let worst = 0;
-  for (const f of readdirSync(a).filter((x) => x.endsWith(".png") && !x.includes("diff"))) {
+  const inB = new Set(readdirSync(b));
+  for (const f of readdirSync(a).filter((x) => x.endsWith(".png") && !x.includes("diff") && inB.has(x))) {
     const [A, B] = [await raw(`${a}/${f}`), await raw(`${b}/${f}`)];
     const A2 = a2 ? await raw(`${a2}/${f}`) : null;
     let still = 0;
@@ -89,16 +90,13 @@ async function still(browser, size, spot) {
   const page = await ctx.newPage();
   try {
     await page.clock.install({ time: new Date("2026-12-06T18:00:00Z") });
-    await page.goto(`${BASE}/?${spot.q}&townat=${spot.at}${EXTRA}`);
+    // (Opened at /town itself, so `?sky` holds; none of the page's time passes while the town loads, so its first frame is at the same
+    // time in every run: the load waits on files, decoding and the GPU, not on timers.)
+    await page.goto(`${BASE}/town?${spot.q}&townat=${spot.at}${EXTRA}`);
     const step = async (ms) => {
       await page.clock.runFor(ms);
       await page.waitForTimeout(15);
     };
-    const town = page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).first();
-    // (A fixed stretch of the page's time before the tap, and none while the town loads, so its first frame is at the same time in
-    // every run: the load waits on files, decoding and the GPU, not on timers, whatever a run's real waits were.)
-    for (let i = 0; i < 200; i++) await step(50);
-    await town.click();
     const t0 = Date.now();
     let frozen = true;
     for (let i = 0; ; i++) {

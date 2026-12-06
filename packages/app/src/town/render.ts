@@ -59,6 +59,7 @@ import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
 import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, tagMade, type NamesMode, type TagKind } from "./tags.ts";
+import { TOWN_ASKED } from "../test-switches.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
 export { BOSS_ART };
@@ -146,6 +147,11 @@ const groundKindAt = (k: number): number => {
   const gk = groundAt[k]!;
   return gk === PAVING || gk === WALL || ROW_GROUND[k] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[k] ? 1 : 0;
 };
+/**
+ * (Dec 6, the render pass) The night's light layer's resolution against the canvas's: 1, or 0.5 with `?lighthalf` (a pixel change for Eric
+ * to try: test-switches.ts `drawAsked`).
+ */
+const LIGHT_SCALE = TOWN_ASKED.draw.lightHalf ? 0.5 : 1;
 /** `?ground=cpu` (anyone's): the ground's squares worked out on the CPU even with WebGL, as before Dec 6 (to compare: ground-gl.ts). */
 const GROUND_CPU = typeof location !== "undefined" && new URLSearchParams(location.search).get("ground") === "cpu";
 /** (Nov 30, snow.ts) How far each ground (`sqKeyOf`'s order) goes toward the snow's color: none without snow. */
@@ -2620,7 +2626,7 @@ export class Renderer {
         cy1 = Math.max(cy1, b[k + 3]!);
       }
     if (cx0 === Infinity) return;
-    const { DPR } = this;
+    const DPR = this.lightDPR;
     const g = this.layer!.g;
     g.save();
     g.globalCompositeOperation = "destination-out";
@@ -2652,7 +2658,7 @@ export class Renderer {
       y1 = Math.max(y1, sy);
     }
     if (x0 > this.W || y0 > this.H || x1 < 0 || y1 < 0) return;
-    const { DPR } = this;
+    const DPR = this.lightDPR;
     const L = this.layer!;
     const g = L.g;
     g.globalCompositeOperation = "lighter";
@@ -3256,9 +3262,11 @@ export class Renderer {
     }
     const L = (this.layer = this.layers[this.layer === this.layers[0] ? 1 : 0] ?? this.layers[0]!);
     const { canvas } = this.ctx;
-    // (Sized like the world's canvas; a new size clears it.)
-    if (L.cv.width !== canvas.width || L.cv.height !== canvas.height) {
-      L.cv.size(canvas.width, canvas.height);
+    // (Sized like the world's canvas, or half of it with `?lighthalf`; a new size clears it.)
+    const lw = Math.ceil(canvas.width * LIGHT_SCALE);
+    const lh = Math.ceil(canvas.height * LIGHT_SCALE);
+    if (L.cv.width !== lw || L.cv.height !== lh) {
+      L.cv.size(lw, lh);
       L.tiles.fill(0);
     }
     // (Dec 6, the render pass: cleared whole in one step where the painter can, as nothing outside the tiles a light touched isn't clear.)
@@ -3277,16 +3285,21 @@ export class Renderer {
       L.nx = nx;
       L.ny = ny;
     }
-    L.g.setTransform(this.DPR, 0, 0, this.DPR, 0, 0);
+    L.g.setTransform(this.lightDPR, 0, 0, this.lightDPR, 0, 0);
     return true;
+  }
+  /** The light layer's device pixels a CSS pixel: the canvas's, or half of them with `?lighthalf` (`LIGHT_SCALE`). */
+  private get lightDPR(): number {
+    return this.DPR * LIGHT_SCALE;
   }
 
   private readonly clearRun = (x: number, y: number, w: number, h: number) => this.layer!.g.clearRect(x, y, w, h);
-  private readonly layRun = (x: number, y: number, w: number, h: number) => this.ctx.drawImage(this.layer!.cv.src, x, y, w, h, x, y, w, h);
+  private readonly layRun = (x: number, y: number, w: number, h: number) =>
+    this.ctx.drawImage(this.layer!.cv.src, x, y, w, h, x / LIGHT_SCALE, y / LIGHT_SCALE, w / LIGHT_SCALE, h / LIGHT_SCALE);
   /** Each run of a layer's touched tiles in a row, in its device pixels (`clear`: and unmark them). */
   private eachRun(L: LightLayer, fn: (x: number, y: number, w: number, h: number) => void, clear = false): void {
     const { cv, tiles, nx, ny } = L;
-    const T = TOWN_FEEL.lightTilePx * this.DPR;
+    const T = TOWN_FEEL.lightTilePx * this.lightDPR;
     L.g.setTransform(1, 0, 0, 1, 0, 0);
     L.g.globalCompositeOperation = "source-over";
     for (let ty = 0; ty < ny; ty++) {
