@@ -20,9 +20,10 @@ Calls made (Eric can override any):
    it brings you back. The Bishop as first built landed after move 10 whatever the score, a whole piece up in a level game. **The
    director's calls (Dec 6): it waits until you're also 2 pawns or more down in material (`bishopBehind`, 2; first 1, raised to 2 in the
    review of #1283),** because Eric's goal was a piece that "brings you back without being instantly game-winning". Both the Bishop and
-   the Knight then leave you at most 1 pawn up in material. The Bishop's edge is landing from move 10, the Knight's its squares (your half
-   of the board). Prices stay for now: the tower shop v2 design re-prices every item. The top line says what each waits for, one condition
-   at a time: "Wait: move 10" (the Knight's "move 12") until then, then "Wait: 2 pawns down" (the widest, "Reinforcement Bishop ·
+   the Knight then leave you at most 1 pawn up in material. The Bishop's edge is landing from move 11 (after your 10th), the Knight's its
+   squares (your half of the board). Prices stay for now: the tower shop v2 design re-prices every item. The top line says what each waits
+   for, one condition at a time: "Wait: move 11" (the Knight's "move 13": the move it can land on, as that move begins; "move 10" until
+   the delta review of #1283) until then, then "Wait: 2 pawns down" (the widest, "Reinforcement Bishop ·
    Wait: 2 pawns down", fits a 360 px phone's line: the chip about 225 px of the line's 242. "Waiting:" became "Wait:" on Dec 6: at 240 px,
    CI's Chromium cut the longer words by 2 px, so the words keep a margin; the e2e measures it).
 5. **"2 pawns down" is material** (pawn 1, knight and bishop 3, rook 5, queen 9), not the engine's score: the same on every device and
@@ -42,7 +43,7 @@ Calls made (Eric can override any):
 11. **On screen:** the landing is a moment of its own as your turn begins. While the engine weighs the squares the bosses think, as for
     any step of theirs; then the banner names the item ("Tower item" and the piece in the boss's place: it isn't his power), and the piece
     drops onto its square with Alfil's landing's drop and thump. The top line shows your item from the floor's first frame, greyed with
-    what it waits for now ("Wait: move 10", then "Wait: 2 pawns down"), lit as the piece comes down: a phone's under "Battle Tower · Floor N", a computer's in the tools'
+    what it waits for now ("Wait: move 11", then "Wait: 2 pawns down"), lit as the piece comes down: a phone's under "Battle Tower · Floor N", a computer's in the tools'
     row beside the board, whose first column was empty.
 12. **Test switch** `?item=1` (TEST_SWITCHES only, a test game): the floor starts with your e-pawn gone and two back-rank squares free, and the
     item's move and material rules hold at once.
@@ -54,6 +55,21 @@ From the review of #1283 (Dec 6), calls made here:
   /api/tower/item/use`), before anyone knows how the floor ends, so the stop gives back what that call used (op `tower-back:<fight>:<ledger
   id>`, once). A use now applies only while its floor is still under way, so no late call can take the item after the free leave gave it
   back. A party member's item that landed is still used if they leave early: the party played on with that piece.
-- **Fair play:** a solo floor's record carries the item that landed (`fairplay_bosses.item`, from the ledger's use for that floor, not the
-  device's word), and the review page shows it. Such a floor still counts as a win or a loss and in the run of floors won, but never as the
-  strongest boss beaten or the highest floor won.
+- **Fair play:** a solo floor's record carries the item that landed (`fairplay_bosses.item`, from the ledger's use for that floor: the
+  device's report of the landing, paid for with the item), and the review page shows it. Such a floor still counts as a win or a loss and
+  in the run of floors won, but never as the strongest boss beaten or the highest floor won; the reason line says how many wins those two
+  leave out. Helped wins must keep counting in the wins and their tail: the mark is the device's to make, so leaving them out there would
+  let a cheat's device hide its wins behind items.
+
+From the delta review of #1283 (Dec 6), calls made here:
+- **A buy is refused while a solo floor of yours whose item has landed is under way** ("Finish the floor you're playing before you buy
+  another item."): a free leave of that floor gives the item back, so a buy from a second tab meanwhile would leave you carrying two,
+  past `TOWER_SHOP.carry`. It's a few lines (the buy's pre-read and the same condition in its ledger statement), so we refuse rather than
+  accept the edge. A party floor never gives an item back, so it never refuses a buy.
+- **The free leave and its give-back are one batch**: the give-back applies only while the floor is under way, in the same batch as the
+  run's update, so both go in or neither (an error between them lost the item for good before).
+- **A dropped item's ask is ended**: a party member who leaves while the host weighs their item has the ask ended, and the next item is
+  asked afresh under a new key, so the host's late answer about the dropped one never lands the next one on the no-engine fallback.
+- **Accepted:** a party floor that ends free for everyone, or whose room dies (`settleStale`), keeps a landed item used. The piece was
+  played, and a refund there would need its own path. "Wait: 2 pawns down" also shows while you're already 2 down but in check or with no
+  free square: it's true in spirit, and naming every condition would not fit the line.

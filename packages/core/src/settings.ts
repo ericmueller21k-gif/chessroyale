@@ -1587,7 +1587,7 @@ export const TOWER_SHOP = {
    * the engine refuses it), on your third rank in front of a pawn of yours; the Reinforcement Bishop after your `bishopAfter`th move while you're `bishopBehind` pawns or more down
    * in material, on your back rank; the Comeback Knight after your `knightAfter`th move while you're `knightBehind` pawns or more down in material (P 1, N and B 3, R 5, Q 9),
    * on your half of the board. Both then leave you at most 1 pawn up in material, never a whole piece up in a level game (the director's
-   * call, Dec 6: bishopBehind 1 to 2); the Bishop's edge is landing from move 10, the Knight's its squares. Never while you're in check. The squares it may take (pure, the same on the
+   * call, Dec 6: bishopBehind 1 to 2); the Bishop's edge is landing from move 11 (after your 10th), the Knight's its squares. Never while you're in check. The squares it may take (pure, the same on the
    * server, the host and solo): empty, no boss's mark on them, a position the engine can read (no check on his king, never more pieces
    * than promotions could make), the piece not left hanging, no more of your material hanging than before, and no mate in one it didn't
    * leave already; `looks` of them (seeded), each searched at `nodes`. The engine takes the one whose gain (your expected score after,

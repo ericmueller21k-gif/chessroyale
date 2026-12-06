@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { BATTLE_TOWER, DEFAULT_SETTINGS, mulberry32, towerPool, type Settings, type TowerItemId } from "@chessroyale/core";
-import type { MatchRunner } from "@chessroyale/chess";
+import { BATTLE_TOWER, DEFAULT_SETTINGS, mulberry32, towerItem, towerPool, type Settings, type TowerItemDef, type TowerItemId } from "@chessroyale/core";
+import { ITEM_STEP, placedSquare, type MatchRunner } from "@chessroyale/chess";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { applyOp, cond, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
 import { commitPartyFloor, finishTowerFloor, newTowerRun, preparePartyFloor, startTowerFloor, stopTower, towerResponse, useFloorItem, type Fight } from "../src/tower.ts";
-import { carriedItem, useTowerItem } from "../src/tower-shop.ts";
+import { TOWER_SHOP_LINES, buyTowerItem, carriedItem, payTickets, ticketsOf, towerShopState, useTowerItem } from "../src/tower-shop.ts";
 import { writeTowerEnds } from "../src/lobby-do.ts";
 import { LobbyCore, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
 import { partyLobby } from "../src/boss-party.ts";
@@ -166,6 +166,108 @@ describe("a solo floor: the item carried in, used once when it lands", () => {
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
+  it("the free leave and its give-back are one batch (the delta review of #1283, finding 3): a write that fails takes neither, and the stop sent again gives it back; a use landing just before the leave is given back with it", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await give(sql, ann.id, "extra-pawn");
+    await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 4242 });
+    const one = await start(sql, ann.id, T0 + 1);
+    expect((await useFloorItem(sql, ann.id, T0 + 2, { fight: one.fight.id }, {})).body).toEqual({ used: true });
+    // (The leave's batch fails (a D1 error): nothing written, the floor still under way and the item still used.)
+    const batch = sql.batch.bind(sql);
+    let fail = true;
+    sql.batch = async (list) => {
+      if (fail && list.some((x) => JSON.stringify(x.params).includes("tower-back:"))) {
+        fail = false;
+        throw new Error("D1 down");
+      }
+      return batch(list);
+    };
+    await expect(stopTower(sql, ann.id, T0 + 3, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL })).rejects.toThrow("D1 down");
+    expect(fail).toBe(false);
+    expect(await held(sql, ann.id)).toEqual([]);
+    expect((await sql.first<{ fight: string | null }>("SELECT fight FROM tower_runs WHERE user_id = ? AND status = 'open'", ann.id))?.fight).toBeTruthy();
+    // (The device sends the stop again: free, and the item given back, once.)
+    expect((await stopTower(sql, ann.id, T0 + 4, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL })).body.stopped).toBe("free");
+    expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
+    expect((await stopTower(sql, ann.id, T0 + 5, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL })).body.stopped).toBe("between");
+    expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
+    // (The replay: the device's call lands just as the leave's write goes (after the leave read it unused): given back with the leave.)
+    const two = await start(sql, ann.id, T0 + 6);
+    const row = (await sql.first<{ id: string; fight: string }>("SELECT id, fight FROM tower_runs WHERE user_id = ? AND status = 'open'", ann.id))!;
+    const first = sql.first.bind(sql);
+    let meanwhile: (() => Promise<unknown>) | null = () => useTowerItem(sql, ann.id, two.fight.id, "extra-pawn", T0 + 7, cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND fight = ?)", row.id, row.fight));
+    sql.first = (async (q: string, ...params: unknown[]) => {
+      const m = meanwhile;
+      if (m && q.startsWith("UPDATE tower_runs")) {
+        meanwhile = null;
+        expect(await m()).toBe(true);
+      }
+      return first(q, ...params);
+    }) as Sql["first"];
+    expect((await stopTower(sql, ann.id, T0 + 8, { fight: two.fight.id, moves: 0 }, { pool: POOL })).body.stopped).toBe("free");
+    expect(meanwhile).toBeNull();
+    expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
+    expect(await usesOf(sql, ann.id)).toBe(2);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("a buy while a floor whose item landed is under way is refused, so the free leave's give-back never carries you past the limit (the delta review of #1283, finding 6)", async () => {
+    const sql = await world();
+    const ready = (id: TowerItemId): TowerItemDef => ({ ...towerItem(id), ready: true });
+    const buy = (userId: string, item: string, roll: number, request: string) => buyTowerItem(sql, userId, T0 + 100, { item, roll, request }, { best: 99, items: ready });
+    const rich = async (email: string) => {
+      const u = await signedIn(sql, email);
+      for (let f = 1; f <= 10; f++) await payTickets(sql, u.id, { fight: `${email.length}${String(f).padStart(17, "0")}`, floor: 50, now: T0 + f });
+      return u;
+    };
+    const ann = await rich("ann@example.com");
+    await give(sql, ann.id, "extra-pawn");
+    await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 4242 });
+    const one = await start(sql, ann.id, T0 + 20);
+    const s = await towerShopState(sql, ann.id, 99, ready);
+    const tickets = await ticketsOf(sql, ann.id);
+    // (Not landed yet: you carry it, so the limit refuses as ever.)
+    expect(await buy(ann.id, s.items[0]!.id, s.roll, "tap-000001")).toMatchObject({ status: 409, body: { message: "You're carrying an item" } });
+    // (Landed: you hold none now, but a free leave would give it back: refused, with why, nothing spent.)
+    expect((await useFloorItem(sql, ann.id, T0 + 21, { fight: one.fight.id }, {})).body).toEqual({ used: true });
+    expect(await buy(ann.id, s.items[0]!.id, s.roll, "tap-000002")).toMatchObject({ status: 409, body: { message: TOWER_SHOP_LINES.midFloor } });
+    expect(await ticketsOf(sql, ann.id)).toBe(tickets);
+    // (Left free: it's back, one carried, never two.)
+    expect((await stopTower(sql, ann.id, T0 + 22, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL })).body.stopped).toBe("free");
+    expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
+    // (Landed again on the replay and left counted: used for good, the floor over, so a buy goes through.)
+    const two = await start(sql, ann.id, T0 + 23);
+    expect((await useFloorItem(sql, ann.id, T0 + 24, { fight: two.fight.id }, {})).body).toEqual({ used: true });
+    expect((await stopTower(sql, ann.id, T0 + 25, { fight: two.fight.id, moves: 5, used: true }, { pool: POOL })).body.stopped).toBe("lost");
+    expect((await buy(ann.id, s.items[0]!.id, s.roll, "tap-000003")).status).toBe(200);
+    expect(await held(sql, ann.id)).toEqual([`${s.items[0]!.id}:1`]);
+    // (The buy's own statement holds it too: a landing between the buy's read and its write (an item merged in and landed meanwhile)
+    // refuses it, with why.)
+    const bo = await rich("bo@example.com");
+    await newTowerRun(sql, bo.id, T0, { confirm: true, pool: POOL, seed: 4242 });
+    const bos = await start(sql, bo.id, T0 + 30);
+    const sb = await towerShopState(sql, bo.id, 99, ready);
+    const boTickets = await ticketsOf(sql, bo.id);
+    const batch = sql.batch.bind(sql);
+    let meanwhile: (() => Promise<unknown>) | null = async () => {
+      await give(sql, bo.id, "comeback-knight");
+      expect(await useTowerItem(sql, bo.id, bos.fight.id, "comeback-knight", T0 + 31)).toBe(true);
+    };
+    sql.batch = async (list) => {
+      const m = meanwhile;
+      if (m && list.some((x) => JSON.stringify(x.params).includes("tower-buy:"))) {
+        meanwhile = null;
+        await m();
+      }
+      return batch(list);
+    };
+    expect(await buy(bo.id, sb.items[0]!.id, sb.roll, "tap-000004")).toMatchObject({ status: 409, body: { message: TOWER_SHOP_LINES.midFloor } });
+    expect(meanwhile).toBeNull();
+    expect(await ticketsOf(sql, bo.id)).toBe(boTickets);
+    for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
+  });
+
   it("a use with none held (spent on another floor meanwhile) takes nothing and never goes below zero", async () => {
     const sql = await world();
     const ann = await signedIn(sql, "ann@example.com");
@@ -265,6 +367,68 @@ describe("a party floor: an item whose holder is gone before it lands is dropped
     expect(await writeTowerEnds({ sql, paused: false, off: [] }, rec, now, async () => undefined)).toEqual({ written: 1, failure: null });
     expect(await Promise.all(uids.map((u) => held(sql, u)))).toEqual([[], ["reinforcement-bishop:1"], ["comeback-knight:1"], ["extra-pawn:1"]]);
     for (const u of uids) expect(await ledgerMismatches(sql, u)).toEqual([]);
+  }, 60_000);
+});
+
+describe("a party floor: the item a step is waiting on, dropped (the delta review of #1283, finding 4)", () => {
+  it("its holder leaves while the host weighs it: the ask ends, the next item's is asked afresh under a new key, and the host's late answer about the dropped one is ignored", async () => {
+    const sql = await world();
+    let now = Date.now();
+    const people = [await signedIn(sql, "ann@example.com", now), await signedIn(sql, "bo@example.com", now), await signedIn(sql, "cy@example.com", now)];
+    const uids = people.map((u) => u.id);
+    // (Ann's Bishop first, Bo's Pawn next: different items, so an answer about the Bishop is never one of the Pawn's squares.)
+    await give(sql, uids[0]!, "reinforcement-bishop");
+    await give(sql, uids[1]!, "extra-pawn");
+    const read = await preparePartyFloor(sql, uids, now, { pool: POOL, seed: 777 });
+    if (!read.ok) throw new Error("refused");
+    expect(read.prep.settings.towerItems?.map((t) => t.item)).toEqual(["reinforcement-bishop", "extra-pawn"]);
+    const fight: Fight = { id: "f00000000000000079", startedAt: now, lobby: "FLOOR" };
+    expect(await commitPartyFloor(sql, read.prep, fight, now, new Set())).toBe(true);
+    const overrides = JSON.parse(JSON.stringify({ ...read.prep.settings, towerItemTest: true }));
+    const start = { id: 1, members: uids.map((userId, seat) => ({ id: `m${seat}`, seat, pass: `pass${seat}`, userId })), bots: 0, leaderSeat: 0, boss: "", difficulty: "normal" as const };
+    const sent: { id: string; m: { t?: string; key?: string; step?: { kind: string; ask: { index: number; candidates: string[] } } } }[] = [];
+    const core = new LobbyCore(newLobbyRecord("FLOOR", now, overrides, partyLobby(start, "TOWER", now, { fight: fight.id })), { now: () => now, send: (id, m) => void sent.push({ id, m: m as never }) }, library, mulberry32(3), {
+      ...DEFAULT_SETTINGS,
+      ...overrides,
+      boardIntroSeconds: 0,
+    } as Settings);
+    const runner = () => (core as unknown as { runner: MatchRunner | null }).runner;
+    const fenNow = () => runner()!.boards.get(runner()!.state.boards[0]!)!.fen;
+    const advance = (ms: number) => {
+      const to = now + ms;
+      while (core.nextAlarm !== null && core.nextAlarm <= to) {
+        now = Math.max(now, core.nextAlarm);
+        core.alarm();
+      }
+      now = to;
+    };
+    const asks = () => sent.filter((s) => s.id === "p3" && s.m.t === "bossRequest" && s.m.step?.kind === ITEM_STEP);
+    // (Ann and Bo on phones; Cy on a computer whose app answers steps: the host for them.)
+    for (const seat of [0, 1]) expect(core.connect(undefined, `M${seat}`, "phone", false, 1500, undefined, uids[seat], null, null, false, { pass: `pass${seat}`, seat }).ok).toBe(true);
+    expect(core.connect(undefined, "M2", "computer", false, 1500, undefined, uids[2], null, null, false, { pass: "pass2", seat: 2 }, false, false, true).ok).toBe(true);
+    for (let i = 0; i < 4000 && !asks().length; i++) advance(50);
+    // (The first turn begins: Ann's Bishop is asked of Cy.)
+    const first = asks()[0]!;
+    expect(first.m.step!.ask.index).toBe(0);
+    // (Ann leaves while Cy weighs it: hers is dropped, and the ask with it.)
+    core.message("p1", { t: "leave" });
+    expect(runner()!.state.towerItems?.map((t) => (t.landed ? "landed" : t.gone ? "gone" : "waiting"))).toEqual(["gone", "waiting"]);
+    // (Cy's answer about the Bishop arrives late, under the old key: ignored, nothing lands.)
+    core.message("p3", { t: "bossMove", key: first.m.key!, move: first.m.step!.ask.candidates[0]! });
+    expect(runner()!.state.towerItems?.some((t) => t.landed)).toBe(false);
+    // (Bo's Pawn is asked afresh, under a new key, and lands where Cy's answer to that says: never the first square as a fallback.)
+    advance(0);
+    const again = asks().at(-1)!;
+    expect(asks()).toHaveLength(2);
+    expect(again.m.key).not.toBe(first.m.key);
+    expect(again.m.step!.ask.index).toBe(1);
+    const candidates = again.m.step!.ask.candidates;
+    expect(candidates.length).toBeGreaterThan(1);
+    const fen = fenNow();
+    core.message("p3", { t: "bossMove", key: again.m.key!, move: candidates.at(-1)! });
+    expect(runner()!.state.towerItems?.map((t) => (t.landed ? "landed" : t.gone ? "gone" : "waiting"))).toEqual(["gone", "landed"]);
+    expect(runner()!.state.towerItems?.[1]?.landed?.square).toBe(placedSquare(fen, candidates.at(-1)!));
+    expect(core.takeItemUses()).toEqual([{ uid: uids[1], item: "extra-pawn" }]);
   }, 60_000);
 });
 
