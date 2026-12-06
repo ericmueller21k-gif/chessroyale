@@ -1,0 +1,10 @@
+29 - wB0 wN0 wP0 all0 - - chip
+14742 boss wB2 wN2 wP8 all32 - - chip0
+20357 boss wB2 wN2 wP8 all31 - - chip0  (+5 motion frames before)
+20624 boss wB2 wN2 wP7 all30 - - chip0  (+1 motion frames before)
+25140 boss wB2 wN2 wP7 all30 BANNER - chip0  (+8 motion frames before)
+27390 boss wB2 wN2 wP7 all30 - DROP chip0
+27841 boss wB3 wN2 wP7 all31 - - chip1
+28389 play wB3 wN2 wP7 all31 - - chip1
+30118 boss wB3 wN2 wP7 all31 - - chip1
+31767 play wB3 wN2 wP7 all31 - - chip1  (+2 motion frames before)

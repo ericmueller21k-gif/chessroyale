@@ -1,0 +1,134 @@
+// (Scratch, not committed: the piece items' stills at every key size.)
+import { mkdirSync } from "node:fs";
+import { expect, type Page } from "@playwright/test";
+import { test, tapInTown, localSql, pageAccountId } from "./helpers.ts";
+import { KEY_SIZES } from "../scripts/key-sizes.mjs";
+
+const OUT = process.env.STILLS ?? "/tmp/items-sheet";
+const ITEM = process.env.ITEM ?? "reinforcement-bishop";
+const LAND = process.env.LAND !== "0";
+const room = (page: Page) => page.locator("canvas.town-shop-canvas");
+async function tapRoom(page: Page, kind: "keeper", name: string) {
+  const card = page.getByRole("dialog", { name, exact: true });
+  await expect(async () => {
+    if (await card.isVisible()) return;
+    const xy = await page.evaluate(([k]) => (window as any).__shopAt?.(k) ?? null, [kind] as const);
+    const cv = xy && (await room(page).boundingBox());
+    expect(xy && cv).toBeTruthy();
+    await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+    await expect(card).toBeVisible({ timeout: 8000 });
+  }).toPass({ timeout: 40_000 });
+  return card;
+}
+for (const s of KEY_SIZES) {
+  test.describe(s.name, () => {
+    // (The small window's town can't tap the tower in the helper: walked in at a laptop's size, then the window set.)
+    const small = s.width === 900;
+    test.use({ viewport: small ? { width: 1366, height: 768 } : { width: s.width, height: s.height }, isMobile: s.mobile, hasTouch: s.mobile, deviceScaleFactor: 1 });
+    test(`items sheet ${s.name}`, async ({ page }) => {
+      test.setTimeout(180_000);
+      mkdirSync(OUT, { recursive: true });
+      const q = LAND ? "&item=1" : "";
+      await page.goto(`/town?debug&pace=quick&sky=day${q}`);
+      await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+      const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+      await card.getByRole("button", { name: "Go in" }).click();
+      await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+      const uid = await pageAccountId(page);
+      await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, ?, 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", uid, ITEM);
+      if (small) {
+        await page.setViewportSize({ width: s.width, height: s.height });
+        await page.waitForTimeout(1500);
+      }
+      const clerk = await tapRoom(page, "keeper", "Clerk");
+      await clerk.getByRole("button", { name: "Start", exact: true }).click();
+      const tag = `${s.width}x${s.height}`;
+      // (The floor's first frames: the chip greyed.)
+      await page.waitForSelector(".ti-chip", { timeout: 60_000 });
+      await page.screenshot({ path: `${OUT}/${ITEM}-${tag}-0-first.png` });
+      if (LAND) {
+        await page.waitForSelector(".pm-item .fight-banner", { timeout: 60_000 });
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: `${OUT}/${ITEM}-${tag}-1-banner.png` });
+        await page.waitForSelector("[data-item-drop]", { timeout: 15_000, state: "attached" });
+        await page.screenshot({ path: `${OUT}/${ITEM}-${tag}-2-drop.png` });
+        await expect(page.locator(".ti-chip").first()).toHaveAttribute("data-landed", "1", { timeout: 20_000 });
+        await page.waitForTimeout(800);
+      } else await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+      await page.screenshot({ path: `${OUT}/${ITEM}-${tag}-3-play.png` });
+      const m = await page.evaluate(() => {
+        const chips = [...document.querySelectorAll(".ti-chip")].filter((c) => (c as HTMLElement).offsetParent);
+        const hearts = document.querySelector(".tw-strip-lives")?.getBoundingClientRect();
+        return chips.map((c) => {
+          const w = c.querySelector(".ti-words") as HTMLElement;
+          const r = c.getBoundingClientRect();
+          const sib = [...(c.parentElement?.children ?? [])].filter((x) => x !== c && (x as HTMLElement).offsetParent).map((x) => x.getBoundingClientRect());
+          const hit = (o: DOMRect | undefined) => !!o && o.width > 0 && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top;
+          return { cut: w.scrollWidth - w.clientWidth, cutH: w.scrollHeight - w.clientHeight, left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth, hearts: hit(hearts), sib: sib.some((o) => hit(o)) };
+        });
+      });
+      console.log(`MEASURE ${tag} ${JSON.stringify(m)}`);
+    });
+  });
+}
+
+test.describe("frames", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  test("items frames", async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    await page.addInitScript(() => {
+      const w = window as any;
+      w.__frames = [] as string[];
+      let last = "";
+      const t0 = performance.now();
+      const tick = () => {
+        const els = [...document.querySelectorAll(".hb-board piece")] as HTMLElement[];
+        const n = (c: string, t: string) => els.filter((e) => e.classList.contains(c) && e.classList.contains(t)).length;
+        const tf = els.map((e) => e.className + "@" + e.style.transform).sort().join("|");
+        const sig = [w.match?.phase?.kind ?? "-", "wB" + n("white", "bishop"), "wN" + n("white", "knight"), "wP" + n("white", "pawn"), "all" + els.length, document.querySelector(".pm-item .fight-banner") ? "BANNER" : "-", document.querySelector("[data-item-drop]") ? "DROP" : "-", "chip" + (document.querySelector(".ti-chip")?.getAttribute("data-landed") ?? "")].join(" ");
+        const key = sig + tf;
+        if (key !== last) {
+          w.__frames.push(Math.round(performance.now() - t0) + " " + sig + " moved:" + (last && key.slice(sig.length) !== last.slice(last.indexOf("|") >= 0 ? 0 : 0) ? "" : ""));
+          last = key;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.goto(`/town?debug&pace=quick&sky=day&item=1`);
+    await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+    const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+    await card.getByRole("button", { name: "Go in" }).click();
+    await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    const uid = await pageAccountId(page);
+    await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, ?, 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", uid, ITEM);
+    const clerk = await tapRoom(page, "keeper", "Clerk");
+    await clerk.getByRole("button", { name: "Start", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+    await page.waitForTimeout(1200);
+    // (A plain move with two real taps: a2a3.)
+    const box = (await page.locator(".hb-board").first().boundingBox())!;
+    const at = (s: string) => ({ x: box.x + (s.charCodeAt(0) - 97 + 0.5) * (box.width / 8), y: box.y + (8 - Number(s[1]) + 0.5) * (box.height / 8) });
+    await page.touchscreen.tap(at("a2").x, at("a2").y);
+    await page.waitForTimeout(200);
+    await page.touchscreen.tap(at("a3").x, at("a3").y);
+    await expect.poll(() => page.evaluate(() => (window as any).match?.boss?.crowdMoves), { timeout: 30_000 }).toBe(1);
+    await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+    await page.waitForTimeout(800);
+    const frames: string[] = await page.evaluate(() => (window as any).__frames);
+    // (Only the frames whose counts or marks changed, with how many frames of piece motion between.)
+    let prev = "";
+    let motion = 0;
+    for (const f of frames) {
+      const sig = f.split(" ").slice(1, 9).join(" ");
+      if (sig === prev) {
+        motion++;
+        continue;
+      }
+      console.log(`${f.split(" ")[0]} ${sig}${motion ? `  (+${motion} motion frames before)` : ""}`);
+      prev = sig;
+      motion = 0;
+    }
+  });
+});
