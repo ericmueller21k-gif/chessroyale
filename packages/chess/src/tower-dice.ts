@@ -117,7 +117,8 @@ function editOk(before: string, after: string, crowd: Side, placed: readonly str
   const g = gridOf(after);
   if (gridHanging(g, crowd) > gridHanging(g0, crowd)) return false;
   if (placed.some((sq) => hangs(g, sq))) return false;
-  return !!mateInOne(before) || !mateInOne(after);
+  // (The position before is the same for every candidate: its own mate in one is looked at only when the edit leaves one.)
+  return !mateInOne(after) || !!mateInOne(before);
 }
 
 /** `limit` of `items` in a seeded order (each its own roll), as the piece items take their looks. */

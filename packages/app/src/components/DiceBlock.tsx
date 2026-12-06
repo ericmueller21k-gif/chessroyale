@@ -50,6 +50,22 @@ export const MOVE_LINE: Record<DiceMoveId, (piece: string) => string> = {
   gnaw: () => "One of his pawns gets eaten.",
 };
 
+/**
+ * The dock's short words for what a roll did (the dock's one line, whole at the smallest phone: no more than 25 characters; the reel's
+ * longer line says the rest).
+ */
+export const MOVE_DOCK: Record<DiceMoveId, (piece: string) => string> = {
+  freeze: (p) => `His ${p} is frozen.`,
+  moonbeam: (p) => `Moonlight holds his ${p}.`,
+  rapidFire: () => "Three pieces are dizzy.",
+  superFreeze: () => "His pieces are frozen.",
+  flurry: () => "Five pieces are stunned.",
+  drag: (p) => `His ${p} is dragged.`,
+  leapfrog: () => "Your pawn hops over his.",
+  tusks: () => "A bishop for two pawns.",
+  gnaw: () => "His pawn is eaten.",
+};
+
 /** The piece word a roll's result names: the piece dropped, the bishop fused, or his first piece caught or dragged (`fen`: the board). */
 export function rollPiece(roll: Pick<DiceRoll, "face" | "move" | "done">, fen: string): string {
   const piece = isDiceFace(roll.face) ? DICE_PIECE[roll.face] : null;
@@ -62,9 +78,9 @@ export function rollPiece(roll: Pick<DiceRoll, "face" | "move" | "done">, fen: s
   return (type && PIECE_WORD[type]) ?? "piece";
 }
 
-/** What a landed roll means for you, in words (the dock's line as it shows, and the reel's under it). */
-export function rollWords(roll: DiceRoll, fen: string): string {
-  if (isDiceMove(roll.move)) return MOVE_LINE[roll.move](rollPiece(roll, fen));
+/** What a landed roll means for you, in words: the reel's line under it, or (`short`) the dock's. */
+export function rollWords(roll: DiceRoll, fen: string, short = false): string {
+  if (isDiceMove(roll.move)) return (short ? MOVE_DOCK : MOVE_LINE)[roll.move](rollPiece(roll, fen));
   const piece = isDiceFace(roll.face) ? DICE_PIECE[roll.face] : null;
   return piece ? `A ${PIECE_WORD[piece]} joins your side.` : "";
 }
@@ -341,7 +357,7 @@ export function diceDockLine(boss: BossView, moment: Moment | null): string | nu
   const t = Date.now() - moment.at;
   if (!roll || t < B.landAt) return "Rolling the Dice Block…";
   if (moment.kind === "diceCast" && t < B.stopAt) return FACE_WORD.boss;
-  return rollWords(roll, boss.board.fen);
+  return rollWords(roll, boss.board.fen, true);
 }
 
 // ---------------- The board during its moment ----------------
