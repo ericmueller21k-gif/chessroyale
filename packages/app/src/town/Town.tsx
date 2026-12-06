@@ -2535,6 +2535,8 @@ function startTown(
   /** The overlay's canvas the chips are drawn on (`.town-chips`), and its device pixels a css px (0: not sized yet). */
   const chipCv = box.querySelector<HTMLCanvasElement>(".town-chips")!;
   let chipK = 0;
+  /** Where each chip was last drawn (its middle, device pixels; NaN: not drawn): `drawChips` clears only there. */
+  const chipWas = new Float64Array(chipEls.length * 2).fill(NaN);
   /** Each place's chip as drawn at `chipK`: its ring in its color with the shadow under it, white under the face, the face. */
   const chipArtOf = new Map<Place, HTMLCanvasElement>();
   const chipArtFor = (place: Place): HTMLCanvasElement => {
@@ -2575,7 +2577,14 @@ function startTown(
     const k = chipK;
     const L = CHIP_LOOK;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, chipCv.width, chipCv.height);
+    // (Only where the chips were drawn is cleared: the whole canvas is millions of pixels on a phone. After a resize, all of it.)
+    const R = Math.ceil(Math.max(L.pad, L.tip + 2) * k);
+    for (let e = 0; e < chipEls.length; e++) {
+      const wx = chipWas[2 * e]!;
+      if (Number.isNaN(wx)) continue;
+      g.clearRect(wx - R, chipWas[2 * e + 1]! - R, 2 * R, 2 * R);
+      chipWas[2 * e] = NaN;
+    }
     for (let e = 0; e < chipEls.length; e++) {
       const place = chipPlace[e];
       if (!place) continue;
@@ -2583,6 +2592,8 @@ function startTown(
       // (At a tenth of a pixel and a tenth of a degree, as the elements' transforms were written.)
       const x = (Math.round(xy.x * 10) / 10) * k;
       const y = (Math.round(xy.y * 10) / 10) * k;
+      chipWas[2 * e] = x;
+      chipWas[2 * e + 1] = y;
       const t = ((Math.round(xy.a * 10) / 10) * Math.PI) / 180;
       const cs = Math.cos(t) * k;
       const sn = Math.sin(t) * k;
@@ -2633,8 +2644,10 @@ function startTown(
     if (k !== chipK || chipCv.width !== cw || chipCv.height !== chh) {
       if (k !== chipK) chipArtOf.clear();
       chipK = k;
+      // (Setting a canvas's size clears it.)
       chipCv.width = cw;
       chipCv.height = chh;
+      chipWas.fill(NaN);
       dirty = true;
     }
     for (let e = 0; e < n; e++) {
