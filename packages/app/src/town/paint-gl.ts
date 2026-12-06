@@ -337,6 +337,14 @@ interface Stream {
   n: number;
   /** The modes its triangles use (bit 1 << mode), for the least shader that draws them (`fsFor`). */
   modes: number;
+  /**
+   * (Dec 6, the render pass) Where its soft draws (`SOFT_MODES`: the far band's pictures, a blurred line) start and end (-1: none), and
+   * the modes before the first and after the last: those vertices are drawn with the least build that draws them, not the soft one.
+   */
+  s0: number;
+  s1: number;
+  head: number;
+  tail: number;
   atlas: boolean;
   big: Tex | null;
   /** The framebuffer drawn into (null: the canvas), its size, and its y (the canvas is drawn top down, a layer bottom up). */
@@ -348,8 +356,29 @@ interface Stream {
 
 const newStream = (fb: WebGLFramebuffer | null, flip: number): Stream => {
   const f = new Float32Array(VF * 6 * 2048);
-  return { f, u: new Uint32Array(f.buffer), n: 0, modes: 0, atlas: false, big: null, fb, w: 1, h: 1, flip };
+  return { f, u: new Uint32Array(f.buffer), n: 0, modes: 0, s0: -1, s1: -1, head: 0, tail: 0, atlas: false, big: null, fb, w: 1, h: 1, flip };
 };
+/** The modes only the soft build of the shader draws. */
+const SOFT_MODES = (1 << M_SOFTLINE) | (1 << M_SOFTIMG);
+/** A draw of mode bit `bit` added to `st`, its vertices from `start` to `st.n` (Stream's `modes`, `s0` to `tail`). */
+function addMode(st: Stream, bit: number, start: number): void {
+  st.modes |= bit;
+  if (bit & SOFT_MODES) {
+    if (st.s0 < 0) st.s0 = start;
+    st.s1 = st.n;
+    st.tail = 0;
+  } else if (st.s0 < 0) st.head |= bit;
+  else st.tail |= bit;
+}
+/** A stream emptied: no draws, no modes. */
+function emptied(st: Stream): void {
+  st.n = 0;
+  st.modes = 0;
+  st.s0 = st.s1 = -1;
+  st.head = st.tail = 0;
+  st.atlas = false;
+  st.big = null;
+}
 
 /** A color parsed into premultiplied-ready parts (0 to 1). */
 interface RGBA {
@@ -1402,28 +1431,15 @@ class GLPainter implements Painter {
 
   /** Draws a stream's triangles in one call. */
   flush(st: Stream): void {
-    if (st.n === 0 || this.lost) {
-      st.n = 0;
-      st.modes = 0;
-      st.atlas = false;
-      st.big = null;
-      return;
-    }
+    if (st.n === 0 || this.lost) return emptied(st);
     const { gl } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, st.fb);
     gl.viewport(0, 0, st.w, st.h);
-    // The least build of the shader that draws every mode the stream holds (the same pixels: `fsFor`).
-    const pg = this.progs[st.modes & (1 << M_SOFTLINE | 1 << M_SOFTIMG) ? 2 : st.modes & (1 << M_TEX) ? 1 : 0]!;
-    gl.useProgram(pg.p);
     gl.bindVertexArray(this.vao);
-    gl.uniform2f(pg.uSize, st.w, st.h);
-    gl.uniform1f(pg.uFlip, st.flip);
     // The atlas on unit 0, the draw's texture of its own (or a blank one: a layer's left bound while that layer is drawn
     // into would be a feedback loop) on unit 1.
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, st.big?.t ?? this.dummy);
-    if (st.big) gl.uniform2f(pg.uTSize, st.big.w, st.big.h);
-    if (pg.uSnow) gl.uniform4fv(pg.uSnow, this.snowU);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
@@ -1437,12 +1453,27 @@ class GLPainter implements Painter {
       gl.stencilFunc(gl.EQUAL, m, m);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
     } else gl.disable(gl.STENCIL_TEST);
-    gl.drawArrays(gl.TRIANGLES, at, st.n);
+    // The least build of the shader that draws every mode the triangles hold (the same pixels: `fsFor`). (Dec 6, the render pass) The
+    // soft build only from the first soft draw to the last: the rest of a frame drawn after the far band's pictures needn't run it.
+    if (st.s0 < 0 || !(st.head | st.tail)) this.drawRange(st, st.modes, at, st.n);
+    else {
+      if (st.s0 > 0) this.drawRange(st, st.head, at, st.s0);
+      this.drawRange(st, SOFT_MODES, at + st.s0, st.s1 - st.s0);
+      if (st.s1 < st.n) this.drawRange(st, st.tail, at + st.s1, st.n - st.s1);
+    }
+    emptied(st);
+  }
+  /** Vertices `first` to `first + n - 1` of the buffer, `st`'s, with the least build of the shader that draws `modes`. */
+  private drawRange(st: Stream, modes: number, first: number, n: number): void {
+    const { gl } = this;
+    const pg = this.progs[modes & SOFT_MODES ? 2 : modes & (1 << M_TEX) ? 1 : 0]!;
+    gl.useProgram(pg.p);
+    gl.uniform2f(pg.uSize, st.w, st.h);
+    gl.uniform1f(pg.uFlip, st.flip);
+    if (st.big) gl.uniform2f(pg.uTSize, st.big.w, st.big.h);
+    if (pg.uSnow) gl.uniform4fv(pg.uSnow, this.snowU);
+    gl.drawArrays(gl.TRIANGLES, first, n);
     this.calls++;
-    st.n = 0;
-    st.modes = 0;
-    st.atlas = false;
-    st.big = null;
   }
 
   /**
@@ -2116,7 +2147,7 @@ export class GLCtx {
         o += VF;
       }
     st.n += (n - 2) * 3;
-    st.modes |= 1 << (flags & 7);
+    addMode(st, 1 << (flags & 7), st.n - (n - 2) * 3);
   }
   private packed = new Int32Array(64);
 
@@ -2264,7 +2295,7 @@ export class GLCtx {
       }
       st.n += 6;
     }
-    st.modes |= 1 << (flags & 7);
+    addMode(st, 1 << (flags & 7), st.n);
   }
 
   /** Points `p0` to `p0 + k - 1` of the path into `poly`, one solid color (as `v` does each, without a call a point). */
