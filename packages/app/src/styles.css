@@ -13298,15 +13298,15 @@ button.fd-logo {
 /* Settings' Country (1 V 1; Dec 6): the picker at the row's right, its flags drawn by the flags font where Windows needs it. */
 .fd-country select {
   flex: none;
-  width: 44%;
+  width: 50%;
   max-width: 220px;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
-  font: 15px "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font: 14px "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   text-overflow: ellipsis;
 }
 .fd-country select:disabled {
@@ -23548,8 +23548,10 @@ button.sq-tiny {
   .dv-mode .dv-control {
     overflow: visible;
   }
+  /* (It gives way first, Dec 6: a long opponent's "…'s first move" is cut before your name. At 900 × 700 it cut "Ann" to "A…", flag or no
+     flag; the name area shrinks only once the chip has no more to give.) */
   .dv-status.dv-chip {
-    flex: 0 1 auto;
+    flex: 0 1000 auto;
     min-width: 0;
     padding: 4px 10px;
     border-radius: 999px;

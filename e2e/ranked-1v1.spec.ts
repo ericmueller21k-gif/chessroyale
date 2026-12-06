@@ -647,8 +647,17 @@ test("Settings' 1 V 1 (Dec 6): Show my flag is on with the country you connected
   await expect(show).toBeChecked();
   await expect(country).toHaveValue("US");
   await expect(country.locator("option:checked")).toHaveText("🇺🇸 United States");
-  const rows = async () => Promise.all([show, country].map(async (l) => (await section.locator(".fd-toggle").filter({ has: l }).boundingBox())!));
+  // (Each row's box in its section: the page may scroll as a switch is tapped.)
+  const rows = () =>
+    section.locator(".fd-toggle").evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        const s = e.parentElement!.getBoundingClientRect();
+        return [r.x - s.x, r.y - s.y, r.width, r.height];
+      }),
+    );
   const before = await rows();
+  expect(before).toHaveLength(2);
   // Off: Country greys where it is (nothing hidden, nothing moves), and the server keeps it.
   await show.click();
   await expect(show).not.toBeChecked();
