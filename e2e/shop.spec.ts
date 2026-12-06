@@ -1257,9 +1257,9 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   // The Crates tab: your keys (counted now), your crates, and every boss's token with how many you have (none: greyed).
   await page.goto("/shop?crates");
   const crates = page.locator(".crates");
-  await expect(crates.getByText("Keys × 0")).toBeVisible();
+  await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("0");
   const babur = crates.locator('.token-cell[data-boss="tiger"]');
-  await expect(babur).toContainText("× 0");
+  await expect(babur.locator(".token-count")).toHaveText("0");
   await expect(babur).toHaveClass(/none/);
   // The admin's test grants: a key, then Babur's tokens.
   const grants = page.getByRole("region", { name: "Admin test grants" });
@@ -1268,12 +1268,12 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   expect(await crates.evaluate((el) => [...el.children].filter((c) => c.matches("section")).map((c) => c.getAttribute("aria-label")))).toEqual(["Ready to open", "Boss tokens", "More crates", "Admin test grants"]);
   expect(await grants.evaluate((el) => el === el.parentElement!.lastElementChild)).toBe(true);
   await grants.getByRole("button", { name: "+1 crate key" }).click();
-  await expect(crates.getByText("Keys × 1")).toBeVisible();
+  await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("1");
   await grants.getByRole("combobox", { name: "Boss" }).selectOption("tiger");
   await grants.getByRole("button", { name: "+3 tokens" }).click();
-  await expect(babur).toContainText("× 3");
+  await expect(babur.locator(".token-count")).toHaveText("3");
   await grants.getByRole("button", { name: "+1 token" }).click();
-  await expect(babur).toContainText("× 4");
+  await expect(babur.locator(".token-count")).toHaveText("4");
   await expect(babur).not.toHaveClass(/none/);
   await expect(babur.locator(".token-art")).toHaveAttribute("data-drawn", "1");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/inventory-tokens-${test.info().project.name}.png` });
@@ -1407,14 +1407,17 @@ test("the coin boost in the Crates tab (Nov 26): the boost lines always there, g
   const crates = page.locator(".crates");
   const boost = crates.getByTestId("boost-line");
   const bonus = crates.getByTestId("crate-bonus-line");
-  await expect(boost).toHaveText("Coin boost: off");
+  // (The scoreboard's cells since Dec 6: "Off" and "0" on the card, the long lines their titles.)
+  await expect(boost).toHaveAttribute("title", "Coin boost: off");
+  await expect(boost.locator("b")).toHaveText("Off");
   await expect(boost).toHaveClass(/off/);
-  await expect(bonus).toHaveText("Crate bonus: none");
+  await expect(bonus).toHaveAttribute("title", "Crate bonus: none");
   const row = crates.locator('.boost-crate-row[data-crate="coin-boost"]');
   await expect(crates.getByRole("region", { name: "More crates" }).locator(".boost-crate-row")).toHaveClass(/none/);
   const grants = page.getByRole("region", { name: "Admin test grants" });
   await grants.getByRole("button", { name: "+1 Crate Bonus" }).click();
-  await expect(bonus).toHaveText("Crate bonus: 5 level-ups left");
+  await expect(bonus).toHaveAttribute("title", "Crate bonus: 5 level-ups left");
+  await expect(bonus.locator("b")).toHaveText("5");
   await expect(bonus).not.toHaveClass(/off/);
   await grants.getByRole("button", { name: "+1 Coin Boost Crate" }).click();
   await expect(crates.getByRole("region", { name: "Ready to open" }).locator(".boost-crate-row")).toContainText("You have 1 · No key needed");
@@ -1431,7 +1434,8 @@ test("the coin boost in the Crates tab (Nov 26): the boost lines always there, g
   await expect(dialog).toContainText("Coin boost on!");
   await dialog.getByRole("button", { name: "▶ OK" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(boost).toHaveText("Coin boost: x2.5 coins · 120 min of play left");
+  await expect(boost).toHaveAttribute("title", "Coin boost: x2.5 coins · 120 min of play left");
+  await expect(boost.locator("b")).toHaveText("120 min");
   await expect(boost).not.toHaveClass(/off/);
   // (Nothing shifts, Eric's rule: the line's box where it was.)
   const after = await box();
@@ -1494,26 +1498,70 @@ test("the Mythic Crate (Nov 27): listed while unowned with Show unowned ticked (
 
 /**
  * "Show unowned" covers every crate you don't hold (Eric, Dec 2: "it shouldn't be showing all these grayed out crates, right?"). Unticked,
- * More crates lists no series crate, Mythic Crate, Coin Boost Crate, boss crate choice or boss crate you don't hold, and one line points
- * to the box; ticked, every one of them. SHOP_SHOTS: the unticked still, phone and computer.
+ * More crates lists no series crate, Mythic Crate, Coin Boost Crate, boss crate choice or boss crate you don't hold; ticked, every one of
+ * them. (Its line pointing to the box went with the tab's redesign, Dec 6: Eric's pick of the mockup that drops it.) SHOP_SHOTS: the
+ * unticked still, phone and computer.
  */
-test("Show unowned (Dec 2): unticked, More crates lists no crate you don't hold and one line points to the box; ticked, every one", async ({ page }) => {
+test("Show unowned (Dec 2): unticked, More crates lists no crate you don't hold; ticked, every one", async ({ page }) => {
   await asSignedIn(page, "unowned"); // (A fresh account: it holds none of them.)
   await page.goto("/shop?crates");
   const more = page.getByRole("region", { name: "More crates" });
   const unowned = page.getByRole("checkbox", { name: "Show unowned" });
   const rows = { series: more.locator(".series-crate-row"), boost: more.locator(".boost-crate-row"), pick: more.locator(".boss-pick-row"), boss: more.locator(".boss-crate-row") };
   await expect(unowned).not.toBeChecked();
-  await expect(more.locator(".no-boss-crates")).toHaveText("Check Show unowned to see the crates you don't have.");
   for (const r of Object.values(rows)) await expect(r).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/crates-show-unowned-${test.info().project.name}.png`, fullPage: true });
   await unowned.check();
-  await expect(more.locator(".no-boss-crates")).toHaveCount(0);
   await expect(rows.series).toHaveCount(CRATES.length + 1); // (every series crate, and the Mythic Crate)
   await expect(rows.series.and(page.locator('[data-crate="mythic"]'))).toHaveCount(1);
   await expect(rows.boost).toHaveCount(1);
   await expect(rows.pick).toHaveCount(1);
   expect(await rows.boss.count()).toBeGreaterThan(0);
+  // (Eric's Dec 6 follow-up: the box sits in Ready to open's row, its right edge on the crate rows' right edge, with no More crates
+  // heading; the tokens stand on no plank.)
+  const head = page.getByRole("region", { name: "Ready to open" }).locator(".crates-ready-head");
+  await expect(head.getByRole("checkbox", { name: "Show unowned" })).toBeVisible();
+  const [box, row] = await Promise.all([head.locator(".show-unowned").boundingBox(), rows.series.first().boundingBox()]);
+  expect(Math.abs(box!.x + box!.width - (row!.x + row!.width))).toBeLessThanOrEqual(1);
+  expect(box!.height).toBeGreaterThanOrEqual(40);
+  await expect(more.locator(".ff-title")).toHaveCount(0);
+  expect(await page.locator(".crates-tab .token-grid").evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe("0px");
+});
+
+/**
+ * The Crates tab's two backgrounds (Eric, Dec 6: "maybe even you could just build both"): `?cratesbg=blue` and `?cratesbg=purple` change
+ * the page's background and nothing else (every box in the same place), and the gambling ring sits inside the coins pill at its right
+ * end, past the "+", in room the pill keeps on every tab (the Shop tab's pill, with no ring, is the same box).
+ */
+test("the Crates tab's backgrounds (Dec 6): the address switch changes only the background; the gambling ring sits inside the coins pill at its right end", async ({ page }) => {
+  await asSignedIn(page, "cratesbg");
+  const crates = page.locator(".crates");
+  const ring = page.locator(".shop-head > .gamble-ring");
+  const look = async (bg: string) => {
+    await page.goto(`/shop?crates&cratesbg=${bg}`);
+    await expect(crates.getByTestId("keys-stat")).toBeVisible();
+    await expect(ring).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const boxes = await page.locator(".shop-head, .shop-coins-buy, .area-tabs, .crates > *, .shop-head > .gamble-ring").evaluateAll((els) => els.map((e) => [...Object.values(e.getBoundingClientRect().toJSON() as Record<string, number>)].map((v) => Math.round(v)).join(",")));
+    return { boxes, bg: await crates.getAttribute("data-bg"), paint: await crates.evaluate((el) => getComputedStyle(el, "::before").backgroundImage) };
+  };
+  const purple = await look("purple");
+  const blue = await look("blue");
+  expect([purple.bg, blue.bg]).toEqual(["purple", "blue"]);
+  expect(blue.paint).not.toBe(purple.paint);
+  expect(blue.boxes).toEqual(purple.boxes);
+  // The ring inside the pill, at its right end and past its "+".
+  const r = (await ring.boundingBox())!;
+  const pill = (await page.locator(".shop-coins-buy").boundingBox())!;
+  const plus = (await page.locator(".shop-coins-plus").boundingBox())!;
+  expect(r.y >= pill.y - 1 && r.y + r.height <= pill.y + pill.height + 1, `the ring (${JSON.stringify(r)}) inside the pill (${JSON.stringify(pill)})`).toBe(true);
+  expect(r.x).toBeGreaterThan(plus.x + plus.width);
+  expect(r.x + r.width).toBeLessThanOrEqual(pill.x + pill.width);
+  expect(pill.x + pill.width - (r.x + r.width)).toBeLessThan(10);
+  // (Nothing moves for it: on the Shop tab, no ring and the same pill.)
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
+  await expect(ring).toHaveCount(0);
+  expect(await page.locator(".shop-coins-buy").boundingBox()).toEqual(pill);
 });
 
 test("boss tokens: a counted Boss alone battle (5 minutes by the server's clock) drops none since Dec 3 (SOLO_PAY), and none is in the inventory; the result screen's square box shows a token an answer gives, OK closes it", { tag: "@phone-only" }, async ({ page }) => {
@@ -2055,7 +2103,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await pop.getByRole("button", { name: "Go to Crates" }).click();
   await expect(pop).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Crates", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".crates").getByText("Keys × 1")).toBeVisible();
+  await expect(page.locator(".crates").getByTestId("keys-stat").locator("b")).toHaveText("1");
   // Both tries' answers lost on the way (the buy went through; the phone never heard: PR #1218's review, M1): a plain line, the coins
   // read again, and Buy asks about the same buy (the same request id), which the server answers without a second key or charge.
   await setCoins(page, price + 50);
@@ -2165,7 +2213,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
  * share its left and right edges within 2 px (the card's right edge is its grid's). On a phone the old 14 px gutter is unchanged.
  * PADDED_SHOTS=<dir>: the three tabs' stills at 1440 by 900.
  */
-test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 to 160 px in from the main column, edges aligned; on a phone the 14 px gutter stays", async ({ page }, testInfo) => {
+test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 to 160 px in from the main column, edges aligned; on a phone the 14 px gutter stays; in a small window (900 × 700, Dec 6) nothing runs past its right edge", async ({ page }, testInfo) => {
   const computer = testInfo.project.name === "desktop";
   if (computer) await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem("hunchess.crates.showUnowned", "1")); // (The Crates tab's rows listed, Dec 2.)
@@ -2211,6 +2259,23 @@ test("the shop page's width (Eric, Nov 8): on a computer all three tabs sit 120 
     }
     const shots = process.env.PADDED_SHOTS;
     if (computer && shots) await page.screenshot({ path: `${shots}/${c.shot}-computer-padded.png` });
+  }
+  // The small window (KEY_SIZES, 900 × 700; Dec 6): the front door's column is the phone's there, and the shop ran 340 px past it on
+  // every tab (the computer layout's --col, the window's width, reached it). The page, the coins pill and the tabs stay inside the window.
+  if (!computer) return;
+  await page.setViewportSize({ width: 900, height: 700 });
+  for (const c of cases) {
+    await page.getByRole("tab", { name: c.tab, exact: true }).click();
+    await expect(page.locator(c.card).first()).toBeVisible();
+    const fit = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      win: innerWidth,
+      pill: document.querySelector(".shop-coins-buy")!.getBoundingClientRect().right,
+      tabs: document.querySelector(".area-tabs")!.getBoundingClientRect().right,
+    }));
+    expect(fit.page, `${c.tab}: the page's width at 900`).toBeLessThanOrEqual(fit.win);
+    expect(fit.pill, `${c.tab}: the coins pill's right edge at 900`).toBeLessThanOrEqual(fit.win);
+    expect(fit.tabs, `${c.tab}: the tabs' right edge at 900`).toBeLessThanOrEqual(fit.win);
   }
 });
 

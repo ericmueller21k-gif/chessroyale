@@ -44,14 +44,15 @@ describe("the bonus crate's card", () => {
     expect(all.some((n) => n.type === TokenArt)).toBe(false);
   });
 
-  it("a boss crate: its boss's token on the crate, no key (a boss crate opens without one)", () => {
+  it("a boss crate: its boss's own drawn crate (Dec 6, no token), no key (a boss crate opens without one)", () => {
     const tree = card({ crate: "boss-tiger", key: false });
     const words = texts(tree).join("");
     expect(words).toContain("BONUS!");
     expect(words).not.toContain("crate key");
     expect(words).toContain("A bonus crate, in your inventory's Crates.");
     const all = nodes(tree);
-    expect(all.find((n) => n.type === TokenArt)?.props.boss).toBe("tiger");
+    expect(all.find((n) => typeof n.type === "function" && n.type !== TokenArt && (n.props as { boss?: string }).boss)?.props.boss).toBe("tiger");
+    expect(all.some((n) => n.type === TokenArt)).toBe(false);
     expect(all.some((n) => (n.props as { name?: string }).name === "Babur's Boss Crate")).toBe(true);
     expect(all.some((n) => n.type === KeyArt)).toBe(false);
   });

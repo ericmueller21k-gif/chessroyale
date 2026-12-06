@@ -89,6 +89,12 @@
   right: 0;
   z-index: 8;
 }
+/* (Without the banner's own white flash here, Dec 6: on a board it lights the whole board; over the crate room it lit only the banner's
+   box, a white rectangle over the dark (Eric on the Mythic Crate: "a random white flash of a container"). The shockwave has just flashed
+   the whole stage.) */
+.cox-stages > .fischer-stage .fb-flash {
+  display: none;
+}
 
 /* ---- The stage ---- */
 .cox-stage {
