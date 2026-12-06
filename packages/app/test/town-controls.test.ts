@@ -440,29 +440,41 @@ describe("the minimap, built from the plan (street-plan.json): north up, the Col
     expect(calls.filter((c) => c.startsWith("lineTo")).length, "a line a wall").toBe(STREET_LOTS.filter((l) => l.kind === "wall").length);
     expect(calls.filter((c) => c.startsWith("closePath")).length, "a block a home").toBe(STREET_HOMES.length);
   });
-  it("your dot and its arrow: placed where you are, turned the camera's way; set only when it moves a quarter pixel or turns half a degree", () => {
-    const el = { style: { transform: "" } } as unknown as HTMLElement;
-    const d = new M.MapDot(el, 4);
+  it("your dot and its arrow: drawn where you are over the map's picture, turned the camera's way; drawn again only when it moves a quarter pixel or turns half a degree (Dec 6: on the map's canvas, not an element)", () => {
+    // (A canvas whose 2D context counts its draws and keeps the last transform: e, f the dot's middle in device pixels, a, b its turn.)
+    const calls: string[] = [];
+    let tf = [1, 0, 0, 1, 0, 0];
+    const g = new Proxy({} as Record<string, unknown>, {
+      get: (o, k: string) => (k === "setTransform" ? (...a: number[]) => void (tf = a) : k in o ? o[k] : (...a: unknown[]) => void calls.push(`${k}:${a.length}`)),
+      set: (o, k: string, v) => ((o[k] = v), true),
+    });
+    const cv = { width: 200, height: 150, getContext: () => g } as unknown as HTMLCanvasElement;
+    const base = {} as HTMLCanvasElement;
+    const d = new M.MapDot(cv, 4, false, base, 2);
+    expect(calls, "the picture drawn at once, no dot yet").toEqual(["clearRect:4", "drawImage:3"]);
+    const draws = () => calls.filter((c) => c === "drawImage:3").length;
     d.place(8, 20, 0);
     const p = { x: 0, y: 0 };
     M.mapPoint(8, 20, 4, p);
-    expect(el.style.transform).toBe(`translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) rotate(0deg)`);
-    el.style.transform = "";
+    expect([tf[4], tf[5]], "the dot's middle, at a tenth of a px, in device px").toEqual([(Math.round(p.x * 10) / 10) * 2, (Math.round(p.y * 10) / 10) * 2]);
+    expect([tf[0], tf[1]]).toEqual([2, 0]);
+    expect(calls.filter((c) => c === "arc:5").length, "a ring and a dot").toBe(2);
+    expect(draws()).toBe(2);
     d.place(8.03, 20, 0.2);
-    expect(el.style.transform, "too small a change: left alone").toBe("");
+    expect(draws(), "too small a change: not drawn again").toBe(2);
     d.place(8, 20, 90);
-    expect(el.style.transform).toMatch(/rotate\(90deg\)$/);
+    expect(draws()).toBe(3);
+    expect(tf[1], "turned a quarter: east").toBeCloseTo(2, 9);
     d.place(8, 20, -90);
-    expect(el.style.transform, "headings brought into 0..360").toMatch(/rotate\(270deg\)$/);
-    d.place(9, 20, 270);
-    M.mapPoint(9, 20, 4, p);
-    expect(el.style.transform).toContain(`translate3d(${p.x.toFixed(1)}px`);
+    expect(d.h, "headings brought into 0..360").toBe(270);
+    expect(tf[1]).toBeCloseTo(-2, 9);
     // (Every dot showing moves with the frame.)
     M.MAP_DOTS.add(d);
     M.mapFrame(14, 15, 180);
     M.MAP_DOTS.delete(d);
     M.mapPoint(14, 15, 4, p);
-    expect(el.style.transform).toBe(`translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) rotate(180deg)`);
+    expect([d.x, d.y, d.h]).toEqual([p.x, p.y, 180]);
+    expect(draws()).toBe(5);
   });
   it("on by default; the button's choice is stored on this device and read back", () => {
     const store = new Map<string, string>();
