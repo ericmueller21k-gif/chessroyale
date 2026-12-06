@@ -211,8 +211,9 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **The three** (Eric: "the player never places anything; our engine picks where a piece lands, so it brings you back without being
   instantly game-winning"; numbers `TOWER_SHOP.pieces`): the **Extra Pawn** lands once you have fewer than 8 pawns (a ninth is a position no
   game can reach, which the engine refuses), on your third rank in front of a pawn of yours; the **Reinforcement Bishop** after your
-  `bishopAfter`th move (10) while you're `bishopBehind` (1) pawn or more behind in material, on your back rank; the **Comeback Knight** after your `knightAfter`th (12) while you're `knightBehind` (2) pawns
-  or more behind in material, on your half of the board. Never while you're in check.
+  `bishopAfter`th move (10) while you're `bishopBehind` (2) pawns or more down in material, on your back rank; the **Comeback Knight**
+  after your `knightAfter`th (12) while you're `knightBehind` (2) pawns or more down in material, on your half of the board. Both leave you
+  at most 1 pawn up in material; the Bishop's edge is landing from move 10, the Knight's its squares. Never while you're in check.
 - **Where (chess `tower-items.ts`):** the squares its rule allows, empty and with no boss's mark (the board layer's square marks: pies,
   plants, fire, dough), where the position is one the engine reads (`stockfishRefuses`: no check on his king, never more pieces than
   promotions could make, so a third bishop or knight waits while you have all 8 pawns), the piece not left hanging, no more of your material
@@ -220,34 +221,45 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   list); `looks` (8) of them in a seeded order, each searched at `nodes` (20,000). The engine takes the gain (your expected score after
   against before, both your move, in pawns of log-odds, as Alfil's Slam measures) in `swing` (1 to 2) nearest `target` (1.5), else the
   one nearest the window (`pickItem`). Measured from level positions: a pawn 0.55 to 2.09; a bishop or knight 6.4 to 7.9 (a piece up
-  reads as nearly won, so both wait until you're behind: [the decision](../decisions/2026-12-05-tower-piece-items.md), call 4).
+  reads as nearly won, so both wait until you're 2 pawns down: [the decision](../decisions/2026-12-05-tower-piece-items.md), call 4).
 - **In the match:** the runner's own step (`itemStep`, offered by `MatchRunner.dueStep` as your turn begins, after any boss's step; not a
   boss's sheet), so it runs as every step does: solo on this device's engines (`play`), a party floor's room asking its host
   (`answerStep` by the kind `towerItem`; the server lands only one of its own squares, anything else the first of them, as with no engine).
   It lands as a base at its ply, the landing kept in `MatchState.towerItems` and the view's `towerItems`, its moment `item` in the boss in
-  focus's queue. One item a step; a party's items each land on a turn of their own.
+  focus's queue. One item a step, each its own moment: a party's second item can land at the same turn's start, after the first, or on a
+  later turn. A party member who left, was kicked or never came (`LobbyCore` as the battle begins and as anyone leaves:
+  `MatchRunner.dropTowerItems`) has their item dropped before it lands (`gone` in `MatchState.towerItems`): it never lands, so it's never
+  used and stays theirs.
 - **On screen** (`components/TowerItem.tsx`, `TowerItemChip.tsx`): the bosses think while it's weighed; then its moment, a screen of its
   own (`own`): the banner ("Tower item", the item's name, what it does; the piece in the boss's place: PowerBanner's `by`) until
   `ITEM_BEATS.dropAt`, then the piece falls onto its square with Alfil's landing's drop and thump; the board leaves the piece off until
-  then (`itemShownBoard`). The top line shows your item from the floor's first frame, its piece and name, greyed with when it lands
-  (`pieceItemWait`: "Waiting: move 10", "Waiting: 2 pawns behind", "Waiting: a pawn lost"), lit "Landed" as the piece comes down (never as
-  the rules' state changes): a phone's under "Battle Tower · Floor N" (10 px, the hearts level with the title), a computer's in the tools'
-  row of the column beside the board (name over state). Checked at every key size: the widest words fit a 360 px phone with a tenth to spare.
+  then (`itemShownBoard`). The top line shows your item from the floor's first frame, its piece and name, greyed with what it waits for
+  now, one condition at a time (`pieceItemWait(id, crowdMoves)`: the Bishop's "Waiting: move 10" and the Knight's "Waiting: move 12" until
+  then, then "Waiting: 2 pawns down"; the Extra Pawn's "Waiting: a pawn lost"), lit "Landed" as its own moment's piece comes down (by its
+  square, never the turn's first item; never as the rules' state changes): a phone's under "Battle Tower · Floor N" (10 px, the hearts
+  level with the title), a computer's in the tools' row of the column beside the board (name over state). Checked at every key size: the
+  widest words, "Reinforcement Bishop · Waiting: 2 pawns down", fit a 360 px phone's line (the e2e measures every item's words there).
 - **Carried and used (server):** a solo floor's start reads what you carry (`tower-shop.ts` `carriedItem`, `n > 0`) into its fight
   (`Fight.item`) and settings (`towerItems`, holder "you"); a party's START reads every member's (`carriedItems`, holder their account,
   seat order: each member's item is their own, a host's climb too). It's used when it lands, once per floor and account (op
   `tower-use:<fight>:<ledger id>`, only while one is held): solo by the device (`POST /api/tower/item/use {fight}` as it lands, and the
   result's or stop's `used`: its word, as the result is; KeptFloor.used), a party by the room as it lands (`LobbyCore.takeItemUses`, the
-  room's `towerQueue` before the ends). A floor lost or left after it landed still uses it; one that never lands keeps it for the next
-  floor.
+  room's `towerQueue` before the ends). A solo use applies only while its floor is under way. A floor lost, or left counted, after it
+  landed still uses it; one left free (before your 2nd move, or our pause) is as if it never began: the stop gives back what its landing
+  used (`giveBackTowerItem`, op `tower-back:<fight>:<ledger id>`, once), and it lands again on the replay. One that never lands keeps it
+  for the next floor. Fair play's record of a solo floor carries the item that landed (`fairplay_bosses.item`, from the ledger's use):
+  [fairplay.md](fairplay.md), "The boss results guard".
 - Test switch `?item=1` (TEST_SWITCHES, a test game): the floor starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6 and the move and
-  behind rules hold at once. Players' text: the card's lines (`TOWER_SHOP.items`), the Handbook's "The Battle Tower's shop".
+  material rules hold at once. Players' text: the card's lines (`TOWER_SHOP.items`: "2 or more pawns down"), the Handbook's "The Battle
+  Tower's shop".
 - Calls made: [2026-12-05-tower-piece-items.md](../decisions/2026-12-05-tower-piece-items.md). Checks: chess `tower-items.test.ts` (the
   squares over 160 seeded positions, checked with chess.js: never check, hanging, a mate in one it made or a ninth pawn; never a marked
   square; the rules; the pick; each item landing once through the runner with the boss kit's checks on every position; the host's answer
-  checked and the fallback; real Stockfish's gains), server `tower-items.test.ts` (carried in, used once on every path, kept when it never
-  lands, a party member's own, `paused`), `e2e/battle-tower.spec.ts` ("the piece items": each item lands, its banner, drop and chip, used
-  on the server; "the seal's shop": a Buy greyed while resting).
+  checked and the fallback; a gone holder's item dropped; real Stockfish's gains), core `tower-shop.test.ts` (the waiting words), server
+  `tower-items.test.ts` (carried in, used once on every path, kept when it never lands, given back by a free leave, a party member's own;
+  a leaver's, a kicked member's and a no-show's kept, through `LobbyCore`; `paused`), `fairplay-bosses.test.ts` (the floor's item, the
+  review page, strongest and highest without it), `e2e/battle-tower.spec.ts` ("the piece items": each item lands, its banner, drop and
+  chip, every waiting word whole at 360 px, used on the server, given back by a free leave; "the seal's shop": a Buy greyed while resting).
 
 ## The solo flow (built, PR 10's battle; PR 11b's flow, Eric, Nov 19)
 

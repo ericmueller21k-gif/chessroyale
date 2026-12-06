@@ -16,12 +16,15 @@ Calls made (Eric can override any):
    it, the engine takes the one nearest it, and never refuses a legal square: the player paid for the item.
 4. **What the window can and can't hold** (measured, real Stockfish at 20,000 nodes, 12 positions near level: chess `tower-items.test.ts`):
    the pawn lands between 0.55 and 2.09 pawns. A bishop or a knight is a whole piece: from a level position the engine reads a piece up as
-   nearly won (6.4 to 7.9), so the window only makes it take the square worth least. The Knight lands only when you're 2 pawns behind, so
+   nearly won (6.4 to 7.9), so the window only makes it take the square worth least. The Knight lands only when you're 2 pawns down, so
    it brings you back. The Bishop as first built landed after move 10 whatever the score, a whole piece up in a level game. **The
-   director's call (Dec 6): it waits until you're also a pawn or more behind in material (`bishopBehind`, 1),** because Eric's goal was
-   a piece that "brings you back without being instantly game-winning". A pawn down, a bishop puts you at most 2 pawns up in material,
-   and the Knight (2 behind) at most 1. The top line says "Waiting: a pawn down" (it fits a 360 px phone's line: 216 px of the 228).
-5. **"2 pawns behind" is material** (pawn 1, knight and bishop 3, rook 5, queen 9), not the engine's score: the same on every device and
+   director's calls (Dec 6): it waits until you're also 2 pawns or more down in material (`bishopBehind`, 2; first 1, raised to 2 in the
+   review of #1283),** because Eric's goal was a piece that "brings you back without being instantly game-winning". Both the Bishop and
+   the Knight then leave you at most 1 pawn up in material. The Bishop's edge is landing from move 10, the Knight's its squares (your half
+   of the board). Prices stay for now: the tower shop v2 design re-prices every item. The top line says what each waits for, one condition
+   at a time: "Waiting: move 10" (the Knight's "move 12") until then, then "Waiting: 2 pawns down" (the widest, "Reinforcement Bishop ·
+   Waiting: 2 pawns down", fits a 360 px phone's line: about 216 px of its 228).
+5. **"2 pawns down" is material** (pawn 1, knight and bishop 3, rook 5, queen 9), not the engine's score: the same on every device and
    the server with no search, and what the top line can say plainly.
 6. **The Knight's squares are your half of the board** (your ranks 1 to 4); the design didn't say where it lands.
 7. **Never while you're in check, and never on a square a boss has marked** (a pie, a plant, fire, dough: the board layer's square marks).
@@ -29,16 +32,27 @@ Calls made (Eric can override any):
 8. **The item is used when it lands, not when the floor begins.** The floor's start reads what you carry (`fight.item`); an item that
    never lands stays yours for the next floor (the design's rule for the Knight, kept for all three). Solo: the device says it landed
    (`POST /api/tower/item/use`, and its result's `used`), its word as the result's is. A party floor: the room uses each member's item as it
-   lands, whatever the floor's end. Once per floor and account, by the floor's id.
-9. **A party floor brings every member's item**, a host's climb's too (the items are each person's own, paid with their tickets). Two
-   items land one at a time, each its own moment.
+   lands, whatever the floor's end. Once per floor and account, by the floor's id. A solo floor left free (before your 2nd move, or our
+   pause) is as if it never began: an item its landing used is given back, and lands again on the replay (the review of #1283).
+9. **A party floor brings every member's item**, a host's climb's too (the items are each person's own, paid with their tickets). Each
+   item lands as a step and moment of its own, so a second one can land at the same turn's start, after the first, or on a later turn.
+   A member who left, was kicked or never came keeps their item: it's dropped from the floor before it lands (the review of #1283).
 10. **Accepted edge:** an item carried into a solo floor and a party floor under way at once can land in both; it's used once.
 11. **On screen:** the landing is a moment of its own as your turn begins. While the engine weighs the squares the bosses think, as for
     any step of theirs; then the banner names the item ("Tower item" and the piece in the boss's place: it isn't his power), and the piece
     drops onto its square with Alfil's landing's drop and thump. The top line shows your item from the floor's first frame, greyed with
-    when it lands ("Waiting: move 10"), lit as the piece comes down: a phone's under "Battle Tower · Floor N", a computer's in the tools'
+    what it waits for now ("Waiting: move 10", then "Waiting: 2 pawns down"), lit as the piece comes down: a phone's under "Battle Tower · Floor N", a computer's in the tools'
     row beside the board, whose first column was empty.
-12. **Test switch** `?item=1` (TEST_SWITCHES only, a test game): the floor starts a pawn down with two back-rank squares free, and the
-    item's move and behind rules hold at once.
+12. **Test switch** `?item=1` (TEST_SWITCHES only, a test game): the floor starts with your e-pawn gone and two back-rank squares free, and the
+    item's move and material rules hold at once.
 
 From step 1's review: the shop's GET carries `paused` and every Buy greys with the paused line (m4); the carried item reads `n > 0` (nit 2).
+
+From the review of #1283 (Dec 6), calls made here:
+- **A free leave gives the item back** rather than never taking it: the device reports the landing as it happens (`POST
+  /api/tower/item/use`), before anyone knows how the floor ends, so the stop gives back what that call used (op `tower-back:<fight>:<ledger
+  id>`, once). A use now applies only while its floor is still under way, so no late call can take the item after the free leave gave it
+  back. A party member's item that landed is still used if they leave early: the party played on with that piece.
+- **Fair play:** a solo floor's record carries the item that landed (`fairplay_bosses.item`, from the ledger's use for that floor, not the
+  device's word), and the review page shows it. Such a floor still counts as a win or a loss and in the run of floors won, but never as the
+  strongest boss beaten or the highest floor won.
