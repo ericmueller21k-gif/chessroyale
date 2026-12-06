@@ -276,8 +276,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     [2026-11-12-boss-crate-bought.md](../decisions/2026-11-12-boss-crate-bought.md)).
   - **Boss crates you hold** (Eric, Nov 2: "Buying a boss crate from shopkeepers adds the crate to your inventory … they open and shuffle
     the same way normal crate animations work"; [2026-11-02-nov2-fixes-b.md](../decisions/2026-11-02-nov2-fixes-b.md)): the Crates tab
-    lists the boss crates under **"Boss crates"**, below the others, its boss's token on the crate's corner, its blurb and **"You have
-    2"**. Beside the title, **"Show unowned"** (Eric, Nov 24, his exception to "nothing hidden"; [decision](../decisions/2026-11-24-quests-gap.md),
+    lists the boss crates under **"Boss crates"**, below the others, each drawn as its boss's own crate (see "Each boss's own crate"
+    below), its blurb and **"You have 2"**. Beside the title, **"Show unowned"** (Eric, Nov 24, his exception to "nothing hidden"; [decision](../decisions/2026-11-24-quests-gap.md),
     `boss-crate-rows.ts`): unchecked by default, only the ones you hold (since Dec 2 the box covers every crate you don't hold, see the
     Crates tab's order); checked, every one, greyed with **"You have none"** at none (a tap still shows what's inside); remembered on this device. Its page says **"You have 2."** or
     **"You have none. Babur's shop in the town sells it."**; **"▶ Open"** (greyed at none; no test switches for these) opens it with the
@@ -307,9 +307,23 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   gem, chance and item count, a tap opening its items beneath as tiles by tier then name (a spin's tiles each say their chance, as they
   aren't even), a tile's tap the preview; then two closed rows, "Bonus crates · 25%" (opening to the bonus odds line, the
   Handbook's words) and "Colors and purity". Every section starts closed and nothing is
-  stored, so leaving the page closes them all. A tap on an openable crate's art still asks "Open this crate?" first. Closed, it fits a
+  stored, so leaving the page closes them all. A tap on an openable crate's art still asks "Open this crate?" first, in the room's own
+  look since Dec 6 (MatchMenu's `Confirm`, restyled under `.crate-confirm-overlay` only: the card's size and place, a dark glow in the
+  crate's color, the pixel heading, the room's text colors, a Cancel like the stage's back button and the page's gold Open; the same in
+  light and dark mode; [2026-12-06-boss-crate-looks.md](../decisions/2026-12-06-boss-crate-looks.md)). Closed, it fits a
   390 × 844 phone and, with a smaller stage under 760 px of height, a 360 × 740 one. The Welcome Crate's page keeps its rides list under
   the stage. Test: `e2e/shop.spec.ts` ("a crate page (Dec 2)").
+- **Each boss's own crate** (Eric, Dec 6: "why is it showing beta crate where it should be showing boss crates";
+  [2026-12-06-boss-crate-looks.md](../decisions/2026-12-06-boss-crate-looks.md)): wherever one boss's crate shows, it's the crate his
+  shop room draws on its counter, its first idle frame: the Crates tab's row, the level's boss crate choice (its row and page), the
+  crate's page stage, the bonus crate's card in an opening, and the shop's card (from the room's own frames, `CardCrate`). No token on
+  it: the crate is his and his name is beside it. `BossCrateArt` in Crates.tsx draws it from a baked picture
+  (`packages/app/src/town/shops/boss-crates/<boss>.png`, a few hundred bytes each, made by `npx tsx scripts/bake-boss-crates.ts` from
+  each room's `SHOP_<BOSS>_PIECES.crate`), so the Crates tab never loads a room's art chunk (5 to 16 KB gzipped each). A boss whose room
+  has no crate drawn keeps the Beta look with his token on the corner. Re-bake after changing a room's crate or adding a boss crate:
+  `packages/app/test/shop-room.test.ts` ("each boss's own crate, baked") checks every picture against its room, pixel for pixel. The shop
+  page's "Boss Crate" card (a random boss's: the crimson chest with the "?" seal, `BossCrateArt` in Items.tsx) is another item and keeps
+  its picture.
 - **The Crates tab's order** (Eric, Nov 25: "refactor this page a bit ... put the admin stuff all the way at the bottom";
   [2026-11-25-crates-page-tidy.md](../decisions/2026-11-25-crates-page-tidy.md)), top to bottom: Keys × N and Crates × N; **Ready to
   open** (a ready Welcome Crate, "Choose your boss crate" when one waits, the series and boss crates you hold; none: "Nothing to open right
