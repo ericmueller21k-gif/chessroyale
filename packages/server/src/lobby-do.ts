@@ -15,7 +15,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, isTowerItem, towerPool } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, isTowerItem, towerPool, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -30,6 +30,7 @@ import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
 import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { socketAllows } from "./socket-limits.ts";
+import { wornLook } from "./locker.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
 import { modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
 
@@ -114,21 +115,22 @@ export class Lobby extends DurableObject<Env> {
    * Someone joining, from their account: their icon and the shop items they own (quick chat's packs, null: unread), and
    * the rating stored on it (`users.rating`, a raid boss's strength; null: none yet). Read once, on joining, never per
    * move. The two reads fail apart, so a failed shop read never costs the rating (the raid's boss would meet the prior).
-   * Also their name (the seat's, so a name a moderator reset stays reset whatever the device sends; null: unread) and
-   * any chat ban (chat moderation; undefined: unread).
+   * Also their name (the seat's, so a name a moderator reset stays reset whatever the device sends; null: unread), any
+   * chat ban (chat moderation; undefined: unread) and what they wear (their locker's, never the device's: wornLook; undefined: unread).
    */
-  private async joiningProfileOf(userId: string): Promise<{ name: string | null; icon: string | null; owned: string[] | null; rating: number | null; block: ChatBlock | null | undefined; chatOn: boolean }> {
+  private async joiningProfileOf(userId: string, admin: boolean): Promise<{ name: string | null; icon: string | null; owned: string[] | null; rating: number | null; block: ChatBlock | null | undefined; chatOn: boolean; look: ItemLook | undefined }> {
     const sql = d1Sql(this.env.DB!);
     const now = Date.now();
-    const [row, shop, block] = await Promise.all([
+    const [row, shop, block, look] = await Promise.all([
       sql.first<{ name: string; icon: string; rating: number | null; chat_on: number | null }>("SELECT name, icon, rating, chat_on FROM users WHERE id = ?", userId).catch(() => null),
       shopState(sql, userId).catch(() => null),
       chatBlock(sql, userId, now).catch(() => undefined),
+      wornLook(sql, userId, admin),
     ]);
     if (block !== undefined) this.chatChecked.set(userId, now);
     const icon = row && (isPixelIcon(row.icon) || (ICONS as readonly string[]).includes(row.icon)) ? row.icon : null;
     const rating = typeof row?.rating === "number" && Number.isFinite(row.rating) ? row.rating : null;
-    return { name: typeof row?.name === "string" ? row.name : null, icon, owned: shop?.owned ?? null, rating, block, chatOn: row?.chat_on === 1 };
+    return { name: typeof row?.name === "string" ? row.name : null, icon, owned: shop?.owned ?? null, rating, block, chatOn: row?.chat_on === 1, look };
   }
 
   /**
@@ -784,8 +786,8 @@ export class Lobby extends DurableObject<Env> {
     if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
       msg = { ...msg, boards: await this.recheckOnServer(msg.boards) };
     }
-    // Who's joining (their name, icon, chat packs, stored rating and any chat ban), read before the lobby is touched, as above.
-    const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId) : null;
+    // Who's joining (their name, icon, chat packs, stored rating, any chat ban and what they wear), read before the lobby is touched, as above.
+    const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, !!attached.admin) : null;
     // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
     // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
     // (A guest has no rank: never read, and left out of everyone's, as an unread seat is.)
@@ -847,8 +849,9 @@ export class Lobby extends DurableObject<Env> {
       // Their rating is the one stored on their account, never the app's word: a low one claimed would meet a weaker raid
       // boss. None yet, or no account: null, the prior (docs/decisions/2026-10-16-server-side-rating.md). A resident's seat is marked
       // from its session as it's taken (residents.ts): the host rule passes over it while a real person is here, and a lobby of
-      // residents alone never asks the engine server (lobby.ts).
-      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, msg.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true);
+      // residents alone never asks the engine server (lobby.ts). What they wear is their locker's, never the app's word (`msg.look`, a
+      // modified app's, would show everyone an item it doesn't own: audit job D, Dec 6); none read leaves a held seat's look as it was.
+      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, joining?.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true);
       // A new player took a seat: one held for the players on their way is theirs (the oldest). (A party's member had their own.)
       if (result.ok && this.record.humans.length > before && !core.inCrowdParty(result.playerId)) this.reservations.shift();
       if (!result.ok) {

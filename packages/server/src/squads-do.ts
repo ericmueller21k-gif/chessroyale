@@ -30,6 +30,7 @@ import { chatRoomOf, townPartyPoster } from "./town-chat-api.ts";
 import { bossDef, livesLeft, towerPool } from "@chessroyale/core";
 import type { Env } from "./index.ts";
 import { socketAllows } from "./socket-limits.ts";
+import { wornLook } from "./locker.ts";
 
 const library = openings as unknown as Opening[];
 
@@ -468,7 +469,8 @@ export class SquadsLobby extends DurableObject<Env> {
       if (!known && this.record.auto && !member && attached.pooled !== undefined && attached.pooled !== null && attached.pooled !== !!this.record.engine) return refuse(SQUADS_STARTED);
       // The mode ranks (PR 4): their Squads record, read as they take a new seat in a ranked lobby while the ranks are recorded (once: not
       // again when they come back to it). A read that fails leaves them out of everyone's rank in this lobby, theirs too (logged).
-      const modeSeat = !known && attached.userId ? await this.readModeSeat(attached.userId) : null;
+      // What they wear: their locker's, read at the same time, never the app's `look` (audit job D, Dec 6: locker.ts wornLook).
+      const [modeSeat, look] = await Promise.all([!known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin)]);
       // (Closed, or another lobby under this code, while that was being read.)
       if (this.record !== rec) return;
       if (known) ws.serializeAttachment({ ...attached, playerId: known.id });
@@ -477,7 +479,7 @@ export class SquadsLobby extends DurableObject<Env> {
         name: attached.name ?? (typeof msg.name === "string" ? msg.name : undefined),
         device: msg.device === "phone" ? "phone" : "computer",
         party: typeof msg.party === "string" ? msg.party : undefined,
-        look: msg.look,
+        look,
         userId: attached.userId,
         test: !!attached.test,
         admin: !!attached.admin,
@@ -690,12 +692,15 @@ export class SquadsParty extends DurableObject<Env> {
         if (!this.record) return;
         if (!open) return refuse(CROWD_PARTY_LINES.invitedOnly);
       }
+      // What they wear: their locker's, never the app's `look` (audit job D, Dec 6: locker.ts wornLook). Read before the party is touched.
+      const look = await wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin);
+      if (!this.record) return;
       const core = this.core();
       const token = typeof msg.token === "string" ? msg.token : undefined;
       // (A 50 v 50 party's seat is the account's, never a token a shared device kept for someone else: L4.)
       const known = token && !crowd ? this.record.members.find((m) => m.token === token) : undefined;
       if (known) ws.serializeAttachment({ ...attached, playerId: known.id });
-      const result = core.connect(token, { name: attached.name ?? (typeof msg.name === "string" ? msg.name : undefined), device: msg.device === "phone" ? "phone" : "computer", v: msg.v, look: msg.look, ...(attached.userId ? { userId: attached.userId } : {}) });
+      const result = core.connect(token, { name: attached.name ?? (typeof msg.name === "string" ? msg.name : undefined), device: msg.device === "phone" ? "phone" : "computer", v: msg.v, look, ...(attached.userId ? { userId: attached.userId } : {}) });
       if (!result.ok) return refuse(result.message);
       if (!known) {
         ws.serializeAttachment({ ...attached, playerId: result.memberId });
@@ -707,6 +712,13 @@ export class SquadsParty extends DurableObject<Env> {
     }
     const memberId = attached.playerId;
     if (!memberId) return;
+    // A "look" (their clothes changed; a seated party's, where looks show): read again from their locker, whatever the app says it
+    // wears; none read changes nothing.
+    if (msg.t === "look" && (this.record.kind === "boss" || this.record.kind === "tower")) {
+      const look = await wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin);
+      if (look === undefined || !this.record) return;
+      msg = { t: "look", look };
+    }
     const was = this.record.state;
     const core = this.core();
     // (A Battle Tower party's Open party: its line goes in the town's chat room the app is in, the town's own but where the test switches are on.)
