@@ -1,0 +1,70 @@
+// (Scratch, not committed: the piece item's chip while it waits, at every key size, for the review of #1283's waiting words.)
+import { mkdirSync } from "node:fs";
+import { expect, type Page } from "@playwright/test";
+import { test, tapInTown, localSql, pageAccountId } from "./helpers.ts";
+import { KEY_SIZES } from "../scripts/key-sizes.mjs";
+
+const OUT = process.env.STILLS ?? "/tmp/items-waiting";
+const ITEM = process.env.ITEM ?? "reinforcement-bishop";
+const DOWN = "Waiting: 2 pawns down";
+const room = (page: Page) => page.locator("canvas.town-shop-canvas");
+async function tapRoom(page: Page, kind: "keeper", name: string) {
+  const card = page.getByRole("dialog", { name, exact: true });
+  await expect(async () => {
+    if (await card.isVisible()) return;
+    const xy = await page.evaluate(([k]) => (window as any).__shopAt?.(k) ?? null, [kind] as const);
+    const cv = xy && (await room(page).boundingBox());
+    expect(xy && cv).toBeTruthy();
+    await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+    await expect(card).toBeVisible({ timeout: 8000 });
+  }).toPass({ timeout: 40_000 });
+  return card;
+}
+for (const s of KEY_SIZES) {
+  test.describe(s.name, () => {
+    // (The small window's town can't tap the tower in the helper: walked in at a laptop's size, then the window set.)
+    const small = s.width === 900;
+    test.use({ viewport: small ? { width: 1366, height: 768 } : { width: s.width, height: s.height }, isMobile: s.mobile, hasTouch: s.mobile, deviceScaleFactor: 1 });
+    test(`waiting sheet ${s.name}`, async ({ page }) => {
+      test.setTimeout(180_000);
+      mkdirSync(OUT, { recursive: true });
+      await page.goto(`/town?debug&pace=quick&sky=day`);
+      await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+      const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+      await card.getByRole("button", { name: "Go in" }).click();
+      await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+      const uid = await pageAccountId(page);
+      await localSql(page, "UPDATE tower_items SET n = 0 WHERE user_id = ?", uid);
+      await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, ?, 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", uid, ITEM);
+      if (small) {
+        await page.setViewportSize({ width: s.width, height: s.height });
+        await page.waitForTimeout(1500);
+      }
+      const clerk = await tapRoom(page, "keeper", "Clerk");
+      await clerk.getByRole("button", { name: /^(Start|Continue: floor 1)$/ }).click();
+      const tag = `${s.width}x${s.height}`;
+      await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 90_000 }).toBe("play");
+      await page.waitForSelector(".ti-chip", { timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `${OUT}/${ITEM}-${tag}-0-move.png` });
+      // (Its other waiting words, "Waiting: 2 pawns down" after move 10, put into the chip's own text: the widest it says.)
+      const m = await page.evaluate((down) => {
+        const chips = [...document.querySelectorAll(".ti-chip")].filter((c) => (c as HTMLElement).offsetParent);
+        const hearts = document.querySelector(".tw-strip-lives")?.getBoundingClientRect();
+        return chips.map((c) => {
+          const text = c.querySelector(".ti-wait")!.firstChild as Text;
+          const before = text.data;
+          text.data = down;
+          c.setAttribute("aria-label", c.getAttribute("aria-label")!.replace(before, down));
+          const w = c.querySelector(".ti-words") as HTMLElement;
+          const r = c.getBoundingClientRect();
+          const hit = (o: DOMRect | undefined) => !!o && o.width > 0 && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top;
+          return { before, cut: w.scrollWidth - w.clientWidth, cutH: w.scrollHeight - w.clientHeight, width: Math.round(r.width), line: c.parentElement!.clientWidth, hearts: hit(hearts) };
+        });
+      }, DOWN);
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: `${OUT}/${ITEM}-${tag}-1-down.png` });
+      console.log(`MEASURE ${tag} ${JSON.stringify(m)}`);
+    });
+  });
+}
