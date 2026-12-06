@@ -129,6 +129,7 @@ import {
   bossPowers,
   fireBurns,
   bossRules,
+  trackedPieces,
   type BrainNow,
   fireShadows,
   fireStage,
@@ -204,7 +205,7 @@ import {
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
-import { diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, rollDice, type DiceRefusal } from "./tower-dice.ts";
+import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, rollDice, type DiceRefusal } from "./tower-dice.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings } from "@chessroyale/core";
 import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
@@ -320,7 +321,9 @@ export interface RunnerSnapshot {
  */
 /**
  * The piece items' step for a runner (tower-items.ts), made once each (kept off the runner's own fields: a restored runner has the same as a
- * new one), reading the board's marks from every boss on its side (their square marks: a pie, a plant, fire).
+ * new one), reading what every boss on its side holds (ItemMarks): their square marks (a pie, a plant, fire), the squares they hide or
+ * track (Hollow's dark; trackedPieces: Smudgy's hidden rook, split halves, Tusks pawns, elephants, gold) and the crowd's pieces in the air
+ * (Alfil's Mammoth Slam).
  */
 const ITEM_STEPS = new WeakMap<MatchRunner, { item: BossStep; dice: BossStep; env: ItemEnv }>();
 function towerSteps(r: MatchRunner): { item: BossStep; dice: BossStep; env: ItemEnv } {
@@ -332,6 +335,8 @@ function towerSteps(r: MatchRunner): { item: BossStep; dice: BossStep; env: Item
         if (!side.length) return new Set();
         return new Set(mergeLayers(side[0]!.crowdSide, side.map((x) => bossRules(x)?.layer?.(x, fen))).squares.map((m) => m.square));
       },
+      hidden: () => new Set([...r.darkSquares(), ...r.sideBosses().flatMap((x) => trackedPieces(x).map(([, sq]) => sq))]),
+      aloft: () => r.sideBosses().flatMap((x) => (x.powers?.airborne ?? []).map((p) => (x.crowdSide === "w" ? p.piece.toUpperCase() : p.piece.toLowerCase()))),
     };
     // (The Dice Block's step, chess tower-dice.ts: the same marks as the piece items read.)
     steps = { item: itemStep(env), dice: diceStep(env), env };
@@ -2064,6 +2069,9 @@ export class MatchRunner {
     const boss = this.asBoss(due.owner, () => this.state.boss?.id ?? "");
     const moved = due.step.moved?.(result);
     if (moved) this.followOthers(moved, fen);
+    // (A Dice Block's roll changed the board outside a move: on a floor of several, every boss lets go of a tracked piece no longer there.
+    // Its candidates leave every tracked piece be (ItemMarks.hidden), so this only keeps the rule where every change passes.)
+    if (due.step.kind === DICE_STEP) this.followBoard();
     if (due.step.extraMove) this.extraMoveOver(typeof result === "string" ? result : null);
     // (A step that held the focus is over (Dash's Rush, held: no extra move): the focus goes back where the order has it.)
     else if (due.step.holdsFocus) this.refocus();

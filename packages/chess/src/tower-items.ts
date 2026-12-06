@@ -101,24 +101,45 @@ function hangs(g: Grid, sq: string): boolean {
 }
 
 /**
- * The positions a piece item may land as (the crowd to move in each), `looks` of them in a seeded order (`seed`, `at`: the crowd moves
- * made). Of itemSquares, those with no boss's mark (`marked`: the board layer's squares), where the position is one the engine reads
- * (stockfishRefuses: no check on his king, never a ninth pawn or more pieces than promotions could make) with a move to play, the piece
- * not left hanging, no more of the crowd's material hanging than before, and no mate in one for the crowd it didn't have already.
+ * What the side's powers hold on the board now, which every landing (a piece item's, a Dice Block roll's) leaves be: read from the runner
+ * (ItemEnv) once a position.
+ * - `marked`: the bosses' square marks (a pie, a plant, fire): nothing lands there.
+ * - `hidden`: the squares a boss hides or tracks now (Hollow's dark, Smudgy's hidden rook, the side's tracked pieces: bosses/index.ts
+ *   trackedPieces). Nothing lands there, and a roll never catches, moves, eats, hops over or fuses a piece there: it would show what's
+ *   hidden, or leave a boss tracking a square his piece has left.
+ * - `aloft`: the crowd's pieces in the air (FEN letters: Alfil's Mammoth Slam), which come down later. The engine's guard counts them
+ *   (stockfishRefuses' `aloft`), so nothing put down makes a ninth pawn or a third knight once they land.
  */
-export function itemCandidates(id: PieceItemId, fen: string, crowd: Side, seed: number, at: number, marked: ReadonlySet<string> = new Set(), s: Pick<ItemSettings, "looks"> = SETTINGS): string[] {
+export interface ItemMarks {
+  marked: ReadonlySet<string>;
+  hidden: ReadonlySet<string>;
+  aloft: readonly string[];
+}
+export const NO_MARKS: ItemMarks = { marked: new Set(), hidden: new Set(), aloft: [] };
+
+/** A square nothing lands on now (a boss's mark, or one a boss hides or tracks). */
+export const offLimits = (m: ItemMarks, sq: string): boolean => m.marked.has(sq) || m.hidden.has(sq);
+
+/**
+ * The positions a piece item may land as (the crowd to move in each), `looks` of them in a seeded order (`seed`, `at`: the crowd moves
+ * made). Of itemSquares, those nothing holds (`marks`: no boss's mark, nothing hidden or tracked), where the position is one the engine
+ * reads, the pieces in the air counted (stockfishRefuses: no check on his king, never a ninth pawn or more pieces than promotions could
+ * make) with a move to play, the piece not left hanging, no more of the crowd's material hanging than before, and no mate in one for the
+ * crowd it didn't have already.
+ */
+export function itemCandidates(id: PieceItemId, fen: string, crowd: Side, seed: number, at: number, marks: ItemMarks = NO_MARKS, s: Pick<ItemSettings, "looks"> = SETTINGS): string[] {
   const g0 = gridOf(fen);
   const hung = gridHanging(g0, crowd);
   const mated = !!mateInOne(fen);
   const c = letter(crowd, PIECE_ITEMS[id]);
   const out: { fen: string; roll: number }[] = [];
   for (const sq of itemSquares(id, fen, crowd)) {
-    if (marked.has(sq)) continue;
+    if (offLimits(marks, sq)) continue;
     const g = new Map(g0);
     g.set(sq, c);
     if (hangs(g, sq) || gridHanging(g, crowd) > hung) continue;
     const after = editedFen(fen, g);
-    if (stockfishRefuses(after) || !hasMove(after) || (!mated && mateInOne(after))) continue;
+    if (stockfishRefuses(after, marks.aloft) || !hasMove(after) || (!mated && mateInOne(after))) continue;
     out.push({ fen: after, roll: powerRoll(seed, "item", id, at, sq) });
   }
   return out
@@ -221,10 +242,22 @@ export interface ItemAsk extends StepPick {
   item: PieceItemId;
 }
 
-/** Where a step reads the board's marks: every boss's square marks on the side (the runner's board layer), for `fen`. */
+/** Where a step reads what the side's powers hold (ItemMarks): the runner's, from every boss on the side. */
 export interface ItemEnv {
+  /** Every boss's square marks on the side (the runner's board layer), for `fen`. */
   marked(b: Battle, fen: string): ReadonlySet<string>;
+  /** The squares a boss on the side hides or tracks now (Hollow's dark, the tracked pieces: trackedPieces). */
+  hidden(b: Battle, fen: string): ReadonlySet<string>;
+  /** The crowd's pieces in the air now (FEN letters: every boss's powers.airborne). */
+  aloft(b: Battle): readonly string[];
 }
+
+/** The marks now, from `env`. */
+export function marksOf(env: ItemEnv, b: Battle, fen: string): ItemMarks {
+  return { marked: env.marked(b, fen), hidden: env.hidden(b, fen), aloft: env.aloft(b) };
+}
+/** The part of the marks a step's memo keys by beside the position (`hidden`, `aloft`: they change with the bosses' powers). */
+export const marksKey = (env: ItemEnv, b: Battle, fen: string): string => `${[...env.hidden(b, fen)].sort().join()}|${env.aloft(b).join("")}`;
 
 /** The battle's one board. */
 const boardOf = (b: Battle) => b.boards.get(b.state.boards[0]!)!;
@@ -241,14 +274,16 @@ function dueItem(b: Battle, env: ItemEnv): ItemAsk | null {
   if (!listed.length) return null;
   const fen = boardOf(b).fen;
   const kept = b.state.towerItems ?? [];
-  const key = `${fen}|${boss.crowdMoves}|${kept.map((k) => k.landed?.square ?? (k.gone ? "-" : "")).join()}`;
+  const key = `${fen}|${boss.crowdMoves}|${kept.map((k) => k.landed?.square ?? (k.gone ? "-" : "")).join()}|${marksKey(env, b, fen)}`;
   const memo = b.memo.get(ITEM_STEP) as { key: string; ask: ItemAsk | null } | undefined;
   if (memo?.key === key) return memo.ask;
   let ask: ItemAsk | null = null;
+  let marks: ItemMarks | null = null;
   for (let index = 0; index < listed.length && !ask; index++) {
     const id = listed[index]!.item;
     if (!isPieceItem(id) || kept[index]?.landed || kept[index]?.gone || !itemRuleHolds(id, fen, boss.crowdSide, boss.crowdMoves, SETTINGS, !!b.settings.towerItemTest)) continue;
-    const candidates = itemCandidates(id, fen, boss.crowdSide, boss.powers.seed, boss.crowdMoves, env.marked(b, fen));
+    marks ??= marksOf(env, b, fen);
+    const candidates = itemCandidates(id, fen, boss.crowdSide, boss.powers.seed, boss.crowdMoves, marks);
     if (candidates.length) ask = { index, item: id, candidates };
   }
   b.memo.set(ITEM_STEP, { key, ask });

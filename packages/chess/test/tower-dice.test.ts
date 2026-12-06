@@ -4,6 +4,7 @@ import { DICE_FACES, DICE_MOVES, DICE_PIECE, TOWER_SHOP, diceMove, mulberry32, t
 import {
   DICE_STEP,
   MatchRunner,
+  NO_MARKS,
   applyMove,
   diceCan,
   diceHeldSquares,
@@ -11,6 +12,7 @@ import {
   editCandidates,
   hisTurnFen,
   holdCandidates,
+  itemCandidates,
   legalMoves,
   mateInOne,
   pieceAt,
@@ -98,7 +100,7 @@ describe("the Dice Block: where each face and move may land (pure, over many see
       const crowd = fen.split(" ")[1] as "w" | "b";
       for (const face of DICE_FACES.filter((f) => f !== "boss")) {
         const marked = new Set(n % 3 ? [] : ["d3", "e3", "d6", "e6"]);
-        for (const after of pieceCandidates(face, fen, crowd, 5, n, marked)) {
+        for (const after of pieceCandidates(face, fen, crowd, 5, n, { ...NO_MARKS, marked })) {
           const where = `${face} in ${fen} -> ${after}`;
           const sq = changed(fen, after);
           expect(sq, where).toHaveLength(1);
@@ -119,8 +121,8 @@ describe("the Dice Block: where each face and move may land (pure, over many see
   it("all 8 pawns: no ninth pawn and no third knight, bishop or rook, nor a second queen, ever lands (the engine refuses them)", () => {
     const start = new Chess().fen();
     const afterE4 = applyMove(applyMove(start, "e2e4"), "e7e5");
-    for (const face of ["pawn", "knight", "bishop", "rook", "queen"] as DiceFace[]) expect(pieceCandidates(face, afterE4, "w", 1, 1, new Set()), face).toEqual([]);
-    expect(diceCan(afterE4, "w", 1, 1, new Set()).faces).toEqual(["boss"]);
+    for (const face of ["pawn", "knight", "bishop", "rook", "queen"] as DiceFace[]) expect(pieceCandidates(face, afterE4, "w", 1, 1), face).toEqual([]);
+    expect(diceCan(afterE4, "w", 1, 1).faces).toEqual(["boss"]);
   });
 
   it("the edits: Tusks fuses two of your pawns into a bishop, Gnaw eats one of his pawns, Leapfrog hops your pawn over his, the drag moves one of his pieces a square", () => {
@@ -129,7 +131,7 @@ describe("the Dice Block: where each face and move may land (pure, over many see
       const crowd = fen.split(" ")[1] as "w" | "b";
       const them = crowd === "w" ? "b" : "w";
       for (const move of ["tusks", "gnaw", "leapfrog", "drag"] as DiceMoveId[]) {
-        for (const after of editCandidates(move, fen, crowd, 3, n, new Set())) {
+        for (const after of editCandidates(move, fen, crowd, 3, n)) {
           const where = `${move} in ${fen} -> ${after}`;
           const sq = changed(fen, after);
           const b = new Chess(fen);
@@ -190,8 +192,8 @@ describe("the Dice Block: where each face and move may land (pure, over many see
   it("what can land: a face or move only with a candidate; the boss face only with a move", () => {
     for (const [n, fen] of all.slice(0, 40).entries()) {
       const crowd = fen.split(" ")[1] as "w" | "b";
-      const can = diceCan(fen, crowd, 4, n, new Set());
-      for (const f of DICE_FACES.filter((x) => x !== "boss")) expect(can.faces.includes(f), f).toBe(pieceCandidates(f, fen, crowd, 4, n, new Set(), 1).length > 0);
+      const can = diceCan(fen, crowd, 4, n);
+      for (const f of DICE_FACES.filter((x) => x !== "boss")) expect(can.faces.includes(f), f).toBe(pieceCandidates(f, fen, crowd, 4, n, NO_MARKS, 1).length > 0);
       expect(can.faces.includes("boss")).toBe(can.moves.length > 0);
     }
   });
@@ -234,6 +236,49 @@ describe("the Dice Block in the match (the runner's step, the boss kit's checks 
     // (Every face and move landed in one of these battles at least.)
     for (const force of [...DICE_FACES.filter((f) => f !== "boss"), ...DICE_MOVES]) expect(landed[force] ?? 0, force).toBeGreaterThanOrEqual(force === "leapfrog" ? 0 : 1);
   }, 300_000);
+
+  it("B1 (the review of #1305): no piece lands while Alfil's Slam has yours in the air when it would make a ninth pawn as they come down", async () => {
+    // (The review's case: Alfil, seed 7, crowd White, the trigger from turn 2, a pawn forced. Rolled at the first turn the Slam has your
+    // pieces up while you have 8 pawns counting them (move 1 here; the review's game reached it at your 11th move before main moved on).
+    // Before the fix the pawn landed and the kit stopped as they came down: "White has more than 8 pawns".)
+    const pawns = (fen: string) => [...fen.split(" ")[0]!].filter((c) => c === "P").length;
+    let at = -1;
+    let r: MatchRunner | null = null;
+    const k: KitBattle = {
+      ...floor("pawn", "alfil", 7, -1),
+      triggerFrom: 2,
+      crowdTurn: (x) => {
+        const air = x.boss!.powers?.airborne ?? [];
+        if (at >= 0 || !air.length || x.diceRefusal("you")) return;
+        if (pawns(x.boards.get(x.state.boards[0]!)!.fen) + air.filter((p) => p.piece === "p").length !== 8) return;
+        at = x.boss!.crowdMoves;
+        x.rollDice("you");
+      },
+    };
+    const run = await runBattle(k, null, (runner) => (r = runner));
+    expect(run.failures).toEqual([]);
+    // (The case still tests what it means to: it was rolled with pieces in the air; the pawn face couldn't land, so it wasn't drawn.)
+    expect(at).toBeGreaterThanOrEqual(0);
+    const roll = r!.state.towerItems?.[0]?.roll;
+    expect(roll?.at).toBe(at);
+    expect(roll?.can.faces).not.toContain("pawn");
+    expect(roll?.face).not.toBe("pawn");
+  }, 120_000);
+
+  it("B1: the pieces in the air count in the guard both the dice and the piece items use (a ninth pawn, a third knight, the Extra Pawn)", () => {
+    // (Six white pawns on the board, two in the air; two knights on it.)
+    const fen = "r1bqkb1r/pppppppp/2n2n2/8/8/2N2N2/PP1PP1PP/R1BQKB1R w KQkq - 4 4";
+    const up = { ...NO_MARKS, aloft: ["P", "P"] };
+    expect(pieceCandidates("pawn", fen, "w", 3, 4).length).toBeGreaterThan(0);
+    expect(pieceCandidates("pawn", fen, "w", 3, 4, up)).toEqual([]);
+    expect(pieceCandidates("knight", fen, "w", 3, 4).length).toBeGreaterThan(0);
+    expect(pieceCandidates("knight", fen, "w", 3, 4, up)).toEqual([]);
+    expect(diceCan(fen, "w", 3, 4, up).faces).not.toContain("pawn");
+    expect(itemCandidates("extra-pawn", fen, "w", 3, 4).length).toBeGreaterThan(0);
+    expect(itemCandidates("extra-pawn", fen, "w", 3, 4, up)).toEqual([]);
+    // (One pawn in the air: a pawn still lands, as eight.)
+    expect(pieceCandidates("pawn", fen, "w", 3, 4, { ...NO_MARKS, aloft: ["P"] }).length).toBeGreaterThan(0);
+  });
 
   it("once a floor, never in check, only on your turn; the menu says why", async () => {
     const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 30 }, { towerFloor: 4, towerItems: [{ item: "dice-block", holder: "you", seed: 9 }], towerDiceTest: "boss" });

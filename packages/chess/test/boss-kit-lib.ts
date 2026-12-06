@@ -56,6 +56,7 @@ import {
   sideToMove,
   stepIs,
   stockfishRefuses,
+  trackedPieces,
   type DueStep,
   type EngineLike,
   type Opening,
@@ -419,19 +420,9 @@ const winsIn = (events: readonly { kind: string; turn: number }[] | undefined) =
 
 /**
  * The squares a boss tracks a piece of the bosses' side on (invariant 8): Smudgy's hidden rook, Sawyer's split halves, Alfil's Tusks
- * pawns and elephants, Don Dough's gold pieces.
+ * pawns and elephants, Don Dough's gold pieces. The game's own list (bosses/index.ts trackedPieces), which the tower's rolls leave be too.
  */
-export function sideTracked(b: BossState): [string, string][] {
-  const p = b.powers;
-  if (!p) return [];
-  return [
-    ...(p.camo?.square ? [["hidden rook", p.camo.square] as [string, string]] : []),
-    ...(p.split?.halves ?? []).map((h): [string, string] => ["split half", h.square]),
-    ...(p.tusks?.pawns ?? []).map((sq): [string, string] => ["Tusks pawn", sq]),
-    ...(p.elephants ?? []).map((sq): [string, string] => ["elephant", sq]),
-    ...(p.zebra?.gold ?? []).map((sq): [string, string] => ["gold piece", sq]),
-  ];
-}
+export const sideTracked = (b: BossState): [string, string][] => trackedPieces(b);
 
 /** A failed invariant: where it happened, so it can be replayed (the battle, the step, the position, the moves). */
 export class KitFailure extends Error {}

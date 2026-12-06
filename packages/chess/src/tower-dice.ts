@@ -42,7 +42,7 @@ import { editedFen } from "./bosses/alfil.ts";
 import { PIECE_VALUE, gridAttackers, gridHanging, gridOf, type Grid } from "./bosses/grid.ts";
 import { other, pickOf, powerRoll, type Battle, type BossStep, type Side, type StepPick } from "./bosses/base.ts";
 import type { BoardLayer, LayerMarks, PieceMark } from "./board-layer.ts";
-import { ITEM_BEATS, itemScores, pickItem, type ItemEnv } from "./tower-items.ts";
+import { ITEM_BEATS, NO_MARKS, itemScores, marksKey, marksOf, offLimits, pickItem, type ItemEnv, type ItemMarks } from "./tower-items.ts";
 import type { EngineLike } from "./runner.ts";
 
 /** The step's kind (BossStep.kind; the request's `step.kind` online: answerStep finds it by this). */
@@ -102,12 +102,13 @@ function hasMove(fen: string): boolean {
 }
 
 /**
- * A position after a board edit for you (`before`, `after`: you to move in both) is one the roll may land: the engine reads it (no check
- * on his king, never more pieces than promotions could make), you're not in check and have a move, the game goes on (no dead draw), no
- * more of your material hangs than before, the pieces it put down (`placed`) don't hang, and it leaves no mate in one that wasn't there.
+ * A position after a board edit for you (`before`, `after`: you to move in both) is one the roll may land: the engine reads it, your
+ * pieces in the air counted (`aloft`: no check on his king, never more pieces than promotions could make once they land), you're not in
+ * check and have a move, the game goes on (no dead draw), no more of your material hangs than before, the pieces it put down (`placed`)
+ * don't hang, and it leaves no mate in one that wasn't there.
  */
-function editOk(before: string, after: string, crowd: Side, placed: readonly string[]): boolean {
-  if (stockfishRefuses(after)) return false;
+function editOk(before: string, after: string, crowd: Side, placed: readonly string[], aloft: readonly string[]): boolean {
+  if (stockfishRefuses(after, aloft)) return false;
   try {
     if (inCheck(after) || !hasMove(after) || gameEnd(after, [])) return false;
   } catch {
@@ -146,20 +147,20 @@ function pieceSquares(piece: string, g: Grid, crowd: Side): string[] {
 
 /**
  * The positions a piece face may land as (you to move in each), up to `limit` (the looks; 1: is there any), in a seeded order: its
- * squares with no boss's mark (`marked`) that pass the edit guards (editOk: the piece not left hanging, never a ninth pawn or a third
- * knight the engine would refuse, ...).
+ * squares nothing holds (`marks`: no boss's mark, nothing hidden or tracked) that pass the edit guards (editOk: the piece not left
+ * hanging, never a ninth pawn or a third knight the engine would refuse, your pieces in the air counted, ...).
  */
-export function pieceCandidates(face: DiceFace, fen: string, crowd: Side, seed: number, at: number, marked: ReadonlySet<string>, limit: number = TOWER_SHOP.dice.looks): string[] {
+export function pieceCandidates(face: DiceFace, fen: string, crowd: Side, seed: number, at: number, marks: ItemMarks = NO_MARKS, limit: number = TOWER_SHOP.dice.looks): string[] {
   const piece = DICE_PIECE[face];
   if (!piece) return [];
   const g0 = gridOf(fen);
   const out: string[] = [];
   for (const sq of seeded(pieceSquares(piece, g0, crowd), (s) => s, seed, at, face)) {
-    if (marked.has(sq)) continue;
+    if (offLimits(marks, sq)) continue;
     const g = new Map(g0);
     g.set(sq, letter(crowd, piece));
     const after = editedFen(fen, g);
-    if (!editOk(fen, after, crowd, [sq])) continue;
+    if (!editOk(fen, after, crowd, [sq], marks.aloft)) continue;
     out.push(after);
     if (out.length >= limit) break;
   }
@@ -168,9 +169,9 @@ export function pieceCandidates(face: DiceFace, fen: string, crowd: Side, seed: 
 
 // ---------------- The boss moves: board edits ----------------
 
-/** Tusks (Alfil's, cast for you): two of your pawns fuse into a bishop on either one's square. */
-function tusksEdits(fen: string, g0: Grid, crowd: Side): { fen: string; placed: string[] }[] {
-  const pawns = [...g0].filter(([, c]) => c === letter(crowd, "p")).map(([sq]) => sq).sort();
+/** Tusks (Alfil's, cast for you): two of your pawns (none hidden) fuse into a bishop on either one's square. */
+function tusksEdits(fen: string, g0: Grid, crowd: Side, hidden: ReadonlySet<string>): { fen: string; placed: string[] }[] {
+  const pawns = [...g0].filter(([sq, c]) => c === letter(crowd, "p") && !hidden.has(sq)).map(([sq]) => sq).sort();
   const out: { fen: string; placed: string[] }[] = [];
   for (let i = 0; i < pawns.length; i++)
     for (let j = i + 1; j < pawns.length; j++)
@@ -184,10 +185,13 @@ function tusksEdits(fen: string, g0: Grid, crowd: Side): { fen: string; placed: 
   return out;
 }
 
-/** Gnaw (Timber's, cast for you): one of his pawns is eaten (never one whose going opens a line onto his king: the engine refuses that). */
-function gnawEdits(fen: string, g0: Grid, crowd: Side): { fen: string; placed: string[] }[] {
+/**
+ * Gnaw (Timber's, cast for you): one of his pawns (none hidden or tracked) is eaten (never one whose going opens a line onto his king: the
+ * engine refuses that).
+ */
+function gnawEdits(fen: string, g0: Grid, crowd: Side, hidden: ReadonlySet<string>): { fen: string; placed: string[] }[] {
   return [...g0]
-    .filter(([, c]) => c === letter(other(crowd), "p"))
+    .filter(([sq, c]) => c === letter(other(crowd), "p") && !hidden.has(sq))
     .map(([sq]) => {
       const g = new Map(g0);
       g.delete(sq);
@@ -195,18 +199,21 @@ function gnawEdits(fen: string, g0: Grid, crowd: Side): { fen: string; placed: s
     });
 }
 
-/** Leapfrog (Chub & Chirp's, cast for you): a pawn of yours nose to nose with one of his hops over it to the empty square beyond (never onto the last rank). */
-function leapfrogEdits(fen: string, g0: Grid, crowd: Side, marked: ReadonlySet<string>): { fen: string; placed: string[] }[] {
+/**
+ * Leapfrog (Chub & Chirp's, cast for you): a pawn of yours nose to nose with one of his hops over it to the empty square beyond (never onto
+ * the last rank; none of the three squares hidden or tracked, nor the one beyond marked).
+ */
+function leapfrogEdits(fen: string, g0: Grid, crowd: Side, marks: ItemMarks): { fen: string; placed: string[] }[] {
   const out: { fen: string; placed: string[] }[] = [];
   const d = ahead(crowd);
   for (const [sq, c] of g0) {
-    if (c !== letter(crowd, "p")) continue;
+    if (c !== letter(crowd, "p") || marks.hidden.has(sq)) continue;
     const f = fileOf(sq);
     const r = rankOf(sq);
     if (!onBoard(f, r + 2 * d) || mine(crowd, r + 2 * d) >= 8) continue;
-    if (g0.get(square(f, r + d)) !== letter(other(crowd), "p")) continue;
+    if (g0.get(square(f, r + d)) !== letter(other(crowd), "p") || marks.hidden.has(square(f, r + d))) continue;
     const to = square(f, r + 2 * d);
-    if (g0.has(to) || marked.has(to)) continue;
+    if (g0.has(to) || offLimits(marks, to)) continue;
     const g = new Map(g0);
     g.delete(sq);
     g.set(to, c);
@@ -215,18 +222,21 @@ function leapfrogEdits(fen: string, g0: Grid, crowd: Side, marked: ReadonlySet<s
   return out;
 }
 
-/** Lasso Drag (Wrangler's, cast for you): one of his pieces (not his king or a pawn) dragged one square to an empty square beside it. */
-function dragEdits(fen: string, g0: Grid, crowd: Side, marked: ReadonlySet<string>): { fen: string; placed: string[] }[] {
+/**
+ * Lasso Drag (Wrangler's, cast for you): one of his pieces (not his king or a pawn; none hidden or tracked) dragged one square to an empty
+ * square beside it (not marked, hidden or tracked).
+ */
+function dragEdits(fen: string, g0: Grid, crowd: Side, marks: ItemMarks): { fen: string; placed: string[] }[] {
   const out: { fen: string; placed: string[] }[] = [];
   for (const [sq, c] of g0) {
-    if ((c === c.toUpperCase()) !== (other(crowd) === "w") || "kp".includes(c.toLowerCase())) continue;
+    if ((c === c.toUpperCase()) !== (other(crowd) === "w") || "kp".includes(c.toLowerCase()) || marks.hidden.has(sq)) continue;
     for (let df = -1; df <= 1; df++)
       for (let dr = -1; dr <= 1; dr++) {
         const f = fileOf(sq) + df;
         const r = rankOf(sq) + dr;
         if ((!df && !dr) || !onBoard(f, r)) continue;
         const to = square(f, r);
-        if (g0.has(to) || marked.has(to)) continue;
+        if (g0.has(to) || offLimits(marks, to)) continue;
         const g = new Map(g0);
         g.delete(sq);
         g.set(to, c);
@@ -237,16 +247,24 @@ function dragEdits(fen: string, g0: Grid, crowd: Side, marked: ReadonlySet<strin
 }
 
 /**
- * A board edit's candidates (you to move in each), up to `limit`, in a seeded order, each passing the edit guards (editOk). Empty: it
- * can't land now.
+ * A board edit's candidates (you to move in each), up to `limit`, in a seeded order, each leaving be what the side's powers hold (`marks`)
+ * and passing the edit guards (editOk). Empty: it can't land now.
  */
-export function editCandidates(move: DiceMoveId, fen: string, crowd: Side, seed: number, at: number, marked: ReadonlySet<string>, limit: number = TOWER_SHOP.dice.looks): string[] {
+export function editCandidates(move: DiceMoveId, fen: string, crowd: Side, seed: number, at: number, marks: ItemMarks = NO_MARKS, limit: number = TOWER_SHOP.dice.looks): string[] {
   const g0 = gridOf(fen);
   const all =
-    move === "tusks" ? tusksEdits(fen, g0, crowd) : move === "gnaw" ? gnawEdits(fen, g0, crowd) : move === "leapfrog" ? leapfrogEdits(fen, g0, crowd, marked) : move === "drag" ? dragEdits(fen, g0, crowd, marked) : [];
+    move === "tusks"
+      ? tusksEdits(fen, g0, crowd, marks.hidden)
+      : move === "gnaw"
+        ? gnawEdits(fen, g0, crowd, marks.hidden)
+        : move === "leapfrog"
+          ? leapfrogEdits(fen, g0, crowd, marks)
+          : move === "drag"
+            ? dragEdits(fen, g0, crowd, marks)
+            : [];
   const out: string[] = [];
   for (const e of seeded(all, (x) => x.fen, seed, at, move)) {
-    if (out.includes(e.fen) || !editOk(fen, e.fen, crowd, e.placed)) continue;
+    if (out.includes(e.fen) || !editOk(fen, e.fen, crowd, e.placed, marks.aloft)) continue;
     out.push(e.fen);
     if (out.length >= limit) break;
   }
@@ -265,10 +283,10 @@ export function hisTurnFen(fen: string): string | null {
 }
 
 /**
- * His pieces a hold may take (not his king), that have a move to make if it were his turn (a held piece with none holds nothing), most
- * valuable first, seeded among equals.
+ * His pieces a hold may take (not his king; none a boss hides or tracks: `hidden`), that have a move to make if it were his turn (a held
+ * piece with none holds nothing), most valuable first, seeded among equals.
  */
-function holdable(fen: string, crowd: Side, seed: number, at: number): string[] {
+function holdable(fen: string, crowd: Side, seed: number, at: number, hidden: ReadonlySet<string>): string[] {
   const his = hisTurnFen(fen);
   if (!his) return [];
   let moves: string[];
@@ -280,7 +298,7 @@ function holdable(fen: string, crowd: Side, seed: number, at: number): string[] 
   const movers = new Set(moves.map((m) => m.slice(0, 2)));
   const g = gridOf(fen);
   return [...g]
-    .filter(([sq, c]) => movers.has(sq) && c.toLowerCase() !== "k" && (c === c.toUpperCase()) === (other(crowd) === "w"))
+    .filter(([sq, c]) => movers.has(sq) && !hidden.has(sq) && c.toLowerCase() !== "k" && (c === c.toUpperCase()) === (other(crowd) === "w"))
     .map(([sq, c]) => ({ sq, v: PIECE_VALUE[c.toLowerCase()]!, r: roll(seed, "hold", at, sq) }))
     .sort((a, b) => b.v - a.v || a.r - b.r)
     .map((x) => x.sq);
@@ -296,12 +314,12 @@ const block = (center: string): string[] => {
 /**
  * A hold's candidates, each the squares of the pieces it would hold, joined by commas: Freeze one of his `of` most valuable pieces that
  * can move, Moonbeam any one, Rapid Fire and the Flurry his `count` most valuable (one candidate), Super Freeze every piece of his in a
- * 3 x 3 block holding two or more (most first). Empty: it can't land now.
+ * 3 x 3 block holding two or more (most first); never a piece a boss hides or tracks (`marks.hidden`). Empty: it can't land now.
  */
-export function holdCandidates(move: DiceMoveId, fen: string, crowd: Side, seed: number, at: number): string[] {
+export function holdCandidates(move: DiceMoveId, fen: string, crowd: Side, seed: number, at: number, marks: ItemMarks = NO_MARKS): string[] {
   const h = diceMove(move).hold;
   if (!h) return [];
-  const pieces = holdable(fen, crowd, seed, at);
+  const pieces = holdable(fen, crowd, seed, at, marks.hidden);
   if (!pieces.length) return [];
   if (h.block) {
     const sets = new Map<string, number>();
@@ -320,18 +338,18 @@ export function holdCandidates(move: DiceMoveId, fen: string, crowd: Side, seed:
 
 // ---------------- What can land now ----------------
 
-/** What a step reads of the battle: its board's marks (the bosses' square marks, which a piece never lands on). */
+/** What a step reads of the battle: what the side's powers hold (ItemMarks: their square marks, what they hide or track, your pieces in the air). */
 export type DiceEnv = ItemEnv;
 
 /** A move's candidates now (an edit's positions, a hold's piece sets), up to `limit`. */
-export function moveCandidates(move: DiceMoveId, fen: string, crowd: Side, seed: number, at: number, marked: ReadonlySet<string>, limit?: number): string[] {
-  return diceMove(move).hold ? holdCandidates(move, fen, crowd, seed, at) : editCandidates(move, fen, crowd, seed, at, marked, limit);
+export function moveCandidates(move: DiceMoveId, fen: string, crowd: Side, seed: number, at: number, marks: ItemMarks = NO_MARKS, limit?: number): string[] {
+  return diceMove(move).hold ? holdCandidates(move, fen, crowd, seed, at, marks) : editCandidates(move, fen, crowd, seed, at, marks, limit);
 }
 
 /** The faces and boss moves that can land now (you to move in `fen`): each with a candidate. The boss face, with any move that can. */
-export function diceCan(fen: string, crowd: Side, seed: number, at: number, marked: ReadonlySet<string>): DiceCan {
-  const moves = DICE_MOVES.filter((m) => moveCandidates(m, fen, crowd, seed, at, marked, 1).length > 0);
-  const faces = DICE_FACES.filter((f) => (f === "boss" ? moves.length > 0 : pieceCandidates(f, fen, crowd, seed, at, marked, 1).length > 0));
+export function diceCan(fen: string, crowd: Side, seed: number, at: number, marks: ItemMarks = NO_MARKS): DiceCan {
+  const moves = DICE_MOVES.filter((m) => moveCandidates(m, fen, crowd, seed, at, marks, 1).length > 0);
+  const faces = DICE_FACES.filter((f) => (f === "boss" ? moves.length > 0 : pieceCandidates(f, fen, crowd, seed, at, marks, 1).length > 0));
   return { faces, moves };
 }
 
@@ -433,7 +451,7 @@ export function rollDice(b: Battle, holder: string, env: DiceEnv): DiceRoll | nu
   const fen = boardOf(b).fen;
   const seed = listed[i]!.seed ?? boss.powers!.seed;
   const at = boss.crowdMoves;
-  const can = diceCan(fen, boss.crowdSide, seed, at, env.marked(b, fen));
+  const can = diceCan(fen, boss.crowdSide, seed, at, marksOf(env, b, fen));
   const draw = diceDraw(seed, at, can, b.settings.towerDiceTest);
   if (!draw) return null;
   const r: DiceRoll = { at, can: { faces: [...can.faces], moves: [...can.moves] }, face: draw.face, ...(draw.tier ? { tier: draw.tier } : {}), ...(draw.move ? { move: draw.move } : {}) };
@@ -451,7 +469,7 @@ export function diceRollable(b: Battle, holder: string, env: DiceEnv): DiceRefus
   const fen = boardOf(b).fen;
   const i = b.settings.towerItems!.findIndex((c) => c.item === DICE_ITEM && c.holder === holder);
   const seed = b.settings.towerItems![i]!.seed ?? boss.powers!.seed;
-  const can = diceCan(fen, boss.crowdSide, seed, boss.crowdMoves, env.marked(b, fen));
+  const can = diceCan(fen, boss.crowdSide, seed, boss.crowdMoves, marksOf(env, b, fen));
   return can.faces.length ? null : "nothing";
 }
 
@@ -475,15 +493,15 @@ function dueDice(b: Battle, env: DiceEnv): DiceAsk | null {
   const index = kept.findIndex((k, i) => !!k?.roll && !k.roll.done && !k.gone && b.settings.towerItems?.[i]?.item === DICE_ITEM);
   if (index < 0) return null;
   const fen = boardOf(b).fen;
-  const key = `${fen}|${boss.crowdMoves}|${index}`;
+  const key = `${fen}|${boss.crowdMoves}|${index}|${marksKey(env, b, fen)}`;
   const memo = b.memo.get(DICE_STEP) as { key: string; ask: DiceAsk | null } | undefined;
   if (memo?.key === key) return memo.ask;
   const r = kept[index]!.roll!;
   const seed = b.settings.towerItems![index]!.seed ?? boss.powers.seed;
   const face = isDiceFace(r.face) ? r.face : "pawn";
   const move = face === "boss" && isDiceMove(r.move) ? r.move : undefined;
-  const marked = env.marked(b, fen);
-  const candidates = move ? moveCandidates(move, fen, boss.crowdSide, seed, r.at, marked) : pieceCandidates(face, fen, boss.crowdSide, seed, r.at, marked);
+  const marks = marksOf(env, b, fen);
+  const candidates = move ? moveCandidates(move, fen, boss.crowdSide, seed, r.at, marks) : pieceCandidates(face, fen, boss.crowdSide, seed, r.at, marks);
   const ask: DiceAsk = { index, face, ...(move ? { move } : {}), ...(move && diceMove(move).hold ? { hold: true as const } : {}), candidates };
   b.memo.set(DICE_STEP, { key, ask });
   return ask;
