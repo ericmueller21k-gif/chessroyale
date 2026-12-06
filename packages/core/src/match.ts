@@ -280,7 +280,8 @@ export interface TowerItemPlay {
  * again from it), and what came up (`face`; the boss face's `tier` and `move`). `done` once it has landed: a piece's or an edit's
  * `square` (the piece dropped, the fused bishop, the hop's landing, the pawn eaten, the piece dragged to), `from` (the drag's or the
  * hop's start), `squares` (a hold's pieces, or the fused pawns), `pieces` (a hold's pieces' codes, color then role, so a hold only binds
- * the piece it caught), `gain` (when an engine weighed it).
+ * the piece it caught), `gain` (when an engine weighed it), `ply` (a hold's: the board's ply as it landed; a caught square lets go once a
+ * move since then has left it or landed on it).
  */
 export interface DiceRoll {
   at: number;
@@ -288,7 +289,7 @@ export interface DiceRoll {
   face: string;
   tier?: string;
   move?: string;
-  done?: { square?: string; from?: string; squares?: string[]; pieces?: string[]; gain?: number };
+  done?: { square?: string; from?: string; squares?: string[]; pieces?: string[]; gain?: number; ply?: number };
 }
 
 /** Who a cut is among: a team in Crowd 50 v 50 (the same number go from each), else everyone. */

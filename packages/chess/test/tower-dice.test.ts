@@ -443,6 +443,23 @@ describe("the Dice Block's holds: his pieces held for his moves, and safe from y
     expect(diceHeldSquares(items, 8, fen)).toEqual([]);
   });
 
+  it("m1 (the review of #1305): a caught square lets go once a move since the hold has left it or landed on it; the ice never shows on a hidden square", () => {
+    const fen = "r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 w - - 0 10";
+    const his = hisTurnFen(fen)!;
+    const items = [{ roll: { at: 5, can: { faces: [], moves: [] }, face: "boss", move: "freeze", done: { squares: ["f6"], pieces: ["bn"], ply: 10 } } }];
+    const before = Array.from({ length: 10 }, (_, i) => `h${(i % 2) + 2}h${(i % 2) + 3}`);
+    // (Moves elsewhere since: still held. One of yours took on f6 and his other knight retook there: that knight is never held.)
+    expect(diceMarks(items, 6, his, [...before, "a2a3"])?.pieces?.some((m) => m.square === "f6")).toBe(true);
+    expect(diceMarks(items, 6, his, [...before, "e4f6", "d7f6"])).toBeNull();
+    expect(diceHeldSquares(items, 6, fen, [...before, "e4f6", "d7f6"])).toEqual([]);
+    // (A move that left it, the piece back by any way later: let go too. A move before the hold landed counts for nothing.)
+    expect(diceMarks(items, 6, his, [...before, "f6g4", "g4f6"])).toBeNull();
+    expect(diceMarks(items, 6, his, [...before.slice(0, 9), "e4f6", "a2a3"])?.pieces?.length).toBeGreaterThan(0);
+    // (A square a boss hides now: no ice drawn there, though the hold still binds.)
+    expect(diceHeldSquares(items, 6, fen, before, new Set(["f6"]))).toEqual([]);
+    expect(diceMarks(items, 6, his, before)).toBeTruthy();
+  });
+
   it("through the runner: a frozen piece of his never moves while held, and your moves never take it then", async () => {
     let checked = 0;
     for (const [boss, seed] of [["gingerbread", 4], ["clown", 11], ["grex", 6], ["moo", 13]] as const) {
@@ -454,7 +471,7 @@ describe("the Dice Block's holds: his pieces held for his moves, and safe from y
         const roll = r.state.towerItems?.[0]?.roll;
         if (!roll?.done?.squares) return;
         const n = r.boss!.crowdMoves;
-        const held = diceHeldSquares(r.state.towerItems, n, fen).map((h) => h.square);
+        const held = diceHeldSquares(r.state.towerItems, n, fen, r.boards.get(r.state.boards[0]!)!.history).map((h) => h.square);
         if (!held.length) return;
         const allowed = who === "boss" ? r.bossAllowed() : r.crowdAllowed();
         const legal = legalMoves(fen);

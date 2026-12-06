@@ -632,7 +632,7 @@ export class MatchRunner {
    */
   private withDice(allowed: string[] | null, fen: string): string[] | null {
     const b = this.state.boss;
-    const marks = b && this.state.towerItems?.length ? diceMarks(this.state.towerItems, b.crowdMoves, fen) : null;
+    const marks = b && this.state.towerItems?.length ? diceMarks(this.state.towerItems, b.crowdMoves, fen, this.boards.get(this.state.boards[0]!)!.history) : null;
     if (!b || !marks) return allowed;
     const layer = mergeLayers(b.crowdSide, [marks]);
     const legal = legalMoves(fen);
@@ -1231,7 +1231,7 @@ export class MatchRunner {
     // (The Dice Block's roll and its holds touch the turn too, as a boss's power does: chess tower-dice.ts diceTurn.)
     const power =
       (this.several() ? sidePowerTurn(this.sideBosses(), board.fen) : powerTurn(this.state.boss, board.fen)) ||
-      (!!this.state.towerItems?.length && diceTurn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0, board.fen));
+      (!!this.state.towerItems?.length && diceTurn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0, board.fen, board.history));
     let fairScored: BoardRound["fairScored"];
     let raceOff = false;
     if (!power && judged !== limited.evaluation) {

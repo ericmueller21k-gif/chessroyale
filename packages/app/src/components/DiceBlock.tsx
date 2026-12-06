@@ -3,6 +3,7 @@ import { DICE_BEATS, diceHeldSquares, inCheck, pieceAt, withoutPiece } from "@ch
 import { BOSS_ROSTER, DICE_FACES, DICE_ITEM, DICE_MOVES, DICE_PIECE, bossDef, diceFaceBoss, diceMove, isDiceFace, isDiceMove, type DiceFace, type DiceMoveId, type DiceRoll } from "@chessroyale/core";
 import type { BossView, GameView } from "../game.ts";
 import { reelAt } from "../carrot-race.ts";
+import { partsOf } from "../boss-side.ts";
 import { portraitOf } from "../characters/portraits.ts";
 import { play } from "../sound.ts";
 import type { PieceDecor } from "../board/types.ts";
@@ -31,7 +32,7 @@ import "./dice.css";
 
 const B = DICE_BEATS;
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const COLOUR = { w: "white", b: "black" } as const;
+const COLOR = { w: "white", b: "black" } as const;
 type Orientation = "white" | "black";
 
 /** What the ribbon says as a face lands. */
@@ -113,7 +114,7 @@ function Faces({ side, can, faceBoss, lit }: { side: "w" | "b"; can: readonly st
           <span key={f} class={`db-face${can.includes(f) ? "" : " off"}${lit === f ? " lit" : ""}`} style={{ transform: `${FACE_AT[f]} translateZ(calc(var(--db-c) / 2))` }} data-face={f}>
             {piece ? (
               <span class="hb-pieces db-pc">
-                <piece class={`${COLOUR[side]} ${PIECE_WORD[piece]}`} />
+                <piece class={`${COLOR[side]} ${PIECE_WORD[piece]}`} />
               </span>
             ) : def ? (
               <BossPortrait boss={def} class="db-portrait" label="" />
@@ -239,7 +240,7 @@ function pieceMoment({ boss, moment, now, t, orientation }: MomentProps) {
       {square && fall >= 0 && fall < B.fallMs && (
         <div class="hb-pieces al-layer" aria-hidden="true" data-item-drop="air">
           <piece
-            class={`al-piece ${COLOUR[boss.crowdSide]} ${PIECE_WORD[piece] ?? "pawn"}`}
+            class={`al-piece ${COLOR[boss.crowdSide]} ${PIECE_WORD[piece] ?? "pawn"}`}
             style={{ left: `${r2(x / 8 - 6.25)}%`, top: `${r2(y / 8 - 6.25 - 45 * (1 - u * u))}%`, scale: String(r2(0.7 + 0.3 * u)), opacity: String(r2(Math.min(1, u * 3))) }}
             data-square={square}
           />
@@ -401,13 +402,17 @@ export function diceShownBoard(boss: BossView, moments: readonly Moment[], now: 
 
 // ---------------- His held pieces ----------------
 
+/** The squares a boss on the side hides now (Hollow's dark, Smudgy's hidden rook): the ice never shows on one. */
+const hiddenOf = (boss: BossView): Set<string> =>
+  new Set(partsOf(boss).flatMap((b) => [...(b.powers?.dark ?? []).map((d) => d.square), ...(b.powers?.camo?.square ? [b.powers.camo.square] : [])]));
+
 /**
  * The holds' look on his pieces (BossPowers.tsx battleDecor): each piece a hold has now (chess diceHeldSquares) wears its ice, its
  * moonlight or its dizzy ring, from the moment the move shows (castAt) for as long as the hold lasts.
  */
 export function diceDecor(boss: BossView | null | undefined, moments: readonly Moment[], now: number): PieceDecor | undefined {
   if (!boss?.towerItems?.some((i) => i.roll?.done)) return undefined;
-  const held = diceHeldSquares(boss.towerItems, boss.crowdMoves, boss.board.fen);
+  const held = diceHeldSquares(boss.towerItems, boss.crowdMoves, boss.board.fen, boss.board.history, hiddenOf(boss));
   if (!held.length) return undefined;
   const cast = moments.find((m) => m.kind === "diceCast" && now < m.at + B.castAt);
   if (cast) return undefined;

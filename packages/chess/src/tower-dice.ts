@@ -359,12 +359,25 @@ export function diceCan(fen: string, crowd: Side, seed: number, at: number, mark
 const caught = (r: DiceRoll): { square: string; code: string }[] => (r.done?.squares ?? []).map((square, i) => ({ square, code: r.done?.pieces?.[i] ?? "" }));
 
 /**
- * The holds' marks now (`crowdMoves`: your moves made; `fen`: the position): for every roll that landed a hold, rolled on your turn `at`
- * and lasting `moves` of his moves, each piece it caught (still on its square): held (binding the bosses) through his moves after your
- * moves at+1 to at+moves, and, a piece that isn't a pawn, shielded from your captures (binding you) on your turns after them (the held
- * pieces' rule, as it stands for yours). Null: none.
+ * A caught piece still stands where the hold caught it (`fen`: the position; `history`: the board's moves): its piece there, and no move
+ * since the hold landed (the roll's `done.ply`) has left that square or landed on it. A hold lets go for good once its piece is gone (as
+ * Ginger's freeze does): another piece of the same kind that comes there is never held (the review of #1305, m1: his other knight
+ * retaking on the held knight's square).
  */
-export function diceMarks(items: readonly Pick<TowerItemPlay, "roll">[] | undefined, crowdMoves: number, fen: string): LayerMarks | null {
+function stillCaught(r: DiceRoll, c: { square: string; code: string }, fen: string, history: readonly string[]): boolean {
+  const p = pieceAt(fen, c.square);
+  if (!p || `${p.color}${p.type}` !== c.code) return false;
+  const since = r.done?.ply;
+  return since === undefined || !history.slice(since).some((m) => m.slice(0, 2) === c.square || m.slice(2, 4) === c.square);
+}
+
+/**
+ * The holds' marks now (`crowdMoves`: your moves made; `fen`: the position; `history`: its board's moves): for every roll that landed a
+ * hold, rolled on your turn `at` and lasting `moves` of his moves, each piece it caught (still on its square: stillCaught): held (binding
+ * the bosses) through his moves after your moves at+1 to at+moves, and, a piece that isn't a pawn, shielded from your captures (binding
+ * you) on your turns after them (the held pieces' rule, as it stands for yours). Null: none.
+ */
+export function diceMarks(items: readonly Pick<TowerItemPlay, "roll">[] | undefined, crowdMoves: number, fen: string, history: readonly string[] = []): LayerMarks | null {
   const pieces: PieceMark[] = [];
   for (const it of items ?? []) {
     const r = it.roll;
@@ -373,26 +386,31 @@ export function diceMarks(items: readonly Pick<TowerItemPlay, "roll">[] | undefi
     const h = def.hold;
     if (!h || crowdMoves < r.at || crowdMoves > r.at + h.moves) continue;
     for (const c of caught(r)) {
-      const p = pieceAt(fen, c.square);
-      if (!p || `${p.color}${p.type}` !== c.code) continue;
+      if (!stillCaught(r, c, fen, history)) continue;
       pieces.push({ square: c.square, kind: h.kind, held: true, binds: "bosses", by: def.boss });
-      if (p.type !== "p" && crowdMoves > r.at) pieces.push({ square: c.square, kind: h.kind, shieldFrom: "all", binds: "crowd", by: def.boss });
+      if (c.code[1] !== "p" && crowdMoves > r.at) pieces.push({ square: c.square, kind: h.kind, shieldFrom: "all", binds: "crowd", by: def.boss });
     }
   }
   return pieces.length ? { pieces } : null;
 }
 
-/** The squares the holds draw on now, and each one's look (`kind`), for the screens: every piece a hold has now (diceMarks). */
-export function diceHeldSquares(items: readonly Pick<TowerItemPlay, "roll">[] | undefined, crowdMoves: number, fen: string): { square: string; kind: string; move: string }[] {
+/**
+ * The squares the holds draw on now, and each one's look (`kind`), for the screens: every piece a hold has now (diceMarks), but on a
+ * square a boss hides now (`hidden`: Hollow's dark, Smudgy's hidden rook), where the ice would show what's hidden.
+ */
+export function diceHeldSquares(
+  items: readonly Pick<TowerItemPlay, "roll">[] | undefined,
+  crowdMoves: number,
+  fen: string,
+  history: readonly string[] = [],
+  hidden: ReadonlySet<string> = new Set(),
+): { square: string; kind: string; move: string }[] {
   const out: { square: string; kind: string; move: string }[] = [];
   for (const it of items ?? []) {
     const r = it.roll;
     const h = isDiceMove(r?.move) ? diceMove(r.move).hold : undefined;
     if (!r?.done || !h || crowdMoves < r.at || crowdMoves > r.at + h.moves) continue;
-    for (const c of caught(r)) {
-      const p = pieceAt(fen, c.square);
-      if (p && `${p.color}${p.type}` === c.code && !out.some((o) => o.square === c.square)) out.push({ square: c.square, kind: h.kind, move: r.move! });
-    }
+    for (const c of caught(r)) if (!hidden.has(c.square) && stillCaught(r, c, fen, history) && !out.some((o) => o.square === c.square)) out.push({ square: c.square, kind: h.kind, move: r.move! });
   }
   return out;
 }
@@ -404,9 +422,9 @@ export const withDiceMarks = (layer: BoardLayer, marks: LayerMarks | null): Boar
  * A roll touches this turn of yours (fair play's power turn: `powerTurn`, as every boss's power does): the turn it was rolled on, and
  * every turn a hold of it still shields one of his pieces.
  */
-export function diceTurn(items: readonly Pick<TowerItemPlay, "roll">[] | undefined, crowdMoves: number, fen: string): boolean {
+export function diceTurn(items: readonly Pick<TowerItemPlay, "roll">[] | undefined, crowdMoves: number, fen: string, history: readonly string[] = []): boolean {
   if ((items ?? []).some((it) => it.roll && it.roll.at === crowdMoves)) return true;
-  return !!diceMarks(items, crowdMoves, fen)?.pieces?.some((m) => m.binds === "crowd");
+  return !!diceMarks(items, crowdMoves, fen, history)?.pieces?.some((m) => m.binds === "crowd");
 }
 
 // ---------------- In the match ----------------
@@ -535,7 +553,8 @@ function land(b: Battle, ask: DiceAsk, pick: string | null, gain?: number): Dice
   if (!chosen) done = {};
   else if (ask.hold) {
     const squares = chosen.split(",").filter(Boolean);
-    done = { squares, pieces: squares.map((sq) => { const p = pieceAt(fen, sq); return p ? `${p.color}${p.type}` : ""; }) };
+    // (The board's ply as it lands: a caught square lets go once a move since then has left it or landed on it, stillCaught.)
+    done = { squares, pieces: squares.map((sq) => { const p = pieceAt(fen, sq); return p ? `${p.color}${p.type}` : ""; }), ply: boardOf(b).history.length };
   } else {
     const id = b.state.boards[0]!;
     const board = b.boards.get(id)!;
