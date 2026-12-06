@@ -4732,13 +4732,6 @@ export const PAYMENTS = {
    */
   itemReturns: 2,
   /**
-   * A spend draws on at most this many purchases (core's spendPlan throws beyond it): its guard binds 3 values a draw and D1 allows
-   * 100 a statement (node:sqlite, in the tests, allows far more). Unreachable today: the dearest coin price is 400 and the smallest
-   * pack 200, so a spend draws on 3 at most. A price that could need more (above about 20 × 200 coins) needs the draws passed as one
-   * JSON value first (json_each, as locker.ts does).
-   */
-  maxDraws: 20,
-  /**
    * Who may buy (Nov 26, payments PR 6; the design's section 9; core's buyAnswer, the server's buyStatus and recordCheckout): signed in,
    * 16 or older by the age band answered at the first Buy, 16-17 at most `minorCapCents` a month, in `countries`, not held, not closed.
    *   - `minAge`: under it, never (FTC v. HoYoverse, Jan 2025). `adultAge`: under it, the monthly cap. Both whole years, counted from

@@ -169,7 +169,7 @@ describe("the Handbook's numbers come from the settings", () => {
       "HunChess LLC runs the Weekly Cup",
       `At least ${WEEKLY_CUP.minEntrants} players must check in`,
       "An event ends early when no pairing without a rematch is left.",
-      "Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them",
+      "Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, and then, if they have all played each other, the points they scored in those games.",
       "To win a prize you must finish at least one game played over the board and score more than 0 points.",
       "The prizes never go down once sign-up opens.",
       `Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results. The checks take up to ${WEEKLY_CUP.holdHours} hours.`,

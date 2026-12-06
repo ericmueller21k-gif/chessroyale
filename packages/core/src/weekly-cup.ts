@@ -411,7 +411,8 @@ const scoreIn = (g: SwissGame, id: string): number => {
 
 /**
  * The standings after `rounds` rounds. Points: 1 a win (a bye or a forfeit win too), ½ a draw. Tiebreaks in order: Buchholz Cut 1 (the
- * opponents' points without the lowest), Buchholz, Sonneborn-Berger, games won over the board, then the game between two tied players. An
+ * opponents' points without the lowest), Buchholz, Sonneborn-Berger, games won over the board, then, among players level on all of those who all met each other, their points in the
+ * games among them (otherwise they share the place). An
  * unplayed round (a bye, a forfeit, a round not paired) counts in the tiebreaks as a game against an opponent with the player's own
  * points, as FIDE's rules for unplayed games say. `struck`: players disqualified (fair play): left out, and every game against them a
  * forfeit win for the other player.
@@ -468,21 +469,23 @@ export function swissStandings(entrants: readonly SwissEntrant[], games0: readon
     return g ? scoreIn(g, a) : null;
   };
   const level = (a: (typeof rows)[number], b: (typeof rows)[number]) => b.points - a.points || b.cut1 - a.cut1 || b.buchholz - a.buchholz || b.sb - a.sb || b.wins - a.wins;
-  rows.sort((a, b) => {
-    const l = level(a, b);
-    if (l) return l;
-    const h = between(a.id, b.id);
-    if (h !== null && h !== 0.5) return h === 1 ? -1 : 1;
-    // (Within a shared place, by id: never by seed, which would show the hidden ratings. The audit's promises.)
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-  });
-  // (Places: a player shares the place above only when level on everything, the game between them too.)
+  // (Within a shared place, by id: never by seed, which would show the hidden ratings. The audit's promises.)
+  const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  rows.sort((a, b) => level(a, b) || byId(a, b));
+  // (Players level on everything form a group. The games among them order it only when every two of them met: each one's points in
+  // those games. Otherwise, and among those still level, they share the place. Inside the sort, the game between two could go round
+  // in a circle, A over B over C over A, and the order was the input's: the audit's item 11, Dec 6.)
   const out: Standing[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i]!;
-    const prev = out[i - 1];
-    const same = prev && level(rows[i - 1]!, r) === 0 && (between(rows[i - 1]!.id, r.id) ?? 0.5) === 0.5;
-    out.push({ id: r.id, points: r.points, cut1: r.cut1, buchholz: r.buchholz, sb: r.sb, wins: r.wins, rounds: r.rounds, place: same ? prev.place : i + 1, tied: 1 });
+  for (let i = 0, j = 1; i < rows.length; i = j, j = i + 1) {
+    while (j < rows.length && level(rows[i]!, rows[j]!) === 0) j++;
+    const group = rows.slice(i, j);
+    const met = group.every((a) => group.every((b) => a === b || between(a.id, b.id) !== null));
+    const h2h = new Map(group.map((a) => [a.id, met ? group.reduce((n, b) => n + (a === b ? 0 : between(a.id, b.id)!), 0) : 0]));
+    group.sort((a, b) => h2h.get(b.id)! - h2h.get(a.id)! || byId(a, b));
+    group.forEach((r, k) => {
+      const place = k > 0 && h2h.get(r.id) === h2h.get(group[k - 1]!.id) ? out[out.length - 1]!.place : i + k + 1;
+      out.push({ id: r.id, points: r.points, cut1: r.cut1, buchholz: r.buchholz, sb: r.sb, wins: r.wins, rounds: r.rounds, place, tied: 1 });
+    });
   }
   for (const s of out) s.tied = out.filter((x) => x.place === s.place).length;
   return out;
