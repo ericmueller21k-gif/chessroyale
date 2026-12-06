@@ -1,0 +1,16 @@
+You are a helper for the HunChess director (repo ericmueller21k-gif/chessroyale). Haiku, effort medium. A small UI job with exact steps. Don't message anyone; the director reads your branch.
+
+Read CLAUDE.md, docs/rules/writing.md and .claude/LESSONS.md first (American English). Branch `claude/gamble-ring-top` from the latest main. Run `npm ci` once.
+
+Eric (Dec 6): the gambling warning's red "!" ring must ALWAYS sit in the top spot: inside the coins pill at its right end, in the shop's top bar. Today it does that only on the Crates tab, through a portal (packages/app/src/screens/Crates.tsx around line 245 `toHead` and line 277 `createPortal(<GamblingWarning />, head)`). Before the portal finds the bar it draws in the page instead, and a crate's own page (`CratePage`, around line 864 `<GamblingWarning />`) draws it at the page's corner.
+
+Steps:
+1. packages/app/src/screens/Shop.tsx: inside `<div class="shop-head">`, right after the coins button, add `{area === "crates" && <GamblingWarning />}` (import it from "../components/GamblingWarning.tsx"). The crate pages open inside the Crates tab, so this covers the tab and every crate page.
+2. packages/app/src/screens/Crates.tsx: remove the `head` state, the `toHead` ref and its `ref={toHead}`, the portal line (277), and `<GamblingWarning />` on the crate page (864). Remove the `createPortal` and `GamblingWarning` imports if nothing else uses them. Check the boss-pick page and the welcome page (lines ~542 and ~990): if either draws its own ring, remove it the same way.
+3. packages/app/src/styles.css: keep `.shop-head > .gamble-ring` as it is. Any rule only for the ring on `.crate-page` can go.
+4. e2e/crate-banner.spec.ts, the test "crates: the gambling warning's red ring is always at the top…": the line `const right = content === ".crates-score" ? … : column;` becomes the coins pill for every page (`.shop-coins-buy`). Update its comment: since Dec 6 the ring is in the coins pill on the tab and on every crate page. Don't loosen any other check. Update the test's title if it names the corner.
+5. docs: one line in docs/areas/shop.md where the ring is described (it now sits in the coins pill on the Crates tab and every crate page), and a 5-line note docs/decisions/2026-12-06-gamble-ring-top.md (Eric's words, what changed, the test changed).
+
+Check: `npm run typecheck`; then the two specs, both projects: `npx playwright test e2e/crate-banner.spec.ts e2e/shop.spec.ts -g "gambling|backgrounds" --trace off`. Take one still: `node scripts/key-sizes.mjs stills/ring.png "/shop?crates"` (stills/ is untracked; never put images under docs/). Look at it: the ring is inside the coins pill at every size.
+
+Commit (the message ends only with `Claude-Session: https://claude.ai/code/session_01JuCWRuPpvjpkJLcU3sM3cR`, no Co-Authored-By) and `git push -u origin claude/gamble-ring-top`. Write a short PR body (what changed, what players see, checks changed old -> new) to `notes/pr-body-gamble-ring-top.md` on your branch, commit and push it. End with a 3-line report.
