@@ -317,6 +317,26 @@ export interface RunnerSnapshot {
  * The engine is any object with `topMoves` and `scoreMoves`; several engines
  * can be passed to search boards in parallel.
  */
+/**
+ * The piece items' step for a runner (tower-items.ts), made once each (kept off the runner's own fields: a restored runner has the same as a
+ * new one), reading the board's marks from every boss on its side (their square marks: a pie, a plant, fire).
+ */
+const ITEM_STEPS = new WeakMap<MatchRunner, BossStep>();
+function towerItemStep(r: MatchRunner): BossStep {
+  let step = ITEM_STEPS.get(r);
+  if (!step) {
+    step = itemStep({
+      marked: (_b, fen) => {
+        const side = r.sideBosses().filter((x) => x.powers);
+        if (!side.length) return new Set();
+        return new Set(mergeLayers(side[0]!.crowdSide, side.map((x) => bossRules(x)?.layer?.(x, fen))).squares.map((m) => m.square));
+      },
+    });
+    ITEM_STEPS.set(r, step);
+  }
+  return step;
+}
+
 /** A boss in full on a side of several: the battle's shared fields from `b` (the boss in focus), his own part from `own`. */
 function withOwn(b: BossState, own: BossOwn): BossState {
   const shared: Partial<BossState> = { ...b };
@@ -1983,19 +2003,12 @@ export class MatchRunner {
     }
     // (The Battle Tower's piece items (settings.towerItems; chess tower-items.ts): the runner's own step as the crowd's turn begins, after
     // every boss's, never a timed one's to begin. Its owner is the boss in focus: its moment rides in his queue.)
-    if (when === "crowdTurn" && which !== "begun" && this.settings.towerItems?.length && this.towerItemStep.due(this.battle))
-      return { step: this.towerItemStep, kind: this.towerItemStep.kind, owner: f, boss: this.state.boss!.id ?? "" };
+    if (when === "crowdTurn" && which !== "begun" && this.settings.towerItems?.length) {
+      const step = towerItemStep(this);
+      if (step.due(this.battle)) return { step, kind: step.kind, owner: f, boss: this.state.boss!.id ?? "" };
+    }
     return null;
   }
-
-  /** The piece items' step (tower-items.ts), reading the board's marks from every boss on the side (their square marks: a pie, a plant, fire). */
-  private readonly towerItemStep = itemStep({
-    marked: (_b, fen) => {
-      const side = this.sideBosses().filter((x) => x.powers);
-      if (!side.length) return new Set();
-      return new Set(mergeLayers(side[0]!.crowdSide, side.map((x) => bossRules(x)?.layer?.(x, fen))).squares.map((m) => m.square));
-    },
-  });
 
   /**
    * A step was played (`fen`: the position before it). Several bosses: a move of the side's it made reaches every other boss's
