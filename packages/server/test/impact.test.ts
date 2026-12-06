@@ -1,6 +1,6 @@
 // The impact map (scripts/impact.mjs, Dec 6): on real paths of the repo, what a helper is told before touching them.
 import { describe, expect, it } from "vitest";
-import { impact, laneHint, pathToken, readEntries, tokenScore } from "../../../scripts/impact.mjs";
+import { STAR_MAX, changedNames, impact, laneHint, nameWords, pathToken, readEntries, readersOf, siblingsOf, tokenScore } from "../../../scripts/impact.mjs";
 
 describe("the impact map", () => {
   it("reads a page's paths: in full, by their ending, by folder and by glob", () => {
@@ -34,6 +34,9 @@ describe("the impact map", () => {
     const m = impact(["packages/core/src/streak.ts"], { branches: false });
     expect(m.pages.map((p) => p.page)).toContain("docs/areas/accounts.md");
     expect(m.unit.local).toContain("packages/core/test/streak.test.ts");
+    // (★ only the tests named for it, at most STAR_MAX; the others that import it go to CI.)
+    expect(m.unit.local.length).toBeLessThanOrEqual(STAR_MAX);
+    expect(m.unit.local.every((t) => /streak/.test(t))).toBe(true);
     expect(m.lane.lane).toBe("full");
     expect(m.lane.reason).toMatch(/money|rewards/);
   });
@@ -45,5 +48,40 @@ describe("the impact map", () => {
     expect(laneHint(["packages/chess/src/bosses/alfil.ts"]).lane).toBe("boss");
     expect(laneHint(["docs/areas/shop.md", "packages/app/src/tower.css"]).lane).toBe("light");
     expect(laneHint(["docs/areas/shop.md", "packages/app/src/town/Town.tsx"]).lane).toBe("targeted");
+  });
+
+  it("siblings by name: the same folder's TowerItem ↔ TowerItemChip, the same two-word name in another package", () => {
+    expect(nameWords("packages/app/src/components/TowerItemChip.tsx")).toEqual(["tower", "item", "chip"]);
+    expect(nameWords("packages/app/test/tower-item.test.ts")).toEqual(["tower", "item"]);
+    const files = new Set([
+      "packages/app/src/components/TowerItem.tsx",
+      "packages/app/src/components/TowerItemChip.tsx",
+      "packages/app/src/components/TowerHearts.tsx",
+      "packages/app/src/tower.ts",
+      "packages/core/src/tower-shop.ts",
+      "packages/server/src/tower-shop.ts",
+      "packages/server/src/tower.ts",
+    ]);
+    const s = siblingsOf(["packages/app/src/components/TowerItemChip.tsx", "packages/core/src/tower-shop.ts", "packages/server/src/tower.ts"], files);
+    expect(s).toEqual([
+      { path: "packages/app/src/components/TowerItemChip.tsx", siblings: ["packages/app/src/components/TowerItem.tsx"] },
+      { path: "packages/core/src/tower-shop.ts", siblings: ["packages/server/src/tower-shop.ts"] },
+    ]);
+  });
+
+  it("readers: the exports and fields a diff changes, read outside the diff", () => {
+    const text: Record<string, string> = {
+      "packages/core/src/floor.ts": "export interface Floor {\n  item?: string;\n  boss: string;\n}\nexport function floorOf(n: number) {\n  return n;\n}\nexport const OTHER = 1;\n",
+      "packages/server/src/guard.ts": 'import type { Floor } from "@chessroyale/core";\nexport const seen = (f: { item?: string }) => f.item;\n',
+      "packages/server/src/party.ts": 'import { floorOf } from "../../core/src/floor.ts";\nfloorOf(1);\n',
+      "packages/app/src/own.ts": "// floorOf in a comment\nconst floorOf = 2;\nexport const x = \"floorOf\";\n",
+    };
+    const diff = "@@ -2,0 +3 @@ export interface Floor {\n+  item?: string;\n@@ -5 +6 @@ export function floorOf(n: number) {\n-  return 0;\n+  return n;\n@@ -9 +10 @@\n+// a comment\n";
+    expect(changedNames("packages/core/src/floor.ts", diff, text["packages/core/src/floor.ts"] ?? null)).toEqual(["Floor", "floorOf", "item"]);
+    const r = readersOf(["packages/core/src/floor.ts"], new Set(Object.keys(text)), { diffOf: () => diff, text: (p) => text[p] ?? null });
+    expect(r.byFile).toEqual([
+      { file: "packages/server/src/guard.ts", names: ["Floor", "item"] },
+      { file: "packages/server/src/party.ts", names: ["floorOf"] },
+    ]);
   });
 });

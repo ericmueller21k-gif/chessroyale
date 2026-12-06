@@ -243,7 +243,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   not yet signed off (setCase → events.ts `disqualifyBanned`, logged as `fairplay:<by>`); a lifted ban doesn't undo it (the events
   page's Undo does). Disqualify on `/admin/events` strikes the player; after the sign-off the prizes stay as paid, and taking back a
   banned player's paid prize is a follow-up.
-- **The boss results guard** (Nov 30; `fairplay-bosses.ts`, core `boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
+- **The boss results guard** (Nov 30; `fairplay-bosses.ts`, `packages/anticheat/src/boss-guard.ts`, `FAIRPLAY.bosses`): every boss battle is a `fairplay_bosses` row (online: who hosted
   him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
   online strength (none counts as 1,800; one from under 5 judged matches 400 above its reading, up to 1,800 (a reading of 1,800 or more counts as read); quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`
   tab, a player's page ("Weigh now", Clear), the digest, `NOT_BOSS_FLAGGED`. Never a ban or the pool. A weigh marks its rows read only with its verdict (one batch

@@ -184,8 +184,9 @@ Specialist agents live in `.claude/agents/` (one file each: a name, when to use 
   parallel to finish and push"): each change gets exactly what its lane and the helper testing budget under "Test
   lanes" ask for, no more and no less, at the effort its task calls for. A trial: see "Test lanes".
   - **The impact map (Dec 6):** before starting, run `node scripts/impact.mjs <the files you plan to change>`, and before
-    pushing, `node scripts/impact.mjs --diff`: in about 5 s it names the area pages to read, the tests to run (★) and the ones
-    CI runs, Eric's rules and their guard tests, the lessons, other branches changing the same files and a lane hint.
+    pushing, `node scripts/impact.mjs --diff` (a fix round: `--since`, what changed since your last push): in about 5 s it names
+    the area pages to read, the code that reads what you changed and its look-alike siblings, the tests to run (★, at most 10)
+    and the ones CI runs, Eric's rules and their guard tests, the lessons, other branches changing the same files and a lane hint.
   - **The director's notes survive restarts only on GitHub.** A container restart wipes everything unpushed (scratchpad,
     worktrees, watchers, helpers). At every session start the director reads branch `claude/director-notes`:
     `notes/RULES.md` (every standing rule), `notes/STATUS.md` (the live state and queue), `notes/CHANGELOG.md`; scripts in
