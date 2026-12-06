@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_CRATES, BOSS_CRATE_RIDERS, CRATES, CRATE_OPEN, FISCHER, RIDER, TIERS, liveStrip, mulberry32 } from "@chessroyale/core";
-import { STRIPS, TILE_STEP, clickTimes, cues, tickLevel, timeline } from "../src/crate-open/timeline.ts";
+import { RIDER_FILL, STRIPS, TILE_STEP, clickTimes, cues, tickLevel, timeline } from "../src/crate-open/timeline.ts";
 import { TEASE, TEASES, pathClicks, rollTease, rollTeaseWay, teasePath, teaseRider, teaseTiles } from "../src/crate-open/tease.ts";
 import { CRATE_SOUNDS, TIER_SOUNDS, crateSound, renderCues } from "../src/crate-open/sounds.ts";
 import { holdOpening, onOpeningUp, openingUp } from "../src/crate-open/cover.ts";
@@ -60,6 +60,19 @@ describe("the crate opening", () => {
     expect([tickLevel(10), tickLevel(300)]).toEqual([0, 5]);
   });
 
+  it("the shockwave's thuds (Dec 6): under the lock on Transcendent and on a rider tile, a rider's second as its shadow fills in, and none on any other landing", () => {
+    const at = (list: { at: number; sound: string }[]) => list.filter((c) => c.sound === "impact").map((c) => c.at);
+    expect(at(cues(T, clicks, "transcendent"))).toEqual([T.stop - 40]);
+    expect(T.bannerAt - T.stop).toBe(700);
+    const R = timeline(undefined, false, true, RIDER_FILL.holdMs);
+    expect(at(cues(R, clicks, "mythic", true))).toEqual([R.stop - 40, R.stop + RIDER_FILL.afterMs + RIDER_FILL.shockMs]);
+    // (The second thud while the fill runs, the fill done before the beam.)
+    expect(RIDER_FILL.shockMs).toBeLessThan(RIDER_FILL.fillMs);
+    expect(R.stop + RIDER_FILL.afterMs + RIDER_FILL.fillMs).toBeLessThan(R.burstAt);
+    for (const tier of ["common", "epic", "mythic", null] as const) expect(at(cues(T, clicks, tier)), String(tier)).toEqual([]);
+    expect(at(cues(timeline(undefined, false), clicks, "mythic"))).toEqual([]);
+  });
+
   it("makes every piece, finite and under its ceiling; every ending quieter than the spin's ticks (Eric, Nov 24), the stings still climbing", () => {
     const rate = 48000;
     const peakOf = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -98,7 +111,7 @@ describe("the crate opening", () => {
     }
     expect(TIER_SOUNDS).toHaveLength(TIERS.length * 2);
     const ticks = renderCues(rate, cues(T, clicks, null).filter((c) => c.sound.startsWith("tick")), T.stop);
-    const endings = ["land", "transcendent", ...TIER_SOUNDS];
+    const endings = ["land", "impact", "transcendent", ...TIER_SOUNDS];
     for (const n of endings) {
       expect(peak(n), n).toBeLessThan(peakOf(ticks) * 0.8);
       expect(loud(crateSound(n, rate)), n).toBeLessThan(loud(ticks) - 2.5);

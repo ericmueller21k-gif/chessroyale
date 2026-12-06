@@ -1356,12 +1356,27 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await expect(riderRow).toContainText("5 items · 0.40% each");
   await expect(page.locator('.tier-row[data-tier="common"] .tier-pct')).toHaveText("38%");
   await expect(page.locator(".odds-exclusive")).toHaveText("Balloon Pup from this crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else.");
+  // (The shockwave, Dec 6: the first opening shown as landing on a crate rider, the second on a Common box, by rewriting the server's
+  // answer in the page (the stored rolls are the server's own); a rider's landing hits with it, a Common's doesn't. Transcendent's:
+  // crate-banner.spec, "the Transcendent banner fits its words".)
+  const shownAs = ["shopping-cart", bossCrateOf("tiger")!.items.find((d) => itemDef(d)!.tier === "common")!];
+  await page.route("**/api/locker/open", async (route) => {
+    const r = await route.fetch();
+    const body = await r.json();
+    const def = shownAs.shift()!;
+    await route.fulfill({ response: r, json: { ...body, roll: { ...body.roll, def, fischer: false }, item: { ...body.item, def } } });
+  });
+  const shock = page.locator(".crate-opening .cox-shock");
+  const shockAnims = () => page.evaluate(() => document.querySelector(".crate-opening .cs-flash")?.getAnimations().length ?? 0);
   const open = page.getByRole("button", { name: /^▶ Open$/ });
   await expect(open).toBeEnabled();
   await open.click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   const reveal = page.locator(".reveal-card");
   await expect(reveal).toBeVisible({ timeout: 30_000 });
+  await expect(shock).toHaveCount(1);
+  await expect(shock).not.toHaveClass(/trans/);
+  expect(await shockAnims()).toBeGreaterThan(0);
   const again = reveal.getByRole("button", { name: "▶ Open another" });
   await expect(again).toBeEnabled();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/boss-crate-reveal-${test.info().project.name}.png` });
@@ -1369,6 +1384,8 @@ test("boss tokens: an admin gives himself Babur tokens and a crate key in the Cr
   await again.click();
   await expect(page.locator(".crate-opening .cox-reel")).toBeVisible({ timeout: 15_000 });
   await expect(reveal).toBeVisible({ timeout: 30_000 });
+  await expect(shock).toHaveCount(0);
+  await page.unroute("**/api/locker/open");
   await expect(reveal.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
   await reveal.getByRole("button", { name: "▶ Done" }).click();
   await expect(page.locator(".crate-open-why")).toHaveText("You have none. Babur's shop in the town sells it.");
