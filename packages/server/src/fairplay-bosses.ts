@@ -17,8 +17,9 @@ import type { Sql, Stmt } from "./accounts.ts";
  *   - Boss alone (POST /api/results, a boss battle that isn't a tower floor): the device's word but for its time (the server's clock).
  *     A Solo raid (bots beside you) is recorded too, never weighed (bossCounts).
  *   - A tower floor played on the device (tower.ts: a finish, a counted leave): the server's floor, bosses, level and clock; the moves are
- *     the device's word; and the piece item that landed on it, if one did (`item`, the ledger's use for the floor; Dec 6, the review of
- *     #1283), which the guard's strongest boss and highest floor leave out.
+ *     the device's word; and the piece item that landed on it, if one did (`item`, the ledger's use for the floor: the device's report of
+ *     the landing, paid for with the item; Dec 6, the review of #1283), which the guard's strongest boss and highest floor leave out (its
+ *     wins still count everywhere else: the mark is the device's to make).
  *   - An online raid, a Boss Battle party or a tower party's floor (lobby-do.ts writeResult): the room's moves and clock, the account
  *     hosting his moves at the end, and whether any of the match stood on one device's word (`checked` 0, `why`: the room's first reason).
  *     Shown to a person, never weighed (core bossCounts: the result is the crowd's or the party's, not one player's).
@@ -89,8 +90,8 @@ export interface BossRecord {
   checked?: boolean | null;
   why?: string | null;
   /**
-   * A solo tower floor's piece item that landed (its id; the review of #1283): shown on the review page, and the guard's strongest boss
-   * and highest floor leave it out.
+   * A solo tower floor's piece item that landed (its id; the review of #1283; the device's report of the landing, paid for with the
+   * item): shown on the review page, and the guard's strongest boss and highest floor leave it out.
    */
   item?: string | null;
   /** Nothing is written when the player already has a battle with this key (a result sent again under a key of its own: api.ts). */

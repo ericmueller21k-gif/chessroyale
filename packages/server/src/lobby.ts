@@ -31,6 +31,7 @@ import {
   powerWinShowMs,
   landsAfterHisMove,
   stepIs,
+  ITEM_STEP,
   lastStandMs,
   queenSlain,
   legalMoves,
@@ -1749,12 +1750,21 @@ export class LobbyCore {
   /**
    * A Battle Tower party's floor (the review of #1283): the carried items of members no longer in the room (they left, were kicked, or
    * never came before the battle began) that haven't landed are dropped (MatchRunner.dropTowerItems), so they never land and are never
-   * used: each stays in its holder's `tower_items`. Called as the battle begins and as anyone leaves it.
+   * used: each stays in its holder's `tower_items`. Called as the battle begins and as anyone leaves it. A step asked of the host about an
+   * item no longer due (dropped, the next item's asked now) is ended and the battle goes on (nextRound: the item due now asked afresh,
+   * under a new key, or the crowd's turn), so the host's late answer about the dropped item is ignored, never landed as the next item's
+   * no-engine fallback (the delta review of #1283, finding 4).
    */
   private dropGoneItems() {
     if (!this.r.party || !this.runner) return;
     const here = new Set(this.r.humans.flatMap((h) => this.r.accounts?.[h.id] ?? []));
-    this.runner.dropTowerItems(here);
+    if (!this.runner.dropTowerItems(here)) return;
+    const asked = this.r.step;
+    if (this.r.phase !== "boss" || !this.r.bossKey || asked?.kind !== ITEM_STEP || JSON.stringify(this.runner.stepAsk()) === JSON.stringify(asked.ask)) return;
+    this.r.bossKey = undefined;
+    this.r.bossCheck = undefined;
+    this.r.step = undefined;
+    this.setTimer("nextRound", this.io.now());
   }
 
   /**

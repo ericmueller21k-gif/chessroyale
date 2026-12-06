@@ -1480,13 +1480,17 @@
   gap: 4px;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 .ti-chip .ti-name::after {
   content: " ·";
   font-weight: 600;
 }
+/* (The words that change: any that ever run long end in "…" (a flex item of its own, so it shrinks first; the delta review of #1283).) */
 .ti-chip .ti-wait {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
 }
 .ti-chip.ti-landed .ti-wait {

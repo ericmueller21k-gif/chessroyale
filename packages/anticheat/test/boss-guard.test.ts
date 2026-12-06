@@ -142,11 +142,15 @@ describe("the verdict", () => {
     const v = bossVerdict(helped, 1400);
     const alone = Math.max(...climb.filter((b) => b.floor! <= 70).map((b) => b.level!));
     expect(alone).toBeLessThan(plain.numbers.topLevel!);
-    expect(v.numbers).toMatchObject({ battles: 25, wins: 25, floorRun: 25, topFloor: 70, topLevel: alone });
+    expect(v.numbers).toMatchObject({ battles: 25, wins: 25, floorRun: 25, topFloor: 70, topLevel: alone, helped: 5 });
+    // (The item is the device's report, so its wins still count in the tail: the delta review of #1283.)
     expect(v.numbers.tail).toBe(plain.numbers.tail);
-    expect(v.reasons.at(-1)).toContain("tower: floors won up to 70, 25 in a row without a loss");
+    expect(v.flag).toBe(plain.flag);
+    expect(v.reasons.at(-1)).toBe(`strongest boss beaten ${alone.toLocaleString("en-US")}; tower: floors won up to 70, 25 in a row without a loss; 5 wins with a tower item left out of these`);
+    expect(plain.numbers.helped).toBe(0);
+    expect(plain.reasons.at(-1)).not.toContain("tower item");
     // (Every floor helped: none to name.)
-    expect(bossVerdict(climb.map((b) => ({ ...b, item: "extra-pawn" })), 1400).numbers).toMatchObject({ topFloor: null, topLevel: null });
+    expect(bossVerdict(climb.map((b) => ({ ...b, item: "extra-pawn" })), 1400).numbers).toMatchObject({ topFloor: null, topLevel: null, helped: 25 });
   });
 
   it("online battles never flag, hosted unchecked or not", () => {

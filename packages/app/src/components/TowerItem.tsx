@@ -72,11 +72,14 @@ export const ITEM_MOMENT: MomentUi = {
 };
 
 /**
- * What the board shows during a landing (BossPowers.tsx shownBoardOf, before the bosses'): the position without the piece until it has
- * landed (the moment draws it falling), the board still meanwhile. Null: no landing playing.
+ * What the board shows during a landing (BossPowers.tsx shownBoardOf, before the bosses'): the position without each piece whose landing
+ * is still playing or to come until it has landed (its moment draws it falling), the board still meanwhile. Null: no landing playing. A
+ * party's two items can land at one turn's start: the second's show lists the first's moment too, over by then, so each landing is
+ * read from its own moment, never the turn's first (the delta review of #1283, finding 1, the twin of the chip's TowerItemChip landsAt).
  */
 export function itemShownBoard(moments: readonly Moment[], now: number, fen: string, _orientation: Orientation): ShownBoard | null {
-  const m = moments.find((x) => x.kind === "item");
-  if (!m || !m.square || now >= m.at + m.ms) return null;
-  return { fen: now < m.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs ? withoutPiece(fen, m.square) : fen, still: true, under: true };
+  const playing = moments.filter((x) => x.kind === "item" && x.square && now < x.at + x.ms);
+  if (!playing.length) return null;
+  const shown = playing.reduce((f, m) => (now < m.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs ? withoutPiece(f, m.square!) : f), fen);
+  return { fen: shown, still: true, under: true };
 }

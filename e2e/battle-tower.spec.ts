@@ -1179,8 +1179,8 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
   const uid = await pageAccountId(page);
   // (`waits`: every word the chip can say while it waits, one condition at a time: its move, then 2 pawns down. The review of #1283.)
   const ITEMS = [
-    { id: "reinforcement-bishop", piece: "B", ranks: [1], wait: "Wait: move 10", waits: ["Wait: move 10", "Wait: 2 pawns down"] },
-    { id: "comeback-knight", piece: "N", ranks: [1, 2, 3, 4], wait: "Wait: move 12", waits: ["Wait: move 12", "Wait: 2 pawns down"] },
+    { id: "reinforcement-bishop", piece: "B", ranks: [1], wait: "Wait: move 11", waits: ["Wait: move 11", "Wait: 2 pawns down"] },
+    { id: "comeback-knight", piece: "N", ranks: [1, 2, 3, 4], wait: "Wait: move 13", waits: ["Wait: move 13", "Wait: 2 pawns down"] },
     { id: "extra-pawn", piece: "P", ranks: [3], wait: "Wait: a pawn lost", waits: ["Wait: a pawn lost"] },
   ] as const;
   const held = async (id: string) => (await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = ?", uid, id))[0]?.n ?? 0;

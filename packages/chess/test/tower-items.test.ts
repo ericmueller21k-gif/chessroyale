@@ -231,10 +231,20 @@ describe("tower items: a holder gone from a party's floor (the review of #1283)"
     expect(r.dropTowerItems(new Set(["uid-b", "uid-c"]))).toBe(1);
     expect(r.dropTowerItems(new Set(["uid-b", "uid-c"]))).toBe(0);
     expect((r.stepAsk() as { index: number }).index).toBe(1);
-    // (Uid-b is kicked: uid-c's is the one that lands, even with the answer asked for uid-b's: the server's own square.)
+    // (Uid-b is kicked while theirs is asked: the ask changes to uid-c's, so the room asks again under a new key (lobby.ts dropGoneItems)
+    // and an answer for uid-b's is never landed on it (the delta review of #1283, finding 4). Uid-c's lands where its own answer says.)
+    const before = r.stepAsk() as { candidates: string[]; index: number };
     expect(r.dropTowerItems(new Set(["uid-c"]))).toBe(1);
-    r.applyStep(null, ITEM_STEP);
+    const fresh = r.stepAsk() as { candidates: string[]; index: number };
+    expect(fresh.index).toBe(2);
+    expect(JSON.stringify(fresh)).not.toBe(JSON.stringify(before));
+    // (Its answer is a square other than the first, so a fallback would show.)
+    expect(fresh.candidates.length).toBeGreaterThan(1);
+    const fen = r.boards.get(r.state.boards[0]!)!.fen;
+    const pick = fresh.candidates.at(-1)!;
+    r.applyStep(pick, ITEM_STEP);
     expect(r.state.towerItems?.map((t) => (t.landed ? "landed" : t.gone ? "gone" : "waiting"))).toEqual(["gone", "gone", "landed"]);
+    expect(r.state.towerItems?.[2]?.landed?.square).toBe(placedSquare(fen, pick));
     // (Then everyone leaves: the landed one stays landed; nothing is due.)
     expect(r.dropTowerItems(new Set())).toBe(0);
     expect(r.state.towerItems?.[2]?.landed).toBeTruthy();

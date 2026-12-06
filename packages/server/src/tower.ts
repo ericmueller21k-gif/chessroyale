@@ -4,7 +4,7 @@ import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
 import { cond } from "./ledger.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
-import { buyTowerItem, carriedItem, carriedItems, giveBackTowerItem, itemUsedOn, takeWithTickets, ticketsPaidFor, ticketsPay, towerShopState, useTowerItem } from "./tower-shop.ts";
+import { buyTowerItem, carriedItem, carriedItems, itemUsedOn, leaveFreeWithItem, takeWithTickets, ticketsPaidFor, ticketsPay, towerShopState, useTowerItem } from "./tower-shop.ts";
 
 /**
  * The Battle Tower's saving (docs/decisions/2026-11-18-battle-tower-design.md, section 5; docs/areas/battle-tower.md, "Saving"): a
@@ -642,7 +642,8 @@ async function bestAfter(sql: Sql, userId: string, outcome: FloorOutcome, floor:
 /**
  * A floor played on the device, for fair play's boss results guard (fairplay-bosses.ts): the server's floor, bosses, level (the floor's
  * strength as dealt: floorStrength) and clock (from the floor's start); your moves on it are the device's word; `item`, the piece item
- * that landed on it (helpedBy), which the review page shows and the guard's strongest boss and highest floor leave out (the review of #1283).
+ * that landed on it (helpedBy), which the review page shows and the guard's strongest boss and highest floor leave out (the review of #1283):
+ * the device's word too, so its wins still count everywhere else in the guard (anticheat boss-guard.ts, BossBattle.item).
  */
 function floorBattle(fight: Fight, floor: number, bosses: readonly string[], outcome: FloorOutcome, moves: unknown, now: number, item: TowerItemId | null = null): BossRecord {
   return {
@@ -658,7 +659,10 @@ function floorBattle(fight: Fight, floor: number, bosses: readonly string[], out
   };
 }
 
-/** The item that landed on a solo floor: the one carried in (`fight.item`) if the ledger has its use for the floor (the server's own record). */
+/**
+ * The item that landed on a solo floor: the one carried in (`fight.item`) if the ledger has its use for the floor. That use is the device's
+ * report of the landing (useFloorItem, or its result's `used`), paid for with the item: the delta review of #1283.
+ */
 const helpedBy = async (sql: Sql, userId: string, fight: Fight): Promise<TowerItemId | null> => (fight.item && (await itemUsedOn(sql, userId, fight.id)) ? fight.item : null);
 
 /** The lives left after a result and the run's floors lost (Nov 20), for its answer: none left for a run that's out. */
@@ -714,8 +718,8 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
   if (body.free === true && !free) return { status: 409, body: { message: TOWER_LINES.notFree, fight, run: viewOf(row, opts.pool) } };
   // (A counted leave after its item landed still uses it (Dec 5): as the finish does. A free one never does: below.)
   if (!free && body.used === true && fight.item) await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row));
-  const applied = await sql.first(
-    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, updated_at = ? WHERE id = ? AND status = 'open' AND fight = ? RETURNING id",
+  const take = stmt(
+    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, updated_at = ? WHERE id = ? AND status = 'open' AND fight = ?",
     after.floors.length,
     metOf(after),
     after.status,
@@ -723,11 +727,11 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
     row.id,
     row.fight,
   );
-  if (!applied) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
   // (A free leave is as if the floor never began (the review of #1283, finding 5): an item its landing used already (the device's call
-  // as it landed) is given back, once, now that the floor has ended (no use can follow: useTowerItem's `underWay`), to land again on
-  // the replay.)
-  if (free && fight.item) await giveBackTowerItem(sql, userId, fight.id, fight.item, now);
+  // as it landed) is given back, once, to land again on the replay, in the leave's own batch (leaveFreeWithItem: both or neither, the
+  // delta review's finding 3). No use can follow the leave: useTowerItem's `underWay`.)
+  const applied = free && fight.item ? await leaveFreeWithItem(sql, userId, fight.id, fight.item, now, underWay(row), take) : !!(await sql.first(`${take.sql} RETURNING id`, ...take.params));
+  if (!applied) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
   // (A counted leave is a floor lost: fair play's boss results guard records it as one.)
   if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now, await helpedBy(sql, userId, fight)), now);
   const open = after.status === "open" ? viewOf({ ...row, floor: after.floors.length, met: metOf(after), fight: null, updated_at: now }, opts.pool) : null;

@@ -118,9 +118,9 @@ export const isPieceItem = (v: unknown): v is PieceItemId => typeof v === "strin
 
 /**
  * What the match's top bar says of a piece item that hasn't landed yet (greyed, nothing hidden: Eric's rule): what it waits for now, one
- * condition at a time (the review of #1283). The Bishop and the Knight wait for their move first ("Wait: move 10"; `crowdMoves`, your
- * moves made), then for you to be down in material ("Wait: 2 pawns down"); the Extra Pawn for a pawn lost. Its numbers are
- * TOWER_SHOP.pieces'.
+ * condition at a time (the review of #1283). The Bishop and the Knight wait for the move they can land on first ("Wait: move 11": their
+ * rule holds once `crowdMoves`, your moves made, reaches bishopAfter, so they land as your next move begins; the delta review of #1283),
+ * then for you to be down in material ("Wait: 2 pawns down"); the Extra Pawn for a pawn lost. Its numbers are TOWER_SHOP.pieces'.
  */
 export function pieceItemWait(id: PieceItemId, crowdMoves: number): string {
   const s = TOWER_SHOP.pieces;
@@ -129,9 +129,9 @@ export function pieceItemWait(id: PieceItemId, crowdMoves: number): string {
     case "extra-pawn":
       return "Wait: a pawn lost";
     case "reinforcement-bishop":
-      return crowdMoves < s.bishopAfter ? `Wait: move ${s.bishopAfter}` : down(s.bishopBehind);
+      return crowdMoves < s.bishopAfter ? `Wait: move ${s.bishopAfter + 1}` : down(s.bishopBehind);
     case "comeback-knight":
-      return crowdMoves < s.knightAfter ? `Wait: move ${s.knightAfter}` : down(s.knightBehind);
+      return crowdMoves < s.knightAfter ? `Wait: move ${s.knightAfter + 1}` : down(s.knightBehind);
   }
 }
 

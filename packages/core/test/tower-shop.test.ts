@@ -72,8 +72,8 @@ describe("each item's state on the card (nothing hidden: greyed with why)", () =
   it("the waiting words name one condition at a time, and \"down\" is the one word for being behind (the review of #1283)", () => {
     const p = TOWER_SHOP.pieces;
     expect(p.bishopBehind).toBe(2);
-    expect([0, p.bishopAfter - 1, p.bishopAfter, 30].map((m) => pieceItemWait("reinforcement-bishop", m))).toEqual(["Wait: move 10", "Wait: move 10", "Wait: 2 pawns down", "Wait: 2 pawns down"]);
-    expect([0, p.knightAfter - 1, p.knightAfter, 30].map((m) => pieceItemWait("comeback-knight", m))).toEqual(["Wait: move 12", "Wait: move 12", "Wait: 2 pawns down", "Wait: 2 pawns down"]);
+    expect([0, p.bishopAfter - 1, p.bishopAfter, 30].map((m) => pieceItemWait("reinforcement-bishop", m))).toEqual(["Wait: move 11", "Wait: move 11", "Wait: 2 pawns down", "Wait: 2 pawns down"]);
+    expect([0, p.knightAfter - 1, p.knightAfter, 30].map((m) => pieceItemWait("comeback-knight", m))).toEqual(["Wait: move 13", "Wait: move 13", "Wait: 2 pawns down", "Wait: 2 pawns down"]);
     expect([0, 30].map((m) => pieceItemWait("extra-pawn", m))).toEqual(["Wait: a pawn lost", "Wait: a pawn lost"]);
     // (The cards say the same: "2 or more pawns down", never "behind".)
     expect(TOWER_SHOP.items["reinforcement-bishop"].line).toBe("A bishop joins your back rank if you're 2 or more pawns down after your 10th move.");

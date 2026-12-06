@@ -10,10 +10,12 @@ import { ItemPiece } from "./TowerItem.tsx";
  * state has the item landed as its moment begins, and the screen shows it landing only as the piece comes down (LESSONS, "A storm that
  * showed before its scene": a layer drawn from the rules' state waits for its moment too).
  */
-function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: number; square: string }): number | null {
-  // (Landed as this turn began: while he still "thinks" over it (the step's engines), its moment is still to come.)
+export function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: number; square: string }): number | null {
   if (landed.at !== boss.crowdMoves || phase.kind !== "boss") return null;
-  if (phase.thinking || phase.intro || !phase.until) return Infinity;
+  // (Landed as this turn began, with no moment playing now: while he still "thinks" over it (the step's engines; solo's match shows the
+  // runner's state, the screen its snapshot from before), its moment is still to come. One the screen's own view has landed already
+  // played before this screen: a party's first item while the second is weighed stays lit. The delta review of #1283, finding 2.)
+  if (phase.thinking || phase.intro || !phase.until) return phase.boss.towerItems?.some((i) => i.landed?.at === landed.at && i.landed.square === landed.square) ? null : Infinity;
   // (Its own moment, by its square: a party's second item can land at the same turn's start, after the first. The review of #1283.)
   const m = momentsOf(boss, phase.until).find((x) => x.kind === "item" && x.square === landed.square);
   return m ? m.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs : null;
