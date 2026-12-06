@@ -638,7 +638,7 @@ test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on
   }
 });
 
-test("Settings' 1 V 1 (Dec 6): Show my flag is on with the country you connected from; off greys Country and the server keeps it; a country picked stays", { tag: "@phone-only" }, async ({ page }) => {
+test("Settings' 1 V 1 (Dec 6): Show my flag is on with the country you connected from; off grays Country and the server keeps it; a country picked stays", { tag: "@phone-only" }, async ({ page }) => {
   await page.goto("/settings");
   const section = page.locator(".fd-section", { has: page.getByRole("heading", { name: "1 V 1", exact: true }) });
   const show = section.getByRole("switch", { name: /^Show my flag/ });
@@ -658,7 +658,7 @@ test("Settings' 1 V 1 (Dec 6): Show my flag is on with the country you connected
     );
   const before = await rows();
   expect(before).toHaveLength(2);
-  // Off: Country greys where it is (nothing hidden, nothing moves), and the server keeps it.
+  // Off: Country grays where it is (nothing hidden, nothing moves), and the server keeps it.
   await show.click();
   await expect(show).not.toBeChecked();
   await expect(country).toBeDisabled();

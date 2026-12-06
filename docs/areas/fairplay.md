@@ -281,7 +281,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd
-  (`crowd`, `crowdFound`, `picks` in their judged moves) leaves residents' picks out; a resident's own rows keep everyone.
+  (`crowd`, `crowdFound`, `picks` in their judged moves) leaves residents' picks out; a resident's own rows keep everyone. Each resident
+  shows a 1 v 1 flag of its own (Dec 6, [country flags](../decisions/2026-12-06-country-flags.md)): core's `residentCountry`, a country
+  of its home region by `RESIDENTS.regions[].countries` from its name, saved by the residents route before its first GET `/api/me`, so a
+  pooled player, who meets mostly residents, never sees the residents' host's one country on every opponent.
 - **Deleting an account never gets around fair play** (`account-data.ts`; [accounts.md](accounts.md)). A banned,
   in-review or pooled account's case, log, hashed identities and device markers stay under its old id; its judged moves, match
   summaries and appeals go. A new account with one of its identities is banned again, or goes to review or the pool (`banCheck`).

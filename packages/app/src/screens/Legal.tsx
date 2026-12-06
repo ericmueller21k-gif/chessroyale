@@ -142,8 +142,8 @@ export function Privacy() {
         title="Your country"
         what={
           <p>
-            The country you first played from, as Cloudflare sees your connection, or the one you pick in Settings. Its flag shows after
-            your name in 1 v 1 games, and you can turn it off in Settings (Show my flag).
+            The country you were connecting from when we first saw your account, as Cloudflare reports it, or the one you pick in
+            Settings. Its flag shows after your name in 1 v 1 games, and you can turn it off with Show my flag in Settings.
           </p>
         }
         why="to show your flag in 1 v 1 games."
@@ -311,8 +311,8 @@ export function Privacy() {
       <h3>Why we're allowed to</h3>
       <p>
         For EU and UK players, the legal bases are these. Running the game and your account is needed to provide what you asked for.
-        Keeping matches fair, stopping cheating and ban dodging, fixing bugs and keeping the servers safe are our legitimate interests,
-        and every player's; they never override your rights, and you can object (below). We also keep what the law requires. Nothing
+        Keeping matches fair, stopping cheating and ban dodging, fixing bugs, keeping the servers safe and showing your country's flag in
+        1 v 1 games are our legitimate interests, and every player's; they never override your rights, and you can object (below). We also keep what the law requires. Nothing
         is based on consent, because there are no ads, no ad tracking and no analytics.
       </p>
 

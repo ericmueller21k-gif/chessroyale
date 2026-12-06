@@ -14,9 +14,9 @@ every note of music is HunChess's own, made for the game: no notice is needed.)
   Andersson): SIL Open Font License 1.1.
 - country-flag-emoji-polyfill (TalkJS, https://github.com/talkjs/country-flag-emoji-polyfill): MIT license. On Windows,
   which draws no flag emoji, its font, Twemoji Country Flags, draws the flags after players' names in 1 v 1. The flags'
-  art is Twemoji's (Copyright 2019 Twitter, Inc and other contributors, https://github.com/twitter/twemoji), used
-  unchanged under the Creative Commons Attribution 4.0 International license (CC BY 4.0,
-  https://creativecommons.org/licenses/by/4.0/).
+  art is Twemoji's (Copyright 2019 Twitter, Inc and other contributors, https://github.com/twitter/twemoji), under the
+  Creative Commons Attribution 4.0 International license (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/).
+  TalkJS converted the art into the font, and we serve that font unchanged.
 
 ================================================================================================================
 Preact
@@ -220,6 +220,6 @@ SOFTWARE.
 
 The flag art in the Twemoji Country Flags font comes from Twemoji
 (https://github.com/twitter/twemoji), Copyright 2019 Twitter, Inc and other
-contributors, used and redistributed unchanged under the Creative Commons
-Attribution 4.0 International license:
+contributors, under the Creative Commons Attribution 4.0 International license:
 https://creativecommons.org/licenses/by/4.0/legalcode
+TalkJS converted the art into this font, and we redistribute that font unchanged.

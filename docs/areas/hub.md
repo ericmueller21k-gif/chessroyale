@@ -391,9 +391,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   and Crowd's "50 v 50 / Everyone moves" choice (Crowd is always team turns). A device's old picks (`brc.pace`,
   `brc.crowdTurns`) are no longer read.
 - **Settings, in order** (the overhaul, Eric, Oct 15: "smoothness, quickness, with some variety offered";
-  [docs/decisions/2026-10-15-settings-overhaul.md](../decisions/2026-10-15-settings-overhaul.md)): THEME · SOUND
-  (sound on or off, Move, Capture and Reveal sound) · BOARD (Board colors, Animations, Motion trail) · QUICK CHAT · FRIENDS · HOW TO
-  PLAY · ACCOUNT · PRIVACY AND TERMS · **TESTING**, shown only to admins (`profile.admin`, ADMIN_EMAILS). Gone the same
+  [docs/decisions/2026-10-15-settings-overhaul.md](../decisions/2026-10-15-settings-overhaul.md); as of Dec 6): THE APP (install,
+  Nov 20) · THEME · SOUND (sound on or off, Music, Vibration, Move, Capture and Reveal sound) · BOARD (Board colors, Animations, Motion
+  trail, Premoves, Arrows and highlights) · 1 V 1 (Show my flag, Country; Dec 6, [accounts.md](accounts.md)) · SQUADS (Quick board
+  jump) · CHAT (typed chat's opt-in) · QUICK CHAT · HOW TO PLAY (the HunChess Handbook, with the privacy policy and terms in it since
+  Dec 1) · HELP (the feedback sheet) · ACCOUNT · EMAIL (account and game updates; events, sponsors and offers) · **TESTING**, shown only
+  to admins (`profile.admin`, ADMIN_EMAILS). Gone the same
   day: the pre-game votes' switch (always on; `?augments=0` is a test switch), Classic's
   opening moves stepper (Classic plays its default), the sound lab (`?soundlab`: its choice is the Reveal sound).
 - **Board colors** (Oct 18): three small boards side by side, Classic, Green and Gold, each a few squares in its own colors

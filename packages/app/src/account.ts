@@ -1057,18 +1057,24 @@ export function noteGuestCrowdPlayed(): void {
  */
 let flagSaves: Promise<unknown> = Promise.resolve();
 let flagAsked = 0;
+/** While saves are in flight: how many, and the flag as the server last had it (its last answer, or the rows before the first change). */
+let flagPending = 0;
+let flagStored: Flag | null = null;
 export async function saveFlag(patch: { show?: boolean; country?: string }): Promise<void> {
   const p = state.profile;
   if (!p?.flag) return;
-  const before = p.flag;
+  if (!flagPending++) flagStored = p.flag;
   const n = ++flagAsked;
-  set({ profile: { ...p, flag: { ...before, ...patch } } });
+  set({ profile: { ...p, flag: { ...p.flag, ...patch } } });
   const save = flagSaves.then(() => api<{ flag: Flag }>("/api/me/flag", { method: "POST", body: JSON.stringify(patch) }));
   flagSaves = save.catch(() => undefined);
   const flag = await save.then((a) => a.flag).catch(() => null);
+  flagPending--;
+  if (flag) flagStored = flag;
   const now = state.profile;
   if (n !== flagAsked || !now || now.user.id !== p.user.id) return;
-  set({ profile: { ...now, flag: flag ?? before } });
+  // (Two quick changes that both failed go back to before the first, never to the first's unsaved state: #1290's review.)
+  set({ profile: { ...now, flag: flag ?? flagStored ?? p.flag } });
 }
 
 /** Settings' email rows (Dec 2): a signed-in account's choices, either or both. Not saved (offline, an error): the rows show what's stored. */

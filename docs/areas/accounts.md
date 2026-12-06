@@ -267,9 +267,12 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **The 1 v 1 flag** (Dec 6; [2026-12-06-country-flags.md](../decisions/2026-12-06-country-flags.md)): `users.country` (two capital
   letters, core's `COUNTRY_CODES`) and `users.flag_off` (1 off; NULL on, the default). The country is the request's (`countryOf`,
   Cloudflare's) the first time GET or POST `/api/me` sees the account (`profile`'s `country`), saved once, so travel or a VPN never changes
-  it; XX and T1 save nothing. Settings → 1 V 1 ("Show my flag", "Country", greyed while off) posts `/api/me/flag {show?, country?}`, any
-  account's, a guest's and a too-young device's too. GET `/api/me` answers `flag: {country, show}`. Others see it only in 1 v 1's strips
-  ([ranked.md](ranked.md)). The download's account row has both; deleting removes the row. Tests: `server/test/country-flag.test.ts`.
+  it; XX and T1 save nothing. Settings → 1 V 1 ("Show my flag", "Country", grayed while off) posts `/api/me/flag {show?, country?}`, any
+  account's, a guest's and a too-young device's too. GET `/api/me` answers `flag: {country, show}` (the country stored, even when another
+  load saved first). A guest signing in to an existing account carries its "Show my flag" off, and its country only where the account
+  has none. A resident's country is its own (`residentCountry`, saved by the residents route first: [fairplay.md](fairplay.md),
+  "Residents"). Others see it only in 1 v 1's strips ([ranked.md](ranked.md)). The download's account row has both; deleting removes the
+  row. Tests: `server/test/country-flag.test.ts`, `residents.test.ts`, `residents-program.test.ts`.
 - **Names** pass the server's name filter (since Dec 3 chat's list, and no invisible characters or direction overrides:
   [chat.md](chat.md), "Moderation"; one check, `accounts.ts` `checkName`): a profile can't take such a name, and a lobby or Squads
   seat asked for with one is "Player N". A moderator can reset a name and icon from the player's page on fair play's review page,

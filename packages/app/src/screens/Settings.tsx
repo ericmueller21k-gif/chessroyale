@@ -245,12 +245,6 @@ function TowerFloorJump() {
   );
 }
 
-/**
- * Settings (Eric, Oct 15: "smoothness, quickness, with some variety offered"): the theme, sound (the move, capture and
- * reveal sounds, vibration), the board (its colors, animations, motion trail, premoves, arrows and highlights), quick chat,
- * friends, how to play (the HunChess Handbook, with the privacy policy and terms in it: Eric, Dec 1), help (the feedback sheet:
- * bugs, feedback, ideas), installing and your sign-in; and for admins, testing (practice mode, the eval bar, and the shelved Auto chess demo).
- */
 let countries: { code: string; label: string }[] | null = null;
 /** Every country the picker offers, by name, each with its flag ("🇺🇸 United States"). */
 function countryOptions() {
@@ -262,7 +256,7 @@ function countryOptions() {
 
 /**
  * 1 v 1's flag (Dec 6; docs/decisions/2026-12-06-country-flags.md): "Show my flag" (on by default) and the country it shows, first the
- * one you connected from. The country greys while the flag is off, and both grey until your account has loaded. A guest's too.
+ * one you connected from. The country grays while the flag is off, and both gray until your account has loaded. A guest's too.
  */
 function FlagChoice({ flag }: { flag: Flag | undefined }) {
   flagFont();
@@ -276,7 +270,7 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
       <label class={`fd-toggle fd-country${off ? " disabled" : ""}`}>
         <span class="fd-toggle-text">
           <strong>Country</strong>
-          <span>{country ? "We guessed it from where you first played. Change it here if it's wrong." : "Pick the country whose flag shows after your name."}</span>
+          <span>{country ? "We guessed it from where you were connecting. Change it here if it's wrong." : "Pick the country whose flag shows after your name."}</span>
         </span>
         <select aria-label="Country" value={country ?? ""} disabled={off} onChange={(e) => void saveFlag({ country: e.currentTarget.value })}>
           {!country && (
@@ -295,6 +289,12 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
   );
 }
 
+/**
+ * Settings (Eric, Oct 15: "smoothness, quickness, with some variety offered"): the theme, sound (the move, capture and
+ * reveal sounds, vibration), the board (its colors, animations, motion trail, premoves, arrows and highlights), quick chat,
+ * friends, how to play (the HunChess Handbook, with the privacy policy and terms in it: Eric, Dec 1), help (the feedback sheet:
+ * bugs, feedback, ideas), installing and your sign-in; and for admins, testing (practice mode, the eval bar, and the shelved Auto chess demo).
+ */
 export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: () => void; onHandbook?: () => void; onAutoChess?: () => void }) {
   const { config, profile, failed } = useAccount();
   const [, rerender] = useState(0);
