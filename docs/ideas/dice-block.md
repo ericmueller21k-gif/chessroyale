@@ -25,7 +25,8 @@ The phone GIFs are 390 × 844 and the laptop GIFs are 1366 × 768 shown at 60%, 
   shadow shrinks as it rises.
 - It pops in (0.3 s), then tumbles for 2.5 s: two turns on one axis and three on the other, easing out. One tick plays each quarter turn
   it passes, timed from the easing curve once, so the ticks slow down with it.
-- Every face shows a gold **?** while it tumbles. At 72% of the tumble the ?s fade to the faces, greyed where a face can't land.
+- Every face shows its real outcome the whole time, while it tumbles too (Eric, Dec 6: no question marks; the faces show what's on
+  them): the pawn, knight, bishop, rook, queen and the boss move's mark. A face that can't land is gray from the start.
 - It lands with a small squash, the face lights, a gold burst plays behind it and a ribbon says "Pawn!" ("Rook!", "Boss move!").
 - **A piece:** the cube shrinks away, the square lights, and the piece arcs out of it and drops onto its square with a thump (0.65 s,
   like the item landing's fall). About 1.3 s later the boss says a line.
