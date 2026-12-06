@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 6 10:29: #1294 audit A wording MERGED (137/0/0).
 - Dec 6 10:24: Audit D (cosmetics from the server; xhigh, full lane) brief notes/briefs/audit-job-d.md; starting on weekly usage.
 - Dec 6 10:20: #1292 audit A MERGED (3a247fb7; full run 1374/0/0, review MERGE). Wording follow-up (Minors 1+3) PR #1294, light lane, subscribed. Open follow-ups: Crowd Extra-time question; economy note (day-3 key cadence) is Eric-level only if it matters. Weekly slot free now: next audits D (xhigh) etc.
 - Dec 6 10:12: #1293 profile Back loop MERGED (e9edaa7c, PR run 137/0/0 flaky 0). Main run covers it. Eric told. Crates tab build API session_01JuCWRvsXqS5cMPEFusURG4 running.
