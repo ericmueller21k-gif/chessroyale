@@ -670,13 +670,12 @@ export const TOWN_FEEL = {
   nameFullAt: 2,
   /** It rises this many pixels as it fades in. */
   nameRise: 6,
-  /** The game writes each home's name on its sign board, in its own small pixel capitals (sign-font.ts)... */
-  signNames: true,
   /**
-   * ...when its letters would be at least this many CSS pixels tall (else the board stays blank). (Slice 1: 6, in the
-   * game's Press Start 2P, a font twice as wide: the meadow's sign stayed blank at the zoomed-out view.)
+   * The game writes each home's name on its sign board, in its own small pixel capitals (sign-font.ts), at the front's own scale: far
+   * away it's small, as the building is (Dec 6, Eric: "it should just get smaller, just like the whole building"; until then it was blank
+   * under 4.5 CSS pixels a capital, `signMinCap`).
    */
-  signMinCap: 4.5,
+  signNames: true,
 
   // ---- The statues (Eric, Oct 26: "when you walk up to their statue it zooms in close and on the statue their quote
   // renders in on the structure supporting their statue").

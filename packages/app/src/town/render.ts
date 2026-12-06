@@ -2698,27 +2698,21 @@ export class Renderer {
   private writeSignT(i: number, sign: { x: number; y: number; w: number; h: number }, px: number, alpha: number): void {
     const { ctx, DPR } = this;
     const sg = this.signs[i]!;
+    // (Dec 6, Eric: the lettering is part of the sign, so it grows and shrinks with the building, smoothly. Until then it was drawn at a
+    // whole number of device pixels a font pixel, so it stepped by a third at a time as the front shrank smoothly, and went blank under
+    // `signMinCap`. Now: CSS pixels a font pixel as the front's own scale gives them, through the front's own affine, and its pixels
+    // smoothed when they're small, as the front's are.)
     const fit = Math.min((sign.w * px) / sg.w, (sign.h * px) / sg.h) * 0.94;
-    const s = Math.floor(fit * DPR + 0.25);
-    if (s < 1 || (s / DPR) * CAP < TOWN_FEEL.signMinCap) return;
     const art = this.signArt(sg);
     if (!art) return;
     // (In the picture's pixels: the lettering's CSS size over the front's scale.)
-    const w = (sg.w * s) / DPR / px;
-    const h = (sg.h * s) / DPR / px;
+    const w = (sg.w * fit) / px;
+    const h = (sg.h * fit) / px;
     const m = this.M;
-    // (Snapped, round 4: the lettering's corner on a whole device pixel, and level when the front's slant over it is under 2%, so the
-    // letters stay crisp and don't shimmer as the camera glides; they still lean with a front seen at a slant.)
-    const lx = sign.x + (sign.w - w) / 2;
-    const ly = sign.y + (sign.h - h) / 2;
-    const level = Math.abs(m[1]!) < 0.02 * Math.abs(m[0]!);
-    const tx = Math.round(DPR * (m[0]! * lx + m[2]! * ly + m[4]!));
-    const ty = Math.round(DPR * (m[1]! * lx + m[3]! * ly + m[5]!));
-    ctx.setTransform(DPR * m[0]!, level ? 0 : DPR * m[1]!, DPR * m[2]!, DPR * m[3]!, tx, ty);
+    ctx.setTransform(DPR * m[0]!, DPR * m[1]!, DPR * m[2]!, DPR * m[3]!, DPR * m[4]!, DPR * m[5]!);
     ctx.globalAlpha = alpha;
-    // (Nov 25: the one picture at its font's own pixels, `s` times over, nearest: the same pixels as a picture drawn at `s`.)
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(art, 0, 0, w, h);
+    ctx.imageSmoothingEnabled = fit < 1.5;
+    ctx.drawImage(art, sign.x + (sign.w - w) / 2, sign.y + (sign.h - h) / 2, w, h);
     ctx.imageSmoothingEnabled = true;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalAlpha = 1;
@@ -3998,23 +3992,21 @@ export class Renderer {
   }
 
   /**
-   * Writes a home's name on its sign's face (fx, fy, fw, fh) in the signs' pixel capitals (sign-font.ts), on one line
-   * or two, as big as fits in whole device pixels, and only when its letters are big enough to read (`signMinCap`);
-   * else the board stays blank. One picture a sign, at its font's own pixels (`signArt`), drawn `s` times over, nearest (Nov 25).
+   * Writes a home's name on its sign's face (fx, fy, fw, fh) in the signs' pixel capitals (sign-font.ts), on one line or two, as big as
+   * fits. One picture a sign, at its font's own pixels (`signArt`), drawn at the front's own scale (Dec 6: part of the sign, growing and
+   * shrinking with the building smoothly; `writeSignT`), its pixels smoothed when small, as the front's are.
    */
   private writeSign(i: number, fx: number, fy: number, fw: number, fh: number, alpha: number): void {
-    const { ctx, DPR } = this;
+    const { ctx } = this;
     const sg = this.signs[i]!;
     const fit = Math.min(fw / sg.w, fh / sg.h) * 0.94; // CSS pixels a font pixel
-    const s = Math.floor(fit * DPR + 0.25); // device pixels a font pixel, whole, so the letters stay crisp
-    if (s < 1 || (s / DPR) * CAP < TOWN_FEEL.signMinCap) return;
     const art = this.signArt(sg);
     if (!art) return;
-    const w = (sg.w * s) / DPR;
-    const h = (sg.h * s) / DPR;
+    const w = sg.w * fit;
+    const h = sg.h * fit;
     ctx.globalAlpha = alpha;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(art, Math.round((fx + (fw - w) / 2) * DPR) / DPR, Math.round((fy + (fh - h) / 2) * DPR) / DPR, w, h);
+    ctx.imageSmoothingEnabled = fit < 1.5;
+    ctx.drawImage(art, fx + (fw - w) / 2, fy + (fh - h) / 2, w, h);
   }
 
   /**
