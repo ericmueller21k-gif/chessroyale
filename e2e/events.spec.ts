@@ -60,7 +60,10 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Back
   await expect(page.locator(".ev-signed")).toContainText("Checked in");
   await expect(page.locator(".ev-whos .ev-row")).toHaveCount(8);
 
-  // It starts: round 1 paired, and you're pulled into your game.
+  // It starts: round 1 paired, and you're pulled into your game, here out of Auto chess (audit pass 3, item 31: Back to the event then
+  // landed back in Auto chess).
+  await page.goto("/autochess?nolanding&noevents&debug");
+  await expect(page.locator(".ac-root")).toBeVisible();
   await localSql(page, `UPDATE events SET starts_at = ${Date.now() - 1000} WHERE id = '${id}'`);
   expect((await page.request.post(`/api/events/${id}/wake`, { data: {} })).ok()).toBe(true);
   await expect(page.locator(".duel-screen")).toBeVisible({ timeout: 30_000 });
@@ -83,6 +86,8 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Back
   // Back to the event: your point in the standings.
   await page.getByRole("button", { name: "Back to the event" }).click();
   await expect(page).toHaveURL(new RegExp(`/events/${id}`));
+  await expect(page.locator(".ev-page")).toBeVisible();
+  await expect(page.locator(".ac-root")).toHaveCount(0);
   const mine = page.locator(".ev-row.you").first();
   await expect(mine.locator(".ev-score strong")).toHaveText("1", { timeout: 20_000 });
 

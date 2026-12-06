@@ -1043,6 +1043,12 @@ export function App() {
       return { session: d, stand };
     });
   };
+  /** The spectator view ended where it is (its socket closed), with nowhere of its own to go back to. */
+  const endWatch = () => {
+    watchingRef.current?.session.dispose();
+    watchingRef.current = null;
+    setWatching(null);
+  };
   /** The town opening now is back from a Spectate (read once by the town as it opens: the same visit, no "entered" line; #1027, N9). */
   const townFromWatch = useRef(false);
   const fromWatchOnce = () => {
@@ -1054,15 +1060,9 @@ export function App() {
   const backFromWatch = () => {
     const w = watchingRef.current;
     if (!w) return;
-    if (w.event) {
-      w.session.dispose();
-      setWatching(null);
-      openEvent(w.event);
-      return;
-    }
+    if (w.event) return openEvent(w.event);
     townFromWatch.current = true;
-    w.session.dispose();
-    setWatching(null);
+    endWatch();
     setTownSeat(null);
     setTownStand(w.stand ?? null);
     setShowTown(true);
@@ -1113,6 +1113,8 @@ export function App() {
     duelQueue?.cancel();
     searchFoundAlert();
     setEventView(null);
+    // (A game you were watching ends as you're pulled in: its socket isn't kept open through your own game. Audit pass 3, item 31.)
+    endWatch();
     joinDuel(g.code);
   }, [yourCupGame?.code, yourCupGame?.over, eventsList]);
 
@@ -2262,6 +2264,11 @@ export function App() {
     setShowFriends(false);
     setShowLadder(false);
     setEventView(null);
+    // (Auto chess, the Colosseum and a game watched are left too: audit pass 3, item 31, a Weekly Cup game pulled you out of one, and
+    // Back to the event or Home then landed back in it, a watched game's socket still open.)
+    setShowAutoChess(false);
+    setShowColosseum(false);
+    endWatch();
     // (The address follows the page as it draws: front-steps.ts, syncStep.)
   };
   const nav: FrontNav = {

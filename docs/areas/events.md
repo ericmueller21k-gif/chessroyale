@@ -108,7 +108,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   row pinned; every game with Watch; the podium at the end. A phone has tabs for standings and games. Past winners
   (`/events/past`) lists the last 10 events' top 3.
 - **Your game.** When a round pairs, the app pulls you into your game wherever you are (unless you're in another match or Squads). The
-  title reads "Weekly Cup · Round N · Board M". The end screen's first button is Back to the event.
+  title reads "Weekly Cup · Round N · Board M". The end screen's first button is Back to the event. Pulled in from Auto chess, the
+  Colosseum or a game you were watching, that page is left (a watched game's socket closed as you're pulled in), so Back to the event
+  and Home land where they say (Dec 6, audit C, item 31: `goHome` in App.tsx).
 - **The live window** on a computer's home features board 1 of the round being played while an event runs, and the final round's
   board 1 when it comes.
 - **Kill switch:** `PAUSE_EVENTS` ("events" in `PAUSABLE`). Sign-up and the pop-up stop, and an event due to start is cancelled with
