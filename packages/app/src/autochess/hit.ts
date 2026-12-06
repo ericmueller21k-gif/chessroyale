@@ -44,8 +44,8 @@ export function firers(fen: string, color: Color): { square: string; kind: FireK
 }
 
 /**
- * The damage split across the pieces that fire, by their values: whole numbers by largest remainder (ties to the dearer piece, then the
- * first), so the shares add up to `damage` and a dearer piece never gets less than a cheaper one. When the damage is at least the number of
+ * The damage split across the pieces that fire, by their values: whole numbers by largest remainder (ties to the pricier piece, then the
+ * first), so the shares add up to `damage` and a pricier piece never gets less than a cheaper one. When the damage is at least the number of
  * pieces every piece gets at least 1 (taken from the biggest share, the cheapest of those); below that, the cheapest get 0.
  */
 export function splitDamage(kinds: readonly FireKind[], damage: number, cfg: AutoChessSettings = AUTOCHESS): number[] {

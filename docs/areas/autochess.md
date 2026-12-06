@@ -62,7 +62,7 @@ chess (shelved demo) ›"). Why it is the way it is: [docs/decisions/2026-10-19-
   every piece of theirs is a plain circle, **pawns too**, **live** (the 2 s delay is gone). **Every 3 s (3 to 27 s: nine ticks) one piece
   is revealed, piece for piece by kind:** pawn with pawn, knight or bishop with knight or bishop, rook with rook, queen with queen
   (`revealGroups`). A piece shows only when the other side has an unrevealed piece of its group to show back, so unmatched (often the
-  dearer) pieces stay hidden until the move step; kings are never hidden. In each group the two sides' pieces pair up in the order they
+  pricier) pieces stay hidden until the move step; kings are never hidden. In each group the two sides' pieces pair up in the order they
   were placed; the pair whose later piece came first opens first; **placing first pays**: the later placer's piece shows first, the
   first placer's on the next tick (a sold piece leaves its pair: the next of its group answers, or with none the pair breaks). A revealed
   piece of theirs stays shown, with a gold ring and a ping. **Yours:** a piece the opponent hasn't seen yet is **slightly grayed**

@@ -9,6 +9,8 @@ record it in a new file in `docs/decisions/`.
 
 American English everywhere: game text, lines, FAQ, docs, commits, PR text and chat (Eric, Oct 13). New code uses US
 spelling in names too; older names (e.g. `colour`) stay until touched.
+**American words, not only spellings (Eric, Dec 6, the fourth time he's asked):** no "dearer" (say pricier), "whilst", "amongst",
+"fortnight", or "sat"/"stood" for sitting/standing. Eric is American; nothing we write is in British English, chat included.
 
 **Writing what players read (Eric, Dec 1, a standing rule): `docs/rules/writing.md`.** Whole, plain sentences with only what the
 reader needs: no tag-on fragments ("…, nothing else.", "…, never cheap."), no "X, not Y" slogans, no over-explaining. Read it before
