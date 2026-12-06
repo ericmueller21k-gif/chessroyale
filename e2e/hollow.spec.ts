@@ -514,9 +514,9 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
   expect(await myPoints(page)).toBe(-55);
   expect((await powers(page)).lightsAt).toBe(2);
   // 1 of 6 is under the line: after his move, the server asked the host's engine for his extra one, before your turn,
-  // and played what it answered. The engine finds one in most positions, but not in all: with no quiet move within
-  // the cap he skips it (extraMoveFrom; after 1.e4 e5 2.d4 Nf6, for one). His replies are his brain's, so the position
-  // isn't the test's to choose: the outcome must be the host's answer (docs/decisions/2026-10-15-flaky-e2e-batch.md).
+  // and played what it answered: within the cap, else the quiet move closest to it (sureExtraMoveFrom; audit pass 3, item 25);
+  // he skips it only with no quiet move at all (the host answers ""). His replies are his brain's, so the position isn't the
+  // test's to choose: the outcome must be the host's answer (docs/decisions/2026-10-15-flaky-e2e-batch.md).
   // (The solo test above checks a played one, after 1.e4.)
   expect(extraAnswer, "the host answered the extra move's request").not.toBeNull();
   const end = await page.evaluate(() => (window as any).match.boss);
