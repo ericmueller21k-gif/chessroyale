@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { BATTLE_TOWER, TOWER_SHOP, floorBossCount, floorTickets } from "@chessroyale/core";
+import { BATTLE_TOWER, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId } from "./helpers.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
@@ -293,6 +293,14 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
 
 test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop (your tickets, three items greyed Coming soon, when they change), Talk has him say a line, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
   await intoTower(page);
+  // (The shop resting (PAUSE_SHOP, which the local server can't turn on mid-run): its GET says `paused`, and a Buy greys with why. The
+  // card as the server sends it, `paused` set and its first item one you could buy otherwise. The review of #1276, m4.)
+  await page.route("**/api/tower/shop", async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { items: { state: string }[] };
+    body.items[0]!.state = "buy";
+    await route.fulfill({ response: res, json: { ...body, paused: true } });
+  });
   const shop = await tapRoom(page, "aside", "Shop");
   // (His card shows with you in front of his counter.)
   expect(await page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ near: true });
@@ -304,12 +312,15 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   await expect(shop.getByTestId("tower-tickets")).toHaveText("0 tickets");
   const items = shop.locator(".tws-item");
   await expect(items).toHaveCount(TOWER_SHOP.show);
-  for (const it of await items.all()) {
+  for (const [k, it] of (await items.all()).entries()) {
     const id = (await it.getAttribute("data-item")) as keyof typeof TOWER_SHOP.items;
     await expect(it.getByRole("button")).toBeDisabled();
-    await expect(it.getByRole("button")).toHaveText(TOWER_SHOP.items[id].ready ? (TOWER_SHOP.items[id].unlockAfter > 0 ? `Unlocks after floor ${TOWER_SHOP.items[id].unlockAfter}` : "Not enough tickets") : "Coming soon");
+    const note = TOWER_SHOP.items[id].ready ? (TOWER_SHOP.items[id].unlockAfter > 0 ? `Unlocks after floor ${TOWER_SHOP.items[id].unlockAfter}` : "Not enough tickets") : "Coming soon";
+    await expect(it.getByRole("button")).toHaveText(k === 0 ? "Shop resting" : note);
   }
-  await expect(shop.locator(".tws-foot")).toHaveText("New items each time you clear a floor.");
+  // (Why, under the items: the paused line in the card's foot, while the shop rests.)
+  await expect(shop.locator(".tws-foot")).toHaveText(pausedLine("shop"));
+  await page.unroute("**/api/tower/shop");
   const box = (await shop.boundingBox())!;
   const view = page.viewportSize()!;
   expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height, "the card whole on screen").toBe(true);
@@ -1175,6 +1186,13 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
         const chip = document.querySelector(".tw-strip .ti-chip");
         const state = chip?.getAttribute("data-landed") ?? "";
         if (state && w.__item.chip.at(-1) !== state) w.__item.chip.push(state);
+        // (Its widest words, waiting, whole on its line and clear of the hearts: LESSONS, "Cut names that lost their chips".)
+        if (state === "0" && !w.__item.fit) {
+          const words = chip!.querySelector(".ti-words") as HTMLElement;
+          const r = chip!.getBoundingClientRect();
+          const h = document.querySelector(".tw-strip-lives")?.getBoundingClientRect();
+          w.__item.fit = { cut: words.scrollWidth - words.clientWidth, hearts: !!h && r.left < h.right && r.right > h.left && r.top < h.bottom && r.bottom > h.top };
+        }
         const words = chip?.getAttribute("aria-label") ?? "";
         if (words && w.__item.words.at(-1) !== words) w.__item.words.push(words);
         const b = document.querySelector(".pm-item .fight-banner");
@@ -1200,6 +1218,7 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
     expect(seen.words, it.id).toEqual([`${name}: ${it.wait}`, `${name}: landed`]);
     expect(seen.banner, it.id).toBe(`Tower item: ${name.toUpperCase()}! ${{ "extra-pawn": "A pawn joins your side", "reinforcement-bishop": "A bishop joins your back rank", "comeback-knight": "A knight joins your side" }[it.id]}`);
     expect(seen.drop, it.id).toBe(true);
+    expect(seen.fit, it.id).toEqual({ cut: 0, hearts: false });
     // (Greyed under its banner: the chip lights as the piece comes down, never as the rules' state changes.)
     expect(seen.chipAtBanner, it.id).toBe("0");
     const landed = await page.evaluate(() => (window as any).match.boss.towerItems[0].landed);

@@ -7,6 +7,11 @@ import "../tower.css";
 
 /** The card's line under the items, until a buy answers (Eric, Dec 5: the three re-roll each time you clear a floor). */
 export const SHOP_FOOT = "New items each time you clear a floor.";
+/**
+ * A Buy's words while the shop rests (PAUSE_SHOP; the review of #1276, m4): greyed, with the paused line itself under the items in the foot,
+ * as the button's one line holds only these.
+ */
+export const SHOP_RESTING = "Shop resting";
 
 /**
  * The seal's shop's card (Eric, Dec 5: "a rotating shop"; docs/decisions/2026-12-05-tower-tickets.md): your tickets, the three items on
@@ -65,13 +70,13 @@ export function TowerShop({ onTalk }: { onTalk: () => void }) {
             <p class="tws-line">{i?.line ?? " "}</p>
             {/* (While the shop rests (PAUSE_SHOP), a Buy greys with why: nothing hidden. The review of #1276, m4.) */}
             <button type="button" class="town-btn tws-buy" disabled={!i || i.state !== "buy" || busy || !!shop?.paused} onClick={() => i && void buy(i)}>
-              {i ? (itemNote(i) ?? (shop?.paused ? pausedLine("shop") : "Buy")) : " "}
+              {i ? (itemNote(i) ?? (shop?.paused ? SHOP_RESTING : "Buy")) : " "}
             </button>
           </li>
         ))}
       </ul>
       <p class="tws-foot" aria-live="polite">
-        {msg ?? SHOP_FOOT}
+        {msg ?? (shop?.paused ? pausedLine("shop") : SHOP_FOOT)}
       </p>
       <button type="button" class="town-btn primary" onClick={onTalk}>
         Talk
