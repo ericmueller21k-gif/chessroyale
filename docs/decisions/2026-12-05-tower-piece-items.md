@@ -22,9 +22,9 @@ Calls made (Eric can override any):
    review of #1283),** because Eric's goal was a piece that "brings you back without being instantly game-winning". Both the Bishop and
    the Knight then leave you at most 1 pawn up in material. The Bishop's edge is landing from move 10, the Knight's its squares (your half
    of the board). Prices stay for now: the tower shop v2 design re-prices every item. The top line says what each waits for, one condition
-   at a time: "Waiting: move 10" (the Knight's "move 12") until then, then "Waiting: 2 pawns down" (the widest, "Reinforcement Bishop ·
-   Waiting: 2 pawns down", fits a 360 px phone's line: the chip 240 px of the line's 242 in Chromium, in the self-hosted Archivo every
-   device draws alike; the e2e measures it).
+   at a time: "Wait: move 10" (the Knight's "move 12") until then, then "Wait: 2 pawns down" (the widest, "Reinforcement Bishop ·
+   Wait: 2 pawns down", fits a 360 px phone's line: the chip about 225 px of the line's 242. "Waiting:" became "Wait:" on Dec 6: at 240 px,
+   CI's Chromium cut the longer words by 2 px, so the words keep a margin; the e2e measures it).
 5. **"2 pawns down" is material** (pawn 1, knight and bishop 3, rook 5, queen 9), not the engine's score: the same on every device and
    the server with no search, and what the top line can say plainly.
 6. **The Knight's squares are your half of the board** (your ranks 1 to 4); the design didn't say where it lands.
@@ -42,7 +42,7 @@ Calls made (Eric can override any):
 11. **On screen:** the landing is a moment of its own as your turn begins. While the engine weighs the squares the bosses think, as for
     any step of theirs; then the banner names the item ("Tower item" and the piece in the boss's place: it isn't his power), and the piece
     drops onto its square with Alfil's landing's drop and thump. The top line shows your item from the floor's first frame, greyed with
-    what it waits for now ("Waiting: move 10", then "Waiting: 2 pawns down"), lit as the piece comes down: a phone's under "Battle Tower · Floor N", a computer's in the tools'
+    what it waits for now ("Wait: move 10", then "Wait: 2 pawns down"), lit as the piece comes down: a phone's under "Battle Tower · Floor N", a computer's in the tools'
     row beside the board, whose first column was empty.
 12. **Test switch** `?item=1` (TEST_SWITCHES only, a test game): the floor starts with your e-pawn gone and two back-rank squares free, and the
     item's move and material rules hold at once.

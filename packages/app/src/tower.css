@@ -1451,8 +1451,9 @@
   font-size: 16px;
   line-height: 19px;
 }
-/* (10 px on a phone's line: the widest, "Reinforcement Bishop · Waiting: 2 pawns down", takes 240 px of a 360 px phone's 242 px line, in
-   the self-hosted Archivo every device draws alike; every item's words measured there in e2e/battle-tower.spec.ts. Anything longer: shorten
+/* (10 px on a phone's line: the widest, "Reinforcement Bishop · Wait: 2 pawns down", takes about 225 px of a 360 px phone's 242 px line
+   in the self-hosted Archivo. CI's Chromium drew it a few px wider than a desktop's ("Waiting:" cut it by 2 px there, Dec 6), so keep a
+   margin; every item's words measured there in e2e/battle-tower.spec.ts. Anything longer: shorten
    the words.) */
 .ti-chip {
   display: inline-flex;

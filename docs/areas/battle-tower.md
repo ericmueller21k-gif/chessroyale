@@ -234,11 +234,11 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   own (`own`): the banner ("Tower item", the item's name, what it does; the piece in the boss's place: PowerBanner's `by`) until
   `ITEM_BEATS.dropAt`, then the piece falls onto its square with Alfil's landing's drop and thump; the board leaves the piece off until
   then (`itemShownBoard`). The top line shows your item from the floor's first frame, its piece and name, greyed with what it waits for
-  now, one condition at a time (`pieceItemWait(id, crowdMoves)`: the Bishop's "Waiting: move 10" and the Knight's "Waiting: move 12" until
-  then, then "Waiting: 2 pawns down"; the Extra Pawn's "Waiting: a pawn lost"), lit "Landed" as its own moment's piece comes down (by its
+  now, one condition at a time (`pieceItemWait(id, crowdMoves)`: the Bishop's "Wait: move 10" and the Knight's "Wait: move 12" until
+  then, then "Wait: 2 pawns down"; the Extra Pawn's "Wait: a pawn lost"), lit "Landed" as its own moment's piece comes down (by its
   square, never the turn's first item; never as the rules' state changes): a phone's under "Battle Tower · Floor N" (10 px, the hearts
   level with the title), a computer's in the tools' row of the column beside the board (name over state). Checked at every key size: the
-  widest words, "Reinforcement Bishop · Waiting: 2 pawns down", fit a 360 px phone's line, the chip 240 px of its 242 (Dec 6; the e2e
+  widest words, "Reinforcement Bishop · Wait: 2 pawns down", fit a 360 px phone's line, the chip about 225 px of its 242 (Dec 6: "Waiting:" became "Wait:" after CI's Chromium cut the longer words by 2 px; the e2e
   measures every item's words there, and anything longer needs shorter words).
 - **Carried and used (server):** a solo floor's start reads what you carry (`tower-shop.ts` `carriedItem`, `n > 0`) into its fight
   (`Fight.item`) and settings (`towerItems`, holder "you"); a party's START reads every member's (`carriedItems`, holder their account,

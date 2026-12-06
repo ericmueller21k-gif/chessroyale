@@ -1179,9 +1179,9 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
   const uid = await pageAccountId(page);
   // (`waits`: every word the chip can say while it waits, one condition at a time: its move, then 2 pawns down. The review of #1283.)
   const ITEMS = [
-    { id: "reinforcement-bishop", piece: "B", ranks: [1], wait: "Waiting: move 10", waits: ["Waiting: move 10", "Waiting: 2 pawns down"] },
-    { id: "comeback-knight", piece: "N", ranks: [1, 2, 3, 4], wait: "Waiting: move 12", waits: ["Waiting: move 12", "Waiting: 2 pawns down"] },
-    { id: "extra-pawn", piece: "P", ranks: [3], wait: "Waiting: a pawn lost", waits: ["Waiting: a pawn lost"] },
+    { id: "reinforcement-bishop", piece: "B", ranks: [1], wait: "Wait: move 10", waits: ["Wait: move 10", "Wait: 2 pawns down"] },
+    { id: "comeback-knight", piece: "N", ranks: [1, 2, 3, 4], wait: "Wait: move 12", waits: ["Wait: move 12", "Wait: 2 pawns down"] },
+    { id: "extra-pawn", piece: "P", ranks: [3], wait: "Wait: a pawn lost", waits: ["Wait: a pawn lost"] },
   ] as const;
   const held = async (id: string) => (await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = ?", uid, id))[0]?.n ?? 0;
   for (const it of ITEMS) {
@@ -1239,7 +1239,7 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
     await still(page, `item-${it.id}-landed`);
     // (Every word it can say while it waits, at the smallest key size (360 x 640), whole on its line and clear of the hearts: LESSONS,
     // "Cut names that lost their chips". The words go into the chip's own text one at a time, and back. The Bishop's "Reinforcement
-    // Bishop · Waiting: 2 pawns down" is the widest of all.)
+    // Bishop · Wait: 2 pawns down" is the widest of all.)
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: 360, height: 640 });
     await page.waitForTimeout(400);

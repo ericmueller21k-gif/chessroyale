@@ -67,14 +67,14 @@ describe("each item's state on the card (nothing hidden: greyed with why)", () =
     const pieces = ["extra-pawn", "reinforcement-bishop", "comeback-knight"];
     for (const id of TOWER_ITEM_IDS) expect(itemState(towerItem(id), { tickets: 10_000, best: 99, held: 0 }), id).toBe(pieces.includes(id) ? "buy" : "soon");
     expect(Object.keys(PIECE_ITEMS).sort()).toEqual([...pieces].sort());
-    for (const id of pieces) expect(isPieceItem(id) && pieceItemWait(id, 0)).toMatch(/^Waiting: /);
+    for (const id of pieces) expect(isPieceItem(id) && pieceItemWait(id, 0)).toMatch(/^Wait: /);
   });
   it("the waiting words name one condition at a time, and \"down\" is the one word for being behind (the review of #1283)", () => {
     const p = TOWER_SHOP.pieces;
     expect(p.bishopBehind).toBe(2);
-    expect([0, p.bishopAfter - 1, p.bishopAfter, 30].map((m) => pieceItemWait("reinforcement-bishop", m))).toEqual(["Waiting: move 10", "Waiting: move 10", "Waiting: 2 pawns down", "Waiting: 2 pawns down"]);
-    expect([0, p.knightAfter - 1, p.knightAfter, 30].map((m) => pieceItemWait("comeback-knight", m))).toEqual(["Waiting: move 12", "Waiting: move 12", "Waiting: 2 pawns down", "Waiting: 2 pawns down"]);
-    expect([0, 30].map((m) => pieceItemWait("extra-pawn", m))).toEqual(["Waiting: a pawn lost", "Waiting: a pawn lost"]);
+    expect([0, p.bishopAfter - 1, p.bishopAfter, 30].map((m) => pieceItemWait("reinforcement-bishop", m))).toEqual(["Wait: move 10", "Wait: move 10", "Wait: 2 pawns down", "Wait: 2 pawns down"]);
+    expect([0, p.knightAfter - 1, p.knightAfter, 30].map((m) => pieceItemWait("comeback-knight", m))).toEqual(["Wait: move 12", "Wait: move 12", "Wait: 2 pawns down", "Wait: 2 pawns down"]);
+    expect([0, 30].map((m) => pieceItemWait("extra-pawn", m))).toEqual(["Wait: a pawn lost", "Wait: a pawn lost"]);
     // (The cards say the same: "2 or more pawns down", never "behind".)
     expect(TOWER_SHOP.items["reinforcement-bishop"].line).toBe("A bishop joins your back rank if you're 2 or more pawns down after your 10th move.");
     expect(TOWER_SHOP.items["comeback-knight"].line).toBe("A knight joins your half of the board if you're 2 or more pawns down after your 12th move.");
