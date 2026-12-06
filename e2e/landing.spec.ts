@@ -422,6 +422,33 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile
   await expect(page.getByRole("main").getByRole("button", { name: "START" })).toBeDisabled();
 });
 
+test("signed in, an address that opens the town (/town?report) keeps you there with no sign-up prompt, though the options answer before your profile (Eric, Dec 6)", { tag: "@phone-only" }, async ({ page }) => {
+  await asSignedIn(page);
+  await page.route("**/api/auth/config", async (r) => {
+    try {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...((await res.json()) as object), ...signInOn } });
+    } catch {
+      // The page is gone: nothing to answer.
+    }
+  });
+  // (Your profile answers well after the options: until it did, a signed-in player looked like a guest and was sent home.)
+  await page.route("**/api/me*", async (r) => {
+    if (!readsProfile(r.request())) return r.continue();
+    await new Promise((done) => setTimeout(done, 1500));
+    try {
+      await r.continue();
+    } catch {
+      // The page is gone: nothing to answer.
+    }
+  });
+  await page.goto("/town?report");
+  await expect(page.locator("canvas.town-canvas")).toBeVisible({ timeout: 40_000 });
+  await page.waitForTimeout(2500);
+  expect(new URL(page.url()).pathname).toBe("/town");
+  await expect(prompt(page)).toHaveCount(0);
+});
+
 test("a guest's one 50 v 50 a day (Dec 2): Solo queue first; once it's played, Solo queue and PLAY grey with their line and open the prompt; the server's refusal does the same", { tag: "@phone-only" }, async ({ page }) => {
   // Today's played (the server's word on the load's /api/me).
   await guestHome(page, "/", (body) => ({ ...body, guest: { crowdPlayed: true } }));
