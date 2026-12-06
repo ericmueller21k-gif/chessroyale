@@ -10884,13 +10884,10 @@ body:has(.fd-root) {
 .fd-center {
   width: min(100%, 560px);
   margin: 0 auto;
-}
-/* An upright tablet: the front door's pages (home, the shop, the profile, …) keep the phone's widest column, 560 px in the middle; only a
-   game's screens take the window's full width there (media.ts). A screen in the column is as wide as the column, as on a phone. */
-@media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
-  .fd-center {
-    --col: min(100vw, 560px);
-  }
+  /* A screen in the column is as wide as the column, as on a phone. The window's own --col is a game's (the full width on an upright
+     tablet, the computer layout's from 900 px: there a shop 900 px wide ran 340 px past a 560 px column, Dec 6). The computer's frame,
+     from 1024 px, sets its own (below). */
+  --col: min(100vw, 560px);
 }
 .fd-splash {
   display: grid;
