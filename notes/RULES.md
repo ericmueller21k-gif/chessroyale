@@ -76,6 +76,7 @@ notes to a private place or strip them). Never put a secret value here or anywhe
 - Every reply costs usage; long ones on every event waste it.
 
 ## Merging and PRs
+- **Briefs never put images under docs/ (Dec 6).** check.yml fails any PR that adds a PNG, GIF or JPEG under docs/. Three briefs of mine told helpers to put stills in docs/<job>/, and #1297/#1298/#1299 went red for it. A brief says: stills and GIFs in `stills/` (untracked) and, for Eric, pushed to claude/director-notes under `notes/assets/<job>/`; the PR body names those paths.
 - Always merge without asking, merge commits, never merge red. Helpers never merge and never open PRs: they push and
   write a PR-body file; the director opens the PR (GitHub MCP), unsubscribes from its activity (again when the late
   subscription event arrives), watches CI with one watcher per sha, merges when green, then watches the deploy
