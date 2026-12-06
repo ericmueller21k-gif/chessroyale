@@ -370,7 +370,14 @@ function refusedWhy(shop: TowerShopState, id: TowerItemId, roll: number): string
  * counter doesn't change under it), or takes the guest's if it has none. (Tickets and carried items move with the ledger: mergeMoves.)
  */
 export const towerShopMoves = (from: string, to: string): Stmt[] => [
-  stmt("INSERT INTO tower_shop (user_id, roll, at) SELECT ?, roll, at FROM tower_shop WHERE user_id = ? ON CONFLICT (user_id) DO NOTHING", to, from),
+  // (The account keeps its own counter. The run the seal's hint was said for comes too (the review of #1305): the guest's runs move to
+  // the account (towerMoves), so the hint isn't said again in a run that heard it; an account that has a row keeps its own, or takes the
+  // guest's where it has none.)
+  stmt(
+    "INSERT INTO tower_shop (user_id, roll, at, hinted_run) SELECT ?, roll, at, hinted_run FROM tower_shop WHERE user_id = ? ON CONFLICT (user_id) DO UPDATE SET hinted_run = COALESCE(tower_shop.hinted_run, excluded.hinted_run)",
+    to,
+    from,
+  ),
   stmt("DELETE FROM tower_shop WHERE user_id = ?", from),
 ];
 

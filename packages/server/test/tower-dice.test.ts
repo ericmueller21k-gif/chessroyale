@@ -158,6 +158,28 @@ describe("the seal's hint: \"Tap your God King\" after the first Dice Block boug
     expect(await buy("dice-block", "aa00000000000004")).toBe(true);
     expect(await buy("dice-block", "aa00000000000005")).toBeUndefined();
   });
+
+  it("a guest who heard it signs in: their run and the hint's mark go with them, so it isn't said again in that run", async () => {
+    const sql = await world();
+    const best = 5;
+    // (Ann's account exists already, with no counter of its own yet: the guest's row moves to it.)
+    const ann0 = await signedIn(sql, "ann@example.com");
+    const g = await guest(sql);
+    for (let f = 1; f <= 60; f++) await payTickets(sql, g.id, { fight: `fight-${f}`, floor: 1, now: T0 });
+    const buy = async (userId: string, request: string) => {
+      for (let i = 0; i < 60 && !(await towerShopState(sql, userId, best)).items.some((x) => x.id === "dice-block"); i++) await sql.run("UPDATE tower_shop SET roll = roll + 1 WHERE user_id = ?", userId);
+      const shop = await towerShopState(sql, userId, best);
+      const a = await buyTowerItem(sql, userId, T0, { item: "dice-block", roll: shop.roll, request }, { best });
+      expect(a.status, JSON.stringify(a.body)).toBe(200);
+      await sql.run("UPDATE tower_items SET n = 0 WHERE user_id = ?", userId);
+      return (a.body as { hint?: true }).hint;
+    };
+    await newTowerRun(sql, g.id, T0, { confirm: true, pool: POOL, seed: 21 });
+    expect(await buy(g.id, "bb00000000000001")).toBe(true);
+    const ann = await signInWithIdentity(sql, g, "email", "ann@example.com", {}, T0 + 10);
+    expect(ann.id).toBe(ann0.id);
+    expect(await buy(ann.id, "bb00000000000002")).toBeUndefined();
+  });
 });
 
 describe("a party floor: a member rolls their Dice Block; the room lands it and deals the turn again", () => {
