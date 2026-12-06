@@ -810,6 +810,25 @@ describe("Mercenary: the Time chip (Eric, Oct 13)", () => {
     expect(late.match.banks[0]).toBe(0);
   });
 
+  it("a move with more free time (move replay) keeps all of it when a teammate's move drains the bank first (the audit's item 17, Dec 6)", () => {
+    const m = applyKits(relay(undefined, { banksMs: [5_000, BANK] }), [kit({ chip: 1 }), NO_ITEMS]);
+    const mover = moverOn(m, 0);
+    const other = moverOn(m, 2);
+    // (Board 2's move comes back after moves played there: 12 s free, where board 0's has the match's 3.)
+    const duties = halfDuties(m).duties.filter((d) => d.side === 0).map((d) => (d.board === 2 ? { ...d, freeMs: 12_000 } : d));
+    const at = (ends: Record<string, number>) => duties.map((d) => ends[d.players[0]!]!);
+    // (Board 0's mover thinks to the cap: the bank drains from 3 s and is out at 8 s, inside board 2's free time. Board 2 was cut
+    // there too, so a move made at 10 s was a miss.)
+    let r = moveCutoffs(m, NO_INPUTS, 0, duties, at({ [mover]: CAP, [other]: 10_000 }));
+    expect(r.out).toBe(8_000);
+    expect(r.cutoffs.get(0)).toBe(8_000);
+    expect(r.cutoffs.get(2)).toBe(12_000);
+    // (A Time chip tapped on board 2 at 10 s runs from the end of its free time and holds that move to its own end; it was wasted.)
+    const tapped: HalfInputs = { ...NO_INPUTS, chips: [{ board: 2, by: other, at: 10_000 }] };
+    r = moveCutoffs(m, tapped, 0, duties, at({ [mover]: CAP, [other]: 12_000 + CHIP }));
+    expect(r.cutoffs.get(2)).toBe(12_000 + CHIP);
+  });
+
   it("a drawn final's Armageddon keeps the final's chips", () => {
     let m = applyKits(final("8/8/8/4k3/8/8/4K3/8 w - - 0 1"), [kit({ chip: 2 }), kit({ chip: 1 })]);
     m = { ...m, result: { winner: null, points: [0.5, 0.5], how: "boards" }, boards: m.boards.map((b) => ({ ...b, result: { winner: null, reason: "insufficient_material" } })) };

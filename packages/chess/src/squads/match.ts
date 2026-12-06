@@ -715,8 +715,8 @@ export function bankTimeline(moves: readonly { end: number; free?: number; windo
 
 /**
  * When each of a side's moves this half is cut off (ms after the half began, by board): its deadline (the cap, or
- * the free seconds in sudden death, each Time chip on it later), or its squad's bank running out, unless a chip is
- * holding the bank still for that move then (it runs to that chip's end). `ends`: when each move ended (made), or
+ * the free seconds in sudden death, each Time chip on it later), or its squad's bank running out (never before the move's
+ * own free time ends), unless a chip is holding the bank still for that move then (it runs to that chip's end). `ends`: when each move ended (made), or
  * its deadline if it's still being thought about. Also the bank's run-out time and what it drained.
  */
 export function moveCutoffs(m: SquadsMatch, inputs: HalfInputs, side: Side, duties: readonly Duty[], ends: readonly number[], s: SquadsSettings = SQUADS): { cutoffs: Map<number, number>; out: number; drained: number } {
@@ -729,8 +729,11 @@ export function moveCutoffs(m: SquadsMatch, inputs: HalfInputs, side: Side, duti
   const windows = duties.map((d) => chipWindowsOn(m, inputs, d.board, s, d.freeMs ?? m.delayMs));
   const t = bankTimeline(duties.map((d, i) => ({ end: ends[i]!, free: d.freeMs ?? m.delayMs, windows: windows[i] })), m.delayMs, bank);
   duties.forEach((d, i) => {
-    const holding = windows[i]!.find(([a, b]) => t.out >= a && t.out < b);
-    const cut = t.out === Infinity ? Infinity : holding ? holding[1] : t.out;
+    // (Never inside the move's own free time: a teammate's move can drain the bank before it ends, and move replay makes free times
+    // differ. The audit's item 17, Dec 6.)
+    const at = Math.max(t.out, d.freeMs ?? m.delayMs);
+    const holding = windows[i]!.find(([a, b]) => at >= a && at < b);
+    const cut = t.out === Infinity ? Infinity : holding ? holding[1] : at;
     cutoffs.set(d.board, Math.min(dutyDeadline(inputs, d, s), cut));
   });
   return { cutoffs, ...t };
