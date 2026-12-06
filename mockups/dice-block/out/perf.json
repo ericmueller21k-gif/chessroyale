@@ -1,0 +1,34 @@
+{
+ "phone, CPU 4x slower": {
+  "frames": 275,
+  "median": 16.7,
+  "p95": 16.7,
+  "max": 33.3,
+  "over25ms": 1,
+  "longTasks": []
+ },
+ "phone": {
+  "frames": 276,
+  "median": 16.7,
+  "p95": 16.7,
+  "max": 16.8,
+  "over25ms": 0,
+  "longTasks": []
+ },
+ "laptop": {
+  "frames": 276,
+  "median": 16.7,
+  "p95": 16.8,
+  "max": 16.8,
+  "over25ms": 0,
+  "longTasks": []
+ },
+ "phone, CPU 4x slower, boss move and reel": {
+  "frames": 509,
+  "median": 16.7,
+  "p95": 16.7,
+  "max": 33.3,
+  "over25ms": 1,
+  "longTasks": []
+ }
+}
