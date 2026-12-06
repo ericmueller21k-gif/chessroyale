@@ -539,7 +539,7 @@ function BossPickPage({ onBack }: { onBack: () => void }) {
       .finally(() => setBusy(false));
   };
   return (
-    <div class="crate-page boss-pick-page">
+    <div class={`crate-page boss-pick-page crates-backdrop crates-bg-${CRATES_BG}`}>
       <button type="button" class="btn btn-secondary btn-small" onClick={onBack}>
         ‹ Crates
       </button>
@@ -850,7 +850,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
   const look = CRATE_LOOKS[crate.look];
   const label = boss ? "▶ Open" : "▶ Open · 1 key";
   return (
-    <div class="crate-page crate-room" style={{ "--room": roomTint(crate) }}>
+    <div class={`crate-page crate-room crates-backdrop crates-bg-${CRATES_BG}`} style={{ "--room": roomTint(crate) }}>
       {peek}
       {/* (The opening on its own layer over this page, which stays as it is under it: Nov 24.) */}
       {opening && (
@@ -987,7 +987,7 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
   const [peek, openPeek] = usePeek();
   useEffect(() => warmCrateSounds(), []);
   return (
-    <div class="crate-page crate-room welcome-page" style={{ "--room": ROOM_TINT.hunchess }}>
+    <div class={`crate-page crate-room welcome-page crates-backdrop crates-bg-${CRATES_BG}`} style={{ "--room": ROOM_TINT.hunchess }}>
       {peek}
       {opening && <CrateOpening crate={WELCOME_CRATE} force={{}} resume={resume} onClose={() => setOpening(false)} />}
       {/* (The crate room as every crate's page, Dec 2: the stage, then its name and state in its gold and black.) */}

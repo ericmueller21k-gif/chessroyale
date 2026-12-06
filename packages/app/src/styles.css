@@ -8406,10 +8406,13 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 }
 /* (The body's and the front door's own color would paint over a layer under the page: they step aside while the tab shows.) */
 html body:has(.crates-tab),
-.fd-root:has(.crates-tab) {
+html body:has(.crates-backdrop),
+.fd-root:has(.crates-tab),
+.fd-root:has(.crates-backdrop) {
   background: transparent;
 }
-.crates-tab::before {
+.crates-tab::before,
+.crates-backdrop::before {
   content: "";
   position: fixed;
   inset: 0;

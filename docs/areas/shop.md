@@ -336,7 +336,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   reveal seen; its page and its ride stay.
 - **The Crates tab's look** (Eric, Dec 6, the treasure shelf mockup with the arcade card's purple and scoreboard;
   [2026-12-06-crates-tab-build.md](../decisions/2026-12-06-crates-tab-build.md)): the page sits on a fixed background layer
-  (`.crates-tab::before`), **purple** (a sky-to-lilac pixel check, night colors in dark mode) or **blue** (the crate room's blue, the same in
+  (`.crates-tab::before`, also `.crates-backdrop::before` behind a crate's page, the welcome page and the boss pick since Dec 6), **purple** (a sky-to-lilac pixel check, night colors in dark mode) or **blue** (the crate room's blue, the same in
   both modes, the page over it in dark mode's colors). `CRATES_TAB.background` in settings.ts picks it (purple), and `?cratesbg=blue|purple`
   overrides it for a side-by-side look. Nothing white sits behind the sections or the rows; the crate rows are as before. At the top, the
   **scoreboard** (`CratesScore`, centered, at most 440 px wide): an orange-to-purple card with three cells, each a picture, a number and a label:
