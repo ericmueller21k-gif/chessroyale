@@ -148,7 +148,7 @@ export function StreakNote({ onClose }: { onClose: () => void }) {
           {p7.bossPicks ? ", and day 7 adds a boss crate you choose." : "."}
           {p3.keys || p7.bossPicks ? " A game that earns few coins, like one against bots, keeps your streak going, but its key or boss crate comes with a later game that earns full coins." : ""}
         </p>
-        <p>You can miss one day a week and keep your streak, but missing two days in a row starts it again.</p>
+        <p>You can miss one day in any 7 and keep your streak. Missing a second day within 7 days, or two days in a row, starts it again.</p>
         <p>A new day starts at {turns} your time.</p>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={onClose}>

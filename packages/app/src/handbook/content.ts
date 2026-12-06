@@ -327,7 +327,8 @@ This section is the ${C.name}'s official rules. Along with everything above:
 - **HunChess LLC runs the ${C.name}.**
 - **At least ${n(C.minEntrants, "player")} must check in,** or that week's event is called off.
 - **An event ends early when no pairing without a rematch is left.** The rounds played are its rounds, and its prizes are paid as usual.
-- **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, and then, if they have all played each other, the points they scored in those games. Players level on all of these share the place and split the coins of the places they cover.
+- **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, and then, if they have all played each other, the points they scored in those games.
+- **Players level on all of these share the place.** They split the coins of the places they cover evenly, rounded up to a whole coin.
 - **To win a prize you must finish at least one game played over the board and score more than 0 points.** A paid place whose player doesn't meet this isn't paid, and nobody moves up into it.
 - **The prizes never go down once sign-up opens.**
 - **Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results.** The checks take up to ${n(C.holdHours, "hour")}.
@@ -477,7 +478,7 @@ function xp(src: HandbookSources): HandbookSection {
 - **Guests can play the first ${num(GUEST.bosses)} bosses, games against bots and one 50 v 50 a day.** Signing up is free and opens everything else, including XP.
 - **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}, so that crate opens.` : ""}
 - **Play a game every day to build a day streak.** It counts when you make at least ${num(X.dailyMinMoves)} moves of your own, and a game against bots or a boss on your own must also last a little while.
-- **Day 3 of each week of your streak adds a crate key,** and day 7 adds a boss crate of your choice. You can miss one day a week and keep your streak, but missing two days in a row starts it again.
+- **Day 3 of each week of your streak adds a crate key,** and day 7 adds a boss crate of your choice. You can miss one day in any 7 and keep your streak. Missing a second day within 7 days, or two days in a row, starts it again.
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest** in the **Quests** window, and can reroll each daily once a day for free.
 - **Most games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
