@@ -20,10 +20,14 @@ Eric's words (Dec 6, from his chat message; cleaned up):
 These go into `docs/decisions/` with the build. Each can be changed in settings.
 1. **An item in the seal's shop.** It works like the piece items: you carry it into a floor and it's used once.
    - Price 30 tickets, unlocks after floor 3. These are placeholders until the tower shop v2 design sets prices and rarity.
-2. **You play it yourself.** On your turn, a **Roll** button sits on the item's line in the top bar (a phone's line, a computer's tools
-   row). It's greyed when you can't roll, with the reason (nothing hidden). The roll doesn't use your move.
+2. **You play it from the God King's menu** (Eric, Dec 6: "everything comes from the menu item, which is like when you tap on the king").
+   - In the Battle Tower, a tap on the God King opens his whole menu: his usual commands first, then your items below them, if you have
+     any.
+   - The Dice Block's row there has **Roll**. On your turn it's live; otherwise it's greyed with the reason (nothing hidden). The roll
+     doesn't use your move.
    - Not while you're in check.
    - Once a floor.
+   - The mockup shows this menu on a phone and a computer: the God King's commands, then a line, then "Your items".
 3. **The six faces and their odds.** Each face shows once on the cube. These are `TOWER_SHOP.dice` in settings.ts:
    - Pawn 45%
    - Boss move 33% (Eric: "a third of the time")

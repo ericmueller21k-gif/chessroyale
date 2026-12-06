@@ -65,3 +65,9 @@ player reads.
 
 Commit messages end only with `Claude-Session: <your session URL>`. Don't open a PR. Report back with a short summary and the open
 questions for Eric. Aim for about 90 minutes.
+
+## Eric, Dec 6: items are used from the God King's menu
+"Everything comes from the menu item, which is like when you tap on the king." In the Battle Tower, his menu shows his usual commands,
+then the items you carry underneath (if you have any). Engine lines, the Dice Block's Roll, Cleanse and the rest are used there. The
+piece items, which land by themselves, show there with when they'll land. The Dice Block (notes/briefs/dice-block.md) is one of the v2
+items: fit it into the rarity and price table.
