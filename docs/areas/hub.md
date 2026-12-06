@@ -394,8 +394,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   [docs/decisions/2026-10-15-settings-overhaul.md](../decisions/2026-10-15-settings-overhaul.md); as of Dec 6): THE APP (install,
   Nov 20) · THEME · SOUND (sound on or off, Music, Vibration, Move, Capture and Reveal sound) · BOARD (Board colors, Animations, Motion
   trail, Premoves, Arrows and highlights) · 1 V 1 (Show my flag, Country; Dec 6, [accounts.md](accounts.md)) · SQUADS (Quick board
-  jump) · CHAT (typed chat's opt-in) · QUICK CHAT · HOW TO PLAY (the HunChess Handbook, with the privacy policy and terms in it since
-  Dec 1) · HELP (the feedback sheet) · ACCOUNT · EMAIL (account and game updates; events, sponsors and offers) · **TESTING**, shown only
+  jump) · CHAT (typed chat's opt-in) · QUICK CHAT · FRIENDS (`FriendSettings`) · HOW TO PLAY (the HunChess Handbook, with the privacy
+  policy and terms in it since Dec 1) · HELP (the feedback sheet) · ACCOUNT · EMAIL (account and game updates; events, sponsors and offers) · **TESTING**, shown only
   to admins (`profile.admin`, ADMIN_EMAILS). Gone the same
   day: the pre-game votes' switch (always on; `?augments=0` is a test switch), Classic's
   opening moves stepper (Classic plays its default), the sound lab (`?soundlab`: its choice is the Reveal sound).
