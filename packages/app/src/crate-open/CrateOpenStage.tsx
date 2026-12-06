@@ -185,11 +185,17 @@ export function CrateStage({
   onCard,
   path,
   pull,
+  rider: riderWon = false,
 }: {
   /** The strip's own path (a boss crate's tease, Dec 5 mockup: tease.ts), in place of the plain spin. */
   path?: StripPath;
-  /** The pull-back (default: with a box). */
+  /**
+   * The pull-back, and with it the wait unseen and the still before it (default: with a box). Both strips have it since Dec 6 (the
+   * Mythic Crate's second strip ran on out of its banner at full speed: docs/decisions/2026-12-06-mythic-open-fix.md).
+   */
   pull?: boolean;
+  /** A crate rider won on the first strip's rider tile (Dec 5 mockup): its beam after its shadow fills in, with the shockwave. */
+  rider?: boolean;
   /** How many tiles, which one it lands on, and each tile (drawn twice: the strip and its blurred copy). */
   tiles: number;
   land: number;
@@ -222,13 +228,15 @@ export function CrateStage({
   const built = useRef<{ T: Timeline; anims: Animation[]; ending: Animation[]; width: number } | null>(null);
   const started = useRef(false);
   const color = tier ? tierInfo(tier).color : "#c7d2fe";
-  // (A rider tile won on a crate's first strip, Dec 5 mockup: its beam, with the pull-back, after its shadow fills in.)
-  const rider = ending === "beam" && pull === true;
+  // (A rider tile won on a crate's first strip, Dec 5 mockup: its beam after its shadow fills in. Its own prop since Dec 6: the second
+  // strip has the pull-back too now, which was how a rider landing was told apart.)
+  const rider = riderWon && ending === "beam";
   // (The two big landings, a rider tile and Transcendent, hit with the shockwave: Dec 6, shockwave.tsx.)
   const landing = rider ? "rider" : ending === "none" ? "transcendent" : null;
   const T = timeline(CRATE_OPEN.spinMs + (path?.extraMs ?? 0), ending !== "beam", pull ?? ending !== "beam", rider ? RIDER_FILL.holdMs : 0);
   const reduced = reducedMotion();
-  // The first strip (the one with a pull-back) waits unseen, laid out, until it starts (Dec 2): then it shows and holds still.
+  // A strip with a pull-back (the first, Dec 2; Transcendent's second too, Dec 6) waits unseen, laid out, until it starts: then it shows
+  // and holds still.
   const [shown, setShown] = useState(T.pullMs === 0);
 
   // Set up while "Opening…" waits: the strip, and (unless it's known there's none) the ending, all paused at their first frame. (Every

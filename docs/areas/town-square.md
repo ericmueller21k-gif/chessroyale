@@ -126,9 +126,17 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   vertex shader does what `turnedSquares` and `drawSquare` do on the CPU (the projection, what's left out, the haze's step, the kind of
   ground, `groundKindAt`, and the seam's inset); a frame sets the camera's numbers, and each square's kind and sight (a byte a square)
   are uploaded only when they change. The 2D canvas still works the squares out itself, and so does WebGL with `?ground=cpu` (anyone's)
-  or the hook `__townGround(true)`. Any change to the ground's look (its colors, which squares show, the seams) is made in both. A chip
-  copies its place's face into its own canvas (`chipCanvas`), never swapped in the page: a node put in or taken out restyles the whole
-  page (styles.css's `body:has(...)`).
+  or the hook `__townGround(true)`. Any change to the ground's look (its colors, which squares show, the seams) is made in both.
+  **Nothing in the page moves in a frame (Dec 6, round 3, [decision](../decisions/2026-12-06-town-stutter-round3.md)):** every frame an
+  element moved made Chromium rework the page's composited layers (its Layerize), whatever the CSS. So the edge chips are drawn on one
+  canvas the box's size, first in `.town-overlay`, made once and never moved (`.town-chips`; `drawChips`, again only in a frame where a
+  chip moves, turns, comes or goes; each place's chip drawn once, `chipArtFor`; the look in `CHIP_LOOK`), and your dot on the small map is
+  drawn on the map's own canvas over its picture (drawn once a size), on the large map on a see-through canvas over its portraits
+  (`MapDot`, its look in `DOT_LOOK`). A tap on a chip is hit-tested by the town's canvas (`chipAt`: the ring's circle; a press there is
+  the chip's, no look round or walk; a mouse over one shows a hand); for the keyboard and screen readers each chip shown has a button
+  ("Go to …") in `.town-chip-list`, out of sight and never moved. Tests read the chips and the dot through `__townChips().shown` and
+  `__townMapDot(big)`. A new thing over the world that follows it each frame is drawn too, never an element moved
+  (`scripts/town-overlay-stills.mjs replica=1`: the drawing beside the old elements, pixel by pixel).
   Since Nov 10 (phone load 3) a picture's pixels are painted the first time it's drawn too (`houses/kit.ts` `paint`: so a paint
   function must not lean on anything that changes after the call; `test/town-paint-lazy.test.ts` checks every picture), and each
   statue's world-scale picture is made when first drawn: opening took 5.8 s to its first frame on a slowed phone, now 2.1 s
@@ -152,7 +160,10 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   headless tests: `failIfMajorPerformanceCaveat` refuses the first context), none, which halves a frame there (Oct 30,
   later). **It never falls back to today's town** (Eric, Nov 13: he saw the old town on his iPhone; `town/gl-fail.ts`,
   [2026-11-13-town-no-old-fallback.md](../decisions/2026-11-13-town-no-old-fallback.md)). Context lost: nothing drawn until it's back
-  (then everything loaded again under the loading card, no time cap: `restoreTown`), however often; lost while the page is hidden (iOS drops WebGL in the background) it waits for the page to
+  (then everything loaded again under the loading card, no time cap: `restoreTown`), however often. A resize (iOS's address bar, the
+  town chat's keyboard) draws again only while there's a town to draw (`drawable()`, the frame loop's gate too: not under the loading
+  card, while refilling or inside a building; Dec 6, audit pass 3 item 44, [decision](../decisions/2026-12-06-audit-e.md)). Lost
+  while the page is hidden (iOS drops WebGL in the background) it waits for the page to
   show, then gets 5 s (`LOST_WAIT_MS`) to come back. Not back, or WebGL failing as it starts (no context, its shader fails): the
   street town reloads once (`/town`, the same query); failing again within 2 minutes of that (`RETRY_WINDOW_MS`, the time kept in
   the tab's session storage), the town's box shows the loading card's look with "The town didn't load. Please retry." and a
@@ -263,7 +274,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   drawn once per look into a small canvas; a frame only places them (a slow drift and a little parallax).
 - **`rimLine`** (`feel.ts`, off): a dark line along the world's rim instead of the haze alone (Eric was curious), with its
   color and width.
-- **The chips** (each place's face drawn once, on a canvas of its own, and a place keeps the chip it had: Nov 28, `placeChips`;
+- **The chips** (drawn on the overlay's canvas since Dec 6, round 3: `drawChips`; each place's face drawn once, on a canvas of its
+  own, and a place keeps the chip it had: Nov 28, `placeChips`;
   and the large map's portraits) show each boss's head (`BOSS_FACE` in `render.ts`: a square round its portrait
   window in portraits.gen.ts, so it follows a redraw; a home with nobody out front: `HOUSE_*_CHIP` in its house module), and the Colosseum's
   a gold crown over the board's squares (`COLISEUM_CHIP`, `houses/coliseum.ts`).
@@ -1398,7 +1410,8 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   - **The minimap** (`town/minimap.ts`, `TownMap.tsx`), built from the plan's data (`street.ts`: ground, lots, walls, park,
     Colosseum): small at the box's top right (`mapShare` 26% on a phone, `mapShareComputer` 13% in a computer's frame, at most
     `mapMaxPx`), `mapOpacity` 0.7, rounded; under the chat where the chat takes the whole top (a narrow frame). Drawn once a size to its
-    canvas; each frame only your dot's transform moves (`MapDot`, `mapFrame`). The map button (`TownChatTools`) turns it off and on,
+    picture; each frame your dot is drawn over it on the map's own canvas, only when it moves (`MapDot`, `mapFrame`; Dec 6, round 3:
+    until then an element moved by a transform). The map button (`TownChatTools`) turns it off and on,
     stored per device (`brc.townMap`, on by default), grayed inside a building. A tap opens it large in the middle (every boss home's
     chip portrait, the park (a small chessboard) and Colosseum icons, your dot; no names); a tap anywhere closes it; a tap on the park's
     icon walks you to the park's middle (Nov 27, [2026-11-27-town-map-faces-park.md](../decisions/2026-11-27-town-map-faces-park.md)). A tap on a boss's portrait or its home's

@@ -64,6 +64,10 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
   const reach = kit && fig ? (turn ? kit.ch.foot[0] - fig.left : fig.right - kit.ch.foot[0]) : 0;
   // (And how far left of them, his props included (Chandy's rifle, Wrangler's rope): the row stands his whole drawing in its half, end-screen.css.)
   const back = kit && fig ? (turn ? fig.right - kit.ch.foot[0] : kit.ch.foot[0] - fig.left) : 0;
+  // (On a loss, his attack too: how far left of his feet its frames are drawn, mirrored as it's drawn here, so the row stands it inside the
+  // 16 px gutter as it does his figure. Dec 6: Hollow's, Big Boy's, Grex's, Smudgy's, Timber's and Wrangler's painted up to the screen's edge.)
+  const hit = ka && ch ? drawnBox(`${boss.name}|attack|${ch.w}x${ch.h}${reads ? "|turned" : ""}`, ch, ka.anim) : null;
+  const hitBack = hit && ch ? (mirrored && !reads ? hit.right - ch.foot[0] : ch.foot[0] - hit.left) : 0;
   // (`--rd-bh`: his body's height from his head to his feet, his frame's px: your pawn is drawn at 3/4 of it, Eric, Dec 5.)
   // (The row's room: the XP bar's width, a container its places are worked out in. Eric, Dec 5: docs/decisions/2026-12-05-boss-room-every-size.md.)
   return (
@@ -71,7 +75,7 @@ export function ResultDuo({ match, result, hopAt = 0 }: { match: GameView; resul
       <div
         class={`results-duo rd-is-${result}${attacking ? " rd-attacking" : ""}`}
         data-attack={ka ? stage : undefined}
-        style={{ "--rd-below": kit ? kit.ch.h - kit.ch.foot[1] : 0, "--rd-reach": reach, "--rd-l": back, "--rd-bh": kit ? bodyHeight(kit.ch, kit.anims.idle ?? "idle") : 70 }}
+        style={{ "--rd-below": kit ? kit.ch.h - kit.ch.foot[1] : 0, "--rd-reach": reach, "--rd-l": Math.max(back, hitBack), "--rd-bh": kit ? bodyHeight(kit.ch, kit.anims.idle ?? "idle") : 70 }}
       >
         {/* (`--rd-below`: his frame's rows under his feet, which hang under his box; the end screen keeps room for them under the row.) */}
         {/* (`--rd-top`: the first drawn row of his idle in his frame: the end screen's box starts at his head, not at the frame's empty top,

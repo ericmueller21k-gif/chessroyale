@@ -48,8 +48,8 @@ const oldestFirst = (a: Unspent, b: Unspent) => a.paidAt - b.paidAt || (a.ref < 
 
 /**
  * A spend of `price` (whole coins, 0 or more) from `coins` with these purchases unspent: earned coins first (none while earned is
- * below zero), then the oldest purchase's remaining, then the next. Null: not enough coins. Drawing on more than PAYMENTS.maxDraws
- * purchases is refused (it throws): the spend's guard binds 3 values a draw, and D1 allows 100 a statement.
+ * below zero), then the oldest purchase's remaining, then the next. Null: not enough coins. Any number of purchases may be drawn on: the
+ * spend's guard binds them as one value (the server's spendGuard; the audit's item 8, Dec 6).
  */
 export function spendPlan(coins: number, unspent: readonly Unspent[], price: number): SpendPlan | null {
   if (!Number.isInteger(price) || price < 0) throw new Error(`spendPlan: a price of whole coins, 0 or more (${price})`);
@@ -65,7 +65,6 @@ export function spendPlan(coins: number, unspent: readonly Unspent[], price: num
     draws.push({ ref: u.ref, take, was: u.remaining });
     rest -= take;
   }
-  if (draws.length > PAYMENTS.maxDraws) throw new Error(`spendPlan: ${draws.length} purchases drawn on, more than PAYMENTS.maxDraws (${PAYMENTS.maxDraws})`);
   // (Unreachable: coins ≥ price, and what earned doesn't pay, bought holds, as coins = earned + bought.)
   if (rest) throw new Error(`spendPlan: ${rest} coins unplaced (coins ${coins}, bought ${boughtOf(unspent)}, price ${price})`);
   return { price, coins, earned, fromEarned, draws };

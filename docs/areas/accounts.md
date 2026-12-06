@@ -191,7 +191,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   and downloaded with the wallet and the tower's store). `tower-tickets:<floor's fight id>:<ledger id>` (reason `tower-floor`) pays a floor won
   once and re-rolls the seal's counter (`tower_shop.roll`) with it; `tower-buy:<ledger id>:<request>` (reason `tower-shop`) is a buy.
 - **The day streak** (Dec 3; `core/streak.ts`, `server/rewards.ts` `payStreak`, `STREAK` in settings; [decision](../decisions/2026-12-03-day-streak.md)): the XP days in a row
-  with a `daily:` op, one miss in any 7 forgiven, two in a row end it; no table of its own. Day 3 of each week pays a crate key, day 7 a boss crate pick
+  with a `daily:` op, one miss in any 7 forgiven, two in a row end it; no table of its own. Read oldest first (`streakDays`, Dec 6, the audit's
+  item 10): a second miss inside a week ends the streak, and the next day played starts a new one at 1. Day 3 of each week pays a crate key, day 7 a boss crate pick
   (`streak:<day>:<ledger id>`, reason "streak", one op a day), right after the game that paid that day's daily reward, so never twice. `/api/me` sends
   `streak` (today's and the longest; one read beside the others), the public profile `bestStreak`; the result's rewards `streak` (its days, key, pick).
   A day a game on one device's word paid (SOLO_PAY) counts, but its prize waits like its levels: games that earn full coins pay those owed, oldest
@@ -378,7 +379,10 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
   an account; Profile's card and Settings' ACCOUNT say why (`AccountTrouble.tsx`) with **Try again**, and for the gate **Sign in
   again** (a reload: the service worker passes the gate's redirect through). Signed out of the gate, one notice floats over the app
   (`SiteGateNotice.tsx`, `.fd-notice`), also noticed by the minute's `/api/status` poll, and it goes once a request gets through
-  (the account then loads by itself; back online after an offline failure too).
+  (the account then loads by itself; back online after an offline failure too). Answers write in load order (`loadedBy`, the newest load
+  that succeeded): a success writes unless a later load has already succeeded, and a failure only if it comes from the latest load with
+  nothing loaded since it began. A load that stops returns a promise that waits on the latest one's (Dec 6, audit C, item 29: a stale first
+  load's failure once showed a signed-in account as offline; a stale load's success still fills the account in while a Try again is out).
 
 ## Where the code is
 

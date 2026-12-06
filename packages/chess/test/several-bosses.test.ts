@@ -4,7 +4,7 @@ import type { BossState, Settings } from "@chessroyale/core";
 import { MatchRunner, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, type KitBattle } from "./boss-kit-lib.ts";
 import { grows } from "../src/bosses/gardener.ts";
-import { dueKind, landDue } from "./steps-lib.ts";
+import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
  * Several bosses on one side (Battle Tower PR 6; docs/decisions/2026-11-18-several-bosses.md): the deal, the turn order, the
@@ -45,6 +45,94 @@ describe("several bosses: Chub & Chirp's Pawn Bounce (review of #883)", () => {
     // (His move from the bounced position, then the next boss's.)
     await r.playBoss();
     expect(legalMoves(r.boards.get(0)!.fen).length).toBeGreaterThan(0);
+  });
+});
+
+describe("several bosses: Chub & Chirp's Carrot Patch (audit pass 3, item 22)", () => {
+  /** A floor of Chub & Chirp and Ginger from a position of our own (you, White, to move), the race on with these carrots. */
+  const racing = (fen: string, squares: string[]) => {
+    const r = runner(["hopper", "gingerbread"]);
+    const board = r.boards.get(0)!;
+    r.boards.set(0, { ...board, fen, bases: [...(board.bases ?? []), { ply: board.history.length, fen }] });
+    const race = (o: BossState["powers"]) => ({ ...o!, ultAt: 0, ults: 1, carrots: { at: 0, squares, pulls: [], crowdMoves: 0, bossMoves: 0 } });
+    r.state = { ...r.state, boss: r.state.boss!.id === "hopper" ? { ...r.state.boss!, powers: race(r.state.boss!.powers) } : r.state.boss, bosses: r.state.bosses!.map((o) => (o.id === "hopper" ? { ...o, powers: race(o.powers) } : o)) };
+    return r;
+  };
+  const crowd = async (r: MatchRunner, move: string) => {
+    r.deal();
+    await r.score(new Map([["h0", { move, thinkMs: 1000 }]]));
+  };
+  const carrots = (r: MatchRunner) => sideBoss(r, "hopper").powers!.carrots!;
+
+  it("the other boss's move onto a carrot pulls it for the side, and counts as one of the side's race moves; your next move never takes it", async () => {
+    // (Your rook on b1, the side's knight on d6: each one move from b5.)
+    const r = racing("4k3/8/3n4/8/8/8/8/1R5K w - - 0 30", ["b5", "g4"]);
+    await crowd(r, "h1g1");
+    expect(r.boss!.id).toBe("hopper");
+    r.applyBossMove("e8f8");
+    await crowd(r, "g1h1");
+    expect(r.boss!.id).toBe("gingerbread");
+    r.applyBossMove("d6b5");
+    expect(carrots(r).pulls).toEqual([{ square: "b5", by: "boss", at: 2 }]);
+    expect([carrots(r).crowdMoves, carrots(r).bossMoves]).toEqual([2, 2]);
+    await crowd(r, "h1g1");
+    expect(carrots(r).pulls.map((p) => [p.square, p.by])).toEqual([["b5", "boss"]]);
+  });
+
+  it("a piece of the side's put on a carrot outside a move (another boss's power) is never your pull", async () => {
+    const r = racing("4k3/8/8/1n6/8/8/8/1R5K w - - 0 30", ["b5", "g4"]);
+    await crowd(r, "h1g1");
+    expect(carrots(r).pulls).toEqual([]);
+  });
+});
+
+describe("several bosses: Dash's Scramble Rush at another boss's turn change (audit pass 3, item 23)", () => {
+  it("the Rush comes as warned though the next boss is someone else's turn: Dash holds the focus for it and his extra move, then the order goes on", async () => {
+    const r = runner(["gingerbread", "dash"], "rush");
+    const crowd = async () => {
+      r.deal();
+      const fen = r.boards.get(0)!.fen;
+      await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fen))].sort()[0]!, thinkMs: 1000 }]]));
+    };
+    // (Turn 1: Ginger replies; turn 2: the warning, Dash replies; turn 3 begins with Ginger next up, and the Rush comes.)
+    await crowd();
+    expect(r.boss!.id).toBe("gingerbread");
+    await r.playBoss();
+    expect(sideBoss(r, "dash").powers!.dash!.rushWarn).toBe(2);
+    await crowd();
+    expect(r.boss!.id).toBe("dash");
+    await r.playBoss();
+    expect(sideBoss(r, "dash").powers!.dash!.rush?.at).toBe(2);
+    expect(r.boss!.id).toBe("dash");
+    expect(dueKind(r)).toBe("rush");
+    // (Nobody put anything back: the Rush failed, his extra move due and played, then Ginger's turn as the order goes.)
+    expect(landDue(r, "rush", { h0: {} }, "h0").held).toBe(false);
+    expect(dueKind(r)).toBe("extra");
+    expect(await playDue(r, "extra")).not.toBeNull();
+    expect(dueKind(r)).toBeNull();
+    expect(r.boss!.id).toBe("gingerbread");
+    await crowd();
+    expect(r.boss!.id).toBe("gingerbread");
+  });
+
+  it("a held Rush at Ginger's turn change: the focus moves on as it lands, and the view still carries Dash's own rush with its verdict (review of #1301)", async () => {
+    const r = runner(["gingerbread", "dash"], "rush");
+    const crowd = async () => {
+      r.deal();
+      const fen = r.boards.get(0)!.fen;
+      await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fen))].sort()[0]!, thinkMs: 1000 }]]));
+    };
+    await crowd();
+    await r.playBoss();
+    await crowd();
+    await r.playBoss();
+    expect(dueKind(r)).toBe("rush");
+    const swept = sideBoss(r, "dash").powers!.dash!.rush!.moves;
+    expect(landDue(r, "rush", { h0: Object.fromEntries(swept.map((m) => [m.from, m.from])) }, "h0").held).toBe(true);
+    expect(r.boss!.id).toBe("gingerbread");
+    // (The screens read it from Dash's own part: the app's ownPowers.)
+    const dash = r.bossView()!.side!.bosses.find((b) => b.id === "dash")!;
+    expect([dash.powers?.dash?.rush?.correct, dash.powers?.dash?.rush?.extra]).toEqual([swept.length, undefined]);
   });
 });
 

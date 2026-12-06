@@ -59,7 +59,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   wins for their opponents.
 - **Prizes.** 24,000 / 12,000 / 6,000 / 4,000 / 3,000 / 2,000 / 1,500 / 1,000 coins (`prizes`), earned coins. One paid place for each 4
   players checked in (`paidPer`), up to the table's length (an admin's table for the event counts, longer or shorter; once sign-up opens
-  it can only go up: `prizeChangeRefusal`); 1st is always paid in full. Players tied on everything split the places' coins, rounded up. A
+  it can only go up: `prizeChangeRefusal`); 1st is always paid in full. Players level on every tiebreak are placed by their points in the games among them only when all of them
+  met (Dec 6, the audit's item 11: inside the sort, a circle of wins went by the input's order); otherwise they share the place, split
+  its places' coins, rounded up, and each player sharing 1st gets the secret chest. A
   place with no coins is no prize. **The floor:** a prize needs at least one finished game played over the board (not a bye, a forfeit or
   a result a person set) and more than 0 points; a paid place whose player doesn't meet it isn't paid, and nobody moves up into it.
 - **Look, then pay** (the audit's first change). When the event ends it moves to `checking` and each prize row is `held`. The cron
@@ -106,7 +108,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   row pinned; every game with Watch; the podium at the end. A phone has tabs for standings and games. Past winners
   (`/events/past`) lists the last 10 events' top 3.
 - **Your game.** When a round pairs, the app pulls you into your game wherever you are (unless you're in another match or Squads). The
-  title reads "Weekly Cup · Round N · Board M". The end screen's first button is Back to the event.
+  title reads "Weekly Cup · Round N · Board M". The end screen's first button is Back to the event. Pulled in from Auto chess, the
+  Colosseum or a game you were watching, that page is left (a watched game's socket closed as you're pulled in), so Back to the event
+  and Home land where they say (Dec 6, audit C, item 31: the Cup's pull-in and `goHome` in App.tsx).
 - **The live window** on a computer's home features board 1 of the round being played while an event runs, and the final round's
   board 1 when it comes.
 - **Kill switch:** `PAUSE_EVENTS` ("events" in `PAUSABLE`). Sign-up and the pop-up stop, and an event due to start is cancelled with

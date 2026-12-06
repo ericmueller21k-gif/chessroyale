@@ -808,12 +808,19 @@ p {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   background: rgba(0, 0, 0, 0.55);
 }
 
+/* The four pieces' row: a tap inside it (a gap between two) does nothing, one outside it cancels (OwnBoard.tsx). Four buttons each 22% of the
+   board wide and 8px apart, as before the row. */
+.promo-row {
+  display: flex;
+  gap: 8px;
+  width: calc(88% + 24px);
+}
+
 .promo-piece {
-  width: 22%;
+  width: calc((100% - 24px) / 4);
   aspect-ratio: 1;
   border-radius: 12px;
   border: none;

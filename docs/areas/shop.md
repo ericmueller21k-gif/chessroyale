@@ -136,7 +136,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   over a hat, every other face item under it (a smiley under a pirate hat's brim). A new face item must say which.
   Weapons don't move with the piece: they're drawn where every piece's side (or shoulder) is. Your
   pawn wears your equipped items on the vote board, the cut screen and your profile; other players' looks come with
-  them into a lobby; bots wear simple seeded outfits (`BOT_LOOKS`).
+  them into a lobby; bots wear simple seeded outfits (`BOT_LOOKS`). What others see you wear is always read from your locker on the
+  server, never taken from your device (Dec 6, audit job D; [2026-12-06-audit-d.md](../decisions/2026-12-06-audit-d.md)): the lobby,
+  Squads lobby and party hellos and a party's `look` message read it with `wornLook` (`locker.ts`, one `looksOf` read); ranked 1 v 1's
+  `duelEntrant`, the town and the Weekly Cup read it their own way. Guard: `packages/server/test/looks-from-locker.test.ts`.
 - **Item animations and the Smiley's expressions** (Nov 25; [2026-11-25-item-polish.md](../decisions/2026-11-25-item-polish.md)): the Fire & Ice
   Crown's flames, the Candy Cane's strand, the Gift-Wrap Tube's confetti (and its barber-pole twist, Nov 27: its stripes scroll up it,
   one turn every 1.5 s, everywhere but the crate strip (`.cox-track`, too fast to
@@ -422,11 +425,16 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   down only on a short window). The stage's middle line (the strip's, `STAGE_FOCUS`) stands on the layer's middle, its top under the title and the box's foot
   inside the layer; on a computer the strip's window spans the column, up to 7 tiles (`--cox-reel-w`, set once before the strip is built). Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md). The bonus card's OK takes a tap only once it has faded in (`data-ready`). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds and the fonts, then shows and
   holds still `CRATE_OPEN.stillMs` (400 ms, the same every opening: Dec 2, Eric's "consistent feel"), then pulls back
-  `CRATE_OPEN.pullPx` (16 px) over `pullMs` (280 ms; Nov 27, a rubber band; the first strip only, silent), then spins `CRATE_OPEN.spinMs` (4 s) with a
+  `CRATE_OPEN.pullPx` (16 px) over `pullMs` (280 ms; Nov 27, a rubber band; silent), then spins `CRATE_OPEN.spinMs` (4 s) with a
   cubic slowdown, a blurred copy fading as it slows, and stops just past the winning tile's near edge, runs a few pixels over and settles.
   Then the winning tier's box drops in, shakes (light leaking from its lid), and its lid bursts off with a beam in the item's tier color;
   the item rises out of the beam into the reveal card, which forms round it (Legendary and Mythic: more rays, light over the whole stage,
-  a flash, a jolt). Transcendent: its banner ("TRANSCENDENT!") with its own sound, then a second strip among its items, whose winner's beam comes up without a box. All of it
+  a flash, a jolt). Transcendent: the shockwave as the strip locks, its banner ("TRANSCENDENT!") with its own sound (without the board banner's white
+  flash, which here lit only the banner's box), then a second strip among its items (30 tiles, landing on the 25th), whose winner's beam
+  comes up without a box. The second strip starts as the first does (Dec 6, Eric on the Mythic Crate: "it goes way too fast";
+  [2026-12-06-mythic-open-fix.md](../decisions/2026-12-06-mythic-open-fix.md)): it waits unseen after the banner for its tiles' ride
+  drawings (at most 10 s from the answer, "Opening…" meanwhile), takes the first strip's place in one frame, holds still `stillMs`,
+  pulls back and spins `spinMs`. Guard: crate-banner.spec's Transcendent banner test. All of it
   is Web Animations on transform and opacity, set up while "Opening…" waits for the server and started together two frames after the
   answer; reduced motion drops the blur, shake and jolt and fades the beam. The sound (made in code: `crate-open/sounds.ts`; Eric's
   mix, Nov 24: the mockup's slot reel spinning, its "card in the spokes" ending) is made ahead in the sound worker as a crate's page opens

@@ -195,6 +195,44 @@ async function run(browser, rate, traceFile) {
       worst: [...rows].sort((a, b) => b.s - a.s).slice(0, 8).map((x) => `${r1(x.s)} (${x.top} ${r1(x.topMs)})`).join(", "),
     };
   }
+  // (Round 3) The browser's own work on the page's main thread, ms a frame (the thread with the most animation frames): style, Layerize
+  // (and its `UpdateLayer` count), prepaint + paint + layout; and the whole main thread a frame (every task between two frames' starts).
+  const fired = new Map();
+  for (const e of chunks) if (e.name === "FireAnimationFrame") fired.set(`${e.pid}:${e.tid}`, (fired.get(`${e.pid}:${e.tid}`) ?? 0) + 1);
+  const mainKey = [...fired].sort((a, b) => b[1] - a[1])[0]?.[0];
+  let browserWork = null;
+  if (mainKey) {
+    const on = chunks.filter((e) => `${e.pid}:${e.tid}` === mainKey);
+    // (A frame's start: `BeginMainThreadFrame` in the headless shell, `WidgetBase::WillBeginMainFrame` in the full browser.)
+    let starts = on.filter((e) => e.name === "BeginMainThreadFrame").map((e) => e.ts);
+    if (starts.length < 3) starts = on.filter((e) => e.name === "WidgetBase::WillBeginMainFrame").map((e) => e.ts);
+    starts.sort((a, b) => a - b);
+    const nf = Math.max(1, starts.length - 1);
+    const sum = (names) => on.filter((e) => e.ph === "X" && names.includes(e.name)).reduce((s, e) => s + (e.dur ?? 0) / 1000, 0) / nf;
+    const busy = new Array(nf).fill(0);
+    for (const e of on) {
+      // (The commit left out: headless, it reads the WebGL canvas back each frame, tens of ms in software, a real GPU's job.)
+      const sign = e.name === "RunTask" ? 1 : e.name === "Commit" ? -1 : 0;
+      if (e.ph !== "X" || !sign || e.ts < starts[0] || e.ts >= starts[nf]) continue;
+      let lo = 0, hi = nf - 1;
+      while (lo < hi) {
+        const m = (lo + hi + 1) >> 1;
+        if (starts[m] <= e.ts) lo = m;
+        else hi = m - 1;
+      }
+      busy[lo] += (sign * (e.dur ?? 0)) / 1000;
+    }
+    const r2 = (x) => Math.round(x * 100) / 100;
+    browserWork = {
+      frames: nf,
+      style: r2(sum(["UpdateLayoutTree"])),
+      layerize: r2(sum(["Layerize"])),
+      updateLayers: r1(on.filter((e) => e.name === "UpdateLayer").length / nf),
+      paint: r2(sum(["PrePaint", "Paint", "Layout"])),
+      commit: r2(sum(["Commit"])),
+      mainP50: r1(pct(busy, 0.5)), mainP90: r1(pct(busy, 0.9)), mainP99: r1(pct(busy, 0.99)),
+    };
+  }
   const allocMBs = (gc.freedMB + (heap1 - heap0) / 1048576) / wall;
   const fps = dts.map((d) => 1000 / d);
   const sum = rep?.summary ?? null;
@@ -213,6 +251,7 @@ async function run(browser, rate, traceFile) {
     gc: { ...gc, minorMs: r1(gc.minorMs), majorMs: r1(gc.majorMs), worstMs: r1(gc.worstMs), freedMB: r1(gc.freedMB) },
     longTasks: long.sort((a, b) => b - a).slice(0, 10),
     oursTail,
+    browserWork,
     report: sum,
     allocTop,
   };

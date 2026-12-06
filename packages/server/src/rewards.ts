@@ -1,4 +1,4 @@
-import { SOLO_PAY, STREAK, XP, bestStreak, bossCrateDef, dayStreak, isPickableBossCrate, levelOf, levelReward, streakPrize, xpDayStart, type LevelsWaiting, type QuestPaid, type StreakPrizes, type StreakView, type XpRewards } from "@chessroyale/core";
+import { SOLO_PAY, STREAK, XP, bestStreak, bossCrateDef, dayStreak, isPickableBossCrate, levelOf, levelReward, streakDays, streakPrize, xpDayStart, type LevelsWaiting, type QuestPaid, type StreakPrizes, type StreakView, type XpRewards } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStatements, type LedgerAccount, type Op } from "./ledger.ts";
 
@@ -108,8 +108,6 @@ export function streakDayAt(days: readonly number[] | ReadonlySet<number>, at: n
   return s.today ? s.days : s.days + 1;
 }
 
-const DAY = 86_400_000;
-
 /** A streak prize owed: the XP day (its start) that earned it, its day of the streak, and what it pays. */
 export interface StreakOwed {
   at: number;
@@ -125,13 +123,9 @@ export interface StreakOwed {
  * device's word paid left it owed. Pure.
  */
 export function streakOwed(daily: readonly number[], none: ReadonlySet<number>): StreakOwed[] {
-  const set = new Set(daily);
   const owed: StreakOwed[] = [];
-  // (A day after one played is its next day of the streak: only a day after a gap walks back.)
-  let prev = { at: Number.NaN, day: 0 };
-  for (const at of [...set].sort((a, b) => a - b)) {
-    const day = at - DAY === prev.at ? prev.day + 1 : streakDayAt(set, at);
-    prev = { at, day };
+  // (Every day's day of the streak in one pass, oldest first: streakDays.)
+  for (const [at, day] of [...streakDays(new Set(daily), Infinity)].sort((a, b) => a[0] - b[0])) {
     if (at < STREAK.prizesFrom || none.has(at)) continue;
     const p = streakPrize(day);
     if (p.keys || p.bossPicks) owed.push({ at, day, ...p });

@@ -4574,8 +4574,8 @@ export const CRATE_OPEN = {
   /**
    * The pull-back before a crate's strip spins (Eric, Nov 27: "like a rubber band style where the slot of items looks like it's pulled
    * back slightly before going full speed into the normal shuffle spin"): the strip, drawn and still, eases `pullPx` against the
-   * spin's direction over `pullMs`, then lets go at full speed. Before the first strip only (the one an Open tap starts); every beat
-   * after it keeps its timing from the spin's first frame.
+   * spin's direction over `pullMs`, then lets go at full speed. Before each strip (the one an Open tap starts, and since Dec 6
+   * Transcendent's second strip); every beat after it keeps its timing from the spin's first frame.
    */
   pullMs: 280,
   pullPx: 16,
@@ -4583,7 +4583,9 @@ export const CRATE_OPEN = {
    * How long the strip shows, still, before its pull-back (Eric, Dec 2: "You click open on a crate. It waits until it's fully ready, and
    * then it loads, and it sits there and shows, doesn't ... move at all. Then it starts and does its little slingshot startup
    * animation"; "it's not a consistent feel"). The strip waits unseen under "Opening…" for the server's answer, its sounds and its fonts,
-   * shows, and holds this long from its first frame, the same every time, before the pull-back. Before the first strip only.
+   * shows, and holds this long from its first frame, the same every time, before the pull-back. Before each strip: Transcendent's
+   * second strip too since Dec 6 (Eric, opening a Mythic Crate: "it goes way too fast ... it actually waits for like 2 seconds before it
+   * spins and properly loads"), waiting unseen after its banner for its ride drawings.
    */
   stillMs: 400,
 } as const;
@@ -4731,13 +4733,6 @@ export const PAYMENTS = {
    * earned). No time limit, and no money moves, so they don't count toward the hold.
    */
   itemReturns: 2,
-  /**
-   * A spend draws on at most this many purchases (core's spendPlan throws beyond it): its guard binds 3 values a draw and D1 allows
-   * 100 a statement (node:sqlite, in the tests, allows far more). Unreachable today: the dearest coin price is 400 and the smallest
-   * pack 200, so a spend draws on 3 at most. A price that could need more (above about 20 × 200 coins) needs the draws passed as one
-   * JSON value first (json_each, as locker.ts does).
-   */
-  maxDraws: 20,
   /**
    * Who may buy (Nov 26, payments PR 6; the design's section 9; core's buyAnswer, the server's buyStatus and recordCheckout): signed in,
    * 16 or older by the age band answered at the first Buy, 16-17 at most `minorCapCents` a month, in `countries`, not held, not closed.

@@ -271,12 +271,13 @@ export function toysTakeReply(p: BossPowerState, fen: string, played: string, re
 }
 
 /**
- * The Big Bounce is due: the start of his turn (the crowd has just moved) on the turn the rage meter warned, or after
+ * The Big Bounce is due: the start of his turn (the crowd has just moved) from the turn the rage meter warned (a turn late on
+ * a tower floor where another boss took that turn: Folio's Revision; audit pass 3, item 24), or after
  * the test trigger, and not played yet this time (`ultAt` is set as it lands, and clears as the next turn begins).
  */
 export const bounceDue = (boss: BossState | null | undefined): boolean => {
   const p = boss?.powers;
-  return !!p && !boss!.result && bossPowers(boss)?.ultimate === "bounce" && p.ultAt === undefined && (!!p.ultNext || (p.warnAt !== undefined && p.warnAt === boss!.crowdMoves));
+  return !!p && !boss!.result && bossPowers(boss)?.ultimate === "bounce" && p.ultAt === undefined && (!!p.ultNext || (p.warnAt !== undefined && p.warnAt <= boss!.crowdMoves));
 };
 
 /** One of the Big Bounce's candidate positions (him to move) and the crowd's pieces it moved, each from and to. */

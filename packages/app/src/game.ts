@@ -164,6 +164,17 @@ export type VoteView = NetVote;
 export type BossView = Omit<NetBoss, "board"> & { board: BoardView };
 
 /**
+ * One boss's own powers part: the view's top level when he's the boss in focus or alone (a God King fight's too); on a floor of
+ * several, his own part from the side list while another boss is in focus (a power of his that lands at another's turn: Dash's
+ * Rush, Hollow's extra move; audit B, Dec 6). Null when he isn't on this floor.
+ */
+export function ownPowers(boss: Pick<BossView, "id" | "powers" | "side">, id: string): NetBoss["powers"] | null {
+  const parts = boss.side?.bosses;
+  if (boss.id === id || !parts || parts.length < 2) return boss.powers ?? null;
+  return parts.find((b) => b.id === id)?.powers ?? null;
+}
+
+/**
  * Hollow's dark: your last move attempt into the dark this turn (sent unchecked): `pending` while the server judges it;
  * else wrong, with your wrong tries so far this turn and whether that was the last (your turn is over, a miss).
  */

@@ -1355,7 +1355,9 @@ export class LobbyCore {
     device: "phone" | "computer" = "computer",
     practice = false,
     rating: number | null = null,
-    look: unknown = undefined,
+    // (What they wear: their locker's, read on the server (locker.ts wornLook), never the hello's `look`, so the type refuses a device's.
+    // Undefined: unread; a new seat wears nothing, a held one keeps its look. The review of audit D, m3.)
+    look: ItemLook | undefined = undefined,
     userId?: string,
     lastBoss: string | null = null,
     evalBar: boolean | null = null,

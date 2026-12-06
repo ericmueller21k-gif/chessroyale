@@ -46,7 +46,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `state.moved`: who made the side's last move.
 - **The focus:** the bosses to move: the boss whose move comes out of turn (`BossRules.outOfTurn`: Wrangler's duel reply, Folio's
   move again after Revision), else the boss after the one who moved. The crowd to move: the boss to move next (his turn change),
-  or Hollow while his second move is due.
+  or a boss while a step of his that holds the focus is due (`BossStep.holdsFocus`): Hollow's second move, and Dash's Scramble Rush
+  and his extra move after it, which come at any boss's turn change (audit pass 3, item 23).
 - **Each crowd turn:** every boss's `prepareTurn` (passive, meter at `BATTLE_TOWER.rageScale`); each one's ultimate step only at his
   own turn change (after his move for a `triggerAtHisTurn` ultimate, before it for the rest), one ultimate a turn change. **An
   ultimate that can't wait** (`BossRules.ultimateNow`, Nov 19; Chandy's last chance, a mate in one open as your turn began, until Nov 26:

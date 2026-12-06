@@ -120,15 +120,12 @@ describe("spending: earned coins first, then the oldest purchase's", () => {
     expect(() => spendPlan(100, [], -1)).toThrow();
   });
 
-  it("drawing on more than PAYMENTS.maxDraws (20) purchases is refused: D1's 100 values a statement (review n3)", () => {
-    expect(PAYMENTS.maxDraws).toBe(20);
-    const many = Array.from({ length: 21 }, (_, i) => u(`r${String(i).padStart(2, "0")}`, 10, T0 + i));
-    // 200 coins: all bought, 10 in each of 21 purchases. 20 of them: planned; all 21: refused.
-    expect(spendPlan(210, many, 200)!.draws.map((d) => d.ref)).toEqual(many.slice(0, 20).map((m) => m.ref));
-    expect(() => spendPlan(210, many, 201)).toThrow(/maxDraws/);
-    // (Earned pays first: with 50 earned, 250 draws on the same 20, and one coin more on the 21st.)
-    expect(spendPlan(260, many, 250)).toMatchObject({ fromEarned: 50, draws: many.slice(0, 20).map((m) => ({ ref: m.ref, take: 10, was: 10 })) });
-    expect(() => spendPlan(260, many, 251)).toThrow(/maxDraws/);
+  it("draws on as many purchases as the price needs, oldest first (the audit's item 8, Dec 6: past 20 it threw)", () => {
+    const many = Array.from({ length: 30 }, (_, i) => u(`r${String(i).padStart(2, "0")}`, 10, T0 + i));
+    // 295 coins: all bought, 10 in each of 30 purchases: 29 drawn on in full and 5 of the 30th.
+    expect(spendPlan(300, many, 295)!.draws).toEqual(many.map((m, i) => ({ ref: m.ref, take: i < 29 ? 10 : 5, was: 10 })));
+    // (Earned pays first: with 50 earned, 260 draws on the first 21.)
+    expect(spendPlan(350, many, 260)).toMatchObject({ fromEarned: 50, draws: many.slice(0, 21).map((m) => ({ ref: m.ref, take: 10, was: 10 })) });
   });
 
   it("bought is what the purchases hold unspent", () => {

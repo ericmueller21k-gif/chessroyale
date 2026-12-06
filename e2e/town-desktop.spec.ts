@@ -94,7 +94,9 @@ for (const [w, h] of [[1280, 800], [1440, 900], [1920, 1080]] as const) {
 
     // Nothing pokes out of the box (nor into the menu or the right column): the buttons, the chat box, every chip, an open card; and the page doesn't scroll.
     for (const k of ["zoom", "focus", "chat"] as const) expect(inside(t[k], t.screen), `${k} is inside the box`).toBe(true);
-    const chips = await page.locator(".town-chip-face").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] as Box; }));
+    // (Dec 6, round 3: the chips are drawn on the overlay's canvas; the town's hook gives each one's face box on the page.)
+    type Shown = { __townChips: () => { shown: { x: number; y: number; w: number; h: number }[] } };
+    const chips = (await page.evaluate(() => (window as unknown as Shown).__townChips().shown)).map((c) => [c.x, c.y, c.w, c.h] as Box);
     expect(chips.length, "chips show").toBeGreaterThan(0);
     for (const c of chips) expect(inside(c, t.screen), `a chip ${JSON.stringify(c)} is inside the box`).toBe(true);
     // A card: Babur's Circus, tapped (the camera glides to it if it isn't in view; the tap waits for the view to hold still: a tap read

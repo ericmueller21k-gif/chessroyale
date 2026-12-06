@@ -1715,7 +1715,7 @@ const RF = 14;
  * The stand-in for a 2D context (one per target: the canvas, each light layer). Its state fields are plain properties,
  * read when something is drawn, as a 2D context's are.
  */
-class GLCtx {
+export class GLCtx {
   globalAlpha = 1;
   globalCompositeOperation: GlobalCompositeOperation = "source-over";
   fillStyle: string | CanvasGradient | CanvasPattern = "#000000";
@@ -2183,7 +2183,6 @@ class GLCtx {
     const m0 = m[0]!, m1 = m[1]!, m2 = m[2]!, m3 = m[3]!, m4 = m[4]!, m5 = m[5]!;
     const st = this.st;
     const cr = this.clipR;
-    const poly = this.poly;
     for (let i = from; i < to; i++) {
       const q = order[i]!;
       if (only && !only[q]) continue;
@@ -2198,6 +2197,8 @@ class GLCtx {
         }
         if (!inside) {
           this.polyRoom(4);
+          // (Read here, not before the loop: the clip swaps `poly` and `polyB`, an odd number of times when it stops early.)
+          const poly = this.poly;
           for (let k = 0; k < 4; k++) {
             const P = k * RF;
             poly[P] = m0 * pts[o + 2 * k]! + m2 * pts[o + 2 * k + 1]! + m4;

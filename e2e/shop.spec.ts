@@ -155,7 +155,8 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   // (Dec 4: a room has two steps, so one of the pair is always greyed: − at the further one, + at Close.)
   await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
-  await expect(page.locator(".town-chip").first()).toBeHidden();
+  // (The town's edge chips put away: drawn on their canvas since Dec 6, round 3.)
+  await expect(page.locator(".town-chips")).toBeHidden();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/first-view-${test.info().project.name}.png` });
   // + zooms into Close, − back out to the town's zoomed-in camera.
   await page.getByRole("button", { name: "Zoom in" }).click();

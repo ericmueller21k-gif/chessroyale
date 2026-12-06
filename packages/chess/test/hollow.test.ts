@@ -682,7 +682,7 @@ describe("Hollow's Lights out: the crowd's find rate, and his extra move below i
     expect(r.boards.get(0)!.history.length).toBe(after.history.length + 2);
   });
 
-  it("skips it when nothing fits (or for anything but a candidate), and it lapses if the crowd's turn goes ahead", async () => {
+  it("no answer (or anything but a candidate): a quiet candidate from the battle's seed, never a skip (audit pass 3, item 25); it lapses if the crowd's turn goes ahead", async () => {
     const setup = async () => {
       const r = raid({ patch: { bossPowerTest: "lightsout" } });
       await turn(r, "e2e4");
@@ -694,16 +694,17 @@ describe("Hollow's Lights out: the crowd's find rate, and his extra move below i
       return r;
     };
     const a = await setup();
-    const fen = fenOf(a);
-    expect(landDue(a, "extra", null)).toBeNull();
-    expect(a.bossView()!.powers!.lightsExtra).toBe("skipped");
-    expect(fenOf(a)).toBe(fen);
+    const candidates = extraMoveCandidates(passTurn(fenOf(a))!);
+    const standIn = landDue(a, "extra", null);
+    expect(candidates).toContain(standIn);
+    expect(a.bossView()!.powers!.lightsExtra).toBe("played");
+    expect(a.boards.get(0)!.lastMove).toBe(standIn);
     expect(dueKind(a)).toBeNull();
-    // A capture isn't a candidate: skipped.
+    // A capture isn't a candidate: the same seeded stand-in (the battle's seed and turn, never the answer's).
     const b = await setup();
     const capture = legalMoves(passTurn(fenOf(b))!).find((m) => pieceAt(fenOf(b), m.slice(2, 4)));
-    expect(landDue(b, "extra", capture ?? "a1a1")).toBeNull();
-    expect(b.bossView()!.powers!.lightsExtra).toBe("skipped");
+    expect(landDue(b, "extra", capture ?? "a1a1")).toBe(standIn);
+    expect(b.bossView()!.powers!.lightsExtra).toBe("played");
     // A driver that deals the crowd's turn instead: once the crowd has moved, it's no longer due.
     const c = await setup();
     c.deal();

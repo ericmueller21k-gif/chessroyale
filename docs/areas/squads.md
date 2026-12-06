@@ -106,7 +106,8 @@ move.
     where its drain and its increments meet (in the sim about 20 s on Bullet, 35 on Blitz, 40 on Rapid), and the
     increment, more than the bank, sets an option's pace.
   - **Sudden death.** If the bank runs out during a half, the squad's moves still being thought about are cut off
-    (random moves). At zero, each move must be made within the free seconds, or it's missed. There are no flag
+    (random moves), each no sooner than its own free time ends (`moveCutoffs`; Dec 6, the audit's item 17: a teammate's
+    move could drain the bank inside a longer free time, and that move was cut there). At zero, each move must be made within the free seconds, or it's missed. There are no flag
     falls. Each move made in time earns the increment, which lifts the squad out again: near zero a squad lives on
     it (each move the free seconds and the increment). The "sudden_death" event comes only when a bank is still
     empty once the half's increments are in.

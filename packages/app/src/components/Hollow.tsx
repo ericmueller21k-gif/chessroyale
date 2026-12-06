@@ -4,7 +4,7 @@ import type { BossKit } from "../characters/kits.ts";
 import { EFFECTS, animLength, cueAt, darkItem } from "../characters/power-art.ts";
 import { HOLLOW_CAST_FROM } from "../characters/hollow.ts";
 import { pickLine } from "../characters/boss-beats.ts";
-import type { BossView } from "../game.ts";
+import { ownPowers, type BossView } from "../game.ts";
 import { BoardEffects, BossEffect } from "./BossEffect.tsx";
 import { Cast, Flight, at, casterNudge, onSquare, stageSince, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
 import { CRITICAL, NORMAL } from "../speech.tsx";
@@ -272,7 +272,7 @@ export const HOLLOW_UI = {
       view: darkMoment,
     },
     // His extra move, after a failed Lights out: its own moment, after the turn's others played with his move.
-    extra: { order: 3, kit: "ultimateHit", own: (boss) => boss.powers?.lightsExtra === "played" && boss.powers.events.some((e) => e.kind === "extra"), view: extraMoment },
+    extra: { order: 3, kit: "ultimateHit", own: (boss) => ownPowers(boss, "hollow")?.lightsExtra === "played" && !!boss.powers?.events.some((e) => e.kind === "extra"), view: extraMoment },
   },
   bar: bulbStrip,
   // Boss alone: your ten bulbs, in the bar's free room.

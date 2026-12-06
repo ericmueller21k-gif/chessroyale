@@ -317,7 +317,7 @@ export class PartyCore {
     if (this.leaderNow() !== was || stopped) this.broadcast();
   }
 
-  connect(token: string | undefined, opts: { name?: string; device?: "phone" | "computer"; v?: number; look?: unknown; userId?: string }): { ok: true; memberId: string } | { ok: false; message: string } {
+  connect(token: string | undefined, opts: { name?: string; device?: "phone" | "computer"; v?: number; look?: ItemLook; userId?: string }): { ok: true; memberId: string } | { ok: false; message: string } {
     const now = this.io.now();
     this.r.activeAt = now;
     if (opts.v !== SQUADS_PROTOCOL) return { ok: false, message: "Update the app to play Squads (reload the page)." };
@@ -464,9 +464,6 @@ export class PartyCore {
         m.ready = msg.on === true;
         return this.broadcast();
       }
-      case "look":
-        member(id)!.look = cleanLook(msg.look);
-        return this.broadcast();
       case "choose": {
         if (this.r.kind !== "boss" || id !== leader || typeof msg.boss !== "string" || msg.boss.length > 40 || !BOSS_DIFFICULTY.some((d) => d.id === msg.difficulty)) return;
         const was = this.r.boss;
