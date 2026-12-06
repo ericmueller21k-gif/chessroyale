@@ -19,7 +19,8 @@ import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opO
  *     reloading.
  *   - **Carried items** (`tower_items`, a count per item; asset kind `tower_item`): bought with tickets (buyTowerItem: op
  *     `tower-buy:<ledger id>:<request id>`), at most TOWER_SHOP.carry at a time, carried into your next floor (carriedItem, read as a floor
- *     begins) and used once when it lands (useTowerItem, op `tower-use:<fight>:<ledger id>`). The three piece items are on sale since step
+ *     begins) and used once when it lands (useTowerItem, op `tower-use:<fight>:<ledger id>`; given back once if the floor is left free:
+ *     giveBackTowerItem, op `tower-back:<fight>:<ledger id>`). The three piece items are on sale since step
  *     2 (Dec 5; chess tower-items.ts lands them); the rest show greyed "Coming soon" and the buy refuses them.
  * (Only types come from accounts.ts: it imports this file's schema while it loads.)
  */
@@ -159,17 +160,45 @@ export async function carriedItems(sql: Sql, uids: readonly string[]): Promise<{
 /**
  * A carried item landed on a floor (`fight`: its id): taken from `tower_items` once, whatever the floor's end (Eric's design: "a floor lost
  * or left after the item landed still uses it"), however often it's sent (the device's call and its result's `used`; a party room's
- * retry): op `tower-use:<fight>:<ledger id>`, only while one is held (`n > 0`). True: used now or already; false: none held to use.
+ * retry): op `tower-use:<fight>:<ledger id>`, only while one is held (`n > 0`) and, for a solo floor, only while `underWay` holds (the
+ * floor still under way as read: a call that arrives after the floor ended takes nothing, so a free leave's give-back never misses one).
+ * True: used now or already; false: none held to use, or the floor no longer under way.
  */
-export async function useTowerItem(sql: Sql, userId: string, fight: string, item: TowerItemId, now: number): Promise<boolean> {
+export async function useTowerItem(sql: Sql, userId: string, fight: string, item: TowerItemId, now: number, underWay?: Cond): Promise<boolean> {
   const a = await ledgerAccount(sql, userId);
   if (!a) return false;
+  const held = cond("EXISTS (SELECT 1 FROM tower_items WHERE user_id = ? AND item = ? AND n > 0)", userId, item);
   const out = await applyOp(sql, a, {
     id: useOpId(fight, a.account),
     reason: "tower-item",
     now,
-    when: cond("EXISTS (SELECT 1 FROM tower_items WHERE user_id = ? AND item = ? AND n > 0)", userId, item),
+    when: underWay ? cond(`${held.sql} AND ${underWay.sql}`, ...held.params, ...underWay.params) : held,
     legs: [leg.towerItems(userId, item, -1, `tower:${fight}`)],
+  });
+  return out !== "refused";
+}
+
+/** Whether a floor (`fight`: its id) used this account's item: its landing's use is in the ledger (useTowerItem's op). */
+export async function itemUsedOn(sql: Sql, userId: string, fight: string): Promise<boolean> {
+  const a = await sql.first<{ account: string }>("SELECT account FROM ledger_accounts WHERE user_id = ?", userId);
+  return !!a && !!(await sql.first("SELECT 1 AS x FROM ledger WHERE op_id = ? AND leg = 0", useOpId(fight, a.account)));
+}
+
+/**
+ * A solo floor left free after its item landed (tower.ts stopTower; the review of #1283, finding 5): a free leave is as if the floor never
+ * began, so the item its landing used (op `tower-use:<fight>:<ledger id>`) is given back, once (op `tower-back:<fight>:<ledger id>`), to
+ * land again on the replay. Called once the floor has ended: a use can't follow it then (useTowerItem's `underWay`). Nothing used for the
+ * floor: nothing given. True: given back now or already.
+ */
+export async function giveBackTowerItem(sql: Sql, userId: string, fight: string, item: TowerItemId, now: number): Promise<boolean> {
+  const a = await ledgerAccount(sql, userId);
+  if (!a) return false;
+  const out = await applyOp(sql, a, {
+    id: `tower-back:${fight}:${a.account}`,
+    reason: "tower-item-back",
+    now,
+    when: cond("EXISTS (SELECT 1 FROM ledger WHERE op_id = ? AND leg = 0)", useOpId(fight, a.account)),
+    legs: [leg.towerItems(userId, item, 1, `tower:${fight}`)],
   });
   return out !== "refused";
 }

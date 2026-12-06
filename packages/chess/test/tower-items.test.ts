@@ -93,18 +93,21 @@ describe("tower items: where a piece may land (pure, over many seeded positions)
     }
   });
 
-  it("the rules: never in check; the pawn only below 8 pawns; the bishop after move 10 and a pawn behind; the knight after move 12 and 2 pawns behind", () => {
+  it("the rules: never in check; the pawn only below 8 pawns; the bishop after move 10 and 2 pawns down; the knight after move 12 and 2 pawns down", () => {
     const start = new Chess().fen();
     expect(itemRuleHolds("extra-pawn", start, "w", 30)).toBe(false);
     expect(itemCandidates("extra-pawn", start, "w", 1, 0)).toEqual([]);
     const noE = "rnbqkbnr/pppppppp/8/8/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1";
     expect(itemRuleHolds("extra-pawn", noE, "w", 0)).toBe(true);
-    // (Level material: the Bishop waits, so it never puts you a whole piece up; a pawn down after move 10, it lands. Dec 6.)
-    expect(itemRuleHolds("reinforcement-bishop", start, "w", 30)).toBe(false);
-    expect(itemRuleHolds("reinforcement-bishop", noE, "w", TOWER_SHOP.pieces.bishopAfter - 1)).toBe(false);
-    expect(itemRuleHolds("reinforcement-bishop", noE, "w", TOWER_SHOP.pieces.bishopAfter)).toBe(true);
     // (Two pawns down: White without its a- and b-pawns.)
     const down2 = "rnbqkbnr/pppppppp/8/8/8/8/2PPPPPP/RNBQKBNR w KQkq - 0 1";
+    // (Level material, or a pawn down: the Bishop waits, so it never leaves you more than a pawn up; 2 pawns down after move 10, it lands.
+    // The director's call, Dec 6: bishopBehind 1 to 2, the review of #1283.)
+    expect(TOWER_SHOP.pieces.bishopBehind).toBe(2);
+    expect(itemRuleHolds("reinforcement-bishop", start, "w", 30)).toBe(false);
+    expect(itemRuleHolds("reinforcement-bishop", noE, "w", 30)).toBe(false);
+    expect(itemRuleHolds("reinforcement-bishop", down2, "w", TOWER_SHOP.pieces.bishopAfter - 1)).toBe(false);
+    expect(itemRuleHolds("reinforcement-bishop", down2, "w", TOWER_SHOP.pieces.bishopAfter)).toBe(true);
     expect(itemRuleHolds("comeback-knight", down2, "w", TOWER_SHOP.pieces.knightAfter - 1)).toBe(false);
     expect(itemRuleHolds("comeback-knight", down2, "w", TOWER_SHOP.pieces.knightAfter)).toBe(true);
     expect(itemRuleHolds("comeback-knight", noE, "w", 40)).toBe(false);
@@ -154,7 +157,7 @@ describe("tower items: in the match (the runner's step, the boss kit's checks on
         if (lands) {
           landed[item] = (landed[item] ?? 0) + 1;
           const l = plays[0]!.landed!;
-          // (It landed on a turn its rule held: the bishop never before move 10, the knight never before move 12; both only when behind.)
+          // (It landed on a turn its rule held: the bishop never before move 10, the knight never before move 12; both only when 2 pawns down.)
           if (item === "reinforcement-bishop") expect(l.at).toBeGreaterThanOrEqual(TOWER_SHOP.pieces.bishopAfter);
           if (item === "comeback-knight") expect(l.at).toBeGreaterThanOrEqual(TOWER_SHOP.pieces.knightAfter);
           expect(l.piece).toBe(item === "extra-pawn" ? "p" : item === "reinforcement-bishop" ? "b" : "n");
@@ -162,13 +165,13 @@ describe("tower items: in the match (the runner's step, the boss kit's checks on
           expect(r!.bossView()!.towerItems?.[0]?.landed?.square).toBe(l.square);
         }
       }
-    // (The pawn lands in most battles; the bishop and the knight only where the crowd fell behind, and the bishop, a pawn down, in one
+    // (The pawn lands in most battles; the bishop and the knight only where the crowd fell 2 pawns down, and the bishop in one
     // of these at least.)
     expect(landed["extra-pawn"] ?? 0).toBeGreaterThanOrEqual(3);
     expect(landed["reinforcement-bishop"] ?? 0).toBeGreaterThanOrEqual(1);
   }, 240_000);
 
-  it("online: the host's answer must be one of the server's squares; anything else lands the first (the fallback), and a party's two items land one at a time", async () => {
+  it("online: the host's answer must be one of the server's squares; anything else lands the first (the fallback), and a party's two items each land as a step of their own, the second at the same turn's start or later", async () => {
     const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 40 }, {
       towerFloor: 3,
       towerItems: [
@@ -200,11 +203,46 @@ describe("tower items: in the match (the runner's step, the boss kit's checks on
     expect(done?.step.moment?.(done.result, ITEM_STEP)).toBe("item");
     expect(r.state.towerItems?.[0]?.landed?.square).toBe(placedSquare(fen, ask.candidates[0]!));
     expect(r.state.boss!.powers!.events.at(-1)).toMatchObject({ kind: "item", item: "extra-pawn" });
-    // (The second, uid-b's, only on a later turn's start, its own rule and squares: never two on one board in one go but each its own step.)
+    // (The second, uid-b's, is a step of its own, with its own rule and squares: at this same turn's start when its rule holds and it has a
+    // square, else a later turn's; never two landing in one step.)
     const next = r.nextStep();
     if (next?.kind === ITEM_STEP) expect((r.stepAsk() as { index: number }).index).toBe(1);
     // (The host's answer goes through answerStep by the step's kind, whichever boss is in focus.)
     expect(await answerStep({ boss: "gingerbread", kind: ITEM_STEP, ask: { candidates: [] } }, [fakeEngine()], fen)).toBe("");
+  }, 60_000);
+});
+
+describe("tower items: a holder gone from a party's floor (the review of #1283)", () => {
+  it("dropTowerItems: an item whose holder isn't in the room any more never lands (`gone`), the next one's asked instead; one landed stays landed", async () => {
+    // (?item=1's start: a pawn down, so an Extra Pawn's rule holds at once; only one can land, as it makes 8 pawns again.)
+    const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 40 }, {
+      towerFloor: 3,
+      towerItemTest: true,
+      towerItems: [
+        { item: "extra-pawn", holder: "uid-a" },
+        { item: "extra-pawn", holder: "uid-b" },
+        { item: "extra-pawn", holder: "uid-c" },
+      ],
+    });
+    const r = new MatchRunner({ settings, rng: mulberry32(4), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    expect(r.nextStep()?.kind).toBe(ITEM_STEP);
+    expect((r.stepAsk() as { index: number }).index).toBe(0);
+    // (Uid-a leaves as it's asked: theirs is dropped, and uid-b's is asked instead; asked again, nothing more is dropped.)
+    expect(r.dropTowerItems(new Set(["uid-b", "uid-c"]))).toBe(1);
+    expect(r.dropTowerItems(new Set(["uid-b", "uid-c"]))).toBe(0);
+    expect((r.stepAsk() as { index: number }).index).toBe(1);
+    // (Uid-b is kicked: uid-c's is the one that lands, even with the answer asked for uid-b's: the server's own square.)
+    expect(r.dropTowerItems(new Set(["uid-c"]))).toBe(1);
+    r.applyStep(null, ITEM_STEP);
+    expect(r.state.towerItems?.map((t) => (t.landed ? "landed" : t.gone ? "gone" : "waiting"))).toEqual(["gone", "gone", "landed"]);
+    // (Then everyone leaves: the landed one stays landed; nothing is due.)
+    expect(r.dropTowerItems(new Set())).toBe(0);
+    expect(r.state.towerItems?.[2]?.landed).toBeTruthy();
+    expect(r.nextStep()?.kind).not.toBe(ITEM_STEP);
+    expect(r.bossView()!.towerItems?.map((t) => !!t.gone)).toEqual([true, true, false]);
+    expect(r.state.boss!.powers!.events.filter((e) => e.kind === "item")).toHaveLength(1);
+    // (No items on the floor: nothing to drop.)
+    expect(new MatchRunner({ settings: { ...settings, towerItems: undefined }, rng: mulberry32(4), engines: [], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" }).dropTowerItems(new Set())).toBe(0);
   }, 60_000);
 });
 

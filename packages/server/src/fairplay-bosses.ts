@@ -1,4 +1,4 @@
-import { FAIRPLAY, bossDef } from "@chessroyale/core";
+import { FAIRPLAY, bossDef, isTowerItem } from "@chessroyale/core";
 import { bossVerdict, referenceStrength, type BossBattle, type BossKind, type BossOutcome, type BossVerdict, type KnownStrength } from "@chessroyale/anticheat";
 import type { Sql, Stmt } from "./accounts.ts";
 
@@ -17,7 +17,8 @@ import type { Sql, Stmt } from "./accounts.ts";
  *   - Boss alone (POST /api/results, a boss battle that isn't a tower floor): the device's word but for its time (the server's clock).
  *     A Solo raid (bots beside you) is recorded too, never weighed (bossCounts).
  *   - A tower floor played on the device (tower.ts: a finish, a counted leave): the server's floor, bosses, level and clock; the moves are
- *     the device's word.
+ *     the device's word; and the piece item that landed on it, if one did (`item`, the ledger's use for the floor; Dec 6, the review of
+ *     #1283), which the guard's strongest boss and highest floor leave out.
  *   - An online raid, a Boss Battle party or a tower party's floor (lobby-do.ts writeResult): the room's moves and clock, the account
  *     hosting his moves at the end, and whether any of the match stood on one device's word (`checked` 0, `why`: the room's first reason).
  *     Shown to a person, never weighed (core bossCounts: the result is the crowd's or the party's, not one player's).
@@ -87,6 +88,11 @@ export interface BossRecord {
   host?: string | null;
   checked?: boolean | null;
   why?: string | null;
+  /**
+   * A solo tower floor's piece item that landed (its id; the review of #1283): shown on the review page, and the guard's strongest boss
+   * and highest floor leave it out.
+   */
+  item?: string | null;
   /** Nothing is written when the player already has a battle with this key (a result sent again under a key of its own: api.ts). */
   unless?: string;
 }
@@ -101,8 +107,8 @@ export const outcomeOf = (teamWon: boolean | null | undefined): BossOutcome => (
 export function bossBattleStmt(userId: string, r: BossRecord, now: number): Stmt {
   const boss = typeof r.boss === "string" && r.boss.split(",").every((b) => !!bossDef(b)) ? r.boss.slice(0, 200) : null;
   return {
-    sql: `INSERT OR IGNORE INTO fairplay_bosses (user_id, at, kind, battle, boss, level, floor, outcome, moves, ms, host, checked, why)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)${
+    sql: `INSERT OR IGNORE INTO fairplay_bosses (user_id, at, kind, battle, boss, level, floor, outcome, moves, ms, host, checked, why, item)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)${
         r.unless ? " AND NOT EXISTS (SELECT 1 FROM fairplay_bosses WHERE user_id = ? AND battle = ?)" : ""
       }`,
     params: [
@@ -119,6 +125,7 @@ export function bossBattleStmt(userId: string, r: BossRecord, now: number): Stmt
       typeof r.host === "string" ? r.host.slice(0, 64) : null,
       r.checked === true ? 1 : r.checked === false ? 0 : null,
       typeof r.why === "string" ? r.why.slice(0, 200) : null,
+      isTowerItem(r.item) ? r.item : null,
       userId,
       ...(r.unless ? [userId, r.unless.slice(0, 120)] : []),
     ],
@@ -232,7 +239,7 @@ export async function bossFlagOf(sql: Sql, userId: string): Promise<BossFlag | n
   return r ? flagOf(r) : null;
 }
 
-const BATTLE_COLUMNS = "kind, at, battle, boss, level, floor, outcome, moves, ms, host, checked, why, strength, solid, duel";
+const BATTLE_COLUMNS = "kind, at, battle, boss, level, floor, outcome, moves, ms, host, checked, why, item, strength, solid, duel";
 
 /** A player's battles, the newest first: those after `after`, at most `limit`. */
 export async function bossBattles(sql: Sql, userId: string, after = 0, limit: number = FAIRPLAY.bosses.windowBattles): Promise<BossBattleRow[]> {

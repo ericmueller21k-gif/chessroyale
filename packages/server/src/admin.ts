@@ -9,7 +9,7 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
-import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
+import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, isTowerItem, towerItem } from "@chessroyale/core";
 import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, randomToken, sha256, userFromToken, type Sql, type User } from "./accounts.ts";
@@ -976,7 +976,7 @@ ${pool.length ? pool.map(row).join("") : `<tr><td colspan="9" class="muted">Nobo
 /** The review page's tab for the boss results guard's flags, and how many battles a player's page lists. */
 const BOSS_TAB = "bosses";
 const BOSS_PAGE_BATTLES = 40;
-const BOSS_ABOUT = `Solo boss battles and Battle Tower floors are played on the device, so nobody judges their moves: their results are weighed against the player's online strength instead (their judged matches, else their rating, or their 1 v 1 rating; none counts as ${FAIRPLAY.bosses.unknownStrength.toLocaleString("en-US")}, and one from fewer than ${FAIRPLAY.bosses.solidMatches} matches as ${FAIRPLAY.bosses.thinMargin} more than it reads, up to that; a reading of that or more counts as it reads). A flag needs ${FAIRPLAY.bosses.minWins} wins or more (or ${FAIRPLAY.bosses.quickMin} quick ones against bosses they'd probably lose) that an honest player that strong would get about 1 in ${(10 ** FAIRPLAY.bosses.tailBar).toLocaleString("en-US")} times or less. It never bans or pools anyone: it's for a person to look at, and it keeps them off the tower's leaderboards while it stands. Online battles are listed (who hosted the boss, whether a second device checked him) and never weighed: their result is the crowd's or the party's.`;
+const BOSS_ABOUT = `Solo boss battles and Battle Tower floors are played on the device, so nobody judges their moves: their results are weighed against the player's online strength instead (their judged matches, else their rating, or their 1 v 1 rating; none counts as ${FAIRPLAY.bosses.unknownStrength.toLocaleString("en-US")}, and one from fewer than ${FAIRPLAY.bosses.solidMatches} matches as ${FAIRPLAY.bosses.thinMargin} more than it reads, up to that; a reading of that or more counts as it reads). A flag needs ${FAIRPLAY.bosses.minWins} wins or more (or ${FAIRPLAY.bosses.quickMin} quick ones against bosses they'd probably lose) that an honest player that strong would get about 1 in ${(10 ** FAIRPLAY.bosses.tailBar).toLocaleString("en-US")} times or less. It never bans or pools anyone: it's for a person to look at, and it keeps them off the tower's leaderboards while it stands. A tower floor's Item is a piece the player's shop item brought onto the board: that floor still counts as a win or a loss, but never as their strongest boss beaten or highest floor won. Online battles are listed (who hosted the boss, whether a second device checked him) and never weighed: their result is the crowd's or the party's.`;
 
 /** The boss results guard's flags (fairplay-bosses.ts): who, since when, why and the numbers. */
 function bossSection(flags: (BossFlag & { name: string | null })[]): string {
@@ -996,7 +996,9 @@ function bossBattleRow(b: BossBattleRow): string {
   const where = b.kind === "raid" && b.checked === null ? "Solo raid" : (BOSS_KINDS[b.kind] ?? b.kind);
   const time = b.ms === null ? "–" : `${Math.round(b.ms / 1000)} s`;
   const checked = b.checked === null ? "–" : b.checked ? "checked" : `<span class="review">unchecked</span>${b.why ? `: ${esc(b.why)}` : ""}`;
-  return `<tr><td>${when(b.at)}</td><td>${esc(where)}</td><td>${esc(b.boss ?? "")}</td><td>${b.level ?? "–"}</td><td>${b.floor ?? ""}</td><td class="${b.outcome === "won" ? "hard" : ""}">${esc(b.outcome)}</td><td>${b.moves ?? "–"}</td><td>${time}</td>
+  // (A tower floor won or lost with a piece item's help: the guard's strongest boss and highest floor leave it out. The review of #1283.)
+  const item = b.item && isTowerItem(b.item) ? towerItem(b.item).name : (b.item ?? "");
+  return `<tr><td>${when(b.at)}</td><td>${esc(where)}</td><td>${esc(b.boss ?? "")}</td><td>${b.level ?? "–"}</td><td>${b.floor ?? ""}</td><td>${esc(item)}</td><td class="${b.outcome === "won" ? "hard" : ""}">${esc(b.outcome)}</td><td>${b.moves ?? "–"}</td><td>${time}</td>
 <td>${b.host ? `<a href="/admin/fairplay/case/${esc(b.host)}">${esc(b.host.slice(0, 8))}</a>` : ""}</td><td class="wrap">${checked}</td><td>${b.strength ?? "–"}${b.strength !== null && b.solid === 0 ? " (few matches)" : ""}${b.duel ? ` · 1 v 1 ${b.duel}` : ""}</td></tr>`;
 }
 
@@ -1011,7 +1013,7 @@ function bossCard(id: string, bosses: { flag: BossFlag | null; battles: BossBatt
       : `<span class="cleared">Cleared</span> ${when(f.decided_at)} by ${esc(f.decided_by)}: ${esc(f.decided_why)} <span class="muted">(only battles since count)</span>`;
   const weigh = `<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><button name="action" value="boss:weigh">Weigh their boss results now</button></form>`;
   return `<h2>Boss results</h2><div class="card">${state}</div>${weigh}<p class="muted">${esc(BOSS_ABOUT)} The schedule weighs new battles every 15 minutes; the button does it now.</p>
-${bosses.battles.length ? `<div class="card scroll"><table><tr><th>When</th><th>Where</th><th>Boss</th><th>Level</th><th>Floor</th><th>Result</th><th>Moves</th><th>Time</th><th>Host</th><th>Checked</th><th>Strength then</th></tr>${bosses.battles.map(bossBattleRow).join("")}</table></div>` : '<p class="muted">No boss battles recorded.</p>'}`;
+${bosses.battles.length ? `<div class="card scroll"><table><tr><th>When</th><th>Where</th><th>Boss</th><th>Level</th><th>Floor</th><th>Item</th><th>Result</th><th>Moves</th><th>Time</th><th>Host</th><th>Checked</th><th>Strength then</th></tr>${bosses.battles.map(bossBattleRow).join("")}</table></div>` : '<p class="muted">No boss battles recorded.</p>'}`;
 }
 
 /** How many long-pooled players the review page lists above the cases (the rest: the pool tab). */

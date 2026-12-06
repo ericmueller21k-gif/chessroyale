@@ -35,6 +35,11 @@ export interface BossBattle {
   checked?: number | null;
   /** Online: the account whose device played the boss's moves. */
   host?: string | null;
+  /**
+   * A tower floor's piece item that landed for the player (the seal's shop: a TOWER_SHOP.items id; the review of #1283): the floor was
+   * won or lost with a piece the item brought, so it's left out of the strongest boss beaten and the highest floor won. Null: none.
+   */
+  item?: string | null;
 }
 
 /**
@@ -120,7 +125,10 @@ export interface BossVerdict {
      */
     quick: number;
     quickTail: number;
-    /** The strongest boss beaten, the highest tower floor won, and the longest run of floors won in a row (by time). */
+    /**
+     * The strongest boss beaten and the highest tower floor won, each without a tower item's help (BossBattle.item), and the longest run of
+     * floors won in a row (by time).
+     */
     topLevel: number | null;
     topFloor: number | null;
     floorRun: number;
@@ -155,12 +163,13 @@ export function bossVerdict(battles: readonly BossBattle[], strength: number | n
   let floorRun = 0;
   let runNow = 0;
   for (const b of own) {
-    if (b.outcome === "won") topLevel = Math.max(topLevel ?? 0, b.level!);
+    // (A floor won with a tower item's piece on the board says less of the player alone: never their strongest or highest. #1283.)
+    if (b.outcome === "won" && !b.item) topLevel = Math.max(topLevel ?? 0, b.level!);
     if (b.kind !== "tower" && b.kind !== "party") continue;
     if (b.outcome === "won") {
       runNow++;
       floorRun = Math.max(floorRun, runNow);
-      if (b.floor) topFloor = Math.max(topFloor ?? 0, b.floor);
+      if (b.floor && !b.item) topFloor = Math.max(topFloor ?? 0, b.floor);
     } else runNow = 0;
   }
   const expected = Math.round(ps.reduce((a, p) => a + p, 0) * 10) / 10;

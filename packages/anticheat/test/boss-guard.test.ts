@@ -135,6 +135,20 @@ describe("the verdict", () => {
     expect(bossVerdict(veryHard, [{ strength: 1200, solid: false }], { ...s, thinMargin: Infinity }).flag).toBe(false);
   });
 
+  it("a floor won with a tower item's piece (`item`) still counts as a win and in the run, but never as the strongest boss beaten or the highest floor won (the review of #1283)", () => {
+    const climb = Array.from({ length: 25 }, (_, i) => floor(51 + i, floorStrength(51 + i, floorBossCount(51 + i)).rating));
+    const helped = climb.map((b) => (b.floor! > 70 ? { ...b, item: "comeback-knight" } : b));
+    const plain = bossVerdict(climb, 1400);
+    const v = bossVerdict(helped, 1400);
+    const alone = Math.max(...climb.filter((b) => b.floor! <= 70).map((b) => b.level!));
+    expect(alone).toBeLessThan(plain.numbers.topLevel!);
+    expect(v.numbers).toMatchObject({ battles: 25, wins: 25, floorRun: 25, topFloor: 70, topLevel: alone });
+    expect(v.numbers.tail).toBe(plain.numbers.tail);
+    expect(v.reasons.at(-1)).toContain("tower: floors won up to 70, 25 in a row without a loss");
+    // (Every floor helped: none to name.)
+    expect(bossVerdict(climb.map((b) => ({ ...b, item: "extra-pawn" })), 1400).numbers).toMatchObject({ topFloor: null, topLevel: null });
+  });
+
   it("online battles never flag, hosted unchecked or not", () => {
     const raid = Array.from({ length: 10 }, (_, i): BossBattle => ({ kind: "party", at: i, level: 3000, outcome: "won", moves: 40, checked: 0, host: "me" }));
     expect(bossVerdict(raid, 1200).flag).toBe(false);

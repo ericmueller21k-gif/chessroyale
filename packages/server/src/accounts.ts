@@ -405,6 +405,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "email_codes", column: "wrong_n", type: "INTEGER" },
   // (The live code is a long one, Dec 3, the review of #1193: emailed past the address's wrong codes for the day. NULL or 0: 6 digits.)
   { table: "email_codes", column: "code_long", type: "INTEGER" },
+  // The boss results guard's solo tower floor won or lost with a piece item's help (Dec 6, the review of #1283: fairplay-bosses.ts): its
+  // id. NULL: none landed, or a row from before.
+  { table: "fairplay_bosses", column: "item", type: "TEXT" },
 ];
 const AFTER_COLUMNS = [
   // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,

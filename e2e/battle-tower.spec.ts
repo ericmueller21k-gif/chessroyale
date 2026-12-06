@@ -1170,16 +1170,18 @@ test("memory across two floors on a slowed phone (Eric, Nov 27: the game reloade
   console.log(`town ${JSON.stringify(town)}\n${rows.map((r) => JSON.stringify(r)).join("\n")}`);
 });
 
-test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes into your floor, greyed in the top line with when it lands; as your turn begins it lands (its banner, the piece dropping onto a square its rule allows), lit, and the server uses it once; each item", { tag: "@phone-only" }, async ({ page }) => {
+test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes into your floor, greyed in the top line with what it waits for (every word whole at 360 px); as your turn begins it lands (its banner, the piece dropping onto a square its rule allows), lit, and the server uses it once; left free before your 2nd move, it's yours again; each item", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
-  // (?item=1: the floor starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6, your e-pawn gone and b1 and g1 empty, and the item's own
-  // rule (move 10, move 12, 2 pawns behind) holds at once, so each lands as your first turn begins.)
+  // (?item=1: the floor starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6, your e-pawn gone and b1 and g1 empty, and each item's own
+  // rule (the Bishop's move 10 and 2 pawns down, the Knight's move 12 and 2 pawns down) holds at once, so each lands as your first turn
+  // begins. The chip still says what the item waits for at your move 0: its move first.)
   await intoTower(page, "&item=1");
   const uid = await pageAccountId(page);
+  // (`waits`: every word the chip can say while it waits, one condition at a time: its move, then 2 pawns down. The review of #1283.)
   const ITEMS = [
-    { id: "reinforcement-bishop", piece: "B", ranks: [1], wait: "Waiting: a pawn down" },
-    { id: "comeback-knight", piece: "N", ranks: [1, 2, 3, 4], wait: `Waiting: ${TOWER_SHOP.pieces.knightBehind} pawns behind` },
-    { id: "extra-pawn", piece: "P", ranks: [3], wait: "Waiting: a pawn lost" },
+    { id: "reinforcement-bishop", piece: "B", ranks: [1], wait: "Waiting: move 10", waits: ["Waiting: move 10", "Waiting: 2 pawns down"] },
+    { id: "comeback-knight", piece: "N", ranks: [1, 2, 3, 4], wait: "Waiting: move 12", waits: ["Waiting: move 12", "Waiting: 2 pawns down"] },
+    { id: "extra-pawn", piece: "P", ranks: [3], wait: "Waiting: a pawn lost", waits: ["Waiting: a pawn lost"] },
   ] as const;
   const held = async (id: string) => (await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = ?", uid, id))[0]?.n ?? 0;
   for (const it of ITEMS) {
@@ -1190,6 +1192,8 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
       await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 40_000 });
       await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     }
+    // (This item alone in your hands: the one before it, given back by its free leave, put down.)
+    await localSql(page, "UPDATE tower_items SET n = 0 WHERE user_id = ?", uid);
     await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, ?, 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", uid, it.id);
     // (Recorded from before the floor begins, every change: the chip's states in order, its words, the banner, the drop.)
     await page.evaluate(() => {
@@ -1199,13 +1203,6 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
         const chip = document.querySelector(".tw-strip .ti-chip");
         const state = chip?.getAttribute("data-landed") ?? "";
         if (state && w.__item.chip.at(-1) !== state) w.__item.chip.push(state);
-        // (Its widest words, waiting, whole on its line and clear of the hearts: LESSONS, "Cut names that lost their chips".)
-        if (state === "0" && !w.__item.fit) {
-          const words = chip!.querySelector(".ti-words") as HTMLElement;
-          const r = chip!.getBoundingClientRect();
-          const h = document.querySelector(".tw-strip-lives")?.getBoundingClientRect();
-          w.__item.fit = { cut: words.scrollWidth - words.clientWidth, hearts: !!h && r.left < h.right && r.right > h.left && r.top < h.bottom && r.bottom > h.top };
-        }
         const words = chip?.getAttribute("aria-label") ?? "";
         if (words && w.__item.words.at(-1) !== words) w.__item.words.push(words);
         const b = document.querySelector(".pm-item .fight-banner");
@@ -1231,7 +1228,6 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
     expect(seen.words, it.id).toEqual([`${name}: ${it.wait}`, `${name}: landed`]);
     expect(seen.banner, it.id).toBe(`Tower item: ${name.toUpperCase()}! ${{ "extra-pawn": "A pawn joins your side", "reinforcement-bishop": "A bishop joins your back rank", "comeback-knight": "A knight joins your side" }[it.id]}`);
     expect(seen.drop, it.id).toBe(true);
-    expect(seen.fit, it.id).toEqual({ cut: 0, hearts: false });
     // (Greyed under its banner: the chip lights as the piece comes down, never as the rules' state changes.)
     expect(seen.chipAtBanner, it.id).toBe("0");
     const landed = await page.evaluate(() => (window as any).match.boss.towerItems[0].landed);
@@ -1241,11 +1237,35 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
     // (Used once on the server, as it landed.)
     await expect.poll(() => held(it.id), { timeout: 20_000 }).toBe(0);
     await still(page, `item-${it.id}-landed`);
-    // (Left before your 2nd move: free; the item, landed, stays used.)
+    // (Every word it can say while it waits, at the smallest key size (360 x 640), whole on its line and clear of the hearts: LESSONS,
+    // "Cut names that lost their chips". The words go into the chip's own text one at a time, and back. The Bishop's "Reinforcement
+    // Bishop · Waiting: 2 pawns down" is the widest of all.)
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.waitForTimeout(400);
+    const fits = await page.evaluate((waits: readonly string[]) => {
+      const chip = document.querySelector(".tw-strip .ti-chip")!;
+      const words = chip.querySelector(".ti-words") as HTMLElement;
+      const text = chip.querySelector(".ti-wait")!.firstChild as Text;
+      const was = text.data;
+      const h = document.querySelector(".tw-strip-lives")?.getBoundingClientRect();
+      const out = waits.map((wait) => {
+        text.data = wait;
+        const r = chip.getBoundingClientRect();
+        return { wait, cut: words.scrollWidth - words.clientWidth, hearts: !!h && r.left < h.right && r.right > h.left && r.top < h.bottom && r.bottom > h.top, px: `${Math.round(r.width)} of ${chip.parentElement!.clientWidth}` };
+      });
+      text.data = was;
+      return out;
+    }, it.waits);
+    await page.setViewportSize(size);
+    console.log(`${it.id} at 360 x 640: ${JSON.stringify(fits)}`);
+    expect(fits.map(({ px: _px, ...f }) => f), it.id).toEqual(it.waits.map((wait) => ({ wait, cut: 0, hearts: false })));
+    // (Left before your 2nd move: free, as if the floor never began: the item its landing used is yours again, to land again on the
+    // replay. The review of #1283, finding 5.)
     await page.getByRole("button", { name: "Match options" }).click();
     await page.getByRole("button", { name: "Leave the match" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
     await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 60_000 });
-    expect(await held(it.id)).toBe(0);
+    await expect.poll(() => held(it.id), { timeout: 20_000 }).toBe(1);
   }
 });

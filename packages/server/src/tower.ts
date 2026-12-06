@@ -4,7 +4,7 @@ import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
 import { cond } from "./ledger.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
-import { buyTowerItem, carriedItem, carriedItems, takeWithTickets, ticketsPaidFor, ticketsPay, towerShopState, useTowerItem } from "./tower-shop.ts";
+import { buyTowerItem, carriedItem, carriedItems, giveBackTowerItem, itemUsedOn, takeWithTickets, ticketsPaidFor, ticketsPay, towerShopState, useTowerItem } from "./tower-shop.ts";
 
 /**
  * The Battle Tower's saving (docs/decisions/2026-11-18-battle-tower-design.md, section 5; docs/areas/battle-tower.md, "Saving"): a
@@ -327,6 +327,9 @@ export function fightOf(text: string | null): Fight | null {
     : null;
 }
 
+/** A solo floor still under way as read (`row`: its run, `row.fight` its floor): its result's tickets and an item's use apply only then. */
+const underWay = (row: { id: unknown; fight: unknown }) => cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND fight = ?)", row.id, row.fight);
+
 /** The app's view of an open run. Between floors, the floor's bosses are the ones its start would deal now (startFloor, `pool`). */
 function viewOf(row: RunRow, pool: readonly string[], names?: ReadonlyMap<string, string>): TowerRunView {
   const run = runOf(row);
@@ -597,7 +600,7 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   if (outcome === "won" && now - fight.startedAt < opts.minWinMs) return { status: 409, body: { message: TOWER_LINES.tooSoon, fight, ...(await soloNow(sql, userId, opts.pool, kind)) } };
   // (Its item landed (`used`, the device's word, as the result is): used before the result is taken, once by the floor's id, in case its
   // own call (POST /api/tower/item/use) was lost. Dec 5, the seal's shop, step 2.)
-  if (body.used === true && fight.item) await useTowerItem(sql, userId, fight.id, fight.item, now);
+  if (body.used === true && fight.item) await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row));
   const after = finishFloor(before, outcome, opts.pool);
   const floor = before.floors.length;
   // (The result, only while the floor is still under way as read. A win raises the climb's kept best to its floor (`peak`, Dec 4): a floor
@@ -618,11 +621,11 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   // #1276, M1), and only a floor really won pays. Once, by the floor's id: the same result sent again (resultAgain) only answers it.)
   const pay = outcome === "won" ? await ticketsPay(sql, userId, { fight: body.fight, floor, now, ...(opts.signedInOnly ? { signedInOnly: true } : {}) }) : null;
   const applied = pay
-    ? await takeWithTickets(sql, pay, cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND fight = ?)", row.id, row.fight), take)
+    ? await takeWithTickets(sql, pay, underWay(row), take)
     : !!(await sql.first(`${take.sql} RETURNING id`, ...take.params));
   if (!applied) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind);
   await bestAfter(sql, userId, outcome, floor, before.floors[floor - 1] ?? [], now);
-  await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now), now);
+  await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now, await helpedBy(sql, userId, fight)), now);
   const tickets = pay ? await ticketsPaidFor(sql, userId, body.fight) : null;
   return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, opts.pool, kind, row.squad === 1)) } };
 }
@@ -638,9 +641,10 @@ async function bestAfter(sql: Sql, userId: string, outcome: FloorOutcome, floor:
 
 /**
  * A floor played on the device, for fair play's boss results guard (fairplay-bosses.ts): the server's floor, bosses, level (the floor's
- * strength as dealt: floorStrength) and clock (from the floor's start); your moves on it are the device's word.
+ * strength as dealt: floorStrength) and clock (from the floor's start); your moves on it are the device's word; `item`, the piece item
+ * that landed on it (helpedBy), which the review page shows and the guard's strongest boss and highest floor leave out (the review of #1283).
  */
-function floorBattle(fight: Fight, floor: number, bosses: readonly string[], outcome: FloorOutcome, moves: unknown, now: number): BossRecord {
+function floorBattle(fight: Fight, floor: number, bosses: readonly string[], outcome: FloorOutcome, moves: unknown, now: number, item: TowerItemId | null = null): BossRecord {
   return {
     kind: "tower",
     battle: `tower:${fight.id}`,
@@ -650,8 +654,12 @@ function floorBattle(fight: Fight, floor: number, bosses: readonly string[], out
     outcome: outcome === "drawn" ? "drew" : outcome,
     moves: typeof moves === "number" && Number.isInteger(moves) && moves >= 0 ? moves : null,
     ms: Math.max(0, now - fight.startedAt),
+    ...(item ? { item } : {}),
   };
 }
+
+/** The item that landed on a solo floor: the one carried in (`fight.item`) if the ledger has its use for the floor (the server's own record). */
+const helpedBy = async (sql: Sql, userId: string, fight: Fight): Promise<TowerItemId | null> => (fight.item && (await itemUsedOn(sql, userId, fight.id)) ? fight.item : null);
 
 /** The lives left after a result and the run's floors lost (Nov 20), for its answer: none left for a run that's out. */
 const livesNow = (status: unknown, lost: readonly number[]) => ({ lives: status === "out" ? 0 : livesLeft({ lost }), lost: [...lost] });
@@ -704,8 +712,8 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
   // (A counted leave always puts the floor on `lost`, whether the climb goes on or not; a free one leaves the run as it was.)
   const free = after.lost.length === before.lost.length;
   if (body.free === true && !free) return { status: 409, body: { message: TOWER_LINES.notFree, fight, run: viewOf(row, opts.pool) } };
-  // (A floor left after its item landed still uses it (Dec 5): as the finish does.)
-  if (body.used === true && fight.item) await useTowerItem(sql, userId, fight.id, fight.item, now);
+  // (A counted leave after its item landed still uses it (Dec 5): as the finish does. A free one never does: below.)
+  if (!free && body.used === true && fight.item) await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row));
   const applied = await sql.first(
     "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, updated_at = ? WHERE id = ? AND status = 'open' AND fight = ? RETURNING id",
     after.floors.length,
@@ -716,8 +724,12 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
     row.fight,
   );
   if (!applied) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
+  // (A free leave is as if the floor never began (the review of #1283, finding 5): an item its landing used already (the device's call
+  // as it landed) is given back, once, now that the floor has ended (no use can follow: useTowerItem's `underWay`), to land again on
+  // the replay.)
+  if (free && fight.item) await giveBackTowerItem(sql, userId, fight.id, fight.item, now);
   // (A counted leave is a floor lost: fair play's boss results guard records it as one.)
-  if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now), now);
+  if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now, await helpedBy(sql, userId, fight)), now);
   const open = after.status === "open" ? viewOf({ ...row, floor: after.floors.length, met: metOf(after), fight: null, updated_at: now }, opts.pool) : null;
   return { status: 200, body: { stopped: free ? "free" : "lost", floor: before.floors.length, status: after.status, ...livesNow(after.status, after.lost), run: open, squad: row.squad === 1 } };
 }
@@ -731,8 +743,8 @@ export async function useFloorItem(sql: Sql, userId: string, now: number, body: 
   if (typeof body.fight !== "string" || !FIGHT_ID.test(body.fight)) return { status: 400, body: { message: TOWER_LINES.bad } };
   const row = await openRow(sql, userId, opts.kind ?? "solo");
   const fight = row ? fightOf(row.fight) : null;
-  if (!fight || fight.id !== body.fight || fight.lobby) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
-  return { status: 200, body: { used: fight.item ? await useTowerItem(sql, userId, fight.id, fight.item, now) : false } };
+  if (!row || !fight || fight.id !== body.fight || fight.lobby) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
+  return { status: 200, body: { used: fight.item ? await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row)) : false } };
 }
 
 /**

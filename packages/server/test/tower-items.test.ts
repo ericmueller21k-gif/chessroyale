@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER, DEFAULT_SETTINGS, mulberry32, towerPool, type Settings, type TowerItemId } from "@chessroyale/core";
 import type { MatchRunner } from "@chessroyale/chess";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
-import { applyOp, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
+import { applyOp, cond, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
 import { commitPartyFloor, finishTowerFloor, newTowerRun, preparePartyFloor, startTowerFloor, stopTower, towerResponse, useFloorItem, type Fight } from "../src/tower.ts";
 import { carriedItem, useTowerItem } from "../src/tower-shop.ts";
 import { writeTowerEnds } from "../src/lobby-do.ts";
@@ -117,6 +117,52 @@ describe("a solo floor: the item carried in, used once when it lands", () => {
     expect((await stopTower(sql, ann.id, T0 + 5 + MIN_WIN, { fight: three.fight.id, moves: 20, used: true }, { pool: POOL })).body.stopped).toBe("lost");
     expect(await held(sql, ann.id)).toEqual([]);
     expect(await usesOf(sql, ann.id)).toBe(1);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("a free leave never uses it (the review of #1283, finding 5): as if the floor never began, an item its landing used is given back, once, and lands again on the replay", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await give(sql, ann.id, "extra-pawn");
+    await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 4242 });
+    // (Landed before your 2nd move: the device's call used it; then you leave: free, so it's yours again.)
+    const one = await start(sql, ann.id, T0 + 1);
+    expect((await useFloorItem(sql, ann.id, T0 + 2, { fight: one.fight.id }, {})).body).toEqual({ used: true });
+    expect(await held(sql, ann.id)).toEqual([]);
+    const stop = await stopTower(sql, ann.id, T0 + 3, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL });
+    expect(stop.body.stopped).toBe("free");
+    expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
+    // (Sent again (the stop's retry, the device's call late): nothing more given or taken.)
+    expect((await stopTower(sql, ann.id, T0 + 4, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL })).body.stopped).toBe("between");
+    expect((await useFloorItem(sql, ann.id, T0 + 4, { fight: one.fight.id }, {})).status).toBe(409);
+    expect(await useTowerItem(sql, ann.id, one.fight.id, "extra-pawn", T0 + 4)).toBe(true);
+    expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
+    // (The device's call lost: the free stop's `used` takes nothing.)
+    const two = await start(sql, ann.id, T0 + 5);
+    expect(two.fight.item).toBe("extra-pawn");
+    expect((await stopTower(sql, ann.id, T0 + 6, { fight: two.fight.id, moves: 0, used: true }, { pool: POOL })).body.stopped).toBe("free");
+    expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
+    // (The replay carries it again; landed and left after your 2nd move, it's used for good.)
+    const three = await start(sql, ann.id, T0 + 7);
+    expect(three.fight.item).toBe("extra-pawn");
+    expect((await useFloorItem(sql, ann.id, T0 + 8, { fight: three.fight.id }, {})).body).toEqual({ used: true });
+    expect((await stopTower(sql, ann.id, T0 + 9, { fight: three.fight.id, moves: 5, used: true }, { pool: POOL })).body.stopped).toBe("lost");
+    expect(await held(sql, ann.id)).toEqual([]);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("a use for a floor no longer under way takes nothing, so a free leave's give-back never misses one (useTowerItem's `underWay`)", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await give(sql, ann.id, "extra-pawn");
+    await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 4242 });
+    const { fight } = await start(sql, ann.id, T0 + 1);
+    // (The device's call read the floor under way, then the leave ended it before its write: refused.)
+    const row = (await sql.first<{ id: string; fight: string }>("SELECT id, fight FROM tower_runs WHERE user_id = ? AND status = 'open'", ann.id))!;
+    expect((await stopTower(sql, ann.id, T0 + 2, { fight: fight.id, moves: 0 }, { pool: POOL })).body.stopped).toBe("free");
+    const late = cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND fight = ?)", row.id, row.fight);
+    expect(await useTowerItem(sql, ann.id, fight.id, "extra-pawn", T0 + 3, late)).toBe(false);
+    expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
