@@ -909,13 +909,13 @@ class GLPainter implements Painter {
     if (this.lost) return;
     for (let i = 0; i < this.layerList.length; i++) this.flush(this.layerList[i]!.stream);
     this.flush(this.main);
-    if (REC) REC.gpu.end(this.gl);
     this.drawCalls = this.calls;
     this.uploads = this.ups;
     this.inFrames += this.ups;
     this.farDraws = this.farNow;
     this.farTotal += this.farNow;
     this.drawing = false;
+    if (REC) REC.gpu.end(this.gl); // (Dec 6: the GPU meter, `?report` only)
   }
 
   layer(): PaintLayer {
