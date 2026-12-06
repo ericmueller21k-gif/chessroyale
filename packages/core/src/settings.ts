@@ -7185,9 +7185,11 @@ export const CRATES_TAB: { readonly background: "purple" | "blue" } = { backgrou
 export const ROOM_BOSS_MUSIC: boolean = false;
 /**
  * Buildings that play their own music as you walk in even with ROOM_BOSS_MUSIC off (Eric, Nov 28: "for the battle tower... the moment
- * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music).
+ * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music). Dec 6, Eric: the
+ * Walk-up's top floor, his childhood room, is the other exception: it plays its own theme (`recluse-house`) as it shows. Its hall and
+ * landing have none (`music: null`), so the town's carries on there.
  */
-export const ROOM_OWN_MUSIC: readonly string[] = ["tower"];
+export const ROOM_OWN_MUSIC: readonly string[] = ["tower", "recluse"];
 
 /**
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
