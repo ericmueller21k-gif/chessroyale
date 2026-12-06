@@ -403,8 +403,11 @@ interface Theme {
   loop: AudioBuffer;
 }
 const asked = new Set<string>();
+/** How many times each theme has been let go (`forgetTheme`): a load that sees it change on its way stops. */
+const forgets = new Map<string, number>();
 /** Fetches and decodes `boss`'s theme (kept for the visit: sound.ts's file cache). Null: no theme, or it didn't load. */
 async function loadTheme(boss: string): Promise<Theme | null> {
+  const gen = forgets.get(boss) ?? 0;
   const themes = await loadThemes();
   const th = themes?.themes[boss];
   if (!themes || !th || !musicPlan(themes, boss, 0)) return null;
@@ -414,6 +417,8 @@ async function loadTheme(boss: string): Promise<Theme | null> {
   }
   // (The intro first, short and quick to decode, then the loop: Nov 11.)
   const intro = th.intro ? await loadAudioFile(musicUrl(th.intro)) : null;
+  // (Let go while its intro decoded, its battle over or its room left: its loop isn't decoded for nothing. Dec 6, audit pass 3 item 45.)
+  if ((forgets.get(boss) ?? 0) !== gen) return null;
   const loop = await loadAudioFile(musicUrl(th.loop));
   return loop ? { themes, intro, loop } : null;
 }
@@ -488,7 +493,10 @@ export function bossMusic(b: MusicBattle | null) {
   }
   if (b.live && !battle.live) battle.live = true;
   if (b.next !== nextLoaded) {
+    const was = nextLoaded;
     nextLoaded = b.next;
+    // (The one it said before, now neither due nor playing: let go. forgetTheme keeps it if it's the theme now.)
+    if (was) forgetTheme(was);
     if (b.next && wanted()) void loadTheme(b.next);
   }
   maybeStart();
@@ -601,6 +609,7 @@ function forgetTheme(boss: string) {
   void loadThemes().then((t) => {
     const th = t?.themes[boss];
     if (!th || inUse().includes(boss)) return;
+    forgets.set(boss, (forgets.get(boss) ?? 0) + 1);
     const keep = new Set(inUse().flatMap((k) => [t!.themes[k]?.intro, t!.themes[k]?.loop]));
     for (const name of [th.intro, th.loop]) if (name && !keep.has(name)) forgetAudioFile(musicUrl(name));
   });
@@ -622,7 +631,10 @@ let loadedFor: string | null = null;
  */
 export function roomMusicLoad(boss: string) {
   if (!wanted()) return;
+  const was = loadedFor;
   loadedFor = boss;
+  // (Another door's, loaded before and its room never shown, a challenge called off: let go.)
+  if (was && was !== boss) forgetTheme(was);
   void loadTheme(boss);
 }
 
