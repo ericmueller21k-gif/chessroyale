@@ -697,6 +697,25 @@ class GLPainter implements Painter {
   private vao: WebGLVertexArrayObject | null = null;
   private vbo: WebGLBuffer | null = null;
   private vboSize = 0;
+  /**
+   * (Dec 6, the render pass) The vertices written into the buffer since it was last orphaned: each draw's go after the last one's,
+   * never over a range a draw sent earlier may still be reading (until then every draw wrote from 0, so the driver waited for the GPU
+   * or copied the buffer); when the next won't fit, the buffer is orphaned (`bufferData`: fresh storage) and writing starts at 0.
+   */
+  private vboAt = 0;
+  /** Room for `n` vertices in a row in the buffer (bound): where they go. */
+  private vboRoom(n: number): number {
+    const { gl } = this;
+    const bytes = n * VF * 4;
+    if (bytes > this.vboSize || (this.vboAt + n) * VF * 4 > this.vboSize) {
+      if (bytes > this.vboSize) this.vboSize = Math.max(bytes, this.vboSize * 2, 1 << 22);
+      gl.bufferData(gl.ARRAY_BUFFER, this.vboSize, gl.STREAM_DRAW);
+      this.vboAt = 0;
+    }
+    const at = this.vboAt;
+    this.vboAt += n;
+    return at;
+  }
   private sLinear: WebGLSampler | null = null;
   /** The atlas: one array texture, `cap` pages deep, its pages; and a blank texture for "none of its own". */
   private atlas: WebGLTexture | null = null;
@@ -777,6 +796,7 @@ class GLPainter implements Painter {
     this.vbo = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     this.vboSize = 0;
+    this.vboAt = 0;
     const B = VF * 4;
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, B, 0);
@@ -1406,13 +1426,9 @@ class GLPainter implements Painter {
     if (pg.uSnow) gl.uniform4fv(pg.uSnow, this.snowU);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
-    const bytes = st.n * VF * 4;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-    if (bytes > this.vboSize) {
-      this.vboSize = Math.max(bytes, this.vboSize * 2, 1 << 20);
-      gl.bufferData(gl.ARRAY_BUFFER, this.vboSize, gl.STREAM_DRAW);
-    }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, st.f, 0, st.n * VF);
+    const at = this.vboRoom(st.n);
+    gl.bufferSubData(gl.ARRAY_BUFFER, at * VF * 4, st.f, 0, st.n * VF);
     // (The canvas's draws keep to its stencil's clip; a layer has none.)
     if (st === this.main && this.g.level > 0) {
       gl.enable(gl.STENCIL_TEST);
@@ -1421,7 +1437,7 @@ class GLPainter implements Painter {
       gl.stencilFunc(gl.EQUAL, m, m);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
     } else gl.disable(gl.STENCIL_TEST);
-    gl.drawArrays(gl.TRIANGLES, 0, st.n);
+    gl.drawArrays(gl.TRIANGLES, at, st.n);
     this.calls++;
     st.n = 0;
     st.modes = 0;
@@ -1457,12 +1473,8 @@ class GLPainter implements Painter {
     gl.colorMask(false, false, false, false);
     gl.enable(gl.STENCIL_TEST);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-    const need = (k + 6) * VF * 4;
-    if (need > this.vboSize) {
-      this.vboSize = Math.max(need, this.vboSize * 2, 1 << 20);
-      gl.bufferData(gl.ARRAY_BUFFER, this.vboSize, gl.STREAM_DRAW);
-    }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, main.f, from * VF, k * VF);
+    const at = this.vboRoom(k + 6);
+    gl.bufferSubData(gl.ARRAY_BUFFER, at * VF * 4, main.f, from * VF, k * VF);
     const bit = 1 << (level - 1);
     const B = this.clipBoxes;
     const o = level * 4;
@@ -1477,11 +1489,11 @@ class GLPainter implements Painter {
         this.fullV[i * VF] = f[i * 2]!;
         this.fullV[i * VF + 1] = f[i * 2 + 1]!;
       }
-      gl.bufferSubData(gl.ARRAY_BUFFER, k * VF * 4, this.fullV);
+      gl.bufferSubData(gl.ARRAY_BUFFER, (at + k) * VF * 4, this.fullV);
       gl.stencilMask(bit);
       gl.stencilFunc(gl.ALWAYS, 0, 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.ZERO);
-      gl.drawArrays(gl.TRIANGLES, k, 6);
+      gl.drawArrays(gl.TRIANGLES, at + k, 6);
       this.calls++;
     }
     // (Deeper levels were cut inside the old shape: they're stale now.)
@@ -1489,7 +1501,7 @@ class GLPainter implements Painter {
     gl.stencilMask(bit);
     gl.stencilFunc(gl.EQUAL, bit - 1, bit - 1);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
-    gl.drawArrays(gl.TRIANGLES, 0, k);
+    gl.drawArrays(gl.TRIANGLES, at, k);
     this.calls++;
     this.chains[level] = chain;
     this.stale[level] = 0;
