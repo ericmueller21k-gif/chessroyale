@@ -1715,6 +1715,23 @@ const RF = 14;
  * The stand-in for a 2D context (one per target: the canvas, each light layer). Its state fields are plain properties,
  * read when something is drawn, as a 2D context's are.
  */
+/** A whole turn from 0 in `n` steps (`sweep` 2π or -2π): each step's cosine and sine, as `GLCtx.ellipse` works them out, made once. */
+const turns = new Map<number, Float64Array>();
+function turnOf(n: number, sweep: number): Float64Array {
+  const key = sweep > 0 ? n : -n;
+  let t = turns.get(key);
+  if (!t) {
+    t = new Float64Array(2 * (n + 1));
+    for (let i = 0; i <= n; i++) {
+      const a = 0 + (sweep * i) / n;
+      t[2 * i] = Math.cos(a);
+      t[2 * i + 1] = Math.sin(a);
+    }
+    turns.set(key, t);
+  }
+  return t;
+}
+
 export class GLCtx {
   globalAlpha = 1;
   globalCompositeOperation: GlobalCompositeOperation = "source-over";
@@ -1994,10 +2011,13 @@ export class GLCtx {
     const n = Math.max(8, Math.min(160, Math.ceil(Math.abs(sweep) / step)));
     const cr = Math.cos(rot);
     const sr = Math.sin(rot);
+    // (Dec 6, the render pass: a whole turn from 0, the foot shadows' and the marks', reads its cosines and sines from a table made once
+    // for its number of steps, the same numbers.)
+    const tab = a0 === 0 && Math.abs(sweep) === 2 * Math.PI ? turnOf(n, sweep) : null;
     for (let i = 0; i <= n; i++) {
       const a = a0 + (sweep * i) / n;
-      const ex = rx * Math.cos(a);
-      const ey = ry * Math.sin(a);
+      const ex = rx * (tab ? tab[2 * i]! : Math.cos(a));
+      const ey = ry * (tab ? tab[2 * i + 1]! : Math.sin(a));
       const X = x + ex * cr - ey * sr;
       const Y = y + ex * sr + ey * cr;
       if (i === 0 && !this.open) this.moveTo(X, Y);
