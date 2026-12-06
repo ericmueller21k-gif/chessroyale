@@ -62,12 +62,14 @@ const decoded = new Map<string, AudioBuffer>();
 function loadFile(url: string): Promise<AudioBuffer | null> {
   let p = files.get(url);
   if (!p) {
-    p = fetch(url)
+    // (Kept only while still wanted: a file let go while it decoded (`forgetAudioFile`) is handed to whoever asked, never kept. Dec 6,
+    // audit pass 3 item 45: a boss theme's loop stored back after its battle, about 45 MB a theme on a phone.)
+    const mine: Promise<AudioBuffer | null> = fetch(url)
       .then((r) => r.arrayBuffer())
       .then((b) => ctx!.decodeAudioData(b))
-      .then((buf) => (decoded.set(url, buf), buf))
-      .catch(() => (files.delete(url), null));
-    files.set(url, p);
+      .then((buf) => (files.get(url) === mine && decoded.set(url, buf), buf))
+      .catch(() => (files.get(url) === mine && files.delete(url), null));
+    files.set(url, (p = mine));
   }
   return p;
 }
@@ -425,6 +427,8 @@ export function forgetAudioFile(url: string) {
   files.delete(url);
   decoded.delete(url);
 }
+/** (For the tests) The recorded files whose decoded audio is kept now. */
+export const decodedFilesNow = (): string[] => [...decoded.keys()];
 
 /** Fetches and decodes a recorded file a screen will play (`fileSample`), if sound has been made ready. */
 export function warmFile(url: string) {

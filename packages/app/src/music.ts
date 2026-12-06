@@ -403,8 +403,11 @@ interface Theme {
   loop: AudioBuffer;
 }
 const asked = new Set<string>();
+/** How many times each theme has been let go (`forgetTheme`): a load that sees it change on its way stops. */
+const forgets = new Map<string, number>();
 /** Fetches and decodes `boss`'s theme (kept for the visit: sound.ts's file cache). Null: no theme, or it didn't load. */
 async function loadTheme(boss: string): Promise<Theme | null> {
+  const gen = forgets.get(boss) ?? 0;
   const themes = await loadThemes();
   const th = themes?.themes[boss];
   if (!themes || !th || !musicPlan(themes, boss, 0)) return null;
@@ -414,6 +417,8 @@ async function loadTheme(boss: string): Promise<Theme | null> {
   }
   // (The intro first, short and quick to decode, then the loop: Nov 11.)
   const intro = th.intro ? await loadAudioFile(musicUrl(th.intro)) : null;
+  // (Let go while its intro decoded, its battle over or its room left: its loop isn't decoded for nothing. Dec 6, audit pass 3 item 45.)
+  if ((forgets.get(boss) ?? 0) !== gen) return null;
   const loop = await loadAudioFile(musicUrl(th.loop));
   return loop ? { themes, intro, loop } : null;
 }
@@ -488,7 +493,10 @@ export function bossMusic(b: MusicBattle | null) {
   }
   if (b.live && !battle.live) battle.live = true;
   if (b.next !== nextLoaded) {
+    const was = nextLoaded;
     nextLoaded = b.next;
+    // (The one it said before, now neither due nor playing: let go. forgetTheme keeps it if it's the theme now.)
+    if (was) forgetTheme(was);
     if (b.next && wanted()) void loadTheme(b.next);
   }
   maybeStart();
@@ -596,11 +604,14 @@ function endBattle() {
 function forgetTheme(boss: string) {
   // (`boss`: a theme's key. Kept while it's wanted again, and a piece another theme in use shares is kept: the Hidden Boss's
   // beaten theme loops his house's loop.)
-  const inUse = () => [battle && themeOf(battle), playing?.theme, room, carried?.boss].filter((k): k is string => !!k);
+  // (A splash's boss, a battle's next theme and a door's loaded theme are in use too, though nothing plays yet: a splash still decoding its
+  // theme after the room's end-fade timer plays it. Review of #1302, Minor 2.)
+  const inUse = () => [battle && themeOf(battle), playing?.theme, room, carried?.boss, splashBoss, nextLoaded, loadedFor].filter((k): k is string => !!k);
   if (inUse().includes(boss)) return;
   void loadThemes().then((t) => {
     const th = t?.themes[boss];
     if (!th || inUse().includes(boss)) return;
+    forgets.set(boss, (forgets.get(boss) ?? 0) + 1);
     const keep = new Set(inUse().flatMap((k) => [t!.themes[k]?.intro, t!.themes[k]?.loop]));
     for (const name of [th.intro, th.loop]) if (name && !keep.has(name)) forgetAudioFile(musicUrl(name));
   });
@@ -622,7 +633,10 @@ let loadedFor: string | null = null;
  */
 export function roomMusicLoad(boss: string) {
   if (!wanted()) return;
+  const was = loadedFor;
   loadedFor = boss;
+  // (Another door's, loaded before and its room never shown, a challenge called off: let go.)
+  if (was && was !== boss) forgetTheme(was);
   void loadTheme(boss);
 }
 
@@ -681,6 +695,8 @@ let carried: (Playing & { boss: string }) | null = null;
 let splashTok = 0;
 /** A challenge's splash is on (splashMusic until splashDone). */
 let splashing = false;
+/** The boss whose challenge splash is on (splashMusic until splashDone): his theme is in use while it decodes (forgetTheme). */
+let splashBoss: string | null = null;
 
 /**
  * The challenge's splash starts: `boss`'s theme starts now (its intro, then the loop), or as soon as it's decoded (the promise
@@ -691,6 +707,7 @@ export function splashMusic(boss: string): Promise<void> {
   const tok = ++splashTok;
   // (The town's theme gives way to the challenge's, ready or not.)
   splashing = true;
+  splashBoss = boss;
   townCheck();
   if (roomPlaying?.boss === boss) {
     carried = roomPlaying;
@@ -727,6 +744,7 @@ export function splashMusic(boss: string): Promise<void> {
 export function splashDone() {
   splashTok++;
   splashing = false;
+  splashBoss = null;
   const p = carried;
   carried = null;
   if (p) {

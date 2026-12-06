@@ -42,6 +42,13 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     dark) is cancelled with every one after it, the pieces back at once, and a power's refusal goes to `onRefused` as a
     move you tried would (`premoveQueueTurn`). Cancel: a right-click anywhere on the board, or on a phone a tap anywhere
     (but the second tap of a new premove). A pawn premoved to its last rank gets the promotion picker then.
+  - **The promotion picker** (Dec 6, audit pass 3 item 39: [decision](../decisions/2026-12-06-audit-e.md)) shows only on the
+    position, and while the board takes moves, that it opened on (`promoAt`, `promoNow` in logic.ts): a new position or the board
+    stopping closes it for good. A premove's picker stands on the board's premoves instead (`promoPremoveAt`): the other side moving
+    leaves it open, its pick queues and plays if still legal, and it closes only when the premoves go away or change. Escape or a tap
+    on the board outside the row of pieces (`.promo-row`) cancels it, and the pawn goes back to its square; a tap in the row that
+    misses a piece does nothing, and only a tap that went down on the picker cancels (the tap-tap that opens a premove's picker on a
+    phone ends with a click on it). Unit: board-logic.test.ts, "the promotion picker closes".
   - **Kept by the game** (`board/yours.ts`): your premoves, arrows and squares live under the board's `premove.key` (a
     game, a board and your side: `seatKey`), so they stay through every screen of that game that passes it (a raid's
     turn, the boss's, the reveal); a board without one keeps its own, dropped as it goes. `watch: true` only shows them (a

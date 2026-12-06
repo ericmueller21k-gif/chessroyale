@@ -53,6 +53,9 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   item 30; the Maia box's cache the same): a deploy fetches again only the songs it changed:
   [decision](../decisions/2026-11-14-town-load-fast.md)), never at app start, not precached; **decoded** when
   the battle is picked (or its room or splash needs it), one theme at a time (`forgetTheme` after); late, it starts when it arrives.
+  A theme let go stays let go (Dec 6, audit pass 3 item 45: [decision](../decisions/2026-12-06-audit-e.md)): a decode that finishes
+  after its file was let go isn't kept (sound.ts `loadFile`), a theme let go while its intro decodes never decodes its loop
+  (`loadTheme`), and the theme a door (`roomMusicLoad`) or a battle's `next` loaded is let go when another replaces it.
   [Decision](../decisions/2026-11-12-music-mono-preload.md). **Music** in Settings → Sound and
   the match's options (on by default, per device, `brc.music`; greyed while Sound is off, which silences it too): off, or the page
   hidden, fades it out in 0.3 s (`MUSIC.fadeMs`) with the loop running on, so on again picks it up where it is. A boss with no theme

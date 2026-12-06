@@ -160,7 +160,10 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   headless tests: `failIfMajorPerformanceCaveat` refuses the first context), none, which halves a frame there (Oct 30,
   later). **It never falls back to today's town** (Eric, Nov 13: he saw the old town on his iPhone; `town/gl-fail.ts`,
   [2026-11-13-town-no-old-fallback.md](../decisions/2026-11-13-town-no-old-fallback.md)). Context lost: nothing drawn until it's back
-  (then everything loaded again under the loading card, no time cap: `restoreTown`), however often; lost while the page is hidden (iOS drops WebGL in the background) it waits for the page to
+  (then everything loaded again under the loading card, no time cap: `restoreTown`), however often. A resize (iOS's address bar, the
+  town chat's keyboard) draws again only while there's a town to draw (`drawable()`, the frame loop's gate too: not under the loading
+  card, while refilling or inside a building; Dec 6, audit pass 3 item 44, [decision](../decisions/2026-12-06-audit-e.md)). Lost
+  while the page is hidden (iOS drops WebGL in the background) it waits for the page to
   show, then gets 5 s (`LOST_WAIT_MS`) to come back. Not back, or WebGL failing as it starts (no context, its shader fails): the
   street town reloads once (`/town`, the same query); failing again within 2 minutes of that (`RETRY_WINDOW_MS`, the time kept in
   the tab's session storage), the town's box shows the loading card's look with "The town didn't load. Please retry." and a
