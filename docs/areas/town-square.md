@@ -116,6 +116,11 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **The drawing** (`town/render.ts`): one canvas, one `requestAnimationFrame` loop (in `Town.tsx`), stopped when the screen
   closes or the tab is hidden; device pixel ratio capped at 2; nothing allocated per frame on the hot path (square colors,
   fonts, gradients, clouds, pawns and every boss and home frame are made once, the frames the first time they show).
+  **V8's shapes (Dec 6, [decision](../decisions/2026-12-06-town-stutter.md)):** a scratch point the frame writes into is made by
+  `newPt` / `newXY` (camera.ts) or `newPose` (world.ts), classes, never an object literal: every `{ x, y, … }` literal shares V8's shape
+  with the app's JSX (`<rect x="4" …/>`), whose strings make `x` and `y` box every fraction stored. And public class fields are built
+  as written (vite.config.ts `esbuild.supported`): lowered for es2020, the Renderer and the WebGL painter were slow dictionaries.
+  Measure with `scripts/town-stutter.mjs` (Eric's walk at 1360 x 948, the CPU slowed: GC, allocation, our JS a frame, the report).
   Since Nov 10 (phone load 3) a picture's pixels are painted the first time it's drawn too (`houses/kit.ts` `paint`: so a paint
   function must not lean on anything that changes after the call; `test/town-paint-lazy.test.ts` checks every picture), and each
   statue's world-scale picture is made when first drawn: opening took 5.8 s to its first frame on a slowed phone, now 2.1 s
