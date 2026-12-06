@@ -27,3 +27,24 @@ Read `docs/areas/` for the town (its page names the frame report and the perf sp
 Branch `claude/town-stutter` from main; push at each real step. Lane: targeted (the frame loop changes, so frame rate is measured).
 Write the PR body (cause found with its numbers, the fix, before/after table, checks changed old → new) to `docs/ideas/town-stutter-pr.md`
 on your branch. Commit messages end with only `Claude-Session: https://claude.ai/code/session_01JuCWRuPpvjpkJLcU3sM3cR`.
+
+## Eric's Edge Performance trace on battery (Dec 6, 00:23 his time; the director's read of it)
+7.4 s of walking in the town on battery, the production build. Measured from the trace:
+- **The main thread is nearly never idle:** of 5.15 s profiled, our JavaScript 2.31 s (45%), the browser's own rendering work
+  ("(program)": style, layout, layerize, paint, commit) 2.38 s (46%), idle 0.44 s (9%).
+- **Garbage collection is NOT the cause:** 3 minor GCs in 7.4 s (max 6.4 ms), GC 0.02 s total. Skip the allocation hunt unless you
+  find otherwise.
+- **The browser's rendering work is as big as all of ours, and the town frame report can't see it** (it shows as "Stalls outside our
+  code"). Per frame (244 frames): `Layerize` median 2.3 ms (p90 4.8, max 7.5) with about **53 `UpdateLayer` per frame**;
+  `UpdateLayoutTree` (style) median 0.8 ms (p90 1.9); Paint + PrePaint + Commit about 1 ms. So some 50 composited DOM layers are touched
+  every frame, and something writes the DOM each frame (`setAttribute` shows 18 ms in the profile). Find which elements (labels,
+  bubbles, chips, minimap, the pad, the chat column, the report itself?) are written or moved every frame, and make them write only on a
+  change, or stop being their own layers.
+- **Our rAF JS per frame:** `FireAnimationFrame` median 8.4 ms, p90 14.4, max 23.7. Main-thread tasks over 12 ms: 169 of about 244
+  frames. A typical slow frame: rAF 12 to 15 ms + Layerize 2 to 4 + style 1 to 2 + paint/commit 1 = 18 to 23 ms.
+- **Hottest JS (self time, 5.15 s):** `emitPoly` 210 ms, `quads` 83, `coverT` 82, `bufferSubData` 65, `drawThings` 64, `clipPoly` 60,
+  `drawImage` 51, `strokeStrip` 47, `paintBoard` 34, `VI.drawSquare` 32, `ellipse` 29, `drawWall` 25, `planBoxes` 25, `place` 25,
+  `quadSolid` 24, `partPos` 22, `clip` 21, `save`/`restore` 17 each (Town and you-look bundles). Geometry looks re-emitted every frame
+  (polygons clipped and turned into quads, the chess tables' boards repainted): cache what doesn't change between frames.
+- Two 150 to 200 ms hitches at the start are DevTools' own profiler starting and a V8 deopt; ignore them.
+Aim: the main thread's whole frame (our JS plus the browser's rendering) under about 10 ms on battery on that walk, with no visual change.
