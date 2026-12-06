@@ -48,6 +48,44 @@ describe("several bosses: Chub & Chirp's Pawn Bounce (review of #883)", () => {
   });
 });
 
+describe("several bosses: Chub & Chirp's Carrot Patch (audit pass 3, item 22)", () => {
+  /** A floor of Chub & Chirp and Ginger from a position of our own (you, White, to move), the race on with these carrots. */
+  const racing = (fen: string, squares: string[]) => {
+    const r = runner(["hopper", "gingerbread"]);
+    const board = r.boards.get(0)!;
+    r.boards.set(0, { ...board, fen, bases: [...(board.bases ?? []), { ply: board.history.length, fen }] });
+    const race = (o: BossState["powers"]) => ({ ...o!, ultAt: 0, ults: 1, carrots: { at: 0, squares, pulls: [], crowdMoves: 0, bossMoves: 0 } });
+    r.state = { ...r.state, boss: r.boss!.id === "hopper" ? { ...r.boss!, powers: race(r.boss!.powers) } : r.boss, bosses: r.state.bosses!.map((o) => (o.id === "hopper" ? { ...o, powers: race(o.powers) } : o)) };
+    return r;
+  };
+  const crowd = async (r: MatchRunner, move: string) => {
+    r.deal();
+    await r.score(new Map([["h0", { move, thinkMs: 1000 }]]));
+  };
+  const carrots = (r: MatchRunner) => sideBoss(r, "hopper").powers!.carrots!;
+
+  it("the other boss's move onto a carrot pulls it for the side, and counts as one of the side's race moves; your next move never takes it", async () => {
+    // (Your rook on b1, the side's knight on d6: each one move from b5.)
+    const r = racing("4k3/8/3n4/8/8/8/8/1R5K w - - 0 30", ["b5", "g4"]);
+    await crowd(r, "h1g1");
+    expect(r.boss!.id).toBe("hopper");
+    r.applyBossMove("e8f8");
+    await crowd(r, "g1h1");
+    expect(r.boss!.id).toBe("gingerbread");
+    r.applyBossMove("d6b5");
+    expect(carrots(r).pulls).toEqual([{ square: "b5", by: "boss", at: 2 }]);
+    expect([carrots(r).crowdMoves, carrots(r).bossMoves]).toEqual([2, 2]);
+    await crowd(r, "h1g1");
+    expect(carrots(r).pulls.map((p) => [p.square, p.by])).toEqual([["b5", "boss"]]);
+  });
+
+  it("a piece of the side's put on a carrot outside a move (another boss's power) is never your pull", async () => {
+    const r = racing("4k3/8/8/1n6/8/8/8/1R5K w - - 0 30", ["b5", "g4"]);
+    await crowd(r, "h1g1");
+    expect(carrots(r).pulls).toEqual([]);
+  });
+});
+
 describe("several bosses: the deal", () => {
   it("deals every boss in the order given, from the starting position, the first to reply; their own seeds, strengths and powers", () => {
     const r = runner(["gingerbread", "clown", "moo"]);
