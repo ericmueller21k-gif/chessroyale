@@ -47,7 +47,7 @@ import { playOnBoard, type BoardState } from "../boards.ts";
 import { applyMove, inCheck, legalMoves, pieceAt, toSan } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { pickOf, powerRoll, rageNow, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
-import { extraMoveCandidates, extraMoveFrom, passTurn } from "./hollow.ts";
+import { extraMoveCandidates, passTurn, sureExtraMoveFrom } from "./hollow.ts";
 import { timeoutMove, type ScoredMove } from "../timeout-move.ts";
 
 // ---------------- His moments ----------------
@@ -610,25 +610,10 @@ export const rushHeld = (correct: readonly number[], swept: number, s: RushSetti
   !correct.length || correct.reduce((a, b) => a + b, 0) / correct.length >= Math.min(s.needCorrect, swept) - 1e-9;
 
 /**
- * His extra move after a failed Rush (Eric, Nov 8: "if YOU fail, he moves twice"): Hollow's quiet move within the cap
- * (extraMoveFrom) when there's one; else the quiet candidate closest to no gain at all (the least either way; never a forced mate
- * in its line, unless every one has one: then one against him before his own). Null only when the crowd's turn can't pass or he has no quiet move.
+ * His extra move after a failed Rush (Eric, Nov 8: "if YOU fail, he moves twice"): the one Hollow's makes after a failed Lights out
+ * (sureExtraMoveFrom: within the cap, else the quiet candidate closest to no gain at all).
  */
-export async function dashExtraMoveFrom(engine: EngineLike, fen: string): Promise<string | null> {
-  const capped = await extraMoveFrom(engine, fen);
-  if (capped) return capped;
-  const passed = passTurn(fen);
-  const candidates = passed ? extraMoveCandidates(passed) : [];
-  if (!passed || !candidates.length) return null;
-  const crowdBest = (await engine.topMoves(fen, 1))[0];
-  const before = crowdBest ? 1 - crowdBest.expected : 0.5;
-  const scored = (await engine.scoreMoves(passed, candidates)).filter((m) => candidates.includes(m.move));
-  // Prefer no forced mate; then one against him (the crowd's); his own only when nothing else is left (review of #561).
-  const quiet = scored.filter((m) => m.mate === undefined);
-  const theirs = scored.filter((m) => m.mate !== undefined && m.mate < 0);
-  const pool = quiet.length ? quiet : theirs.length ? theirs : scored;
-  return [...pool].sort((a, b) => Math.abs(a.expected - before) - Math.abs(b.expected - before) || (a.move < b.move ? -1 : 1))[0]?.move ?? candidates[0]!;
-}
+export const dashExtraMoveFrom = sureExtraMoveFrom;
 
 /** His extra move when no engine answer came (or one that isn't a candidate): a quiet candidate from the battle's seed; null: none. */
 export const rushStandIn = (seed: number, at: number, candidates: readonly string[]): string | null =>

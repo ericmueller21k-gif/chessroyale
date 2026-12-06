@@ -376,7 +376,7 @@ export const HOLLOW: BossRules = {
       when: "crowdTurn",
       due: (b) => hollowBattle.extraMoveDue(b),
       ask: () => ({}),
-      answer: async (engines, fen) => (await extraMoveFrom(engines[0]!, fen)) ?? "",
+      answer: async (engines, fen) => (await sureExtraMoveFrom(engines[0]!, fen)) ?? "",
       play: (b, engines) => hollowBattle.playExtraMove(b, engines[0]!),
       apply: (b, answer) => hollowBattle.applyExtraMove(b, pickOf(answer) || null),
       moment: (played) => (played ? "extra" : null),
@@ -602,6 +602,28 @@ export async function extraMoveFrom(engine: EngineLike, fen: string, cap: number
   return rest.length ? pickExtraMove([...top, ...(await engine.scoreMoves(passed, rest))], before, candidates, cap) : null;
 }
 
+/**
+ * His extra move once it's due, Hollow's after a failed Lights out and Dash's after a failed Rush (Eric, Nov 8: the verdict said
+ * he'd move again and he didn't): the quiet move within the cap (extraMoveFrom) when there's one; else the quiet candidate closest to
+ * no gain at all (the least either way; never a forced mate in its line, unless every one has one: then one against him before his
+ * own). Null only when the crowd's turn can't pass or he has no quiet move.
+ */
+export async function sureExtraMoveFrom(engine: EngineLike, fen: string): Promise<string | null> {
+  const capped = await extraMoveFrom(engine, fen);
+  if (capped) return capped;
+  const passed = passTurn(fen);
+  const candidates = passed ? extraMoveCandidates(passed) : [];
+  if (!passed || !candidates.length) return null;
+  const crowdBest = (await engine.topMoves(fen, 1))[0];
+  const before = crowdBest ? 1 - crowdBest.expected : 0.5;
+  const scored = (await engine.scoreMoves(passed, candidates)).filter((m) => candidates.includes(m.move));
+  // Prefer no forced mate; then one against him (the crowd's); his own only when nothing else is left (review of #561).
+  const quiet = scored.filter((m) => m.mate === undefined);
+  const theirs = scored.filter((m) => m.mate !== undefined && m.mate < 0);
+  const pool = quiet.length ? quiet : theirs.length ? theirs : scored;
+  return [...pool].sort((a, b) => Math.abs(a.expected - before) - Math.abs(b.expected - before) || (a.move < b.move ? -1 : 1))[0]?.move ?? candidates[0]!;
+}
+
 /** A move attempt into the dark, judged (hollowBattle.darkTry). */
 export type DarkTryResult =
   | { kind: "move"; move: string }
@@ -763,16 +785,18 @@ export const hollowBattle = {
     return t?.extra === "due" && t.at === boss!.crowdMoves && !boss!.result && !b.finalGameOver() && !b.bossToMove();
   },
 
-  /** His extra move: a quiet one that gains him only a little (extraMoveFrom), from this device's engine. */
+  /** His extra move: a quiet one that gains him only a little (sureExtraMoveFrom), from this device's engine; it failing, the stand-in. */
   async playExtraMove(b: Battle, engine: EngineLike): Promise<string | null> {
-    return hollowBattle.applyExtraMove(b, await extraMoveFrom(engine, b.boards.get(b.state.boards[0]!)!.fen));
+    return hollowBattle.applyExtraMove(b, await sureExtraMoveFrom(engine, b.boards.get(b.state.boards[0]!)!.fen).catch(() => null));
   },
 
   /**
    * Plays his extra move (from the host's engine online): the crowd's turn passes (a base on the board: the position
-   * changes between moves), then his quiet move. A move that isn't one of the candidates (extraMoveCandidates), or
-   * none, and he skips it. It isn't the crowd's: nothing is scored and fair play never sees it; the crowd's turn (its
-   * powers already set as his own move landed) follows as usual. Returns the move played, or null.
+   * changes between moves), then his quiet move. Once due he never skips it while he has a quiet move (as Dash; the screens
+   * said "He moves twice!"; audit pass 3, item 25): a move that isn't one of the candidates (extraMoveCandidates), or none (no
+   * engine answer, a host that sent ""), and he plays a quiet candidate from the battle's seed instead. It isn't the crowd's:
+   * nothing is scored and fair play never sees it; the crowd's turn (its powers already set as his own move landed) follows as
+   * usual. Returns the move played, or null (no quiet move at all: skipped).
    */
   applyExtraMove(b: Battle, move: string | null): string | null {
     const boss = b.state.boss!;
@@ -782,7 +806,9 @@ export const hollowBattle = {
     const id = b.state.boards[0]!;
     const board = b.boards.get(id)!;
     const passed = passTurn(board.fen);
-    if (!move || !passed || !extraMoveCandidates(passed).includes(move)) {
+    const candidates = passed ? extraMoveCandidates(passed) : [];
+    if (move === null || !candidates.includes(move)) move = candidates.length ? [...candidates].sort()[Math.floor(powerRoll(p.seed, "lights-extra", test.at) * candidates.length)]! : null;
+    if (!move || !passed) {
       b.state = { ...b.state, boss: { ...boss, powers: { ...p, lightsOut: { ...test, extra: "skipped" } } } };
       return null;
     }
