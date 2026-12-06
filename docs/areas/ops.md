@@ -170,6 +170,22 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     each get their own run. A full run takes 7 jobs (plan, 5 shards, result), a PR's fast check 3 to 7: the account's
     limit on jobs at once (20 on GitHub Free) queues the rest.
   - **Not a required check yet;** if it becomes one, require `result` (one name, whatever the shard count).
+- **The impact map** (Dec 6, [decision](../decisions/2026-12-06-impact-map.md)): `scripts/impact.mjs` (plain Node, no
+  install), deterministic, about 5 s. Given the files a change will touch (or `--diff [base]`: what
+  changed since the branch left origin/main, new files too), it prints: (1) the area pages that name each path, with the line
+  (the pages' backticked paths, full, shortened like `core/streak.ts` or by folder; a file named on more than 5 pages, like
+  settings.ts, is "shared", and `--diff` then names the pages of the exports its diff changes; a small `FALLBACK` table for the
+  rest); (2) the tests: e2e from `e2e/ci-select.mjs` and `e2e/areas.json` (what the PR would run, each path's area specs, a
+  traced core module followed as CI follows it), and the unit tests that import a changed module directly or through one local
+  module (an import graph over the packages, a package entry's re-exports followed by the names imported); ★ marks what to run
+  locally: changed tests, direct unit tests and tests named for a changed module (a module more than 20 tests import goes to
+  CI); (3) Eric's rules (`docs/rules/eric.md`) whose guard test is among those tests, whose text names a path, or in the
+  area's section; (4) lessons (`.claude/LESSONS.md` naming a path or folder, or with the area's words in their title; the
+  area page's "Rules for this area"); (5) remote `claude/*` branches updated in the last 3 days, not merged, whose own changes
+  to the same files aren't in main (`--fetch` updates them first); (6) a lane hint by `FULL_LANE`, `BOSS_LANE`, `LIGHT_LANE`.
+  `--json` for scripts, `--all` uncut. Its test: `packages/server/test/impact.test.ts`. Its tables (pages' fallback, rule
+  sections, area words, lanes) are at the top of each part of the script: a new area page adds its line to `RULE_SECTIONS`
+  and `AREA_WORDS`.
 - **Batch jobs on GitHub Actions** (Dec 2; Eric: "One machine? Don't we have 40 on GitHub"; `.github/workflows/batch.yml`,
   `scripts/batch.sh`): sims run on GitHub's runners, never on a helper's box. Started by hand only (never on a push or a PR).
   Inputs: `job` (`fairplay-duel`, `squads`, `playtest`, or a script path), `shards` (runners, default 40), `procs` (shards per
@@ -677,7 +693,7 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   page); `health.test.ts` (Access's token, Squads on the live hub, the engine server's marks, the view and who may read
   it); `kill-switches.test.ts` (the switches, the cache, each refusal, never counted as an error, a resting boss never
   met, even in a lobby made before); `rollback.test.ts` (which version "previous" is); `ci-select.test.ts` (CI's e2e
-  plan: which specs a pull request runs).
+  plan: which specs a pull request runs); `impact.test.ts` (the impact map on real paths).
 - e2e: `e2e/busy.spec.ts` (servers busy), `lobby-close.spec.ts`, `test-switches.spec.ts` (a player's switches
   ignored, an admin's working), `problems.spec.ts` (errors reach the store, the error boundary, a bug report's id and
   feedback by kind on `/admin/ops`, the size and rate caps, the health view), `kill-switches.spec.ts` (its own server
