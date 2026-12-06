@@ -327,7 +327,7 @@ This section is the ${C.name}'s official rules. Along with everything above:
 - **HunChess LLC runs the ${C.name}.**
 - **At least ${n(C.minEntrants, "player")} must check in,** or that week's event is called off.
 - **An event ends early when no pairing without a rematch is left.** The rounds played are its rounds, and its prizes are paid as usual.
-- **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them. Players level on all of these share the place and split the coins of the places they cover.
+- **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, and then, if they have all played each other, the points they scored in those games. Players level on all of these share the place and split the coins of the places they cover.
 - **To win a prize you must finish at least one game played over the board and score more than 0 points.** A paid place whose player doesn't meet this isn't paid, and nobody moves up into it.
 - **The prizes never go down once sign-up opens.**
 - **Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results.** The checks take up to ${n(C.holdHours, "hour")}.
