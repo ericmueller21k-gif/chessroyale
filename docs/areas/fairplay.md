@@ -296,6 +296,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   Lifting a ban, or deciding a review any way but a ban, forgets that account's identities (not another's), and a deleted account's
   device markers too. An in-review or pooled one's identities and device markers go `FAIRPLAY.deletedKeepDays` (90) after the deletion
   (`purgeEvidence`); a ban's stay while it stands ([-evasion-followup.md](../decisions/2026-12-02-anticheat-evasion-followup.md)). An account fair play hasn't acted on leaves nothing in fair play's tables.
+- **What a player wears is the server's word** (Dec 6, audit job D; [2026-12-06-audit-d.md](../decisions/2026-12-06-audit-d.md)): every
+  lobby, Squads lobby and party reads a player's look from their locker as they join (`wornLook`, `locker.ts`) and ignores the `look`
+  their app sends, so a modified app can't show others items it doesn't own. Guard: `packages/server/test/looks-from-locker.test.ts`;
+  the shop's page ([shop.md](shop.md)) has the rest.
 - **A ban needs the deep re-check:** a flagged player's counted moves searched again on the engine server (its own
   instance, `fairplay-1`, its own daily budget, from the Worker's schedule: cases in review at once, the rest
   off-peak), over every legal move in groups of at most 8 (`moveGroups`), never the judges' list, which a device

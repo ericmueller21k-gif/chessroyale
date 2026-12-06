@@ -136,7 +136,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   over a hat, every other face item under it (a smiley under a pirate hat's brim). A new face item must say which.
   Weapons don't move with the piece: they're drawn where every piece's side (or shoulder) is. Your
   pawn wears your equipped items on the vote board, the cut screen and your profile; other players' looks come with
-  them into a lobby; bots wear simple seeded outfits (`BOT_LOOKS`).
+  them into a lobby; bots wear simple seeded outfits (`BOT_LOOKS`). What others see you wear is always read from your locker on the
+  server, never taken from your device (Dec 6, audit job D; [2026-12-06-audit-d.md](../decisions/2026-12-06-audit-d.md)): the lobby,
+  Squads lobby and party hellos and a party's `look` message read it with `wornLook` (`locker.ts`, one `looksOf` read); ranked 1 v 1's
+  `duelEntrant`, the town and the Weekly Cup read it their own way. Guard: `packages/server/test/looks-from-locker.test.ts`.
 - **Item animations and the Smiley's expressions** (Nov 25; [2026-11-25-item-polish.md](../decisions/2026-11-25-item-polish.md)): the Fire & Ice
   Crown's flames, the Candy Cane's strand, the Gift-Wrap Tube's confetti (and its barber-pole twist, Nov 27: its stripes scroll up it,
   one turn every 1.5 s, everywhere but the crate strip (`.cox-track`, too fast to

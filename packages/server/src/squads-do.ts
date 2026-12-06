@@ -712,7 +712,7 @@ export class SquadsParty extends DurableObject<Env> {
     }
     const memberId = attached.playerId;
     if (!memberId) return;
-    // A "look" (their clothes changed; a seated party's, where looks show): read again from their locker, whatever the app says it
+    // A "look" (their clothes changed; only a boss or tower party takes one): read again from their locker, whatever the app says it
     // wears; none read changes nothing.
     if (msg.t === "look" && (this.record.kind === "boss" || this.record.kind === "tower")) {
       const look = await wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin);
