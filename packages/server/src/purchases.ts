@@ -679,7 +679,8 @@ const BOUGHT = "COALESCE((SELECT SUM(remaining) FROM purchases WHERE user_id = ?
 /**
  * A spend's guard. Drawing on no purchase: the coins are there and earned covers the price. Drawing on purchases: the coins and earned
  * are both as read (so bought is too: a grant, a spend or a give-back to an older purchase since is seen, review n1, and it's planned
- * again), and each purchase drawn on still holds what was read. 3 values a draw (PAYMENTS.maxDraws keeps the statement under D1's 100).
+ * again), and each purchase drawn on still holds what was read: the draws go in as one JSON list of [ref, remaining as read], so the guard
+ * binds 7 values however many purchases a spend draws on (D1 allows 100 a statement; the audit's item 8, Dec 6).
  */
 export function spendGuard(user: string, plan: SpendPlan): Cond {
   if (!plan.price) return cond("1");
@@ -687,7 +688,11 @@ export function spendGuard(user: string, plan: SpendPlan): Cond {
   return and(
     cond(`${COINS} = ?`, user, plan.coins),
     cond(`${COINS} - ${BOUGHT} = ?`, user, user, plan.earned),
-    ...plan.draws.map((d) => cond("EXISTS (SELECT 1 FROM purchases WHERE ref = ? AND user_id = ? AND remaining = ?)", d.ref, user, d.was)),
+    cond(
+      "NOT EXISTS (SELECT 1 FROM json_each(?) d WHERE NOT EXISTS (SELECT 1 FROM purchases WHERE ref = json_extract(d.value, '$[0]') AND user_id = ? AND remaining = json_extract(d.value, '$[1]')))",
+      JSON.stringify(plan.draws.map((d) => [d.ref, d.was])),
+      user,
+    ),
   );
 }
 
