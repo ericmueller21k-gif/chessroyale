@@ -38,13 +38,34 @@ export interface ImpactMap {
   shared: { path: string; pages: string[] }[];
   byPath: Record<string, PageHit[]>;
   e2e: { full: string | null; specs: string[]; smoke: string[]; local: string[]; why: { path: string; runs: string }[]; deferred: string[]; areas: string[] };
-  unit: { local: string[]; ci: { test: string; via: string }[]; byPath: Record<string, { direct: string[]; hop: number }> };
+  unit: { local: string[]; starMore: string[]; direct: string[]; ci: { test: string; via: string }[]; byPath: Record<string, { direct: string[]; hop: number }> };
   rules: { line: number; section: string; title: string; guards: string[]; guarded: string[]; why: string }[];
   guardEdits: string[];
   lessons: { line: number; section: string; title: string; why: string; strength: number }[];
   branches: { known: number; recent: number; branches: { branch: string; updated: string; ahead: number; shared: string[] }[] } | null;
   lane: Lane;
+  untracked: string[];
+  leftOut: string[];
+  readers: Readers;
+  siblings: { path: string; siblings: string[] }[];
 }
+export interface Readers {
+  names: string[];
+  byFile: { file: string; names: string[] }[];
+  common: { name: string; count: number }[];
+}
+export declare const STAR_MAX: number;
+export declare const READERS_MAX: number;
+export declare const FIELD_READERS_MAX: number;
+export declare const FETCH_AGE: number;
+export declare const OWN_FILES: string[];
+export declare function nameWords(p: string): string[];
+export declare function siblingsOf(paths: string[], files: Set<string>): ImpactMap["siblings"];
+export declare function changedNames(p: string, diff: string | null, text: string | null): string[];
+export declare function readersOf(paths: string[], files: Set<string>, opts?: { root?: string; diffOf?: ((p: string) => string | null) | null; text?: (p: string) => string | null; resolve?: ((from: string, spec: string) => string | null) | null }): Readers;
+export declare function lastPush(root?: string): string | null;
+export declare function branchesStale(root?: string, now?: number, age?: number): boolean;
+export declare function fetchBranches(root?: string): void;
 export declare const BRANCH_DAYS: number;
 export declare const STALE_AHEAD: number;
 export declare const TRACE_PLAN_MAX: number;
@@ -52,7 +73,7 @@ export declare const WIDE_TESTS: number;
 export declare const SHARED_PAGES: number;
 export declare function listFiles(root?: string): Set<string>;
 export declare function expandPaths(paths: string[], files: Set<string>, root?: string, cwd?: string): string[];
-export declare function diffPaths(base?: string | null, root?: string): { base: string; paths: string[] };
+export declare function diffPaths(base?: string | null, root?: string): { base: string; paths: string[]; untracked: string[]; leftOut: string[] };
 export declare function pathToken(raw: string): PathToken | null;
 export declare function tokenScore(tok: PathToken, path: string, folderSize?: ((dir: string) => number) | null): number;
 export declare function readPages(root?: string): { page: string; title: string; lines: { n: number; text: string; toks: PathToken[] }[]; rules: { line: number; items: { n: number; text: string }[] } | null }[];
@@ -62,7 +83,7 @@ export declare function unitTestsFor(paths: string[], files: Set<string>, root?:
 export declare function readEntries(file: string, root?: string): Entry[];
 export declare function otherBranches(paths: string[], opts?: { root?: string; days?: number; now?: number }): NonNullable<ImpactMap["branches"]>;
 export declare function laneHint(paths: string[], opts?: { root?: string; bossAreas?: RegExp[]; diffOf?: ((p: string) => string | null) | null }): Lane;
-export declare function impact(paths: string[], opts?: { root?: string; mode?: "plan" | "diff"; base?: string | null; branches?: boolean; now?: number }): ImpactMap;
+export declare function impact(paths: string[], opts?: { root?: string; mode?: "plan" | "diff"; base?: string | null; branches?: boolean; now?: number; untracked?: string[]; leftOut?: string[] }): ImpactMap;
 export declare function format(m: ImpactMap, opts?: { all?: boolean }): string;
 export declare const FALLBACK: [RegExp, string, string][];
 export declare const RULE_SECTIONS: Record<string, string[]>;
