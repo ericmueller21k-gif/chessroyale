@@ -12,7 +12,7 @@
  * Squares (c, r) and positions (x, y) as world.ts: x east, y north, a square's middle at whole numbers. A box's own space (the art's):
  * `u` a column of its front picture (px), `t` 0 at the front line to 1 at the back, `h` px up; 37 px a square.
  */
-import { TOWN_W, newPt, newXY, proj, toCam, wrapF, wrapFX, wrapFY, type View } from "./camera.ts";
+import { TOWN_W, newPt, proj, toCam, wrapF, wrapFX, wrapFY, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { building } from "./buildings.ts";
 import { HEDGE, hedgeFront, hedgeTop, shed } from "./dressing.ts";
@@ -71,6 +71,77 @@ export interface BoxInst {
    * otherwise show sky.
    */
   open?: boolean;
+  /** (Dec 6, the render pass) What of its plan never changes, worked out the first time it's planned (`preOf`). */
+  pre?: BoxPre;
+}
+
+/**
+ * (Dec 6, the render pass) A box's points and normals in the world, the same every frame: worked out once (they were worked out again
+ * for every box planned, every frame the camera moved: `boxPoint` about 4,000 times a frame), the same numbers as before.
+ */
+interface BoxPre {
+  box: TownBox;
+  g: BoxGeom;
+  /** Each roof face's corners (x, y, x, y…), its middle, and its normal (east, north). */
+  pts: Float64Array[];
+  mx: Float64Array;
+  my: Float64Array;
+  nx: Float64Array;
+  ny: Float64Array;
+  /** The walls (front, left, right, back), each's foot's two ends (x0, y0, x1, y1) and its normal (x, y), 6 numbers a wall; the roof's middle. */
+  walls: Float64Array;
+  roofX: number;
+  roofY: number;
+}
+/** The walls' feet in a box's own space (u0, t0, u1, t1) and their normals (own frame), as planBox plans them: front, left, right, back. */
+function wallFeet(B: TownBox): number[][] {
+  const x0 = B.body.x0;
+  const x1 = B.body.x1;
+  return [
+    [0, 0, B.front.w, 0, 0, -1],
+    [x0, 1, x0, 0, -1, 0],
+    [x1, 0, x1, 1, 1, 0],
+    B.back ? [x0, 1, x1, 1, 0, -1] : [x1, 1, x0, 1, 0, 1],
+  ];
+}
+function preOf(b: BoxInst, box: TownBox): BoxPre {
+  if (b.pre?.box === box) return b.pre;
+  const g = geomOf(box);
+  const p = { x: 0, y: 0 };
+  const n = { x: 0, y: 0 };
+  const F = g.faces.length;
+  const pre: BoxPre = { box, g, pts: [], mx: new Float64Array(F), my: new Float64Array(F), nx: new Float64Array(F), ny: new Float64Array(F), walls: new Float64Array(24), roofX: 0, roofY: 0 };
+  g.faces.forEach((fg, i) => {
+    const a = new Float64Array(fg.n * 2);
+    for (let k = 0; k < fg.n; k++) {
+      boxPoint(b, box, fg.u[k]!, fg.t[k]!, p);
+      a[2 * k] = p.x;
+      a[2 * k + 1] = p.y;
+    }
+    pre.pts.push(a);
+    boxPoint(b, box, fg.cu, fg.ct, p);
+    pre.mx[i] = p.x;
+    pre.my[i] = p.y;
+    worldNormal(b, fg.nx, fg.ny, n);
+    pre.nx[i] = n.x;
+    pre.ny[i] = n.y;
+  });
+  wallFeet(box).forEach(([u0, t0, u1, t1, nbx, nby], j) => {
+    const w = pre.walls;
+    boxPoint(b, box, u0!, t0!, p);
+    w[j * 6] = p.x;
+    w[j * 6 + 1] = p.y;
+    boxPoint(b, box, u1!, t1!, p);
+    w[j * 6 + 2] = p.x;
+    w[j * 6 + 3] = p.y;
+    worldNormal(b, nbx!, nby!, n);
+    w[j * 6 + 4] = n.x;
+    w[j * 6 + 5] = n.y;
+  });
+  boxPoint(b, box, (box.body.x0 + box.body.x1) / 2, 0.5, p);
+  pre.roofX = p.x;
+  pre.roofY = p.y;
+  return (b.pre = pre);
 }
 
 /**
@@ -397,17 +468,16 @@ export function newPlan(box: TownBox): BoxPlan {
   };
 }
 
-// (Points made by `newPt` / `newXY`, not literals: camera.ts `Pt`, Dec 6.)
+// (Points made by `newPt`, not literals: camera.ts `Pt`, Dec 6.)
 const pa = newPt();
 const pb = newPt();
-const wp = newXY();
 const cq = { dx: 0, dz: 0 };
-const nw = newXY();
 const fdz = new Float64Array(64);
 // (The box being planned: module state, so planning a frame allocates nothing.)
 let P: BoxPlan;
 let BI: BoxInst;
 let BX: TownBox;
+let PRE: BoxPre;
 let V: View;
 // (The box being planned's offsets and near cut: 0, 1 and 2. In a typed array, not module `let`s, Nov 27: a module variable holding a
 // fraction is a new boxed number each time it's set, three a box a frame, a few hundred boxes: much of walking's garbage.)
@@ -420,17 +490,16 @@ function grow(x: number, y: number): void {
   if (y < P.minY) P.minY = y;
   if (y > P.maxY) P.maxY = y;
 }
-/** A wall of the box being planned: its foot from (u0, t0) to (u1, t1) in its own space, its picture `ch`, its normal (its own frame). */
-function planWall(w: WallPlan, ch: Character | null, u0: number, t0: number, u1: number, t1: number, nbx: number, nby: number, extraShade: number): void {
+/** A wall of the box being planned: wall `j` of its `BoxPre` (its foot's ends in the world and its normal), its picture `ch`. */
+function planWall(w: WallPlan, ch: Character | null, j: number, extraShade: number): void {
   w.on = false;
   if (!ch) return;
   const v = V;
-  boxPoint(BI, BX, u0, t0, wp);
-  atCam(wp.x, wp.y);
+  const W = PRE.walls;
+  atCam(W[j * 6]!, W[j * 6 + 1]!);
   const ax = cq.dx;
   const az = cq.dz;
-  boxPoint(BI, BX, u1, t1, wp);
-  atCam(wp.x, wp.y);
+  atCam(W[j * 6 + 2]!, W[j * 6 + 3]!);
   w.dx = (ax + cq.dx) / 2;
   w.dz = (az + cq.dz) / 2;
   if (Math.max(az, cq.dz) < OFF[2]!) return;
@@ -477,8 +546,7 @@ function planWall(w: WallPlan, ch: Character | null, u0: number, t0: number, u1:
   const f = TOWN_FEEL;
   const dh = Math.abs(h1 - h0);
   w.strips = dh < 0.75 ? 1 : Math.max(1, Math.min(f.boxStripsFine, Math.ceil(dh / f.boxStripFine), Math.ceil((pb.x - pa.x) / 2)));
-  worldNormal(BI, nbx, nby, nw);
-  w.shade = Math.min(0.6, wallShade(nw.x, nw.y, v.hc, v.hs) + extraShade);
+  w.shade = Math.min(0.6, wallShade(W[j * 6 + 4]!, W[j * 6 + 5]!, v.hc, v.hs) + extraShade);
   w.step = w.shade >= DARK_SHADE ? -1 : 0;
   w.on = true;
   P.on = true;
@@ -494,10 +562,12 @@ function planWall(w: WallPlan, ch: Character | null, u0: number, t0: number, u1:
  * nothing between the camera and you). Allocates nothing.
  */
 export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: number, camY: number, cut: number): void {
-  const g = geomOf(box);
+  const pre = preOf(b, box);
+  const g = pre.g;
   P = p;
   BI = b;
   BX = box;
+  PRE = pre;
   V = v;
   OFF[2] = cut;
   // Every point from the camera, the nearest way round the wrap from the box's front line's middle.
@@ -509,17 +579,14 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
   p.topY = Infinity;
   p.eaveY = Infinity;
   const B = box;
-  const x0 = B.body.x0;
-  const x1 = B.body.x1;
-  // The front (its whole picture, fences and signs too), the sides from the body's edges, the back.
-  planWall(p.front, B.front, 0, 0, B.front.w, 0, 0, -1, 0);
-  planWall(p.left, b.hideL ? null : (B.left?.ch ?? null), x0, 1, x0, 0, -1, 0, 0);
-  planWall(p.right, b.hideR ? null : (B.right?.ch ?? null), x1, 0, x1, 1, 1, 0, 0);
-  if (B.back) planWall(p.back, B.back.ch, x0, 1, x1, 1, 0, -1, 0.18);
-  else planWall(p.back, B.rear?.ch ?? null, x1, 1, x0, 1, 0, 1, 0.1);
+  // The front (its whole picture, fences and signs too), the sides from the body's edges, the back (`wallFeet`).
+  planWall(p.front, B.front, 0, 0);
+  planWall(p.left, b.hideL ? null : (B.left?.ch ?? null), 1, 0);
+  planWall(p.right, b.hideR ? null : (B.right?.ch ?? null), 2, 0);
+  if (B.back) planWall(p.back, B.back.ch, 3, 0.18);
+  else planWall(p.back, B.rear?.ch ?? null, 3, 0.1);
   // The roof's place in the order: its middle, a hair nearer than the sides' (drawn over them).
-  boxPoint(b, box, (x0 + x1) / 2, 0.5, wp);
-  atCam(wp.x, wp.y);
+  atCam(pre.roofX, pre.roofY);
   p.roofDx = cq.dx;
   p.roofDz = cq.dz - 0.001;
   let nOrd = 0;
@@ -528,18 +595,19 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
   // (A stretch of the Colosseum's ring with the camera lower than its rim: its rim, seats and podium are hidden behind its outer wall, so
   // they're left out rather than drawn and covered.)
   const bowl = BI.kind !== "ring" || v.h > WALL_H / RING_PX;
+  const bpx = pxOf(box);
   for (let i = 0; i < faces.length; i++) {
     const fg = faces[i]!;
     const fp = p.faces[i]!;
     fp.on = false;
     if (!bowl) continue;
     // Turned away from the camera (its outward normal; the camera stands `back` behind its focus, `h` up)?
-    worldNormal(b, fg.nx, fg.ny, nw);
-    const ncx = nw.x * v.hc - nw.y * v.hs;
-    const ncz = nw.x * v.hs + nw.y * v.hc;
-    boxPoint(b, box, fg.u[0]!, fg.t[0]!, wp);
-    atCam(wp.x, wp.y);
-    const bpx = pxOf(box);
+    const nwx = pre.nx[i]!;
+    const nwy = pre.ny[i]!;
+    const ncx = nwx * v.hc - nwy * v.hs;
+    const ncz = nwx * v.hs + nwy * v.hc;
+    const pts = pre.pts[i]!;
+    atCam(pts[0]!, pts[1]!);
     if (-cq.dx * ncx + (-v.back - cq.dz) * ncz + (v.h - fg.h[0]! / bpx) * fg.nz <= 0) continue;
     // Its corners on screen (a point h px up drawn h k / 37 over its foot), its nearest depth.
     let ok = true;
@@ -549,8 +617,7 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
     let y1s = -Infinity;
     let dzMin = Infinity;
     for (let k = 0; k < fg.n; k++) {
-      boxPoint(b, box, fg.u[k]!, fg.t[k]!, wp);
-      atCam(wp.x, wp.y);
+      atCam(pts[2 * k]!, pts[2 * k + 1]!);
       if (!proj(v, cq.dx, cq.dz, 0, pa)) {
         ok = false;
         break;
@@ -569,15 +636,14 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
     if (x1s < 0 || x0s > v.W || y1s < 0 || y0s > v.H) continue;
     // Tiny on screen (a tank's leg from afar): left out.
     if (Math.min(x1s - x0s, y1s - y0s) < f.boxTinyPx && Math.max(x1s - x0s, y1s - y0s) < 4 * f.boxTinyPx) continue;
-    boxPoint(b, box, fg.cu, fg.ct, wp);
-    atCam(wp.x, wp.y);
+    atCam(pre.mx[i]!, pre.my[i]!);
     fp.dz = cq.dz;
     // In one piece when the affine through its first, second and last corners puts a quad's third within a pixel of where it is.
     // (A hedge's top is thin: always one piece. So is any face that isn't four-cornered: the two halves, box-draw.ts `halves`, are a
     // quad's, and a fifth corner's part would be drawn through the wrong half's affine.)
     fp.whole = fg.n !== 4 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine;
     fp.on = true;
-    p.light[i] = faceLight(nw.x, nw.y, fg.nz, v.hc, v.hs);
+    p.light[i] = faceLight(nwx, nwy, fg.nz, v.hc, v.hs);
     fdz[nOrd] = fp.dz;
     p.order[nOrd++] = i;
     grow(x0s, y0s);

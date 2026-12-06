@@ -51,6 +51,8 @@ export interface GroundFrame {
   cull: boolean;
   /** A byte a square of the world (row-major, townW x townD): its kind of ground and light or dark (`kind * 2 + alt`), bit 4 seen. */
   sq: Uint8Array;
+  /** Bumped whenever `sq` changes (it's uploaded again). */
+  sqGen: number;
   townW: number;
   townD: number;
   wrapEW: boolean;
@@ -220,7 +222,8 @@ export class GroundGL {
   /** The mesh's grid side (2R + 1; 0: none yet) and its vertex count. */
   private n = 0;
   private verts = 0;
-  private sqUp: Uint8Array | null = null;
+  /** The `sqGen` uploaded (-1: none yet). */
+  private sqGen = -1;
   private colGen = -1;
   private sqW = 0;
   private sqD = 0;
@@ -303,26 +306,17 @@ export class GroundGL {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.sqTex);
     const sq = f.sq;
-    if (!this.sqUp || this.sqW !== f.townW || this.sqD !== f.townD) {
-      this.sqUp = new Uint8Array(sq.length);
+    if (this.sqGen < 0 || this.sqW !== f.townW || this.sqD !== f.townD) {
+      this.sqGen = f.sqGen;
       this.sqW = f.townW;
       this.sqD = f.townD;
-      this.sqUp.set(sq);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8UI, f.townW, f.townD, 0, gl.RED_INTEGER, gl.UNSIGNED_BYTE, sq);
-    } else {
-      const up = this.sqUp;
-      let same = true;
-      for (let k = 0; k < sq.length; k++)
-        if (up[k] !== sq[k]) {
-          same = false;
-          break;
-        }
-      if (!same) {
-        up.set(sq);
-        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, f.townW, f.townD, gl.RED_INTEGER, gl.UNSIGNED_BYTE, sq);
-      }
+    } else if (this.sqGen !== f.sqGen) {
+      // (Dec 6, the render pass: by its counter, not every byte compared every frame.)
+      this.sqGen = f.sqGen;
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, f.townW, f.townD, gl.RED_INTEGER, gl.UNSIGNED_BYTE, sq);
     }
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, this.colTex);

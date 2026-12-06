@@ -96,8 +96,9 @@ export interface View {
   oy: number;
   /** The blended camera set for this box. */
   P: CamSet;
-  /** The sets it was last worked out from, if not the town's (setView's `sets`). */
+  /** The sets it was last worked out from, if not the town's (setView's `sets`), and what they were made from (`setsKey`). */
   sets: CamPair | null;
+  setsKey: number;
   h: number;
   back: number;
   cs: number;
@@ -138,6 +139,7 @@ export function newView(): View {
     oy: 0,
     P: { ...TOWN_FEEL.camTall },
     sets: null,
+    setsKey: NaN,
     h: 1,
     back: 1,
     cs: 1,
@@ -207,9 +209,12 @@ export function stepCams(steps: readonly CamPair[], s: number, out: CamPair): Ca
   return out;
 }
 
-export function setView(v: View, W: number, H: number, zoom: number, mag = 1, oy = 0, ox = 0, sets?: CamPair): void {
-  if (!sets && !v.sets && v.W === W && v.H === H && v.zoom === zoom && v.mag === mag && v.oy === oy && v.ox === ox) return;
+export function setView(v: View, W: number, H: number, zoom: number, mag = 1, oy = 0, ox = 0, sets?: CamPair, setsKey = NaN): void {
+  // (Dec 6, the render pass: `setsKey` says what `sets` were made from, the street town's zoom step, so the same sets again are seen as
+  // the same; until then the street town, which always passes them, worked the view out again every frame: 173 points projected.)
+  if ((sets ? v.sets === sets && v.setsKey === setsKey : !v.sets) && v.W === W && v.H === H && v.zoom === zoom && v.mag === mag && v.oy === oy && v.ox === ox) return;
   v.sets = sets ?? null;
+  v.setsKey = setsKey;
   v.W = W;
   v.H = H;
   v.zoom = zoom;

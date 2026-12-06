@@ -86,6 +86,11 @@ export interface PaintLayer {
   readonly height: number;
   /** Sizes it (device pixels); a new size clears it, as a canvas's does. */
   size(w: number, h: number): void;
+  /**
+   * (Dec 6, the render pass) Clears all of it in one step (WebGL's `clear`: a tiled GPU need not load what the layer held from memory,
+   * as it must for a part cleared by drawing); absent where there's no such step.
+   */
+  clear?(): void;
 }
 
 export type Backend = "2d" | "webgl";

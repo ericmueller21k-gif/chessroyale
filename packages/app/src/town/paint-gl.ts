@@ -39,6 +39,7 @@ import type { Ctx, PaintLayer, Painter } from "./paint.ts";
 import { ATLAS, artInMemory, type AtlasPage } from "./paint.ts";
 import { DARK_MIX, LIGHT_MUL, SHADE, rgba } from "./kit/bake.ts";
 import { TOWN_FEEL } from "./feel.ts";
+import { TOWN_ASKED } from "../test-switches.ts";
 import { GroundGL, type GroundFrame, type GroundPaint } from "./ground-gl.ts";
 
 /** Floats a vertex: x, y, u, v, color (rgba8), flags (u32), p0 to p5. */
@@ -113,7 +114,7 @@ export const stepGlsl = (): string =>
  */
 const snowGlsl = (): string => {
   const f = TOWN_FEEL.snow;
-  const above = Array.from({ length: f.capTexels }, (_, i) => `clear = min(clear, smoothAt(slot, q - vec2(0.0, ${glsl(i + 1)} / n.y)).a);`).join(" ");
+  const above = Array.from({ length: TOWN_ASKED.draw.snowCap ?? f.capTexels }, (_, i) => `clear = min(clear, smoothAt(slot, q - vec2(0.0, ${glsl(i + 1)} / n.y)).a);`).join(" ");
   return `uint sn = (v_flags >> 24u) & 3u;
     if (sn != 0u && u_snow.a > 0.0 && c.a > 0.5) {
       float k = ${glsl(f.cover)};
@@ -337,6 +338,14 @@ interface Stream {
   n: number;
   /** The modes its triangles use (bit 1 << mode), for the least shader that draws them (`fsFor`). */
   modes: number;
+  /**
+   * (Dec 6, the render pass) Where its soft draws (`SOFT_MODES`: the far band's pictures, a blurred line) start and end (-1: none), and
+   * the modes before the first and after the last: those vertices are drawn with the least build that draws them, not the soft one.
+   */
+  s0: number;
+  s1: number;
+  head: number;
+  tail: number;
   atlas: boolean;
   big: Tex | null;
   /** The framebuffer drawn into (null: the canvas), its size, and its y (the canvas is drawn top down, a layer bottom up). */
@@ -348,8 +357,29 @@ interface Stream {
 
 const newStream = (fb: WebGLFramebuffer | null, flip: number): Stream => {
   const f = new Float32Array(VF * 6 * 2048);
-  return { f, u: new Uint32Array(f.buffer), n: 0, modes: 0, atlas: false, big: null, fb, w: 1, h: 1, flip };
+  return { f, u: new Uint32Array(f.buffer), n: 0, modes: 0, s0: -1, s1: -1, head: 0, tail: 0, atlas: false, big: null, fb, w: 1, h: 1, flip };
 };
+/** The modes only the soft build of the shader draws. */
+const SOFT_MODES = (1 << M_SOFTLINE) | (1 << M_SOFTIMG);
+/** A draw of mode bit `bit` added to `st`, its vertices from `start` to `st.n` (Stream's `modes`, `s0` to `tail`). */
+function addMode(st: Stream, bit: number, start: number): void {
+  st.modes |= bit;
+  if (bit & SOFT_MODES) {
+    if (st.s0 < 0) st.s0 = start;
+    st.s1 = st.n;
+    st.tail = 0;
+  } else if (st.s0 < 0) st.head |= bit;
+  else st.tail |= bit;
+}
+/** A stream emptied: no draws, no modes. */
+function emptied(st: Stream): void {
+  st.n = 0;
+  st.modes = 0;
+  st.s0 = st.s1 = -1;
+  st.head = st.tail = 0;
+  st.atlas = false;
+  st.big = null;
+}
 
 /** A color parsed into premultiplied-ready parts (0 to 1). */
 interface RGBA {
@@ -464,8 +494,11 @@ export function painterGL(cv: HTMLCanvasElement, onLost: (lost: boolean) => void
     // software instead (no GPU, or one it won't use: SwiftShader, the headless tests' renderer), that one fails, and the
     // context is made without multisampling: the same picture but for the edges, at about half a frame's cost there
     // (SwiftShader clears and resolves four samples a pixel on the CPU). docs/decisions/2026-10-30-town-webgl.md.
-    const attrs = { alpha: true, premultipliedAlpha: true, stencil: true, depth: false, preserveDrawingBuffer: false };
-    gl = cv.getContext("webgl2", { ...attrs, antialias: true, failIfMajorPerformanceCaveat: true }) ?? cv.getContext("webgl2", { ...attrs, antialias: false });
+    // (Dec 6, the render pass: `?opaque`, the canvas without alpha (every frame covers every pixel, so the page needn't blend it over
+    // what's under it), and `?msaa=0`, no multisampling: each changes pixels, so each only with its switch, test-switches.ts `drawAsked`.)
+    const D = TOWN_ASKED.draw;
+    const attrs = D.opaque ? { alpha: false, stencil: true, depth: false, preserveDrawingBuffer: false } : { alpha: true, premultipliedAlpha: true, stencil: true, depth: false, preserveDrawingBuffer: false };
+    gl = cv.getContext("webgl2", { ...attrs, antialias: D.msaa, failIfMajorPerformanceCaveat: true }) ?? cv.getContext("webgl2", { ...attrs, antialias: false });
   } catch {
     gl = null;
   }
@@ -697,6 +730,25 @@ class GLPainter implements Painter {
   private vao: WebGLVertexArrayObject | null = null;
   private vbo: WebGLBuffer | null = null;
   private vboSize = 0;
+  /**
+   * (Dec 6, the render pass) The vertices written into the buffer since it was last orphaned: each draw's go after the last one's,
+   * never over a range a draw sent earlier may still be reading (until then every draw wrote from 0, so the driver waited for the GPU
+   * or copied the buffer); when the next won't fit, the buffer is orphaned (`bufferData`: fresh storage) and writing starts at 0.
+   */
+  private vboAt = 0;
+  /** Room for `n` vertices in a row in the buffer (bound): where they go. */
+  private vboRoom(n: number): number {
+    const { gl } = this;
+    const bytes = n * VF * 4;
+    if (bytes > this.vboSize || (this.vboAt + n) * VF * 4 > this.vboSize) {
+      if (bytes > this.vboSize) this.vboSize = Math.max(bytes, this.vboSize * 2, 1 << 22);
+      gl.bufferData(gl.ARRAY_BUFFER, this.vboSize, gl.STREAM_DRAW);
+      this.vboAt = 0;
+    }
+    const at = this.vboAt;
+    this.vboAt += n;
+    return at;
+  }
   private sLinear: WebGLSampler | null = null;
   /** The atlas: one array texture, `cap` pages deep, its pages; and a blank texture for "none of its own". */
   private atlas: WebGLTexture | null = null;
@@ -777,6 +829,7 @@ class GLPainter implements Painter {
     this.vbo = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     this.vboSize = 0;
+    this.vboAt = 0;
     const B = VF * 4;
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, B, 0);
@@ -890,7 +943,23 @@ class GLPainter implements Painter {
         stream.h = h;
         self.layerTex(l);
       },
+      clear() {
+        self.clearLayer(l);
+      },
     };
+  }
+
+  /** A layer cleared whole (its draws so far go first). */
+  private clearLayer(l: { fb: WebGLFramebuffer | null; stream: Stream }): void {
+    if (this.lost || !l.fb) return;
+    const { gl } = this;
+    this.flush(l.stream);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, l.fb);
+    gl.disable(gl.STENCIL_TEST);
+    gl.colorMask(true, true, true, true);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   /** A layer's texture and framebuffer (made, or made again at its size; a new one is clear). */
@@ -1382,37 +1451,20 @@ class GLPainter implements Painter {
 
   /** Draws a stream's triangles in one call. */
   flush(st: Stream): void {
-    if (st.n === 0 || this.lost) {
-      st.n = 0;
-      st.modes = 0;
-      st.atlas = false;
-      st.big = null;
-      return;
-    }
+    if (st.n === 0 || this.lost) return emptied(st);
     const { gl } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, st.fb);
     gl.viewport(0, 0, st.w, st.h);
-    // The least build of the shader that draws every mode the stream holds (the same pixels: `fsFor`).
-    const pg = this.progs[st.modes & (1 << M_SOFTLINE | 1 << M_SOFTIMG) ? 2 : st.modes & (1 << M_TEX) ? 1 : 0]!;
-    gl.useProgram(pg.p);
     gl.bindVertexArray(this.vao);
-    gl.uniform2f(pg.uSize, st.w, st.h);
-    gl.uniform1f(pg.uFlip, st.flip);
     // The atlas on unit 0, the draw's texture of its own (or a blank one: a layer's left bound while that layer is drawn
     // into would be a feedback loop) on unit 1.
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, st.big?.t ?? this.dummy);
-    if (st.big) gl.uniform2f(pg.uTSize, st.big.w, st.big.h);
-    if (pg.uSnow) gl.uniform4fv(pg.uSnow, this.snowU);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
-    const bytes = st.n * VF * 4;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-    if (bytes > this.vboSize) {
-      this.vboSize = Math.max(bytes, this.vboSize * 2, 1 << 20);
-      gl.bufferData(gl.ARRAY_BUFFER, this.vboSize, gl.STREAM_DRAW);
-    }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, st.f, 0, st.n * VF);
+    const at = this.vboRoom(st.n);
+    gl.bufferSubData(gl.ARRAY_BUFFER, at * VF * 4, st.f, 0, st.n * VF);
     // (The canvas's draws keep to its stencil's clip; a layer has none.)
     if (st === this.main && this.g.level > 0) {
       gl.enable(gl.STENCIL_TEST);
@@ -1421,12 +1473,27 @@ class GLPainter implements Painter {
       gl.stencilFunc(gl.EQUAL, m, m);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
     } else gl.disable(gl.STENCIL_TEST);
-    gl.drawArrays(gl.TRIANGLES, 0, st.n);
+    // The least build of the shader that draws every mode the triangles hold (the same pixels: `fsFor`). (Dec 6, the render pass) The
+    // soft build only from the first soft draw to the last: the rest of a frame drawn after the far band's pictures needn't run it.
+    if (st.s0 < 0 || !(st.head | st.tail)) this.drawRange(st, st.modes, at, st.n);
+    else {
+      if (st.s0 > 0) this.drawRange(st, st.head, at, st.s0);
+      this.drawRange(st, SOFT_MODES, at + st.s0, st.s1 - st.s0);
+      if (st.s1 < st.n) this.drawRange(st, st.tail, at + st.s1, st.n - st.s1);
+    }
+    emptied(st);
+  }
+  /** Vertices `first` to `first + n - 1` of the buffer, `st`'s, with the least build of the shader that draws `modes`. */
+  private drawRange(st: Stream, modes: number, first: number, n: number): void {
+    const { gl } = this;
+    const pg = this.progs[modes & SOFT_MODES ? 2 : modes & (1 << M_TEX) ? 1 : 0]!;
+    gl.useProgram(pg.p);
+    gl.uniform2f(pg.uSize, st.w, st.h);
+    gl.uniform1f(pg.uFlip, st.flip);
+    if (st.big) gl.uniform2f(pg.uTSize, st.big.w, st.big.h);
+    if (pg.uSnow) gl.uniform4fv(pg.uSnow, this.snowU);
+    gl.drawArrays(gl.TRIANGLES, first, n);
     this.calls++;
-    st.n = 0;
-    st.modes = 0;
-    st.atlas = false;
-    st.big = null;
   }
 
   /**
@@ -1457,12 +1524,8 @@ class GLPainter implements Painter {
     gl.colorMask(false, false, false, false);
     gl.enable(gl.STENCIL_TEST);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-    const need = (k + 6) * VF * 4;
-    if (need > this.vboSize) {
-      this.vboSize = Math.max(need, this.vboSize * 2, 1 << 20);
-      gl.bufferData(gl.ARRAY_BUFFER, this.vboSize, gl.STREAM_DRAW);
-    }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, main.f, from * VF, k * VF);
+    const at = this.vboRoom(k + 6);
+    gl.bufferSubData(gl.ARRAY_BUFFER, at * VF * 4, main.f, from * VF, k * VF);
     const bit = 1 << (level - 1);
     const B = this.clipBoxes;
     const o = level * 4;
@@ -1477,11 +1540,11 @@ class GLPainter implements Painter {
         this.fullV[i * VF] = f[i * 2]!;
         this.fullV[i * VF + 1] = f[i * 2 + 1]!;
       }
-      gl.bufferSubData(gl.ARRAY_BUFFER, k * VF * 4, this.fullV);
+      gl.bufferSubData(gl.ARRAY_BUFFER, (at + k) * VF * 4, this.fullV);
       gl.stencilMask(bit);
       gl.stencilFunc(gl.ALWAYS, 0, 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.ZERO);
-      gl.drawArrays(gl.TRIANGLES, k, 6);
+      gl.drawArrays(gl.TRIANGLES, at + k, 6);
       this.calls++;
     }
     // (Deeper levels were cut inside the old shape: they're stale now.)
@@ -1489,7 +1552,7 @@ class GLPainter implements Painter {
     gl.stencilMask(bit);
     gl.stencilFunc(gl.EQUAL, bit - 1, bit - 1);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
-    gl.drawArrays(gl.TRIANGLES, 0, k);
+    gl.drawArrays(gl.TRIANGLES, at, k);
     this.calls++;
     this.chains[level] = chain;
     this.stale[level] = 0;
@@ -1715,6 +1778,23 @@ const RF = 14;
  * The stand-in for a 2D context (one per target: the canvas, each light layer). Its state fields are plain properties,
  * read when something is drawn, as a 2D context's are.
  */
+/** A whole turn from 0 in `n` steps (`sweep` 2π or -2π): each step's cosine and sine, as `GLCtx.ellipse` works them out, made once. */
+const turns = new Map<number, Float64Array>();
+function turnOf(n: number, sweep: number): Float64Array {
+  const key = sweep > 0 ? n : -n;
+  let t = turns.get(key);
+  if (!t) {
+    t = new Float64Array(2 * (n + 1));
+    for (let i = 0; i <= n; i++) {
+      const a = 0 + (sweep * i) / n;
+      t[2 * i] = Math.cos(a);
+      t[2 * i + 1] = Math.sin(a);
+    }
+    turns.set(key, t);
+  }
+  return t;
+}
+
 export class GLCtx {
   globalAlpha = 1;
   globalCompositeOperation: GlobalCompositeOperation = "source-over";
@@ -1994,10 +2074,13 @@ export class GLCtx {
     const n = Math.max(8, Math.min(160, Math.ceil(Math.abs(sweep) / step)));
     const cr = Math.cos(rot);
     const sr = Math.sin(rot);
+    // (Dec 6, the render pass: a whole turn from 0, the foot shadows' and the marks', reads its cosines and sines from a table made once
+    // for its number of steps, the same numbers.)
+    const tab = a0 === 0 && Math.abs(sweep) === 2 * Math.PI ? turnOf(n, sweep) : null;
     for (let i = 0; i <= n; i++) {
       const a = a0 + (sweep * i) / n;
-      const ex = rx * Math.cos(a);
-      const ey = ry * Math.sin(a);
+      const ex = rx * (tab ? tab[2 * i]! : Math.cos(a));
+      const ey = ry * (tab ? tab[2 * i + 1]! : Math.sin(a));
       const X = x + ex * cr - ey * sr;
       const Y = y + ex * sr + ey * cr;
       if (i === 0 && !this.open) this.moveTo(X, Y);
@@ -2084,7 +2167,7 @@ export class GLCtx {
         o += VF;
       }
     st.n += (n - 2) * 3;
-    st.modes |= 1 << (flags & 7);
+    addMode(st, 1 << (flags & 7), st.n - (n - 2) * 3);
   }
   private packed = new Int32Array(64);
 
@@ -2232,7 +2315,7 @@ export class GLCtx {
       }
       st.n += 6;
     }
-    st.modes |= 1 << (flags & 7);
+    addMode(st, 1 << (flags & 7), st.n);
   }
 
   /** Points `p0` to `p0 + k - 1` of the path into `poly`, one solid color (as `v` does each, without a call a point). */

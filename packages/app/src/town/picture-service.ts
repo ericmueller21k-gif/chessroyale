@@ -110,10 +110,28 @@ export class PictureService {
       s = { key, group, art: null, stamp: NaN, next: null, used: this.tickNo, hold, retryAt: 0, bad: NaN, badAt: 0 };
       this.slots.set(key, s);
     }
-    s.used = this.tickNo;
     // (Nothing of this stamp here or on its way: made. One on its way is what counts: it takes the other's place.)
-    if ((s.next ? s.next.stamp : s.stamp) !== stamp && (s.bad !== stamp || (!s.hold && this.tickNo - s.badAt >= RETRY_TICKS))) this.queue(s, stamp, make);
+    if (!this.asked(s, stamp)) {
+      s.used = this.tickNo;
+      this.queue(s, stamp, make);
+    }
     return s.art as T | null;
+  }
+
+  /**
+   * (Dec 6, the render pass) `ask` without a `make`, for the frame's many asks of what's already here: `key`'s picture (null: not
+   * ready), marked used as `ask` marks it, when nothing would be made; undefined when `ask` would make one (then `ask`, with its `make`).
+   * A frame's asks made a closure each, a few hundred a frame, for nothing once the picture was made.
+   */
+  touch<T extends Art>(key: string, stamp: number): T | null | undefined {
+    const s = this.slots.get(key);
+    return s && this.asked(s, stamp) ? (s.art as T | null) : undefined;
+  }
+  /** Whether nothing of `stamp` need be made for slot `s` (one here or on its way, or one that failed and isn't tried yet): marked used. */
+  private asked(s: Slot, stamp: number): boolean {
+    if ((s.next ? s.next.stamp : s.stamp) !== stamp && (s.bad !== stamp || (!s.hold && this.tickNo - s.badAt >= RETRY_TICKS))) return false;
+    s.used = this.tickNo;
+    return true;
   }
 
   /**

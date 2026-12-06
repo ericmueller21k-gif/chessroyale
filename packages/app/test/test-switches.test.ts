@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountState, Profile } from "../src/account.ts";
 import { RIDES } from "@chessroyale/core";
-import { bannerPlusFor, rideScaleFor, rideScaleValue, testParams, testSwitchesFor, timingSeconds } from "../src/test-switches.ts";
+import { TOWN_ASKED, bannerPlusFor, drawAsked, rideScaleFor, rideScaleValue, testParams, testSwitchesFor, timingSeconds } from "../src/test-switches.ts";
 
 /**
  * The address's test switches (?debug, ?win=1, ?rounds=2, ?pool=, …; docs/areas/ops.md, "Test switches"): only for an
@@ -139,5 +139,19 @@ describe("?rideScale= (Eric, Nov 1: \"I wanna see it at 75%\")", () => {
     expect(rideScale("riding-chirp")).toBe(RIDES.scale["riding-chirp"] ?? RIDES.defaultScale);
     expect(rideScale("moon-ride")).toBe(RIDES.scale["moon-ride"] ?? RIDES.defaultScale);
     expect(rideScale("not-a-ride")).toBe(RIDES.defaultScale);
+  });
+});
+
+describe("the town's pixel changes (Dec 6, the render pass: ?opaque, ?msaa=0, ?dpr=, ?lighthalf, ?snowcap=)", () => {
+  it("none of them without its switch: the town draws as it always has", () => {
+    const none = { opaque: false, msaa: true, dpr: 2, lightHalf: false, snowCap: null };
+    expect(drawAsked(new URLSearchParams(""))).toEqual(none);
+    expect(drawAsked(new URLSearchParams("sky=day&report&fps&msaa=1"))).toEqual(none);
+    expect(TOWN_ASKED.draw).toEqual(none);
+  });
+  it("each with its switch; a value out of its range is ignored", () => {
+    expect(drawAsked(new URLSearchParams("opaque&msaa=0&dpr=1.5&lighthalf&snowcap=1"))).toEqual({ opaque: true, msaa: false, dpr: 1.5, lightHalf: true, snowCap: 1 });
+    for (const q of ["dpr=0.5", "dpr=3", "dpr=x", "dpr="]) expect(drawAsked(new URLSearchParams(q)).dpr).toBe(2);
+    for (const q of ["snowcap=0", "snowcap=5", "snowcap=1.5", "snowcap="]) expect(drawAsked(new URLSearchParams(q)).snowCap).toBe(null);
   });
 });

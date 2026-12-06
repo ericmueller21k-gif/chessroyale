@@ -59,6 +59,7 @@ import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
 import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, tagMade, type NamesMode, type TagKind } from "./tags.ts";
+import { TOWN_ASKED } from "../test-switches.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
 export { BOSS_ART };
@@ -146,6 +147,11 @@ const groundKindAt = (k: number): number => {
   const gk = groundAt[k]!;
   return gk === PAVING || gk === WALL || ROW_GROUND[k] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[k] ? 1 : 0;
 };
+/**
+ * (Dec 6, the render pass) The night's light layer's resolution against the canvas's: 1, or 0.5 with `?lighthalf` (a pixel change for Eric
+ * to try: test-switches.ts `drawAsked`).
+ */
+const LIGHT_SCALE = TOWN_ASKED.draw.lightHalf ? 0.5 : 1;
 /** `?ground=cpu` (anyone's): the ground's squares worked out on the CPU even with WebGL, as before Dec 6 (to compare: ground-gl.ts). */
 const GROUND_CPU = typeof location !== "undefined" && new URLSearchParams(location.search).get("ground") === "cpu";
 /** (Nov 30, snow.ts) How far each ground (`sqKeyOf`'s order) goes toward the snow's color: none without snow. */
@@ -688,6 +694,8 @@ function setUp(): TablePiece[] {
 /** The street town's chase camera (round 4): its phone and computer sets in place of the town's. */
 /** The street town's camera this frame: its zoom steps' numbers blended at the step it's at (feel.ts streetZoomSteps). */
 const STREET_CAMS = { tall: { ...TOWN_FEEL.camStreetTall }, wide: { ...TOWN_FEEL.camStreetWide } };
+/** The zoom step STREET_CAMS were last worked out at (NaN: never): the same step again, nothing to work out (camera.ts `setView`). */
+let streetCamsAt = NaN;
 
 /** (The picture service's) The "zzz"'s glyph. */
 const zzzPic = () => ({ cv: zzzGlyph() });
@@ -908,6 +916,8 @@ export class Renderer {
    */
   private litBox = new Float32Array(4 * 512);
   private nLit = 0;
+  /** (Dec 6, the render pass) The lit boxes' union (x0, y0, x1, y1, as `litBox` holds them): what overlaps none of it overlaps no light. */
+  private readonly litUnion = new Float64Array(4);
 
   /**
    * The street town's boxes (Nov 5, round 3; boxes.ts): each one, its plan this frame, which is each place's (a home's; null the
@@ -1155,10 +1165,10 @@ export class Renderer {
     this.camX = camX;
     this.camY = camY;
     this.heading = heading;
-    stepCams(TOWN_FEEL.streetZoomSteps, zoom, STREET_CAMS);
+    if (zoom !== streetCamsAt) stepCams(TOWN_FEEL.streetZoomSteps, (streetCamsAt = zoom), STREET_CAMS);
     // (The street town's zoom is its steps' blended numbers: no zoom-out factors over them.)
     const z = 0;
-    setView(this.view, W, H, z, 1, 0, 0, STREET_CAMS);
+    setView(this.view, W, H, z, 1, 0, 0, STREET_CAMS, streetCamsAt);
     setHeading(this.view, heading);
     this.lens(z);
     // (What the rows let you see, round 4: from your square and the camera's, at the in step and the mockup's (1, round 4's default). Not
@@ -1203,8 +1213,7 @@ export class Renderer {
     // (The street town's turn: the clouds slide across as the camera turns; the sun stays put.)
     this.sky.draw(ctx, this.view, camX, camY, now, dt, (heading / 90) * W * TOWN_FEEL.streetTurnClouds);
     REC?.mark(P.sky);
-    this.drawGround();
-    this.drawHorizonHaze(); // on the ground, behind every home, boss and pawn
+    this.drawGround(); // (and the horizon's haze on it, behind every home, boss and pawn)
     if (TOWN_FEEL.rimLine) this.drawRimLine();
     this.nTags = 0;
     this.nNames = 0;
@@ -1296,7 +1305,7 @@ export class Renderer {
     const cE = c1 + ((T + B) / 2 - c1) * c.e;
     const x1 = x0 + w / 2;
     const xE = x1 + (X - x1) * c.e;
-    setView(v, W, H, zoom, mag, cE - v.cy - mag * (c1 - v.cy), xE - W / 2 - mag * (x1 - W / 2), STREET_CAMS);
+    setView(v, W, H, zoom, mag, cE - v.cy - mag * (c1 - v.cy), xE - W / 2 - mag * (x1 - W / 2), STREET_CAMS, streetCamsAt);
     this.lensMag = mag;
     this.statueDz = dz - 0.25;
   }
@@ -1603,6 +1612,8 @@ export class Renderer {
       forEachSquare(v, this.camX, this.camY, false, this.drawSquare);
       this.fillSquares();
     }
+    // (Dec 6, the render pass: in the ground's clip, as it was clipped to the same shape again just after.)
+    this.drawHorizonHaze();
     ctx.restore();
   }
 
@@ -1642,9 +1653,14 @@ export class Renderer {
     f.bandStart = F.bandStart;
     f.mixSteps = MIX_STEPS;
     f.cull = this.cull;
-    const { sq } = f;
-    const seen = this.seen;
-    for (let k = 0; k < sq.length; k++) sq[k] = (groundKindAt(k) << 1) | (seen[k] ? 16 : 0);
+    // (Dec 6, the render pass: worked out again only when the sight lines changed, `seenKey`; until then every square every frame.)
+    if (this.sqFor !== this.seenKey) {
+      this.sqFor = this.seenKey;
+      const { sq } = f;
+      const seen = this.seen;
+      for (let k = 0; k < sq.length; k++) sq[k] = (groundKindAt(k) << 1) | (seen[k] ? 16 : 0);
+      f.sqGen++;
+    }
     f.wrapEW = WRAP.ew;
     f.wrapNS = WRAP.ns;
     f.seams = this.colors.seam;
@@ -1654,8 +1670,10 @@ export class Renderer {
   private readonly gf: GroundFrame = {
     h: 0, c: 0, kx: 0, back: 0, cs: 0, sn: 0, F: 0, W: 0, H: 0, cx: 0, cy: 0, rim: 0, rimX: 1, hc: 1, hs: 0, quarter: 0,
     camX: 0, camY: 0, c0: 0, r0: 0, R: 0, seamHalf: 0, seamMinPx: 0, hazeNear: 0, bandMix: 0, bandStart: 0, mixSteps: MIX_STEPS,
-    cull: false, sq: new Uint8Array(TOWN_W * TOWN_D), townW: TOWN_W, townD: TOWN_D, wrapEW: true, wrapNS: true, seams: [], fills: [],
+    cull: false, sq: new Uint8Array(TOWN_W * TOWN_D), sqGen: 0, townW: TOWN_W, townD: TOWN_D, wrapEW: true, wrapNS: true, seams: [], fills: [],
   };
+  /** The `seenKey` the ground's bytes (`gf.sq`) were last worked out for (NaN: never). */
+  private sqFor = NaN;
 
   /**
    * The squares, by color: all the seams (each square whole, in its seam's color), then all the faces (each inset by
@@ -1702,13 +1720,10 @@ export class Renderer {
     }
   }
 
-  /** A soft haze strip just under the horizon, fading out downward. Drawn before the homes, bosses and pawns. */
+  /** A soft haze strip just under the horizon, fading out downward. Drawn before the homes, bosses and pawns, in the ground's clip (`drawGround`'s). */
   private drawHorizonHaze(): void {
     const { ctx, H, view: v } = this;
-    if (v.rimN < 2) return;
     const d = H * TOWN_FEEL.horizonHaze;
-    ctx.save();
-    this.clipToGround();
     ctx.lineJoin = "round";
     ctx.lineWidth = d / HAZE_LINES + 0.6;
     for (let i = 0; i < HAZE_LINES; i++) {
@@ -1719,7 +1734,6 @@ export class Renderer {
       for (let j = 1; j < v.rimN; j++) ctx.lineTo(v.rimPx[j]!, v.rimPy[j]! + off);
       ctx.stroke();
     }
-    ctx.restore();
   }
 
   // ---- The homes, bosses and pawns, far to near.
@@ -2192,7 +2206,7 @@ export class Renderer {
     // files are let go (baked.ts `release`). (Phase 4, job C: the faces are `common`'s, in whole wherever you start; a park thing in a
     // district in from afar is cut from its far copy, and again from its full page as that's let go: `propMask`. A home's top row is
     // the manifest's.)
-    for (const fc of new Set(this.propFrames)) jobs.push(() => void this.propMask(fc));
+    for (const fc of new Set([...this.propFrames, ...this.houseFrames])) if (fc) jobs.push(() => void this.propMask(fc));
     this.places.forEach((_, i) => {
       const face = faceArt(this.art, i);
       if (face) jobs.push(() => void art2d(this.fcOf(face).get(0)));
@@ -2597,6 +2611,8 @@ export class Renderer {
       x1 = Math.max(x1, x);
       y1 = Math.max(y1, y);
     }
+    const u = this.litUnion;
+    if (!(x0 < u[2]! && x1 > u[0]! && y0 < u[3]! && y1 > u[1]!)) return;
     const b = this.litBox;
     let cx0 = Infinity;
     let cy0 = Infinity;
@@ -2610,7 +2626,7 @@ export class Renderer {
         cy1 = Math.max(cy1, b[k + 3]!);
       }
     if (cx0 === Infinity) return;
-    const { DPR } = this;
+    const DPR = this.lightDPR;
     const g = this.layer!.g;
     g.save();
     g.globalCompositeOperation = "destination-out";
@@ -2642,7 +2658,7 @@ export class Renderer {
       y1 = Math.max(y1, sy);
     }
     if (x0 > this.W || y0 > this.H || x1 < 0 || y1 < 0) return;
-    const { DPR } = this;
+    const DPR = this.lightDPR;
     const L = this.layer!;
     const g = L.g;
     g.globalCompositeOperation = "lighter";
@@ -2667,6 +2683,11 @@ export class Renderer {
     b[k + 1] = y;
     b[k + 2] = x + w;
     b[k + 3] = y + h;
+    const u = this.litUnion;
+    u[0] = Math.min(u[0]!, b[k]!);
+    u[1] = Math.min(u[1]!, b[k + 1]!);
+    u[2] = Math.max(u[2]!, b[k + 2]!);
+    u[3] = Math.max(u[3]!, b[k + 3]!);
     const T = TOWN_FEEL.lightTilePx;
     const tx1 = Math.min(L.nx - 1, Math.floor((x + w) / T));
     const ty1 = Math.min(L.ny - 1, Math.floor((y + h) / T));
@@ -2927,7 +2948,8 @@ export class Renderer {
   /** A piece's picture (`paintPiece`), the picture service's: asked for on the loading screen, each kind and side (null until made). */
   private pieceImg(kind: string, light: boolean): HTMLCanvasElement | null {
     const key = (light ? PIECE_KEYS.l : PIECE_KEYS.d)[kind]!;
-    return this.svc.ask(PIC_GROUP.text, key, 0, () => ({ cv: this.paintPiece(kind, light) }), true)?.cv ?? null;
+    const t = this.svc.touch<{ cv: HTMLCanvasElement }>(key, 0);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, key, 0, () => ({ cv: this.paintPiece(kind, light) }), true))?.cv ?? null;
   }
   /** A piece in pixels (TABLE_PIECES: its fill shaded on the right, an outline round it). */
   private paintPiece(kind: string, light: boolean): HTMLCanvasElement {
@@ -2960,7 +2982,8 @@ export class Renderer {
    * once (Nov 25: before, each second's face was a picture of its own, made and uploaded as it ticked).
    */
   private clockStrip(): HTMLCanvasElement | null {
-    return this.svc.ask(PIC_GROUP.text, "clock", 0, () => ({ cv: this.paintClock() }), true)?.cv ?? null;
+    const t = this.svc.touch<{ cv: HTMLCanvasElement }>("clock", 0);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, "clock", 0, () => ({ cv: this.paintClock() }), true))?.cv ?? null;
   }
   private paintClock(): HTMLCanvasElement {
     const ink = TABLE_CLOCK_INK;
@@ -3239,12 +3262,21 @@ export class Renderer {
     }
     const L = (this.layer = this.layers[this.layer === this.layers[0] ? 1 : 0] ?? this.layers[0]!);
     const { canvas } = this.ctx;
-    // (Sized like the world's canvas; a new size clears it.)
-    if (L.cv.width !== canvas.width || L.cv.height !== canvas.height) {
-      L.cv.size(canvas.width, canvas.height);
+    // (Sized like the world's canvas, or half of it with `?lighthalf`; a new size clears it.)
+    const lw = Math.ceil(canvas.width * LIGHT_SCALE);
+    const lh = Math.ceil(canvas.height * LIGHT_SCALE);
+    if (L.cv.width !== lw || L.cv.height !== lh) {
+      L.cv.size(lw, lh);
       L.tiles.fill(0);
     }
-    this.eachRun(L, this.clearRun, true);
+    // (Dec 6, the render pass: cleared whole in one step where the painter can, as nothing outside the tiles a light touched isn't clear.)
+    if (L.cv.clear) {
+      L.cv.clear();
+      L.tiles.fill(0);
+    } else this.eachRun(L, this.clearRun, true);
+    const u = this.litUnion;
+    u[0] = u[1] = Infinity;
+    u[2] = u[3] = -Infinity;
     const T = TOWN_FEEL.lightTilePx;
     const nx = Math.ceil(this.W / T);
     const ny = Math.ceil(this.H / T);
@@ -3253,16 +3285,21 @@ export class Renderer {
       L.nx = nx;
       L.ny = ny;
     }
-    L.g.setTransform(this.DPR, 0, 0, this.DPR, 0, 0);
+    L.g.setTransform(this.lightDPR, 0, 0, this.lightDPR, 0, 0);
     return true;
+  }
+  /** The light layer's device pixels a CSS pixel: the canvas's, or half of them with `?lighthalf` (`LIGHT_SCALE`). */
+  private get lightDPR(): number {
+    return this.DPR * LIGHT_SCALE;
   }
 
   private readonly clearRun = (x: number, y: number, w: number, h: number) => this.layer!.g.clearRect(x, y, w, h);
-  private readonly layRun = (x: number, y: number, w: number, h: number) => this.ctx.drawImage(this.layer!.cv.src, x, y, w, h, x, y, w, h);
+  private readonly layRun = (x: number, y: number, w: number, h: number) =>
+    this.ctx.drawImage(this.layer!.cv.src, x, y, w, h, x / LIGHT_SCALE, y / LIGHT_SCALE, w / LIGHT_SCALE, h / LIGHT_SCALE);
   /** Each run of a layer's touched tiles in a row, in its device pixels (`clear`: and unmark them). */
   private eachRun(L: LightLayer, fn: (x: number, y: number, w: number, h: number) => void, clear = false): void {
     const { cv, tiles, nx, ny } = L;
-    const T = TOWN_FEEL.lightTilePx * this.DPR;
+    const T = TOWN_FEEL.lightTilePx * this.lightDPR;
     L.g.setTransform(1, 0, 0, 1, 0, 0);
     L.g.globalCompositeOperation = "source-over";
     for (let ty = 0; ty < ny; ty++) {
@@ -3332,6 +3369,8 @@ export class Renderer {
    */
   private cover(img: CanvasImageSource, x: number, y: number, w: number, h: number, a: number, flip = 1, tilt = 0, px = 0, py = 0, cut = Infinity): void {
     if (this.nLit === 0 || a <= 0.02) return;
+    const u = this.litUnion;
+    if (!(x < u[2]! && x + w > u[0]! && y < u[3]! && y + h > u[1]!)) return;
     // The lights it overlaps: only their boxes are cut (the clip below), so a big picture over a small light (the
     // Colosseum over a far home's window) costs only that light's size.
     const b = this.litBox;
@@ -3538,7 +3577,10 @@ export class Renderer {
   private namePic(i: number, size: number): NameArt | null {
     const S = picSize(this.nameSizes(), size);
     const keys = (this.nameKeys[i] ??= []);
-    return this.svc.ask(PIC_GROUP.text, (keys[S] ??= `name|${i}|${S}`), this.labelStamp(NAME_FONT[S]!), () => this.paintName(i, S), true) ?? this.nearPic<NameArt>(keys, 0, keys.length, S);
+    const key = (keys[S] ??= `name|${i}|${S}`);
+    const stamp = this.labelStamp(NAME_FONT[S]!);
+    const t = this.svc.touch<NameArt>(key, stamp);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, key, stamp, () => this.paintName(i, S), true)) ?? this.nearPic<NameArt>(keys, 0, keys.length, S);
   }
   private readonly nameKeys: string[][] = [];
   /**
@@ -3582,7 +3624,8 @@ export class Renderer {
 
   /** A home's sign's lettering at its font's own pixels (sign-font.ts): the picture service's, made once (null until then); drawn `s` times over (writeSign, writeSignT). */
   private signArt(sg: (typeof this.signs)[number]): HTMLCanvasElement | null {
-    return this.svc.ask(PIC_GROUP.text, sg.key, 0, () => ({ cv: renderLines(sg.lines, sg.w, sg.h, 1, SIGN_INK) }), true)?.cv ?? null;
+    const t = this.svc.touch<{ cv: HTMLCanvasElement }>(sg.key, 0);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, sg.key, 0, () => ({ cv: renderLines(sg.lines, sg.w, sg.h, 1, SIGN_INK) }), true))?.cv ?? null;
   }
 
   /**
@@ -3676,13 +3719,15 @@ export class Renderer {
     if (!("img" in look) && !look.ready) return false;
     let key = this.lookKeys.get(look);
     if (!key) this.lookKeys.set(look, (key = `look|${++this.nLooks}`));
-    return !!this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cvs: "img" in look ? [upName(look.img, "dressed pawn"), ...(look.loop?.frames ?? []).map((c) => upName(c, "dressed pawn frame"))] : look.pictures() }));
+    const t = this.svc.touch(key, 0);
+    return !!(t !== undefined ? t : this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cvs: "img" in look ? [upName(look.img, "dressed pawn"), ...(look.loop?.frames ?? []).map((c) => upName(c, "dressed pawn frame"))] : look.pictures() })));
   }
 
   /** A pawn's picture (`pawnImage`) once it's on the GPU: the picture service's, asked for as its person comes (null until then: not drawn). */
   private pawnPic(side: "light" | "dark", tint: string | null): HTMLCanvasElement | null {
     const key = tint ? (this.pawnKeys.get(tint) ?? this.pawnKeys.set(tint, [`pawn|light|${tint}`, `pawn|dark|${tint}`]).get(tint)!)[side === "light" ? 0 : 1]! : side === "light" ? "pawn|light" : "pawn|dark";
-    return this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cv: pawnImage(side, tint) }), true)?.cv ?? null;
+    const t = this.svc.touch<{ cv: HTMLCanvasElement }>(key, 0);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cv: pawnImage(side, tint) }), true))?.cv ?? null;
   }
   private readonly pawnKeys = new Map<string, [string, string]>();
 
@@ -4023,7 +4068,10 @@ export class Renderer {
       this.tagKeys.set(text, (keys = []));
     }
     const k0 = TAG_KINDS.indexOf(kind) * TAG_KEY_SPAN;
-    return this.svc.ask(PIC_GROUP.text, (keys[k0 + S] ??= tagKey(kind, S, text)), this.labelStamp(TAG_FONT[S]!), () => this.paintTag(text, S, kind)) ?? this.nearPic<TagArt>(keys, k0, TAG_KEY_SPAN, S);
+    const key = (keys[k0 + S] ??= tagKey(kind, S, text));
+    const stamp = this.labelStamp(TAG_FONT[S]!);
+    const t = this.svc.touch<TagArt>(key, stamp);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, key, stamp, () => this.paintTag(text, S, kind))) ?? this.nearPic<TagArt>(keys, k0, TAG_KEY_SPAN, S);
   }
 
   /**
@@ -4726,8 +4774,8 @@ export class Renderer {
   }
   private readonly propMasks = new Map<FrameCache, { m: Uint8Array; afar: boolean }>();
   /**
-   * Which of a park thing's first frame's pixels are drawn, read once a picture; again once its full page has come, if it was read
-   * from its far copy (phase 4: a district in from afar; keep-pictures.ts `cutAfar`).
+   * Which of a park thing's (or a home's) first frame's pixels are drawn, read once a picture; again once its full page has come, if it
+   * was read from its far copy (phase 4: a district in from afar; keep-pictures.ts `cutAfar`).
    */
   private propMask(fc: FrameCache): Uint8Array {
     const img = fc.get(0);
@@ -4754,13 +4802,17 @@ export class Renderer {
     return null;
   }
 
-  /** Is (x, y) on a drawn pixel of the home's first frame? */
+  /**
+   * Is (x, y) on a drawn pixel of the home's first frame? (Dec 6, the render pass: from its mask, made on the loading screen as the park
+   * things' are, `propMask`; until then each tap read the picture's pixel back, from the GPU once its file was let go.)
+   */
   private houseHit(it: Item, x: number, y: number): boolean {
-    const img = this.houseFrames[it.i]!.get(0);
-    const px = Math.floor(((x - it.x0) / (it.x1 - it.x0)) * img.width);
-    const py = Math.floor(((y - it.y0) / (it.y1 - it.y0)) * img.height);
-    const a = img.getContext("2d")!.getImageData(clamp(px, 0, img.width - 1), clamp(py, 0, img.height - 1), 1, 1).data[3]!;
-    return a > 0;
+    const fc = this.houseFrames[it.i]!;
+    const m = this.propMask(fc);
+    const img = fc.get(0);
+    const px = clamp(Math.floor(((x - it.x0) / (it.x1 - it.x0)) * img.width), 0, img.width - 1);
+    const py = clamp(Math.floor(((y - it.y0) / (it.y1 - it.y0)) * img.height), 0, img.height - 1);
+    return !!m[py * img.width + px];
   }
 
   // ---- The edge chips: the places off screen (the boss homes and the Colosseum), nearest to you first; a face (or the
