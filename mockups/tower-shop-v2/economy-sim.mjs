@@ -33,6 +33,7 @@ const PIECE = { landLose: 0.55, landWin: 0.15 };
 const KING = { landLose: 0.9, landWin: 0.4 };
 const START = { landLose: 1, landWin: 1 };
 export const ITEMS = [
+  { id: "extra-time", name: "Extra Time", tier: "common", weight: 10, price: 4, unlock: 0, use: "king", g: 0.2, ...KING },
   { id: "spyglass", name: "Spyglass", tier: "common", weight: 10, price: 4, unlock: 0, use: "start", g: 0.3, ...START },
   { id: "cleanse", name: "Cleanse", tier: "common", weight: 16, price: 6, unlock: 0, use: "king", g: 0.7, ...KING },
   { id: "hush", name: "Hush", tier: "common", weight: 10, price: 6, unlock: 0, use: "king", g: 0.5, ...KING },
@@ -43,16 +44,15 @@ export const ITEMS = [
   { id: "freeze", name: "Freeze", tier: "uncommon", weight: 8, price: 10, unlock: 3, use: "king", g: 0.8, ...KING },
   { id: "lullaby", name: "Lullaby", tier: "uncommon", weight: 8, price: 10, unlock: 5, use: "king", g: 0.8, ...KING },
   { id: "sleepy-bosses", name: "Sleepy Bosses", tier: "uncommon", weight: 8, price: 10, unlock: 5, use: "start", g: 0.8, ...START },
-  { id: "shield", name: "Shield", tier: "uncommon", weight: 8, price: 12, unlock: 5, use: "king", g: 1.0, ...KING },
   { id: "pawn-pair", name: "Pawn Pair", tier: "uncommon", weight: 6, price: 14, unlock: 5, use: "self", g: 1.8, landLose: 0.95, landWin: 0.85 },
   { id: "second-stand", name: "Second Stand", tier: "uncommon", weight: 5, price: 15, unlock: 8, use: "self", g: 1.5, landLose: 0.6, landWin: 0.15 },
   { id: "reinforcement-bishop", name: "Reinforcement Bishop", tier: "uncommon", weight: 5, price: 22, unlock: 5, use: "self", g: 3, ...PIECE },
   { id: "comeback-knight", name: "Comeback Knight", tier: "uncommon", weight: 5, price: 22, unlock: 10, use: "self", g: 3, ...PIECE },
   { id: "dice-block", name: "Dice Block", tier: "rare", weight: 4, price: 28, unlock: 5, use: "king", g: 1.5, landLose: 0.9, landWin: 0.7 },
   { id: "crystal-ball", name: "Crystal Ball", tier: "rare", weight: 3, price: 30, unlock: 10, use: "king", g: 1.5, ...KING, holdMax: 1 },
-  { id: "reserve-rook", name: "Reserve Rook", tier: "rare", weight: 3, price: 35, unlock: 20, use: "self", g: 4.5, landLose: 0.4, landWin: 0.08 },
+  { id: "reserve-rook", name: "Reserve Rook", tier: "rare", weight: 3, price: 35, unlock: 10, use: "self", g: 4.5, landLose: 0.4, landWin: 0.08 },
   { id: "extra-life", name: "Extra Life", tier: "rare", weight: 2, price: 45, unlock: 10, use: "bought", g: 0, perClimb: 1 },
-  { id: "queens-return", name: "Queen's Return", tier: "very rare", weight: 1, price: 60, unlock: 30, use: "self", g: 7, landLose: 0.45, landWin: 0.05, perClimb: 1 },
+  { id: "queens-return", name: "Queen's Return", tier: "very rare", weight: 1, price: 60, unlock: 15, use: "self", g: 7, landLose: 0.45, landWin: 0.05, perClimb: 1 },
 ];
 for (const it of ITEMS) it.flip = Math.min(0.6, 0.09 * it.g);
 const BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
