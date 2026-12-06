@@ -22,6 +22,8 @@ removed (old → new) and says whether any of them guards a rule here.
     don't hold ("it shouldn't be showing all these grayed out crates"). Guard: `e2e/shop.spec.ts` ("Show unowned (Dec 2)").
     [2026-12-02-crates-show-unowned-all.md](../decisions/2026-12-02-crates-show-unowned-all.md). (The line pointing to the box went on
     Dec 6, with Eric's pick of the Crates tab mockup that drops it: [2026-12-06-crates-tab-build.md](../decisions/2026-12-06-crates-tab-build.md).)
+    Eric OKed that line's removal and the guard test's edit on Dec 6 ("we don't need the extra line"); in the same follow-up the box moved
+    into Ready to open's row at the right, and More crates lost its heading. The guard checks the box's place there too.
   - Eric, Oct 18: "nothing should actually be forced moving around… those things need to be static."
   - Eric, Oct 25: "if we start making it where you have to press other things to make other options appear, it's just going
     to get sloppy over time… containers should never be getting shifted and… buttons hidden behind pressing other things."

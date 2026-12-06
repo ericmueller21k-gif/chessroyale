@@ -329,7 +329,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The Crates tab's order** (Eric, Nov 25: "refactor this page a bit ... put the admin stuff all the way at the bottom";
   [2026-11-25-crates-page-tidy.md](../decisions/2026-11-25-crates-page-tidy.md)), top to bottom: the scoreboard; **Ready to
   open** (a ready Welcome Crate, "Choose your boss crate" when one waits, the series and boss crates you hold; none: "Nothing to open right
-  now." in a dashed box); **Boss tokens**; **More crates** with "Show unowned" beside its title (Welcome Crates still to earn, with their meters; with the box
+  now." in a dashed box), with "Show unowned" at its title row's right (since Dec 6); **Boss tokens**; then, with no heading since Dec 6, **More crates** (Welcome Crates still to earn, with their meters; with the box
   checked, every crate you don't hold: the series crates and the Mythic Crate greyed with a padlock, the Coin Boost Crate and "Boss crate
   choice" greyed at none, the boss crates; unchecked, those are hidden. Eric, Dec 2: [decision](../decisions/2026-12-02-crates-show-unowned-all.md)); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it. **A used
   Welcome Crate's row is gone** (Eric's own exception to "nothing hidden": `welcomeRowsShown` in `welcome-rows.ts`): once opened and its
@@ -342,8 +342,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   **scoreboard** (`CratesScore`, centered, at most 440 px wide): an orange-to-purple card with three cells, each a picture, a number and a label:
   **Keys**, **Coin boost** (its minutes, or "Off" greyed while off and always there) and **Bonus level-ups** (greyed at 0); the long lines
   ("Coin boost: off", "Crate bonus: 4 level-ups left") are the cells' titles. "Ready to open" and "Boss tokens" are centered. The tokens
-  stand on a wooden plank, each count in a red badge on the coin's corner (grey at none, the coin greyed). "More crates" and "Show unowned"
-  share the line's space evenly, in from the sides. Two fonts: the pixel headings and Archivo. Gone (Dec 6): "Crates × N", the tokens' line,
+  each have their count in a red badge on the coin's corner (grey at none, the coin greyed). Eric's Dec 6 follow-up took away the wooden
+  plank under them and the More crates heading: "Show unowned" sits at the right of Ready to open's row, its right edge on the crate rows'
+  ("Ready to open" moves left of center only where it wouldn't clear the box), and under the tokens is the page's one gap, then the
+  crates you don't hold when it's ticked. Two fonts: the pixel headings and Archivo. Gone (Dec 6): "Crates × N", the tokens' line,
   the "Check Show unowned" line and the paragraph about keys. The gambling ring sits in the coins pill (below).
 - **The HunChess Welcome Crate** (Eric, Nov 6; [2026-11-06-welcome-crate.md](../decisions/2026-11-06-welcome-crate.md); core's
   `welcome.ts`, the server's `welcome.ts`, `WELCOME_GIFT` in settings):

@@ -277,19 +277,10 @@ export function CratesPanel() {
       {head ? createPortal(<GamblingWarning />, head) : <GamblingWarning />}
       <CratesScore keys={locker?.keys ?? 0} minutes={locker?.boostMinutes ?? 0} levels={locker?.crateBonus ?? 0} />
       <section class="crates-section crates-ready" aria-label="Ready to open">
-        <h3 class="ff-title">Ready to open</h3>
-        {readyWelcome.map(welcomeRow)}
-        {picks > 0 && pickRow}
-        {heldSeries.map(seriesRow)}
-        {boostCrates > 0 && boostRow}
-        {heldBoss.map(bossRow)}
-        {nothingReady && <p class="small muted crates-none">Nothing to open right now.</p>}
-      </section>
-      <TokenStock tokens={locker?.tokens ?? {}} admin={!!profile?.admin} />
-      <section class="crates-section crates-more" aria-label="More crates">
-        {/* "More crates" and its "Show unowned" box on one line (Nov 24's box, Nov 25's section). */}
-        <div class="boss-crates-head">
-          <h3 class="ff-title">More crates</h3>
+        {/* "Ready to open" centered, "Show unowned" at the row's right, its right edge on the crate rows' (Eric, Dec 6: "move show
+            unowned to the top right next to ready to open"). Where the title wouldn't clear the box, it moves left. */}
+        <div class="crates-ready-head">
+          <h3 class="ff-title">Ready to open</h3>
           <label class="show-unowned">
             <input
               type="checkbox"
@@ -303,6 +294,17 @@ export function CratesPanel() {
             Show unowned
           </label>
         </div>
+        {readyWelcome.map(welcomeRow)}
+        {picks > 0 && pickRow}
+        {heldSeries.map(seriesRow)}
+        {boostCrates > 0 && boostRow}
+        {heldBoss.map(bossRow)}
+        {nothingReady && <p class="small muted crates-none">Nothing to open right now.</p>}
+      </section>
+      <TokenStock tokens={locker?.tokens ?? {}} admin={!!profile?.admin} />
+      {/* More crates has no heading or line of its own since Eric's Dec 6 follow-up: under the tokens, the page's one gap, then the
+          Welcome Crates still to earn and, with "Show unowned" ticked, the crates you don't hold. Empty, it takes no room. */}
+      <section class="crates-section crates-more" aria-label="More crates">
         {/* Welcome Crates still to earn (their meters filling: you're earning into them), then, with "Show unowned" only, every crate you
             don't hold: the series crates and the Mythic Crate (greyed, a padlock; their pages still show what's inside), the Coin Boost
             Crate and the boss crate choice with none (greyed), and the boss crates. (Eric, Dec 2: unticked, it "shouldn't be showing all

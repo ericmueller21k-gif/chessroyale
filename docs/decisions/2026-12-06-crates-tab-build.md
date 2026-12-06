@@ -25,3 +25,12 @@ right end; "More crates" and "Show unowned" spaced evenly in from the sides; the
 - "Check Show unowned to see the crates you don't have." is removed, as the mockup Eric picked listed. That edits a check in the guard test
   of his "Show unowned" exception (`e2e/shop.spec.ts`); his pick of that mockup is the OK, and eric.md says so.
 - The coin boost cell shows its minutes ("120 min") while on, or "Off" greyed. The bonus cell shows the level-ups left, greyed at 0.
+
+**Eric's Dec 6 follow-up:** "we don't need the extra line ... I don't even know what's this big orange bar that's underneath the tokens
+... move show unowned to the top right next to ready to open, and ... have the end of show unowned sit flush with the right side of the
+containers for the crates". The wooden plank under the tokens is gone (the red badges stay), "Show unowned" sits in Ready to open's row at
+the right, its right edge on the crate rows', and the More crates heading and its row are gone.
+
+**Calls made (follow-up):** "Ready to open" stays centered in a three-column row and moves left only where the box needs more than its
+half. The Welcome Crates still to earn stay under the tokens whether or not the box is ticked, since they were never behind it. The list
+under the tokens keeps its "More crates" label for screen readers and takes no room when empty, so the page keeps one gap there.

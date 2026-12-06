@@ -1517,6 +1517,15 @@ test("Show unowned (Dec 2): unticked, More crates lists no crate you don't hold;
   await expect(rows.boost).toHaveCount(1);
   await expect(rows.pick).toHaveCount(1);
   expect(await rows.boss.count()).toBeGreaterThan(0);
+  // (Eric's Dec 6 follow-up: the box sits in Ready to open's row, its right edge on the crate rows' right edge, with no More crates
+  // heading; the tokens stand on no plank.)
+  const head = page.getByRole("region", { name: "Ready to open" }).locator(".crates-ready-head");
+  await expect(head.getByRole("checkbox", { name: "Show unowned" })).toBeVisible();
+  const [box, row] = await Promise.all([head.locator(".show-unowned").boundingBox(), rows.series.first().boundingBox()]);
+  expect(Math.abs(box!.x + box!.width - (row!.x + row!.width))).toBeLessThanOrEqual(1);
+  expect(box!.height).toBeGreaterThanOrEqual(40);
+  await expect(more.locator(".ff-title")).toHaveCount(0);
+  expect(await page.locator(".crates-tab .token-grid").evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe("0px");
 });
 
 /**
