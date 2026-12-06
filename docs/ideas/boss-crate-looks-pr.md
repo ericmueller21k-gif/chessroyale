@@ -43,9 +43,13 @@ on the pop-up, "It looks nothing like our game pattern." Decision: `docs/decisio
 
 - Added: `packages/app/test/shop-room.test.ts`, "each boss's own crate, baked for the Crates tab": every boss crate has a picture, and
   each one matches its room's crate pixel for pixel. If a room's crate changes, run `npx tsx scripts/bake-boss-crates.ts` again.
-- Changed or removed: none. No guard test from `docs/rules/eric.md` is touched.
-- Run locally: `npm run typecheck`; `npx vitest run packages/app/test/shop-room.test.ts`; e2e `shop`, `xp-rewards`, `claw` and
-  `welcome-crate`, phone and computer (RESULTS).
+- Changed: `packages/app/test/bonus-crate.test.ts`. Old: "a boss crate: its boss's token on the crate, no key …" (it found a
+  `TokenArt` for tiger). New: "a boss crate: its boss's own drawn crate (Dec 6, no token), no key …" (it finds the drawn crate for
+  tiger and checks there's no `TokenArt`). The other checks in it are unchanged. Not a guard test.
+- Removed: none. No guard test from `docs/rules/eric.md` is touched.
+- Run locally: `npm run typecheck`; `npx vitest run` on `shop-room`, `bonus-crate` and `crate-open` (all pass); e2e `shop`, `xp-rewards`, `claw` and
+  `welcome-crate`, phone and computer (55 passed, 14.3 minutes). CI's fast check picks 45 specs for these paths, because `styles.css` is
+  shared and the PNGs sit under `town/shops`.
 
 Lane: light (markup and CSS, plus baked data that a unit test checks). The director decides.
 
