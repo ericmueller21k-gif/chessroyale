@@ -17,7 +17,7 @@ html, body { margin: 0; height: 100%; background: #14151b; color: #fff; font: 50
 .tws-icon.piece img, .tws-icon.pair img { width: 100%; height: 100%; display: block; }
 .tws-icon.pair { display: flex; align-items: flex-end; padding: 16% 6%; }
 .tws-icon.pair img { width: 50%; height: auto; }
-/* v2: each tier's color on the slot's frame and in the note row (common keeps the grey frame). */
+/* v2: each tier's color on the slot's frame and in the note row (common keeps the gray frame). */
 .tws-slot[data-tier="uncommon"] .tws-art { border-color: #3fbf6a; }
 .tws-slot[data-tier="rare"] .tws-art { border-color: #4f8cff; }
 .tws-slot[data-tier="very-rare"] .tws-art { border-color: #c06bff; box-shadow: 0 0 0 2px rgba(192, 107, 255, 0.35), 0 0 18px rgba(192, 107, 255, 0.55); }
@@ -28,7 +28,7 @@ html, body { margin: 0; height: 100%; background: #14151b; color: #fff; font: 50
 .tier-very-rare { color: #d29bff; }
 .tws-slot .tws-note.tier { font-weight: 800; }
 .spark { position: absolute; width: 10px; height: 10px; background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); z-index: 2; }
-/* v2: the free refresh, in the foot's place: one button, the same size and place, greyed once used. */
+/* v2: the free refresh, in the foot's place: one button, the same size and place, grayed once used. */
 .tws-refresh { grid-column: 1 / 3; justify-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: min(240px, 100%); height: 36px; margin-top: 8px; border: 1.5px solid var(--tws-gold); border-radius: 12px; background: #2a2116; color: #ffe1a6 !important; font: 800 14px/1 Archivo, sans-serif !important; }
 .tws-refresh .free { padding: 3px 7px; border-radius: 8px; background: #3fbf6a; color: #0e2a18; font: 800 11px/1 Archivo, sans-serif; }
 .tws-refresh svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

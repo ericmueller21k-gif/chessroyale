@@ -176,13 +176,13 @@ is an estimate (Maia's odds in the bank start at 2200).
 ## The shop's rules
 
 - **3 shown**, drawn by weight from the items your best floor has unlocked. A locked item never takes a slot, and the card's foot line
-  says "More items unlock as you climb." until all 20 are unlocked. Drawing locked items too would grey more than half of a new player's
+  says "More items unlock as you climb." until all 20 are unlocked. Drawing locked items too would gray more than half of a new player's
   slots.
 - **It scales** (Eric: "and it scales"). Deeper floors show the rarer tiers more often: an item's weight × (1 + floor ÷ k), with k = 100
   for uncommon, 50 for rare and 33 for very rare, and commons unchanged. "Floor" is the floor you play next. At floor 60 a Queen's Return
   shows in about 1 visit in 10, counting the refresh (§6 of the sim's output), and at floor 15 about 1 in 20. A typical player sees one
   about every other climb, and buys one far less often.
-- **Each tier has a color** on the slot's frame and the chosen item's title: grey for common, green for uncommon, blue for rare and
+- **Each tier has a color** on the slot's frame and the chosen item's title: gray for common, green for uncommon, blue for rare and
   purple for very rare (gold is already the chosen slot). Players see rarity without odds.
 - **The counter is the server's.** `shopStock(seed, roll, draw)`: the account's private ledger id, the roll and which draw (0 the first
   three, 1 the refresh). It's a weighted draw from a shuffle seeded by `tower-shop:<seed>:<roll>:<draw>`, over the ids in a fixed order, so
@@ -193,7 +193,7 @@ is an estimate (Maia's odds in the bank start at 2200).
 
 ### The free refresh
 
-Eric: "1 refresh is free every time you go to the shop." The card has one **New items** button, free, under Buy. Once it's used it greys
+Eric: "1 refresh is free every time you go to the shop." The card has one **New items** button, free, under Buy. Once it's used it grays
 and reads "Refreshed", and stays there until the next visit (nothing hidden). You can buy, refresh and buy again from the new three.
 
 It's stored on the server, one per roll, never by device: `tower_shop.refreshed`, the roll whose refresh was used, or null. Here's how it
@@ -202,12 +202,12 @@ works:
 - `POST /api/tower/shop/refresh {roll}` sets it in one guarded statement, only while `refreshed` isn't that roll and the roll is current.
 - `GET /api/tower/shop` answers the counter as it stands (`draw` 1 once refreshed) and `refresh: "free" | "used"`.
 - A buy names its `roll` and `draw`, and is refused with "The shop has new items" when either has moved, as today.
-- A reload or a second device shows the same refreshed counter, with the button greyed.
+- A reload or a second device shows the same refreshed counter, with the button grayed.
 
 ### Holding and using
 
 - **Hold up to 3 items** (`TOWER_SHOP.carry: 3`), and at most 1 Crystal Ball (`holdMax: 1`). Two of most other items is fine. Extra Life
-  takes no slot, because it's used the moment you buy it, during a climb, at most one a climb. With 3 held, the card's greyed reason is
+  takes no slot, because it's used the moment you buy it, during a climb, at most one a climb. With 3 held, the card's grayed reason is
   "Your hands are full".
 - **Everything you hold goes into every floor.** Each item is used at most once a floor. You use a "king" item from the God King's menu, a
   "lands" item lands by itself, and a "start" item acts as the floor begins.
@@ -274,13 +274,13 @@ Eric: "tapping on him should enable the entire menu ... we can just make his men
   item you hold, in the order you bought them. With no items, it's today's menu. It keeps today's look, the blue Final Fantasy box with
   the ▶ cursor (`.gk-command`), and grows upward. On a phone it may cover part of the board while it's open (Eric, Nov 4: over the board is
   fine).
-- **Each row says what it does, or why it's greyed** (nothing hidden):
-  - A "king" item is live on your turn ("Shows the 3 best moves."). It greys with "On your turn" during the bosses' turn, "Not in check"
+- **Each row says what it does, or why it's grayed** (nothing hidden):
+  - A "king" item is live on your turn ("Shows the 3 best moves."). It grays with "On your turn" during the bosses' turn, "Not in check"
     where its rule says so, "Nothing to clear" for a Cleanse on a clean board, or "Used this floor".
   - A "lands" item can't be tapped. It shows step 2's waiting words ("Wait: move 11", "Wait: a pawn lost"), or "Landed".
   - A "start" item shows "On this floor".
 - **With no charges left**, today's tap gets his soft "can't" and no menu. In the tower with items held, the menu opens with Play move and
-  Strike greyed "No charges left" and the items live. With no charges and no items, it's today's "can't".
+  Strike grayed "No charges left" and the items live. With no charges and no items, it's today's "can't".
 - **The top line's chip** (step 2's `TowerItemChip`) shows up to 3 small item icons, each lit once used or landed, with the waiting words
   of the next one to land. It's still one line, checked at 360 px.
 
@@ -406,7 +406,7 @@ Each step is its own PR. "Full" is CLAUDE.md's full lane: the `full-e2e` label, 
 
 1. **"Crystal Ball"** for engine lines.
 2. **Hold 3, one of each item a floor, Crystal Ball held 1.** "One of each" keeps two Cleanses from stacking in one floor.
-3. **The counter draws only unlocked items.** Otherwise most of a new player's slots would be greyed.
+3. **The counter draws only unlocked items.** Otherwise most of a new player's slots would be grayed.
 4. **The rarer tiers grow deeper in the tower** (Eric's "it scales"). Prices stay fixed, and the pay rises with depth.
 5. **The roll moves on every floor's end**, so every visit between floors has a new counter and a new free refresh.
 6. **Best-move tickets:** a gap of 10 points from your 9th move on, not a recapture, not out of check, not decided, and only on turns fair
@@ -430,7 +430,12 @@ Each step is its own PR. "Full" is CLAUDE.md's full lane: the `full-e2e` label, 
 
 ## Mockups
 
-`mockups/tower-shop-v2/stills/` (README there): the seal's counter with Queen's Return showing and the free refresh, fresh and used; the
-God King's open menu with your items; the Crystal Ball's 3 lines on the board; and the result screen's ticket line. Each is at a phone
-size (390 × 844, and the counter also at 360 × 640) and a computer size (1366 × 768). They're HTML at true size, made from the game's own
-stylesheet rules, piece set and sprites, because v2's new parts don't exist in the app yet.
+`mockups/tower-shop-v2/stills/` (its README says what each shows):
+
+- the seal's counter with Queen's Return showing and the free refresh, fresh and used;
+- the God King's open menu with your items;
+- the Crystal Ball's 3 lines on the board;
+- the result screen's ticket line.
+
+Each is shot at a phone size and at 1366 × 768. The phones are 390 × 844, plus 360 × 640 for the counter and the result. They're HTML at
+true size, built from the game's own stylesheet, piece set and sprites, because v2's new parts don't exist in the app yet.
