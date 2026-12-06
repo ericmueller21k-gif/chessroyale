@@ -23,7 +23,8 @@ Calls made (Eric can override any):
    the Knight then leave you at most 1 pawn up in material. The Bishop's edge is landing from move 10, the Knight's its squares (your half
    of the board). Prices stay for now: the tower shop v2 design re-prices every item. The top line says what each waits for, one condition
    at a time: "Waiting: move 10" (the Knight's "move 12") until then, then "Waiting: 2 pawns down" (the widest, "Reinforcement Bishop ·
-   Waiting: 2 pawns down", fits a 360 px phone's line: about 216 px of its 228).
+   Waiting: 2 pawns down", fits a 360 px phone's line: the chip 240 px of the line's 242 in Chromium, in the self-hosted Archivo every
+   device draws alike; the e2e measures it).
 5. **"2 pawns down" is material** (pawn 1, knight and bishop 3, rook 5, queen 9), not the engine's score: the same on every device and
    the server with no search, and what the top line can say plainly.
 6. **The Knight's squares are your half of the board** (your ranks 1 to 4); the design didn't say where it lands.

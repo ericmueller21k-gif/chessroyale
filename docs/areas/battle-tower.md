@@ -238,7 +238,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   then, then "Waiting: 2 pawns down"; the Extra Pawn's "Waiting: a pawn lost"), lit "Landed" as its own moment's piece comes down (by its
   square, never the turn's first item; never as the rules' state changes): a phone's under "Battle Tower · Floor N" (10 px, the hearts
   level with the title), a computer's in the tools' row of the column beside the board (name over state). Checked at every key size: the
-  widest words, "Reinforcement Bishop · Waiting: 2 pawns down", fit a 360 px phone's line (the e2e measures every item's words there).
+  widest words, "Reinforcement Bishop · Waiting: 2 pawns down", fit a 360 px phone's line, the chip 240 px of its 242 (Dec 6; the e2e
+  measures every item's words there, and anything longer needs shorter words).
 - **Carried and used (server):** a solo floor's start reads what you carry (`tower-shop.ts` `carriedItem`, `n > 0`) into its fight
   (`Fight.item`) and settings (`towerItems`, holder "you"); a party's START reads every member's (`carriedItems`, holder their account,
   seat order: each member's item is their own, a host's climb too). It's used when it lands, once per floor and account (op
