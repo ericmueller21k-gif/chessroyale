@@ -353,7 +353,7 @@ export function say(text) {
   const { layer } = window.__db;
   // His figure: the biggest drawing inside a boss's box, off the board (a phone's is in his bar, a computer's beside the board).
   const figs = [...document.querySelectorAll("canvas, img")]
-    .filter((e) => e.closest('[class*="boss"]') && !e.closest(".hb-board") && !e.closest(".db-layer"))
+    .filter((e) => e.closest('[class*="boss"]') && !e.closest('.hb-board, .db-layer, [class*="gk-"], [class*="dock"], [class*="king"]'))
     .map((e) => e.getBoundingClientRect())
     .filter((r) => r.width > 20)
     .sort((a, b) => b.width * b.height - a.width * a.height);
