@@ -26,3 +26,8 @@ file is its one-shots back to back (`RIDE_SOUND`'s `boings` and `lengthS`).
 | smudgy-brush.wav | Brush Ride | steps: two brush strokes (up, then back), 0.09 s each, one a square from the step's start |
 | cheetah-shoes.wav | Cheetah Shoes | steps: four soft sneaker taps (left and right), 0.09 s each, one a square as the shoe lands (45 ms a square) |
 | pen-pony.wav | Pen Pony | steps: four hollow wooden knocks (clip, clop), 0.14 s each, like coconut shells on wood, one a square as it lands |
+| riding-chirp.wav | Riding Chirp | steps: four soft hops, 0.16 s each, a grasshopper's chirp on every other one, one a square as it lands (Eric, Dec 6) |
+| alfil-howdah.wav | Alfil's Howdah | a baby mammoth plodding, two soft heavy steps a second, the throne's wood creaking and a small bell (Eric, Dec 6) |
+| balloon-pup.wav | Balloon Pup | rubber balloon squeaks as it bends and its round paws' soft bonks (Eric, Dec 6) |
+| bigboy-buggy.wav | Big Boy's Buggy | a baby buggy: wheels over cobbles, one squeaky wheel and a rattle toy (Eric, Dec 6) |
+| folio-crane.wav | Paper Crane | paper wings flapping three times a second: a soft whoosh, the fold's snap and a crinkle (Eric, Dec 6) |

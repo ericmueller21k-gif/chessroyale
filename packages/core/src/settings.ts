@@ -5470,8 +5470,9 @@ export const ALERTS = {
   /**
    * The match, lobby and queue routes: the Worker's own errors on these (the route as routeOf names it, "POST /api/play"), with
    * the Durable Objects' errors apart. A request into a lobby that fails is counted once in each (the room's, then the Worker's).
+   * The Battle Tower, the Weekly Cup and Chess Town joined on Dec 6 (the pass 3 audit's #51: they came after Nov 10 and were never added).
    */
-  playRoutes: ["/api/play", "/api/lobby", "/api/squads/", "/api/boss/party", "/api/1v1/"],
+  playRoutes: ["/api/play", "/api/lobby", "/api/squads/", "/api/boss/party", "/api/1v1/", "/api/tower", "/api/events", "/api/town/"],
   /** D1 not answering: read again this much later; both failing (two checks in a row) pages. */
   d1RetryMs: 30_000,
   /** The morning digest: the first check at or after this hour in this time zone, once a day. */
@@ -5635,8 +5636,8 @@ export const RIDE_SOUND = {
     /** Birdie's Train (Nov 23): his own train run, made in code as his sounds are (birdie-sounds.ts BIRDIE_RIDE_LOOP), no file. */
     "birdie-train": { kind: "loop", rate: 1, synth: "birdie" },
     // (Dec 2: the rides that had none, made in code by scripts/ride-sounds.ts into files (scripts/ride-synths.ts says how each is
-    // made); Eric's OK on these eight. Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the Paper Crane wait for his
-    // second listen: docs/decisions/2026-12-02-ride-sounds-all.md.)
+    // made); Eric's OK on these eight, and on the last five on Dec 6 (Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the
+    // Paper Crane): docs/decisions/2026-12-02-ride-sounds-all.md, docs/decisions/2026-12-06-ride-sounds-five.md.)
     /** Moon's Ride: its sparkle only (Eric: "Just the sparkly is enough"). */
     "moon-ride": { kind: "loop", rate: 1 },
     /** Hollow's Smog (the ride's id is still the bulb's): a round, low rumble breathing, a gust, faint glints; no hiss. */
@@ -5653,6 +5654,16 @@ export const RIDE_SOUND = {
     "cheetah-shoes": { kind: "steps", level: 0.3, boings: [0, 0.09, 0.18, 0.27], lengthS: 0.09, on: "landing" },
     /** Pen Pony: a hollow wooden clip-clop a square, as the knight lands from its skip. */
     "pen-pony": { kind: "steps", level: 0.3, boings: [0, 0.14, 0.28, 0.42], lengthS: 0.14, on: "landing" },
+    /** Riding Chirp: a soft hop as the grasshopper lands on each square, and a chirp on every other one. */
+    "riding-chirp": { kind: "steps", level: 0.3, boings: [0, 0.16, 0.32, 0.48], lengthS: 0.16, on: "landing" },
+    /** Alfil's Howdah: a baby mammoth's two soft, heavy steps a second, the throne's wood creaking and a small bell. */
+    "alfil-howdah": { kind: "loop", rate: 1 },
+    /** Balloon Pup: rubber squeaks as it bends and its round paws' soft bonks. */
+    "balloon-pup": { kind: "loop", rate: 1 },
+    /** Big Boy's Buggy: wheels over cobbles, one squeaky wheel and a rattle toy. */
+    "bigboy-buggy": { kind: "loop", rate: 1 },
+    /** Paper Crane: paper wings flapping three times a second, with the fold's snap and a crinkle. */
+    "folio-crane": { kind: "loop", rate: 1 },
   } as Readonly<Record<string, RideLoopSound | RideStepSound>>,
 } as const;
 /** A ride whose sound loops while it moves (RIDE_SOUND). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_TOKENS, CLAW, bossCrateOf, clawWins, mulberry32 } from "@chessroyale/core";
+import { BOSS_TOKENS, CLAW, bossCrateOf, clawWins, itemChance, mulberry32 } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { bossCrateHoldings, grantTestItems, openBossCrate, tokenHoldings } from "../src/boss-tokens.ts";
@@ -63,7 +63,7 @@ describe("the claw machine: one play", () => {
     expect(won.ok && won.locker.bossCrates).toEqual({ [folio.id]: 1 });
     const opened = await openBossCrate(sql, id, folio.id, T0 + 5);
     expect(opened.ok).toBe(true);
-    expect(folio.items).toContain(opened.ok ? opened.item.def : "");
+    expect(itemChance(folio, opened.ok ? opened.item.def : "")).toBeGreaterThan(0);
     expect(await bossCrateHoldings(sql, id)).toEqual({});
   });
 

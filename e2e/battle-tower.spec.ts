@@ -291,7 +291,7 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
 });
 
-test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop (your tickets, three items greyed Coming soon, when they change), Talk has him say a line, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
+test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop page (your tickets, three items greyed with why, the paused line while the shop rests; one Buy, greyed, the same box for each), a tap on him says his next line, Back closes it, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
   await intoTower(page);
   // (The shop resting (PAUSE_SHOP, which the local server can't turn on mid-run): its GET says `paused`, and a Buy greys with why. The
   // card as the server sends it, `paused` set and its first item one you could buy otherwise. The review of #1276, m4.)
@@ -302,32 +302,45 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
     await route.fulfill({ response: res, json: { ...body, paused: true } });
   });
   const shop = await tapRoom(page, "aside", "Shop");
-  // (His card shows with you in front of his counter.)
+  // (His page shows with you in front of his counter.)
   expect(await page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ near: true });
-  // (His shop, Dec 5: your tickets (none yet), the counter's three, each greyed with why (no tickets: "Not enough tickets" for a piece
-  // item, step 2's; "Coming soon" for the rest; nothing hidden), the line saying when they change; in the middle of the room, whole on
-  // screen, and one size loaded or not.)
+  // (His shop, a page over the room since Dec 5 (Eric's pick B): your tickets (none yet), his three items on the shelf, each greyed with
+  // why (no tickets: "Not enough tickets" for a piece item, or "Unlocks after floor N"; "Coming soon" for the rest; nothing hidden); whole
+  // on screen. The first is sent as one you could buy, so the shop resting is its why.)
   const card = shop.getByTestId("tower-shop");
   await expect(card).toHaveAttribute("data-ready", "");
-  await expect(shop.getByTestId("tower-tickets")).toHaveText("0 tickets");
-  const items = shop.locator(".tws-item");
-  await expect(items).toHaveCount(TOWER_SHOP.show);
-  for (const [k, it] of (await items.all()).entries()) {
-    const id = (await it.getAttribute("data-item")) as keyof typeof TOWER_SHOP.items;
-    await expect(it.getByRole("button")).toBeDisabled();
-    const note = TOWER_SHOP.items[id].ready ? (TOWER_SHOP.items[id].unlockAfter > 0 ? `Unlocks after floor ${TOWER_SHOP.items[id].unlockAfter}` : "Not enough tickets") : "Coming soon";
-    await expect(it.getByRole("button")).toHaveText(k === 0 ? "Shop resting" : note);
-  }
-  // (Why, under the items: the paused line in the card's foot, while the shop rests.)
+  await expect(shop.getByTestId("tower-tickets")).toHaveText("0");
+  const slots = shop.locator(".tws-slot");
+  await expect(slots).toHaveCount(TOWER_SHOP.show);
+  const note = (id: keyof typeof TOWER_SHOP.items) =>
+    TOWER_SHOP.items[id].ready ? (TOWER_SHOP.items[id].unlockAfter > 0 ? `Unlocks after floor ${TOWER_SHOP.items[id].unlockAfter}` : "Not enough tickets") : "Coming soon";
+  // (While the shop rests: the paused line in the card's foot.)
   await expect(shop.locator(".tws-foot")).toHaveText(pausedLine("shop"));
+  // (One Buy, centered in the chosen item's card: greyed for each of them, in the same box whichever is chosen.)
+  const buy = shop.getByRole("button", { name: /^Buy for/ });
+  await expect(buy).toHaveCount(1);
+  const buyBox = await buy.boundingBox();
+  for (const [k, s] of (await slots.all()).entries()) {
+    const id = (await s.getAttribute("data-item")) as keyof typeof TOWER_SHOP.items;
+    await expect(s.locator(".tws-note")).toHaveText(k === 0 ? "" : note(id));
+    await s.click();
+    await expect(s).toHaveAttribute("aria-pressed", "true");
+    await expect(buy).toBeDisabled();
+    await expect(shop.locator(".tws-why")).toHaveText(k === 0 ? "Shop resting" : note(id));
+    expectSameBoxes(await buy.boundingBox(), buyBox, "Buy keeps its box");
+  }
   await page.unroute("**/api/tower/shop");
   const box = (await shop.boundingBox())!;
   const view = page.viewportSize()!;
-  expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height, "the card whole on screen").toBe(true);
+  expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height, "the page whole on screen").toBe(true);
   await still(page, "seal-shop");
-  await shop.getByRole("button", { name: "Talk", exact: true }).click();
+  // (No Talk on his page: a tap on him says his next line in his bubble.)
+  await expect(shop.getByRole("button", { name: "Talk", exact: true })).toHaveCount(0);
+  const said = await shop.locator(".tws-say").textContent();
+  await shop.getByRole("button", { name: "Talk to the seal" }).click();
+  await expect(shop.locator(".tws-say")).not.toHaveText(said ?? "");
+  await shop.getByRole("button", { name: "Back", exact: true }).click();
   await expect(shop).toBeHidden();
-  await expect.poll(() => page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ anim: "talk", saying: true });
   await tapRoom(page, "keeper", "Clerk");
 });
 

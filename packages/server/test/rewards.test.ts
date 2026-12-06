@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SOLO_PAY, XP, bossCrateOf, isPickableBossCrate, levelOf, pickableBossCrates, waitLine, xpDayStart, type XpGrant } from "@chessroyale/core";
+import { SOLO_PAY, XP, bossCrateOf, isPickableBossCrate, itemChance, levelOf, pickableBossCrates, waitLine, xpDayStart, type XpGrant } from "@chessroyale/core";
 import { START_FEN, applyMove, type SoloLog } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -228,7 +228,7 @@ describe("a level's boss crate: picked among the live bosses, once a pick", () =
     expect(await pickBossCrate(sql, ann.id, babur.id, "pick-request-4", T0)).toEqual({ ok: false, message: NO_PICK });
     // Opened as any boss crate: no token, no key.
     const opened = await openBossCrate(sql, ann.id, babur.id, T0 + 1);
-    expect(opened.ok && babur.items).toContain(opened.ok ? opened.item.def : "");
+    expect(itemChance(babur, opened.ok ? opened.item.def : "")).toBeGreaterThan(0);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
