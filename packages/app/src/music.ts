@@ -604,7 +604,9 @@ function endBattle() {
 function forgetTheme(boss: string) {
   // (`boss`: a theme's key. Kept while it's wanted again, and a piece another theme in use shares is kept: the Hidden Boss's
   // beaten theme loops his house's loop.)
-  const inUse = () => [battle && themeOf(battle), playing?.theme, room, carried?.boss].filter((k): k is string => !!k);
+  // (A splash's boss, a battle's next theme and a door's loaded theme are in use too, though nothing plays yet: a splash still decoding its
+  // theme after the room's end-fade timer plays it. Review of #1302, Minor 2.)
+  const inUse = () => [battle && themeOf(battle), playing?.theme, room, carried?.boss, splashBoss, nextLoaded, loadedFor].filter((k): k is string => !!k);
   if (inUse().includes(boss)) return;
   void loadThemes().then((t) => {
     const th = t?.themes[boss];
@@ -693,6 +695,8 @@ let carried: (Playing & { boss: string }) | null = null;
 let splashTok = 0;
 /** A challenge's splash is on (splashMusic until splashDone). */
 let splashing = false;
+/** The boss whose challenge splash is on (splashMusic until splashDone): his theme is in use while it decodes (forgetTheme). */
+let splashBoss: string | null = null;
 
 /**
  * The challenge's splash starts: `boss`'s theme starts now (its intro, then the loop), or as soon as it's decoded (the promise
@@ -703,6 +707,7 @@ export function splashMusic(boss: string): Promise<void> {
   const tok = ++splashTok;
   // (The town's theme gives way to the challenge's, ready or not.)
   splashing = true;
+  splashBoss = boss;
   townCheck();
   if (roomPlaying?.boss === boss) {
     carried = roomPlaying;
@@ -739,6 +744,7 @@ export function splashMusic(boss: string): Promise<void> {
 export function splashDone() {
   splashTok++;
   splashing = false;
+  splashBoss = null;
   const p = carried;
   carried = null;
   if (p) {

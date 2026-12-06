@@ -581,6 +581,29 @@ describe("a boss's room", () => {
     }
   });
 
+  it("a challenge's splash whose theme still decodes after the room's end-fade timer (review of #1302, Minor 2): the theme is kept and plays", async () => {
+    let open = () => {};
+    gate.intro = new Promise((ok) => (open = ok));
+    vi.useFakeTimers();
+    try {
+      roomMusicLoad("grex");
+      await vi.advanceTimersByTimeAsync(0);
+      // (The splash ends the door's room: its forget timer runs while the intro is still decoding, a slow phone.)
+      const splash = splashMusic("grex");
+      await vi.advanceTimersByTimeAsync(MUSIC.endFadeMs + 300);
+      expect(forgot).toEqual([]);
+      open();
+      await vi.advanceTimersByTimeAsync(0);
+      await splash;
+      expect(ctx.sources).toHaveLength(2);
+      // (Each piece decoded once: the door's load and the splash shared them.)
+      expect(fetched).toEqual(["/music/grex-intro.mp3", "/music/grex-loop.mp3"]);
+    } finally {
+      gate.intro = null;
+      vi.useRealTimers();
+    }
+  });
+
   it("another door's theme loaded over one whose room never showed (Dec 6, item 45): the first is let go", async () => {
     roomMusicLoad("zebra");
     await settle();

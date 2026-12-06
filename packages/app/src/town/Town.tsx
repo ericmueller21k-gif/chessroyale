@@ -4006,6 +4006,9 @@ function startTown(
       base = freshView(turn, look, baseHeading(h.c, h.r, 0));
       heading = turn.to;
       run(false);
+      // (Drawn once now, as restoreTown does: a resize inside the building cleared the canvas, and a page over the town (`squeezed`) keeps
+      // the frames stopped. Review of #1302, nit 4.)
+      if (drawable()) draw(performance.now());
     },
     /** The large map's portraits (TownMap.tsx): each boss home's place and its boss's face, as its chip shows it. */
     mapFaces: (): MapFace[] =>

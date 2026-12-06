@@ -24,7 +24,7 @@ import { BOARD } from "@chessroyale/core";
 import { haptic, hapticAtLift, hapticAtPress, type LiftTick } from "../haptics.ts";
 import { applyMove, inCheck, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@chessroyale/chess";
 import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
-import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
+import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, promoPremoveAt, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
 import { addPremove, dropYours, onYours, setMarks, setQueue, yours } from "./yours.ts";
@@ -123,14 +123,18 @@ export function OwnBoard(props: BoardProps) {
   // A new position or the dark changing: no dark square stays selected.
   useLayoutEffect(() => setDarkSel(null), [fen, dark?.join(), interactive]);
 
-  // The promotion picker: shown only where the board stood as it opened (a new position or the board stopping closes it).
+  // The promotion picker: shown only where the board stood as it opened (a new position or the board stopping closes it). A premove's
+  // stands on the board's premoves instead: the other side moving leaves it open, and its pick queues (promoPremoveAt).
   const at = promoAt(fen, interactive);
   const atRef = useRef(at);
   atRef.current = at;
+  const premoveAt = promoPremoveAt(premove?.key, premovesOn());
   const [opened, setOpened] = useState<PromotionAt | null>(null);
-  const promotion = promoNow(opened, at);
+  /** The press now went down on the picker itself, around its pieces (only its click cancels). */
+  const promoDown = useRef(false);
+  const promotion = promoNow(opened, at, premoveAt);
   // (And forgotten, as the dark square is: it never comes back when the board does.)
-  useLayoutEffect(() => setOpened(null), [at]);
+  useLayoutEffect(() => setOpened((o) => promoNow(o, at, premoveAt)), [at, premoveAt]);
   // Cancelled (Escape, or a tap on the board around its pieces): the pawn shown on its last square goes back, and the board takes moves again.
   const cancelPromo = () => {
     if (local.current) {
@@ -147,7 +151,7 @@ export function OwnBoard(props: BoardProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [promotion]);
 
-  const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: (p) => setOpened({ ...p, at: atRef.current }), selectDark: setDarkSel, local }), []);
+  const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: (p) => ((promoDown.current = false), setOpened({ ...p, at: p.premove ? `premove:${p.premove.key}` : atRef.current })), selectDark: setDarkSel, local }), []);
   // (The same element while nothing it shows has changed: Preact leaves it, and everything in it, alone.)
   const layer = useMemo(
     () => <BoardLayer fen={fen} orientation={orientation} lastMove={lastMove} interactive={interactive} moves={moves} arrows={arrows} small={small} animate={animate} marks={marks} dark={dark} darkOn={darkOn} darkSel={darkSel} turn={turn} elephants={elephants} gold={gold} decor={decor} premove={premove} acts={acts} />,
@@ -161,28 +165,38 @@ export function OwnBoard(props: BoardProps) {
       {layer}
       <BoardTurn.Provider value={turn}>{children}</BoardTurn.Provider>
       {promotion && (
-        <div class="promo" role="dialog" aria-label="Promote to" onClick={(e) => e.target === e.currentTarget && cancelPromo()}>
-          {(["q", "r", "b", "n"] as const).map((p) => (
-            <button
-              type="button"
-              key={p}
-              class={`promo-piece ${promoWhite ? "white" : "black"} ${p}`}
-              onClick={() => {
-                const pr = promotion;
-                setOpened(null);
-                const uci = pr.from + pr.to + p;
-                if (pr.premove) addPremove(pr.premove.key, { from: pr.from, to: pr.to, promo: p }, pr.premove.many);
-                else if (pr.dark) onDarkRef.current?.(uci);
-                else if (stoppedRef.current?.(uci)) return void onRefusedRef.current?.(uci);
-                else onMoveRef.current?.(uci);
-                // (A move made: its tick, once the move's gone.)
-                haptic("move");
-              }}
-              aria-label={{ q: "Queen", r: "Rook", b: "Bishop", n: "Knight" }[p]}
-            >
-              <piece class={`${promoWhite ? "white" : "black"} ${{ q: "queen", r: "rook", b: "bishop", n: "knight" }[p]}`} />
-            </button>
-          ))}
+        // (A tap outside the pieces' row cancels; one in it that misses a piece, a gap between two, does nothing: review of #1302, Minor 3.
+        // Only a tap that went down on the picker: the tap that opened it, a premove's tap-tap on a phone, ends with a click on it too.)
+        <div
+          class="promo"
+          role="dialog"
+          aria-label="Promote to"
+          onPointerDown={(e) => (promoDown.current = e.target === e.currentTarget)}
+          onClick={(e) => e.target === e.currentTarget && promoDown.current && cancelPromo()}
+        >
+          <div class="promo-row">
+            {(["q", "r", "b", "n"] as const).map((p) => (
+              <button
+                type="button"
+                key={p}
+                class={`promo-piece ${promoWhite ? "white" : "black"} ${p}`}
+                onClick={() => {
+                  const pr = promotion;
+                  setOpened(null);
+                  const uci = pr.from + pr.to + p;
+                  if (pr.premove) addPremove(pr.premove.key, { from: pr.from, to: pr.to, promo: p }, pr.premove.many);
+                  else if (pr.dark) onDarkRef.current?.(uci);
+                  else if (stoppedRef.current?.(uci)) return void onRefusedRef.current?.(uci);
+                  else onMoveRef.current?.(uci);
+                  // (A move made: its tick, once the move's gone.)
+                  haptic("move");
+                }}
+                aria-label={{ q: "Queen", r: "Rook", b: "Bishop", n: "Knight" }[p]}
+              >
+                <piece class={`${promoWhite ? "white" : "black"} ${{ q: "queen", r: "rook", b: "bishop", n: "knight" }[p]}`} />
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -309,8 +323,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   /** When the press went down (Date.now()): let go within HAPTICS.holdMs, it was a tap. */
   const pressAt = useRef(0);
   /** The press going down now (inside onDown), and a move's tick it made, kept for its lift on an iPhone (haptics.ts). */
-  const downNow = useRef<{ pointer: number; square: string } | null>(null);
-  const liftTick = useRef<LiftTick | null>(null);
+  const downNow = useRef<{ pointer: number; square: string } | null>(null);  const liftTick = useRef<LiftTick | null>(null);
   /** A move's tick: as the finger lifts if a press-down made it (an iPhone's tick needs the lift), else at once. */
   const moveTick = () => {
     const d = downNow.current;

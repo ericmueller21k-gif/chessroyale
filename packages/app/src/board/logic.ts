@@ -635,8 +635,15 @@ export function premoveQueueTurn(fen: string, moves: readonly string[] | undefin
  * taking moves closes it, and no later tap plays a move from a position that's gone.
  */
 export const promoAt = (fen: string, interactive: boolean | undefined): string => `${interactive ? 1 : 0} ${fen}`;
-/** The picker that shows now (null: none): the one open, if it opened where the board still stands. */
-export const promoNow = <P extends { at: string }>(p: P | null, at: string): P | null => (p && p.at === at ? p : null);
+/**
+ * Where a premove's picker stands (review of #1302, Major 1): on the board's premoves (their `key`), never on the position, so the
+ * other side moving (the moment a premove is for) leaves it open. Its pick is queued, and the queue checks it against the new position
+ * before it plays. Null: the board takes no premoves now (none, or they're off), which closes one.
+ */
+export const promoPremoveAt = (key: string | undefined, on: boolean): string | null => (key && on ? `premove:${key}` : null);
+/** The picker that shows now (null: none): the one open, if it opened where the board still stands (a premove's: `premoveAt`). */
+export const promoNow = <P extends { at: string; premove?: unknown }>(p: P | null, at: string, premoveAt: string | null = null): P | null =>
+  p && p.at === (p.premove ? premoveAt : at) ? p : null;
 
 // ---------------- When the board draws again ----------------
 

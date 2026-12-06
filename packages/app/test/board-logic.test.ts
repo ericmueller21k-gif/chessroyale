@@ -507,4 +507,23 @@ describe("the promotion picker closes when the board moves on (Dec 6, audit pass
     expect(promoNow(open, promoAt(fen, false))).toBeNull();
     expect(promoNow(null, promoAt(fen, true))).toBeNull();
   });
+
+  it("a premove's picker survives a new position (review of #1302, Major 1); a normal one doesn't", async () => {
+    const { promoAt, promoNow, promoPremoveAt } = await import("../src/board/logic.ts");
+    const fen = "8/4P3/8/8/8/8/k7/4K3 b - - 0 1";
+    const moved = applyMove(fen, "a2a3")!;
+    // White's pawn to e8 picked ahead while Black thinks: the picker stands on the board's premoves (its key), not on the position.
+    const ahead = { from: "e7", to: "e8", premove: { key: "raid:w" }, at: promoPremoveAt("raid:w", true)! };
+    expect(promoNow(ahead, promoAt(fen, true), promoPremoveAt("raid:w", true))).toBe(ahead);
+    // Black moved (and the board's turn came or went): still open, so the pick queues and the queue plays it if it's still legal.
+    expect(promoNow(ahead, promoAt(moved, true), promoPremoveAt("raid:w", true))).toBe(ahead);
+    expect(promoNow(ahead, promoAt(moved, false), promoPremoveAt("raid:w", true))).toBe(ahead);
+    // The board's premoves gone (another game, or premoves turned off) or another board's: closed.
+    expect(promoNow(ahead, promoAt(fen, true), promoPremoveAt("raid2:w", true))).toBeNull();
+    expect(promoNow(ahead, promoAt(fen, true), promoPremoveAt("raid:w", false))).toBeNull();
+    expect(promoNow(ahead, promoAt(fen, true), promoPremoveAt(undefined, true))).toBeNull();
+    // A normal picker on the same board: the new position closes it.
+    const normal = { from: "e7", to: "e8", at: promoAt(fen, true) };
+    expect(promoNow(normal, promoAt(moved, true), promoPremoveAt("raid:w", true))).toBeNull();
+  });
 });
