@@ -108,8 +108,8 @@ export const TOWER_COLUMNS: { table: string; column: string; type: string; then?
   { table: "tower_runs", column: "squad", type: "INTEGER NOT NULL DEFAULT 0", then: [SQUAD_BEFORE] },
   { table: "tower_runs", column: "peak", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "users", column: "tower_notice_off", type: "INTEGER" },
-  // (Dec 6: the run the seal last said "tap your God King" for, after a Dice Block bought in it: tower-shop.ts buyTowerItem's `hint`.)
-  { table: "tower_shop", column: "hint_run", type: "TEXT" },
+  // (Dec 6: the run the seal last said "tap your king" for, after a Dice Block bought in it: tower-shop.ts buyTowerItem's `hint`.)
+  { table: "tower_shop", column: "hinted_run", type: "TEXT" },
 ];
 
 export type TowerKind = "solo" | "party";

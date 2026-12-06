@@ -1,6 +1,6 @@
 import { BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
-import { type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
+import { DICE_STEP, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, VoteView } from "./game.ts";
 import { PHASE_CHANGE, Phase2Game, cueSlash, phase2Follows, phase2Mates, phaseChangeRun } from "./recluse-phase2.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
@@ -1060,6 +1060,27 @@ export class SoloMatch implements GameView {
     this.runner.kingCallers.add(HUMAN);
     void this.score(null);
   }
+  /**
+   * Rolls your Dice Block (a Battle Tower floor, Dec 6; chess tower-dice.ts): on your turn once its clock runs, not while the King strikes or
+   * Dash's beats hold the clock, once a floor, never in check (the runner's rollDice draws it from the floor's dice seed, the server's, and
+   * keeps it). Your turn as dealt is set aside (its clock, the bots' progress, the hints), the game is kept with the roll in it (a reload
+   * lands it, never rolls again), and the round begins again: the roll lands as its step (stepTurn), then your turn is dealt afresh.
+   */
+  rollDice() {
+    const now = Date.now();
+    if (this.phase.kind !== "play" || !this.runner?.boss || this.kingCalled || this.stopped || now < this.playStartedAt - 300) return;
+    if ((this.frozen && now < this.frozen.until) || this.stallHolding(now) || this.stallBeatOn(now)) return;
+    if (!this.runner.rollDice(HUMAN)) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.frozen = null;
+    this.clearStall();
+    this.hint = null;
+    this.live = null;
+    this.darkNote = null;
+    this.progress.reset();
+    this.nextRound();
+  }
   private callStrike() {
     const phase = this.phase;
     if (phase.kind !== "play" || phase.strike?.mine || Date.now() < this.playStartedAt - 300) return;
@@ -1150,7 +1171,8 @@ export class SoloMatch implements GameView {
     const held = hisTurn ? this.turnThinkMs(kept) : 0;
     const snap = this.bossSnapshot();
     if (!due.step.crowdMove) this.set({ kind: "boss", boss: snap, until: 0, thinking: true });
-    const think = due.step.crowdMove ? 0 : hisTurn ? held : bossThinkMs(snap);
+    // (The Dice Block's roll lands with no thinking of his: only its engines' time, the cube hovering meanwhile.)
+    const think = due.step.crowdMove || due.kind === DICE_STEP ? 0 : hisTurn ? held : bossThinkMs(snap);
     const play = this.runner.playStep(this.engines, due.when);
     const [done] = think ? await Promise.all([play, new Promise((r) => setTimeout(r, think))]) : [await play];
     if (this.stopped) return;

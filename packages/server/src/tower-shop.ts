@@ -54,24 +54,20 @@ export const TOWER_SHOP_LINES = {
   bought: (name: string) => `You're carrying ${name} into your next floor.`,
   /** A buy while a floor you're playing has used its item (a free leave would give it back: usedMidFloor). */
   midFloor: "Finish the floor you're playing before you buy another item.",
-  /**
-   * The seal's one hint (Eric, Dec 6: "an easy way, but not obnoxious way, to let people know you tap the king to use it"), in his bubble
-   * after the first Dice Block you buy in a run (sealHint), never again in that run.
-   */
-  hint: "Tap your God King on a floor to roll it.",
 } as const;
 
 /**
- * Whether the seal says his hint (TOWER_SHOP_LINES.hint) after this Dice Block buy: once a run (Eric, Dec 6: "the flag lives with the run,
- * on the server, so a reload doesn't repeat it"). The run is your open solo climb, else an open party copy, else none yet (said once until
- * a climb begins); `tower_shop.hint_run` keeps the one it was last said for, so a new climb hears it again.
+ * Whether the seal says his hint after this Dice Block buy (Eric, Dec 6: "an easy way, but not obnoxious way, to let people know you tap
+ * the king to use it"; his words are the app's, TowerShop.tsx SEAL_HINT): once a run ("the flag lives with the run, on the server, so a
+ * reload doesn't repeat it"). The run is your open solo climb, else an open party copy, else none yet (said once until a climb begins);
+ * `tower_shop.hinted_run` keeps the one it was last said for, so a new climb hears it again.
  */
 async function sealHint(sql: Sql, userId: string, now: number): Promise<boolean> {
   const run = await sql.first<{ id: string }>("SELECT id FROM tower_runs WHERE user_id = ? AND status = 'open' ORDER BY kind = 'solo' DESC, updated_at DESC LIMIT 1", userId);
   const key = run?.id ?? "none";
   return !!(await sql.first(
-    `INSERT INTO tower_shop (user_id, roll, at, hint_run) VALUES (?, 0, ?, ?)
-     ON CONFLICT (user_id) DO UPDATE SET hint_run = excluded.hint_run WHERE tower_shop.hint_run IS NULL OR tower_shop.hint_run != excluded.hint_run
+    `INSERT INTO tower_shop (user_id, roll, at, hinted_run) VALUES (?, 0, ?, ?)
+     ON CONFLICT (user_id) DO UPDATE SET hinted_run = excluded.hinted_run WHERE tower_shop.hinted_run IS NULL OR tower_shop.hinted_run != excluded.hinted_run
      RETURNING user_id`,
     userId,
     now,
@@ -355,7 +351,7 @@ export async function buyTowerItem(
   if (out === "refused") return { status: 409, body: { message: (await midNow()) ? TOWER_SHOP_LINES.midFloor : refusedWhy(after, id, roll), shop: after } };
   // (The Dice Block is used from the God King's menu: the seal says so, once a run.)
   const hint = id === DICE_ITEM && (await sealHint(sql, userId, now));
-  return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.bought(def.name), shop: after, ...(hint ? { hint: TOWER_SHOP_LINES.hint } : {}) } };
+  return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.bought(def.name), shop: after, ...(hint ? { hint: true } : {}) } };
 }
 
 /**

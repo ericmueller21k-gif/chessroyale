@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { createPortal, memo } from "preact/compat";
+import { Fragment, createPortal, memo } from "preact/compat";
 import { BOSS_PARTY, BOSS_POWERS, type ItemLook } from "@chessroyale/core";
 import { PARTY_COLORS } from "../board/logic.ts";
 import { bossRules, hangOnClock, hangOnTimeline } from "@chessroyale/chess";
@@ -20,6 +20,7 @@ import { VoiceBubble } from "../speech.tsx";
 import { clockShown } from "../clock-text.ts";
 import { bulletIncrementOn, bulletOn, kingBlocked, mockKingHelp } from "./Recluse.tsx";
 import { RaceBadge } from "./Hopper.tsx";
+import { diceRow, type DiceRow } from "./DiceBlock.tsx";
 
 /**
  * Boss battle: everything below the board, the same on every screen (your move,
@@ -151,7 +152,12 @@ export function BossDock({
   const raceInBox = computer || (beside && !strip);
   const view = nav?.view;
   const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 === 1 ? "" : "…"}`;
-  const ready = canCall && charges > 0 && !match.kingCalled && !fallen && !king;
+  // (His commands, while he has a charge; your items under them on a Battle Tower floor (Eric, Dec 6: "everything comes from the menu
+  // item, which is like when you tap on the king"): the Dice Block's row, live on your turn, greyed with why. With items, his menu opens
+  // with no charges left too, his commands greyed.)
+  const kingReady = canCall && charges > 0 && !match.kingCalled && !fallen && !king;
+  const dice = canCall && !fallen && !king && !match.kingCalled && (match.tower || match.towerParty) ? diceRow(match, match.towerParty ? (account().profile?.user.id ?? null) : "you") : null;
+  const ready = kingReady || !!dice;
   const cueKey = cues.map((c) => c.key).join("|");
   // Fallen, he says nothing more (but his last words, and his return if the crowd wins).
   useEffect(() => setKingFallen(fallen), [fallen]);
@@ -220,9 +226,13 @@ export function BossDock({
             <CommandMenu
               strike={strike}
               struck={!!boss?.staggerNext}
+              kingOff={!kingReady}
+              dice={dice}
               onPick={(s) => {
                 play("menuSelect");
                 setMenu(false);
+                // (Your Dice Block: rolled now, the menu closed.)
+                if (s === "dice") return match.rollDice?.();
                 // (The Hidden Boss: the God King's help doesn't work against him. He mocks the try, and it spends the
                 // charge as if it had worked: callKing.)
                 if (boss && kingBlocked(boss)) mockKingHelp(boss);
@@ -808,29 +818,42 @@ const GodKingUnit = memo(function GodKingUnit({
  * His commands, in a little window above his head like an old Final Fantasy
  * battle menu: a ▶ cursor on the command you're pointing at.
  */
-function CommandMenu({ strike, struck, onPick }: { strike?: StrikeState; struck: boolean; onPick: (strike: boolean) => void }) {
-  const [at, setAt] = useState(0);
+function CommandMenu({ strike, struck, kingOff = false, dice = null, onPick }: { strike?: StrikeState; struck: boolean; kingOff?: boolean; dice?: DiceRow | null; onPick: (pick: boolean | "dice") => void }) {
   const strikeOff = struck || !!strike?.mine;
-  const items = [
-    { label: "Play move", note: "Full strength. Uses your turn.", off: false, strike: false },
-    { label: "Strike", note: struck ? "Already struck." : strike?.mine ? `Called ${strike.calls}/${strike.needed}.` : "Weakens its next move.", off: strikeOff, strike: true },
+  const items: { label: string; note: string; off: boolean; pick: boolean | "dice"; dice?: true }[] = [
+    { label: "Play move", note: kingOff ? "No charges left." : "Full strength. Uses your turn.", off: kingOff, pick: false },
+    { label: "Strike", note: kingOff ? "No charges left." : struck ? "Already struck." : strike?.mine ? `Called ${strike.calls}/${strike.needed}.` : "Weakens its next move.", off: kingOff || strikeOff, pick: true },
+    ...(dice ? [{ label: "Roll", note: dice.note, off: dice.state !== "roll", pick: "dice" as const, dice: true as const }] : []),
   ];
+  // (The cursor starts on the first command that can be picked.)
+  const [at, setAt] = useState(() => Math.max(0, items.findIndex((it) => !it.off)));
   return (
-    <div class="gk-command" role="menu" aria-label="God King commands">
+    <div class={`gk-command${dice ? " gk-with-items" : ""}`} role="menu" aria-label="God King commands">
       {items.map((it, i) => (
-        <button
-          type="button"
-          role="menuitem"
-          key={it.label}
-          class={`gk-command-item${at === i ? " at" : ""}`}
-          disabled={it.off}
-          onPointerEnter={() => !it.off && at !== i && (play("menuOpen"), setAt(i))}
-          onFocus={() => setAt(i)}
-          onClick={() => onPick(it.strike)}
-        >
-          <span class="gk-command-label">{it.label}</span>
-          <span class="gk-command-note">{it.note}</span>
-        </button>
+        <Fragment key={it.label}>
+          {it.dice && (
+            <>
+              <span class="gk-command-sep" aria-hidden="true" />
+              <span class="gk-command-head">Your items</span>
+            </>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            class={`gk-command-item${at === i ? " at" : ""}`}
+            disabled={it.off}
+            data-command={it.dice ? "dice" : it.pick ? "strike" : "move"}
+            onPointerEnter={() => !it.off && at !== i && (play("menuOpen"), setAt(i))}
+            onFocus={() => setAt(i)}
+            onClick={() => onPick(it.pick)}
+          >
+            <span class="gk-command-label">
+              {it.dice && <span class="gk-dice-mini" aria-hidden="true" />}
+              {it.label}
+            </span>
+            <span class="gk-command-note">{it.note}</span>
+          </button>
+        </Fragment>
       ))}
     </div>
   );

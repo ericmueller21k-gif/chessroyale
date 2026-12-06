@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import type { ComponentChildren, JSX } from "preact";
-import type { ChandyMove, PowerEvent, PowerEventKind, WaterGrowth } from "@chessroyale/core";
+import type { ChandyMove, DiceRoll, PowerEvent, PowerEventKind, WaterGrowth } from "@chessroyale/core";
 import { bossKit, facingOf, placeFacing, type BossKit } from "../characters/kits.ts";
 import { mirrorFor } from "../characters/sprite-kit.ts";
 import type { BossView } from "../game.ts";
@@ -71,6 +71,8 @@ export interface Moment {
   boss?: string;
   /** A Battle Tower piece item's landing: which item (TowerItem.tsx). */
   item?: string;
+  /** The Dice Block's moment: its roll as it landed (DiceBlock.tsx). */
+  dice?: DiceRoll;
 }
 
 /** Which of a boss kit's moments a power's moment is (its animation and lines: characters/power-art.ts). */

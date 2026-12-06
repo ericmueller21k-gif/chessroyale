@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
+import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type DiceRoll, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { accountReady } from "./boss-tokens.ts";
@@ -237,7 +237,7 @@ export const towerApi = {
   stop: (fight: string, moves: number | undefined, free = false, kind?: RunKind, used = false) =>
     ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null; squad?: boolean }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind), ...(used ? { used: true } : {}) }),
   /** The floor's item landed (Dec 5, the seal's shop, step 2): the server uses it from what you carry, once by the floor's id. */
-  useItem: (fight: string, kind?: RunKind) => ask<{ used: boolean }>("/api/tower/item/use", { fight, ...kindOf(kind) }),
+  useItem: (fight: string, kind?: RunKind, dice?: DiceRoll) => ask<{ used: boolean }>("/api/tower/item/use", { fight, ...kindOf(kind), ...(dice ? { dice: { at: dice.at, can: dice.can, face: dice.face, ...(dice.move ? { move: dice.move } : {}) } } : {}) }),
   /** An admin's jump (Settings, "For testers"): their solo run's next floor set to `floor`, lives full (server tower.ts setTowerFloor). */
   adminFloor: (floor: number) => ask<{ message: string; floor: number; run: TowerRun | null }>("/api/tower/admin/floor", { floor }),
   /** His farewell played to its end (server tower.ts seenFarewell): the server's pending ones after. */
@@ -572,9 +572,9 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
  * The floor's item landed: its use sent to the server (towerApi.useItem: ask tries once more itself), a few times more a while apart if the
  * server can't be reached. Its result says `used` too (settleKept), so a use never reached is still made, once.
  */
-function sendUse(fight: string, kind?: RunKind, tries = 3): void {
-  void towerApi.useItem(fight, kind).then((a) => {
-    if (!a.ok && (a.status === 0 || a.status >= 500) && tries > 1) setTimeout(() => sendUse(fight, kind, tries - 1), 5000);
+function sendUse(fight: string, kind?: RunKind, dice?: DiceRoll, tries = 3): void {
+  void towerApi.useItem(fight, kind, dice).then((a) => {
+    if (!a.ok && (a.status === 0 || a.status >= 500) && tries > 1) setTimeout(() => sendUse(fight, kind, dice, tries - 1), 5000);
   });
 }
 
@@ -620,13 +620,17 @@ export class FloorPlay {
   begin(): void {
     saveKept(this.kept);
   }
-  /** The game as it stands, kept (nothing once it's over). Its item landed (Dec 5): kept as `used`, and its use sent once. */
+  /**
+   * The game as it stands, kept (nothing once it's over). Its item landed (Dec 5), or its Dice Block rolled (Dec 6): kept as `used`, and its
+   * use sent once (a roll with what it drew, for the server to draw again from the floor's dice seed).
+   */
   keep(game: KeptGame): void {
     if (this.kept.done) return;
-    const landed = !this.kept.used && !!game.snapshot.state.towerItems?.some((i) => i.landed);
+    const items = game.snapshot.state.towerItems;
+    const landed = !this.kept.used && !!items?.some((i) => i.landed || i.roll);
     this.kept = { ...this.kept, game, ...(landed ? { used: true as const } : {}) };
     saveKept(this.kept);
-    if (landed) sendUse(this.kept.fight, this.kept.kind);
+    if (landed) sendUse(this.kept.fight, this.kept.kind, items?.find((i) => i.roll)?.roll);
   }
   /**
    * The theme this floor's battle plays (KeptFloor.music): picked once, as it first asks (`has`: null while themes.json isn't read yet:
