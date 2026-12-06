@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 6 22:12: Eric: keep the phase 2 bank at 10 min (no change). Engine fix (recluse-slow-moves, xhigh) WAITS until the town pass is done.
 - Dec 6 22:10: #1310 (gamble ring in the coins pill) MERGED, 172/0/0.
 - Dec 6 22:05: #1309 (phase 2 dock clock + dice follow-ups) MERGED, 239/0/0.
 - Dec 6 21:55: #1309 (dock clock + dice follow-ups) and #1310 (gamble ring) opened, subscribed. Ring Haiku stuck asking twice: archived; crate-page background re-briefed to a fresh Haiku (notes/briefs/crate-page-bg-prompt.txt). Main: check 25ef9077/4002827a green, e2e running.
