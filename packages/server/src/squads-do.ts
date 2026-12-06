@@ -693,7 +693,8 @@ export class SquadsParty extends DurableObject<Env> {
         if (!open) return refuse(CROWD_PARTY_LINES.invitedOnly);
       }
       // What they wear: their locker's, never the app's `look` (audit job D, Dec 6: locker.ts wornLook). Read before the party is touched.
-      const look = await wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin);
+      // (A Squads party shows no looks, so it reads none.)
+      const look = !this.record.kind ? undefined : await wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin);
       if (!this.record) return;
       const core = this.core();
       const token = typeof msg.token === "string" ? msg.token : undefined;
@@ -712,13 +713,9 @@ export class SquadsParty extends DurableObject<Env> {
     }
     const memberId = attached.playerId;
     if (!memberId) return;
-    // A "look" (their clothes changed; only a boss or tower party takes one): read again from their locker, whatever the app says it
-    // wears; none read changes nothing.
-    if (msg.t === "look" && (this.record.kind === "boss" || this.record.kind === "tower")) {
-      const look = await wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin);
-      if (look === undefined || !this.record) return;
-      msg = { t: "look", look };
-    }
+    // A "look" message is dropped: what you wear is read from your locker at each hello, never taken from the app (audit job D's
+    // review, m2; the app sends none). A change of clothes shows at the next hello, as in lobbies.
+    if (msg.t === "look") return;
     const was = this.record.state;
     const core = this.core();
     // (A Battle Tower party's Open party: its line goes in the town's chat room the app is in, the town's own but where the test switches are on.)

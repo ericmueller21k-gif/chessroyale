@@ -159,13 +159,14 @@ describe("what a player wears comes from their locker, never the device (audit j
       return Object.fromEntries(view.party.members.map((m) => [m.name, (m as { look?: ItemLook }).look ?? null]));
     };
     expect(seenBy(boWs)).toEqual({ Ann: PARTY_HAT, Bo: null });
-    // A "look" claiming the crown changes nothing; after a real change in the locker, it shows the new hat.
+    // A "look" message changes nothing: neither one claiming the crown, nor one sent after a real change in the locker (the new hat
+    // shows at the next hello).
     await send(boWs, { t: "look", look: CLAIMED });
     await send(annWs, { t: "look", look: CLAIMED });
     expect(seenBy(annWs)).toEqual({ Ann: PARTY_HAT, Bo: null });
     await wear(rt.sql, ann, "hat-2", "wizard-hat", "head");
     await send(annWs, { t: "look", look: CLAIMED });
-    expect(seenBy(boWs)).toEqual({ Ann: WIZARD_HAT, Bo: null });
+    expect(seenBy(boWs)).toEqual({ Ann: PARTY_HAT, Bo: null });
   });
 
   it("a Battle Tower party: the hello's look is ignored", async () => {
