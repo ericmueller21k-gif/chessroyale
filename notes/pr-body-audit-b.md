@@ -39,8 +39,9 @@ main. There's one commit per item, and each has a unit test that fails before th
   answer and for a capture → now asserts a seeded quiet candidate, played, the same for both.
 - `packages/server/test/boss-powers-lobby.test.ts`, "Lights out held…; and his extra move, asked of a host that can't, is skipped": a
   host answering "" left 4 plies and `"skipped"` → now 5 plies and `"played"`.
-- `e2e/hollow.spec.ts` (online Lights out): the comment only. Its checks already follow the host's answer, and the host now answers ""
-  only when Hollow has no quiet move.
+- `e2e/hollow.spec.ts` is untouched (a guard file). Its online Lights out check already follows the host's answer, which now is "" only
+  when Hollow has no quiet move. One comment there ("with no quiet move within the cap he skips it") is now out of date. Fixing it
+  needs Eric's OK, so it's left for the director.
 - Added: `several-bosses.test.ts`, Chub & Chirp's Carrot Patch (2 tests) and Dash's Rush at another boss's turn change (1);
   `bigboy.test.ts`, a bounce a turn late (1). No guard test in `docs/rules/eric.md` changed.
 
