@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 6 15:52: main 1f5cc132 (audit B) green 1374/0/0. Audit E PR #1302 opened (OwnBoard = full run) + quick review (high) -> notes/review-audit-e.md.
 - Dec 6 15:03: MERGED #1301 audit B (f50236ce, fix round = ownPowers in game.ts, 1374/0/0) -> main 1f5cc132. Main 0152431a (audit C) run 1374/0/0 green. Started audit E (Opus high, brief notes/briefs/audit-job-e.md, branch claude/audit-e-board-town).
 - Dec 6 14:30: #1301 audit B full run 1374/0/0; review MERGE AFTER FIXES (Major 1: held Rush at another boss turn change shows blank verdict; fix (a) read own part from side.bosses, + Hollow extra moment). API fix round started (brief notes/briefs/audit-b-fix-prompt.txt, $12). Then PR run clean -> merge. Minor 4 (Hollow+Dash same floor) left noted.
 - Dec 6 14:09: MERGED #1300 audit C (ca045a5c, 1374/0/0) -> main 0152431a; watch main run. Queue: m1 dodge window (ranked), m2 AbortSignal.timeout note.
