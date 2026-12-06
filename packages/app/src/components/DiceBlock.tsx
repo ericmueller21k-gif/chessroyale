@@ -38,13 +38,20 @@ type Orientation = "white" | "black";
 /** What the ribbon says as a face lands. */
 export const FACE_WORD: Record<DiceFace, string> = { pawn: "Pawn!", knight: "Knight!", bishop: "Bishop!", rook: "Rook!", queen: "Queen!", boss: "Boss move!" };
 
-/** What a boss move does for you, said under the reel as it stops (and in the dock): `piece`, the piece it caught or moved. */
-export const MOVE_LINE: Record<DiceMoveId, (piece: string) => string> = {
+/** A count of his pieces in words, as a sentence begins ("Two", "Three", …); 1 or none: null (the piece's own name is said instead). */
+const COUNT_WORD = ["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"] as const;
+const countWord = (n: number): string | null => (n >= 2 ? (COUNT_WORD[n] ?? String(n)) : null);
+
+/**
+ * What a boss move does for you, said under the reel as it stops: `piece`, the piece it caught or moved (the first); `n`, how many it
+ * caught (a hold's: the review of #1305, m3, so the Flurry holding three never says five).
+ */
+export const MOVE_LINE: Record<DiceMoveId, (piece: string, n: number) => string> = {
   freeze: (p) => `His ${p} is frozen for his next two moves.`,
   moonbeam: (p) => `Moonlight holds his ${p} for his next move.`,
-  rapidFire: () => "Three of his pieces are dizzy for his next move.",
-  superFreeze: () => "The ice holds his pieces for his next move.",
-  flurry: () => "Five of his pieces can't move on his next move.",
+  rapidFire: (p, n) => (countWord(n) ? `${countWord(n)} of his pieces are dizzy for his next move.` : `His ${p} is dizzy for his next move.`),
+  superFreeze: (p, n) => (countWord(n) ? "The ice holds his pieces for his next move." : `The ice holds his ${p} for his next move.`),
+  flurry: (p, n) => (countWord(n) ? `${countWord(n)} of his pieces can't move on his next move.` : `His ${p} can't move on his next move.`),
   drag: (p) => `His ${p} is dragged one square.`,
   leapfrog: () => "Your pawn hops over his.",
   tusks: () => "Two of your pawns fuse into a bishop.",
@@ -53,14 +60,14 @@ export const MOVE_LINE: Record<DiceMoveId, (piece: string) => string> = {
 
 /**
  * The dock's short words for what a roll did (the dock's one line, whole at the smallest phone: no more than 25 characters; the reel's
- * longer line says the rest).
+ * longer line says the rest). `n`: how many pieces it caught, as MOVE_LINE's.
  */
-export const MOVE_DOCK: Record<DiceMoveId, (piece: string) => string> = {
+export const MOVE_DOCK: Record<DiceMoveId, (piece: string, n: number) => string> = {
   freeze: (p) => `His ${p} is frozen.`,
-  moonbeam: (p) => `Moonlight holds his ${p}.`,
-  rapidFire: () => "Three pieces are dizzy.",
-  superFreeze: () => "His pieces are frozen.",
-  flurry: () => "Five pieces are stunned.",
+  moonbeam: (p) => `His ${p} is moonlit.`,
+  rapidFire: (p, n) => (countWord(n) ? `${countWord(n)} pieces are dizzy.` : `His ${p} is dizzy.`),
+  superFreeze: (p, n) => (countWord(n) ? "His pieces are frozen." : `His ${p} is frozen.`),
+  flurry: (p, n) => (countWord(n) ? `${countWord(n)} pieces are stunned.` : `His ${p} is stunned.`),
   drag: (p) => `His ${p} is dragged.`,
   leapfrog: () => "Your pawn hops over his.",
   tusks: () => "A bishop for two pawns.",
@@ -81,7 +88,7 @@ export function rollPiece(roll: Pick<DiceRoll, "face" | "move" | "done">, fen: s
 
 /** What a landed roll means for you, in words: the reel's line under it, or (`short`) the dock's. */
 export function rollWords(roll: DiceRoll, fen: string, short = false): string {
-  if (isDiceMove(roll.move)) return (short ? MOVE_DOCK : MOVE_LINE)[roll.move](rollPiece(roll, fen));
+  if (isDiceMove(roll.move)) return (short ? MOVE_DOCK : MOVE_LINE)[roll.move](rollPiece(roll, fen), roll.done?.squares?.length ?? 0);
   const piece = isDiceFace(roll.face) ? DICE_PIECE[roll.face] : null;
   return piece ? `A ${PIECE_WORD[piece]} joins your side.` : "";
 }
@@ -430,13 +437,13 @@ export function diceDecor(boss: BossView | null | undefined, moments: readonly M
 
 /** Your Dice Block's row in the God King's menu, or null: you carry none on this floor. `state` "roll": live. */
 export interface DiceRow {
-  state: "roll" | "used" | "check" | "turn";
+  state: "roll" | "used" | "check" | "turn" | "nothing";
   note: string;
 }
 
 /**
- * Your Dice Block's row now (nothing hidden: greyed with why): live on your turn; "Used" once rolled; never in check. `holder`: solo's
- * "you", or your account.
+ * Your Dice Block's row now (nothing hidden: greyed with why): live on your turn; "Used" once rolled; never in check; greyed when nothing
+ * on it can land now (the view's `nothing`, the runner's diceRollable: the review of #1305, m4). `holder`: solo's "you", or your account.
  */
 export function diceRow(match: GameView, holder: string | null): DiceRow | null {
   const mine = dicePlay(match.boss, holder);
@@ -444,5 +451,6 @@ export function diceRow(match: GameView, holder: string | null): DiceRow | null 
   if (mine.roll) return { state: "used", note: "Dice Block. Used on this floor." };
   if (match.phase.kind !== "play") return { state: "turn", note: "Dice Block. Wait for your turn." };
   if (inCheck(match.phase.board.fen)) return { state: "check", note: "Dice Block. Not while you're in check." };
+  if (mine.nothing) return { state: "nothing", note: "Dice Block. Nothing can land now." };
   return { state: "roll", note: "Dice Block. Doesn't use your turn." };
 }

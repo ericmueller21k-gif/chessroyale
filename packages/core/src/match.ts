@@ -272,6 +272,11 @@ export interface TowerItemPlay {
   gone?: true;
   /** The Dice Block (Dec 6; chess tower-dice.ts): its roll once rolled, and what it did once it landed. */
   roll?: DiceRoll;
+  /**
+   * A Dice Block not rolled yet, on your turn: nothing on it can land now (the view's only, the runner's diceRollable; the God King's menu
+   * greys Roll and says why: the review of #1305, m4).
+   */
+  nothing?: true;
 }
 
 /**

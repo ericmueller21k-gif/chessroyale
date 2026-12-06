@@ -6,6 +6,7 @@ import {
   MatchRunner,
   NO_MARKS,
   applyMove,
+  diceAny,
   diceCan,
   diceHeldSquares,
   diceMarks,
@@ -223,6 +224,17 @@ describe("the Dice Block: where each face and move may land (pure, over many see
     // (Plenty still land, and the hidden squares left some out.)
     expect(seen).toBeGreaterThan(200);
     expect(left).toBeGreaterThan(20);
+  });
+
+  it("m4: diceAny (the menu's question, stopping at the first that can) answers as diceCan does; with nothing that can land, no", () => {
+    for (const [n, fen] of all.slice(0, 60).entries()) {
+      const crowd = fen.split(" ")[1] as "w" | "b";
+      const marks = n % 2 ? NO_MARKS : { ...NO_MARKS, hidden: new Set([..."abcdefgh"].flatMap((f) => ["1", "2", "3", "4", "5", "6", "7", "8"].map((r) => f + r)).filter((_, i) => i % 3 === n % 3)) };
+      expect(diceAny(fen, crowd, 4, n, marks), fen).toBe(diceCan(fen, crowd, 4, n, marks).faces.length > 0);
+    }
+    const everywhere = { ...NO_MARKS, hidden: new Set([..."abcdefgh"].flatMap((f) => ["1", "2", "3", "4", "5", "6", "7", "8"].map((r) => f + r))) };
+    expect(diceAny(all[0]!, all[0]!.split(" ")[1] as "w" | "b", 4, 0, everywhere)).toBe(false);
+    expect(diceCan(all[0]!, all[0]!.split(" ")[1] as "w" | "b", 4, 0, everywhere).faces).toEqual([]);
   });
 
   it("what can land: a face or move only with a candidate; the boss face only with a move", () => {

@@ -479,7 +479,16 @@ export function rollDice(b: Battle, holder: string, env: DiceEnv): DiceRoll | nu
   return r;
 }
 
-/** Whether a roll can be made now, for the menu (diceRefusal "nothing" too: worked out only when asked, as it reads the board). */
+/**
+ * Whether anything on the cube can land now (diceCan has a face): the same answer, but it stops at the first move or face that can,
+ * the holds first (one look at his moves each), so the menu can ask on every turn.
+ */
+export function diceAny(fen: string, crowd: Side, seed: number, at: number, marks: ItemMarks = NO_MARKS): boolean {
+  const moves = [...DICE_MOVES].sort((a, b) => Number(!diceMove(a).hold) - Number(!diceMove(b).hold));
+  return moves.some((m) => moveCandidates(m, fen, crowd, seed, at, marks, 1).length > 0) || DICE_FACES.some((f) => f !== "boss" && pieceCandidates(f, fen, crowd, seed, at, marks, 1).length > 0);
+}
+
+/** Whether a roll can be made now, for the menu (diceRefusal, and "nothing": nothing can land, diceAny: worked out only on your turn). */
 export function diceRollable(b: Battle, holder: string, env: DiceEnv): DiceRefusal | null {
   const why = diceRefusal(b, holder);
   if (why) return why;
@@ -487,8 +496,7 @@ export function diceRollable(b: Battle, holder: string, env: DiceEnv): DiceRefus
   const fen = boardOf(b).fen;
   const i = b.settings.towerItems!.findIndex((c) => c.item === DICE_ITEM && c.holder === holder);
   const seed = b.settings.towerItems![i]!.seed ?? boss.powers!.seed;
-  const can = diceCan(fen, boss.crowdSide, seed, boss.crowdMoves, marksOf(env, b, fen));
-  return can.faces.length ? null : "nothing";
+  return diceAny(fen, boss.crowdSide, seed, boss.crowdMoves, marksOf(env, b, fen)) ? null : "nothing";
 }
 
 /** What the step asks: whose roll (its place in settings.towerItems), what came up, and where or what it may land as. */

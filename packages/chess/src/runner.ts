@@ -1,4 +1,5 @@
 import {
+  DICE_ITEM,
   alivePlayers,
   isTeamMatch,
   openingPlies,
@@ -2453,8 +2454,13 @@ export class MatchRunner {
 
   private buildBossView(b: BossState, justKilled: string | null): NetBoss {
     const one = this.oneBossView(b, justKilled);
-    // (The Battle Tower's items on this floor and their landings (tower-items.ts): the side's, at the view's top level.)
-    const view = this.settings.towerItems?.length ? { ...one, towerItems: itemsOf(this.battle) } : one;
+    // (The Battle Tower's items on this floor and their landings (tower-items.ts): the side's, at the view's top level. A Dice Block not
+    // rolled, on your turn, with nothing on it that can land: `nothing`, so every screen's menu greys Roll with why (diceRollable, worked
+    // out once a view; the review of #1305, m4).)
+    const items = this.settings.towerItems?.length
+      ? itemsOf(this.battle).map((p) => (p.item === DICE_ITEM && !p.roll && !p.gone && diceRollable(this.battle, p.holder, towerSteps(this).env) === "nothing" ? { ...p, nothing: true as const } : p))
+      : null;
+    const view = items ? { ...one, towerItems: items } : one;
     const own = this.state.bosses;
     if (!this.several() || !own) return view;
     // (Several bosses: each one's own part, in the order dealt (his bar, his marks, his own ice: the screens draw each boss from his own,
