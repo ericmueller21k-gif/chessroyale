@@ -314,3 +314,5 @@ Paste into every helper brief, under "Before you start":
   locally, Eric's rules and guard tests, lessons, other branches on the same files, a lane hint). Before pushing, run
   `node scripts/impact.mjs --diff`. In your final report, say what it printed that you used, what it missed or got wrong, and about
   how long it saved or cost you (Eric asked for a report on the first helpers that use it).
+
+- **American words in chat too (Eric, Dec 6):** "dearer" confused him (it means pricier). No dearer, whilst, amongst, fortnight, sat/stood for sitting/standing. docs/rules/writing.md.

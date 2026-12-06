@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 6 05:22: Eric couldn't read "the dearer Knight" (British for pricier). writing.md now lists British words to avoid; #1288 (light) fixes the live uses. Write American words in chat too.
 - Dec 6 05:16: #1287 impact map 2 MERGED on green (38/0/0, flaky 0). Main's run covers it.
 - Dec 6 05:06: Country flags build started (xhigh, alone): session_01JuCWRtxQioaa2EAkaHjtJ4, branch claude/country-flags, PR body to notes/country-flags-pr.md. Dice Block + v2 design run after it (if Eric answers), since xhigh runs alone.
 - Dec 6 05:06: main green on #1283's merge (1372/0/0): piece items LIVE, Eric told. Impact map round 2 → PR #1287 (light lane), watching. Dice Block + v2 design wait on Eric's "by the API" answer.
