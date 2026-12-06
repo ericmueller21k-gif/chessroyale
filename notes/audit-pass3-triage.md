@@ -97,3 +97,19 @@ sends local mutes only, duplicated fetch/socket loops).
 
 ## Order
 The #1249 reviewer (xhigh) runs now. Then R1 (Eric, Dec 5: turn on ranked 50 v 50 and Squads; takes items 1 and 2: notes/briefs/mode-ranks-live.md, xhigh alone), then R2 (their screens, hub, mockup first) beside A or B+C, then A, B+C, D, E (E can run beside B or C: high). Should-fix after.
+
+## Items 50-53 (pass 3-6, settings; doc modified Dec 5 22:51; triaged Dec 6 00:20 against main)
+- 50 real: nothing checked GLOBAL_CHAT_BOTS / SHOP_FREE at launch. Fixed in #1281 (launch-flags test). BOSS_ADMIN_FIRST and PAYMENTS.live
+  stay Eric's launch-day switches. MODE_RANKS_LIVE is already on (Dec 5), so that part of the item is stale.
+- 51 real: ALERTS.playRoutes missed /api/tower, /api/events, /api/town/. Fixed in #1281.
+- 52.1 (guests in the town: GUEST says locked out, TOWN_AFK.guestTownSec 30 still runs): should. Check the server's /api/town/here gate
+  and settle on one rule. Goes with job C.
+- 52.2 (solo Boss alone completes the boss / bossWin quests although QUESTS says online only): should, with 3/12/16 (solo results are the
+  device's word).
+- 52.3 (BOSS_CHECK trusts client nps / tablet for picking boss hosts): should, with 32.1.
+- 53 slow week: CROWD_PRE_REWORK and RAID_SETTINGS don't unset crowdMidgame (check whether raids are meant to have midgame votes first),
+  dead settings, stale comments.
+
+## Status Dec 6 00:20
+Jobs A-E have not started: Dec 5 went to Eric's asks (R1/R2 mode ranks, riders, result row, tower shop). Order from here: tower shop
+step 2 (xhigh, running) -> country flags build (xhigh) -> A (xhigh) -> D (xhigh). High slot: seal (running) -> epic landing -> C -> B -> E.
