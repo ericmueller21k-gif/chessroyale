@@ -126,7 +126,7 @@ export function pieceItemWait(id: PieceItemId): string {
     case "extra-pawn":
       return "Waiting: a pawn lost";
     case "reinforcement-bishop":
-      return `Waiting: move ${s.bishopAfter}`;
+      return s.bishopBehind === 1 ? "Waiting: a pawn down" : `Waiting: ${s.bishopBehind} pawns down`;
     case "comeback-knight":
       return `Waiting: ${s.knightBehind} pawns behind`;
   }

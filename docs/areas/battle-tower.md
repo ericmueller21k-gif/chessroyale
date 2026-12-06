@@ -204,7 +204,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **The three** (Eric: "the player never places anything; our engine picks where a piece lands, so it brings you back without being
   instantly game-winning"; numbers `TOWER_SHOP.pieces`): the **Extra Pawn** lands once you have fewer than 8 pawns (a ninth is a position no
   game can reach, which the engine refuses), on your third rank in front of a pawn of yours; the **Reinforcement Bishop** after your
-  `bishopAfter`th move (10), on your back rank; the **Comeback Knight** after your `knightAfter`th (12) while you're `knightBehind` (2) pawns
+  `bishopAfter`th move (10) while you're `bishopBehind` (1) pawn or more behind in material, on your back rank; the **Comeback Knight** after your `knightAfter`th (12) while you're `knightBehind` (2) pawns
   or more behind in material, on your half of the board. Never while you're in check.
 - **Where (chess `tower-items.ts`):** the squares its rule allows, empty and with no boss's mark (the board layer's square marks: pies,
   plants, fire, dough), where the position is one the engine reads (`stockfishRefuses`: no check on his king, never more pieces than
@@ -213,7 +213,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   list); `looks` (8) of them in a seeded order, each searched at `nodes` (20,000). The engine takes the gain (your expected score after
   against before, both your move, in pawns of log-odds, as Alfil's Slam measures) in `swing` (1 to 2) nearest `target` (1.5), else the
   one nearest the window (`pickItem`). Measured from level positions: a pawn 0.55 to 2.09; a bishop or knight 6.4 to 7.9 (a piece up
-  reads as nearly won: the Bishop's open question for Eric, [the decision](../decisions/2026-12-05-tower-piece-items.md), call 4).
+  reads as nearly won, so both wait until you're behind: [the decision](../decisions/2026-12-05-tower-piece-items.md), call 4).
 - **In the match:** the runner's own step (`itemStep`, offered by `MatchRunner.dueStep` as your turn begins, after any boss's step; not a
   boss's sheet), so it runs as every step does: solo on this device's engines (`play`), a party floor's room asking its host
   (`answerStep` by the kind `towerItem`; the server lands only one of its own squares, anything else the first of them, as with no engine).

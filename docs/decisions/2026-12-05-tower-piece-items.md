@@ -17,8 +17,10 @@ Calls made (Eric can override any):
 4. **What the window can and can't hold** (measured, real Stockfish at 20,000 nodes, 12 positions near level: chess `tower-items.test.ts`):
    the pawn lands between 0.55 and 2.09 pawns. A bishop or a knight is a whole piece: from a level position the engine reads a piece up as
    nearly won (6.4 to 7.9), so the window only makes it take the square worth least. The Knight lands only when you're 2 pawns behind, so
-   it brings you back. **The Bishop lands after move 10 whatever the score, and in a level game it puts you a piece up: for Eric to
-   weigh.** If that's too strong, the Bishop can wait until you're behind as the Knight does (one rule in `itemRuleHolds`).
+   it brings you back. The Bishop as first built landed after move 10 whatever the score, a whole piece up in a level game. **The
+   director's call (Dec 6): it waits until you're also a pawn or more behind in material (`bishopBehind`, 1),** because Eric's goal was
+   a piece that "brings you back without being instantly game-winning". A pawn down, a bishop puts you at most 2 pawns up in material,
+   and the Knight (2 behind) at most 1. The top line says "Waiting: a pawn down" (it fits a 360 px phone's line: 216 px of the 228).
 5. **"2 pawns behind" is material** (pawn 1, knight and bishop 3, rook 5, queen 9), not the engine's score: the same on every device and
    the server with no search, and what the top line can say plainly.
 6. **The Knight's squares are your half of the board** (your ranks 1 to 4); the design didn't say where it lands.

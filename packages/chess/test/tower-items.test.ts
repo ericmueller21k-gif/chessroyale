@@ -93,14 +93,16 @@ describe("tower items: where a piece may land (pure, over many seeded positions)
     }
   });
 
-  it("the rules: never in check; the pawn only below 8 pawns; the bishop after move 10; the knight after move 12 and 2 pawns behind", () => {
+  it("the rules: never in check; the pawn only below 8 pawns; the bishop after move 10 and a pawn behind; the knight after move 12 and 2 pawns behind", () => {
     const start = new Chess().fen();
     expect(itemRuleHolds("extra-pawn", start, "w", 30)).toBe(false);
     expect(itemCandidates("extra-pawn", start, "w", 1, 0)).toEqual([]);
     const noE = "rnbqkbnr/pppppppp/8/8/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1";
     expect(itemRuleHolds("extra-pawn", noE, "w", 0)).toBe(true);
-    expect(itemRuleHolds("reinforcement-bishop", start, "w", TOWER_SHOP.pieces.bishopAfter - 1)).toBe(false);
-    expect(itemRuleHolds("reinforcement-bishop", start, "w", TOWER_SHOP.pieces.bishopAfter)).toBe(true);
+    // (Level material: the Bishop waits, so it never puts you a whole piece up; a pawn down after move 10, it lands. Dec 6.)
+    expect(itemRuleHolds("reinforcement-bishop", start, "w", 30)).toBe(false);
+    expect(itemRuleHolds("reinforcement-bishop", noE, "w", TOWER_SHOP.pieces.bishopAfter - 1)).toBe(false);
+    expect(itemRuleHolds("reinforcement-bishop", noE, "w", TOWER_SHOP.pieces.bishopAfter)).toBe(true);
     // (Two pawns down: White without its a- and b-pawns.)
     const down2 = "rnbqkbnr/pppppppp/8/8/8/8/2PPPPPP/RNBQKBNR w KQkq - 0 1";
     expect(itemRuleHolds("comeback-knight", down2, "w", TOWER_SHOP.pieces.knightAfter - 1)).toBe(false);
@@ -152,7 +154,7 @@ describe("tower items: in the match (the runner's step, the boss kit's checks on
         if (lands) {
           landed[item] = (landed[item] ?? 0) + 1;
           const l = plays[0]!.landed!;
-          // (It landed on a turn its rule held: the bishop never before move 10, the knight never before move 12.)
+          // (It landed on a turn its rule held: the bishop never before move 10, the knight never before move 12; both only when behind.)
           if (item === "reinforcement-bishop") expect(l.at).toBeGreaterThanOrEqual(TOWER_SHOP.pieces.bishopAfter);
           if (item === "comeback-knight") expect(l.at).toBeGreaterThanOrEqual(TOWER_SHOP.pieces.knightAfter);
           expect(l.piece).toBe(item === "extra-pawn" ? "p" : item === "reinforcement-bishop" ? "b" : "n");
@@ -160,9 +162,10 @@ describe("tower items: in the match (the runner's step, the boss kit's checks on
           expect(r!.bossView()!.towerItems?.[0]?.landed?.square).toBe(l.square);
         }
       }
-    // (The pawn and the bishop land in most battles; the knight only where the crowd fell behind.)
+    // (The pawn lands in most battles; the bishop and the knight only where the crowd fell behind, and the bishop, a pawn down, in one
+    // of these at least.)
     expect(landed["extra-pawn"] ?? 0).toBeGreaterThanOrEqual(3);
-    expect(landed["reinforcement-bishop"] ?? 0).toBeGreaterThanOrEqual(3);
+    expect(landed["reinforcement-bishop"] ?? 0).toBeGreaterThanOrEqual(1);
   }, 240_000);
 
   it("online: the host's answer must be one of the server's squares; anything else lands the first (the fallback), and a party's two items land one at a time", async () => {

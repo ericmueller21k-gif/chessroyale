@@ -29,6 +29,7 @@ export interface ItemSettings {
   looks: number;
   nodes: number;
   bishopAfter: number;
+  bishopBehind: number;
   knightAfter: number;
   knightBehind: number;
   pawnLogit: number;
@@ -55,7 +56,7 @@ const yourRank = (side: Side, n: number) => (side === "w" ? n : 9 - n);
 
 /**
  * Whether a piece item's own rule holds now (TOWER_SHOP.pieces), the crowd (`crowd`) to move in `fen` with `crowdMoves` made: never in
- * check; the Extra Pawn once it has fewer than 8 pawns, the Bishop after its `bishopAfter`th move, the Knight after its `knightAfter`th
+ * check; the Extra Pawn once it has fewer than 8 pawns, the Bishop after its `bishopAfter`th move while it's `bishopBehind` pawns or more behind, the Knight after its `knightAfter`th
  * while it's `knightBehind` pawns or more behind in material.
  */
 export function itemRuleHolds(id: PieceItemId, fen: string, crowd: Side, crowdMoves: number, s: ItemSettings = SETTINGS, now = false): boolean {
@@ -66,7 +67,7 @@ export function itemRuleHolds(id: PieceItemId, fen: string, crowd: Side, crowdMo
     case "extra-pawn":
       return [...(fen.split(" ")[0] ?? "")].filter((c) => c === letter(crowd, "p")).length < 8;
     case "reinforcement-bishop":
-      return crowdMoves >= s.bishopAfter;
+      return crowdMoves >= s.bishopAfter && materialOf(fen, other(crowd)) - materialOf(fen, crowd) >= s.bishopBehind;
     case "comeback-knight":
       return crowdMoves >= s.knightAfter && materialOf(fen, other(crowd)) - materialOf(fen, crowd) >= s.knightBehind;
   }

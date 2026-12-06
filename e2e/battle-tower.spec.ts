@@ -1164,7 +1164,7 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
   await intoTower(page, "&item=1");
   const uid = await pageAccountId(page);
   const ITEMS = [
-    { id: "reinforcement-bishop", piece: "B", ranks: [1], wait: `Waiting: move ${TOWER_SHOP.pieces.bishopAfter}` },
+    { id: "reinforcement-bishop", piece: "B", ranks: [1], wait: "Waiting: a pawn down" },
     { id: "comeback-knight", piece: "N", ranks: [1, 2, 3, 4], wait: `Waiting: ${TOWER_SHOP.pieces.knightBehind} pawns behind` },
     { id: "extra-pawn", piece: "P", ranks: [3], wait: "Waiting: a pawn lost" },
   ] as const;
