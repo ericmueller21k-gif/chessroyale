@@ -2933,7 +2933,8 @@ export class Renderer {
   /** A piece's picture (`paintPiece`), the picture service's: asked for on the loading screen, each kind and side (null until made). */
   private pieceImg(kind: string, light: boolean): HTMLCanvasElement | null {
     const key = (light ? PIECE_KEYS.l : PIECE_KEYS.d)[kind]!;
-    return this.svc.ask(PIC_GROUP.text, key, 0, () => ({ cv: this.paintPiece(kind, light) }), true)?.cv ?? null;
+    const t = this.svc.touch<{ cv: HTMLCanvasElement }>(key, 0);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, key, 0, () => ({ cv: this.paintPiece(kind, light) }), true))?.cv ?? null;
   }
   /** A piece in pixels (TABLE_PIECES: its fill shaded on the right, an outline round it). */
   private paintPiece(kind: string, light: boolean): HTMLCanvasElement {
@@ -2966,7 +2967,8 @@ export class Renderer {
    * once (Nov 25: before, each second's face was a picture of its own, made and uploaded as it ticked).
    */
   private clockStrip(): HTMLCanvasElement | null {
-    return this.svc.ask(PIC_GROUP.text, "clock", 0, () => ({ cv: this.paintClock() }), true)?.cv ?? null;
+    const t = this.svc.touch<{ cv: HTMLCanvasElement }>("clock", 0);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, "clock", 0, () => ({ cv: this.paintClock() }), true))?.cv ?? null;
   }
   private paintClock(): HTMLCanvasElement {
     const ink = TABLE_CLOCK_INK;
@@ -3544,7 +3546,10 @@ export class Renderer {
   private namePic(i: number, size: number): NameArt | null {
     const S = picSize(this.nameSizes(), size);
     const keys = (this.nameKeys[i] ??= []);
-    return this.svc.ask(PIC_GROUP.text, (keys[S] ??= `name|${i}|${S}`), this.labelStamp(NAME_FONT[S]!), () => this.paintName(i, S), true) ?? this.nearPic<NameArt>(keys, 0, keys.length, S);
+    const key = (keys[S] ??= `name|${i}|${S}`);
+    const stamp = this.labelStamp(NAME_FONT[S]!);
+    const t = this.svc.touch<NameArt>(key, stamp);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, key, stamp, () => this.paintName(i, S), true)) ?? this.nearPic<NameArt>(keys, 0, keys.length, S);
   }
   private readonly nameKeys: string[][] = [];
   /**
@@ -3588,7 +3593,8 @@ export class Renderer {
 
   /** A home's sign's lettering at its font's own pixels (sign-font.ts): the picture service's, made once (null until then); drawn `s` times over (writeSign, writeSignT). */
   private signArt(sg: (typeof this.signs)[number]): HTMLCanvasElement | null {
-    return this.svc.ask(PIC_GROUP.text, sg.key, 0, () => ({ cv: renderLines(sg.lines, sg.w, sg.h, 1, SIGN_INK) }), true)?.cv ?? null;
+    const t = this.svc.touch<{ cv: HTMLCanvasElement }>(sg.key, 0);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, sg.key, 0, () => ({ cv: renderLines(sg.lines, sg.w, sg.h, 1, SIGN_INK) }), true))?.cv ?? null;
   }
 
   /**
@@ -3682,13 +3688,15 @@ export class Renderer {
     if (!("img" in look) && !look.ready) return false;
     let key = this.lookKeys.get(look);
     if (!key) this.lookKeys.set(look, (key = `look|${++this.nLooks}`));
-    return !!this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cvs: "img" in look ? [upName(look.img, "dressed pawn"), ...(look.loop?.frames ?? []).map((c) => upName(c, "dressed pawn frame"))] : look.pictures() }));
+    const t = this.svc.touch(key, 0);
+    return !!(t !== undefined ? t : this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cvs: "img" in look ? [upName(look.img, "dressed pawn"), ...(look.loop?.frames ?? []).map((c) => upName(c, "dressed pawn frame"))] : look.pictures() })));
   }
 
   /** A pawn's picture (`pawnImage`) once it's on the GPU: the picture service's, asked for as its person comes (null until then: not drawn). */
   private pawnPic(side: "light" | "dark", tint: string | null): HTMLCanvasElement | null {
     const key = tint ? (this.pawnKeys.get(tint) ?? this.pawnKeys.set(tint, [`pawn|light|${tint}`, `pawn|dark|${tint}`]).get(tint)!)[side === "light" ? 0 : 1]! : side === "light" ? "pawn|light" : "pawn|dark";
-    return this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cv: pawnImage(side, tint) }), true)?.cv ?? null;
+    const t = this.svc.touch<{ cv: HTMLCanvasElement }>(key, 0);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.looks, key, 0, () => ({ cv: pawnImage(side, tint) }), true))?.cv ?? null;
   }
   private readonly pawnKeys = new Map<string, [string, string]>();
 
@@ -4029,7 +4037,10 @@ export class Renderer {
       this.tagKeys.set(text, (keys = []));
     }
     const k0 = TAG_KINDS.indexOf(kind) * TAG_KEY_SPAN;
-    return this.svc.ask(PIC_GROUP.text, (keys[k0 + S] ??= tagKey(kind, S, text)), this.labelStamp(TAG_FONT[S]!), () => this.paintTag(text, S, kind)) ?? this.nearPic<TagArt>(keys, k0, TAG_KEY_SPAN, S);
+    const key = (keys[k0 + S] ??= tagKey(kind, S, text));
+    const stamp = this.labelStamp(TAG_FONT[S]!);
+    const t = this.svc.touch<TagArt>(key, stamp);
+    return (t !== undefined ? t : this.svc.ask(PIC_GROUP.text, key, stamp, () => this.paintTag(text, S, kind))) ?? this.nearPic<TagArt>(keys, k0, TAG_KEY_SPAN, S);
   }
 
   /**
