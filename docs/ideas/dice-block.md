@@ -204,3 +204,8 @@ can land. A floor's first roll is often in this state.
 - The greyed menu row (not your turn, or in check) is described, not pictured.
 - Gold Plate, the Lock-on Shot and the Folio powers weren't measured (they're out for the reasons above).
 - The measure took 12 positions at one node budget, once.
+
+## Eric's answers (Dec 6)
+1. A floor's first rolls always being a boss move is fine.
+2. The freezes work exactly as each boss's own power does: no longer durations.
+3. Eric will try it on his iPhone once it's built.
