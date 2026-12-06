@@ -688,6 +688,8 @@ function setUp(): TablePiece[] {
 /** The street town's chase camera (round 4): its phone and computer sets in place of the town's. */
 /** The street town's camera this frame: its zoom steps' numbers blended at the step it's at (feel.ts streetZoomSteps). */
 const STREET_CAMS = { tall: { ...TOWN_FEEL.camStreetTall }, wide: { ...TOWN_FEEL.camStreetWide } };
+/** The zoom step STREET_CAMS were last worked out at (NaN: never): the same step again, nothing to work out (camera.ts `setView`). */
+let streetCamsAt = NaN;
 
 /** (The picture service's) The "zzz"'s glyph. */
 const zzzPic = () => ({ cv: zzzGlyph() });
@@ -1155,10 +1157,10 @@ export class Renderer {
     this.camX = camX;
     this.camY = camY;
     this.heading = heading;
-    stepCams(TOWN_FEEL.streetZoomSteps, zoom, STREET_CAMS);
+    if (zoom !== streetCamsAt) stepCams(TOWN_FEEL.streetZoomSteps, (streetCamsAt = zoom), STREET_CAMS);
     // (The street town's zoom is its steps' blended numbers: no zoom-out factors over them.)
     const z = 0;
-    setView(this.view, W, H, z, 1, 0, 0, STREET_CAMS);
+    setView(this.view, W, H, z, 1, 0, 0, STREET_CAMS, streetCamsAt);
     setHeading(this.view, heading);
     this.lens(z);
     // (What the rows let you see, round 4: from your square and the camera's, at the in step and the mockup's (1, round 4's default). Not
@@ -1295,7 +1297,7 @@ export class Renderer {
     const cE = c1 + ((T + B) / 2 - c1) * c.e;
     const x1 = x0 + w / 2;
     const xE = x1 + (X - x1) * c.e;
-    setView(v, W, H, zoom, mag, cE - v.cy - mag * (c1 - v.cy), xE - W / 2 - mag * (x1 - W / 2), STREET_CAMS);
+    setView(v, W, H, zoom, mag, cE - v.cy - mag * (c1 - v.cy), xE - W / 2 - mag * (x1 - W / 2), STREET_CAMS, streetCamsAt);
     this.lensMag = mag;
     this.statueDz = dz - 0.25;
   }
