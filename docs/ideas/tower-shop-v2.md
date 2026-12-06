@@ -225,8 +225,9 @@ King's menu and on the shop's shelf.
 
 **What it shows.** You use it from the God King's menu, on your turn, and it doesn't use your move.
 
-- The board shows the 3 best moves now as numbered arrows: 1 gold, 2 silver and 3 bronze.
-- The menu's box turns into the three lines, each its move and the next three half-moves, for example "1 Nxe5 dxe5 Qh5+".
+- It's the 50 v 50 power-up as it is today (Eric, Dec 6: "we should just be reusing the arrows that we already used"): the same 3 arrows
+  with the engine's numbers on them, drawn by the same code (`showHints` and `hintsFrom` in solo, `top.get` online). Nothing new is drawn:
+  no medal colors, no lines of moves in the menu. (Mockup 4 drew its own arrows and lines; that look is dropped.)
 - When a boss power limits your moves, it shows the best 3 of the moves allowed, as the power-up does.
 - It shows until your move goes in or your time runs out. The clock doesn't stop.
 
@@ -263,7 +264,7 @@ the same search, so nothing extra is searched. One player's help is never the se
 - anticheat `boss-guard.ts` (the reason line names helps)
 - app `solo.ts` and `net.ts` (the use, reusing `showHints`)
 - app `components/BossDock.tsx` (the menu row)
-- a small `CrystalBall.tsx` (the arrows and the lines, reusing the power-up's hints view)
+- no new component: the board's existing power-up hints (the arrows and their numbers) show the Crystal Ball's moves
 - docs `fairplay.md` ("Recording", "The boss results guard") and `battle-tower.md`
 
 ## The God King's menu
