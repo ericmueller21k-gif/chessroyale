@@ -145,6 +145,29 @@ function preOf(b: BoxInst, box: TownBox): BoxPre {
 }
 
 /**
+ * (Dec 6, the see-through buildings) Whether box `b` stands between the camera `v` (focused on camX, camY) and you: its footprint (its
+ * front's ends and its back's) reaches nearer the camera than `cut` (camera-frame squares ahead of the focus, as planBox's) and across
+ * the line from the camera to you, within `half` squares of it either side. Such a box is left out whole; every other is drawn whole.
+ */
+export function betweenCamAndYou(b: BoxInst, v: View, camX: number, camY: number, cut: number, half: number): boolean {
+  const W = preOf(b, b.box).walls;
+  const ox = wrapFX(b.fx - camX) - b.fx;
+  const oy = wrapFY(b.fy - camY) - b.fy;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  for (const k of [0, 2, 18, 20]) {
+    toCam(v, W[k]! + ox, W[k + 1]! + oy, cq);
+    z0 = Math.min(z0, cq.dz);
+    z1 = Math.max(z1, cq.dz);
+    x0 = Math.min(x0, cq.dx);
+    x1 = Math.max(x1, cq.dx);
+  }
+  return z0 < cut && z1 > -v.back && x0 < half && x1 > -half;
+}
+
+/**
  * Where a picture `w` px wide stands, centred on (cx, cy) along its front line facing `facing`: its left edge, the way along it (left to
  * right as you face it) and the way back.
  */
