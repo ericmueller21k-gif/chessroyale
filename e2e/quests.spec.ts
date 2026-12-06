@@ -359,6 +359,16 @@ test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows don
     for (const x of g.gaps) expect(Math.abs(x.px - g.token), `360 × 640: ${x.between}: ${x.px.toFixed(1)} px`).toBeLessThanOrEqual(2);
     expect(full - (await foot()), "360 × 640: the quest rows end at least 50 px higher").toBeGreaterThanOrEqual(50);
     await expect(page.getByRole("button", { name: "Play again" })).toBeAttached();
+    // (Dec 6, Eric: "for these really small phones ... just do what's the easiest fix"; docs/decisions/2026-12-06-small-phones.md. A plain
+    // boss battle's result, its two stacked buttons under the boss row, ran about 80 px below: the boss and your pawn are drawn smaller
+    // there, together, so the whole screen through its last button is inside the 640 px window. Scrolled or not: its place in the page.)
+    const last = await page.evaluate(() => {
+      const bs = [...document.querySelectorAll<HTMLElement>(".es-screen .actions .btn")];
+      let scrolled = 0;
+      for (let e: HTMLElement | null = bs[0] ?? null; e; e = e.parentElement) scrolled += e.scrollTop;
+      return Math.max(...bs.map((b) => b.getBoundingClientRect().bottom)) + scrolled;
+    });
+    expect(last, "360 × 640: the last button inside the window").toBeLessThanOrEqual(640);
   }
   // Home: both done (their bars full, a check, "Done!"); no reroll on a finished daily.
   await page.getByRole("button", { name: "Home", exact: true }).click();
