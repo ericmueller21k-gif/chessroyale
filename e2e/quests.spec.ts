@@ -344,7 +344,7 @@ test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows don
   await toast.getByRole("button", { name: "▶ OK" }).click();
   await expect(toast).toHaveCount(0);
   // A short phone with these two quest rows (Dec 6; docs/decisions/2026-12-06-result-small-phone.md): a Battle Tower floor's result ran
-  // 36 px below the fold at 360 × 640. On a window 700 px tall or less the stack is the same, tighter: one 6 px gap between its containers,
+  // 36 px below the fold at 360 × 640. On a window 650 px tall or less the stack is the same, tighter: one 6 px gap between its containers,
   // and the quest rows' foot at least 50 px higher than with the full spacing (just over that height, 360 × 701), so the floor's line and
   // its button fit. Every container still there.
   if (testInfo.project.name === "phone") {
