@@ -8304,6 +8304,15 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   width: 28px;
   height: 28px;
 }
+/* A boss's own drawn crate (Dec 6; scripts/bake-boss-crates.ts): its room's pixels, crisp, filling its box (the row's, the choice's,
+   the page's stage, the bonus card's). */
+.boss-crate-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
 .boss-crate-row.none,
 .series-crate-row.none,
 .boss-pick-row.none {
@@ -8578,6 +8587,49 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   place-items: center;
   padding: 16px;
   background: rgba(0, 0, 0, 0.45);
+}
+/*
+ * The pop-up in the crate room's own look (Eric, Dec 6: "It looks nothing like our game pattern"): the confirm card's size and place,
+ * dressed as the room (its dark glow in the crate's color, --room from the page), the page's pixel heading, the room's text colors, a
+ * Cancel like the stage's back button and the page's gold Open. The same in light and dark mode, as the room is. Only this pop-up:
+ * every other Confirm keeps the app's card.
+ */
+.crate-confirm-overlay .mm-confirm {
+  --text: #eef0ff;
+  --muted: #aab1e2;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 18px;
+  background: radial-gradient(130% 110% at 50% 0%, color-mix(in srgb, var(--room) 72%, #070814) 0%, color-mix(in srgb, var(--room) 32%, #070814) 58%, #0a0b18 100%);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.55),
+    0 0 28px color-mix(in srgb, var(--room) 45%, transparent);
+}
+.crate-confirm-overlay .mm-confirm .mm-confirm-title {
+  justify-content: center;
+  margin-bottom: 10px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-shadow: 2px 2px 0 #000;
+}
+.crate-confirm-overlay .mm-btn {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  color: #eef0ff;
+  font-weight: 700;
+}
+.crate-confirm-overlay .mm-btn.mm-go {
+  border: 0;
+  color: #2a1a00;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  background: linear-gradient(#ffd866, #e9a91d);
+  box-shadow:
+    0 4px 0 #9a6a00,
+    0 0 18px rgba(255, 204, 77, 0.35);
 }
 /*
  * The crate room (Eric, Dec 2; docs/decisions/2026-12-02-crate-page-v2.md): every crate's page as a dark stage in the crate's own

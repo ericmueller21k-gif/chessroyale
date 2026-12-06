@@ -351,17 +351,11 @@ function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate:
   );
 }
 
-/** A boss crate's row (Eric, Nov 2: bought in its boss's shop, held until opened here): its boss's token on the corner, greyed at none. */
+/** A boss crate's row (Eric, Nov 2: bought in its boss's shop, held until opened here): its boss's own crate (Dec 6), greyed at none. */
 function BossCrateRow({ crate: c, held: n, bonus = 0, onOpen }: { crate: BossCrateDef; held: number; bonus?: number; onOpen: () => void }) {
-  const { Crate } = CRATE_LOOKS[c.look];
   return (
     <button type="button" class={`ff-window crate-row boss-crate-row${n ? "" : " none"}`} data-crate={c.id} data-held={n} onClick={onOpen}>
-      <span class="crate-row-art">
-        <Crate />
-        <span class="crate-row-token">
-          <TokenArt boss={c.boss} />
-        </span>
-      </span>
+      <BossCrateArt crate={c} />
       <span class="crate-row-text">
         <strong>{c.name}</strong>
         <span class="crate-row-blurb">{c.blurb}</span>
@@ -474,12 +468,15 @@ function TokenStock({ tokens, admin }: { tokens: Record<string, number>; admin: 
  */
 function BossPickRow({ picks, onOpen }: { picks: number; onOpen: () => void }) {
   const [first] = pickableBossCrates();
-  const Crate = first ? CRATE_LOOKS[first.look].Crate : BetaCrateArt;
   return (
     <button type="button" class={`ff-window crate-row boss-pick-row${picks ? "" : " none"}`} data-picks={picks} onClick={onOpen}>
-      <span class="crate-row-art">
-        <Crate />
-      </span>
+      {first ? (
+        <BossCrateArt crate={first} />
+      ) : (
+        <span class="crate-row-art">
+          <BetaCrateArt />
+        </span>
+      )}
       <span class="crate-row-text">
         <strong>{picks ? (picks === 1 ? "Choose your boss crate" : `Choose your ${picks} boss crates`) : "Boss crate choice"}</strong>
         <span class="crate-row-blurb">Every {XP.bossCrateEvery}th level, you pick a boss's crate. It opens without tokens or a key.</span>
@@ -521,20 +518,12 @@ function BossPickPage({ onBack }: { onBack: () => void }) {
         {said ?? (picks ? `${picks} to choose.` : `None to choose. Your next is at level ${Math.ceil((levelNow() + 1) / XP.bossCrateEvery) * XP.bossCrateEvery}.`)}
       </p>
       <div class="boss-pick-grid">
-        {pickableBossCrates().map((c) => {
-          const { Crate } = CRATE_LOOKS[c.look];
-          return (
-            <button type="button" key={c.id} class="ff-window boss-pick" data-crate={c.id} disabled={!picks || busy} onClick={() => choose(c)}>
-              <span class="crate-row-art">
-                <Crate />
-                <span class="crate-row-token">
-                  <TokenArt boss={c.boss} />
-                </span>
-              </span>
-              <span class="boss-pick-name">{c.name}</span>
-            </button>
-          );
-        })}
+        {pickableBossCrates().map((c) => (
+          <button type="button" key={c.id} class="ff-window boss-pick" data-crate={c.id} disabled={!picks || busy} onClick={() => choose(c)}>
+            <BossCrateArt crate={c} />
+            <span class="boss-pick-name">{c.name}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -1140,8 +1129,31 @@ function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
  * Opening a crate: the server rolls, the strip spins to a tier's present, which unwraps straight to the reveal; or
  * to Fischer Random, which gets its banner and a second spin among its items before the reveal.
  */
-/** A boss crate's picture with its boss's token on its corner, as its Crates tab row draws it (and Boingo's claw machine's prize, Nov 6). */
+/**
+ * Each boss's own crate, as its shop room draws it on the counter, by its boss's id (Eric, Dec 6): its first idle frame, baked to a small
+ * picture by scripts/bake-boss-crates.ts (a few hundred bytes each, so the Crates tab never loads a room's art for it).
+ */
+const BOSS_CRATE_PICS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(import.meta.glob<string>("../town/shops/boss-crates/*.png", { eager: true, query: "?url", import: "default" })).map(([path, url]) => [path.replace(/^.*\/|\.png$/g, ""), url]),
+);
+/** A boss's own drawn crate, crisp at any size (none: a boss whose room has no crate yet). */
+function BossCratePic({ boss }: { boss: string }) {
+  const src = BOSS_CRATE_PICS[boss];
+  return src ? <img class="boss-crate-pic" src={src} alt="" draggable={false} /> : null;
+}
+
+/**
+ * A boss crate's picture wherever one boss's crate shows (its Crates tab row, the level's choice, its page's stage, the shop's card
+ * without its room's frames): its boss's own drawn crate (Dec 6), with no token, since the crate is his and his name is beside it. A
+ * boss whose room has no crate drawn yet keeps the Beta look with his token on its corner.
+ */
 export function BossCrateArt({ crate }: { crate: BossCrateDef }) {
+  if (BOSS_CRATE_PICS[crate.boss])
+    return (
+      <span class="crate-row-art boss-crate-drawn">
+        <BossCratePic boss={crate.boss} />
+      </span>
+    );
   const { Crate } = CRATE_LOOKS[crate.look];
   return (
     <span class="crate-row-art">
@@ -1449,12 +1461,14 @@ export function CrateOpening({
 export function BonusCard({ bonus, onOk }: { bonus: BonusRoll; onOk: () => void }) {
   const crate = anyCrate(bonus.crate);
   const { Crate } = CRATE_LOOKS[crate?.look ?? "beta"];
+  // (A boss crate: its boss's own drawn crate, Dec 6; one with none drawn yet, the Beta look and his token.)
+  const drawn = crate && isBossCrate(crate) && BOSS_CRATE_PICS[crate.boss] ? crate.boss : null;
   return (
     <>
       <span class="reveal-tier">BONUS!</span>
       <span class="reveal-art cox-bonus-art">
-        <Crate />
-        {crate && isBossCrate(crate) && (
+        {drawn ? <BossCratePic boss={drawn} /> : <Crate />}
+        {!drawn && crate && isBossCrate(crate) && (
           <span class="crate-row-token">
             <TokenArt boss={crate.boss} />
           </span>
