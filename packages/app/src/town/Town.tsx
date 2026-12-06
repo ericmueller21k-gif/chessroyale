@@ -1332,8 +1332,8 @@ export function TownScreen({
             at={inside.at ?? null}
             atKeeper={!!inside.atKeeper}
             talkCard={inside.room.def.home === "tower" && !inside.room.def.part ? <TowerDesk onGo={towerGo} onBest={(b) => void (towerBest.current = b)} /> : null}
-            /* (The seal's shop across the lobby, Dec 5: your tickets and his counter, his Talk kept.) */
-            {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (talk: () => void) => <TowerShop onTalk={talk} /> } : {})}
+            /* (The seal's shop across the lobby, Dec 5: a page over the room, his lines in its bubble.) */
+            {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (close: () => void) => <TowerShop seal={inside.room.art.aside ?? null} says={inside.room.def.aside?.says ?? []} onClose={close} /> } : {})}
             passCard={inside.room.def.home === "tower" ? towerPass : undefined}
             onPass={(to) => askIfWaiting(() => void goThrough(to))}
             fx={inside.fx ?? null}
