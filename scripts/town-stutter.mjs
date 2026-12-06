@@ -218,7 +218,10 @@ async function run(browser, rate, traceFile) {
   };
 }
 
-const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+// `chrome=full`: Playwright's full Chromium (new headless: the compositor's layers as a real browser has them) instead of the headless
+// shell; `chrome=PATH` any other build. (The shell repaints the WebGL canvas through the main thread each frame: a Layerize every frame.)
+const CHROME = arg("chrome", process.env.PW_CHROMIUM ?? "");
+const browser = await chromium.launch(CHROME === "full" ? { channel: "chromium" } : CHROME ? { executablePath: CHROME } : {});
 const results = [];
 for (let k = 0; k < RUNS; k++)
   for (const rate of RATES) {

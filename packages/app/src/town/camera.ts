@@ -452,8 +452,10 @@ const tq = { dx: 0, dz: 0 };
  * from the corners of a grid turned into the camera's frame, its corners far left, far right, near right, near left as the nearest
  * quarter turn has them. Near first (sorted by depth) for picking; otherwise in no order (the ground's fills are by color).
  */
+/** The half side of the grid of squares round the focus that the ground is drawn from (turnedSquares; the GPU's, ground-gl.ts). */
+export const groundGridR = (v: View): number => Math.min(SPAN / 2 - 1, Math.ceil(v.rim * Math.max(1, v.rimX)) + 2);
 function turnedSquares(v: View, camX: number, camY: number, nearFirst: boolean, visit: (c: number, r: number, cu: number, ru: number, q: Quad) => boolean | void): boolean {
-  const R = Math.min(SPAN / 2 - 1, Math.ceil(v.rim * Math.max(1, v.rimX)) + 2);
+  const R = groundGridR(v);
   const c0 = Math.round(camX) - R;
   const r0 = Math.round(camY) - R;
   const n = 2 * R + 1;

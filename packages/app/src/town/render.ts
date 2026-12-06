@@ -17,7 +17,7 @@ import { YOUNG_DX, YOUNG_DY } from "../characters/birdie-figure.ts";
 import { TIMBER_ROOM } from "../characters/timber-figure.ts";
 import { portraitOf } from "../characters/portraits.ts";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { TOWN_D, TOWN_W, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, newXY, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
+import { TOWN_D, TOWN_W, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, groundGridR, hazeMix, newPt, newView, newXY, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { TOWN_FEEL } from "./feel.ts";
@@ -32,6 +32,7 @@ import { look, mixLights, mixMist, mixRGB, mixTint, type SkyWeights } from "./sk
 import { Snowfall } from "./snow.ts";
 import { SkyPainter } from "./sky-draw.ts";
 import type { Ctx, PaintLayer, Painter } from "./paint.ts";
+import type { GroundFrame } from "./ground-gl.ts";
 import { art2d } from "./paint.ts";
 import type { LightSpot } from "./houses/kit.ts";
 import { PARK_LAMP, PARK_LAMP_HEAD, PARK_TABLE, TABLE_BACK_RANK, TABLE_BOARD, TABLE_CLOCK_INK, TABLE_DIGITS, TABLE_INK, TABLE_PIECES, TABLE_RING, TABLE_TOP } from "./houses/park.ts";
@@ -137,6 +138,16 @@ interface GroundColors {
 }
 /** A square's color key: its step toward the sky, its ground (0 board, 1 board under a home, 2 paving, 3 grass, 4 garden), light or dark. */
 const sqKeyOf = (mix: number, ground: number, alt: number) => (mix * GROUNDS + ground) * 2 + alt;
+/**
+ * The ground of the square at `k` (row * TOWN_W + column; `sqKeyOf`'s): the street town's Colosseum, the north edge round, the board's
+ * squares under its oval only; round it, behind the back wall, the meadow, as past the edge.
+ */
+const groundKindAt = (k: number): number => {
+  const gk = groundAt[k]!;
+  return gk === PAVING || gk === WALL || ROW_GROUND[k] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[k] ? 1 : 0;
+};
+/** `?ground=cpu` (anyone's): the ground's squares worked out on the CPU even with WebGL, as before Dec 6 (to compare: ground-gl.ts). */
+const GROUND_CPU = typeof location !== "undefined" && new URLSearchParams(location.search).get("ground") === "cpu";
 /** (Nov 30, snow.ts) How far each ground (`sqKeyOf`'s order) goes toward the snow's color: none without snow. */
 const snowOf = (on: boolean): readonly number[] => {
   const g = TOWN_FEEL.snow.ground;
@@ -1066,10 +1077,7 @@ export class Renderer {
       if (r < 0 || c < 0) {
         this.sqKey[n] = sqKeyOf(m, 4, (cu + ru) & 1);
       } else {
-      const gk = groundAt[r * TOWN_W + c]!;
-      // (The street town's Colosseum, the north edge round: the board's squares under its oval only; round it, behind the back wall, the
-      // meadow, as past the edge.)
-      this.sqKey[n] = sqKeyOf(m, gk === PAVING || gk === WALL || ROW_GROUND[r * TOWN_W + c] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[r * TOWN_W + c] ? 1 : 0, (c + r) & 1);
+        this.sqKey[n] = sqKeyOf(m, groundKindAt(r * TOWN_W + c), (c + r) & 1);
       }
       const o = n * 8;
       const cx = (q[0]! + q[2]! + q[4]! + q[6]!) / 4;
@@ -1588,11 +1596,66 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
     // Half a seam's width, measured along a square's diagonal (the prototype's stroke: kf x 0.022, 0.5 to 1.4 px).
     this.seamHalf = 0.5 * Math.SQRT2 * clamp(v.kf * 0.022, 0.5, 1.4);
-    this.nSq = 0;
-    forEachSquare(v, this.camX, this.camY, false, this.drawSquare);
-    this.fillSquares();
+    // (WebGL, Dec 6: the squares on the GPU, ground-gl.ts. Otherwise worked out here.)
+    const gpu = this.paint.ground;
+    if (!gpu || this.groundCpu || !gpu(this.groundFrame())) {
+      this.nSq = 0;
+      forEachSquare(v, this.camX, this.camY, false, this.drawSquare);
+      this.fillSquares();
+    }
     ctx.restore();
   }
+
+  /** The ground worked out on the CPU even with WebGL (`?ground=cpu`; the tests' `__townGround`). */
+  groundCpu = GROUND_CPU;
+
+  /** What the GPU's ground needs this frame (ground-gl.ts `GroundFrame`): the camera's numbers and each square's kind and sight. */
+  private groundFrame(): GroundFrame {
+    const { view: v, gf: f } = this;
+    const F = TOWN_FEEL;
+    f.h = v.h;
+    f.c = v.c;
+    f.kx = v.kx;
+    f.back = v.back;
+    f.cs = v.cs;
+    f.sn = v.sn;
+    f.F = v.F;
+    f.W = v.W;
+    f.H = v.H;
+    f.cx = v.W / 2 + v.ox;
+    f.cy = v.cy + v.oy;
+    f.rim = v.rim;
+    f.rimX = v.rimX;
+    f.hc = v.hc;
+    f.hs = v.hs;
+    f.quarter = ((Math.round(v.heading / 90) % 4) + 4) % 4;
+    f.camX = this.camX;
+    f.camY = this.camY;
+    const R = groundGridR(v);
+    f.R = R;
+    f.c0 = Math.round(this.camX) - R;
+    f.r0 = Math.round(this.camY) - R;
+    f.seamHalf = this.seamHalf;
+    f.seamMinPx = F.seamMinPx;
+    f.hazeNear = F.hazeNear + this.mist;
+    f.bandMix = F.bandMix;
+    f.bandStart = F.bandStart;
+    f.mixSteps = MIX_STEPS;
+    f.cull = this.cull;
+    const { sq } = f;
+    const seen = this.seen;
+    for (let k = 0; k < sq.length; k++) sq[k] = (groundKindAt(k) << 1) | (seen[k] ? 16 : 0);
+    f.wrapEW = WRAP.ew;
+    f.wrapNS = WRAP.ns;
+    f.seams = this.colors.seam;
+    f.fills = this.colors.fill;
+    return f;
+  }
+  private readonly gf: GroundFrame = {
+    h: 0, c: 0, kx: 0, back: 0, cs: 0, sn: 0, F: 0, W: 0, H: 0, cx: 0, cy: 0, rim: 0, rimX: 1, hc: 1, hs: 0, quarter: 0,
+    camX: 0, camY: 0, c0: 0, r0: 0, R: 0, seamHalf: 0, seamMinPx: 0, hazeNear: 0, bandMix: 0, bandStart: 0, mixSteps: MIX_STEPS,
+    cull: false, sq: new Uint8Array(TOWN_W * TOWN_D), townW: TOWN_W, townD: TOWN_D, wrapEW: true, wrapNS: true, seams: [], fills: [],
+  };
 
   /**
    * The squares, by color: all the seams (each square whole, in its seam's color), then all the faces (each inset by
