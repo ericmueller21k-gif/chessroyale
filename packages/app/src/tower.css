@@ -1015,6 +1015,9 @@
   display: grid;
   grid-template-rows: 44px minmax(0, 1fr) auto auto;
   gap: 12px;
+  /* (The page's full width up to 560 px: with only margin: auto, the card's grid sized it to its text, so the page and its Buy
+     moved a few px from item to item. #1283's CI, Dec 6.) */
+  width: 100%;
   height: 100%;
   max-width: 560px;
   max-height: 940px;
