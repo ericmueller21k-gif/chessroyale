@@ -44,7 +44,14 @@ join is what the brief asked for, and a reload picks up a change of clothes.
   main's code (the claimed crown and snowman suit showed) and passes now.
 
 ### Tests
-(Being filled in: local e2e running.)
+- `npm run typecheck` is clean. All of `packages/server`'s unit tests pass (147 files, 2,511 tests), the 4 new ones included.
+- e2e: `ci-select` runs every spec (lobby-do.ts is a shared foundation), so this one needs CI's whole run. Locally, the specs whose doors
+  changed passed: on phone, `boss-party`, `lobby-chat` and `tower-party` (10 passed; boss-party's computer-only test is skipped on
+  phone); on desktop, `squads` (4 passed).
+- `node scripts/impact.mjs --diff`: no readers outside the diff change behavior (`looksOf` is untouched), and no Eric rule is involved.
+  It flags the full lane (`locker.ts`).
+- Local e2e here needed `PLAYWRIGHT_BROWSERS_PATH` pointed at a scratch folder that links the pinned headless shell (build 1194) to the
+  installed one (1243), as in STATUS (Dec 4). Nothing in the repository changed for it.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
