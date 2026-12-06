@@ -18,8 +18,9 @@ import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opO
  *     since the shop began, raised by the same op that pays a floor's tickets), so it changes only when you clear a floor, never by
  *     reloading.
  *   - **Carried items** (`tower_items`, a count per item; asset kind `tower_item`): bought with tickets (buyTowerItem: op
- *     `tower-buy:<ledger id>:<request id>`), at most TOWER_SHOP.carry at a time, carried into your next floor (their effects: steps 2 to
- *     4). In this build every item's `ready` is false: the card shows each greyed "Coming soon" and the buy refuses it.
+ *     `tower-buy:<ledger id>:<request id>`), at most TOWER_SHOP.carry at a time, carried into your next floor (carriedItem, read as a floor
+ *     begins) and used once when it lands (useTowerItem, op `tower-use:<fight>:<ledger id>`). The three piece items are on sale since step
+ *     2 (Dec 5; chess tower-items.ts lands them); the rest show greyed "Coming soon" and the buy refuses them.
  * (Only types come from accounts.ts: it imports this file's schema while it loads.)
  */
 export const TOWER_SHOP_SCHEMA = [
