@@ -251,6 +251,25 @@ export interface MatchState {
    * (50 v 50's team turns; Dash's flags on a time bank, the crowd's side). Unset: none yet.
    */
   timeouts?: Partial<Record<Side, number>>;
+  /**
+   * The Battle Tower's piece items on this floor (settings.towerItems, in its order; chess tower-items.ts), each with its landing once
+   * it has landed: its square, its piece, the crowd's moves made when it landed, and its gain (pawns of log-odds; none: no engine
+   * weighed it); or `gone`, dropped before it landed (its holder left, was kicked or never came: MatchRunner.dropTowerItems). Unset: none
+   * has landed or gone yet.
+   */
+  towerItems?: TowerItemPlay[];
+}
+
+/**
+ * A Battle Tower piece item on a floor (MatchState.towerItems): whose, which, and its landing once it has landed. `gone`: dropped before it
+ * landed, as its holder left a party's floor, was kicked from it or never came (the review of #1283): it never lands, so it's never used
+ * and stays theirs.
+ */
+export interface TowerItemPlay {
+  item: string;
+  holder: string;
+  landed?: { square: string; piece: string; at: number; gain?: number };
+  gone?: true;
 }
 
 /** Who a cut is among: a team in Crowd 50 v 50 (the same number go from each), else everyone. */

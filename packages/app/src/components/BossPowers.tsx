@@ -28,6 +28,7 @@ import { ZEBRA_UI } from "./Zebra.tsx";
 import { CHANDY_UI } from "./Chandy.tsx";
 import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
 import { STRANGER_UI } from "./Stranger.tsx";
+import { ITEM_MOMENT, itemShownBoard } from "./TowerItem.tsx";
 import { Cast, PowerBanner, kitLine, momentKey, rageWarn, ragePct, type BossUi, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
 import { CRITICAL, NORMAL, bossVoice, type Priority } from "../speech.tsx";
 import { useFrameNow } from "./Countdown.tsx";
@@ -102,7 +103,7 @@ export const turnMomentsOf = (boss: BossView): Moment[] => partsOf(boss).flatMap
  * is `top`, and the fold stops there.
  */
 export const shownBoardOf = (boss: BossView, moments: readonly Moment[], now: number, fen: string, orientation: "white" | "black"): { fen: string; under: ShownBoard | null; top: ShownBoard | null } =>
-  foldShownBoard(inOrder(boss).map((b) => (base: string) => bossUi(b)?.shownBoard?.({ boss: b, moments, now, fen: base, orientation })), fen);
+  foldShownBoard([(base: string) => itemShownBoard(moments, now, base, orientation), ...inOrder(boss).map((b) => (base: string) => bossUi(b)?.shownBoard?.({ boss: b, moments, now, fen: base, orientation }))], fen);
 
 /** shownBoardOf's fold (its own, for its test): each boss's answer in turn, asked with the position so far. */
 export function foldShownBoard(asks: readonly ((fen: string) => ShownBoard | null | undefined)[], fen: string): { fen: string; under: ShownBoard | null; top: ShownBoard | null } {
@@ -169,6 +170,8 @@ const MOMENT_UI = (): Record<PowerEventKind, MomentUi> => (momentUis ??= {
   ...CHANDY_UI.moments,
   ...BIRDIE_UI.moments,
   ...STRANGER_UI.moments,
+  // (A Battle Tower piece item's landing, Dec 5: not a boss's power; TowerItem.tsx.)
+  item: ITEM_MOMENT,
 });
 
 /** The moments that play on a screen of their own, in the order they're looked for. */
@@ -192,7 +195,7 @@ export function momentsOf(boss: BossView, until: number): Moment[] {
   return list.map((e) => {
     // (Chub & Chirp's carrots: one pulled by each side in one turn, two moments.)
     const lead = bannerLeadMs(e.kind);
-    const m: Moment = { kind: e.kind, key: momentKey(e.boss ?? boss.id, e), at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: e.squares } : {}), ...(e.fizzled ? { fizzled: e.fizzled } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.first ? { first: true as const } : {}), ...(e.size ? { size: e.size } : {}), ...(e.height ? { height: e.height } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}), ...(e.ult ? { ult: true as const } : {}), ...(e.by ? { by: e.by } : {}), ...(e.tier !== undefined ? { tier: e.tier } : {}), ...(e.prize ? { prize: e.prize } : {}), ...(e.growth ? { growth: e.growth } : {}), ...((e.kind === "clockFit" || e.kind === "flag") && e.count ? { count: e.count } : {}), ...(e.shape ? { shape: e.shape } : {}), ...(e.opening ? { opening: e.opening } : {}), ...(e.stage !== undefined ? { stage: e.stage } : {}), ...(e.unlock ? { unlock: e.unlock } : {}), ...(e.boss ? { boss: e.boss } : {}) };
+    const m: Moment = { kind: e.kind, key: momentKey(e.boss ?? boss.id, e), at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: e.squares } : {}), ...(e.fizzled ? { fizzled: e.fizzled } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.first ? { first: true as const } : {}), ...(e.size ? { size: e.size } : {}), ...(e.height ? { height: e.height } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}), ...(e.ult ? { ult: true as const } : {}), ...(e.by ? { by: e.by } : {}), ...(e.tier !== undefined ? { tier: e.tier } : {}), ...(e.prize ? { prize: e.prize } : {}), ...(e.growth ? { growth: e.growth } : {}), ...((e.kind === "clockFit" || e.kind === "flag") && e.count ? { count: e.count } : {}), ...(e.shape ? { shape: e.shape } : {}), ...(e.opening ? { opening: e.opening } : {}), ...(e.stage !== undefined ? { stage: e.stage } : {}), ...(e.unlock ? { unlock: e.unlock } : {}), ...(e.item ? { item: e.item } : {}), ...(e.boss ? { boss: e.boss } : {}) };
     t += lead + m.ms;
     return m;
   });
@@ -345,10 +348,10 @@ export function PowerMoment({ boss: inView, moment, now: wall, orientation, side
   // Every banner a boss banner's whole length (Oct 24): one from the moment's start from its hold (`lead`) to the end of
   // its window in the moment's beats (POWER_BANNERS in boss-timing.ts: bannerLeadMs makes up the rest); one later in it
   // (BULLET!, DRAW!) in place, the moment longer by whatever passes its end (bannerWaitMs).
-  const banner = (text: string, sub?: string, tone = "", until = Infinity, from = 0) => {
+  const banner = (text: string, sub?: string, tone = "", until = Infinity, from = 0, by?: { label: string; face: ComponentChildren }) => {
     const ms = Math.min(BOSS_BANNER.ms, until - from);
     const on = from === 0 ? wall >= moment.at - (moment.lead ?? 0) && t < ms : t >= from && t < from + shown;
-    return on ? <PowerBanner key={moment.key} boss={boss} side={side} text={text} sub={sub} tone={tone} ms={shown} /> : null;
+    return on ? <PowerBanner key={moment.key} boss={boss} side={side} text={text} sub={sub} tone={tone} ms={shown} by={by} /> : null;
   };
   /** The boss casting (by the board's top-left corner on a phone, where it stands on a computer: Cast), its animation's `hit` cue landing at `hitAt` (ms into the moment). */
   const cast = (hit: string, hitAt: number, toward?: readonly string[]) => {

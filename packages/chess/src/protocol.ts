@@ -1,6 +1,6 @@
 import type { BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
-import type { ItemLook } from "@chessroyale/core";
+import type { ItemLook, TowerItemPlay } from "@chessroyale/core";
 import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
 import type { LastStandRound } from "./runner.ts";
 import type { JudgeJob, JudgeReport, JudgeRules } from "./judge.ts";
@@ -238,6 +238,12 @@ export interface NetBoss {
    * queue (`powers.events`) names its boss (`boss`). Missing with one boss.
    */
   side?: { bosses: Omit<NetBoss, "board" | "side">[]; toMove: number; moved: number; movers?: number[] };
+  /**
+   * The Battle Tower's piece items carried into this floor (settings.towerItems; chess tower-items.ts), in its order: each one's id, its
+   * holder (solo's "you"; a party member's account id) and its landing once it has landed (its square, piece, the crowd's moves then).
+   * The match's top bar shows them, greyed until they land. Missing: none (off the tower, or none carried).
+   */
+  towerItems?: TowerItemPlay[];
   name: string;
   icon: string;
   /** 1 to 5: how scary the boss is (its Elo stays secret). */

@@ -203,8 +203,10 @@ import {
   stepIs,
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
+import { dropItems, itemStep, itemsOf } from "./tower-items.ts";
+import { mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings } from "@chessroyale/core";
-import { MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
+import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
 export * from "./runner-tools.ts";
@@ -315,6 +317,26 @@ export interface RunnerSnapshot {
  * The engine is any object with `topMoves` and `scoreMoves`; several engines
  * can be passed to search boards in parallel.
  */
+/**
+ * The piece items' step for a runner (tower-items.ts), made once each (kept off the runner's own fields: a restored runner has the same as a
+ * new one), reading the board's marks from every boss on its side (their square marks: a pie, a plant, fire).
+ */
+const ITEM_STEPS = new WeakMap<MatchRunner, BossStep>();
+function towerItemStep(r: MatchRunner): BossStep {
+  let step = ITEM_STEPS.get(r);
+  if (!step) {
+    step = itemStep({
+      marked: (_b, fen) => {
+        const side = r.sideBosses().filter((x) => x.powers);
+        if (!side.length) return new Set();
+        return new Set(mergeLayers(side[0]!.crowdSide, side.map((x) => bossRules(x)?.layer?.(x, fen))).squares.map((m) => m.square));
+      },
+    });
+    ITEM_STEPS.set(r, step);
+  }
+  return step;
+}
+
 /** A boss in full on a side of several: the battle's shared fields from `b` (the boss in focus), his own part from `own`. */
 function withOwn(b: BossState, own: BossOwn): BossState {
   const shared: Partial<BossState> = { ...b };
@@ -452,7 +474,7 @@ export class MatchRunner {
     // moves first. A boss who always plays Black (Hollow): if the usual pick made the crowd Black, he claims the dark side
     // before move 1.
     const opening = bossRules(def)?.opening;
-    const claimed = !!opening?.crowdWhite && crowdSide === "b" && !this.settings.bossMateTest && !this.settings.bossWinTest;
+    const claimed = !!opening?.crowdWhite && crowdSide === "b" && !this.settings.bossMateTest && !this.settings.bossWinTest && !this.settings.towerItemTest;
     if (!this.settings.raidOpening || opening?.fromStart) this.boards.set(id, newBoard(id, BOSS_OPENING, 0, board.generation));
     if (opening?.crowdWhite) crowdSide = "w";
     // Anything else the boss does to the board before move 1 (Big Boy eats one of the crowd's center pawns).
@@ -466,6 +488,12 @@ export class MatchRunner {
     // (Test switch: the crowd White to move, mating in one. Instead of any other set-up.)
     if (this.settings.bossWinTest) {
       this.boards.set(id, newBoard(id, { ...BOSS_OPENING, moves: [...WIN_TEST_MOVES] }, WIN_TEST_MOVES.length, board.generation));
+      crowdSide = "w";
+      setUp = null;
+    }
+    // (Test switch: a tower piece item's landing at once, the crowd White a pawn gone. Instead of any other set-up.)
+    if (this.settings.towerItemTest) {
+      this.boards.set(id, newBoard(id, { ...BOSS_OPENING, moves: [...ITEM_TEST_MOVES] }, ITEM_TEST_MOVES.length, board.generation));
       crowdSide = "w";
       setUp = null;
     }
@@ -1973,6 +2001,12 @@ export class MatchRunner {
       });
       if (hit) return { ...hit, owner: i };
     }
+    // (The Battle Tower's piece items (settings.towerItems; chess tower-items.ts): the runner's own step as the crowd's turn begins, after
+    // every boss's, never a timed one's to begin. Its owner is the boss in focus: its moment rides in his queue.)
+    if (when === "crowdTurn" && which !== "begun" && this.settings.towerItems?.length) {
+      const step = towerItemStep(this);
+      if (step.due(this.battle)) return { step, kind: step.kind, owner: f, boss: this.state.boss!.id ?? "" };
+    }
     return null;
   }
 
@@ -2353,17 +2387,19 @@ export class MatchRunner {
     if (!b) return null;
     const board = this.boards.get(this.state.boards[0]!)!;
     const s = this.settings;
-    const same = [b, board, board.fen, board.lastMove, board.history, board.history.length, board.bases, this.alive().length, this.bossLast, justKilled, s.bossMinSurvivors, s.bossMaxMoves, s.bossKillEvery, !!s.raid, !!s.bossNoStrikes, this.state.bosses, this.state.movers];
+    const same = [b, board, board.fen, board.lastMove, board.history, board.history.length, board.bases, this.alive().length, this.bossLast, justKilled, s.bossMinSurvivors, s.bossMaxMoves, s.bossKillEvery, !!s.raid, !!s.bossNoStrikes, this.state.bosses, this.state.movers, this.state.towerItems];
     const m = this.bossViewMemo;
     if (m && m.same.length === same.length && m.same.every((x, i) => x === same[i])) return m.view;
-    const key = JSON.stringify([b, board.id, board.generation, board.fen, board.lastMove, board.history.join(" "), this.alive().length, this.bossLast, justKilled, s.bossMinSurvivors, s.bossMaxMoves, s.bossKillEvery, !!s.raid, !!s.bossNoStrikes, ...(this.state.bosses ? [this.state.bosses, this.state.focus, this.state.moved, this.state.movers] : [])]);
+    const key = JSON.stringify([b, board.id, board.generation, board.fen, board.lastMove, board.history.join(" "), this.alive().length, this.bossLast, justKilled, s.bossMinSurvivors, s.bossMaxMoves, s.bossKillEvery, !!s.raid, !!s.bossNoStrikes, ...(this.state.bosses ? [this.state.bosses, this.state.focus, this.state.moved, this.state.movers] : []), ...(this.state.towerItems ? [this.state.towerItems] : [])]);
     this.bossViewMemo = { key, same, view: m?.key === key ? m.view : this.buildBossView(b, justKilled) };
     return this.bossViewMemo.view;
   }
   private bossViewMemo: { key: string; same: unknown[]; view: NetBoss } | null = null;
 
   private buildBossView(b: BossState, justKilled: string | null): NetBoss {
-    const view = this.oneBossView(b, justKilled);
+    const one = this.oneBossView(b, justKilled);
+    // (The Battle Tower's items on this floor and their landings (tower-items.ts): the side's, at the view's top level.)
+    const view = this.settings.towerItems?.length ? { ...one, towerItems: itemsOf(this.battle) } : one;
     const own = this.state.bosses;
     if (!this.several() || !own) return view;
     // (Several bosses: each one's own part, in the order dealt (his bar, his marks, his own ice: the screens draw each boss from his own,
@@ -3168,5 +3204,17 @@ export class MatchRunner {
   withdraw(id: string): void {
     this.state = { ...this.state, players: this.state.players.filter((p) => p.id !== id) };
     this.groups = new Map([...this.groups].map(([b, ids]) => [b, ids.filter((x) => x !== id)]));
+  }
+
+  /**
+   * A Battle Tower party floor's piece items whose holders are gone from the room (`here`: the accounts still in it; the lobby's
+   * LobbyCore asks as the battle begins and as anyone leaves): each not landed yet is dropped (MatchState.towerItems' `gone`), so it never
+   * lands, is never used and stays its holder's (the review of #1283). Landed ones stay landed. Returns how many were dropped now.
+   */
+  dropTowerItems(here: ReadonlySet<string>): number {
+    if (!this.settings.towerItems?.length) return 0;
+    const { items, dropped } = dropItems(this.battle, here);
+    if (dropped) this.state = { ...this.state, towerItems: items };
+    return dropped;
   }
 }

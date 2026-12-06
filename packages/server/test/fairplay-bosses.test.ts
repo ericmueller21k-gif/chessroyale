@@ -10,7 +10,8 @@ import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { NOT_BOSS_FLAGGED, bossBattleStmt, bossFlagOf, bossGuardRun, clearBossFlag, recordBossBattle, weighBosses, type BossRecord } from "../src/fairplay-bosses.ts";
 import { onlineBossBattle } from "../src/lobby-do.ts";
 import type { LobbyRecord, PendingResult } from "../src/lobby.ts";
-import { finishTowerFloor, newTowerRun, startTowerFloor, stopTower } from "../src/tower.ts";
+import { finishTowerFloor, newTowerRun, startTowerFloor, stopTower, useFloorItem } from "../src/tower.ts";
+import { applyOp, ledgerAccount, leg } from "../src/ledger.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it.)
@@ -126,6 +127,37 @@ describe("recording each boss battle where the server takes its result", () => {
     expect(rows[0]).toMatchObject({ kind: "tower", battle: `tower:${s1.fight.id}`, floor: 1, level: floorStrength(1, floorBossCount(1)).rating, outcome: "won", moves: 22, ms: 90_000 });
     expect(String(rows[0]!.boss).split(",")).toHaveLength(floorBossCount(1));
     expect(rows[1]).toMatchObject({ kind: "tower", battle: `tower:${s3.fight.id}`, floor: 2, outcome: "lost", moves: 9, ms: 58_000 });
+  });
+
+  it("a tower floor won with a piece item landed carries the item (the ledger's use for the floor); the review page shows it; the guard's strongest boss and highest floor leave it out (the review of #1283, finding 6)", async () => {
+    const { sql, d1, player } = await world();
+    const eric = await player("Eric");
+    const bo = await player("Bo");
+    const MIN = BATTLE_TOWER.soloWinMinSeconds * 1000;
+    await newTowerRun(sql, bo.id, T0, { confirm: true, pool: POOL, seed: 7 });
+    // (Floor 1 won alone; floor 2 won with the Bishop landed: the device's call used it as it landed.)
+    const s1 = (await startTowerFloor(sql, bo.id, T0 + 1, { pool: POOL })).body as { fight: { id: string; item?: string } };
+    expect(s1.fight.item).toBeUndefined();
+    expect((await finishTowerFloor(sql, bo.id, T0 + 1 + MIN, { fight: s1.fight.id, outcome: "won", moves: 30 }, { pool: POOL, minWinMs: MIN })).status).toBe(200);
+    const a = (await ledgerAccount(sql, bo.id))!;
+    expect(await applyOp(sql, a, { id: `test-give:${a.account}`, reason: "test", now: T0, legs: [leg.towerItems(bo.id, "reinforcement-bishop", 1)] })).toBe("applied");
+    const s2 = (await startTowerFloor(sql, bo.id, T0 + 2 + MIN, { pool: POOL })).body as { fight: { id: string; item?: string } };
+    expect(s2.fight.item).toBe("reinforcement-bishop");
+    expect((await useFloorItem(sql, bo.id, T0 + 3 + MIN, { fight: s2.fight.id }, {})).body).toEqual({ used: true });
+    expect((await finishTowerFloor(sql, bo.id, T0 + 3 + 2 * MIN, { fight: s2.fight.id, outcome: "won", moves: 30, used: true }, { pool: POOL, minWinMs: MIN })).status).toBe(200);
+    expect(await sql.all("SELECT floor, outcome, item FROM fairplay_bosses WHERE user_id = ? ORDER BY id", bo.id)).toEqual([
+      { floor: 1, outcome: "won", item: null },
+      { floor: 2, outcome: "won", item: "reinforcement-bishop" },
+    ]);
+    // (Weighed: both wins count, and in the run; the strongest boss and the highest floor are floor 1's, won alone.)
+    const { verdict } = await weighBosses(sql, bo.id, T0 + DAY);
+    expect(verdict.numbers).toMatchObject({ battles: 2, wins: 2, topFloor: 1, topLevel: floorStrength(1, floorBossCount(1)).rating, floorRun: 2 });
+    // (A person sees the item on the player's page.)
+    const env = { DB: d1, ADMIN_EMAILS: "eric@example.com" };
+    const page = await (await handleAdmin(new Request(`https://hunchess.test/admin/fairplay/case/${bo.id}`, { headers: { cookie: eric.cookie, origin: "https://hunchess.test" } }), env))!.text();
+    expect(page).toContain("<th>Floor</th><th>Item</th>");
+    expect(page).toContain("<td>2</td><td>Reinforcement Bishop</td>");
+    expect(page).toContain("<td>1</td><td></td>");
   });
 
   it("an online boss battle: the brain's strength, the room's count, who hosted him and whether his moves stood on one device's word", async () => {
@@ -614,5 +646,16 @@ describe("the migration", () => {
     await recordBossBattle(sql, g.user.id, { kind: "alone", battle: "solo:x", boss: null, level: 1600, outcome: "won", moves: 30, ms: 1000 }, T0);
     expect(await sql.first("SELECT kind FROM fairplay_bosses WHERE user_id = ?", g.user.id)).toEqual({ kind: "alone" });
     expect(await sql.all("SELECT * FROM fairplay_boss_flags")).toEqual([]);
+  });
+
+  it("a table from before the tower items gains `item` on its next schema run, its rows kept with none (the review of #1283)", async () => {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const g = await createGuest(sql, T0, "Old");
+    await recordBossBattle(sql, g.user.id, { kind: "alone", battle: "solo:y", boss: null, level: 1600, outcome: "won", moves: 30, ms: 1000 }, T0);
+    await sql.run("ALTER TABLE fairplay_bosses DROP COLUMN item");
+    await sql.run("UPDATE meta SET value = 'before' WHERE key = 'schema'");
+    await ensureSchema(sql, {});
+    expect(await sql.all("SELECT battle, item FROM fairplay_bosses WHERE user_id = ?", g.user.id)).toEqual([{ battle: "solo:y", item: null }]);
   });
 });

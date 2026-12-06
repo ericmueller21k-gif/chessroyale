@@ -365,6 +365,9 @@ He fights on your side in every boss battle and has ${n(src.raid.kingChargesMax,
 ${meet.map(line).join("\n")}
 ${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.`).join("\n")}
 
+### The Battle Tower's shop {#tower-shop}
+Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. You carry one item at a time into your next floor. The Extra Pawn, the Reinforcement Bishop and the Comeback Knight each add a piece to your side when their moment comes, and the game picks the square, so the piece helps you back into the game without winning it for you. An item whose moment never comes stays with you for the next floor.
+
 **Chess Town** is where players meet and chat, and where the bosses have their homes and shops. A hidden boss waits somewhere in town.
 `,
   };

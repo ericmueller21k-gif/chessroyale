@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_BANNER, BOSS_ROSTER, BANNER_PLUS_MS, DEFAULT_SETTINGS, SQUADS, bannerPlusMs, bossBannerMs, setBannerPlusSource, voteResultMs, type PowerEventKind } from "@chessroyale/core";
-import { CHANDY_FIRE_AT, ALFIL_BEATS, BLOCK, BOARD_SAW, BOSS_INTRO, BOUNCE, HOOPS_BEATS, HOPPER_BEATS, KING_COMMAND, KING_SUMMON, LAST_STAND, LIGHTS_OUT, POWER_BANNERS, POWER_FX, PULL, RECLUSE_FX, SAW_CUT, SHOWDOWN, SPLIT, START_FEN, bannerLeadMs, bannerWaitMs, bossIntroTimeline, bossShowMs, bossThinkMs, kingStrikeMs, lastStandMs, lightsOutTimeline, powerFxMs, powerMomentMs } from "@chessroyale/chess";
+import { CHANDY_FIRE_AT, ALFIL_BEATS, ITEM_BEATS, BLOCK, BOARD_SAW, BOSS_INTRO, BOUNCE, HOOPS_BEATS, HOPPER_BEATS, KING_COMMAND, KING_SUMMON, LAST_STAND, LIGHTS_OUT, POWER_BANNERS, POWER_FX, PULL, RECLUSE_FX, SAW_CUT, SHOWDOWN, SPLIT, START_FEN, bannerLeadMs, bannerWaitMs, bossIntroTimeline, bossShowMs, bossThinkMs, kingStrikeMs, lastStandMs, lightsOutTimeline, powerFxMs, powerMomentMs } from "@chessroyale/chess";
 import { WARN, PowerBanner, PowerMoment, momentAt, momentsOf } from "../src/components/BossPowers.tsx";
 import { BANNER_FONT, NAME_FONT, fitBanner } from "../src/components/PowerParts.tsx";
 import { HOPPER_UI } from "../src/components/Hopper.tsx";
@@ -25,6 +25,7 @@ import { PIG_UI } from "../src/components/Pig.tsx";
 import { BULLET, RECLUSE_UI } from "../src/components/Recluse.tsx";
 import { SAWYER_UI } from "../src/components/Sawyer.tsx";
 import { ALFIL_UI } from "../src/components/Alfil.tsx";
+import { ITEM_MOMENT } from "../src/components/TowerItem.tsx";
 import { lightsBannerMs } from "../src/components/LightsOut.tsx";
 import { bannerLength } from "../src/components/FightBanner.tsx";
 import type { MomentProps, MomentUi } from "../src/components/PowerParts.tsx";
@@ -49,6 +50,8 @@ for (const [ui, name] of [[GINGER_UI, "Ginger"], [BOINGO_UI, "Boingo"], [GREX_UI
   for (const [kind, m] of Object.entries(ui.moments)) VIEWS[kind as PowerEventKind] = { ui: m as MomentUi, boss: ui.id, name };
 }
 VIEWS.warn = { ui: WARN, boss: "bigboy", name: "Big Boy" };
+// (A Battle Tower piece item's landing, Dec 5: not a boss's power, its banner the same rule's.)
+VIEWS.item = { ui: ITEM_MOMENT, boss: "gingerbread", name: "Ginger" };
 
 /** The banners a moment's view asks for (its real code, drawn at `t`): each one's text and its window. */
 function bannersOf(kind: PowerEventKind, t: number): { text: string; from: number; to: number }[] {
@@ -76,6 +79,7 @@ function bannersOf(kind: PowerEventKind, t: number): { text: string; from: numbe
 
 /** Where each power starts playing on the board (ms into its moment): its banner is gone by then. */
 const POWER_AT: Partial<Record<PowerEventKind, number>> = {
+  item: ITEM_BEATS.dropAt,
   freeze: FREEZE.boltAt,
   blizzard: BLIZZARD.sweepAt,
   thaw: THAW.meltAt,

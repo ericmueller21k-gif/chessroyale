@@ -308,6 +308,9 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
     ...(q.get("paint") === "1" ? { bossPaintTest: 1 as const } : q.get("paint") === "2" ? { bossPaintTest: 2 as const } : {}),
     // Testing, solo: ?win=1, you mate the boss at once (1.e4 e5 2.Bc4 Nc6 3.Qh5 Nf6, your move: Qxf7): a boss beaten.
     ...(q.get("win") === "1" ? { bossWinTest: true } : {}),
+    // Testing, a Battle Tower floor carrying a piece item: ?item=1, it starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6 and the item
+    // lands as your first turn begins (chess tower-items.ts).
+    ...(q.get("item") === "1" ? { towerItemTest: true } : {}),
     // Testing, solo: ?cutscene=SECONDS (1 to 120), the Hidden Boss's cutscene in that long, sped up to fit (fitCutscene).
     ...(n("cutscene") !== undefined && n("cutscene")! >= 1 && n("cutscene")! <= 120 ? { cutsceneHoldMs: Math.round(n("cutscene")! * 1000) } : {}),
     // Testing, solo: ?carrots=N (0 to 5, with ?boss=hopper&power=carrotpatch), N of Chub & Chirp's carrots a step from

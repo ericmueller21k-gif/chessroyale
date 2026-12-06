@@ -1015,6 +1015,9 @@
   display: grid;
   grid-template-rows: 44px minmax(0, 1fr) auto auto;
   gap: 12px;
+  /* (The page's full width up to 560 px: with only margin: auto, the card's grid sized it to its text, so the page and its Buy
+     moved a few px from item to item. #1283's CI, Dec 6.) */
+  width: 100%;
   height: 100%;
   max-width: 560px;
   max-height: 940px;
@@ -1436,5 +1439,111 @@
   .tws-shelf li::before {
     left: -10px;
     right: -10px;
+  }
+}
+
+/* ---- The item you carry into a floor (Dec 5, the seal's shop, step 2; TowerItem.tsx): its piece and name, greyed with when it lands until
+   it has, then lit. A phone: a second line under the strip's title (the top line's height holds both). A computer: the tools' row of the
+   column beside the board, left of the tools (its first column was empty). One size whatever it says; nothing comes or goes in a floor. ---- */
+.tw-strip.tw-strip-item {
+  flex-direction: column;
+  gap: 0;
+}
+.tw-strip.tw-strip-item .tw-strip-top {
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 19px;
+}
+/* (10 px on a phone's line: the widest, "Reinforcement Bishop · Wait: 2 pawns down", takes about 225 px of a 360 px phone's 242 px line
+   in the self-hosted Archivo. CI's Chromium drew it a few px wider than a desktop's ("Waiting:" cut it by 2 px there, Dec 6), so keep a
+   margin; every item's words measured there in e2e/battle-tower.spec.ts. Anything longer: shorten
+   the words.) */
+.ti-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  height: 15px;
+  font: 700 10px/15px Archivo, sans-serif;
+  color: var(--fd-sub, var(--muted));
+  white-space: nowrap;
+  opacity: 0.6;
+}
+.ti-chip.ti-landed {
+  opacity: 1;
+  color: var(--fd-text, inherit);
+}
+.ti-chip .ti-words {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.ti-chip .ti-name::after {
+  content: " ·";
+  font-weight: 600;
+}
+/* (The words that change: any that ever run long end in "…" (a flex item of its own, so it shrinks first; the delta review of #1283).) */
+.ti-chip .ti-wait {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ti-chip.ti-landed .ti-wait {
+  color: #7fd27f;
+}
+/* A piece drawn alone: a square of the board's art. */
+.ti-piece.hb-pieces {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+}
+.ti-piece.hb-pieces piece {
+  width: 100%;
+  height: 100%;
+}
+.ti-chip:not(.ti-landed) .ti-piece {
+  filter: grayscale(1);
+}
+/* The landing's banner: the piece on its left, in the boss's place. */
+.kc-portrait .ti-face.hb-pieces {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+}
+/* (A phone: with the item's line under the title, the hearts stand level with the title's line, so the item's line has the room up to the
+   stage's right edge.) */
+.hud-stage:has(> .tw-strip-item) > .tw-strip-lives {
+  top: 2px;
+  transform: none;
+}
+/* (A computer: the item's name over its state, two short lines in the tools' 28 px row, so neither is ever cut.) */
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    height: 28px;
+    gap: 6px;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip .ti-piece {
+    width: 24px;
+    height: 24px;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip .ti-words {
+    flex-direction: column;
+    gap: 0;
+    font-size: 11.5px;
+    line-height: 14px;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip .ti-name::after {
+    content: none;
   }
 }

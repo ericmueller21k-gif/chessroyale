@@ -31,6 +31,7 @@ import {
   powerWinShowMs,
   landsAfterHisMove,
   stepIs,
+  ITEM_STEP,
   lastStandMs,
   queenSlain,
   legalMoves,
@@ -459,7 +460,7 @@ export interface LobbyRecord {
    * A Battle Tower party's floor's ends for its members' copies, waiting to be written (lobby-do.ts writeTowerEnds; server tower.ts
    * partyFloorWrite), one a member; `failedAt`: its first failed try (a crate's grant stops holding it up MATCH_SAVE.strictMinutes on).
    */
-  towerQueue?: { fight: string; end: PartyFloorEnd; failedAt?: number }[];
+  towerQueue?: ({ fight: string; end: PartyFloorEnd; failedAt?: number } | { fight: string; use: { uid: string; item: string }; failedAt?: number })[];
   /** The match's end has been queued for profiles (saveQueue): everyone's results, once. */
   resultsSaved?: boolean;
   /** Results waiting to be written (lobby-do.ts), oldest first; each leaves only once written. */
@@ -811,9 +812,10 @@ export interface PartyLobby {
   room?: true;
   /**
    * A Battle Tower party's floor (Nov 20; server tower.ts): its id on every member's copy of the climb (`fight`), and the accounts whose
-   * copies have been told how it ended for them (`told`: takeTowerEnds), each once.
+   * copies have been told how it ended for them (`told`: takeTowerEnds), each once; and the items that have landed and been sent to be
+   * used (`used`: their places in settings.towerItems; takeItemUses), each once.
    */
-  tower?: { fight: string; told?: string[] };
+  tower?: { fight: string; told?: string[]; used?: number[] };
 }
 
 /**
@@ -1745,6 +1747,46 @@ export class LobbyCore {
     return out;
   }
 
+  /**
+   * A Battle Tower party's floor (the review of #1283): the carried items of members no longer in the room (they left, were kicked, or
+   * never came before the battle began) that haven't landed are dropped (MatchRunner.dropTowerItems), so they never land and are never
+   * used: each stays in its holder's `tower_items`. Called as the battle begins and as anyone leaves it. A step asked of the host about an
+   * item no longer due (dropped, the next item's asked now) is ended and the battle goes on (nextRound: the item due now asked afresh,
+   * under a new key, or the crowd's turn), so the host's late answer about the dropped item is ignored, never landed as the next item's
+   * no-engine fallback (the delta review of #1283, finding 4).
+   */
+  private dropGoneItems() {
+    if (!this.r.party || !this.runner) return;
+    const here = new Set(this.r.humans.flatMap((h) => this.r.accounts?.[h.id] ?? []));
+    if (!this.runner.dropTowerItems(here)) return;
+    const asked = this.r.step;
+    if (this.r.phase !== "boss" || !this.r.bossKey || asked?.kind !== ITEM_STEP || JSON.stringify(this.runner.stepAsk()) === JSON.stringify(asked.ask)) return;
+    this.r.bossKey = undefined;
+    this.r.bossCheck = undefined;
+    this.r.step = undefined;
+    this.setTimer("nextRound", this.io.now());
+  }
+
+  /**
+   * A Battle Tower party's floor: each member's carried item that has landed since last asked (Dec 5, the seal's shop, step 2; chess
+   * tower-items.ts), once each, for its Durable Object to use it from their `tower_items` (tower-shop.ts useTowerItem): as it lands,
+   * whatever the floor's end ("a floor lost or left after the item landed still uses it"). `uid`: its holder's account.
+   */
+  takeItemUses(): { uid: string; item: string }[] {
+    const t = this.r.party?.tower;
+    const plays = this.runner?.state.towerItems;
+    if (!t || !plays?.length) return [];
+    const used = new Set(t.used ?? []);
+    const out: { uid: string; item: string }[] = [];
+    plays.forEach((p, i) => {
+      if (!p.landed || used.has(i)) return;
+      used.add(i);
+      out.push({ uid: p.holder, item: p.item });
+    });
+    if (out.length) t.used = [...used];
+    return out;
+  }
+
   /** A party's battle is over: once, for its Durable Object to tell the party (its passes then go). */
   takePartyOver(): { party: string; start: number } | null {
     const pl = this.r.party;
@@ -1831,6 +1873,8 @@ export class LobbyCore {
       else this.r.placements[id] = runner.retire(id);
     } else how = "out";
     this.r.humans = this.r.humans.filter((x) => x.id !== id);
+    // (A Battle Tower party's floor: their item, if it hasn't landed, is dropped now and stays theirs: never used for a floor they left.)
+    this.dropGoneItems();
     delete this.r.last[id];
     this.r.left = [
       ...(this.r.left ?? []),
@@ -2162,6 +2206,8 @@ export class LobbyCore {
       // (A 50 v 50's parties: each on one team, those still here.)
       ...(this.r.crowdParties ? { together: Object.values(this.r.crowdParties).map((p) => p.ids.filter((id) => this.human(id))) } : {}),
     });
+    // (A Battle Tower party's floor: the items of members who never came are dropped as it begins, so they stay theirs.)
+    this.dropGoneItems();
     const now = this.io.now();
     if (this.r.auto) {
       const waiting = this.r.humans.filter((h) => h.connected && h.joinedAt !== undefined);

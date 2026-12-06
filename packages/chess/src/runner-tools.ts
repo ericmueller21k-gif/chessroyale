@@ -241,6 +241,8 @@ export interface BossGuard {
 export const MATE_TEST_MOVES: readonly string[] = ["f2f3", "e7e5", "g2g4"];
 /** Test switch (settings.bossWinTest, ?win=1): 1.e4 e5 2.Bc4 Nc6 3.Qh5 Nf6, the crowd White to move: Qxf7 mates the boss. */
 export const WIN_TEST_MOVES: readonly string[] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6"];
+/** Test switch (settings.towerItemTest, ?item=1): 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6, the crowd White to move: a piece item lands at once. */
+export const ITEM_TEST_MOVES: readonly string[] = ["e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "d5a5", "g1f3", "g8f6"];
 
 export const DEFAULT_BOSS_GUARD: BossGuard = { slipLoss: [2, 7], maxLoss: 10, maxLogitLoss: 1 };
 

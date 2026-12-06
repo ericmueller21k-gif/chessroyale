@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { Chess } from "chess.js";
+import { mulberry32 } from "@chessroyale/core";
+import { ITEM_BEATS, ITEM_STEP, MatchRunner, pieceAt, placedSquare } from "@chessroyale/chess";
+import { KIT_OPENING, fakeEngine, kitSettings } from "../../chess/test/boss-kit-lib.ts";
+import { momentsOf } from "../src/components/BossPowers.tsx";
+import { itemShownBoard } from "../src/components/TowerItem.tsx";
+import { landsAt } from "../src/components/TowerItemChip.tsx";
+import type { BossView, GameView } from "../src/game.ts";
+
+/**
+ * A party's two items landing at one turn's start (Ann's Extra Pawn, then Bo's Comeback Knight; the delta review of #1283, findings 1 and
+ * 2): the board draws each piece only once its own moment has dropped it, and Ann's chip stays lit while Bo's is weighed. The Pawn lands
+ * through the runner (?item=1's start); the Knight's landing is added to the view by hand, since no position from that start lets both land
+ * (a ninth pawn, or a third knight beside 8 pawns, is refused).
+ */
+const fenOf = (r: MatchRunner) => r.boards.get(r.state.boards[0]!)!.fen;
+
+function partyFloor() {
+  const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 40 }, {
+    towerFloor: 3,
+    towerItemTest: true,
+    towerItems: [
+      { item: "extra-pawn", holder: "uid-a" },
+      { item: "comeback-knight", holder: "uid-b" },
+    ],
+  });
+  return new MatchRunner({ settings, rng: mulberry32(4), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+}
+
+/** The room's views: before anything lands, Ann's Pawn landed (the Knight's step then weighed), and both landed (the Knight's show). */
+function views() {
+  const r = partyFloor();
+  expect(r.nextStep()?.kind).toBe(ITEM_STEP);
+  const before = r.bossView()!;
+  const fen0 = fenOf(r);
+  r.applyStep(null, ITEM_STEP);
+  const pawn = r.bossView()!;
+  const fen1 = fenOf(r);
+  const pawnSq = placedSquare(fen0, fen1)!;
+  const landed = pawn.towerItems![0]!.landed!;
+  expect(landed.square).toBe(pawnSq);
+  // (Bo's Knight on g1, empty in ?item=1's start, landed at the same turn's start: its own event after Ann's.)
+  const knightSq = "g1";
+  expect(pieceAt(fen1, knightSq)).toBeNull();
+  const board = new Chess(fen1);
+  board.put({ type: "n", color: "w" }, knightSq);
+  const powers = pawn.powers!;
+  const both: BossView = {
+    ...pawn,
+    towerItems: [pawn.towerItems![0]!, { ...pawn.towerItems![1]!, landed: { square: knightSq, piece: "n", at: pawn.crowdMoves } }],
+    powers: { ...powers, events: [...powers.events, { kind: "item", turn: powers.turn, square: knightSq, shape: "n", item: "comeback-knight" }] },
+  };
+  return { before, pawn, both, pawnSq, knightSq, landed, fen2: board.fen() };
+}
+
+describe("a party's two items at one turn's start (the delta review of #1283)", () => {
+  it("the board: each piece is off until its own moment drops it; the first's moment over, the second's banner never shows its piece early", () => {
+    const { both, pawnSq, knightSq, fen2 } = views();
+    // (The Knight's step's show: its own moment's time from now; the Pawn's moment, listed too, was over as it began.)
+    const until = 1_000_000;
+    const moments = momentsOf(both, until);
+    const [mp, mk] = [moments.find((m) => m.square === pawnSq)!, moments.find((m) => m.square === knightSq)!];
+    expect(moments.map((m) => m.kind)).toEqual(["item", "item"]);
+    expect(mp.at + mp.ms).toBeLessThanOrEqual(mk.at);
+    const shown = (now: number) => itemShownBoard(moments, now, fen2, "white");
+    const at = (now: number, sq: string) => {
+      const s = shown(now);
+      return s ? pieceAt(s.fen, sq)?.type ?? null : "board";
+    };
+    // (During the Knight's banner, before its drop: the Pawn on the board, the Knight not yet; the board held.)
+    for (const now of [mk.at - (mk.lead ?? 0) + 1, mk.at + 10, mk.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs - 1]) {
+      expect(shown(now)?.still, `${now - mk.at} ms into the Knight's moment`).toBe(true);
+      expect(at(now, pawnSq)).toBe("p");
+      expect(at(now, knightSq)).toBeNull();
+    }
+    // (Down: both on the board while its moment holds; then nothing of the items' own.)
+    expect([at(mk.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs, pawnSq), at(mk.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs, knightSq)]).toEqual(["p", "n"]);
+    expect(shown(mk.at + mk.ms)).toBeNull();
+    // (Both still to come (a show listing both ahead): during the Pawn's banner, neither is on the board.)
+    expect([at(mp.at + 10, pawnSq), at(mp.at + 10, knightSq)]).toEqual([null, null]);
+    expect([at(mp.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs, pawnSq), at(mp.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs, knightSq)]).toEqual(["p", null]);
+  });
+
+  it("Ann's chip: lit while Bo's Knight is weighed (the room's view has her Pawn landed); still to come while solo's screen shows its snapshot from before", () => {
+    const { before, pawn, landed } = views();
+    const thinking = (boss: BossView): GameView["phase"] => ({ kind: "boss", boss, until: 0, thinking: true });
+    // (The room: the Knight's step weighed, the broadcast's view has Ann's Pawn landed, its moment over: lit.)
+    expect(landsAt(pawn, thinking(pawn), landed)).toBeNull();
+    // (Solo: the screen's snapshot from before the landing while the match reads the runner: its moment is still to come.)
+    expect(landsAt(pawn, thinking(before), landed)).toBe(Infinity);
+    // (Its own moment playing: lit as its piece comes down.)
+    const until = 1_000_000;
+    const m = momentsOf(pawn, until).find((x) => x.square === landed.square)!;
+    expect(landsAt(pawn, { kind: "boss", boss: pawn, until }, landed)).toBe(m.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs);
+  });
+});

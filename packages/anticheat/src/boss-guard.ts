@@ -35,6 +35,13 @@ export interface BossBattle {
   checked?: number | null;
   /** Online: the account whose device played the boss's moves. */
   host?: string | null;
+  /**
+   * A tower floor's piece item that landed for the player (the seal's shop: a TOWER_SHOP.items id; the review of #1283): the floor was
+   * won or lost with a piece the item brought, so it's left out of the strongest boss beaten and the highest floor won. Null: none. It's
+   * the device's report of the landing, paid for with the item (its use in the ledger), so a helped win still counts in the wins and
+   * their tail: the mark is the device's to make, and a cheat's device could mark every win to hide it (the delta review of #1283).
+   */
+  item?: string | null;
 }
 
 /**
@@ -120,10 +127,14 @@ export interface BossVerdict {
      */
     quick: number;
     quickTail: number;
-    /** The strongest boss beaten, the highest tower floor won, and the longest run of floors won in a row (by time). */
+    /**
+     * The strongest boss beaten and the highest tower floor won, each without a tower item's help (BossBattle.item), the longest run of
+     * floors won in a row (by time), and the wins with an item's help (`helped`: left out of the first two, counted everywhere else).
+     */
     topLevel: number | null;
     topFloor: number | null;
     floorRun: number;
+    helped: number;
   };
 }
 
@@ -154,18 +165,22 @@ export function bossVerdict(battles: readonly BossBattle[], strength: number | n
   let topFloor: number | null = null;
   let floorRun = 0;
   let runNow = 0;
+  let helped = 0;
   for (const b of own) {
-    if (b.outcome === "won") topLevel = Math.max(topLevel ?? 0, b.level!);
+    // (A floor won with a tower item's piece on the board says less of the player alone: never their strongest or highest. #1283. Still a
+    // win in the tail and the run: the item is the device's report, BossBattle.item.)
+    if (b.outcome === "won" && b.item) helped++;
+    if (b.outcome === "won" && !b.item) topLevel = Math.max(topLevel ?? 0, b.level!);
     if (b.kind !== "tower" && b.kind !== "party") continue;
     if (b.outcome === "won") {
       runNow++;
       floorRun = Math.max(floorRun, runNow);
-      if (b.floor) topFloor = Math.max(topFloor ?? 0, b.floor);
+      if (b.floor && !b.item) topFloor = Math.max(topFloor ?? 0, b.floor);
     } else runNow = 0;
   }
   const expected = Math.round(ps.reduce((a, p) => a + p, 0) * 10) / 10;
   const r = (x: number) => Math.round(x * 100) / 100;
-  const numbers = { strength: S, unknown, thin, battles: own.length, wins, expected, tail: r(tail), quick, quickTail: r(quickTail), topLevel, topFloor, floorRun };
+  const numbers = { strength: S, unknown, thin, battles: own.length, wins, expected, tail: r(tail), quick, quickTail: r(quickTail), topLevel, topFloor, floorRun, helped };
   const reasons: string[] = [];
   const n = S.toLocaleString("en-US");
   const reading = thin ? Math.round(Math.max(...known.map((k) => k.strength))).toLocaleString("en-US") : "";
@@ -176,7 +191,9 @@ export function bossVerdict(battles: readonly BossBattle[], strength: number | n
     reasons.push(`${quick} wins in ${s.quickMoves} moves or fewer against bosses they'd probably lose, with ${who}: ${oneIn(quickTail)}`);
   if (reasons.length) {
     const tower = topFloor !== null ? `; tower: floors won up to ${topFloor}, ${floorRun} in a row without a loss` : "";
-    reasons.push(`strongest boss beaten ${topLevel?.toLocaleString("en-US") ?? "–"}${tower}`);
+    // (How many wins those two leave out, an item's piece on the board: the reviewer reads them as the player's best alone.)
+    const items = helped ? `; ${helped} ${helped === 1 ? "win" : "wins"} with a tower item left out of these` : "";
+    reasons.push(`strongest boss beaten ${topLevel?.toLocaleString("en-US") ?? "–"}${tower}${items}`);
   }
   return { flag: reasons.length > 0, reasons, numbers };
 }

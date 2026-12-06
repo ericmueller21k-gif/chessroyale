@@ -26,6 +26,7 @@ import { ZEBRA } from "./zebra.ts";
 import { CHANDY } from "./chandy.ts";
 import { BIRDIE } from "./birdie.ts";
 import { STRANGER } from "./stranger.ts";
+import { ITEM_STEP, answerItem } from "../tower-items.ts";
 
 /** Every boss with powers, by its BOSS_ROSTER id. */
 const BOSS_RULES: ReadonlyMap<string, BossRules> = new Map([GINGER, BOINGO, GREX, HOLLOW, BIGBOY, SAWYER, PIG, RECLUSE, ALFIL, HOPPER, SMUDGY, MOO, GARDENER, TIGER, FOLIO, TIMBER, DASH, ZEBRA, CHANDY, BIRDIE, STRANGER].map((r) => [r.id, r]));
@@ -45,6 +46,8 @@ export const sheetStep = (boss: string, kind: string): BossStep | null => bossRu
  * sheet's own `answer` (a position, a move, PASS_WAIT); "" when it has none (nothing to ask: its fallback with no engine).
  */
 export async function answerStep(step: { boss: string; kind: string; ask: unknown }, engines: readonly EngineLike[], fen: string): Promise<string> {
+  // (The Battle Tower's piece items: the runner's own step, on no boss's sheet; chess tower-items.ts.)
+  if (step.kind === ITEM_STEP) return answerItem(engines, fen, step.ask);
   const answer = sheetStep(step.boss, step.kind)?.answer;
   return answer ? answer(engines, fen, step.ask, step.kind) : "";
 }

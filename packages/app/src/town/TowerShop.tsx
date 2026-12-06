@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { TOWER_SHOP, itemNote, ticketsWords, type ShopItemView } from "@chessroyale/core";
+import { TOWER_SHOP, itemNote, pausedLine, ticketsWords, type ShopItemView } from "@chessroyale/core";
 import { TicketIcon } from "../components/Ticket.tsx";
 import { newRequestId } from "../account.ts";
 import { TOWER_WORDS, towerApi, type TowerShop as Shop } from "../tower.ts";
@@ -12,6 +12,11 @@ import "../tower.css";
 
 /** The page's line under the Buy button, until a buy answers (Eric, Dec 5: the three re-roll each time you clear a floor). */
 export const SHOP_FOOT = "New items each time you clear a floor.";
+/**
+ * A Buy's words while the shop rests (PAUSE_SHOP; the review of #1276, m4): greyed, with the paused line itself under the items in the foot,
+ * as the button's one line holds only these.
+ */
+export const SHOP_RESTING = "Shop resting";
 
 /**
  * The seal's shop (Eric, Dec 5: "a rotating shop"; its look, Eric's pick B of three, Dec 5: "not like a menu item, but like an actual shop
@@ -51,8 +56,10 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
     const a = await towerApi.buy(item.id, shop.roll, newRequestId());
     if (!alive.current) return;
     setBusy(false);
-    const said = a.body as { message?: string | null; shop?: Shop };
+    const said = a.body as { message?: string | null; shop?: Shop; paused?: string };
     if (said.shop) setShop(said.shop);
+    // (The shop began resting since the card was read: every Buy greys now, with why.)
+    else if (said.paused === "shop") setShop({ ...shop, paused: true });
     setMsg(said.message ?? (a.ok ? null : TOWER_WORDS.offline));
   };
   const talk = () => {
@@ -121,12 +128,12 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
         <span class="tws-pick-art">{it && <ItemIcon id={it.id} />}</span>
         <h3>{it?.name ?? " "}</h3>
         <p class="tws-line">{it?.line ?? " "}</p>
-        <p class="tws-why">{why ?? " "}</p>
-        <button type="button" class="tws-buy" disabled={!it || it.state !== "buy" || busy} onClick={() => it && void buy(it)}>
+        <p class="tws-why">{why ?? (shop?.paused ? SHOP_RESTING : " ")}</p>
+        <button type="button" class="tws-buy" disabled={!it || it.state !== "buy" || busy || !!shop?.paused} onClick={() => it && void buy(it)}>
           Buy for <TicketIcon w={22} /> {it?.price ?? ""}
         </button>
         <p class="tws-foot" aria-live="polite">
-          {msg ?? SHOP_FOOT}
+          {msg ?? (shop?.paused ? pausedLine("shop") : SHOP_FOOT)}
         </p>
       </div>
     </div>

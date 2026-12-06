@@ -5,7 +5,7 @@ import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby,
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
-import { payTickets } from "./tower-shop.ts";
+import { payTickets, useTowerItem } from "./tower-shop.ts";
 import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { forgetLobby, recordWait, reportLobby, type LiveMode } from "./live.ts";
@@ -15,7 +15,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, towerPool } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, isTowerItem, towerPool } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -242,6 +242,8 @@ export class Lobby extends DurableObject<Env> {
     if (!this.env.DB) return;
     // (A Battle Tower party's floor: each member's copy told how it ended for them, in order, beside their result: tower.ts.)
     const fight = rec.party?.tower?.fight;
+    // (Each member's item that has landed, first: used from their tower_items once, whatever the floor's end. Dec 5.)
+    if (fight) for (const use of core.takeItemUses()) (rec.towerQueue ??= []).push({ fight, use });
     if (fight) for (const end of core.takeTowerEnds()) (rec.towerQueue ??= []).push({ fight, end });
     const left = core.takeLeftResults();
     const over = rec.phase === "results" && !rec.resultsSaved;
@@ -1089,7 +1091,10 @@ export async function writeTowerEnds(
         countCall("lobby.towerTicketsFailed");
       });
     try {
-      await partyFloorWrite(c.sql, now, t.fight, t.end, { pool: towerPool(c.off, undefined, { unfinished: !!c.testSwitches }), ...(c.paused ? {} : { crate: pay }), tickets });
+      // (A member's item that landed (Dec 5): used from their tower_items, once by the floor's id; none held, nothing.)
+      if ("use" in t) {
+        if (isTowerItem(t.use.item)) await useTowerItem(c.sql, t.use.uid, t.fight, t.use.item, now);
+      } else await partyFloorWrite(c.sql, now, t.fight, t.end, { pool: towerPool(c.off, undefined, { unfinished: !!c.testSwitches }), ...(c.paused ? {} : { crate: pay }), tickets });
       rec.towerQueue!.splice(rec.towerQueue!.indexOf(t), 1);
       written++;
     } catch (e) {
