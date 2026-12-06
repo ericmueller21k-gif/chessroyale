@@ -770,7 +770,7 @@ const GodKingUnit = memo(function GodKingUnit({
           <GodKingSprite side={side} anim="idle" since={0} class="idle" />
         </button>
         <span class="gk-unit-charges" aria-hidden="true">
-          {charges > 0 ? "👑".repeat(charges) : "—"}
+          {charges > 0 ? "👑".repeat(charges) : "\u00a0"}
         </span>
       </div>
     );
@@ -798,7 +798,7 @@ const GodKingUnit = memo(function GodKingUnit({
         />
       </button>
       <span class="gk-unit-charges" aria-label={`${charges} charges left`}>
-        {charges > 0 ? "👑".repeat(charges) : "—"}
+        {charges > 0 ? "👑".repeat(charges) : "\u00a0"}
       </span>
     </div>
   );
