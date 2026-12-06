@@ -49,7 +49,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   challenge him** (Eric, Nov 29, [decision](../decisions/2026-11-29-music-on-challenge.md): his splash, his door, his Challenge card in his room (Don
   Dough's, Dec 2, [decision](../decisions/2026-12-02-don-theme-on-challenge-tap.md)) or his battle picked from the boss menu; the town fetches only its own music, `preloadMusic`; every boss theme was fetched after the town's first frame Nov 12-29,
   about 44 MB; kept by the service worker in `brc-music`, a cache every version
-  shares, each piece answered only while its contents' hash is the build's: a deploy fetches again only the songs it changed:
+  shares, each piece answered only while its contents' hash is the build's (never the app's page sent in its place, nor kept: Dec 6, audit C,
+  item 30; the Maia box's cache the same): a deploy fetches again only the songs it changed:
   [decision](../decisions/2026-11-14-town-load-fast.md)), never at app start, not precached; **decoded** when
   the battle is picked (or its room or splash needs it), one theme at a time (`forgetTheme` after); late, it starts when it arrives.
   [Decision](../decisions/2026-11-12-music-mono-preload.md). **Music** in Settings → Sound and

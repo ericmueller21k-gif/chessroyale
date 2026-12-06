@@ -379,7 +379,9 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
   an account; Profile's card and Settings' ACCOUNT say why (`AccountTrouble.tsx`) with **Try again**, and for the gate **Sign in
   again** (a reload: the service worker passes the gate's redirect through). Signed out of the gate, one notice floats over the app
   (`SiteGateNotice.tsx`, `.fd-notice`), also noticed by the minute's `/api/status` poll, and it goes once a request gets through
-  (the account then loads by itself; back online after an offline failure too).
+  (the account then loads by itself; back online after an offline failure too). Only the latest load writes the account: a load a
+  later one replaced (Try again, back online, the gate) stops, and its promise waits on the latest one's (Dec 6, audit C, item 29: a
+  stale first load's failure once showed a signed-in account as offline).
 
 ## Where the code is
 
