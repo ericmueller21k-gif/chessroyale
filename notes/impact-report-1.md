@@ -45,3 +45,14 @@ A second data point comes from the #1283 fix helper, which runs it before starti
   to (d) stand. Add (e): `--diff` should list only what changed since the branch's last push (or `--since <sha>`), so a fix round
   isn't buried under the whole PR.
 - **Doc fix:** `docs/areas/fairplay.md` says "core `boss-guard.ts`"; it's anticheat.
+
+## Data point 3: the #1283 delta review (Dec 6, xhigh, read-only)
+- Gave: the right area pages (battle-tower, fairplay, accounts) with line pointers; the `ACCOUNT_STORES` rule (sent it to check delete
+  and download); the `banners.test.ts` guard; "admin.ts runs every spec"; no other branch touching the files.
+- Missed: the room's step ask/answer flow (`playBoss`, `applyStep`) and the ledger's `applyOp` atomicity, which two findings hinged on;
+  `TowerItem.tsx`, the chip's sibling that copies its logic without importing it (the review's major finding). Siblings by name or
+  folder aren't in the map: adjustment (f) below.
+- Noise: the unit-test list (44 direct, 397 via settings.ts) and the general lessons, too broad to use. Same as points 1 and 2.
+- Time: about 5 s to run, about 10 min saved, about 2 min lost to noise.
+- (f) For each changed file, list files in the same folder whose names share its stem (TowerItemChip ↔ TowerItem) as "siblings to
+  check for the same logic".
