@@ -47,6 +47,9 @@ export function panelHtml(s: Summary, d: Device): string {
     const seen = !L ? "not reported by this browser" : L.n ? `${L.n} long frames (${ms(L.ms)} ms): scripts ${ms(L.scripts)} ms${L.by.length ? ` (${L.by.slice(0, 2).map(([k, n]) => `${esc(k)} ${ms(n)}`).join(" · ")})` : ""}, layout ${ms(L.layout)} ms; the rest GPU or GC` : "none";
     lines.push(`<div class="tfr-out" data-tfr-wait="${ms(all!.avg[WAIT]!)}" data-tfr-stall="${ms(all!.avg[STALL]!)}">Outside our code, a frame: <b>waiting for the screen</b> ${ms(all!.avg[WAIT]!)} ms (idle), <b>stalls</b> ${ms(all!.avg[STALL]!)} ms. Long frames: ${seen}.</div>`);
   }
+  // (Dec 6) The GPU meter: is the GPU a limit (Eric's laptop on battery)? Its time a frame where the browser offers it; the share of
+  // frames it was still drawing as the next began, always.
+  if (s.frames) lines.push(`<div class="tfr-out tfr-gpu" data-tfr-gpu-busy="${Math.round(s.gpu.busy * 100)}">${gpuLine(s.gpu)}</div>`);
   // (Nov 26) What was uploaded, by source, the most first (the rest summed): Eric's 1,211 couldn't be placed from the panel.
   if (s.uploadsBy.length) {
     const top = s.uploadsBy.slice(0, 6).map(([k, n]) => `${esc(k)} ${n}`);
@@ -75,6 +78,14 @@ export function panelHtml(s: Summary, d: Device): string {
   w += `</ol></div>`;
   lines.push(w);
   return lines.join("");
+}
+
+/** (Dec 6) The panel's GPU line. */
+export function gpuLine(g: Summary["gpu"]): string {
+  if (!g.checked) return "GPU: not measured (no WebGL frames in the run).";
+  const busy = `still busy at the next frame in ${pct(g.busy)} of frames`;
+  if (g.ms !== null) return `<b>GPU</b>: ${ms(g.ms)} ms a frame, ${busy}.`;
+  return `<b>GPU time</b>: not offered by this browser. The GPU was ${busy}.`;
 }
 
 /** The pill while a run waits or records; `done` ends the run. */

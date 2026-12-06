@@ -7,7 +7,9 @@
 //
 //   npm run build && npx wrangler dev --port 8790 --var TEST_SWITCHES:1 --var ENGINE_OFF:1 --enable-containers=false
 //   node scripts/town-render-pass.mjs [base=http://localhost:8790] [device=phone|computer] [sky=day|night] [runs=3] [trace=1]
-//     [traceSecs=15] [extra=&msaa=0] [out=file.json]
+//     [traceSecs=15] [extra=&msaa=0] [dpr=2] [out=file.json]
+// `dpr=` (Dec 6): the window's pixel ratio (default: the phone's own, the computer's 1). Each run also reports the GPU meter's numbers
+// (`gpu`: frames checked, the share still busy at the next frame, GPU ms a frame where the browser offers its timer).
 // Headless WebGL is software (SwiftShader): GPU-side costs show as the GPU process's time, not as a real GPU's.
 import { chromium, devices } from "playwright";
 import { writeFileSync } from "node:fs";
@@ -23,7 +25,9 @@ const EXTRA = arg("extra", "");
 const OUT = arg("out", "");
 const PHONE = DEV === "phone";
 const RATE = Number(arg("rate", PHONE ? "4" : "2"));
+const DPR = arg("dpr", "");
 const CTX = PHONE ? { ...devices["iPhone 13"] } : { viewport: { width: 1360, height: 948 }, deviceScaleFactor: 1 };
+if (DPR) CTX.deviceScaleFactor = Number(DPR);
 // (e2e/perf.spec.ts's walk: the promenade, South Street, Seam Avenue, Fountain Street, the park; START is (22, 17).)
 const ROUTE = [[22, 14], [50, 14], [53, 14], [53, 29], [34, 29], [25, 27], [22, 17]];
 const P = { outside: 18 };
@@ -75,7 +79,7 @@ async function run(browser) {
     const avg = s.segs[0].avg;
     const parts = Object.fromEntries(NAMES.map((n, i) => [n, +avg[i].toFixed(3)]));
     const ours = avg.slice(0, P.outside).reduce((a, b) => a + b, 0);
-    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: paint.drawCalls, long: s.long };
+    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: paint.drawCalls, long: s.long, gpu: s.gpu };
   } finally {
     await ctx.close();
   }
@@ -199,6 +203,7 @@ const summary = {
   device: DEV,
   sky: SKY,
   extra: EXTRA,
+  dpr: DPR || CTX.deviceScaleFactor,
   runs: RUNS,
   p50: m("p50"),
   p5: m("p5"),
@@ -207,6 +212,7 @@ const summary = {
   mean: m("mean"),
   ours: m("ours"),
   frames: rows.map((r) => r.frames),
+  gpu: rows.map((r) => r.gpu),
   parts: Object.fromEntries(NAMES.map((n) => [n, +med(rows.map((r) => r.parts[n])).toFixed(3)])),
   trace,
 };
