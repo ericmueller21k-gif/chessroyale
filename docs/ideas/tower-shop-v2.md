@@ -42,25 +42,25 @@ Every item is used at most once a floor.
 | # | Item | What it does (the card's line) | Strength | Floors | Price | Tier, weight | Unlock | Limit | Use | Built on |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Extra Time | You get 30 more seconds on one move. | 0.2 | +0.1 | 4 | common, 10 | 0 | | king | The 50 v 50's Extra time (CROWD_MIDGAME) |
-| 2 | Spyglass | The bosses' cards show when each one's next power comes, all floor. | 0.3 | +0.3 | 4 | common, 10 | 0 | | start | The powers' timings, already drawn from the seed |
+| 2 | Spyglass | The bosses' cards show when their next powers come. | 0.3 | +0.3 | 4 | common, 10 | 0 | | start | The powers' timings, already drawn from the seed |
 | 3 | **Cleanse** | Clears the board of the bosses' effects. | 0.7 | +0.4 | 6 | common, **16** | 0 | | king | v1's Cleanse: each boss kit says what it clears |
 | 4 | Hush | The bosses' next power doesn't come. | 0.5 | +0.3 | 6 | common, 10 | 0 | | king | Skips one passive's turn (no board change) |
 | 5 | **Extra Pawn** | A pawn joins your third rank once you've lost a pawn. | 0.55 to 2.09 (measured) | +0.5 | 8 | common, 14 | 0 | | lands | Built (step 2) |
 | 6 | Slow Start | The bosses' first power and ultimate come 5 turns later. | 0.6 | +0.4 | 8 | common, 10 | 0 | | start | v1's Slow Start: the first passive turn and the meter's start |
 | 7 | Extra Strike | The God King gets one more Strike this floor. | 0.6 | +0.3 | 8 | common, 10 | 0 | | king | His Strike (`callStrike`) without a charge |
-| 8 | Roadblock | The square the bosses most want to move to is blocked for their next move. | 0.6 | +0.4 | 8 | uncommon, 8 | 3 | | king | The held pieces' move filter (`heldSafe`), by square |
+| 8 | Roadblock | Blocks the square the bosses most want to move to, for one move. | 0.6 | +0.4 | 8 | uncommon, 8 | 3 | | king | The held pieces' move filter (`heldSafe`), by square |
 | 9 | Freeze | The piece the bosses most want to move is frozen for 2 of their turns. | 0.8 | +0.4 | 10 | uncommon, 8 | 3 | | king | The same filter, by piece; Ginger's ice drawn on his piece |
 | 10 | Lullaby | The bosses' ultimate meters go back to empty. | 0.8 | +0.5 | 10 | uncommon, 8 | 5 | | king | The meters' state only |
 | 11 | Sleepy Bosses | The bosses play their first 10 moves a little worse. | 0.8 | +0.6 | 10 | uncommon, 8 | 5 | | start | The careless draw (Maia floors), UCI_Elo 200 lower (Stockfish floors) |
 | 12 | **Pawn Pair** | A pawn joins your third rank each time you lose one, twice. | 1.8 | +1.1 | 14 | uncommon, 6 | 5 | | lands | The Extra Pawn's step, twice |
 | 13 | Second Stand | The God King's Last Stand can save you twice this floor. | 1.5 | +0.6 | 15 | uncommon, 5 | 8 | | lands | The Last Stand (`lastStandFor`), a second time |
-| 14 | **Reinforcement Bishop** | A bishop joins your back rank if you're 2 or more pawns down after your 10th move. | 3 | +1.1 | 22 | uncommon, 5 | 5 | | lands | Built (step 2) |
-| 15 | **Comeback Knight** | A knight joins your half of the board if you're 2 or more pawns down after your 12th move. | 3 | +1.1 | 22 | uncommon, 5 | 10 | | lands | Built (step 2) |
+| 14 | **Reinforcement Bishop** | A bishop joins your back rank when you're 2 pawns down after move 10. | 3 | +1.1 | 22 | uncommon, 5 | 5 | | lands | Built (step 2) |
+| 15 | **Comeback Knight** | A knight joins your side when you're 2 pawns down after move 12. | 3 | +1.1 | 22 | uncommon, 5 | 10 | | lands | Built (step 2) |
 | 16 | **Dice Block** | Roll it for a piece or a boss's power on your side. | 1.5 (average; its own brief) | +0.8 | 28 | rare, 4 | 5 | | king | notes/briefs/dice-block.md (its look is that helper's) |
 | 17 | **Crystal Ball** | Shows the 3 best moves right now. | 1.5 | +0.9 | 30 | rare, 3 | 10 | hold 1 | king | The crowd's power-up (`showHints`, `powerUp`) |
-| 18 | **Reserve Rook** | A rook joins your back rank if you're 4 or more pawns down after your 15th move. | 4.5 | +1.3 | 35 | rare, 3 | 10 | | lands | Step 2's piece code, a rook |
+| 18 | **Reserve Rook** | A rook joins your back rank when you're 4 pawns down after move 15. | 4.5 | +1.3 | 35 | rare, 3 | 10 | | lands | Step 2's piece code, a rook |
 | 19 | Extra Life | You get one more life for this climb. | a life | +1.8 | 45 | rare, 2 | 10 | 1 a climb | when bought | v1's Extra Life (`BATTLE_TOWER.lives` + 1 for the run) |
-| 20 | **Queen's Return** | A queen joins your back rank if you're 6 or more pawns down after your 12th move. | 7 | +2.1 | 60 | very rare, 1 | 15 | 1 a climb | lands | Step 2's piece code, a queen |
+| 20 | **Queen's Return** | A queen joins your back rank when you're 6 pawns down after move 12. | 7 | +2.1 | 60 | very rare, 1 | 15 | 1 a climb | lands | Step 2's piece code, a queen |
 
 Bold rows are the ones Eric named. The other four of today's six (Slow Start, Cleanse, Extra Life and the pieces) keep their effects, at
 new prices.
@@ -182,8 +182,8 @@ is an estimate (Maia's odds in the bank start at 2200).
   for uncommon, 50 for rare and 33 for very rare, and commons unchanged. "Floor" is the floor you play next. At floor 60 a Queen's Return
   shows in about 1 visit in 10, counting the refresh (§6 of the sim's output), and at floor 15 about 1 in 20. A typical player sees one
   about every other climb, and buys one far less often.
-- **Each tier has a color** on the slot's frame and the chosen item's title: grey for common, green for uncommon, blue for rare and gold
-  for very rare. Players see rarity without odds.
+- **Each tier has a color** on the slot's frame and the chosen item's title: grey for common, green for uncommon, blue for rare and
+  purple for very rare (gold is already the chosen slot). Players see rarity without odds.
 - **The counter is the server's.** `shopStock(seed, roll, draw)`: the account's private ledger id, the roll and which draw (0 the first
   three, 1 the refresh). It's a weighted draw from a shuffle seeded by `tower-shop:<seed>:<roll>:<draw>`, over the ids in a fixed order, so
   a price change never re-deals anyone (a weight change does, which is fine). The refresh's draw leaves out the first three, so it always
@@ -398,7 +398,9 @@ Each step is its own PR. "Full" is CLAUDE.md's full lane: the `full-e2e` label, 
 - `usedMidFloor` (a buy refused while a used item's floor is under way) stays, now meaning any used item.
 - `fairplay_bosses.item` → `items` (a list) plus `helps`. That's a migration, and the review page lists each.
 - `TowerItemChip`: up to 3 icons. Its widest words are checked at 360 px again.
-- The card's lines in `TOWER_SHOP.items` are rewritten as in the table, and so is the Handbook's "The Battle Tower's shop".
+- The card's lines in `TOWER_SHOP.items` are rewritten as in the table, and so is the Handbook's "The Battle Tower's shop". The
+  Bishop's and the Knight's lines get shorter: the card gives a line two rows (38 px), and at 360 px a line of their length (the
+  Queen's first draft, 81 characters) lost its last words in the mockup. Every line in the table is 70 characters or fewer.
 
 ## Calls made (each goes into its own `docs/decisions/` file with the build)
 
