@@ -2855,14 +2855,14 @@ export const DASH_TAP = { fromMove: 3, afterMs: 10_000, afterShare: 0.3, boredMs
  * every-8-of-his-moves went quiet for minutes once boards ended. A line is said only when no other line of his is up
  * and, in phase 1, on your own move (never over his moments, whose lines come first); due but blocked, it's tried again
  * `retryMs` later instead of waiting a whole interval. Stages by play time so far (`middleFromMs`, `lateFromMs`, per
- * phase): suspicious muttering, then accusations, then angry ranting. 15 s: a line, read and gone (about 5 to 8 s),
- * then a quiet spell about as long, so he keeps talking without drowning out his moments or the God King.
+ * phase): suspicious muttering, then accusations, then angry ranting. 30 s (half as often as before, Eric, Dec 6: "he says too many lines"): a line, read and gone (about 5 to 8 s),
+ * then a quiet spell of about 22 to 25 s, so he keeps talking without drowning out his moments or the God King.
  * Phase 1 (about 3 to 6 minutes: six slow moves, then the bullet stretch): the middle from 1:15, the late from 3:00.
  * Phase 2 (about 2 to 5 minutes): the middle from 0:45, the late from 1:45. Estimates, to tune after playtests.
  */
 export const RECLUSE_TALK = {
-  everyMs: 15_000,
-  jitterMs: 3_000,
+  everyMs: 30_000,
+  jitterMs: 6_000,
   retryMs: 1_500,
   1: { middleFromMs: 75_000, lateFromMs: 180_000 },
   2: { middleFromMs: 45_000, lateFromMs: 105_000 },

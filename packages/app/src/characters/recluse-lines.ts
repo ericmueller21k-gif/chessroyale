@@ -81,7 +81,7 @@ export const RECLUSE_LINES = {
     last: ["Your last heart. This board is mine.", "No hearts left. Sit down. You're done."],
   },
   /**
-   * His chatter (recluse-talk.ts; Eric, Oct 14 and 15): about every 15 s of play (RECLUSE_TALK), all through phase 1 and
+   * His chatter (recluse-talk.ts; Eric, Oct 14 and 15): about every 30 s of play (RECLUSE_TALK; halved from 15 s, Eric, Dec 6), all through phase 1 and
    * phase 2, about the team against him (his games analyzed, collusion, Curaçao), in three stages as the fight goes on:
    * suspicious muttering, then accusations, then angry ranting. Each stage's lines in a shuffled order, none again until
    * all have been said. The lowest priority: said only when no other line is up, and any other line cuts in on it.

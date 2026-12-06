@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2 } from "@chessroyale/core";
+import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_TALK } from "@chessroyale/core";
 import { test, watchFor, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { phase, play, quietMove, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 import { RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
@@ -384,7 +384,7 @@ async function resignHere(page: Page, note: RegExp) {
   await confirm.getByRole("button", { name: /Resign/ }).click();
 }
 
-test("his chatter all through phase 1 (Eric, Oct 15: he went quiet after move 10): a line about every 15 s by the clock, the bullet stretch too, his moments' lines first", async ({ page }) => {
+test("his chatter all through phase 1 (Eric, Oct 15: he went quiet after move 10): a line about every 30 s by the clock (RECLUSE_TALK; 15 s before Eric halved it, Dec 6), the bullet stretch too, his moments' lines first", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough: a phone");
   test.setTimeout(7 * 60_000);
   const errors: string[] = [];
@@ -426,11 +426,14 @@ test("his chatter all through phase 1 (Eric, Oct 15: he went quiet after move 10
   test.info().annotations.push({ type: "lines", description: log.join(" | ") });
   const chatter = lines.filter((l) => p1.includes(l.text)).map((l) => l.at);
   const gaps = chatter.slice(1).map((t, i) => t - chatter[i]!);
-  // Steady from the start to the end of what was played: the first within an interval or so, then no long gap.
-  expect(chatter.length).toBeGreaterThanOrEqual(Math.floor((end - t0) / 20_000));
-  expect(chatter[0]! - t0).toBeLessThanOrEqual(25_000);
-  expect(Math.max(...gaps)).toBeLessThanOrEqual(30_000);
-  expect(end - chatter.at(-1)!).toBeLessThanOrEqual(30_000);
+  // Steady from the start to the end of what was played: the first within an interval or so, then no long gap. (By the setting,
+  // the same margins as at 15 s: a line at least every interval + 5 s, the first by interval + jitter + 7 s, no gap past interval +
+  // jitter + 12 s. Dec 6: the e2e had kept 15 s's numbers when the interval became 30 s.)
+  const { everyMs, jitterMs } = RECLUSE_TALK;
+  expect(chatter.length).toBeGreaterThanOrEqual(Math.floor((end - t0) / (everyMs + 5_000)));
+  expect(chatter[0]! - t0).toBeLessThanOrEqual(everyMs + jitterMs + 7_000);
+  expect(Math.max(...gaps)).toBeLessThanOrEqual(everyMs + jitterMs + 12_000);
+  expect(end - chatter.at(-1)!).toBeLessThanOrEqual(everyMs + jitterMs + 12_000);
   // His moments' lines came, and whole (none is cut short by his chatter: it never cuts in).
   if ((await bossNow(page)).crowdMoves >= 7) expect(lines.some((l) => (RECLUSE_LINES.bullet as readonly string[]).includes(l.text))).toBe(true);
   expect(errors).toEqual([]);
