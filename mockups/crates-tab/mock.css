@@ -1,0 +1,366 @@
+/*
+ * The Crates tab mockups' own parts (Eric, Dec 6). Two fonts in every option: the pixel heading font (.ff-title, the crate names) and
+ * Archivo (the front door's and the tower shop's body font) for everything else. The crate rows are today's (styles.css), untouched.
+ */
+.mock {
+  font-family: Archivo, sans-serif;
+  /* (A computer: the page's own 560 px column, centered, the background filling the window round it.) */
+}
+.mock .area-tabs button {
+  font-family: Archivo, sans-serif;
+}
+.mock .shop-coins {
+  font-family: Archivo, sans-serif;
+}
+.mock-room {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.mock .crates-section,
+.mock .token-stock {
+  gap: 10px;
+}
+.mock-none {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.mock .token-count {
+  font-family: Archivo, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.mock .show-unowned {
+  font-weight: 700;
+}
+.mock-shop-crate {
+  display: block;
+  width: 64px;
+  height: auto;
+  margin-top: 4px;
+  image-rendering: pixelated;
+}
+.mock .gamble-ring {
+  top: 2px;
+  right: 0;
+}
+/* (The page as tall as its content, so a full-page still shows the whole background.) */
+html:has(.mock),
+body:has(.mock) {
+  height: auto;
+  min-height: 100%;
+}
+
+/* The numbers: art, value and label in every option; each option lays them out its own way. */
+.mock-stats {
+  display: flex;
+  gap: 8px;
+  margin-right: 40px; /* (the gambling ring's place at the right) */
+}
+.mock-stat {
+  display: grid;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.mock-stat b {
+  font-weight: 900;
+}
+.mock-stat-art {
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+.mock-stat-art > * {
+  width: 100%;
+  height: 100%;
+}
+.mock-stat.off {
+  opacity: 0.5;
+}
+
+/* ===================== A: the crate room. The tab is the crate page's dark blue room, in light mode too (as the crate page is):
+   you tap a crate and step into the same room. The numbers are three gold-rimmed pills, the tower shop's purse. ===================== */
+body:has(.mock-A) {
+  background:
+    radial-gradient(120% 420px at 50% 0%, rgba(122, 140, 255, 0.55) 0%, transparent 70%),
+    radial-gradient(140% 70% at 50% 30%, #1c2580 0%, #0f1452 55%, #080a24 100%);
+}
+.mock-A {
+  --bg: transparent;
+  --text: #eef0ff;
+  --muted: #aab1e2;
+  --surface: rgba(255, 255, 255, 0.08);
+  --surface-2: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.22);
+  --accent: #f2c14e;
+  color: var(--text);
+  color-scheme: dark;
+}
+.mock-A .area-tabs button.on {
+  border-color: #f2c14e;
+  background: rgba(242, 193, 78, 0.16);
+  color: #ffe1a6;
+}
+.mock-A .shop-coins-buy {
+  background: #2a2116;
+  color: #ffe1a6;
+  border-color: #f2c14e;
+}
+.mock-A .back-btn,
+.mock-A .back-button {
+  color: var(--text);
+}
+.mock-A .mock-stat {
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  padding: 0 8px 0 7px;
+  border: 1.5px solid #f2c14e;
+  border-radius: 25px;
+  background: #2a2116;
+  color: #ffe1a6;
+}
+.mock-A .mock-stat-art {
+  grid-row: 1 / 3;
+}
+.mock-A .mock-stat b {
+  align-self: end;
+  font-size: 17px;
+  line-height: 1;
+}
+.mock-A .mock-stat small {
+  align-self: start;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #d9bf86;
+}
+.mock-A .mock-stat-art {
+  width: 28px;
+  height: 28px;
+}
+.mock-A .ff-title {
+  color: #ffe1a6;
+  text-shadow: 2px 2px 0 #080a24;
+}
+.mock-A .token-stock {
+  padding: 12px 10px 10px;
+  border: 1.5px solid rgba(242, 193, 78, 0.5);
+  border-radius: 14px;
+  background: rgba(8, 10, 36, 0.45);
+}
+.mock-A .token-cell.none {
+  opacity: 0.35;
+}
+.mock-A .mock-none {
+  padding: 22px 12px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.3);
+  border-radius: 10px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ===================== B: the arcade card. A light sky-to-lilac page with a faint pixel check; the numbers on one bright scoreboard
+   card (a cell each: picture, number, label); each section on its own white card. Dark mode: the same in night colors. ===================== */
+body:has(.mock-B) {
+  --check: rgba(90, 70, 200, 0.06);
+  background:
+    repeating-conic-gradient(var(--check) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #bfe4ff 0%, #dcd6ff 45%, #ffdcec 100%);
+}
+:root[data-theme="dark"] body:has(.mock-B) {
+  --check: rgba(255, 255, 255, 0.035);
+  background:
+    repeating-conic-gradient(var(--check) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #14234a 0%, #231a4a 50%, #3a1838 100%);
+}
+.mock-B {
+  --card: rgba(255, 255, 255, 0.82);
+  --card-line: rgba(80, 60, 180, 0.16);
+}
+:root[data-theme="dark"] .mock-B {
+  --card: rgba(16, 18, 40, 0.6);
+  --card-line: rgba(255, 255, 255, 0.12);
+}
+.mock-B .mock-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  padding: 8px 4px;
+  border: 2px solid #fff;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #ffb547 0%, #ff7a8a 52%, #9b6bff 100%);
+  box-shadow: 0 4px 0 rgba(60, 30, 120, 0.25);
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(40, 10, 60, 0.45);
+}
+.mock-B .mock-stat {
+  justify-items: center;
+  gap: 1px;
+}
+.mock-B .mock-stat + .mock-stat {
+  border-left: 2px solid rgba(255, 255, 255, 0.45);
+}
+.mock-B .mock-stat-art {
+  width: 34px;
+  height: 34px;
+}
+.mock-B .mock-stat b {
+  font-size: 20px;
+  line-height: 1.1;
+}
+.mock-B .mock-stat small {
+  font-size: 11px;
+  font-weight: 700;
+}
+.mock-B .mock-stat.off {
+  opacity: 1;
+}
+.mock-B .mock-stat.off > * {
+  opacity: 0.55;
+}
+.mock-B .crates-section,
+.mock-B .token-stock {
+  padding: 12px;
+  border: 1.5px solid var(--card-line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.mock-B .ff-title {
+  color: #4a2fb0;
+}
+:root[data-theme="dark"] .mock-B .ff-title {
+  color: #cdbdff;
+}
+.mock-B .mock-none {
+  color: var(--muted);
+}
+.mock-B .gamble-ring {
+  top: 4px;
+  right: 2px;
+  color: #fff;
+  background: #e03c4a;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+}
+.mock-B .mock-stats {
+  margin-right: 44px;
+}
+.mock-B .gamble-ring svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* ===================== C: the treasure shelf. A warm cream page with pixel confetti; the numbers on one slim line; the tokens on a
+   wooden shelf with each count on its coin's corner (the "×" gone). ===================== */
+body:has(.mock-C) {
+  background:
+    radial-gradient(circle at 12px 10px, rgba(255, 170, 40, 0.5) 0 2px, transparent 2.5px) 0 0 / 46px 40px,
+    radial-gradient(circle at 32px 30px, rgba(60, 190, 200, 0.45) 0 2px, transparent 2.5px) 0 0 / 46px 40px,
+    radial-gradient(circle at 34px 8px, rgba(240, 90, 150, 0.4) 0 1.5px, transparent 2px) 0 0 / 46px 40px,
+    linear-gradient(180deg, #fff3d6 0%, #ffe3c2 60%, #ffd3b8 100%);
+}
+.mock-C .mock-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 10px 0 6px;
+  border: 2px solid #c8860d;
+  border-radius: 22px;
+  background: #fff8e6;
+  color: #3a2a12;
+}
+.mock-C .mock-stat {
+  grid-template-columns: 24px auto auto;
+  column-gap: 4px;
+}
+.mock-C .mock-stat.keys small {
+  display: none;
+}
+.mock-C .mock-stat + .mock-stat {
+  padding-left: 8px;
+  border-left: 1.5px solid rgba(200, 134, 13, 0.35);
+}
+.mock-C .mock-stat-art {
+  width: 24px;
+  height: 24px;
+}
+.mock-C .mock-stat b {
+  font-size: 16px;
+}
+.mock-C .mock-stat small {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mock-C .mock-stat.boost small {
+  display: none;
+}
+.mock-C .mock-stat.boost b::before {
+  content: "Boost ";
+  font-weight: 700;
+  font-size: 12px;
+}
+.mock-C .ff-title {
+  color: #8a3b12;
+}
+.mock-C .token-stock {
+  padding: 10px 10px 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffaf0 0%, #fff1d6 100%);
+  border: 2px solid #c8860d;
+  overflow: hidden;
+}
+.mock-C .token-grid {
+  gap: 10px 4px;
+  padding-bottom: 10px;
+  margin: 0 -10px;
+  padding-left: 10px;
+  padding-right: 10px;
+  border-bottom: 10px solid #9a5a26;
+  box-shadow: inset 0 -4px 0 #c27a3a;
+}
+.mock-C .token-cell {
+  position: relative;
+}
+.mock-C .token-cell .token-art {
+  width: 42px;
+  height: 42px;
+}
+.mock-C .token-count {
+  position: absolute;
+  right: 0;
+  bottom: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  background: #e0532f;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+.mock-C .token-cell.none {
+  opacity: 1;
+}
+.mock-C .token-cell.none .token-art {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.mock-C .token-cell.none .token-count {
+  background: #b9ad9a;
+}
+.mock-C .mock-none {
+  padding: 18px 12px;
+  border: 2px dashed #d9a75a;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.5);
+  color: #8a6a3a;
+  text-align: center;
+}
