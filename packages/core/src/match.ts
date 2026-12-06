@@ -270,6 +270,25 @@ export interface TowerItemPlay {
   holder: string;
   landed?: { square: string; piece: string; at: number; gain?: number };
   gone?: true;
+  /** The Dice Block (Dec 6; chess tower-dice.ts): its roll once rolled, and what it did once it landed. */
+  roll?: DiceRoll;
+}
+
+/**
+ * A Dice Block's roll on a floor (MatchState.towerItems' `roll`; core tower-dice.ts draws it, chess tower-dice.ts lands it): the turn it
+ * was rolled on (`at`: your moves made), what could land then (`can`: the cube greys the rest; the server's check of a solo roll draws
+ * again from it), and what came up (`face`; the boss face's `tier` and `move`). `done` once it has landed: a piece's or an edit's
+ * `square` (the piece dropped, the fused bishop, the hop's landing, the pawn eaten, the piece dragged to), `from` (the drag's or the
+ * hop's start), `squares` (a hold's pieces, or the fused pawns), `pieces` (a hold's pieces' codes, color then role, so a hold only binds
+ * the piece it caught), `gain` (when an engine weighed it).
+ */
+export interface DiceRoll {
+  at: number;
+  can: { faces: string[]; moves: string[] };
+  face: string;
+  tier?: string;
+  move?: string;
+  done?: { square?: string; from?: string; squares?: string[]; pieces?: string[]; gain?: number };
 }
 
 /** Who a cut is among: a team in Crowd 50 v 50 (the same number go from each), else everyone. */
