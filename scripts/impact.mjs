@@ -240,6 +240,16 @@ export function pagesFor(path, pages, folderSize = null) {
   const out = top >= 2 ? hits.filter((h) => h.score >= 2) : hits;
   if (out.length > SHARED_PAGES) return [{ page: null, shared: out.map((h) => h.page), score: 0, count: out.length, line: null, how: `named on ${out.length} pages (a shared file): read the page of the part you change` }];
   if (out.length) return out;
+  // (A unit test no page names: the pages of the module it's named for, `test/streak.test.ts` → `src/streak.ts`.)
+  const t = /^packages\/([^/]+)\/test\/(?:.*\/)?([^/]+)\.test\.tsx?$/.exec(path);
+  if (t) {
+    for (const ext of ["ts", "tsx"]) {
+      const mod = `packages/${t[1]}/src/${t[2]}.${ext}`;
+      const hits = pagesFor(mod, pages, folderSize).filter((h) => h.page && h.score >= 2);
+      if (hits.length) return hits.map((h) => ({ ...h, how: `by its module, ${mod}` }));
+    }
+    return [];
+  }
   for (const [re, page, why] of FALLBACK) if (re.test(path)) return [{ page, title: pages.find((p) => p.page === page)?.title ?? page, score: 0, count: 0, line: null, how: `no page names it; by the fallback table: ${why}` }];
   return [];
 }
@@ -570,6 +580,7 @@ export function laneHint(paths, { root = ROOT, bossAreas = [], diffOf = null } =
     }
     if (!r && (BOSS_LANE.test(p) || bossAreas.some((re) => re.test(p)))) r = { lane: "boss", reason: "boss content (powers, art, wiring)" };
     if (!r) for (const [re, why] of LIGHT_LANE) if (!r && re.test(p)) r = { lane: "light", reason: why };
+    if (!r && /(?:^|\/)(?:package(?:-lock)?\.json|tsconfig[\w.]*\.json)$|^playwright\.config\.ts$/.test(p)) r = { lane: "targeted", reason: "the build's setup (a shared foundation: a pull request runs every e2e spec)" };
     if (!r && (isTest(p) || /^scripts\/|^e2e\/[\w-]+\.(?:mjs|ts)$/.test(p))) r = { lane: "light", reason: isTest(p) ? "a test" : "a dev script" };
     r ??= { lane: "targeted", reason: "logic or a screen (the default)" };
     all.push({ path: p, ...r });
