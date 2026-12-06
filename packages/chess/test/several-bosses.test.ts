@@ -114,6 +114,26 @@ describe("several bosses: Dash's Scramble Rush at another boss's turn change (au
     await crowd();
     expect(r.boss!.id).toBe("gingerbread");
   });
+
+  it("a held Rush at Ginger's turn change: the focus moves on as it lands, and the view still carries Dash's own rush with its verdict (review of #1301)", async () => {
+    const r = runner(["gingerbread", "dash"], "rush");
+    const crowd = async () => {
+      r.deal();
+      const fen = r.boards.get(0)!.fen;
+      await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fen))].sort()[0]!, thinkMs: 1000 }]]));
+    };
+    await crowd();
+    await r.playBoss();
+    await crowd();
+    await r.playBoss();
+    expect(dueKind(r)).toBe("rush");
+    const swept = sideBoss(r, "dash").powers!.dash!.rush!.moves;
+    expect(landDue(r, "rush", { h0: Object.fromEntries(swept.map((m) => [m.from, m.from])) }, "h0").held).toBe(true);
+    expect(r.boss!.id).toBe("gingerbread");
+    // (The screens read it from Dash's own part: the app's ownPowers.)
+    const dash = r.bossView()!.side!.bosses.find((b) => b.id === "dash")!;
+    expect([dash.powers?.dash?.rush?.correct, dash.powers?.dash?.rush?.extra]).toEqual([swept.length, undefined]);
+  });
 });
 
 describe("several bosses: the deal", () => {

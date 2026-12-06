@@ -8,7 +8,7 @@ import { renderFrame } from "../characters/sprite.ts";
 import { kingSay } from "../godKing.ts";
 import { play } from "../sound.ts";
 import { CRITICAL, bossVoice } from "../speech.tsx";
-import type { BossView, RushView } from "../game.ts";
+import { ownPowers, type BossView, type RushView } from "../game.ts";
 import { squareXY } from "./GodKing.tsx";
 import { InPlace } from "./PowerParts.tsx";
 
@@ -52,7 +52,7 @@ export function rushStage(rush: Pick<Rush, "correct">, view: Pick<RushView, "at"
 
 /** The board the screen shows in the Rush (the game's own position before it and after time's up). */
 export function rushBoard(boss: BossView, view: RushView, now: number): string {
-  const rush = boss.powers?.dash?.rush;
+  const rush = ownPowers(boss, "dash")?.dash?.rush;
   if (!rush) return boss.board.fen;
   const stage = rushStage(rush, view, now);
   return stage === "sweep" ? rushShownFen(boss.board.fen, rush, now - view.at) : stage === "place" ? rushFen(boss.board.fen, rush, view.places) : boss.board.fen;
@@ -60,7 +60,7 @@ export function rushBoard(boss: BossView, view: RushView, now: number): string {
 
 /** The dock's two lines in the Rush: what's on, and what it means for you. */
 export function rushDock(boss: BossView, view: RushView, now: number): { line: string; sub: string } {
-  const rush = boss.powers?.dash?.rush;
+  const rush = ownPowers(boss, "dash")?.dash?.rush;
   if (!rush) return { line: "", sub: "" };
   const n = rush.moves.length;
   const need = Math.min(S.needCorrect, n);
@@ -161,7 +161,7 @@ const once = (key: string, f: () => void) => {
 
 /** The Rush over the board: its banner, his copies, your pieces' edges, and (your ten seconds) your drags and taps. */
 export function RushLayer({ boss, view, now, orientation, onPlace }: { boss: BossView; view: RushView; now: number; orientation: "white" | "black"; onPlace: (from: string, to: string) => void }) {
-  const rush = boss.powers?.dash?.rush ?? null;
+  const rush = ownPowers(boss, "dash")?.dash?.rush ?? null;
   const tl = rushTimeline();
   const t = now - view.at;
   const stage = rush ? rushStage(rush, view, now) : "done";
