@@ -47,14 +47,27 @@ export const colI = (c: number): number => (WRAP.ew ? wrapI(c) : c >= 0 && c < T
 export const rowI = (r: number): number => (WRAP.ns ? ((r % TOWN_D) + TOWN_D) % TOWN_D : r >= 0 && r < TOWN_D ? r : -1);
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 
-/** A projected point: screen x, y (CSS pixels in the box), k = pixels per square there, and its depth. */
-export interface Pt {
-  x: number;
-  y: number;
-  k: number;
-  depth: number;
+/**
+ * A projected point: screen x, y (CSS pixels in the box), k = pixels per square there, and its depth.
+ * (A class, not an object literal (Dec 6, the town's stutter on Eric's laptop on battery): V8 gives every object literal with the same
+ * keys in the same order one shape, and the app's JSX writes strings into `x` and `y` (`<rect x="4" y="2" …/>` is such a literal).
+ * That made `x` and `y` hold any value in every `{ x, y, … }` literal, so each fraction stored into one was a new heap number: four
+ * a projection, thousands a frame, about 0.4 MB of garbage a frame walking. A class's objects have a shape of their own. Scratch
+ * points the frame writes into are made with `newPt` / `newXY`, never as literals: `docs/decisions/2026-12-06-town-stutter.md`.)
+ */
+export class Pt {
+  x = 0;
+  y = 0;
+  k = 0;
+  depth = 0;
 }
-export const newPt = (): Pt => ({ x: 0, y: 0, k: 0, depth: 0 });
+export const newPt = (): Pt => new Pt();
+/** A scratch (x, y) the frame writes into: a class for the same reason as `Pt`. */
+export class XY {
+  x = 0;
+  y = 0;
+}
+export const newXY = (): XY => new XY();
 
 /** How many points make the rim's line (the horizon). */
 const RIM_STEPS = 64;

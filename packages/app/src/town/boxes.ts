@@ -12,7 +12,7 @@
  * Squares (c, r) and positions (x, y) as world.ts: x east, y north, a square's middle at whole numbers. A box's own space (the art's):
  * `u` a column of its front picture (px), `t` 0 at the front line to 1 at the back, `h` px up; 37 px a square.
  */
-import { TOWN_W, proj, toCam, wrapF, wrapFX, wrapFY, type Pt, type View } from "./camera.ts";
+import { TOWN_W, newPt, newXY, proj, toCam, wrapF, wrapFX, wrapFY, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { building } from "./buildings.ts";
 import { HEDGE, hedgeFront, hedgeTop, shed } from "./dressing.ts";
@@ -397,11 +397,12 @@ export function newPlan(box: TownBox): BoxPlan {
   };
 }
 
-const pa: Pt = { x: 0, y: 0, k: 0, depth: 0 };
-const pb: Pt = { x: 0, y: 0, k: 0, depth: 0 };
-const wp = { x: 0, y: 0 };
+// (Points made by `newPt` / `newXY`, not literals: camera.ts `Pt`, Dec 6.)
+const pa = newPt();
+const pb = newPt();
+const wp = newXY();
 const cq = { dx: 0, dz: 0 };
-const nw = { x: 0, y: 0 };
+const nw = newXY();
 const fdz = new Float64Array(64);
 // (The box being planned: module state, so planning a frame allocates nothing.)
 let P: BoxPlan;
