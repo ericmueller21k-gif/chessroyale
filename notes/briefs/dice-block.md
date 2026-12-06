@@ -33,7 +33,7 @@ These go into `docs/decisions/` with the build. Each can be changed in settings.
    - Boss move 33% (Eric: "a third of the time")
    - Knight 7%
    - Bishop 7%
-   - Block 5%
+   - Rook 5% (Eric, Dec 6: the Block face replaced by a rook)
    - Queen 3% (Eric hesitated over the queen, so it's rare and easy to set to 0)
 4. **Faces that can't land right now** are shown greyed on the cube and are left out of the draw. Examples:
    - A pawn while you have all 8 pawns.
@@ -44,9 +44,9 @@ These go into `docs/decisions/` with the build. Each can be changed in settings.
 5. **Every square and target is the engine's choice.** Eric's rule is that the player never places anything.
    - Pieces use the piece items' code (chess `tower-items.ts`: its candidates and checks).
    - The pawn aims for the +1 to +2 window.
-   - A knight, bishop or queen is the lucky roll, and the engine takes the square worth least.
-6. **The Block** is Big Boy's block art on a square that walls the boss's best attack (the board layer's noLand and noPass). It lasts 3 of
-   his turns. Never a square that leaves you without a legal move.
+   - A knight, bishop, rook or queen is the lucky roll, and the engine takes the square worth least.
+6. **No Block face** (Eric, Dec 6: "instead of the block at 5% ... replace that with a rook at 5%"). The rook lands like the other
+   pieces: the engine picks the square worth least.
 7. **The boss move** reuses the Carrot Patch's spin (app `carrot-race.ts`) in the middle of the screen.
    - The reel shows 5 or 6 boss moves, always with one ult.
    - The ult hits about 10% of boss-move rolls (`TOWER_SHOP.dice.ultShare`), so about 3% of all rolls.
