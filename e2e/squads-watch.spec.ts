@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, named, test, watchFor } from "./helpers.ts";
-import { SquadsClient } from "./squads-client.ts";
+import { BOARD_SEL, localSql, named, test, watchFor } from "./helpers.ts";
+import { guestCookie, SquadsClient } from "./squads-client.ts";
 
 /**
  * Squads, Oct 14 (Eric): "Jump to my next board" (Relay; on by default, remembered on the device; Quick board jump in the
@@ -167,9 +167,15 @@ test("Quick board jump, switched off: you stay on your board after moving; the d
 test("who's watching: another player showing your board puts their pawn (their items on) and an eye over it, without moving the board; gone when they look away or leave", { tag: "@phone-only" }, async ({ page, baseURL }) => {
   test.setTimeout(240_000);
   const look = { head: { def: "wizard-hat", color: "cobalt", blemish: 0, seed: 1 }, face: { def: "dark-shades", color: "midnight", blemish: 0, seed: 2 } };
-  const wes = new SquadsClient({ base: baseURL!, name: "Wes", look });
+  // What a pawn wears is its player's locker's, never what the device sends (audit job D, Dec 6): Wes owns and wears his items;
+  // Ned only sends the same look in his hello, with no account that owns it.
+  const wes = new SquadsClient({ base: baseURL!, name: "Wes", cookie: await dressedAccount(page, baseURL!, "Wes", look), look });
+  const ned = new SquadsClient({ base: baseURL!, name: "Ned", look });
   try {
-    await relayLobby(page, (code) => wes.join(code));
+    await relayLobby(page, async (code) => {
+      await wes.join(code);
+      await ned.join(code);
+    });
     const s = await nextDuty(page);
     expect(s.duty!.role).toBe("move");
     await expect(page.locator(".sq-watchers")).toHaveCount(0);
@@ -187,6 +193,13 @@ test("who's watching: another player showing your board puts their pawn (their i
     const after = (await board.boundingBox())!;
     expect(Math.abs(after.y - before.y)).toBeLessThan(0.5);
     expect(Math.abs(after.height - before.height)).toBeLessThan(0.5);
+    // Ned, who only sent a look he doesn't own, opens it too: his pawn wears nothing. He leaves, and Wes's is alone again.
+    ned.send({ t: "view", key: s.key, board: s.duty!.board });
+    const nedPawn = page.locator(`.sq-watchers .sq-watcher[data-id="${ned.playerId}"]`);
+    await expect(nedPawn).toBeVisible({ timeout: 5_000 });
+    expect(await nedPawn.locator(".avatar-items.front g g").count()).toBe(0);
+    ned.close();
+    await expect(page.locator(".sq-watchers .sq-watcher")).toHaveCount(1, { timeout: 5_000 });
     // He looks at another board: gone. Back on yours, then his socket closes: gone.
     wes.send({ t: "view", key: s.key, board: (s.duty!.board + 2) % 3 });
     await expect(page.locator(".sq-watchers")).toHaveCount(0, { timeout: 5_000 });
@@ -202,5 +215,25 @@ test("who's watching: another player showing your board puts their pawn (their i
     await expect(page.locator(".sq-watchers")).toHaveCount(0, { timeout: 5_000 });
   } finally {
     wes.close();
+    ned.close();
   }
 });
+
+/**
+ * A guest account (its session cookie) named `name` that owns and wears `look`'s items: put in its locker in the local database, as
+ * `giveItems` does, and worn through the server, as the locker does (`wearItem`). A bot's hello can't dress it: the server reads the
+ * locker. (With an account, the lobby shows the account's name, so the name is set on it too.)
+ */
+async function dressedAccount(page: Page, base: string, name: string, look: Record<string, { def: string; color: string; blemish: number; seed: number }>) {
+  const cookie = await guestCookie(base);
+  if (!cookie) throw new Error("no guest account");
+  const user = ((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()) as { user: { id: string } }).user.id;
+  await localSql(page, "UPDATE users SET name = ? WHERE id = ?", name, user);
+  for (const [slot, it] of Object.entries(look)) {
+    const id = `e2e-${user.slice(0, 8)}-${Date.now().toString(36)}-${slot}`;
+    await localSql(page, "INSERT INTO items (id, user_id, def, color, blemish, seed, crate, created_at) VALUES (?, ?, ?, ?, ?, ?, 'e2e', 0)", id, user, it.def, it.color, it.blemish, it.seed);
+    const res = await fetch(`${base}/api/locker/equip`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ slot, item: id }) });
+    expect(res.ok, `wear ${it.def} in ${slot}: ${res.status} ${await res.text()}`).toBe(true);
+  }
+  return cookie;
+}
