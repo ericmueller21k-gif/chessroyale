@@ -55,7 +55,7 @@ describe("several bosses: Chub & Chirp's Carrot Patch (audit pass 3, item 22)", 
     const board = r.boards.get(0)!;
     r.boards.set(0, { ...board, fen, bases: [...(board.bases ?? []), { ply: board.history.length, fen }] });
     const race = (o: BossState["powers"]) => ({ ...o!, ultAt: 0, ults: 1, carrots: { at: 0, squares, pulls: [], crowdMoves: 0, bossMoves: 0 } });
-    r.state = { ...r.state, boss: r.boss!.id === "hopper" ? { ...r.boss!, powers: race(r.boss!.powers) } : r.boss, bosses: r.state.bosses!.map((o) => (o.id === "hopper" ? { ...o, powers: race(o.powers) } : o)) };
+    r.state = { ...r.state, boss: r.state.boss!.id === "hopper" ? { ...r.state.boss!, powers: race(r.state.boss!.powers) } : r.state.boss, bosses: r.state.bosses!.map((o) => (o.id === "hopper" ? { ...o, powers: race(o.powers) } : o)) };
     return r;
   };
   const crowd = async (r: MatchRunner, move: string) => {
