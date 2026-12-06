@@ -61,6 +61,6 @@ commit each with a test that fails before it; item 6 isn't real on main and is l
 - No guard test in `docs/rules/eric.md` touched; `chess/test/squads-replay.test.ts` (Eric's move replay guard) passes unchanged.
 
 **Run here:** typecheck; core and server unit tests (184 files, 3,073 tests); chess Squads tests (7 files, 200 tests); app handbook and
-coin screen tests; `e2e/squads-mercenary.spec.ts` (phone, 4 passed: the Time chip's match among them). No e2e spec
-pays a coin spend (the shop is free while `SHOP_FREE` is on), so the JSON guard is proved by the unit tests on node:sqlite; D1 already
+coin screen tests; `e2e/squads-mercenary.spec.ts` (phone, 4 passed: the Time chip's match among them). No e2e spec I
+found spends bought coins (the shop's items are free while `SHOP_FREE` is on), so the guard's JSON path is proved by the unit tests on node:sqlite; D1 already
 runs `json_each` in production (accounts.ts, events.ts). Head 76354c92.
