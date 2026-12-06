@@ -177,10 +177,14 @@ function boxLand(rate: number, T: Timeline, out: Float32Array, at: number) {
     whoosh[i] = bp(t) * Math.sin((Math.PI * t) / dropS) ** 2;
   }
   mix(out, rate, whoosh, at, 0.12);
-  const land = at + dropS;
-  mix(out, rate, sweep(rate, 0.3, 100, 46, 0.12, ad(0.002, 0.09)), land, 0.75);
-  mix(out, rate, shape(biquad(whiteNoise(rate, 0.08, 6), rate, "lp", 500, 0.7), rate, ad(0.001, 0.02)), land, 0.7);
-  mix(out, rate, shape(biquad(whiteNoise(rate, 0.04, 7), rate, "bp", 750, 2), rate, ad(0.0005, 0.008)), land, 0.35);
+  thud(rate, out, at + dropS);
+}
+
+/** The box's thud as it lands (and the shockwave's: `impact`). */
+function thud(rate: number, out: Float32Array, at: number) {
+  mix(out, rate, sweep(rate, 0.3, 100, 46, 0.12, ad(0.002, 0.09)), at, 0.75);
+  mix(out, rate, shape(biquad(whiteNoise(rate, 0.08, 6), rate, "lp", 500, 0.7), rate, ad(0.001, 0.02)), at, 0.7);
+  mix(out, rate, shape(biquad(whiteNoise(rate, 0.04, 7), rate, "bp", 750, 2), rate, ad(0.0005, 0.008)), at, 0.35);
 }
 
 /** The shake: the box knocking about faster and faster (no charge under it: Eric, Nov 24). */
@@ -382,6 +386,13 @@ function land(rate: number, T: Timeline): Float32Array {
   return out;
 }
 
+/** The shockwave's thud (Dec 6, shockwave.tsx): the box's landing alone, without its drop, and louder (ENDING_DB). */
+function impact(rate: number): Float32Array {
+  const out = new Float32Array(Math.ceil(rate * 0.35));
+  thud(rate, out, 0);
+  return out;
+}
+
 /** The shake's knocks, from just after the landing to the burst. */
 function shake(rate: number, T: Timeline, tier: ItemTier): Float32Array {
   const from = T.landAt / 1000 + 0.06;
@@ -411,6 +422,7 @@ function make(name: string, rate: number): Float32Array {
   if (name === "whirr") return whirr(rate, T.spinMs);
   if (name === "lock") return reelLock(rate).map((v) => v * 1.6);
   if (name === "land") return land(rate, T);
+  if (name === "impact") return impact(rate);
   if (name === "transcendent") return trim(transcendent(rate));
   const tick = /^tick(\d)([ab])$/.exec(name);
   if (tick) {
@@ -439,6 +451,7 @@ const LEVEL = 0.92 * 10 ** (-4 / 20);
  */
 const ENDING_DB: Record<string, number> = {
   land: -2,
+  impact: 0,
   transcendent: -3.7,
   "sting-common": -7.4,
   "sting-uncommon": -7.4,
@@ -454,6 +467,7 @@ export const CRATE_SOUNDS: readonly string[] = [
   "whirr",
   "lock",
   "land",
+  "impact",
   "transcendent",
   ...TICKS.flatMap((_, i) => [`tick${i}a`, `tick${i}b`]),
 ];

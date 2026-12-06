@@ -35,7 +35,9 @@ export function timeline(spinMs: number = CRATE_OPEN.spinMs, box = true, pull = 
   const riseMs = 650;
   const cardAt = riseAt + riseMs - 120; // the reveal card forms round it
   const cardMs = 340;
-  const bannerAt = stop + 450; // Transcendent's banner comes up (a strip that lands on it: no box, no item), with its sound
+  // Transcendent's banner comes up (a strip that lands on it: no box, no item), with its sound: a quarter of a second after the shockwave's
+  // hit (Dec 6, shockwave.tsx; it was 450).
+  const bannerAt = stop + 700;
   return { pullMs, pullPx: pull ? CRATE_OPEN.pullPx : 0, spinAt, spinMs, settleMs, stop, dropAt, dropMs, landAt, shakeMs, burstAt, riseAt, riseMs, cardAt, cardMs, bannerAt, box };
 }
 export type Timeline = ReturnType<typeof timeline>;
@@ -83,8 +85,12 @@ export function clickTimes(spinMs: number, width: number, land: number, pullPx =
   return out;
 }
 
-/** A rider tile's shadow filling in with its ride (Dec 5 mockup): the beat it holds before its beam, and how long the fill takes. */
-export const RIDER_FILL = { holdMs: 520, fillMs: 380 } as const;
+/**
+ * A rider tile's shadow filling in with its ride (Dec 5 mockup): the beat it holds before its beam (`holdMs`), when the fill starts after
+ * the stop (`afterMs`: 80, then 280 since the shockwave, Dec 6, so the impact lands first), how long it takes (`fillMs`), and when in it
+ * the shockwave's second, smaller shock and thud come (`shockMs`, from the fill's start; shockwave.tsx).
+ */
+export const RIDER_FILL = { holdMs: 520, afterMs: 280, fillMs: 380, shockMs: 300 } as const;
 
 /** Legendary and Mythic get the big ending (more light, a flash, the stage jolting, the bigger sting). */
 export const isBig = (t: ItemTier) => t === "legendary" || t === "mythic";
@@ -102,10 +108,10 @@ export function tickLevel(gap: number): number {
 /**
  * Every sound of one strip and what follows it, as cues: the reel's hum, a tick per click (alternating two takes so a run doesn't
  * sound looped) and the lock at the stop (no swell: Eric, Nov 24, no charge-up) (the spin is sound C's, the slot reel: Eric, Nov 24); then, if
- * `tier` (the strip that ends in the item; "transcendent" for one landing on Transcendent: its sound as its banner comes up): the box landing and shaking (with a box) and the sting (sound A's ending). The live opening
- * and the clip script play the same list.
+ * `tier` (the strip that ends in the item; "transcendent" for one landing on Transcendent: its sound as its banner comes up): the box landing and shaking (with a box) and the sting (sound A's ending). `rider`: a
+ * crate rider's tile won (its shockwave's two thuds). The live opening and the clip script play the same list.
  */
-export function cues(T: Timeline, clicks: readonly number[], tier: ItemTier | "transcendent" | null): CrateCue[] {
+export function cues(T: Timeline, clicks: readonly number[], tier: ItemTier | "transcendent" | null, rider = false): CrateCue[] {
   // (The pull-back is silent: the whirr and the clicks from the spin's first frame.)
   const out: CrateCue[] = [
     { at: T.spinAt, sound: "whirr" },
@@ -115,6 +121,10 @@ export function cues(T: Timeline, clicks: readonly number[], tier: ItemTier | "t
     out.push({ at: T.spinAt + ms, sound: `tick${tickLevel(gap)}${i % 2 ? "b" : "a"}` });
   });
   out.push({ at: T.stop - 40, sound: "lock" });
+  // (The shockwave's thud under the lock, on a rider tile or Transcendent, and a rider's second as its shadow fills in: Dec 6,
+  // shockwave.tsx.)
+  if (rider || tier === "transcendent") out.push({ at: T.stop - 40, sound: "impact" });
+  if (rider) out.push({ at: T.stop + RIDER_FILL.afterMs + RIDER_FILL.shockMs, sound: "impact" });
   // (A strip landing on Transcendent: its own sound as its banner comes up, in place of the banner's usual whoosh; Nov 24.)
   if (tier === "transcendent") out.push({ at: T.bannerAt, sound: "transcendent" });
   if (!tier || tier === "transcendent") return out;

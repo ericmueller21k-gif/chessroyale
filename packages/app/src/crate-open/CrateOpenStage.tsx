@@ -26,6 +26,7 @@ import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
 import { pathClicks, type StripPath } from "./tease.ts";
+import { ShockLayer, ShockReelDark, buildShockwave } from "./shockwave.tsx";
 import { media, UPRIGHT_TOUCH } from "../media";
 
 export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -223,6 +224,8 @@ export function CrateStage({
   const color = tier ? tierInfo(tier).color : "#c7d2fe";
   // (A rider tile won on a crate's first strip, Dec 5 mockup: its beam, with the pull-back, after its shadow fills in.)
   const rider = ending === "beam" && pull === true;
+  // (The two big landings, a rider tile and Transcendent, hit with the shockwave: Dec 6, shockwave.tsx.)
+  const landing = rider ? "rider" : ending === "none" ? "transcendent" : null;
   const T = timeline(CRATE_OPEN.spinMs + (path?.extraMs ?? 0), ending !== "beam", pull ?? ending !== "beam", rider ? RIDER_FILL.holdMs : 0);
   const reduced = reducedMotion();
   // The first strip (the one with a pull-back) waits unseen, laid out, until it starts (Dec 2): then it shows and holds still.
@@ -258,6 +261,7 @@ export function CrateStage({
     if (ending === "none") b.ending.forEach((a) => a.cancel());
     const all = [...b.anims, ...(ending === "none" ? [] : b.ending)];
     const light = ending !== "none" && tier ? buildTierLight(root, b.T, tier, reduced) : [];
+    if (landing) light.push(...buildShockwave(root, b.T, landing, reduced));
     for (const a of light) all.push((a.pause(), a));
     let ran = false;
     // (Shown on the next frame; then, timed from the frame after, the strip holds still `CRATE_OPEN.stillMs` and its clock starts: the
@@ -275,7 +279,7 @@ export function CrateStage({
         for (const a of all) a.startTime = start;
         hooks.__crateAnims = all;
         const clicks = path ? pathClicks(path, b.width, b.T.spinMs) : clickTimes(b.T.spinMs, b.width, land, reduced ? 0 : b.T.pullPx);
-        stopSound = playCrateCues(cues(b.T, clicks, ending === "none" ? "transcendent" : tier), lead);
+        stopSound = playCrateCues(cues(b.T, clicks, ending === "none" ? "transcendent" : tier, rider), lead);
         if (onStop) timers.push(setTimeout(onStop, lead + b.T.bannerAt));
         if (ending !== "none" && onCard) timers.push(setTimeout(onCard, lead + b.T.cardAt + b.T.cardMs));
       });
@@ -294,7 +298,7 @@ export function CrateStage({
 
   return (
     <div
-      class={`cox-stage${tier && isBig(tier) ? " big" : ""}${ending === "beam" ? " beam" : ""}${hidden ? " cox-ahead" : ""}${shown ? "" : " cox-wait"}${reduced ? " still" : ""}`}
+      class={`cox-stage${tier && isBig(tier) ? " big" : ""}${ending === "beam" ? " beam" : ""}${landing ? " shock" : ""}${hidden ? " cox-ahead" : ""}${shown ? "" : " cox-wait"}${reduced ? " still" : ""}`}
       ref={stage}
       style={{ ...maskVars(), "--tier": color, "--power": String(tier ? TIER_POWER[tier] : 0.5), "--lid": String(lid) }}
       aria-hidden={hidden ? "true" : undefined}
@@ -341,6 +345,7 @@ export function CrateStage({
             </div>
           )}
           <div class="cox-reel-dim" />
+          {landing && <ShockReelDark />}
           <div class="cox-reel-shade" />
         </div>
         <div class="cox-line">
@@ -360,6 +365,7 @@ export function CrateStage({
         <div class="cox-item-glow" />
         {item}
       </div>
+      {landing && <ShockLayer landing={landing} />}
       <div class="cox-whiteout" />
     </div>
   );
@@ -553,7 +559,7 @@ function buildEnding(root: HTMLElement, T: Timeline, ending: "box" | "beam", { f
     // A rider tile (Dec 5): its shadow fills in with the ride, its name with the ride's, a flash over it, before the beam. (Reduced
     // motion: the fades alone.)
     const win = root.querySelector(".cox-track.sharp .cox-win .rider");
-    const fill = T.stop + 80;
+    const fill = T.stop + RIDER_FILL.afterMs;
     if (win) {
       const q = (s: string) => win.querySelector(s)!;
       const still = (kf: Keyframe[]) => (reduced ? kf.map(({ transform: _, ...k }) => k) : kf);
