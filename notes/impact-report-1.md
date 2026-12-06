@@ -31,3 +31,17 @@ proposed (a small job, Opus medium):
   (it would have pointed at fairplay-bosses.ts and squads-do.ts).
 
 A second data point comes from the #1283 fix helper, which runs it before starting and with `--diff` before pushing.
+
+## Second data point: the #1283 fix helper (xhigh build, 30 min, $15.45)
+- **Plan run** (the 11 files the brief named): 5.5 s, 164 lines.
+  - It found the right pages, the guard warning, the full lane, and a ★ test (`account-data.test.ts`) that turned out to need a change
+    (the pinned columns).
+  - It missed that the guard's code lives in `packages/anticheat/src/boss-guard.ts`, because `fairplay.md` calls it "core" and the map
+    passed that on (a stale area page). It can't foresee a schema change.
+- **`--diff`:** 4.4 s. Over the whole PR (44 files) it starred 107 unit tests, too many to act on, and it picked up an untracked
+  scratch spec.
+- **Net:** about 10 min saved for about 350 lines of output read.
+- **Same lesson as the first data point:** good for orientation and guards, too noisy on tests, and blind to readers. Adjustments (a)
+  to (d) stand. Add (e): `--diff` should list only what changed since the branch's last push (or `--since <sha>`), so a fix round
+  isn't buried under the whole PR.
+- **Doc fix:** `docs/areas/fairplay.md` says "core `boss-guard.ts`"; it's anticheat.
