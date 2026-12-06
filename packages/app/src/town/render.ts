@@ -17,7 +17,7 @@ import { YOUNG_DX, YOUNG_DY } from "../characters/birdie-figure.ts";
 import { TIMBER_ROOM } from "../characters/timber-figure.ts";
 import { portraitOf } from "../characters/portraits.ts";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { TOWN_D, TOWN_W, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
+import { TOWN_D, TOWN_W, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, newXY, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { TOWN_FEEL } from "./feel.ts";
@@ -53,7 +53,7 @@ import type { Baked } from "./baked.ts";
 import { Pictures, cutAfar } from "./keep-pictures.ts";
 import { framePixels } from "./paint-jobs.ts";
 import { BOSS_ART, SHEET_ANIMS, faceArt, figureArt, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
-import { ALL_HOMES, ARENA, COLISEUM_PLACE, SHOP_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
+import { newPose, ALL_HOMES, ARENA, COLISEUM_PLACE, SHOP_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
@@ -736,7 +736,7 @@ export class Renderer {
   private readonly frontGlow = new Map<FrameCache, Glow | null>();
   /** This person sits at a chess table (drawn lower, on its stool). */
   private sitting = false;
-  private readonly pose: Pose = { x: 0, y: 0, hop: 0, tilt: 0, step: false, t: 0 };
+  private readonly pose = newPose();
   private readonly p = newPt();
   /** A world point in the camera's frame (camera.ts `rel`): scratch. */
   private readonly rq = { dx: 0, dz: 0 };
@@ -1879,7 +1879,7 @@ export class Renderer {
     out.x = side ? pr.x - HEDGE.deep / 2 : pr.x;
     out.y = pr.kind === "hedge" && !side ? pr.y - HEDGE.deep : pr.y;
   }
-  private readonly at = { x: 0, y: 0 };
+  private readonly at = newXY();
   /** Where item `it` stands relative to the camera this frame, and whether it's drawn at all. */
   private place(it: Item, now: number): void {
     const { town, view: v, places, pose } = this;

@@ -49,7 +49,7 @@ import { play, warmSounds } from "../sound.ts";
 import { preloadMusic, roomMusic, roomMusicLoad, splashDone, splashMusic, townMusic } from "../music.ts";
 import { AreaBanner, areaBannerOf, type AreaBannerText } from "./AreaBanner.tsx";
 import { SELECT_SOUND, TOWN_SOUNDS, townSound } from "../characters/boss-select.ts";
-import { TOWN_W, colI, newPt, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
+import { TOWN_W, colI, newPt, newXY, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { HIDDEN_ROOM_FEEL, SHOP_FEEL, TOWN_FEEL } from "./feel.ts";
 import { ZEBRA_OUTSIDE_LINES, pickLine } from "./shops/zebra-lines.ts";
 import { canChallengeInside, homeTheme, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
@@ -86,7 +86,7 @@ import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
 import { sameWeights, skyOverride, skyWeights, type SkyWeights } from "./sky.ts";
-import { PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
+import { newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
 import { afterFail, lossWatch } from "./gl-fail.ts";
 import { guestLimitMs, watchAway, watchGuest } from "./here-net.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
@@ -2291,7 +2291,7 @@ function startTown(
   // The first-time hint (hint.ts): over your pawn's head each frame while it shows; your first walk takes it away for good. (Null once
   // it's gone, or on a device that has walked here before: one check a frame.)
   let hintEl = box.querySelector<HTMLElement>(".town-hint");
-  const hintAt = { x: 0, y: 0 };
+  const hintAt = newXY();
   let hintX = NaN;
   let hintY = NaN;
   const hintTick = () => {
@@ -2621,7 +2621,7 @@ function startTown(
     if (!same) cardX = cardY = cardA = NaN;
     onCard(c);
   }
-  const A = { x: 0, y: 0 };
+  const A = newXY();
   function placeCard() {
     if (!card) return;
     if (Number.isNaN(cardW)) {
@@ -2669,8 +2669,8 @@ function startTown(
   /** The finger's run (the street town): the arrows' direction it holds. */
   const finger = new FingerRun();
   /** Where the press's finger is now (client px). */
-  const fingerAt = { x: 0, y: 0 };
-  const steerPose = { x: 0, y: 0, hop: 0, tilt: 0, step: false, t: 0 };
+  const fingerAt = newXY();
+  const steerPose = newPose();
   const steerQ = { dx: 0, dz: 0 };
   const steerAt = newPt();
   const steerRest = newPt();
@@ -3897,15 +3897,16 @@ const canStartIn = (home: string): boolean => home !== "recluse" && HOMES.some((
 /** Where this account's last town spot is kept on this device (a guest's own id too). */
 const spotKeyNow = () => spotKey(account().profile?.user.id);
 
-const POSE = { x: 0, y: 0, hop: 0, tilt: 0, step: false, t: 0 };
+// (Scratch points as classes, not literals: camera.ts `Pt`, Dec 6.)
+const POSE = newPose();
 /** Why the street town shows a message instead of itself (gl-fail.ts): no WebGL 2 here, or it didn't load after its one reload. */
 type TownBroken = "unsupported" | "retry";
 /** How long the street town's lost WebGL context may stay lost while the page shows before the street town reloads (it's usually back within a second). */
 const LOST_WAIT_MS = 5000;
 /** The frame-rate pill's name for each backend. */
 const BACKEND_LABEL: Record<Backend, string> = { "2d": "2D", webgl: "WebGL" };
-const PA = { x: 0, y: 0, k: 0, depth: 0 };
-const PB = { x: 0, y: 0, k: 0, depth: 0 };
+const PA = newPt();
+const PB = newPt();
 
 /** How many pixels one square ahead spans at the focus point (dragging down by this much moves the camera a square). */
 function rowSpan(r: Renderer): number {
