@@ -206,6 +206,27 @@ describe("never waiting for good (Dec 3, the app audit: a silent connection)", (
     expect(a.account().profile?.user.id).toBe("u");
   });
 
+  it("a stale load failing after a later one loaded never writes over it (audit pass 3, item 29: Try again signed you in, then the first load's failure showed you offline)", async () => {
+    const a = await fresh();
+    a.timing.splashWaitMs = 10_000;
+    // The first load's two requests hang until ended by hand; every later request answers.
+    const held: Array<{ ok: (r: Response) => void; fail: (e: unknown) => void }> = [];
+    vi.stubGlobal("fetch", (path: string) => {
+      if (held.length < 2) return new Promise<Response>((ok, fail) => held.push({ ok, fail }));
+      return Promise.resolve(path.startsWith("/api/auth/config") ? Response.json(CONFIG) : Response.json(PROFILE));
+    });
+    const first = a.loadAccount();
+    await a.retryAccount();
+    expect(a.account().profile?.user.id).toBe("u");
+    // The stale load's options fail as offline (its profile, asked first, refused: so it isn't asked again after this test).
+    held[0]!.ok(Response.json({ message: "nope" }, { status: 404 }));
+    held[1]!.fail(new TypeError("Failed to fetch"));
+    await first;
+    expect(a.account().failed, "the stale load's failure").toBeNull();
+    expect(a.account().config?.accounts).toBe(true);
+    expect(a.account().profile?.user.id).toBe("u");
+  });
+
   it("the splash isn't held by its wait: an answer in time shows the account straight away, and the wait does nothing after", async () => {
     const a = await fresh();
     a.timing.splashWaitMs = 20;

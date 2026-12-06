@@ -348,8 +348,15 @@ export function askAgeAgain(why: string = ASK_AGE_LINE) {
   if (!tooYoung()) set({ age: null, ageNote: why });
 }
 
-/** Loads the sign-in options and your profile (making a guest account the first time). */
-export async function loadAccount(name?: string): Promise<void> {
+/**
+ * Loads the sign-in options and your profile (making a guest account the first time). Only the latest load writes the account: one a
+ * later load replaced (Try again, back online, let in by the site's gate) stops, and its promise waits on the latest one's.
+ */
+export function loadAccount(name?: string): Promise<void> {
+  return (latestLoad = runLoad(name));
+}
+let latestLoad: Promise<void> = Promise.resolve();
+async function runLoad(name?: string): Promise<void> {
   lastName = name;
   retryOnReturn();
   let config: NonNullable<AccountState["config"]> | null = null;
@@ -381,15 +388,19 @@ export async function loadAccount(name?: string): Promise<void> {
   }, FRONT_DOOR.splashWaitMs);
   try {
     config = await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime());
+    // (A later load started meanwhile (Try again, back online): only the latest load writes the account. Audit pass 3, item 29: a stale
+    // first load's failure once put "offline" over a sign-in that had loaded since.)
+    if (load !== loads) return latestLoad;
     const young = storedYoung || config.age === "under";
     const age = young ? "under" : (config.age ?? null);
     // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
-    const gaveUpOnIt = load === loads && state.failed === "offline" && state.config?.accounts === false;
+    const gaveUpOnIt = state.failed === "offline" && state.config?.accounts === false;
     if (!gaveUpOnIt) set({ config, age });
     if (young) rememberTooYoung();
     if (!config.accounts) return void (set({ config, age, failed: null }), loadStep("last"));
     loadStep("account");
     const { soloOpen, ...profile } = await me;
+    if (load !== loads) return latestLoad;
     // (`config` again: the splash's give-up may have put the offline one in its place.)
     set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
     loadStep("last");
@@ -400,6 +411,7 @@ export async function loadAccount(name?: string): Promise<void> {
     // No server (local dev) or offline: play on without an account, and say why where the account shows (`failed`). A server that did
     // answer keeps its test switch when only your profile failed (Oct 25: a CI run lost its ?boss= link that way, the switch going with
     // the profile).
+    if (load !== loads) return latestLoad;
     set({ config: { accounts: false, google: false, email: false, ...(config?.testSwitches ? { testSwitches: true } : {}) }, failed: failureOf(e) });
     loadStep("last");
   } finally {
