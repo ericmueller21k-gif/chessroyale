@@ -719,8 +719,10 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
   // (A counted leave always puts the floor on `lost`, whether the climb goes on or not; a free one leaves the run as it was.)
   const free = after.lost.length === before.lost.length;
   if (body.free === true && !free) return { status: 409, body: { message: TOWER_LINES.notFree, fight, run: viewOf(row, opts.pool) } };
-  // (A counted leave after its item landed still uses it (Dec 5): as the finish does. A free one never does: below.)
-  if (!free && body.used === true && fight.item) await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row));
+  // (A counted leave after its item landed still uses it (Dec 5): as the finish does. A free one never does (below), but for a Dice Block
+  // rolled (Dec 6, the review of #1305, M1): a rolled one is never given back, so a free leave uses it too when its own use never
+  // arrived (offline, its retries stopped by a reload), or the next floor would carry it and roll again.)
+  if (body.used === true && fight.item && (!free || fight.item === DICE_ITEM)) await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row));
   const take = stmt(
     "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, updated_at = ? WHERE id = ? AND status = 'open' AND fight = ?",
     after.floors.length,
@@ -1081,8 +1083,11 @@ export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: 
   if (!read.ok) return read;
   // (Each member's carried item goes into the room (Dec 5, the seal's shop, step 2: "a party member's item is their own"), in seat order;
   // the room uses each one as it lands: LobbyCore.takeItemUses, tower-shop.ts useTowerItem.)
-  // (A Dice Block with its dice seed, from the run's seed, the floor and its holder: the room draws each roll from it, chess tower-dice.ts.)
-  const items = (await carriedItems(sql, read.prep.uids)).map((i) => (i.item === DICE_ITEM ? { ...i, seed: diceSeed(read.prep.run.seed, `party-${read.prep.floor}`, i.holder) } : i));
+  // (A Dice Block with its dice seed, from the run's seed, a draw of this START's own and its holder: the room draws each roll from it,
+  // chess tower-dice.ts. Never from the floor's number alone (the review of #1305, m2): a floor left free and dealt again would roll the
+  // same on the same turn, so a member would learn which turn gives which face.)
+  const deal = randomHex(9);
+  const items = (await carriedItems(sql, read.prep.uids)).map((i) => (i.item === DICE_ITEM ? { ...i, seed: diceSeed(read.prep.run.seed, `party-${read.prep.floor}-${deal}`, i.holder) } : i));
   return items.length ? { ok: true, prep: { ...read.prep, settings: { ...read.prep.settings, towerItems: items } } } : read;
 }
 

@@ -103,6 +103,34 @@ describe("a solo floor: the Dice Block carried in with the server's dice seed", 
     expect((await start(sql, ann.id, T0 + 6)).fight.item).toBeUndefined();
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
+
+  it("M1 (the review of #1305): rolled, its use never reaching the server, then left free: the leave uses it (never carried into the next floor to roll again)", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await give(sql, ann.id, "dice-block");
+    await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 6 });
+    const one = await start(sql, ann.id, T0 + 1);
+    expect(one.fight.item).toBe("dice-block");
+    // (Rolled on your first turn; the device's POST /api/tower/item/use never arrives. The leave says `used`.)
+    expect((await stopTower(sql, ann.id, T0 + 2, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL })).body.stopped).toBe("free");
+    expect(await held(sql, ann.id)).toEqual([]);
+    // (The late use finds the floor over: nothing more is taken.)
+    expect((await useFloorItem(sql, ann.id, T0 + 3, { fight: one.fight.id }, {})).status).toBe(409);
+    expect((await start(sql, ann.id, T0 + 4)).fight.item).toBeUndefined();
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("a piece item that landed, left free: still given back (only a rolled Dice Block is kept used)", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await give(sql, ann.id, "extra-pawn");
+    await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 6 });
+    const one = await start(sql, ann.id, T0 + 1);
+    expect(one.fight.item).toBe("extra-pawn");
+    expect((await stopTower(sql, ann.id, T0 + 2, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL })).body.stopped).toBe("free");
+    expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
 });
 
 describe("the seal's hint: \"Tap your God King\" after the first Dice Block bought in a run, never again in that run", () => {
@@ -144,8 +172,13 @@ describe("a party floor: a member rolls their Dice Block; the room lands it and 
     if (!read.ok) throw new Error("refused");
     const items = read.prep.settings.towerItems!;
     expect(items.map((t) => t.item)).toEqual(["dice-block", "extra-pawn"]);
-    expect((items[0] as { seed?: number }).seed).toBe(diceSeed(read.prep.run.seed, `party-${read.prep.floor}`, uids[0]!));
+    expect(typeof (items[0] as { seed?: number }).seed).toBe("number");
     expect((items[1] as { seed?: number }).seed).toBeUndefined();
+    // (m2, the review of #1305: the seed is drawn at each START, never the floor's number alone: the same floor dealt again rolls afresh.)
+    const again = await preparePartyFloor(sql, uids, now, { pool: POOL, seed: 777 });
+    if (!again.ok) throw new Error("refused");
+    expect(again.prep.floor).toBe(read.prep.floor);
+    expect((again.prep.settings.towerItems![0] as { seed?: number }).seed).not.toBe((items[0] as { seed?: number }).seed);
     const fight: Fight = { id: "f00000000000000088", startedAt: now, lobby: "FLOOR" };
     expect(await commitPartyFloor(sql, read.prep, fight, now, new Set())).toBe(true);
     // (Tusks can land from the starting position: the test switch rolls it.)
