@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 6 20:20: MERGED #1306 small-phone boss result (1376/0/0) -> main c02642b7. Check that main run.
 - Dec 6 20:15: #1307 shop 900x700 fix opened (0fa3f482, director-built; check fails without, passes with), subscribed. Town render pass queued after the Dice fix round.
 - Dec 6 20:10: Eric pasted neon's town render report -> notes/town-render-neon.md; build brief notes/briefs/town-render-pass.md (Opus high, branch claude/town-render-pass; pixel changes only as switches for Eric). Starts after the Dice fix round (xhigh alone rule). Shop-900 fix: local test 2 passed with fix; checking it fails without.
 - Dec 6 19:55: #1305 unit red = real: dice-lines.ts:27 shrug "Is that all?" duplicates a Stranger line (stranger.test.ts:90). Fold into the Dice fix round (reword it). Commented on PR. e2e full run still going on ea9bea42.
