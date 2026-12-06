@@ -68,9 +68,8 @@ These go into `docs/decisions/` with the build. Each can be changed in settings.
 - The cube is drawn in code: CSS 3D transforms on six pixel-art faces, the shop's charcoal and gold, a ? on the sides while it tumbles.
 - It hovers over the board's center with a soft shadow, bobs, tumbles for about 2.5 s with ticks, slows, lands on a face, and the face
   lights.
-- Then each kind of result:
-  - a pawn or a knight dropping onto its square;
-  - the block landing;
+- Then each kind of result, starting from the menu's Roll tap:
+  - a pawn or a rook dropping onto its square;
   - the boss move handing over to the carrot-race reel in the middle of the screen.
 - GIFs at phone size and laptop size, plus a key-size sheet at the moment the face lands.
 - Before building anything, check every boss power against "cast for the player" and propose the pool as a table:
