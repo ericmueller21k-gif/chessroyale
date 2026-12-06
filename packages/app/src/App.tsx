@@ -1113,8 +1113,11 @@ export function App() {
     duelQueue?.cancel();
     searchFoundAlert();
     setEventView(null);
-    // (A game you were watching ends as you're pulled in: its socket isn't kept open through your own game. Audit pass 3, item 31.)
+    // (Being pulled in leaves the page you were on: a game you were watching ends, its socket not kept open through your own game, and
+    // Auto chess and the Colosseum close, so the game's Home and Leave land home. Audit pass 3, item 31.)
     endWatch();
+    setShowAutoChess(false);
+    setShowColosseum(false);
     joinDuel(g.code);
   }, [yourCupGame?.code, yourCupGame?.over, eventsList]);
 
