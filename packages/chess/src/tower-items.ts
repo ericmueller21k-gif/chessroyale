@@ -190,7 +190,13 @@ export async function itemFrom(engines: readonly EngineLike[], fen: string, cand
 /** The floor's items (settings.towerItems, in its order) with their landings so far, or gone (MatchState.towerItems): the screens' view. */
 export function itemsOf(b: Pick<Battle, "settings" | "state">): TowerItemPlay[] {
   const kept = b.state.towerItems ?? [];
-  return (b.settings.towerItems ?? []).map((c, i) => ({ item: c.item, holder: c.holder, ...(kept[i]?.landed ? { landed: kept[i]!.landed } : kept[i]?.gone ? { gone: true as const } : {}) }));
+  return (b.settings.towerItems ?? []).map((c, i) => ({
+    item: c.item,
+    holder: c.holder,
+    ...(kept[i]?.landed ? { landed: kept[i]!.landed } : kept[i]?.gone ? { gone: true as const } : {}),
+    // (The Dice Block's roll, chess tower-dice.ts.)
+    ...(kept[i]?.roll ? { roll: kept[i]!.roll } : {}),
+  }));
 }
 
 /**
@@ -201,7 +207,8 @@ export function itemsOf(b: Pick<Battle, "settings" | "state">): TowerItemPlay[] 
 export function dropItems(b: Pick<Battle, "settings" | "state">, here: ReadonlySet<string>): { items: TowerItemPlay[]; dropped: number } {
   let dropped = 0;
   const items = itemsOf(b).map((p) => {
-    if (p.landed || p.gone || here.has(p.holder)) return p;
+    // (A Dice Block rolled has been used: it stays, as a piece landed does.)
+    if (p.landed || p.roll || p.gone || here.has(p.holder)) return p;
     dropped++;
     return { ...p, gone: true as const };
   });

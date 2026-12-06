@@ -188,6 +188,8 @@ export interface KitBattle {
   patch?: Partial<Settings>;
   /** The engine for the judge and the boss (the stand-in, fakeEngine, without one): ult-danger.test.ts's lost battles. */
   engine?: () => EngineLike;
+  /** The crowd's own doing as its turn begins, before any step is offered (the Dice Block's roll: tower-dice.test.ts). */
+  crowdTurn?: (r: MatchRunner) => void;
 }
 
 /**
@@ -812,6 +814,8 @@ export async function runBattle(
     // (A step as the crowd's turn begins (Chandy's Dodge, Dash's Scramble Rush, his extra move, the funhouse): a timed one with nobody
     // at the screen (the Dodge's stand-in votes the safe square, so the battle goes on for the invariants; a hit ends it: chandy.test.ts)
     // never changes the board; any other is checked as a position.)
+    // (The crowd's own doing as its turn begins, before any step: the Dice Block's roll, tower-dice.test.ts.)
+    if (!crowdRun) k.crowdTurn?.(r);
     const step = r.nextStep();
     if (step) {
       const why = never(step, crowdLast, crowdRun);

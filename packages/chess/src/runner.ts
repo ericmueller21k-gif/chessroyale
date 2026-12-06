@@ -203,8 +203,9 @@ import {
   stepIs,
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
-import { dropItems, itemStep, itemsOf } from "./tower-items.ts";
-import { mergeLayers } from "./board-layer.ts";
+import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
+import { diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, rollDice, type DiceRefusal } from "./tower-dice.ts";
+import { layerStop, mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings } from "@chessroyale/core";
 import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
@@ -321,21 +322,24 @@ export interface RunnerSnapshot {
  * The piece items' step for a runner (tower-items.ts), made once each (kept off the runner's own fields: a restored runner has the same as a
  * new one), reading the board's marks from every boss on its side (their square marks: a pie, a plant, fire).
  */
-const ITEM_STEPS = new WeakMap<MatchRunner, BossStep>();
-function towerItemStep(r: MatchRunner): BossStep {
-  let step = ITEM_STEPS.get(r);
-  if (!step) {
-    step = itemStep({
+const ITEM_STEPS = new WeakMap<MatchRunner, { item: BossStep; dice: BossStep; env: ItemEnv }>();
+function towerSteps(r: MatchRunner): { item: BossStep; dice: BossStep; env: ItemEnv } {
+  let steps = ITEM_STEPS.get(r);
+  if (!steps) {
+    const env: ItemEnv = {
       marked: (_b, fen) => {
         const side = r.sideBosses().filter((x) => x.powers);
         if (!side.length) return new Set();
         return new Set(mergeLayers(side[0]!.crowdSide, side.map((x) => bossRules(x)?.layer?.(x, fen))).squares.map((m) => m.square));
       },
-    });
-    ITEM_STEPS.set(r, step);
+    };
+    // (The Dice Block's step, chess tower-dice.ts: the same marks as the piece items read.)
+    steps = { item: itemStep(env), dice: diceStep(env), env };
+    ITEM_STEPS.set(r, steps);
   }
-  return step;
+  return steps;
 }
+const towerItemStep = (r: MatchRunner): BossStep => towerSteps(r).item;
 
 /** A boss in full on a side of several: the battle's shared fields from `b` (the boss in focus), his own part from `own`. */
 function withOwn(b: BossState, own: BossOwn): BossState {
@@ -609,9 +613,42 @@ export class MatchRunner {
   crowdAllowed(boardId = this.state.boards[0]!): string[] | null {
     const b = this.state.boss;
     if (!b) return null;
+    const fen = this.boards.get(boardId)!.fen;
     // (Several bosses: every boss's marks and limits at once: sideCrowdAllowed. One: crowdAllowed, as ever.)
-    if (this.several()) return sideCrowdAllowed(this.sideBosses(), this.boards.get(boardId)!.fen);
-    return crowdAllowed(b, this.boards.get(boardId)!.fen);
+    const allowed = this.several() ? sideCrowdAllowed(this.sideBosses(), fen) : crowdAllowed(b, fen);
+    // (The Dice Block's holds: a held piece of his isn't taken while it's held: chess tower-dice.ts diceMarks.)
+    return this.withDice(allowed, fen);
+  }
+
+  /**
+   * `allowed` (the side to move's moves under the bosses' rules; null: every legal move) with the Dice Block's holds on top (chess
+   * tower-dice.ts diceMarks: his held pieces don't move, and a held piece of his that isn't a pawn isn't taken). A hold that would leave
+   * no move lifts, as every mark does.
+   */
+  private withDice(allowed: string[] | null, fen: string): string[] | null {
+    const b = this.state.boss;
+    const marks = b && this.state.towerItems?.length ? diceMarks(this.state.towerItems, b.crowdMoves, fen) : null;
+    if (!b || !marks) return allowed;
+    const layer = mergeLayers(b.crowdSide, [marks]);
+    const legal = legalMoves(fen);
+    const base = allowed ?? legal;
+    const left = base.filter((m) => !layerStop(layer, fen, m));
+    if (!left.length || left.length === base.length) return allowed;
+    return left;
+  }
+
+  /**
+   * Rolls `holder`'s Dice Block now (their tap on Roll; chess tower-dice.ts rollDice): drawn from the floor's dice seed over what can land
+   * now, kept in the state, and due to land as the crowd's turn begins again (the drivers set this turn aside and begin it again). Null:
+   * it can't be rolled now (diceRefusal says why).
+   */
+  rollDice(holder: string) {
+    return rollDice(this.battle, holder, towerSteps(this).env);
+  }
+
+  /** Why `holder`'s Dice Block can't be rolled now, or null: it can (the God King's menu greys it with the reason; "nothing" reads the board). */
+  diceRefusal(holder: string, full = false): DiceRefusal | null {
+    return full ? diceRollable(this.battle, holder, towerSteps(this).env) : diceRefusal(this.battle, holder);
   }
 
   /** Side to move on each board in play. */
@@ -1186,7 +1223,10 @@ export class MatchRunner {
     // swap helps, even the game's best, reads as plain chess's loss, which can be more than the round's). Any other such turn
     // doesn't count (`power`): there the engine's numbers can charge a carrot move more than the game does, and the race's read
     // differently from any engine's (another best, other finds, only moves, decided).
-    const power = this.several() ? sidePowerTurn(this.sideBosses(), board.fen) : powerTurn(this.state.boss, board.fen);
+    // (The Dice Block's roll and its holds touch the turn too, as a boss's power does: chess tower-dice.ts diceTurn.)
+    const power =
+      (this.several() ? sidePowerTurn(this.sideBosses(), board.fen) : powerTurn(this.state.boss, board.fen)) ||
+      (!!this.state.towerItems?.length && diceTurn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0, board.fen));
     let fairScored: BoardRound["fairScored"];
     let raceOff = false;
     if (!power && judged !== limited.evaluation) {
@@ -1774,9 +1814,11 @@ export class MatchRunner {
 
   /** The moves the boss may play now (a pie stops it too), or null: any legal move. */
   bossAllowed(): string[] | null {
+    const fen = this.boards.get(this.state.boards[0]!)!.fen;
     // (Several bosses: every mark that binds the bosses and the side's guards: sideBossAllowed. One: bossAllowed, as ever.)
-    if (this.several()) return sideBossAllowed(this.sideBosses(), this.boards.get(this.state.boards[0]!)!.fen);
-    return bossAllowed(this.state.boss, this.boards.get(this.state.boards[0]!)!.fen);
+    const allowed = this.several() ? sideBossAllowed(this.sideBosses(), fen) : bossAllowed(this.state.boss, fen);
+    // (The Dice Block's holds on his pieces: chess tower-dice.ts diceMarks.)
+    return this.withDice(allowed, fen);
   }
 
   /**
@@ -2006,6 +2048,9 @@ export class MatchRunner {
     if (when === "crowdTurn" && which !== "begun" && this.settings.towerItems?.length) {
       const step = towerItemStep(this);
       if (step.due(this.battle)) return { step, kind: step.kind, owner: f, boss: this.state.boss!.id ?? "" };
+      // (The Dice Block's roll (chess tower-dice.ts), once rolled: it lands as the turn begins again, after the piece items'.)
+      const dice = towerSteps(this).dice;
+      if (dice.due(this.battle)) return { step: dice, kind: dice.kind, owner: f, boss: this.state.boss!.id ?? "" };
     }
     return null;
   }
