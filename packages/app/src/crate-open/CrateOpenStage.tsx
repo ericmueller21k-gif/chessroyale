@@ -25,7 +25,7 @@ import { lightMasks } from "../components/recluse-light.ts";
 import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
-import { pathClicks, type StripPath } from "./tease.ts";
+import { pathClicks, travel, type StripPath } from "./tease.ts";
 import { ShockLayer, ShockReelDark, buildShockwave } from "./shockwave.tsx";
 import { media, UPRIGHT_TOUCH } from "../media";
 
@@ -240,6 +240,9 @@ export function CrateStage({
     const kind = ending === "none" ? null : (ending ?? "box");
     const rise = kind && riseFrom(root, kind, lid);
     const strip = buildStrip(root, T, land, width, reduced, path);
+    // (A tease's path, for the e2e opening check (helpers.ts `expectOpeningStart`): where on the opening's clock its plain spin ends, and
+    // the strip's place (px, as its transform) at either end of the tiles it stays on after.)
+    if (path) Object.assign(root.dataset, { teaseAt: String(T.spinAt + path.plainMs), teaseX: path.span.map((p) => (-travel(p, width)).toFixed(1)).join(" ") });
     const end = kind && rise ? buildEnding(root, T, kind, rise, reduced) : [];
     for (const a of [...strip, ...end]) a.pause();
     built.current = { T, anims: strip, ending: end, width };

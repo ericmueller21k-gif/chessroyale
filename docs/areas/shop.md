@@ -468,7 +468,10 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   `crate-open.test.ts` ("the shockwave's thuds"); e2e `shop.spec.ts`, "boss tokens: …" (the page's answer rewritten: a rider landing plays
   it, a Common one doesn't) and `crate-banner.spec.ts`, "the Transcendent banner fits its words" (it plays before the banner). Frames:
   `scripts/crate-open-frames.ts video=1` and frame times `scripts/crate-open-perf.mjs` both take `q=` (a rider:
-  `look=boss tier=mythic "q=rider=shopping-cart&fischer=0&tease=back"`), the frames script `reduced=1`.
+  `look=boss tier=mythic "q=rider=shopping-cart&fischer=0&tease=back"`), the frames script `reduced=1`. A tease in the frame check (Dec 6:
+  main's flake, shop.spec's Boingo opening): `expectOpeningStart` checks one way only to the tease's plain spin's end (the stage's
+  `data-tease-at`, on the strip's clock), then that the strip stays on the tease's two tiles (`data-tease-x`; tease.ts `StripPath.plainMs`,
+  `span`); the Boingo test opens with the `?tease=shoot` test switch so it meets one every run.
 
 - Unit: `packages/core/test/crates.test.ts` (rides: their slot, no crate, a look keeping its ride), `bot-looks.test.ts`, `packages/server/test/accounts.test.ts` (a ride in the ride slot only),
   `shop-buy.test.ts` (buying with coins, `SHOP_FREE` off), `claw.test.ts` (the claw machine: one token a play, refused with none, about 25%, the crate on a win, a retry, plays at once, guests, the seed only with TEST_SWITCHES, the admins' grant), `boss-tokens.test.ts` (the drop rule and its window, a race for the

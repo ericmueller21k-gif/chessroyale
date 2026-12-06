@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_CRATES, BOSS_CRATE_RIDERS, CRATES, CRATE_OPEN, FISCHER, RIDER, TIERS, liveStrip, mulberry32 } from "@chessroyale/core";
-import { RIDER_FILL, STRIPS, TILE_STEP, clickTimes, cues, tickLevel, timeline } from "../src/crate-open/timeline.ts";
-import { TEASE, TEASES, pathClicks, rollTease, rollTeaseWay, teasePath, teaseRider, teaseTiles } from "../src/crate-open/tease.ts";
+import { RIDER_FILL, SETTLE_MS, STRIPS, TILE_STEP, clickTimes, cues, tickLevel, timeline } from "../src/crate-open/timeline.ts";
+import { TEASE, TEASES, pathClicks, rollTease, rollTeaseWay, teasePath, teaseRider, teaseTiles, travel } from "../src/crate-open/tease.ts";
 import { CRATE_SOUNDS, TIER_SOUNDS, crateSound, renderCues } from "../src/crate-open/sounds.ts";
 import { holdOpening, onOpeningUp, openingUp } from "../src/crate-open/cover.ts";
 
@@ -202,6 +202,22 @@ describe("the boss crates' tease", () => {
           const x = path.at(CRATE_OPEN.spinMs + path.extraMs + 400, width) + width / 2 - land * TILE_STEP;
           expect(x - 2, `${t} ${lands} ${width}`).toBeGreaterThanOrEqual(0);
           expect(x + 2, `${t} ${lands} ${width}`).toBeLessThanOrEqual(96);
+        }
+      }
+    }
+  });
+
+  it("every tease's path goes one way through its plain spin (`plainMs`), then stays on its two tiles (`span`), as the e2e opening check reads them (Dec 6)", () => {
+    const land = STRIPS.crate.land;
+    const width = 390;
+    for (const t of TEASES) {
+      for (const lands of [false, true]) {
+        const path = teasePath(t, land, undefined, undefined, lands);
+        for (let ms = 1; ms <= path.plainMs; ms += 4) expect(path.at(ms, width), `${t} ${lands} ${ms}`).toBeGreaterThanOrEqual(path.at(ms - 4, width) - 1e-9);
+        const [lo, hi] = path.span.map((p) => travel(p, width));
+        for (let ms = path.plainMs; ms <= path.plainMs + path.extraMs + SETTLE_MS + 200; ms += 4) {
+          const x = path.at(ms, width);
+          expect(x >= lo! && x <= hi!, `${t} ${lands} ${ms}: ${x} in ${lo} to ${hi}`).toBe(true);
         }
       }
     }

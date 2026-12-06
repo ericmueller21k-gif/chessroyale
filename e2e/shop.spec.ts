@@ -1635,7 +1635,9 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   // (The stills at Eric's phone size, 428 x 746.)
   if (SHOTS && test.info().project.name === "phone") await page.setViewportSize({ width: 428, height: 746 });
   await asServerAdmin(page);
-  await page.goto("/town?sky=day");
+  // (`tease=shoot`, Dec 6: its opening teases, so the frame check below meets a tease every run. A shoot rocks back on the rider's edge
+  // and then goes on past it, which the old "one way to the furthest point" check took for the strip jumping back: the flake.)
+  await page.goto("/town?sky=day&tease=shoot");
   await townReady(page);
   // Nine of Boingo's tokens and a key: three buys, the second with the key.
   for (const body of [{ boss: "clown", tokens: 3 }, { boss: "clown", tokens: 3 }, { boss: "clown", tokens: 3 }, { keys: 1 }]) {
@@ -1714,6 +1716,7 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   await expect(reveal).toBeVisible({ timeout: 30_000 });
   const frames = await watched();
   expectOpeningStart(frames, CRATE_OPEN);
+  expect(frames.some((f) => f.tease), "it teased (?tease=shoot)").toBe(true);
   expect(frames[0]!.room, "the room's frames counted").not.toBeNull();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/boingo-reveal-${test.info().project.name}.png` });
   // Done: back in the room, the card as it was, and the room drawing again.
