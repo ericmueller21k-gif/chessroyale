@@ -2,7 +2,7 @@
 // time along a route, laid out as contact sheets (`<out>/sheet-<n>.png`, 4 x 3 frames each, numbered), for looking at what a walk shows.
 //
 //   node scripts/town-walk-frames.mjs out=frames/walk [base=http://localhost:8790] [route=22,14;50,14;53,14;53,29] [every=150]
-//     [w=1360 h=948 dpr=1] [secs=40] [q=sky=day&snow=0] [stops=1]
+//     [w=1360 h=948 dpr=1] [secs=40] [q=sky=day&snow=0] [stops=1] [heading=D]
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import sharp from "sharp";
@@ -36,6 +36,8 @@ for (let i = 0; i < 3000; i++) {
   await page.waitForTimeout(100);
 }
 await page.evaluate(() => window.__townHush(true));
+// (`heading=D`: the camera held facing D degrees from north the whole walk, `__townHeading`.)
+if (arg("heading", "") !== "") await page.evaluate((d) => window.__townHeading(d), Number(arg("heading", "0")));
 for (let t = 0; t < 1500; t += 16) await page.clock.runFor(16);
 const shots = [];
 let leg = 0;

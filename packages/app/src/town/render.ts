@@ -44,7 +44,7 @@ import { HEDGE } from "./dressing.ts";
 import { ROW_GROUND, STREET_GROUND, STREET_GROUND_KEY } from "./street.ts";
 /** The lots' squares (a camera standing in one, backed up to a front, sees from your square only). */
 const ROW_LOT = STREET_GROUND.map((g) => +(g === STREET_GROUND_KEY.L));
-import { affine, boxPoint, faceStep, geomOf, newPlan, planBox, setSolidTop, worldNormal, type BoxInst, type BoxPlan, type WallPlan } from "./boxes.ts";
+import { affine, betweenCamAndYou, boxPoint, faceStep, geomOf, newPlan, planBox, setSolidTop, worldNormal, type BoxInst, type BoxPlan, type WallPlan } from "./boxes.ts";
 import { flatFace } from "./box-geom.ts";
 import type { Step } from "./kit/prims.ts";
 import { seenEither, seenFrom, seenReady, seenWorked, type Seen } from "./seen.ts";
@@ -739,6 +739,8 @@ export class Renderer {
   private boxWas: Int32Array;
   private nBoxNow = 0;
   private readonly boxAt: Int32Array;
+  /** (Dec 6) The plans (`planned`) each box was last left out whole in, as it stood between the camera and you (`betweenCamAndYou`). */
+  private readonly boxCut: Int32Array;
   /** Every place the town names: the homes (in the bosses' order), then the Colosseum. */
   private readonly places: readonly Place[];
   /** The places' items, by place (the items themselves are sorted every frame). */
@@ -1066,6 +1068,7 @@ export class Renderer {
     this.boxNow = new Int32Array(this.boxes.length);
     this.boxWas = new Int32Array(this.boxes.length);
     this.boxAt = new Int32Array(this.boxes.length).fill(-1);
+    this.boxCut = new Int32Array(this.boxes.length).fill(-1);
     // (One cache a picture: the park's things, the gardens' hedges, bushes, beds and sheds, the everyday buildings' fronts; pictures.ts.)
     this.propFrames = art.props.map((c) => this.fcOf(c));
     this.hedgeTops = art.hedgeTops.map((c) => this.fcOf(c));
@@ -2079,7 +2082,15 @@ export class Renderer {
       // (A hedge is low: drawn between the camera and you too, as the art says.)
       // (The Colosseum's ring and portal too, the north edge round: you're always before it, on the plaza, so it never stands between the
       // camera and you; left out, a drag round beside it would look into its bowl.)
-      planBox(p, b, b.box, v, this.camX, this.camY, b.kind === "hedge" || big ? -Infinity : cut);
+      // (Dec 6, the see-through buildings: a building between the camera and you is left out whole, front, sides, back and roof; every
+      // other is planned whole, nothing of it cut away: `streetCutHalf`.)
+      if (b.kind !== "hedge" && !big && betweenCamAndYou(b, v, this.camX, this.camY, cut, TOWN_FEEL.streetCutHalf)) {
+        p.on = p.front.on = p.left.on = p.right.on = p.back.on = false;
+        p.nOrder = 0;
+        this.boxCut[b.i] = this.planned;
+        continue;
+      }
+      planBox(p, b, b.box, v, this.camX, this.camY, -Infinity);
     }
     // (A box planned last frame and out of reach now: off, as one past the rim is.)
     for (let k = 0; k < was; k++) {
@@ -2728,7 +2739,15 @@ export class Renderer {
     // (From the camera's focus, which is you as it follows you; looking round, wherever it looks.)
     const cut = -f.streetNearCut;
     for (const it of items) {
-      if (!it.on || it.dz >= cut) continue;
+      if (!it.on) continue;
+      // (Dec 6: a building's front and its parts go with its box, left out whole only when it stands between the camera and you,
+      // `planBoxes`; until then the front went by its own depth and each part by its own, so a front went and its roof stayed.)
+      const bx = it.kind === "part" ? this.boxes[it.i >> 2] : it.kind === "house" ? this.homeBox[it.i] : it.kind === "prop" ? this.propBox[it.i] : undefined;
+      if (bx) {
+        if (this.boxCut[bx.i] === this.planned) it.on = false;
+        continue;
+      }
+      if (it.dz >= cut) continue;
       if (it.kind === "house" && it.i < this.homes.length) it.on = false;
       else if (it.kind === "prop") {
         const k = PROPS[it.i]!.kind;

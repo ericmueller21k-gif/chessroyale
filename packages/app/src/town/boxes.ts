@@ -145,6 +145,31 @@ function preOf(b: BoxInst, box: TownBox): BoxPre {
 }
 
 /**
+ * (Dec 6, the see-through buildings) Whether box `b` is left out whole this frame: it stands between the camera `v` (focused on camX,
+ * camY) and you (its footprint, its front's ends and its back's, reaching nearer the camera than `cut`, camera-frame squares ahead of the
+ * focus as planBox's, across the line from the camera to you within `half` squares of it either side), or it reaches past the camera's
+ * near plane (`NEAR`), where its walls would be cut away and its roof left floating at the screen's edge. Every other box is drawn whole.
+ */
+export function betweenCamAndYou(b: BoxInst, v: View, camX: number, camY: number, cut: number, half: number): boolean {
+  const W = preOf(b, b.box).walls;
+  const ox = wrapFX(b.fx - camX) - b.fx;
+  const oy = wrapFY(b.fy - camY) - b.fy;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  for (const k of [0, 2, 18, 20]) {
+    toCam(v, W[k]! + ox, W[k + 1]! + oy, cq);
+    z0 = Math.min(z0, cq.dz);
+    z1 = Math.max(z1, cq.dz);
+    x0 = Math.min(x0, cq.dx);
+    x1 = Math.max(x1, cq.dx);
+  }
+  if (z1 <= -v.back) return false;
+  return (z0 < cut && x0 < half && x1 > -half) || z0 < NEAR - v.back;
+}
+
+/**
  * Where a picture `w` px wide stands, centred on (cx, cy) along its front line facing `facing`: its left edge, the way along it (left to
  * right as you face it) and the way back.
  */

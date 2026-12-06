@@ -160,6 +160,13 @@ export const TOWN_FEEL = {
    */
   streetNearCut: 0.9,
   /**
+   * (Dec 6, Eric: "whenever you run around, you can always see through buildings") ...a building is left out only when it stands between
+   * the camera and you: nearer than the cut and across the line from the camera to you, within this many squares of it either side. It's
+   * left out whole (its front, sides, back and roof), and every other building is drawn whole. Until then each part nearer than the cut
+   * was left out on its own, wherever it stood: a front gone with its roof still there, a roof with a hole, a side missing.
+   */
+  streetCutHalf: 1,
+  /**
    * Draw only what the rows let you see (Nov 5, round 4; seen.ts): at the in and default zoom steps, the ground, the props and the
    * buildings no straight line from your square (or the camera's) reaches past the lots are left out; the skyline's towers always show.
    */
