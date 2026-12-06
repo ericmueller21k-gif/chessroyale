@@ -387,8 +387,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The gambling warning** (Eric, Nov 1; `components/GamblingWarning.tsx`): a small red ring, see-through in the middle, with a bubbly
   solid-red "!" in it, always at the top right of the crate pages: the Crates tab and each crate's own page (not the opening or the
   reveal). On the Crates tab (Eric, Dec 6) it sits inside the coins pill at the top, at its right end past the "+" (a portal from
-  `CratesPanel` into `.shop-head`, placed over the pill's own room, so the pill keeps one size on all three tabs). On a crate's page it sits over the page's corner (`gamble-ring` in `styles.css`: out of the flow, a 40 px tap target round a 30 px ring), so it
-  takes no room and moves nothing. A tap opens a short message box (the locker's dialog look, `role="dialog"`): **"Crates are chance, like
+  `Shop.tsx` into `.shop-head` when the Crates tab is open (Dec 6: the Crates tab and every crate page, both inside it, show it in the coins pill, at its right end past the "+"; the pill keeps one size on all three tabs and the ring takes no room of its own). A tap opens a short message box (the locker's dialog look, `role="dialog"`): **"Crates are chance, like
   gambling. Only spend money you're okay losing."**, with a Close button (Escape and a tap outside close it too). Eric approved the
   wording; the ring and the box are the same in light and dark. Guard: `e2e/crate-banner.spec.ts`, "the gambling warning's red ring…".
 - **The locker** keeps each item you own (its color, blemish and seed) and what's equipped in each slot; it can

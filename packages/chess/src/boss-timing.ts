@@ -22,6 +22,7 @@ import { CHANDY_FIRE_AT, CHANDY_FX } from "./bosses/chandy.ts";
 import { BIRDIE_BEATS, BIRDIE_FX } from "./bosses/birdie.ts";
 import { STRANGER_FX } from "./bosses/stranger.ts";
 import { ITEM_BEATS, ITEM_FX } from "./tower-items.ts";
+import { DICE_FX } from "./tower-dice.ts";
 import { everyBossRules } from "./bosses/index.ts";
 import type { HoldView } from "./bosses/base.ts";
 // (Itself, for the bosses' own holds: BossRules.turnHoldMs reads its numbers through this, bossTurnHoldMs.)
@@ -80,7 +81,7 @@ export function bossShowMs(lastMove: { captured?: string } | null | undefined, a
  * step, `spin`: its banner, then the board turns again); the Roman candle: Grex drops onto the board, slams the candle down and fires
  * its 24 shots (see the app's PowerMoment for the beats).
  */
-export const POWER_FX = { warn: 1700, rushWarn: 1700, ...GINGER_FX, ...BOINGO_FX, ...GREX_FX, ...HOLLOW_FX, ...BIGBOY_FX, ...SAWYER_FX, ...PIG_FX, ...RECLUSE_FX, ...ALFIL_FX, ...HOPPER_FX, ...SMUDGY_FX, ...MOO_FX, ...GARDENER_FX, ...TIGER_FX, ...FOLIO_FX, ...TIMBER_FX, ...DASH_FX, ...ZEBRA_FX, ...CHANDY_FX, ...BIRDIE_FX, ...STRANGER_FX, ...ITEM_FX } as const;
+export const POWER_FX = { warn: 1700, rushWarn: 1700, ...GINGER_FX, ...BOINGO_FX, ...GREX_FX, ...HOLLOW_FX, ...BIGBOY_FX, ...SAWYER_FX, ...PIG_FX, ...RECLUSE_FX, ...ALFIL_FX, ...HOPPER_FX, ...SMUDGY_FX, ...MOO_FX, ...GARDENER_FX, ...TIGER_FX, ...FOLIO_FX, ...TIMBER_FX, ...DASH_FX, ...ZEBRA_FX, ...CHANDY_FX, ...BIRDIE_FX, ...STRANGER_FX, ...ITEM_FX, ...DICE_FX } as const;
 
 /** What a moment's length reads of its event: its kind, Hollow's first cover, the hippo gardener's watering's outcomes. */
 type FxEvent = { kind: keyof typeof POWER_FX; first?: boolean; growth?: readonly { kind: string }[] };

@@ -241,6 +241,11 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - Code that reads a drawn position with chess.js catches the throw: it refuses a pawn on rank 1 or 8, which a piece drawn
     as a pawn can stand on.
   - A power's moves that can't be forced by the engine in a test get a scripted test switch (`?paint=1`), not a retry loop.
+- **A Dice Block rolled with every power off** (Dec 6, [story](../docs/history/lessons.md#a-dice-block-rolled-with-every-power-off-dec-6-2026)):
+  - Anything that changes the board outside a move (an item, a roll, a power) reads what the side's powers hold now: the squares they
+    mark, the pieces they hide or track, and the pieces in the air (`ItemMarks`, from the runner). It never reads only the board as it stands.
+  - Its runner test runs against every boss with his powers live (passive on, trigger live, floors of several), timed for when something
+    is hidden, tracked or in the air, with the kit's checks on every position. A test with the powers off only shows the change works alone.
 - **A queen banner that came back after the ult** (Oct 16, [story](../docs/history/lessons.md#a-queen-banner-that-came-back-after-the-ult-oct-16-2026)):
   - A banner for something that happened (a capture, a power) is keyed to that event happening, never to a state that
     stays true afterwards: a power that pauses the turn shows the same state again (`queenSlain`, not "the last move

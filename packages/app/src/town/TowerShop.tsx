@@ -10,6 +10,12 @@ import type { Character } from "../characters/sprite.ts";
 import { pickLine } from "./shops/zebra-lines.ts";
 import "../tower.css";
 
+/**
+ * The seal's one hint (Eric, Dec 6: "an easy way, but not obnoxious way, to let people know you tap the king to use it"): in his bubble
+ * after the first Dice Block you buy in a run, never again in that run (server tower-shop.ts sealHint).
+ */
+export const SEAL_HINT = "Tap your king in a match to use it.";
+
 /** The page's line under the Buy button, until a buy answers (Eric, Dec 5: the three re-roll each time you clear a floor). */
 export const SHOP_FOOT = "New items each time you clear a floor.";
 /**
@@ -56,8 +62,13 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
     const a = await towerApi.buy(item.id, shop.roll, newRequestId());
     if (!alive.current) return;
     setBusy(false);
-    const said = a.body as { message?: string | null; shop?: Shop; paused?: string };
+    const said = a.body as { message?: string | null; shop?: Shop; paused?: string; hint?: true };
     if (said.shop) setShop(said.shop);
+    // (The first Dice Block bought in a run: the seal says where it's used, once a run (the server keeps the flag).)
+    if (said.hint) {
+      setLine(SEAL_HINT);
+      setTalked(true);
+    }
     // (The shop began resting since the card was read: every Buy greys now, with why.)
     else if (said.paused === "shop") setShop({ ...shop, paused: true });
     setMsg(said.message ?? (a.ok ? null : TOWER_WORDS.offline));
@@ -169,6 +180,21 @@ function PurseIcon() {
 
 /** Each item's placeholder icon, drawn in code (the real icons are a later job), and the glow behind it. */
 const ICONS: Record<string, { tint: string; d: JSX.Element }> = {
+  // (The Dice Block, Dec 6: the cube in the shop's charcoal and gold, a pawn on its face.)
+  "dice-block": {
+    tint: "#6a4a8a",
+    d: (
+      <g stroke="#1a1c24" stroke-width="1.4" stroke-linejoin="round">
+        <path d="M16 3.5l11 5.5-11 5.5-11-5.5z" fill="#4a4152" />
+        <path d="M5 9l11 5.5V28L5 22.5z" fill="#2b2730" />
+        <path d="M27 9l-11 5.5V28l11-5.5z" fill="#3a3441" />
+        <path d="M16 3.5l11 5.5-11 5.5-11-5.5zM5 9v13.5L16 28l11-5.5V9M16 14.5V28" fill="none" stroke="#e8b84a" stroke-width="1.3" />
+        <circle cx="10.4" cy="15.6" r="1.9" fill="#f4ead2" stroke="none" />
+        <path d="M8.6 21.4l1-3.2h1.6l1 3.2z" fill="#f4ead2" stroke="none" />
+        <path d="M21.6 15.2l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.3 1.3.4-2.6-1.9-1.8 2.6-.4z" fill="#e8b84a" stroke="none" />
+      </g>
+    ),
+  },
   "extra-pawn": {
     tint: "#2f7d4f",
     d: (

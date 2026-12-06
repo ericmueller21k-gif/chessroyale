@@ -76,8 +76,8 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
 });
 
 /**
- * The crate pages' gambling warning (Eric, Nov 1): a small red ring, see-through in the middle, with a solid red "!" in it, at the top
- * right of the Crates tab and of each crate's page, always there and taking no room; a tap opens a short message box with a Close
+ * The crate pages' gambling warning (Eric, Nov 1): a small red ring, see-through in the middle, with a solid red "!" in it, at the
+ * right end of the coins pill on the Crates tab and on each crate's page, always there and taking no room; a tap opens a short message box with a Close
  * button, which moves nothing; Close, Escape and a tap outside it close the box.
  */
 test("crates: the gambling warning's red ring is always at the top of the crate pages and moves nothing; a tap opens its message box, Close puts it away", async ({ page }) => {
@@ -108,11 +108,10 @@ test("crates: the gambling warning's red ring is always at the top of the crate 
     expect(look.w, `${name}: small`).toBeLessThanOrEqual(36);
     const b = (await ring.boundingBox())!;
     const hero = (await page.locator(content).first().boundingBox())!;
-    const column = (await page.locator(".crates, .crate-page").first().boundingBox())!;
     const vw = page.viewportSize()!.width;
-    // (The Crates tab's ring is in the coins pill at the top since Dec 6, at its right end; a crate's page keeps its corner.)
-    const right = content === ".crates-score" ? (await page.locator(".shop-coins-buy").boundingBox())! : column;
-    expect(b.x + b.width, `${name}: at the right of the page's column (the tab: of the coins pill)`).toBeGreaterThan(right.x + right.width - 12);
+    // (Since Dec 6 the ring is in the coins pill at the top, at its right end, on the Crates tab and on every crate's page.)
+    const right = (await page.locator(".shop-coins-buy").boundingBox())!;
+    expect(b.x + b.width, `${name}: at the right end of the coins pill`).toBeGreaterThan(right.x + right.width - 12);
     expect(b.x + b.width, `${name}: not off the page`).toBeLessThanOrEqual(vw);
     expect(b.y, `${name}: near the top`).toBeLessThan(hero.y);
     expect(b.width, `${name}: a full tap target`).toBeGreaterThanOrEqual(40);

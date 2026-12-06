@@ -108,8 +108,12 @@ function castlingRightHolds(backRank: readonly string[], letter: string): boolea
  * move counters up to 32767 (the fifty-move count) and 100000 (the move number). One more, for the engine server's
  * Stockfish 17.1 (which checks nothing): every castling right holds (`castlingRightHolds`), where 19 merely drops one
  * that doesn't. No game reaches any of these.
+ *
+ * `aloft` (FEN letters): pieces off the board now that come back onto it later (Alfil's Mammoth Slam's, in the air): counted with the
+ * pieces on the board, so a piece put down beside them never makes a ninth pawn or a third knight once they land (the Battle Tower's
+ * piece items and Dice Block).
  */
-export function stockfishRefuses(fen: string): string | null {
+export function stockfishRefuses(fen: string, aloft: readonly string[] = []): string | null {
   const [board = "", side, castling = "-", ep = "-", half, full] = fen.split(" ");
   if (side !== "w" && side !== "b") return "no side to move";
   if (castling !== "-" && !/^[KQkqA-Ha-h]{1,4}$/.test(castling)) return "castling rights it can't read";
@@ -132,6 +136,7 @@ export function stockfishRefuses(fen: string): string | null {
     if (row.length !== 8) return "a rank without eight squares";
     rows.push(row);
   }
+  for (const c of aloft) count[c] = (count[c] ?? 0) + 1;
   for (const [color, up] of [["Black", false], ["White", true]] as const) {
     const n = (piece: string) => count[up ? piece.toUpperCase() : piece] ?? 0;
     if (n("k") !== 1) return `${color} hasn't one king`;

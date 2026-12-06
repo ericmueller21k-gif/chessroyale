@@ -29,6 +29,7 @@ import { CHANDY_UI } from "./Chandy.tsx";
 import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
 import { STRANGER_UI } from "./Stranger.tsx";
 import { ITEM_MOMENT, itemShownBoard } from "./TowerItem.tsx";
+import { DICE_CAST_MOMENT, DICE_MOMENT, DiceHover, diceDecor, diceShownBoard } from "./DiceBlock.tsx";
 import { Cast, PowerBanner, kitLine, momentKey, rageWarn, ragePct, type BossUi, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
 import { CRITICAL, NORMAL, bossVoice, type Priority } from "../speech.tsx";
 import { useFrameNow } from "./Countdown.tsx";
@@ -103,7 +104,7 @@ export const turnMomentsOf = (boss: BossView): Moment[] => partsOf(boss).flatMap
  * is `top`, and the fold stops there.
  */
 export const shownBoardOf = (boss: BossView, moments: readonly Moment[], now: number, fen: string, orientation: "white" | "black"): { fen: string; under: ShownBoard | null; top: ShownBoard | null } =>
-  foldShownBoard([(base: string) => itemShownBoard(moments, now, base, orientation), ...inOrder(boss).map((b) => (base: string) => bossUi(b)?.shownBoard?.({ boss: b, moments, now, fen: base, orientation }))], fen);
+  foldShownBoard([(base: string) => itemShownBoard(moments, now, base, orientation), (base: string) => diceShownBoard(boss, moments, now, base), ...inOrder(boss).map((b) => (base: string) => bossUi(b)?.shownBoard?.({ boss: b, moments, now, fen: base, orientation }))], fen);
 
 /** shownBoardOf's fold (its own, for its test): each boss's answer in turn, asked with the position so far. */
 export function foldShownBoard(asks: readonly ((fen: string) => ShownBoard | null | undefined)[], fen: string): { fen: string; under: ShownBoard | null; top: ShownBoard | null } {
@@ -172,6 +173,9 @@ const MOMENT_UI = (): Record<PowerEventKind, MomentUi> => (momentUis ??= {
   ...STRANGER_UI.moments,
   // (A Battle Tower piece item's landing, Dec 5: not a boss's power; TowerItem.tsx.)
   item: ITEM_MOMENT,
+  // (The Dice Block's roll landing, Dec 6: a piece, or a boss move cast for you; DiceBlock.tsx.)
+  dice: DICE_MOMENT,
+  diceCast: DICE_CAST_MOMENT,
 });
 
 /** The moments that play on a screen of their own, in the order they're looked for. */
@@ -195,7 +199,7 @@ export function momentsOf(boss: BossView, until: number): Moment[] {
   return list.map((e) => {
     // (Chub & Chirp's carrots: one pulled by each side in one turn, two moments.)
     const lead = bannerLeadMs(e.kind);
-    const m: Moment = { kind: e.kind, key: momentKey(e.boss ?? boss.id, e), at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: e.squares } : {}), ...(e.fizzled ? { fizzled: e.fizzled } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.first ? { first: true as const } : {}), ...(e.size ? { size: e.size } : {}), ...(e.height ? { height: e.height } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}), ...(e.ult ? { ult: true as const } : {}), ...(e.by ? { by: e.by } : {}), ...(e.tier !== undefined ? { tier: e.tier } : {}), ...(e.prize ? { prize: e.prize } : {}), ...(e.growth ? { growth: e.growth } : {}), ...((e.kind === "clockFit" || e.kind === "flag") && e.count ? { count: e.count } : {}), ...(e.shape ? { shape: e.shape } : {}), ...(e.opening ? { opening: e.opening } : {}), ...(e.stage !== undefined ? { stage: e.stage } : {}), ...(e.unlock ? { unlock: e.unlock } : {}), ...(e.item ? { item: e.item } : {}), ...(e.boss ? { boss: e.boss } : {}) };
+    const m: Moment = { kind: e.kind, key: momentKey(e.boss ?? boss.id, e), at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: e.squares } : {}), ...(e.fizzled ? { fizzled: e.fizzled } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.first ? { first: true as const } : {}), ...(e.size ? { size: e.size } : {}), ...(e.height ? { height: e.height } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}), ...(e.ult ? { ult: true as const } : {}), ...(e.by ? { by: e.by } : {}), ...(e.tier !== undefined ? { tier: e.tier } : {}), ...(e.prize ? { prize: e.prize } : {}), ...(e.growth ? { growth: e.growth } : {}), ...((e.kind === "clockFit" || e.kind === "flag") && e.count ? { count: e.count } : {}), ...(e.shape ? { shape: e.shape } : {}), ...(e.opening ? { opening: e.opening } : {}), ...(e.stage !== undefined ? { stage: e.stage } : {}), ...(e.unlock ? { unlock: e.unlock } : {}), ...(e.item ? { item: e.item } : {}), ...(e.dice ? { dice: e.dice } : {}), ...(e.boss ? { boss: e.boss } : {}) };
     t += lead + m.ms;
     return m;
   });
@@ -248,6 +252,8 @@ export function PowerBoard({ boss, orientation, moments = [], now = Date.now(), 
       <div class="power-board" aria-hidden="true">
         {layer?.over}
       </div>
+      {/* (The Dice Block's cube while its roll is weighed: DiceBlock.tsx.) */}
+      <DiceHover boss={boss} moments={moments} />
     </>
   );
 }
@@ -481,7 +487,8 @@ export function battleDecor(
     const follow = <M extends { square: string; piece: string; n: number }>(m: M[] | undefined) => (m?.length ? followSplats(m, pending.move, pending.fen, b.crowdSide) : m);
     return { ...b, powers: { ...p, splats: follow(p.splats), charred: follow(p.charred) } };
   };
-  return joinDecor(boingoDecor(part("clown"), moments, now), grexDecor(part("grex"), burnt, since, now), birdieDecor(part("birdie"), moments, now));
+  // (The Dice Block's holds on his pieces, the side's, from the view's top level: DiceBlock.tsx.)
+  return joinDecor(boingoDecor(part("clown"), moments, now), grexDecor(part("grex"), burnt, since, now), birdieDecor(part("birdie"), moments, now), diceDecor(boss, moments, now));
 }
 
 /**

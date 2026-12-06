@@ -311,6 +311,8 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
     // Testing, a Battle Tower floor carrying a piece item: ?item=1, it starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6 and the item
     // lands as your first turn begins (chess tower-items.ts).
     ...(q.get("item") === "1" ? { towerItemTest: true } : {}),
+    // (The Dice Block's test switch, Dec 6: ?dice=FACE or ?dice=MOVE comes up whenever it can land.)
+    ...(q.get("dice") ? { towerDiceTest: q.get("dice")! } : {}),
     // Testing, solo: ?cutscene=SECONDS (1 to 120), the Hidden Boss's cutscene in that long, sped up to fit (fitCutscene).
     ...(n("cutscene") !== undefined && n("cutscene")! >= 1 && n("cutscene")! <= 120 ? { cutsceneHoldMs: Math.round(n("cutscene")! * 1000) } : {}),
     // Testing, solo: ?carrots=N (0 to 5, with ?boss=hopper&power=carrotpatch), N of Chub & Chirp's carrots a step from

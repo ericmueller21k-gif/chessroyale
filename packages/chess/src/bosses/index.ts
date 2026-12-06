@@ -27,6 +27,7 @@ import { CHANDY } from "./chandy.ts";
 import { BIRDIE } from "./birdie.ts";
 import { STRANGER } from "./stranger.ts";
 import { ITEM_STEP, answerItem } from "../tower-items.ts";
+import { DICE_STEP, answerDice } from "../tower-dice.ts";
 
 /** Every boss with powers, by its BOSS_ROSTER id. */
 const BOSS_RULES: ReadonlyMap<string, BossRules> = new Map([GINGER, BOINGO, GREX, HOLLOW, BIGBOY, SAWYER, PIG, RECLUSE, ALFIL, HOPPER, SMUDGY, MOO, GARDENER, TIGER, FOLIO, TIMBER, DASH, ZEBRA, CHANDY, BIRDIE, STRANGER].map((r) => [r.id, r]));
@@ -38,6 +39,23 @@ export const everyBossRules = (): Iterable<BossRules> => BOSS_RULES.values();
 export const bossRules = (boss: (Pick<BossState, "id"> & { form?: BossState["form"] }) | null | undefined): BossRules | null =>
   boss?.form === "child" && boss.id === RECLUSE.id ? RECLUSE_CHILD_RULES : boss?.id ? (BOSS_RULES.get(boss.id) ?? null) : null;
 
+/**
+ * The pieces of the bosses' side a boss tracks by square now, each named: Smudgy's hidden rook, Sawyer's split halves, Alfil's Tusks pawns
+ * and elephants, Don Dough's gold pieces. One list for everything that must leave them be: the boss kit's invariant 8 (sideTracked) and the
+ * Battle Tower's rolls and items (the runner's ItemEnv.hidden: a roll never catches, moves or eats one).
+ */
+export function trackedPieces(b: BossState): [string, string][] {
+  const p = b.powers;
+  if (!p) return [];
+  return [
+    ...(p.camo?.square ? [["hidden rook", p.camo.square] as [string, string]] : []),
+    ...(p.split?.halves ?? []).map((h): [string, string] => ["split half", h.square]),
+    ...(p.tusks?.pawns ?? []).map((sq): [string, string] => ["Tusks pawn", sq]),
+    ...(p.elephants ?? []).map((sq): [string, string] => ["elephant", sq]),
+    ...(p.zebra?.gold ?? []).map((sq): [string, string] => ["gold piece", sq]),
+  ];
+}
+
 /** A boss's step by the kind due (a step of several kinds, by its `kinds`), or null: what a boss request's `step` asks (answerStep). */
 export const sheetStep = (boss: string, kind: string): BossStep | null => bossRules({ id: boss })?.steps?.find((s) => s.kind === kind || !!s.kinds?.includes(kind)) ?? null;
 
@@ -48,6 +66,8 @@ export const sheetStep = (boss: string, kind: string): BossStep | null => bossRu
 export async function answerStep(step: { boss: string; kind: string; ask: unknown }, engines: readonly EngineLike[], fen: string): Promise<string> {
   // (The Battle Tower's piece items: the runner's own step, on no boss's sheet; chess tower-items.ts.)
   if (step.kind === ITEM_STEP) return answerItem(engines, fen, step.ask);
+  // (The Dice Block's roll: the runner's own step too; chess tower-dice.ts.)
+  if (step.kind === DICE_STEP) return answerDice(engines, fen, step.ask);
   const answer = sheetStep(step.boss, step.kind)?.answer;
   return answer ? answer(engines, fen, step.ask, step.kind) : "";
 }

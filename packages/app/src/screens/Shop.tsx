@@ -11,6 +11,7 @@ import { useAccount } from "./Profile.tsx";
 import { CratesPanel, LockerPanel } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
+import { GamblingWarning } from "../components/GamblingWarning.tsx";
 import { CoinsPopup } from "./Coins.tsx";
 import { isPaused, useServerStatus } from "../status.ts";
 
@@ -72,6 +73,8 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
             +
           </span>
         </button>
+        {/* (The gambling ring: in the coins pill at its right end, on the Crates tab and every crate page (Eric, Dec 6).) */}
+        {area === "crates" && <GamblingWarning />}
       </div>
       <div class="area-tabs" role="tablist">
         {(["shop", "crates", "locker"] as const).map((a) => (
