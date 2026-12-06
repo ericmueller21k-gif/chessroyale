@@ -429,6 +429,19 @@ Each step is its own PR. "Full" is CLAUDE.md's full lane: the `full-e2e` label, 
 4. **How much should the shop help?** As priced, a typical climber wins about half a floor more a climb, or about 2 with an Extra Life.
    I recommend starting here and halving the prices if it feels too little in play.
 
+## Eric's answers (Dec 6) and the director's calls
+
+- **Crystal Ball** is the name. It reuses the 50 v 50 power-up's arrows and numbers as they are (above).
+- **Queen's Return** (Eric: "it comes when you're down roughly that much material ... on your turn ... somewhere safe but not aggressive,
+  where it just gives you something free ... it shouldn't really appear that often in the shop"): it stays very rare. It lands on your turn
+  once you're about 6 pawns down, on a square no boss piece attacks, never giving check and never attacking a boss piece. Of those
+  squares it takes the one worth least, as the pieces already do.
+- **Items must get used** (Eric: "we need to make sure items get used ... maybe you can sell items"). Director's call: the seal buys back
+  any item you hold for half what you paid, rounded down, from the counter. This frees a slot without forcing a use. Eric can override.
+- **New God King commands: none for now.** Eric didn't know what Guard and Calm meant, and he wants smaller steps. The director's call is to
+  ship the shop's items first and offer these again after his playtests.
+- **Prices: as designed.** The shop's pull (about half a floor more a climb) is tuned after Eric's playtests, not before.
+
 ## Mockups
 
 `mockups/tower-shop-v2/stills/` (its README says what each shows):
