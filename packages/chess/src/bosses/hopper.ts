@@ -478,6 +478,9 @@ export const HOPPER: BossRules = {
     if (move) carrotBattle.afterCrowdMove(b);
     turfBattle.turnBegins(b, !!move);
   },
+  // Several bosses (a tower floor): another boss's move is one of the side's race moves, as his own (its carrot his, one of his
+  // race moves gone, his spin once the race is over), so the side races move for move with the crowd (audit pass 3, item 22).
+  followMove: (b) => carrotBattle.afterHisMove(b),
   // After his move: Long legs' pawn on to its square, his carrots, then the squares claimed and Double hop's second move due.
   afterBossMove(b, move, extras) {
     turfBattle.legsOn(b, move, extras);
@@ -923,7 +926,8 @@ export const carrotBattle = {
     const boss = b.state.boss!;
     const c = boss.powers?.carrots;
     if (!raceOn(c)) return [];
-    const pulled = standingOn(boardOf(b).fen, carrotsOpen(c));
+    // (A piece of the puller's side only: one of the other side's put there outside a move, by another boss's power on a tower floor, isn't his.)
+    const pulled = standingOn(boardOf(b).fen, carrotsOpen(c), by === "crowd" ? boss.crowdSide : other(boss.crowdSide));
     if (!pulled.length) return [];
     const pulls: CarrotPull[] = [...c.pulls, ...pulled.map((square) => ({ square, by, at: boss.crowdMoves, ...(hop ? { hop: true as const } : {}) }))];
     const next: CarrotPatch = { ...c, pulls };

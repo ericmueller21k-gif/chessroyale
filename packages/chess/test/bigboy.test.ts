@@ -842,6 +842,14 @@ describe("Big Boy's Big Bounce in a battle", () => {
     expect(bounceDue({ ...next, crowdMoves: 4 })).toBe(true);
   });
 
+  it("warned, and his turn comes a turn late (a tower floor: Folio's Revision took that turn): the bounce still comes, as every boss's ultimate (audit pass 3, item 24)", () => {
+    const fen = applyMove(START_FEN, "e2e4");
+    const warned = { id: "bigboy", crowdSide: "w", crowdMoves: 3, powers: { ...initPowers(1, fen, "w"), turn: 4, warnAt: 3 } } as unknown as BossState;
+    expect(bounceDue(warned)).toBe(true);
+    expect(bounceDue({ ...warned, crowdMoves: 4 })).toBe(true);
+    expect(bounceDue({ ...warned, crowdMoves: 2 })).toBe(false);
+  });
+
   it("no pick (no engine answer, or none within the cap): the bounces still play, nothing moves", async () => {
     const r = raid({ patch: { bossPowerTest: "bounce" } });
     await turn(r);

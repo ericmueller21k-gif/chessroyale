@@ -195,10 +195,13 @@ export const raceLeft = (c: Pick<CarrotPatch, "crowdMoves" | "bossMoves">, s: Pi
 /** The race is on: the carrots planted, and it isn't over. */
 export const raceOn = (c: CarrotPatch | null | undefined): c is CarrotPatch => !!c && !c.over;
 
-/** The open carrots in `open` that a piece stands on in `fen` (after a move: the ones it pulled). */
-export function standingOn(fen: string, open: readonly string[]): string[] {
+/** The open carrots in `open` that a piece stands on in `fen` (after a move: the ones it pulled); `side`: a piece of that side's only. */
+export function standingOn(fen: string, open: readonly string[], side?: Side): string[] {
   const g = gridOf(fen);
-  return open.filter((x) => g.has(x));
+  return open.filter((x) => {
+    const c = g.get(x);
+    return !!c && (!side || (c === c.toUpperCase() ? "w" : "b") === side);
+  });
 }
 
 /** The open carrots a move would pull, without playing it: where its piece ends, and a castling rook's square. */
